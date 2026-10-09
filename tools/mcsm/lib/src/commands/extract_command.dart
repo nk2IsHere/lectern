@@ -44,29 +44,39 @@ class ExtractCommand extends Command<int> {
     final re = glob == null ? null : globToRegExp(glob);
     final all = argResults!['all-copies'] as bool;
     final decrypt = argResults!['decrypt-lua'] as bool;
-    final v = GameVfs.mount(inst);
+    final v = GameVfs.mount(inst, tolerant: true);
+    warnFailed(v);
     var written = 0, renamed = 0;
+    final failures = <String>[];
     for (final copies in v.allCopies()) {
       if (re != null && !re.hasMatch(copies.first.name)) continue;
       for (final c in all ? copies : [copies.first]) {
-        final safe = safeFileName(c.name);
-        if (safe != c.name) renamed++;
-        final path = all ? '$base/${c.mount.fileName}/$safe' : '$base/$safe';
-        var data = c.open().read(0, c.entry.size);
-        if (decrypt && sniff(data).startsWith('lua:')) {
-          data = decodeLua(data, inst.cipher, source: c.name).bytes;
+        try {
+          final safe = safeFileName(c.name);
+          final path = all ? '$base/${c.mount.fileName}/$safe' : '$base/$safe';
+          var data = c.open().read(0, c.entry.size);
+          if (decrypt && sniff(data).startsWith('lua:')) {
+            data = decodeLua(data, inst.cipher, source: c.name).bytes;
+          }
+          File(path)
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(data);
+          if (safe != c.name) renamed++;
+          written++;
+        } on TelltaleFormatError catch (e) {
+          failures.add('${c.mount.fileName}:${c.name}: ${e.message}');
         }
-        File(path)
-          ..parent.createSync(recursive: true)
-          ..writeAsBytesSync(data);
-        written++;
       }
     }
     v.close();
     out.writeln(
       'extracted $written files to $base'
-      '${renamed > 0 ? ' ($renamed names sanitised)' : ''}',
+      '${renamed > 0 ? ' ($renamed names sanitised)' : ''}'
+      '${failures.isNotEmpty ? ' (${failures.length} failed)' : ''}',
     );
-    return 0;
+    for (final f in failures) {
+      out.writeln('  failed: $f');
+    }
+    return failures.isEmpty && v.failedArchives.isEmpty ? 0 : 1;
   }
 }

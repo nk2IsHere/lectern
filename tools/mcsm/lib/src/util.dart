@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:telltale/telltale.dart';
+
 RegExp globToRegExp(String glob) {
   final b = StringBuffer('^');
   for (final ch in glob.split('')) {
@@ -37,3 +39,10 @@ String? defaultOutDir() => Platform.environment['MCSM_DATA'];
 /// exFAT forbids these in file names.
 String safeFileName(String name) =>
     name.replaceAll(RegExp(r'[\x00-\x1f"*/:<>?\\|]'), '_');
+
+/// Reports archives a tolerant mount skipped, on stderr (stdout stays clean).
+void warnFailed(GameVfs v) {
+  v.failedArchives.forEach(
+    (name, error) => stderr.writeln('skipped $name: $error'),
+  );
+}

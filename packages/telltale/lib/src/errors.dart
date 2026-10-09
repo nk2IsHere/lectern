@@ -14,3 +14,14 @@ class TelltaleFormatError implements Exception {
     return 'TelltaleFormatError: $message${where.isEmpty ? '' : ' [$where]'}';
   }
 }
+
+/// The data could not be read at all (missing file, permission denied, I/O
+/// failure). A [TelltaleFormatError] subtype so tolerant runs record it like
+/// any other unreadable file.
+class TelltaleIoError extends TelltaleFormatError {
+  TelltaleIoError(super.message, {super.source, super.offset});
+
+  @override
+  String toString() =>
+      super.toString().replaceFirst('TelltaleFormatError', 'TelltaleIoError');
+}

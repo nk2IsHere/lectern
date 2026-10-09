@@ -19,7 +19,8 @@ class LsCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final v = GameVfs.mount(GameInstall.open(installArg(this)));
+    final v = GameVfs.mount(GameInstall.open(installArg(this)), tolerant: true);
+    warnFailed(v);
     final glob = argResults!['glob'] as String?;
     final re = glob == null ? null : globToRegExp(glob);
     final all = argResults!['all-copies'] as bool;

@@ -116,6 +116,24 @@ void main() {
       },
     );
 
+    test(
+      'strict mount fails on a truncated archive; tolerant mount records it',
+      () {
+        final path = '${dir.path}/Archives/boot.ttarch2';
+        final bytes = File(path).readAsBytesSync();
+        File(path).writeAsBytesSync(bytes.sublist(0, bytes.length - 3));
+        expect(() => GameVfs.mount(inst), throwsA(isA<TelltaleFormatError>()));
+        final v = GameVfs.mount(inst, tolerant: true);
+        expect(v.failedArchives.keys, ['boot.ttarch2']);
+        expect(read(v, 'a.prop'), 'patched');
+        expect(
+          v.mounts.map((m) => m.fileName),
+          isNot(contains('boot.ttarch2')),
+        );
+        v.close();
+      },
+    );
+
     test('only constant sets enabled', () {
       final v = GameVfs.mount(inst, enabledSets: {});
       expect(v.resolve('a.prop'), isNull);

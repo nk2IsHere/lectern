@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 import 'package:telltale/telltale.dart';
 
+import '../util.dart';
 import 'info_command.dart';
 
 class CatCommand extends Command<int> {
@@ -24,7 +25,8 @@ class CatCommand extends Command<int> {
       throw UsageException('usage: mcsm cat <install-dir> <name>', usage);
     }
     final inst = GameInstall.open(installArg(this));
-    final v = GameVfs.mount(inst);
+    final v = GameVfs.mount(inst, tolerant: true);
+    warnFailed(v);
     try {
       final c = v.resolve(rest[1]);
       if (c == null) {

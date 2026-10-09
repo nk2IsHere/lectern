@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../errors.dart';
 import 'byte_source.dart';
 
 /// File-backed [ByteSource]. OS handles are opened lazily and pooled per isolate
@@ -9,8 +10,16 @@ import 'byte_source.dart';
 class FileByteSource implements ByteSource {
   FileByteSource._(this.name, this.length);
 
-  factory FileByteSource.open(String path) =>
-      FileByteSource._(path, File(path).lengthSync());
+  factory FileByteSource.open(String path) {
+    try {
+      return FileByteSource._(path, File(path).lengthSync());
+    } on FileSystemException catch (e) {
+      throw TelltaleIoError(
+        'cannot open: ${e.osError?.message ?? e.message}',
+        source: path,
+      );
+    }
+  }
 
   static int maxOpenHandles = 128;
   static final _pool =
@@ -30,19 +39,34 @@ class FileByteSource implements ByteSource {
     while (_pool.isNotEmpty && _pool.length >= maxOpenHandles) {
       _pool.remove(_pool.keys.first)!.closeSync();
     }
-    return _pool[this] = File(name).openSync();
+    try {
+      return _pool[this] = File(name).openSync();
+    } on FileSystemException catch (e) {
+      throw TelltaleIoError(
+        'cannot open: ${e.osError?.message ?? e.message}',
+        source: name,
+      );
+    }
   }
 
   @override
   Uint8List read(int offset, int length) {
     checkReadRange(this, offset, length);
-    final f = _handle()..setPositionSync(offset);
     final out = Uint8List(length);
-    var got = 0;
-    while (got < length) {
-      final n = f.readIntoSync(out, got, length);
-      if (n == 0) throw RangeError('short read in $name at ${offset + got}');
-      got += n;
+    try {
+      final f = _handle()..setPositionSync(offset);
+      var got = 0;
+      while (got < length) {
+        final n = f.readIntoSync(out, got, length);
+        if (n == 0) throw RangeError('short read in $name at ${offset + got}');
+        got += n;
+      }
+    } on FileSystemException catch (e) {
+      throw TelltaleIoError(
+        'read failed: ${e.osError?.message ?? e.message}',
+        source: name,
+        offset: offset,
+      );
     }
     return out;
   }

@@ -25,7 +25,7 @@ class InfoCommand extends Command<int> {
       kinds.update(containerKindOf(f), (n) => n + 1, ifAbsent: () => 1);
       f.close();
     }
-    final v = GameVfs.mount(inst);
+    final v = GameVfs.mount(inst, tolerant: true);
     var copies = 0;
     var names = 0;
     for (final c in v.allCopies()) {
@@ -44,7 +44,8 @@ class InfoCommand extends Command<int> {
         'unregistered archives: '
         '${v.mounts.where((m) => m.set == null).map((m) => m.fileName).toList()}',
       )
-      ..writeln('missing archives: ${v.missingArchives}');
+      ..writeln('missing archives: ${v.missingArchives}')
+      ..writeln('failed archives: ${v.failedArchives.keys.toList()}');
     v.close();
     return 0;
   }

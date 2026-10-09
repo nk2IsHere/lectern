@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:telltale/telltale.dart';
 
 class ArchiveReport {
@@ -80,7 +78,7 @@ List<String> verifyLooseLua(String installDir) {
   final problems = <String>[];
   for (final p in inst.luaPaths()) {
     try {
-      final bytes = File(p).readAsBytesSync();
+      final bytes = inst.readFile(p);
       decodeLua(bytes, inst.cipher, source: baseName(p));
       if (baseName(p).toLowerCase().startsWith('_resdesc_')) {
         readResdesc(bytes, inst.cipher, descriptor: baseName(p));

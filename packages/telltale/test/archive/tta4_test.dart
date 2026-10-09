@@ -70,6 +70,21 @@ void main() {
     );
   });
 
+  for (final bad in [0xFFFFFFFFFFFFFFF0, 0x7FFFFFFFFFFFFFFF]) {
+    test(
+      'entry offset ${hex64(bad)} (u64 >= 2^63 or overflow) is a format error',
+      () {
+        final full = buildTta4({'x.lua': bytes('12345678')});
+        // Entry 0's u64 offset field sits after the 12-byte header and u64 crc.
+        full.buffer.asByteData().setUint64(20, bad, Endian.little);
+        expect(
+          () => Tta4Archive.parse(MemoryByteSource(full)),
+          throwsA(isA<TelltaleFormatError>()),
+        );
+      },
+    );
+  }
+
   test('entry past end of stream is a format error at parse time', () {
     final full = buildTta4({'x.lua': bytes('12345678')});
     expect(

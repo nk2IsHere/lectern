@@ -90,6 +90,29 @@ void main() {
       expect(() => s.read(0, 1), throwsStateError);
     });
 
+    test('missing file is a TelltaleIoError naming the path', () {
+      expect(
+        () => FileByteSource.open('${dir.path}/nope.bin'),
+        throwsA(
+          isA<TelltaleIoError>().having(
+            (e) => e.source,
+            'source',
+            endsWith('nope.bin'),
+          ),
+        ),
+      );
+    });
+
+    test('unreadable file is a TelltaleIoError (a TelltaleFormatError)', () {
+      final f = File('${dir.path}/locked.bin')..writeAsBytesSync(data);
+      Process.runSync('chmod', ['000', f.path]);
+      addTearDown(() => Process.runSync('chmod', ['644', f.path]));
+      final s = FileByteSource.open(f.path);
+      expect(() => s.read(0, 1), throwsA(isA<TelltaleIoError>()));
+      expect(() => s.read(0, 1), throwsA(isA<TelltaleFormatError>()));
+      s.close();
+    });
+
     test('pool closes least-recently-used handles', () {
       FileByteSource.maxOpenHandles = 2;
       final sources = [

@@ -80,7 +80,9 @@ class Tta4Archive {
           offset: 12 + 28 * i,
         );
       }
-      if (tableEnd + offset + size > stream.length) {
+      // u64 offsets >= 2^63 read back negative; compare without overflow.
+      final dataLen = stream.length - tableEnd;
+      if (offset < 0 || offset > dataLen || size > dataLen - offset) {
         throw TelltaleFormatError(
           'entry $i data runs past end of stream',
           source: src,

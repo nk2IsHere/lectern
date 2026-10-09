@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import '../archive/tta4.dart';
+import '../errors.dart';
 import '../hash/crc64.dart';
 import '../io/byte_source.dart';
 import '../io/game_install.dart';
@@ -33,14 +32,33 @@ class GameVfs {
     this.mounts,
     this.missingArchives,
     this.unmountedArchives,
+    this.failedArchives,
     this._index,
   );
 
-  static GameVfs mount(GameInstall install, {Set<String>? enabledSets}) {
+  /// Mounts every archive of [install] in search order. With [tolerant], an
+  /// archive that cannot be opened is recorded in [failedArchives] and skipped
+  /// instead of failing the whole mount.
+  static GameVfs mount(
+    GameInstall install, {
+    Set<String>? enabledSets,
+    bool tolerant = false,
+  }) {
+    final failed = <String, String>{};
+    MountedArchive? open(String path, ArchiveSet? set, int rank) {
+      try {
+        return MountedArchive(path, set, install.openArchive(path), rank);
+      } on TelltaleFormatError catch (e) {
+        if (!tolerant) rethrow;
+        failed[baseName(path)] = e.toString();
+        return null;
+      }
+    }
+
     final registered = [
       for (final p in install.resdescPaths())
         ...readResdesc(
-          File(p).readAsBytesSync(),
+          install.readFile(p),
           install.cipher,
           descriptor: baseName(p),
         ),
@@ -65,21 +83,14 @@ class GameVfs {
         continue;
       }
       if (!mountedNames.add(archive.toLowerCase())) continue;
-      mounts.add(
-        MountedArchive(path, set, install.openArchive(path), mounts.length),
-      );
+      final m = open(path, set, mounts.length);
+      if (m != null) mounts.add(m);
     }
     for (final entry in onDisk.entries) {
       if (!referenced.contains(entry.key)) {
-        mounts.add(
-          MountedArchive(
-            entry.value,
-            null,
-            install.openArchive(entry.value),
-            mounts.length,
-          ),
-        );
         mountedNames.add(entry.key);
+        final m = open(entry.value, null, mounts.length);
+        if (m != null) mounts.add(m);
       }
     }
     final unmounted = [
@@ -97,6 +108,7 @@ class GameVfs {
       List.unmodifiable(mounts),
       missing,
       unmounted,
+      failed,
       index,
     );
   }
@@ -105,6 +117,9 @@ class GameVfs {
   final List<MountedArchive> mounts;
   final List<String> missingArchives;
   final List<String> unmountedArchives;
+
+  /// Archive file name → error, for archives a tolerant mount could not open.
+  final Map<String, String> failedArchives;
   final Map<int, List<FileCopy>> _index;
 
   List<FileCopy> copies(String name) => _index[crc64OfName(name)] ?? const [];

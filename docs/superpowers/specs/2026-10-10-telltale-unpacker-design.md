@@ -165,6 +165,10 @@ Output is deterministic: the same input gives byte-identical files, so catalogs 
   - *Tolerant* (`catalog`, `extract`): each file's error is recorded in its catalog record and the run continues.
 
   Bugs in our own code are never swallowed. Only `TelltaleFormatError` is caught in tolerant mode.
+
+  I/O failures (missing file, permission denied) are turned into `TelltaleIoError`, a `TelltaleFormatError` subtype, at the `FileByteSource` / `GameInstall.readFile` layer, so tolerant runs record them too. This was amended after the final review.
+
+  In tolerant mode an archive that can't be opened is recorded in `GameVfs.failedArchives` and in the catalog summary's `failedArchives`/`errors`, and the run continues. Resource descriptors stay strict: without them the search order is unknowable.
 - **`mcsm verify <installDir>`** runs the self-checks that prove the readers are correct, archive by archive:
   1. Every chunk decrypts and inflates to the expected size.
   2. Every table entry lies within the stream, and no two entries overlap.

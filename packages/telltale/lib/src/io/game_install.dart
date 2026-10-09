@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../archive/tta4.dart';
 import '../container/container.dart';
 import '../crypto/blowfish.dart';
+import '../errors.dart';
 import '../game/profile.dart';
 import 'file_byte_source.dart';
 
@@ -59,9 +60,29 @@ class GameInstall {
   List<String> resdescPaths() =>
       _list((n) => n.endsWith('.lua') && n.startsWith('_resdesc_'));
 
+  /// Reads a whole loose file (e.g. a resource descriptor). I/O failures
+  /// become [TelltaleIoError].
+  Uint8List readFile(String path) {
+    try {
+      return File(path).readAsBytesSync();
+    } on FileSystemException catch (e) {
+      throw TelltaleIoError(
+        'cannot read: ${e.osError?.message ?? e.message}',
+        source: path,
+      );
+    }
+  }
+
   Uint8List readExecutable() => File(_exePath).readAsBytesSync();
 
-  Tta4Archive openArchive(String path) => Tta4Archive.parse(
-    openContainer(FileByteSource.open(path), decrypt: cipher.decrypt),
-  );
+  /// Opens and parses one archive. On failure the file handle is released.
+  Tta4Archive openArchive(String path) {
+    final file = FileByteSource.open(path);
+    try {
+      return Tta4Archive.parse(openContainer(file, decrypt: cipher.decrypt));
+    } catch (_) {
+      file.close();
+      rethrow;
+    }
+  }
 }

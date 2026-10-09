@@ -21,17 +21,27 @@ class ScannedFile {
   final String? error;
 }
 
+/// One archive's scan: its files, or the archive-level error that stopped it.
+class ArchiveScan {
+  ArchiveScan(this.files, this.error);
+  final List<ScannedFile> files;
+  final String? error;
+}
+
 /// Sniffs every entry of one archive (isolate-friendly; returns plain data).
-List<ScannedFile> scanArchiveAt(String installDir, String archivePath) {
+/// An archive that cannot be opened yields an [ArchiveScan] with [error] set.
+ArchiveScan scanArchiveAt(String installDir, String archivePath) {
   final inst = GameInstall.open(installDir);
-  final a = inst.openArchive(archivePath);
+  final Tta4Archive a;
   try {
-    return [
-      for (final e in [
-        ...a.entries,
-      ]..sort((x, y) => x.offset.compareTo(y.offset)))
-        _scan(a, e),
-    ];
+    a = inst.openArchive(archivePath);
+  } on TelltaleFormatError catch (e) {
+    return ArchiveScan(const [], e.toString());
+  }
+  try {
+    final entries = [...a.entries]
+      ..sort((x, y) => x.offset.compareTo(y.offset));
+    return ArchiveScan([for (final e in entries) _scan(a, e)], null);
   } finally {
     a.close();
   }
@@ -86,7 +96,7 @@ String _ext(String name) {
 Future<CatalogResult> buildCatalog(String installDir, {int jobs = 4}) async {
   final inst = GameInstall.open(installDir);
   final symbols = SymbolTable.fromExecutable(inst.readExecutable());
-  final vfs = GameVfs.mount(inst);
+  final vfs = GameVfs.mount(inst, tolerant: true);
   final mountByFile = {for (final m in vfs.mounts) m.fileName.toLowerCase(): m};
   final archives = inst.archivePaths();
   final scanned = await runPool(
@@ -99,7 +109,7 @@ Future<CatalogResult> buildCatalog(String installDir, {int jobs = 4}) async {
   for (var i = 0; i < archives.length; i++) {
     final fileName = baseName(archives[i]);
     final mount = mountByFile[fileName.toLowerCase()];
-    for (final f in scanned[i]) {
+    for (final f in scanned[i].files) {
       final winner =
           mount != null && identical(vfs.resolve(f.name)?.mount, mount);
       records.add({
@@ -139,7 +149,12 @@ Future<CatalogResult> buildCatalog(String installDir, {int jobs = 4}) async {
         : (a['archive'] as String).compareTo(b['archive'] as String);
   });
 
-  final summary = _summarise(inst, vfs, records);
+  final failedArchives = <String, String>{
+    ...vfs.failedArchives,
+    for (var i = 0; i < archives.length; i++)
+      if (scanned[i].error != null) baseName(archives[i]): scanned[i].error!,
+  };
+  final summary = _summarise(inst, vfs, records, failedArchives);
   vfs.close();
   return CatalogResult(records, summary);
 }
@@ -148,6 +163,7 @@ Map<String, Object?> _summarise(
   GameInstall inst,
   GameVfs vfs,
   List<Map<String, Object?>> records,
+  Map<String, String> failedArchives,
 ) {
   Map<String, Map<String, int>> group(
     String Function(Map<String, Object?>) key,
@@ -213,6 +229,10 @@ Map<String, Object?> _summarise(
         if (m.set == null) m.fileName,
     ],
     'missingArchives': vfs.missingArchives,
+    'failedArchives': {
+      for (final k in failedArchives.keys.toList()..sort())
+        k: failedArchives[k],
+    },
     'unmountedArchives': vfs.unmountedArchives,
     'byExt': group((r) => r['ext'] as String),
     'byKind': group((r) => r['kind'] as String),
@@ -236,6 +256,8 @@ Map<String, Object?> _summarise(
           .length,
     },
     'errors': [
+      for (final k in failedArchives.keys.toList()..sort())
+        '$k: ${failedArchives[k]}',
       for (final r in records)
         if (r['error'] != null) '${r['archive']}:${r['name']}: ${r['error']}',
     ],
@@ -253,6 +275,9 @@ String summaryMarkdown(Map<String, Object?> s) {
     ..writeln()
     ..writeln('Unregistered archives: ${s['unregisteredArchives']}  ')
     ..writeln('Missing archives: ${s['missingArchives']}  ')
+    ..writeln(
+      'Failed archives: ${(s['failedArchives'] as Map).keys.toList()}  ',
+    )
     ..writeln('Unmounted archives: ${s['unmountedArchives']}')
     ..writeln();
   void table(String title, String key) {
