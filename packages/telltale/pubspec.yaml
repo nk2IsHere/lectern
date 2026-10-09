@@ -1,0 +1,9 @@
+name: telltale
+description: Reads Telltale Tool game data (ttarch2 archives, encrypted Lua, meta streams).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
