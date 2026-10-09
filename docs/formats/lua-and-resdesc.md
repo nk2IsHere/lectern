@@ -81,6 +81,15 @@ These come from the Lua embedded in the executables [LOCAL strings] and from Tel
 - **Lookup:** each logical location keeps a priority-ordered stack, and the highest priority is searched first; the first hit wins.
   - Example: patch set `PC_103_Boot` (priority 350, destination `<Boot>`) shadows Boot's own game data (0).
 
+Observed by the unpacker [LOCAL]:
+- `gameDataArchives` is **optional**. Some sets register no game data at all, e.g. S1 `_resdesc_50_Chinese102.lua` (a localization set mapped into `<Minecraft102>`).
+- Every archive named by a loose descriptor exists on disk in both seasons.
+- Archives on disk that no loose descriptor references:
+  - **S1 (3):** `MCSM_pc_DebugMenu_all`, `MCSM_pc_JesseMale107_dlog`, `MCSM_pc_JesseMale108_dlog`.
+  - **S2 (20):** all localisation data, including `MC2_{Ar,Ch,De,Es,Fr,Pt,Ru,TC}_Minecraft20{2,3}_*_data`, `MC2_Jp_Minecraft203_Jp_data`, and `MC2_pc_{Arabic,Chinese,Traditional_Chinese}_compressed`.
+
+  These are probably registered at runtime by scripts, or by descriptors inside archives (still to check). The VFS mounts them last, flagged as unregistered.
+
 Not yet known:
 - the order between archives of the same set (we use list order, first = highest);
 - the meaning of "50" in the filenames;
