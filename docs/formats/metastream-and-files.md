@@ -86,9 +86,11 @@ Most common extensions:
   - Format version 63/59 in S1 and 88/86 in S2.
   - Banks with audio carry an unencrypted FSB5 (Vorbis) in an `SND ` chunk; `*.strings.bank` files have none.
   - Engine runtime: FMOD Studio API **1.06.02** (S1) and **1.09.04** (S2), read from the DLL version info.
-  - Whether a modern FMOD 2.x (`flutter_scene_fmod`) can load banks this old is **unknown**. Check this before relying on the original banks.
+  - FMOD states that 2.x loads older banks; pin 2.03.03–2.03.x, because 2.04 dropped decoding of old MPEG FSBs. Not yet load-tested. Details are in [audio.md](audio.md).
 
 ## Symbol sources (type name ↔ CRC64)
 
 - **Primary plan:** harvest identifier-like strings from `GameApp.exe` / `Minecraft2.exe`, normalise them as above, and hash them.
 - **Reference:** TelltaleToolKit `data/versiondb/minecraft-story-mode-*.vdb.json` resolved 2,689/2,689 S1 class-table entries; S2 had 3 unknown types.
+
+See also [narrative.md](narrative.md) for the class layouts of scene, prop, chore, dlog, landb and wbox, [audio.md](audio.md), and [lua-api.md](lua-api.md).

@@ -1,0 +1,242 @@
+# Narrative and logic formats: scene, prop, chore, dlog, landb, wbox
+
+**Tags:**
+- **[LOCAL]**: confirmed against our files.
+- **[SRC]**: reference only.
+- **[INF]**: inference.
+
+**Sources:** TelltaleToolLib (TTL) @ecf45ba, TelltaleToolKit (TTK) @07447b6, `data/versiondb/global.vdb.json` (member lists keyed by our exact version CRCs).
+
+**How this was verified:** in research on 2026-10-10 a throwaway Python MSV5/MSV6 reader parsed these byte-exact, asserting every block size and full consumption of each section:
+
+| Type | S1 | S2 |
+|---|---|---|
+| Scenes | 200/200 | 153/154 |
+| WalkBoxes | 84/84 | 49/49 |
+| Props | 6332/6334 | 1299/1299 sampled |
+| Chores | 950 sampled | 1094 sampled |
+| Dlogs | 121/121 | 77/77 |
+| English landbs | 121/121 | 77/77 |
+
+Remaining failures:
+- S2 `adv_prisonMaze.scene`: Enlighten data.
+- 2 S1 dev-only chorecorder props.
+
+## Serialization rules shared by all MetaStream classes
+
+**Members** [SRC TTL Meta.cpp L1551-1640; LOCAL]
+- Members are serialized in member-list order.
+- Members flagged 0x1 (MetaSerializeDisable) are skipped, as are `Ptr<…>` members.
+
+**Blocking**
+- A member is blocked as `u32 size` (counting itself) followed by its payload, unless its type is blocking-disabled or the member has flag 0x2.
+- **Not blocked:**
+  - intrinsics, `bool`, `Symbol`, `Flags`;
+  - `Vector2/3/4`, `Quaternion`, `Color`, `Rect`, `BoundingBox`, `TRect<float>`, `LightType`, `ToolProps`;
+  - `EnumBase` and `KeyframedValueInterface`, which are 0 bytes.
+- **Blocked:**
+  - `String` (u32 length + bytes, no NUL);
+  - every container and `Handle`;
+  - every class, including enum wrappers;
+  - base-class members (flag 0x10).
+- Container elements and PropertySet values are not blocked themselves, but their inner class members are. [LOCAL]
+
+**Primitive encodings**
+
+| Type | Encoding |
+|---|---|
+| bool | ASCII `'0'`/`'1'` |
+| Symbol | u64 CRC-64/ECMA-182 of the lowercased string |
+| Flags | u32 |
+| `DCArray` / `List` / `Set` | u32 count + elements |
+| `Map` | u32 count + (key, value) pairs |
+| `SArray<T,N>` | N elements |
+| `Handle<T>` / `HandleLock<T>` | u64 symbol of the lowercased file name |
+
+**Untyped `HandleBase`** (e.g. `ChoreResource.mhObject`): u64 name, followed only when the name ≠ 0 by u64 crc64 of the type name (`Animation`, `Chore`, `LanguageRes`, `SoundEventData`). The block size is 12 when null and 20 when set. [LOCAL; TTL lacks this]
+
+**Class table**
+- The class table lists only non-intrinsic, non-container classes.
+- Vectors, Quaternion, containers and intrinsics never appear; `Color` and `Transform` do. [LOCAL]
+
+**Version CRC**
+- MSV6: crc32 over (i32 −1 if the class is blocked, else 0), then for each serialized member crc32(name) → crc32(u64 crc64(typeName)) → crc32(u8 blocked). Reproduced on S2 `WalkBoxes::Edge` = 0x8091C03F. [LOCAL]
+- MSV5: the variant is not reproduced. Readers only need to look CRCs up.
+
+## Scene (`.scene`)
+
+S1 `Scene` fc6959f2 / `AgentInfo` a1094dee; S2 64d0d306 / 98207049. Same member lists.
+
+```
+Scene: bool mbHidden; String mName[b]; DCArray<HandleLock<Scene>> mReferencedScenes[b];
+       tail: [block] u32 nAgents; nAgents × AgentInfo
+AgentInfo: String mAgentName[b]; PropertySet mAgentSceneProps[b]
+```
+
+**Agents are a name plus a PropertySet.**
+- Every scene agent has `Scene: Start Visibility` (bool), `Scene: Transient` (bool) and `Scene: Location Info`:
+  - `LocationInfo{String mAttachmentAgent[b]; Symbol mAttachmentNode; Transform{Quaternion mRot; Vector3 mTrans}}`;
+  - this property carries the transform and parenting, e.g. attached to an agent and a bone.
+- The agent's PropertySet has parent `.prop`s (usually `<agent>.prop`) that supply the real content: mesh handles, light/camera parameters, character modules. The scene only overrides keys that changed. [LOCAL]
+
+**The scene agent** (named after the scene file) links to:
+- the walkboxes (`Walk Boxes`);
+- the dialog (`Scene - Dialog`) and the entry dialog node (`Scene - Dialog Node`, e.g. `cs_treeHouse`);
+- `LightEnv Probe Data`;
+- fog/LightEnv settings;
+- `Scene Audio Event Banks` (the FMOD bank list). [LOCAL]
+
+**Agent kinds**, recognised by parent prop: meshes, lights (`module_light.prop`; `Light Type` 0 Directional, 1 Point, 2 Local Ambient, 3 Directional Shadows, …), cameras (`module_camera.prop`, `cam_lensKit.prop`), characters (`skM1_jesse.prop` → `player.prop` → `character.prop` → modules), groups, triggers, and audio interface/emitter agents.
+
+**Slice example** (`adv_forestTreehouse.scene`): 287 agents, 40 lights, 25 cameras. [LOCAL]
+
+## PropertySet (`.prop` and embedded)
+
+S1 6fb5e7ba, S2 21f2bcc9. Identical wire format.
+
+```
+i32 mPropVersion (=2 everywhere); u32 mPropertyFlags (0x100 typical, 0 for module_*; 0x400 = embedded parent, unseen)
+[block] u32 nParents; nParents × Symbol(parent .prop file name)
+        u32 nTypes; nTypes × { u64 crc64(valueTypeName); u32 n; n × { u64 crc64(keyString); value (unblocked) } }
+```
+
+- **Value type names** are internal type names, e.g. `Handle<WalkBoxes>` or `Map<Symbol,Symbol,less<Symbol>>`. 102 distinct ones appear across S1. [LOCAL]
+- **Inheritance** is a DAG of parent `.prop` files, up to 23 parents. Lookup is local first, then parents in list order. [SRC/INF; precedence not engine-verified]
+- **Key names** resolve about 77% from exe strings plus known key lists. The converter must keep any unresolved key as its hash.
+
+## Chore (`.chore`)
+
+S1 types: Chore 90e0ab0f, ChoreResource 0e62c104, ChoreAgent e7b83a02, Block 869f4069.
+
+```
+Chore: String mName[b]; Flags; f32 mLength; i32 mNumResources; i32 mNumAgents; PropertySet mEditorProps[b];
+       String mChoreSceneFile[b]; i32 mRenderDelay; LocalizeInfo[b]; DependencyLoader<1>[b]; ToolProps; Map<Symbol,WalkPath>[b];
+       tail: mNumResources × ChoreResource; mNumAgents × ChoreAgent
+ChoreResource: i32 mVersion(2); Symbol mResName; f32 mResLength; i32 mPriority; Flags; String mResourceGroup[b];
+       HandleBase mhObject[b]; Animation mControlAnimation[b]; DCArray<Block{f32 start; f32 end; bool loop; f32 scale}>[b];
+       8 × bool (mbNoPose, mbEmbedded, mbEnabled, mbIsAgentResource, 4 view flags); PropertySet mResourceProperties[b];
+       Map<String,float>[b]; i32 mAAStatus; tail if embedded: 2 × u64 typeCrc + embedded object (e.g. a whole Chore)
+ChoreAgent: String mAgentName[b]; Flags; DCArray<int> mResources[b]; Attachment[b]; ActorAgentBinding[b]{String}; Rule[b]
+Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveMask; ToolProps;
+       [block] u32 nValues; u32 dataBufSize; u32 nTypes; nTypes × {u64 typeCrc; u16 count; u16 ver};
+       values = KeyframedValue<T>{[b]{[b]{Symbol mName; i32 mFlags}}; T min; T max; [b]DCArray<Sample{f32 t; bool interp; i32 tangent; T v}>};
+       u32 flags × nValues; u16 marker (present even when nValues == 0); if marker == 0: u64 name × nValues
+```
+
+**Resource kinds** [LOCAL]
+- **Animation** (`.anm`): body, face and additive layers on timed blocks. Control curves are `time`, `contribution` and `additive`.
+- **Chore:** nested chores (blinks, mood transitions, idles); sometimes embedded.
+- **LanguageRes:** a voice line; name = crc64("<landbId>.lang"); the block gives the start time.
+- **SoundEventData:** an FMOD one-shot; name = crc64("{event-guid}") (see [audio.md](audio.md)); the blocks give trigger times.
+- **Agent property tracks** (`mbIsAgentResource`, mResName = crc64(agent)):
+  - flags 0x8: keyframed property keys. Seen: `Runtime: Visible`, `Active Camera`, `Lens - Current Lens`, `Style Idle`/`Style Guide`, `Sound Event Emitter - *`, `Sound Ambience - *`, `Sound Reverb - Snapshot`, `Scene: Location Info`.
+  - flags 0x10: procedural transform tracks.
+
+**S2:** `mAAStatus` becomes `AutoActStatus`; adds KV<Quaternion/Vector2/ScriptEnum/Handle<SoundData>>. Same reader otherwise.
+
+## Dialog (`.dlog`, class `Dlg`)
+
+S1 Dlg a9817ccf, DlgNode 3342ae29.
+
+```
+Dlg: DlgObjIDOwner; TaskOwner; String mName; i32 mVersion; DlgObjID mDefFolderID; LanguageDB mLangDB (empty in MCSM);
+     u32 mProjectID; Symbol mResourceLocationID; i32 mChronology; Flags; DependencyLoader<1>; PropertySet mProdReportProps;
+     JiraRecordManager (empty); bool mbHasToolOnlyData;
+     tail: u32 nFolders × DlgFolder; u32 nNodes × {u64 crc64(nodeClass); node}; bool toolFlag
+DlgNode base: DlgObjIDOwner (id); DlgVisibilityConditionsOwner{bool mbDiesOff; Flags; DlgDownstreamVisibilityConditions;
+     String mScriptVisCond (Lua); Rule if flags&1}; DlgObjectPropsOwner{Flags; &1 user, &2 production, &4 tool PropertySets};
+     TaskOwner; DlgNodeLink mPrev; DlgNodeLink mNext; Symbol mName; Flags; i32 mChainContextTypeID
+DlgNodeLink = {DlgObjIDOwner target; i32 mRequiredCCType}
+DlgChild = {DlgChainHead{own id; DlgNodeLink first}; Symbol mName; vis; props; DlgNodeLink mParent}
+Child/condition sets: u32 n × {u64 crc64(class); object}
+```
+
+**Node classes and their extra members**
+- **Start:** PropertySet; its `mName` is the entry name.
+- **Exchange:** f32 priority; `Handle<Chore>` (the performance chore); DCArray<{i32 id; i32 type}>; plus a DlgLineCollection holding landb IDs.
+- **Text:** LanguageResProxy{u32 id}.
+- **Choices:** choices (DlgChild + conditions), pre-choice and post-choice.
+- **Conditional:** cases.
+- **Logic:** Rule.
+- **Script:** Lua text, `blocking`, `executeOnRetire`.
+- **Jump:** target link or name; target class (name / parent / after-parent-wait); behaviour (jump / jump+return / return); choice transparency; visibility; Handle<Dlg>.
+- **Idle:** Handle<Chore>, transition time, slot.
+- **Wait:** conditions.
+- **Chore:** handle, i32, loop.
+- **Sequence:** elements, playback mode, criteria.
+- **Marker, Notes, Exit.**
+- **S1 only:** Parallel. **S2 only:** CancelChoices, StoryBoard.
+
+**Conditions and rules**
+- Conditions: `DlgConditionInput` (empty = the player's pick), `DlgConditionTime{i32; f32 seconds}`, `DlgConditionRule{Rule}`.
+- `Rule{String name; String runtimePropName; Flags; LogicGroup conditions, actions, else; String agentCategory}`.
+- `LogicGroup{i32 op; Map<String agent, LogicItem>; DCArray<LogicGroup>; i32; i32; String}`.
+- `LogicItem{PropertySet (key → value); String; Map<Symbol,bool> negate; Map<Symbol,int> comparison; Map<Symbol,int> action}`.
+
+**Graph semantics** [LOCAL]
+- Folders hold children; a child's `mLink` points to its chain's first node, a `DlgNodeStart`.
+- Nodes chain through `mNext`. The end-of-chain sentinel id is `0x988d0903f713877b`, the same constant in every dlog.
+- Every link carries `mRequiredCCType` 1/2/3, whose meaning isn't known yet.
+- **Choices** use DlgConditionInput plus a `Choice Display Text` LanguageResProxy user prop, or `Choice - Default`.
+- **Consequences** are Logic-node actions setting properties on agents such as `logic_game` (e.g. `'1 - Build Choice' = 1`), plus Script nodes running Lua (Notification_ShowChoice, Checkpoint, Game_EndScene, …). Conditions read those properties back.
+
+**Census over all S1 dlogs**
+
+| Node type | Count |
+|---|---|
+| Exchange | 9545 |
+| Start | 4650 |
+| Logic | 3703 |
+| Jump | 2698 |
+| Script | 2568 |
+| Idle | 1714 |
+| Text | 1482 |
+| Conditional | 1406 |
+| Notes | 1140 |
+| Wait | 1059 |
+| Choices | 959 |
+| Marker | 552 |
+| Sequence | 181 |
+| Exit | 66 |
+| Chore | 27 |
+| Parallel | 2 |
+
+**Slice example** (`env_forestTreehouse.dlog`): 289 nodes; entry starts `cs_*`, `use_*`, `logic_*`; the performance chores are named `env_forestTreehouse_<start>_<n>.chore`. [LOCAL]
+
+**Open:** runtime semantics such as `mRequiredCCType`, choice transparency, op codes 0–4, conditional-case ordering, and `mbDiesOff`.
+
+## LanguageDB (`.landb`)
+
+S1 LanguageDB 6f73c173, LanguageRes aaacec83.
+
+```
+LanguageDB: [b]UID::Owner; [b]UID::Generator; [b]Map<u32, LanguageRes>; [b]LocalizationRegistry{Map<Symbol,int>; Map<int,Symbol>};
+            Flags; u32 mProjectID; [b]DCArray<ProjectDatabaseIDPair>
+LanguageRes: Symbol mResName (=crc64("<id>.lang")); u32 mID; u32 mIDAlias; Handle<Animation>; Handle<SoundData>;
+             DCArray<LanguageResLocal>; f32 mLengthOverride; LanguageResLocal mResolvedLocalData; EnumRecordingStatus; Flags
+LanguageResLocal: String mPrefix (speaker); String mText; LocalizeInfo{Flags}
+debug section: per entry {"<id>.lang", "<anm or ''>", "<wav or ''>"}, then registry strings
+```
+
+**Line → voice**
+- By convention a line plays `<mID>.wav` (FSB5) and `<mID>.anm` (lipsync).
+- Reused takes carry explicit handles instead, and the debug section spells them out.
+- Flags: 1 synthesized, 2 ignore text lipsync, 4 hide subtitles, 8 voiced, 16 silent, 32 no animation.
+- The gender variant comes from the enabled localization set, under the same file names. [LOCAL]
+- The landb doesn't reference chores. Timing lives in the Exchange's performance chore as a LanguageRes resource.
+
+## WalkBoxes (`.wbox`)
+
+S1 7c4f3589 (Tri 99b0f37b, Edge 4923a099, Vert 81f4e436). The MCSM Edge has **no** `mFlags`, unlike TTL.
+
+```
+String mName[b]; DCArray<Tri>[b]; DCArray<Vert>[b]; DCArray<Vector3> mNormals[b]; DCArray<Quad>[b]
+Tri = {[b]EnumMaterial{i32}; Flags; i32 mNormal; i32 mQuadBuddy; f32 mMaxRadius; [b]SArray<i32,3> verts;
+       [b]SArray<Edge,3>; [b]SArray<i32,3> mVertOffsets; [b]SArray<f32,3> mVertScales}
+Edge = {i32 v1, v2, edgeDest (neighbour tri, -1 = border), edgeDestEdge, edgeDir; f32 maxRadius}   (24 bytes)
+Vert = {Flags; Vector3 pos}
+```
+
+- Edge j = (v[j], v[j+1]), and adjacency is symmetric. [LOCAL]
+- Border edges contain uninitialised 0xFEEDFACE values.
+- `mVertOffsets`/`mVertScales` look like insets into `mNormals` that can be recomputed. [INF]
