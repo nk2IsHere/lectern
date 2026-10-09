@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:typed_data';
 
 import '../errors.dart';
@@ -141,7 +140,7 @@ class ContainerStream implements ByteSource {
   final ChunkDecryptor? _decrypt;
   final Inflater _inflate;
   final int _cacheSize;
-  final _cache = LinkedHashMap<int, Uint8List>();
+  final _cache = <int, Uint8List>{}; // insertion-ordered: LRU
   int _length = 0;
 
   @override
