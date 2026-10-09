@@ -70,3 +70,28 @@ S2's textures are about 5.7× larger than S1's (16.7 GB uncompressed), which mat
   - Cataloguing S2 took 169 s to the external drive versus 6 s to the internal disk, with byte-identical output. The code is fine; the drive is the bottleneck.
   - This will dominate sub-project 2, which writes gigabytes. Check the drive or connection, or use faster storage, before then.
 - `files.jsonl` is large: 237 MB for S1 and 147 MB for S2, mostly class-table lists repeated per file.
+
+## Decisions made during implementation (overnight, autonomous)
+
+These were made without the user and need review.
+
+- **Worked on branch `telltale-unpacker` in the main checkout** rather than a separate worktree, because the gamedata tests find the gitignored installs by relative path.
+- **ZCTT chunks are never decrypted.** Found on real data; regression test added.
+- **Lua chunks must be consumed exactly.** Trailing bytes are an error. This is stricter than the plan, and every real script still loads.
+- **`gameDataArchives` is optional.** The plan's test assumed it was required; real descriptors contradict that.
+- **Superseded duplicate-set archives are reported as "unmounted"**, not "unregistered".
+- **Tie-break for equal `descriptionPriority`: first in sorted filename order.** The engine's real order is unknown; this only affects S1 shaders.
+- **I/O errors become `TelltaleIoError`**, a `TelltaleFormatError` subtype (spec §3 amended).
+- **Tolerant mount:** a bad archive is recorded in `failedArchives` and the run continues. Resource descriptors stay strict.
+
+## Deferred minor findings from the final review
+
+1. The Lua evaluator throws an untyped error on malformed bytecode that decrypts fine.
+2. A non-ASCII TTA4 name would be hashed inconsistently (all real names are ASCII).
+3. A truncated last chunk is only caught indirectly.
+4. `--jobs 0` or a non-numeric value crashes instead of printing a usage error.
+5. `cat` writes "not found" to stdout.
+6. There is no global chunk-cache budget: about 0.5–0.65 GB RSS after a full mount plus reading every file's head.
+7. Small spec extras are missing: a per-winner set-dependency report, the leading bytes of unknown-kind files, the `lua:source`/`lua:bytecode` kind names, a full list of shadowed files, and archive counts by container kind in the summary.
+8. `extract --out` and `catalog --out` lay out files differently.
+9. Small nits in `info` output and in `checkReadRange`.
