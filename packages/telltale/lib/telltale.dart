@@ -18,3 +18,5 @@ export 'src/vfs/resdesc.dart';
 export 'src/vfs/search_order.dart';
 export 'src/vfs/game_vfs.dart';
 export 'src/sniff/sniff.dart';
+export 'src/meta/meta_header.dart';
+export 'src/meta/symbols.dart';
