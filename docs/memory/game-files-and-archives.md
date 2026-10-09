@@ -15,5 +15,6 @@ Headline facts (all confirmed against the files on 2026-10-09; details and sourc
 - Meta files are MSV5 in S1 and MSV6 in S2. Both have the same 20-byte header plus a (typeCrc64, versionCrc32) class table.
 - `.wav` = FSB5 (S1 MPEG, S2 Vorbis). `.bank` = FMOD Studio banks from FMOD **1.06 (S1) / 1.09 (S2)**. FMOD says 2.x loads them; pin 2.03.x (see `docs/formats/audio.md`). Not yet load-tested.
 - Narrative classes (scene/prop/chore/dlog/landb/wbox) have byte-exact layouts in `docs/formats/narrative.md`. FMOD event symbol = crc64("{guid}"). Voice converts losslessly (S1 → mp3, S2 → ogg).
+- Visual classes are in `docs/formats/visual.md`. **S1 and S2 use different mesh formats** (S1 D3DMesh v18 legacy; S2 v45 T3MeshData). Both compressed skeletal-animation codecs were reverse-engineered from the exes (no public decoder existed). The reference Python decoders are in `research/2026-10-10/`.
 
 Related: [[storage-external-drive]], [[decision-prior-art-as-reference]].

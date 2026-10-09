@@ -16,7 +16,7 @@ Results on real data:
 **Why:** later sub-projects read original data only through this layer.
 
 **How to apply:** use `GameVfs.mount(GameInstall.open('s1'))` to read game files. Use the catalogs to plan converter work: which classes and versions exist and how many files of each. Next on the roadmap ([[decision-vertical-slice]]) is sub-project 2 for the Ep101 opening slice. It starts with its own brainstorm and spec. Open questions:
-- the two frequent unresolved type hashes (`9f60b383c5b65967`, `1c0688fd6a78c6d1`);
+- the frequent unresolved type hashes, now known to be `ScriptEnum:*` names (see `docs/formats/visual.md`), which the symbol table should harvest from script/prop strings;
 - unregistered localisation archives;
-- whether modern FMOD can load the 1.06/1.09 banks;
+- an actual FMOD 2.03.x load test of the 1.06/1.09 banks;
 - the slow external drive ([[storage-external-drive]]).

@@ -1,0 +1,324 @@
+# Visual formats: mesh, texture, skeleton, animation
+
+**Tags:**
+- **[LOCAL]**: verified on our files (the claim says how).
+- **[SRC]**: reference only. TelltaleToolLib (TTL) @ecf45ba; TelltaleToolKit (TTK) @07447b6.
+- **[EXE]**: read from the game executables' machine code and checked on data.
+
+**How this was verified (2026-10-10):** throwaway Python readers, kept in [`research/2026-10-10/`](../../research/2026-10-10/README.md), parsed every sampled file exactly. Every block and section ended where its size said.
+
+| | S1 | S2 |
+|---|---|---|
+| Meshes | 900 | 401 |
+| Textures | 250 | 250 |
+| Skeletons | all 314 | all 268 |
+| Animations | 600 | 600 |
+
+**Version-CRC proof (S2 only):** recomputing the version CRC from TTK's member lists reproduces our files' CRCs for every class below. That proves member order and blocking. The S1 (MSV5) CRC formula is unknown, so S1 layouts rest on exact parsing alone.
+
+The MetaStream encoding rules (blocking, primitives, containers, handles) are in [narrative.md](narrative.md#serialization-rules-shared-by-all-metastream-classes). Additions specific to visual classes:
+- `BoundingBox` (6 f32) and `TRange<float>` are not blocked.
+- `Sphere` ([u32=20] centre xyz, radius) and `Transform` ([u32=32] quaternion xyzw, translation xyz) are blocked.
+- Objects written by custom code are **not** blocked at the top level: stream headers, S1 `T3IndexBuffer`/`T3VertexBuffer`, S2 `T3GFX*`, and `T3MeshTexCoordTransform`.
+
+**Name hashes:**
+- `Texture.mNameSymbol` = crc64 of the name *without* extension.
+- Bone names = crc64 of the lowercased name.
+- `Animation.mName` = crc64 of the file name with `.anm`.
+
+## D3DMesh, S1 (version 2d80f18c, mVersion 18) [LOCAL; field names SRC TTL D3DMeshLegacy.h]
+
+Everything is in the default section; the debug and async sections are empty.
+
+**Fields, in order:**
+- String name; i32 version (18); u32 flags (0x02340001 static, 0x02b40001 skinned); BoundingBox; Sphere.
+- `DCArray<TriangleSet>`.
+- DCArray vertex animations (empty).
+- `DCArray<DCArray<PaletteEntry>>` bone palettes.
+- DCArray skinning data (empty) and bone data (empty).
+- `DCArray<DCArray<LocalTransformEntry>>` local transform palettes (only fx_halo*/beam meshes).
+- i32 triangle-strip state; i32 animated vertex count.
+- `SArray<DCArray<Texture>,14>` textures.
+- 5 × Vector2 UV scales (diffuse, lightmap, shadow map, detail, scaled), all (1,1).
+- 2 empty tool containers; bool tool props.
+
+**Custom tail:**
+- `T3IndexBuffer{i32 format (101 = INDEX16), i32 count, u32 flags, i32 usage}`, then count × u16.
+- 2 vertex buffers, each `{i32 nVerts; i32 stride; u32 flags; i32 usage; [b]SArray<T3VertexComponent{u32 offset; u32 count; i32 type},13>; nVerts × stride bytes}`.
+- Triangle lists.
+
+**TriangleSet:**
+- u32 flags; i32 bone-palette index (−1 = none); i32 local-transform palette and index.
+- i32 min vertex, max vertex, start index, primitive count.
+- BoundingBox; Sphere.
+- `SArray<int,14>` per-slot texture index; empty `DCArray<u16>` strips; i32 total indices.
+- Material: f32 bump/detail-bump/specular power; Color specular/ambient/toon outline/toon outline invert; f32 toon outline size, toon min/max Z, glow, receive-shadow intensity; i32 alpha mode; f32 reflectivity; i32 toon shades; i32 UV-gen mode; f32 screen-space UV scaling, specular-on-alpha, subsurface radius; Color diffuse.
+
+**Other entries:**
+- PaletteEntry `{u64 bone; BoundingBox; Sphere; i32 nVerts}`.
+- LocalTransformEntry `{Transform; i32 cameraFacingType}`.
+- Texture `{Handle<T3Texture>; u32 flags; u64 nameSymbol; BoundingBox; Sphere; f32 maxObjAreaPerUVArea; f32 avgObjAreaPerUVArea}`.
+
+**Vertex component slots** (index into the 13 components). Type codes: 1 F32, 3 U8N, 4 S16N, 8 U8, 11 F16.
+
+| Slot | Meaning | Format | Notes |
+|---|---|---|---|
+| 0 | Position | F32×3 | |
+| 1 | UV0 | F16×2 (or F32×2) | |
+| 2 | Normal | S16N×3, padded | |
+| 3 | Blend weights | S16N×4 | effects only |
+| 4 | Blend indices | U8×4 | value = **3 × palette index** (a float4x3 register index) |
+| 5 | Vertex colour | U8N×4 | present exactly when set flags have 0x20000 or 0x400 |
+| 7 | **Tangent** | S16N×4 | present exactly when slot 2 (normal map) is used; TTL has this swapped |
+| 8 | **Toon-outline smooth normal** | S16N×3 | present exactly when set flags have 0x300000 |
+| 9 | Lightmap UV | F16×2 | |
+| 10 | Detail UV | F16×2 | |
+
+**Texture slots:** 0 diffuse (type 15), 1 lightmap `<mesh>_000.d3dtx` (DXT1, type 17), 2 normal map (type 3), 3 environment (type 12), 4 detail, 11 emissive (type 18/15).
+
+**Skinning:** rigid, one bone per vertex. Set flag 0x1000000 marks single-matrix skinning, and there's no weights stream. Bone = `palettes[set.bonePaletteIndex][idx/3].bone`. Positions are model-space bind pose.
+
+**Alpha modes:** 0 normal, 1 alpha, 2 alpha + test, 3 alpha test, 4 inverse test, 5 add, 6 multiply, 7 inverse multiply, 8 alpha add, 9 alpha subtract, 10 alpha + inverse test. [SRC]
+
+**Pitfalls:**
+- **Bounding-box quirk:** the stored max = max(vertex max, 0) per axis. Recompute every box from the vertices.
+- **UVs:** use them as stored; **no V flip** for glTF (row 0 of the texture data is v = 0).
+
+## D3DMesh, S2 (version 45238eef, mVersion 45; one file 9de722c0 v46) [LOCAL; proven by version CRCs]
+
+**Members**
+- String name; i32 version; bool tool props.
+- v45: i32 lightmap-UV type, f32 texel area, f32 global scale, i32 texcoord version, u32 width/height.
+- v46: f32 global scale, i32 texcoord version, u64 LOD-param CRC.
+
+**Custom part**
+1. **Materials** as internal resources: `u32 n × {u64 name; u64 typeCrc(PropertySet); [b]PropertySet}`.
+2. u32 tool-data flag.
+3. **[b]T3MeshData:**
+   - **LODs:** [b]DCArray<T3MeshLOD>, always 1. Each LOD has:
+     - [b] default and shadow batches;
+     - stream bitset, BoundingBox, Sphere;
+     - u32 vertex-state index, primitive count, batch count;
+     - f32 pixel size;
+     - [b]DCArray<Symbol> bones (the skinning palette).
+   - **Textures:** always empty; textures live in the materials.
+   - **Materials:** [b]DCArray<{[b]Handle<PropertySet> internal resource; u64 baseName; u64 legacyProp; BoundingBox; Sphere; u32 flags}>.
+   - Empty material overrides and local transforms.
+   - **Bones:** [b]DCArray<{u64 bone; BoundingBox; Sphere; i32 nVerts}>.
+   - Material requirements (3 [b] bitsets) and a [b]u32 vertex-stream bitset.
+   - BoundingBox (**exact** in S2); Sphere; i32 endian.
+   - Position scale (1,1,1), W-scale 0, offset 0: positions are not quantised.
+   - f32 texel area; u64 property key base; u32 vertex count; u32 flags (0x21 = skinned).
+   - **Not blocked:**
+     - UV transforms: `u32 n × {u32 set; Vector2 scale; Vector2 offset}`.
+     - Vertex states: `u32 n × {u32 verticesPerInstance; u32 nIdx; u32 nVtx; u32 nAttr; nAttr × {i32 semantic; i32 format; u32 set; u32 buffer; u32 offset}; buffers × {i32 resourceUsage; i32 format; u32 usage; u32 count; u32 stride}}`.
+4. **Async section:** per vertex state, index payloads then vertex payloads (count × stride), ending exactly at end of file.
+
+**T3MeshBatch:**
+- BoundingBox; Sphere; u32 usage.
+- u32 min/max vertex, base index (0), start index, primitive count, index count.
+- [b] texture-index pairs (empty; ends with a u32 that has bit 31 set).
+- i32 material index; u32 adjacency start.
+
+**Index buffers:** U16. Buffer 0 (usage 10) is the default batches; buffer 1 (usage 2) is shadows.
+
+**Vertex attributes:**
+
+| Attribute | Format | Notes |
+|---|---|---|
+| Position | F32×3 | |
+| Normal / tangent | SN16×4 (environment) or SN8×4 (skinned) | tangent w = ±1 |
+| Blend weights | UN16×4 | still rigid: (1,0,0,0) |
+| Blend indices | U8×4 | **direct** index into LOD bones (no ×3) |
+| Colour 0/1 | UN8×4 | |
+| UV0 | UN16×2 (characters), SN16×2 (blocks) or F32×2 | |
+| UV1–3 | F32×2 or SN16×2 | |
+| UV4–5 | SN16×2 | probably lightmap/Enlighten; unverified |
+
+**UV dequantisation:** uv = raw/65535 (UN16) or raw/32767 (SN16) × scale + offset of that set's transform. TTL divides by 65536, which fits the data worse.
+
+**Materials** (embedded PropertySets, flags 0x4000000):
+- Parents such as `material_character_base.prop`.
+- Keys: `Material - Diffuse Texture` / `Normal Map Texture` / `Specular Map Texture` / `Emissive Texture` / `Environment Map`, `Material - Emissive Color/Intensity`, `Enable Glow`, `Light Group Key`, `Enlighten Precompute`, `__T3MaterialData__` (compiled shader data).
+- Unused slots point at `color_000.d3dtx` (a 4×4 DXT1 placeholder).
+- To get a batch's textures: material index → `Handle<PropertySet>` → internal resource → texture handles.
+
+## T3Texture [LOCAL; SRC TTL T3Texture.h]
+
+**S1** (version 687e7952, mVersion 5), fields in order:
+- i32 version.
+- [b]u32 sampler state: bits 0–3 wrap U, 4–7 wrap V (0 clamp, 1 wrap, 2 border), bit 8 filtered, 13 gamma, 14–21 mip bias.
+- [b]i32 platform (2 = PC); [b]String name; [b]String import name.
+- f32 import scale, f32 import specular power; bool tool props.
+- u32 mips, width, height.
+- i32 surface format, layout, gamma (1 = sRGB, 0 = linear), resource usage, type, normal-map format.
+- f32 specular gloss exponent, HDR lightmap scale, toon gradient cutoff.
+- i32 alpha mode, colour mode; Vector2 UV offset, UV scale.
+- [b] empty toon regions.
+- Stream header, not blocked: `i32 nRegions; i32 nAux (0); i32 totalSize; nRegions × {i32 face; i32 mip; i32 mipCount; i32 dataSize; i32 pitch}`.
+- The **async section** holds the region payloads in header order. **Mips are stored smallest first.** No PC swizzle; data is linear row-major.
+
+**S2** (version a730ab61, mVersion 9) differs from S1:
+- Removed: import specular power, normal-map format.
+- Added: u32 depth and u32 array size after height; i32 multisample after gamma; a [b]4-byte swizzle (identity) after type; [b]DCArray<Symbol> array frame names before toon regions.
+- Region headers gain a 6th field, slice pitch.
+
+**Surface formats seen:** 0x00 ARGB8 (stored **B,G,R,A**), 0x0A RGBA8 (R,G,B,A), 0x40 DXT1/BC1, 0x42 DXT5/BC3.
+
+**Texture types:** 3 normal map, 8 detail, 10 HDR lightmap, 12 environment, 15 standard, 17 scaled HDR lightmap, 18 emissive, 22 normal-gloss, 37 lightmap atlas, 39 flat lightmap atlas.
+
+**Sampling:** sampler 0x11 (wrap, point) for characters and blocks, so keep them **nearest-filtered**; 0x100 (clamp, filtered) for lightmaps.
+
+**Lightmaps:**
+- S1: per mesh `<mesh>_000.d3dtx` (DXT1, type 17, HDR scale e.g. 1.6), via mesh texture slot 1 + UV slot 9. How the HDR scale is applied isn't confirmed.
+- S2: per scene `adv_<scene>_lm_atlasNN_{hq,mq,lq}.d3dtx`, DXT5 2D array of 3 slices, type 37/39, linear. Meshes don't reference them; the mapping is in scene data (`MeshSceneLightmapData`, not yet decoded).
+
+## Skeleton (S1 faa1dab0, S2 5d2bab5b; same layout) [LOCAL: every file]
+
+`[b]DCArray<Entry>`, where each Entry is:
+- u64 joint name; u64 parent name; i32 parent index (−1 = root; always < own index).
+- u64 mirror bone name; i32 mirror bone index.
+- Vector3 local position; Quaternion local rotation (rest pose relative to the parent).
+- [b]Transform rest transform.
+- 3 × Vector3 translation scales (all 1).
+- [b]Map<String,float> resource-group membership (e.g. `AG_LegLeft`).
+- [b]BoneContraints `{i32 type; Vector3 hinge axis; [b]SArray<TRange<float>,3>}`.
+- u32 flags.
+
+**Rest pose:** local = T(pos) · R(quat). Inverse bind matrices come from the global rest pose. Jesse's rig has 53 bones.
+
+## Animation (S1 04892c21 v4; S2 195c41f6 v5) [LOCAL: 600 + 600 files]
+
+```
+i32 version; u32 flags; u64 name; f32 length (s); f32 additiveMask; bool toolProps;
+[block] { u32 nValues; u32 bufferSize (hint); u32 nTypes; nTypes × {u64 typeCrc; u16 count; u16 0};
+          values grouped by type (each in its own format); u32 flags × nValues; u16 namesOmitted (0); u64 name × nValues }
+```
+
+- An empty animation still has the buffer size, nTypes = 0 and the u16.
+- The top byte of a value's flags is its kind: 8 skeleton pose, 4 mover, 9 root, 5 property.
+- The compressed pose types never appear in the MetaStream class table.
+
+**Value types** (files containing each, out of 600):
+
+| Type | S1 | S2 |
+|---|---|---|
+| SkeletonPoseValue | 317 | 2 |
+| CompressedSkeletonPoseKeys | 245 | 0 |
+| CompressedSkeletonPoseKeys2 | 0 | 548 |
+| KeyframedValue<Transform> (mover/root) | 145 | 242 |
+| KeyframedValue<String> | 438 | 351 |
+| KeyframedValue<LocationInfo> | 25 | 68 |
+| KeyframedValue<bool> | 20 | 55 |
+| KeyframedValue<Vector3> | 13 | 5 |
+
+**KeyframedValue<T>:** `[b]{[b]{u64 name; i32 flags}}; T min; T max; [b]{u32 n; n × {f32 time; bool interpolate; i32 tangentMode; T value}}`.
+
+**SkeletonPoseValue (uncompressed, S1):**
+
+```
+[b]{u64 name; i32 flags}
+[b]{u32 n; n × {u64 bone; u32 flags}}
+[b]{u32 m; m × {f32 time; f32 reciprocal; [b]DCArray<Transform> (n × 7 f32, unblocked); [b]DCArray<int>}}
+```
+
+Every sample is a full pose, at 30 fps steps.
+
+**Translations are normalised in all three skeletal formats.** The real local translation = stored × |restLocalPos| of that bone. This is inferred from data (e.g. knee stored (0,−1,0) vs rest (0,−0.344,0)) and not yet traced in code.
+
+### CompressedSkeletonPoseKeys (S1) [EXE GameApp.exe: deserialise 0x843510, evaluate 0x843910; LOCAL 132/132 exact]
+
+| Offset | Content |
+|---|---|
+| 0x00–0x5f | Vector4 MinDeltaV, RangeDeltaV, MinDeltaQ, RangeDeltaQ, MinVector, RangeVector |
+| 0x60 | i32 B (bones, a multiple of 4), i32 S (samples), i32 V (absolute samples), i32 K (runs) |
+| 0x70 | 16 zero bytes |
+| 0x80 | B × u64 bone symbols (bone b = group b/4, lane b%4) |
+| A = 0x80+8B | V × B × 16 bytes absolute samples |
+| A+16BV | (S−V) × B × 8 bytes delta samples |
+| T | S × f32 sample times (ascending) |
+| T+4S | K × u32 run lengths |
+
+**Sample order:** for j in 0..K−1, emit `runs[j]` delta samples, then absolute sample j if j < V. Runs + V = S.
+
+**Absolute group** (4 bones, 64 bytes): four 4-lane u32 words W0..W3.
+- Translation: x = (W0 & 0x3ff) | (W1 & 0x3ff) << 10 (20 bits); y = (W0 >> 10 & 0x7ff) | (W1 >> 10 & 0x7ff) << 11 (22 bits); z likewise from bit 21 (22 bits).
+- Rotation x, y, z: the same three fields from W2/W3.
+- Dequantise:
+  - t = raw · RangeVector / (2^20−1, 2^22−1, 2^22−1) + MinVector;
+  - q.xyz = raw · 2/(2^n−1) − 1;
+  - w = +√max(0, 1−x²−y²−z²).
+
+**Delta group** (32 bytes): a 4-lane word X0 for translation and X1 for rotation, each with 10/11/11-bit fields (bits 0–9, 10–20, 21–31).
+- ΔT = field · RangeDeltaV/(1023, 2047, 2047) + MinDeltaV.
+- ΔQ likewise with MinDeltaQ/RangeDeltaQ, and w = √(…).
+
+**Combine:** T = T_prev + ΔT, **Q = Q_prev ⊗ ΔQ** (Hamilton). The initial state is T = 0, Q = identity.
+
+**Playback:** binary-search the times; lerp translation; hemisphere-corrected nlerp for rotation. glTF LINEAR is close enough.
+
+### CompressedSkeletonPoseKeys2 (S2) [EXE Minecraft2.exe: evaluate 0x14068acc0; LOCAL 271/271 exact]
+
+TTL's header struct is wrong for this type.
+
+| Offset | Content |
+|---|---|
+| 0x00–0x47 | Vector3 MinDeltaV, RangeDeltaV, MinDeltaQ, RangeDeltaQ, MinVector, RangeVector |
+| 0x48 | f32 time scale |
+| 0x4c | u16 B |
+| 0x4e | u16 0 |
+| 0x50 | u32 value-stream size (sds) |
+| 0x60 | value stream (sds bytes) |
+| 0x60+sds | B × u64 bone symbols |
+| then to end | u32 key headers |
+
+**Key header word w:**
+- time = (w & 0xffff)/65535 × time scale;
+- bone = (w >> 16) & 0xfff;
+- bit 30: rotation (1) or translation (0);
+- bit 31: delta from the previous key on that channel (1) or absolute (0);
+- bits 28–29: component order `sel` (absolute rotation only).
+
+**Values** come from the stream in packs of 4, through four separate queues (absolute T, delta T, absolute R, delta R). When a queue is empty, read the next pack at the current stream position: 32 bytes for an absolute pack (4 low words, then 4 high words), 16 bytes for a delta pack.
+- **Absolute T:** 20/22/22-bit fields · RangeVector/(2^20−1, 2^22−1, 2^22−1) + MinVector.
+- **Delta T:** 10/11/11-bit fields · RangeDeltaV/(1023, 2047, 2047) + MinDeltaV, added to the previous key.
+- **Absolute R:**
+  - a = A·1.349e-6 − 1/√2, b = B·3.37e-7 − 1/√2, c = C·3.37e-7 − 1/√2, d = √(1−a²−b²−c²);
+  - with arr = (a,b,c,d): q.x = arr[sel], q.y = arr[sel^1], q.z = arr[sel^2], q.w = arr[sel^3].
+- **Delta R:** 10/11/11 bits · RangeDeltaQ + MinDeltaQ, w = √(…), then Q = Q_prev ⊗ dQ.
+
+Before a bone's first key the state is T = 0, Q = identity. About a third of tracks start with a delta.
+
+**Playback:** keep previous and next keys per bone and channel. Maps directly to glTF LINEAR samplers with separate time arrays per channel. Apply the translation scaling rule above.
+
+## Formerly unresolved type hashes (resolved 2026-10-10)
+
+`ScriptEnum:<Name>` types contain a colon, which the exe-derived symbol table can't produce. They should be harvested from script and prop strings instead.
+
+| Hash | Name |
+|---|---|
+| `9f60b383c5b65967` | ScriptEnum:DialogMode |
+| `1c0688fd6a78c6d1` | ScriptEnum:ReticleActions |
+| `45420f3d44ed112d` | ScriptEnum:GamepadButton |
+| `4e5257dab0661351` | ScriptEnum:ControllerButtons |
+| `6f2e039e6740e40e` | ScriptEnum:LightComposerNodeLocation |
+| `d99415980dae50f8` | ScriptEnum:PropPresetDepthofFieldSAMPLE |
+| `07053d1d5732e4d5` | ScriptEnum:QTE_Type |
+| `524d5d17bcdd3ce2` | ScriptEnum:LightComposerLightSourceQuadrant |
+| `631987af82113cfc` | ScriptEnum:LightComposerCameraZone |
+| `73e6a067abdbd2d9` | ScriptEnum:BlendTypes |
+| `890fbc61216787a2` | ScriptEnum:StruggleType |
+| `fdebd0ddcec6ee6f` | ScriptEnum:ChaseForwardVector |
+| `3437131536412935` | ChorecorderParameters |
+| `691c7ae3b992f499` | still unknown (one S1 chore) |
+
+## Open
+
+- The S1 version-CRC formula.
+- S1 vertex slots 6/11/12.
+- How S1 applies the HDR lightmap scale.
+- How S2 maps lightmap atlases to meshes (scene data).
+- Where in the engine code the per-bone translation scale comes from.
+- Interpolation details (slerp vs nlerp, tangent modes).
+- Triangle-set and texture flag bits.
+- No render test of a posed character yet.

@@ -93,4 +93,4 @@ Most common extensions:
 - **Primary plan:** harvest identifier-like strings from `GameApp.exe` / `Minecraft2.exe`, normalise them as above, and hash them.
 - **Reference:** TelltaleToolKit `data/versiondb/minecraft-story-mode-*.vdb.json` resolved 2,689/2,689 S1 class-table entries; S2 had 3 unknown types.
 
-See also [narrative.md](narrative.md) for the class layouts of scene, prop, chore, dlog, landb and wbox, [audio.md](audio.md), and [lua-api.md](lua-api.md).
+See also [visual.md](visual.md) for mesh, texture, skeleton and animation layouts (including both compressed animation codecs), [narrative.md](narrative.md) for the class layouts of scene, prop, chore, dlog, landb and wbox, [audio.md](audio.md), and [lua-api.md](lua-api.md).
