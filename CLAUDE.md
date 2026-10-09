@@ -1,0 +1,21 @@
+# mcsm — Minecraft: Story Mode on flutter_scene
+
+Faithful reverse-engineering port of Minecraft: Story Mode Season 1 and Season 2 (Telltale Tool, delisted) to a custom engine built on [flutter_scene](https://fscene.dev). The original assets are repacked into editable formats native to our engine. The game is run by our own harness over a scene/choice flow format.
+
+## Rules
+
+- `s1/` and `s2/` hold the original GOG installs and are gitignored. Never commit them, or anything extracted or converted from them.
+- Design work goes brainstorm → spec (`docs/superpowers/specs/`) → plan → implementation. Fidelity to the original beats convenience.
+
+## Project memory
+
+Project memory lives in this repo, not in the per-user Claude memory dir. Put each fact in its own file under `docs/memory/` (with frontmatter: `name`, `description`, `type`), add one line for it to the index below, and update an existing file rather than duplicating it.
+
+- [Game files and archives](docs/memory/game-files-and-archives.md): where s1/s2 live, `.ttarch2` header types, the TTA4 table layout, what the audio-only archives hold
+- [Target engine: flutter_scene](docs/memory/target-engine-flutter-scene.md): formats, animation and audio support, Flutter >= 3.47 requirement
+- [Decision: faithful RE + custom flow format](docs/memory/decision-faithful-re-custom-flow-format.md): project purpose and how it constrains conversion and runtime design
+- [Decision: desktop first, portable later](docs/memory/decision-desktop-first.md): platform scope and what it means for formats and native libraries
+- [Decision: prior art as reference only](docs/memory/decision-prior-art-as-reference.md): learn from community RE tools and keys, write our own code
+- [Decision: roadmap + vertical slice](docs/memory/decision-vertical-slice.md): the 5 sub-projects and the build order (unpacker → Ep101 opening slice → widen)
+- [Storage: external drive](docs/memory/storage-external-drive.md): data output goes in /Volumes/external/mcsm-data (exFAT); internal disk is full; leave other files on the drive alone
+- [Decision: pure-Dart telltale library](docs/memory/decision-pure-dart-telltale-lib.md): unpacker/catalog stack choice and the no-Flutter/no-FFI rule
