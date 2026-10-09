@@ -2,3 +2,6 @@
 library;
 
 export 'src/hash/crc64.dart';
+export 'src/errors.dart';
+export 'src/io/byte_source.dart';
+export 'src/io/file_byte_source.dart';
