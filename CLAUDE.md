@@ -21,3 +21,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Storage: external drive](docs/memory/storage-external-drive.md): data output goes in /Volumes/external/mcsm-data (exFAT); internal disk is full; leave other files on the drive alone
 - [Decision: pure-Dart telltale library](docs/memory/decision-pure-dart-telltale-lib.md): unpacker/catalog stack choice and the no-Flutter/no-FFI rule
 - [Status: unpacker done](docs/memory/status-unpacker-done.md): sub-project 1 built + verified on both seasons; outputs, open questions, next step
+- [Proposal: slice converter decisions](docs/superpowers/specs/2026-10-10-slice-converters-proposal.md): unapproved D1–D7 choices for sub-project 2 (glTF+PNG, .fscene, typed-JSON mirror, FMOD, output drive)
