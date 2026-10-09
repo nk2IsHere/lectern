@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 
 import 'src/commands/cat_command.dart';
+import 'src/commands/catalog_command.dart';
 import 'src/commands/extract_command.dart';
 import 'src/commands/info_command.dart';
 import 'src/commands/ls_command.dart';
@@ -18,4 +19,5 @@ CommandRunner<int> buildRunner({
       ..addCommand(LsCommand(out))
       ..addCommand(CatCommand(out, writeBytes))
       ..addCommand(ExtractCommand(out))
-      ..addCommand(VerifyCommand(out));
+      ..addCommand(VerifyCommand(out))
+      ..addCommand(CatalogCommand(out));
