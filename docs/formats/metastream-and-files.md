@@ -80,7 +80,7 @@ Most common extensions:
 - **`.wav` files are not RIFF** [LOCAL]. Each is a single-sample **FSB5** container (version 1, one sample).
   - Codec mode 11 = **MPEG** in S1, 15 = **Vorbis** in S2. Mostly 44.1 kHz mono.
   - Codec ids per vgmstream `fsb5.c` L172-270.
-  - FSB5 Vorbis stores no setup header. It is identified by a CRC32 `setup_id` that has to be looked up in a table of known setups, which is a hurdle for a pure-Dart decoder (matters for sub-project 2).
+  - FSB5 Vorbis stores no setup header, only a CRC32 `setup_id`. **Resolved:** all 16 setups in use are byte-identical to stock libvorbisenc 1.3.7 output, so we can regenerate them (see [audio.md](audio.md)).
   - Exception: 383 S1 `*.wav.private.0` files are standard RIFF PCM16, 44.1 kHz.
 - **`.bank` files are standard FMOD Studio banks** [LOCAL]: RIFF form `FEV `.
   - Format version 63/59 in S1 and 88/86 in S2.
