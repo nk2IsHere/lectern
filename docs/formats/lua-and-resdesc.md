@@ -90,6 +90,11 @@ Observed by the unpacker [LOCAL]:
 
   These are probably registered at runtime by scripts, or by descriptors inside archives (still to check). The VFS mounts them last, flagged as unregistered.
 
+- **Duplicate set names happen.** In S1, `_resdesc_50_Shaders.lua`, `…Shaders102.lua`, `…Shaders103.lua` and `…Shaders104.lua` all register a set named `Shaders` with `descriptionPriority = 1000`. Shaders105–108 use distinct names.
+  - Which of the tied registrations wins depends on the engine's descriptor discovery order, which is not yet known.
+  - We keep the first one in sorted filename order (`_resdesc_50_Shaders.lua` → `MCSM_pc_Shaders_mem`). The other archives are reported as *unmounted* (superseded), not unregistered.
+  - This only matters for D3D shaders, which the port does not use.
+
 Not yet known:
 - the order between archives of the same set (we use list order, first = highest);
 - the meaning of "50" in the filenames;

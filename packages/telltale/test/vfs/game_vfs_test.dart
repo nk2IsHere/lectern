@@ -20,6 +20,7 @@ void main() {
         'ep1.ttarch2': {'b.prop': b('ep1'), 'v.wav': b('ep1-voice')},
         'voice1.ttarch2': {'v.wav': b('voice1')},
         'orphan.ttarch2': {'o.txt': b('orphan')},
+        'boot2.ttarch2': {'z.prop': b('superseded')},
       },
       resdescs: {
         '_resdesc_50_Project.lua': resdescSource(
@@ -40,6 +41,13 @@ void main() {
           mode: 'constant',
           destination: '<Boot>',
           archives: ['patch.ttarch2'],
+        ),
+        // Same set name as Boot, equal descriptionPriority, registered later.
+        '_resdesc_50_Boot2.lua': resdescSource(
+          name: 'Boot',
+          priority: 10,
+          mode: 'bootable',
+          archives: ['boot2.ttarch2'],
         ),
         '_resdesc_50_Ep1.lua': resdescSource(
           name: 'Ep1',
@@ -93,6 +101,20 @@ void main() {
       expect(v.missingArchives, ['gone.ttarch2']);
       v.close();
     });
+
+    test(
+      'archives of a superseded duplicate set are unmounted, not unregistered',
+      () {
+        final v = GameVfs.mount(inst);
+        expect(v.resolve('z.prop'), isNull);
+        expect(v.unmountedArchives, contains('boot2.ttarch2'));
+        expect(
+          v.mounts.map((m) => m.fileName),
+          isNot(contains('boot2.ttarch2')),
+        );
+        v.close();
+      },
+    );
 
     test('only constant sets enabled', () {
       final v = GameVfs.mount(inst, enabledSets: {});

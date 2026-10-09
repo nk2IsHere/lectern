@@ -1,0 +1,39 @@
+import 'dart:io';
+
+RegExp globToRegExp(String glob) {
+  final b = StringBuffer('^');
+  for (final ch in glob.split('')) {
+    b.write(switch (ch) {
+      '*' => '.*',
+      '?' => '.',
+      _ => RegExp.escape(ch),
+    });
+  }
+  b.write(r'$');
+  return RegExp(b.toString(), caseSensitive: false);
+}
+
+/// Runs [task] over [items] with at most [jobs] in flight; results keep input order.
+Future<List<R>> runPool<T, R>(
+  List<T> items,
+  int jobs,
+  Future<R> Function(T) task,
+) async {
+  final results = List<R?>.filled(items.length, null);
+  var next = 0;
+  Future<void> worker() async {
+    while (next < items.length) {
+      final i = next++;
+      results[i] = await task(items[i]);
+    }
+  }
+
+  await Future.wait([for (var j = 0; j < jobs; j++) worker()]);
+  return results.cast<R>();
+}
+
+String? defaultOutDir() => Platform.environment['MCSM_DATA'];
+
+/// exFAT forbids these in file names.
+String safeFileName(String name) =>
+    name.replaceAll(RegExp(r'[\x00-\x1f"*/:<>?\\|]'), '_');

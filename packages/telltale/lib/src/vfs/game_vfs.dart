@@ -37,19 +37,22 @@ class GameVfs {
   );
 
   static GameVfs mount(GameInstall install, {Set<String>? enabledSets}) {
-    final sets = dedupeSets([
+    final registered = [
       for (final p in install.resdescPaths())
         ...readResdesc(
           File(p).readAsBytesSync(),
           install.cipher,
           descriptor: baseName(p),
         ),
-    ]);
+    ];
+    final sets = dedupeSets(registered);
     final onDisk = {
       for (final p in install.archivePaths()) baseName(p).toLowerCase(): p,
     };
+    // Every archive any descriptor names, including superseded duplicates:
+    // those are unmounted, not unregistered.
     final referenced = {
-      for (final s in sets) ...s.archives.map((a) => a.toLowerCase()),
+      for (final s in registered) ...s.archives.map((a) => a.toLowerCase()),
     };
     final order = resolveSearchOrder(sets, enabledSets: enabledSets);
     final mounts = <MountedArchive>[];

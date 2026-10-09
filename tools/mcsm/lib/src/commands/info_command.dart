@@ -1,0 +1,51 @@
+import 'package:args/command_runner.dart';
+import 'package:telltale/telltale.dart';
+
+/// Shared helper: the positional install-dir argument.
+String installArg(Command<int> c) {
+  final rest = c.argResults!.rest;
+  if (rest.isEmpty) throw UsageException('missing <install-dir>', c.usage);
+  return rest.first;
+}
+
+class InfoCommand extends Command<int> {
+  InfoCommand(this.out);
+  final StringSink out;
+  @override
+  final name = 'info';
+  @override
+  final description = 'Summarise an install: season, archives, sets, files.';
+
+  @override
+  Future<int> run() async {
+    final inst = GameInstall.open(installArg(this));
+    final kinds = <ContainerKind, int>{};
+    for (final p in inst.archivePaths()) {
+      final f = FileByteSource.open(p);
+      kinds.update(containerKindOf(f), (n) => n + 1, ifAbsent: () => 1);
+      f.close();
+    }
+    final v = GameVfs.mount(inst);
+    var copies = 0;
+    var names = 0;
+    for (final c in v.allCopies()) {
+      names++;
+      copies += c.length;
+    }
+    out
+      ..writeln('season: ${inst.profile.season} (${inst.profile.title})')
+      ..writeln(
+        'archives: ${inst.archivePaths().length} '
+        '(${kinds.entries.map((e) => '${e.key.name} ${e.value}').join(', ')})',
+      )
+      ..writeln('sets: ${v.sets.length}')
+      ..writeln('files: $names unique, $copies copies')
+      ..writeln(
+        'unregistered archives: '
+        '${v.mounts.where((m) => m.set == null).map((m) => m.fileName).toList()}',
+      )
+      ..writeln('missing archives: ${v.missingArchives}');
+    v.close();
+    return 0;
+  }
+}

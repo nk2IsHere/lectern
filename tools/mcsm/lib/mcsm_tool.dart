@@ -1,0 +1,19 @@
+import 'package:args/command_runner.dart';
+
+import 'src/commands/cat_command.dart';
+import 'src/commands/extract_command.dart';
+import 'src/commands/info_command.dart';
+import 'src/commands/ls_command.dart';
+
+CommandRunner<int> buildRunner({
+  required StringSink out,
+  required void Function(List<int>) writeBytes,
+}) =>
+    CommandRunner<int>(
+        'mcsm',
+        'Inspect, verify and catalog Minecraft: Story Mode (Telltale) data.',
+      )
+      ..addCommand(InfoCommand(out))
+      ..addCommand(LsCommand(out))
+      ..addCommand(CatCommand(out, writeBytes))
+      ..addCommand(ExtractCommand(out));
