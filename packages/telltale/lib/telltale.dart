@@ -8,3 +8,4 @@ export 'src/io/file_byte_source.dart';
 export 'src/io/inflate.dart';
 export 'src/container/container.dart';
 export 'src/archive/tta4.dart';
+export 'src/crypto/blowfish.dart';
