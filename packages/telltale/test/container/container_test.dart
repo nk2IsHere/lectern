@@ -61,6 +61,17 @@ void main() {
     expect(c.read(0, 3000), s);
   });
 
+  test('ZCTT ignores a provided decryptor (only ECTT is encrypted)', () {
+    final s = pattern(3000);
+    final c = openContainer(
+      MemoryByteSource(
+        wrapChunked(s, kind: ContainerKind.zctt, chunkSize: 1024),
+      ),
+      decrypt: xor,
+    );
+    expect(c.read(0, 3000), s);
+  });
+
   test('ECTT without a decryptor is a format error', () {
     final bytes = wrapChunked(
       pattern(10),

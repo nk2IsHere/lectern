@@ -105,7 +105,7 @@ ContainerStream openContainer(
     kind,
     chunkSize,
     offsets,
-    decrypt,
+    kind == ContainerKind.ectt ? decrypt : null, // only ECTT is encrypted
     inflate,
     cacheChunks,
   );

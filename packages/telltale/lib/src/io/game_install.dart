@@ -1,0 +1,67 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../archive/tta4.dart';
+import '../container/container.dart';
+import '../crypto/blowfish.dart';
+import '../game/profile.dart';
+import 'file_byte_source.dart';
+
+String baseName(String path) =>
+    path.substring(path.lastIndexOf(Platform.pathSeparator) + 1);
+
+/// An original game install directory (contains the exe and `Archives/`).
+class GameInstall {
+  GameInstall._(this.dir, this.profile, this._exePath)
+    : cipher = profile.newCipher();
+
+  factory GameInstall.open(String dir) {
+    final d = Directory(dir);
+    if (!d.existsSync()) {
+      throw ArgumentError.value(dir, 'dir', 'does not exist');
+    }
+    final files = {
+      for (final e in d.listSync().whereType<File>())
+        baseName(e.path).toLowerCase(): e.path,
+    };
+    for (final p in GameProfile.all) {
+      final exe = files[p.exeName.toLowerCase()];
+      if (exe != null) return GameInstall._(dir, p, exe);
+    }
+    throw ArgumentError.value(
+      dir,
+      'dir',
+      'not a Minecraft: Story Mode S1/S2 install (no GameApp.exe / Minecraft2.exe)',
+    );
+  }
+
+  final String dir;
+  final GameProfile profile;
+  final Blowfish cipher;
+  final String _exePath;
+
+  String get archivesDir => '$dir${Platform.pathSeparator}Archives';
+
+  List<String> _list(bool Function(String lowerName) keep) {
+    final d = Directory(archivesDir);
+    if (!d.existsSync()) return const [];
+    return d
+        .listSync()
+        .whereType<File>()
+        .map((f) => f.path)
+        .where((p) => keep(baseName(p).toLowerCase()))
+        .toList()
+      ..sort();
+  }
+
+  List<String> archivePaths() => _list((n) => n.endsWith('.ttarch2'));
+  List<String> luaPaths() => _list((n) => n.endsWith('.lua'));
+  List<String> resdescPaths() =>
+      _list((n) => n.endsWith('.lua') && n.startsWith('_resdesc_'));
+
+  Uint8List readExecutable() => File(_exePath).readAsBytesSync();
+
+  Tta4Archive openArchive(String path) => Tta4Archive.parse(
+    openContainer(FileByteSource.open(path), decrypt: cipher.decrypt),
+  );
+}

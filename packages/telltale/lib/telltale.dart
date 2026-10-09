@@ -9,3 +9,5 @@ export 'src/io/inflate.dart';
 export 'src/container/container.dart';
 export 'src/archive/tta4.dart';
 export 'src/crypto/blowfish.dart';
+export 'src/game/profile.dart';
+export 'src/io/game_install.dart';
