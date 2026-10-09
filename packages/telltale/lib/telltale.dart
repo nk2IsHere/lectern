@@ -11,3 +11,4 @@ export 'src/archive/tta4.dart';
 export 'src/crypto/blowfish.dart';
 export 'src/game/profile.dart';
 export 'src/io/game_install.dart';
+export 'src/lua/lua_file.dart';
