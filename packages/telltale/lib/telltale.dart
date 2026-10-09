@@ -15,3 +15,5 @@ export 'src/lua/lua_file.dart';
 export 'src/lua/lua52.dart';
 export 'src/lua/lua_eval.dart';
 export 'src/vfs/resdesc.dart';
+export 'src/vfs/search_order.dart';
+export 'src/vfs/game_vfs.dart';
