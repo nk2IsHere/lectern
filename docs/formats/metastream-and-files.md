@@ -1,0 +1,94 @@
+# MetaStream containers and file types
+
+Tags as in [ttarch2.md](ttarch2.md).
+
+## MetaStream
+
+Which games use which version [LOCAL]:
+- **S1:** every meta file is **MSV5** (`5VSM` on disk).
+- **S2:** **MSV6** (`6VSM`), except 25 `.vers` files, which are `5VSM`.
+- MBIN, MBES, MTRE and MCOM were not seen anywhere.
+
+MSV5 and MSV6 have the same layout [SRC TTL `Meta.cpp` L356-414, L438-550; LOCAL]:
+
+```
+u32 magic; u32 defaultSize; u32 debugSize; u32 asyncSize   // bit31 of a size = section compressed (none seen)
+u32 n; n × { u64 typeCrc; u32 versionCrc }
+default section, debug section, async section
+```
+
+So the file size is `20 + 12n + default + debug + async` [LOCAL, exact].
+
+- **typeCrc** is the CRC-64/ECMA-182 of the lowercased *internal* type name. That is the MSVC typeid name with `class `, `struct `, `enum ` and `std::` removed, spaces removed, and `basic_string<…>` turned into `String`. Examples: `Handle<D3DMesh>`, `ChoreAgent::Attachment`. [SRC TTL `TelltaleToolLibrary.cpp` L925-965]
+- **versionCrc**: treat as opaque. The same type has different CRCs in S1 and S2 (e.g. Chore 0x90E0AB0F vs 0x6D15C088), so the layouts changed between seasons.
+- The first class-table entry is the file's root class [LOCAL].
+
+## Extension → root class
+
+From TTL `MetaInitialize.h`; every row was checked against real files [LOCAL].
+
+**Meta classes:**
+
+| Extension | Root class |
+|---|---|
+| d3dmesh | D3DMesh |
+| d3dtx | T3Texture |
+| skl | Skeleton |
+| anm | Animation |
+| chore | Chore |
+| dlog | Dlg |
+| landb | LanguageDB |
+| lanreg | LanguageRegister |
+| llm | LanguageLookupMap |
+| prop | PropertySet |
+| scene | Scene |
+| imap | InputMapper |
+| wbox | WalkBoxes |
+| font | Font |
+| amap | AgentMap |
+| ambience | SoundAmbience::AmbienceDefinition |
+| bankwavemap | SoundBankWaveMap |
+| soundeventbankmap | SoundEventBankMap |
+| style | StyleGuide |
+| sprite | ParticleSprite |
+| particle | ParticleProperties |
+| probe | LightProbeData |
+| overlay | T3OverlayData |
+| dss | DlgSystemSettings |
+| epage | EventStoragePage |
+| estore | EventStorage |
+| preloadpackagerts / preloadpackagertd | PreloadPackage::RuntimeDataScene / …Dialog |
+| enl (S2) | EnlightenData |
+| bgh / bgm (S2) | BlendGraph / BlendGraphManager |
+| tmap (S2) | TransitionMap |
+
+**Other formats:**
+- `t3fxpack`: a nested ZCTT container.
+- `t3fxpreloadpack`: magic `D1 0A E1 87`.
+- `sfk`: magic `SFPK`.
+- `vpj`: XML. `log` / `txt`: plain text. `lua`: LEn.
+- `lastused`: 14 empty files in S2.
+
+Not present in MCSM: `.dlg`, `.langdb`, `.vox`, `.lenc`.
+
+Most common extensions:
+- S1: chore 54,586 · anm 41,938 · d3dmesh 33,159 · wav 25,975 · d3dtx 17,816
+- S2: anm 29,804 · d3dmesh 23,271 · chore 18,673 · wav 14,473 · d3dtx 12,228
+
+## Audio
+
+- **`.wav` files are not RIFF** [LOCAL]. Each is a single-sample **FSB5** container (version 1, one sample).
+  - Codec mode 11 = **MPEG** in S1, 15 = **Vorbis** in S2. Mostly 44.1 kHz mono.
+  - Codec ids per vgmstream `fsb5.c` L172-270.
+  - FSB5 Vorbis stores no setup header. It is identified by a CRC32 `setup_id` that has to be looked up in a table of known setups, which is a hurdle for a pure-Dart decoder (matters for sub-project 2).
+  - Exception: 383 S1 `*.wav.private.0` files are standard RIFF PCM16, 44.1 kHz.
+- **`.bank` files are standard FMOD Studio banks** [LOCAL]: RIFF form `FEV `.
+  - Format version 63/59 in S1 and 88/86 in S2.
+  - Banks with audio carry an unencrypted FSB5 (Vorbis) in an `SND ` chunk; `*.strings.bank` files have none.
+  - Engine runtime: FMOD Studio API **1.06.02** (S1) and **1.09.04** (S2), read from the DLL version info.
+  - Whether a modern FMOD 2.x (`flutter_scene_fmod`) can load banks this old is **unknown**. Check this before relying on the original banks.
+
+## Symbol sources (type name ↔ CRC64)
+
+- **Primary plan:** harvest identifier-like strings from `GameApp.exe` / `Minecraft2.exe`, normalise them as above, and hash them.
+- **Reference:** TelltaleToolKit `data/versiondb/minecraft-story-mode-*.vdb.json` resolved 2,689/2,689 S1 class-table entries; S2 had 3 unknown types.

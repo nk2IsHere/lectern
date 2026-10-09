@@ -89,7 +89,7 @@ The API is synchronous because the consumers are CLI and pipeline tools, and syn
 |---|---|---|
 | `NCTT` | `NCTT`, u64 stream length, then the TTA4 stream inline from file offset 12 | none |
 | `ZCTT` | `ZCTT`, u32 chunk size (0x10000), u32 N, (N+1)×u64 **absolute** offsets | raw deflate (*confirmed*) |
-| `ECTT` | same as ZCTT | Blowfish-decrypt, then raw deflate (*reference*; checked in plan task "verify ECTT") |
+| `ECTT` | same as ZCTT | Telltale *modified* Blowfish (little-endian words, ECB, tail left plain), then raw deflate (*confirmed*, both seasons) |
 
 `ChunkedStream` implements `ByteSource` over the logical (uncompressed) stream:
 - Logical offset `o` lies in chunk `o ~/ chunkSize`.
@@ -116,16 +116,18 @@ TTA2/TTA3 are not supported. Encountering them is a clear error, since neither s
 
 `vfs.open(name)` returns the winning copy as a `ByteSource`. `vfs.copies(name)` returns every copy, so the catalog can report shadowing.
 
-The exact rule set (set priority, enable mode, how version/patch sets interact) is *reference* until it's checked against the descriptors themselves. Plan task "resdesc semantics" first records what the decrypted descriptors actually contain, then implements the rules.
+The rules are now known (see [lua-and-resdesc.md](../../formats/lua-and-resdesc.md)): each set's archives are mapped into `<Name>`, and `<Name>` is mapped into `logicalDestination` at `priority`. The highest priority wins.
 
-If a descriptor is Lua bytecode rather than source, resdesc parsing gets a small, targeted bytecode-constant reader. That is not a full Lua VM, and it is recorded as a deviation from this design.
+At boot, the retail game enables only game-data sets and `constant` main sets. `bootable` (episode) and `localization` (gender/voice) sets are enabled later by scripts. The VFS therefore takes an explicit **enabled-set selection**, which defaults to everything enabled for cataloguing, and reports which sets a winner depends on.
+
+All descriptors decrypt to plain source except one S2 bytecode patch (`_resdesc_50_Project_loc_gender_patch.lua`). That one is read by a small **Lua 5.2 bytecode loader** plus a straight-line evaluator, which also seeds the script work in sub-project 4. Lua 5.2 here uses 4-byte float `lua_Number`.
 
 As a fallback, if no descriptor mentions an archive, it's mounted at the lowest priority and flagged in the catalog.
 
 ### 2.6 Typed readers
 
 - **Lua** (`lua/`): recognizes `\x1bLEo` / `\x1bLEn` / plain `\x1bLua` / plain-text source, and decrypts to a standard Lua chunk or source. The output records which form it is (bytecode version byte, or source).
-- **Serialized-object header** (`meta/`): recognizes the container versions present (*confirmed:* `MSV5` appears in S1, stored on disk as `5VSM`; others *reference*). It parses the section sizes and the class table, a list of (type-name CRC-64, version CRC-32) pairs. Bodies are left alone.
+- **Serialized-object header** (`meta/`): recognizes the container versions present (*confirmed:* every S1 meta file is `MSV5`; S2 is `MSV6`, except some `.vers` files in `MSV5`; layout `magic, defaultSize, debugSize, asyncSize, n, n×(u64 typeCrc, u32 versionCrc)`, then sections, with sizes summing to the file size). It parses the section sizes and the class table, a list of (type-name CRC-64, version CRC-32) pairs. Bodies are left alone.
 - **Symbol table** (`meta/symbols`): maps CRC-64 to type name. It's built from:
   - a curated seed list in the repo (type names are identifiers, not content)
   - names harvested at run time from strings in the game executable, by hashing every identifier-like string in `GameApp.exe` / `Minecraft2.exe`
@@ -193,5 +195,6 @@ Output is deterministic: the same input gives byte-identical files, so catalogs 
 
 ## Open questions (not blocking)
 
-- Are the scripts Lua source or bytecode once decrypted? This decides how hard sub-project #4 is.
-- What is `oo2core_5_win64.dll` used for in S2? No archive needs it (S2's `ZCTT` uses deflate). Maybe some asset type uses it internally; the catalog's `unknown` list will tell us.
+- ~~Are the scripts source or bytecode?~~ Answered: bytecode, Lua 5.2 with 4-byte floats. Sub-project #4 will need our own decompiler or a transpiler.
+- Can modern FMOD (2.x, via `flutter_scene_fmod`) load FMOD Studio 1.06/1.09 banks? This matters for sub-project #2's audio path.
+- What is `oo2core_5_win64.dll` used for in S2? The exe imports it, but no shipped archive uses Oodle.
