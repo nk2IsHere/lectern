@@ -10,6 +10,8 @@ Access: macOS privacy control (TCC) blocked the volume until the user granted VS
 
 The drive already holds unrelated user data (e.g. `Sims3Launcher.app`). Keep everything of ours under `/Volumes/external/mcsm-data/` and never touch anything else on the volume.
 
+**Measured 2026-10-10: the drive writes at only ~0.9 MB/s** (`dd` of 200 MB took 231 s; reads are fast). Writing the S2 catalog took 169 s there versus 6 s on the internal disk. Bulk conversion output (sub-project 2, many GB) will be bottlenecked by this. Raise it with the user, who should check the drive, cable or port, or pick faster storage, before running converters at scale.
+
 **Why:** the internal disk can't hold 20+ GB of data. Flutter (~3 GB) also has to fit somewhere.
 
 **How to apply:** take output paths from config/CLI flags, never hard-code them. exFAT has no symlinks, no Unix permissions, is case-insensitive, and uses large clusters. So don't rely on symlinks, file modes or case-only name differences, and avoid writing one tiny file per asset when a packed file would do. Don't write large outputs to the internal disk. Related: [[game-files-and-archives]].

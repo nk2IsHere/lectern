@@ -5,6 +5,8 @@
 - Sections 2–4 were written on the night of 2026-10-09/10 while the user was away. They had authorized autonomous work, so these sections are **awaiting review**.
 - Facts marked *confirmed* were checked against the real game files with throwaway probes. Facts marked *reference* come from community RE work (see [prior-art decision](../../memory/decision-prior-art-as-reference.md)) and still need to be checked against our data.
 
+**Outcome (2026-10-10):** implemented on branch `telltale-unpacker` and run on both seasons. Every success criterion below is met; see `docs/reports/2026-10-10-unpacker-run.md`.
+
 ## Context
 
 This is sub-project 1 of the MCSM → flutter_scene port (see [roadmap](../../memory/decision-vertical-slice.md)). Every later stage reads original game data through this layer:

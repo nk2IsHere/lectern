@@ -20,3 +20,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Decision: roadmap + vertical slice](docs/memory/decision-vertical-slice.md): the 5 sub-projects and the build order (unpacker → Ep101 opening slice → widen)
 - [Storage: external drive](docs/memory/storage-external-drive.md): data output goes in /Volumes/external/mcsm-data (exFAT); internal disk is full; leave other files on the drive alone
 - [Decision: pure-Dart telltale library](docs/memory/decision-pure-dart-telltale-lib.md): unpacker/catalog stack choice and the no-Flutter/no-FFI rule
+- [Status: unpacker done](docs/memory/status-unpacker-done.md): sub-project 1 built + verified on both seasons; outputs, open questions, next step
