@@ -1,7 +1,7 @@
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 
-import 'support/chore_json.dart';
+import 'package:mcsm_chore/testing.dart';
 
 void main() {
   final nested = chore(

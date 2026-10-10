@@ -4,8 +4,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'support/chore_json.dart';
-import 'support/glb.dart';
+import 'package:mcsm_chore/testing.dart';
 
 void main() {
   final s = math.sqrt1_2;

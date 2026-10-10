@@ -1,7 +1,7 @@
 /// Builders for slice chore JSON (the SP2a typed mirror), for tests.
 library;
 
-import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+import '../symbol.dart';
 
 Map<String, Object?> sym(String hex, [String? name]) => {
   r'$sym': hex,

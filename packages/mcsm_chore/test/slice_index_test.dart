@@ -4,8 +4,7 @@ import 'dart:io';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 
-import 'support/chore_json.dart';
-import 'support/glb.dart';
+import 'package:mcsm_chore/testing.dart';
 
 void main() {
   late Directory dir;
