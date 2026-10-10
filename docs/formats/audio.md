@@ -48,6 +48,10 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 - Each MPEG frame is zero-padded to 4 bytes.
 - Strip the padding and the trailing partial frame. ffmpeg then reports the exact header sample count.
 
+**Trailing bytes (S1 voice):** 1,806 of 19,998 files end in a cut-off frame header (3 bytes) or a sync with an unusable header. The stream ends there; those bytes belong to no frame. [LOCAL]
+
+**Implemented in `packages/fmod_bank`**, and swept over every voice file and bank sample of both seasons with 0 failures (`docs/reports/2026-10-10-sp2e-audio.md`). 17 setup CRCs are in use, all regenerated from stock libVorbis 1.3.7.
+
 **Vorbis (S2 voice, all bank samples) → Ogg**
 - Packets are stored as `[u16 size][data]`.
 - Rebuild the Ogg stream from an identification header (blocksizes 256/2048), a comment header, the setup packet (looked up by CRC32) and then the packets.

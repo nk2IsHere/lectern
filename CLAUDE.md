@@ -30,3 +30,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: SP2c done](docs/memory/status-sp2c.md): S1 animations → glTF clips with the traced engine bone rule (R·S·Ts, absolute Q); all 26,083 round-trip + convert; clips need a skeleton (2d binds them)
 - [Status: SP2d-1 done](docs/memory/status-sp2d1.md): `mcsm slice` converts a scene's whole closure (rigs, per-skeleton clips, records) + manifest; treehouse 2,545 assets, 879 clips, 0 failed
 - [Status: SP2d-2 done](docs/memory/status-sp2d2.md): slice writes scenes/<scene>.fscene (scene 0.4.1) — transforms mirrored to left-handed, rig/mesh prefab instances, telltale.* components; treehouse 3,173 nodes, 0 problems
+- [Status: SP2e done](docs/memory/status-sp2e.md): pure-Dart fmod_bank — all S1+S2 voice (mp3/ogg) and bank samples (ogg) remux losslessly, strings bank parsed; slice carries audio + event table
