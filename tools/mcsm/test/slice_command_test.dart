@@ -234,6 +234,32 @@ void main() {
   );
 
   test(
+    'a bank whose events cannot resolve keeps its samples, but is partial',
+    () async {
+      final (code, out, asset) = await sliceWithBank(
+        'loop',
+        eventFevBytes(fsb: mp3Fsb, selfPlaylist: true),
+      );
+      expect(code, 1);
+      expect(out, contains('1 failed'));
+      expect(asset['status'], 'partial');
+      expect(
+        File(
+          '${dir.path}/loop-out/slices/a/audio/banks/Master Bank/sample_0.mp3',
+        ).existsSync(),
+        isTrue,
+      );
+    },
+  );
+
+  test('waveforms of a bank without sounds are event problems', () async {
+    final (code, _, asset) = await sliceWithBank('nosnd', eventFevBytes());
+    expect(code, 1);
+    expect(asset['status'], 'partial');
+    expect(asset['eventProblems'], 1);
+  });
+
+  test(
     'bank samples that fail are counted: partial asset, non-zero exit',
     () async {
       buildFakeInstall(

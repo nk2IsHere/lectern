@@ -103,7 +103,8 @@ convertBank(Uint8List bytes, String bankName, StringTable? strings) {
     final resolved = resolveEvents(
       model,
       pathOf: strings?.pathOf,
-      samples: fsb?.samples,
+      // No FSB: every waveform reference is then a problem, not silently fine.
+      samples: fsb?.samples ?? const [],
       sampleFile: (i) => fileOf[i],
     );
     eventProblems = resolved.problems.length;
@@ -123,6 +124,11 @@ convertBank(Uint8List bytes, String bankName, StringTable? strings) {
   } on FormatException catch (e) {
     modelError = e.message;
     eventModel = {'error': e.message};
+  } catch (e) {
+    // Anything else from the model stage (a resolver bug, deep recursion) must not
+    // cost the bank its samples either.
+    modelError = '$e';
+    eventModel = {'error': '$e'};
   }
   final (major, minor) = bank.formatVersion;
   return (

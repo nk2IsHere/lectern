@@ -505,8 +505,14 @@ Uint8List fevBytes({Map<String, String> strings = const {}, Uint8List? fsb}) {
 }
 
 /// A FEV bank (0x3F) with one event: its timeline plays a timelocked single → WAV →
-/// subsound 0 of [fsb]. [junk] adds an unknown chunk to `LIST(PROJ)`.
-Uint8List eventFevBytes({required Uint8List fsb, bool junk = false}) {
+/// subsound 0 of [fsb] (no [fsb]: an empty SNDH and no SND). [junk] adds an unknown
+/// chunk to `LIST(PROJ)`; [selfPlaylist] also places a multi whose playlist lists
+/// itself.
+Uint8List eventFevBytes({
+  Uint8List? fsb,
+  bool junk = false,
+  bool selfPlaylist = false,
+}) {
   const v = 0x3F, zero = '00000000-0000-0000-0000-000000000000';
   String g(int n) =>
       '00000000-0000-0000-0000-${n.toRadixString(16).padLeft(12, '0')}';
@@ -570,6 +576,10 @@ Uint8List eventFevBytes({required Uint8List fsb, bool junk = false}) {
               'timelockedTriggerBoxes': [
                 {'instrument': g(0xA2), 'start': 0, 'length': 2304},
               ],
+              if (selfPlaylist)
+                'triggerBoxes': [
+                  {'instrument': g(0xB2), 'start': 0, 'length': 100},
+                ],
             }),
             coll('TRNS', []),
             rec('CTRO'),
@@ -589,17 +599,40 @@ Uint8List eventFevBytes({required Uint8List fsb, bool junk = false}) {
             coll('PRPS', []),
           ]),
         ]),
+        if (selfPlaylist)
+          coll('MUIS', [
+            lst('MUIT', [
+              rec('MUIB', {'guid': g(0xB2)}),
+              rec('PLST', {
+                'entries': [
+                  {'instrument': g(0xB2), 'weight': 1.0},
+                ],
+              }),
+              rec('INST', {
+                'timeline': g(0xA1),
+                'routable': {
+                  'output': g(2),
+                  'channelLayout': 2,
+                  'channelMask': 1,
+                },
+              }),
+              coll('PRPS', []),
+            ]),
+          ]),
         coll('WAVS', [
           rec('WAV ', {'guid': g(0xF0)}),
         ]),
-        rec('SNDH', {
-          'sounds': [
-            {'offset': fsbOffset, 'size': fsb.length},
-          ],
-        }),
+        if (fsb == null)
+          _chunk('SNDH', [])
+        else
+          rec('SNDH', {
+            'sounds': [
+              {'offset': fsbOffset, 'size': fsb.length},
+            ],
+          }),
         if (junk) _chunk('ABCD', [1, 2]),
       ]),
-      ..._chunk('SND ', fsb),
+      if (fsb != null) ..._chunk('SND ', fsb),
     ];
     return [...'RIFF'.codeUnits, ..._u32(body.length), ...body];
   }
