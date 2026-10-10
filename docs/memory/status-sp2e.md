@@ -9,7 +9,10 @@ As of 2026-10-10 on branch `sp2-converters`, `packages/fmod_bank` (pure Dart) pr
 `mcsm slice` writes:
 - `audio/voice/*.mp3`;
 - `audio/banks/<bank>/` (samples plus `bank.json` with named events);
-- `audio/events.json` (GUID → path).
+- `audio/events.json` (GUID → path) and `audio/event_symbols.json` (`hex64(crc64("{guid}"))` → path);
+- per voice asset in the manifest: `numSamples`, `rate`, `channels`, `trailingBytes` (an mp3 can't mark where its audio ends).
+
+A bank with sample errors is `partial` and counts as failed. Final review done; fixes in `7f786f9`, `9576186` and `e4c6c63`.
 
 Manifest sound-event references get their `event` path (126/128 in the treehouse). Report: `docs/reports/2026-10-10-sp2e-audio.md`.
 
