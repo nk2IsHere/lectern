@@ -134,6 +134,17 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
     }
   }
   final nodes = (json['nodes'] as List? ?? const []);
+  // glTF: a skinned mesh node's transform is ignored, so it must not be anyone's child.
+  final childOf = {
+    for (final n in nodes.cast<Map>())
+      ...((n['children'] as List?) ?? const []),
+  };
+  for (var i = 0; i < nodes.length; i++) {
+    final n = nodes[i] as Map;
+    if (n['skin'] != null && n['mesh'] != null && childOf.contains(i)) {
+      p.add('skinned mesh node $i is not a root');
+    }
+  }
   final anims = (json['animations'] as List? ?? const []).cast<Map>();
   for (var ai = 0; ai < anims.length; ai++) {
     final samplers = (anims[ai]['samplers'] as List).cast<Map>();

@@ -260,4 +260,28 @@ void main() {
       contains(contains('rotation key 1 not unit length')),
     );
   });
+
+  test('validator flags a skinned mesh node that is not a root', () {
+    final b = GltfBuilder();
+    final pos = b.addFloatAccessor(Float32List(9), 'VEC3', minMax: true);
+    final joint = b.addNode({'name': 'j'});
+    final skin = b.addSkin({
+      'joints': [joint],
+    });
+    final mesh = b.addMesh('m', [
+      {
+        'attributes': {'POSITION': pos},
+      },
+    ]);
+    final meshNode = b.addNode({'mesh': mesh, 'skin': skin});
+    final parent = b.addNode({
+      'children': [meshNode, joint],
+    });
+    b.setScene([parent]);
+    final p = readGlb(b.toGlb());
+    expect(
+      validateGltf(p.json, p.bin),
+      contains(contains('skinned mesh node $meshNode is not a root')),
+    );
+  });
 }

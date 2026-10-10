@@ -40,21 +40,25 @@ void main() {
     expect(((p.json['skins'] as List).single as Map)['joints'], hasLength(3));
     final nodes = (p.json['nodes'] as List).cast<Map>();
     Map node(String n) => nodes.firstWhere((x) => x['name'] == n);
-    expect(
-      nodes.map((n) => n['name']),
-      containsAll(['hero', 'body', 'arm', 'hat']),
-    );
+    expect(nodes.map((n) => n['name']), containsAll(['body', 'arm', 'hat']));
     expect(nodes.where((n) => n['skin'] != null), hasLength(2));
     expect(node('hat')['skin'], isNull);
     expect(node('hat')['extras'], {'visible': false});
     expect(node('body')['extras'], {'visible': true});
-    // The rig root holds the joint tree and every mesh node.
-    final scene = ((p.json['scenes'] as List).single as Map)['nodes'] as List;
-    expect(scene, [nodes.indexOf(node('hero'))]);
-    expect(
-      (node('hero')['children'] as List).length,
-      4, // joint root + 3 mesh nodes
-    );
+    // glTF: skinned mesh nodes must be scene roots. Roots = joint root + every mesh
+    // node; the rig's name is the scene's.
+    final sceneJson = (p.json['scenes'] as List).single as Map;
+    expect(sceneJson['name'], 'hero');
+    expect(sceneJson['nodes'], [
+      0,
+      for (final n in ['body', 'arm', 'hat']) nodes.indexOf(node(n)),
+    ]);
+    final children = {
+      for (final n in nodes) ...((n['children'] as List?) ?? const []),
+    };
+    for (final n in ['body', 'arm', 'hat']) {
+      expect(children, isNot(contains(nodes.indexOf(node(n)))));
+    }
     expect(jointsOf(p), [
       1,
       1,

@@ -15,9 +15,10 @@ class RigMesh {
   final bool visible;
 }
 
-/// A character (skeleton + its D3D Mesh List) → one GLB: a root node [name] holding the
-/// joint tree and one node per mesh. Skinned meshes share one skin; meshes without a
-/// bone palette stay unskinned under the root. Mesh nodes carry `extras.visible`.
+/// A character (skeleton + its meshes) → one GLB whose scene [name] has the joint tree and
+/// one node per mesh as roots (glTF wants skinned mesh nodes at the root). Skinned meshes
+/// share one skin; meshes without a bone palette stay unskinned. Mesh nodes carry
+/// `extras.visible`.
 Uint8List convertRigS1(
   SkeletonInfo skeleton,
   List<RigMesh> meshes, {
@@ -26,10 +27,9 @@ Uint8List convertRigS1(
   SymbolNames? names,
 }) {
   final b = GltfBuilder();
-  final root = b.addNode({'name': name});
   final joints = addSkeletonNodes(b, skeleton, names);
   final skin = addSkinS1(b, skeleton, joints);
-  final children = [joints.first];
+  final roots = [joints.first];
   for (final m in meshes) {
     final added = addMeshS1(
       b,
@@ -38,7 +38,7 @@ Uint8List convertRigS1(
       textures: textures,
       names: names,
     );
-    children.add(
+    roots.add(
       b.addNode({
         'name': m.name,
         'mesh': ?added.mesh,
@@ -47,8 +47,7 @@ Uint8List convertRigS1(
       }),
     );
   }
-  ((b.json['nodes'] as List)[root] as Map)['children'] = children;
-  b.setScene([root]);
+  b.setScene(roots, name: name);
   final glb = b.toGlb();
   final p = readGlb(glb);
   final problems = validateGltf(p.json, p.bin);
