@@ -72,3 +72,40 @@ The 840 clips are 650 chore pairs plus 190 lipsync pairs, matching the research 
 - Lua and style-guide references.
 - Particle and probe codecs.
 - Audio (voice `.wav` × 199 and banks are listed in `files`, not converted).
+
+## Final review fixes (re-run)
+
+The fresh review found that the walk silently dropped animation bindings in three patterns common in real data. The first run's "matches research" check was circular, because the research shared these blind spots. All three are fixed and pinned by unit tests plus a gamedata walk test, `slice_gamedata_test`:
+
+- **Embedded chores held by no agent** (40 of 58). These are now walked, and siblings that play each other by name CRC run with the referencing remap. Example: `cs_punchIt_2`'s whole content.
+- **Voice lines that reuse another line's recording** (22 of 256 have explicit `LanguageRes` handles). Lipsync now follows those handles.
+- **Animations owned by props:** walk, idle and face `AnimOrChore` keys, plus prop chores that address their agent as `default`.
+
+The completeness rule is now enforced: an animation in the closure that nobody plays is listed as `no player found`, and unresolved entries keep their source.
+
+**Re-run:**
+- 2,545 converted, 0 failed, 84 unresolved, in 14.4 s, 544 MB;
+- **879 clips** (was 840): Jesse 287, Olivia 218, Axel 175, Reuben 134, sheep 24, dragon head 16, dragon wings 15, squid 3, chests 3, creeper 2, chicken 1, clouds 1;
+- Khronos, uncapped, over 1,750 GLBs: **0 errors, 0 warnings**.
+
+**Unresolved (84):**
+
+| Kind | Count | Notes |
+|---|---:|---|
+| Animation plays on skeleton-less agents | 45 | now counted per source: swords, cameras, torches, … |
+| Unnamed handles | 24 | |
+| Runtime-only agent plays | 8 | |
+| Voice lines with no lipsync animation | 2 | |
+| No player found | 5 | procedural look-at eye chores for Axel, Jesse and Reuben |
+
+## Deferred minors (final review)
+
+- A prop setting both `D3D Mesh` X and `D3D Mesh List` [X, …] lists X twice. This affects the arrow rigs; the engine semantics are unverified.
+- Rig keying ignores the mesh list (no treehouse case differs).
+- Remap lookups are case-sensitive (0 of 73 treehouse pairs differ).
+- A missing or mistyped scene exits 0 with an empty slice.
+- The output directory isn't cleared before a run (stale outputs survive), and two-file assets can leave an orphan.
+- `firstOf` keeps the last binding.
+- The walk keeps every parsed mesh root in memory.
+- The skeleton JSON differs between `convert` and `slice`.
+- Root attachments emit `attachNode` = crc64(agent) rather than null.
