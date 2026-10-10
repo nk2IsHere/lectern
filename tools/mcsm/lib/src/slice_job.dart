@@ -7,6 +7,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 
+import 'episode_profile.dart';
 import 'glb_check.dart';
 import 'slice_audio.dart';
 import 'util.dart';
@@ -59,9 +60,22 @@ SliceResult runSlice({
   required String scene,
   required String outRoot,
   String language = 'english',
+  String? episodeSet,
+  JesseVoice jesse = JesseVoice.male,
 }) {
   final inst = GameInstall.open(installDir);
-  final vfs = GameVfs.mount(inst, tolerant: true);
+  // Mount what the game loads for this scene's episode (plan 2h); scenes held by
+  // no episode set (menus) keep the global view.
+  final episode = episodeSet ?? inferEpisodeSet(inst, scene);
+  final profile = episode == null
+      ? null
+      : episodeProfile(
+          inst,
+          episode,
+          jesse: jesse,
+          registry: MetaTypeRegistry.s1,
+        );
+  final vfs = profile?.mount(inst) ?? GameVfs.mount(inst, tolerant: true);
   final fileNames = [for (final c in vfs.allCopies()) c.first.name];
   final syms = MapSymbolNames(fileNames);
   List<String> exeNames;
@@ -399,7 +413,8 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '2d2',
+      'converter': '2h',
+      'profile': profile?.toJson(),
       'agents': [
         for (final a in g.agents)
           {

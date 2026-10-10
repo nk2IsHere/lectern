@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 import 'package:telltale/telltale.dart';
 
+import '../episode_profile.dart';
 import '../slice_job.dart';
 import '../util.dart';
 import 'info_command.dart';
@@ -13,7 +14,18 @@ class SliceCommand extends Command<int> {
         help:
             'Output root (default: \$MCSM_DATA/converted/<season>); writes <out>/slices/<scene>/.',
       )
-      ..addOption('language', defaultsTo: 'english');
+      ..addOption('language', defaultsTo: 'english')
+      ..addOption(
+        'episode',
+        help:
+            'Episode resource set to mount (e.g. Minecraft101). Default: the episode holding the scene; none for menu scenes.',
+      )
+      ..addOption(
+        'jesse',
+        allowed: ['male', 'female'],
+        defaultsTo: 'male',
+        help: "Jesse's voice (PlayerChoice): male enables the JesseMale sets.",
+      );
   }
   final StringSink out;
   @override
@@ -46,6 +58,8 @@ class SliceCommand extends Command<int> {
       scene: rest[1],
       outRoot: root,
       language: argResults!['language'] as String,
+      episodeSet: argResults!['episode'] as String?,
+      jesse: JesseVoice.values.byName(argResults!['jesse'] as String),
     );
     out.writeln(
       '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved -> ${r.dir}',

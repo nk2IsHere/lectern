@@ -138,6 +138,59 @@ void main() {
     },
   );
 
+  test(
+    'slice mounts only the scene\'s episode (profile in the manifest)',
+    () async {
+      buildFakeInstall(
+        '${dir.path}/eps',
+        archives: {
+          'ep101.ttarch2': {
+            'Minecraft101.prop': propBytes([], []),
+            'ep.scene': sceneBytes('ep.scene', [
+              ('hero', propertySet(['x.prop'], [])),
+            ]),
+            'x.prop': propBytes([], [('Marker', 'String', 'ep101')]),
+          },
+          'ep102.ttarch2': {
+            'Minecraft102.prop': propBytes([], []),
+            'x.prop': propBytes([], [('Marker', 'String', 'ep102')]),
+          },
+        },
+        resdescs: {
+          for (final (n, p) in [('101', 101), ('102', 102)])
+            '_resdesc_50_Minecraft$n.lua': resdescSource(
+              name: 'Minecraft$n',
+              priority: p,
+              mode: 'bootable',
+              archives: ['ep$n.ttarch2'],
+            ),
+        },
+      );
+      final out = StringBuffer();
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '${dir.path}/eps',
+        'ep.scene',
+        '--jesse=female',
+        '--out',
+        '${dir.path}/eps-out',
+      ]);
+      expect(code, 0, reason: '$out');
+      final sliceDir = '${dir.path}/eps-out/slices/ep';
+      final m =
+          jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
+      expect(m['profile'], {
+        'episodeSet': 'Minecraft101',
+        'jesse': 'female',
+        'enabledSets': ['Minecraft101'],
+      });
+      expect(
+        File('$sliceDir/json/prop/x.prop.json').readAsStringSync(),
+        contains('ep101'),
+      );
+    },
+  );
+
   Future<(int?, String, Map)> sliceWithBank(String name, Uint8List bank) async {
     buildFakeInstall(
       '${dir.path}/$name',
