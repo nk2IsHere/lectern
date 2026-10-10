@@ -599,6 +599,89 @@ void main() {
     expect((s.mover!.translation.x, s.moverWeight), (4.0, 0.5));
   });
 
+  group('clip movers (0x7df970 → 0x95fae0 → Mover; filter 0x569bc7)', () {
+    Map<String, Object?> lunge({int flags = 0x4090000}) => {
+      'values': [
+        {
+          'name': 'e469742866da9111',
+          'kind': 'mover',
+          'value': kv('Transform', 'e469742866da9111', [
+            sample(0, {
+              r'$type': 'Transform',
+              'mRot': [0.0, 0.0, 0.0, 1.0],
+              'mTrans': [0.0, 0.0, 0.0],
+            }),
+            sample(1, {
+              r'$type': 'Transform',
+              'mRot': [0.0, 0.0, 0.0, 1.0],
+              'mTrans': [0.0, 0.0, 1.0],
+            }),
+          ], flags: flags),
+        },
+      ],
+    };
+
+    void lungeChore({int clipFlags = 0x4090000, int resourceFlags = 0}) {
+      fx
+        ..clip('lunge', x: 0, sidecar: lunge(flags: clipFlags))
+        ..chore(
+          'c.chore',
+          chore(
+            'c.chore',
+            4,
+            [
+              resource(
+                resName: '4444444444444444',
+                agentResource: true,
+                flags: 0x10,
+                priority: 100000,
+                values: [
+                  kv('Transform', 'absoluteNode', [
+                    sample(0, {
+                      r'$type': 'Transform',
+                      'mRot': [0.0, 0.0, 0.0, 1.0],
+                      'mTrans': [1.0, 2.0, 3.0],
+                    }),
+                  ]),
+                ],
+              ),
+              resource(
+                file: 'lunge.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 4,
+                flags: resourceFlags,
+              ),
+            ],
+            [
+              ('Jesse', [0, 1]),
+            ],
+          ),
+        );
+    }
+
+    test('an additive clip absoluteNode is the mover\'s additive part', () {
+      lungeChore();
+      final e = engine();
+      final s = playTo(e, 'c.chore', 0.5)['Jesse']!;
+      expect(s.mover!.translation.z, 3);
+      expect(s.moverAdditive!.translation.z, closeTo(0.5, 1e-6));
+      expect(e.problems, isEmpty);
+    });
+
+    test('resource mFlags & 1 drops clip movers', () {
+      lungeChore(resourceFlags: 1);
+      expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.moverAdditive, isNull);
+    });
+
+    test('a non-additive clip absoluteNode is not routed, and is named', () {
+      lungeChore(clipFlags: 0x4080000);
+      final e = engine();
+      final s = playTo(e, 'c.chore', 0.5)['Jesse']!;
+      expect((s.mover!.translation.z, s.moverAdditive), (3, null));
+      expect(e.problems.where((p) => p.contains('lunge')), hasLength(1));
+    });
+  });
+
   test('a chore the slice lacks is an error naming it', () {
     expect(() => engine().play('nope.chore'), throwsA(isA<ArgumentError>()));
   });

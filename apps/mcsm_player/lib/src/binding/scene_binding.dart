@@ -160,20 +160,25 @@ class SceneBinding {
         }
         n.localTransform = _mirrored(v, a.scales[joint]!);
       }
-      if (state.mover case final m?) {
-        // The Mover (0x7daf10): the anchor moves toward the mix by its weight
-        // and is written as the node's local transform.
+      final add = state.moverAdditive;
+      if (state.mover != null || add != null) {
+        // The Mover (0x7daf10): the anchor moves toward the absolute mix by
+        // its weight, then takes the additive part (anchor ∘ additive), and
+        // is kept and written as the node's local transform.
         final t = Vector3.zero(), q = Quaternion.identity(), s = Vector3.zero();
         a.node.localTransform.decompose(t, q, s);
         final key = agent.toLowerCase();
-        final anchor =
+        var next =
             _anchors[key] ??
             JointValue(
               Quaternion(-q.x, -q.y, q.z, q.w),
               Vector3(t.x, t.y, -t.z),
             );
-        final w = state.moverWeight;
-        final next = w >= 0.99999 ? m : _blend(anchor, m, w);
+        if (state.mover case final m?) {
+          final w = state.moverWeight;
+          next = w >= 0.99999 ? m : _blend(next, m, w);
+        }
+        if (add != null) next = const JointOps().applyAdditive(next, add);
         _anchors[key] = next;
         a.node.localTransform = _mirrored(next, s);
       }

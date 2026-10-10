@@ -84,6 +84,7 @@ class Clip {
     this.pose,
     this.additive,
     this.properties,
+    this.movers,
     this.boneScale,
     this.boneRotationAdjust,
   ) : _index = {for (final (i, j) in joints.indexed) j: i};
@@ -102,6 +103,10 @@ class Clip {
   /// Property values from the sidecar, by name (16-hex when unresolved), e.g.
   /// `adabdb16901a7989` (the mouth-shape String track).
   final Map<String, Control> properties;
+
+  /// Kind-4 (mover) values from the sidecar: `absoluteNode` and the like,
+  /// routed to the agent's Mover (REPORT-transform-values.md §4).
+  final List<Control> movers;
   final List<double> boneScale;
   final List<Quaternion> boneRotationAdjust;
 
@@ -237,10 +242,15 @@ class Clip {
     }
     final ex = (json['extras'] as Map?) ?? const {};
     final properties = <String, Control>{};
+    final movers = <Control>[];
     for (final v in (sidecar?['values'] as List? ?? const []).cast<Map>()) {
-      if (v['kind'] != 'property') continue;
-      final c = Control.fromKeyframed((v['value'] as Map).cast());
-      properties[v['name'] as String? ?? c.name] = c;
+      switch (v['kind']) {
+        case 'property':
+          final c = Control.fromKeyframed((v['value'] as Map).cast());
+          properties[v['name'] as String? ?? c.name] = c;
+        case 'mover':
+          movers.add(Control.fromKeyframed((v['value'] as Map).cast()));
+      }
     }
     return Clip._(
       name,
@@ -252,6 +262,7 @@ class Clip {
       pose,
       additive,
       properties,
+      movers,
       [
         for (final x in ex['boneScale'] as List? ?? const [])
           (x as num).toDouble(),

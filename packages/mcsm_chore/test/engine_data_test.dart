@@ -142,4 +142,27 @@ void main() {
     },
     skip: skip,
   );
+
+  test('cs_treeHouse_1: Jesse\'s sword lunge (an additive clip mover) '
+      'reaches his mover, along his local Z', () {
+    final e = ChoreEngine(SliceIndex(slicePath));
+    final c = e.play(
+      'env_forestTreehouse_cs_treeHouse_1.chore',
+      priority: 9900,
+    );
+    e.advance(0);
+    e.evaluate();
+    final seen = <double, double?>{};
+    while (c.time < 9.65) {
+      e.advance(1 / 60);
+      final s = e.evaluate()['Jesse']!;
+      for (final m in [5.0, 9.6]) {
+        if (!seen.containsKey(m) && c.time >= m) {
+          seen[m] = s.moverAdditive?.translation.z;
+        }
+      }
+    }
+    expect(seen[5.0] ?? 0, closeTo(0, 1e-6));
+    expect(seen[9.6], greaterThan(0.9));
+  }, skip: skip);
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_scene/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/binding/mouth.dart';
@@ -138,6 +140,34 @@ void main() {
         final t = jesse.localTransform.getTranslation();
         expect((t.x, t.z), (want, -want));
       }
+    });
+
+    test('the mover additive composes onto the anchor after the lerp and stays '
+        'there (0x7daf10 step 3: anchor ∘ additive, persisted)', () {
+      final s = binding([]);
+      final yaw90 = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi / 2);
+      final lunge = JointValue(Quaternion.identity(), Vector3(0, 0, 0.5));
+      Vector3 at() => jesse.localTransform.getTranslation();
+      // The blocking value resets the anchor each frame; the additive
+      // offset is along the agent's own (rotated) axes.
+      for (var i = 0; i < 2; i++) {
+        s.apply({
+          'Jesse': AgentState(
+            const {},
+            const {},
+            JointValue(yaw90, Vector3(1, 0, 0)),
+            1,
+            lunge,
+          ),
+        }, (_, _) => null);
+        expect(at().x, closeTo(1.5, 1e-6));
+        expect(at().z, closeTo(0, 1e-6));
+      }
+      // With no absolute value the persisted anchor takes the additive again.
+      s.apply({
+        'Jesse': AgentState(const {}, const {}, null, 0, lunge),
+      }, (_, _) => null);
+      expect(at().x, closeTo(2, 1e-6));
     });
 
     test(

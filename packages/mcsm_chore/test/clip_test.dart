@@ -116,4 +116,35 @@ void main() {
     expect(mouth.values.step(0.05), 'U');
     expect(mouth.values.step(0.2), 'Default');
   });
+
+  test('mover values (kind 4) come from the sidecar', () {
+    final c = Clip.parse(
+      glbBytes(nodes: [], animations: [], extras: {'length': 1.0}),
+      name: 'lunge',
+      sidecar: {
+        'values': [
+          {
+            'name': 'e469742866da9111',
+            'kind': 'mover',
+            'value': kv('Transform', 'e469742866da9111', [
+              sample(0, {
+                r'$type': 'Transform',
+                'mRot': [0.0, 0.0, 0.0, 1.0],
+                'mTrans': [0.0, 0.0, 0.0],
+              }),
+              sample(1, {
+                r'$type': 'Transform',
+                'mRot': [0.0, 0.0, 0.0, 1.0],
+                'mTrans': [0.0, 0.0, 1.0],
+              }),
+            ], flags: 0x4090000),
+          },
+        ],
+      },
+    );
+    final m = c.movers.single;
+    expect((m.kind, m.additive), (4, true));
+    expect(m.transformAt(0.5)!.translation[2], closeTo(0.5, 1e-6));
+    expect(c.properties, isEmpty);
+  });
 }

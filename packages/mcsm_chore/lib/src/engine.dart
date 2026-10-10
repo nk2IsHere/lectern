@@ -14,7 +14,13 @@ import 'symbol.dart';
 
 /// One agent's evaluated chore output for a frame.
 class AgentState {
-  AgentState(this.pose, this.properties, this.mover, [this.moverWeight = 1]);
+  AgentState(
+    this.pose,
+    this.properties,
+    this.mover, [
+    this.moverWeight = 1,
+    this.moverAdditive,
+  ]);
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
   /// chore drives are at rest.
@@ -31,6 +37,11 @@ class AgentState {
   /// How much of [mover] applies this frame. The Mover (0x7daf10) moves its
   /// persistent anchor that far toward [mover] (REPORT-transform-values.md §4).
   final double moverWeight;
+
+  /// The mover's additive part (additive `absoluteNode` clip values, composed
+  /// in priority order): the Mover composes it onto its anchor after the
+  /// absolute lerp, and keeps it there (anchor ∘ additive, 0x7daf10 step 3).
+  final JointValue? moverAdditive;
 }
 
 /// A voice, sound or snapshot resource starting or ending.
@@ -216,6 +227,7 @@ class ChoreEngine {
       props,
       driven ? m.main : null,
       driven ? m.coverage : 0,
+      m != null && m.hasAdditive ? m.additive : null,
     );
   }
 
@@ -300,6 +312,30 @@ class ChoreEngine {
           for (final c in clip.properties.values) {
             if (c.disabled || c.kind != _kindProperty) continue;
             layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
+          }
+        }
+        // Clip movers reach the Mover unless the resource has mFlags & 1
+        // (0x569bc7). Additive ones are composed onto the anchor; the
+        // non-additive (BlockingValue-wrapped) path is untraced, so those
+        // are named and skipped.
+        if (r.flags & 1 == 0) {
+          for (final c in clip.movers) {
+            if (c.disabled || c.kind != _kindMover) continue;
+            if (!c.additive) {
+              problems.add('non-additive clip mover ${c.name} in ${clip.name}');
+              continue;
+            }
+            if (c.transformAt(b.time) case final v?) {
+              layer.mover.add(
+                MixEntry(
+                  _joint(v),
+                  priority: rc.priority,
+                  weight: w,
+                  additiveMix: b.additiveMix,
+                  additive: true,
+                ),
+              );
+            }
           }
         }
       }
