@@ -72,6 +72,18 @@ void main() {
       expect(e.problems, contains(contains('99')));
     });
 
+    test('commands to an instance that already finished are ignored, not '
+        'problems (the exe\'s audio thread drops them too)', () {
+      final e = engine()..apply(const StartEvent(3, 'event:/a'));
+      e.render(48000 + 2048);
+      expect(e.instance(3), isNull);
+      e
+        ..apply(const SetVolume(3, 0.5))
+        ..apply(const SetParameter(3, 'P', 1))
+        ..apply(const StopChannel(3));
+      expect(e.problems, isEmpty);
+    });
+
     test('renders are deterministic', () {
       Float32List run() {
         final e = engine()..schedule(const StartEvent(1, 'event:/a'), at: 300);

@@ -348,6 +348,26 @@ void main() {
       expect(i.isDone, isTrue);
     });
 
+    test('a programmer instrument with no sound given is silent, not a '
+        'problem (non-dialog channels get none: REPORT-bridge §3)', () {
+      final p = player([
+        event(
+          'event:/nv',
+          parameters: [
+            parameter(
+              'LangRes Trigger',
+              instruments: [
+                {'start': 0.0, 'length': 1.00001, 'instrument': programmer()},
+              ],
+            ),
+          ],
+        ),
+      ], const {});
+      final l = renderLeft(p.start('event:/nv')!, 2048);
+      expect(l.every((v) => v == 0), isTrue);
+      expect(p.problems, isEmpty);
+    });
+
     test('a 44.1 kHz source plays at its own rate', () {
       final src = MemoryPcmSource(
         Float32List.fromList([for (var i = 0; i < 44100; i++) i / 44100]),

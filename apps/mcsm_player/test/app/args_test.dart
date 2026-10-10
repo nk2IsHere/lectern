@@ -2,20 +2,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/args.dart';
 
 void main() {
-  test('capture: times sorted and de-duplicated; size; scene from the slice', () {
-    final a = PlayerArgs.parse([
-      '--slice=/d/slices/adv_forestTreehouse',
-      '--capture=/o',
-      '--at=8.4,2,6.1,2',
-      '--size=640x360',
-    ]);
-    expect(a.slice, '/d/slices/adv_forestTreehouse');
-    expect(a.scene, 'adv_forestTreehouse');
-    expect(a.capture, '/o');
-    expect(a.at, [2.0, 6.1, 8.4]);
-    expect((a.width, a.height), (640, 360));
-    expect(a.scenePath, '/d/slices/adv_forestTreehouse/scenes/adv_forestTreehouse.fscene');
-  });
+  test(
+    'capture: times sorted and de-duplicated; size; scene from the slice',
+    () {
+      final a = PlayerArgs.parse([
+        '--slice=/d/slices/adv_forestTreehouse',
+        '--capture=/o',
+        '--at=8.4,2,6.1,2',
+        '--size=640x360',
+      ]);
+      expect(a.slice, '/d/slices/adv_forestTreehouse');
+      expect(a.scene, 'adv_forestTreehouse');
+      expect(a.capture, '/o');
+      expect(a.at, [2.0, 6.1, 8.4]);
+      expect((a.width, a.height), (640, 360));
+      expect(
+        a.scenePath,
+        '/d/slices/adv_forestTreehouse/scenes/adv_forestTreehouse.fscene',
+      );
+    },
+  );
 
   test('real time: defaults', () {
     final a = PlayerArgs.parse(['--slice=/d/s/x']);
@@ -23,12 +29,34 @@ void main() {
     expect(a.at, isEmpty);
   });
 
+  test('audio: on by default; --audio=off silences; anything else is a usage '
+      'error', () {
+    expect(PlayerArgs.parse(['--slice=/s']).audio, isTrue);
+    expect(PlayerArgs.parse(['--slice=/s', '--audio=off']).audio, isFalse);
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--audio=loud']),
+      throwsA(isA<UsageError>()),
+    );
+  });
+
   test('usage errors', () {
     expect(() => PlayerArgs.parse([]), throwsA(isA<UsageError>()));
-    expect(() => PlayerArgs.parse(['--slice=/s', '--at=x']), throwsA(isA<UsageError>()));
-    expect(() => PlayerArgs.parse(['--slice=/s', '--size=12']), throwsA(isA<UsageError>()));
-    expect(() => PlayerArgs.parse(['--slice=/s', '--at=2']), throwsA(isA<UsageError>()),
-        reason: '--at needs --capture');
-    expect(() => PlayerArgs.parse(['--slice=/s', '--bogus']), throwsA(isA<UsageError>()));
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--at=x']),
+      throwsA(isA<UsageError>()),
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--size=12']),
+      throwsA(isA<UsageError>()),
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--at=2']),
+      throwsA(isA<UsageError>()),
+      reason: '--at needs --capture',
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--bogus']),
+      throwsA(isA<UsageError>()),
+    );
   });
 }

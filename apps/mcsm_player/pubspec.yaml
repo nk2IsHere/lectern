@@ -8,6 +8,10 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_scene: 0.24.3
+  mcsm_audio:
+    path: ../../packages/mcsm_audio
+  mcsm_audio_out:
+    path: ../../packages/mcsm_audio_out
   mcsm_chore:
     path: ../../packages/mcsm_chore
   mcsm_runtime:

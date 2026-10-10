@@ -164,9 +164,12 @@ class AudioEngine {
     }
   }
 
+  /// Instances that ran out: later commands to them are dropped quietly.
+  final _ended = <int>{};
+
   EventInstance? _event(int id) {
     final i = _events[id];
-    if (i == null) _problem('no event instance $id');
+    if (i == null && !_ended.contains(id)) _problem('no event instance $id');
     return i;
   }
 
@@ -196,7 +199,11 @@ class AudioEngine {
       out.setRange(done * 2, (done + n) * 2, block);
       done += n;
       position += n;
-      _events.removeWhere((_, i) => i.isDone);
+      _events.removeWhere((id, i) {
+        if (!i.isDone) return false;
+        _ended.add(id);
+        return true;
+      });
     }
     return out;
   }

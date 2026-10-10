@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -17,6 +17,7 @@ class PlayerArgs {
     this.width,
     this.height,
     this.until,
+    this.audio,
   );
 
   final String slice, scene;
@@ -31,6 +32,9 @@ class PlayerArgs {
   /// Stop after this many seconds (default: when the driver ends).
   final double? until;
 
+  /// Play (real time) or render (capture: `audio.wav`) the audio.
+  final bool audio;
+
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
@@ -38,13 +42,23 @@ class PlayerArgs {
     for (final a in argv) {
       final m = RegExp(r'^--([a-z]+)=(.*)$').firstMatch(a);
       if (m == null) throw UsageError('bad argument "$a"');
-      if (!const {'slice', 'scene', 'capture', 'at', 'size', 'until'}.contains(m[1])) {
+      if (!const {
+        'slice',
+        'scene',
+        'capture',
+        'at',
+        'size',
+        'until',
+        'audio',
+      }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
       opts[m[1]!] = m[2]!;
     }
     final slice = opts['slice'] ?? (throw UsageError('--slice is required'));
-    final trimmed = slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice;
+    final trimmed = slice.endsWith('/')
+        ? slice.substring(0, slice.length - 1)
+        : slice;
     double num(String s, String what) =>
         double.tryParse(s) ?? (throw UsageError('$what: "$s" is not a number'));
     final at = <double>{
@@ -56,7 +70,8 @@ class PlayerArgs {
     }
     var (w, h) = (1280, 720);
     if (opts['size'] case final s?) {
-      final m = RegExp(r'^(\d+)x(\d+)$').firstMatch(s) ??
+      final m =
+          RegExp(r'^(\d+)x(\d+)$').firstMatch(s) ??
           (throw UsageError('--size wants WxH, got "$s"'));
       (w, h) = (int.parse(m[1]!), int.parse(m[2]!));
     }
@@ -68,6 +83,11 @@ class PlayerArgs {
       w,
       h,
       opts['until'] == null ? null : num(opts['until']!, '--until'),
+      switch (opts['audio'] ?? 'on') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--audio wants on or off, got "$v"'),
+      },
     );
   }
 }

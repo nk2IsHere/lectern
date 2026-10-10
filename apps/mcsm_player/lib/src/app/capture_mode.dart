@@ -34,6 +34,12 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
     },
   );
+  await s.close();
+  if (s.lockstep case final l?) {
+    log(
+      'audio.wav: ${l.wav!.frames} frames (${(l.wav!.frames / 48000).toStringAsFixed(3)} s); audio problems: ${l.engine.problems}',
+    );
+  }
   File(
     '${out.path}/events.jsonl',
   ).writeAsStringSync(s.runtime.log.toJsonLines());

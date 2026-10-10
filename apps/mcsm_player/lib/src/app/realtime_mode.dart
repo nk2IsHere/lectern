@@ -30,9 +30,14 @@ class _PlayerAppState extends State<PlayerApp>
 
   Future<void> _tick(Duration now) async {
     if (_busy) return;
-    final dt = ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
-    _last = now;
     final s = widget.session;
+    final wall = ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    _last = now;
+    // With audio the runtime follows the audible time; it never runs back.
+    final audible = s.audioTime;
+    final dt = audible == null
+        ? wall
+        : (audible - s.runtime.time).clamp(0.0, 0.1).toDouble();
     final until = widget.until;
     if (s.finished || (until != null && s.runtime.time >= until)) return;
     _busy = true;
@@ -54,8 +59,11 @@ class _PlayerAppState extends State<PlayerApp>
     final recent = s.runtime.log.lines.reversed
         .where((l) => l['type'] != 'sound')
         .take(8)
-        .map((l) => '${(l['t'] as double).toStringAsFixed(2)} ${l['type']} '
-            '${l['text'] ?? l['name'] ?? l['file'] ?? ''}')
+        .map(
+          (l) =>
+              '${(l['t'] as double).toStringAsFixed(2)} ${l['type']} '
+              '${l['text'] ?? l['name'] ?? l['file'] ?? ''}',
+        )
         .toList();
     return Directionality(
       textDirection: TextDirection.ltr,

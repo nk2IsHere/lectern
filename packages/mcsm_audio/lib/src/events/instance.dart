@@ -282,11 +282,9 @@ class EventInstance implements StripSink {
     }
     final PcmSource? src;
     if (play.kind == 'programmer') {
+      // Without a sound (non-dialog channels get none) it plays nothing.
       src = programmer;
-      if (src == null) {
-        player.problem('no programmer sound for ${def.path}');
-        return;
-      }
+      if (src == null) return;
     } else if (play.kind == 'single') {
       final w = play.waveform;
       if (w == null) return; // an empty single
