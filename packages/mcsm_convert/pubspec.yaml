@@ -1,0 +1,12 @@
+name: mcsm_convert
+description: Converts Telltale assets (via package:telltale) into our engine's formats (PNG, glTF, JSON).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  telltale:
+    path: ../telltale
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
