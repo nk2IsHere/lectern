@@ -16,12 +16,22 @@ sealed class AudioCommand {
 }
 
 /// Starts event [path] [seek] seconds in; [voice] names the programmer sound
-/// (a voice file the engine's voice loader resolves).
+/// (a voice file the engine's voice loader resolves). With [resync] (Telltale's
+/// tolerance, 0.5 s), [seek] is the desired position and is only used when it
+/// is past the tolerance and 0.1 s and the event is longer than the
+/// tolerance; a position past the event's end doesn't play (REPORT-bridge §2).
 class StartEvent extends AudioCommand {
-  const StartEvent(super.id, this.path, {this.seek = 0, this.voice});
+  const StartEvent(
+    super.id,
+    this.path, {
+    this.seek = 0,
+    this.voice,
+    this.resync,
+  });
   final String path;
   final double seek;
   final String? voice;
+  final double? resync;
 }
 
 class SetParameter extends AudioCommand {
@@ -34,6 +44,13 @@ class SetParameter extends AudioCommand {
 class SetVolume extends AudioCommand {
   const SetVolume(super.id, this.volume);
   final double volume;
+}
+
+/// Telltale's `StopChannel` (REPORT-bridge §2): a one-shot with less than
+/// 0.5 s left rings out; else `Stop Trigger` = 1 when the event has it (no
+/// stop); else stop with fade-out.
+class StopChannel extends AudioCommand {
+  const StopChannel(super.id);
 }
 
 class StopEvent extends AudioCommand {
@@ -109,7 +126,14 @@ class AudioEngine {
 
   void apply(AudioCommand c) {
     switch (c) {
-      case StartEvent(:final id, :final path, :final seek, :final voice):
+      case StartEvent(:final id, :final path, :final voice, :final resync):
+        var seek = c.seek;
+        if (resync != null) {
+          final def = player.event(path);
+          final len = (def?.timeline.length ?? 0) / timelineRate;
+          seek = seek > resync && seek > 0.1 && len > resync ? seek : 0;
+          if (len > 0 && seek >= len) return;
+        }
         PcmSource? prog;
         if (voice != null) {
           prog = voices?.call(voice);
@@ -121,6 +145,12 @@ class AudioEngine {
         _event(id)?.setParameter(name, value);
       case SetVolume(:final id, :final volume):
         _event(id)?.volume = volume;
+      case StopChannel(:final id):
+        final i = _events[id];
+        if (i == null || i.isDone) return;
+        final left = (i.def.timeline.length - i.cursor) / timelineRate;
+        if (i.def.isOneshot && left < 0.5) return;
+        if (!i.setParameter('Stop Trigger', 1)) i.stop();
       case StopEvent(:final id, :final fade):
         _event(id)?.stop(fade: fade);
       case StartSnapshot(:final id, :final path):

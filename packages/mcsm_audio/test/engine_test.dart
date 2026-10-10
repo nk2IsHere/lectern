@@ -141,4 +141,84 @@ void main() {
     expect(w.frames, (t * 48000).round());
     expect(a.engine.instance(1), isNotNull);
   });
+
+  group('Telltale channel rules (REPORT-bridge.md §2)', () {
+    AudioEngine teng(List<Map<String, Object?>> events) => AudioEngine(
+      [
+        EventBank.fromJson({'events': events}, name: 'Test'),
+      ],
+      MixerGraph.fromJson(
+        {
+          'buses': [
+            {
+              'guid': 'm',
+              'kind': 'MBUS',
+              'volume': 0.0,
+              'pitch': 0.0,
+              'inputChannelLayout': 3,
+              'effects': <Object?>[],
+              'sends': <Object?>[],
+              'properties': <Object?>[],
+            },
+          ],
+        },
+        paths: {'m': 'bus:/'},
+      ),
+      (bank, w) => ramp(480000),
+    );
+    Map<String, Object?> oneShot(
+      String path,
+      int frames, {
+      List<Map<String, Object?>> parameters = const [],
+    }) => event(
+      path,
+      outputPath: 'bus:/',
+      placements: [
+        placed(single('r', frames: frames), start: 0, length: frames),
+      ],
+      parameters: parameters,
+    );
+
+    test('a start seeks only past the 0.5 s resync tolerance', () {
+      final e = teng([oneShot('event:/a', 96000)]);
+      e.apply(const StartEvent(1, 'event:/a', seek: 0.4, resync: 0.5));
+      expect(e.instance(1)!.cursor, 0);
+      e.apply(const StartEvent(2, 'event:/a', seek: 0.75, resync: 0.5));
+      expect(e.instance(2)!.cursor, 36000);
+      // Past the end: it doesn't play.
+      e.apply(const StartEvent(3, 'event:/a', seek: 2.5, resync: 0.5));
+      expect(e.instance(3), isNull);
+    });
+
+    test('a Telltale stop lets a one-shot with < 0.5 s left ring out', () {
+      final e = teng([oneShot('event:/a', 48000)]);
+      e.apply(const StartEvent(1, 'event:/a'));
+      e.render(48000 - 12000);
+      e.apply(const StopChannel(1));
+      e.render(1024);
+      expect(e.instance(1), isNotNull);
+      expect(e.render(1024)[100], isNot(0));
+    });
+
+    test('… otherwise sets Stop Trigger to 1 when the event has it', () {
+      final e = teng([
+        oneShot('event:/m', 480000, parameters: [parameter('Stop Trigger')]),
+      ]);
+      e.apply(const StartEvent(1, 'event:/m'));
+      e.render(1024);
+      e.apply(const StopChannel(1));
+      e.render(1024);
+      expect(e.instance(1)!.parameter('Stop Trigger'), 1);
+      expect(e.instance(1)!.isDone, isFalse);
+    });
+
+    test('… otherwise stops with fade-out', () {
+      final e = teng([oneShot('event:/a', 480000)]);
+      e.apply(const StartEvent(1, 'event:/a'));
+      e.render(1024);
+      e.apply(const StopChannel(1));
+      e.render(1024);
+      expect(e.instance(1), isNull);
+    });
+  });
 }

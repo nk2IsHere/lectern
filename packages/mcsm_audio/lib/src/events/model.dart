@@ -83,6 +83,12 @@ class EventDef {
   final List<ParameterDef> parameters;
   final TimelineDef timeline;
   final Json json;
+
+  /// FMOD's isOneshot: the event can end by itself (no loop region and no
+  /// endlessly looping instrument) [I].
+  bool get isOneshot =>
+      !timeline.transitions.any((t) => t.isLoop) &&
+      !timeline.placements.any((p) => p.instrument.loopCount == -1);
 }
 
 /// A track, master track, return or input bus.
