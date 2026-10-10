@@ -89,6 +89,8 @@ const knownPropertyNames = [
   'Speaker - Mouth Shape',
   'Runtime: Visible',
   'Active Camera',
+  'Lens - Current Lens',
+  'Lens - Focal Length',
 ];
 
 /// Plays chores from a slice and evaluates every agent they drive

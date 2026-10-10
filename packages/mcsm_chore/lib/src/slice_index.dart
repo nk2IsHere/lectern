@@ -7,6 +7,7 @@ import 'package:vector_math/vector_math.dart';
 import 'clip.dart';
 import 'mixer.dart';
 import 'model.dart';
+import 'symbol.dart';
 
 /// A scene agent from the slice manifest.
 class SliceAgent {
@@ -212,6 +213,47 @@ class SliceIndex {
       return out;
     }();
     return lines[nameCrc];
+  }
+
+  final _props = <String, Map<String, Object?>?>{};
+
+  /// A `.prop`'s values by key Symbol (16 hex), its parents merged under its
+  /// own keys; null when the slice doesn't have it. Values are the slice's
+  /// JSON (a handle is `{$handle, file}`, a range `{min, max}`).
+  Map<String, Object?>? prop(String file) =>
+      _props.putIfAbsent(file.toLowerCase(), () => _prop(file, {}));
+
+  Map<String, Object?>? _prop(String file, Set<String> seen) {
+    if (!seen.add(file.toLowerCase())) return null;
+    final f = _find('json/prop', '$file.json');
+    if (f == null) return null;
+    final set = _json(f.path.substring(root.length + 1))!['root'] as Map;
+    final out = <String, Object?>{};
+    for (final p in (set['parents'] as List? ?? const []).cast<Map>()) {
+      if (p['file'] case final String parent when parent.isNotEmpty) {
+        out.addAll(_prop(parent, seen) ?? const {});
+      }
+    }
+    for (final p in (set['props'] as List? ?? const []).cast<Map>()) {
+      out[(p['key'] as Map)[r'$sym'] as String] = p['value'];
+    }
+    return out;
+  }
+
+  /// [agent]'s value for property [key]: the scene's own keys for it, then
+  /// its props in order (each with its parents).
+  Object? agentValue(String agent, String key) {
+    final a = this.agent(agent);
+    if (a == null) return null;
+    final keys = (a.json['keys'] as Map?) ?? const {};
+    final sym = symbolOf(key);
+    if (keys.containsKey(key)) return keys[key];
+    if (keys.containsKey(sym)) return keys[sym];
+    for (final file in (a.json['props'] as List? ?? const []).cast<String>()) {
+      final p = prop(file);
+      if (p != null && p.containsKey(sym)) return p[sym];
+    }
+    return null;
   }
 
   /// The FMOD event path of a SoundEventData/Snapshot resource name.

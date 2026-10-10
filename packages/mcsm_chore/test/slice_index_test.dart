@@ -158,4 +158,60 @@ void main() {
       );
     });
   });
+
+  group('props', () {
+    Map<String, Object?> prop(
+      List<Map<String, Object?>> props, {
+      List<String> parents = const [],
+    }) => {
+      'root': {
+        r'$type': 'PropertySet',
+        'parents': [
+          for (final p in parents) {r'$handle': '0', 'file': p},
+        ],
+        'props': props,
+      },
+    };
+    Map<String, Object?> kvp(String name, Object? v) => {
+      'type': 'float',
+      'key': {r'$sym': symbolOf(name)},
+      'value': v,
+    };
+
+    test('a prop merges its parents (own keys win), keyed by Symbol', () {
+      slice();
+      write('json/prop/base.prop.json', prop([kvp('A', 1.0), kvp('B', 2.0)]));
+      write(
+        'json/prop/lens.prop.json',
+        prop([kvp('B', 3.0)], parents: ['base.prop']),
+      );
+      final s = SliceIndex(dir.path);
+      final p = s.prop('lens.prop')!;
+      expect((p[symbolOf('A')], p[symbolOf('B')]), (1.0, 3.0));
+      expect(s.prop('nope.prop'), isNull);
+    });
+
+    test("an agent's value: its own keys, then its props in order", () {
+      slice();
+      write(
+        'json/prop/cam.prop.json',
+        prop([kvp('Field of View', 60.0), kvp('Z', 9.0)]),
+      );
+      write('manifest.json', {
+        'agents': [
+          {
+            'name': 'cam_A',
+            'kind': 'camera',
+            'skeleton': null,
+            'keys': {'Field of View': 35.0},
+            'props': ['cam.prop'],
+          },
+        ],
+      });
+      final s = SliceIndex(dir.path);
+      expect(s.agentValue('cam_A', 'Field of View'), 35.0);
+      expect(s.agentValue('cam_a', 'Z'), 9.0);
+      expect(s.agentValue('cam_A', 'Nope'), isNull);
+    });
+  });
 }
