@@ -5,6 +5,7 @@ library;
 export 'src/clip.dart';
 export 'src/controller.dart';
 export 'src/curve.dart';
+export 'src/groups.dart';
 export 'src/mixer.dart';
 export 'src/model.dart';
 export 'src/slice_index.dart';
