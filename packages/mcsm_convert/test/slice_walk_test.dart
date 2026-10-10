@@ -1,0 +1,354 @@
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:telltale/telltale.dart';
+import 'package:test/test.dart';
+
+const remapKey = 0xd3f307f7bc0feea8;
+
+/// PropertySet with named keys (crc64OfName) and optional raw-crc keys.
+MetaPropertySet ps(
+  List<String> parents,
+  Map<String, (String, Object?)> keys, {
+  List<(int, String, Object?)> raw = const [],
+}) => MetaPropertySet(
+  2,
+  0x100,
+  [for (final p in parents) crc64OfName(p)],
+  [
+    for (final e in keys.entries)
+      MetaPropGroup(e.value.$1, [(crc64OfName(e.key), e.value.$2)]),
+    for (final (k, t, v) in raw) MetaPropGroup(t, [(k, v)]),
+  ],
+);
+
+MetaHandle h(String file) => MetaHandle(crc64OfName(file));
+
+MetaObject loc(String attach, List<double> t) => MetaObject(
+  'LocationInfo',
+  fields: {
+    'mAttachmentAgent': attach,
+    'mAttachmentNode': MetaSymbol(attach.isEmpty ? 0 : crc64OfName(attach)),
+    'mInitialLocalTransform': MetaObject(
+      'Transform',
+      fields: {
+        'mRot': [0.0, 0.0, 0.0, 1.0],
+        'mTrans': t,
+      },
+    ),
+  },
+);
+
+MetaObject agent(String name, MetaPropertySet props) => MetaObject(
+  'Scene::AgentInfo',
+  fields: {'mAgentName': name, 'mAgentSceneProps': props},
+);
+
+MetaObject scene(List<MetaObject> agents) => MetaObject(
+  'Scene',
+  fields: {'mName': 'a.scene'},
+  extra: {'agents': agents},
+);
+
+MetaObject chore({
+  required List<(String, List<int>)> agents,
+  required List<(String, Map<String, String>?)> resources,
+}) => MetaObject(
+  'Chore',
+  extra: {
+    'resources': [
+      for (final (file, remap) in resources)
+        MetaObject(
+          'ChoreResource',
+          fields: {
+            'mhObject': MetaHandleBase(crc64OfName(file), 1),
+            'mbEmbedded': false,
+            'mResourceProperties': ps(
+              [],
+              {},
+              raw: [
+                if (remap != null)
+                  (
+                    remapKey,
+                    'Map<String,String,less<String>>',
+                    MetaMap([for (final e in remap.entries) (e.key, e.value)]),
+                  ),
+              ],
+            ),
+          },
+        ),
+    ],
+    'agents': [
+      for (final (name, res) in agents)
+        MetaObject(
+          'ChoreAgent',
+          fields: {'mAgentName': name, 'mResources': res},
+        ),
+    ],
+  },
+);
+
+MetaObject dlog(List<String> chores) => MetaObject(
+  'Dlg',
+  fields: {
+    'x': [for (final c in chores) h(c)],
+  },
+);
+
+MetaObject landb(List<int> ids) => MetaObject(
+  'LanguageDB',
+  fields: {
+    'mLanguageResources': MetaMap([
+      for (final id in ids)
+        (id, MetaObject('LanguageRes', fields: {'mID': id})),
+    ]),
+  },
+);
+
+class MemSource implements SliceInput {
+  MemSource(this.files, {List<String> extraNames = const []})
+    : _names = {
+        for (final n in [...files.keys, ...extraNames]) crc64OfName(n): n,
+      };
+  final Map<String, Object?> files;
+  final Map<int, String> _names;
+  @override
+  Object? root(String name) => files[name];
+  @override
+  String? nameOf(int crc) => _names[crc];
+}
+
+MetaPropertySet character(String skl, List<String> meshes) => ps([], {
+  'Skeleton File': ('Handle<Skeleton>', h(skl)),
+  'D3D Mesh List': ('DCArray<Handle<D3DMesh>>', [for (final m in meshes) h(m)]),
+});
+
+/// A scene with a scene agent pointing at a.dlog, Jesse and Olivia, plus [more] agents.
+Map<String, Object?> world({
+  List<MetaObject> more = const [],
+  Map<String, Object?> files = const {},
+}) => {
+  'a.scene': scene([
+    agent('a.scene', ps([], {'Scene - Dialog': ('Handle<Dlg>', h('a.dlog'))})),
+    agent('Jesse', ps(['skM1_jesse.prop'], {})),
+    agent('Olivia', ps(['skM1_olivia.prop'], {})),
+    ...more,
+  ]),
+  'skM1_jesse.prop': character('skM1_jesse.skl', ['j.d3dmesh']),
+  'skM1_olivia.prop': character('skM1_olivia.skl', ['o.d3dmesh']),
+  ...files,
+};
+
+const skls = ['skM1_jesse.skl', 'skM1_olivia.skl', 'j.d3dmesh', 'o.d3dmesh'];
+
+void main() {
+  test(
+    'character agent: skeleton, meshes, scene override hides a mesh, attachment',
+    () {
+      final g = SliceWalk(
+        MemSource(
+          {
+            'a.scene': scene([
+              agent(
+                'Jesse',
+                ps(
+                  ['skM1_jesse.prop'],
+                  {
+                    'Mesh skM1_jesse_hat - Visible': ('bool', false),
+                    'Scene: Location Info': (
+                      'LocationInfo',
+                      loc('group', [1, 2, 3]),
+                    ),
+                  },
+                ),
+              ),
+              agent('group', ps([], {})),
+            ]),
+            'skM1_jesse.prop': ps([], {
+              'Skeleton File': ('Handle<Skeleton>', h('skM1_jesse.skl')),
+              'D3D Mesh List': (
+                'DCArray<Handle<D3DMesh>>',
+                [h('skM1_jesse_torso.d3dmesh'), h('skM1_jesse_hat.d3dmesh')],
+              ),
+              'Mesh skM1_jesse_hat - Visible': ('bool', true),
+            }),
+          },
+          extraNames: [
+            'skM1_jesse.skl',
+            'skM1_jesse_torso.d3dmesh',
+            'skM1_jesse_hat.d3dmesh',
+          ],
+        ),
+      ).walk('a.scene');
+      final j = g.agents.firstWhere((a) => a.name == 'Jesse');
+      expect(j.kind, AgentKind.character);
+      expect(j.skeleton, 'skM1_jesse.skl');
+      expect(j.meshes, [
+        ('skM1_jesse_torso.d3dmesh', true),
+        ('skM1_jesse_hat.d3dmesh', false),
+      ]);
+      expect(j.meshListProp, 'skM1_jesse.prop');
+      expect(j.attachAgent, 'group');
+      expect(j.attachNode, crc64OfName('group'));
+      expect(j.translation, [1, 2, 3]);
+      expect(j.rotation, [0, 0, 0, 1]);
+      expect(j.props, ['skM1_jesse.prop']);
+    },
+  );
+
+  test('nested chore remaps agents to the parent\'s names', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            'root.chore': chore(
+              agents: [
+                ('Jesse', [0, 1]),
+              ],
+              resources: [
+                ('wave.anm', null),
+                ('nested.chore', {'Jesse': 'GM'}),
+              ],
+            ),
+            'nested.chore': chore(
+              agents: [
+                ('GM', [0]),
+                ('Olivia', [1]),
+              ],
+              resources: [('jump.anm', null), ('nod.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [...skls, 'wave.anm', 'jump.anm', 'nod.anm'],
+      ),
+    ).walk('a.scene');
+    final b = {
+      for (final a in g.animations) (a.animation, a.skeleton, a.agent),
+    };
+    expect(
+      b,
+      containsAll([
+        ('wave.anm', 'skM1_jesse.skl', 'Jesse'),
+        ('jump.anm', 'skM1_jesse.skl', 'Jesse'),
+        ('nod.anm', 'skM1_olivia.skl', 'Olivia'),
+      ]),
+    );
+    expect(
+      g.unresolved.where((u) => u.ref == 'GM'),
+      isEmpty,
+      reason: 'nested chore is not a root',
+    );
+  });
+
+  test('an animation on two characters binds to both skeletons', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            'root.chore': chore(
+              agents: [
+                ('Jesse', [0]),
+                ('Olivia', [0]),
+              ],
+              resources: [('wave.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [...skls, 'wave.anm'],
+      ),
+    ).walk('a.scene');
+    expect(
+      {for (final a in g.animations) a.skeleton},
+      {'skM1_jesse.skl', 'skM1_olivia.skl'},
+    );
+  });
+
+  test('voice lines bind lipsync clips to the speaking agent', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            'a_english.landb': landb([42]),
+            'root.chore': chore(
+              agents: [
+                ('Olivia', [0]),
+              ],
+              resources: [('42.lang', null)],
+            ),
+          },
+        ),
+        extraNames: [...skls, '42.anm'],
+      ),
+    ).walk('a.scene');
+    final lip = g.animations.singleWhere((a) => a.animation == '42.anm');
+    expect((lip.skeleton, lip.agent), ('skM1_olivia.skl', 'Olivia'));
+    expect(lip.via, startsWith('lipsync:42'));
+    expect(g.unresolved.where((u) => u.kind == 'handle'), isEmpty);
+  });
+
+  test('unresolved references are listed with a reason', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          more: [
+            agent(
+              'obj_sword',
+              ps([], {
+                'D3D Mesh': ('Handle<D3DMesh>', h('sword.d3dmesh')),
+                'Mystery': ('Handle<Chore>', const MetaHandle(0x1234)),
+              }),
+            ),
+          ],
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            'root.chore': chore(
+              agents: [
+                ('ghost', [0]),
+                ('obj_sword', [1]),
+              ],
+              resources: [('wave.anm', null), ('swing.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [...skls, 'wave.anm', 'swing.anm', 'sword.d3dmesh'],
+      ),
+    ).walk('a.scene');
+    Unresolved one(String kind) =>
+        g.unresolved.singleWhere((u) => u.kind == kind);
+    expect(one('handle').ref, hex64(0x1234));
+    expect(one('agent').ref, 'ghost');
+    expect(one('agent').reason, contains('runtime'));
+    expect(one('animation').ref, 'swing.anm');
+    expect(one('animation').reason, contains('no skeleton'));
+  });
+
+  test('closure: meshes pull their textures; files grouped by extension', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'j.d3dmesh': MetaObject(
+              'D3DMesh',
+              fields: {
+                'mTextures': [
+                  [
+                    MetaObject('T', fields: {'mName': h('t.d3dtx')}),
+                  ],
+                ],
+              },
+            ),
+          },
+        ),
+        extraNames: [...skls, 't.d3dtx'],
+      ),
+    ).walk('a.scene');
+    expect(g.files['d3dtx'], {'t.d3dtx'});
+    expect(g.files['d3dmesh'], containsAll(['j.d3dmesh', 'o.d3dmesh']));
+    expect(
+      g.files['prop'],
+      containsAll(['skM1_jesse.prop', 'skM1_olivia.prop']),
+    );
+    expect(g.files['scene'], {'a.scene'});
+  });
+}

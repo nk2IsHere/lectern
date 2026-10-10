@@ -12,3 +12,4 @@ export 'src/skeleton_nodes.dart';
 export 'src/anim/bone_adjust.dart';
 export 'src/anim/anim_convert.dart';
 export 'src/rig/rig_convert.dart';
+export 'src/slice/slice_walk.dart';
