@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 
@@ -163,7 +165,7 @@ void main() {
     expect(c.agents[2].attachment, isNull);
   });
 
-  group('Transform controls interpolate (INFERRED until traced)', () {
+  group('Transform controls (0x5bdde0, REPORT-transform-values.md §1)', () {
     Control transformControl(List<Map<String, Object?>> samples) =>
         Control.fromKeyframed(kv('Transform', 'absoluteNode', samples));
     Map<String, Object?> trs(List<double> t, List<double> q) => {
@@ -171,33 +173,95 @@ void main() {
       'mRot': q,
       'mTrans': t,
     };
+    List<double> zrot(double deg) {
+      final h = deg * math.pi / 360;
+      return [0, 0, math.sin(h), math.cos(h)];
+    }
 
-    test('linear keys lerp translation; rotation nlerps; ends hold', () {
-      final c = transformControl([
-        sample(0, trs([0, 0, 0], [0, 0, 0, 1])),
-        sample(
-          2,
-          trs([2, 4, 6], [0, 0, 0.7071067811865476, 0.7071067811865476]),
-        ),
-      ]);
-      final mid = c.transformAt(1)!;
-      expect(mid.translation, [1.0, 2.0, 3.0]);
-      expect(mid.rotation[2], closeTo(0.3826834, 1e-6));
-      expect(mid.rotation[3], closeTo(0.9238795, 1e-6));
-      expect(c.transformAt(-1)!.translation, [0.0, 0.0, 0.0]);
-      expect(c.transformAt(9)!.translation, [2.0, 4.0, 6.0]);
-    });
+    double angleZ(List<double> q) => 2 * math.atan2(q[2], q[3]) * 180 / math.pi;
 
-    test('a stepped key holds', () {
+    test(
+      'linear keys: lerp translation, shortest-arc slerp rotation; ends hold',
+      () {
+        final c = transformControl([
+          sample(0, trs([0, 0, 0], zrot(0))),
+          sample(2, trs([2, 4, 6], zrot(90))),
+        ]);
+        expect(c.transformAt(1)!.translation, [1.0, 2.0, 3.0]);
+        // slerp at a quarter: 22.5° (nlerp would give 21.6°).
+        expect(angleZ(c.transformAt(0.5)!.rotation), closeTo(22.5, 1e-6));
+        expect(c.transformAt(-1)!.translation, [0.0, 0.0, 0.0]);
+        expect(c.transformAt(9)!.translation, [2.0, 4.0, 6.0]);
+      },
+    );
+
+    test('a stepped key holds; no keys has no value', () {
       final c = transformControl([
-        sample(0, trs([0, 0, 0], [0, 0, 0, 1]), 1),
-        sample(2, trs([2, 0, 0], [0, 0, 0, 1])),
+        sample(0, trs([0, 0, 0], zrot(0)), 1),
+        sample(2, trs([2, 0, 0], zrot(90))),
       ]);
       expect(c.transformAt(1.9)!.translation, [0.0, 0.0, 0.0]);
-    });
-
-    test('an empty Transform control has no value', () {
       expect(transformControl([]).transformAt(1), isNull);
     });
+
+    test('smooth keys: uniform Catmull-Rom; rotation by the nlerp pyramid', () {
+      final keys = [
+        sample(0, trs([0, 0, 0], zrot(0)), 3),
+        sample(1, trs([1, 0, 0], zrot(60)), 3),
+        sample(2, trs([3, 0, 0], zrot(90)), 3),
+      ];
+      final c = transformControl(keys);
+      final v = c.transformAt(0.5)!;
+      // Translation: p0 = key0 (smooth at the start → itself), p3 = key2.
+      double cr(double p0, double p1, double p2, double p3, double u) =>
+          0.5 *
+          (2 * p1 +
+              (-p0 + p2) * u +
+              (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u +
+              (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+      expect(v.translation[0], closeTo(cr(0, 0, 1, 3, 0.5), 1e-9));
+      // Rotation: the report's pyramid, written out here as the reference.
+      List<double> nlerp(List<double> a, List<double> b, double s) {
+        final d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+        final sg = d >= 0 ? 1.0 : -1.0;
+        final q = [
+          for (var k = 0; k < 4; k++) sg * a[k] + (b[k] - sg * a[k]) * s,
+        ];
+        final n = math.sqrt(q.fold(0.0, (x, y) => x + y * y));
+        return [for (final x in q) x / n];
+      }
+
+      final (q0, q1, q2, q3) = (zrot(0), zrot(0), zrot(60), zrot(90));
+      const u = 0.5;
+      final a1 = nlerp(q0, q1, u + 1),
+          a2 = nlerp(q1, q2, u),
+          a3 = nlerp(q2, q3, u - 1);
+      final want = nlerp(nlerp(a1, a2, (u + 1) / 2), nlerp(a2, a3, u / 2), u);
+      for (var k = 0; k < 4; k++) {
+        expect(v.rotation[k], closeTo(want[k], 1e-9));
+      }
+    });
+
+    test(
+      'a linear side reflects: translation 2a − b, rotation slerp(b, a, 2)',
+      () {
+        // key0 linear, key1 smooth: a Catmull-Rom segment whose p0 is key0
+        // reflected about key1.
+        final c = transformControl([
+          sample(0, trs([0, 0, 0], zrot(0)), 2),
+          sample(1, trs([1, 0, 0], zrot(30)), 3),
+        ]);
+        final v = c.transformAt(0.5)!;
+        double cr(double p0, double p1, double p2, double p3, double u) =>
+            0.5 *
+            (2 * p1 +
+                (-p0 + p2) * u +
+                (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u +
+                (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+        // p0 = 2·0 − 1 = −1; p3 = key1 (smooth at the end → itself).
+        expect(v.translation[0], closeTo(cr(-1, 0, 1, 1, 0.5), 1e-9));
+        expect(angleZ(v.rotation), inInclusiveRange(10, 20));
+      },
+    );
   });
 }

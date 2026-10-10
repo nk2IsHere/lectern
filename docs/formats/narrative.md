@@ -180,7 +180,8 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   | 33–43 | audio parameters on LanguageRes/SoundEventData (`pAN`, `pitch`, `Reverb Wet Level`, `LangRes Volume`…) | stay with the resource |
 
   - Value flag 0x1 means disabled (parked, 0x6b3710).
-  - `KeyframedValue<Transform>` interpolation is not yet traced. The engine interpolates translation with the float curve rules and rotation by nlerp (INFERRED).
+  - `KeyframedValue<Transform>` (0x5bdde0): a linear segment (lo linear, hi stepped or linear) lerps translation and slerps rotation (shortest arc, not renormalised). A stepped lo holds. Anything else is uniform Catmull-Rom: translation per component by the float rules, rotation by a pyramid of nlerps (0x677420) then renormalised. Reflected control points are 2a − b for translation and slerp(b, a, 2) for rotation.
+  - **Mover** (0x7daf10): the mixed kind-4 Transform is the agent node's **local** transform, absolute in its parent's space. At weight < 1, a persistent anchor (last frame's result) moves that far toward it each frame (`research/2026-10-10/sp3/REPORT-transform-values.md`).
 - **Mixing:** contribution and additive curves feed per-agent, per-value priority mixers; bone-group masks come from the skeleton's `mResourceGroupMembership`, applied at each nesting level.
   - Under a non-empty include, non-skeletal values (properties) are dropped unless the pref "Chore Agent Group Filter Includes Nonskeleton" is on or the receiving chore agent has `mFlags & 2`. S1's `project_general.prop` turns the pref **on**, so they are kept.
   - **Strings and bools** don't blend (0x92c5d0 / 0x9253d0). In each priority group the last live entry wins, at the group's largest weight. The result is the highest group whose weight is at least half the largest. Additive (value flag 0x10000) strings never show.

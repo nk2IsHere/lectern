@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'curve.dart';
+import 'quat.dart';
 
 /// Handle type CRCs of chore resources (docs/formats/narrative.md "Chore").
 abstract final class TypeCrc {
@@ -106,31 +106,40 @@ class Control {
             ]),
         ];
 
-  /// A Transform control at [t]: translation per component by the float
-  /// curve rules, rotation by nlerp across the segment (stepped holds); null
-  /// when empty. INFERRED until `KeyframedValue<Transform>` is traced.
+  /// A Transform control at [t] (`KeyframedValue<Transform>`, 0x5bdde0):
+  /// ends hold; a linear segment (lo linear, hi stepped or linear) lerps
+  /// translation and slerps rotation (not renormalised); a stepped lo holds;
+  /// anything else is uniform Catmull-Rom, with translation by the float rules
+  /// and rotation by the nlerp pyramid. Null when empty
+  /// (REPORT-transform-values.md §1).
   Trs? transformAt(double t) {
     final tc = _translation;
     if (tc == null || values.isEmpty) return null;
     final keys = values.keys;
-    final i = values.indexAt(t);
     List<double> rot(int k) => (keys[k].value as Trs).rotation;
-    final List<double> r;
-    if (i < 0) {
-      r = rot(0);
-    } else if (i >= keys.length - 1 || keys[i].tangent == 1) {
-      r = rot(i);
-    } else {
-      final span = keys[i + 1].time - keys[i].time;
-      final s = span <= 0 ? 1.0 : (t - keys[i].time) / span;
-      final a = rot(i), b = rot(i + 1);
-      final dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-      final g = dot < 0 ? -s : s;
-      final q = [for (var c = 0; c < 4; c++) a[c] * (1 - s) + b[c] * g];
-      final n = math.sqrt(q.fold(0.0, (x, y) => x + y * y));
-      r = [for (final x in q) x / n];
+    final translation = [for (final c in tc) c.evalFloat(t)];
+    final lo = values.indexAt(t);
+    if (lo < 0) return Trs(rot(0), translation);
+    if (lo >= keys.length - 1) return Trs(rot(lo), translation);
+    final hi = lo + 1;
+    final span = keys[hi].time - keys[lo].time;
+    final u = (span <= 0 ? 1.0 : (t - keys[lo].time) / span).clamp(0.0, 1.0);
+    final lm = keys[lo].tangent, hm = keys[hi].tangent;
+    if (lm == 2 && (hm == 1 || hm == 2)) {
+      return Trs(qslerp(rot(lo), rot(hi), u), translation);
     }
-    return Trs(r, [for (final c in tc) c.evalFloat(t)]);
+    if (lm == 1) return Trs(rot(lo), translation);
+    final p0 = lm == 4
+        ? rot(hi)
+        : lm == 3
+        ? rot(lo > 0 ? lo - 1 : lo)
+        : qslerp(rot(hi), rot(lo), 2);
+    final p3 = hm == 4
+        ? rot(lo)
+        : hm == 3
+        ? rot(hi + 1 < keys.length ? hi + 1 : hi)
+        : qslerp(rot(lo), rot(hi), 2);
+    return Trs(qcatmullRom(p0, rot(lo), rot(hi), p3, u), translation);
   }
 
   final Curve<Object?> values;

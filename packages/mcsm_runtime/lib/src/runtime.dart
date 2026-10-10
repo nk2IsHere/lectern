@@ -58,6 +58,10 @@ class Runtime {
   /// The latest agent states.
   Map<String, AgentState> states = const {};
 
+  /// The agents whose properties the runtime holds (written by chores or the
+  /// driver).
+  Iterable<String> get propertyAgents => _views.values.map((v) => v.agent);
+
   /// [agent]'s properties (case-insensitive name).
   PropertyView properties(String agent) {
     final a = slice.agent(agent);

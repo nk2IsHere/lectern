@@ -95,6 +95,7 @@ void main() {
         rt.log.lines.where((l) => l['type'] == 'visible').last,
         containsPair('value', false),
       );
+      expect(rt.propertyAgents, contains('Reuben'));
     });
 
     test('a direct write holds until the chore key changes', () async {

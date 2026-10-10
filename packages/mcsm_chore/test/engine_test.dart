@@ -566,6 +566,39 @@ void main() {
     });
   });
 
+  test('the mover reports its weight (a fading blocking track)', () {
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        4,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x10,
+            priority: 100000,
+            values: [
+              kv('float', 'contribution', [sample(0, 0.5)]),
+              kv('Transform', 'absoluteNode', [
+                sample(0, {
+                  r'$type': 'Transform',
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [4.0, 0.0, 0.0],
+                }),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    final s = playTo(engine(), 'c.chore', 0.5)['Jesse']!;
+    expect((s.mover!.translation.x, s.moverWeight), (4.0, 0.5));
+  });
+
   test('a chore the slice lacks is an error naming it', () {
     expect(() => engine().play('nope.chore'), throwsA(isA<ArgumentError>()));
   });

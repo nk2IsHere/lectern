@@ -1,10 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:vector_math/vector_math.dart';
 
 import 'mouth.dart';
-
-typedef Log = void Function(String message);
 
 /// A property read for the binding (the runtime's property overlay).
 typedef PropertyLookup = Object? Function(String agent, String key);
@@ -47,6 +48,9 @@ class SceneBinding {
   final _agents = <String, _AgentNodes?>{};
   final _logged = <String>{};
 
+  /// Each agent's Mover anchor, in the Telltale frame.
+  final _anchors = <String, JointValue>{};
+
   static final _mouth = RegExp(r'_mouth([A-Za-z]+)$');
 
   void _once(String message) {
@@ -81,6 +85,33 @@ class SceneBinding {
   /// [agent]'s node in the composed scene (case-insensitive).
   Node? agentNode(String agent) => _agent(agent)?.node;
 
+  /// lerp translation, shortest-arc slerp rotation (0x675b10).
+  static JointValue _blend(JointValue a, JointValue b, double w) {
+    final qa = a.rotation, qb = b.rotation;
+    var c = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w;
+    final sign = c < 0 ? -1.0 : 1.0;
+    c = c.abs();
+    double s0, s1;
+    if (1 - c > 1e-6) {
+      final o = math.acos(c.clamp(-1.0, 1.0));
+      s0 = math.sin((1 - w) * o) / math.sin(o);
+      s1 = math.sin(w * o) / math.sin(o);
+    } else {
+      s0 = 1 - w;
+      s1 = w;
+    }
+    s1 *= sign;
+    return JointValue(
+      Quaternion(
+        s0 * qa.x + s1 * qb.x,
+        s0 * qa.y + s1 * qb.y,
+        s0 * qa.z + s1 * qb.z,
+        s0 * qa.w + s1 * qb.w,
+      ),
+      a.translation + (b.translation - a.translation) * w,
+    );
+  }
+
   static Matrix4 _mirrored(JointValue v, Vector3 scale) => Matrix4.compose(
     Vector3(v.translation.x, v.translation.y, -v.translation.z),
     Quaternion(-v.rotation.x, -v.rotation.y, v.rotation.z, v.rotation.w),
@@ -109,9 +140,21 @@ class SceneBinding {
         n.localTransform = _mirrored(v, a.scales[joint]!);
       }
       if (state.mover case final m?) {
-        final s = Vector3.zero();
-        a.node.localTransform.decompose(Vector3.zero(), Quaternion.identity(), s);
-        a.node.localTransform = _mirrored(m, s);
+        // The Mover (0x7daf10): the anchor moves toward the mix by its weight
+        // and is written as the node's local transform.
+        final t = Vector3.zero(), q = Quaternion.identity(), s = Vector3.zero();
+        a.node.localTransform.decompose(t, q, s);
+        final key = agent.toLowerCase();
+        final anchor =
+            _anchors[key] ??
+            JointValue(
+              Quaternion(-q.x, -q.y, q.z, q.w),
+              Vector3(t.x, t.y, -t.z),
+            );
+        final w = state.moverWeight;
+        final next = w >= 0.99999 ? m : _blend(anchor, m, w);
+        _anchors[key] = next;
+        a.node.localTransform = _mirrored(next, s);
       }
     }
     for (final agent in {...states.keys, ...propertyAgents}) {

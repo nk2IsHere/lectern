@@ -1,0 +1,73 @@
+/// A bad command line (exit 64).
+class UsageError implements Exception {
+  UsageError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The command line:
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>]`.
+class PlayerArgs {
+  PlayerArgs._(
+    this.slice,
+    this.scene,
+    this.capture,
+    this.at,
+    this.width,
+    this.height,
+    this.until,
+  );
+
+  final String slice, scene;
+
+  /// Capture mode's output directory; null for real time.
+  final String? capture;
+
+  /// Capture times in runtime seconds, sorted, unique.
+  final List<double> at;
+  final int width, height;
+
+  /// Stop after this many seconds (default: when the driver ends).
+  final double? until;
+
+  String get scenePath => '$slice/scenes/$scene.fscene';
+
+  static PlayerArgs parse(List<String> argv) {
+    final opts = <String, String>{};
+    for (final a in argv) {
+      final m = RegExp(r'^--([a-z]+)=(.*)$').firstMatch(a);
+      if (m == null) throw UsageError('bad argument "$a"');
+      if (!const {'slice', 'scene', 'capture', 'at', 'size', 'until'}.contains(m[1])) {
+        throw UsageError('unknown option --${m[1]}');
+      }
+      opts[m[1]!] = m[2]!;
+    }
+    final slice = opts['slice'] ?? (throw UsageError('--slice is required'));
+    final trimmed = slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice;
+    double num(String s, String what) =>
+        double.tryParse(s) ?? (throw UsageError('$what: "$s" is not a number'));
+    final at = <double>{
+      for (final t in (opts['at'] ?? '').split(',').where((t) => t.isNotEmpty))
+        num(t, '--at'),
+    }.toList()..sort();
+    if (at.isNotEmpty && opts['capture'] == null) {
+      throw UsageError('--at needs --capture');
+    }
+    var (w, h) = (1280, 720);
+    if (opts['size'] case final s?) {
+      final m = RegExp(r'^(\d+)x(\d+)$').firstMatch(s) ??
+          (throw UsageError('--size wants WxH, got "$s"'));
+      (w, h) = (int.parse(m[1]!), int.parse(m[2]!));
+    }
+    return PlayerArgs._(
+      trimmed,
+      opts['scene'] ?? trimmed.split('/').last,
+      opts['capture'],
+      at,
+      w,
+      h,
+      opts['until'] == null ? null : num(opts['until']!, '--until'),
+    );
+  }
+}

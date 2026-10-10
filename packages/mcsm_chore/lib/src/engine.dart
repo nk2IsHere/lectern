@@ -14,7 +14,7 @@ import 'symbol.dart';
 
 /// One agent's evaluated chore output for a frame.
 class AgentState {
-  AgentState(this.pose, this.properties, this.mover);
+  AgentState(this.pose, this.properties, this.mover, [this.moverWeight = 1]);
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
   /// chore drives are at rest.
@@ -27,6 +27,10 @@ class AgentState {
 
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
   final JointValue? mover;
+
+  /// How much of [mover] applies this frame. The Mover (0x7daf10) moves its
+  /// persistent anchor that far toward [mover] (REPORT-transform-values.md §4).
+  final double moverWeight;
 }
 
 /// A voice, sound or snapshot resource starting or ending.
@@ -206,7 +210,13 @@ class ChoreEngine {
       if (value.hasMain) props[_names[key] ?? key] = value.main;
     }
     final m = parts?.mover;
-    return AgentState(pose, props, m != null && m.hasMain ? m.main : null);
+    final driven = m != null && m.hasMain;
+    return AgentState(
+      pose,
+      props,
+      driven ? m.main : null,
+      driven ? m.coverage : 0,
+    );
   }
 
   /// One agent instance's values (0x6ed1a0 → meta-op 3 per resource, 0x7df970

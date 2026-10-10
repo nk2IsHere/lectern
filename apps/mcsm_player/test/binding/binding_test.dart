@@ -107,6 +107,22 @@ void main() {
       expect((mouthAA.visible, mouthDefault.visible), (true, false));
     });
 
+    test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
+      final s = binding([]);
+      for (final want in [2.0, 3.0]) {
+        s.apply({
+          'Jesse': AgentState(
+            const {},
+            const {},
+            JointValue(Quaternion.identity(), Vector3(4, 0, 4)),
+            0.5,
+          ),
+        }, (_, _) => null);
+        final t = jesse.localTransform.getTranslation();
+        expect((t.x, t.z), (want, -want));
+      }
+    });
+
     test('a missing agent or joint is logged once', () {
       final logs = <String>[];
       final s = binding(logs);
