@@ -193,6 +193,10 @@ void main() {
               ),
             ),
             'Master Bank.bank': eventFevBytes(fsb: fsb),
+            // Listed in the map like the real one; read for paths, not converted.
+            'Master Bank.strings.bank': fevBytes(
+              strings: {'01234567-89ab-cdef-0123-456789abcdef': 'event:/a'},
+            ),
             'Common.bank': eventFevBytes(fsb: fsb),
           },
         },
@@ -279,6 +283,8 @@ void main() {
       final sliceDir = '${dir.path}/eps-out/slices/ep';
       final m =
           jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
+      // 3a: skeleton groups, project banks, events.json mixer/returns.
+      expect(m['converter'], '3a');
       expect(m['profile'], {
         'episodeSet': 'Minecraft101',
         'jesse': 'female',
@@ -310,13 +316,18 @@ void main() {
     },
   );
 
-  Future<(int?, String, Map)> sliceWithBank(String name, Uint8List bank) async {
+  Future<(int?, String, Map)> sliceWithBank(
+    String name,
+    Uint8List bank, {
+    Map<String, Uint8List> extra = const {},
+  }) async {
     buildFakeInstall(
       '${dir.path}/$name',
       archives: {
         'a.ttarch2': {
           'a.scene': sceneBytes('a.scene', [('a.scene', propertySet([], []))]),
           'Master Bank.bank': bank,
+          ...extra,
         },
       },
       resdescs: {
@@ -371,6 +382,49 @@ void main() {
       hasLength(1),
     );
   });
+
+  test(
+    'an unreadable project bank map warns; the slice still completes',
+    () async {
+      final (code, out, _) = await sliceWithBank(
+        'badmap',
+        eventFevBytes(fsb: mp3Fsb),
+        extra: {
+          '_Project.soundeventbankmap': Uint8List.fromList(
+            utf8.encode('not a meta file'),
+          ),
+        },
+      );
+      // The manifest is written; the map's own record is the one failure.
+      expect(code, 1, reason: out);
+      final m =
+          jsonDecode(
+                File(
+                  '${dir.path}/badmap-out/slices/a/manifest.json',
+                ).readAsStringSync(),
+              )
+              as Map;
+      expect(
+        (m['warnings'] as List).where((w) => '$w'.contains('unreadable')),
+        hasLength(1),
+      );
+      final assets = (m['assets'] as List).cast<Map>();
+      expect(
+        [
+          for (final a in assets)
+            if (a['status'] == 'failed') a['source'],
+        ],
+        ['_Project.soundeventbankmap'],
+      );
+      expect(
+        [
+          for (final a in assets)
+            if (a['kind'] == 'bank') a['source'],
+        ],
+        ['Master Bank.bank'],
+      );
+    },
+  );
 
   test(
     'banks carry their event model: model.json, events.json → sample file',

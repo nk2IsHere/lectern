@@ -65,6 +65,11 @@ const _bodies = {
   'TRAN': 'TRNB',
 };
 
+/// What a snapshot entry may target (S1/S2 Master Bank: BEFF, GBUS, SEFF, RBUS).
+const _mixerObjects = [
+  'BEFF', 'PEFF', 'SEFF', 'SCEF', 'IBUS', 'GBUS', 'RBUS', 'MBUS', 'VCA ', //
+];
+
 const _propertyNames = {0: 'volume', 1: 'pitch', 4: 'fadeGain'};
 const _modulatorTypes = {0: 'ahdsr', 1: 'random', 2: 'envelope', 3: 'lfo'};
 
@@ -167,11 +172,20 @@ class _Resolver {
       final e = (v['EVIB'] as _Rec)['event'] as String;
       nested[e] = (nested[e] ?? 0) + 1;
     }
-    for (final MapEntry(:key, :value) in ix.table('GBUS').entries) {
-      final out =
-          ((value['GBSB'] as _Rec)['routable'] as _Rec)['output'] as String;
-      (tracksOf[out] ??= []).add(key);
+    for (final v in ix.table('EVNT').values) {
+      masters.add((v['EVTB'] as _Rec)['masterTrack'] as String);
     }
+    for (final (kind, into) in [('GBUS', tracksOf), ('RBUS', returnsOf)]) {
+      for (final MapEntry(:key, :value) in ix.table(kind).entries) {
+        final out =
+            ((value[_bodies[kind]] as _Rec)['routable'] as _Rec)['output']
+                as String;
+        // A return bus is an event's own only when it feeds the master track.
+        if (into == returnsOf && !masters.contains(out)) continue;
+        (into[out] ??= []).add(key);
+      }
+    }
+    mixerBank = ix.table('MBUS').keys.any((g) => !masters.contains(g));
   }
 
   final _Index ix;
@@ -181,6 +195,14 @@ class _Resolver {
   final problems = <String>[];
   final nested = <String, int>{};
   final tracksOf = <String, List<String>>{};
+
+  /// Event master track → the event's return buses (S1 101/102: Echo returns).
+  final returnsOf = <String, List<String>>{};
+  final masters = <String>{};
+
+  /// Whether the bank defines the mixer: an MBUS no event uses as its master
+  /// track (Master Bank).
+  late final bool mixerBank;
 
   void check(bool ok, String what, Object? guid) {
     if (!ok) problems.add('$what: $guid');
@@ -557,7 +579,8 @@ class _Resolver {
       final master = (v['EVTB'] as _Rec)['masterTrack'] as String;
       owned
         ..add(master)
-        ..addAll(tracksOf[master] ?? const []);
+        ..addAll(tracksOf[master] ?? const [])
+        ..addAll(returnsOf[master] ?? const []);
     }
     return {
       'buses': [
@@ -621,6 +644,17 @@ class _Resolver {
             k: sn[k],
           'properties': properties('SNAP', snapshot),
         };
+        // Snapshots elsewhere target Master Bank objects; in it, every target is local.
+        if (mixerBank) {
+          for (final en in (sn['entries'] as List).cast<_Rec>()) {
+            final t = en['target'];
+            check(
+              _mixerObjects.any((k) => ix.table(k).containsKey(t)),
+              'SNAB entry target -> mixer object',
+              t,
+            );
+          }
+        }
       }
       check(e['inputBus'] == _zero, 'snapshot EVTB.inputBus == zero', g);
     } else {
@@ -636,6 +670,9 @@ class _Resolver {
     d['masterTrack'] = bus('MBUS', master);
     final tracks = [...?tracksOf[master]]..sort();
     d['tracks'] = [for (final t in tracks) bus('GBUS', t)];
+    d['returns'] = [
+      for (final t in [...?returnsOf[master]]..sort()) bus('RBUS', t),
+    ];
     final trackSet = {...tracks, master};
     d['properties'] = properties('EVNT', g);
 

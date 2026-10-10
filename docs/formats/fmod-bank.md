@@ -191,8 +191,10 @@ Absent at 0x3F: left trim (0x47), seek % (0x48), autopitch-at-minimum (0x50), ev
 - **BEFB** (25) = GUID, u32 layout, u32 dsp_type, u8 bypass.
 - **PEFB** = GUID, u32 layout, string plugin, string name, u8 bypass.
 - **SEFB** (41) = GUID, u32 layout, GUID return, f32 level, u8 bypass.
-- **PMEF** = i32 n, then n × {i32 type, value}: an f32 for types 0/1, a u8 for type 2, X16 + bytes for type 3.
-- **SCEF** = GUID, u8 active, fixed list<GUID>.
+- **PMEF** = i32 n, then n × {i32 type, value}. The types are `FMOD_DSP_PARAMETER_TYPE`: an f32 for type 0 (FLOAT), an i32 for type 1 (INT), a u8 for type 2 (BOOL), and X16 + bytes for type 3 (DATA).
+  - [LOCAL] Read as i32, every S1 type-1 value is in {0, 1, 2, 3, 4, 255, 4095} (~64.7k; S2 ~38.4k).
+  - [LOCAL] Type 1 sits only at PAN (dsp 27) indices {0, 6, 9, 11, 14, 18, 20} and THREE_EQ (28) index 5: FMOD's INT parameters (pan/stereo/extent/surround modes, speakers, rolloff, LFE upmix; EQ crossover slope). As f32 they read as denormals.
+- **SCEF** = GUID, u8 active, fixed list<GUID>. [LOCAL] In S1 Master Bank the targets are compressor BEFFs (dsp 18), whose last PMEF parameter is the type-3 sidechain blob (`01000000` / `00000000`).
 - **VCA** = GUID, fixed list<GUID> strips, MixerStrip.
 - **SNAB** = GUID, i32 priority, fixed list<{u32 id, GUID target, u32 property_index, f32 value} 28>, u8, u32, f32.
   - FBP (`FSnapshot.cs` L12-15) reads the GUID first. That is wrong: the targets only resolve (to BEFF/SEFF/GBUS/RBUS, with property indices 0 and 1000+) with the GUID at offset 4.
@@ -226,6 +228,8 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
 - `EVTB.timeline` → TLNB, and `TLNB.parent_event` == that EVTB.
 - `EVTB.parameter_layouts[]` → PMLO, whose GUID is also the PRMB GUID; `PMLB.parent_event` == that EVTB.
 - `EVTB.master_track` → MBUS. The event's tracks are the GBUSes whose Routable output == that MBUS.
+  - [LOCAL] Its return tracks are the RBUSes whose Routable output == that MBUS, fed by SEFF sends on its tracks. S1 101 has 2 (the Echo returns of `sfx_bigGhast_moan` / `_scream`), and 102 has 3. S2 has none.
+  - [LOCAL] The mixer bank (Master Bank) is the one with an MBUS that no event uses as its master track (the mixer master `bus:/`). Its snapshot entries all target objects inside it (S1 2,352/2,352: BEFF 1,717, GBUS 219, SEFF 312, RBUS 104; S2 691/691). Snapshots in other banks (S1 107; S2 201, 201 Music, 205) target Master Bank objects.
 - `EVTB.input_bus` → IBUS. Its Routable output is a mixer bus in Master Bank (e.g. `bus:/SFX/101 SFX/101 Foley`).
 - `EVTB.snapshot` → SNAB.
 
@@ -301,6 +305,12 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
 - `chunks.dart`: these layouts as data;
 - `bank_model.dart`: the strict tree and the byte-exact rebuild;
 - `events.dart`: the resolver.
+
+The resolver's `events.json` (one per converted bank):
+- `events[]`: each has `masterTrack`, `tracks` (GBUS), `returns` (RBUS) and `inputBus`, plus parameters, timeline and instruments. A snapshot event also has `snapshot` {`priority`, `entries` [{`id`, `target`, `propertyIndex`, `value`}], `blending`, `resolutionMethod`, `intensity`, `properties`}.
+- `mixer`: `buses` (every GBUS/RBUS/MBUS that isn't an event's master track, track or return), `vcas` [{`guid`, `strips`, `volume`, `pitch`}] and `sidechains` [{`guid`, `active`, `targets`}].
+- A bus is {`guid`, `kind`, `output`, `outputPath`, `volume`, `pitch`, `effects`, `sends` [{`returnBus`, `returnPath`, `level`}], `properties`}.
+- An effect is `builtin` (`dspType`), `plugin` (`plugin`, `name`), `send` or `sidechain`, with `bypass`, `prefader`, `properties` (automation/modulation) and `parameters` [{`type`, `value`}]. A type-3 parameter carries `data` (hex) instead of `value`.
 
 Report: `docs/reports/2026-10-10-sp2g-bank-events.md`.
 

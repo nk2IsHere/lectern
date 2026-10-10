@@ -45,6 +45,7 @@ Uint8List _event(
   String timeline, {
   String snapshot = zero,
   String? input,
+  String? master,
   List<String> params = const [],
 }) => list('EVNT', [
   record('EVTB', _v, {
@@ -52,7 +53,7 @@ Uint8List _event(
     'snapshot': snapshot,
     'timeline': timeline,
     'inputBus': input ?? ib,
-    'masterTrack': mb,
+    'masterTrack': master ?? mb,
     'parameterLayouts': params,
   }),
   _prps(const []),
@@ -149,6 +150,7 @@ Uint8List eventBank({
   bool distanceCondition = false,
   bool unplacedCondition = false,
   bool selfPlaylist = false,
+  String? snapshotTarget,
 }) {
   final fsb = writeFsb5(
     codec: 15,
@@ -354,7 +356,12 @@ Uint8List eventBank({
         record('SNAB', _v, {
           'guid': snapBody,
           'entries': [
-            {'id': 9, 'target': rb, 'propertyIndex': 1000, 'value': 0.5},
+            {
+              'id': 9,
+              'target': snapshotTarget ?? rb,
+              'propertyIndex': 1000,
+              'value': 0.5,
+            },
           ],
         }),
         _prps(const []),
@@ -388,3 +395,109 @@ Uint8List nestedChainBank(int n) {
     ]),
   ]);
 }
+
+final mm = gid(0x100), mgDialog = gid(0x101), mgMusic = gid(0x102);
+final mr = gid(0x103), sm = gid(0x104), vca = gid(0x105), snapM = gid(0x106);
+final snapMBody = gid(0x107), tSM = gid(0x108);
+final fxComp = gid(0x110), fxPan = gid(0x111), fxPlug = gid(0x112);
+final fxSend2 = gid(0x113), scD = gid(0x114);
+
+/// A Master Bank-like 0x3F bank: mixer master `mm` (no event's master track);
+/// group buses dialog (a sidechain onto the music compressor) and music
+/// (compressor, pan, send → return `mr`); a plugin effect on `mm`; a VCA over
+/// music; snapshot M with its own master track `sm`, whose entry targets the
+/// compressor (or [snapshotTarget]).
+Uint8List mixerBank({String? snapshotTarget}) => bankBytes([
+  record('BNKI', _v, {'guid': gid(0x98)}),
+  collection('GBSS', [
+    _bus('GBUS', 'GBSB', mgDialog, output: mm, effects: [scD]),
+    _bus(
+      'GBUS',
+      'GBSB',
+      mgMusic,
+      output: mm,
+      effects: [fxComp, fxPan, fxSend2],
+    ),
+  ]),
+  collection('RBSS', [_bus('RBUS', 'RBSB', mr, output: mm)]),
+  collection('MBSS', [
+    _bus('MBUS', 'MBSB', mm, effects: [fxPlug]),
+    _bus('MBUS', 'MBSB', sm),
+  ]),
+  collection('BEFX', [
+    list('BEFF', [
+      record('BEFB', _v, {'guid': fxComp, 'dspType': 18}),
+      record('PMEF', _v, {
+        'parameters': [
+          {'type': 0, 'value': -20.0},
+          {'type': 3, 'data': '01000000'},
+        ],
+      }),
+      _prps(const []),
+    ]),
+    list('BEFF', [
+      record('BEFB', _v, {'guid': fxPan, 'dspType': 27}),
+      record('PMEF', _v, {
+        'parameters': [
+          {'type': 1, 'value': 255},
+        ],
+      }),
+      _prps(const []),
+    ]),
+  ]),
+  collection('PEFX', [
+    list('PEFF', [
+      record('PEFB', _v, {
+        'guid': fxPlug,
+        'plugin': 'acme_limiter',
+        'name': 'Limiter',
+        'bypass': true,
+      }),
+      record('PMEF', _v, {
+        'parameters': [
+          {'type': 2, 'value': false},
+        ],
+      }),
+      _prps(const []),
+    ]),
+  ]),
+  collection('SEFX', [
+    list('SEFF', [
+      record('SEFB', _v, {'guid': fxSend2, 'returnBus': mr, 'level': 0.5}),
+      _prps(const []),
+    ]),
+  ]),
+  collection('SCFX', [
+    record('SCEF', _v, {
+      'guid': scD,
+      'active': true,
+      'targets': [fxComp],
+    }),
+  ]),
+  collection('VCAS', [
+    record('VCA ', _v, {
+      'guid': vca,
+      'strips': [mgMusic],
+    }),
+  ]),
+  collection('EVTS', [
+    _event(snapM, tSM, snapshot: snapMBody, input: zero, master: sm),
+  ]),
+  collection('TLNS', [_timeline(tSM, snapM)]),
+  collection('SNAS', [
+    list('SNAP', [
+      record('SNAB', _v, {
+        'guid': snapMBody,
+        'entries': [
+          {
+            'id': 1,
+            'target': snapshotTarget ?? fxComp,
+            'propertyIndex': 0,
+            'value': -6.0,
+          },
+        ],
+      }),
+      _prps(const []),
+    ]),
+  ]),
+]);

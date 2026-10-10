@@ -116,6 +116,14 @@ void main() {
     ]);
   });
 
+  test('PMEF type 1 is FMOD_DSP_PARAMETER_TYPE_INT, an i32', () {
+    final r = read('PMEF', 0x3F, [...u32(1), ...u32(1), ...u32(255)]);
+    expect(r['parameters'], [
+      {'type': 1, 'value': 255},
+    ]);
+    expect((r['parameters'] as List).single['value'], isA<int>());
+  });
+
   test('every layout round-trips a zero-filled record of its minimum shape', () {
     // A reader over the writer's output for an all-defaults record is the identity.
     for (final v in supportedBankVersions) {

@@ -206,7 +206,9 @@ void main() {
         'targets': [gb],
         'prefader': false,
       });
-      expect([for (final b in r.mixer['buses'] as List) b['guid']], [rb]);
+      // rb outputs to the event's master track: the event's own return.
+      expect([for (final b in a['returns'] as List) b['guid']], [rb]);
+      expect(r.mixer['buses'], isEmpty);
       expect(r.mixer['sidechains'], [
         {
           'guid': sc,
@@ -218,6 +220,65 @@ void main() {
       expect(s['entries'], [
         {'id': 9, 'target': rb, 'propertyIndex': 1000, 'value': 0.5},
       ]);
+    },
+  );
+
+  test('the mixer bank: unowned buses, VCAs, typed parameters, sidechains', () {
+    final r = resolveEvents(BankModel.parse(mixerBank()));
+    expect(r.problems, isEmpty);
+    final buses = {
+      for (final b in r.mixer['buses'] as List) (b as Map)['guid']: b,
+    };
+    // sm is snapshot M's master track, so it is the snapshot's, not the mixer's.
+    expect(buses.keys.toSet(), {mgDialog, mgMusic, mr, mm});
+    final music = buses[mgMusic] as Map;
+    final fx = music['effects'] as List;
+    expect((fx[0] as Map)['parameters'], [
+      {'type': 0, 'value': -20.0},
+      {'type': 3, 'data': '01000000'},
+    ]);
+    expect((fx[1] as Map)['parameters'], [
+      {'type': 1, 'value': 255},
+    ]);
+    expect(((fx[1] as Map)['parameters'] as List).single['value'], isA<int>());
+    expect(music['sends'], [
+      {'returnBus': mr, 'returnPath': null, 'level': 0.5},
+    ]);
+    final plug = ((buses[mm] as Map)['effects'] as List).single as Map;
+    expect(
+      (plug['kind'], plug['plugin'], plug['name'], plug['bypass']),
+      ('plugin', 'acme_limiter', 'Limiter', true),
+    );
+    expect(plug['parameters'], [
+      {'type': 2, 'value': false},
+    ]);
+    expect(r.mixer['vcas'], [
+      {
+        'guid': vca,
+        'strips': [mgMusic],
+        'volume': 0.0,
+        'pitch': 0.0,
+      },
+    ]);
+    expect(r.mixer['sidechains'], [
+      {
+        'guid': scD,
+        'active': true,
+        'targets': [fxComp],
+      },
+    ]);
+  });
+
+  test(
+    'a snapshot entry with an undefined target is a problem only in the mixer bank',
+    () {
+      final bad = gid(0xBAD);
+      expect(
+        resolveEvents(BankModel.parse(mixerBank(snapshotTarget: bad))).problems,
+        ['SNAB entry target -> mixer object: $bad'],
+      );
+      // An event bank's snapshots target Master Bank objects.
+      expect(resolve(eventBank(snapshotTarget: bad)).problems, isEmpty);
     },
   );
 

@@ -8,6 +8,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 
+import 'bank_map.dart';
 import 'episode_profile.dart';
 import 'glb_check.dart';
 import 'slice_audio.dart';
@@ -402,22 +403,14 @@ SliceResult runSlice({
     // The project bank map: banks the game loads globally (Master Bank, Common, …;
     // `mbLoadAllBanksGlobally`). The strings bank is read above, not converted.
     final bankMap = syms.nameOf(crc64OfName('_Project.soundeventbankmap'));
-    if (bankMap == null) {
-      warnings.add(
-        'no _Project.soundeventbankmap in this mount: the scene\'s banks only',
-      );
-    } else {
-      final root = need(bankMap).root;
-      final map = root is MetaObject ? root['mBankMap'] : null;
-      for (final (_, list)
-          in map is MetaMap ? map.entries : const <(Object?, Object?)>[]) {
-        for (final b in (list as List).whereType<String>()) {
-          final n = syms.nameOf(crc64OfName('$b.bank'));
-          if (n != null && n != stringsBank) banks.add(n);
-        }
-      }
-      record(bankMap, 'soundeventbankmap');
-    }
+    final project = projectBanks(
+      bankMap,
+      () => need(bankMap!).root,
+      (b) => syms.nameOf(crc64OfName(b)),
+    );
+    warnings.addAll(project.warnings);
+    banks.addAll(project.banks.where((n) => n != stringsBank));
+    if (bankMap != null) record(bankMap, 'soundeventbankmap');
     for (final b in banks.toList()..sort()) {
       final info = <String, Object?>{};
       asset(b, 'bank', () {
@@ -465,7 +458,7 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '2h',
+      'converter': '3a',
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [

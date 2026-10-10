@@ -96,7 +96,7 @@ final Map<String, List<Field>> _layouts = {
       _i32('type'),
       Switch('type', {
         0: [_f32('value')],
-        1: [_f32('value')],
+        1: [_i32('value')], // FMOD_DSP_PARAMETER_TYPE_INT
         2: [_b8('value')],
         3: [const Blob('data')],
       }),
