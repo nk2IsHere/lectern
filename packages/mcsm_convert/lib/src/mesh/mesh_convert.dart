@@ -5,6 +5,7 @@ import 'package:telltale/telltale.dart';
 
 import '../gltf/gltf_builder.dart';
 import '../gltf/mat4.dart';
+import '../skeleton_nodes.dart';
 
 class TextureBinding {
   const TextureBinding(
@@ -269,22 +270,7 @@ Uint8List convertMeshS1(
     for (var i = 0; i < globals.length; i++) {
       ibm.setRange(i * 16, i * 16 + 16, mat4InvertAffine(globals[i]));
     }
-    final firstJoint = (b.json['nodes'] as List?)?.length ?? 0;
-    for (var i = 0; i < skeleton.joints.length; i++) {
-      final j = skeleton.joints[i];
-      jointNodes.add(
-        b.addNode({
-          'name': names?.nameOf(j.name) ?? hex64(j.name),
-          'translation': j.localPos,
-          'rotation': j.localQuat,
-          if (skeleton.joints.any((c) => c.parentIndex == i))
-            'children': [
-              for (var c = 0; c < skeleton.joints.length; c++)
-                if (skeleton.joints[c].parentIndex == i) firstJoint + c,
-            ],
-        }),
-      );
-    }
+    jointNodes.addAll(addSkeletonNodes(b, skeleton, names));
     skin = b.addSkin({
       'joints': jointNodes,
       'inverseBindMatrices': b.addMatrixAccessor(ibm),

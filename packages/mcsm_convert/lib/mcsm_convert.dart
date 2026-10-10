@@ -8,3 +8,6 @@ export 'src/gltf/gltf_builder.dart';
 export 'src/gltf/gltf_validate.dart';
 export 'src/gltf/mat4.dart';
 export 'src/mesh/mesh_convert.dart';
+export 'src/skeleton_nodes.dart';
+export 'src/anim/bone_adjust.dart';
+export 'src/anim/anim_convert.dart';

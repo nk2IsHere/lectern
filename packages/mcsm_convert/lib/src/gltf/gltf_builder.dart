@@ -146,6 +146,7 @@ class GltfBuilder {
   });
   int addNode(Map<String, Object?> n) => _add('nodes', n);
   int addSkin(Map<String, Object?> s) => _add('skins', s);
+  int addAnimation(Map<String, Object?> a) => _add('animations', a);
 
   void setScene(List<int> nodes) {
     json['scenes'] = [

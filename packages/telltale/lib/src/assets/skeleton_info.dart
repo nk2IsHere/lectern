@@ -9,9 +9,13 @@ class Joint {
     this.parentIndex,
     this.localPos,
     this.localQuat,
+    this.animTranslationScale,
   );
   final int name, parentName, parentIndex;
   final List<double> localPos, localQuat;
+
+  /// `mAnimTranslationScale`: shapes the per-bone animation rotation adjust.
+  final List<double> animTranslationScale;
 }
 
 /// Skeleton (S1 faa1dab0 / S2 5d2bab5b) — rest pose local T·R per joint.
@@ -35,6 +39,7 @@ class SkeletonInfo {
           e['mParentIndex'] as int,
           (e['mLocalPos'] as List).cast<double>(),
           (e['mLocalQuat'] as List).cast<double>(),
+          (e['mAnimTranslationScale'] as List).cast<double>(),
         ),
     ]);
   }

@@ -133,5 +133,65 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
       }
     }
   }
+  final nodes = (json['nodes'] as List? ?? const []);
+  final anims = (json['animations'] as List? ?? const []).cast<Map>();
+  for (var ai = 0; ai < anims.length; ai++) {
+    final samplers = (anims[ai]['samplers'] as List).cast<Map>();
+    for (final ch in (anims[ai]['channels'] as List).cast<Map>()) {
+      final si = ch['sampler'] as int;
+      final target = ch['target'] as Map;
+      final node = target['node'] as int?, path = target['path'];
+      if (si >= samplers.length) {
+        p.add('animation $ai: channel sampler $si missing');
+        continue;
+      }
+      if (node == null || node >= nodes.length) {
+        p.add('animation $ai: target node $node missing');
+      }
+      if (!const {
+        'translation',
+        'rotation',
+        'scale',
+        'weights',
+      }.contains(path)) {
+        p.add('animation $ai: bad target path $path');
+      }
+      final s = samplers[si];
+      final input = s['input'] as int, output = s['output'] as int;
+      if (accs[input]['min'] == null || accs[input]['max'] == null) {
+        p.add('animation $ai: input accessor $input lacks min/max');
+      }
+      final t = floats(input);
+      for (var k = 1; k < t.length; k++) {
+        if (!(t[k] > t[k - 1])) {
+          p.add(
+            'animation $ai: input accessor $input not strictly increasing at $k',
+          );
+          break;
+        }
+      }
+      if ((s['interpolation'] ?? 'LINEAR') != 'CUBICSPLINE' &&
+          count(output) != count(input)) {
+        p.add(
+          'animation $ai: output count ${count(output)} != input count ${count(input)}',
+        );
+      }
+      if (path == 'rotation') {
+        final q = floats(output);
+        for (var k = 0; k * 4 < q.length; k++) {
+          final l = sqrt(
+            q[k * 4] * q[k * 4] +
+                q[k * 4 + 1] * q[k * 4 + 1] +
+                q[k * 4 + 2] * q[k * 4 + 2] +
+                q[k * 4 + 3] * q[k * 4 + 3],
+          );
+          if ((l - 1).abs() > 1e-3) {
+            p.add('animation $ai: rotation key $k not unit length ($l)');
+            break;
+          }
+        }
+      }
+    }
+  }
   return p;
 }

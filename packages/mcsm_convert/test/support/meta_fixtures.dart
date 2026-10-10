@@ -276,13 +276,18 @@ MetaFile meshFile({
   );
 }
 
-/// Synthetic skeleton: (name, parentIndex) per joint; each joint 1 unit up its parent, identity rotation.
-MetaFile skeletonFile(List<(String, int)> joints) => metaFileOf(
+/// Synthetic skeleton: (name, parentIndex) per joint; identity rotation; by default each joint
+/// 1 unit up its parent with unit translation scales.
+MetaFile skeletonFile(
+  List<(String, int)> joints, {
+  List<List<double>>? localPos,
+  List<List<double>>? animScale,
+}) => metaFileOf(
   MetaObject(
     'Skeleton',
     fields: {
       'mEntries': [
-        for (final (name, parent) in joints)
+        for (final (i, (name, parent)) in joints.indexed)
           MetaObject(
             'Skeleton::Entry',
             fields: {
@@ -293,7 +298,10 @@ MetaFile skeletonFile(List<(String, int)> joints) => metaFileOf(
               'mParentIndex': parent,
               'mMirrorBoneName': const MetaSymbol(0),
               'mMirrorBoneIndex': -1,
-              'mLocalPos': [0.0, 1.0, 0.0],
+              'mLocalPos': [
+                for (final c in localPos?[i] ?? const [0.0, 1.0, 0.0])
+                  c.toDouble(),
+              ],
               'mLocalQuat': [0.0, 0.0, 0.0, 1.0],
               'mRestXform': MetaObject(
                 'Transform',
@@ -302,9 +310,16 @@ MetaFile skeletonFile(List<(String, int)> joints) => metaFileOf(
                   'mTrans': _v3(),
                 },
               ),
-              'mGlobalTranslationScale': [1.0, 1.0, 1.0],
+              // anim = global ⊙ local, as in every S1 skeleton.
+              'mGlobalTranslationScale': [
+                for (final c in animScale?[i] ?? const [1.0, 1.0, 1.0])
+                  c.toDouble(),
+              ],
               'mLocalTranslationScale': [1.0, 1.0, 1.0],
-              'mAnimTranslationScale': [1.0, 1.0, 1.0],
+              'mAnimTranslationScale': [
+                for (final c in animScale?[i] ?? const [1.0, 1.0, 1.0])
+                  c.toDouble(),
+              ],
               'mResourceGroupMembership': MetaMap([]),
               'mConstraints': MetaObject(
                 'BoneContraints',

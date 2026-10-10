@@ -202,4 +202,62 @@ void main() {
       contains(contains('NORMAL 1 not unit length')),
     );
   });
+
+  ({Map<String, Object?> json, Uint8List bin}) clip({
+    List<double> times = const [0, 1],
+    bool minMax = true,
+    List<double> rotations = const [0, 0, 0, 1, 0, 0, 0, 1],
+  }) {
+    final b = GltfBuilder();
+    final node = b.addNode({'name': 'j'});
+    final input = b.addFloatAccessor(
+      Float32List.fromList(times),
+      'SCALAR',
+      minMax: minMax,
+      target: null,
+    );
+    final output = b.addFloatAccessor(
+      Float32List.fromList(rotations),
+      'VEC4',
+      target: null,
+    );
+    b.addAnimation({
+      'name': 'a',
+      'channels': [
+        {
+          'sampler': 0,
+          'target': {'node': node, 'path': 'rotation'},
+        },
+      ],
+      'samplers': [
+        {'input': input, 'output': output, 'interpolation': 'LINEAR'},
+      ],
+    });
+    b.setScene([node]);
+    return readGlb(b.toGlb());
+  }
+
+  test('validator flags non-increasing animation input', () {
+    final p = clip(
+      times: [0, 1, 1],
+      rotations: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+    );
+    expect(
+      validateGltf(p.json, p.bin),
+      contains(contains('not strictly increasing')),
+    );
+  });
+
+  test('validator flags animation input without min/max', () {
+    final p = clip(minMax: false);
+    expect(validateGltf(p.json, p.bin), contains(contains('lacks min/max')));
+  });
+
+  test('validator flags non-unit rotation output', () {
+    final p = clip(rotations: [0, 0, 0, 1, 0, 0, 0, 0.5]);
+    expect(
+      validateGltf(p.json, p.bin),
+      contains(contains('rotation key 1 not unit length')),
+    );
+  });
 }
