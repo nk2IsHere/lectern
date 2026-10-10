@@ -1,0 +1,115 @@
+import '../hash/crc64.dart';
+import 'type_name.dart';
+import 'types/extra_type_names.dart';
+import 'types/member.dart';
+import 'types/s1_types.g.dart';
+
+const _unblocked = {
+  'bool',
+  'Symbol',
+  'Flags',
+  'Vector2',
+  'Vector3',
+  'Vector4',
+  'Quaternion',
+  'Color',
+  'Rect',
+  'BoundingBox',
+  'TRange<float>',
+  'TRect<float>',
+  'LightType',
+  'EnumRenderLightmapUVGenerationType',
+  'ToolProps',
+  'EnumBase',
+  'KeyframedValueInterface',
+  'float',
+  'double',
+};
+
+/// Types read by custom codecs (see codecs.dart) — describable without members.
+const customCodecTypes = {
+  'PropertySet',
+  'ToolProps',
+  'DependencyLoader<1>',
+  'HandleBase',
+  'JiraRecordManager',
+  'DlgChildSet',
+  'DlgConditionSet',
+  'EnumBase',
+  'KeyframedValueInterface',
+};
+
+/// Type descriptors for one season: members, versions, CRC64 → type name, blocking.
+class MetaTypeRegistry {
+  MetaTypeRegistry({
+    required Map<String, int> versions,
+    required Map<String, List<MemberDesc>> members,
+    required Iterable<String> typeNames,
+  }) : _versions = versions,
+       _members = members {
+    for (final n in [...typeNames, ...versions.keys]) {
+      _names.putIfAbsent(crc64OfName(normType(n)), () => normType(n));
+    }
+  }
+
+  static final MetaTypeRegistry s1 = MetaTypeRegistry(
+    versions: s1TypeVersions,
+    members: s1TypeMembers,
+    typeNames: [...s1TypeNames, ...extraTypeNames],
+  );
+
+  final Map<String, int> _versions;
+  final Map<String, List<MemberDesc>> _members;
+  final Map<int, String> _names = {};
+
+  static const _scriptEnum = [MemberDesc('mCurValue', 'String', 0)];
+
+  List<MemberDesc>? membersOf(String type) {
+    final t = normType(type);
+    return _members[t] ?? (t.startsWith('ScriptEnum:') ? _scriptEnum : null);
+  }
+
+  int? versionOf(String type) => _versions[normType(type)];
+  String? typeNameOf(int crc64) => _names[crc64];
+
+  bool isBlocked(String type, int memberFlags) {
+    if (memberFlags & 0x2 != 0) return false;
+    final t = normType(type);
+    return !(_unblocked.contains(t) || intrinsicInts.containsKey(t));
+  }
+
+  /// Whether the reader knows how to read [type] (used to audit the descriptor table).
+  bool canDescribe(String type, [Set<String>? visiting]) {
+    final t = normType(type);
+    if (intrinsicInts.containsKey(t) ||
+        mathFloats.containsKey(t) ||
+        customCodecTypes.contains(t)) {
+      return true;
+    }
+    if (const {
+      'bool',
+      'String',
+      'Symbol',
+      'Flags',
+      'float',
+      'double',
+    }.contains(t)) {
+      return true;
+    }
+    final tp = parseTemplate(t);
+    if (tp != null) {
+      final (base, args) = tp;
+      if (base == 'Handle' || base == 'HandleLock' || base == 'Ptr') {
+        return true;
+      }
+      if (listContainers.contains(base)) {
+        return canDescribe(args.first, visiting);
+      }
+      if (mapContainers.contains(base)) {
+        return canDescribe(args[0], visiting) && canDescribe(args[1], visiting);
+      }
+      if (base == 'SArray') return canDescribe(args.first, visiting);
+    }
+    return membersOf(t) != null;
+  }
+}
