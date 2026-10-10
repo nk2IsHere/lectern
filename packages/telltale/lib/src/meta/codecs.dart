@@ -129,6 +129,16 @@ void registerCoreCodecs() {
     },
   );
   customCodecs['JiraRecordManager'] = CustomCodec((r, _) => null, (w, _, v) {});
+  // S1 compressed skeletal keys: u32 size + opaque blob (decoded by assets/cspk_s1.dart).
+  customCodecs['CompressedSkeletonPoseKeys'] = CustomCodec(
+    (r, _) => r.rawBytes(r.u32()),
+    (w, _, v) {
+      final b = v as Uint8List;
+      w
+        ..u32(b.length)
+        ..bytes(b);
+    },
+  );
   postCodecs['Scene'] = PostCodec(
     (r, o) {
       o.extra['agents'] = r.block(() {

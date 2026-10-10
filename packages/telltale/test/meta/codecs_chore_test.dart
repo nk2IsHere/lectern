@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 
@@ -15,7 +17,7 @@ Object? rt(String type, Object? v) {
 MetaPropertySet emptyPs() => MetaPropertySet(2, 0x100, const [], const []);
 
 MetaObject animation({
-  List<(String, List<MetaObject>)> values = const [],
+  List<(String, List<Object?>)> values = const [],
   bool names = true,
 }) {
   final flat = [for (final (_, vs) in values) ...vs];
@@ -91,6 +93,24 @@ void main() {
     expect((a.extra['values'] as List).single, isA<MetaObject>());
     expect((a.extra['valueNames'] as List).single, isA<MetaSymbol>());
   });
+
+  test(
+    'Animation with a CompressedSkeletonPoseKeys value keeps the blob verbatim',
+    () {
+      final blob = Uint8List.fromList(List.generate(40, (i) => i * 7 & 0xff));
+      final a =
+          rt(
+                'Animation',
+                animation(
+                  values: [
+                    ('CompressedSkeletonPoseKeys', [blob]),
+                  ],
+                ),
+              )
+              as MetaObject;
+      expect((a.extra['values'] as List).single, blob);
+    },
+  );
 
   test('ChoreResource with and without an embedded Chore; Chore tails', () {
     MetaObject res({MetaObject? embedded}) => MetaObject(
