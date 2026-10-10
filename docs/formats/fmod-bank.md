@@ -251,7 +251,7 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
 - **Transition region:** start < end, with a parameter condition, quantization and a destination marker.
 - **Transition marker:** start == end, legacy bool = 1.
 
-## Semantics (P = proven by checks or bytes, I = inferred)
+## Semantics (P = proven by checks or bytes, O = measured with the game's FMOD 1.06.02 (the SP3d oracle, `research/2026-10-10/sp3d/oracle/`), I = inferred)
 
 **Timing and units**
 - **P – timeline unit.** Box start/length are u32 samples at 48 kHz.
@@ -274,6 +274,12 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
   - 5, 6 and 7 are unknown: maps 0..1→±180, 0..1→±90 and a log 0..10000 scale; random-modulated on multis.
   - 9 is unknown.
 - **I – volume and pitch.** INST volume is dB and pitch is semitones (from values and MAPs).
+- **O – automation.** A curve's y is in the property's UI units. It is interpolated there, then put through the MAP piecewise-linearly. `mus_autoChickenFarm` `track 1 vol` (0 → −42, 1 → 0.39) measures −10.60 dB and −10.94 dB for 1 → 0.75 → 0.5, against −10.60 / −10.93 predicted; interpolating in dB would give about −20 dB each.
+- **O – curve shape.** A point's `shape` s bends the segment it starts: y = y0 + (y1 − y0)·(e^{k·s·t} − 1)/(e^{k·s} − 1), with k ≈ 7. s = 0 is linear. `AMB_templeHubInterior` `Location` fits k·s = 6.97 for s = 1.0 and −2.38 for s = −0.333, within 1% of the span over t = 0.2–0.9. `type` is always 0.
+- **O – random modulators** (uniform, one draw per trigger):
+  - **Volume:** [min, max] in dB. `Bush_Rustle_multi` −3..0 spreads 3.55 dB over 12 starts; a percent-of-span reading would give 1.56 dB.
+  - **Pitch:** ±value % of the 48-semitone UI span. `Fol_chest_creak_open_RAND` ±4.1667 gives −1.8..+1.6 st over 12 starts, i.e. ±2 st.
+  - Indices 5–7 follow pitch's rule by analogy [I].
 - **I – trigger delay** is in ms (values such as 50..2000 and 5000..20000).
 - **I – looping.** loop_count −1 = loop forever; there are 5 such cases in S1. All other looping is done with loop regions.
 - **I – flags bit 0 is "cutoff" (stop when untriggered), not "loop".**
@@ -289,7 +295,9 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
 
 **Playlists, quantization and tempo**
 - **I – playlist modes.** play_mode is 2 on 838 of 840 multis and 0 on scatterers; selection_mode is always 1. FBP's names (`EPlaylistPlayMode.cs`: 2 = smart random) are not proven for 1.06.
-- **Unproven – quantization** unit 1/2 meanings (FBP: bar / eighth note).
+- **O – quantization** {unit, multiplier}: the interval is multiplier × unit, unit 1 = bar and unit 2 = eighth note (FBP's names). S1 uses (2,4), (1,1), (1,2), (2,3), (2,2).
+  - The oracle proves (2,4) = a half bar (2 beats in 4/4). `mus_autoChickenFarm` (137 bpm) with Stop Trigger set at timeline beats 16.37–20.02 jumps to its outro only on even beats (18, 20, 22).
+  - **Lookahead:** a quantization point is taken only if the condition holds at least L before it, with L in (0.459 s, 0.502 s]. A trigger 1.147 beats ahead makes the point; one 1.049 beats ahead waits for the next. Measured at 137 bpm on streamed stems; whether L is time or beats is unproven.
 - **Unproven – time signature.** It is two u32s (4, 4); only 4/4 occurs, so the field order is unproven.
 
 ## S2 specifics [LOCAL; packages/fmod_bank sweep, 2026-10-10]

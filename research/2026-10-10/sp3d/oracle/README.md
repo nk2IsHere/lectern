@@ -30,6 +30,30 @@ export CX_BOTTLE_PATH=/Volumes/mcsm-toolchain/bottles
 
 The DLLs export stdcall, so the harness uses `ctypes.WinDLL`.
 
+## Options
+
+- `--param=name=value` sets a parameter before the start.
+- `--at=seconds:name=value` sets it at that time after the start, and prints the timeline position at that moment.
+- `--repeat=N --gap=seconds` starts N instances.
+- `--trace` prints the playback state and timeline position every second.
+- `--realtime` paces updates at real time. **Streamed waveforms need this:** in pure NRT the stream thread starves and the output is silent, even with `FMOD_INIT_STREAM_FROM_UPDATE`.
+
+The harness loads the event's sample data before the start, but FMOD also mixes blocks while banks load. Align renders by content (cross-correlate against the converted waveforms), not by the printed `start_sample`.
+
+## Measurements (2026-10-10)
+
+The results are recorded in `docs/formats/fmod-bank.md` (tag O).
+
+| Question | Event | Result |
+|---|---|---|
+| Transition quantization | `mus_autoChickenFarm`, Stop Trigger at 7 trigger times | (2,4) = 2 beats; lookahead 0.459–0.502 s |
+| Automation interpolation | the same, `track 1 vol` 1 / 0.75 / 0.5 | UI units, then the fader MAP |
+| Curve shape | `AMB_templeHubInterior`, `Location` 0–1 (both tracks separated by least squares) | (e^{7st} − 1)/(e^{7s} − 1) |
+| Random pitch | `Fol_chest_creak_open_RAND` ×12 | ±value % of 48 st |
+| Random volume | `Bush_Rustle_multi` ×16 | dB |
+
+Also noted for the mixer: a stereo music stem through `bus:/Music/Original` → `bus:/Music` → `bus:/` arrives 3.0 dB below its summed bus volumes, likely the pan DSP's law.
+
 ## First result (2026-10-10)
 
 The sword swish renders non-silent: 48 kHz, 16-bit stereo PCM, peak 0.39.
