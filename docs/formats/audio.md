@@ -73,7 +73,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
   - chore `SoundEventData` resources (one-shots on timed blocks);
   - chore property tracks on `audio_*_interface_*` and emitter agents (event, play, volume, ambience definition, reverb snapshot, music);
   - chore `LanguageRes` resources (voice).
-- **Voice playback:** the speaker's `Voice Speaker - Dialog Event` = `event:/Langs/Character 2D`. That event holds a programmer instrument ("Language Resource") on its "LangRes Trigger" parameter sheet, not on the timeline [LOCAL, `fmod-bank.md`]. The engine most likely feeds it with `<id>.wav`. [INF]
+- **Voice playback:** the speaker's `Voice Speaker - Dialog Event` = `event:/Langs/Character 2D`. That event holds a programmer instrument ("Language Resource") on its "LangRes Trigger" parameter sheet, not on the timeline [LOCAL, `fmod-bank.md`]. The engine feeds it the line's `<id>.wav` (FSB5) as the programmer sound [EXE, REPORT-bridge §3].
 - **Voice decoding (SP3d oracle, the game's FMOD 1.06.02):** FMOD's MPEG decoder doesn't trim the encoder delay. Its output lines up sample for sample with a non-gapless decode (minimp3, ffmpeg), so a line's first audible sample is ~1105 + lead-in samples into the file (1755 at 44.1 kHz for 367345665). Played as the programmer sound of `event:/Langs/Character 2D`, the mono line upmixes into the event's stereo master at 0.7071 per side, and the whole chain to `bus:/` matches `mcsm_audio` at +0.00 dB (50 ms envelope r 1.000). [O]
 - **Programmer sounds in 1.06:** the event callback's type bits are 8 = CREATE_PROGRAMMER_SOUND (the third argument points at {name, sound, subsoundIndex}) and 16 = DESTROY (traced; later FMOD versions moved them). [O]
 - **`.soundeventbankmap`** = Map<String, DCArray<String>>, the banks per set. S2 lists "20x Streaming" banks that don't exist.
@@ -123,7 +123,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 
 - ~~The bank-internal event → instrument → wave mapping~~: solved, see `fmod-bank.md` (event → timeline/parameter sheet → instrument → `WAV ` → FSB5 subsound).
 - FSB chunk types 5 and 14, and header word 0x1C.
-- LAME encoder delay for the MP3s.
+- ~~LAME encoder delay for the MP3s~~: FMOD 1.06 keeps it (see "Voice decoding" above). [O]
 - What `.bankwavemap` is for.
 
 ## Telltale's sound runtime [EXE: `research/2026-10-10/sp3d/REPORT-bridge.md`; implemented in `packages/mcsm_audio` `AudioBridge`]
@@ -133,7 +133,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
   - The start position is the resource time, used only past the 0.5 s resync tolerance.
   - One-shots aren't stopped at block end; snapshot resources are.
   - A chore end or kill sends a Telltale stop:
-    - a one-shot with less than 0.5 s left rings out;
+    - a one-shot with less than 0.5 s left rings out. A dialog channel (a voice) measures its length and position on its sound, not the event's timeline (EventDialogChannel overrides them: vtable 0xc6412c slots 2/3 = 0x9da210/0x9da200, length = `Sound::getLength(ms)` × 0.001); `Character 2D`'s timeline length is 0;
     - otherwise `Stop Trigger` = 1 if the event has it;
     - otherwise `stop(ALLOWFADEOUT)`.
 - **Volume** is linear: contribution × `LangRes Volume` × 10^(`Sound Data: Volume dB`/20), and 0 below 0.01. "Lang Respect Volume Contribution" is dead code.
@@ -146,4 +146,6 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
   - `Sound Ambience -`: Definition and Play run the `.ambience` EventContexts on xorshift timers.
   - `Sound Reverb -`: the snapshot plays with Intensity = min + (max − min) × Intensity.
 - **Property tracks hold their first key** before its time, so module state is set from the chore's first frame.
+- **Scene-set agent props count:** a snapshot emitter's `Sound Snapshot - Snapshot Event` may be set only in the scene's agent props (the treehouse's `SFX Mix EQ High`), so the slice manifest carries every agent's scene-local props as `keys` (converter 3d-r1).
+- **Latency:** GameApp.exe never calls `System::setDSPBufferSize`, so FMOD 1.06's default DSP ring (1024 × 4 frames at 48 kHz, read from the game's `fmod.dll`: `research/2026-10-10/sp3d/oracle/dspbuf.py`) sits between a command and the ear: about 85 ms. `mcsm_audio_out` reproduces it in real time by scheduling each command 4096 frames after its runtime time; capture mode stays exact. [O]
 

@@ -121,7 +121,9 @@ void main() {
     );
     final starts = rec.log.map((e) => e.$2).whereType<StartEvent>().length;
     print(
-      'D1: ${rec.log.length} commands, $starts event starts; problems ${bridge.problems}',
+      'D1: ${rec.log.length} commands, $starts event starts; music $tm, '
+      'voice $tv → stop $ts, wind $ta, interior $te, EQ High $eqStarts; '
+      'problems ${bridge.problems}',
     );
     expect(starts, greaterThan(80));
     expect(

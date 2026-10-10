@@ -318,7 +318,7 @@ Measured by playing our own synthetic signals through the game's `fmod.dll` 1.06
 **Mixer**
 - A bus's `inputChannelLayout` (2 mono, 3 stereo) sets its format. A mono signal into a stereo bus upmixes at 0.7071 per side; the voice chain confirms this.
 - Event outputs and sends land on Master Bank buses by path.
-- **Snapshots:** entries on volume-type targets (bus volume, send level) interpolate in linear gain by the snapshot's intensity. The intensity property (index 3) is a curve on its `Intensity` parameter (0..100), times the snapshot's own intensity %. Only non-treehouse snapshots carry an AHDSR on it (1 ms).
+- **Snapshots:** entries on volume-type targets (bus volume, send level) interpolate in linear gain by the snapshot's intensity. So do dB effect parameters: three-EQ gains measure −6.0 / −7.24 dB on the high band at Intensity 50 / 56.7 of `SFX Mix EQ High` (−78 dB entry; `super_wither_lp_1`, 12–20 kHz) [O]; by the same rule the limiter ceiling/maximizer, compressor threshold/make-up and SFX reverb low-shelf/wet/dry levels [I]. Other parameters interpolate linearly [I]. A snapshot without automation on its intensity property ignores its `Intensity` parameter: `jesseTreehouse` renders bit-identically at 30 and 100 in FMOD and in `mcsm_audio` [O]. The intensity property (index 3) is a curve on its `Intensity` parameter (0..100), times the snapshot's own intensity %. Only non-treehouse snapshots carry an AHDSR on it (1 ms).
 
 **Whole events against `mcsm_audio`**
 
@@ -355,4 +355,4 @@ Report: `docs/reports/2026-10-10-sp2g-bank-events.md`.
 
 ## Still unknown
 
-PROP.method (0/1/2/4); property indices 5/6/7/9; TRNB.flags and its legacy bool; TRTL content (always empty in S1); EVTB legacy u8 and scheduling_mode; SPIB legacy floats and interval units; the TLNB legacy u32 list; channel-layout codes; the DSP type enum; SNAB id/blend/resolution fields; the `{guid}` in FSB sample names; envelope/LFO modulator layouts; and every runtime algorithm.
+PROP.method (0/1/2/4); property indices 5/6/7/9; TRNB.flags and its legacy bool; TRTL content (always empty in S1); EVTB legacy u8 and scheduling_mode; SPIB legacy floats and interval units; the TLNB legacy u32 list; SNAB id/blend/resolution fields; the `{guid}` in FSB sample names; and envelope/LFO modulator layouts. (Channel-layout codes 2/3 and the runtime algorithms the treehouse uses are now known: see the runtime sections above.)
