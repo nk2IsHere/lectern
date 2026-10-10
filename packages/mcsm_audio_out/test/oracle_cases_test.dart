@@ -69,5 +69,21 @@ void main() {
     }
     render('e0_sword', 2, 'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood');
     render('e7_voice', 9, 'event:/Langs/Character 2D', voice: '367345665.mp3');
+    // The sword multi 12 times, 2 s apart (random takes: compared as
+    // distributions).
+    final audio = SliceAudio.load(slice);
+    final samples = SliceSamples(slice);
+    final e = AudioEngine(audio.banks, audio.mixer(), samples.waveform, seed: 7);
+    for (var k = 0; k < 12; k++) {
+      e.schedule(
+        StartEvent(k + 1, 'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood'),
+        at: k * 96000,
+      );
+    }
+    final w = WavWriter('$out/e8_sword12.wav');
+    for (var i = 0; i < 26 * 48000 ~/ 1024; i++) {
+      w.add(e.render(1024));
+    }
+    w.close();
   }, skip: skip);
 }
