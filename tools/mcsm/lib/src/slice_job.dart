@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:args/command_runner.dart';
 import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:scene/scene.dart';
@@ -76,19 +77,44 @@ SliceResult runSlice({
           registry: MetaTypeRegistry.s1,
         );
   final vfs = profile?.mount(inst) ?? GameVfs.mount(inst, tolerant: true);
+  if (profile != null && vfs.resolve(scene) == null) {
+    vfs.close();
+    throw UsageException('$scene is not in the ${profile.episodeSet} boot', '');
+  }
   final fileNames = [for (final c in vfs.allCopies()) c.first.name];
   final syms = MapSymbolNames(fileNames);
+  // Names of every archive entry, for reporting and for the records' symbol names;
+  // resolution itself stays within the boot ([syms]).
+  final List<String> allNames;
+  if (profile == null) {
+    allNames = fileNames;
+  } else {
+    final all = GameVfs.mount(inst, tolerant: true);
+    allNames = [for (final c in all.allCopies()) c.first.name];
+    all.close();
+  }
+  final allSyms = MapSymbolNames(allNames);
+  final early = <String>[
+    if (profile == null)
+      'no episode set holds $scene: the global mount is used and --jesse is not applied',
+  ];
   List<String> exeNames;
   try {
     exeNames = SymbolTable.fromExecutable(inst.readExecutable()).names.toList();
   } on FileSystemException {
     exeNames = const [];
   }
-  final recordNames = MapSymbolNames([...fileNames, ...exeNames]);
+  final recordNames = MapSymbolNames([...allNames, ...exeNames]);
   final input = VfsSliceInput(vfs, syms);
   final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
   try {
-    final g = SliceWalk(input, language: language).walk(scene);
+    final g = SliceWalk(
+      input,
+      language: language,
+      outsideBoot: profile == null
+          ? null
+          : (crc) => syms.nameOf(crc) == null ? allSyms.nameOf(crc) : null,
+    ).walk(scene);
     final assets = <Map<String, Object?>>[];
 
     void write(String rel, List<int> bytes) => File('$dir/$rel')
@@ -140,7 +166,7 @@ SliceResult runSlice({
       return [rel];
     });
 
-    final warnings = <String>[];
+    final warnings = <String>[...early];
 
     // Textures (also gives meshes their sampler state).
     final texInfo = <String, TextureInfo>{};

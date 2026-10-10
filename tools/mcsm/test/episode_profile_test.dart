@@ -34,6 +34,13 @@ void main() {
           'b.scene': b('ep102 only'),
         },
         'ui.ttarch2': {'u.prop': b('ui')},
+        'special.ttarch2': {
+          'Special7.prop': propBytes([], [
+            ('Episode - Number', 'int32', 101),
+            ('SubProject - Resource Sets', 'DCArray<String>', ['Nope']),
+          ]),
+        },
+        'noconfig.ttarch2': {'n.scene': b('n')},
         'male.ttarch2': {'m.wav': b('male')},
         'male101.ttarch2': {'v.wav': b('male101')},
         'malechores101.ttarch2': {'c.chore': b('malechores101')},
@@ -59,6 +66,18 @@ void main() {
             mode: 'bootable',
             archives: ['ep$n.ttarch2'],
           ),
+        '_resdesc_50_Special7.lua': resdescSource(
+          name: 'Special7',
+          priority: 109,
+          mode: 'bootable',
+          archives: ['special.ttarch2'],
+        ),
+        '_resdesc_50_NoConfig9.lua': resdescSource(
+          name: 'NoConfig9',
+          priority: 110,
+          mode: 'bootable',
+          archives: ['noconfig.ttarch2'],
+        ),
         '_resdesc_50_JesseMale.lua': resdescSource(
           name: 'JesseMale',
           priority: 125,
@@ -171,6 +190,81 @@ void main() {
     );
     expect(p.enabledSets, {'Minecraft102'});
   });
+
+  test('an unknown set in the config list is a usage error naming it', () {
+    expect(
+      () => episodeProfile(
+        inst,
+        'Special7',
+        jesse: JesseVoice.female,
+        registry: reg,
+      ),
+      throwsA(
+        isA<UsageException>().having((e) => e.message, 'm', contains('Nope')),
+      ),
+    );
+  });
+
+  test(
+    'male Jesse needs the episode\'s voice sets; a missing one is named',
+    () {
+      expect(
+        () => episodeProfile(
+          inst,
+          'Minecraft102',
+          jesse: JesseVoice.male,
+          registry: reg,
+        ),
+        throwsA(
+          isA<UsageException>().having(
+            (e) => e.message,
+            'm',
+            contains('JesseMale102'),
+          ),
+        ),
+      );
+    },
+  );
+
+  test('the episode number comes from "Episode - Number", not the set name', () {
+    // Special7.prop says 101: male Jesse would enable JesseMale101 sets (which
+    // exist), but its config list names an unknown set, so check the message order:
+    // the config list is checked first.
+    expect(
+      () => episodeProfile(
+        inst,
+        'Special7',
+        jesse: JesseVoice.male,
+        registry: reg,
+      ),
+      throwsA(
+        isA<UsageException>().having((e) => e.message, 'm', contains('Nope')),
+      ),
+    );
+    expect(episodeNumber(inst, 'Special7', registry: reg), 101);
+    expect(episodeNumber(inst, 'Minecraft101', registry: reg), 101);
+  });
+
+  test(
+    'an episode set without a config prop is a usage error (the game refuses to boot)',
+    () {
+      expect(
+        () => episodeProfile(
+          inst,
+          'NoConfig9',
+          jesse: JesseVoice.female,
+          registry: reg,
+        ),
+        throwsA(
+          isA<UsageException>().having(
+            (e) => e.message,
+            'm',
+            contains('NoConfig9.prop'),
+          ),
+        ),
+      );
+    },
+  );
 
   test('inference: the unique episode set holding the scene', () {
     expect(inferEpisodeSet(inst, 'b.scene'), 'Minecraft102');

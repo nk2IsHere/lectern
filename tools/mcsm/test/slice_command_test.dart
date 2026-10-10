@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:args/command_runner.dart';
+
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_tool/mcsm_tool.dart';
 import 'package:scene/scene.dart';
@@ -226,7 +228,13 @@ void main() {
         ).existsSync(),
         isTrue,
       );
-      expect(m['warnings'], isEmpty);
+      // Only the no-episode note (constant-set fixture), no bank-map warning.
+      expect(
+        (m['warnings'] as List).where(
+          (w) => '$w'.contains('soundeventbankmap'),
+        ),
+        isEmpty,
+      );
     },
   );
 
@@ -279,6 +287,25 @@ void main() {
       expect(
         File('$sliceDir/json/prop/x.prop.json').readAsStringSync(),
         contains('ep101'),
+      );
+      // A scene the given episode doesn't hold is a usage error, not a failed slice.
+      await expectLater(
+        buildRunner(out: StringBuffer(), writeBytes: (_) {}).run([
+          'slice',
+          '${dir.path}/eps',
+          'ep.scene',
+          '--episode=Minecraft102',
+          '--jesse=female',
+          '--out',
+          '${dir.path}/eps-out2',
+        ]),
+        throwsA(
+          isA<UsageException>().having(
+            (e) => e.message,
+            'm',
+            allOf(contains('ep.scene'), contains('Minecraft102')),
+          ),
+        ),
       );
     },
   );
@@ -339,7 +366,10 @@ void main() {
               ).readAsStringSync(),
             )
             as Map;
-    expect((m['warnings'] as List).single, contains('soundeventbankmap'));
+    expect(
+      (m['warnings'] as List).where((w) => '$w'.contains('soundeventbankmap')),
+      hasLength(1),
+    );
   });
 
   test(

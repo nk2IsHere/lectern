@@ -52,6 +52,32 @@ void main() {
     expect(s.descriptor, '_resdesc_50_Boot.lua');
   });
 
+  test('setName names the resource set a description joins (patches)', () {
+    final patch = boot
+        .replaceFirst('set.name = "Boot"', 'set.name = "PC_P_J101"')
+        .replaceFirst('set.setName = "Boot"', 'set.setName = "JesseMale101"')
+        .replaceFirst(
+          'set.logicalName = "<Boot>"',
+          'set.logicalName = "<PC_P_J101>"',
+        );
+    final s = readResdesc(
+      Uint8List.fromList(utf8.encode(patch)),
+      cipher,
+      descriptor: '_resdesc_50_PC_P_J101.lua',
+    ).single;
+    expect(s.name, 'PC_P_J101');
+    expect(s.setName, 'JesseMale101');
+    // Without setName (legacy), the set is named after the description.
+    final legacy = readResdesc(
+      Uint8List.fromList(
+        utf8.encode(boot.replaceFirst('set.setName = "Boot"\n', '')),
+      ),
+      cipher,
+      descriptor: '_resdesc_50_Boot.lua',
+    ).single;
+    expect(legacy.setName, 'Boot');
+  });
+
   test('negative priorities and LEo-encrypted descriptors', () {
     final src = boot.replaceFirst('set.priority = 10', 'set.priority = -8888');
     final file = Uint8List.fromList([

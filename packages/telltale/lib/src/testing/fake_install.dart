@@ -28,6 +28,7 @@ GameInstall buildFakeInstall(
 /// Source text of one resource descriptor, in the shipped files' shape.
 String resdescSource({
   required String name,
+  String? setName,
   required int priority,
   required String mode,
   String destination = '<>',
@@ -37,6 +38,7 @@ String resdescSource({
   return [
     'local set = {}',
     'set.name = "$name"',
+    'set.setName = "${setName ?? name}"',
     'set.logicalName = "<$name>"',
     'set.logicalDestination = "$destination"',
     'set.priority = $priority',

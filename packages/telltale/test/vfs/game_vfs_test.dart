@@ -19,6 +19,7 @@ void main() {
         'patch.ttarch2': {'a.prop': b('patched')},
         'ep1.ttarch2': {'b.prop': b('ep1'), 'v.wav': b('ep1-voice')},
         'voice1.ttarch2': {'v.wav': b('voice1')},
+        'voice1patch.ttarch2': {'v.wav': b('voice1-patched')},
         'orphan.ttarch2': {'o.txt': b('orphan')},
         'boot2.ttarch2': {'z.prop': b('superseded')},
       },
@@ -62,6 +63,15 @@ void main() {
           destination: '<Ep1>',
           archives: ['voice1.ttarch2'],
         ),
+        // A patch description that joins the Voice1 set (setName).
+        '_resdesc_50_PatchVoice1.lua': resdescSource(
+          name: 'PatchVoice1',
+          setName: 'Voice1',
+          priority: 200,
+          mode: 'localization',
+          destination: '<Ep1>',
+          archives: ['voice1patch.ttarch2'],
+        ),
       },
     );
   });
@@ -79,7 +89,7 @@ void main() {
         final v = GameVfs.mount(inst);
         expect(read(v, 'A.PROP'), 'patched');
         expect(read(v, 'b.prop'), 'ep1');
-        expect(read(v, 'v.wav'), 'voice1');
+        expect(read(v, 'v.wav'), 'voice1-patched'); // PatchVoice1 joins Voice1
         expect(v.copies('a.prop').map((c) => c.mount.fileName), [
           'patch.ttarch2',
           'boot.ttarch2',
@@ -107,6 +117,15 @@ void main() {
       expect(v.unmountedArchives, contains('orphan.ttarch2'));
       expect(read(v, 'b.prop'), 'ep1');
       v.close();
+    });
+
+    test('a patch description is enabled with the set its setName names', () {
+      final on = GameVfs.mount(inst, enabledSets: {'Ep1', 'Voice1'});
+      expect(read(on, 'v.wav'), 'voice1-patched');
+      on.close();
+      final off = GameVfs.mount(inst, enabledSets: {'Ep1'});
+      expect(read(off, 'v.wav'), 'ep1-voice');
+      off.close();
     });
 
     test('missing archive is reported, not fatal', () {

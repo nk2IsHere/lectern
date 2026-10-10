@@ -126,9 +126,14 @@ String _stem(String n) =>
 
 /// Walks a scene's references (research/2026-10-10/REPORT-slice-2d.md; plan 2d-1).
 class SliceWalk {
-  SliceWalk(this.input, {this.language = 'english'});
+  SliceWalk(this.input, {this.language = 'english', this.outsideBoot});
   final SliceInput input;
   final String language;
+
+  /// Names files that exist in the install but not in this boot (another
+  /// episode's archives), so unresolved references say so instead of "not in
+  /// install". [SliceInput.nameOf] still resolves only what the boot loads.
+  final String? Function(int crc)? outsideBoot;
 
   SliceGraph walk(String sceneName) {
     final files = <String, Set<String>>{};
@@ -211,6 +216,10 @@ class SliceWalk {
             from,
             'line not in the language DB',
           ),
+        );
+      } else if (outsideBoot?.call(crc) case final String name) {
+        unresolved.add(
+          Unresolved(name, 'handle', from, 'named, but not in this boot'),
         );
       } else {
         unresolved.add(

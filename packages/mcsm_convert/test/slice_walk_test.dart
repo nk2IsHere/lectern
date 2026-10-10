@@ -194,6 +194,31 @@ void main() {
     },
   );
 
+  test(
+    'a name known outside this boot is reported as such, not as missing',
+    () {
+      MemSource src() => MemSource({
+        'a.scene': scene([
+          agent(
+            'a.scene',
+            ps([], {'Later': ('Handle<Chore>', h('later.chore'))}),
+          ),
+        ]),
+      });
+      final g = SliceWalk(
+        src(),
+        outsideBoot: (crc) =>
+            crc == crc64OfName('later.chore') ? 'later.chore' : null,
+      ).walk('a.scene');
+      final u = g.unresolved.singleWhere((u) => u.from == 'a.scene');
+      expect(u.ref, 'later.chore');
+      expect(u.reason, 'named, but not in this boot');
+      // Without the lookup, the old report stands.
+      final g2 = SliceWalk(src()).walk('a.scene');
+      expect(g2.unresolved.single.reason, 'name not in install');
+    },
+  );
+
   test('nested chore remaps agents to the parent\'s names', () {
     final g = SliceWalk(
       MemSource(

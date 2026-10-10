@@ -33,10 +33,12 @@ List<(ArchiveSet, String)> resolveSearchOrder(
   List<ArchiveSet> sets, {
   Set<String>? enabledSets,
 }) {
+  // A description's mapping is applied with its resource set: `ResourceSetEnable`
+  // takes the set name, and every description with that setName joins it.
   bool enabled(ArchiveSet s) =>
       s.enableMode == EnableMode.constant ||
       enabledSets == null ||
-      enabledSets.contains(s.name);
+      enabledSets.contains(s.setName);
   final children = <String, List<_Child>>{};
   var seq = 0;
   for (final s in sets) {

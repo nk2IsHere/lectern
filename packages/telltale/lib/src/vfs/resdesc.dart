@@ -13,6 +13,7 @@ enum EnableMode { constant, bootable, localization }
 class ArchiveSet {
   const ArchiveSet({
     required this.name,
+    String? setName,
     required this.logicalName,
     required this.logicalDestination,
     required this.priority,
@@ -22,7 +23,7 @@ class ArchiveSet {
     required this.gameDataPriority,
     required this.archives,
     required this.descriptor,
-  });
+  }) : setName = setName ?? name;
 
   factory ArchiveSet.fromTable(LuaTable t, {required String descriptor}) {
     Never bad(String what) =>
@@ -44,8 +45,12 @@ class ArchiveSet {
     final mode =
         EnableMode.values.where((m) => m.name == modeName).firstOrNull ??
         bad('unknown enableMode "$modeName"');
+    final name = str('name');
     return ArchiveSet(
-      name: str('name'),
+      name: name,
+      // The resource set this description joins (the engine's
+      // `ResourceSetCreate(set.setName, …)`); patches name the set they patch.
+      setName: str('setName', name),
       logicalName: str('logicalName'),
       logicalDestination: str('logicalDestination', '<>'),
       priority: number('priority'),
@@ -65,6 +70,10 @@ class ArchiveSet {
   }
 
   final String name, logicalName, logicalDestination, version, descriptor;
+
+  /// The resource set enabled by name (`ResourceSetEnable`): every description
+  /// with this setName is applied with it (exe-embedded `AssembleResources`).
+  final String setName;
   final int priority, descriptionPriority, gameDataPriority;
   final EnableMode enableMode;
   final List<String> archives;
