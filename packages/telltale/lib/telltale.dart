@@ -26,3 +26,6 @@ export 'src/meta/type_name.dart';
 export 'src/meta/registry.dart';
 export 'src/meta/value.dart';
 export 'src/meta/symbol_names.dart';
+export 'src/meta/meta_reader.dart';
+export 'src/meta/meta_writer.dart';
+export 'src/meta/codecs.dart';
