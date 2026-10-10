@@ -105,7 +105,15 @@ const _nonFile = {
 const _remapKey = 0xd3f307f7bc0feea8;
 
 /// Files whose contents can reference other files.
-const _parsed = {'scene', 'prop', 'chore', 'dlog', 'landb', 'd3dmesh'};
+const _parsed = {
+  'scene',
+  'prop',
+  'chore',
+  'dlog',
+  'landb',
+  'd3dmesh',
+  'sprite',
+};
 
 String _ext(String n) =>
     n.contains('.') ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : '';

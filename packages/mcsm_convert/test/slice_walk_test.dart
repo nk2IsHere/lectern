@@ -436,4 +436,27 @@ void main() {
       reason: 'embedded chore still binds',
     );
   });
+
+  test('sprites are followed to their textures', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          more: [
+            agent(
+              'fx',
+              ps([], {'Sprite': ('Handle<ParticleSprite>', h('s.sprite'))}),
+            ),
+          ],
+          files: {
+            's.sprite': MetaObject(
+              'ParticleSprite',
+              fields: {'t': h('fx.d3dtx')},
+            ),
+          },
+        ),
+        extraNames: [...skls, 'fx.d3dtx'],
+      ),
+    ).walk('a.scene');
+    expect(g.files['d3dtx'], contains('fx.d3dtx'));
+  });
 }
