@@ -111,4 +111,30 @@ void main() {
       ),
     );
   });
+
+  test('blocksizes come from the setup entry (512/4096 setups)', () {
+    final custom = {
+      setupCrc: (
+        channels: setup.channels,
+        rate: setup.rate,
+        quality: -0.1,
+        blocksizes: (512, 4096),
+        packet: setup.packet,
+      ),
+    };
+    final pages = readPages(
+      vorbisToOgg(sample(audio, numSamples: 7000), name: 'x', setups: custom),
+    );
+    // id header: blocksize byte 0xC9 (2^9 / 2^12).
+    expect(pages.first.$3.single[28], 0xC9);
+    // First audio page after 3 packets: (1024 + 1024) + (1024 + 128) = 3200.
+    expect([for (final (_, g, _) in pages) g], [0, 0, 3200, 7000]);
+  });
+
+  test('a stream whose packets cannot cover the sample count throws', () {
+    expect(
+      () => vorbisToOgg(sample(audio, numSamples: 1000000), name: 'x'),
+      throwsFormatException,
+    );
+  });
 }

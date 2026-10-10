@@ -99,6 +99,7 @@ class StringTable {
     String label(int node) {
       final off = keys[node] & 0xFFFFFF;
       if (off == 0xFFFFFF) return '';
+      if (off >= pool.length) bad('node $node label at $off is past the pool');
       var e = off;
       while (e < pool.length && pool[e] != 0) {
         e++;

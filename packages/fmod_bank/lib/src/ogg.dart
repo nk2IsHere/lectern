@@ -47,15 +47,21 @@ Uint8List _u32(int v) =>
 /// - the stored `[u16 size][packet]` audio packets, unchanged.
 ///
 /// [name] seeds the stream serial, so output is deterministic.
-Uint8List vorbisToOgg(Fsb5Sample s, {required String name}) {
+Uint8List vorbisToOgg(
+  Fsb5Sample s, {
+  required String name,
+  Map<int, VorbisSetup> setups = vorbisSetups,
+}) {
   final crc = s.vorbisSetupCrc;
-  final setupEntry = crc == null ? null : vorbisSetups[crc];
+  final setupEntry = crc == null ? null : setups[crc];
   if (setupEntry == null) {
     throw FormatException(
       'Vorbis setup CRC ${crc?.toRadixString(16).padLeft(8, '0') ?? '(none)'} is not in the regenerated table',
     );
   }
   final setup = base64.decode(setupEntry.packet);
+  final (shortBlock, longBlock) = setupEntry.blocksizes;
+  int log2(int v) => v.bitLength - 1;
   final id = BytesBuilder()
     ..addByte(1)
     ..add(ascii.encode('vorbis'))
@@ -63,7 +69,7 @@ Uint8List vorbisToOgg(Fsb5Sample s, {required String name}) {
     ..addByte(s.channels)
     ..add(_u32(s.frequency))
     ..add(Uint8List(12)) // bitrate max/nominal/min: unset
-    ..addByte(11 << 4 | 8) // blocksizes 2^8 / 2^11
+    ..addByte(log2(longBlock) << 4 | log2(shortBlock)) // blocksize_0 low nibble
     ..addByte(1);
   final vendor = utf8.encode('mcsm fmod_bank');
   final comment = BytesBuilder()
@@ -126,15 +132,16 @@ Uint8List vorbisToOgg(Fsb5Sample s, {required String name}) {
   page([id.takeBytes()], 0, 0x02);
   page([comment.takeBytes(), setup], 0, packets.isEmpty ? 0x04 : 0);
 
-  // Granule: += prev/4 + cur/4, blocksize from the packet's mode bit (stock setups
-  // have two modes: short 256, long 2048); the last page carries the sample count.
+  // Granule: += prev/4 + cur/4, blocksize from the packet's mode bit (every table
+  // setup has exactly two modes, blockflags [0, 1], verified by the generator); the
+  // last page carries the sample count.
   var granule = 0;
   int? prev;
   var body = <Uint8List>[];
   var bodyBytes = 0, bodySegments = 0;
   for (var i = 0; i < packets.length; i++) {
     final pk = packets[i];
-    final block = pk.isNotEmpty && pk[0] & 2 != 0 ? 2048 : 256;
+    final block = pk.isNotEmpty && pk[0] & 2 != 0 ? longBlock : shortBlock;
     if (bodySegments + segments(pk) > 255) {
       page(body, granule, 0);
       body = [];
@@ -157,6 +164,11 @@ Uint8List vorbisToOgg(Fsb5Sample s, {required String name}) {
       bodyBytes = 0;
       bodySegments = 0;
     }
+  }
+  if (granule < s.numSamples) {
+    throw FormatException(
+      'Vorbis: packets cover $granule samples, header says ${s.numSamples}',
+    );
   }
   return out.takeBytes();
 }

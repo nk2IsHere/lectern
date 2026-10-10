@@ -81,4 +81,23 @@ void main() {
   test('bad magic throws FormatException', () {
     expect(() => Fsb5.parse(Uint8List(64)), throwsFormatException);
   });
+
+  test('name offsets outside the name table throw FormatException', () {
+    final b = writeFsb5(
+      codec: 11,
+      samples: [
+        (
+          rate: 44100,
+          channels: 1,
+          numSamples: 10,
+          data: bytes(8, 1),
+          chunks: [],
+          name: 'one',
+        ),
+      ],
+    );
+    // The single name offset sits right after the 0x3C header + 8-byte sample header.
+    b.buffer.asByteData().setUint32(0x3C + 8, 0x7FFFFFFF, Endian.little);
+    expect(() => Fsb5.parse(b), throwsFormatException);
+  });
 }

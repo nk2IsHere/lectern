@@ -40,6 +40,11 @@ class FevBank {
           throw FormatException('FEV: chunk $id at $p overruns its parent');
         }
         if (id == 'LIST' || id == 'RIFF') {
+          if (size < 4) {
+            throw FormatException(
+              'FEV: $id at $p is shorter than its type tag',
+            );
+          }
           final type = latin1.decode(bytes.sublist(body, body + 4));
           out.add(
             RiffChunk(

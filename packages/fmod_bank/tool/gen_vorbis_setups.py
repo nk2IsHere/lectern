@@ -20,6 +20,32 @@ class OggPacket(ctypes.Structure):
 
 venc.vorbis_encode_init_vbr.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_long, ctypes.c_float]
 vorb.vorbis_version_string.restype = ctypes.c_char_p
+vorb.vorbis_packet_blocksize.restype = ctypes.c_long
+
+
+def packet(data, bos=0):
+    buf = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+    op = OggPacket(ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte)), len(data), bos, 0, 0, 0)
+    return op, buf
+
+
+def mode_blocksizes(headers):
+    """Blocksizes libvorbis itself assigns to audio packets whose first byte is 0x00, 0x02,
+    0x04 (mode 0, mode 1, a 3rd mode bit), after parsing the three headers."""
+    vi, vc = ctypes.create_string_buffer(512), ctypes.create_string_buffer(128)
+    vorb.vorbis_info_init(vi)
+    vorb.vorbis_comment_init(vc)
+    for i, h in enumerate(headers):
+        op, keep = packet(h, bos=1 if i == 0 else 0)
+        if vorb.vorbis_synthesis_headerin(vi, vc, ctypes.byref(op)) != 0:
+            raise SystemExit('libvorbis rejected header %d' % i)
+    out = []
+    for first in (0x00, 0x02, 0x04):
+        op, keep = packet(bytes([first, 0, 0, 0]))
+        out.append(vorb.vorbis_packet_blocksize(vi, ctypes.byref(op)))
+    vorb.vorbis_comment_clear(vc)
+    vorb.vorbis_info_clear(vi)
+    return out
 
 
 def setup_packet(ch, rate, q):
@@ -32,11 +58,11 @@ def setup_packet(ch, rate, q):
     vorb.vorbis_analysis_init(vd, vi)
     a, b, c = OggPacket(), OggPacket(), OggPacket()
     vorb.vorbis_analysis_headerout(vd, vc, ctypes.byref(a), ctypes.byref(b), ctypes.byref(c))
-    data = ctypes.string_at(c.packet, c.bytes)
+    headers = [ctypes.string_at(x.packet, x.bytes) for x in (a, b, c)]
     vorb.vorbis_dsp_clear(vd)
     vorb.vorbis_comment_clear(vc)
     vorb.vorbis_info_clear(vi)
-    return data
+    return headers
 
 
 here = pathlib.Path(__file__).resolve().parent
@@ -46,12 +72,18 @@ found = {}
 for ch in (1, 2):
     for rate in (44100, 48000):
         for i in range(-100, 1001):
-            d = setup_packet(ch, rate, i / 1000.0)
-            if d is None:
+            h = setup_packet(ch, rate, i / 1000.0)
+            if h is None:
                 continue
-            crc = zlib.crc32(d) & 0xffffffff
+            crc = zlib.crc32(h[2]) & 0xffffffff
             if crc in wanted and crc not in found:
-                found[crc] = (ch, rate, i / 1000.0, d)
+                # blocksize_0 / blocksize_1 from the id header (byte 28: low nibble = 0).
+                bs = (1 << (h[0][28] & 0xF), 1 << (h[0][28] >> 4))
+                # Our remux takes a packet's block from bit 1 of its first byte: that needs
+                # exactly two modes with blockflags [0, 1]. Check it with libvorbis itself.
+                if mode_blocksizes(h) != [bs[0], bs[1], bs[0]]:
+                    raise SystemExit('%08x: modes are not [short, long]' % crc)
+                found[crc] = (ch, rate, i / 1000.0, bs, h[2])
 missing = wanted - set(found)
 if missing:
     raise SystemExit('not regenerated: ' + ' '.join('%08x' % m for m in sorted(missing)))
@@ -62,14 +94,19 @@ lines = [
     '// (channels, rate, quality). libvorbis is Copyright (c) Xiph.Org Foundation, BSD licence',
     '// (see THIRD_PARTY_NOTICES.md). Keyed by the CRC32 FSB5 stores for each sample.',
     '',
-    '/// CRC32 of the setup packet → how libvorbisenc produces it, and the packet (base64).',
-    'const vorbisSetups = <int, ({int channels, int rate, double quality, String packet})>{',
+    '/// How libvorbisenc produces a setup, its (short, long) blocksizes, and the packet (base64).',
+    'typedef VorbisSetup = ({int channels, int rate, double quality, (int, int) blocksizes, String packet});',
+    '',
+    '/// CRC32 of the setup packet → [VorbisSetup]. Every entry has exactly two modes with',
+    '/// blockflags [0, 1] (checked against libvorbis by the generator).',
+    'const vorbisSetups = <int, VorbisSetup>{',
 ]
 for crc in sorted(found):
-    ch, rate, q, d = found[crc]
-    lines.append('  0x%08x: (channels: %d, rate: %d, quality: %.3f, packet:' % (crc, ch, rate, q))
+    ch, rate, q, bs, d = found[crc]
+    lines.append('  0x%08x: (channels: %d, rate: %d, quality: %.3f, blocksizes: (%d, %d), packet:'
+                 % (crc, ch, rate, q, bs[0], bs[1]))
     b64 = base64.b64encode(d).decode()
     lines.append("      '%s')," % b64)
 lines.append('};')
 (here.parent / 'lib' / 'src' / 'vorbis_setups.g.dart').write_text('\n'.join(lines) + '\n')
-print('wrote %d setups (%d bytes of packets) with %s' % (len(found), sum(len(v[3]) for v in found.values()), version))
+print('wrote %d setups (%d bytes of packets) with %s' % (len(found), sum(len(v[4]) for v in found.values()), version))

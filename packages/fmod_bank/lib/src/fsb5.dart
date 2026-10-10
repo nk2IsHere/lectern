@@ -86,7 +86,9 @@ class Fsb5 {
 
     String? nameOf(int i) {
       if (ntSize == 0) return null;
+      if (4 * i + 4 > ntSize) bad('name table holds no offset for sample $i');
       final o = ntBase + d.getUint32(ntBase + 4 * i, Endian.little);
+      if (o >= dataBase) bad('name of sample $i starts outside the name table');
       var e = o;
       while (e < dataBase && bytes[e] != 0) {
         e++;

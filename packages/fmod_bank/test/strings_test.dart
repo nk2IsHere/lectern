@@ -49,4 +49,11 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('a label offset past the pool throws FormatException', () {
+    final b = smallStdt(guids);
+    // Node 1's key (u32 at 4 + 2 + 2 + 8): point its label far past the pool.
+    b.buffer.asByteData().setUint32(16, 0x62000000 | 0x00FFFFF0, Endian.little);
+    expect(() => StringTable.parse(b), throwsFormatException);
+  });
 }

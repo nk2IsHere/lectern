@@ -63,4 +63,14 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('with a sample count, too few frames throw', () {
+    final two = Uint8List.fromList([...mpeg1(1), ...mpeg1(2)]);
+    expect(mpegToMp3(two, numSamples: 2304).frames, 2);
+    expect(() => mpegToMp3(two, numSamples: 5000), throwsFormatException);
+    expect(
+      () => mpegToMp3(Uint8List(10), numSamples: 1),
+      throwsFormatException,
+    );
+  });
 }

@@ -88,4 +88,15 @@ void main() {
   test('not a FEV RIFF throws', () {
     expect(() => FevBank.parse(Uint8List(16)), throwsFormatException);
   });
+
+  test('a LIST shorter than its type tag throws FormatException', () {
+    expect(
+      () => FevBank.parse(
+        riff([
+          chunk('LIST', [1, 2]),
+        ]),
+      ),
+      throwsFormatException,
+    );
+  });
 }

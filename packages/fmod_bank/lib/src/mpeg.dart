@@ -102,7 +102,10 @@ const _rates = {
 /// that doesn't fit, or at a sync word whose header is cut short or unusable (seen at
 /// the end of 1,806 of 19,998 S1 voice files); those bytes are counted, not copied.
 /// Any other byte that isn't a frame is a [FormatException].
-Mp3Remux mpegToMp3(Uint8List stream) {
+///
+/// With [numSamples] (the FSB5 header's count), a stream whose frames can't hold that
+/// many samples is a [FormatException] too: a short stream never passes as converted.
+Mp3Remux mpegToMp3(Uint8List stream, {int? numSamples}) {
   final out = BytesBuilder(copy: false);
   var p = 0, frames = 0, spf = 0;
   while (p < stream.length) {
@@ -125,6 +128,11 @@ Mp3Remux mpegToMp3(Uint8List stream) {
     frames++;
     spf = samples;
     p += size;
+  }
+  if (numSamples != null && (frames == 0 || frames * spf < numSamples)) {
+    throw FormatException(
+      'MPEG: $frames frames hold ${frames * spf} samples, header says $numSamples',
+    );
   }
   return Mp3Remux(out.takeBytes(), frames, spf, stream.length - p);
 }
