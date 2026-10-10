@@ -8,4 +8,5 @@ workspace:
   - packages/fmod_bank
   - packages/mcsm_chore
   - packages/mcsm_runtime
+  - packages/mcsm_audio
   - tools/mcsm

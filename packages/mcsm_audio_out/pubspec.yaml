@@ -6,7 +6,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  code_assets: ^2.1.0
+  ffi: ^2.2.0
   flutter_soloud: 5.2.0
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.5
+  mcsm_audio:
+    path: ../mcsm_audio
 dev_dependencies:
   flutter_test:
     sdk: flutter

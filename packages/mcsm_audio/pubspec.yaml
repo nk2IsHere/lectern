@@ -1,0 +1,9 @@
+name: mcsm_audio
+description: The mcsm audio core (pure Dart) — event player, mixer graph and DSPs, Telltale bridge, deterministic rendering over the slice's converted FMOD data.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
