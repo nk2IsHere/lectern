@@ -165,6 +165,7 @@ class ResourceData {
     required this.groupInclude,
     required this.controls,
     required this.properties,
+    this.blocks = const [],
   });
 
   final String nameCrc;
@@ -182,6 +183,10 @@ class ResourceData {
 
   /// The resource PropertySet's own keys (name, or 16-hex when unresolved).
   final Map<String, Object?> properties;
+
+  /// `mBlocks` as (mStartTime, mEndTime) in chore time: when a sound resource
+  /// triggers (REPORT-bridge.md §2).
+  final List<(double, double)> blocks;
 
   /// `Chore- Agent Name Remap` (`d3f307f7bc0feea8`): parent agent → nested agent.
   Map<String, String> get remap {
@@ -360,6 +365,13 @@ ResourceData _resource(Map<String, Object?> r) {
   final extra = r[r'$extra'] as Map<String, Object?>?;
   final embeddedRoot = extra?['embedded'];
   return ResourceData(
+    blocks: [
+      for (final b in (r['mBlocks'] as List? ?? const []).cast<Map>())
+        (
+          (b['mStartTime'] as num).toDouble(),
+          (b['mEndTime'] as num).toDouble(),
+        ),
+    ],
     nameCrc: name[r'$sym'] as String,
     name: name['name'] as String?,
     file: handle['file'] as String?,

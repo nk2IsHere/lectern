@@ -125,6 +125,20 @@ void main() {
     expect(walk.controls['contribution']!.floats!.evalFloat(3), 1.0);
   });
 
+  test('a resource\'s blocks are its (mStartTime, mEndTime) pairs', () {
+    final r = ChoreData.fromJson(
+      file(
+        chore('b.chore', 9, [
+          resource(
+            typeCrc: TypeCrc.soundEvent,
+            blocks: [(-0.15, 1.2), (5.0, 6.5)],
+          ),
+        ], const []),
+      ),
+    ).resources.single;
+    expect(r.blocks, [(-0.15, 1.2), (5.0, 6.5)]);
+  });
+
   test('nested chores carry their remap; embedded chores their data', () {
     final c = ChoreData.fromJson(json);
     final inner = c.resources[1];

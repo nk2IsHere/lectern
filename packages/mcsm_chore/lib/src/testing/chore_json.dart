@@ -76,6 +76,7 @@ Map<String, Object?> resource({
   List<Map<String, Object?>> values = const [],
   List<(String, double)> groups = const [],
   List<Map<String, Object?>> props = const [],
+  List<(double, double)> blocks = const [],
 }) => {
   r'$type': 'ChoreResource',
   'mResName': sym(resName, file),
@@ -88,7 +89,16 @@ Map<String, Object?> resource({
     'typeCrc': ?typeCrc,
   },
   'mControlAnimation': control(values),
-  'mBlocks': [],
+  'mBlocks': [
+    for (final (a, b) in blocks)
+      {
+        r'$type': 'ChoreResource::Block',
+        'mStartTime': a,
+        'mEndTime': b,
+        'mbLoopingBlock': false,
+        'mScale': 1.0,
+      },
+  ],
   'mbNoPose': false,
   'mbEmbedded': embedded,
   'mbEnabled': enabled,
