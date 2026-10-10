@@ -127,6 +127,21 @@ SliceResult runSlice({
         input.file(name) ??
         (throw TelltaleFormatError('missing entry', source: name));
 
+    /// A typed-JSON record of [n] under `json/<ext>/`.
+    void record(String n, String ext) => asset(n, 'record', () {
+      final f = need(n);
+      final rel = 'json/$ext/${safeFileName(n)}.json';
+      write(
+        rel,
+        utf8.encode(
+          json(metaFileToJson(f, names: fileSymbolNames(f, recordNames))),
+        ),
+      );
+      return [rel];
+    });
+
+    final warnings = <String>[];
+
     // Textures (also gives meshes their sampler state).
     final texInfo = <String, TextureInfo>{};
     for (final t in (g.files['d3dtx'] ?? const <String>{}).toList()..sort()) {
@@ -358,6 +373,25 @@ SliceResult runSlice({
     if (syms.nameOf(crc64OfName('Master Bank.bank')) case final String m) {
       banks.add(m);
     }
+    // The project bank map: banks the game loads globally (Master Bank, Common, …;
+    // `mbLoadAllBanksGlobally`). The strings bank is read above, not converted.
+    final bankMap = syms.nameOf(crc64OfName('_Project.soundeventbankmap'));
+    if (bankMap == null) {
+      warnings.add(
+        'no _Project.soundeventbankmap in this mount: the scene\'s banks only',
+      );
+    } else {
+      final root = need(bankMap).root;
+      final map = root is MetaObject ? root['mBankMap'] : null;
+      for (final (_, list)
+          in map is MetaMap ? map.entries : const <(Object?, Object?)>[]) {
+        for (final b in (list as List).whereType<String>()) {
+          final n = syms.nameOf(crc64OfName('$b.bank'));
+          if (n != null && n != stringsBank) banks.add(n);
+        }
+      }
+      record(bankMap, 'soundeventbankmap');
+    }
     for (final b in banks.toList()..sort()) {
       final info = <String, Object?>{};
       asset(b, 'bank', () {
@@ -386,7 +420,7 @@ SliceResult runSlice({
       }, extra: info);
     }
 
-    // Typed-JSON records of the logic files.
+    // Typed-JSON records of the logic files and the audio definitions.
     for (final ext in const [
       'scene',
       'prop',
@@ -394,19 +428,10 @@ SliceResult runSlice({
       'dlog',
       'landb',
       'wbox',
+      'ambience',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
-        asset(n, 'record', () {
-          final f = need(n);
-          final rel = 'json/$ext/${safeFileName(n)}.json';
-          write(
-            rel,
-            utf8.encode(
-              json(metaFileToJson(f, names: fileSymbolNames(f, recordNames))),
-            ),
-          );
-          return [rel];
-        });
+        record(n, ext);
       }
     }
 
@@ -416,6 +441,7 @@ SliceResult runSlice({
       'scene': scene,
       'converter': '2h',
       'profile': profile?.toJson(),
+      'warnings': warnings,
       'agents': [
         for (final a in g.agents)
           {

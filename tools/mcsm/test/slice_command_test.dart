@@ -147,6 +147,90 @@ void main() {
   );
 
   test(
+    'project banks from the bank map join the slice; audio records are written',
+    () async {
+      MetaHandle h(String f) => MetaHandle(crc64OfName(f));
+      final fsb = fsb5Bytes(
+        Uint8List.fromList([...mpegFrame(1), ...mpegFrame(2)]),
+      );
+      buildFakeInstall(
+        '${dir.path}/bm',
+        archives: {
+          'a.ttarch2': {
+            'a.scene': sceneBytes('a.scene', [
+              ('a.scene', propertySet([], [])),
+              (
+                'amb',
+                propertySet([], [
+                  (
+                    'Sound Ambience - Definition',
+                    'Handle<SoundAmbience::AmbienceDefinition>',
+                    h('x.ambience'),
+                  ),
+                ]),
+              ),
+            ]),
+            'x.ambience': metaBytes(
+              MetaObject(
+                'SoundAmbience::AmbienceDefinition',
+                fields: {'mEvents': <Object?>[]},
+              ),
+            ),
+            '_Project.soundeventbankmap': metaBytes(
+              MetaObject(
+                'SoundEventBankMap',
+                fields: {
+                  'mBankMap': MetaMap([
+                    (
+                      'Minecraft',
+                      ['Master Bank', 'Master Bank.strings', 'Common'],
+                    ),
+                  ]),
+                  'mbLoadAllBanksGlobally': true,
+                },
+              ),
+            ),
+            'Master Bank.bank': eventFevBytes(fsb: fsb),
+            'Common.bank': eventFevBytes(fsb: fsb),
+          },
+        },
+        resdescs: {
+          '_resdesc_50_A.lua': resdescSource(
+            name: 'A',
+            priority: 0,
+            mode: 'constant',
+            archives: ['a.ttarch2'],
+          ),
+        },
+      );
+      final out = StringBuffer();
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '${dir.path}/bm',
+        'a.scene',
+        '--out',
+        '${dir.path}/bm-out',
+      ]);
+      expect(code, 0, reason: '$out');
+      final s = '${dir.path}/bm-out/slices/a';
+      final m = jsonDecode(File('$s/manifest.json').readAsStringSync()) as Map;
+      final banks = [
+        for (final a in (m['assets'] as List).cast<Map>())
+          if (a['kind'] == 'bank') a['source'],
+      ]..sort();
+      expect(banks, ['Common.bank', 'Master Bank.bank']);
+      expect(File('$s/json/ambience/x.ambience.json').existsSync(), isTrue);
+      expect(
+        File(
+          '$s/json/soundeventbankmap/_Project.soundeventbankmap.json',
+        ).existsSync(),
+        isTrue,
+      );
+      expect(m['warnings'], isEmpty);
+    },
+  );
+
+  test(
     'slice mounts only the scene\'s episode (profile in the manifest)',
     () async {
       buildFakeInstall(
@@ -241,6 +325,22 @@ void main() {
   final mp3Fsb = fsb5Bytes(
     Uint8List.fromList([...mpegFrame(1), ...mpegFrame(2)]),
   );
+
+  test('without a project bank map the slice warns but succeeds', () async {
+    final (code, out, _) = await sliceWithBank(
+      'nomap',
+      eventFevBytes(fsb: mp3Fsb),
+    );
+    expect(code, 0, reason: out);
+    final m =
+        jsonDecode(
+              File(
+                '${dir.path}/nomap-out/slices/a/manifest.json',
+              ).readAsStringSync(),
+            )
+            as Map;
+    expect((m['warnings'] as List).single, contains('soundeventbankmap'));
+  });
 
   test(
     'banks carry their event model: model.json, events.json → sample file',
