@@ -90,8 +90,32 @@ class BusStrip {
     }
   }
 
-  /// Runs the chain over this block's input into [output].
+  double _lastPeak = 0;
+
+  /// A compressor here has a sidechain key this block (it must track it).
+  bool get _keyed {
+    for (final (_, c) in compressors) {
+      if (c.useSidechain && c.sidechain != null) return true;
+    }
+    return false;
+  }
+
+  /// Runs the chain over this block's input into [output]. A silent input
+  /// whose last output had died away (< 1e-7, so tails finish) skips it.
   void process(int frames, PropertyValue prop, StripSink sink) {
+    var inPeak = 0.0;
+    for (var i = 0; i < frames * 2; i++) {
+      final a = input[i].abs();
+      if (a > inPeak) inPeak = a;
+    }
+    if (inPeak == 0 && _lastPeak < 1e-7 && !_keyed) {
+      for (final st in _stages) {
+        if (st case _Effect(:final dsp)) dsp.idle(frames);
+      }
+      output.fillRange(0, frames * 2, 0);
+      outputMono = mono;
+      return;
+    }
     output.setRange(0, frames * 2, input);
     var m = mono;
     for (final s in _stages) {
@@ -131,6 +155,12 @@ class BusStrip {
       }
     }
     outputMono = m;
+    var outPeak = 0.0;
+    for (var i = 0; i < frames * 2; i++) {
+      final a = output[i].abs();
+      if (a > outPeak) outPeak = a;
+    }
+    _lastPeak = outPeak;
   }
 
   static _Stage? _stage(

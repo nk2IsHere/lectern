@@ -25,6 +25,14 @@ class Compressor extends Dsp {
   static final _smooth = onePole(2);
 
   @override
+  void idle(int frames) {
+    if (useSidechain && sidechain != null) return;
+    _env *= math.pow(1 - onePole(params[3] / 2), frames);
+    _gr *= math.pow(1 - _smooth, frames);
+    sidechain = null;
+  }
+
+  @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final key = useSidechain ? sidechain : buf;
     final aa = onePole(params[2] / 2), ar = onePole(params[3] / 2);
@@ -65,6 +73,15 @@ class Limiter extends Dsp {
   bool _fresh = true;
 
   @override
+  void idle(int frames) {
+    _fresh = false;
+    final up = math.exp(frames / (math.max(params[0], 0.01) * 1e-3 * mixRate));
+    for (var ch = 0; ch < 2; ch++) {
+      _g[ch] = math.min(1, _g[ch] * up);
+    }
+  }
+
+  @override
   void changed(int index) {
     if (index == 1 && _fresh) _g[0] = _g[1] = dbGain(params[1]);
   }
@@ -100,6 +117,9 @@ class Limiter extends Dsp {
 class Tremolo extends Dsp {
   Tremolo() : super([5, 1, 0, 0, 0.5, 0, 0, 0]);
   double _t = 0;
+
+  @override
+  void idle(int frames) => _t += frames / mixRate;
 
   double _lfo(double p) {
     p %= 1;

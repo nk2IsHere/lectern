@@ -24,6 +24,10 @@ abstract class Dsp {
   /// A parameter changed: recompute coefficients.
   void changed(int index) {}
 
+  /// [frames] of silence went by unprocessed (a skipped strip): advance
+  /// envelopes and phases as silence would.
+  void idle(int frames) {}
+
   /// Processes [frames] frames of [buf]. [mono]: the signal is mono, held
   /// dual-mono (L = R). Returns whether the output is still mono.
   bool process(Float32List buf, int frames, {bool mono = false});

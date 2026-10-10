@@ -228,6 +228,24 @@ void main() {
     expect(musicGain('00000000'), closeTo(0, 0.1));
   });
 
+  test('a silent strip skips its chain, yet its compressor releases as '
+      'silence would', () {
+    final g = graph(threshold: -40);
+    // The music compresses itself (the sidechain flag off), then goes silent
+    // for 2 s (skipped), then returns: fully released, as FMOD's would be.
+    final gg = graph(compressorData: '00000000', threshold: -40);
+    for (var b = 0; b < 20; b++) {
+      gg.render({'bus:/Music': dc(1024, 0.5)}, 1024);
+    }
+    expect(db(gg.bus('bus:/Music')!.output[1000] / 0.5) + 1, lessThan(-10));
+    for (var b = 0; b < 94; b++) {
+      gg.render({}, 1024);
+    }
+    gg.render({'bus:/Music': dc(1024, 0.001)}, 1024);
+    expect(db(gg.bus('bus:/Music')!.output[10] / 0.001) + 1, closeTo(0, 0.1));
+    expect(g.problems, isEmpty);
+  });
+
   group('snapshots', () {
     MixerGraph withSnapshots() => graph()
       ..addSnapshots([
