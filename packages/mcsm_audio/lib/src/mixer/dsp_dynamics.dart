@@ -110,10 +110,12 @@ class Limiter extends Dsp {
 
 /// FMOD_DSP_TYPE_TREMOLO (22), also Studio's "FMOD Tremolo": frequency Hz
 /// (0), depth (1), shape (2), skew (3), duty (4), square (5), phase (6),
-/// spread (7). O (defaults): a triangle LFO from its minimum, gain
-/// 1 − depth + depth·lfo. Shape, skew, duty and square are approximated
-/// [I]: shape morphs triangle → sine, square flattens it, spread offsets the
-/// right channel's phase.
+/// spread (7). O: gain = 1 − depth + depth·lfo; at phase 0 the LFO starts its
+/// rise from 0; duty d ≥ 0.5 makes a trapezoid (rise over 1 − d of the
+/// period, hold at 1 for 2d − 1, fall over 1 − d; 0.5 is the triangle);
+/// spread puts L ahead and R behind by spread/4 of the period. Duty below
+/// 0.5 (mirrored: rise d, fall d, hold 0), shape (→ sine), square and skew
+/// are approximations [I].
 class Tremolo extends Dsp {
   Tremolo() : super([5, 1, 0, 0, 0.5, 0, 0, 0]);
   double _t = 0;
@@ -124,26 +126,29 @@ class Tremolo extends Dsp {
   double _lfo(double p) {
     p %= 1;
     if (p < 0) p += 1;
-    final duty = params[4].clamp(0.01, 0.99);
-    final tri = p < duty ? p / duty : (1 - p) / (1 - duty);
-    final sine = 0.5 - 0.5 * math.cos(math.pi * tri);
-    var v = tri + (sine - tri) * params[2].clamp(0, 1);
-    final sq = params[5].clamp(0, 1);
-    if (sq > 0) {
-      final hard = v < 0.5 ? 0.0 : 1.0;
-      v += (hard - v) * sq;
+    final d = params[4].clamp(0.01, 0.99).toDouble();
+    double v;
+    if (d >= 0.5) {
+      final r = 1 - d;
+      v = p < r ? p / r : (p < d ? 1.0 : (1 - p) / r);
+    } else {
+      v = p < d ? p / d : (p < 2 * d ? (2 * d - p) / d : 0.0);
     }
+    final sine = 0.5 - 0.5 * math.cos(math.pi * v);
+    v += (sine - v) * params[2].clamp(0, 1);
+    final sq = params[5].clamp(0, 1);
+    if (sq > 0) v += ((v < 0.5 ? 0.0 : 1.0) - v) * sq;
     return v;
   }
 
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final f = math.max(params[0], 0.1), depth = params[1].clamp(0, 1);
-    final ph = params[6], spread = params[7] / 2;
+    final ph = params[6], spread = params[7] / 4;
     for (var i = 0; i < frames; i++) {
       final p = _t * f + ph;
-      final gl = 1 - depth + depth * _lfo(p);
-      final gr = spread == 0 ? gl : 1 - depth + depth * _lfo(p + spread);
+      final gl = 1 - depth + depth * _lfo(p + spread);
+      final gr = spread == 0 ? gl : 1 - depth + depth * _lfo(p - spread);
       buf[i * 2] *= gl;
       buf[i * 2 + 1] *= gr;
       _t += 1 / mixRate;

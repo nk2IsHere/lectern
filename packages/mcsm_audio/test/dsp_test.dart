@@ -354,4 +354,34 @@ void main() {
     expect(buf[4800 * 2], closeTo(1, 0.01));
     expect(buf[2400 * 2], closeTo(0.5, 0.01));
   });
+
+  test('tremolo duty ≥ 0.5 is a trapezoid; spread offsets L/R by ±spread/4 '
+      '(O: 0.1 Hz, depth 0.48, duty 0.765, spread 0.38)', () {
+    final t = Tremolo()
+      ..set(0, 0.1)
+      ..set(1, 0.48)
+      ..set(4, 0.765)
+      ..set(7, 0.38);
+    const n = 48000 * 11;
+    final buf = Float32List(n * 2)..fillRange(0, n * 2, 1);
+    t.process(buf, n);
+    double at(int ch, double s) {
+      var sum = 0.0;
+      final a = (s * 48000).round();
+      for (var i = a; i < a + 4800; i++) {
+        sum += buf[i * 2 + ch];
+      }
+      return sum / 4800;
+    }
+
+    // The oracle's 100 ms windows (left, right).
+    final left = {0.0: 0.718, 1.0: 0.929, 3.0: 1.0, 7.0: 0.929, 9.0: 0.525};
+    final right = {0.0: 0.697, 0.9: 0.525, 2.0: 0.745, 5.0: 1.0};
+    for (final MapEntry(:key, :value) in left.entries) {
+      expect(at(0, key), closeTo(value, 0.02), reason: 'L $key s');
+    }
+    for (final MapEntry(:key, :value) in right.entries) {
+      expect(at(1, key), closeTo(value, 0.02), reason: 'R $key s');
+    }
+  });
 }
