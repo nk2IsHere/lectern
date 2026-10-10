@@ -23,3 +23,5 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: unpacker done](docs/memory/status-unpacker-done.md): sub-project 1 built + verified on both seasons; outputs, open questions, next step
 - [Proposal: slice converter decisions](docs/superpowers/specs/2026-10-10-slice-converters-proposal.md): unapproved D1–D7 choices for sub-project 2 (glTF+PNG, .fscene, typed-JSON mirror, FMOD, output drive)
 - [Feedback: own the tooling](docs/memory/feedback-own-the-tooling.md): research/patches/derived tools live in-repo; merge locally, no PRs; prefer our own tools over third-party runtimes
+- [Feedback: autonomy](docs/memory/feedback-autonomy.md): run spec→plan→execute without check-ins; ask only for real product decisions, money/accounts, irreversible or outward actions
+- [Decision: SP2 converters](docs/memory/decision-sp2-converters.md): approved D1–D7 (glTF+PNG, .fscene per scene, typed-JSON mirror, glTF clips, own FMOD tooling, pure-Dart converters + render proof)
