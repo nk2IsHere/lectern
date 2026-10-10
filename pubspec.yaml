@@ -6,4 +6,5 @@ workspace:
   - packages/telltale
   - packages/mcsm_convert
   - packages/fmod_bank
+  - packages/mcsm_chore
   - tools/mcsm

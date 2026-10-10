@@ -1,0 +1,5 @@
+/// Plays Telltale chores from a converted mcsm slice, as GameApp.exe does
+/// (research/2026-10-10/sp3/REPORT-chores.md).
+library;
+
+export 'src/curve.dart';

@@ -1,0 +1,11 @@
+name: mcsm_chore
+description: Plays Telltale chores from a converted mcsm slice, as GameApp.exe does (pure Dart).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  vector_math: ^2.1.4
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
