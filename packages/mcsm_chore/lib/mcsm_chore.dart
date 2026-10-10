@@ -10,3 +10,4 @@ export 'src/groups.dart';
 export 'src/mixer.dart';
 export 'src/model.dart';
 export 'src/slice_index.dart';
+export 'src/symbol.dart';

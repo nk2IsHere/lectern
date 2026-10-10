@@ -185,16 +185,64 @@ class JointOps extends MixOps<JointValue> {
   }
 }
 
-/// Mixes one value from its entries over [base] (§6, PROVEN for floats at
-/// 0x926aa0; INFERRED for other types):
+/// A mixer's output before it meets a base value: the shown layers' value
+/// normalised to [coverage] (= 1 − what's left for the layers below), and the
+/// accumulated additive delta. A nested mixer enters its parent as [entries]
+/// (REPORT-chore-nesting.md §1: nested per-name mixers are entries of the
+/// parent's mixers under the resource controller).
+class MixParts<T> {
+  const MixParts._(
+    this.hasMain,
+    this._main,
+    this.coverage,
+    this.hasAdditive,
+    this._additive,
+  );
+  static MixParts<T> none<T>() => MixParts<T>._(false, null, 0, false, null);
+
+  final bool hasMain, hasAdditive;
+  final T? _main, _additive;
+  final double coverage;
+
+  T? get main => _main;
+  T? get additive => _additive;
+
+  /// As entries of an outer mixer at [priority]: the main at weight
+  /// coverage × [mask], the additive delta at weight [mask].
+  List<MixEntry<T>> entries({
+    required int priority,
+    double mask = 1,
+    double additiveMix = 1,
+  }) => [
+    if (hasMain && coverage * mask >= 1e-5)
+      MixEntry(
+        _main as T,
+        priority: priority,
+        weight: coverage * mask,
+        additiveMix: additiveMix,
+      ),
+    if (hasAdditive && mask >= 1e-5)
+      MixEntry(
+        _additive as T,
+        priority: priority,
+        weight: mask,
+        additiveMix: additiveMix,
+        additive: true,
+      ),
+  ];
+}
+
+/// Mixes one value's entries (§6, PROVEN for floats at 0x926aa0; INFERRED for
+/// other types):
 /// - entries under 1e-5 weight are dropped; the rest group by priority, highest
 ///   first, ties in insertion order (0x6b3680);
-/// - a group is Σ(wᵢ/Σw)·vᵢ with weight W = min(1, max wᵢ), and the groups
-///   lerp bottom-up from [base]; once a group reaches W ≥ 0.99999 the lower
-///   ones don't show (the top-down `remaining < 1e-5` cut);
-/// - additive entries add aᵢ·wᵢ·remA after the pose, where each group scales
-///   remA for the groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ).
-T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) {
+/// - a group is Σ(wᵢ/Σw)·vᵢ with weight W = min(1, max wᵢ); groups combine
+///   top-down, each covering W of what the groups above left, until less than
+///   1e-5 is left. That equals the exe's bottom-up lerp chain with its early
+///   out;
+/// - additive entries add aᵢ·wᵢ·remA, where each group scales remA for the
+///   groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ).
+MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   final live =
       [
         for (final (i, e) in entries.indexed)
@@ -206,9 +254,9 @@ T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) {
   final sorted = [for (final (_, e) in live) e];
   if (ops.stepped) {
     for (final e in sorted) {
-      if (!e.additive) return e.value;
+      if (!e.additive) return MixParts._(true, e.value, 1, false, null);
     }
-    return base;
+    return MixParts.none();
   }
   final groups = <List<MixEntry<T>>>[];
   for (final e in sorted) {
@@ -218,7 +266,6 @@ T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) {
       groups.last.add(e);
     }
   }
-  // Main layer: find the groups that show, top-down, then lerp bottom-up.
   final shown = <(T, double)>[];
   var remaining = 1.0;
   for (final g in groups) {
@@ -228,21 +275,15 @@ T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) {
     ];
     if (main.isEmpty) continue;
     final sum = main.fold(0.0, (s, e) => s + e.weight);
-    final top = main.fold(0.0, (m, e) => math.max(m, e.weight));
-    final w = math.min(1.0, top);
+    final w = math.min(1.0, main.fold(0.0, (m, e) => math.max(m, e.weight)));
     shown.add((
       ops.weightedSum([for (final e in main) (e.value, e.weight / sum)]),
-      w,
+      remaining * w,
     ));
     remaining *= 1 - w;
     if (remaining < 1e-5) break;
   }
-  var result = base;
-  for (final (i, (g, w)) in shown.reversed.indexed) {
-    // The deepest group of a cut chain covers the base completely.
-    result = i == 0 && remaining < 1e-5 ? g : ops.lerp(result, g, w);
-  }
-  // Additive layer.
+  final coverage = shown.fold(0.0, (s, x) => s + x.$2);
   var acc = ops.additiveIdentity;
   var any = false;
   var remA = 1.0;
@@ -260,8 +301,33 @@ T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) {
     }
     remA *= mask;
   }
-  return any ? ops.applyAdditive(result, acc) : result;
+  return MixParts._(
+    shown.isNotEmpty,
+    shown.isEmpty
+        ? null
+        : ops.weightedSum([for (final (g, w) in shown) (g, w / coverage)]),
+    coverage,
+    any,
+    any ? acc : null,
+  );
 }
+
+/// [parts] over [base]: the main lerps from the base by its coverage (a full
+/// cover replaces it, as SklNode::Update does above 0.999999), then the
+/// additive delta applies.
+T finishMix<T>(MixParts<T> parts, T base, MixOps<T> ops) {
+  var r = base;
+  if (parts.hasMain) {
+    r = parts.coverage >= 1 - 1e-5
+        ? parts._main as T
+        : ops.lerp(base, parts._main as T, parts.coverage);
+  }
+  return parts.hasAdditive ? ops.applyAdditive(r, parts._additive as T) : r;
+}
+
+/// Mixes one value from its entries over [base] ([mixParts], [finishMix]).
+T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) =>
+    finishMix(mixParts(entries, ops), base, ops);
 
 /// One skeleton pose input: a value per joint (null where the entry has none)
 /// and an optional per-bone weight mask (resource groups, §7).

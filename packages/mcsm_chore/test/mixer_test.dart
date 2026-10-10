@@ -132,4 +132,47 @@ void main() {
     expect(p[0].translation.x, 0);
     expect(p[1].translation.x, 5);
   });
+
+  group('parts: a mixer that enters another mixer', () {
+    test('main is the covered part, normalised; coverage is 1 − remaining', () {
+      final p = mixParts([e(2, weight: 0.5)], const FloatOps());
+      expect((p.main, p.coverage), (2.0, 0.5));
+      expect(finishMix(p, 10.0, const FloatOps()), 6);
+      final two = mixParts([
+        e(4, priority: 9, weight: 0.5),
+        e(2, weight: 0.5),
+      ], const FloatOps());
+      expect(two.coverage, 0.75);
+      expect(two.main, closeTo((0.5 * 4 + 0.25 * 2) / 0.75, 1e-9));
+    });
+
+    test('a nested result is one entry at the outer priority', () {
+      final inner = mixParts([e(5, weight: 0.5)], const FloatOps());
+      final outer = mixValues(
+        [e(1, priority: 1), ...inner.entries(priority: 10)],
+        0.0,
+        const FloatOps(),
+      );
+      expect(outer, closeTo(0.5 * 5 + 0.5 * 1, 1e-9));
+    });
+
+    test('nested additive deltas pass through, masked', () {
+      final inner = mixParts([
+        e(2, additive: true, weight: 0.5),
+      ], const FloatOps());
+      expect(inner.main, isNull);
+      final outer = mixValues(
+        [e(1), ...inner.entries(priority: 10, mask: 0.5)],
+        0.0,
+        const FloatOps(),
+      );
+      expect(outer, closeTo(1 + 0.5 * 2 * 0.5, 1e-9));
+    });
+
+    test('nothing live: no parts', () {
+      final p = mixParts([e(3, weight: 0)], const FloatOps());
+      expect((p.main, p.coverage, p.additive), (null, 0.0, null));
+      expect(p.entries(priority: 1), isEmpty);
+    });
+  });
 }

@@ -38,8 +38,9 @@ class Trs {
 /// One value of a resource's control animation, e.g. `Time`, `contribution`,
 /// `Active Camera`.
 class Control {
-  Control(this.name, this.type, this.values)
-    : floats = type == 'float'
+  Control(this.name, this.type, this.values, {String? crc})
+    : crc = crc ?? name,
+      floats = type == 'float'
           ? Curve([
               for (final k in values.keys)
                 Key(k.time, (k.value as num).toDouble(), k.tangent),
@@ -58,6 +59,7 @@ class Control {
             as Map;
     final name = _symName(base['mName']);
     return Control(
+      crc: (base['mName'] as Map?)?[r'$sym'] as String?,
       name,
       type,
       Curve([
@@ -74,6 +76,9 @@ class Control {
   }
 
   final String name, type;
+
+  /// The value name's Symbol (16 hex), whether or not [name] is resolved.
+  final String crc;
   final Curve<Object?> values;
 
   /// The same curve as doubles, for `float` controls.
