@@ -192,7 +192,7 @@ Everything is in the default section; the debug and async sections are empty.
 - u64 mirror bone name; i32 mirror bone index.
 - Vector3 local position; Quaternion local rotation (rest pose relative to the parent).
 - [b]Transform rest transform.
-- 3 × Vector3 translation scales (all 1).
+- 3 × Vector3 translation scales: global, local, anim; anim = global ⊙ local on every bone. **Not always 1:** 30 S1 skeletons have a non-unit `mAnimTranslationScale`, 26 of them non-uniform (Axel (1.1, 0.911, 1.1), Petra (1, 1.17, 1), horses, cow, …). Jesse's are all 1. [LOCAL, all 314]
 - [b]Map<String,float> resource-group membership (e.g. `AG_LegLeft`).
 - [b]BoneContraints `{i32 type; Vector3 hinge axis; [b]SArray<TRange<float>,3>}`.
 - u32 flags.
@@ -236,7 +236,28 @@ i32 version; u32 flags; u64 name; f32 length (s); f32 additiveMask; bool toolPro
 
 Every sample is a full pose, at 30 fps steps.
 
-**Translations are normalised in all three skeletal formats.** The real local translation = stored × |restLocalPos| of that bone. This is inferred from data (e.g. knee stored (0,−1,0) vs rest (0,−0.344,0)) and not yet traced in code.
+### Animation → bone transforms [EXE GameApp.exe 0x692cc0, 0x68d4c0, 0x68cf70, 0x68c960; LOCAL; research/2026-10-10/REPORT-anim-translation.md]
+
+Skeletal values (SPV, CSPK, root `KeyframedValue<Transform>` kind 9) store each bone's local transform in a **bone-normalised space**. The engine applies the per-bone scale after evaluating and mixing every animation, when it writes the bone's local transform. Per bone b, with `P = mLocalPos`, `L = |P|`, `A = mAnimTranslationScale`:
+
+- **Scale:** `S = L` if `L > 1e-6`, else **1**. It is a scalar, not per-axis. Zero-length bones (Jesse's eyes) take the stored translation unscaled, not × 0.
+- **Rotation adjust:**
+  - If `L > 1e-6`: `n = P/L`, `m = normalize(n / A)` (per-axis divide). If `n·m < 1`, R rotates m onto n (axis `normalize(m × n)`, angle `acos(n·m)`); otherwise R = identity.
+  - If `L ≤ 1e-6`: R = identity.
+  - R is the identity whenever A is uniform (284 of 314 skeletons).
+- **Homogeneous values** (flag 0x200; every S1 SPV, CSPK and kind-9 value):
+  - local T = R · (S · Ts);
+  - **local Q = Qs**: the full local rotation, replacing `mLocalQuat` (absolute, not a delta);
+  - bones no value animates keep their rest transform.
+- **Non-homogeneous** (0x200 clear; only 18 kind-3 values in S1): T = A ⊙ Ts, R = identity. A bone keeps the mode of its first value; a conflicting value is refused.
+- **Additive values** (flag 0x10000, `*_add.anm`) compose in the stored space before scaling: `T' = T + Q·Ta`, `Q' = Q ⊗ Qa`, then the scale. With weight w: `Qa ← slerp(identity, Qa, w)`, `Ta ← w·Ta`.
+- **Blending** (weight w, in stored space): `T = lerp(cur, Ts, w)`; `Q = Qs` if w > 0.999999, else nlerp. S and R are linear, so they apply after.
+- **Mirroring:** swap each bone with `mMirrorBoneIndex`, and negate T.x, Q.y and Q.z before scaling.
+- **Value kinds:**
+  - kind 4 (mover) never reaches the skeleton; its translations are agent-space world units;
+  - kind 9 (root) drives skeleton node 0 through the same rule.
+
+Data checks: Jesse's lowest heel sits at y −0.001 and his head 1.455 above it. Unscaled, the figure would be 11.1 tall. The R correction reproduces rest offsets to about 1e-6 on Axel, Petra, horse and cow; without R the error reaches 12.5 cm.
 
 ### CompressedSkeletonPoseKeys (S1) [EXE GameApp.exe: deserialise 0x843510, evaluate 0x843910; LOCAL 132/132 exact]
 
@@ -331,7 +352,8 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - S1 vertex colour byte order (U8N×4 as RGBA, or D3DCOLOR BGRA).
 - How S1 applies the HDR lightmap scale.
 - How S2 maps lightmap atlases to meshes (scene data).
-- Where in the engine code the per-bone translation scale comes from.
+- Where the Mover applies kind-4 values (only the skeleton's rejection was traced).
+- Whether S1's 18 non-homogeneous kind-3 values ever take effect (depends on the order values are added).
 - Interpolation details (slerp vs nlerp, tangent modes).
 - Triangle-set and texture flag bits.
 - No render test of a posed character yet.
