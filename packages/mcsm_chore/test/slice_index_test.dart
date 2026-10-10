@@ -111,6 +111,8 @@ void main() {
     // A line borrowing another recording plays that clip.
     expect(s.line('bbbb000000000008')!.clip, '5');
     expect(s.eventPath('aaaa000000000001'), 'event:/x');
+    expect(s.lineById(8)!.nameCrc, 'bbbb000000000008');
+    expect(s.lineById(99), isNull);
   });
 
   group('errors name the file (plan global constraint)', () {

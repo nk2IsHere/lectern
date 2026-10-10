@@ -185,8 +185,10 @@ class SliceIndex {
       });
 
   /// The voice line whose `mResName` is [nameCrc] (16-hex).
-  VoiceLine? line(String nameCrc) {
-    final lines = _lines ??= () {
+  VoiceLine? line(String nameCrc) => _allLines()[nameCrc];
+
+  Map<String, VoiceLine> _allLines() {
+    return _lines ??= () {
       final out = <String, VoiceLine>{};
       final dir = Directory('$root/json/landb');
       if (!dir.existsSync()) return out;
@@ -212,7 +214,6 @@ class SliceIndex {
       }
       return out;
     }();
-    return lines[nameCrc];
   }
 
   final _props = <String, Map<String, Object?>?>{};
@@ -252,6 +253,14 @@ class SliceIndex {
     for (final file in (a.json['props'] as List? ?? const []).cast<String>()) {
       final p = prop(file);
       if (p != null && p.containsKey(sym)) return p[sym];
+    }
+    return null;
+  }
+
+  /// The voice line with landb id [id].
+  VoiceLine? lineById(int id) {
+    for (final l in _allLines().values) {
+      if (l.id == id) return l;
     }
     return null;
   }

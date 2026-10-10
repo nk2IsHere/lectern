@@ -1,0 +1,87 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:io';
+
+import 'package:mcsm_runtime/d1.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:test/test.dart';
+
+import 'support/slice.dart';
+
+void main() {
+  final skip = File('$slicePath/manifest.json').existsSync()
+      ? false
+      : 'no slice at $slicePath';
+
+  test('D1: the treehouse opening to the first choice\'s timeout', () async {
+    final rt = Runtime(SliceIndex(slicePath));
+    final task = rt.scheduler.start(() => runD1(rt));
+    while (!task.isDone && rt.time < 90) {
+      await rt.tick(1 / 60);
+    }
+    expect(task.isDone, isTrue, reason: 'driver ran to the end');
+    final log = rt.log.lines;
+    File(
+      '${Directory.systemTemp.path}/d1_events.jsonl',
+    ).writeAsStringSync(rt.log.toJsonLines());
+    double at(bool Function(Map<String, Object?> l) where) =>
+        log.firstWhere(where)['t'] as double;
+    const frame = 1 / 60;
+
+    // The play frame shows chore t = 0 (one frame), plus one for the step.
+    expect(
+      at((l) => l['type'] == 'line_start' && l['id'] == 367345665),
+      closeTo(6.03, 2 * frame + 1e-9),
+    );
+    expect(
+      at(
+        (l) =>
+            l['type'] == 'camera' &&
+            '${l['name']}'.toLowerCase() == 'cam_olivia_ots',
+      ),
+      closeTo(8.266, 2 * frame + 1e-9),
+    );
+    // Reuben's track keys false at 9.061 s and true at 15.98 s (past the end).
+    // Before its first key a KeyframedValue<bool> holds that key's value
+    // (0x7d5091, PROVEN), so he is hidden from the chore's first frame and
+    // stays hidden through it.
+    expect(
+      at(
+        (l) =>
+            l['type'] == 'visible' &&
+            l['agent'] == 'Reuben' &&
+            l['value'] == false,
+      ),
+      lessThanOrEqualTo(2 * frame + 1e-9),
+    );
+    expect(
+      log.where(
+        (l) =>
+            l['type'] == 'visible' &&
+            l['agent'] == 'Reuben' &&
+            l['value'] == true &&
+            (l['t'] as double) < 13.45,
+      ),
+      isEmpty,
+    );
+    final choices = log.firstWhere((l) => l['type'] == 'choices');
+    expect(choices['t'] as double, greaterThanOrEqualTo(13.45));
+    expect(choices['choices'] as List, hasLength(4));
+    expect(((choices['choices'] as List).first as Map)['text'], 'Huh?');
+    final timer = log.firstWhere((l) => l['type'] == 'timer');
+    expect(timer['seconds'] as double, closeTo(7.0, 1e-6));
+    double start(String c) =>
+        at((l) => l['type'] == 'chore_start' && l['file'] == c);
+    expect(
+      start('env_forestTreehouse_cs_treeHouse_5.chore'),
+      greaterThanOrEqualTo((timer['t'] as double) + 7.0 - frame),
+    );
+    final starts = [
+      for (final l in log)
+        if (l['type'] == 'chore_start') l['file'],
+    ];
+    expect(starts.last, 'env_forestTreehouse_cs_treeHouse_7.chore');
+    expect(rt.engine.problems, isEmpty, reason: '${rt.engine.problems}');
+  }, skip: skip);
+}

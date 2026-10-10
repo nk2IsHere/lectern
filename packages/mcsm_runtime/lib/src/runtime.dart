@@ -52,6 +52,9 @@ class Runtime {
   /// Runtime time in seconds.
   double time = 0;
 
+  /// Landb ids of the voice lines playing now.
+  final activeLines = <int>{};
+
   /// The latest agent states.
   Map<String, AgentState> states = const {};
 
@@ -111,6 +114,9 @@ class Runtime {
     switch (e.kind) {
       case ResourceKind.languageRes:
         final line = slice.line(e.nameCrc);
+        if (line != null) {
+          start ? activeLines.add(line.id) : activeLines.remove(line.id);
+        }
         log.add(time, start ? 'line_start' : 'line_end', {
           'id': line?.id,
           'agent': e.agent,
