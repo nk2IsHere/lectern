@@ -2,3 +2,4 @@
 library;
 
 export 'src/fsb5.dart';
+export 'src/mpeg.dart';
