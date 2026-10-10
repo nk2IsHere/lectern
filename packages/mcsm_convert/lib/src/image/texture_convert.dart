@@ -23,6 +23,12 @@ ConvertedTexture convertTexture(TextureInfo t) {
     0x40 => decodeBc1(top, t.width, t.height),
     0x42 => decodeBc3(top, t.width, t.height),
     0x0a => Uint8List.fromList(top),
+    0x10 => Uint8List.fromList([
+      for (final a in top) ...[255, 255, 255, a],
+    ]), // A8
+    0x11 => Uint8List.fromList([
+      for (final l in top) ...[l, l, l, 255],
+    ]), // L8
     0x00 => () {
       final o = Uint8List(top.length);
       for (var i = 0; i < top.length; i += 4) {

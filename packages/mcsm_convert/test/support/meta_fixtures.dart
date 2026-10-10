@@ -72,7 +72,8 @@ MetaObject _triSet(int start, int count, int palette, int minV, int maxV) =>
       },
     );
 
-/// Synthetic S1 mesh: buffer 0 = POSITION F32×3 (+ blend U8×4 when [blend] given), buffer 1 = UV F32×2.
+/// Synthetic S1 mesh: buffer 0 = POSITION F32×3 (+ blend U8×4 when [blend] given),
+/// buffer 1 = UV F32×2 (+ detail UV F32×2, + NORMAL F32×3 when given).
 MetaFile meshFile({
   required List<double> positions,
   required List<int> indices,
@@ -81,6 +82,8 @@ MetaFile meshFile({
   List<int>? blend,
   List<List<int>>? blend4,
   List<List<double>>? weights,
+  bool detailUv = false,
+  List<double>? normals,
 }) {
   final n = positions.length ~/ 3;
   final stride0 = blend == null && blend4 == null
@@ -118,9 +121,30 @@ MetaFile meshFile({
           ? _comp(12, 4, 8)
           : (s == 3 && weights != null ? _comp(16, 4, 4) : _comp(0, 0, 0)),
   ];
+  final normalOffset = detailUv ? 16 : 8;
   final comps1 = [
-    for (var s = 0; s < 13; s++) s == 1 ? _comp(0, 2, 1) : _comp(0, 0, 0),
+    for (var s = 0; s < 13; s++)
+      s == 1
+          ? _comp(0, 2, 1)
+          : (s == 10 && detailUv
+                ? _comp(8, 2, 1)
+                : (s == 2 && normals != null
+                      ? _comp(normalOffset, 3, 1)
+                      : _comp(0, 0, 0))),
   ];
+  final stride1 = normalOffset + (normals == null ? 0 : 12);
+  final b1 = ByteData(n * stride1);
+  if (normals != null) {
+    for (var v = 0; v < n; v++) {
+      for (var k = 0; k < 3; k++) {
+        b1.setFloat32(
+          v * stride1 + normalOffset + 4 * k,
+          normals[v * 3 + k],
+          Endian.little,
+        );
+      }
+    }
+  }
   return metaFileOf(
     MetaObject(
       'D3DMesh',
@@ -204,13 +228,13 @@ MetaFile meshFile({
               'T3VertexBuffer',
               fields: {
                 'mNumVerts': n,
-                'mVertSize': 8,
+                'mVertSize': stride1,
                 'mFlags': 0,
                 'mUsage': 0,
                 'mVertexComponents': comps1,
               },
             ),
-            Uint8List(n * 8),
+            b1.buffer.asUint8List(),
           ),
         ],
       },
@@ -287,3 +311,56 @@ List<int> jointsOf(({Map<String, Object?> json, Uint8List bin}) glb) {
       bd.getUint16(v * 8, Endian.little),
   ];
 }
+
+/// Synthetic S1 texture with one mip-0 region holding [pixels].
+MetaFile textureFile({
+  required int width,
+  required int height,
+  required int format,
+  required Uint8List pixels,
+}) => metaFileOf(
+  MetaObject(
+    'T3Texture',
+    fields: {
+      'mVersion': 5,
+      'mSamplerState': MetaObject(
+        'T3SamplerStateBlock',
+        fields: {'mData': 0x11},
+      ),
+      'mPlatform': MetaObject(
+        'EnumPlatformType',
+        fields: {'mVal': 2, 'Baseclass_EnumBase': null},
+      ),
+      'mName': 't.d3dtx',
+      'mImportName': '',
+      'mImportScale': 1.0,
+      'mImportSpecularPower': 0.0,
+      'mToolProps': null,
+      'mNumMipLevels': 1,
+      'mWidth': width,
+      'mHeight': height,
+      'mSurfaceFormat': format,
+      'mTextureLayout': 0,
+      'mSurfaceGamma': 0,
+      'mResourceUsage': 0,
+      'mType': 15,
+      'mNormalMapFormat': 0,
+      'mSpecularGlossExponent': 0.0,
+      'mHDRLightmapScale': 1.0,
+      'mToonGradientCutoff': 0.0,
+      'mAlphaMode': 0,
+      'mColorMode': 0,
+      'mUVOffset': [0.0, 0.0],
+      'mUVScale': [1.0, 1.0],
+      'mToonRegions': <Object?>[],
+    },
+    extra: {
+      'auxCount': 0,
+      'totalDataSize': pixels.length,
+      'regions': [
+        [0, 0, 1, pixels.length, pixels.length ~/ height],
+      ],
+    },
+  ),
+  async: pixels,
+);

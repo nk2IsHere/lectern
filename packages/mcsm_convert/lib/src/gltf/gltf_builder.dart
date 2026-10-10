@@ -135,8 +135,15 @@ class GltfBuilder {
   int addTexture(int image, int sampler) =>
       _add('textures', {'source': image, 'sampler': sampler});
   int addMaterial(Map<String, Object?> m) => _add('materials', m);
-  int addMesh(String name, List<Map<String, Object?>> primitives) =>
-      _add('meshes', {'name': name, 'primitives': primitives});
+  int addMesh(
+    String name,
+    List<Map<String, Object?>> primitives, {
+    Map<String, Object?> extras = const {},
+  }) => _add('meshes', {
+    'name': name,
+    'primitives': primitives,
+    if (extras.isNotEmpty) 'extras': extras,
+  });
   int addNode(Map<String, Object?> n) => _add('nodes', n);
   int addSkin(Map<String, Object?> s) => _add('skins', s);
 

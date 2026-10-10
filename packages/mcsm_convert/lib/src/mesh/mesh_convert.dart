@@ -35,6 +35,48 @@ Object? _plain(Object? v) => switch (v) {
   _ => v,
 };
 
+/// glTF requires unit normals; some source vertices carry (0,0,0) (mostly on degenerate
+/// triangles). Use the area-weighted normal of the triangles using the vertex, else +Y.
+void _repairZeroNormals(MeshS1 mesh, Float32List out, List<int> zero) {
+  final p = mesh.attribute(0);
+  final pc = mesh.component(0)!.count;
+  final acc = {for (final v in zero) v: Float64List(3)};
+  for (final set in mesh.sets) {
+    for (
+      var i = set.startIndex;
+      i < set.startIndex + 3 * set.numPrimitives;
+      i += 3
+    ) {
+      final a = mesh.indices[i],
+          b = mesh.indices[i + 1],
+          c = mesh.indices[i + 2];
+      if (!acc.containsKey(a) && !acc.containsKey(b) && !acc.containsKey(c)) {
+        continue;
+      }
+      double d(int v, int k) => p[v * pc + k] - p[a * pc + k];
+      final cx = d(b, 1) * d(c, 2) - d(b, 2) * d(c, 1);
+      final cy = d(b, 2) * d(c, 0) - d(b, 0) * d(c, 2);
+      final cz = d(b, 0) * d(c, 1) - d(b, 1) * d(c, 0);
+      for (final v in {a, b, c}) {
+        final s = acc[v];
+        if (s == null) continue;
+        s[0] += cx;
+        s[1] += cy;
+        s[2] += cz;
+      }
+    }
+  }
+  for (final MapEntry(key: v, value: s) in acc.entries) {
+    final l = sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+    final (x, y, z) = l > 1e-12
+        ? (s[0] / l, s[1] / l, s[2] / l)
+        : (0.0, 1.0, 0.0);
+    out[v * 3] = x;
+    out[v * 3 + 1] = y;
+    out[v * 3 + 2] = z;
+  }
+}
+
 /// S1 D3DMesh → GLB (docs/formats/visual.md; spec plan 2b rules).
 Uint8List convertMeshS1(
   MeshS1 mesh, {
@@ -56,17 +98,24 @@ Uint8List convertMeshS1(
     'VEC3',
     minMax: true,
   );
+  var repairedNormals = 0;
   if (mesh.component(2) != null) {
     final n = mesh.attribute(2);
     final c = mesh.component(2)!.count;
     final out = Float32List(mesh.vertexCount * 3);
+    final zero = <int>[];
     for (var v = 0; v < mesh.vertexCount; v++) {
       final x = n[v * c], y = n[v * c + 1], z = n[v * c + 2];
       final l = (x * x + y * y + z * z);
+      if (l == 0) zero.add(v);
       final inv = l > 0 ? 1 / sqrt(l) : 0.0;
       out[v * 3] = x * inv;
       out[v * 3 + 1] = y * inv;
       out[v * 3 + 2] = z * inv;
+    }
+    if (zero.isNotEmpty) {
+      _repairZeroNormals(mesh, out, zero);
+      repairedNormals = zero.length;
     }
     attrs['NORMAL'] = b.addFloatAccessor(out, 'VEC3');
   }
@@ -77,13 +126,19 @@ Uint8List convertMeshS1(
     }
     attrs['TANGENT'] = b.addFloatAccessor(t, 'VEC4');
   }
+  // glTF numbers TEXCOORD_n contiguously from 0; the source slot of each set goes to mesh extras.
+  final uvSets = <String, int>{};
   for (final (slot, name) in const [
-    (1, 'TEXCOORD_0'),
-    (9, 'TEXCOORD_1'),
-    (10, 'TEXCOORD_2'),
+    (1, 'uv0'),
+    (9, 'lightmap'),
+    (10, 'detail'),
   ]) {
     if (mesh.component(slot)?.count == 2) {
-      attrs[name] = b.addFloatAccessor(mesh.attribute(slot), 'VEC2');
+      attrs['TEXCOORD_${uvSets.length}'] = b.addFloatAccessor(
+        mesh.attribute(slot),
+        'VEC2',
+      );
+      uvSets[name] = uvSets.length;
     }
   }
   if (mesh.component(5)?.count == 4) {
@@ -211,8 +266,13 @@ Uint8List convertMeshS1(
       'pbrMetallicRoughness': {
         'metallicFactor': 0.0,
         'roughnessFactor': 1.0,
-        if (diffuse != null && textureIndex(diffuse.texture) != null)
-          'baseColorTexture': {'index': textureIndex(diffuse.texture)},
+        if (diffuse != null &&
+            uvSets['uv0'] != null &&
+            textureIndex(diffuse.texture) != null)
+          'baseColorTexture': {
+            'index': textureIndex(diffuse.texture),
+            if (uvSets['uv0'] != 0) 'texCoord': uvSets['uv0'],
+          },
       },
       'alphaMode': switch (alpha) {
         0 => 'OPAQUE',
@@ -238,7 +298,14 @@ Uint8List convertMeshS1(
       'material': mat,
     });
   }
-  final meshIndex = b.addMesh(mesh.name, prims);
+  final meshIndex = b.addMesh(
+    mesh.name,
+    prims,
+    extras: {
+      if (uvSets.isNotEmpty) 'uvSets': uvSets,
+      if (repairedNormals > 0) 'repairedZeroNormals': repairedNormals,
+    },
+  );
   final meshNode = b.addNode({
     'name': mesh.name,
     'mesh': meshIndex,

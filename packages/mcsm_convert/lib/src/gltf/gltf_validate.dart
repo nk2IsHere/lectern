@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 const _compSize = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4};
@@ -34,6 +35,16 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
     ];
   }
 
+  Float32List floats(int acc) {
+    final v = views[accs[acc]['bufferView'] as int];
+    final off = (v['byteOffset'] as int?) ?? 0;
+    final bd = ByteData.sublistView(bin, off);
+    return Float32List.fromList([
+      for (var k = 0; k < count(acc) * _typeSize[accs[acc]['type']]!; k++)
+        bd.getFloat32(k * 4, Endian.little),
+    ]);
+  }
+
   void noEmpty(Object? v, String path) {
     if (v is List) {
       if (v.isEmpty) p.add('$path: empty array (glTF forbids empty entities)');
@@ -58,11 +69,34 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
         if (count(e.value) != vcount) {
           p.add('${m['name']}: ${e.key} count ${count(e.value)} != $vcount');
         }
+        // Indexed semantics (TEXCOORD_n, COLOR_n, ...) must be numbered contiguously from 0.
+        final us = e.key.lastIndexOf('_');
+        final n = us > 0 ? int.tryParse(e.key.substring(us + 1)) : null;
+        if (n != null && n > 0 && !e.key.startsWith('_')) {
+          final prev = '${e.key.substring(0, us)}_${n - 1}';
+          if (!attrs.containsKey(prev)) {
+            p.add('${m['name']}: ${e.key} without $prev');
+          }
+        }
       }
       if (prim['indices'] != null) {
         for (final ix in ushorts(prim['indices'] as int)) {
           if (ix >= vcount) {
             p.add('${m['name']}: index $ix >= vertex count $vcount');
+            break;
+          }
+        }
+      }
+      if (attrs['NORMAL'] != null) {
+        final f = floats(attrs['NORMAL']!);
+        for (var v = 0; v * 3 < f.length; v++) {
+          final l = sqrt(
+            f[v * 3] * f[v * 3] +
+                f[v * 3 + 1] * f[v * 3 + 1] +
+                f[v * 3 + 2] * f[v * 3 + 2],
+          );
+          if ((l - 1).abs() > 1e-3) {
+            p.add('${m['name']}: NORMAL $v not unit length ($l)');
             break;
           }
         }

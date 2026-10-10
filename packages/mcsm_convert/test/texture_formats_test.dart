@@ -1,0 +1,78 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:telltale/telltale.dart';
+import 'package:test/test.dart';
+import 'support/meta_fixtures.dart';
+
+/// RGBA rows of a PNG made by our encoder (single IDAT, filter 0).
+Uint8List pngPixels(Uint8List png, int w, int h) {
+  var p = 8;
+  final bd = ByteData.sublistView(png);
+  while (String.fromCharCodes(png.sublist(p + 4, p + 8)) != 'IDAT') {
+    p += 12 + bd.getUint32(p);
+  }
+  final raw = ZLibDecoder().convert(
+    png.sublist(p + 8, p + 8 + bd.getUint32(p)),
+  );
+  return Uint8List.fromList([
+    for (var y = 0; y < h; y++)
+      ...raw.sublist(y * (w * 4 + 1) + 1, (y + 1) * (w * 4 + 1)),
+  ]);
+}
+
+void main() {
+  test('A8 (0x10): white with alpha', () {
+    final t = TextureInfo.fromMeta(
+      textureFile(
+        width: 2,
+        height: 1,
+        format: 0x10,
+        pixels: Uint8List.fromList([0, 200]),
+      ),
+    );
+    expect(pngPixels(convertTexture(t).png, 2, 1), [
+      255,
+      255,
+      255,
+      0,
+      255,
+      255,
+      255,
+      200,
+    ]);
+  });
+  test('L8 (0x11): grey, opaque', () {
+    final t = TextureInfo.fromMeta(
+      textureFile(
+        width: 2,
+        height: 1,
+        format: 0x11,
+        pixels: Uint8List.fromList([10, 250]),
+      ),
+    );
+    expect(pngPixels(convertTexture(t).png, 2, 1), [
+      10,
+      10,
+      10,
+      255,
+      250,
+      250,
+      250,
+      255,
+    ]);
+  });
+  test('uncompressed rows honour the region pitch (padding dropped)', () {
+    // 3x2 L8 with rows padded to 4 bytes: [1,2,3,pad, 4,5,6,pad]
+    final t = TextureInfo.fromMeta(
+      textureFile(
+        width: 3,
+        height: 2,
+        format: 0x11,
+        pixels: Uint8List.fromList([1, 2, 3, 99, 4, 5, 6, 99]),
+      ),
+    );
+    final px = pngPixels(convertTexture(t).png, 3, 2);
+    expect([for (var i = 0; i < px.length; i += 4) px[i]], [1, 2, 3, 4, 5, 6]);
+  });
+}

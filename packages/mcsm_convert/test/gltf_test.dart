@@ -89,4 +89,47 @@ void main() {
       contains(contains('empty')),
     );
   });
+
+  test('validator flags a gap in TEXCOORD_n numbering', () {
+    final b = GltfBuilder();
+    final pos = b.addFloatAccessor(Float32List(9), 'VEC3', minMax: true);
+    final uv = b.addFloatAccessor(Float32List(6), 'VEC2');
+    b.setScene([
+      b.addNode({
+        'mesh': b.addMesh('m', [
+          {
+            'attributes': {'POSITION': pos, 'TEXCOORD_1': uv},
+          },
+        ]),
+      }),
+    ]);
+    final p = readGlb(b.toGlb());
+    expect(
+      validateGltf(p.json, p.bin),
+      contains(contains('TEXCOORD_1 without TEXCOORD_0')),
+    );
+  });
+
+  test('validator flags non-unit NORMAL vectors', () {
+    final b = GltfBuilder();
+    final pos = b.addFloatAccessor(Float32List(9), 'VEC3', minMax: true);
+    final nrm = b.addFloatAccessor(
+      Float32List.fromList([0, 0, 1, 0, 0, 0, 0, 0, 1]),
+      'VEC3',
+    );
+    b.setScene([
+      b.addNode({
+        'mesh': b.addMesh('m', [
+          {
+            'attributes': {'POSITION': pos, 'NORMAL': nrm},
+          },
+        ]),
+      }),
+    ]);
+    final p = readGlb(b.toGlb());
+    expect(
+      validateGltf(p.json, p.bin),
+      contains(contains('NORMAL 1 not unit length')),
+    );
+  });
 }

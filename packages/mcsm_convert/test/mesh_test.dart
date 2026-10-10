@@ -134,4 +134,61 @@ void main() {
     ];
     expect(joints, [1, 0, 0, 0, 2, 1, 0, 0, 1, 0, 0, 0]);
   });
+
+  test(
+    'UV sets are contiguous TEXCOORD_n; source slots recorded in extras',
+    () {
+      final m = MeshS1.fromMeta(
+        meshFile(
+          positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+          indices: [0, 1, 2],
+          sets: [(0, 1, -1)],
+          detailUv: true,
+        ),
+      );
+      final p = readGlb(convertMeshS1(m));
+      expect(validateGltf(p.json, p.bin), isEmpty);
+      final prim =
+          (((p.json['meshes'] as List).first as Map)['primitives'] as List)
+                  .first
+              as Map;
+      final attrs = (prim['attributes'] as Map).keys
+          .where((k) => (k as String).startsWith('TEXCOORD'))
+          .toList();
+      expect(attrs, ['TEXCOORD_0', 'TEXCOORD_1']);
+      final mesh = (p.json['meshes'] as List).first as Map;
+      expect((mesh['extras'] as Map)['uvSets'], {'uv0': 0, 'detail': 1});
+    },
+  );
+
+  test('zero source normals become the face normal (or +Y if degenerate)', () {
+    final m = MeshS1.fromMeta(
+      meshFile(
+        // Triangle 0 is a real CCW triangle in the XY plane; triangle 1 is collinear.
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0],
+        indices: [0, 1, 2, 3, 4, 5],
+        sets: [(0, 2, -1)],
+        normals: [0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0],
+      ),
+    );
+    final p = readGlb(convertMeshS1(m));
+    expect(validateGltf(p.json, p.bin), isEmpty);
+    final mesh = (p.json['meshes'] as List).first as Map;
+    final prim = ((mesh['primitives'] as List).first as Map);
+    final acc =
+        (p.json['accessors'] as List)[(prim['attributes'] as Map)['NORMAL']
+                as int]
+            as Map;
+    final view =
+        (p.json['bufferViews'] as List)[acc['bufferView'] as int] as Map;
+    final f = Float32List.sublistView(
+      p.bin,
+      (view['byteOffset'] as int?) ?? 0,
+      ((view['byteOffset'] as int?) ?? 0) + 18 * 4,
+    );
+    expect(f.sublist(3, 6), [0, 0, 1]);
+    expect(f.sublist(12, 15), [0, 1, 0]);
+    expect(f.sublist(0, 3), [0, 0, 1], reason: 'good normals untouched');
+    expect((mesh['extras'] as Map)['repairedZeroNormals'], 2);
+  });
 }

@@ -82,6 +82,7 @@ class TextureInfo {
   /// Bytes of mip 0 for this format at [width]×[height].
   int get topMipSize => switch (format) {
     0x00 || 0x0a => width * height * 4,
+    0x10 || 0x11 => width * height, // A8, L8
     0x40 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 8,
     0x42 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 16,
     _ => throw TelltaleFormatError(
@@ -98,6 +99,29 @@ class TextureInfo {
           'texture has no mip 0 region',
           source: _source,
         ));
+    final bpp = switch (format) {
+      0x00 || 0x0a => 4,
+      0x10 || 0x11 => 1,
+      _ => 0,
+    };
+    if (bpp > 0) {
+      // Uncompressed rows are `pitch` bytes (may be padded); return them tightly packed.
+      final row = width * bpp;
+      if (r.pitch < row || r.dataSize != r.pitch * height) {
+        throw TelltaleFormatError(
+          'mip 0 is ${r.dataSize} bytes with pitch ${r.pitch}, expected $height rows of >= $row bytes',
+          source: _source,
+        );
+      }
+      if (r.pitch == row) {
+        return Uint8List.sublistView(_data, r.offset, r.offset + r.dataSize);
+      }
+      final out = Uint8List(row * height);
+      for (var y = 0; y < height; y++) {
+        out.setRange(y * row, (y + 1) * row, _data, r.offset + y * r.pitch);
+      }
+      return out;
+    }
     if (r.dataSize != topMipSize) {
       throw TelltaleFormatError(
         'mip 0 is ${r.dataSize} bytes, expected $topMipSize',
