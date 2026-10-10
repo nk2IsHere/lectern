@@ -13,8 +13,8 @@
 
 | | Banks | Rebuilt byte-exact | Records decoded | Events (EVTB) | Problems |
 |---|---:|---:|---:|---:|---:|
-| S1 (0x3F) | 30 | 30 | 321,494 minus STDT (kept raw, parsed by `StringTable`) | 9,875 | 0 |
-| S2 (0x58) | 14 | 14 | 191,089 | 5,383 | 0 |
+| S1 (0x3F) | 30 | 30 | 321,493 (the research's 321,494 minus the one STDT, kept raw and parsed by `StringTable`) | 9,875 | 0 |
+| S2 (0x58) | 14 | 14 | 162,434 | 5,383 | 0 |
 
 - **S1 matches the research sweep exactly** (`research/2026-10-10/audio/fev/summary_s1.txt`). The match covers:
   - every chunk type's record count;
