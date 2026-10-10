@@ -1,0 +1,28 @@
+group,confirmed_s1,confirmed_s2,confirmed_union,all_engine_union,calls_total
+Agent,82,84,88,90,9478
+Platform/Engine/System/Tool,74,76,84,115,3026
+Store/DLC/Online/Social/Telemetry,56,79,80,96,820
+Resource/File/Bundle/Load/Save,55,60,61,82,2845
+Dialog/Dlg,50,57,57,68,521
+Render/Shader/Light/Effect/Mesh,25,32,39,41,343
+Math/Vector/Quaternion/Color/Random,28,28,30,31,1929
+Text/Lang/Localization,15,29,30,34,158
+Scene,21,26,28,37,1113
+Controller (anim/chore playback),25,25,26,26,1312
+Property,24,25,25,28,6797
+Walk/Path/Physics,16,19,21,22,152
+Symbol/Type/Container/Script,16,18,19,20,608
+Input/InputMapper,13,17,17,17,1272
+Chore,14,16,16,47,1406
+Thread/Wait/Callback,13,14,14,15,1832
+Subtitle/Voice,10,9,10,14,31
+Cursor/Rollover,6,9,9,9,183
+UI/Overlay/Menu/TextBox,8,9,9,24,130
+Animation/Idle/Style,7,8,8,11,37
+Camera,8,8,8,10,137
+Game/Logic/Rules,8,8,8,10,66
+Time/Frame,4,6,6,6,316
+Sound/Audio,3,6,6,6,23
+Movie/Video,0,2,2,2,2
+Other,1,1,1,1,4
+Game-specific helpers (likely missing scripts),0,0,0,13,46

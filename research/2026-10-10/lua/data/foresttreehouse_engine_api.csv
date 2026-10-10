@@ -1,0 +1,130 @@
+name,group,depth,category,first_seen_in
+SceneOpen,Scene,0,engine_c_wrapped,ForestTreehouse.lua
+AgentFind,Agent,1,engine_c_confirmed,Game.lua
+AgentGetName,Agent,1,engine_c_confirmed,Game.lua
+AgentGetProperties,Agent,1,engine_c_confirmed,Game.lua
+AgentGetProperty,Agent,1,engine_c_confirmed,Game.lua
+AgentSetProperty,Agent,1,engine_c_confirmed,Game.lua
+CameraPush,Camera,1,engine_c_wrapped,Game.lua
+ChorePlay,Chore,1,engine_c_confirmed,Game.lua
+ContainerGetElement,Symbol/Type/Container/Script,1,engine_c_confirmed,Game.lua
+ContainerInsertElement,Symbol/Type/Container/Script,1,engine_c_confirmed,Game.lua
+ContainerSetElement,Symbol/Type/Container/Script,1,engine_c_confirmed,Game.lua
+DlgIsObjVisible,Dialog/Dlg,1,engine_c_confirmed,Game.lua
+FileSetExtension,Resource/File/Bundle/Load/Save,1,engine_c_confirmed,Tools.lua
+FileStripExtension,Resource/File/Bundle/Load/Save,1,engine_c_confirmed,Tools.lua
+GameLogicGet,Game/Logic/Rules,1,engine_c_confirmed,Game.lua
+GetPreferences,Platform/Engine/System/Tool,1,engine_c_confirmed,Game.lua
+IsToolBuild,Platform/Engine/System/Tool,1,engine_c_confirmed,Game.lua
+Load,Resource/File/Bundle/Load/Save,1,engine_c_confirmed,Game.lua
+PropertyAddKeyCallback,Property,1,engine_c_confirmed,Game.lua
+PropertyGet,Property,1,engine_c_confirmed,Game.lua
+PropertyRemove,Property,1,engine_c_confirmed,Game.lua
+RenderBeginEffectPreloadRecording,Render/Shader/Light/Effect/Mesh,1,engine_c_confirmed,Tools.lua
+RenderEndEffectPreloadRecording,Render/Shader/Light/Effect/Mesh,1,engine_c_confirmed,Tools.lua
+ResourceGetName,Resource/File/Bundle/Load/Save,1,engine_c_confirmed,Game.lua
+RulesExecute,Game/Logic/Rules,1,engine_c_confirmed,Game.lua
+Save,Resource/File/Bundle/Load/Save,1,engine_c_confirmed,Game.lua
+SceneAdd,Scene,1,engine_c_confirmed,Game.lua
+SceneFind,Scene,1,engine_c_confirmed,Game.lua
+SceneGetCamera,Scene,1,engine_c_confirmed,Game.lua
+SceneGetSceneAgent,Scene,1,engine_c_confirmed,Game.lua
+SceneHide,Scene,1,engine_c_confirmed,Game.lua
+ThreadStart,Thread/Wait/Callback,1,engine_c_confirmed,Game.lua
+Yield,Thread/Wait/Callback,1,engine_c_confirmed,Game.lua
+AgentExists,Agent,2,engine_c_confirmed,Game.lua
+AgentGetScene,Agent,2,engine_c_confirmed,Camera.lua
+AgentHasProperty,Agent,2,engine_c_confirmed,Camera.lua
+AgentIsValid,Agent,2,engine_c_confirmed,Camera.lua
+AgentSetSelectable,Agent,2,engine_c_confirmed,Game.lua
+ChorePlayAndWait,Chore,2,engine_c_confirmed,UI.lua
+CursorHide,Cursor/Rollover,2,engine_c_wrapped,Game.lua
+DlgGetObjUserPropsValue,Dialog/Dlg,2,engine_c_confirmed,Game.lua
+DlgPreload,Dialog/Dlg,2,engine_c_confirmed,Preload.lua
+DlgRun,Dialog/Dlg,2,engine_c_confirmed,Dialog.lua
+DlgWait,Dialog/Dlg,2,engine_c_confirmed,Dialog.lua
+DoString,Platform/Engine/System/Tool,2,engine_c_confirmed,Game.lua
+Print,Platform/Engine/System/Tool,2,engine_c_confirmed,Game.lua
+PropertyExists,Property,2,engine_c_confirmed,SubProject.lua
+PropertyHasGlobal,Property,2,engine_c_confirmed,Game.lua
+ResourceSetEnabled,Resource/File/Bundle/Load/Save,2,engine_c_confirmed,SubProject.lua
+SceneGetActiveSceneNames,Scene,2,engine_c_confirmed,Game.lua
+SceneGetAgents,Scene,2,engine_c_confirmed,Game.lua
+AgentHide,Agent,3,engine_c_confirmed,Reticle.lua
+ControllerKill,Controller (anim/chore playback),3,engine_c_confirmed,Station.lua
+ControllerSetLooping,Controller (anim/chore playback),3,engine_c_confirmed,Station.lua
+InputHasTouch,Input/InputMapper,3,engine_c_confirmed,Utilities.lua
+InputSupportsTouch,Input/InputMapper,3,engine_c_confirmed,Utilities.lua
+IsEnginePS3,Platform/Engine/System/Tool,3,engine_c_confirmed,Utilities.lua
+IsEngineXbox360,Platform/Engine/System/Tool,3,engine_c_confirmed,Utilities.lua
+PropertyCreate,Property,3,engine_c_confirmed,Assets.lua
+ResourceExists,Resource/File/Bundle/Load/Save,3,engine_c_confirmed,Game.lua
+RolloverResetStatus,Cursor/Rollover,3,engine_c_confirmed,Game.lua
+SceneGetBottomScene,Scene,3,engine_c_confirmed,Utilities.lua
+SceneIsActive,Scene,3,engine_c_confirmed,Station.lua
+AgentGetForwardAnimVelocity,Agent,4,engine_c_confirmed,Trigger.lua
+AgentGetLogicalScreenPos,Agent,4,engine_c_confirmed,Reticle.lua
+AgentGetRuntimeProperties,Agent,4,engine_c_confirmed,Camera.lua
+AgentGetWorldPos,Agent,4,engine_c_confirmed,Drag.lua
+AgentIsParentProperty,Agent,4,engine_c_confirmed,Trigger.lua
+ControllerGetLength,Controller (anim/chore playback),4,engine_c_confirmed,Utilities.lua
+ControllerGetTime,Controller (anim/chore playback),4,engine_c_confirmed,Utilities.lua
+ControllerIsPlaying,Controller (anim/chore playback),4,engine_c_confirmed,Utilities.lua
+ControllerSetTime,Controller (anim/chore playback),4,engine_c_confirmed,Utilities.lua
+CursorEnableRelativeMode,Cursor/Rollover,4,unconfirmed_function,Reticle.lua
+CursorSet,Cursor/Rollover,4,engine_c_confirmed,Cursor.lua
+InputMapperActivate,Input/InputMapper,4,engine_c_confirmed,Drag.lua
+IsEngineAndroid,Platform/Engine/System/Tool,4,engine_c_confirmed,Utilities.lua
+IsEngineAndroidTV,Platform/Engine/System/Tool,4,engine_c_confirmed,Utilities.lua
+IsEngineIPhone,Platform/Engine/System/Tool,4,engine_c_confirmed,Utilities.lua
+IsEngineVita,Platform/Engine/System/Tool,4,engine_c_confirmed,Utilities.lua
+IsEngineWiiU,Platform/Engine/System/Tool,4,engine_c_confirmed,Utilities.lua
+IsEngineWin10,Platform/Engine/System/Tool,4,unconfirmed_function,Utilities.lua
+IsScriptObject,Symbol/Type/Container/Script,4,engine_c_confirmed,Camera.lua
+LoadScript,Resource/File/Bundle/Load/Save,4,engine_c_confirmed,Game.lua
+PropertySet,Property,4,engine_c_confirmed,Station.lua
+ResetGame,Platform/Engine/System/Tool,4,engine_c_confirmed,Game.lua
+ResourceSetExists,Resource/File/Bundle/Load/Save,4,engine_c_confirmed,Utilities.lua
+ScenePreload,Scene,4,engine_c_confirmed,Preload.lua
+ShaderOverrideAllTextures,Render/Shader/Light/Effect/Mesh,4,engine_c_confirmed,Reticle.lua
+ShaderRestoreAllTextures,Render/Shader/Light/Effect/Mesh,4,engine_c_confirmed,Reticle.lua
+ThreadIsRunning,Thread/Wait/Callback,4,engine_c_confirmed,Drag.lua
+ThreadKill,Thread/Wait/Callback,4,engine_c_confirmed,Drag.lua
+VectorDistance,Math/Vector/Quaternion/Color/Random,4,engine_c_confirmed,Drag.lua
+AgentAtLogicalScreenPos,Agent,5,engine_c_confirmed,Reticle.lua
+AgentGetSceneProperties,Agent,5,engine_c_confirmed,Camera.lua
+AgentIsHidden,Agent,5,engine_c_confirmed,Peek.lua
+AgentSetWorldPosFromLogicalScreenPos,Agent,5,engine_c_confirmed,Drag.lua
+ChoreGetLength,Chore,5,engine_c_confirmed,Drag.lua
+ContainerClear,Symbol/Type/Container/Script,5,engine_c_confirmed,Camera.lua
+ControllerSetEndPause,Controller (anim/chore playback),5,engine_c_confirmed,Peek.lua
+DlgGetCurPlaybackController,Dialog/Dlg,5,engine_c_confirmed,Dialog.lua
+DlgIsRunning,Dialog/Dlg,5,engine_c_confirmed,Dialog.lua
+PlatformGetDeviceModel,Platform/Engine/System/Tool,5,engine_c_confirmed,Utilities.lua
+PropertyIsLocal,Property,5,engine_c_confirmed,Camera.lua
+PropertyMakeLocal,Property,5,engine_c_confirmed,Camera.lua
+RenderDelay,Render/Shader/Light/Effect/Mesh,5,engine_c_confirmed,Game.lua
+SoundStartMusicDriftForSceneChange,Sound/Audio,5,engine_c_confirmed,Game.lua
+Vector,Math/Vector/Quaternion/Color/Random,5,engine_c_confirmed,Reticle.lua
+WaitForNextFrame,Thread/Wait/Callback,5,engine_c_confirmed,AppleTVTouchPad.lua
+AgentAttach,Agent,6,engine_c_confirmed,Crafting.lua
+AgentGetPos,Agent,6,engine_c_confirmed,Crafting.lua
+AgentSetPos,Agent,6,engine_c_confirmed,Crafting.lua
+ContainerGetNumElements,Symbol/Type/Container/Script,6,engine_c_confirmed,Utilities.lua
+ControllerGetChore,Controller (anim/chore playback),6,engine_c_confirmed,Peek.lua
+ControllerIsPaused,Controller (anim/chore playback),6,engine_c_confirmed,Peek.lua
+ControllerPause,Controller (anim/chore playback),6,engine_c_confirmed,Drag.lua
+ControllerPlay,Controller (anim/chore playback),6,engine_c_confirmed,Peek.lua
+ControllerSetTimeScale,Controller (anim/chore playback),6,engine_c_confirmed,Drag.lua
+DlgCollectNodesOfType,Dialog/Dlg,6,engine_c_wrapped,ReticleVerb.lua
+GetFrameTime,Time/Frame,6,engine_c_confirmed,Peek.lua
+InputPlatformSupportsEvent,Input/InputMapper,6,engine_c_confirmed,Input.lua
+VectorLength,Math/Vector/Quaternion/Color/Random,6,engine_c_confirmed,Peek.lua
+ContainerGetElementName,Symbol/Type/Container/Script,7,engine_c_confirmed,ItemPlacement.lua
+ControllerSetTimePercent,Controller (anim/chore playback),7,engine_c_confirmed,Drag.lua
+DlgEvaluateToNode,Dialog/Dlg,7,engine_c_wrapped,Dialog.lua
+DlgGetTextNodeText,Dialog/Dlg,7,engine_c_confirmed,Dialog.lua
+MeshGetDiffuseTexture,Render/Shader/Light/Effect/Mesh,7,engine_c_confirmed,ItemPlacement.lua
+VectorDot,Math/Vector/Quaternion/Color/Random,7,engine_c_confirmed,Input.lua
+ControllerWait,Controller (anim/chore playback),8,engine_c_confirmed,Drag.lua
+TypeName,Symbol/Type/Container/Script,10,engine_c_confirmed,Drag.lua

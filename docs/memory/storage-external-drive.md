@@ -10,7 +10,7 @@ Access: macOS privacy control (TCC) blocked the volume until the user granted VS
 
 The drive already holds unrelated user data (e.g. `Sims3Launcher.app`). Keep everything of ours under `/Volumes/external/mcsm-data/` and never touch anything else on the volume.
 
-**Measured 2026-10-10: the drive writes at only ~0.9 MB/s** (`dd` of 200 MB took 231 s; reads are fast). Writing the S2 catalog took 169 s there versus 6 s on the internal disk. Bulk conversion output (sub-project 2, many GB) will be bottlenecked by this. Raise it with the user, who should check the drive, cable or port, or pick faster storage, before running converters at scale.
+**Write speed:** on 2026-10-10 the drive wrote at only ~0.9 MB/s because of a bad cable. After the user swapped the cable it measured **~725 MB/s** (500 MB written and synced in 0.69 s), and the S2 catalog to the drive took 7 s instead of 169 s. If writes are slow again, suspect the cable or port first.
 
 **Why:** the internal disk can't hold 20+ GB of data. Flutter (~3 GB) also has to fit somewhere.
 

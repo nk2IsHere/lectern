@@ -10,6 +10,14 @@ These are throwaway Python and Dart scripts written by research agents while wor
 - `vdb.py` reads TelltaleToolKit's `data/versiondb/global.vdb.json` at run time (a local clone). TTK is reference material only; none of its code is copied here.
 - Disassembly excerpts from the game executables are kept off-repo, at `/Volumes/external/mcsm-data/research/visual-re/`.
 
+## Contents
+
+- `REPORT-containers.md`, `REPORT-narrative.md`, `REPORT-visual.md`: the full research reports (evidence and sources).
+- `visual/`, `narrative/`, `lua/`, `audio/`: the research agents' tools.
+- `lua/data/`: the engine Lua API tables (function names, groups, call counts). Facts only, no script content.
+- `probes/`: early probes from the first night (container layouts, CRC check, RTTI demangling, Blowfish table generator).
+- Off-repo, because they're derived from game content: script disassembly, decoded dumps and sweeps, in `/Volumes/external/mcsm-data/research/2026-10-10/`.
+
 ## The scripts that matter most
 
 | Script | What it does |

@@ -74,7 +74,7 @@ Convert everything the **S1 Episode 101 ForestTreehouse** scene needs into edita
 
 ### D6. Where output goes
 
-`/Volumes/external/mcsm-data/converted/<season>/…` is the agreed location, **but that drive writes at ~0.9 MB/s.**
+`/Volumes/external/mcsm-data/converted/<season>/…` is the agreed location. **Resolved:** after the cable swap the drive writes ~725 MB/s, so this decision is closed.
 - The slice alone is probably a few hundred MB.
 - The full game is many GB once S2's 16.7 GB of textures are decoded.
 

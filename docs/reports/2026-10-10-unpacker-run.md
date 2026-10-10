@@ -66,7 +66,7 @@ S2's textures are about 5.7× larger than S1's (16.7 GB uncompressed), which mat
   - S2: 20 localisation archives.
 
   They are probably registered by scripts at runtime, or by descriptors inside archives.
-- **The external drive writes at ~0.9 MB/s** (`dd` of 200 MB took 231 s). Reads are fast.
+- **The external drive wrote at ~0.9 MB/s** (`dd` of 200 MB took 231 s). Reads were fast. **Resolved the same day:** the user replaced the cable, and the drive now writes ~725 MB/s (S2 catalog in 7 s).
   - Cataloguing S2 took 169 s to the external drive versus 6 s to the internal disk, with byte-identical output. The code is fine; the drive is the bottleneck.
   - This will dominate sub-project 2, which writes gigabytes. Check the drive or connection, or use faster storage, before then.
 - `files.jsonl` is large: 237 MB for S1 and 147 MB for S2, mostly class-table lists repeated per file.
