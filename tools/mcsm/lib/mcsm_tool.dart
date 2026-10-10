@@ -4,6 +4,7 @@ import 'src/commands/cat_command.dart';
 import 'src/commands/catalog_command.dart';
 import 'src/commands/extract_command.dart';
 import 'src/commands/info_command.dart';
+import 'src/commands/json_command.dart';
 import 'src/commands/ls_command.dart';
 import 'src/commands/verify_command.dart';
 
@@ -20,4 +21,5 @@ CommandRunner<int> buildRunner({
       ..addCommand(CatCommand(out, writeBytes))
       ..addCommand(ExtractCommand(out))
       ..addCommand(VerifyCommand(out))
-      ..addCommand(CatalogCommand(out));
+      ..addCommand(CatalogCommand(out))
+      ..addCommand(JsonCommand(out));

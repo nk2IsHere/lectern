@@ -30,3 +30,4 @@ export 'src/meta/meta_reader.dart';
 export 'src/meta/meta_writer.dart';
 export 'src/meta/codecs.dart';
 export 'src/meta/meta_file.dart';
+export 'src/meta/meta_json.dart';
