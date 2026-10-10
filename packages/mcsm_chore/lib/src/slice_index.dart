@@ -1,0 +1,193 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:vector_math/vector_math.dart';
+
+import 'clip.dart';
+import 'mixer.dart';
+import 'model.dart';
+
+/// A scene agent from the slice manifest.
+class SliceAgent {
+  SliceAgent(this.name, this.kind, this.skeleton, this.json);
+  final String name, kind;
+
+  /// The skeleton's stem (`skM1_olivia`), or null for agents without one.
+  final String? skeleton;
+
+  /// The manifest entry (meshes, transform, props, keys).
+  final Map<String, Object?> json;
+}
+
+class SkeletonJoint {
+  SkeletonJoint(this.name, this.parent, this.rest, this.resourceGroups);
+  final String name;
+  final int parent;
+
+  /// The rest local transform (`localQuat`, `localPos`).
+  final JointValue rest;
+
+  /// Resource-group membership (`AG_*` → weight).
+  final Map<String, double> resourceGroups;
+}
+
+class SkeletonData {
+  SkeletonData(this.joints);
+  final List<SkeletonJoint> joints;
+}
+
+/// A voice line from the slice's language DBs.
+class VoiceLine {
+  VoiceLine(
+    this.id,
+    this.nameCrc,
+    this.clip,
+    this.speaker,
+    this.text,
+    this.flags,
+  );
+  final int id;
+
+  /// crc64(`"<id>.lang"`): the chore LanguageRes resource name.
+  final String nameCrc;
+
+  /// The lipsync clip's stem: the line's own `mhAnimation` when set (a line can
+  /// borrow another's recording), else `<id>`.
+  final String clip;
+  final String speaker, text;
+  final int flags;
+}
+
+/// A converted slice on disk (`mcsm slice` output), with cached loads.
+class SliceIndex {
+  SliceIndex(this.root) {
+    final m = _json('manifest.json')!;
+    for (final a
+        in (m['agents'] as List? ?? const []).cast<Map<String, Object?>>()) {
+      final skl = a['skeleton'] as String?;
+      final agent = SliceAgent(
+        a['name'] as String,
+        a['kind'] as String? ?? '',
+        skl == null ? null : _stem(skl),
+        a,
+      );
+      _agents[agent.name.toLowerCase()] = agent;
+    }
+    for (final r in (m['references'] as List? ?? const []).cast<Map>()) {
+      if (r['event'] case final String e) _events[r['ref'] as String] = e;
+    }
+  }
+
+  final String root;
+  final _agents = <String, SliceAgent>{};
+  final _events = <String, String>{};
+  final _skeletons = <String, SkeletonData?>{};
+  final _chores = <String, ChoreData?>{};
+  final _clips = <String, Clip?>{};
+  Map<String, VoiceLine>? _lines;
+
+  Iterable<SliceAgent> get agents => _agents.values;
+
+  /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED).
+  SliceAgent? agent(String name) => _agents[name.toLowerCase()];
+
+  SkeletonData? skeleton(String stem) => _skeletons.putIfAbsent(stem, () {
+    final j = _json('skeletons/$stem.json');
+    if (j == null) return null;
+    List<double> d(Object? v) => [
+      for (final x in v as List) (x as num).toDouble(),
+    ];
+    return SkeletonData([
+      for (final x in (j['joints'] as List).cast<Map<String, Object?>>())
+        SkeletonJoint(
+          x['name'] as String,
+          x['parent'] as int,
+          () {
+            final q = d(x['localQuat']), t = d(x['localPos']);
+            return JointValue(
+              Quaternion(q[0], q[1], q[2], q[3]),
+              Vector3(t[0], t[1], t[2]),
+            );
+          }(),
+          {
+            for (final MapEntry(:key, :value)
+                in ((x['resourceGroups'] as Map?) ?? const {}).entries)
+              key as String: (value as num).toDouble(),
+          },
+        ),
+    ]);
+  });
+
+  /// A chore by file name (`json/chore/<file>.json`); null when the slice
+  /// doesn't hold it (outside the boot, unresolved).
+  ChoreData? chore(String file) => _chores.putIfAbsent(file.toLowerCase(), () {
+    final f = _find('json/chore', '$file.json');
+    return f == null ? null : ChoreData.load(f.path);
+  });
+
+  /// [anm]'s clip for the skeleton [stem] (`animations/<stem>/<clip>.glb`).
+  Clip? clip(String stem, String anm) =>
+      _clips.putIfAbsent('$stem/${anm.toLowerCase()}', () {
+        final f = _find('animations/$stem', '${_stem(anm)}.glb');
+        return f == null ? null : Clip.load(f.path);
+      });
+
+  /// The voice line whose `mResName` is [nameCrc] (16-hex).
+  VoiceLine? line(String nameCrc) {
+    final lines = _lines ??= () {
+      final out = <String, VoiceLine>{};
+      final dir = Directory('$root/json/landb');
+      if (!dir.existsSync()) return out;
+      for (final f in dir.listSync().whereType<File>()) {
+        final r = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+        for (final e
+            in ((r['mLanguageResources'] as Map)[r'$map'] as List)
+                .cast<List>()) {
+          final v = e[1] as Map;
+          final crc = (v['mResName'] as Map)[r'$sym'] as String;
+          final id = v['mID'] as int;
+          final anim = (v['mhAnimation'] as Map?)?['file'] as String? ?? '';
+          final local = (v['mResolvedLocalData'] as Map?) ?? const {};
+          out[crc] = VoiceLine(
+            id,
+            crc,
+            anim.isEmpty ? '$id' : _stem(anim),
+            local['mPrefix'] as String? ?? '',
+            local['mText'] as String? ?? '',
+            v['mFlags'] as int? ?? 0,
+          );
+        }
+      }
+      return out;
+    }();
+    return lines[nameCrc];
+  }
+
+  /// The FMOD event path of a SoundEventData/Snapshot resource name.
+  String? eventPath(String nameCrc) => _events[nameCrc];
+
+  Map<String, Object?>? _json(String path) {
+    final f = File('$root/$path');
+    return f.existsSync()
+        ? jsonDecode(f.readAsStringSync()) as Map<String, Object?>
+        : null;
+  }
+
+  /// [name] in [dir], exact or case-insensitive (Telltale names ignore case).
+  File? _find(String dir, String name) {
+    final exact = File('$root/$dir/$name');
+    if (exact.existsSync()) return exact;
+    final d = Directory('$root/$dir');
+    if (!d.existsSync()) return null;
+    final lower = name.toLowerCase();
+    for (final f in d.listSync().whereType<File>()) {
+      if (f.uri.pathSegments.last.toLowerCase() == lower) return f;
+    }
+    return null;
+  }
+
+  static String _stem(String file) {
+    final dot = file.lastIndexOf('.');
+    return dot < 0 ? file : file.substring(0, dot);
+  }
+}
