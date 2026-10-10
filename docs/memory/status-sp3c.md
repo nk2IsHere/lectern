@@ -13,7 +13,7 @@ As of 2026-10-10 on branch `sp3-runtime`:
 - **Capture mode:**
   - `tools/toolchain/sync.sh` mirrors repo paths to the APFS image, where the app builds;
   - `apps/mcsm_player/tool/run.sh <timeout> --slice=… --capture=<dir> --at=…` writes frames and `events.jsonl` to the drive (`reports/3c/`).
-- **D1 result:** the opening plays 50.4 s. The only engine problems are 12 named non-additive clip movers (unrouted by ruling).
+- **D1 result:** the opening plays 50.4 s. The only engine problems are 17 named non-additive clip movers (unrouted by ruling).
   - Line 367345665 at 6.05 s, cut to `cam_olivia_OTS` at 8.28 s, choices at 13.48 s, a 7.0 s timer, then the default choice → `cs_treeHouse_5` → `_7`.
   - Reuben is hidden from the first frame (PROVEN bool before-first-key hold).
 - **Report:** `docs/reports/2026-10-10-sp3c-player.md`.
