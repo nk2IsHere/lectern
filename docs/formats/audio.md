@@ -9,6 +9,24 @@ Tags as in [ttarch2.md](ttarch2.md). Findings are from research on 2026-10-10; t
   - `Master Bank.strings.bank` has a `STDT` table (radix tree + GUID array + label pool): 8,799 strings in S1 (8,498 events) and 5,342 in S2. [LOCAL]
 - **Voice `.wav`**: single-sample **FSB5 v1**. S1 is MPEG-1 Layer III, 48 kbps mono, 44.1 kHz (a few at 48 kHz). S2 is Vorbis. [LOCAL]
 
+## Strings bank `STDT` [LOCAL; research/2026-10-10/REPORT-fmod-stdt.md]
+
+A serialized 24-bit radix tree. Every region carries its size, so there is no scanning, and both seasons are consumed exactly.
+- **X16 varint:** a u16 `v`; if `v & 0x8000`, the value is `(v & 0x7FFF) | (nextU16 << 15)`.
+- **Layout, in order:**
+  1. `u32 type` (= 1);
+  2. `X16 (nodeCount<<1)|1`, then `u16 8`;
+  3. `nodeCount × {u32 key = (lower(firstLabelByte)<<24)|labelOffset (0xFFFFFF = none), u32 child = (childCount<<24)|firstChild-or-stringIndex}`;
+  4. `X16 (stringCount<<1)|1`, then `u16 16`;
+  5. `stringCount × GUID` (Windows layout, sorted ascending);
+  6. `X16 poolSize`, then the NUL-terminated label pool;
+  7. `X16 n` + `u24 leafNode[stringCount]`;
+  8. `X16 n` + `u24 parentNode[nodeCount]` (root = 0xFFFFFF).
+- **Path for string i:** go up from `leafNode[i]` through `parentNode`, joining labels.
+- **Location:** `STDT` is in `LIST(PROJ)`, between an empty `SNDH` and an empty `STBL`.
+- **Counts:** S1 has 8,799 strings and S2 has 5,342.
+- **Cross-checks:** every bank's `BNKI` GUID maps to `bank:/<file>`; all S1 event GUIDs appear in some bank's `EVTB`; and 1,298 S2 `SoundEventName` pairs agree with 0 conflicts.
+
 ## FSB5 layout (v1) [LOCAL; matches vgmstream `fsb5.c` L488-700]
 
 0x3C-byte header. Each sample has a u64 mode word:
