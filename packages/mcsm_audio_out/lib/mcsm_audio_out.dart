@@ -1,5 +1,9 @@
-/// Audio output for mcsm: native decoders behind `PcmSource`, and (Task 7) the
-/// flutter_soloud push stream with its audio clock.
+/// Audio output for mcsm: native decoders behind `PcmSource`, the slice's
+/// decoded samples, a render isolate and the flutter_soloud push stream with
+/// its audio clock.
 library;
 
 export 'src/decode/decode.dart';
+export 'src/output.dart';
+export 'src/render_isolate.dart';
+export 'src/samples.dart';

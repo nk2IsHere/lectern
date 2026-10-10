@@ -1,0 +1,52 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+
+final slice =
+    Platform.environment['MCSM_SLICE'] ??
+    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+
+void main() {
+  final skip = !File('$slice/manifest.json').existsSync();
+
+  test('the render isolate plays a slice event and a voice line through the '
+      'mixer', () async {
+    final r = await RenderIsolate.spawn(slice);
+    addTearDown(r.dispose);
+    final problems = <String>[];
+    r.problems.listen(problems.add);
+    r.command(
+      const StartEvent(
+        1,
+        'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_Wood_Hit_multi',
+      ),
+      at: 0,
+    );
+    r.command(
+      const StartEvent(2, 'event:/Langs/Character 2D', voice: '367345665.mp3'),
+      at: 4800,
+    );
+    final blocks = <Float32List>[];
+    final sub = r.blocks.listen(blocks.add);
+    for (var i = 0; i < 50; i++) {
+      r.render(960);
+    }
+    while (blocks.length < 50) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await sub.cancel();
+    var peak = 0.0;
+    for (final b in blocks) {
+      for (final v in b) {
+        expect(v.isFinite, isTrue);
+        peak = math.max(peak, v.abs());
+      }
+    }
+    expect(peak, greaterThan(0.01));
+    expect(problems, isEmpty);
+  }, skip: skip);
+}
