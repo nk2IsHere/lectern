@@ -183,7 +183,14 @@ class ChoreInst {
   ChoreInst? _nest(ChoreAgentInst pai, ResourceData r, Controller rc) {
     final d =
         r.embeddedChore ?? (r.file == null ? null : _loader?.call(r.file!));
-    if (d == null) return null;
+    if (d == null) {
+      if (r.file != null && _loader != null) {
+        problems.add(
+          '${data.name}: nested chore ${r.file} is not in the slice',
+        );
+      }
+      return null;
+    }
     if (_depth >= maxDepth) {
       problems.add(
         '${data.name}: nested chores deeper than $maxDepth at ${d.name}',

@@ -102,8 +102,11 @@ class VoiceLine {
 
 /// A converted slice on disk (`mcsm slice` output), with cached loads.
 class SliceIndex {
+  /// A missing or malformed manifest is a [FormatException] naming it.
   SliceIndex(this.root) {
-    final m = _json('manifest.json')!;
+    final m =
+        _json('manifest.json') ??
+        (throw FormatException('$root/manifest.json: missing slice manifest'));
     for (final a
         in (m['agents'] as List? ?? const []).cast<Map<String, Object?>>()) {
       final skl = a['skeleton'] as String?;
@@ -216,9 +219,12 @@ class SliceIndex {
 
   Map<String, Object?>? _json(String path) {
     final f = File('$root/$path');
-    return f.existsSync()
-        ? jsonDecode(f.readAsStringSync()) as Map<String, Object?>
-        : null;
+    if (!f.existsSync()) return null;
+    try {
+      return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    } on Object catch (e) {
+      throw FormatException('${f.path}: malformed JSON ($e)');
+    }
   }
 
   /// [name] in [dir], exact or case-insensitive (Telltale names ignore case).

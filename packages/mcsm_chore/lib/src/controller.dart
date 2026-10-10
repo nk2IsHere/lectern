@@ -61,14 +61,23 @@ class Controller {
     _fadeTime = 0;
   }
 
+  /// Fade-in (0x5fd080): unpauses and re-arms the play frame, then fades to 1.
+  void fadeIn(double seconds) {
+    paused = false;
+    _fresh = true;
+    fadeTo(1, seconds);
+  }
+
   void advance(double dt) {
     if (!_active) return;
     if (_ended) {
+      // Reached end (0x8): fire the end callbacks, then stop unless paused
+      // (end-pause keeps holding, 0x5fdc74..0x5fdca0).
       _ended = false;
       for (final f in [...onEnded]) {
         f();
       }
-      stop();
+      if (!paused) stop();
       return;
     }
     // Play clears the update flag first (0x5fdc61): the first frame shows t = 0.
@@ -76,20 +85,24 @@ class Controller {
       _fresh = false;
       return;
     }
+    // Advance returns for manual or paused controllers before the fade step
+    // (0x5fd7aa, fade at 0x5fd878).
+    if (paused || manualTime) return;
     if (_fadeLength > 0) {
       _fadeTime += dt;
       final k = (_fadeTime / _fadeLength).clamp(0.0, 1.0);
       ownContribution = _fadeFrom + (_fadeTo - _fadeFrom) * k;
       if (k >= 1) _fadeLength = 0;
     }
-    if (paused || manualTime) return;
     time += dt * timeScale;
     if (time <= length) return;
     if (looping && length > 0) {
       time %= length;
     } else if (endPause) {
+      // 0x5fd92f: paused + reached end (0x28).
       time = length;
       paused = true;
+      _ended = true;
     } else {
       time = length;
       _ended = true;

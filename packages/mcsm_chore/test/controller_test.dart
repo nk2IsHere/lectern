@@ -145,4 +145,57 @@ void main() {
       expect(set(double.infinity, looping: true), 0);
     });
   });
+
+  group('review fixes', () {
+    test(
+      'end-pause: onEnded fires the update after, and it keeps playing (0x5fdc74)',
+      () {
+        final log = <String>[];
+        final c = Controller(length: 1, endPause: true)
+          ..onEnded.add(() => log.add('ended'))
+          ..onStopped.add(() => log.add('stopped'))
+          ..play();
+        c
+          ..advance(0)
+          ..advance(2);
+        expect((c.paused, c.ended), (true, true));
+        expect(log, isEmpty);
+        c.advance(0.1);
+        expect((c.ended, c.active, c.time), (false, true, 1.0));
+        expect(log, ['ended']);
+        expect(c.contribution, 1.0);
+      },
+    );
+
+    test(
+      'a paused or manual controller does not fade (0x5fd7aa before 0x5fd878)',
+      () {
+        final c = Controller(length: 4)..play();
+        c
+          ..advance(0)
+          ..fadeTo(0, 1)
+          ..paused = true
+          ..advance(0.5);
+        expect(c.ownContribution, 1.0);
+        c
+          ..paused = false
+          ..advance(0.5);
+        expect(c.ownContribution, closeTo(0.5, 1e-12));
+      },
+    );
+
+    test('fadeIn unpauses and skips the next advance (0x5fd080)', () {
+      final c = Controller(length: 4)..play();
+      c
+        ..advance(0)
+        ..ownContribution = 0
+        ..paused = true
+        ..fadeIn(1);
+      expect(c.paused, isFalse);
+      c.advance(0.5); // the re-armed play frame
+      expect((c.time, c.ownContribution), (0.0, 0.0));
+      c.advance(0.5);
+      expect(c.ownContribution, closeTo(0.5, 1e-12));
+    });
+  });
 }

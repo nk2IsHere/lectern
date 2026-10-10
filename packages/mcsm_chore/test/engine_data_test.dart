@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
 
 import 'support/slice.dart';
 
@@ -94,4 +95,51 @@ void main() {
     }
     expect(agree / mouths.length, greaterThan(0.9), reason: '$mouths');
   }, skip: skip);
+
+  test(
+    'cs_treeHouse_1 movers: blocking tracks only (no kind-7), and they move',
+    () {
+      final slice = SliceIndex(slicePath);
+      final e = ChoreEngine(slice);
+      final c = e.play(
+        'env_forestTreehouse_cs_treeHouse_1.chore',
+        priority: 9900,
+      );
+      e.advance(0);
+      e.evaluate();
+      final cams = <double, Vector3>{};
+      var checked = 0;
+      while (c.time < 8) {
+        e.advance(1 / 60);
+        final s = e.evaluate();
+        // The armour stand moves only by its own kind-4 blocking track.
+        final b = e.playing.single.bindings.firstWhere(
+          (b) =>
+              b.agentInst.sceneAgent == 'obj_standArmor' &&
+              b.resource.kind == ResourceKind.blocking,
+        );
+        final mover = s['obj_standArmor']?.mover;
+        if (b.contribution > 1e-5) {
+          final want = b.resource.controls.values
+              .firstWhere((v) => v.kind == 4)
+              .transformAt(b.time)!;
+          expect(mover, isNotNull, reason: 't ${c.time}');
+          expect(mover!.translation.x, closeTo(want.translation[0], 1e-4));
+          expect(mover.translation.z, closeTo(want.translation[2], 1e-4));
+          checked++;
+        } else {
+          expect(mover, isNull, reason: 'no kind-7 anchor at ${c.time}');
+        }
+        for (final m in [1.0, 6.0]) {
+          if (!cams.containsKey(m) && c.time >= m) {
+            cams[m] = s['cam_cutsceneChore']!.mover!.translation;
+          }
+        }
+      }
+      expect(checked, greaterThan(0));
+      // The opening camera dollies in (a linear key at −0.23 s → 8.27 s).
+      expect((cams[6.0]! - cams[1.0]!).length, greaterThan(1));
+    },
+    skip: skip,
+  );
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'curve.dart';
 
@@ -86,6 +87,52 @@ class Control {
   final int flags;
 
   bool get additive => flags & 0x10000 != 0;
+
+  /// The value kind (top byte): 1 Time, 2 contribution, 6 additive, 4 mover,
+  /// 5 property, 7 targeted `absoluteNode` (never reaches agents), 33+ audio.
+  int get kind => (flags >>> 24) & 0xFF;
+
+  /// Flag 0x1: parked by the mixer (0x6b3710).
+  bool get disabled => flags & 0x1 != 0;
+
+  late final List<Curve<double>>? _translation = type != 'Transform'
+      ? null
+      : [
+          for (var c = 0; c < 3; c++)
+            Curve([
+              for (final k in values.keys)
+                if (k.value case final Trs v)
+                  Key(k.time, v.translation[c], k.tangent),
+            ]),
+        ];
+
+  /// A Transform control at [t]: translation per component by the float
+  /// curve rules, rotation by nlerp across the segment (stepped holds); null
+  /// when empty. INFERRED until `KeyframedValue<Transform>` is traced.
+  Trs? transformAt(double t) {
+    final tc = _translation;
+    if (tc == null || values.isEmpty) return null;
+    final keys = values.keys;
+    final i = values.indexAt(t);
+    List<double> rot(int k) => (keys[k].value as Trs).rotation;
+    final List<double> r;
+    if (i < 0) {
+      r = rot(0);
+    } else if (i >= keys.length - 1 || keys[i].tangent == 1) {
+      r = rot(i);
+    } else {
+      final span = keys[i + 1].time - keys[i].time;
+      final s = span <= 0 ? 1.0 : (t - keys[i].time) / span;
+      final a = rot(i), b = rot(i + 1);
+      final dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+      final g = dot < 0 ? -s : s;
+      final q = [for (var c = 0; c < 4; c++) a[c] * (1 - s) + b[c] * g];
+      final n = math.sqrt(q.fold(0.0, (x, y) => x + y * y));
+      r = [for (final x in q) x / n];
+    }
+    return Trs(r, [for (final c in tc) c.evalFloat(t)]);
+  }
+
   final Curve<Object?> values;
 
   /// The same curve as doubles, for `float` controls.
@@ -192,15 +239,19 @@ class ChoreData {
   final List<ResourceData> resources;
   final List<AgentData> agents;
 
+  /// Loads a chore JSON; a missing or malformed file is a [FormatException]
+  /// naming it.
   static ChoreData load(String path) {
     final f = File(path);
-    if (!f.existsSync()) throw FormatException('missing chore JSON', path);
+    if (!f.existsSync()) throw FormatException('$path: missing chore JSON');
     try {
       return ChoreData.fromJson(
         jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
       );
     } on FormatException catch (e) {
-      throw FormatException('${e.message} ($path)');
+      throw FormatException('$path: ${e.message}');
+    } on Object catch (e) {
+      throw FormatException('$path: malformed chore ($e)');
     }
   }
 

@@ -162,4 +162,42 @@ void main() {
     expect(c.agents.map((a) => a.flags), [0, 0, 4]);
     expect(c.agents[2].attachment, isNull);
   });
+
+  group('Transform controls interpolate (INFERRED until traced)', () {
+    Control transformControl(List<Map<String, Object?>> samples) =>
+        Control.fromKeyframed(kv('Transform', 'absoluteNode', samples));
+    Map<String, Object?> trs(List<double> t, List<double> q) => {
+      r'$type': 'Transform',
+      'mRot': q,
+      'mTrans': t,
+    };
+
+    test('linear keys lerp translation; rotation nlerps; ends hold', () {
+      final c = transformControl([
+        sample(0, trs([0, 0, 0], [0, 0, 0, 1])),
+        sample(
+          2,
+          trs([2, 4, 6], [0, 0, 0.7071067811865476, 0.7071067811865476]),
+        ),
+      ]);
+      final mid = c.transformAt(1)!;
+      expect(mid.translation, [1.0, 2.0, 3.0]);
+      expect(mid.rotation[2], closeTo(0.3826834, 1e-6));
+      expect(mid.rotation[3], closeTo(0.9238795, 1e-6));
+      expect(c.transformAt(-1)!.translation, [0.0, 0.0, 0.0]);
+      expect(c.transformAt(9)!.translation, [2.0, 4.0, 6.0]);
+    });
+
+    test('a stepped key holds', () {
+      final c = transformControl([
+        sample(0, trs([0, 0, 0], [0, 0, 0, 1]), 1),
+        sample(2, trs([2, 0, 0], [0, 0, 0, 1])),
+      ]);
+      expect(c.transformAt(1.9)!.translation, [0.0, 0.0, 0.0]);
+    });
+
+    test('an empty Transform control has no value', () {
+      expect(transformControl([]).transformAt(1), isNull);
+    });
+  });
 }

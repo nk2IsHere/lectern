@@ -169,6 +169,18 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - **Nested chores:** one new instance per (agent, resource), running on the resource controller (length `mResLength`, priority `mPriority`, never end-paused or looped). It instantiates exactly one nested agent: the parent chore agent's name through `Chore- Agent Name Remap`, else the nested `default` agent. That agent drives the parent's scene agent, and its mixers enter the parent's at the resource priority.
 - **Time:** `Time(t) × length` goes through `SetTime`, which clamps above the length (unless looping), fmod-wraps below 0, adopts the time as length when the length is 0, and gives 0 for a negative length (the −100000 sentinel). A resource without a `Time` curve is time-synced: it takes the chore's time with no clamp.
 - **Empty curves:** a `KeyframedValue<float>` with no samples evaluates to 0 and is still bound by name, so an empty `Time` holds at 0 and an empty `contribution` mutes the resource.
+- **Value kinds** (the top byte of a value's `mFlags`) route values to agents (0x7df970):
+
+  | Kind | Value | Effect |
+  |---|---|---|
+  | 1 / 2 / 6 | `Time` / `contribution` / `additive` | bind the controller only |
+  | 4 | blocking `absoluteNode` | the agent's mover |
+  | 5 | property | an agent property |
+  | 7 | `absoluteNode` on Animation/Chore control animations (targeted mover) | never added to agents (0x7dfa8d) |
+  | 33–43 | audio parameters on LanguageRes/SoundEventData (`pAN`, `pitch`, `Reverb Wet Level`, `LangRes Volume`…) | stay with the resource |
+
+  - Value flag 0x1 means disabled (parked, 0x6b3710).
+  - `KeyframedValue<Transform>` interpolation is not yet traced. The engine interpolates translation with the float curve rules and rotation by nlerp (INFERRED).
 - **Mixing:** contribution and additive curves feed per-agent, per-value priority mixers; bone-group masks come from the skeleton's `mResourceGroupMembership`, applied at each nesting level.
   - Under a non-empty include, non-skeletal values (properties) are dropped unless the pref "Chore Agent Group Filter Includes Nonskeleton" is on or the receiving chore agent has `mFlags & 2`. S1's `project_general.prop` turns the pref **on**, so they are kept.
   - **Strings and bools** don't blend (0x92c5d0 / 0x9253d0). In each priority group the last live entry wins, at the group's largest weight. The result is the highest group whose weight is at least half the largest. Additive (value flag 0x10000) strings never show.

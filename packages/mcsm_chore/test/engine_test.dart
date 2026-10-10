@@ -466,6 +466,106 @@ void main() {
     );
   });
 
+  Map<String, Object?> trs(double x, double y, double z) => {
+    r'$type': 'Transform',
+    'mRot': [0.0, 0.0, 0.0, 1.0],
+    'mTrans': [x, y, z],
+  };
+
+  group('values route by kind (mFlags top byte)', () {
+    test(
+      'kind-7 absoluteNode on an animation never moves the agent (0x7dfa8d)',
+      () {
+        fx
+          ..clip('a', x: 1)
+          ..chore(
+            'c.chore',
+            chore(
+              'c.chore',
+              4,
+              [
+                resource(
+                  file: 'a.anm',
+                  typeCrc: TypeCrc.animation,
+                  resLength: 4,
+                  values: [
+                    kv('Transform', 'absoluteNode', [
+                      sample(0, trs(9, 9, 9)),
+                    ], flags: 0x7090000),
+                  ],
+                ),
+              ],
+              [
+                ('Jesse', [0]),
+              ],
+            ),
+          );
+        expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover, isNull);
+      },
+    );
+
+    test('a disabled value (flag 0x1) is parked (0x6b3710)', () {
+      fx.chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            resource(
+              resName: '3333333333333333',
+              agentResource: true,
+              flags: 0x8,
+              priority: 100000,
+              values: [
+                kv('bool', 'Runtime: Visible', [
+                  sample(0, false, 1),
+                ], flags: 0x5080001),
+              ],
+            ),
+          ],
+          [
+            ('Reuben', [0]),
+          ],
+        ),
+      );
+      expect(
+        playTo(engine(), 'c.chore', 0.5)['Reuben']?.properties ?? const {},
+        isEmpty,
+      );
+    });
+
+    test('audio parameters stay on the resource, not the agent', () {
+      fx.chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            resource(
+              resName: 'aaaa000000000001',
+              typeCrc: TypeCrc.soundEvent,
+              resLength: 1,
+              values: [
+                kv('float', 'contribution', [sample(0, 1.0)]),
+                kv('float', 'pAN', [sample(0, 0.25)], flags: 0x21000000),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+      final e = engine();
+      final starts = <ChoreEvent>[];
+      e.events.listen(starts.add);
+      final s = playTo(e, 'c.chore', 0.5);
+      expect(s['Jesse']?.properties ?? const {}, isNot(contains('pAN')));
+      final b = starts.single.binding;
+      expect(b.resource.controls['pAN']!.floats!.evalFloat(b.time), 0.25);
+    });
+  });
+
   test('a chore the slice lacks is an error naming it', () {
     expect(() => engine().play('nope.chore'), throwsA(isA<ArgumentError>()));
   });

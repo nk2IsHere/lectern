@@ -16,11 +16,23 @@ Map<String, Object?> sample(double t, Object? v, [int tangent = 2]) => {
 };
 
 /// A KeyframedValue<[type]> named [name] with [samples].
+/// The `mFlags` the converter sees for a control value named [name]: the top
+/// byte is the value kind (REPORT-mouth-mixing.md §6) — Time 1, contribution
+/// 2, additive 6, a blocking `absoluteNode` 4 (mover), anything else 5
+/// (property).
+int defaultValueFlags(String name) => switch (name.toLowerCase()) {
+  'time' => 0x1100000,
+  'contribution' => 0x2100000,
+  'additive' => 0x6100000,
+  'absolutenode' => 0x4080000,
+  _ => 0x5080000,
+};
+
 Map<String, Object?> kv(
   String type,
   String name,
   List<Map<String, Object?>> samples, {
-  int flags = 0,
+  int? flags,
 }) => {
   r'$type': 'KeyframedValue<$type>',
   'Baseclass_AnimatedValueInterface<T>': {
@@ -31,7 +43,7 @@ Map<String, Object?> kv(
       'mName': RegExp(r'^[0-9a-f]{16}$').hasMatch(name)
           ? sym(name)
           : sym(symbolOf(name), name),
-      'mFlags': flags,
+      'mFlags': flags ?? defaultValueFlags(name),
     },
   },
   'mSamples': samples,

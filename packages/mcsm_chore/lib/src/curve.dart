@@ -16,6 +16,8 @@ class Curve<T> {
 
   /// Index of the last key with time ≤ [t]; −1 before the first key. With equal
   /// times, the later key.
+  int indexAt(double t) => _at(t);
+
   int _at(double t) {
     var lo = 0, hi = keys.length - 1, found = -1;
     while (lo <= hi) {

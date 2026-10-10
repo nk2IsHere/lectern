@@ -32,6 +32,7 @@ class AgentState {
 /// A voice, sound or snapshot resource starting or ending.
 sealed class ChoreEvent {
   ChoreEvent(
+    this.binding,
     this.chore,
     this.agent,
     this.nameCrc,
@@ -39,6 +40,10 @@ sealed class ChoreEvent {
     this.choreTime,
     this.resourceTime,
   );
+
+  /// The resource binding: its controls hold the resource's audio parameters
+  /// (value kinds 33+: pan, pitch, reverb, volume…) at [ResourceBinding.time].
+  final ResourceBinding binding;
 
   /// The chore holding the resource (a nested chore's own name).
   final String chore;
@@ -54,6 +59,7 @@ sealed class ChoreEvent {
 
 class ResourceStarted extends ChoreEvent {
   ResourceStarted(
+    super.binding,
     super.chore,
     super.agent,
     super.nameCrc,
@@ -65,6 +71,7 @@ class ResourceStarted extends ChoreEvent {
 
 class ResourceEnded extends ChoreEvent {
   ResourceEnded(
+    super.binding,
     super.chore,
     super.agent,
     super.nameCrc,
@@ -73,6 +80,8 @@ class ResourceEnded extends ChoreEvent {
     super.resourceTime,
   );
 }
+
+const _kindMover = 4, _kindProperty = 5;
 
 /// Property names the engine reports by name even when the slice JSON only
 /// carries their Symbol (clip sidecars).
@@ -277,33 +286,34 @@ class ChoreEngine {
         }
         if (!dropProps) {
           for (final c in clip.properties.values) {
+            if (c.disabled || c.kind != _kindProperty) continue;
             layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
           }
         }
       }
-      // The control animation's own values (meta-op 3 on it, 0x6ed706).
+      // The control animation's own values (meta-op 3 on it, 0x6ed706),
+      // routed by value kind (0x7df970): kind 4 is the mover, kind 5 a
+      // property; Time/contribution/additive, kind-7 targeted absoluteNode and
+      // audio parameters (33+) never reach the agent; disabled values are
+      // parked (0x6b3710).
       for (final c in r.controls.values) {
-        final lower = c.name.toLowerCase();
-        if (lower == 'time' || lower == 'contribution' || lower == 'additive') {
-          continue;
+        if (c.disabled || c.values.isEmpty) continue;
+        switch (c.kind) {
+          case _kindMover:
+            if (r.flags & 0x20000 != 0) {
+              problems.add(
+                'relativeNode track played as absolute (${r.nameCrc})',
+              );
+            }
+            if (c.transformAt(b.time) case final v?) {
+              layer.mover.add(
+                MixEntry(_joint(v), priority: rc.priority, weight: w),
+              );
+            }
+          case _kindProperty when !dropProps:
+            layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
+          default:
         }
-        if (c.values.isEmpty) continue;
-        if (lower == 'absolutenode' || lower == 'relativenode') {
-          if (r.flags & 0x20000 != 0) {
-            problems.add(
-              'relativeNode track played as absolute (${r.nameCrc})',
-            );
-          }
-          final v = c.values.step(b.time);
-          if (v is Trs) {
-            layer.mover.add(
-              MixEntry(_joint(v), priority: rc.priority, weight: w),
-            );
-          }
-          continue;
-        }
-        if (dropProps) continue;
-        layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
       }
     }
     return layer;
@@ -338,6 +348,7 @@ class ChoreEngine {
         if (on && !_active.containsKey(b)) {
           _events.add(
             ResourceStarted(
+              b,
               ci.data.name,
               b.agentInst.sceneAgent,
               b.resource.nameCrc,
@@ -364,6 +375,7 @@ class ChoreEngine {
 
   void _end(ResourceBinding b, ChoreInst root) => _events.add(
     ResourceEnded(
+      b,
       b.agentInst.inst.data.name,
       b.agentInst.sceneAgent,
       b.resource.nameCrc,

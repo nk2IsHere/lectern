@@ -112,4 +112,50 @@ void main() {
     expect(s.line('bbbb000000000008')!.clip, '5');
     expect(s.eventPath('aaaa000000000001'), 'event:/x');
   });
+
+  group('errors name the file (plan global constraint)', () {
+    test('a missing manifest', () {
+      expect(
+        () => SliceIndex(dir.path),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => '$e',
+            'msg',
+            contains('manifest.json'),
+          ),
+        ),
+      );
+    });
+
+    test('a malformed chore and a broken clip', () {
+      slice();
+      File(
+        '${dir.path}/json/chore/bad.chore.json',
+      ).writeAsStringSync('{"root": {"\$type": "Chore"}}');
+      final s = SliceIndex(dir.path);
+      expect(
+        () => s.chore('bad.chore'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => '$e',
+            'msg',
+            contains('bad.chore.json'),
+          ),
+        ),
+      );
+      File(
+        '${dir.path}/animations/skM1_olivia/broken.glb',
+      ).writeAsBytesSync([1, 2, 3]);
+      expect(
+        () => s.clip('skM1_olivia', 'broken.anm'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => '$e',
+            'msg',
+            contains('broken.glb'),
+          ),
+        ),
+      );
+    });
+  });
 }

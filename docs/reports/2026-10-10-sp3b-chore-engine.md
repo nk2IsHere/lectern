@@ -39,6 +39,25 @@
 
 - **Cost:** about 1.4 ms per frame (JIT) with `cs_treeHouse_1` and the slot-1 blocker playing. The worst frame, 14 ms, is the first load of a clip; the player should preload a chore's clips when it plays.
 
+## Final review fixes
+
+A fresh opus reviewer checked the branch against the disassembly ("merge with fixes"). Each fix below has a test that failed first:
+- **Kind routing.** Values now route by their kind byte (the `mFlags` top byte):
+  - kind-7 `absoluteNode` on animation and chore resources no longer moves agents;
+  - only kind-4 blocking tracks do;
+  - only kind 5 becomes a property;
+  - audio parameters stay on the resource, reachable from the event's `binding`;
+  - disabled values are parked.
+
+  Before this fix, Jesse, Olivia and the armour stand took kind-7 anchors in 419–659 of 808 frames.
+- **Transform tracks interpolate** (INFERRED rule; an RE pass is tracing `KeyframedValue<Transform>`). The opening camera dolly and Jesse's 0.56–2.0 s move now move, instead of stepping.
+- **End-pause** fires the end callbacks on the next update and keeps holding (0x5fdc74).
+- **Fades** don't run while a controller is paused or manual (0x5fd7aa before 0x5fd878), and a fade-in unpauses (0x5fd080).
+- **Errors:**
+  - a missing or malformed manifest, chore or clip is a `FormatException` naming the file;
+  - a nested chore the slice lacks is recorded as a problem.
+- **String/bool mixing, voice priority 10000 and the include pref:** from the mouth RE; see the "Strings and bools" row.
+
 ## Corrections to earlier docs
 
 - `docs/formats/narrative.md`: embedded chores that no agent lists do **not** run with their parent (earlier: "all of them run"). The runtime semantics section now has the proven rules.
@@ -55,6 +74,15 @@
 - **Not implemented, reported as a problem when met:**
   - mirrored resources (3 in the slice): the mirror bone table isn't in the slice;
   - `relativeNode` blocking: 0 in the treehouse.
+- **From the final review (minor, deferred):**
+  - negative timeScale (the exe clamps or wraps);
+  - the clip-resource filter (`mFlags & 0x2000`, 7 resources);
+  - nested entries carrying the outer additiveMix;
+  - resolving agent-name strings (value flag 0x400000) up the remap chain;
+  - events emitted mid-walk (a listener that plays chores would throw);
+  - caching group masks per frame;
+  - the mover's coverage;
+  - `mixPose` without bone ops.
 - **Not implemented, silently skipped:**
   - clip mover values (kind 4, 196 in the slice): reference frame untraced;
   - `Chore Resource- Enabled Rule`: none in the treehouse; rules belong to SP4;

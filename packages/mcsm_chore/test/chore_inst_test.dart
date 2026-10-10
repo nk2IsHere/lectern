@@ -396,4 +396,14 @@ void main() {
       expect(i.problems, isNotEmpty);
     });
   });
+
+  test('a nested chore the slice lacks is recorded as a problem', () {
+    final i = ChoreInst(
+      data([
+        resource(file: 'gone.chore', typeCrc: TypeCrc.chore, resLength: 1),
+      ]),
+      loader: (_) => null,
+    );
+    expect(i.problems.single, contains('gone.chore'));
+  });
 }

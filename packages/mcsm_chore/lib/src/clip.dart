@@ -129,16 +129,21 @@ class Clip {
   }
 
   /// Loads `<path>` (a `.glb`) and the `.json` sidecar beside it, if any.
+  /// A missing or malformed clip is a [FormatException] naming the file.
   static Clip load(String path) {
     final side = File('${path.substring(0, path.length - 4)}.json');
     final base = path.split('/').last;
-    return Clip.parse(
-      File(path).readAsBytesSync(),
-      name: base.substring(0, base.length - 4),
-      sidecar: side.existsSync()
-          ? jsonDecode(side.readAsStringSync()) as Map<String, Object?>
-          : null,
-    );
+    try {
+      return Clip.parse(
+        File(path).readAsBytesSync(),
+        name: base.substring(0, base.length - 4),
+        sidecar: side.existsSync()
+            ? jsonDecode(side.readAsStringSync()) as Map<String, Object?>
+            : null,
+      );
+    } on Object catch (e) {
+      throw FormatException('$path: bad clip ($e)');
+    }
   }
 
   factory Clip.parse(
