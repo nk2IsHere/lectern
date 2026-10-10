@@ -1,0 +1,29 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter_scene/scene.dart';
+
+/// Renders [frames] frames offscreen (`Scene.render` into a [ui.PictureRecorder];
+/// no window pixels are read, so no Screen Recording permission) and returns the
+/// last. Frames in between let on-demand shaders and textures settle.
+Future<ui.Image> renderOffscreen(
+  Scene scene,
+  Camera camera,
+  int width,
+  int height,
+  int frames,
+) async {
+  final rect = ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
+  ui.Image? image;
+  for (var i = 0; i < frames; i++) {
+    image?.dispose();
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder, rect);
+    scene.update(1 / 30);
+    scene.render(camera, canvas, viewport: rect, pixelRatio: 1.0);
+    final picture = recorder.endRecording();
+    image = await picture.toImage(width, height);
+    picture.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 16));
+  }
+  return image!;
+}
