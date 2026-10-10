@@ -288,6 +288,22 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
 - **Unproven – quantization** unit 1/2 meanings (FBP: bar / eighth note).
 - **Unproven – time signature.** It is two u32s (4, 4); only 4/4 occurs, so the field order is unproven.
 
+## S2 specifics [LOCAL; packages/fmod_bank sweep, 2026-10-10]
+
+- **All 14 S2 banks** (FileVersion 0x58) decode with the 0x58 gates above and rebuild byte-exact. Every TRTL is empty (size 0, the 0x44 "skip unused" form); there are no SCEF or VCA chunks.
+- **Trigger conditions [I]:** a parameter's legacy boxes (PMLB) can list an instrument that also sits on the event's timeline, with `INST.timeline` = that timeline. This happens twice, both in `201 Music` (`MUS_Beacontown_126_C (Nell)`, "Distance" [0, 35], boxes [0, 30) and [0, 25)). They read as "play while the parameter is in range" conditions on the timeline placement. S1 never does this: all 472 of its parameter-box instruments have `INST.timeline` = zero.
+- **Empty single instruments:** 168 WAIBs (156 in `Common.bank`) have the zero waveform GUID. In every S2 bank every WAV is referenced and WAV count == FSB5 samples, so these instruments carry no audio.
+
+## Implementation
+
+`packages/fmod_bank/lib/src/model/`:
+- `schema.dart`: the field-layout language plus the exact reader and writer;
+- `chunks.dart`: these layouts as data;
+- `bank_model.dart`: the strict tree and the byte-exact rebuild;
+- `events.dart`: the resolver.
+
+Report: `docs/reports/2026-10-10-sp2g-bank-events.md`.
+
 ## Still unknown
 
 PROP.method (0/1/2/4); property indices 5/6/7/9; TRNB.flags and its legacy bool; TRTL content (always empty in S1); EVTB legacy u8 and scheduling_mode; SPIB legacy floats and interval units; the TLNB legacy u32 list; channel-layout codes; the DSP type enum; SNAB id/blend/resolution fields; the `{guid}` in FSB sample names; envelope/LFO modulator layouts; and every runtime algorithm.
