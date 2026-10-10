@@ -4,4 +4,5 @@ library;
 
 export 'src/controller.dart';
 export 'src/curve.dart';
+export 'src/mixer.dart';
 export 'src/model.dart';

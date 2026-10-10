@@ -1,0 +1,294 @@
+import 'dart:math' as math;
+
+import 'package:vector_math/vector_math.dart';
+
+/// One input of a value mixer: a resource's value under its controller
+/// (research/2026-10-10/sp3/REPORT-chores.md §5–6).
+class MixEntry<T> {
+  MixEntry(
+    this.value, {
+    this.priority = 0,
+    this.weight = 1,
+    this.additiveMix = 1,
+    this.additive = false,
+  });
+  final T value;
+  final int priority;
+
+  /// The controller's effective contribution.
+  final double weight;
+
+  /// The controller's 1 − `additive(t)`: an entry masks lower additive layers
+  /// by 1 − (1 − additiveMix)·weight.
+  final double additiveMix;
+
+  /// The value is a delta (value flag 0x10000), applied after the pose.
+  final bool additive;
+}
+
+/// How a value type blends. Additive deltas are scaled, accumulated, then
+/// applied once to the mixed value (SklNode::Update takes pose and additive
+/// pose separately, 0x68c960).
+abstract class MixOps<T> {
+  const MixOps();
+
+  /// Σ wᵢ·vᵢ for weights that sum to 1.
+  T weightedSum(List<(T, double)> items);
+  T lerp(T a, T b, double t);
+  T get additiveIdentity;
+  T scaleAdditive(T delta, double w);
+  T combineAdditive(T acc, T delta);
+  T applyAdditive(T base, T acc);
+
+  /// Non-numeric values don't blend: the top entry wins.
+  bool get stepped => false;
+}
+
+class FloatOps extends MixOps<double> {
+  const FloatOps();
+  @override
+  double weightedSum(List<(double, double)> items) =>
+      items.fold(0.0, (s, i) => s + i.$1 * i.$2);
+  @override
+  double lerp(double a, double b, double t) => a + (b - a) * t;
+  @override
+  double get additiveIdentity => 0;
+  @override
+  double scaleAdditive(double delta, double w) => delta * w;
+  @override
+  double combineAdditive(double acc, double delta) => acc + delta;
+  @override
+  double applyAdditive(double base, double acc) => base + acc;
+}
+
+/// Strings, bools, symbols, handles: the highest-priority entry with weight
+/// wins (INFERRED §12).
+class StepOps<T> extends MixOps<T> {
+  const StepOps();
+  @override
+  bool get stepped => true;
+  @override
+  T weightedSum(List<(T, double)> items) => items.first.$1;
+  @override
+  T lerp(T a, T b, double t) => t < 0.5 ? a : b;
+  @override
+  T get additiveIdentity => throw UnsupportedError('stepped values');
+  @override
+  T scaleAdditive(T delta, double w) => delta;
+  @override
+  T combineAdditive(T acc, T delta) => delta;
+  @override
+  T applyAdditive(T base, T acc) => base;
+}
+
+/// A joint's rotation and translation in the skeleton's stored space.
+class JointValue {
+  JointValue(this.rotation, this.translation);
+  JointValue.identity()
+    : rotation = Quaternion.identity(),
+      translation = Vector3.zero();
+  final Quaternion rotation;
+  final Vector3 translation;
+}
+
+class JointOps extends MixOps<JointValue> {
+  const JointOps();
+
+  @override
+  JointValue weightedSum(List<(JointValue, double)> items) {
+    final first = items.first.$1.rotation;
+    final q = Quaternion(0, 0, 0, 0);
+    final t = Vector3.zero();
+    for (final (v, w) in items) {
+      // Sign-align to the first so q and −q don't cancel.
+      final r = v.rotation;
+      final s = _dot(r, first) < 0 ? -w : w;
+      q.setValues(q.x + r.x * s, q.y + r.y * s, q.z + r.z * s, q.w + r.w * s);
+      t.addScaled(v.translation, w);
+    }
+    return JointValue(q..normalize(), t);
+  }
+
+  @override
+  JointValue lerp(JointValue a, JointValue b, double t) => JointValue(
+    _nlerp(a.rotation, b.rotation, t),
+    a.translation + (b.translation - a.translation) * t,
+  );
+
+  @override
+  JointValue get additiveIdentity => JointValue.identity();
+
+  /// Qa ← slerp(identity, Qa, w), Ta ← w·Ta (0x83c310).
+  @override
+  JointValue scaleAdditive(JointValue d, double w) =>
+      JointValue(_slerpFromIdentity(d.rotation, w), d.translation * w);
+
+  /// INFERRED: deltas stack in priority order.
+  @override
+  JointValue combineAdditive(JointValue acc, JointValue d) => JointValue(
+    mul(acc.rotation, d.rotation),
+    acc.translation + d.translation,
+  );
+
+  /// T' = T + Q·Ta, Q' = Q ⊗ Qa (0x68c960).
+  @override
+  JointValue applyAdditive(JointValue base, JointValue acc) => JointValue(
+    mul(base.rotation, acc.rotation),
+    base.translation + rotate(base.rotation, acc.translation),
+  );
+
+  /// The Hamilton product a ⊗ b.
+  static Quaternion mul(Quaternion a, Quaternion b) => Quaternion(
+    a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  );
+
+  /// The active rotation q·v·q⁻¹ (vector_math's `rotated` applies the
+  /// conjugate).
+  static Vector3 rotate(Quaternion q, Vector3 v) {
+    final u = Vector3(q.x, q.y, q.z);
+    final t = u.cross(v)..scale(2);
+    return v + t * q.w + u.cross(t);
+  }
+
+  static double _dot(Quaternion a, Quaternion b) =>
+      a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+
+  static Quaternion _nlerp(Quaternion a, Quaternion b, double t) {
+    final s = _dot(a, b) < 0 ? -t : t;
+    return Quaternion(
+      a.x * (1 - t) + b.x * s,
+      a.y * (1 - t) + b.y * s,
+      a.z * (1 - t) + b.z * s,
+      a.w * (1 - t) + b.w * s,
+    )..normalize();
+  }
+
+  static Quaternion _slerpFromIdentity(Quaternion q, double w) {
+    final r = q.w < 0 ? -q : q.clone();
+    final angle = 2 * math.acos(r.w.clamp(-1.0, 1.0));
+    final sinHalf = math.sqrt(math.max(0, 1 - r.w * r.w));
+    if (sinHalf < 1e-7) return Quaternion.identity();
+    final axis = Vector3(r.x, r.y, r.z) / sinHalf;
+    return Quaternion.axisAngle(axis, angle * w);
+  }
+}
+
+/// Mixes one value from its entries over [base] (§6, PROVEN for floats at
+/// 0x926aa0; INFERRED for other types):
+/// - entries under 1e-5 weight are dropped; the rest group by priority, highest
+///   first, ties in insertion order (0x6b3680);
+/// - a group is Σ(wᵢ/Σw)·vᵢ with weight W = min(1, max wᵢ), and the groups
+///   lerp bottom-up from [base]; once a group reaches W ≥ 0.99999 the lower
+///   ones don't show (the top-down `remaining < 1e-5` cut);
+/// - additive entries add aᵢ·wᵢ·remA after the pose, where each group scales
+///   remA for the groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ).
+T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) {
+  final live =
+      [
+        for (final (i, e) in entries.indexed)
+          if (e.weight >= 1e-5) (i, e),
+      ]..sort((a, b) {
+        final c = b.$2.priority.compareTo(a.$2.priority);
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+  final sorted = [for (final (_, e) in live) e];
+  if (ops.stepped) {
+    for (final e in sorted) {
+      if (!e.additive) return e.value;
+    }
+    return base;
+  }
+  final groups = <List<MixEntry<T>>>[];
+  for (final e in sorted) {
+    if (groups.isEmpty || groups.last.first.priority != e.priority) {
+      groups.add([e]);
+    } else {
+      groups.last.add(e);
+    }
+  }
+  // Main layer: find the groups that show, top-down, then lerp bottom-up.
+  final shown = <(T, double)>[];
+  var remaining = 1.0;
+  for (final g in groups) {
+    final main = [
+      for (final e in g)
+        if (!e.additive) e,
+    ];
+    if (main.isEmpty) continue;
+    final sum = main.fold(0.0, (s, e) => s + e.weight);
+    final top = main.fold(0.0, (m, e) => math.max(m, e.weight));
+    final w = math.min(1.0, top);
+    shown.add((
+      ops.weightedSum([for (final e in main) (e.value, e.weight / sum)]),
+      w,
+    ));
+    remaining *= 1 - w;
+    if (remaining < 1e-5) break;
+  }
+  var result = base;
+  for (final (i, (g, w)) in shown.reversed.indexed) {
+    // The deepest group of a cut chain covers the base completely.
+    result = i == 0 && remaining < 1e-5 ? g : ops.lerp(result, g, w);
+  }
+  // Additive layer.
+  var acc = ops.additiveIdentity;
+  var any = false;
+  var remA = 1.0;
+  for (final g in groups) {
+    var mask = 1.0;
+    for (final e in g) {
+      if (e.additive) {
+        acc = ops.combineAdditive(
+          acc,
+          ops.scaleAdditive(e.value, e.weight * remA),
+        );
+        any = true;
+      }
+      mask = math.min(mask, 1 - (1 - e.additiveMix) * e.weight);
+    }
+    remA *= mask;
+  }
+  return any ? ops.applyAdditive(result, acc) : result;
+}
+
+/// One skeleton pose input: a value per joint (null where the entry has none)
+/// and an optional per-bone weight mask (resource groups, §7).
+class PoseEntry {
+  PoseEntry(
+    this.pose, {
+    this.priority = 0,
+    this.weight = 1,
+    this.additiveMix = 1,
+    this.additive = false,
+    this.boneMask,
+  });
+  final List<JointValue?> pose;
+  final int priority;
+  final double weight, additiveMix;
+  final bool additive;
+  final List<double>? boneMask;
+}
+
+/// Mixes a pose joint by joint with weight × mask[j] (INFERRED to follow the
+/// float mixer, §6).
+List<JointValue> mixPose(List<PoseEntry> entries, List<JointValue> rest) => [
+  for (var j = 0; j < rest.length; j++)
+    mixValues(
+      [
+        for (final e in entries)
+          if (j < e.pose.length && e.pose[j] != null)
+            MixEntry(
+              e.pose[j]!,
+              priority: e.priority,
+              weight: e.weight * (e.boneMask?[j] ?? 1),
+              additiveMix: e.additiveMix,
+              additive: e.additive,
+            ),
+      ],
+      rest[j],
+      const JointOps(),
+    ),
+];
