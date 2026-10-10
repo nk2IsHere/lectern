@@ -354,6 +354,7 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - How S2 maps lightmap atlases to meshes (scene data).
 - Where the Mover applies kind-4 values (only the skeleton's rejection was traced).
 - Whether S1's 18 non-homogeneous kind-3 values ever take effect (depends on the order values are added).
-- Interpolation details (slerp vs nlerp, tangent modes).
+- Interpolation details: SPV tangent modes 3/4 use spline interpolation (0x83c6a0), which glTF clips approximate as LINEAR.
+- Root mixer (0x693a10) vs pose update order on node 0. Clips keep root values in a separate `#root` layer.
 - Triangle-set and texture flag bits.
 - No render test of a posed character yet.
