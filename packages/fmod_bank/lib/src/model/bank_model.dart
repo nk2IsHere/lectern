@@ -307,22 +307,29 @@ class _Parser {
     return out;
   }
 
-  BankList project(_Raw c) => BankList('PROJ', [
-    for (final k in c.children)
-      if (k.type != null)
-        collection(k)
-      else
-        switch (k.id) {
-          'BNKI' => record(k),
-          'SNDH' => k.body.isEmpty ? BankRaw(k.id, k.body) : record(k),
-          'STDT' => strings(k),
-          'STBL' =>
-            k.body.isEmpty
-                ? BankRaw(k.id, k.body)
-                : bad(k.offset, 'STBL is not empty (not decoded)'),
-          _ => bad(k.offset, 'unknown PROJ chunk ${k.key}'),
-        },
-  ]);
+  BankList project(_Raw c) {
+    final seen = <String>{};
+    for (final k in c.children) {
+      // collection() and SNDH lookups take the first copy; a second would be ignored.
+      if (!seen.add(k.key)) bad(k.offset, 'repeated PROJ child ${k.key}');
+    }
+    return BankList('PROJ', [
+      for (final k in c.children)
+        if (k.type != null)
+          collection(k)
+        else
+          switch (k.id) {
+            'BNKI' => record(k),
+            'SNDH' => k.body.isEmpty ? BankRaw(k.id, k.body) : record(k),
+            'STDT' => strings(k),
+            'STBL' =>
+              k.body.isEmpty
+                  ? BankRaw(k.id, k.body)
+                  : bad(k.offset, 'STBL is not empty (not decoded)'),
+            _ => bad(k.offset, 'unknown PROJ chunk ${k.key}'),
+          },
+    ]);
+  }
 
   BankRaw strings(_Raw k) {
     if (k.body.isNotEmpty) {
@@ -400,10 +407,20 @@ class _Parser {
           k.offset,
           'no layout for ${k.id} at version 0x${version.toRadixString(16)}',
         );
-    return BankRecord(
-      k.id,
-      RecordReader(k.body, version, '${k.id}@${k.offset}').read(layout),
-    );
+    final what = '${k.id}@${k.offset}';
+    final rec = RecordReader(k.body, version, what).read(layout);
+    // Backstop for the byte-exact rebuild: a value read from a non-canonical encoding
+    // (a long-form X16 below 0x8000, a string with a BOM) would be written back
+    // differently.
+    final again = RecordWriter(version, what).write(layout, rec);
+    var same = again.length == k.body.length;
+    for (var i = 0; same && i < again.length; i++) {
+      same = again[i] == k.body[i];
+    }
+    if (!same) {
+      bad(k.offset, '$what is not canonical: it would not rebuild byte-exact');
+    }
+    return BankRecord(k.id, rec);
   }
 
   /// SNDH lists one sound per SND chunk; each lies at the end of its SND body,

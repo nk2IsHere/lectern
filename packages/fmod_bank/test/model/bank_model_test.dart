@@ -40,6 +40,7 @@ void main() {
     List<Uint8List>? events,
     List<Uint8List> extra = const [],
     Uint8List? lcnt,
+    Uint8List? efis,
   }) => bankBytes(
     [
       record('BNKI', version, {'guid': g2}),
@@ -53,7 +54,7 @@ void main() {
       collection('WAVS', [
         record('WAV ', version, {'guid': g2, 'subsoundIndex': 0}),
       ]),
-      list('EFIS', const []),
+      efis ?? list('EFIS', const []),
       ...extra,
     ],
     version: version,
@@ -159,11 +160,7 @@ void main() {
 
   test('a non-empty collection that is never decoded fails', () {
     fails(
-      bank(
-        extra: [
-          collection('EFIS', [list('FEIT', const [])]),
-        ],
-      ),
+      bank(efis: collection('EFIS', [list('FEIT', const [])])),
       'not empty',
     );
   });
@@ -183,6 +180,49 @@ void main() {
     expect(fsbAt, greaterThan(sndBody)); // padding exists in this fixture
     b[sndBody] = 1;
     fails(b, 'SND padding');
+  });
+
+  test('a non-canonical encoding (long-form length) is rejected', () {
+    // PEFB: guid, layout, plugin "ab" with a long-form X16 length, name "", bypass.
+    final body = [
+      ...Uint8List(16),
+      ...u32(0),
+      0x02,
+      0x80,
+      0x00,
+      0x00,
+      0x61,
+      0x62,
+      0,
+      0,
+      0, //
+    ];
+    final peff = list('PEFF', [
+      chunk('PEFB', body),
+      record('PMEF', v),
+      collection('PRPS', const []),
+    ]);
+    fails(
+      bank(
+        extra: [
+          collection('PEFX', [peff]),
+        ],
+      ),
+      'not canonical',
+    );
+  });
+
+  test('a repeated PROJ chunk or collection is rejected', () {
+    fails(
+      bank(
+        extra: [
+          collection('WAVS', [
+            record('WAV ', v, {'guid': g1}),
+          ]),
+        ],
+      ),
+      'repeated',
+    );
   });
 
   test('truncated input is a FormatException, not a RangeError', () {

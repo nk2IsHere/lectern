@@ -270,7 +270,23 @@ class _Resolver {
     };
   }
 
+  /// Instruments on the current resolution path (playlists can nest instruments).
+  final _onPath = <String>{};
+
   _Rec instrument(String g, String? placedOn, _Acc acc, List<String> stack) {
+    if (!_onPath.add(g)) {
+      problems.add('instrument cycle: $g');
+      acc.unresolved++;
+      return {'guid': g, 'kind': 'missing'};
+    }
+    try {
+      return _instrument(g, placedOn, acc, stack);
+    } finally {
+      _onPath.remove(g);
+    }
+  }
+
+  _Rec _instrument(String g, String? placedOn, _Acc acc, List<String> stack) {
     final hit = ix.instrument(g);
     check(hit != null, 'instrument reference -> instrument', g);
     if (hit == null) {
@@ -725,6 +741,16 @@ class _Resolver {
         'legacyBool': r['legacyBool'],
         'transitionTimeline': tt,
       });
+    }
+    final placedGuids = {
+      for (final p in placed) (p.$2['instrument'] as _Rec)['guid'],
+    };
+    for (final ig in conditionsOf.keys) {
+      if (!placedGuids.contains(ig)) {
+        problems.add(
+          'parameter condition instrument is not placed on the timeline: $ig',
+        );
+      }
     }
     d['timeline'] = {
       'guid': tg,

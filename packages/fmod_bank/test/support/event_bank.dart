@@ -14,7 +14,7 @@ final snapBody = gid(0x55);
 final tA = gid(0xA1), tB = gid(0xB1), tC = gid(0xC1), tS = gid(0x51);
 final sA = gid(0xA2), eiA = gid(0xA3), mA = gid(0xA4), ctlFade = gid(0xA5);
 final mB = gid(0xB2), s1 = gid(0xB3), s2 = gid(0xB4), prB = gid(0xB5);
-final ctlP = gid(0xB6), pB = gid(0xB7), pA = gid(0xA6);
+final ctlP = gid(0xB6), pB = gid(0xB7), pA = gid(0xA6), sZ = gid(0xA7);
 final wav0 = gid(0xF0);
 
 int f32Bits(double x) =>
@@ -134,10 +134,14 @@ Uint8List _curve(String guid, List<(int, double)> points) =>
 /// [waveA] replaces single A's waveform; [nestedTarget] the event instrument's event.
 /// [distanceCondition] gives event A a parameter "Distance" whose legacy box lists
 /// timeline single A on [0, 30): a trigger condition (S2 201 Music has two).
+/// [unplacedCondition] points that box at single Z instead, which claims A's
+/// timeline but isn't placed on it. [selfPlaylist] makes multi B list itself.
 Uint8List eventBank({
   String? waveA,
   String? nestedTarget,
   bool distanceCondition = false,
+  bool unplacedCondition = false,
+  bool selfPlaylist = false,
 }) {
   final fsb = writeFsb5(
     codec: 15,
@@ -197,7 +201,11 @@ Uint8List eventBank({
             'parameter': pA,
             'legacyParent': evA,
             'triggerBoxes': [
-              {'instrument': sA, 'start': 0.0, 'length': 30.0},
+              {
+                'instrument': unplacedCondition ? sZ : sA,
+                'start': 0.0,
+                'length': 30.0,
+              },
             ],
           }),
           record('CTRO', _v),
@@ -248,8 +256,12 @@ Uint8List eventBank({
           'playMode': 2,
           'selectionMode': 1,
           'entries': [
-            {'instrument': s1, 'weight': 1.0},
-            {'instrument': s2, 'weight': 1.0},
+            if (selfPlaylist)
+              {'instrument': mB, 'weight': 1.0}
+            else ...[
+              {'instrument': s1, 'weight': 1.0},
+              {'instrument': s2, 'weight': 1.0},
+            ],
           ],
         }),
         _inst(tB, output: mb),
@@ -284,6 +296,7 @@ Uint8List eventBank({
       ),
       _single(s1, wav0),
       _single(s2, wav0),
+      if (unplacedCondition) _single(sZ, wav0, timeline: tA, output: mb),
     ]),
     collection('WAVS', [
       record('WAV ', _v, {
@@ -299,4 +312,30 @@ Uint8List eventBank({
       ]),
     ]),
   ], fsb: fsb);
+}
+
+/// A 0x3F bank of [n] events chained by event instruments: event i's timeline holds an
+/// event instrument → event i + 1.
+Uint8List nestedChainBank(int n) {
+  String ev(int i) => gid(0x1000 + i);
+  String tl(int i) => gid(0x2000 + i);
+  String ei(int i) => gid(0x3000 + i);
+  return bankBytes([
+    record('BNKI', _v, {'guid': gid(0x99)}),
+    collection('IBSS', [_bus('IBUS', 'IBSB', ib)]),
+    collection('MBSS', [_bus('MBUS', 'MBSB', mb)]),
+    collection('EVTS', [for (var i = 0; i < n; i++) _event(ev(i), tl(i))]),
+    collection('TLNS', [
+      for (var i = 0; i < n; i++)
+        _timeline(tl(i), ev(i), async: [if (i + 1 < n) _box(ei(i), 0, 10)]),
+    ]),
+    collection('EVIS', [
+      for (var i = 0; i + 1 < n; i++)
+        list('EVIT', [
+          record('EVIB', _v, {'guid': ei(i), 'event': ev(i + 1)}),
+          _inst(tl(i), output: mb),
+          _prps(const []),
+        ]),
+    ]),
+  ]);
 }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart';
@@ -95,6 +96,27 @@ void main() {
     expect(RecordReader(nan, 0x3F, 't').read(f), {'v': 'f32:7fc00001'});
   });
 
+  test('f32 edge values survive JSON text between reader and writer', () {
+    const f = [P('v', Prim.f32)];
+    for (final bits in [
+      0x7fc00001,
+      0x7f800001,
+      0xff800000,
+      0x80000000,
+      0x00000001,
+      0x7f7fffff,
+    ]) {
+      final b = Uint8List(4)
+        ..buffer.asByteData().setUint32(0, bits, Endian.little);
+      final json = jsonDecode(jsonEncode(RecordReader(b, 0x3F, 't').read(f)));
+      expect(
+        RecordWriter(0x3F, 't').write(f, json as Map<String, Object?>),
+        b,
+        reason: bits.toRadixString(16),
+      );
+    }
+  });
+
   test('X16 long form counts', () {
     const f = [Blob('data')];
     final r = {'data': 'ab' * 0x8001};
@@ -187,6 +209,30 @@ void main() {
     test(
       'bad utf-8',
       () => bad(const [P('s', Prim.string)], [1, 0, 0xff], 'string'),
+    );
+    test(
+      'truncated long-form X16',
+      () => bad(const [Blob('b')], [0x01, 0x80], 'overruns'),
+    );
+    test(
+      'sized struct past the end',
+      () => bad(
+        const [
+          Sized('s', [P('a', Prim.u8)]),
+        ],
+        [10, 0, 1],
+        'overruns',
+      ),
+    );
+    test(
+      'huge counted list',
+      () => bad(
+        const [
+          CountedList('l', [P('', Prim.u8)]),
+        ],
+        [0xff, 0xff, 0xff, 0x7f],
+        'count',
+      ),
     );
   });
 }

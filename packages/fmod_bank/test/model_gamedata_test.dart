@@ -1,6 +1,7 @@
 @Tags(['gamedata'])
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart';
@@ -57,6 +58,28 @@ void main() {
           }
           versions.add(m.version);
           expect(firstDiff(m.toBytes(), src), -1, reason: name);
+          // model.json is lossless for records: JSON text → writer gives the same bytes.
+          void viaJson(BankNode n) {
+            switch (n) {
+              case BankList():
+                n.children.forEach(viaJson);
+              case BankRecord():
+                final layout = chunkLayout(n.id, m.version)!;
+                final w = RecordWriter(m.version, n.id);
+                final back =
+                    jsonDecode(jsonEncode(n.record)) as Map<String, Object?>;
+                if (firstDiff(
+                      w.write(layout, back),
+                      w.write(layout, n.record),
+                    ) !=
+                    -1) {
+                  fail('$name: ${n.id} ${n.record['guid']} differs after JSON');
+                }
+              case BankRaw():
+            }
+          }
+
+          m.children.forEach(viaJson);
           m.recordCounts().forEach((k, v) => counts[k] = (counts[k] ?? 0) + v);
         }
         if (season == 's1') {

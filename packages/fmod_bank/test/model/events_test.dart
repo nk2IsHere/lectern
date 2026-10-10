@@ -145,6 +145,37 @@ void main() {
     expect(a['status'], 'no_audio_instruments');
   });
 
+  test(
+    'a playlist listing itself is a cycle problem, not a stack overflow',
+    () {
+      final r = resolve(eventBank(selfPlaylist: true));
+      expect(r.problems, contains('instrument cycle: $mB'));
+      expect(byGuid(r, evB)['status'], 'unresolved');
+    },
+  );
+
+  test('a condition instrument never placed on its timeline is a problem', () {
+    final r = resolve(
+      eventBank(distanceCondition: true, unplacedCondition: true),
+    );
+    expect(
+      r.problems,
+      contains(
+        'parameter condition instrument is not placed on the timeline: $sZ',
+      ),
+    );
+  });
+
+  test('event nesting deeper than 8 is a problem, not a crash', () {
+    final r = resolveEvents(BankModel.parse(nestedChainBank(12)));
+    expect(r.problems, isNotEmpty);
+    expect(
+      r.problems.every((p) => p.startsWith('event instrument cycle: ')),
+      isTrue,
+    );
+    expect(r.events, hasLength(12));
+  });
+
   test('a broken waveform reference is a problem; the event is unresolved', () {
     final r = resolve(eventBank(waveA: gid(0xDEAD)));
     expect(r.problems, [contains('WAIB.waveform -> WAV')]);
