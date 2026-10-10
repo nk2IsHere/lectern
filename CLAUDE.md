@@ -32,3 +32,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: SP2d-2 done](docs/memory/status-sp2d2.md): slice writes scenes/<scene>.fscene (scene 0.4.1) — transforms mirrored to left-handed, rig/mesh prefab instances, telltale.* components; treehouse 3,173 nodes, 0 problems
 - [Status: SP2e done](docs/memory/status-sp2e.md): pure-Dart fmod_bank — all S1+S2 voice (mp3/ogg) and bank samples (ogg) remux losslessly, strings bank parsed; slice carries audio + event table
 - [Status: SP2g done](docs/memory/status-sp2g.md): bank event model — every S1/S2 bank decoded and rebuilt byte-exact, events resolved to samples (0 problems); slice writes model.json + events.json per bank
+- [Status: SP2f done](docs/memory/status-sp2f.md): render proof — apps/render_proof renders the treehouse from disk in flutter_scene (Jesse posed, Telltale camera) to a PNG; build only on the APFS toolchain image
