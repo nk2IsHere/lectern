@@ -10,4 +10,4 @@ type: reference
 - Animation: skinned meshes, morph targets, blended clips with per-clip playback control.
 - Audio: positional audio via `flutter_scene_soloud` or `flutter_scene_fmod` (FMOD Studio). The original games use FMOD Studio banks, so the FMOD backend may play them as-is.
 - Also: physics (Rapier/box3d), widgets on 3D surfaces, video/platform textures as material inputs, an MCP server in the editor.
-- Flutter/Dart were NOT installed on the dev machine as of 2026-10-09.
+- Dart 3.13.5 is installed via Homebrew. Flutter 3.47.7 (stable, Dart 3.13.5) has been installed since 2026-10-10 in the APFS image on the external drive: `/Volumes/mcsm-toolchain/flutter/bin/flutter`, with `PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache` (see [[storage-external-drive]]).
