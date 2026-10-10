@@ -6,9 +6,9 @@ type: project
 
 As of 2026-10-10 on branch `sp2-converters`:
 - **Decode:** `packages/fmod_bank/lib/src/model/` decodes every metadata chunk of every S1 bank (30, FileVersion 0x3F) and S2 bank (14, 0x58), with a schema-driven layout table and version gates.
-- **Proof:** `BankModel.toBytes()` rebuilds each bank byte-for-byte. S1 counts and event tallies equal the independent research parser's exactly.
+- **Proof:** `BankModel.toBytes()` rebuilds each bank byte-for-byte, and each record is re-encoded at parse time, so a successful parse guarantees the rebuild. S1 counts and event tallies equal those of the research parser the layouts came from.
 - **Resolve:** `resolveEvents` follows event → timeline / parameter sheets → instruments → WAV → FSB5 subsound, with automation curves, modulators, transitions and buses. Both seasons have 0 problems.
-- **Slice:** `mcsm slice` writes `audio/banks/<bank>/model.json` (lossless tree) and `events.json` (resolved; each single names its converted sample file). A bank whose model fails, or that has event problems, is `partial` and counts as failed.
+- **Slice:** `mcsm slice` writes `audio/banks/<bank>/model.json` (every record lossless; `SND `/`STDT` by size only) and `events.json` (resolved; each single names its converted sample file). A bank whose model fails, or that has event problems, is `partial` and counts as failed.
 
 Report: `docs/reports/2026-10-10-sp2g-bank-events.md`. Format: `docs/formats/fmod-bank.md`.
 
