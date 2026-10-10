@@ -92,7 +92,12 @@ class JointValue {
 }
 
 class JointOps extends MixOps<JointValue> {
-  const JointOps();
+  /// [scale] and [adjust] are the bone's S and R (visual.md "Animation → bone
+  /// transforms"); they carry a stored-space additive delta onto a local pose.
+  const JointOps({this.scale = 1, this.adjust});
+
+  final double scale;
+  final Quaternion? adjust;
 
   @override
   JointValue weightedSum(List<(JointValue, double)> items) {
@@ -130,12 +135,16 @@ class JointOps extends MixOps<JointValue> {
     acc.translation + d.translation,
   );
 
-  /// T' = T + Q·Ta, Q' = Q ⊗ Qa (0x68c960).
+  /// T' = T + Q·Ta, Q' = Q ⊗ Qa in stored space (0x68c960); on a local pose
+  /// the delta is scaled into it: T' = T + R·(S·(Q·Ta)) (INFERRED order).
   @override
-  JointValue applyAdditive(JointValue base, JointValue acc) => JointValue(
-    mul(base.rotation, acc.rotation),
-    base.translation + rotate(base.rotation, acc.translation),
-  );
+  JointValue applyAdditive(JointValue base, JointValue acc) {
+    final d = rotate(base.rotation, acc.translation)..scale(scale);
+    return JointValue(
+      mul(base.rotation, acc.rotation),
+      base.translation + (adjust == null ? d : rotate(adjust!, d)),
+    );
+  }
 
   /// The Hamilton product a ⊗ b.
   static Quaternion mul(Quaternion a, Quaternion b) => Quaternion(

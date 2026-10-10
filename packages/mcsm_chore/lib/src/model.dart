@@ -45,6 +45,34 @@ class Control {
                 Key(k.time, (k.value as num).toDouble(), k.tangent),
             ])
           : null;
+
+  /// From a mirrored `KeyframedValue<T>` object.
+  factory Control.fromKeyframed(Map<String, Object?> v) {
+    final t = v[r'$type'] as String;
+    final m = RegExp(r'^KeyframedValue<(.*)>$').firstMatch(t);
+    if (m == null) throw FormatException('control value type $t');
+    final type = m.group(1)!;
+    final base =
+        (v['Baseclass_AnimatedValueInterface<T>']
+                as Map)['Baseclass_AnimationValueInterfaceBase']
+            as Map;
+    final name = _symName(base['mName']);
+    return Control(
+      name,
+      type,
+      Curve([
+        for (final s
+            in (v['mSamples'] as List? ?? const [])
+                .cast<Map<String, Object?>>())
+          Key(
+            (s['mTime'] as num).toDouble(),
+            _value(type, s['mValue']),
+            s['mTangentMode'] as int,
+          ),
+      ]),
+    );
+  }
+
   final String name, type;
   final Curve<Object?> values;
 
@@ -238,29 +266,8 @@ ResourceData _resource(Map<String, Object?> r) {
   final anim = r['mControlAnimation'] as Map?;
   final values = ((anim?[r'$extra'] as Map?)?['values'] as List?) ?? const [];
   for (final v in values.cast<Map<String, Object?>>()) {
-    final t = v[r'$type'] as String;
-    final m = RegExp(r'^KeyframedValue<(.*)>$').firstMatch(t);
-    if (m == null) throw FormatException('control value type $t');
-    final type = m.group(1)!;
-    final base =
-        (v['Baseclass_AnimatedValueInterface<T>']
-                as Map)['Baseclass_AnimationValueInterfaceBase']
-            as Map;
-    final cname = _symName(base['mName']);
-    controls[cname] = Control(
-      cname,
-      type,
-      Curve([
-        for (final s
-            in (v['mSamples'] as List? ?? const [])
-                .cast<Map<String, Object?>>())
-          Key(
-            (s['mTime'] as num).toDouble(),
-            _value(type, s['mValue']),
-            s['mTangentMode'] as int,
-          ),
-      ]),
-    );
+    final c = Control.fromKeyframed(v);
+    controls[c.name] = c;
   }
   final props = <String, Object?>{};
   final ps = r['mResourceProperties'] as Map?;
