@@ -16,22 +16,29 @@ final sA = gid(0xA2), eiA = gid(0xA3), mA = gid(0xA4), ctlFade = gid(0xA5);
 final mB = gid(0xB2), s1 = gid(0xB3), s2 = gid(0xB4), prB = gid(0xB5);
 final ctlP = gid(0xB6), pB = gid(0xB7), pA = gid(0xA6), sZ = gid(0xA7);
 final wav0 = gid(0xF0);
+final fxEq = gid(0xE1), fxSend = gid(0xE2), rb = gid(0xE3), sc = gid(0xE4);
+final ctlFx = gid(0xE5);
 
 int f32Bits(double x) =>
     (ByteData(4)..setFloat32(0, x, Endian.little)).getUint32(0, Endian.little);
 
 Uint8List _prps(List<Uint8List> props) => collection('PRPS', props);
 
-Uint8List _bus(String type, String head, String guid, {String output = zero}) =>
-    list(type, [
-      record(head, _v, {
-        'guid': guid,
-        if (head != 'MBSB')
-          'routable': {'output': output, 'channelLayout': 0, 'channelMask': 0},
-      }),
-      record('BUS ', _v),
-      _prps(const []),
-    ]);
+Uint8List _bus(
+  String type,
+  String head,
+  String guid, {
+  String output = zero,
+  List<String> effects = const [],
+}) => list(type, [
+  record(head, _v, {
+    'guid': guid,
+    if (head != 'MBSB')
+      'routable': {'output': output, 'channelLayout': 0, 'channelMask': 0},
+  }),
+  record('BUS ', _v, {'postFaderEffects': effects}),
+  _prps(const []),
+]);
 
 Uint8List _event(
   String guid,
@@ -159,8 +166,40 @@ Uint8List eventBank({
   return bankBytes([
     record('BNKI', _v, {'guid': gid(0x99)}),
     collection('IBSS', [_bus('IBUS', 'IBSB', ib)]),
-    collection('GBSS', [_bus('GBUS', 'GBSB', gb, output: mb)]),
-    collection('MBSS', [_bus('MBUS', 'MBSB', mb)]),
+    collection('GBSS', [
+      _bus('GBUS', 'GBSB', gb, output: mb, effects: [fxSend, sc]),
+    ]),
+    collection('RBSS', [_bus('RBUS', 'RBSB', rb, output: mb)]),
+    collection('MBSS', [
+      _bus('MBUS', 'MBSB', mb, effects: [fxEq]),
+    ]),
+    collection('BEFX', [
+      list('BEFF', [
+        record('BEFB', _v, {'guid': fxEq, 'dspType': 28}),
+        record('PMEF', _v, {
+          'parameters': [
+            {'type': 0, 'value': 1.5},
+            {'type': 2, 'value': true},
+          ],
+        }),
+        _prps([
+          _prop(1000, [ctlFx]),
+        ]),
+      ]),
+    ]),
+    collection('SEFX', [
+      list('SEFF', [
+        record('SEFB', _v, {'guid': fxSend, 'returnBus': rb, 'level': 0.7}),
+        _prps(const []),
+      ]),
+    ]),
+    collection('SCFX', [
+      record('SCEF', _v, {
+        'guid': sc,
+        'active': true,
+        'targets': [gb],
+      }),
+    ]),
     collection('EVTS', [
       _event(evA, tA, params: [if (distanceCondition) pA]),
       _event(evB, tB, params: [pB]),
@@ -244,10 +283,15 @@ Uint8List eventBank({
         _prps(const []),
       ]),
     ]),
-    collection('CTRS', [_ctrl(ctlFade, sA, tA, 4), _ctrl(ctlP, prB, pB, 0)]),
+    collection('CTRS', [
+      _ctrl(ctlFade, sA, tA, 4),
+      _ctrl(ctlP, prB, pB, 0),
+      _ctrl(ctlFx, fxEq, pB, 1000),
+    ]),
     collection('CRVS', [
       _curve(ctlFade, [(0, 0.0), (67200, 1.0)]),
       _curve(ctlP, [(f32Bits(0.5), -6.0)]),
+      _curve(ctlFx, [(f32Bits(0.0), 0.0), (f32Bits(1.0), 6.0)]),
     ]),
     collection('MUIS', [
       list('MUIT', [
@@ -307,7 +351,12 @@ Uint8List eventBank({
     ]),
     collection('SNAS', [
       list('SNAP', [
-        record('SNAB', _v, {'guid': snapBody}),
+        record('SNAB', _v, {
+          'guid': snapBody,
+          'entries': [
+            {'id': 9, 'target': rb, 'propertyIndex': 1000, 'value': 0.5},
+          ],
+        }),
         _prps(const []),
       ]),
     ]),

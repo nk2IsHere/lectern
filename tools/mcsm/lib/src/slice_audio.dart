@@ -113,7 +113,11 @@ convertBank(Uint8List bytes, String bankName, StringTable? strings) {
       ..add((
         'events.json',
         utf8.encode(
-          _json({'events': resolved.events, 'problems': resolved.problems}),
+          _json({
+            'events': resolved.events,
+            'mixer': resolved.mixer,
+            'problems': resolved.problems,
+          }),
         ),
       ));
     eventModel = {

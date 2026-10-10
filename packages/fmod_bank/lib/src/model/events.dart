@@ -6,8 +6,17 @@ import 'bank_model.dart';
 /// A bank's events resolved down to their samples (docs/formats/fmod-bank.md
 /// "Relationships"), as JSON-ready maps.
 class ResolvedEvents {
-  ResolvedEvents(this.events, this.problems, this.tally, this.instrumentKinds);
+  ResolvedEvents(
+    this.events,
+    this.problems,
+    this.tally,
+    this.instrumentKinds,
+    this.mixer,
+  );
   final List<Map<String, Object?>> events;
+
+  /// Buses no event owns, VCAs and sidechains: `{buses, vcas, sidechains}`.
+  final Map<String, Object?> mixer;
 
   /// Broken references and invariants, `'<check>: <guid>'`. Empty when the bank is sound.
   final List<String> problems;
@@ -459,6 +468,9 @@ class _Resolver {
     final pre = (b['preFaderEffects'] as List).cast<String>();
     final post = (b['postFaderEffects'] as List).cast<String>();
     final effects = <_Rec>[];
+    final sends = <_Rec>[];
+    List<Object?> params(_Rec e) =>
+        ((e['PMEF'] as _Rec?)?['parameters'] as List?) ?? const [];
     for (final fx in [...pre, ...post]) {
       final prefader = pre.contains(fx);
       if (ix.table('BEFF')[fx] case final e?) {
@@ -467,7 +479,10 @@ class _Resolver {
           'guid': fx,
           'kind': 'builtin',
           'dspType': body['dspType'],
+          'bypass': body['bypass'],
           'prefader': prefader,
+          'parameters': params(e),
+          'properties': properties('BEFF', fx),
         });
       } else if (ix.table('PEFF')[fx] case final e?) {
         final body = e['PEFB'] as _Rec;
@@ -475,19 +490,40 @@ class _Resolver {
           'guid': fx,
           'kind': 'plugin',
           'plugin': body['plugin'],
+          'name': body['name'],
+          'bypass': body['bypass'],
           'prefader': prefader,
+          'parameters': params(e),
+          'properties': properties('PEFF', fx),
         });
       } else if (ix.table('SEFF')[fx] case final e?) {
-        final rb = (e['SEFB'] as _Rec)['returnBus'] as String;
+        final body = e['SEFB'] as _Rec;
+        final rb = body['returnBus'] as String;
+        final send = {
+          'returnBus': rb,
+          'returnPath': pathOf?.call(rb),
+          'level': body['level'],
+        };
+        sends.add(send);
         effects.add({
           'guid': fx,
           'kind': 'send',
-          'returnBus': rb,
-          'returnPath': pathOf?.call(rb),
+          ...send,
+          'bypass': body['bypass'],
+          'prefader': prefader,
+          'properties': properties('SEFF', fx),
+        });
+      } else if (ix.table('SCEF')[fx] case final e?) {
+        // A sidechain in the chain feeds its targets' compressors (dialog ducking).
+        effects.add({
+          'guid': fx,
+          'kind': 'sidechain',
+          'active': e['active'],
+          'targets': e['targets'],
           'prefader': prefader,
         });
       } else {
-        check(false, 'bus effect -> BEFF|PEFF|SEFF', fx);
+        check(false, 'bus effect -> BEFF|PEFF|SEFF|SCEF', fx);
       }
     }
     final routable = head['routable'] as _Rec?;
@@ -501,7 +537,42 @@ class _Resolver {
       'volume': strip['volume'],
       'pitch': strip['pitch'],
       'effects': effects,
+      'sends': sends,
       'properties': properties(kind, g),
+    };
+  }
+
+  _Rec _vca(_Rec body) => {
+    'guid': body['guid'],
+    'strips': body['strips'],
+    'volume': (body['mixerStrip'] as _Rec)['volume'],
+    'pitch': (body['mixerStrip'] as _Rec)['pitch'],
+  };
+
+  /// The bank's mixer: buses no event owns (returns, group buses, the master bus),
+  /// VCAs and sidechains (research/2026-10-10/sp3/REPORT-audio.md, mixer table).
+  _Rec mixer() {
+    final owned = <String>{};
+    for (final v in ix.table('EVNT').values) {
+      final master = (v['EVTB'] as _Rec)['masterTrack'] as String;
+      owned
+        ..add(master)
+        ..addAll(tracksOf[master] ?? const []);
+    }
+    return {
+      'buses': [
+        for (final kind in const ['GBUS', 'RBUS', 'MBUS'])
+          for (final g in ix.table(kind).keys)
+            if (!owned.contains(g)) bus(kind, g),
+      ],
+      'vcas': [
+        for (final v in ix.table('VCA ').values)
+          _vca((v['VCAB'] as _Rec?) ?? v),
+      ],
+      'sidechains': [
+        for (final v in ix.table('SCEF').values)
+          {'guid': v['guid'], 'active': v['active'], 'targets': v['targets']},
+      ],
     };
   }
 
@@ -537,6 +608,20 @@ class _Resolver {
     };
     if (kind == 'snapshot') {
       check(ix.table('SNAP').containsKey(snapshot), 'EVTB.snapshot -> SNAP', g);
+      if (ix.table('SNAP')[snapshot]?['SNAB'] case final _Rec sn) {
+        d['snapshot'] = {
+          'guid': snapshot,
+          for (final k in const [
+            'priority',
+            'entries',
+            'blending',
+            'resolutionMethod',
+            'intensity', //
+          ])
+            k: sn[k],
+          'properties': properties('SNAP', snapshot),
+        };
+      }
       check(e['inputBus'] == _zero, 'snapshot EVTB.inputBus == zero', g);
     } else {
       check(
@@ -796,5 +881,12 @@ ResolvedEvents resolveEvents(
     for (final MapEntry(:key, :value) in _instruments.entries)
       if (ix.table(key).isNotEmpty) value.$2: ix.table(key).length,
   };
-  return ResolvedEvents(events, [...ix.problems, ...r.problems], tally, kinds);
+  final mixer = r.mixer();
+  return ResolvedEvents(
+    events,
+    [...ix.problems, ...r.problems],
+    tally,
+    kinds,
+    mixer,
+  );
 }

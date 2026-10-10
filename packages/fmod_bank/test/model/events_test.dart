@@ -176,6 +176,51 @@ void main() {
     expect(r.events, hasLength(12));
   });
 
+  test(
+    'mixer graph: effect parameters and automation, sends, returns, sidechains, snapshots',
+    () {
+      final r = resolve(eventBank());
+      expect(r.problems, isEmpty);
+      final a = byGuid(r, evA);
+      final eq = ((a['masterTrack'] as Map)['effects'] as List).single as Map;
+      expect(eq['kind'], 'builtin');
+      expect(eq['dspType'], 28);
+      expect(eq['bypass'], false);
+      expect(eq['parameters'], [
+        {'type': 0, 'value': 1.5},
+        {'type': 2, 'value': true},
+      ]);
+      final auto =
+          ((eq['properties'] as List).single['automation'] as List).single
+              as Map;
+      expect((auto['input'] as Map)['name'], 'LangRes Trigger');
+      final track = (a['tracks'] as List).single as Map;
+      expect(track['sends'], [
+        {'returnBus': rb, 'returnPath': null, 'level': closeTo(0.7, 1e-6)},
+      ]);
+      // A sidechain effect in a bus chain (S1 Master Bank: dialog ducking).
+      expect((track['effects'] as List).firstWhere((e) => e['guid'] == sc), {
+        'guid': sc,
+        'kind': 'sidechain',
+        'active': true,
+        'targets': [gb],
+        'prefader': false,
+      });
+      expect([for (final b in r.mixer['buses'] as List) b['guid']], [rb]);
+      expect(r.mixer['sidechains'], [
+        {
+          'guid': sc,
+          'active': true,
+          'targets': [gb],
+        },
+      ]);
+      final s = byGuid(r, snap)['snapshot'] as Map;
+      expect(s['entries'], [
+        {'id': 9, 'target': rb, 'propertyIndex': 1000, 'value': 0.5},
+      ]);
+    },
+  );
+
   test('a broken waveform reference is a problem; the event is unresolved', () {
     final r = resolve(eventBank(waveA: gid(0xDEAD)));
     expect(r.problems, [contains('WAIB.waveform -> WAV')]);
