@@ -34,6 +34,25 @@ void main() {
     roundTrip('uint64', const MetaU64(-1));
   });
 
+  test(
+    'NaN float bit patterns (signaling NaN payloads) round-trip exactly',
+    () {
+      final snan = Uint8List.fromList([
+        0x01,
+        0x00,
+        0x95,
+        0xff,
+      ]); // 0xff950001: signaling NaN
+      final v = MetaReader(snan, reg).read('float');
+      expect(v, isA<MetaF32Bits>().having((b) => b.bits, 'bits', 0xff950001));
+      expect((MetaWriter(reg)..write('float', v)).takeBytes(), snan);
+      final vec = Uint8List.fromList([0, 0, 0x80, 0x3f, ...snan, 0, 0, 0, 0]);
+      final read = MetaReader(vec, reg).read('Vector3') as List;
+      expect(read[0], 1.0);
+      expect((MetaWriter(reg)..write('Vector3', read)).takeBytes(), vec);
+    },
+  );
+
   test('containers: DCArray (count), SArray (fixed), Map (pairs)', () {
     expect(roundTrip('DCArray<int>', [1, 2]), [
       2,

@@ -67,3 +67,10 @@ class MetaU64 {
   const MetaU64(this.value);
   final int value;
 }
+
+/// A float32 whose exact bits a Dart double cannot carry (NaN payloads such as
+/// signaling NaNs in uninitialised fields). Written back bit-for-bit.
+class MetaF32Bits {
+  const MetaF32Bits(this.bits);
+  final int bits;
+}

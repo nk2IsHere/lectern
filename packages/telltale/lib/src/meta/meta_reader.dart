@@ -77,6 +77,17 @@ class MetaReader {
     return v;
   }
 
+  /// A float32 as a double, or [MetaF32Bits] when it is a NaN (keeps the payload bits).
+  Object f32Value() {
+    need(4);
+    final bits = _bd.getUint32(pos, Endian.little);
+    if (bits & 0x7f800000 == 0x7f800000 && bits & 0x007fffff != 0) {
+      pos += 4;
+      return MetaF32Bits(bits);
+    }
+    return f32();
+  }
+
   double f64() {
     need(8);
     final v = _bd.getFloat64(pos, Endian.little);
@@ -142,7 +153,7 @@ class MetaReader {
     }
     switch (t) {
       case 'float':
-        return f32();
+        return f32Value();
       case 'double':
         return f64();
       case 'bool':
@@ -158,7 +169,7 @@ class MetaReader {
         return null;
     }
     final n = mathFloats[t];
-    if (n != null) return [for (var i = 0; i < n; i++) f32()];
+    if (n != null) return [for (var i = 0; i < n; i++) f32Value()];
     final custom = customCodecs[t];
     if (custom != null) return custom.read(this, t);
     final tp = parseTemplate(t);

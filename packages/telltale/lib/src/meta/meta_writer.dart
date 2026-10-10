@@ -62,6 +62,12 @@ class MetaWriter {
     _len += 4;
   }
 
+  /// Writes a double as float32, or the exact bits of a [MetaF32Bits].
+  void f32Value(Object? v) {
+    if (v is MetaF32Bits) return u32(v.bits);
+    f32(v is double ? v : _bad('float', v));
+  }
+
   void f64(double v) {
     _ensure(8);
     _bd.setFloat64(_len, v, Endian.little);
@@ -123,7 +129,7 @@ class MetaWriter {
     if (intrinsicInts.containsKey(t)) return _int(t, v);
     switch (t) {
       case 'float':
-        return f32(v is double ? v : _bad(t, v));
+        return f32Value(v);
       case 'double':
         return f64(v is double ? v : _bad(t, v));
       case 'bool':
@@ -142,7 +148,7 @@ class MetaWriter {
     if (n != null) {
       final l = v is List ? v : _bad(t, v);
       for (var i = 0; i < n; i++) {
-        f32(l[i] as double);
+        f32Value(l[i]);
       }
       return;
     }

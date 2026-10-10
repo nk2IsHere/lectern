@@ -39,7 +39,14 @@ void main() {
     return (n, failures);
   }
 
-  for (final (ext, every, maxFailures) in [('scene', 1, 0), ('prop', 10, 2)]) {
+  for (final (ext, every, maxFailures) in [
+    ('scene', 1, 0),
+    ('wbox', 1, 0),
+    ('dlog', 1, 0),
+    ('landb', 3, 0),
+    ('prop', 10, 2),
+    ('chore', 20, 0),
+  ]) {
     test('$ext: block-exact parse and byte round-trip', () {
       final (n, failures) = sweep(ext, every: every);
       expect(n, greaterThan(0));
