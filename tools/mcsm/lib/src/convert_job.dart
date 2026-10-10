@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
@@ -25,6 +26,8 @@ ConvertJobResult runConvertJob({
   required Map<String, String> textureArchives,
   required List<String> symbolNames,
   required String outDir,
+  String? skeletonName,
+  String? skeletonArchive,
 }) {
   final inst = GameInstall.open(installDir);
   final reg = MetaTypeRegistry.s1;
@@ -67,6 +70,25 @@ ConvertJobResult runConvertJob({
     }
   });
 
+  SkeletonInfo? skeleton;
+  SkeletonInfo rig() => skeleton ??= SkeletonInfo.fromMeta(
+    MetaFile.parse(
+      archive(skeletonArchive!).open(
+        archive(skeletonArchive).lookup(skeletonName!) ??
+            (throw TelltaleFormatError('missing entry', source: skeletonName)),
+      ),
+      reg,
+    ),
+  );
+  // Never write a GLB our own validator rejects.
+  void checkGlb(Uint8List glb) {
+    final g = readGlb(glb);
+    final problems = validateGltf(g.json, g.bin);
+    if (problems.isNotEmpty) {
+      throw TelltaleFormatError('invalid glTF: ${problems.take(3).join('; ')}');
+    }
+  }
+
   var converted = 0, skipped = 0;
   final failures = <String>[];
   void write(String rel, List<int> bytes) => File('$outDir/$rel')
@@ -78,7 +100,9 @@ ConvertJobResult runConvertJob({
       final ext = n.contains('.')
           ? n.substring(n.lastIndexOf('.') + 1).toLowerCase()
           : '';
-      if (!const {'d3dtx', 'd3dmesh', 'skl'}.contains(ext)) {
+      if (!const {'d3dtx', 'd3dmesh', 'skl', 'anm'}.contains(ext) ||
+          (ext == 'anm' && skeletonName == null)) {
+        // An animation doesn't name its skeleton: .anm needs --skeleton.
         skipped++;
         continue;
       }
@@ -102,15 +126,22 @@ ConvertJobResult runConvertJob({
               textures: bind,
               names: syms,
             );
-            // Never write a GLB our own validator rejects.
-            final g = readGlb(glb);
-            final problems = validateGltf(g.json, g.bin);
-            if (problems.isNotEmpty) {
-              throw TelltaleFormatError(
-                'invalid glTF: ${problems.take(3).join('; ')}',
-              );
-            }
+            checkGlb(glb);
             write('meshes/$stem.glb', glb);
+          case 'anm':
+            final c = convertAnimationS1(
+              AnimationS1.fromMeta(f),
+              skeleton: rig(),
+              name: _stem(n),
+              skeletonName: skeletonName,
+              names: syms,
+            );
+            checkGlb(c.glb);
+            write('animations/$stem.glb', c.glb);
+            write(
+              'animations/$stem.json',
+              utf8.encode(const JsonEncoder.withIndent(' ').convert(c.sidecar)),
+            );
           case 'skl':
             final s = SkeletonInfo.fromMeta(f);
             write(

@@ -213,3 +213,115 @@ Uint8List triangleMeshBytes(String texture, {int primitives = 1}) {
     ),
   );
 }
+
+/// A Skeleton with (name, parentIndex) joints, each 1 unit up its parent.
+Uint8List skeletonBytes(List<(String, int)> joints) => metaBytes(
+  MetaObject(
+    'Skeleton',
+    fields: {
+      'mEntries': [
+        for (final (name, parent) in joints)
+          MetaObject(
+            'Skeleton::Entry',
+            fields: {
+              'mJointName': MetaSymbol(crc64OfName(name)),
+              'mParentName': MetaSymbol(
+                parent < 0 ? 0 : crc64OfName(joints[parent].$1),
+              ),
+              'mParentIndex': parent,
+              'mMirrorBoneName': const MetaSymbol(0),
+              'mMirrorBoneIndex': -1,
+              'mLocalPos': [0.0, 1.0, 0.0],
+              'mLocalQuat': [0.0, 0.0, 0.0, 1.0],
+              'mRestXform': MetaObject(
+                'Transform',
+                fields: {
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': _v3(),
+                },
+              ),
+              'mGlobalTranslationScale': [1.0, 1.0, 1.0],
+              'mLocalTranslationScale': [1.0, 1.0, 1.0],
+              'mAnimTranslationScale': [1.0, 1.0, 1.0],
+              'mResourceGroupMembership': MetaMap([]),
+              'mConstraints': MetaObject(
+                'BoneContraints',
+                fields: {
+                  'mBoneType': 1,
+                  'mHingeAxis': _v3(),
+                  'mAxisRange': [
+                    for (var i = 0; i < 3; i++)
+                      MetaObject(
+                        'TRange<float>',
+                        fields: {'min': 0.0, 'max': 0.0},
+                      ),
+                  ],
+                },
+              ),
+              'mFlags': 0,
+            },
+          ),
+      ],
+    },
+  ),
+);
+
+/// An Animation with one SkeletonPoseValue on bone `root`, two samples.
+Uint8List animationBytes() {
+  MetaObject transform(double y) => MetaObject(
+    'Transform',
+    fields: {
+      'mRot': [0.0, 0.0, 0.0, 1.0],
+      'mTrans': [0.0, y, 0.0],
+    },
+  );
+  final pose = MetaObject(
+    'SkeletonPoseValue',
+    fields: {
+      'Baseclass_AnimationValueInterfaceBase': MetaObject(
+        'AnimationValueInterfaceBase',
+        fields: {'mName': const MetaSymbol(0), 'mFlags': 0},
+      ),
+      'mBones': [
+        MetaObject(
+          'SkeletonPoseValue::BoneEntry',
+          fields: {'mName': MetaSymbol(crc64OfName('root')), 'mFlags': 0x200},
+        ),
+      ],
+      'mSamples': [
+        for (final (i, y) in [1.0, 1.1].indexed)
+          MetaObject(
+            'SkeletonPoseValue::Sample',
+            fields: {
+              'mTime': i / 30,
+              'mRecipTimeToNextSample': 30.0,
+              'mValues': [transform(y)],
+              'mTangents': [0],
+            },
+          ),
+      ],
+    },
+  );
+  return metaBytes(
+    MetaObject(
+      'Animation',
+      fields: {
+        'mVersion': 4,
+        'mFlags': 0,
+        'mName': MetaSymbol(crc64OfName('wave')),
+        'mLength': 1 / 30,
+        'mAdditiveMask': 0.0,
+        'mToolProps': null,
+      },
+      extra: {
+        'valueCount': 1,
+        'bufferSize': 0,
+        'types': [('SkeletonPoseValue', 1, 0)],
+        'values': [pose],
+        'valueFlags': [0x08000200],
+        'marker': 0,
+        'valueNames': [const MetaSymbol(0)],
+      },
+    ),
+  );
+}

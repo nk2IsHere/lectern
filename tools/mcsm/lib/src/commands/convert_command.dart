@@ -17,6 +17,11 @@ class ConvertCommand extends Command<int> {
         defaultsTo: '*',
       )
       ..addOption(
+        'skeleton',
+        help:
+            'Skeleton (.skl) to bind .anm files to; without it .anm files are skipped.',
+      )
+      ..addOption(
         'out',
         help: 'Output root (default: \$MCSM_DATA/converted/<season>).',
       )
@@ -31,7 +36,7 @@ class ConvertCommand extends Command<int> {
   final name = 'convert';
   @override
   final description =
-      'Convert textures (PNG), meshes (glTF) and skeletons (JSON) to engine formats.';
+      'Convert textures (PNG), meshes (glTF), skeletons (JSON) and, with --skeleton, animations (glTF clips) to engine formats.';
 
   @override
   Future<int> run() async {
@@ -65,6 +70,14 @@ class ConvertCommand extends Command<int> {
         byArchive.putIfAbsent(c.mount.path, () => []).add(c.name);
       }
     }
+    final skeletonName = argResults!['skeleton'] as String?;
+    final skeletonArchive = skeletonName == null
+        ? null
+        : (vfs.resolve(skeletonName)?.mount.path ??
+              (throw UsageException(
+                'skeleton $skeletonName is not in the game data',
+                usage,
+              )));
     vfs.close();
     final archives = byArchive.keys.toList()..sort();
     final results = await runPool(archives, jobs, (String p) {
@@ -77,6 +90,8 @@ class ConvertCommand extends Command<int> {
           textureArchives: textureArchives,
           symbolNames: allNames,
           outDir: root,
+          skeletonName: skeletonName,
+          skeletonArchive: skeletonArchive,
         ),
       );
     });

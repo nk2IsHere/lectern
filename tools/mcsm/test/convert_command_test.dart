@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:args/command_runner.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_tool/mcsm_tool.dart';
 import 'package:telltale/testing.dart';
@@ -138,5 +139,76 @@ void main() {
     expect(out, contains('1 converted, 1 failed'));
     expect(out, contains('empty.d3dmesh: invalid glTF'));
     expect(File('${dir.path}/o/meshes/empty.glb').existsSync(), isFalse);
+  });
+
+  group('animations', () {
+    late String game;
+    setUp(() {
+      game = '${dir.path}/anim';
+      buildFakeInstall(
+        game,
+        archives: {
+          'a.ttarch2': {
+            'rig.skl': skeletonBytes([('root', -1)]),
+            'wave.anm': animationBytes(),
+          },
+        },
+        resdescs: {
+          '_resdesc_50_A.lua': resdescSource(
+            name: 'A',
+            priority: 0,
+            mode: 'constant',
+            archives: ['a.ttarch2'],
+          ),
+        },
+      );
+    });
+
+    Future<(int?, String)> run(List<String> extra) async {
+      final out = StringBuffer();
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'convert',
+        game,
+        '--glob',
+        '*.anm',
+        '--out',
+        '${dir.path}/o',
+        '--jobs',
+        '1',
+        ...extra,
+      ]);
+      return (code, out.toString());
+    }
+
+    test('without --skeleton, .anm files are skipped', () async {
+      final (code, out) = await run([]);
+      expect(code, 0);
+      expect(out, contains('0 converted, 0 failed, 1 skipped'));
+    });
+
+    test('--skeleton converts .anm to a validated clip + sidecar', () async {
+      final (code, out) = await run(['--skeleton', 'rig.skl']);
+      expect(code, 0, reason: out);
+      expect(out, contains('1 converted, 0 failed'));
+      final p = readGlb(
+        File('${dir.path}/o/animations/wave.glb').readAsBytesSync(),
+      );
+      expect(validateGltf(p.json, p.bin), isEmpty);
+      expect(((p.json['animations'] as List).single as Map)['name'], 'wave');
+      expect(File('${dir.path}/o/animations/wave.json').existsSync(), isTrue);
+    });
+
+    test('an unknown --skeleton is a usage error naming it', () async {
+      expect(
+        () => run(['--skeleton', 'missing.skl']),
+        throwsA(
+          isA<UsageException>().having(
+            (e) => e.message,
+            'message',
+            contains('missing.skl'),
+          ),
+        ),
+      );
+    });
   });
 }
