@@ -95,6 +95,14 @@ class MetaReader {
     return v;
   }
 
+  /// A copy of the next [n] bytes.
+  Uint8List rawBytes(int n) {
+    need(n);
+    final v = Uint8List.fromList(Uint8List.sublistView(bytes, pos, pos + n));
+    pos += n;
+    return v;
+  }
+
   bool boolean() {
     final c = u8();
     if (c == 0x31) return true;

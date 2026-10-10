@@ -46,6 +46,9 @@ void main() {
     ('landb', 3, 0),
     ('prop', 10, 2),
     ('chore', 20, 0),
+    ('skl', 1, 0),
+    ('d3dtx', 20, 0),
+    ('d3dmesh', 20, 0),
   ]) {
     test('$ext: block-exact parse and byte round-trip', () {
       final (n, failures) = sweep(ext, every: every);

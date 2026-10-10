@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../hash/crc64.dart';
 import 'symbol_names.dart';
 import 'value.dart';
@@ -63,6 +65,8 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
           if (o.extra.isNotEmpty)
             r'$extra': {for (final e in o.extra.entries) e.key: go(e.value)},
         };
+      case Uint8List b:
+        return {r'$bytes': b.length};
       case List l:
         return [for (final e in l) go(e)];
       case (Object?, Object?) r:

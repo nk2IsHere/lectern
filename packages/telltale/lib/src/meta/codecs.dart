@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../hash/crc64.dart';
 import 'meta_reader.dart';
 import 'meta_writer.dart';
@@ -353,6 +355,66 @@ void registerCoreCodecs() {
       writePoly(w, (o.extra['nodes'] as List).cast<MetaObject>());
       if (o.extra.containsKey('toolFlag')) {
         w.boolean(o.extra['toolFlag'] as bool);
+      }
+    },
+  );
+  postCodecs['D3DMesh'] = PostCodec(
+    (r, o) {
+      if (o['mVersion'] != 18) {
+        r.fail('D3DMesh version ${o['mVersion']} not supported (S1 v18 only)');
+      }
+      final ib = r.readClass('T3IndexBuffer');
+      o.extra['indexBuffer'] = ib;
+      o.extra['indexData'] = (o['mFlags'] as int) & 1 != 0
+          ? r.rawBytes(2 * (ib['mNumIndicies'] as int))
+          : Uint8List(0);
+      o.extra['vertexBuffers'] = [
+        for (var i = 0; i < 2; i++)
+          () {
+            final vb = r.readClass('T3VertexBuffer');
+            return (
+              vb,
+              r.rawBytes((vb['mNumVerts'] as int) * (vb['mVertSize'] as int)),
+            );
+          }(),
+      ];
+    },
+    (w, o) {
+      w
+        ..writeClass(o.extra['indexBuffer'] as MetaObject)
+        ..bytes(o.extra['indexData'] as Uint8List);
+      for (final (vb, data)
+          in (o.extra['vertexBuffers'] as List)
+              .cast<(MetaObject, Uint8List)>()) {
+        w
+          ..writeClass(vb)
+          ..bytes(data);
+      }
+    },
+  );
+  postCodecs['T3Texture'] = PostCodec(
+    (r, o) {
+      if (o['mVersion'] != 5) {
+        r.fail('T3Texture version ${o['mVersion']} not supported (S1 v5 only)');
+      }
+      final n = r.i32();
+      o.extra['auxCount'] = r.i32();
+      o.extra['totalDataSize'] = r.i32();
+      if (n < 0 || n > 4096) r.fail('T3Texture: bad region count $n');
+      o.extra['regions'] = [
+        for (var i = 0; i < n; i++) [for (var j = 0; j < 5; j++) r.i32()],
+      ];
+    },
+    (w, o) {
+      final regions = (o.extra['regions'] as List).cast<List>();
+      w
+        ..i32(regions.length)
+        ..i32(o.extra['auxCount'] as int)
+        ..i32(o.extra['totalDataSize'] as int);
+      for (final reg in regions) {
+        for (final x in reg.cast<int>()) {
+          w.i32(x);
+        }
       }
     },
   );
