@@ -75,8 +75,9 @@ class RenderArgs {
       throw UsageError('bad --size "${single['size']}" (want WxH)');
     }
     final frames = int.tryParse(single['frames'] ?? '8');
-    if (frames == null || frames < 1)
+    if (frames == null || frames < 1) {
       throw UsageError('bad --frames "${single['frames']}"');
+    }
     return RenderArgs._(
       slice,
       need('scene'),
