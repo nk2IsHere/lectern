@@ -301,6 +301,36 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
   - **Lookahead:** a quantization point is taken only if the condition holds at least L before it, with L in (0.459 s, 0.502 s]. A trigger 1.147 beats ahead makes the point; one 1.049 beats ahead waits for the next. Measured at 137 bpm on streamed stems; whether L is time or beats is unproven.
 - **Unproven – time signature.** It is two u32s (4, 4); only 4/4 occurs, so the field order is unproven.
 
+## Runtime DSP and mixer semantics (O: the SP3d oracle)
+
+Measured by playing our own synthetic signals through the game's `fmod.dll` 1.06.02 built-in DSPs (`research/2026-10-10/sp3d/oracle/render_dsp.py`), and whole events through `fmodstudio.dll`. The renders stay off-repo. Implemented in `packages/mcsm_audio` (`lib/src/mixer/`).
+
+| DSP | Rule | Match |
+|---|---|---|
+| 3 lowpass (cutoff, resonance) | Two RBJ low-pass biquads with the 4th-order Butterworth Qs (0.541, 1.307), each × resonance; −3.01 dB at the cutoff. Bypassed at cutoff 22000. | exact (16-bit) |
+| 28 three-EQ (low/mid/high dB, crossovers, slope) | Slope 1 = Linkwitz-Riley 24 dB/oct in parallel: low = LR4 low-pass at f1, mid = LR4 high-pass f1 then low-pass f2, high = LR4 high-pass f2, summed with their gains. No allpass compensation, so flat gains ripple 0.11 dB. Slopes 0/2 are 12/48 dB/oct. | exact |
+| 27 pan, 2D (stereo position) | Mono input: L = cos θ, R = sin θ, θ = (p+100)/200·π/2. Stereo input: L·√2 cos θ, R·√2 sin θ, no cross-feed (unity at the centre). | exact |
+| 11 limiter (release, ceiling, maximizer, mode) | No lookahead. The gain drops at once to ceiling/\|x\|, then recovers by e^(1/(release·fs)) per sample (8.686 dB per release time). A new limiter starts at the ceiling's gain. Mode 0 limits each channel alone. | exact |
+| 18 compressor (threshold, ratio, attack, release, make-up, sidechain blob) | The detector is Σ channels x² through a one-pole attack/release follower; GR = (1 − 1/ratio)·(10·log10 env − threshold). Stereo L = R reads +3 dB over one channel. 1.06 has no LINKED parameter. The sidechain blob's first int enables an external key. | static ±0.05 dB; transients ~0.6 dB (time constants fit at attack/2, release/2, plus 2 ms gain smoothing) |
+| 19 SFX reverb (13 I3DL2 parameters) | The wet input is L + R. Early reflections start at EarlyDelay as a diffused burst that builds over 30 ms, holds ~60 ms, then falls ~5 dB / 10 ms whatever the decay time. The late tail starts at Early + Late delay and decays at DecayTime (scaled by HF ratio at the HF reference). The early/late mix is constant-power; each part carries +4.5 dB per channel for an impulse in both channels, independent of the decay time. HighCut is a gentle one-pole. | statistical (onsets, energy ±1.1 dB, 50 ms envelope ±2 dB) |
+| 22 tremolo (Studio "FMOD Tremolo" = the built-in) | gain = 1 − depth + depth·lfo; the LFO starts its rise at phase 0. Duty d ≥ 0.5 is a trapezoid: rise over (1−d) of the period, hold for (2d−1), fall over (1−d). Spread puts L ahead and R behind by spread/4 of the period. | exact on the measured trace |
+
+**Mixer**
+- A bus's `inputChannelLayout` (2 mono, 3 stereo) sets its format. A mono signal into a stereo bus upmixes at 0.7071 per side; the voice chain confirms this.
+- Event outputs and sends land on Master Bank buses by path.
+- **Snapshots:** entries on volume-type targets (bus volume, send level) interpolate in linear gain by the snapshot's intensity. The intensity property (index 3) is a curve on its `Intensity` parameter (0..100), times the snapshot's own intensity %. Only non-treehouse snapshots carry an AHDSR on it (1 ms).
+
+**Whole events against `mcsm_audio`**
+
+| Event | Level | 50 ms envelope r |
+|---|---|---|
+| `mus_autoChickenFarm` (3 stem levels) | +0.00 dB | 1.000 |
+| Common rain under `SFX Mix Vol` (3 intensities) | +0.00 dB | 1.000 |
+| `AMB_templeHubInterior` (tremolo) | +0.3 dB | ≥ 0.97 |
+| A voice line via `Character 2D` | +0.00 dB | 1.000 |
+
+The sword multi's random takes match as distributions over 12 starts.
+
 ## S2 specifics [LOCAL; packages/fmod_bank sweep, 2026-10-10]
 
 - **All 14 S2 banks** (FileVersion 0x58) decode with the 0x58 gates above and rebuild byte-exact. Every TRTL is empty (size 0, the 0x44 "skip unused" form); there are no SCEF or VCA chunks.
