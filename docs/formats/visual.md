@@ -3,6 +3,9 @@
 **World frame [LOCAL; research/2026-10-10/REPORT-slice-2d.md §2]:** right-handed, +Y up, characters face +Z. This is the glTF frame, so converted GLBs use Telltale coordinates as they are.
 - **Evidence:** UV triple-product sign on characters and UI text (−1 on 375 of 400 meshes), and Jesse's left leg at +x while he faces +z.
 - **`.fscene`** documents are left-handed. Convert node transforms with `T.z → −T.z`, `Q → (−x, −y, z, w)`.
+  - This is the same conversion flutter_scene's glTF importer applies (`F = diag(1,1,−1)`, `coordinate_policy.dart:36-62`), so mirrored agent transforms and imported prefab content agree.
+  - Rendering the treehouse in flutter_scene confirms it: in-game banner text reads correctly, and furniture and characters sit where they should. Left/right against the original game is still unchecked. [LOCAL; research/2026-10-10/REPORT-flutter-scene-2f.md]
+- **Cameras** look along their local +Z in the Telltale frame, the same as characters, which is local −Z in the mirrored `.fscene` frame. Up is local +Y. A camera agent's `Field of View` × `Field of View Scale` is in degrees (60° for `cam_nav_treeHouse`). Whether that angle is vertical is unproven. [LOCAL; render spike 2f, runs 05 and 06]
 
 **Tags:**
 - **[LOCAL]**: verified on our files (the claim says how).
