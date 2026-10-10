@@ -37,3 +37,5 @@ export 'src/assets/mesh_s1.dart';
 export 'src/assets/skeleton_info.dart';
 export 'src/assets/cspk_s1.dart';
 export 'src/assets/animation_s1.dart';
+export 'src/props/prop_chain.dart';
+export 'src/meta/handles.dart';
