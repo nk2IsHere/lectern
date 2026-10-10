@@ -5,3 +5,5 @@ export 'src/fsb5.dart';
 export 'src/mpeg.dart';
 export 'src/ogg.dart';
 export 'src/vorbis_setups.g.dart';
+export 'src/strings.dart';
+export 'src/fev.dart';
