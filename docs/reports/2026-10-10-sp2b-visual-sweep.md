@@ -75,3 +75,23 @@ S1 has no 0x0A RGBA8 textures.
 
 - **The bulk `convert` writes meshes unskinned.** A mesh doesn't name its skeleton; that comes from the prop (`module_skeleton`). Skinned conversion is proven on Jesse (`mesh_gamedata_test`). Binding each character mesh to its skeleton belongs to the 2d scene walk and slice driver.
 - **Scope:** S2 visuals (D3DMesh v45, T3Texture v9) and animations (plan 2c) aren't covered.
+
+## Executor rulings (plan 2b)
+
+Each ruling was made under delegated authority, with its cost if wrong.
+
+- **Empty source meshes** (0 sets or vertices) → node-only GLB, since glTF meshes need ≥ 1 primitive. Cost: none.
+- **Empty glTF entities:** omitted (leaf `children`, empty arrays, a zero-length BIN chunk). Cost: none.
+- **Zero-weight joint slots** → joint 0. Cost: none.
+- **A8 → white + alpha, L8 → grey opaque.** D3D9 would sample A8 as (0,0,0,a); the sidecar's `sourceFormat` lets the engine sample alpha only. Cost: re-export 5 files.
+- **Padded row pitch:** dropped per row. Cost: none.
+- **UV sets numbered contiguously** (deviates from the spec's fixed TEXCOORD_1/2; spec amended). The mapping is in `extras.uvSets`. Cost: sub-project 3 reads the mapping instead of fixed indices.
+- **Zero normals** → area-weighted face normal (+Y if degenerate). Cost: slight shading difference on a few visible vertices versus the original's undefined `normalize(0)`.
+- **Zero tangents** → unit vector ⟂ normal, handedness kept. Cost: the same class as zero normals, 48 vertices.
+- **COLOR_0 byte order** (RGBA vs D3DCOLOR BGRA) is unverified and stays an open item in visual.md. Cost: R/B-swapped vertex tint on 385 meshes until it's checked.
+- **Joint nodes are named via the symbol dictionary,** falling back to hex. Cost: 2c clips must use the same naming, or retargeting by name fails.
+- **`MetaRawString` casts** in the mesh and texture views: no S1 file triggers them, and the catch-all would record one as a failure. Cost: one file fails loudly.
+
+**Deferred minors:**
+- The texture sidecar omits `mColorMode` and `mNormalMapFormat`, which sub-project 3's materials will need.
+- Test gaps: a missing mip-0 region, an ARGB8 B,G,R,A swizzle unit test, and BC3's 6-alpha mode.
