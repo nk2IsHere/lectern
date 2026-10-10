@@ -22,6 +22,11 @@ void main() {
             ('a.scene', propertySet([], [])),
             ('Hero', propertySet(['hero.prop'], [])),
             ('Box', propertySet(['box.prop'], [])),
+            ('Head', propertySet(['head.prop'], [])),
+          ]),
+          'head.prop': propBytes([], [
+            ('Skeleton File', 'Handle<Skeleton>', h('rig.skl')),
+            ('D3D Mesh', 'Handle<D3DMesh>', h('tri.d3dmesh')),
           ]),
           'hero.prop': propBytes([], [
             ('Skeleton File', 'Handle<Skeleton>', h('rig.skl')),
@@ -69,6 +74,14 @@ void main() {
       expect(hero['kind'], 'character');
       expect((hero['outputs'] as Map)['rig'], 'rigs/hero.glb');
       expect(agents.firstWhere((a) => a['name'] == 'Box')['kind'], 'mesh');
+      // A skinned prop with a single D3D Mesh gets a rig too.
+      expect(
+        (agents.firstWhere((a) => a['name'] == 'Head')['outputs']
+            as Map)['rig'],
+        'rigs/head.glb',
+      );
+      expect(File('$s/rigs/head.glb').existsSync(), isTrue);
+      expect(m['references'], isA<List>());
       expect(out.toString(), contains('0 failed'));
     },
   );

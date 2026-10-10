@@ -185,7 +185,7 @@ void main() {
         ('skM1_jesse_torso.d3dmesh', true),
         ('skM1_jesse_hat.d3dmesh', false),
       ]);
-      expect(j.meshListProp, 'skM1_jesse.prop');
+      expect(j.meshProp, 'skM1_jesse.prop');
       expect(j.attachAgent, 'group');
       expect(j.attachNode, crc64OfName('group'));
       expect(j.translation, [1, 2, 3]);
@@ -350,5 +350,90 @@ void main() {
       containsAll(['skM1_jesse.prop', 'skM1_olivia.prop']),
     );
     expect(g.files['scene'], {'a.scene'});
+  });
+
+  test(
+    'a skinned prop with a single D3D Mesh is a character with a mesh prop',
+    () {
+      final g = SliceWalk(
+        MemSource(
+          {
+            'a.scene': scene([
+              agent('obj_head', ps(['obj_head.prop'], {})),
+            ]),
+            'obj_head.prop': ps([], {
+              'Skeleton File': ('Handle<Skeleton>', h('obj_head.skl')),
+              'D3D Mesh': ('Handle<D3DMesh>', h('obj_head.d3dmesh')),
+            }),
+          },
+          extraNames: ['obj_head.skl', 'obj_head.d3dmesh'],
+        ),
+      ).walk('a.scene');
+      final a = g.agents.single;
+      expect(a.kind, AgentKind.character);
+      expect(a.meshProp, 'obj_head.prop');
+    },
+  );
+
+  test('non-file chore resources are references, not unresolved', () {
+    MetaObject res(int crc, String type, {MetaObject? embedded}) => MetaObject(
+      'ChoreResource',
+      fields: {
+        'mhObject': MetaHandleBase(crc, crc64OfName(type)),
+        'mbEmbedded': embedded != null,
+        'mResourceProperties': ps([], {}),
+      },
+      extra: {
+        'embedded': ?embedded,
+        if (embedded != null) 'embeddedType': 'Chore',
+      },
+    );
+    final inner = chore(
+      agents: [
+        ('Jesse', [0]),
+      ],
+      resources: [('wave.anm', null)],
+    );
+    final root = MetaObject(
+      'Chore',
+      extra: {
+        'resources': [
+          res(0x51, 'SoundEventData'),
+          res(0x52, 'Procedural_LookAt'),
+          res(0x53, 'Chore', embedded: inner),
+          res(0x54, 'Animation'),
+        ],
+        'agents': [
+          MetaObject(
+            'ChoreAgent',
+            fields: {
+              'mAgentName': 'Jesse',
+              'mResources': [0, 1, 2, 3],
+            },
+          ),
+        ],
+      },
+    );
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            'root.chore': root,
+          },
+        ),
+        extraNames: [...skls, 'wave.anm'],
+      ),
+    ).walk('a.scene');
+    expect(
+      {for (final r in g.references) (r.ref, r.kind)},
+      {(hex64(0x51), 'SoundEventData'), (hex64(0x52), 'Procedural_LookAt')},
+    );
+    expect(g.unresolved.map((u) => u.ref), [hex64(0x54)]);
+    expect(
+      g.animations.map((a) => (a.animation, a.agent)),
+      contains(('wave.anm', 'Jesse')),
+      reason: 'embedded chore still binds',
+    );
   });
 }

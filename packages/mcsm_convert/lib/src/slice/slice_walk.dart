@@ -24,7 +24,7 @@ class SliceAgent {
     required this.startVisible,
     required this.meshes,
     required this.skeleton,
-    required this.meshListProp,
+    required this.meshProp,
     required this.props,
   });
   final String name;
@@ -44,8 +44,9 @@ class SliceAgent {
   /// `Skeleton File`.
   final String? skeleton;
 
-  /// The `.prop` that defines `D3D Mesh List` (names the rig).
-  final String? meshListProp;
+  /// The `.prop` that defines the agent's meshes (`D3D Mesh List`, else `D3D Mesh`);
+  /// names the rig. Null when the scene itself sets them.
+  final String? meshProp;
 
   /// Parent props in lookup order.
   final List<String> props;
@@ -60,6 +61,14 @@ class AnimBinding {
   final String via;
 }
 
+/// A reference to something that isn't a file (an FMOD event, a procedural look-at, …).
+class SliceReference {
+  SliceReference(this.ref, this.kind, this.from);
+
+  /// Hex name CRC; [kind] is the object's class (e.g. `SoundEventData`).
+  final String ref, kind, from;
+}
+
 /// A reference the walk could not follow. Recorded, never dropped.
 class Unresolved {
   Unresolved(this.ref, this.kind, this.from, this.reason);
@@ -72,6 +81,7 @@ class SliceGraph {
     this.agents,
     this.files,
     this.animations,
+    this.references,
     this.unresolved,
   );
   final String scene;
@@ -80,8 +90,16 @@ class SliceGraph {
   /// Extension → file names in the transitive closure.
   final Map<String, Set<String>> files;
   final List<AnimBinding> animations;
+  final List<SliceReference> references;
   final List<Unresolved> unresolved;
 }
+
+/// Resource classes that name something other than a file.
+const _nonFile = {
+  'SoundEventData',
+  'SoundEventSnapshotData',
+  'Procedural_LookAt',
+};
 
 /// `mResourceProperties` key: nested-chore agent renames (parent agent → nested agent).
 const _remapKey = 0xd3f307f7bc0feea8;
@@ -105,7 +123,9 @@ class SliceWalk {
     final canonical = <String, String>{}; // lowercased → name as found
     final referrers = <String, Set<String>>{};
     final roots = <String, Object?>{};
-    final unnamed = <int, String>{}; // crc → first referrer
+    final unnamed = <int, (String, int)>{}; // crc → (first referrer, type crc)
+    final embedded =
+        <int>{}; // name CRCs of embedded chores (no file of their own)
     final unresolved = <Unresolved>[];
     final queue = <String>[];
 
@@ -134,10 +154,11 @@ class SliceWalk {
       }
       if (r == null) continue;
       roots[name.toLowerCase()] = r;
-      for (final crc in handleCrcs(r)) {
+      if (ext == 'chore' && r is MetaObject) _embeddedCrcs(r, embedded);
+      for (final MapEntry(key: crc, value: type) in handleRefs(r).entries) {
         final n = input.nameOf(crc);
         if (n == null) {
-          unnamed.putIfAbsent(crc, () => name);
+          unnamed.putIfAbsent(crc, () => (name, type));
         } else {
           add(n, name);
         }
@@ -161,11 +182,27 @@ class SliceWalk {
         if (id is int) lines[crc64OfName('$id.lang')] = id;
       }
     }
-    for (final MapEntry(key: crc, value: from) in unnamed.entries) {
-      if (lines.containsKey(crc)) continue;
-      unresolved.add(
-        Unresolved(hex64(crc), 'handle', from, 'name not in install'),
-      );
+    final kinds = {for (final k in _nonFile) crc64OfName(k): k};
+    final references = <SliceReference>[];
+    for (final MapEntry(key: crc, value: (from, type)) in unnamed.entries) {
+      if (lines.containsKey(crc) || embedded.contains(crc)) continue;
+      final kind = kinds[type];
+      if (kind != null) {
+        references.add(SliceReference(hex64(crc), kind, from));
+      } else if (type == crc64OfName('LanguageRes')) {
+        unresolved.add(
+          Unresolved(
+            hex64(crc),
+            'voiceLine',
+            from,
+            'line not in the language DB',
+          ),
+        );
+      } else {
+        unresolved.add(
+          Unresolved(hex64(crc), 'handle', from, 'name not in install'),
+        );
+      }
     }
 
     MetaPropertySet? loadProp(int crc) {
@@ -274,7 +311,19 @@ class SliceWalk {
       for (final u in unresolved)
         if (seen.add('${u.ref}|${u.kind}|${u.reason}')) u,
     ];
-    return SliceGraph(sceneName, agents, files, bindings, unique);
+    return SliceGraph(sceneName, agents, files, bindings, references, unique);
+  }
+
+  /// Name CRCs of embedded chores (no file of their own), recursively.
+  static void _embeddedCrcs(MetaObject chore, Set<int> out) {
+    for (final res
+        in (chore.extra['resources'] as List? ?? const []).cast<MetaObject>()) {
+      final e = res.extra['embedded'];
+      if (res['mbEmbedded'] != true || e is! MetaObject) continue;
+      final h = res['mhObject'];
+      if (h is MetaHandleBase) out.add(h.crc);
+      if (e.type == 'Chore') _embeddedCrcs(e, out);
+    }
   }
 
   Object? _tryRoot(String name) {
@@ -357,12 +406,17 @@ class SliceWalk {
         ),
     ];
     final skeleton = fileOf(chain.lookup(ps, 'Skeleton File')?.value);
+    // The rig is named after the prop that sets the meshes: the list, else the single mesh.
     final listDef = chain.lookup(ps, 'D3D Mesh List');
-    final meshListProp =
-        listDef?.definedIn == null ||
-            (listDef!.value as List? ?? const []).isEmpty
+    final oneDef = chain.lookup(ps, 'D3D Mesh');
+    final meshDef = (listDef?.value as List? ?? const []).isNotEmpty
+        ? listDef
+        : fileOf(oneDef?.value) != null
+        ? oneDef
+        : null;
+    final meshProp = meshDef?.definedIn == null
         ? null
-        : input.nameOf(listDef.definedIn!);
+        : input.nameOf(meshDef!.definedIn!);
     final props = [
       for (final p in chain.parentsInOrder(ps)) input.nameOf(p) ?? hex64(p),
     ];
@@ -391,7 +445,7 @@ class SliceWalk {
           chain.lookup(ps, 'Scene: Start Visibility')?.value as bool? ?? true,
       meshes: meshes,
       skeleton: skeleton,
-      meshListProp: meshListProp,
+      meshProp: meshProp,
       props: props,
     );
   }

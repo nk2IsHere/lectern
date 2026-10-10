@@ -27,4 +27,13 @@ void main() {
     );
     expect(handleCrcs(v), {11, 12, 13, 14, 15, 16});
   });
+
+  test('handleRefs keeps each HandleBase type CRC (0 for typed handles)', () {
+    final v = [
+      const MetaHandleBase(12, 99),
+      const MetaHandle(11),
+      MetaPropertySet(2, 0, [14], []),
+    ];
+    expect(handleRefs(v), {12: 99, 11: 0, 14: 0});
+  });
 }

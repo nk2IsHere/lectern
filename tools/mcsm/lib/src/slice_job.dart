@@ -170,8 +170,9 @@ SliceResult runSlice({
     final rigMeshes = <String>{};
     final rigs = <String, SliceAgent>{};
     for (final a in g.agents) {
-      if (a.kind != AgentKind.character || a.meshListProp == null) continue;
-      var key = safeFileName(_stem(a.meshListProp!));
+      if (a.kind != AgentKind.character) continue;
+      // Named after the prop that sets the meshes; scene-set meshes are per agent.
+      var key = safeFileName(_stem(a.meshProp ?? 'agent_${a.name}'));
       final first = rigs[key];
       if (first != null && first.skeleton != a.skeleton) {
         key = '${key}__${safeFileName(_stem(a.skeleton!))}';
@@ -181,9 +182,11 @@ SliceResult runSlice({
       rigMeshes.addAll(a.meshes.map((m) => m.$1.toLowerCase()));
     }
     for (final MapEntry(key: key, value: a) in rigs.entries) {
-      asset(a.meshListProp!, 'rig', () {
+      asset(a.meshProp ?? a.name, 'rig', () {
         // Rig visibility = the prop's own defaults; per-agent overrides live in the manifest.
-        final prop = input.root(a.meshListProp!) as MetaPropertySet;
+        final prop = a.meshProp == null
+            ? null
+            : input.root(a.meshProp!) as MetaPropertySet?;
         final glb = convertRigS1(
           skeleton(a.skeleton!),
           [
@@ -192,7 +195,11 @@ SliceResult runSlice({
                 _stem(m),
                 MeshS1.fromMeta(need(m)),
                 visible:
-                    chain.lookup(prop, 'Mesh ${_stem(m)} - Visible')?.value
+                    (prop == null
+                            ? null
+                            : chain
+                                  .lookup(prop, 'Mesh ${_stem(m)} - Visible')
+                                  ?.value)
                         as bool? ??
                     true,
               ),
@@ -308,7 +315,7 @@ SliceResult runSlice({
                   for (final (m, v) in a.meshes) {'mesh': m, 'visible': v},
                 ],
                 'skeleton': a.skeleton,
-                'meshListProp': a.meshListProp,
+                'meshProp': a.meshProp,
                 'props': a.props,
                 'outputs': rigOf.containsKey(a.name)
                     ? {'rig': rigOf[a.name]}
@@ -324,6 +331,10 @@ SliceResult runSlice({
             for (final e in g.files.entries) e.key: (e.value.toList()..sort()),
           },
           'assets': assets,
+          'references': [
+            for (final r in g.references)
+              {'ref': r.ref, 'kind': r.kind, 'from': r.from},
+          ],
           'unresolved': [
             for (final u in g.unresolved)
               {
