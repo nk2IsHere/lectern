@@ -40,12 +40,36 @@ SceneDocument buildSliceScene(
   final byName = <String, NodeSpec>{};
   final nodeOf = <Map<String, Object?>, NodeSpec>{};
 
+  // Attachments that can't be honoured make the agent a flagged root, never an orphan.
+  final attachOf = {
+    for (final a in agents)
+      (a['name'] as String).toLowerCase(): (a['attachAgent'] as String?)
+          ?.toLowerCase(),
+  };
+  String? invalid(String name) {
+    final target = attachOf[name];
+    if (target == null) return null;
+    if (!names.contains(target)) return 'missing';
+    if (target == name) return 'self';
+    final seen = {name};
+    for (String? cur = target; cur != null; cur = attachOf[cur]) {
+      if (!seen.add(cur)) return cur == name ? 'cycle' : null;
+    }
+    return null;
+  }
+
+  // Only outputs that were actually written may be instanced.
+  final converted = {
+    for (final a in (manifest['assets'] as List? ?? const []).cast<Map>())
+      if (a['status'] == 'converted')
+        for (final o in (a['outputs'] as List? ?? const [])) o as String,
+  };
+
   // 1. One node per agent, in manifest order.
   for (final (i, a) in agents.indexed) {
     final name = a['name'] as String;
     final attach = a['attachAgent'] as String?;
-    final attachMissing =
-        attach != null && !names.contains(attach.toLowerCase());
+    final attachInvalid = invalid(name.toLowerCase());
     final node = NodeSpec(
       id: doc.newId(),
       name: name,
@@ -72,7 +96,10 @@ SceneDocument buildSliceScene(
               'attachAgent': StringValue(attach),
               'attachNode': StringValue(a['attachNode'] as String),
             },
-            if (attachMissing) 'attachMissing': const BoolValue(true),
+            if (attachInvalid == 'missing')
+              'attachMissing': const BoolValue(true),
+            if (attachInvalid != null)
+              'attachInvalid': StringValue(attachInvalid),
           },
         ),
         if (a['keys'] case final Map<String, Object?> keys)
@@ -94,50 +121,45 @@ SceneDocument buildSliceScene(
           ),
       ],
     );
-    doc.addNode(node, root: attach == null || attachMissing);
+    doc.addNode(node, root: attach == null || attachInvalid != null);
     byName.putIfAbsent(name.toLowerCase(), () => node);
     nodeOf[a] = node;
   }
 
-  // 2. Instances: rigs with explicit per-mesh visibility; meshes (one or one child each).
+  // 2. Instances: rigs with explicit per-mesh visibility; every rigid mesh is a child
+  // node of its agent. (A single-root GLB merges into its instance node on compose, so a
+  // hidden mesh must never be the agent's own node.)
   for (final a in agents) {
     final node = nodeOf[a]!;
     final meshes = (a['meshes'] as List? ?? const []).cast<Map>();
     final outputs = a['outputs'] as Map? ?? const {};
+    final missing = <String>[];
     final rig = outputs['rig'] as String?;
     if (rig != null) {
-      final targets = rigNodes[rig] ?? const {};
-      node.instance = PrefabInstanceSpec(
-        source: AssetRef('../$rig'),
-        overrides: [
-          for (final m in meshes)
-            if (targets[_stem(m['mesh'] as String)] case final int index)
-              PropertyOverride(
-                target: LocalId(_gltfSession, index),
-                path: 'visible',
-                value: BoolValue(m['visible'] as bool? ?? true),
-              ),
-        ],
-      );
-      continue;
-    }
-    final paths = (outputs['meshes'] as List? ?? const []).cast<String>();
-    if (paths.length == 1) {
-      final visible =
-          meshes.isEmpty || (meshes.first['visible'] as bool? ?? true);
-      node.instance = PrefabInstanceSpec(
-        source: AssetRef('../${paths.first}'),
-        overrides: [
-          if (!visible)
-            PropertyOverride(
-              target: const LocalId(_gltfSession, 0),
-              path: 'visible',
-              value: const BoolValue(false),
-            ),
-        ],
-      );
+      if (!converted.contains(rig)) {
+        missing.add(rig);
+      } else {
+        final targets = rigNodes[rig] ?? const {};
+        node.instance = PrefabInstanceSpec(
+          source: AssetRef('../$rig'),
+          overrides: [
+            for (final m in meshes)
+              if (targets[_stem(m['mesh'] as String)] case final int index)
+                PropertyOverride(
+                  target: LocalId(_gltfSession, index),
+                  path: 'visible',
+                  value: BoolValue(m['visible'] as bool? ?? true),
+                ),
+          ],
+        );
+      }
     } else {
+      final paths = (outputs['meshes'] as List? ?? const []).cast<String>();
       for (final (i, p) in paths.indexed) {
+        if (!converted.contains(p)) {
+          missing.add(p);
+          continue;
+        }
         final child = NodeSpec(
           id: doc.newId(),
           name: '${a['name']}/${_stem(p)}',
@@ -150,12 +172,20 @@ SceneDocument buildSliceScene(
         node.children.add(child.id);
       }
     }
+    if (missing.isNotEmpty) {
+      node.components
+          .firstWhere((c) => c.type == 'telltale.agent')
+          .properties['missingOutputs'] = ListValue([
+        for (final m in missing) StringValue(m),
+      ]);
+    }
   }
 
   // 3. Parents, and bone attachments grafted into the target's rig instance.
   for (final a in agents) {
     final attach = a['attachAgent'] as String?;
     if (attach == null) continue;
+    if (invalid((a['name'] as String).toLowerCase()) != null) continue;
     final target = byName[attach.toLowerCase()];
     final node = nodeOf[a]!;
     if (target == null || identical(target, node)) continue;

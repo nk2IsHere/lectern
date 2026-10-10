@@ -67,7 +67,19 @@ Map<String, Object?> manifest() => {
     ),
     agent('Lamp', 'light', keys: {'Light Type': 1, 'Odd': 'f32:7fc00000'}),
   ],
-  'assets': [
+  'assets': <Map<String, Object?>>[
+    {
+      'source': 'hero.prop',
+      'kind': 'rig',
+      'status': 'converted',
+      'outputs': ['rigs/hero.glb'],
+    },
+    {
+      'source': 'sword.d3dmesh',
+      'kind': 'mesh',
+      'status': 'converted',
+      'outputs': ['meshes/sword.glb'],
+    },
     {
       'source': 'wave.anm',
       'kind': 'animation',
@@ -125,7 +137,10 @@ void main() {
       const LocalId(g, 2): true,
       const LocalId(g, 3): true,
     });
-    expect(named(d, 'Sword').instance!.source.key, '../meshes/sword.glb');
+    // Mesh agents carry each mesh as its own child node (never the agent node itself).
+    expect(named(d, 'Sword').instance, isNull);
+    expect(named(d, 'Sword/sword').instance!.source.key, '../meshes/sword.glb');
+    expect(named(d, 'Sword').children, contains(named(d, 'Sword/sword').id));
   });
 
   test('bone attachment grafts the host under the joint', () {
@@ -174,5 +189,144 @@ void main() {
     final a = writeFscene(build()), b = writeFscene(build());
     expect(a, b);
     expect(writeFscene(readFscene(a)), a);
+  });
+
+  test(
+    'a single hidden mesh hides only its mesh node, not the agent or its attachments',
+    () {
+      final m = manifest();
+      (m['agents'] as List<Map<String, Object?>>).addAll([
+        agent(
+          'Table',
+          'mesh',
+          meshes: [('table.d3dmesh', false)],
+          outputs: {
+            'meshes': ['meshes/table.glb'],
+          },
+        ),
+        agent(
+          'Cup',
+          'mesh',
+          attachAgent: 'Table',
+          attachNode: crc64OfName('Table'),
+          meshes: [('cup.d3dmesh', true)],
+          outputs: {
+            'meshes': ['meshes/cup.glb'],
+          },
+        ),
+      ]);
+      (m['assets'] as List<Map<String, Object?>>).addAll([
+        for (final x in ['table', 'cup'])
+          {
+            'source': '$x.d3dmesh',
+            'kind': 'mesh',
+            'status': 'converted',
+            'outputs': ['meshes/$x.glb'],
+          },
+      ]);
+      final d = buildSliceScene(
+        m,
+        rigNodes: const {},
+        skeletonJoints: const {},
+      );
+      // A rigid mesh GLB has a single root, which composition merges into the instance node.
+      SceneDocument single(String name) {
+        final doc = SceneDocument();
+        doc.addNode(NodeSpec(id: const LocalId(g, 0), name: name), root: true);
+        return doc;
+      }
+
+      final composed = composeScene(
+        d,
+        resolve: (ref) => ref.key.contains('rigs/')
+            ? (SceneDocument()
+                ..addNode(
+                  NodeSpec(id: const LocalId(g, 0), name: 'r'),
+                  root: true,
+                )
+                ..addNode(
+                  NodeSpec(id: const LocalId(g, 1), name: 'h'),
+                  root: true,
+                )
+                ..addNode(
+                  NodeSpec(id: const LocalId(g, 2), name: 'b'),
+                  root: true,
+                )
+                ..addNode(
+                  NodeSpec(id: const LocalId(g, 3), name: 'x'),
+                  root: true,
+                ))
+            : single(ref.key),
+      );
+      NodeSpec c(String name) =>
+          composed.nodes.values.firstWhere((n) => n.name == name);
+      expect(c('Table').visible, isTrue);
+      expect(c('Table/table').visible, isFalse);
+      expect(c('Table').children, contains(c('Cup').id));
+      expect(c('Cup').visible, isTrue);
+    },
+  );
+
+  test(
+    'outputs that failed to convert are not instanced; they are recorded',
+    () {
+      final m = manifest();
+      for (final a in (m['assets'] as List).cast<Map<String, Object?>>()) {
+        if (a['kind'] == 'rig' || a['kind'] == 'mesh') a['status'] = 'failed';
+      }
+      final d = buildSliceScene(
+        m,
+        rigNodes: const {},
+        skeletonJoints: {
+          'rig.skl': {crc64OfName('root'): 0, crc64OfName('hand'): 1},
+        },
+      );
+      expect(named(d, 'Hero').instance, isNull);
+      final missing =
+          comp(named(d, 'Hero'), 'telltale.agent').properties['missingOutputs']
+              as ListValue;
+      expect(missing.values.map((v) => (v as StringValue).value), [
+        'rigs/hero.glb',
+      ]);
+      expect(
+        d.nodes.values.where((n) => n.name == 'Sword/sword'),
+        isEmpty,
+        reason: 'no child for an unconverted mesh',
+      );
+      expect(
+        (comp(named(d, 'Sword'), 'telltale.agent').properties['missingOutputs']
+                as ListValue)
+            .values
+            .map((v) => (v as StringValue).value),
+        ['meshes/sword.glb'],
+      );
+    },
+  );
+
+  test('self and cyclic attachments become flagged roots, never orphans', () {
+    final m = manifest();
+    (m['agents'] as List<Map<String, Object?>>).addAll([
+      agent(
+        'Loop',
+        'other',
+        attachAgent: 'Loop',
+        attachNode: crc64OfName('Loop'),
+      ),
+      agent('A', 'other', attachAgent: 'B', attachNode: crc64OfName('B')),
+      agent('B', 'other', attachAgent: 'A', attachNode: crc64OfName('A')),
+    ]);
+    final d = buildSliceScene(m, rigNodes: const {}, skeletonJoints: const {});
+    final reachable = <LocalId>{};
+    void visit(LocalId id) {
+      if (!reachable.add(id)) return;
+      d.node(id)!.children.forEach(visit);
+    }
+
+    d.roots.forEach(visit);
+    expect(reachable.length, d.nodes.length, reason: 'every node is reachable');
+    for (final n in ['Loop', 'A', 'B']) {
+      final props = comp(named(d, n), 'telltale.agent').properties;
+      expect(props['attachInvalid'], isA<StringValue>(), reason: n);
+    }
   });
 }
