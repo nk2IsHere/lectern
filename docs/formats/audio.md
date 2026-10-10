@@ -49,14 +49,18 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 - Strip the padding and the trailing partial frame. ffmpeg then reports the exact header sample count.
 
 **Trailing bytes (S1 voice):** 1,806 of 19,998 files end in a cut-off frame header (3 bytes) or a sync with an unusable header. The stream ends there; those bytes belong to no frame. [LOCAL]
+- Counting the truncated last frame as well, 145 of the treehouse slice's 199 voice files have trailing bytes, 3–31 each. In every file the whole frames still cover the header's sample count; the converter checks this. [LOCAL]
+- An mp3 can't say where the audio ends inside its last frame, so the slice manifest records each voice file's `numSamples`, `rate`, `channels` and `trailingBytes`. [LOCAL]
 
 **Implemented in `packages/fmod_bank`**, and swept over every voice file and bank sample of both seasons with 0 failures (`docs/reports/2026-10-10-sp2e-audio.md`). 17 setup CRCs are in use, all regenerated from stock libVorbis 1.3.7.
 
 **Vorbis (S2 voice, all bank samples) → Ogg**
 - Packets are stored as `[u16 size][data]`.
-- Rebuild the Ogg stream from an identification header (blocksizes 256/2048), a comment header, the setup packet (looked up by CRC32) and then the packets.
-- Granule position: `+= prev/4 + cur/4`, where blocksize = `(pkt[0] & 2) ? 2048 : 256`. Set the last granule to the sample count.
-- **All 16 setup packets in use are byte-identical to stock libvorbisenc 1.3.7 VBR output** (BSD). We can regenerate them ourselves, so we need no FMOD-derived codebook table.
+- Rebuild the Ogg stream from an identification header, a comment header, the setup packet (looked up by CRC32) and then the packets.
+  - The id header's channels and rate come from the FSB5 sample. Its blocksizes come from the setup's table entry: 256/2048 for all 17 setups in use.
+- Granule position: `+= prev/4 + cur/4`, where blocksize = `(pkt[0] & 2) ? long : short`. Every setup in use has exactly two modes with blockflags [0, 1]; the generator checks this with libvorbis. Set the last granule to the sample count.
+- **All 17 setup packets in use are byte-identical to stock libvorbisenc 1.3.7 VBR output** (BSD). We can regenerate them ourselves, so we need no FMOD-derived codebook table.
+- **A setup packet carries no sample rate.** The table's (channels, rate, quality) only records where libvorbisenc emits that packet. With quality held fixed, 7 of the 17 setups also come out at other rates (32, 44.1 and 48 kHz all give the same packet), while 10 come out only at the recorded rate (`research/2026-10-10/audio/setup_rates.py`). Channels must match: the setup's mapping encodes the channel coupling. [LOCAL]
 - Re-encoding to Opus would be lossy, so it isn't recommended.
 
 ## Telltale ↔ FMOD event mapping [LOCAL]
