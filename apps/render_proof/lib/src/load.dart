@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/gpu.dart' as gpu;
@@ -12,6 +13,7 @@ import 'package:vector_math/vector_math.dart' show degrees2Radians;
 
 import 'args.dart';
 import 'camera_params.dart';
+import 'manifest.dart';
 import 'paths.dart';
 import 'pose_plan.dart';
 
@@ -67,7 +69,7 @@ Future<Node> loadSlice(
   required Log log,
 }) async {
   final sw = Stopwatch()..start();
-  final doc = readFscene(String.fromCharCodes(_read(fscenePath, 'scene')));
+  final doc = readFscene(sliceText(_read(fscenePath, 'scene')));
   final dir = dirOf(fscenePath);
   var prefabs = 0;
   final composed = await composeSceneAsync(
@@ -85,11 +87,32 @@ Future<Node> loadSlice(
       throw FileSystemException('missing texture', key);
     }
   }
-  final root = await realizeSceneAsync(
-    composed,
-    registry: telltaleRegistry(),
-    bundle: FileAssetBundle(),
-  );
+  // A texture that exists but doesn't decode is only reported through debugPrint
+  // (resource_realizer.dart `_preloadTexture`) and becomes a white placeholder.
+  final failed = <String>[];
+  final previous = debugPrint;
+  debugPrint = (String? message, {int? wrapWidth}) {
+    if (message != null &&
+        message.startsWith('fscene: failed to load texture')) {
+      failed.add(message);
+    }
+    previous(message, wrapWidth: wrapWidth);
+  };
+  final Node root;
+  try {
+    root = await realizeSceneAsync(
+      composed,
+      registry: telltaleRegistry(),
+      bundle: FileAssetBundle(),
+    );
+  } finally {
+    debugPrint = previous;
+  }
+  if (failed.isNotEmpty) {
+    throw StateError(
+      '${failed.length} textures failed to load; first: ${failed.first}',
+    );
+  }
   final realizeMs = sw.elapsedMilliseconds - composeMs;
   final sampled = nearest ? forceNearestSampling(root) : 0;
   final c = _counts(root);
@@ -216,9 +239,12 @@ Future<void> pose(Node root, PoseSpec spec, {required Log log}) async {
     final bound = a.channels
         .where((c) => _resolves(bindTo, c.bindTarget.nodeName))
         .length;
-    if (bound == 0) {
+    // Clips are per skeleton: every channel must find its joint. (Skeletons share
+    // joint names, so "some bound" doesn't mean the right character.)
+    if (bound != a.channels.length) {
       throw StateError(
-        '${spec.clipPath} ("${a.name}") binds no joint of "${spec.agent}"',
+        '${spec.clipPath} ("${a.name}") binds $bound of ${a.channels.length} '
+        'channels on "${spec.agent}"',
       );
     }
     bindTo.createAnimationClip(a)

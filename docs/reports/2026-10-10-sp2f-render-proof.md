@@ -50,6 +50,31 @@ The converted treehouse renders in our target engine. `apps/render_proof` is a F
   - the release app is 49 MB;
   - the app never shows a window.
 
+## Final review and fixes
+
+A fresh reviewer ran about 25 release scenarios against the real slice. Its verdict was "ready to merge with fixes", with no Critical findings. One fix pass followed, each fix tested first:
+- **Wrong-character poses:** skeletons share joint names, so a wrong character still bound some channels; a Jesse clip on Reuben bound 40/84 and rendered a contorted pig.
+  - Each pose is now checked against the manifest: the clip's `skeleton` must be the agent's. The check runs before loading.
+  - Every channel must bind.
+- **UTF-8:** the `.fscene` is decoded as UTF-8, as the slice writer encodes it. Non-ASCII names had been garbled.
+- **Relative paths:** a relative `--slice` is resolved against the working directory instead of being re-rooted at `/`.
+- **Corrupt textures:** a texture that exists but doesn't decode now fails the run. Before, the realizer only logged it, then rendered white and exited 0.
+- **Argument checks:** these are now usage errors (exit 64):
+  - empty flag values;
+  - NaN, infinite or negative pose times;
+  - a second `--pose` for the same agent, which would blend at half weight.
+- **Docs:**
+  - the `#root`-wins open check (above, plus `visual.md`);
+  - spec ruling R5 for the screenshot location.
+
+There are now 27 helper tests.
+
+**Deferred minors:**
+- agent and joint lookup by name only (safe on this slice; latent for skinned attachments);
+- the FOV test covers the helper rather than the extraction path;
+- `pubspec.lock` isn't committed;
+- pubspec nits.
+
 ## Executor rulings
 
 - **Screenshots aren't committed.** The spec says "a screenshot is saved to `docs/reports/`", but CLAUDE.md forbids committing anything derived from game files. The renders stay on the drive, and this report names their paths.
@@ -73,4 +98,5 @@ Also missing:
 
 **Open checks:**
 - left/right against the original game, which needs a reference frame from the original;
-- whether Telltale's `Field of View` is vertical.
+- whether Telltale's `Field of View` is vertical;
+- **`#root` vs the pose layer on joint 0.** Both layers drive joint 0's translation and rotation (all 88 two-layer Jesse clips). Here `#root` binds to the root joint's own player, which updates after the character's and resets the joint, so `#root` wins by construction. The engine's actual precedence (root mixer 0x693a10) is untraced (`docs/formats/visual.md`).

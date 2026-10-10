@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:render_proof/src/args.dart';
 import 'package:render_proof/src/camera_params.dart';
+import 'package:render_proof/src/manifest.dart';
 import 'package:render_proof/src/paths.dart';
 import 'package:render_proof/src/pose_plan.dart';
 import 'package:scene/scene.dart';
@@ -65,6 +69,91 @@ void main() {
         () => expect(() => RenderArgs.parse(bad), throwsA(isA<UsageError>())),
       );
     }
+  });
+
+  group('args review fixes', () {
+    const base = ['--scene=x', '--camera=c', '--out=/o.png'];
+    test(
+      'a relative --slice is made absolute against the working directory',
+      () {
+        final a = RenderArgs.parse(['--slice=rel/s', ...base]);
+        expect(a.scenePath, '${Directory.current.path}/rel/s/scenes/x.fscene');
+      },
+    );
+    test(
+      'the clip path as given (slice-relative) is kept for the manifest',
+      () {
+        final a = RenderArgs.parse([
+          '--slice=/s',
+          ...base,
+          '--pose=Jesse:animations/a/b.glb:1',
+        ]);
+        expect(a.poses.single.clip, 'animations/a/b.glb');
+      },
+    );
+    for (final bad in [
+      ['--slice=', ...base],
+      ['--slice=/s', '--scene=x', '--camera=', '--out=/o.png'],
+      ['--slice=/s', '--scene=x', '--camera=c', '--out='],
+      ['--slice=/s', ...base, '--pose=Jesse:a.glb:NaN'],
+      ['--slice=/s', ...base, '--pose=Jesse:a.glb:Infinity'],
+      ['--slice=/s', ...base, '--pose=Jesse:a.glb:-1'],
+      ['--slice=/s', ...base, '--pose=Jesse:a.glb:1', '--pose=Jesse:b.glb:2'],
+    ]) {
+      test(
+        'usage error: $bad',
+        () => expect(() => RenderArgs.parse(bad), throwsA(isA<UsageError>())),
+      );
+    }
+  });
+
+  group('manifest', () {
+    final manifest = <String, Object?>{
+      'agents': [
+        {'name': 'Jesse', 'skeleton': 'skM1_jesse.skl'},
+        {'name': 'Reuben', 'skeleton': 'skM5_reuben.skl'},
+        {'name': 'cam_fx', 'skeleton': null},
+      ],
+      'assets': [
+        {
+          'kind': 'animation',
+          'skeleton': 'skM1_jesse.skl',
+          'outputs': [
+            'animations/skM1_jesse/sit.glb',
+            'animations/skM1_jesse/sit.json',
+          ],
+        },
+      ],
+    };
+    test('a clip converted for the agent\'s skeleton passes', () {
+      expect(
+        poseSkeletonError(manifest, 'Jesse', 'animations/skM1_jesse/sit.glb'),
+        isNull,
+      );
+    });
+    test('another skeleton is an error naming both', () {
+      expect(
+        poseSkeletonError(manifest, 'Reuben', 'animations/skM1_jesse/sit.glb'),
+        allOf(contains('skM1_jesse.skl'), contains('skM5_reuben.skl')),
+      );
+    });
+    test('unknown agent, skeleton-less agent, unknown clip are errors', () {
+      expect(
+        poseSkeletonError(manifest, 'Nobody', 'animations/skM1_jesse/sit.glb'),
+        contains('Nobody'),
+      );
+      expect(
+        poseSkeletonError(manifest, 'cam_fx', 'animations/skM1_jesse/sit.glb'),
+        contains('no skeleton'),
+      );
+      expect(
+        poseSkeletonError(manifest, 'Jesse', 'animations/x.glb'),
+        contains('animations/x.glb'),
+      );
+    });
+    test('slice text is UTF-8 (the slice writer encodes UTF-8)', () {
+      expect(sliceText(utf8.encode('cam_cutsceneChoré')), 'cam_cutsceneChoré');
+    });
   });
 
   group('paths', () {

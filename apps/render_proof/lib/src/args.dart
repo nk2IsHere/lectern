@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'paths.dart';
 
 class UsageError implements Exception {
@@ -13,8 +15,14 @@ const usage =
     '[--size=WxH] [--frames=N] [--no-nearest]';
 
 class PoseSpec {
-  PoseSpec(this.agent, this.clipPath, this.seconds);
-  final String agent, clipPath;
+  PoseSpec(this.agent, this.clip, this.clipPath, this.seconds);
+  final String agent;
+
+  /// The clip as given, relative to the slice (the manifest's output path).
+  final String clip;
+
+  /// The clip's absolute path.
+  final String clipPath;
   final double seconds;
 }
 
@@ -53,20 +61,34 @@ class RenderArgs {
         case 'pose':
           final parts = value.split(':');
           final seconds = parts.length == 3 ? double.tryParse(parts[2]) : null;
-          if (seconds == null || parts[0].isEmpty || parts[1].isEmpty) {
+          if (seconds == null ||
+              !seconds.isFinite ||
+              seconds < 0 ||
+              parts[0].isEmpty ||
+              parts[1].isEmpty) {
             throw UsageError(
-              'bad --pose "$value" (want agent:clip.glb:seconds)',
+              'bad --pose "$value" (want agent:clip.glb:seconds, seconds >= 0)',
             );
           }
-          poses.add(PoseSpec(parts[0], parts[1], seconds));
+          if (poses.any((p) => p.agent == parts[0])) {
+            // A node's player would blend the two clips at half weight each.
+            throw UsageError(
+              'one --pose per agent ("${parts[0]}" given twice)',
+            );
+          }
+          poses.add(PoseSpec(parts[0], parts[1], parts[1], seconds));
         case 'slice' || 'scene' || 'camera' || 'out' || 'size' || 'frames':
+          if (value.isEmpty) throw UsageError('empty --$key');
           single[key] = value;
         default:
           throw UsageError('unknown flag --$key');
       }
     }
     String need(String k) => single[k] ?? (throw UsageError('missing --$k'));
-    final slice = need('slice');
+    final given = need('slice');
+    final slice = given.startsWith('/')
+        ? given
+        : joinPath(Directory.current.path, given);
     final size = (single['size'] ?? '1920x1080')
         .split('x')
         .map(int.tryParse)
@@ -85,7 +107,7 @@ class RenderArgs {
       need('out'),
       [
         for (final p in poses)
-          PoseSpec(p.agent, joinPath(slice, p.clipPath), p.seconds),
+          PoseSpec(p.agent, p.clip, joinPath(slice, p.clip), p.seconds),
       ],
       size[0]!,
       size[1]!,

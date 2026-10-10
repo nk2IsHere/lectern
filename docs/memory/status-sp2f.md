@@ -23,6 +23,10 @@ The renders confirm meshes, textures, skins, clips, prefab overrides and the han
   - register `telltale.*` placeholder codecs;
   - put `#root` clips on the root joint's player.
 - **Not faithful yet:** Telltale lighting, fog, lightmaps, outlines and LUT; additive clip layers; texture sharing; chore-driven poses.
-- **Open checks:** left/right against the original game, and whether the FOV is vertical.
+- **Open checks:**
+  - left/right against the original game;
+  - whether the FOV is vertical;
+  - joint 0. Binding `#root` to the root joint's own player makes `#root` win on joint 0 by construction, while the engine's precedence is untraced. Don't adopt that pattern in the runtime as settled fidelity.
+- **Poses are checked against the manifest:** the clip's skeleton must equal the agent's, and every channel must bind.
 
 Related: [[status-sp2d2]], [[target-engine-flutter-scene]], [[storage-external-drive]].

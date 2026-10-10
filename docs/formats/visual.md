@@ -369,5 +369,6 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
   - The spline modes 3/4 (0x83c6a0) don't occur.
   - Mode 1 ("stepped" in TTL's enum, untraced in the EXE) appears mid-clip on 1,275 SPV samples and 27 keys. Clips play these LINEAR. [LOCAL, 2c review]
 - Root mixer (0x693a10) vs pose update order on node 0. Clips keep root values in a separate `#root` layer.
+  - The render proof (`apps/render_proof`) binds `#root` to the root joint's own animation player. In flutter_scene, that player updates after the character's and resets the joint first, so **`#root` wins on joint 0 by construction**. The pose layer's joint-0 translation and rotation are discarded. The engine's real precedence is still untraced. [LOCAL, 2f review]
 - Triangle-set and texture flag bits.
-- No render test of a posed character yet.
+- ~~No render test of a posed character yet.~~ Jesse renders posed in `apps/render_proof` (`docs/reports/2026-10-10-sp2f-render-proof.md`).
