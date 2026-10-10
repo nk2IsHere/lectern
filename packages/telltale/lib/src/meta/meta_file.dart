@@ -1,0 +1,89 @@
+import 'dart:typed_data';
+
+import '../errors.dart';
+import '../io/byte_source.dart';
+import 'meta_header.dart';
+import 'meta_reader.dart';
+import 'meta_writer.dart';
+import 'registry.dart';
+
+/// A whole MSV5/MSV6 file: header, class table, the root value of the default
+/// section, and the raw debug/async sections. [toBytes] re-serializes it.
+class MetaFile {
+  MetaFile._(
+    this.header,
+    this.rootType,
+    this.root,
+    this.debug,
+    this.async,
+    this._reg,
+  );
+
+  static MetaFile parse(ByteSource src, MetaTypeRegistry reg) {
+    final h = parseMetaHeader(src);
+    final names = <String, int>{};
+    String? rootType;
+    for (final c in h.classes) {
+      final n = reg.typeNameOf(c.typeCrc);
+      if (n != null) names[n] = c.versionCrc;
+      rootType ??=
+          n ??
+          (throw TelltaleFormatError(
+            'root class ${c.typeCrc} unknown',
+            source: src.name,
+          ));
+    }
+    if (rootType == null) {
+      throw TelltaleFormatError('empty class table', source: src.name);
+    }
+    final base = h.headerSize;
+    final def = src.read(base, h.defaultSize);
+    final r = MetaReader(def, reg, source: src.name, fileVersions: names);
+    final root = r.read(rootType);
+    if (r.pos != def.length) {
+      throw TelltaleFormatError(
+        '${def.length - r.pos} trailing bytes in default section',
+        source: src.name,
+        offset: base + r.pos,
+      );
+    }
+    return MetaFile._(
+      h,
+      rootType,
+      root,
+      src.read(base + h.defaultSize, h.debugSize),
+      src.read(base + h.defaultSize + h.debugSize, h.asyncSize),
+      reg,
+    );
+  }
+
+  final MetaHeader header;
+  final String rootType;
+  final Object? root;
+  final Uint8List debug;
+  final Uint8List async;
+  final MetaTypeRegistry _reg;
+
+  Uint8List toBytes() {
+    final body = (MetaWriter(_reg)..write(rootType, root)).takeBytes();
+    final w = MetaWriter(_reg)
+      ..bytes(
+        Uint8List.fromList(header.version.split('').reversed.join().codeUnits),
+      );
+    final sizes = [body.length, debug.length, async.length];
+    for (var i = 0; i < 3; i++) {
+      w.u32(sizes[i] | (header.compressed[i] ? 0x80000000 : 0));
+    }
+    w.u32(header.classes.length);
+    for (final c in header.classes) {
+      w
+        ..u64(c.typeCrc)
+        ..u32(c.versionCrc);
+    }
+    w
+      ..bytes(body)
+      ..bytes(debug)
+      ..bytes(async);
+    return w.takeBytes();
+  }
+}

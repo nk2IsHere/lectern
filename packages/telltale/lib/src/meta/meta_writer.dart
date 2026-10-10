@@ -9,7 +9,9 @@ import 'value.dart';
 
 /// Mirror of [MetaReader]: serializes a value tree back to MetaStream bytes.
 class MetaWriter {
-  MetaWriter(this.reg);
+  MetaWriter(this.reg) {
+    registerCoreCodecs();
+  }
   final MetaTypeRegistry reg;
   Uint8List _buf = Uint8List(1024);
   int _len = 0;

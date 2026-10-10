@@ -15,7 +15,9 @@ class MetaReader {
     this.source = '?',
     Map<String, int>? fileVersions,
   }) : _bd = ByteData.sublistView(bytes),
-       fileVersions = fileVersions ?? const {};
+       fileVersions = fileVersions ?? const {} {
+    registerCoreCodecs();
+  }
   final Uint8List bytes;
   final MetaTypeRegistry reg;
   final String source;

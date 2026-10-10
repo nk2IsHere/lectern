@@ -146,6 +146,14 @@ void main(List<String> a) {
   }
 
   season.keys.forEach(want);
+  // Type names are resolved from CRC64 (PropertySet value types, polymorphic classes),
+  // so include every spelling the source data knows, not only this season's closure.
+  for (final e in global.cast<Map<String, dynamic>>()) {
+    allNames.add((e['type'] as String).replaceAll(' ', ''));
+    for (final m in (e['members'] as List).cast<Map<String, dynamic>>()) {
+      allNames.add((m['type'] as String).replaceAll(' ', ''));
+    }
+  }
   final names = chosen.keys.toList()..sort();
   String q(String s) => "'${s.replaceAll(r'$', r'\$').replaceAll("'", r"\'")}'";
   final b = StringBuffer()

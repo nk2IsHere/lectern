@@ -29,3 +29,4 @@ export 'src/meta/symbol_names.dart';
 export 'src/meta/meta_reader.dart';
 export 'src/meta/meta_writer.dart';
 export 'src/meta/codecs.dart';
+export 'src/meta/meta_file.dart';

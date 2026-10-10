@@ -35,6 +35,8 @@ void main() {
         'Map<Symbol,Symbol,less<Symbol>>',
         'ScriptEnum:DialogMode',
         'DlgNodeExchange',
+        'Set<Color,less<Color>>',
+        'Map<Symbol,Footsteps2::FootstepBank,less<Symbol>>',
         'LanguageRes',
       ]) {
         expect(r.typeNameOf(crc64OfName(n)), n, reason: n);
