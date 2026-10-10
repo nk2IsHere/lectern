@@ -16,18 +16,32 @@ class _AgentNodes {
   final joints = <String, Node>{};
   final scales = <String, Vector3>{};
   final mouths = <String, Node>{};
+
+  /// Mesh nodes with their visibility key: (node, name, hash).
+  final meshKeys = <(Node, String, String)>[];
 }
 
 /// Applies chore output to the composed scene: joint local transforms, the
-/// agent mover, `Runtime: Visible` and the mouth meshes. Values arrive in the
+/// agent mover, `Runtime: Visible`, `Mesh <stem> - Visible` and the mouth
+/// meshes. Values arrive in the
 /// Telltale/glTF frame and are mirrored into flutter_scene's
 /// (F = diag(1, 1, −1): t → (x, y, −z), q → (−x, −y, z, w);
 /// research/2026-10-10/REPORT-flutter-scene-2f.md §5).
 class SceneBinding {
   /// [agents] are all the scene's agent names: an agent's subtree ends where
   /// another agent (an attached camera or prop) begins.
-  SceneBinding(this.root, {required Set<String> agents, required this.log})
-    : _agentNames = {for (final a in agents) a.toLowerCase()} {
+  /// [meshes] are each agent's mesh stems (the manifest's `meshes`): their
+  /// nodes are `<agent>/<stem>`, or `<stem>` inside a rig.
+  SceneBinding(
+    this.root, {
+    required Set<String> agents,
+    required this.log,
+    Map<String, List<String>> meshes = const {},
+  }) : _agentNames = {for (final a in agents) a.toLowerCase()},
+       _meshes = {
+         for (final MapEntry(:key, :value) in meshes.entries)
+           key.toLowerCase(): value,
+       } {
     void walk(Node n) {
       final lower = n.name.toLowerCase();
       if (_agentNames.contains(lower) && !_nodes.containsKey(lower)) {
@@ -44,6 +58,7 @@ class SceneBinding {
   final Node root;
   final Log log;
   final Set<String> _agentNames;
+  final Map<String, List<String>> _meshes;
   final _nodes = <String, Node>{};
   final _agents = <String, _AgentNodes?>{};
   final _logged = <String>{};
@@ -79,6 +94,12 @@ class SceneBinding {
         }
 
         walk(node);
+        for (final stem in _meshes[name.toLowerCase()] ?? const <String>[]) {
+          final n = a.joints['${node.name}/$stem'] ?? a.joints[stem];
+          if (n == null) continue;
+          final key = 'Mesh $stem - Visible';
+          a.meshKeys.add((n, key, symbolOf(key)));
+        }
         return a;
       });
 
@@ -162,6 +183,12 @@ class SceneBinding {
       if (a == null) continue;
       if (props(agent, 'Runtime: Visible') case final bool v) {
         a.node.visible = v;
+      }
+      // A chore key may lack its name (the hash); the scene's props have it.
+      for (final (node, name, hash) in a.meshKeys) {
+        if (props(agent, hash) ?? props(agent, name) case final bool v) {
+          node.visible = v;
+        }
       }
       final mouth = mouthVisibility(
         props(agent, 'Speaker - Mouth Shape'),

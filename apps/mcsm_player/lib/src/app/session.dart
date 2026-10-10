@@ -22,6 +22,14 @@ class Session {
     final binding = SceneBinding(
       root,
       agents: {for (final ag in runtime.slice.agents) ag.name},
+      meshes: {
+        for (final ag in runtime.slice.agents)
+          ag.name: [
+            for (final m in (ag.json['meshes'] as List?) ?? const [])
+              if (m case {'mesh': final String f})
+                f.endsWith('.d3dmesh') ? f.substring(0, f.length - 8) : f,
+          ],
+      },
       log: (m) => runtime.log.add(runtime.time, 'warning', {'what': m}),
     );
     final driver = runtime.scheduler.start(() => runD1(runtime));

@@ -24,21 +24,33 @@ void main() {
       expect(mouthMesh('Zzz', meshes), 'Default');
       expect(mouthMesh('Sad', meshes), 'Default');
     });
-    test('a shape without a mesh: HappyB/C → Happy, else Default; no re-check', () {
-      expect(mouthMesh('HappyB', meshes), 'Happy');
-      expect(mouthMesh('HappyC', meshes), 'Happy');
-      expect(mouthMesh('HappyB', meshes.difference({'Happy'})), 'Happy');
-      expect(mouthMesh('U', meshes.difference({'U'})), 'Default');
-    });
-    test('mouth visibility: exactly the picked mesh, or none when it is missing', () {
-      expect(mouthVisibility('AA', meshes)!['AA'], true);
-      expect(mouthVisibility('AA', meshes)!.values.where((v) => v), hasLength(1));
-      expect(mouthVisibility('AA', meshes)!.containsKey('Sad'), isFalse);
-      final noHappy = meshes.difference({'Happy'});
-      expect(mouthVisibility('HappyB', noHappy)!.values.where((v) => v), isEmpty);
-      // No AA mesh: Mouth.lua never registers its callback.
-      expect(mouthVisibility('O', meshes.difference({'AA'})), isNull);
-    });
+    test(
+      'a shape without a mesh: HappyB/C → Happy, else Default; no re-check',
+      () {
+        expect(mouthMesh('HappyB', meshes), 'Happy');
+        expect(mouthMesh('HappyC', meshes), 'Happy');
+        expect(mouthMesh('HappyB', meshes.difference({'Happy'})), 'Happy');
+        expect(mouthMesh('U', meshes.difference({'U'})), 'Default');
+      },
+    );
+    test(
+      'mouth visibility: exactly the picked mesh, or none when it is missing',
+      () {
+        expect(mouthVisibility('AA', meshes)!['AA'], true);
+        expect(
+          mouthVisibility('AA', meshes)!.values.where((v) => v),
+          hasLength(1),
+        );
+        expect(mouthVisibility('AA', meshes)!.containsKey('Sad'), isFalse);
+        final noHappy = meshes.difference({'Happy'});
+        expect(
+          mouthVisibility('HappyB', noHappy)!.values.where((v) => v),
+          isEmpty,
+        );
+        // No AA mesh: Mouth.lua never registers its callback.
+        expect(mouthVisibility('O', meshes.difference({'AA'})), isNull);
+      },
+    );
   });
 
   group('scene binding', () {
@@ -60,11 +72,8 @@ void main() {
       root = Node(name: 'scene')..add(jesse);
     });
 
-    SceneBinding binding(List<String> logs) => SceneBinding(
-      root,
-      agents: {'Jesse', 'cam_x', 'Reuben'},
-      log: logs.add,
-    );
+    SceneBinding binding(List<String> logs) =>
+        SceneBinding(root, agents: {'Jesse', 'cam_x', 'Reuben'}, log: logs.add);
 
     AgentState state({
       Map<String, JointValue> pose = const {},
@@ -93,19 +102,27 @@ void main() {
       expect(camB.localTransform.getTranslation().storage, [0.0, 0.0, 0.0]);
     });
 
-    test('the mover sets the agent node; visibility and mouth from properties', () {
-      final s = binding([]);
-      s.apply({
-        'Jesse': state(mover: JointValue(Quaternion.identity(), Vector3(4, 5, 6))),
-      }, (agent, key) => switch ((agent, key)) {
-        ('Jesse', 'Runtime: Visible') => false,
-        ('Jesse', 'Speaker - Mouth Shape') => 'AA',
-        _ => null,
-      });
-      expect(jesse.localTransform.getTranslation().storage, [4.0, 5.0, -6.0]);
-      expect(jesse.visible, isFalse);
-      expect((mouthAA.visible, mouthDefault.visible), (true, false));
-    });
+    test(
+      'the mover sets the agent node; visibility and mouth from properties',
+      () {
+        final s = binding([]);
+        s.apply(
+          {
+            'Jesse': state(
+              mover: JointValue(Quaternion.identity(), Vector3(4, 5, 6)),
+            ),
+          },
+          (agent, key) => switch ((agent, key)) {
+            ('Jesse', 'Runtime: Visible') => false,
+            ('Jesse', 'Speaker - Mouth Shape') => 'AA',
+            _ => null,
+          },
+        );
+        expect(jesse.localTransform.getTranslation().storage, [4.0, 5.0, -6.0]);
+        expect(jesse.visible, isFalse);
+        expect((mouthAA.visible, mouthDefault.visible), (true, false));
+      },
+    );
 
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
@@ -122,6 +139,46 @@ void main() {
         expect((t.x, t.z), (want, -want));
       }
     });
+
+    test(
+      'Mesh <stem> - Visible keys (by name or unresolved hash) show and hide '
+      'mesh nodes: <agent>/<stem> and rig meshes',
+      () {
+        final on = Node(name: 'obj_lamp/obj_lamp_default');
+        final off = Node(name: 'obj_lamp/obj_lamp_off')..visible = false;
+        root.add(
+          Node(name: 'obj_lamp')
+            ..add(on)
+            ..add(off),
+        );
+        final helmet = Node(name: 'skM1_jesse_helmet')..visible = false;
+        jesse.add(helmet);
+        final s = SceneBinding(
+          root,
+          agents: {'Jesse', 'cam_x', 'obj_lamp'},
+          log: (_) {},
+          meshes: {
+            'obj_lamp': ['obj_lamp_default', 'obj_lamp_off'],
+            'Jesse': ['skM1_jesse_helmet'],
+          },
+        );
+        final props = <String, Map<String, Object?>>{
+          'obj_lamp': {
+            // A chore key whose name the chore doesn't carry.
+            symbolOf('Mesh obj_lamp_default - Visible'): false,
+            'Mesh obj_lamp_off - Visible': true,
+          },
+          'Jesse': {'Mesh skM1_jesse_helmet - Visible': true},
+        };
+        s.apply({
+          'obj_lamp': state(),
+          'Jesse': state(),
+        }, (agent, key) => props[agent]?[key]);
+        expect(on.visible, isFalse);
+        expect(off.visible, isTrue);
+        expect(helmet.visible, isTrue);
+      },
+    );
 
     test('a missing agent or joint is logged once', () {
       final logs = <String>[];
