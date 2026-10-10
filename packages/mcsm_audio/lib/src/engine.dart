@@ -148,7 +148,9 @@ class AudioEngine {
       case StopChannel(:final id):
         final i = _events[id];
         if (i == null || i.isDone) return;
-        final left = (i.def.timeline.length - i.cursor) / timelineRate;
+        final left =
+            i.programmerLeft ??
+            (i.def.timeline.length - i.cursor) / timelineRate;
         if (i.def.isOneshot && left < 0.5) return;
         if (!i.setParameter('Stop Trigger', 1)) i.stop();
       case StopEvent(:final id, :final fade):

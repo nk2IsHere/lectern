@@ -105,6 +105,22 @@ class EventInstance implements StripSink {
   double volume = 1;
   double? _volume;
   bool get isDone => _done;
+
+  /// Seconds left on the programmer sound (a dialog channel's length and
+  /// position are its sound's: REPORT-bridge §2): its whole length before it
+  /// starts, 0 once it has finished; null without one.
+  double? get programmerLeft {
+    final src = programmer;
+    if (src == null) return null;
+    for (final v in _voices) {
+      if (identical(v.reader.source, src)) {
+        return math.max(0, src.frames - v.pos) / src.sampleRate;
+      }
+    }
+    return _programmerStarted ? 0 : src.frames / src.sampleRate;
+  }
+
+  bool _programmerStarted = false;
   double parameter(String name) =>
       _params[_paramByName[name.toLowerCase()]?.guid] ?? 0;
 
@@ -285,6 +301,7 @@ class EventInstance implements StripSink {
       // Without a sound (non-dialog channels get none) it plays nothing.
       src = programmer;
       if (src == null) return;
+      _programmerStarted = true;
     } else if (play.kind == 'single') {
       final w = play.waveform;
       if (w == null) return; // an empty single

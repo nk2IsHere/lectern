@@ -224,6 +224,67 @@ void main() {
       expect(e.instance(1)!.isDone, isFalse);
     });
 
+    test('a voice (dialog channel) measures time left on its sound, not the '
+        'timeline: > 0.5 s left stops it, < 0.5 s rings out (3d review I2: '
+        'EventDialogChannel overrides length/position)', () {
+      AudioEngine veng() => AudioEngine(
+        [
+          EventBank.fromJson({
+            'events': [
+              event(
+                'event:/Langs/Character 2D',
+                outputPath: 'bus:/',
+                parameters: [
+                  parameter(
+                    'LangRes Trigger',
+                    instruments: [
+                      {
+                        'start': 0.0,
+                        'length': 1.00001,
+                        'instrument': programmer(),
+                      },
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          }, name: 'Test'),
+        ],
+        MixerGraph.fromJson(
+          {
+            'buses': [
+              {
+                'guid': 'm',
+                'kind': 'MBUS',
+                'volume': 0.0,
+                'pitch': 0.0,
+                'inputChannelLayout': 3,
+                'effects': <Object?>[],
+                'sends': <Object?>[],
+                'properties': <Object?>[],
+              },
+            ],
+          },
+          paths: {'m': 'bus:/'},
+        ),
+        (bank, w) => null,
+        voices: (f) => constant(0.5, 4 * 48000, mono: true),
+      );
+      const path = 'event:/Langs/Character 2D';
+      final a = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      a.render(48000);
+      a.apply(const StopChannel(1));
+      a.render(1024);
+      expect(a.instance(1), isNull, reason: '3 s left: stopped');
+
+      final b = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      b.render(4 * 48000 - 12000);
+      b.apply(const StopChannel(1));
+      b.render(1024);
+      expect(b.instance(1), isNotNull, reason: '0.25 s left: rings out');
+      expect(b.render(1024)[100], isNot(0));
+    });
+
     test('… otherwise stops with fade-out', () {
       final e = teng([oneShot('event:/a', 480000)]);
       e.apply(const StartEvent(1, 'event:/a'));
