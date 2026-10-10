@@ -362,7 +362,6 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - S1 vertex colour byte order (U8N×4 as RGBA, or D3DCOLOR BGRA).
 - How S1 applies the HDR lightmap scale.
 - How S2 maps lightmap atlases to meshes (scene data).
-- Where the Mover applies kind-4 values (only the skeleton's rejection was traced).
 - Whether S1's 18 non-homogeneous kind-3 values ever take effect (depends on the order values are added).
 - **Interpolation:**
   - S1 skeletal data uses only tangent modes 2 and 1. SPV bone-samples: mode 2 ×10,032,023, mode 1 ×7,362 (6,087 of them on the last key). Kind-9/3 keys: mode 2 ×289,381, mode 1 ×187.

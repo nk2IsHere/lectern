@@ -158,7 +158,9 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - **LanguageRes:** a voice line; name = crc64("<landbId>.lang"); the block gives the start time.
 - **SoundEventData:** an FMOD one-shot; name = crc64("{event-guid}") (see [audio.md](audio.md)); the blocks give trigger times.
 - **Agent property tracks** (`mbIsAgentResource`, mResName = crc64(agent)):
-  - flags 0x8: keyframed property keys. Seen: `Runtime: Visible`, `Active Camera`, `Lens - Current Lens`, `Style Idle`/`Style Guide`, `Sound Event Emitter - *`, `Sound Ambience - *`, `Sound Reverb - Snapshot`, `Scene: Location Info`.
+  - flags 0x8: keyframed property keys. Seen: `Runtime: Visible`, `Active Camera`, `Lens - Current Lens`, `Lens - Focal Length`, `Mesh <stem> - Visible`, `Style Idle`/`Style Guide`, `Sound Event Emitter - *`, `Sound Ambience - *`, `Sound Reverb - Snapshot`, `Scene: Location Info`.
+  - **Lens keys** [CameraLens.lua, decrypted S1; `research/…/sp3c/CameraLens.dis`]: activating a camera or its lens (`InitFocalLength`, main/17) sets the focal length to the lens's `Lens Definition - Default Focal Length` clamped to its `Zoom Range`. A later change of `Lens - Focal Length` on the **current** camera (`OnFocalLengthChange`, main/24/2) is a zoom fraction, clamped to [0, 1] (to 0 on a fixed lens, min == max), and `SetFocalLength` (main/16) sets `Field of View` = fToFov(min + (max − min)·fraction), fToFov(f) = 2·deg(atan(43.2666 / 2f)). 17 treehouse chores key it on the zoom lenses `lens_35mm_120mm` and `lens_70mm_120mm`.
+  - **`Mesh <stem> - Visible`** keys show and hide one of the agent's meshes; a chore may carry them only as hashes (`83d03a32621f7b82` = `Mesh obj_lampRedstoneForestTreehouse_default - Visible`).
   - flags 0x10: procedural transform tracks.
 
 **S2:** `mAAStatus` becomes `AutoActStatus`; adds KV<Quaternion/Vector2/ScriptEnum/Handle<SoundData>>. Same reader otherwise.
@@ -174,14 +176,16 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   | Kind | Value | Effect |
   |---|---|---|
   | 1 / 2 / 6 | `Time` / `contribution` / `additive` | bind the controller only |
-  | 4 | blocking `absoluteNode` | the agent's mover |
+  | 4 | blocking `absoluteNode`; clip `absoluteNode` | the agent's mover |
   | 5 | property | an agent property |
   | 7 | `absoluteNode` on Animation/Chore control animations (targeted mover) | never added to agents (0x7dfa8d) |
   | 33–43 | audio parameters on LanguageRes/SoundEventData (`pAN`, `pitch`, `Reverb Wet Level`, `LangRes Volume`…) | stay with the resource |
 
   - Value flag 0x1 means disabled (parked, 0x6b3710).
   - `KeyframedValue<Transform>` (0x5bdde0): a linear segment (lo linear, hi stepped or linear) lerps translation and slerps rotation (shortest arc, not renormalised). A stepped lo holds. Anything else is uniform Catmull-Rom: translation per component by the float rules, rotation by a pyramid of nlerps (0x677420) then renormalised. Reflected control points are 2a − b for translation and slerp(b, a, 2) for rotation.
-  - **Mover** (0x7daf10): the mixed kind-4 Transform is the agent node's **local** transform, absolute in its parent's space. At weight < 1, a persistent anchor (last frame's result) moves that far toward it each frame (`research/2026-10-10/sp3/REPORT-transform-values.md`).
+  - **Mover** (0x7daf10): the mixed kind-4 Transform is the agent node's **local** transform, absolute in its parent's space. At weight < 1, a persistent anchor (last frame's result) moves that far toward it each frame. The additive part of the mix is then composed onto the anchor and kept there: `anchor ∘ additive` (`research/2026-10-10/sp3/REPORT-transform-values.md`).
+  - **Clip movers:** an animation clip's kind-4 values (`absoluteNode`, e.g. in `*_add.anm`) reach the Mover too, unless the playing resource has `mFlags & 1` (0x569bc7..0x569bef). In S1, 35 mover-clip resources set that bit and about 290 don't. Additive ones (value flag 0x10000; `skM1_mineCraftGMHoldSwordOpen_swingSwordBig_add` moves Jesse +1.068 along his local Z) compose as above. Non-additive clip `absoluteNode` values can be wrapped in a `BlockingValue` (targeted blocking, 0x9e5110); that path is untraced and `mcsm_chore` names and skips them.
+  - **`KeyframedValue<bool>`:** before the first key it holds the first key's value (0x7d5091). A linear segment (lo mode 2, hi mode 1 or 2) switches at u ≥ 0.5 (0x7d5013..0x7d502f, the constant 0.5f at 0xc2c67c); S1's treehouse bool segments are all stepped (mode 1).
 - **Mixing:** contribution and additive curves feed per-agent, per-value priority mixers; bone-group masks come from the skeleton's `mResourceGroupMembership`, applied at each nesting level.
   - Under a non-empty include, non-skeletal values (properties) are dropped unless the pref "Chore Agent Group Filter Includes Nonskeleton" is on or the receiving chore agent has `mFlags & 2`. S1's `project_general.prop` turns the pref **on**, so they are kept.
   - **Strings and bools** don't blend (0x92c5d0 / 0x9253d0). In each priority group the last live entry wins, at the group's largest weight. The result is the highest group whose weight is at least half the largest. Additive (value flag 0x10000) strings never show.
