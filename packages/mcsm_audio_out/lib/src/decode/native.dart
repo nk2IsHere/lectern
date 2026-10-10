@@ -3,13 +3,14 @@ library;
 
 import 'dart:ffi' as ffi;
 
-typedef _Decode = ffi.Int64 Function(
-  ffi.Pointer<ffi.Uint8>,
-  ffi.Int64,
-  ffi.Pointer<ffi.Pointer<ffi.Float>>,
-  ffi.Pointer<ffi.Int32>,
-  ffi.Pointer<ffi.Int32>,
-);
+typedef _Decode =
+    ffi.Int64 Function(
+      ffi.Pointer<ffi.Uint8>,
+      ffi.Int64,
+      ffi.Pointer<ffi.Pointer<ffi.Float>>,
+      ffi.Pointer<ffi.Int32>,
+      ffi.Pointer<ffi.Int32>,
+    );
 
 @ffi.Native<_Decode>(symbol: 'mcsm_mp3_decode')
 external int mp3Decode(

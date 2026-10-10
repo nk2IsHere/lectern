@@ -19,7 +19,13 @@ MemoryPcmSource decodeAudioFile(String path) {
     data.asTypedList(bytes.length).setAll(0, bytes);
     final out = arena<ffi.Pointer<ffi.Float>>();
     final channels = arena<ffi.Int32>(), rate = arena<ffi.Int32>();
-    final frames = (mp3 ? mp3Decode : oggDecode)(data, bytes.length, out, channels, rate);
+    final frames = (mp3 ? mp3Decode : oggDecode)(
+      data,
+      bytes.length,
+      out,
+      channels,
+      rate,
+    );
     if (frames < 0) throw FormatException('$path: cannot decode');
     try {
       final n = frames * channels.value;

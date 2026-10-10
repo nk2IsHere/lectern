@@ -25,7 +25,12 @@ void render(
 }) {
   final audio = SliceAudio.load(slice);
   final samples = SliceSamples(slice);
-  final e = AudioEngine(audio.banks, audio.mixer(), samples.waveform, voices: samples.voice);
+  final e = AudioEngine(
+    audio.banks,
+    audio.mixer(),
+    samples.waveform,
+    voices: samples.voice,
+  );
   if (snapshot != null) {
     e.apply(StartSnapshot(100, snapshot));
     if (snapshotIntensity != null) {
@@ -45,14 +50,17 @@ void render(
 }
 
 void main() {
-  final skip = !File('$slice/manifest.json').existsSync() || !Directory(out).existsSync();
+  final skip =
+      !File('$slice/manifest.json').existsSync() ||
+      !Directory(out).existsSync();
 
   test('oracle cases', () {
     const music = 'event:/Music/101/mus_autoChickenFarm';
     for (final v in ['1', '0.75', '0.5']) {
       render('e2_$v', 7, music, params: {'track 1 vol': double.parse(v)});
     }
-    const temple = 'event:/101 AMB/16_env_templeHubInterior/AMB_templeHubInterior';
+    const temple =
+        'event:/101 AMB/16_env_templeHubInterior/AMB_templeHubInterior';
     for (final v in ['0', '0.3', '0.6']) {
       render('e3_$v', 6, temple, params: {'Location': double.parse(v)});
     }
@@ -67,16 +75,28 @@ void main() {
         snapshotIntensity: double.parse(i),
       );
     }
-    render('e0_sword', 2, 'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood');
+    render(
+      'e0_sword',
+      2,
+      'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood',
+    );
     render('e7_voice', 9, 'event:/Langs/Character 2D', voice: '367345665.mp3');
     // The sword multi 12 times, 2 s apart (random takes: compared as
     // distributions).
     final audio = SliceAudio.load(slice);
     final samples = SliceSamples(slice);
-    final e = AudioEngine(audio.banks, audio.mixer(), samples.waveform, seed: 7);
+    final e = AudioEngine(
+      audio.banks,
+      audio.mixer(),
+      samples.waveform,
+      seed: 7,
+    );
     for (var k = 0; k < 12; k++) {
       e.schedule(
-        StartEvent(k + 1, 'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood'),
+        StartEvent(
+          k + 1,
+          'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood',
+        ),
         at: k * 96000,
       );
     }
@@ -89,7 +109,8 @@ void main() {
 
   test('oracle cases: a body hit under jesseTreehouse at 0/30/100 (D1 runs it '
       'at 30 throughout)', () {
-    const hit = 'event:/Common/Com SFX/Telltale custom SFX/Body/imp_Body_Hits_05';
+    const hit =
+        'event:/Common/Com SFX/Telltale custom SFX/Body/imp_Body_Hits_05';
     render('e9_none', 4, hit);
     for (final i in ['30', '100']) {
       render(
