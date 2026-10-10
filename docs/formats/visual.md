@@ -83,6 +83,8 @@ Everything is in the default section; the debug and async sections are empty.
 **Pitfalls:**
 - **Bounding-box quirk:** the stored max = max(vertex max, 0) per axis. Recompute every box from the vertices.
 - **UVs:** use them as stored; **no V flip** for glTF (row 0 of the texture data is v = 0).
+- **UV sets are sparse:** 108 S1 meshes have a detail UV (slot 10) but no lightmap UV (slot 9). glTF needs TEXCOORD_n contiguous from 0, so the converter numbers present sets in slot order and records the mapping in mesh `extras.uvSets` (`uv0`/`lightmap`/`detail` → n). [LOCAL: full S1 sweep]
+- **Zero normals:** 477 S1 meshes (8,953 vertices) store a (0,0,0) normal, mostly on degenerate triangles left by the authoring tool. glTF needs unit normals; the converter substitutes the area-weighted face normal of the triangles using the vertex (+Y if they're all degenerate) and records the count in `extras.repairedZeroNormals`. [LOCAL]
 
 ## D3DMesh, S2 (version 45238eef, mVersion 45; one file 9de722c0 v46) [LOCAL; proven by version CRCs]
 
@@ -163,7 +165,9 @@ Everything is in the default section; the debug and async sections are empty.
 - Added: u32 depth and u32 array size after height; i32 multisample after gamma; a [b]4-byte swizzle (identity) after type; [b]DCArray<Symbol> array frame names before toon regions.
 - Region headers gain a 6th field, slice pitch.
 
-**Surface formats seen:** 0x00 ARGB8 (stored **B,G,R,A**), 0x0A RGBA8 (R,G,B,A), 0x40 DXT1/BC1, 0x42 DXT5/BC3.
+**Surface formats seen:** 0x00 ARGB8 (stored **B,G,R,A**), 0x0A RGBA8 (R,G,B,A), 0x10 A8 (alpha only; 5 UI and alpha-tile masks; convert as white + alpha), 0x11 L8 (luminance, 1 file; grey, opaque), 0x40 DXT1/BC1, 0x42 DXT5/BC3. [LOCAL: all 6,185 S1 textures]
+
+**Row pitch:** an uncompressed region's `pitch` can exceed width × bytes per pixel. `smaa_search_lookup` (L8, 66 × 33) has 68-byte rows, so `dataSize = pitch × height`. Drop the padding per row. [LOCAL]
 
 **Texture types:** 3 normal map, 8 detail, 10 HDR lightmap, 12 environment, 15 standard, 17 scaled HDR lightmap, 18 emissive, 22 normal-gloss, 37 lightmap atlas, 39 flat lightmap atlas.
 

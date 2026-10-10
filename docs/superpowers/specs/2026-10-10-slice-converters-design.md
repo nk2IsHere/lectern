@@ -100,7 +100,7 @@ The JSON is lossless and typed:
   Metadata the PNG can't hold goes into a sidecar JSON: sampler, gamma, type, HDR lightmap scale, alpha mode.
 - **D3DMesh v18 → `.glb`**, one per mesh file:
   - one glTF primitive per triangle set;
-  - attributes from the component slots (`docs/formats/visual.md`): POSITION; NORMAL; TANGENT from slot 7; TEXCOORD_0 from slot 1; TEXCOORD_1 = lightmap UV (slot 9); TEXCOORD_2 = detail UV (slot 10); COLOR_0 from slot 5;
+  - attributes from the component slots (`docs/formats/visual.md`): POSITION; NORMAL; TANGENT from slot 7; TEXCOORD_n from the UV slots present, numbered contiguously in slot order (1 uv0, 9 lightmap, 10 detail) as glTF requires, with the mapping in mesh `extras.uvSets`; COLOR_0 from slot 5;
   - the toon smooth normal (slot 8) as a custom attribute `_TOON_NORMAL`;
   - skinning: rigid JOINTS_0/WEIGHTS_0 derived from slot 4 / 3 and the bone palette.
 
