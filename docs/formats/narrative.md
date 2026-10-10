@@ -105,7 +105,11 @@ AgentInfo: String mAgentName[b]; PropertySet mAgentSceneProps[b]
 
 **Preload package** (`<scene>.scene.preloadpackagerts`) [LOCAL]
 - MSV5 `PreloadPackage::RuntimeDataScene`, laid out as `u32 block, u32 n, n × (u64 name crc, u64 type crc)`. The treehouse has 634 entries.
-- This is the engine's own asset list for the scene; use it to cross-check a static reference walk.
+- This is the engine's own asset list for the scene; use it to cross-check a static reference walk. Our walk covers 625 of the treehouse's 630 named entries; the misses are listed in `docs/reports/2026-10-10-sp2d1-slice-run.md`.
+
+**Other reference-bearing files** [LOCAL, byte-exact `--check`]
+- `.sprite` (`ParticleSprite`) parses losslessly (101/101).
+- `.particle` (95/102 fail) and `.probe` (73/73 fail) need custom codecs. Until then, particle textures are only reached through sprites.
 
 ## PropertySet (`.prop` and embedded)
 
