@@ -64,4 +64,37 @@ void main() {
     expect(t.topMip().length, ((684 + 3) ~/ 4) * ((1084 + 3) ~/ 4) * 8);
     expect(t.pointSampled, isFalse);
   }, skip: dir == null ? 'no s1 install' : false);
+
+  test('Jesse animations decode; |q| ≈ 1', () {
+    var compressed = 0, uncompressed = 0;
+    final anims =
+        [for (final c in vfs.allCopies()) c.first.name]
+            .where(
+              (n) => n.toLowerCase().contains('jesse') && n.endsWith('.anm'),
+            )
+            .toList()
+          ..sort();
+    for (final n in anims.take(150)) {
+      for (final v in AnimationS1.fromMeta(load(n)).values) {
+        final s = v.skeletal;
+        if (s == null) continue;
+        v.type == 'CompressedSkeletonPoseKeys' ? compressed++ : uncompressed++;
+        final q = s.rotations;
+        for (var i = 0; i < q.length; i += 4) {
+          expect(
+            sqrt(
+              q[i] * q[i] +
+                  q[i + 1] * q[i + 1] +
+                  q[i + 2] * q[i + 2] +
+                  q[i + 3] * q[i + 3],
+            ),
+            closeTo(1, 1e-3),
+            reason: n,
+          );
+        }
+      }
+    }
+    expect(compressed, greaterThan(0));
+    expect(uncompressed, greaterThan(0));
+  }, skip: dir == null ? 'no s1 install' : false);
 }
