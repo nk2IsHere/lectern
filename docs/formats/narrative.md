@@ -154,7 +154,7 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
     - Embedded siblings play each other by that name CRC.
     - All of them run. [LOCAL]
 - **Animations owned by props:**
-  - A character prop's `AnimOrChore` keys name its walk (`5204a0ae17d2876d`), face default (`066fa99e785587be`) and idle (`1a23907d9f49150b`).
+  - A character prop's `AnimOrChore` keys name its walk (`5204a0ae17d2876d` = `Walk Animation - Forward`), face default (`066fa99e785587be` = `Walk Animation - Idle Face`) and idle (`1a23907d9f49150b` = `Walk Animation - Idle`). [LOCAL, names resolved in SP3 research]
   - Chores referenced from an agent's props address that agent as `default` (inferred from the data). [LOCAL]
 - **LanguageRes:** a voice line; name = crc64("<landbId>.lang"); the block gives the start time.
 - **SoundEventData:** an FMOD one-shot; name = crc64("{event-guid}") (see [audio.md](audio.md)); the blocks give trigger times.
@@ -163,6 +163,21 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   - flags 0x10: procedural transform tracks.
 
 **S2:** `mAAStatus` becomes `AutoActStatus`; adds KV<Quaternion/Vector2/ScriptEnum/Handle<SoundData>>. Same reader otherwise.
+
+**Runtime semantics:** see `research/2026-10-10/sp3/REPORT-chores.md`, traced in GameApp.exe.
+- **Blocks:** they are editor metadata; resource time comes from each resource's `Time` curve.
+- **Mixing:** contribution and additive curves feed a per-agent priority mixer, and bone-group masks come from the skeleton's `mResourceGroupMembership`.
+- **End:** a chore releases its pose unless end-pause is set.
+
+**More resolved key names** [LOCAL]:
+
+| Hash | Name |
+|---|---|
+| a0cdef2c… | `Chore Resource- Targeted Blocking Agent Names` |
+| ed39f3e4… | `Chore Resource Property- Clip Resource Filter` |
+| 7ed5ab1e… | `Struggle - Scrubbable Chore` |
+| 72502b1e… | `Chore Scrubber - Chore` |
+| 6e40013e… | `Sound3d: Draw Min/Max Spheres` |
 
 ## Dialog (`.dlog`, class `Dlg`)
 
@@ -234,6 +249,21 @@ Child/condition sets: u32 n × {u64 crc64(class); object}
 **Slice example** (`env_forestTreehouse.dlog`): 289 nodes; entry starts `cs_*`, `use_*`, `logic_*`; the performance chores are named `env_forestTreehouse_<start>_<n>.chore`. [LOCAL]
 
 **Open:** runtime semantics such as `mRequiredCCType`, choice transparency, op codes 0–4, conditional-case ordering, and `mbDiesOff`.
+
+**Enums [SRC TTL `Dialog.h`; used by the treehouse dlog]:**
+
+| Enum | Values |
+|---|---|
+| JumpTargetClass | 1 by name, 2 parent, 3 after-parent-wait |
+| JumpBehaviour | 1 jump, 2 jump+return, 3 return |
+| Wait DurationClass | 1 timed, 2 indefinitely |
+| Idle OverrideOption | 1 use defaults, 2 override |
+| ChainContext | 1 unspecified, 2 action, 3 data |
+
+**How a Choices node runs** [LOCAL data + script; engine scheduling INF; `research/2026-10-10/sp3/REPORT-scenario.md`]:
+1. After a Choices node, the chain continues: an "Idle" Exchange, then a `Wait` (indefinitely).
+2. `GameDialog.lua` sets the choice timer to the time left on that Exchange's controller. The default choice (`Choice - Default`) fires when the timer ends.
+3. Picking a choice runs its chain, then the post-choice chain: an Idle-null ("Killer"), then a class-3 Jump to the node after the Wait.
 
 ## LanguageDB (`.landb`)
 
