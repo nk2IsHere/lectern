@@ -34,6 +34,21 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
     ];
   }
 
+  void noEmpty(Object? v, String path) {
+    if (v is List) {
+      if (v.isEmpty) p.add('$path: empty array (glTF forbids empty entities)');
+      for (var i = 0; i < v.length; i++) {
+        noEmpty(v[i], '$path/$i');
+      }
+    } else if (v is Map) {
+      for (final e in v.entries) {
+        if (e.key == 'extras') continue;
+        noEmpty(e.value, '$path/${e.key}');
+      }
+    }
+  }
+
+  noEmpty(json, '');
   final skins = (json['skins'] as List? ?? const []).cast<Map>();
   for (final m in (json['meshes'] as List? ?? const []).cast<Map>()) {
     for (final prim in (m['primitives'] as List).cast<Map>()) {

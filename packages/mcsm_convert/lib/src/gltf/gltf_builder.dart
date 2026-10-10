@@ -152,12 +152,17 @@ class GltfBuilder {
       _bin.addByte(0);
     }
     final bin = _bin.toBytes();
-    json['buffers'] = [
-      {'byteLength': bin.length},
-    ];
+    // glTF forbids empty arrays and zero-length buffers: omit them (and the BIN chunk).
+    json['buffers'] = bin.isEmpty
+        ? null
+        : [
+            {'byteLength': bin.length},
+          ];
+    json.removeWhere((k, v) => v == null || (v is List && v.isEmpty));
     final js = utf8.encode(jsonEncode(json));
     final jsonPad = (4 - js.length % 4) % 4;
-    final total = 12 + 8 + js.length + jsonPad + 8 + bin.length;
+    final total =
+        12 + 8 + js.length + jsonPad + (bin.isEmpty ? 0 : 8 + bin.length);
     final out = BytesBuilder();
     void u32(int v) => out.add(
       Uint8List(4)..buffer.asByteData().setUint32(0, v, Endian.little),
@@ -170,9 +175,11 @@ class GltfBuilder {
     out
       ..add(js)
       ..add(List.filled(jsonPad, 0x20));
-    u32(bin.length);
-    u32(0x004E4942);
-    out.add(bin);
+    if (bin.isNotEmpty) {
+      u32(bin.length);
+      u32(0x004E4942);
+      out.add(bin);
+    }
     return out.toBytes();
   }
 }
@@ -182,6 +189,7 @@ class GltfBuilder {
   final jl = bd.getUint32(12, Endian.little);
   final json =
       jsonDecode(utf8.decode(glb.sublist(20, 20 + jl))) as Map<String, Object?>;
+  if (glb.length <= 20 + jl) return (json: json, bin: Uint8List(0));
   final bl = bd.getUint32(20 + jl, Endian.little);
   return (json: json, bin: Uint8List.sublistView(glb, 28 + jl, 28 + jl + bl));
 }

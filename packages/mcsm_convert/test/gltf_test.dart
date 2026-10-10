@@ -79,4 +79,14 @@ void main() {
       }
     }
   });
+
+  test('validator flags empty arrays (glTF forbids empty entities)', () {
+    final b = triangle();
+    final json = jsonDecode(jsonEncode(b.json)) as Map<String, Object?>;
+    ((json['nodes'] as List).first as Map)['children'] = <int>[];
+    expect(
+      validateGltf(json, readGlb(b.toGlb()).bin),
+      contains(contains('empty')),
+    );
+  });
 }

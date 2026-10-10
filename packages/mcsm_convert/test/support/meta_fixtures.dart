@@ -1,0 +1,289 @@
+import 'dart:typed_data';
+
+import 'package:telltale/telltale.dart';
+
+final _reg = MetaTypeRegistry.s1;
+
+/// Wraps a root object in an MSV5 file and parses it back.
+MetaFile metaFileOf(MetaObject root, {Uint8List? async}) {
+  final body = (MetaWriter(_reg)..write(root.type, root)).takeBytes();
+  final a = async ?? Uint8List(0);
+  final w = MetaWriter(_reg)
+    ..bytes(Uint8List.fromList('5VSM'.codeUnits))
+    ..u32(body.length)
+    ..u32(0)
+    ..u32(a.length)
+    ..u32(1)
+    ..u64(crc64OfName(root.type))
+    ..u32(_reg.versionOf(root.type)!)
+    ..bytes(body)
+    ..bytes(a);
+  return MetaFile.parse(MemoryByteSource(w.takeBytes(), name: root.type), _reg);
+}
+
+List<double> _v3() => [0.0, 0.0, 0.0];
+List<double> _c() => [1.0, 1.0, 1.0, 1.0];
+MetaObject _bbox() =>
+    MetaObject('BoundingBox', fields: {'mMin': _v3(), 'mMax': _v3()});
+MetaObject _sphere() =>
+    MetaObject('Sphere', fields: {'mCenter': _v3(), 'mRadius': 1.0});
+MetaObject _comp(int offset, int count, int type) => MetaObject(
+  'T3VertexComponent',
+  fields: {'mOffset': offset, 'mCount': count, 'mType': type},
+);
+
+MetaObject _triSet(int start, int count, int palette, int minV, int maxV) =>
+    MetaObject(
+      'D3DMesh::TriangleSet',
+      fields: {
+        'mFlags': 0,
+        'mBonePaletteIndex': palette,
+        'mLocalTransformPaletteIndex': -1,
+        'mLocalTransformIndex': -1,
+        'mMinVertIndex': minV,
+        'mMaxVertIndex': maxV,
+        'mStartIndex': start,
+        'mNumPrimitives': count,
+        'mBoundingBox': _bbox(),
+        'mBoundingSphere': _sphere(),
+        'mTxIndex': List.filled(14, -1),
+        'mTriStrips': <Object?>[],
+        'mNumTotalIndices': 3 * count,
+        'mfBumpHeight': 0.0,
+        'mfDetailBumpHeight': 0.0,
+        'mSpecularPower': 0.0,
+        'mSpecularColor': _c(),
+        'mAmbientColor': _c(),
+        'mToonOutlineColor': _c(),
+        'mToonOutlineInvertColor': _c(),
+        'mToonOutlineSize': 0.0,
+        'mToonMaxZConstOutlineSize': 0.0,
+        'mToonMinZConstOutlineSize': 0.0,
+        'mGlowIntensity': 0.0,
+        'mReceiveShadowIntensity': 0.0,
+        'mAlphaMode': 0,
+        'mfReflectivity': 0.0,
+        'mToonShades': 0,
+        'mUVGenMode': 0,
+        'mUVScreenSpaceScaling': 0.0,
+        'mSpecularOnAlpha': 0.0,
+        'mSubsurfaceScateringRadius': 0.0,
+        'mDiffuseColor': _c(),
+      },
+    );
+
+/// Synthetic S1 mesh: buffer 0 = POSITION F32×3 (+ blend U8×4 when [blend] given), buffer 1 = UV F32×2.
+MetaFile meshFile({
+  required List<double> positions,
+  required List<int> indices,
+  required List<(int start, int count, int palette)> sets,
+  List<List<int>> palettes = const [],
+  List<int>? blend,
+  List<List<int>>? blend4,
+  List<List<double>>? weights,
+}) {
+  final n = positions.length ~/ 3;
+  final stride0 = blend == null && blend4 == null
+      ? 12
+      : (weights == null ? 16 : 24);
+  final b0 = ByteData(n * stride0);
+  for (var v = 0; v < n; v++) {
+    for (var k = 0; k < 3; k++) {
+      b0.setFloat32(v * stride0 + 4 * k, positions[v * 3 + k], Endian.little);
+    }
+    if (blend != null) b0.setUint8(v * stride0 + 12, blend[v]);
+    if (blend4 != null) {
+      for (var k = 0; k < 4; k++) {
+        b0.setUint8(v * stride0 + 12 + k, blend4[v][k]);
+      }
+    }
+    if (weights != null) {
+      for (var k = 0; k < 4; k++) {
+        b0.setInt16(
+          v * stride0 + 16 + 2 * k,
+          (weights[v][k] * 32767).round(),
+          Endian.little,
+        );
+      }
+    }
+  }
+  final idx = ByteData(indices.length * 2);
+  for (var i = 0; i < indices.length; i++) {
+    idx.setUint16(i * 2, indices[i], Endian.little);
+  }
+  final comps0 = [
+    _comp(0, 3, 1),
+    for (var s = 1; s < 13; s++)
+      s == 4 && (blend != null || blend4 != null)
+          ? _comp(12, 4, 8)
+          : (s == 3 && weights != null ? _comp(16, 4, 4) : _comp(0, 0, 0)),
+  ];
+  final comps1 = [
+    for (var s = 0; s < 13; s++) s == 1 ? _comp(0, 2, 1) : _comp(0, 0, 0),
+  ];
+  return metaFileOf(
+    MetaObject(
+      'D3DMesh',
+      fields: {
+        'mName': 'synthetic',
+        'mVersion': 18,
+        'mFlags': 1,
+        'mBoundingBox': _bbox(),
+        'mBoundingSphere': _sphere(),
+        'mTriangleSets': [
+          for (final (start, count, palette) in sets)
+            () {
+              final used = indices.sublist(start, start + 3 * count);
+              return _triSet(
+                start,
+                count,
+                palette,
+                used.reduce((a, b) => a < b ? a : b),
+                used.reduce((a, b) => a > b ? a : b),
+              );
+            }(),
+        ],
+        'mVertexAnimations': <Object?>[],
+        'mBonePalettes': [
+          for (final p in palettes)
+            [
+              for (final bone in p)
+                MetaObject(
+                  'D3DMesh::PaletteEntry',
+                  fields: {
+                    'mBoneName': MetaSymbol(bone),
+                    'mBoundingBox': _bbox(),
+                    'mBoundingSphere': _sphere(),
+                    'mNumVerts': 0,
+                  },
+                ),
+            ],
+        ],
+        'mSkinningData': <Object?>[],
+        'mBoneData': <Object?>[],
+        'mLocalTransformPalettes': <Object?>[],
+        'mTriangleStripState': 1,
+        'mAnimatedVertexCount': 0,
+        'mTextures': [for (var i = 0; i < 14; i++) <Object?>[]],
+        'mDiffuseScale': [1.0, 1.0],
+        'mLightMapScale': [1.0, 1.0],
+        'mShadowMapScale': [1.0, 1.0],
+        'mDetailScale': [1.0, 1.0],
+        'mScaledUVScale': [1.0, 1.0],
+        'mToolAnimatedVertexEntries': <Object?>[],
+        'mToolAnimatedVertexGroupEntries': MetaMap([]),
+        'mToolProps': null,
+      },
+      extra: {
+        'indexBuffer': MetaObject(
+          'T3IndexBuffer',
+          fields: {
+            'mFormat': 101,
+            'mNumIndicies': indices.length,
+            'mFlags': 0,
+            'mUsage': 0,
+          },
+        ),
+        'indexData': idx.buffer.asUint8List(),
+        'vertexBuffers': [
+          (
+            MetaObject(
+              'T3VertexBuffer',
+              fields: {
+                'mNumVerts': n,
+                'mVertSize': stride0,
+                'mFlags': 0,
+                'mUsage': 0,
+                'mVertexComponents': comps0,
+              },
+            ),
+            b0.buffer.asUint8List(),
+          ),
+          (
+            MetaObject(
+              'T3VertexBuffer',
+              fields: {
+                'mNumVerts': n,
+                'mVertSize': 8,
+                'mFlags': 0,
+                'mUsage': 0,
+                'mVertexComponents': comps1,
+              },
+            ),
+            Uint8List(n * 8),
+          ),
+        ],
+      },
+    ),
+  );
+}
+
+/// Synthetic skeleton: (name, parentIndex) per joint; each joint 1 unit up its parent, identity rotation.
+MetaFile skeletonFile(List<(String, int)> joints) => metaFileOf(
+  MetaObject(
+    'Skeleton',
+    fields: {
+      'mEntries': [
+        for (final (name, parent) in joints)
+          MetaObject(
+            'Skeleton::Entry',
+            fields: {
+              'mJointName': MetaSymbol(crc64OfName(name)),
+              'mParentName': MetaSymbol(
+                parent < 0 ? 0 : crc64OfName(joints[parent].$1),
+              ),
+              'mParentIndex': parent,
+              'mMirrorBoneName': const MetaSymbol(0),
+              'mMirrorBoneIndex': -1,
+              'mLocalPos': [0.0, 1.0, 0.0],
+              'mLocalQuat': [0.0, 0.0, 0.0, 1.0],
+              'mRestXform': MetaObject(
+                'Transform',
+                fields: {
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': _v3(),
+                },
+              ),
+              'mGlobalTranslationScale': [1.0, 1.0, 1.0],
+              'mLocalTranslationScale': [1.0, 1.0, 1.0],
+              'mAnimTranslationScale': [1.0, 1.0, 1.0],
+              'mResourceGroupMembership': MetaMap([]),
+              'mConstraints': MetaObject(
+                'BoneContraints',
+                fields: {
+                  'mBoneType': 1,
+                  'mHingeAxis': _v3(),
+                  'mAxisRange': [
+                    for (var i = 0; i < 3; i++)
+                      MetaObject(
+                        'TRange<float>',
+                        fields: {'min': 0.0, 'max': 0.0},
+                      ),
+                  ],
+                },
+              ),
+              'mFlags': 0,
+            },
+          ),
+      ],
+    },
+  ),
+);
+
+/// First component of JOINTS_0 per vertex, read back from a GLB.
+List<int> jointsOf(({Map<String, Object?> json, Uint8List bin}) glb) {
+  final prim =
+      ((((glb.json['meshes'] as List).first as Map)['primitives'] as List).first
+          as Map);
+  final acc =
+      (glb.json['accessors'] as List)[(prim['attributes'] as Map)['JOINTS_0']
+              as int]
+          as Map;
+  final view =
+      (glb.json['bufferViews'] as List)[acc['bufferView'] as int] as Map;
+  final bd = ByteData.sublistView(glb.bin, (view['byteOffset'] as int?) ?? 0);
+  return [
+    for (var v = 0; v < (acc['count'] as int); v++)
+      bd.getUint16(v * 8, Endian.little),
+  ];
+}
