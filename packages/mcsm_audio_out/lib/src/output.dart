@@ -9,7 +9,7 @@ import 'render_isolate.dart';
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
 /// flutter_soloud buffer stream (f32 48 kHz stereo; P0 spike: ~7 ms start,
 /// recovers from stalls). The clock is the audible time.
-class AudioOutput {
+class AudioOutput implements AudioSink {
   AudioOutput._(this._so, this._src, this._renderer, this.lead, this.block);
 
   static Future<AudioOutput> start(
@@ -61,6 +61,7 @@ class AudioOutput {
 
   /// Applies [c] at runtime time [at] (seconds; at the render head when null
   /// or already rendered).
+  @override
   void command(AudioCommand c, {double? at}) =>
       _renderer.command(c, at: at == null ? null : (at * 48000).round());
 

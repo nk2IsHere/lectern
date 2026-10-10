@@ -56,6 +56,12 @@ class StopSnapshot extends AudioCommand {
   const StopSnapshot(super.id);
 }
 
+/// Where the bridge sends audio commands: lockstep (capture) or real time.
+abstract interface class AudioSink {
+  /// Applies [c] at runtime time [at] (seconds), or as soon as possible.
+  void command(AudioCommand c, {double? at});
+}
+
 /// A voice file → its decoded samples (the host decodes).
 typedef VoiceLoader = PcmSource? Function(String file);
 

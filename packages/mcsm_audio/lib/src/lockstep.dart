@@ -5,7 +5,7 @@ import 'wav.dart';
 
 /// Audio in lockstep with the runtime (capture mode): the engine renders up
 /// to the runtime's time, and commands land at their runtime time, exactly.
-class LockstepAudio {
+class LockstepAudio implements AudioSink {
   LockstepAudio(this.engine, {this.wav});
   final AudioEngine engine;
   final WavWriter? wav;
@@ -21,6 +21,7 @@ class LockstepAudio {
   }
 
   /// [c] at runtime time [at] (seconds), or at the render head.
+  @override
   void command(AudioCommand c, {double? at}) => at == null
       ? engine.apply(c)
       : engine.schedule(c, at: (at * 48000).round());
