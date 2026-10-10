@@ -8,7 +8,7 @@ These are throwaway Python and Dart scripts written by research agents while wor
 - Port the logic into Dart with tests. Don't import or run these from product code.
 - They contain no game data. Many have hard-coded paths into a session scratchpad that no longer exists, so expect to edit paths before running anything.
 - `vdb.py` reads TelltaleToolKit's `data/versiondb/global.vdb.json` at run time (a local clone). TTK is reference material only; none of its code is copied here.
-- Disassembly excerpts from the game executables are kept off-repo, at `/Volumes/external/mcsm-data/research/visual-re/`.
+- Disassembly excerpts from the game executables are kept off-repo, at `/Volumes/external/mcsm-data/research/2026-10-10/visual/re/`.
 
 ## Contents
 
