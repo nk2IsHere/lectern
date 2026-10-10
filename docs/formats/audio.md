@@ -73,7 +73,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
   - chore `SoundEventData` resources (one-shots on timed blocks);
   - chore property tracks on `audio_*_interface_*` and emitter agents (event, play, volume, ambience definition, reverb snapshot, music);
   - chore `LanguageRes` resources (voice).
-- **Voice playback:** the speaker's `Voice Speaker - Dialog Event` = `event:/Langs/Character 2D`. That is a programmer instrument the engine most likely feeds with `<id>.wav`. [INF]
+- **Voice playback:** the speaker's `Voice Speaker - Dialog Event` = `event:/Langs/Character 2D`. That event holds a programmer instrument ("Language Resource") on its "LangRes Trigger" parameter sheet, not on the timeline [LOCAL, `fmod-bank.md`]. The engine most likely feeds it with `<id>.wav`. [INF]
 - **`.soundeventbankmap`** = Map<String, DCArray<String>>, the banks per set. S2 lists "20x Streaming" banks that don't exist.
 - **`.ambience`** = `DCArray<EventContext{SoundEventName<0>; f32 chance; 4 × TRange<f32>}>`.
 - **`.bankwavemap`** (S1) = `{crc64("<id>.wav"), f32 seconds, String}`. Only 173 of 2,599 entries ship as files; purpose unknown.
@@ -107,7 +107,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
   - property-index and flag semantics, curve shapes and modulator maths;
   - multi-instrument random/sequential algorithms;
   - quantization and tempo;
-  - how loop regions, magnets and transition markers are encoded in 1.x;
+  - how loop regions, magnets and transition markers are encoded in 1.x (now decoded for 0x3F: `fmod-bank.md`);
   - snapshot, bus and VCA maths;
   - polyphony.
 - **Licensing:** the current FMOD EULA has no reverse-engineering clause.
@@ -119,7 +119,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 
 ## Open
 
-- The bank-internal event → instrument → wave mapping (the `WAV ` chunk has the subsong index at +22).
+- ~~The bank-internal event → instrument → wave mapping~~: solved, see `fmod-bank.md` (event → timeline/parameter sheet → instrument → `WAV ` → FSB5 subsound).
 - FSB chunk types 5 and 14, and header word 0x1C.
 - LAME encoder delay for the MP3s.
 - What `.bankwavemap` is for.
