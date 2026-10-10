@@ -1,0 +1,117 @@
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('a play request shows t = 0 on its first frame', () {
+    final c = Controller(length: 2)..play();
+    c.advance(0.5);
+    expect(c.time, 0);
+    c.advance(0.5);
+    expect(c.time, 0.5);
+  });
+
+  test('past its length: ended, then stopped one frame later', () {
+    final log = <String>[];
+    final c = Controller(length: 1)
+      ..onEnded.add(() => log.add('ended'))
+      ..onStopped.add(() => log.add('stopped'))
+      ..play();
+    final child = Controller(length: 1, manualTime: true, parent: c)..play();
+    c
+      ..advance(0)
+      ..advance(1.5);
+    expect((c.time, c.ended, c.active), (1.0, true, true));
+    expect(log, isEmpty);
+    c.advance(0.1);
+    expect(log, ['ended', 'stopped']);
+    expect((c.active, c.contribution), (false, 0.0));
+    expect((child.active, child.contribution), (false, 0.0));
+  });
+
+  test('looping wraps with fmod', () {
+    final c = Controller(length: 1, looping: true)..play();
+    c
+      ..advance(0)
+      ..advance(2.25);
+    expect(c.time, closeTo(0.25, 1e-12));
+    expect((c.ended, c.active), (false, true));
+  });
+
+  test('end-pause holds the last frame and keeps contributing', () {
+    final c = Controller(length: 1, endPause: true)..play();
+    c
+      ..advance(0)
+      ..advance(3)
+      ..advance(1);
+    expect((c.time, c.paused, c.active, c.ended), (1.0, true, true, false));
+    expect(c.contribution, 1.0);
+  });
+
+  test('contribution is own × parent', () {
+    final p = Controller(length: 1)
+      ..play()
+      ..ownContribution = 0.5;
+    final c = Controller(length: 1, parent: p)
+      ..play()
+      ..ownContribution = 0.4;
+    expect(c.contribution, closeTo(0.2, 1e-12));
+    expect(p.children, [c]);
+  });
+
+  test('a fade reaches its target linearly over the time given', () {
+    final c = Controller(length: 10)..play();
+    c
+      ..advance(0)
+      ..fadeTo(0, 2)
+      ..advance(0.5);
+    expect(c.ownContribution, closeTo(0.75, 1e-12));
+    c.advance(1);
+    expect(c.ownContribution, closeTo(0.25, 1e-12));
+    c.advance(1);
+    expect(c.ownContribution, 0);
+    c.fadeTo(1, 0);
+    expect(c.ownContribution, 1);
+  });
+
+  test('a paused controller does not advance', () {
+    final c = Controller(length: 2)..play();
+    c
+      ..advance(0)
+      ..advance(0.5)
+      ..paused = true
+      ..advance(1);
+    expect(c.time, 0.5);
+  });
+
+  test('timeScale scales the advance', () {
+    final c = Controller(length: 4)..play();
+    c
+      ..advance(0)
+      ..timeScale = 2
+      ..advance(0.5);
+    expect(c.time, 1.0);
+  });
+
+  test('a manual-time controller ignores advance', () {
+    final c = Controller(length: 2, manualTime: true)..play();
+    c
+      ..advance(0)
+      ..advance(1);
+    expect(c.time, 0);
+    c.time = 1.5;
+    c.advance(1);
+    expect((c.time, c.ended), (1.5, false));
+  });
+
+  test('a stopped controller does not advance or fire again', () {
+    var stops = 0;
+    final c = Controller(length: 1)
+      ..onStopped.add(() => stops++)
+      ..play();
+    c
+      ..stop()
+      ..stop()
+      ..advance(5);
+    expect((stops, c.time, c.active), (1, 0.0, false));
+  });
+}
