@@ -5,8 +5,10 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  scene: 0.4.1
   telltale:
     path: ../telltale
+  vector_math: ^2.1.4
 dev_dependencies:
   lints: ^6.1.0
   test: ^1.33.0

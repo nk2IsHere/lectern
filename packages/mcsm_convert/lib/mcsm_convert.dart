@@ -13,3 +13,4 @@ export 'src/anim/bone_adjust.dart';
 export 'src/anim/anim_convert.dart';
 export 'src/rig/rig_convert.dart';
 export 'src/slice/slice_walk.dart';
+export 'src/slice/slice_scene.dart';
