@@ -9,4 +9,5 @@ export 'src/strings.dart';
 export 'src/fev.dart';
 export 'src/model/bank_model.dart';
 export 'src/model/chunks.dart';
+export 'src/model/events.dart';
 export 'src/model/schema.dart';
