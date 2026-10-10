@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 
+import 'camera_director.dart';
 import 'chore_handle.dart';
 import 'event_log.dart';
 import 'idle_slots.dart';
@@ -44,6 +45,7 @@ class Runtime {
   final scheduler = Scheduler();
   final log = EventLog();
   late final IdleSlots idle;
+  late final camera = CameraDirector(this);
   final _views = <String, PropertyView>{};
   final _handles = <ChoreHandle>[];
 
@@ -95,6 +97,7 @@ class Runtime {
     for (final MapEntry(:key, :value) in states.entries) {
       properties(key).applyChoreOutput(value.properties);
     }
+    camera.update();
   }
 
   void _onProperty(String agent, String key, Object? value) {

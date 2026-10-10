@@ -6,6 +6,7 @@ library;
 
 export 'package:mcsm_chore/mcsm_chore.dart';
 
+export 'src/camera_director.dart';
 export 'src/chore_handle.dart';
 export 'src/event_log.dart';
 export 'src/idle_slots.dart';
