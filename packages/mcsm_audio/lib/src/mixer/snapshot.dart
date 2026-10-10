@@ -1,0 +1,68 @@
+import '../events/model.dart';
+
+/// A playing snapshot: its entries pull mixer properties toward their values
+/// by its intensity.
+class SnapshotInstance {
+  SnapshotInstance(this.def, this.order) {
+    for (final p in def.parameters) {
+      _params[p.name.toLowerCase()] = (p, p.defaultValue);
+    }
+    final s = (def.json['snapshot'] as Map?)?.cast<String, Object?>() ?? {};
+    priority = (s['priority'] as num?)?.toInt() ?? 0;
+    master = ((s['intensity'] as num?)?.toDouble() ?? 100) / 100;
+    entries = [
+      for (final e in (s['entries'] as List? ?? const []).cast<Map>())
+        (
+          e['target'] as String,
+          (e['propertyIndex'] as num).toInt(),
+          (e['value'] as num).toDouble(),
+        ),
+    ];
+    final props = [
+      for (final p in (s['properties'] as List? ?? const []).cast<Map>())
+        PropertyDef.fromJson(p.cast()),
+    ];
+    _intensity = props.where((p) => p.index == 3).firstOrNull;
+  }
+
+  final EventDef def;
+
+  /// Start order (ties in priority apply in it).
+  final int order;
+  late final int priority;
+  late final double master;
+  late final List<(String target, int property, double value)> entries;
+  PropertyDef? _intensity;
+  final _params = <String, (ParameterDef, double)>{};
+  bool stopped = false;
+
+  String get path => def.path ?? def.guid;
+
+  bool setParameter(String name, double value) {
+    final p = _params[name.toLowerCase()];
+    if (p == null) return false;
+    _params[name.toLowerCase()] = (
+      p.$1,
+      value.clamp(p.$1.minimum, p.$1.maximum).toDouble(),
+    );
+    return true;
+  }
+
+  void stop() => stopped = true;
+
+  /// 0..1: the intensity property's curve at its parameter (1 without one),
+  /// times the snapshot's own intensity.
+  double get intensity {
+    final p = _intensity;
+    var v = 1.0;
+    if (p != null && p.automation.isNotEmpty) {
+      final a = p.automation.first;
+      final x =
+          _params[a.parameterName?.toLowerCase()]?.$2 ??
+          _params.values.firstOrNull?.$2 ??
+          0;
+      v = a.curve.at(x);
+    }
+    return (v * master).clamp(0.0, 1.0).toDouble();
+  }
+}

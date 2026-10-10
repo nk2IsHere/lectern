@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../mixer/strip.dart';
 import '../pcm_source.dart';
 import 'curve.dart';
 import 'model.dart';
@@ -19,8 +20,9 @@ const _pitchSpan = 48.0;
 const _declick = 64;
 
 /// A playing event (FMOD Studio EventInstance): a 48 kHz timeline cursor,
-/// parameters, voices, and the event's tracks into its master track.
-class EventInstance {
+/// parameters, voices, and the event's tracks (with their effects, automation
+/// and sends) into its master track and input bus.
+class EventInstance implements StripSink {
   EventInstance(
     this.player,
     this.bank,
@@ -33,8 +35,35 @@ class EventInstance {
       _params[p.guid] = p.defaultValue.clamp(p.minimum, p.maximum);
       _paramByName[p.name.toLowerCase()] = p;
     }
-    for (final t in [...def.tracks, def.masterTrack]) {
-      _buses[t.guid] = _Bus(t);
+    for (final b in [...def.tracks, ...def.returns, def.masterTrack]) {
+      _strips[b.guid] = BusStrip(b, problem: player.problem);
+    }
+    _master = _strips[def.masterTrack.guid]!;
+    if (def.inputBus case final ib?) {
+      _inputBus = BusStrip(ib, problem: player.problem);
+    }
+    _order = [
+      for (final b in def.tracks) _strips[b.guid]!,
+      for (final b in def.returns) _strips[b.guid]!,
+      _master,
+    ];
+    for (final b in [
+      ...def.tracks,
+      ...def.returns,
+      def.masterTrack,
+      ?def.inputBus,
+    ]) {
+      for (final p in b.properties) {
+        if (p.automation.isNotEmpty) _props[(b.guid, p.index)] = p;
+      }
+      for (final fx in b.effects) {
+        for (final j in (fx['properties'] as List? ?? const []).cast<Map>()) {
+          final p = PropertyDef.fromJson(j.cast());
+          if (p.automation.isNotEmpty) {
+            _props[(fx['guid'] as String, p.index)] = p;
+          }
+        }
+      }
     }
     _asyncInside.addAll(List.filled(def.timeline.placements.length, false));
     _locked.addAll(List.filled(def.timeline.placements.length, null));
@@ -55,14 +84,20 @@ class EventInstance {
 
   final _params = <String, double>{};
   final _paramByName = <String, ParameterDef>{};
-  final _buses = <String, _Bus>{};
+  final _strips = <String, BusStrip>{};
+  late final BusStrip _master;
+  BusStrip? _inputBus;
+  late final List<BusStrip> _order;
+  final _props = <(String, int), PropertyDef>{};
+
+  /// This block's sends into mixer returns outside the event, by path.
+  final sendOutputs = <String, Float32List>{};
   final _voices = <_Voice>[];
   final _asyncInside = <bool>[];
   final _locked = <_Locked?>[];
   final _sheetInside = <SheetPlacement>{};
   final _playlists = <String, int>{};
   (TransitionDef, int)? _pending;
-  double? _outGain;
 
   String get outputPath => def.inputBus?.outputPath ?? 'bus:/';
   bool get isDone => _done;
@@ -92,31 +127,36 @@ class EventInstance {
     return v != null && v >= lo && v <= hi;
   }
 
-  /// Adds [frames] stereo frames of the event's output into [out].
+  /// Adds [frames] stereo frames of the event's output into [out]; sends to
+  /// mixer returns land in [sendOutputs].
   void render(Float32List out, int frames) {
+    sendOutputs.clear();
     if (_done) return;
-    for (final b in _buses.values) {
+    for (final b in _strips.values) {
       b.begin(frames);
     }
+    _inputBus?.begin(frames);
     _triggerSheets();
     _timeline(frames);
     for (final v in [..._voices]) {
       if (!v.render(this, frames)) _voices.remove(v);
     }
-    // Tracks into the master track, then the master into the output.
-    final masterBus = _buses[def.masterTrack.guid]!;
-    for (final t in def.tracks) {
-      final b = _buses[t.guid]!;
-      b.mixInto(masterBus.buf, frames, _busGain(t, b));
+    for (final st in _order) {
+      st.process(frames, _prop, this);
+      if (identical(st, _master)) break;
+      final to = _strips[st.def.output] ?? _master;
+      to.add(st.output, frames, srcMono: st.outputMono);
     }
-    final input = def.inputBus;
-    final g =
-        _busGain(def.masterTrack, masterBus) * dbToGain(input?.volume ?? 0);
-    final g0 = _outGain ?? g;
-    _outGain = g;
-    final m = masterBus.buf;
+    var last = _master;
+    if (_inputBus case final ib?) {
+      ib.add(_master.output, frames, srcMono: _master.outputMono);
+      ib.process(frames, _prop, this);
+      last = ib;
+    }
+    final m = last.output;
+    final up = last.outputMono ? upmixGain : 1.0;
     for (var i = 0; i < frames; i++) {
-      var k = g0 + (g - g0) * (i / frames);
+      var k = up;
       if (_stopping) {
         final left = _declick - _stopAt - i;
         k *= left <= 0 ? 0 : left / _declick;
@@ -133,6 +173,28 @@ class EventInstance {
       _finish();
     }
   }
+
+  @override
+  void send(String returnBus, String? returnPath, Float32List buf, bool mono) {
+    final local = _strips[returnBus];
+    if (local != null) {
+      local.add(buf, buf.length ~/ 2, srcMono: mono);
+      return;
+    }
+    final key = returnPath ?? returnBus;
+    final o = sendOutputs.putIfAbsent(key, () => Float32List(buf.length));
+    final k = mono ? upmixGain : 1.0;
+    for (var i = 0; i < buf.length; i++) {
+      o[i] += buf[i] * k;
+    }
+  }
+
+  @override
+  void sidechain(List<String> targets, Float32List buf) =>
+      player.problem('sidechain inside an event: ${def.path}');
+
+  /// An automated property's value now (mapped), or null.
+  double? _prop(String owner, int index) => _automated(_props[(owner, index)]);
 
   void _finish() {
     _done = true;
@@ -165,15 +227,6 @@ class EventInstance {
     return r;
   }
 
-  double _busGain(BusDef def, _Bus b) {
-    final db = _automated(def.property(0)) ?? def.volume;
-    final g = dbToGain(db);
-    final from = b.gain ?? g;
-    b.gain = g;
-    b.gainFrom = from;
-    return g;
-  }
-
   // --- triggering --------------------------------------------------------
 
   /// Parameter-sheet instruments start when their parameter enters their
@@ -204,7 +257,7 @@ class EventInstance {
 
   /// Starts [inst] (a single, multi or programmer) at block frame [at].
   void _trigger(InstrumentDef inst, int at, {required Object owner}) {
-    final bus = _buses[inst.outputBus] ?? _buses[def.masterTrack.guid]!;
+    final bus = _strips[inst.outputBus] ?? _master;
     var volume = inst.volume + _modulation(inst, 0);
     var pitch = inst.pitch + _modulation(inst, 1);
     var play = inst;
@@ -466,15 +519,17 @@ class EventInstance {
           gains[i] = _automated(fade, (a) => a.onTimeline ? x : _input(a))!;
         }
       }
+      final (fk, down) = _format(s.reader.source, s.bus);
       s.reader.addInto(
-        s.bus.buf,
+        s.bus.input,
         at + lo - c,
         n,
         (lo - p.start) * s.rate,
         s.rate,
-        g0: s.gain,
-        g1: s.gain,
+        g0: s.gain * fk,
+        g1: s.gain * fk,
         gains: gains,
+        downmix: down,
       );
     }
   }
@@ -493,43 +548,26 @@ class EventInstance {
     final volume = _automated(inst.property(0)) ?? inst.volume;
     return _Locked(
       SourceReader(src),
-      _buses[inst.outputBus] ?? _buses[def.masterTrack.guid]!,
+      _strips[inst.outputBus] ?? _master,
       src.sampleRate / timelineRate * math.pow(2, pitch / 12),
       dbToGain(volume + _modulation(inst, 0)),
     );
   }
 }
 
-/// A track or the master track: this block's stereo sum.
-class _Bus {
-  _Bus(this.def);
-  final BusDef def;
-  Float32List buf = Float32List(0);
-  double? gain;
-  double gainFrom = 1;
-
-  void begin(int frames) {
-    if (buf.length < frames * 2) {
-      buf = Float32List(frames * 2);
-    } else {
-      buf.fillRange(0, frames * 2, 0);
-    }
-  }
-
-  void mixInto(Float32List out, int frames, double g) {
-    final g0 = gainFrom;
-    for (var i = 0; i < frames; i++) {
-      final k = g0 + (g - g0) * (i / frames);
-      out[i * 2] += buf[i * 2] * k;
-      out[i * 2 + 1] += buf[i * 2 + 1] * k;
-    }
-  }
+/// A source into a strip: mono into stereo upmixes; stereo into mono
+/// downmixes (BusStrip's rule).
+(double, bool) _format(PcmSource src, BusStrip bus) {
+  final mono = src.channels == 1;
+  if (mono && !bus.mono) return (upmixGain, false);
+  if (!mono && bus.mono) return (1, true);
+  return (1, false);
 }
 
 class _Locked {
   _Locked(this.reader, this.bus, this.rate, this.gain);
   final SourceReader reader;
-  final _Bus bus;
+  final BusStrip bus;
   final double rate, gain;
 }
 
@@ -546,7 +584,7 @@ class _Voice {
     required this.delay,
   });
   final SourceReader reader;
-  final _Bus bus;
+  final BusStrip bus;
   final double rate, gain;
   final bool loop, cutoff;
   final Object owner;
@@ -563,15 +601,17 @@ class _Voice {
       delay = at - frames;
       return true;
     }
+    final (k, down) = _format(reader.source, bus);
     final next = reader.addInto(
-      bus.buf,
+      bus.input,
       at,
       frames - at,
       pos,
       rate,
-      g0: gain,
-      g1: gain,
+      g0: gain * k,
+      g1: gain * k,
       loop: loop,
+      downmix: down,
     );
     if (next == null) return false;
     pos = next;

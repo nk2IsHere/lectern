@@ -17,7 +17,8 @@ List<Json> _list(Object? v) => [
 /// One bank's `events.json` (fmod_bank `resolveEvents`), with its directory for
 /// waveform files.
 class EventBank {
-  EventBank.fromJson(Json json, {required this.name, this.dir}) {
+  EventBank.fromJson(Json json, {required this.name, this.dir})
+    : mixer = (json['mixer'] as Map?)?.cast<String, Object?>() {
     for (final e in _list(json['events'])) {
       final d = EventDef.fromJson(e);
       byGuid[d.guid] = d;
@@ -37,6 +38,10 @@ class EventBank {
   }
 
   final String name;
+
+  /// The mixer graph (buses, VCAs, sidechains) this bank defines; the
+  /// Master Bank's is the game's mixer.
+  final Json? mixer;
 
   /// The bank's directory (waveform `file`s are relative to it).
   final String? dir;
@@ -89,6 +94,7 @@ class BusDef {
       outputPath = j['outputPath'] as String?,
       volume = _d(j['volume']),
       pitch = _d(j['pitch']),
+      inputChannelLayout = _i(j['inputChannelLayout'], 3),
       effects = _list(j['effects']),
       sends = _list(j['sends']),
       properties = [
@@ -100,6 +106,9 @@ class BusDef {
 
   /// Mixer strip volume (dB) and pitch.
   final double volume, pitch;
+
+  /// FMOD_SPEAKERMODE of the bus's input: 2 mono, 3 stereo.
+  final int inputChannelLayout;
 
   /// Effect records as exported (DSP processing is the mixer's, plan Task 5).
   final List<Json> effects, sends;

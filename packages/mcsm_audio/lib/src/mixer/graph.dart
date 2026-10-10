@@ -1,0 +1,223 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../events/model.dart';
+import 'dsp.dart';
+import 'dsp_dynamics.dart';
+import 'snapshot.dart';
+import 'strip.dart';
+
+/// The Master Bank mixer (events.json `mixer`): buses with their effect
+/// chains, sends into returns, sidechain taps into compressors, snapshots
+/// over bus volumes, send levels and effect parameters; rendered children
+/// before parents, sidechain sources before their targets, senders before
+/// returns.
+class MixerGraph implements StripSink {
+  MixerGraph.fromJson(
+    Map<String, Object?> mixer, {
+    required Map<String, String> paths,
+    this.log,
+  }) {
+    for (final b in (mixer['buses'] as List? ?? const []).cast<Map>()) {
+      final def = BusDef.fromJson(b.cast());
+      final s = BusStrip(def, problem: problem);
+      _byGuid[def.guid] = s;
+      if (paths[def.guid] case final p?) _byPath[p] = s;
+      if (def.kind == 'MBUS') master ??= s;
+      for (final (fx, c) in s.compressors) {
+        _compressors[fx] = (s, c);
+      }
+      _base[(def.guid, 0)] = def.volume;
+      for (final fx in def.effects) {
+        final g = fx['guid'] as String;
+        if (fx['kind'] == 'send') {
+          _base[(g, 0)] = ((fx['level'] as num?) ?? -80).toDouble();
+          _volumeType.add(g);
+        }
+        for (final (i, p)
+            in (fx['parameters'] as List? ?? const []).cast<Map>().indexed) {
+          if (p['value'] case final num v) _base[(g, 1000 + i)] = v.toDouble();
+        }
+      }
+      _volumeType.add(def.guid);
+    }
+    for (final v in (mixer['vcas'] as List? ?? const []).cast<Map>()) {
+      if (((v['volume'] as num?) ?? 0) != 0) {
+        problem('VCA ${v['guid']} at ${v['volume']} dB is not applied');
+      }
+    }
+    _order = _sort();
+  }
+
+  final void Function(String message)? log;
+  final _byGuid = <String, BusStrip>{}, _byPath = <String, BusStrip>{};
+  final _compressors = <String, (BusStrip, Compressor)>{};
+  final _base = <(String, int), double>{};
+  final _volumeType = <String>{};
+  late final List<BusStrip> _order;
+  BusStrip? master;
+  final problems = <String>{};
+
+  final _snapshotDefs = <String, EventDef>{};
+  final _active = <SnapshotInstance>[];
+  int _started = 0;
+
+  void problem(String m) {
+    if (problems.add(m)) log?.call(m);
+  }
+
+  BusStrip? bus(String path) => _byPath[path];
+  BusStrip? busByGuid(String guid) => _byGuid[guid];
+  Iterable<BusStrip> get buses => _byGuid.values;
+
+  /// Snapshots in [defs] become startable by path.
+  void addSnapshots(Iterable<EventDef> defs) {
+    for (final d in defs) {
+      if (d.kind == 'snapshot' && d.path != null) _snapshotDefs[d.path!] = d;
+    }
+  }
+
+  SnapshotInstance? startSnapshot(String path) {
+    final d = _snapshotDefs[path];
+    if (d == null) {
+      problem('unknown snapshot $path');
+      return null;
+    }
+    final s = SnapshotInstance(d, _started++);
+    _active.add(s);
+    return s;
+  }
+
+  List<SnapshotInstance> get snapshots => List.unmodifiable(_active);
+
+  /// [inputs] (stereo, by bus path) through the graph; the master's output.
+  Float32List render(Map<String, Float32List> inputs, int frames) {
+    _active.removeWhere((s) => s.stopped);
+    _active.sort((a, b) {
+      final c = a.priority.compareTo(b.priority);
+      return c != 0 ? c : a.order.compareTo(b.order);
+    });
+    _resolved.clear();
+    for (final s in _byGuid.values) {
+      s.begin(frames);
+    }
+    for (final MapEntry(key: path, value: buf) in inputs.entries) {
+      final s = _byPath[path];
+      if (s == null) problem('no mixer bus $path (into the master)');
+      (s ?? master)?.add(buf, frames);
+    }
+    for (final s in _order) {
+      s.process(frames, _prop, this);
+      final parent = _byGuid[s.def.output];
+      parent?.add(s.output, frames, srcMono: s.outputMono);
+    }
+    final m = master;
+    if (m == null) return Float32List(frames * 2);
+    if (m.outputMono) {
+      for (var i = 0; i < frames * 2; i++) {
+        m.output[i] *= upmixGain;
+      }
+    }
+    return m.output;
+  }
+
+  final _resolved = <(String, int), double?>{};
+
+  /// Snapshots over the stored value, lowest priority first, each pulling the
+  /// value toward its entry by its intensity: volumes in linear gain (O),
+  /// other properties linearly [I].
+  double? _prop(String owner, int index) =>
+      _resolved.putIfAbsent((owner, index), () {
+        double? v;
+        for (final s in _active) {
+          final k = s.intensity;
+          if (k <= 0) continue;
+          for (final (t, p, value) in s.entries) {
+            if (t != owner || p != index) continue;
+            final from = v ?? _base[(owner, index)] ?? value;
+            if (index == 0 && _volumeType.contains(owner)) {
+              final g = dbGain(from) + (dbGain(value) - dbGain(from)) * k;
+              v = g <= 0 ? -80 : 20 * math.log(g) / math.ln10;
+            } else {
+              v = from + (value - from) * k;
+            }
+          }
+        }
+        return v;
+      });
+
+  @override
+  void send(String returnBus, String? returnPath, Float32List buf, bool mono) {
+    final r =
+        _byGuid[returnBus] ?? (returnPath == null ? null : _byPath[returnPath]);
+    if (r == null) {
+      problem('send to unknown return $returnBus');
+      return;
+    }
+    r.add(buf, buf.length ~/ 2, srcMono: mono);
+  }
+
+  @override
+  void sidechain(List<String> targets, Float32List buf) {
+    for (final t in targets) {
+      final c = _compressors[t]?.$2;
+      if (c == null) continue;
+      final cur = c.sidechain;
+      if (cur == null) {
+        c.sidechain = buf;
+      } else {
+        for (var i = 0; i < cur.length && i < buf.length; i++) {
+          cur[i] += buf[i];
+        }
+      }
+    }
+  }
+
+  /// Kahn's order: children before parents, senders before returns,
+  /// sidechain sources before the buses of their compressors.
+  List<BusStrip> _sort() {
+    final after = <BusStrip, Set<BusStrip>>{
+      for (final s in _byGuid.values) s: {},
+    };
+    final need = <BusStrip, int>{for (final s in _byGuid.values) s: 0};
+    void edge(BusStrip a, BusStrip? b) {
+      if (b == null || a == b) return;
+      if (after[a]!.add(b)) need[b] = need[b]! + 1;
+    }
+
+    for (final s in _byGuid.values) {
+      edge(s, _byGuid[s.def.output]);
+      for (final fx in s.def.effects) {
+        switch (fx['kind']) {
+          case 'send':
+            edge(s, _byGuid[fx['returnBus']]);
+          case 'sidechain':
+            for (final t
+                in (fx['targets'] as List? ?? const []).cast<String>()) {
+              edge(s, _compressors[t]?.$1);
+            }
+        }
+      }
+    }
+    final ready = [
+      for (final s in _byGuid.values)
+        if (need[s] == 0) s,
+    ];
+    final out = <BusStrip>[];
+    while (ready.isNotEmpty) {
+      final s = ready.removeAt(0);
+      out.add(s);
+      for (final b in after[s]!) {
+        need[b] = need[b]! - 1;
+        if (need[b] == 0) ready.add(b);
+      }
+    }
+    if (out.length < _byGuid.length) {
+      problem(
+        'mixer graph has a cycle; ${_byGuid.length - out.length} buses run late',
+      );
+      out.addAll(_byGuid.values.where((s) => !out.contains(s)));
+    }
+    return out;
+  }
+}

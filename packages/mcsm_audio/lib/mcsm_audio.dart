@@ -7,3 +7,4 @@ export 'src/events/instance.dart' show EventInstance, transitionLookahead;
 export 'src/events/model.dart';
 export 'src/events/player.dart';
 export 'src/pcm_source.dart';
+export 'src/slice_audio.dart';

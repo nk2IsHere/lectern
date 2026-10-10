@@ -25,6 +25,7 @@ class SourceReader {
     double g1 = 1,
     Float32List? gains,
     bool loop = false,
+    bool downmix = false,
   }) {
     final frames = source.frames;
     if (frames <= 0) return null;
@@ -71,8 +72,10 @@ class SourceReader {
         }
       }
       final o = (at + i) * 2;
-      out[o] += (l0 + (l1 - l0) * frac) * g;
-      out[o + 1] += (r0 + (r1 - r0) * frac) * g;
+      var l = (l0 + (l1 - l0) * frac) * g, r = (r0 + (r1 - r0) * frac) * g;
+      if (downmix) l = r = (l + r) * 0.7071067811865476;
+      out[o] += l;
+      out[o + 1] += r;
       pos += rate;
     }
     return pos >= frames && !loop ? null : pos;

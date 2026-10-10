@@ -338,11 +338,12 @@ void main() {
       ], const {});
       final i = p.start(
         'event:/Langs/Character 2D',
-        programmer: constant(0.3, 4800),
+        programmer: constant(0.3, 4800, mono: true),
       )!;
       final l = renderLeft(i, 6144);
-      expect(l[0], closeTo(0.3, 1e-6));
-      expect(l[4799], closeTo(0.3, 1e-6));
+      // A mono voice into Character 2D's stereo master upmixes at 0.7071.
+      expect(l[0], closeTo(0.3 * math.sqrt1_2, 1e-6));
+      expect(l[4799], closeTo(0.3 * math.sqrt1_2, 1e-6));
       expect(l[4800], 0);
       expect(i.isDone, isTrue);
     });
@@ -370,7 +371,7 @@ void main() {
         p.start('event:/Langs/Character 2D', programmer: src)!,
         24001,
       );
-      expect(l[24000], closeTo(0.5, 1e-4));
+      expect(l[24000], closeTo(0.5 * math.sqrt1_2, 1e-4));
     });
   });
 
@@ -440,6 +441,97 @@ void main() {
       expect(first['bus:/B']![1], 1.0);
       p.render(1024);
       expect(p.instances, hasLength(2));
+    });
+  });
+
+  group('event buses (the mixer\'s strips)', () {
+    Map<String, Object?> panFx() => {
+      'guid': 'fx-pan',
+      'kind': 'builtin',
+      'dspType': 27,
+      'bypass': false,
+      'prefader': false,
+      'parameters': [
+        {'type': 1, 'value': 1},
+        {'type': 0, 'value': 0.0},
+      ],
+      'properties': [
+        {
+          'index': 1001,
+          'name': 'effectParam1',
+          'method': 2,
+          'type': 0,
+          'mapping': [
+            [-1.0, -100.0],
+            [0.0, 0.0],
+            [1.0, 100.0],
+          ],
+          'automation': [
+            byParameter('Pan', [curvePoint(-1, -1), curvePoint(1, 1)]),
+          ],
+          'modulators': <Object?>[],
+        },
+      ],
+    };
+
+    PcmSource monoTone() => constant(0.5, 48000, mono: true);
+
+    test('a mono master pans at constant power; Pan automation moves it', () {
+      final p = player(
+        [
+          event(
+            'event:/sfx',
+            masterLayout: 2,
+            masterEffects: [panFx()],
+            placements: [placed(single('a'), start: 0, length: 48000)],
+            parameters: [parameter('Pan', minimum: -1)],
+          ),
+        ],
+        {'a': monoTone()},
+      );
+      final centre = p.start('event:/sfx')!;
+      final buf = Float32List(2048);
+      centre.render(buf, 1024);
+      expect(buf[100], closeTo(0.5 * math.sqrt1_2, 1e-6));
+      expect(buf[101], closeTo(0.5 * math.sqrt1_2, 1e-6));
+      final right = p.start('event:/sfx')!..setParameter('Pan', 1);
+      buf.fillRange(0, buf.length, 0);
+      right.render(buf, 1024);
+      expect(buf[100], closeTo(0, 1e-6));
+      expect(buf[101], closeTo(0.5, 1e-6));
+    });
+
+    test('a send to a mixer return arrives in the player\'s output under its '
+        'path', () {
+      final p = player(
+        [
+          event(
+            'event:/verb',
+            outputPath: 'bus:/SFX',
+            masterEffects: [
+              {
+                'guid': 'fx-send',
+                'kind': 'send',
+                'returnBus': 'r-global',
+                'returnPath': 'bus:/Reverb',
+                'level': -6.0,
+                'bypass': false,
+                'prefader': false,
+                'properties': <Object?>[],
+              },
+            ],
+            placements: [placed(single('a'), start: 0, length: 48000)],
+          ),
+        ],
+        {'a': constant(0.5, 48000)},
+      );
+      p.start('event:/verb');
+      final out = p.render(1024);
+      expect(out['bus:/SFX']![100], closeTo(0.5, 1e-6));
+      expect(
+        out['bus:/Reverb']![100],
+        closeTo(0.5 * math.pow(10, -6 / 20), 1e-6),
+      );
     });
   });
 }

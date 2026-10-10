@@ -144,15 +144,20 @@ void main() {
     };
     print('$n events; problem kinds: $kinds');
     expect(n, greaterThan(2000));
+    // Outside the treehouse census (plan 3d): scatterers, nested events,
+    // AHDSR, and the highpass / echo / flange DSPs (5, 6, 8).
     expect(
       kinds,
       everyElement(
-        isIn([
-          'unsupported instrument scatterer',
-          'unsupported instrument event',
-          'unsupported timelocked multi',
-          'unsupported modulator ahdsr',
-        ]),
+        anyOf(
+          isIn([
+            'unsupported instrument scatterer',
+            'unsupported instrument event',
+            'unsupported timelocked multi',
+            'unsupported modulator ahdsr',
+          ]),
+          matches(RegExp(r'^unsupported effect [568]$')),
+        ),
       ),
     );
   }, skip: skip);

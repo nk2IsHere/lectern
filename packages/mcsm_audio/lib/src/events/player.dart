@@ -84,6 +84,12 @@ class EventPlayer {
     for (final i in [...instances]) {
       final buf = out.putIfAbsent(i.outputPath, () => Float32List(frames * 2));
       i.render(buf, frames);
+      for (final MapEntry(:key, :value) in i.sendOutputs.entries) {
+        final o = out.putIfAbsent(key, () => Float32List(frames * 2));
+        for (var k = 0; k < value.length; k++) {
+          o[k] += value[k];
+        }
+      }
       if (i.isDone) instances.remove(i);
     }
     return out;

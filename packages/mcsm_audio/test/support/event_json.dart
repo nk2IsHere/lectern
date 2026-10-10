@@ -191,6 +191,8 @@ Map<String, Object?> event(
   List<Map<String, Object?>> placements = const [],
   List<Map<String, Object?>> tracks = const [],
   List<Map<String, Object?>> masterProperties = const [],
+  List<Map<String, Object?>> masterEffects = const [],
+  int masterLayout = 3,
   List<Map<String, Object?>> parameters = const [],
   List<Map<String, Object?>> transitions = const [],
   double tempo = 120,
@@ -222,7 +224,8 @@ Map<String, Object?> event(
       'kind': 'MBUS',
       'volume': 0.0,
       'pitch': 0.0,
-      'effects': <Object?>[],
+      'inputChannelLayout': masterLayout,
+      'effects': masterEffects,
       'sends': <Object?>[],
       'properties': masterProperties,
     },
@@ -263,17 +266,22 @@ EventPlayer player(
   seed: seed,
 );
 
-/// [frames] of a constant [value] (mono, 48 kHz).
-PcmSource constant(double value, int frames) => MemoryPcmSource(
-  Float32List(frames)..fillRange(0, frames, value),
-  channels: 1,
-  sampleRate: 48000,
-);
+/// [frames] of a constant [value] (48 kHz; stereo unless [mono]: a mono
+/// source upmixes at 0.7071 into the fixtures' stereo buses).
+PcmSource constant(double value, int frames, {bool mono = false}) =>
+    MemoryPcmSource(
+      Float32List(frames * (mono ? 1 : 2))
+        ..fillRange(0, frames * (mono ? 1 : 2), value),
+      channels: mono ? 1 : 2,
+      sampleRate: 48000,
+    );
 
-/// A mono ramp: frame i holds i / [frames].
+/// A stereo ramp: frame i holds i / [frames].
 PcmSource ramp(int frames) => MemoryPcmSource(
-  Float32List.fromList([for (var i = 0; i < frames; i++) i / frames]),
-  channels: 1,
+  Float32List.fromList([
+    for (var i = 0; i < frames; i++) ...[i / frames, i / frames],
+  ]),
+  channels: 2,
   sampleRate: 48000,
 );
 
