@@ -59,3 +59,15 @@ Ten `skM1_jesse_*` clips were converted and evaluated at every key time, with jo
 - **Binding each animation to the character that plays it.** That needs chore → agent → prop `module_skeleton`, which plan 2d does. Until then, clips are converted against an explicit `--skeleton`.
 - **S2** (`CompressedSkeletonPoseKeys2`, Animation v5).
 - **Runtime blending, weights and mixer priorities.** Those belong to the harness (sub-project 4).
+
+**Deferred minors from the final review:**
+- CSPK lane homogeneity per the EXE (value name only); no S1 effect.
+- Validator gaps:
+  - a NaN rotation passes;
+  - no finite-value check on translations or CSPK header floats;
+  - negative indices are not rejected;
+  - a bad accessor index throws instead of being reported.
+- Untested branches: STEP, the decreasing-times error, `#root+additive`, and hemisphere-after-collapse.
+- A `--skeleton` that isn't a Skeleton isn't rejected up front.
+- One time accessor per track rather than per value, about 12% of clip bytes.
+- `mTangentMode` isn't recorded in the clips.
