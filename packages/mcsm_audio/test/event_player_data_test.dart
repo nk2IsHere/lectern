@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
