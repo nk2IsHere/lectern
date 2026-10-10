@@ -66,17 +66,23 @@ Everything is in the default section; the debug and async sections are empty.
 | 0 | Position | F32×3 | |
 | 1 | UV0 | F16×2 (or F32×2) | |
 | 2 | Normal | S16N×3, padded | |
-| 3 | Blend weights | S16N×4 | effects only |
+| 3 | Blend weights | S16N×4 | 298 S1 meshes (characters, some props); 294 of them have multi-bone vertices [LOCAL, review sweep] |
 | 4 | Blend indices | U8×4 | value = **3 × palette index** (a float4x3 register index) |
-| 5 | Vertex colour | U8N×4 | present exactly when set flags have 0x20000 or 0x400 |
+| 5 | Vertex colour | U8N×4 | present exactly when set flags have 0x20000 or 0x400; byte order (RGBA vs D3DCOLOR BGRA) unverified |
+| 6 | unknown | F32×1 | 1 file (`ui_dot`) |
 | 7 | **Tangent** | S16N×4 | present exactly when slot 2 (normal map) is used; TTL has this swapped |
 | 8 | **Toon-outline smooth normal** | S16N×3 | present exactly when set flags have 0x300000 |
 | 9 | Lightmap UV | F16×2 | |
 | 10 | Detail UV | F16×2 | |
+| 12 | unknown | S16N×2 | 22 UI meshes + `obj_dummy` |
 
 **Texture slots:** 0 diffuse (type 15), 1 lightmap `<mesh>_000.d3dtx` (DXT1, type 17), 2 normal map (type 3), 3 environment (type 12), 4 detail, 11 emissive (type 18/15).
 
-**Skinning:** rigid, one bone per vertex. Set flag 0x1000000 marks single-matrix skinning, and there's no weights stream. Bone = `palettes[set.bonePaletteIndex][idx/3].bone`. Positions are model-space bind pose.
+**Skinning:** a vertex's bones come from the palette of the triangle set that **indexes** it: bone k = `palettes[set.bonePaletteIndex][blend[k]/3]`.
+- **Without a weights stream** (slot 3 absent): one bone per vertex. Set flag 0x1000000 marks single-matrix skinning.
+- **With slot 3:** up to 4 bones, weights S16N (take |w|, normalise).
+- Positions are model-space bind pose.
+- **Invariant across all 3,148 skinned S1 meshes:** each palette set's `[mMinVertIndex, mMaxVertIndex]` equals the span it indexes and is dense; sets with different palettes never overlap; no vertex is bound differently by two sets. The converter still assigns by index and rejects conflicting bindings. [LOCAL, review sweep]
 
 **Alpha modes:** 0 normal, 1 alpha, 2 alpha + test, 3 alpha test, 4 inverse test, 5 add, 6 multiply, 7 inverse multiply, 8 alpha add, 9 alpha subtract, 10 alpha + inverse test. [SRC]
 
@@ -84,6 +90,8 @@ Everything is in the default section; the debug and async sections are empty.
 - **Bounding-box quirk:** the stored max = max(vertex max, 0) per axis. Recompute every box from the vertices.
 - **UVs:** use them as stored; **no V flip** for glTF (row 0 of the texture data is v = 0).
 - **UV sets are sparse:** 108 S1 meshes have a detail UV (slot 10) but no lightmap UV (slot 9). glTF needs TEXCOORD_n contiguous from 0, so the converter numbers present sets in slot order and records the mapping in mesh `extras.uvSets` (`uv0`/`lightmap`/`detail` → n). [LOCAL: full S1 sweep]
+- **Zero tangents:** 13 S1 meshes store (0,0,0) tangents on 48 vertices. The converter substitutes a unit vector perpendicular to the vertex normal, keeps the handedness (w), normalises all other tangents, and records the count in `extras.repairedZeroTangents`. [LOCAL]
+- **Unmapped slots:** slots with no glTF semantic (6, 12, or blend data when converted without a skeleton) travel as float custom attributes `_SLOT<n>`, so nothing is dropped.
 - **Zero normals:** 477 S1 meshes (8,953 vertices) store a (0,0,0) normal, mostly on degenerate triangles left by the authoring tool. glTF needs unit normals; the converter substitutes the area-weighted face normal of the triangles using the vertex (+Y if they're all degenerate) and records the count in `extras.repairedZeroNormals`. [LOCAL]
 
 ## D3DMesh, S2 (version 45238eef, mVersion 45; one file 9de722c0 v46) [LOCAL; proven by version CRCs]
@@ -319,7 +327,8 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 ## Open
 
 - The S1 version-CRC formula.
-- S1 vertex slots 6/11/12.
+- S1 vertex slots 6/11/12 (meaning; 6 and 12 seen, carried as `_SLOT<n>`).
+- S1 vertex colour byte order (U8N×4 as RGBA, or D3DCOLOR BGRA).
 - How S1 applies the HDR lightmap scale.
 - How S2 maps lightmap atlases to meshes (scene data).
 - Where in the engine code the per-bone translation scale comes from.

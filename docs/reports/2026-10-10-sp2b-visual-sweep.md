@@ -5,7 +5,7 @@
 | Class | Files | Converted | Failed | Output | Time |
 |---|---:|---:|---:|---|---:|
 | `.d3dtx` → PNG + JSON sidecar | 6,185 | 6,185 | 0 | `textures/`, 1.9 GB | 21.2 s |
-| `.d3dmesh` → `.glb` | 20,131 | 20,131 | 0 | `meshes/`, 3.0 GB | 10.3 s |
+| `.d3dmesh` → `.glb` | 20,131 | 20,131 | 0 | `meshes/`, 3.0 GB | 34.2 s (each GLB validated before it's written) |
 | `.skl` → JSON | 314 | 314 | 0 | `skeletons/`, 39 MB | 0.5 s |
 
 **Texture formats:**
@@ -24,20 +24,20 @@ S1 has no 0x0A RGBA8 textures.
 
 ## Validation
 
-- **Our structural validator** (`validateGltf`) passes all 20,131 GLBs with 0 problems. It checks:
-  - buffer and accessor bounds, index range and joint range;
+- **Self-validation:** `mcsm convert` runs our structural validator (`validateGltf`) on every GLB before writing it. A GLB that fails is recorded as a failure and not written. All 20,131 pass. The validator checks:
+  - buffer and accessor bounds; no zero-count accessors or zero-length views;
+  - index range, and joint range over every JOINTS_0 component;
   - no empty arrays;
   - contiguous indexed semantics;
-  - unit normals.
-- **Khronos glTF-Validator** (dev-time only, `scratchpad/gltfval`) was run on:
-  - 320 random GLBs;
-  - Jesse's five skinned parts;
-  - the treehouse.
-
-  Result: **0 errors, 0 warnings.** The remaining infos are expected:
+  - unit normals; unit tangent xyz with w = ±1.
+- **Khronos glTF-Validator 2.0.0-dev.3.10**, run uncapped (`maxIssues: 0`) over **all 20,131 GLBs**: **0 errors, 0 warnings.** Command: `research/2026-10-10/gltfval/validate-all.sh <meshes dir>`, dev-time only. The infos are expected:
   - `URI_GLB`: textures are external PNGs by design (D1).
-  - `UNUSED_OBJECT`: lightmap and detail UV sets, which no core glTF material slot reads; sub-project 3's `.fmat` will use them.
+  - `UNUSED_OBJECT`: lightmap/detail UV sets and `_SLOT<n>` attributes, which no core glTF material reads.
   - `UNUSED_MESH_TANGENT`: tangents are kept as stored.
+  - `ACCESSOR_INDEX_TRIANGLE_DEGENERATE` (119): the source's own degenerate triangles, kept as authored.
+  - `NODE_EMPTY` (37): empty source meshes become node-only GLBs.
+  - `IMAGE_NPOT_DIMENSIONS` (5): source texture sizes.
+- **An earlier sample run understated problems.** It covered 320 files with issues capped at 50, and the cap let infos crowd out errors. The final review's uncapped full run found 13 files with zero tangents (fixed below), which is why the full corpus is now the standard.
 - **Visual checks:**
   - the treehouse lightmap `adv_forestTreehouse_meshesA_000` shows coherent baked-light charts;
   - Jesse's skin `skM1_jesse` is a correct character atlas;
@@ -57,6 +57,15 @@ S1 has no 0x0A RGBA8 textures.
   - 477 meshes (8,953 vertices) store a (0,0,0) normal, mostly on degenerate triangles.
   - They're replaced by the area-weighted face normal of the triangles using the vertex, or +Y if all of those triangles are degenerate.
   - The count is in `extras.repairedZeroNormals`.
+- **Zero tangents:**
+  - 13 meshes store (0,0,0) tangents on 48 vertices; they were invalid glTF in the first sweep.
+  - They're replaced by a unit vector perpendicular to the normal, keeping handedness, with the count in `extras.repairedZeroTangents`.
+  - All other tangents are normalised.
+- **Unmapped vertex slots:** slots 6 and 12 (UI meshes), and blend data in unskinned output, were dropped. They now travel as `_SLOT<n>` float attributes.
+- **Skinning by referencing set:** joints come from the palette of the set that indexes each vertex. A vertex bound differently by two sets is a `TelltaleFormatError`. S1 never triggers either case (the invariant is in visual.md), but the 2d slice driver relies on the rule.
+- **Tolerance:**
+  - malformed meshes (index ≥ vertex count, a set past the index buffer, a slot overrunning its vertex) raise `TelltaleFormatError` in `MeshS1.fromMeta`;
+  - any other per-file error (e.g. I/O) is recorded, not fatal to the run.
 - **Empty and degenerate glTF entities** (fixed in Task 5, confirmed here):
   - empty source meshes → node-only GLB;
   - no empty arrays or zero-length buffer;

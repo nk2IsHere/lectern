@@ -73,7 +73,7 @@ MetaObject _triSet(int start, int count, int palette, int minV, int maxV) =>
     );
 
 /// Synthetic S1 mesh: buffer 0 = POSITION F32×3 (+ blend U8×4 when [blend] given),
-/// buffer 1 = UV F32×2 (+ detail UV F32×2, + NORMAL F32×3 when given).
+/// buffer 1 = UV F32×2 (+ detail UV F32×2, + NORMAL F32×3, + TANGENT F32×4 when given).
 MetaFile meshFile({
   required List<double> positions,
   required List<int> indices,
@@ -84,6 +84,9 @@ MetaFile meshFile({
   List<List<double>>? weights,
   bool detailUv = false,
   List<double>? normals,
+  List<double>? tangents,
+  List<(int minV, int maxV)>? ranges,
+  List<double>? slot12,
 }) {
   final n = positions.length ~/ 3;
   final stride0 = blend == null && blend4 == null
@@ -122,6 +125,8 @@ MetaFile meshFile({
           : (s == 3 && weights != null ? _comp(16, 4, 4) : _comp(0, 0, 0)),
   ];
   final normalOffset = detailUv ? 16 : 8;
+  final tangentOffset = normalOffset + (normals == null ? 0 : 12);
+  final slot12Offset = tangentOffset + (tangents == null ? 0 : 16);
   final comps1 = [
     for (var s = 0; s < 13; s++)
       s == 1
@@ -130,10 +135,36 @@ MetaFile meshFile({
                 ? _comp(8, 2, 1)
                 : (s == 2 && normals != null
                       ? _comp(normalOffset, 3, 1)
-                      : _comp(0, 0, 0))),
+                      : (s == 7 && tangents != null
+                            ? _comp(tangentOffset, 4, 1)
+                            : (s == 12 && slot12 != null
+                                  ? _comp(slot12Offset, 2, 1)
+                                  : _comp(0, 0, 0))))),
   ];
-  final stride1 = normalOffset + (normals == null ? 0 : 12);
+  final stride1 = slot12Offset + (slot12 == null ? 0 : 8);
   final b1 = ByteData(n * stride1);
+  if (slot12 != null) {
+    for (var v = 0; v < n; v++) {
+      for (var k = 0; k < 2; k++) {
+        b1.setFloat32(
+          v * stride1 + slot12Offset + 4 * k,
+          slot12[v * 2 + k],
+          Endian.little,
+        );
+      }
+    }
+  }
+  if (tangents != null) {
+    for (var v = 0; v < n; v++) {
+      for (var k = 0; k < 4; k++) {
+        b1.setFloat32(
+          v * stride1 + tangentOffset + 4 * k,
+          tangents[v * 4 + k],
+          Endian.little,
+        );
+      }
+    }
+  }
   if (normals != null) {
     for (var v = 0; v < n; v++) {
       for (var k = 0; k < 3; k++) {
@@ -155,15 +186,18 @@ MetaFile meshFile({
         'mBoundingBox': _bbox(),
         'mBoundingSphere': _sphere(),
         'mTriangleSets': [
-          for (final (start, count, palette) in sets)
+          for (final (i, (start, count, palette)) in sets.indexed)
             () {
-              final used = indices.sublist(start, start + 3 * count);
+              final used = indices.sublist(
+                start.clamp(0, indices.length),
+                (start + 3 * count).clamp(0, indices.length),
+              );
               return _triSet(
                 start,
                 count,
                 palette,
-                used.reduce((a, b) => a < b ? a : b),
-                used.reduce((a, b) => a > b ? a : b),
+                ranges?[i].$1 ?? used.fold(0x7fffffff, (a, b) => a < b ? a : b),
+                ranges?[i].$2 ?? used.fold(-1, (a, b) => a > b ? a : b),
               );
             }(),
         ],

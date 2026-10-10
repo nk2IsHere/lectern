@@ -9,9 +9,9 @@ As of 2026-10-10 on branch `sp2-converters`, `packages/mcsm_convert` converts al
 - `convertTexture`;
 - `convertMeshS1` (skinned when given a `SkeletonInfo`).
 
-`mcsm convert <install> --glob …` writes to `/Volumes/external/mcsm-data/converted/s1/{textures,meshes,skeletons}`. Validation:
+`mcsm convert <install> --glob …` writes to `/Volumes/external/mcsm-data/converted/s1/{textures,meshes,skeletons}`, and validates every GLB before writing it. Validation:
 - our validator passes all GLBs;
-- the Khronos validator gives 0 errors and 0 warnings on 320 random GLBs, Jesse and the treehouse.
+- the uncapped Khronos validator gives 0 errors and 0 warnings on **all 20,131** GLBs.
 
 Report: `docs/reports/2026-10-10-sp2b-visual-sweep.md`.
 
@@ -21,7 +21,8 @@ Report: `docs/reports/2026-10-10-sp2b-visual-sweep.md`.
 - The bulk `convert` writes meshes **unskinned**. The skeleton comes from the prop's `module_skeleton`, so the 2d slice driver must re-convert character meshes with their skeleton.
 - glTF deviations are recorded in mesh extras:
   - `uvSets`: UV sets are renumbered contiguously;
-  - `repairedZeroNormals`.
-- Khronos is a dev-time check only (`scratchpad/gltfval`); re-run it after any glTF change.
+  - `repairedZeroNormals`, `repairedZeroTangents`.
+- Source slots with no glTF semantic travel as `_SLOT<n>`.
+- Khronos is a dev-time check only. Run `research/2026-10-10/gltfval/validate-all.sh <dir>` (after `npm install` there) over the **whole** output after any glTF change. Never cap `maxIssues`: infos crowd out errors.
 
 Related: [[status-sp2a]], [[decision-sp2-converters]].

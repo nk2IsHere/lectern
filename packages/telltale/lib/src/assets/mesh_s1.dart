@@ -29,6 +29,9 @@ class TriangleSetS1 {
   final List<int> txIndex;
 }
 
+/// Bytes per component for the S1 vertex component types (F32, U8N, S16N, U8, F16).
+const _typeSize = {1: 4, 3: 1, 4: 2, 8: 1, 11: 2};
+
 /// S1 D3DMesh (v18) — docs/formats/visual.md.
 class MeshS1 {
   MeshS1._(
@@ -49,6 +52,7 @@ class MeshS1 {
     if (o.type != 'D3DMesh') {
       throw TelltaleFormatError('not a D3DMesh (${o.type})');
     }
+    final name = o['mName'] as String;
     final idx = o.extra['indexData'] as Uint8List;
     final indices = Uint16List.fromList([
       for (var i = 0; i < idx.length; i += 2) idx[i] | (idx[i + 1] << 8),
@@ -71,26 +75,67 @@ class MeshS1 {
       }
       buffers.add((vb['mVertSize'] as int, data));
       final comps = (vb['mVertexComponents'] as List).cast<MetaObject>();
+      final stride = vb['mVertSize'] as int;
+      if (data.length < n * stride) {
+        throw TelltaleFormatError(
+          '$name: vertex buffer $b holds ${data.length} bytes, needs ${n * stride}',
+        );
+      }
       for (var slot = 0; slot < comps.length; slot++) {
         final c = comps[slot];
-        if ((c['mCount'] as int) > 0 && n > 0) {
+        final count = c['mCount'] as int, type = c['mType'] as int;
+        if (count > 0 && n > 0) {
+          final size = _typeSize[type];
+          if (size == null || count > 4) {
+            throw TelltaleFormatError(
+              '$name: vertex slot $slot has type $type × $count',
+            );
+          }
+          if ((c['mOffset'] as int) + count * size > stride) {
+            throw TelltaleFormatError(
+              '$name: vertex slot $slot overruns the $stride-byte vertex',
+            );
+          }
           components[slot] = VertexComponentS1(
             slot,
             b,
             c['mOffset'] as int,
-            c['mCount'] as int,
-            c['mType'] as int,
+            count,
+            type,
+          );
+        }
+      }
+    }
+    final sets = [
+      for (final s in (o['mTriangleSets'] as List).cast<MetaObject>())
+        TriangleSetS1(s),
+    ];
+    final palettes = (o['mBonePalettes'] as List).length;
+    for (var i = 0; i < sets.length; i++) {
+      final s = sets[i];
+      final end = s.startIndex + 3 * s.numPrimitives;
+      if (s.startIndex < 0 || end > indices.length) {
+        throw TelltaleFormatError(
+          '$name: triangle set $i [${s.startIndex}, $end) runs past the index buffer (${indices.length})',
+        );
+      }
+      if (s.bonePalette < -1 || s.bonePalette >= palettes) {
+        throw TelltaleFormatError(
+          '$name: triangle set $i uses bone palette ${s.bonePalette} of $palettes',
+        );
+      }
+      for (var k = s.startIndex; k < end; k++) {
+        if (indices[k] >= vertexCount) {
+          throw TelltaleFormatError(
+            '$name: triangle set $i has index ${indices[k]} >= vertex count $vertexCount',
           );
         }
       }
     }
     return MeshS1._(
-      o['mName'] as String,
+      name,
       o['mFlags'] as int,
-      [
-        for (final s in (o['mTriangleSets'] as List).cast<MetaObject>())
-          TriangleSetS1(s),
-      ],
+      sets,
       [
         for (final slot in (o['mTextures'] as List).cast<List>())
           [

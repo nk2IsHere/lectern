@@ -84,7 +84,7 @@ MetaObject _comp(int offset, int count, int type) => MetaObject(
 );
 
 /// One triangle, slot-0 texture [texture] (file name), static.
-Uint8List triangleMeshBytes(String texture) {
+Uint8List triangleMeshBytes(String texture, {int primitives = 1}) {
   final pos = ByteData(36);
   for (final (i, v) in [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0].indexed) {
     pos.setFloat32(i * 4, v, Endian.little);
@@ -99,12 +99,12 @@ Uint8List triangleMeshBytes(String texture) {
       'mMinVertIndex': 0,
       'mMaxVertIndex': 2,
       'mStartIndex': 0,
-      'mNumPrimitives': 1,
+      'mNumPrimitives': primitives,
       'mBoundingBox': _bbox(),
       'mBoundingSphere': _sphere(),
       'mTxIndex': [0, ...List.filled(13, -1)],
       'mTriStrips': <Object?>[],
-      'mNumTotalIndices': 3,
+      'mNumTotalIndices': 3 * primitives,
       'mfBumpHeight': 0.0,
       'mfDetailBumpHeight': 0.0,
       'mSpecularPower': 0.0,

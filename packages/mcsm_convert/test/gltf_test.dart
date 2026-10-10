@@ -110,6 +110,76 @@ void main() {
     );
   });
 
+  test('validator flags an out-of-range joint on the last vertex', () {
+    final b = GltfBuilder();
+    final pos = b.addFloatAccessor(Float32List(12), 'VEC3', minMax: true);
+    final joints = b.addUShort4Accessor(
+      Uint16List.fromList([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0]),
+    );
+    final weights = b.addFloatAccessor(
+      Float32List.fromList([
+        for (var v = 0; v < 4; v++) ...[1.0, 0, 0, 0],
+      ]),
+      'VEC4',
+    );
+    final root = b.addNode({'name': 'root'});
+    final skin = b.addSkin({
+      'joints': [root],
+    });
+    b.setScene([
+      b.addNode({
+        'mesh': b.addMesh('m', [
+          {
+            'attributes': {
+              'POSITION': pos,
+              'JOINTS_0': joints,
+              'WEIGHTS_0': weights,
+            },
+          },
+        ]),
+        'skin': skin,
+      }),
+      root,
+    ]);
+    final p = readGlb(b.toGlb());
+    expect(
+      validateGltf(p.json, p.bin),
+      contains(contains('joint 9 >= skin joints 1')),
+    );
+  });
+
+  test('validator flags zero TANGENT xyz and w other than ±1', () {
+    for (final (tan, want) in [
+      ([1.0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1], 'TANGENT 1 xyz not unit length'),
+      ([1.0, 0, 0, 1, 1, 0, 0, 0.5, 1, 0, 0, 1], 'TANGENT 1 w is not ±1'),
+    ]) {
+      final b = GltfBuilder();
+      final pos = b.addFloatAccessor(Float32List(9), 'VEC3', minMax: true);
+      final t = b.addFloatAccessor(
+        Float32List.fromList([for (final c in tan) c.toDouble()]),
+        'VEC4',
+      );
+      b.setScene([
+        b.addNode({
+          'mesh': b.addMesh('m', [
+            {
+              'attributes': {'POSITION': pos, 'TANGENT': t},
+            },
+          ]),
+        }),
+      ]);
+      final p = readGlb(b.toGlb());
+      expect(validateGltf(p.json, p.bin), contains(contains(want)));
+    }
+  });
+
+  test('validator flags zero-count accessors and zero-length buffer views', () {
+    final p = readGlb(triangle(idx: const []).toGlb());
+    final problems = validateGltf(p.json, p.bin);
+    expect(problems, contains(contains('accessor 1 has count 0')));
+    expect(problems, contains(contains('bufferView 1 has byteLength 0')));
+  });
+
   test('validator flags non-unit NORMAL vectors', () {
     final b = GltfBuilder();
     final pos = b.addFloatAccessor(Float32List(9), 'VEC3', minMax: true);

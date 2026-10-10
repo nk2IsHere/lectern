@@ -90,4 +90,53 @@ void main() {
       expect(out.toString(), contains('broken.d3dtx'));
     },
   );
+
+  Future<(int?, String)> convert(String game) async {
+    final out = StringBuffer();
+    final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+      'convert',
+      game,
+      '--glob',
+      '*',
+      '--out',
+      '${dir.path}/o',
+      '--jobs',
+      '1',
+    ]);
+    return (code, out.toString());
+  }
+
+  test('a file that fails to write is recorded; the run continues', () async {
+    Directory('${dir.path}/o/textures/red.png').createSync(recursive: true);
+    final (code, out) = await convert('${dir.path}/game');
+    expect(code, 1);
+    expect(out, contains('1 converted, 2 failed, 1 skipped'));
+    expect(out, contains('red.d3dtx:'));
+    expect(File('${dir.path}/o/meshes/tri.glb').existsSync(), isTrue);
+  });
+
+  test('output that fails glTF validation is a failure, not written', () async {
+    buildFakeInstall(
+      '${dir.path}/game2',
+      archives: {
+        'a.ttarch2': {
+          'red.d3dtx': bc1TextureBytes('red.d3dtx'),
+          'empty.d3dmesh': triangleMeshBytes('red.d3dtx', primitives: 0),
+        },
+      },
+      resdescs: {
+        '_resdesc_50_A.lua': resdescSource(
+          name: 'A',
+          priority: 0,
+          mode: 'constant',
+          archives: ['a.ttarch2'],
+        ),
+      },
+    );
+    final (code, out) = await convert('${dir.path}/game2');
+    expect(code, 1);
+    expect(out, contains('1 converted, 1 failed'));
+    expect(out, contains('empty.d3dmesh: invalid glTF'));
+    expect(File('${dir.path}/o/meshes/empty.glb').existsSync(), isFalse);
+  });
 }

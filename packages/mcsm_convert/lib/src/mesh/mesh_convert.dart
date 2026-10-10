@@ -77,6 +77,15 @@ void _repairZeroNormals(MeshS1 mesh, Float32List out, List<int> zero) {
   }
 }
 
+/// A unit vector perpendicular to unit vector (x, y, z).
+(double, double, double) _orthogonalTo(double x, double y, double z) {
+  final (ax, ay, az) = x.abs() < 0.9 ? (1.0, 0.0, 0.0) : (0.0, 1.0, 0.0);
+  final d = ax * x + ay * y + az * z;
+  final (ox, oy, oz) = (ax - d * x, ay - d * y, az - d * z);
+  final l = sqrt(ox * ox + oy * oy + oz * oz);
+  return (ox / l, oy / l, oz / l);
+}
+
 /// S1 D3DMesh → GLB (docs/formats/visual.md; spec plan 2b rules).
 Uint8List convertMeshS1(
   MeshS1 mesh, {
@@ -93,12 +102,14 @@ Uint8List convertMeshS1(
     return b.toGlb();
   }
   final attrs = <String, int>{};
+  final used = <int>{0}; // source slots that became a glTF attribute
   attrs['POSITION'] = b.addFloatAccessor(
     mesh.attribute(0),
     'VEC3',
     minMax: true,
   );
-  var repairedNormals = 0;
+  var repairedNormals = 0, repairedTangents = 0;
+  Float32List? normals;
   if (mesh.component(2) != null) {
     final n = mesh.attribute(2);
     final c = mesh.component(2)!.count;
@@ -118,13 +129,34 @@ Uint8List convertMeshS1(
       repairedNormals = zero.length;
     }
     attrs['NORMAL'] = b.addFloatAccessor(out, 'VEC3');
+    used.add(2);
+    normals = out;
   }
   if (mesh.component(7)?.count == 4) {
     final t = mesh.attribute(7);
     for (var v = 0; v < mesh.vertexCount; v++) {
       t[v * 4 + 3] = t[v * 4 + 3] < 0 ? -1 : 1;
+      final x = t[v * 4], y = t[v * 4 + 1], z = t[v * 4 + 2];
+      final l = sqrt(x * x + y * y + z * z);
+      if (l > 0) {
+        t[v * 4] = x / l;
+        t[v * 4 + 1] = y / l;
+        t[v * 4 + 2] = z / l;
+      } else {
+        // glTF needs unit tangents; some sources store (0,0,0). Any unit vector ⟂ normal keeps TBN valid.
+        final (ox, oy, oz) = _orthogonalTo(
+          normals == null ? 0.0 : normals[v * 3],
+          normals == null ? 0.0 : normals[v * 3 + 1],
+          normals == null ? 1.0 : normals[v * 3 + 2],
+        );
+        t[v * 4] = ox;
+        t[v * 4 + 1] = oy;
+        t[v * 4 + 2] = oz;
+        repairedTangents++;
+      }
     }
     attrs['TANGENT'] = b.addFloatAccessor(t, 'VEC4');
+    used.add(7);
   }
   // glTF numbers TEXCOORD_n contiguously from 0; the source slot of each set goes to mesh extras.
   final uvSets = <String, int>{};
@@ -139,6 +171,7 @@ Uint8List convertMeshS1(
         'VEC2',
       );
       uvSets[name] = uvSets.length;
+      used.add(slot);
     }
   }
   if (mesh.component(5)?.count == 4) {
@@ -146,9 +179,11 @@ Uint8List convertMeshS1(
       mesh.attributeBytes(5),
       normalized: true,
     );
+    used.add(5);
   }
   if (mesh.component(8)?.count == 3) {
     attrs['_TOON_NORMAL'] = b.addFloatAccessor(mesh.attribute(8), 'VEC3');
+    used.add(8);
   }
 
   int? skin;
@@ -162,10 +197,23 @@ Uint8List convertMeshS1(
     final weights = Float32List(mesh.vertexCount * 4);
     final w = mesh.component(3) != null ? mesh.attribute(3) : null;
     final wc = mesh.component(3)?.count ?? 0;
+    // Each vertex takes its bones from the palette of the set that indexes it (not the set's
+    // vertex range). A vertex indexed by sets that bind it differently can't share attributes.
+    final assigned = List<bool>.filled(mesh.vertexCount, false);
+    final js = Uint16List(4);
+    // Same precision as WEIGHTS_0, so conflicting bindings compare exactly.
+    final ws = Float32List(4);
     for (final set in mesh.sets) {
       if (set.bonePalette < 0) continue;
       final pal = mesh.bonePalettes[set.bonePalette];
-      for (var v = set.minVert; v <= set.maxVert; v++) {
+      for (
+        var i = set.startIndex;
+        i < set.startIndex + 3 * set.numPrimitives;
+        i++
+      ) {
+        final v = mesh.indices[i];
+        js.fillRange(0, 4, 0);
+        ws.fillRange(0, 4, 0);
         var sum = 0.0;
         for (var k = 0; k < (w == null ? 1 : 4); k++) {
           final local = blend[v * bc + k] ~/ 3;
@@ -175,29 +223,39 @@ Uint8List convertMeshS1(
             );
           }
           final sym = pal[local];
-          final j =
+          js[k] =
               skeleton.indexOf(sym) ??
               (throw TelltaleFormatError(
                 '${mesh.name}: palette bone ${hex64(sym)} not in skeleton',
               ));
-          joints[v * 4 + k] = j;
-          final wt = w == null ? 1.0 : w[v * wc + k].abs();
-          weights[v * 4 + k] = wt;
-          sum += wt;
-        }
-        if (sum > 0) {
-          for (var k = 0; k < 4; k++) {
-            weights[v * 4 + k] /= sum;
-          }
+          ws[k] = w == null ? 1.0 : w[v * wc + k].abs();
+          sum += ws[k];
         }
         for (var k = 0; k < 4; k++) {
+          if (sum > 0) ws[k] /= sum;
           // Zero-weight slots must not reference a joint (glTF validator warning otherwise).
-          if (weights[v * 4 + k] == 0) joints[v * 4 + k] = 0;
+          if (ws[k] == 0) js[k] = 0;
+        }
+        if (assigned[v]) {
+          for (var k = 0; k < 4; k++) {
+            if (joints[v * 4 + k] != js[k] || weights[v * 4 + k] != ws[k]) {
+              throw TelltaleFormatError(
+                '${mesh.name}: vertex $v is bound differently by two triangle sets',
+              );
+            }
+          }
+          continue;
+        }
+        assigned[v] = true;
+        for (var k = 0; k < 4; k++) {
+          joints[v * 4 + k] = js[k];
+          weights[v * 4 + k] = ws[k];
         }
       }
     }
     attrs['JOINTS_0'] = b.addUShort4Accessor(joints);
     attrs['WEIGHTS_0'] = b.addFloatAccessor(weights, 'VEC4');
+    used.addAll([3, 4]);
 
     final globals = <Float64List>[];
     for (var i = 0; i < skeleton.joints.length; i++) {
@@ -232,6 +290,17 @@ Uint8List convertMeshS1(
       'inverseBindMatrices': b.addMatrixAccessor(ibm),
       'skeleton': jointNodes.first,
     });
+  }
+
+  // Nothing is dropped: any other source slot (unknown 6/11/12, or blend data of an unskinned
+  // conversion) travels as a float custom attribute _SLOT<n>.
+  for (var slot = 0; slot < 13; slot++) {
+    final c = mesh.component(slot);
+    if (c == null || used.contains(slot)) continue;
+    attrs['_SLOT$slot'] = b.addFloatAccessor(
+      mesh.attribute(slot),
+      const ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][c.count - 1],
+    );
   }
 
   final texCache = <int, int?>{};
@@ -304,6 +373,7 @@ Uint8List convertMeshS1(
     extras: {
       if (uvSets.isNotEmpty) 'uvSets': uvSets,
       if (repairedNormals > 0) 'repairedZeroNormals': repairedNormals,
+      if (repairedTangents > 0) 'repairedZeroTangents': repairedTangents,
     },
   );
   final meshNode = b.addNode({

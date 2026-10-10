@@ -13,9 +13,11 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
     final v = views[i];
     final off = (v['byteOffset'] as int?) ?? 0, len = v['byteLength'] as int;
     if (off + len > bin.length) p.add('bufferView $i exceeds buffer');
+    if (len < 1) p.add('bufferView $i has byteLength 0');
   }
   for (var i = 0; i < accs.length; i++) {
     final a = accs[i];
+    if ((a['count'] as int) < 1) p.add('accessor $i has count 0');
     final v = views[a['bufferView'] as int];
     final need =
         (a['count'] as int) *
@@ -31,7 +33,8 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
     final off = (v['byteOffset'] as int?) ?? 0;
     final bd = ByteData.sublistView(bin, off);
     return [
-      for (var k = 0; k < count(acc); k++) bd.getUint16(k * 2, Endian.little),
+      for (var k = 0; k < count(acc) * _typeSize[accs[acc]['type']]!; k++)
+        bd.getUint16(k * 2, Endian.little),
     ];
   }
 
@@ -97,6 +100,24 @@ List<String> validateGltf(Map<String, Object?> json, Uint8List bin) {
           );
           if ((l - 1).abs() > 1e-3) {
             p.add('${m['name']}: NORMAL $v not unit length ($l)');
+            break;
+          }
+        }
+      }
+      if (attrs['TANGENT'] != null) {
+        final f = floats(attrs['TANGENT']!);
+        for (var v = 0; v * 4 < f.length; v++) {
+          final l = sqrt(
+            f[v * 4] * f[v * 4] +
+                f[v * 4 + 1] * f[v * 4 + 1] +
+                f[v * 4 + 2] * f[v * 4 + 2],
+          );
+          if ((l - 1).abs() > 1e-3) {
+            p.add('${m['name']}: TANGENT $v xyz not unit length ($l)');
+            break;
+          }
+          if (f[v * 4 + 3].abs() != 1) {
+            p.add('${m['name']}: TANGENT $v w is not ±1 (${f[v * 4 + 3]})');
             break;
           }
         }

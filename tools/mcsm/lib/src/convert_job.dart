@@ -97,10 +97,20 @@ ConvertJobResult runConvertJob({
               utf8.encode(const JsonEncoder.withIndent(' ').convert(c.sidecar)),
             );
           case 'd3dmesh':
-            write(
-              'meshes/$stem.glb',
-              convertMeshS1(MeshS1.fromMeta(f), textures: bind, names: syms),
+            final glb = convertMeshS1(
+              MeshS1.fromMeta(f),
+              textures: bind,
+              names: syms,
             );
+            // Never write a GLB our own validator rejects.
+            final g = readGlb(glb);
+            final problems = validateGltf(g.json, g.bin);
+            if (problems.isNotEmpty) {
+              throw TelltaleFormatError(
+                'invalid glTF: ${problems.take(3).join('; ')}',
+              );
+            }
+            write('meshes/$stem.glb', glb);
           case 'skl':
             final s = SkeletonInfo.fromMeta(f);
             write(
@@ -123,6 +133,9 @@ ConvertJobResult runConvertJob({
         converted++;
       } on TelltaleFormatError catch (err) {
         failures.add('$n: ${err.message}');
+      } catch (err) {
+        // Tolerant run: any per-file error (I/O, a reader bug) is recorded, never fatal.
+        failures.add('$n: $err');
       }
     }
   } on TelltaleFormatError catch (err) {
