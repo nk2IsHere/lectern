@@ -125,3 +125,25 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 - FSB chunk types 5 and 14, and header word 0x1C.
 - LAME encoder delay for the MP3s.
 - What `.bankwavemap` is for.
+
+## Telltale's sound runtime [EXE: `research/2026-10-10/sp3d/REPORT-bridge.md`; implemented in `packages/mcsm_audio` `AudioBridge`]
+
+- **Chore sounds:**
+  - SoundEventData, LanguageRes and SoundEventSnapshotData start when the chore's time enters one of the resource's `mBlocks` with its contribution > 0, once per block.
+  - The start position is the resource time, used only past the 0.5 s resync tolerance.
+  - One-shots aren't stopped at block end; snapshot resources are.
+  - A chore end or kill sends a Telltale stop:
+    - a one-shot with less than 0.5 s left rings out;
+    - otherwise `Stop Trigger` = 1 if the event has it;
+    - otherwise `stop(ALLOWFADEOUT)`.
+- **Volume** is linear: contribution × `LangRes Volume` × 10^(`Sound Data: Volume dB`/20), and 0 below 0.01. "Lang Respect Volume Contribution" is dead code.
+- **Parameters:** every resource curve except Time, contribution, LangRes Volume, Stop Trigger and LangRes Trigger is a parameter of the same Symbol, at chore time. An empty curve sends 1.0.
+  - `Audio Logic Properties` read `logic_game` floats (`logic_genderSFX` is 0 for male Jesse); `Audio Agent Properties` read the chore agent's floats.
+- **Voice:** the speaker's `Voice Speaker - Dialog Event` plays, with the line as its programmer sound.
+- **Modules (agent properties):**
+  - `Sound Event Emitter -` and `Sound Snapshot -` are edge-triggered; Volume or Intensity is the gain, and other floats become parameters.
+  - `Sound Music -`: Event Name while Play; a change stops the old track (Telltale stop) and starts the new one from 0; Volume is linear.
+  - `Sound Ambience -`: Definition and Play run the `.ambience` EventContexts on xorshift timers.
+  - `Sound Reverb -`: the snapshot plays with Intensity = min + (max − min) × Intensity.
+- **Property tracks hold their first key** before its time, so module state is set from the chore's first frame.
+

@@ -37,6 +37,10 @@ The DLLs export stdcall, so the harness uses `ctypes.WinDLL`.
 - `--repeat=N --gap=seconds` starts N instances.
 - `--trace` prints the playback state and timeline position every second.
 - `--realtime` paces updates at real time. **Streamed waveforms need this:** in pure NRT the stream thread starves and the output is silent, even with `FMOD_INIT_STREAM_FROM_UPDATE`.
+- `--snap=path@name=value` starts a snapshot first.
+- `--programmer=<file>` gives programmer instruments a sound (a voice line). In 1.06 the callback bits are 8 = create and 16 = destroy.
+
+`render_dsp.py` plays a WAV through one low-level DSP (`--f/--i/--b/--d` set parameters, `--sidechain` keys a compressor). A channel stops its DSP when its sound ends, so pad test signals with silence to keep tails. `compare.py` reports level, 50 ms envelope correlation and spectral centroid against our renders.
 
 The harness loads the event's sample data before the start, but FMOD also mixes blocks while banks load. Align renders by content (cross-correlate against the converted waveforms), not by the printed `start_sample`.
 
