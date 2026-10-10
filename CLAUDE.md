@@ -28,4 +28,5 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: SP2a done](docs/memory/status-sp2a.md): lossless S1 narrative reader (25,424/25,425 byte-exact), mcsm json, slice JSON exported
 - [Status: SP2b done](docs/memory/status-sp2b.md): every S1 texture/mesh/skeleton converts (PNG, glb, JSON) and validates; bulk meshes are unskinned until the 2d slice driver binds skeletons
 - [Status: SP2c done](docs/memory/status-sp2c.md): S1 animations → glTF clips with the traced engine bone rule (R·S·Ts, absolute Q); all 26,083 round-trip + convert; clips need a skeleton (2d binds them)
-- [Status: SP2d-1 done](docs/memory/status-sp2d1.md): `mcsm slice` converts a scene's whole closure (rigs, per-skeleton clips, records) + manifest; treehouse 2,506 assets, 0 failed; 2d-2 builds .fscene from the manifest
+- [Status: SP2d-1 done](docs/memory/status-sp2d1.md): `mcsm slice` converts a scene's whole closure (rigs, per-skeleton clips, records) + manifest; treehouse 2,545 assets, 879 clips, 0 failed
+- [Status: SP2d-2 done](docs/memory/status-sp2d2.md): slice writes scenes/<scene>.fscene (scene 0.4.1) — transforms mirrored to left-handed, rig/mesh prefab instances, telltale.* components; treehouse 3,076 nodes, 0 problems
