@@ -352,9 +352,17 @@ SliceResult runSlice({
           write('$dirName/$file', bytes);
         }
         write('$dirName/bank.json', utf8.encode(json(out.json)));
-        if (out.sampleErrors > 0) {
-          // Converted, but not completely: failures stay visible (bank.json has each).
-          info.addAll({'status': 'partial', 'sampleErrors': out.sampleErrors});
+        if (out.sampleErrors > 0 ||
+            out.modelError != null ||
+            out.eventProblems > 0) {
+          // Converted, but not completely: failures stay visible (bank.json and
+          // events.json have each).
+          info.addAll({
+            'status': 'partial',
+            if (out.sampleErrors > 0) 'sampleErrors': out.sampleErrors,
+            'modelError': ?out.modelError,
+            if (out.eventProblems > 0) 'eventProblems': out.eventProblems,
+          });
         }
         return [
           '$dirName/bank.json',

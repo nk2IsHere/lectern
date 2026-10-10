@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart';
@@ -49,7 +50,13 @@ convertVoice(Uint8List wav, String name) {
 }
 
 /// A bank's sample files and its `bank.json` record (events named through [strings]).
-({Map<String, Object?> json, List<(String, Uint8List)> files, int sampleErrors})
+({
+  Map<String, Object?> json,
+  List<(String, Uint8List)> files,
+  int sampleErrors,
+  String? modelError,
+  int eventProblems,
+})
 convertBank(Uint8List bytes, String bankName, StringTable? strings) {
   final bank = FevBank.parse(bytes);
   final fsb = bank.fsb;
@@ -82,6 +89,41 @@ convertBank(Uint8List bytes, String bankName, StringTable? strings) {
     }
     samples.add(entry);
   }
+  // The event model (docs/formats/fmod-bank.md): the lossless chunk tree and the
+  // resolved events. A model that fails leaves the samples in place.
+  String? modelError;
+  var eventProblems = 0;
+  Map<String, Object?> eventModel;
+  final fileOf = <int, String>{
+    for (final e in samples)
+      if (e['file'] case final String f) e['index'] as int: f,
+  };
+  try {
+    final model = BankModel.parse(bytes);
+    final resolved = resolveEvents(
+      model,
+      pathOf: strings?.pathOf,
+      samples: fsb?.samples,
+      sampleFile: (i) => fileOf[i],
+    );
+    eventProblems = resolved.problems.length;
+    files
+      ..add(('model.json', utf8.encode(_json(model.toJson()))))
+      ..add((
+        'events.json',
+        utf8.encode(
+          _json({'events': resolved.events, 'problems': resolved.problems}),
+        ),
+      ));
+    eventModel = {
+      'events': resolved.events.length,
+      'tally': resolved.tally,
+      'problems': eventProblems,
+    };
+  } on FormatException catch (e) {
+    modelError = e.message;
+    eventModel = {'error': e.message};
+  }
   final (major, minor) = bank.formatVersion;
   return (
     json: {
@@ -94,8 +136,13 @@ convertBank(Uint8List bytes, String bankName, StringTable? strings) {
           {'guid': g, 'path': strings?.pathOf(g)},
       ],
       'samples': samples,
+      'eventModel': eventModel,
     },
     files: files,
     sampleErrors: samples.where((e) => e.containsKey('error')).length,
+    modelError: modelError,
+    eventProblems: eventProblems,
   );
 }
+
+String _json(Object? v) => const JsonEncoder.withIndent(' ').convert(v);

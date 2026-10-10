@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:fmod_bank/fmod_bank.dart';
+
 import 'package:telltale/telltale.dart';
 
 final _reg = MetaTypeRegistry.s1;
@@ -481,10 +483,13 @@ Uint8List fevBytes({Map<String, String> strings = const {}, Uint8List? fsb}) {
       ..._chunk('FMT ', [..._u32(63), ..._u32(59)]),
       ..._chunk('LIST', [
         ...'PROJ'.codeUnits,
+        // No sounds: an empty SNDH, as in the real Master Bank.
         ..._chunk('SNDH', [
-          ..._u32(0x00080003),
-          ..._u32(fsbOffset),
-          ..._u32(fsb?.length ?? 0),
+          if (fsb != null) ...[
+            ..._u32(0x00080003),
+            ..._u32(fsbOffset),
+            ..._u32(fsb.length),
+          ],
         ]),
         if (strings.isNotEmpty) ..._chunk('STDT', stdt()),
       ]),
@@ -495,6 +500,111 @@ Uint8List fevBytes({Map<String, String> strings = const {}, Uint8List? fsb}) {
 
   final probe = build(0);
   if (fsb == null) return Uint8List.fromList(probe);
+  final at = String.fromCharCodes(probe).indexOf('SND ') + 8;
+  return Uint8List.fromList(build(at));
+}
+
+/// A FEV bank (0x3F) with one event: its timeline plays a timelocked single → WAV →
+/// subsound 0 of [fsb]. [junk] adds an unknown chunk to `LIST(PROJ)`.
+Uint8List eventFevBytes({required Uint8List fsb, bool junk = false}) {
+  const v = 0x3F, zero = '00000000-0000-0000-0000-000000000000';
+  String g(int n) =>
+      '00000000-0000-0000-0000-${n.toRadixString(16).padLeft(12, '0')}';
+  List<int> rec(String id, [Map<String, Object?> f = const {}]) {
+    final layout = chunkLayout(id, v)!;
+    return _chunk(
+      id,
+      RecordWriter(v, id).write(layout, {...defaultRecord(layout, v), ...f}),
+    );
+  }
+
+  List<int> lst(String type, List<List<int>> kids) =>
+      _chunk('LIST', [...type.codeUnits, for (final k in kids) ...k]);
+  List<int> coll(String type, List<List<int>> items) => lst(type, [
+    if (items.isNotEmpty) rec('LCNT', {'count': items.length}),
+    ...items,
+  ]);
+  List<int> build(int fsbOffset) {
+    final body = [
+      ...'FEV '.codeUnits,
+      ...rec('FMT ', {'fileVersion': v, 'compatVersion': 0x3B}),
+      ...lst('PROJ', [
+        rec('BNKI', {'guid': g(9)}),
+        coll('IBSS', [
+          lst('IBUS', [
+            rec('IBSB', {
+              'guid': g(1),
+              'routable': {
+                'output': zero,
+                'channelLayout': 0,
+                'channelMask': 0,
+              },
+            }),
+            rec('BUS '),
+            coll('PRPS', []),
+          ]),
+        ]),
+        coll('MBSS', [
+          lst('MBUS', [
+            rec('MBSB', {'guid': g(2)}),
+            rec('BUS '),
+            coll('PRPS', []),
+          ]),
+        ]),
+        coll('EVTS', [
+          lst('EVNT', [
+            rec('EVTB', {
+              'guid': g(0xA),
+              'timeline': g(0xA1),
+              'inputBus': g(1),
+              'masterTrack': g(2),
+            }),
+            coll('PRPS', []),
+          ]),
+        ]),
+        coll('TLNS', [
+          lst('TMLN', [
+            rec('TLNB', {
+              'guid': g(0xA1),
+              'legacyParent': g(0xA),
+              'timelockedTriggerBoxes': [
+                {'instrument': g(0xA2), 'start': 0, 'length': 2304},
+              ],
+            }),
+            coll('TRNS', []),
+            rec('CTRO'),
+          ]),
+        ]),
+        coll('WAIS', [
+          lst('WAIT', [
+            rec('WAIB', {'guid': g(0xA2), 'waveform': g(0xF0)}),
+            rec('INST', {
+              'timeline': g(0xA1),
+              'routable': {
+                'output': g(2),
+                'channelLayout': 2,
+                'channelMask': 1,
+              },
+            }),
+            coll('PRPS', []),
+          ]),
+        ]),
+        coll('WAVS', [
+          rec('WAV ', {'guid': g(0xF0)}),
+        ]),
+        rec('SNDH', {
+          'sounds': [
+            {'offset': fsbOffset, 'size': fsb.length},
+          ],
+        }),
+        if (junk) _chunk('ABCD', [1, 2]),
+      ]),
+      ..._chunk('SND ', fsb),
+    ];
+    return [...'RIFF'.codeUnits, ..._u32(body.length), ...body];
+  }
+
+  final probe = build(0);
   final at = String.fromCharCodes(probe).indexOf('SND ') + 8;
   return Uint8List.fromList(build(at));
 }

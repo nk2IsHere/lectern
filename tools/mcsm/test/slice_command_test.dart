@@ -138,6 +138,101 @@ void main() {
     },
   );
 
+  Future<(int?, String, Map)> sliceWithBank(String name, Uint8List bank) async {
+    buildFakeInstall(
+      '${dir.path}/$name',
+      archives: {
+        'a.ttarch2': {
+          'a.scene': sceneBytes('a.scene', [('a.scene', propertySet([], []))]),
+          'Master Bank.bank': bank,
+        },
+      },
+      resdescs: {
+        '_resdesc_50_A.lua': resdescSource(
+          name: 'A',
+          priority: 0,
+          mode: 'constant',
+          archives: ['a.ttarch2'],
+        ),
+      },
+    );
+    final out = StringBuffer();
+    final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+      'slice',
+      '${dir.path}/$name',
+      'a.scene',
+      '--out',
+      '${dir.path}/$name-out',
+    ]);
+    final m =
+        jsonDecode(
+              File(
+                '${dir.path}/$name-out/slices/a/manifest.json',
+              ).readAsStringSync(),
+            )
+            as Map;
+    final asset = (m['assets'] as List).cast<Map>().firstWhere(
+      (a) => a['kind'] == 'bank',
+    );
+    return (code, out.toString(), asset);
+  }
+
+  final mp3Fsb = fsb5Bytes(
+    Uint8List.fromList([...mpegFrame(1), ...mpegFrame(2)]),
+  );
+
+  test(
+    'banks carry their event model: model.json, events.json → sample file',
+    () async {
+      final (code, out, asset) = await sliceWithBank(
+        'ev',
+        eventFevBytes(fsb: mp3Fsb),
+      );
+      expect(code, 0, reason: out);
+      expect(asset['status'], 'converted');
+      final bankDir = '${dir.path}/ev-out/slices/a/audio/banks/Master Bank';
+      final events =
+          jsonDecode(File('$bankDir/events.json').readAsStringSync()) as Map;
+      expect(events['problems'], isEmpty);
+      final ev = (events['events'] as List).single as Map;
+      final placed =
+          ((ev['timeline'] as Map)['instruments'] as List).single as Map;
+      final file = ((placed['instrument'] as Map)['waveform'] as Map)['file'];
+      expect(file, 'sample_0.mp3');
+      expect(File('$bankDir/$file').existsSync(), isTrue);
+      final model =
+          jsonDecode(File('$bankDir/model.json').readAsStringSync()) as Map;
+      expect(model['formatVersion'], 63);
+      final bankJson =
+          jsonDecode(File('$bankDir/bank.json').readAsStringSync()) as Map;
+      expect(bankJson['eventModel'], {
+        'events': 1,
+        'tally': {'unnamed|waveforms': 1},
+        'problems': 0,
+      });
+    },
+  );
+
+  test(
+    'a bank whose model fails still writes samples, but is partial',
+    () async {
+      final (code, out, asset) = await sliceWithBank(
+        'junk',
+        eventFevBytes(fsb: mp3Fsb, junk: true),
+      );
+      expect(code, 1);
+      expect(out, contains('1 failed'));
+      expect(asset['status'], 'partial');
+      expect(asset['modelError'], contains('ABCD'));
+      expect(
+        File(
+          '${dir.path}/junk-out/slices/a/audio/banks/Master Bank/sample_0.mp3',
+        ).existsSync(),
+        isTrue,
+      );
+    },
+  );
+
   test(
     'bank samples that fail are counted: partial asset, non-zero exit',
     () async {
