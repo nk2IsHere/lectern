@@ -110,6 +110,54 @@ void main() {
       },
     );
 
+    test('a zoom lens follows Lens - Focal Length as a zoom fraction on the '
+        'current camera (CameraLens OnFocalLengthChange → SetFocalLength); '
+        'activation resets to the default focal length', () {
+      sliceWithCameras();
+      fx.json(
+        'json/prop/lens_35mm_120mm.prop.json',
+        prop([
+          ('Lens Definition - Default Focal Length', 35.0),
+          ('Lens Definition - Zoom Range', {'min': 35.0, 'max': 120.0}),
+        ]),
+      );
+      final rt = Runtime(SliceIndex(fx.path));
+      final scene = rt.properties('adv_x.scene');
+      scene['Active Camera'] = 'cam_Lens';
+      rt.camera.update();
+      rt.properties('cam_Lens')['Lens - Current Lens'] = 'lens_35mm_120mm.prop';
+      expect(
+        rt.camera.update()!.fovDegrees,
+        closeTo(fovForFocalLength(35), 1e-9),
+      );
+      rt.properties('cam_Lens')['Lens - Focal Length'] = 0.5;
+      expect(
+        rt.camera.update()!.fovDegrees,
+        closeTo(fovForFocalLength(35 + 85 * 0.5), 1e-9),
+      );
+      rt.properties('cam_Lens')['Lens - Focal Length'] = 1.5;
+      expect(
+        rt.camera.update()!.fovDegrees,
+        closeTo(fovForFocalLength(120), 1e-9),
+      );
+      // Cut away and back: activation applies the lens default again.
+      scene['Active Camera'] = 'cam_plain';
+      rt.camera.update();
+      scene['Active Camera'] = 'cam_Lens';
+      expect(
+        rt.camera.update()!.fovDegrees,
+        closeTo(fovForFocalLength(35), 1e-9),
+      );
+      // A fixed lens clamps the fraction to 0: its one focal length.
+      rt.properties('cam_Lens')['Lens - Current Lens'] = 'lens_70mm.prop';
+      rt.camera.update();
+      rt.properties('cam_Lens')['Lens - Focal Length'] = 0.8;
+      expect(
+        rt.camera.update()!.fovDegrees,
+        closeTo(fovForFocalLength(70), 1e-9),
+      );
+    });
+
     test('no lens: Field of View × Field of View Scale', () {
       sliceWithCameras();
       final rt = Runtime(SliceIndex(fx.path));

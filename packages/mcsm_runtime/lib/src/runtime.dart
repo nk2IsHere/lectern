@@ -108,6 +108,7 @@ class Runtime {
   }
 
   void _onProperty(String agent, String key, Object? value) {
+    camera.onProperty(agent, key, value);
     if (key == 'Runtime: Visible') {
       log.add(time, 'visible', {'agent': agent, 'value': value});
     }

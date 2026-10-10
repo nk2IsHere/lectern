@@ -25,16 +25,32 @@ class CameraView {
 }
 
 /// Follows the scene agent's `Active Camera` (case-insensitive agent lookup)
-/// and computes the camera's field of view: from its current lens when it has
-/// one (CameraLens.lua: `Field of View` = fToFov(the lens's default focal
-/// length, clamped to its zoom range)), else `Field of View`; times
-/// `Field of View Scale`. The axis the engine applies the FOV on is unproven
-/// (rendered as vertical).
+/// and computes the camera's field of view, times `Field of View Scale`:
+/// - with a current lens (CameraLens.lua): fToFov(focal length). Activating
+///   the camera or its lens takes the lens's default focal length, clamped to
+///   its zoom range (InitFocalLength). A later change of `Lens - Focal Length`
+///   on the current camera is a zoom fraction, clamped to [0, 1] (to 0 on a
+///   fixed lens), along the zoom range (OnFocalLengthChange → SetFocalLength);
+/// - else `Field of View`.
+///
+/// The axis the engine applies the FOV on is unproven (rendered as vertical).
 class CameraDirector {
   CameraDirector(this._rt);
   final Runtime _rt;
   CameraView? current;
   String? _missing;
+
+  /// The current camera's zoom fraction since its activation, if changed.
+  double? _zoom;
+  Object? _lens;
+
+  /// A property change (a key callback): `Lens - Focal Length` on the current
+  /// camera sets its zoom fraction.
+  void onProperty(String agent, String key, Object? value) {
+    if (key != 'Lens - Focal Length' || value is! num) return;
+    if (current?.agent.toLowerCase() != agent.toLowerCase()) return;
+    _zoom = value.toDouble();
+  }
 
   Object? _value(String agent, String key) {
     final p = _rt.properties(agent);
@@ -55,6 +71,9 @@ class CameraDirector {
       return current;
     }
     _missing = null;
+    final lens = _value(agent.name, 'Lens - Current Lens');
+    if (current?.agent != agent.name || lens != _lens) _zoom = null;
+    _lens = lens;
     final view = CameraView(agent.name, _fov(agent.name));
     if (current?.agent != view.agent) {
       _rt.log.add(_rt.time, 'camera', {'name': view.agent});
@@ -77,7 +96,10 @@ class CameraDirector {
         'min': final num lo,
         'max': final num hi,
       }) {
-        f = f.clamp(lo.toDouble(), hi.toDouble());
+        final zoom = _zoom;
+        f = zoom == null
+            ? f.clamp(lo.toDouble(), hi.toDouble())
+            : lo + (hi - lo) * zoom.clamp(0.0, lo == hi ? 0.0 : 1.0);
       }
       return fovForFocalLength(f) * scale;
     }
