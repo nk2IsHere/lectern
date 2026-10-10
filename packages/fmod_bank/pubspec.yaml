@@ -1,0 +1,9 @@
+name: fmod_bank
+description: Reads FMOD Studio 1.x banks, FSB5 sound banks and voice files; remuxes MPEG/Vorbis losslessly (pure Dart).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

@@ -5,4 +5,5 @@ environment:
 workspace:
   - packages/telltale
   - packages/mcsm_convert
+  - packages/fmod_bank
   - tools/mcsm
