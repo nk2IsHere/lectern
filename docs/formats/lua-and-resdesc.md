@@ -81,14 +81,30 @@ These come from the Lua embedded in the executables [LOCAL strings] and from Tel
 - **Lookup:** each logical location keeps a priority-ordered stack, and the highest priority is searched first; the first hit wins.
   - Example: patch set `PC_103_Boot` (priority 350, destination `<Boot>`) shadows Boot's own game data (0).
 
-### Episode boot [LOCAL: S1 scripts + data; plan 2h]
+**Resource sets in GameApp.exe** [EXE, S1; sp2h RE, `research/2026-10-10/sp2h/exe_order_model.dart`]:
+- **One set per `setName`.** `ResourceSetCreate(name, prio, …)` (0x741210) creates the set only if absent, so the first call fixes its priority and flags. Later calls for the same name do nothing. No S1 script calls it or `ResourceSetChangePriority`.
+- **Mappings carry no priority.** `ResourceSetMapLocation` (0x741480 → 0x5ef700) appends {src, dest} to the set in call order.
+- **Enable applies the priority.** `ResourceSetEnable` (0x741920 → 0x5f0050) inserts every mapping of the set into its destination's child multiset (0x4f22c0, 0x4f3ea0), all at the set's priority at that moment.
+  - Children sort by priority, highest first; equal priorities keep insertion (enable) order.
+  - If any of the set's locations is missing, the set waits on a pending list instead (0xe006e8).
+- **Boot order.** `AssembleResources` enables every game-data set (priority 0, archives in list order) and every `constant` main set before any script runs. A boot set therefore beats an equal-priority set that a script enables later.
+- **Lookup.** `ResourceFinder::LocateResource` (0x559820) walks depth-first from `<>` (slot 9, 0x4f2d80) in child order; the first location holding the name wins.
+- **Discovery** [INF]: the loader (0x4fc7b0) runs `_res*` files in `std::less<String>` order, i.e. byte order. So `_resdesc_50_Shaders.lua` wins the `Shaders` name tie, as we assumed.
+- **Visit order is random per launch.** `AssembleResources` walks `pairs(_resourceRegistry)`, and the exe's Lua 5.2.3 seeds its string hash from `time()` and heap addresses.
+  - A set that several descriptions share therefore gets a random first member. Its priority and its mapping order change every launch. In S1 these are `JesseMale` ×5, `JesseMale101` ×3, `JesseMale102` ×2, `JesseMaleChores101/102` ×2, `Chinese` ×7 and `Russian` ×6.
+  - **Our fixed outcome:** registration order, with a shared set's members together, highest priority first. The set's priority is then its maximum. This is one real launch, chosen because it agrees with the per-description model on every file the launch order doesn't decide.
+  - For male Jesse in Ep101, 143 files differ between launches: 69 chores among `PC_P_J101`, `JesseMale101` and `JesseMaleChores101`, and 74 Jesse meshes/textures in the `JesseMale` tree. S2 has no shared setNames [LOCAL].
+
+### Episode boot [LOCAL: S1 scripts + data, plans 2h and 2h review; EXE where noted]
 
 The game plays one episode at a time:
-- `SubProject_Boot` / `SubProject_Switch` (`SubProject.lua`) enable the project's own set plus the sets its config prop lists under `SubProject - Resource Sets`, and nothing else.
+- `SubProject_Boot` / `SubProject_Switch` (`SubProject.lua`) enable {the project's own set} ∪ {the sets its config prop lists under `SubProject - Resource Sets`} ∪ {the caller's list}.
   - The switch path calls `ResetGame(firstScript, sets)`.
-  - The constant sets stay on, including every `PC_*` patch, since those are constant sets mapped into `<Boot>/<Menu>/<UI>/<Project>/<JesseMale>`.
+  - `Menu_StartEpisode` → `SubProject_StartEpisode(name)` passes no extra sets, and neither does any `Game_EndEpisode` caller.
+- The constant sets stay on, including every constant `PC_*` patch set mapped into `<Boot>/<Menu>/<UI>/<Project>/<Minecraft10x>`.
+- A set is enabled by its `setName`, which brings every description that joins it. For example, `PC_P_J101` / `PC_DLOG_J101` join `JesseMale101`, `PC_P_JC101` joins `JesseMaleChores101`, and `PC_103/104/105_Male` and `PC_D102_Male` join `JesseMale`.
 
-**Ep101 (S1) enables:**
+**Ep101 (S1) enables, in this order** (the order breaks equal-priority ties):
 
 | Set | Why |
 |---|---|
@@ -99,15 +115,20 @@ The game plays one episode at a time:
 **Not enabled:**
 - `Boot`, which isn't in the switch list.
 - The other episodes' bootable sets and voice sets.
-- Platform sets: `resourceSets.prop` "Platforms" has no PC or Win entry.
-- Language sets: English is the base data.
-- The old localization-mode male patches `PC_103/104/105_Male` and `PC_D102_Male`, which no final script enables.
+- Platform sets: `resourceSets.prop` "Platforms" lists Android, iOS, consoles and `Win10` (the Windows Store build), and `Project.lua` enables one only for Win10 and consoles. The GOG PC build matches none [INF: we treat the PC build as not-Win10].
+- Language sets: the retail path in `_system.lua` enables only a sticky set named after the user's language, and S1 registers no `English` set.
 - Unregistered archives.
 
-**Why it matters:** the global "winner" view picks later episodes' copies. For example, `env_theEnd.dlog` is 60,827 B globally but 2,194 B in Ep101, and `skM1_jesse.prop` is 1,581 B against 1,319 B. Re-slicing the treehouse under the Ep101 profile:
-- changed 42 assets;
-- left 10 references that only Ep102+ archives provide unresolved, as they are in the game;
-- gave Olivia and Axel their Ep101 models.
+**The male patches lose to the base patch** [EXE]: `PC_P_M101` is constant and enabled at boot at priority 550. `JesseMale101`'s set is at most 550 and is enabled later, so `PC_P_M101` wins every tie in `<Minecraft101>`.
+- So the male dialog and landb patches `PC_P_J101` and `PC_DLOG_J101` never win a file that `PC_P_M101` also holds (122 files in Ep101).
+- `PC_P_JC101` (60 files) and `PC_P_JC102` (281) are shadowed completely. The shipped game behaves this way, and the port keeps it.
+
+**Why it matters:** the global "winner" view picks later episodes' copies. For example:
+- `env_theEnd.dlog` is 60,827 B globally but 2,194 B in Ep101 (`PC_P_M101`);
+- `skM1_jesse.prop` is 1,581 B globally against 1,319 B in Ep101;
+- `env_forestTreehouse.dlog` is 110,671 B from `PC_P_M101`.
+
+Slice diffs are in `docs/reports/2026-10-10-sp2h-episode-mount.md`.
 
 `mcsm slice` mounts this profile (`--episode`, inferred from the scene, and `--jesse`, default male).
 
@@ -121,11 +142,9 @@ Observed by the unpacker [LOCAL]:
   These are probably registered at runtime by scripts, or by descriptors inside archives (still to check). The VFS mounts them last, flagged as unregistered.
 
 - **Duplicate set names happen.** In S1, `_resdesc_50_Shaders.lua`, `…Shaders102.lua`, `…Shaders103.lua` and `…Shaders104.lua` all register a set named `Shaders` with `descriptionPriority = 1000`. Shaders105–108 use distinct names.
-  - Which of the tied registrations wins depends on the engine's descriptor discovery order, which is not yet known.
-  - We keep the first one in sorted filename order (`_resdesc_50_Shaders.lua` → `MCSM_pc_Shaders_mem`). The other archives are reported as *unmounted* (superseded), not unregistered.
+  - The engine discovers descriptors in byte order [INF from 0x4fc7b0], so the first in sorted filename order wins (`_resdesc_50_Shaders.lua` → `MCSM_pc_Shaders_mem`). The other archives are reported as *unmounted* (superseded), not unregistered.
   - This only matters for D3D shaders, which the port does not use.
 
-Not yet known:
-- the order between archives of the same set (we use list order, first = highest);
-- the meaning of "50" in the filenames;
-- the exact order in which the engine discovers `_res*` files.
+Settled [EXE]: archives of one set are searched in list order (game data at priority 0, ties in insertion order).
+
+Not yet known: the meaning of "50" in the filenames.

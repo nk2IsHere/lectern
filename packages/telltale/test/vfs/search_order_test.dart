@@ -8,8 +8,10 @@ ArchiveSet s(
   List<String> archives, {
   String dest = '<>',
   int dp = 0,
+  String? setName,
 }) => ArchiveSet(
   name: name,
+  setName: setName,
   logicalName: '<$name>',
   logicalDestination: dest,
   priority: priority,
@@ -97,5 +99,75 @@ void main() {
       ),
     ];
     expect(() => resolveSearchOrder(cyc), throwsA(isA<TelltaleFormatError>()));
+  });
+
+  group('the engine orders by resource set (GameApp.exe sp2h RE)', () {
+    List<String> order(List<ArchiveSet> sets, [Set<String>? enabled]) =>
+        resolveSearchOrder(
+          sets,
+          enabledSets: enabled,
+        ).map((e) => e.$2).toList();
+
+    test(
+      'on equal priority a boot-enabled constant set beats a later enable',
+      () {
+        // PC_P_J101 (setName JesseMale101, registered first) vs PC_P_M101 (constant).
+        final sets = [
+          s('Ep', 101, EnableMode.bootable, ['ep.ttarch2']),
+          s(
+            'PJ',
+            550,
+            EnableMode.localization,
+            ['pj.ttarch2'],
+            dest: '<Ep>',
+            setName: 'JM',
+          ),
+          s('PM', 550, EnableMode.constant, ['pm.ttarch2'], dest: '<Ep>'),
+        ];
+        expect(order(sets, {'Ep', 'JM'}), [
+          'pm.ttarch2',
+          'pj.ttarch2',
+          'ep.ttarch2',
+        ]);
+      },
+    );
+
+    test('a shared set takes its highest member priority for every mapping', () {
+      // JesseMaleChores101 (545) and PC_P_JC101 (120) share a set: both map at
+      // 545, the higher member first.
+      final sets = [
+        s('Ep', 101, EnableMode.bootable, ['ep.ttarch2']),
+        s(
+          'JC',
+          120,
+          EnableMode.localization,
+          ['jc.ttarch2'],
+          dest: '<Ep>',
+          setName: 'C',
+        ),
+        s('M', 500, EnableMode.constant, ['m.ttarch2'], dest: '<Ep>'),
+        s('C', 545, EnableMode.localization, ['c.ttarch2'], dest: '<Ep>'),
+      ];
+      expect(order(sets, {'Ep', 'C'}), [
+        'c.ttarch2',
+        'jc.ttarch2',
+        'm.ttarch2',
+        'ep.ttarch2',
+      ]);
+    });
+
+    test('dynamic sets of equal priority keep their enable order', () {
+      final sets = [
+        s('Ep', 101, EnableMode.bootable, ['ep.ttarch2']),
+        s('A', 200, EnableMode.localization, ['a.ttarch2'], dest: '<Ep>'),
+        s('B', 200, EnableMode.localization, ['b.ttarch2'], dest: '<Ep>'),
+      ];
+      expect(order(sets, {'Ep', 'B', 'A'}), [
+        'b.ttarch2',
+        'a.ttarch2',
+        'ep.ttarch2',
+      ]);
+      expect(order(sets, {'Ep', 'A', 'B'}).take(2), ['a.ttarch2', 'b.ttarch2']);
+    });
   });
 }

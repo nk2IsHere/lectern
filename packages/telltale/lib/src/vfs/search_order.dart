@@ -28,30 +28,65 @@ class _Child {
 }
 
 /// Archive search order from the root location `<>`, highest precedence
-/// first (docs/formats/lua-and-resdesc.md, "Engine semantics").
+/// first (docs/formats/lua-and-resdesc.md, "Engine semantics" and "Episode
+/// boot"), as GameApp.exe builds it:
+/// - one resource set per `setName`; its priority is the first visited
+///   member's (`ResourceSetCreate` ignores later calls), and its mappings are
+///   appended in visit order;
+/// - enabling a set inserts all its mappings at the set's priority; children
+///   sort by priority, ties in enable order;
+/// - game data and constant sets are enabled at boot, in visit order, then
+///   [enabledSets] in their iteration order (null: every set).
+///
+/// The engine visits descriptions in Lua `pairs()` order, which is seeded per
+/// launch. We fix one real outcome: registration order, with a shared set's
+/// members together, highest priority first.
 List<(ArchiveSet, String)> resolveSearchOrder(
   List<ArchiveSet> sets, {
   Set<String>? enabledSets,
 }) {
-  // A description's mapping is applied with its resource set: `ResourceSetEnable`
-  // takes the set name, and every description with that setName joins it.
-  bool enabled(ArchiveSet s) =>
-      s.enableMode == EnableMode.constant ||
-      enabledSets == null ||
-      enabledSets.contains(s.setName);
+  final visit = <ArchiveSet>[];
+  final seen = <String>{};
+  for (final d in sets) {
+    if (!seen.add(d.setName)) continue;
+    final members =
+        [
+          for (final (i, m) in sets.indexed)
+            if (m.setName == d.setName) (i, m),
+        ]..sort((a, b) {
+          final p = b.$2.priority.compareTo(a.$2.priority);
+          return p != 0 ? p : a.$1.compareTo(b.$1);
+        });
+    visit.addAll(members.map((m) => m.$2));
+  }
+  final setPriority = <String, int>{};
+  final mappings = <String, List<ArchiveSet>>{};
+  for (final d in visit) {
+    setPriority.putIfAbsent(d.setName, () => d.priority);
+    (mappings[d.setName] ??= []).add(d);
+  }
   final children = <String, List<_Child>>{};
   var seq = 0;
-  for (final s in sets) {
-    for (final a in s.archives) {
+  final enabled = <String>{};
+  void enable(String setName) {
+    if (!enabled.add(setName)) return;
+    for (final d in mappings[setName] ?? const <ArchiveSet>[]) {
       children
-          .putIfAbsent(s.logicalName, () => [])
-          .add(_Child.archive(s.gameDataPriority, seq++, s, a));
+          .putIfAbsent(d.logicalDestination, () => [])
+          .add(_Child.location(setPriority[setName]!, seq++, d, d.logicalName));
     }
-    if (enabled(s)) {
+  }
+
+  for (final d in visit) {
+    for (final a in d.archives) {
       children
-          .putIfAbsent(s.logicalDestination, () => [])
-          .add(_Child.location(s.priority, seq++, s, s.logicalName));
+          .putIfAbsent(d.logicalName, () => [])
+          .add(_Child.archive(d.gameDataPriority, seq++, d, a));
     }
+    if (d.enableMode == EnableMode.constant) enable(d.setName);
+  }
+  for (final name in enabledSets ?? {for (final d in visit) d.setName}) {
+    enable(name);
   }
   final out = <(ArchiveSet, String)>[];
   final visiting = <String>{};

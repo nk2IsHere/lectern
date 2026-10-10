@@ -30,14 +30,15 @@ void main() {
         jesse: JesseVoice.male,
         registry: MetaTypeRegistry.s1,
       );
-      expect(male.enabledSets, {
+      // In the scripts' enable order: it breaks equal-priority ties.
+      expect(male.enabledSets.toList(), [
         'Minecraft101',
         'UI',
         'Menu',
         'JesseMale',
         'JesseMale101',
         'JesseMaleChores101',
-      });
+      ]);
       final global = GameVfs.mount(inst, tolerant: true);
       addTearDown(global.close);
       final ep = male.mount(inst);
@@ -47,6 +48,24 @@ void main() {
       expect(sizeIn(ep, 'env_theEnd.dlog'), 2194);
       expect(sizeIn(global, 'skM1_jesse.prop'), 1581);
       expect(sizeIn(ep, 'skM1_jesse.prop'), 1319);
+      // The exe's winners (sp2h RE): PC_P_M101 is constant, enabled at boot, so
+      // it beats the male patch PC_P_J101 at the same priority 550.
+      String winner(String n) => ep.resolve(n)!.mount.set!.name;
+      expect(winner('env_theEnd.dlog'), 'PC_P_M101');
+      expect(
+        (
+          winner('env_forestTreehouse.dlog'),
+          sizeIn(ep, 'env_forestTreehouse.dlog'),
+        ),
+        ('PC_P_M101', 110671),
+      );
+      expect(
+        (
+          winner('env_foresttreehouse_english.landb'),
+          sizeIn(ep, 'env_foresttreehouse_english.landb'),
+        ),
+        ('PC_P_M101', 50817),
+      );
       // Unregistered archives stay out of an episode boot.
       expect(ep.mounts.where((m) => m.set == null), isEmpty);
     },
