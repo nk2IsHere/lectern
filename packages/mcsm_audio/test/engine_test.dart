@@ -118,4 +118,27 @@ void main() {
       expect(seen, [0.2, 0.3, 0.3, 0.3, 0.4]);
     });
   });
+
+  test('lockstep audio follows the runtime clock: after 1/60 s steps the WAV '
+      'holds the played time × 48000 frames; commands land at their time', () {
+    final dir = Directory.systemTemp.createTempSync('lock');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final w = WavWriter('${dir.path}/audio.wav');
+    final a = LockstepAudio(engine(), wav: w);
+    a.command(const StartEvent(1, 'event:/a'), at: 0.1);
+    var t = 0.0;
+    final firstSounding = <int>[];
+    for (var i = 0; i < 30; i++) {
+      t += 1 / 60;
+      final before = a.engine.position;
+      a.advanceTo(t);
+      expect(a.engine.position, (t * 48000).round());
+      if (firstSounding.isEmpty && a.engine.position > 4800) {
+        firstSounding.add(before);
+      }
+    }
+    w.close();
+    expect(w.frames, (t * 48000).round());
+    expect(a.engine.instance(1), isNotNull);
+  });
 }

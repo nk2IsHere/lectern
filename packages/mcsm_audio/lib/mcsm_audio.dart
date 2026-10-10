@@ -11,3 +11,4 @@ export 'src/slice_audio.dart';
 export 'src/clock.dart';
 export 'src/engine.dart';
 export 'src/wav.dart';
+export 'src/lockstep.dart';
