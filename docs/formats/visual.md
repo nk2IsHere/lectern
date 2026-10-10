@@ -1,5 +1,9 @@
 # Visual formats: mesh, texture, skeleton, animation
 
+**World frame [LOCAL; research/2026-10-10/REPORT-slice-2d.md §2]:** right-handed, +Y up, characters face +Z. This is the glTF frame, so converted GLBs use Telltale coordinates as they are.
+- **Evidence:** UV triple-product sign on characters and UI text (−1 on 375 of 400 meshes), and Jesse's left leg at +x while he faces +z.
+- **`.fscene`** documents are left-handed. Convert node transforms with `T.z → −T.z`, `Q → (−x, −y, z, w)`.
+
 **Tags:**
 - **[LOCAL]**: verified on our files (the claim says how).
 - **[SRC]**: reference only. TelltaleToolLib (TTL) @ecf45ba; TelltaleToolKit (TTK) @07447b6.

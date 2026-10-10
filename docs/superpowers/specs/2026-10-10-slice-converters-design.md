@@ -114,7 +114,7 @@ The JSON is lossless and typed:
   - joints from `.skl` (local T·R rest pose);
   - inverse bind matrices from the global rest pose;
   - mesh palette bones resolved by symbol;
-  - the skeleton for a character comes from its prop (`module_skeleton` key) or the agent's props.
+  - the skeleton for a character comes from its prop chain: the `Skeleton File` key, declared in `module_skeleton.prop`.
 - **Animations → `.glb` clip files**, one per `.anm`, targeting the character skeleton's joint nodes by name:
   - SkeletonPoseValue and `CompressedSkeletonPoseKeys` are decoded to per-joint LINEAR translation and rotation channels;
   - the translation normalisation (× rest length) is applied;

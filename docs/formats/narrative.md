@@ -79,8 +79,9 @@ AgentInfo: String mAgentName[b]; PropertySet mAgentSceneProps[b]
 
 **Agents are a name plus a PropertySet.**
 - Every scene agent has `Scene: Start Visibility` (bool), `Scene: Transient` (bool) and `Scene: Location Info`:
-  - `LocationInfo{String mAttachmentAgent[b]; Symbol mAttachmentNode; Transform{Quaternion mRot; Vector3 mTrans}}`;
-  - this property carries the transform and parenting, e.g. attached to an agent and a bone.
+  - `LocationInfo{String mAttachmentAgent[b]; Symbol mAttachmentNode; Transform mInitialLocalTransform{Quaternion mRot (x,y,z,w); Vector3 mTrans}}`;
+  - this property carries the transform and parenting. The transform is local to the attachment.
+  - `mAttachmentNode == crc64(mAttachmentAgent)` means the target agent's root node: 102 of the treehouse's 103 attachments. Otherwise it is a bone of that agent, e.g. `obj_redstonePile` on Olivia's `wrist_R`. [LOCAL]
 - The agent's PropertySet has parent `.prop`s (usually `<agent>.prop`) that supply the real content: mesh handles, light/camera parameters, character modules. The scene only overrides keys that changed. [LOCAL]
 
 **The scene agent** (named after the scene file) links to:
@@ -92,7 +93,19 @@ AgentInfo: String mAgentName[b]; PropertySet mAgentSceneProps[b]
 
 **Agent kinds**, recognised by parent prop: meshes, lights (`module_light.prop`; `Light Type` 0 Directional, 1 Point, 2 Local Ambient, 3 Directional Shadows, …), cameras (`module_camera.prop`, `cam_lensKit.prop`), characters (`skM1_jesse.prop` → `player.prop` → `character.prop` → modules), groups, triggers, and audio interface/emitter agents.
 
-**Slice example** (`adv_forestTreehouse.scene`): 287 agents, 40 lights, 25 cameras. [LOCAL]
+**Renderable and character keys** [LOCAL]
+- **Meshes:** `module_renderable.prop` declares `D3D Mesh` (`Handle<D3DMesh>`, rigid props) and `D3D Mesh List` (`DCArray<Handle<D3DMesh>>`, characters).
+- **Per-mesh start visibility:** `Mesh <mesh stem> - Visible` (bool). It covers 557 of the 677 unnamed scene-level keys.
+- **Skeleton:** `Skeleton File` (`Handle<Skeleton>`), declared in `module_skeleton.prop` and set by the character prop. Related: `Skeleton Body`, `Skeleton Face`, `Render Share Skeleton With Agent`.
+- **Lights:** reach objects through `Light Groups` (`Set<Symbol>`) against each agent's `Render Lighting Groups`.
+- **Cameras:** the unnamed floats `68af6db96e0722fb` (600) and `a78605bf8a5bb6d9` (0.25) are probably the far and near clip planes (inferred). The lens comes from `432a016a6c49ce78` → `lens_*.prop`.
+- **Scene key names:** the scene prop's dialog keys are `44c71260290ab4ba` = crc64("Scene - Dialog") and `4be134a61ef2a52d` = crc64("Scene - Dialog Node").
+
+**Slice example** (`adv_forestTreehouse.scene`): 287 agents. Of these, 40 are lights, 28 cameras (25 direct + 3 through `cam_cutscene.prop`) and 45 skinned agents on 14 skeletons. [LOCAL; research/2026-10-10/REPORT-slice-2d.md]
+
+**Preload package** (`<scene>.scene.preloadpackagerts`) [LOCAL]
+- MSV5 `PreloadPackage::RuntimeDataScene`, laid out as `u32 block, u32 n, n × (u64 name crc, u64 type crc)`. The treehouse has 634 entries.
+- This is the engine's own asset list for the scene; use it to cross-check a static reference walk.
 
 ## PropertySet (`.prop` and embedded)
 
@@ -130,6 +143,8 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 **Resource kinds** [LOCAL]
 - **Animation** (`.anm`): body, face and additive layers on timed blocks. Control curves are `time`, `contribution` and `additive`.
 - **Chore:** nested chores (blinks, mood transitions, idles); sometimes embedded.
+  - The resource's `mResourceProperties` key `d3f307f7bc0feea8` (`Map<String,String>`) renames parent agents to the nested chore's agents, e.g. `{"Jesse":"MinecraftGM"}`. [LOCAL]
+  - `ChoreResource.mhObject` type CRCs: Animation `774cfa08ca715d06`, Chore `72b05ee52ab65857`, LanguageRes `3be17704e64cebda`, Procedural_LookAt `bc6b9f28cc33a947`, SoundEventSnapshotData `f9f4a9c47b852d14`.
 - **LanguageRes:** a voice line; name = crc64("<landbId>.lang"); the block gives the start time.
 - **SoundEventData:** an FMOD one-shot; name = crc64("{event-guid}") (see [audio.md](audio.md)); the blocks give trigger times.
 - **Agent property tracks** (`mbIsAgentResource`, mResName = crc64(agent)):
