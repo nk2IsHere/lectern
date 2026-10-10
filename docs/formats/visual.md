@@ -368,7 +368,6 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
   - S1 skeletal data uses only tangent modes 2 and 1. SPV bone-samples: mode 2 ×10,032,023, mode 1 ×7,362 (6,087 of them on the last key). Kind-9/3 keys: mode 2 ×289,381, mode 1 ×187.
   - The spline modes 3/4 (0x83c6a0) don't occur.
   - Mode 1 ("stepped" in TTL's enum, untraced in the EXE) appears mid-clip on 1,275 SPV samples and 27 keys. Clips play these LINEAR. [LOCAL, 2c review]
-- Root mixer (0x693a10) vs pose update order on node 0. Clips keep root values in a separate `#root` layer.
-  - The render proof (`apps/render_proof`) binds `#root` to the root joint's own animation player. In flutter_scene, that player updates after the character's and resets the joint first, so **`#root` wins on joint 0 by construction**. The pose layer's joint-0 translation and rotation are discarded. The engine's real precedence is still untraced. [LOCAL, 2f review]
+- ~~Root mixer (0x693a10) vs pose update order on node 0.~~ **Resolved: the pose layer drives joint 0.** The full skeleton update (`SkeletonInstance` 0x692470) calls only the pose mixer (0x68e030). The root mixer (0x693a10) runs only on a root-only path (0x6939c0, when +0x54 is 0). On 223 character clips, the `#root` and pose root channels are identical at their keys. So the runtime evaluates joint 0 from the pose layer and keeps `#root` for root-only uses. `apps/render_proof` skips `#root`. [EXE; research/2026-10-10/sp3/REPORT-chores.md §10]
 - Triangle-set and texture flag bits.
 - ~~No render test of a posed character yet.~~ Jesse renders posed in `apps/render_proof` (`docs/reports/2026-10-10-sp2f-render-proof.md`).

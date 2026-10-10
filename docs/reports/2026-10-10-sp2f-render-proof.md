@@ -99,4 +99,4 @@ Also missing:
 **Open checks:**
 - left/right against the original game, which needs a reference frame from the original;
 - whether Telltale's `Field of View` is vertical;
-- **`#root` vs the pose layer on joint 0.** Both layers drive joint 0's translation and rotation (all 88 two-layer Jesse clips). Here `#root` binds to the root joint's own player, which updates after the character's and resets the joint, so `#root` wins by construction. The engine's actual precedence (root mixer 0x693a10) is untraced (`docs/formats/visual.md`).
+- ~~`#root` vs the pose layer on joint 0.~~ **Resolved after this plan (SP3 chore research):** the engine's full skeleton update reads joint 0 from the pose layer only, and `#root` feeds a root-only path. `apps/render_proof` now skips `#root` (pose 84/84 channels; the render is unchanged, because the two layers agree at their keys).

@@ -227,15 +227,7 @@ Future<void> pose(Node root, PoseSpec spec, {required Log log}) async {
   for (final a in clipRoot.parsedAnimations) {
     final binding = bindingOf(a.name);
     if (binding == PoseBinding.skip || a.channels.isEmpty) continue;
-    var bindTo = target;
-    if (binding == PoseBinding.rootJoint) {
-      final joint = a.channels.first.bindTarget.nodeName;
-      bindTo =
-          target.getChildByName(joint) ??
-          (throw StateError(
-            '${spec.clipPath}: root joint "$joint" is not under "${spec.agent}"',
-          ));
-    }
+    final bindTo = target;
     final bound = a.channels
         .where((c) => _resolves(bindTo, c.bindTarget.nodeName))
         .length;
@@ -251,7 +243,7 @@ Future<void> pose(Node root, PoseSpec spec, {required Log log}) async {
       ..weight = 1
       ..loop = false
       ..seek(spec.seconds);
-    if (binding == PoseBinding.character) poses++;
+    poses++;
     log(
       'pose ${spec.agent}: "${a.name}" $bound/${a.channels.length} channels '
       'at ${spec.seconds} s',

@@ -214,7 +214,9 @@ void main() {
 
   test('pose bindings by animation name', () {
     expect(bindingOf('skM1_idle_jesseSitA'), PoseBinding.character);
-    expect(bindingOf('skM1_idle_jesseSitA#root'), PoseBinding.rootJoint);
+    // The engine's full skeleton update reads joint 0 from the pose layer only
+    // (GameApp.exe 0x692470); `#root` feeds a root-only path.
+    expect(bindingOf('skM1_idle_jesseSitA#root'), PoseBinding.skip);
     expect(bindingOf('x#additive'), PoseBinding.skip);
     expect(bindingOf('x#root+additive'), PoseBinding.skip);
   });
