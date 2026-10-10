@@ -29,7 +29,7 @@ Future<void> main(List<String> argv) async {
           exit(0);
         }
         final session = await Session.open(args, log: log);
-        runApp(PlayerApp(session, until: args.until));
+        runApp(PlayerApp(session, until: args.until, log: log));
       } catch (e) {
         log('error: $e');
         exit(1);

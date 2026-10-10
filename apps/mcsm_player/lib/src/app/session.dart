@@ -45,8 +45,11 @@ class Session {
     final driver = runtime.scheduler.start(() => runD1(runtime));
     final s = Session._(scene, runtime, binding, driver);
     if (a.audio) {
-      void warn(String m) =>
-          runtime.log.add(runtime.time, 'warning', {'what': m});
+      void warn(String m) {
+        runtime.log.add(runtime.time, 'warning', {'what': m});
+        log('warning at ${runtime.time.toStringAsFixed(2)} s: $m');
+      }
+
       final audio = SliceAudio.load(a.slice);
       final AudioSink sink;
       if (a.capture != null) {

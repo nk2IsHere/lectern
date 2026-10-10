@@ -7,9 +7,10 @@ import 'session.dart';
 /// Real-time mode: the D1 target at wall-clock time in a window, with the
 /// latest events (choices, lines, cuts) as a debug overlay.
 class PlayerApp extends StatefulWidget {
-  const PlayerApp(this.session, {super.key, this.until});
+  const PlayerApp(this.session, {super.key, this.until, this.log});
   final Session session;
   final double? until;
+  final void Function(String)? log;
 
   @override
   State<PlayerApp> createState() => _PlayerAppState();
@@ -21,6 +22,7 @@ class _PlayerAppState extends State<PlayerApp>
   Duration _last = Duration.zero;
   Camera? _camera;
   bool _busy = false;
+  bool _reported = false;
 
   @override
   void initState() {
@@ -39,7 +41,17 @@ class _PlayerAppState extends State<PlayerApp>
         ? wall
         : (audible - s.runtime.time).clamp(0.0, 0.1).toDouble();
     final until = widget.until;
-    if (s.finished || (until != null && s.runtime.time >= until)) return;
+    if (s.finished || (until != null && s.runtime.time >= until)) {
+      if (!_reported) {
+        _reported = true;
+        widget.log?.call(
+          'stopped at ${s.runtime.time.toStringAsFixed(2)} s runtime; '
+          'audio consumed ${s.output?.consumed().toStringAsFixed(2) ?? '-'} s; '
+          '${s.runtime.log.lines.where((l) => l['type'] == 'warning').length} warnings',
+        );
+      }
+      return;
+    }
     _busy = true;
     await s.step(dt);
     _camera = s.apply();
