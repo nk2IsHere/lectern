@@ -37,3 +37,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: SP2h done](docs/memory/status-sp2h.md): slices mount the scene's episode boot (Ep101 = Minecraft101+UI+Menu+JesseMale sets) in the exe's resource-set order; treehouse re-sliced; pre-2h slice counts are stale
 - [Status: SP3a done](docs/memory/status-sp3a.md): skeleton bone groups, Common banks via the bank map, audio records, events.json mixer graph + snapshots; all slice event symbols resolve
 - [Status: SP3b done](docs/memory/status-sp3b.md): mcsm_chore plays slice chores as the exe (per-agent instancing, nested chores, SetTime, mixers, groups, voice/sound events); cs_treeHouse_1 checks pass
+- [Status: SP3c done](docs/memory/status-sp3c.md): mcsm_runtime (runtime API, camera director, D1 driver) + apps/mcsm_player (binding, capture/real-time) play the treehouse opening silently; event log matches chore data
