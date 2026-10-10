@@ -11,3 +11,4 @@ export 'src/mesh/mesh_convert.dart';
 export 'src/skeleton_nodes.dart';
 export 'src/anim/bone_adjust.dart';
 export 'src/anim/anim_convert.dart';
+export 'src/rig/rig_convert.dart';

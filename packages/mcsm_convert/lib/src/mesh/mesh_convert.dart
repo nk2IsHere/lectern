@@ -95,12 +95,66 @@ Uint8List convertMeshS1(
   SymbolNames? names,
 }) {
   final b = GltfBuilder();
-  if (mesh.vertexCount == 0 || mesh.sets.isEmpty) {
+  final added = addMeshS1(
+    b,
+    mesh,
+    skeleton: skeleton,
+    textures: textures,
+    names: names,
+  );
+  if (added.mesh == null) {
     // glTF meshes need >= 1 primitive: an empty source mesh becomes a named empty node.
     b.setScene([
       b.addNode({'name': mesh.name}),
     ]);
     return b.toGlb();
+  }
+  final jointNodes = added.skinned
+      ? addSkeletonNodes(b, skeleton!, names)
+      : const <int>[];
+  final skin = added.skinned ? addSkinS1(b, skeleton!, jointNodes) : null;
+  final meshNode = b.addNode({
+    'name': mesh.name,
+    'mesh': added.mesh,
+    'skin': ?skin,
+  });
+  b.setScene([meshNode, if (jointNodes.isNotEmpty) jointNodes.first]);
+  return b.toGlb();
+}
+
+/// One skin over [jointNodes] (one per skeleton joint, in skeleton order) with inverse bind
+/// matrices from the skeleton's global rest pose; returns the skin index.
+int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
+  final globals = <Float64List>[];
+  for (final j in skeleton.joints) {
+    final local = mat4Compose(j.localPos, j.localQuat);
+    globals.add(
+      j.parentIndex < 0 ? local : mat4Mul(globals[j.parentIndex], local),
+    );
+  }
+  final ibm = Float32List(16 * skeleton.joints.length);
+  for (var i = 0; i < globals.length; i++) {
+    ibm.setRange(i * 16, i * 16 + 16, mat4InvertAffine(globals[i]));
+  }
+  return b.addSkin({
+    'joints': jointNodes,
+    'inverseBindMatrices': b.addMatrixAccessor(ibm),
+    'skeleton': jointNodes.first,
+  });
+}
+
+/// Adds [mesh]'s attributes, materials and primitives to [b] (no nodes). Returns the glTF
+/// mesh index (null for an empty source mesh) and whether JOINTS_0/WEIGHTS_0 were written:
+/// they index [skeleton]'s joints in order, so the caller's skin must list joints that way.
+({int? mesh, bool skinned}) addMeshS1(
+  GltfBuilder b,
+  MeshS1 mesh, {
+  SkeletonInfo? skeleton,
+  TextureBinding? Function(int textureCrc)? textures,
+  SymbolNames? names,
+}) {
+  if (mesh.vertexCount == 0 || mesh.sets.isEmpty) {
+    return (mesh: null, skinned: false);
   }
   final attrs = <String, int>{};
   final used = <int>{0}; // source slots that became a glTF attribute
@@ -187,8 +241,7 @@ Uint8List convertMeshS1(
     used.add(8);
   }
 
-  int? skin;
-  final jointNodes = <int>[];
+  var skinned = false;
   if (skeleton != null &&
       mesh.bonePalettes.isNotEmpty &&
       mesh.component(4) != null) {
@@ -257,25 +310,7 @@ Uint8List convertMeshS1(
     attrs['JOINTS_0'] = b.addUShort4Accessor(joints);
     attrs['WEIGHTS_0'] = b.addFloatAccessor(weights, 'VEC4');
     used.addAll([3, 4]);
-
-    final globals = <Float64List>[];
-    for (var i = 0; i < skeleton.joints.length; i++) {
-      final j = skeleton.joints[i];
-      final local = mat4Compose(j.localPos, j.localQuat);
-      globals.add(
-        j.parentIndex < 0 ? local : mat4Mul(globals[j.parentIndex], local),
-      );
-    }
-    final ibm = Float32List(16 * skeleton.joints.length);
-    for (var i = 0; i < globals.length; i++) {
-      ibm.setRange(i * 16, i * 16 + 16, mat4InvertAffine(globals[i]));
-    }
-    jointNodes.addAll(addSkeletonNodes(b, skeleton, names));
-    skin = b.addSkin({
-      'joints': jointNodes,
-      'inverseBindMatrices': b.addMatrixAccessor(ibm),
-      'skeleton': jointNodes.first,
-    });
+    skinned = true;
   }
 
   // Nothing is dropped: any other source slot (unknown 6/11/12, or blend data of an unskinned
@@ -362,11 +397,5 @@ Uint8List convertMeshS1(
       if (repairedTangents > 0) 'repairedZeroTangents': repairedTangents,
     },
   );
-  final meshNode = b.addNode({
-    'name': mesh.name,
-    'mesh': meshIndex,
-    'skin': ?skin,
-  });
-  b.setScene([meshNode, if (jointNodes.isNotEmpty) jointNodes.first]);
-  return b.toGlb();
+  return (mesh: meshIndex, skinned: skinned);
 }
