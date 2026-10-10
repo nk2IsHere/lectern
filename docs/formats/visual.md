@@ -95,6 +95,7 @@ Everything is in the default section; the debug and async sections are empty.
 - **UVs:** use them as stored; **no V flip** for glTF (row 0 of the texture data is v = 0).
 - **UV sets are sparse:** 108 S1 meshes have a detail UV (slot 10) but no lightmap UV (slot 9). glTF needs TEXCOORD_n contiguous from 0, so the converter numbers present sets in slot order and records the mapping in mesh `extras.uvSets` (`uv0`/`lightmap`/`detail` → n). [LOCAL: full S1 sweep]
 - **Zero tangents:** 13 S1 meshes store (0,0,0) tangents on 48 vertices. The converter substitutes a unit vector perpendicular to the vertex normal, keeps the handedness (w), normalises all other tangents, and records the count in `extras.repairedZeroTangents`. [LOCAL]
+- **Palette-less character meshes are empty:** `skM1_jesse_hairHelmetVR`, `skM1_jesse_timArmorMeshes` and the sheep mouth visemes have 0 vertices. [LOCAL]
 - **Unmapped slots:** slots with no glTF semantic (6, 12, or blend data when converted without a skeleton) travel as float custom attributes `_SLOT<n>`, so nothing is dropped.
 - **Zero normals:** 477 S1 meshes (8,953 vertices) store a (0,0,0) normal, mostly on degenerate triangles left by the authoring tool. glTF needs unit normals; the converter substitutes the area-weighted face normal of the triangles using the vertex (+Y if they're all degenerate) and records the count in `extras.repairedZeroNormals`. [LOCAL]
 

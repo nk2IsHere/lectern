@@ -148,7 +148,14 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - **Animation** (`.anm`): body, face and additive layers on timed blocks. Control curves are `time`, `contribution` and `additive`.
 - **Chore:** nested chores (blinks, mood transitions, idles); sometimes embedded.
   - The resource's `mResourceProperties` key `d3f307f7bc0feea8` (`Map<String,String>`) renames parent agents to the nested chore's agents, e.g. `{"Jesse":"MinecraftGM"}`. [LOCAL]
-  - `ChoreResource.mhObject` type CRCs: Animation `774cfa08ca715d06`, Chore `72b05ee52ab65857`, LanguageRes `3be17704e64cebda`, Procedural_LookAt `bc6b9f28cc33a947`, SoundEventSnapshotData `f9f4a9c47b852d14`.
+  - `ChoreResource.mhObject` type CRCs: Animation `774cfa08ca715d06`, Chore `72b05ee52ab65857`, LanguageRes `3be17704e64cebda`, SoundEventData `809da55341ab9e70`, Procedural_LookAt `bc6b9f28cc33a947`, SoundEventSnapshotData `f9f4a9c47b852d14`.
+  - **Embedded chores** (`mbEmbedded`) have a name CRC but no file.
+    - In the treehouse, 40 of 58 are held by no `ChoreAgent`. For example, `cs_punchIt_2`'s 122 agents have empty `mResources`, and all of its content sits in 3 embedded chores.
+    - Embedded siblings play each other by that name CRC.
+    - All of them run. [LOCAL]
+- **Animations owned by props:**
+  - A character prop's `AnimOrChore` keys name its walk (`5204a0ae17d2876d`), face default (`066fa99e785587be`) and idle (`1a23907d9f49150b`).
+  - Chores referenced from an agent's props address that agent as `default` (inferred from the data). [LOCAL]
 - **LanguageRes:** a voice line; name = crc64("<landbId>.lang"); the block gives the start time.
 - **SoundEventData:** an FMOD one-shot; name = crc64("{event-guid}") (see [audio.md](audio.md)); the blocks give trigger times.
 - **Agent property tracks** (`mbIsAgentResource`, mResName = crc64(agent)):
@@ -242,7 +249,7 @@ debug section: per entry {"<id>.lang", "<anm or ''>", "<wav or ''>"}, then regis
 ```
 
 **Line → voice**
-- By convention a line plays `<mID>.wav` (FSB5) and `<mID>.anm` (lipsync).
+- A line plays `<mID>.wav` (FSB5) and `<mID>.anm` (lipsync), **unless its own `Handle<Animation>` / `Handle<SoundData>` are non-zero**. Those point at another line's recording, e.g. line 367345683 → `367076671.anm/.wav`. This applies to 22 of the treehouse's 256 lines; resolve the handles first. [LOCAL, 2d-1 review]
 - Reused takes carry explicit handles instead, and the debug section spells them out.
 - Flags: 1 synthesized, 2 ignore text lipsync, 4 hide subtitles, 8 voiced, 16 silent, 32 no animation.
 - The gender variant comes from the enabled localization set, under the same file names. [LOCAL]

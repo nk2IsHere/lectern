@@ -181,13 +181,15 @@ class SliceWalk {
     }
 
     // Voice lines: chore LanguageRes handles are crc64("<id>.lang"), not files.
-    final lines = <int, int>{};
+    final lines = <int, (int, MetaObject)>{};
     for (final l in files['landb'] ?? const <String>{}) {
       final r = roots[l.toLowerCase()];
       final map = r is MetaObject ? r['mLanguageResources'] : null;
       if (map is! MetaMap) continue;
-      for (final (id, _) in map.entries) {
-        if (id is int) lines[crc64OfName('$id.lang')] = id;
+      for (final (id, res) in map.entries) {
+        if (id is int && res is MetaObject) {
+          lines[crc64OfName('$id.lang')] = (id, res);
+        }
       }
     }
     final kinds = {for (final k in _nonFile) crc64OfName(k): k};
@@ -222,17 +224,18 @@ class SliceWalk {
 
     final chain = PropChain(loadProp);
     final scene = roots[sceneName.toLowerCase()];
-    final agents = <SliceAgent>[
-      if (scene is MetaObject)
-        for (final a
-            in (scene.extra['agents'] as List? ?? const []).cast<MetaObject>())
-          _agent(a, chain, sceneName, unresolved),
+    final rawAgents = scene is MetaObject
+        ? (scene.extra['agents'] as List? ?? const []).cast<MetaObject>()
+        : const <MetaObject>[];
+    final agents = [
+      for (final a in rawAgents) _agent(a, chain, sceneName, unresolved),
     ];
 
-    // Chores: roots are those referenced by any non-chore file.
     final byName = {for (final a in agents) a.name.toLowerCase(): a};
     final bindings = <AnimBinding>[];
+    final attempted = <String>{}; // every animation something tried to play
     void bind(String anm, String agentName, String via) {
+      attempted.add(anm.toLowerCase());
       final a = byName[agentName.toLowerCase()];
       if (a == null) {
         unresolved.add(
@@ -247,17 +250,64 @@ class SliceWalk {
       }
     }
 
+    String? fileOf(Object? h) {
+      final crc = _crc(h);
+      return crc == 0 ? null : input.nameOf(crc);
+    }
+
+    // A voice line's lipsync clip and recording: the LanguageRes's own handles first
+    // (lines can reuse another line's recording), else the <id>.anm/.wav convention.
+    void voice(int crc, String agentName, String from) {
+      final (id, res) = lines[crc]!;
+      final anm =
+          fileOf(res['mhAnimation']) ?? input.nameOf(crc64OfName('$id.anm'));
+      final wav =
+          fileOf(res['mhVoiceData']) ?? input.nameOf(crc64OfName('$id.wav'));
+      if (wav != null) add(wav, from);
+      if (anm != null) {
+        add(anm, from);
+        bind(anm, agentName, 'lipsync:$id@$agentName');
+      } else if (((res['mFlags'] as int?) ?? 0) & 32 == 0) {
+        // Flag 32: the line has no lipsync animation.
+        unresolved.add(
+          Unresolved(
+            '$id',
+            'voiceLine',
+            'lipsync:$id@$agentName',
+            'no lipsync animation',
+          ),
+        );
+      }
+    }
+
     final visited = <String>{};
     void process(
       MetaObject chore,
       String choreName,
       Map<String, String> remap,
+      Map<int, (MetaObject, MetaObject)> scope,
     ) {
       final sig =
           '${choreName.toLowerCase()}|${(remap.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}';
       if (!visited.add(sig)) return;
       final resources = (chore.extra['resources'] as List? ?? const [])
           .cast<MetaObject>();
+      // This level's embedded chores by name CRC: siblings play each other by it.
+      final local = <int, (MetaObject, MetaObject)>{};
+      for (final res in resources) {
+        final e = res.extra['embedded'];
+        final crc = _crc(res['mhObject']);
+        if (res['mbEmbedded'] == true &&
+            e is MetaObject &&
+            e.type == 'Chore' &&
+            crc != 0) {
+          local[crc] = (res, e);
+        }
+      }
+      final inScope = {...scope, ...local};
+      final walked = <int>{};
+      String embeddedName(int crc) => '$choreName#${hex64(crc)}';
+
       for (final ca
           in (chore.extra['agents'] as List? ?? const []).cast<MetaObject>()) {
         final raw = ca['mAgentName'] as String;
@@ -267,60 +317,122 @@ class SliceWalk {
           final res = resources[idx];
           final via = 'chore:$choreName#$idx@$agentName';
           final child = _childRemap(res, remap, chain);
-          final embedded = res.extra['embedded'];
-          if (res['mbEmbedded'] == true &&
-              embedded is MetaObject &&
-              embedded.type == 'Chore') {
-            process(embedded, '$choreName#$idx', child);
+          final crc = _crc(res['mhObject']);
+          final own = local[crc];
+          if (own != null && identical(own.$1, res)) {
+            process(own.$2, embeddedName(crc), child, inScope);
+            walked.add(crc);
             continue;
           }
-          final h = res['mhObject'];
-          final crc = switch (h) {
-            MetaHandleBase b => b.crc,
-            MetaHandle b => b.crc,
-            _ => 0,
-          };
           if (crc == 0) continue;
-          final line = lines[crc];
-          if (line != null) {
-            final anm = input.nameOf(crc64OfName('$line.anm'));
-            final wav = input.nameOf(crc64OfName('$line.wav'));
-            if (wav != null) add(wav, choreName);
-            if (anm != null) {
-              add(anm, choreName);
-              bind(anm, agentName, 'lipsync:$line@$agentName');
-            }
+          if (lines.containsKey(crc)) {
+            voice(crc, agentName, choreName);
             continue;
           }
           final n = input.nameOf(crc);
-          if (n == null) continue; // already listed as an unnamed handle
+          if (n == null) {
+            final sibling = inScope[crc];
+            if (sibling != null) {
+              process(sibling.$2, embeddedName(crc), child, inScope);
+              walked.add(crc);
+            }
+            continue; // otherwise listed as an unnamed handle
+          }
           switch (_ext(n)) {
             case 'anm':
               bind(n, agentName, via);
             case 'chore':
               final c = roots[n.toLowerCase()];
-              if (c is MetaObject) process(c, n, child);
+              if (c is MetaObject) process(c, n, child, const {});
+          }
+        }
+      }
+      // Embedded chores no agent holds and no sibling plays still run (most do).
+      final played = {
+        for (final (_, e) in local.values)
+          for (final r
+              in (e.extra['resources'] as List? ?? const []).cast<MetaObject>())
+            _crc(r['mhObject']),
+      };
+      for (final MapEntry(key: crc, value: (res, e)) in local.entries) {
+        if (walked.contains(crc) || played.contains(crc)) continue;
+        process(e, embeddedName(crc), _childRemap(res, remap, chain), inScope);
+      }
+    }
+
+    // Chore roots: referenced by a file that isn't a chore, prop or scene (the dialog).
+    final chores = (files['chore'] ?? const <String>{}).toList()..sort();
+    for (final c in chores) {
+      final from = referrers[c.toLowerCase()] ?? const <String>{};
+      if (!from.any(
+        (r) => !const {'chore', 'prop', 'scene'}.contains(_ext(r)),
+      )) {
+        continue;
+      }
+      final r = roots[c.toLowerCase()];
+      if (r is MetaObject) process(r, c, const {}, const {});
+    }
+
+    // Animations and chores an agent's props name play on that agent; such chores
+    // address it as "default" (inferred from the data; research REPORT-slice-2d).
+    for (final (i, raw) in rawAgents.indexed) {
+      final agentName = agents[i].name;
+      final local = raw['mAgentSceneProps'] as MetaPropertySet;
+      final sets = <(String, MetaPropertySet)>[
+        ('scene', local),
+        for (final p in chain.parentsInOrder(local))
+          if (loadProp(p) case final MetaPropertySet ps)
+            (input.nameOf(p) ?? hex64(p), ps),
+      ];
+      for (final (propName, ps) in sets) {
+        for (final g in ps.groups) {
+          for (final (_, v) in g.entries) {
+            for (final crc in handleRefs(v).keys) {
+              final n = input.nameOf(crc);
+              if (n == null) continue;
+              switch (_ext(n)) {
+                case 'anm':
+                  bind(n, agentName, 'prop:$propName@$agentName');
+                case 'chore':
+                  final c = roots[n.toLowerCase()];
+                  if (c is MetaObject) {
+                    process(c, n, {'default': agentName}, const {});
+                  }
+              }
+            }
           }
         }
       }
     }
 
-    final chores = (files['chore'] ?? const <String>{}).toList()..sort();
-    for (final c in chores) {
-      final from = referrers[c.toLowerCase()] ?? const <String>{};
-      if (!from.any((r) => _ext(r) != 'chore')) continue;
-      final r = roots[c.toLowerCase()];
-      if (r is MetaObject) process(r, c, const {});
+    // Nothing dropped silently: an animation nobody plays is listed.
+    for (final anm in (files['anm'] ?? const <String>{}).toList()..sort()) {
+      if (attempted.contains(anm.toLowerCase())) continue;
+      unresolved.add(
+        Unresolved(
+          anm,
+          'animation',
+          ((referrers[anm.toLowerCase()] ?? const <String>{}).toList()..sort())
+              .join(', '),
+          'no player found',
+        ),
+      );
     }
 
-    // One unresolved entry per (ref, kind, reason).
+    // One unresolved entry per (ref, kind, source, reason).
     final seen = <String>{};
     final unique = [
       for (final u in unresolved)
-        if (seen.add('${u.ref}|${u.kind}|${u.reason}')) u,
+        if (seen.add('${u.ref}|${u.kind}|${u.from}|${u.reason}')) u,
     ];
     return SliceGraph(sceneName, agents, files, bindings, references, unique);
   }
+
+  static int _crc(Object? h) => switch (h) {
+    MetaHandleBase b => b.crc,
+    MetaHandle b => b.crc,
+    _ => 0,
+  };
 
   /// Name CRCs of embedded chores (no file of their own), recursively.
   static void _embeddedCrcs(MetaObject chore, Set<int> out) {
@@ -379,7 +491,7 @@ class SliceWalk {
     }
 
     double finite(Object? v, String what) {
-      if (v is num) return v.toDouble();
+      if (v is num && v.isFinite) return v.toDouble();
       unresolved.add(
         Unresolved(name, 'transform', sceneName, 'non-finite $what'),
       );

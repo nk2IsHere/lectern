@@ -459,4 +459,242 @@ void main() {
     ).walk('a.scene');
     expect(g.files['d3dtx'], contains('fx.d3dtx'));
   });
+
+  /// A ChoreResource on name CRC [crc] of class [type]; optionally embedded or remapping.
+  MetaObject resource(
+    int crc,
+    String type, {
+    MetaObject? embedded,
+    Map<String, String>? remap,
+  }) => MetaObject(
+    'ChoreResource',
+    fields: {
+      'mhObject': MetaHandleBase(crc, crc64OfName(type)),
+      'mbEmbedded': embedded != null,
+      'mResourceProperties': ps(
+        [],
+        {},
+        raw: [
+          if (remap != null)
+            (
+              remapKey,
+              'Map<String,String,less<String>>',
+              MetaMap([for (final e in remap.entries) (e.key, e.value)]),
+            ),
+        ],
+      ),
+    },
+    extra: {
+      'embedded': ?embedded,
+      if (embedded != null) 'embeddedType': 'Chore',
+    },
+  );
+
+  MetaObject rawChore(
+    List<MetaObject> resources,
+    List<(String, List<int>)> agents,
+  ) => MetaObject(
+    'Chore',
+    extra: {
+      'resources': resources,
+      'agents': [
+        for (final (n, r) in agents)
+          MetaObject('ChoreAgent', fields: {'mAgentName': n, 'mResources': r}),
+      ],
+    },
+  );
+
+  test(
+    'embedded chores no agent holds are walked; siblings play each other by name CRC',
+    () {
+      // E1 (held by no agent) plays sibling E2 by CRC, renaming Jesse → Hero; E2's Hero plays jump.
+      final e2 = rawChore(
+        [resource(crc64OfName('jump.anm'), 'Animation')],
+        [
+          ('Hero', [0]),
+        ],
+      );
+      final e1 = rawChore(
+        [
+          resource(0xE2, 'Chore', remap: {'Jesse': 'Hero'}),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      );
+      final root = rawChore(
+        [
+          resource(0xE1, 'Chore', embedded: e1),
+          resource(0xE2, 'Chore', embedded: e2),
+        ],
+        [('Jesse', [])],
+      );
+      final g = SliceWalk(
+        MemSource(
+          world(
+            files: {
+              'a.dlog': dlog(['root.chore']),
+              'root.chore': root,
+            },
+          ),
+          extraNames: [...skls, 'jump.anm'],
+        ),
+      ).walk('a.scene');
+      expect(
+        g.animations.map((a) => (a.animation, a.skeleton, a.agent)),
+        contains(('jump.anm', 'skM1_jesse.skl', 'Jesse')),
+      );
+      expect(g.unresolved.where((u) => u.ref == 'Hero'), isEmpty);
+    },
+  );
+
+  test(
+    'voice lines use LanguageRes explicit handles before the <id> convention',
+    () {
+      MetaObject line(int id, {String? anim, int flags = 0}) => MetaObject(
+        'LanguageRes',
+        fields: {
+          'mID': id,
+          'mFlags': flags,
+          'mhAnimation': MetaHandle(anim == null ? 0 : crc64OfName(anim)),
+          'mhVoiceData': const MetaHandle(0),
+        },
+      );
+      final lang = MetaObject(
+        'LanguageDB',
+        fields: {
+          'mLanguageResources': MetaMap([
+            (42, line(42, anim: '99.anm')),
+            (43, line(43)),
+            (44, line(44, flags: 32)),
+          ]),
+        },
+      );
+      final g = SliceWalk(
+        MemSource(
+          world(
+            files: {
+              'a.dlog': dlog(['root.chore']),
+              'a_english.landb': lang,
+              'root.chore': chore(
+                agents: [
+                  ('Olivia', [0, 1, 2]),
+                ],
+                resources: [
+                  ('42.lang', null),
+                  ('43.lang', null),
+                  ('44.lang', null),
+                ],
+              ),
+            },
+          ),
+          extraNames: [...skls, '99.anm'],
+        ),
+      ).walk('a.scene');
+      expect(
+        g.animations.map((a) => (a.animation, a.agent)),
+        contains(('99.anm', 'Olivia')),
+      );
+      final voice = g.unresolved.where((u) => u.kind == 'voiceLine');
+      expect(voice.map((u) => u.ref), [
+        '43',
+      ], reason: '44 is flagged no-animation');
+    },
+  );
+
+  test(
+    'animations and chores in an agent\'s props play on that agent (default)',
+    () {
+      final g = SliceWalk(
+        MemSource(
+          world(
+            files: {
+              'skM1_jesse.prop': ps([], {
+                'Skeleton File': ('Handle<Skeleton>', h('skM1_jesse.skl')),
+                'D3D Mesh List': ('DCArray<Handle<D3DMesh>>', [h('j.d3dmesh')]),
+                'Walk': (
+                  'AnimOrChore',
+                  MetaObject(
+                    'AnimOrChore',
+                    fields: {
+                      'mhAnim': h('walk.anm'),
+                      'mhChore': const MetaHandle(0),
+                    },
+                  ),
+                ),
+                'Idle': ('Handle<Chore>', h('idle.chore')),
+              }),
+              'idle.chore': chore(
+                agents: [
+                  ('default', [0]),
+                ],
+                resources: [('breathe.anm', null)],
+              ),
+            },
+          ),
+          extraNames: [...skls, 'walk.anm', 'breathe.anm'],
+        ),
+      ).walk('a.scene');
+      final b = {for (final a in g.animations) (a.animation, a.agent)};
+      expect(b, containsAll([('walk.anm', 'Jesse'), ('breathe.anm', 'Jesse')]));
+      expect(g.unresolved.where((u) => u.ref == 'default'), isEmpty);
+    },
+  );
+
+  test(
+    'every closure animation is bound or unresolved; runtime agents keep every source',
+    () {
+      final g = SliceWalk(
+        MemSource(
+          world(
+            files: {
+              'a.dlog': MetaObject(
+                'Dlg',
+                fields: {
+                  'x': [h('one.chore'), h('two.chore'), h('orphan.anm')],
+                },
+              ),
+              'one.chore': chore(
+                agents: [
+                  ('ghost', [0]),
+                ],
+                resources: [('wave.anm', null)],
+              ),
+              'two.chore': chore(
+                agents: [
+                  ('ghost', [0]),
+                ],
+                resources: [('wave.anm', null)],
+              ),
+            },
+          ),
+          extraNames: [...skls, 'wave.anm', 'orphan.anm'],
+        ),
+      ).walk('a.scene');
+      final orphan = g.unresolved.singleWhere((u) => u.ref == 'orphan.anm');
+      expect(orphan.kind, 'animation');
+      expect(orphan.reason, contains('no player'));
+      expect(g.unresolved.where((u) => u.ref == 'ghost').length, 2);
+    },
+  );
+
+  test('non-finite transforms are unresolved, never NaN', () {
+    final g = SliceWalk(
+      MemSource({
+        'a.scene': scene([
+          agent(
+            'Odd',
+            ps([], {
+              'Scene: Location Info': (
+                'LocationInfo',
+                loc('', [double.nan, 1, double.infinity]),
+              ),
+            }),
+          ),
+        ]),
+      }),
+    ).walk('a.scene');
+    expect(g.agents.single.translation, [0, 1, 0]);
+    expect(g.unresolved.where((u) => u.kind == 'transform'), hasLength(2));
+  });
 }

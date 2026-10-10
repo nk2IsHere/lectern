@@ -13,7 +13,7 @@ As of 2026-10-10 on branch `sp2-converters`, `mcsm slice <install> <scene>` runs
 
 The treehouse slice converts 2,506 assets with 0 failures in 14 s. Khronos gives 0 errors and 0 warnings on 1,711 GLBs. 625 of the 630 preload entries are in the closure. Report: `docs/reports/2026-10-10-sp2d1-slice-run.md`.
 
-**Why:** plan 2d-2 builds the `.fscene` from `manifest.json` alone (no VFS), and the render proof (2f) loads this directory.
+**Why:** plan 2d-2 builds the `.fscene` from `manifest.json`, and the render proof (2f) loads this directory. Light, camera and scene values join the manifest in 2d-2 Task 1; until then they're only in the `json/` records.
 
 **How to apply:**
 - Agent transforms in the manifest are in the **Telltale frame (right-handed)**. Convert them for `.fscene` with `T.z → −T.z`, `Q → (−x, −y, z, w)` (visual.md "World frame").
