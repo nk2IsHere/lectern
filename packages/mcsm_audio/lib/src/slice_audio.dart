@@ -11,6 +11,10 @@ class SliceAudio {
   SliceAudio.load(String slice) : dir = '$slice/audio' {
     names = (jsonDecode(File('$dir/events.json').readAsStringSync()) as Map)
         .cast<String, String>();
+    final sym = File('$dir/event_symbols.json');
+    symbols = sym.existsSync()
+        ? (jsonDecode(sym.readAsStringSync()) as Map).cast<String, String>()
+        : const {};
     banks = [
       for (final d in Directory(
         '$dir/banks',
@@ -22,6 +26,9 @@ class SliceAudio {
 
   final String dir;
   late final Map<String, String> names;
+
+  /// SoundEventName Symbols → event paths (`event_symbols.json`).
+  late final Map<String, String> symbols;
   late final List<EventBank> banks;
 
   /// The bank holding the game's mixer: the one with buses.

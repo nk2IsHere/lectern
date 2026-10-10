@@ -1,0 +1,661 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+
+import '../engine.dart';
+import '../events/model.dart';
+
+/// Telltale's sound system over the runtime (research/2026-10-10/sp3d/
+/// REPORT-bridge.md): chore voice/sound/snapshot resources by their blocks,
+/// and the scene's audio modules (event and snapshot emitters, music,
+/// ambience, reverb) from agent properties, as [AudioCommand]s. Call [update]
+/// after every runtime tick; commands carry the runtime time.
+class AudioBridge {
+  AudioBridge(
+    this.rt,
+    List<EventBank> banks,
+    this.sink, {
+    Map<String, String> symbols = const {},
+    this.logic = const {'logic_genderSFX': 0.0},
+    int seed = 0,
+    this.log,
+  }) : _symbols = symbols,
+       _rng = _XorShift128(seed) {
+    for (final b in banks) {
+      _events.addAll(b.byPath);
+    }
+    for (final a in rt.slice.agents) {
+      final props = [
+        for (final p in (a.json['props'] as List? ?? const []))
+          '$p'.toLowerCase(),
+      ];
+      if (props.contains('module_soundevent_emitter.prop')) {
+        _emitters.add(_Emitter(a.name, snapshot: false));
+      } else if (props.contains('module_soundsnapshot.prop')) {
+        _emitters.add(_Emitter(a.name, snapshot: true));
+      } else if (props.contains('module_sound_music_interface.prop')) {
+        _music.add(_Music(a.name));
+      } else if (props.contains('module_sound_ambience_interface.prop')) {
+        _ambience.add(_Ambience(a.name));
+      } else if (props.contains('module_sound_reverb_interface.prop')) {
+        _reverb ??= _Reverb(a.name);
+      }
+    }
+  }
+
+  final Runtime rt;
+  final AudioSink sink;
+
+  /// The `logic_game` agent's floats (`Audio Logic Properties`): male Jesse
+  /// is `logic_genderSFX` 0 (PlayerChoice.lua; REPORT-bridge unknown 2).
+  final Map<String, double> logic;
+  final void Function(String message)? log;
+  final Map<String, String> _symbols;
+  final _events = <String, EventDef>{};
+  final problems = <String>{};
+  final _XorShift128 _rng;
+  int _next = 1;
+  double? _last;
+
+  final _watched = <ResourceBinding, _Watch>{};
+  final _emitters = <_Emitter>[];
+  final _music = <_Music>[];
+  final _ambience = <_Ambience>[];
+  _Reverb? _reverb;
+
+  /// Reserved names a curve or property never sends as a parameter.
+  static const _reserved = {
+    'time', 'contribution', 'langres volume', 'stop trigger', //
+    'langres trigger',
+  };
+
+  void problem(String m) {
+    if (problems.add(m)) log?.call(m);
+  }
+
+  /// One frame of the sound system (REPORT-bridge §1 order): modules, then
+  /// chore blocks and channels, then the reverb.
+  void update() {
+    final now = rt.time;
+    final dt = _last == null ? 0.0 : now - _last!;
+    _last = now;
+    for (final e in _emitters) {
+      _updateEmitter(e, now);
+    }
+    for (final a in _ambience) {
+      _updateAmbience(a, now, dt);
+    }
+    for (final m in _music) {
+      _updateMusic(m, now);
+    }
+    _updateChoreSounds(now);
+    if (_reverb case final r?) _updateReverb(r, now);
+  }
+
+  // --- values ----------------------------------------------------------------
+
+  /// [agent]'s property [name]: a chore or direct write, else the scene's
+  /// value, else its props' defaults (by name or Symbol).
+  Object? _value(String agent, String name) {
+    final v = rt.properties(agent);
+    if (v.has(name)) return v[name];
+    final sym = symbolOf(name);
+    if (v.has(sym)) return v[sym];
+    return rt.slice.agentValue(agent, name);
+  }
+
+  double? _float(String agent, String name) => switch (_value(agent, name)) {
+    final num n => n.toDouble(),
+    _ => null,
+  };
+
+  bool _bool(String agent, String name) => _value(agent, name) == true;
+
+  /// A SoundEventName value (a chore's Symbol or a record's map) → its path.
+  String? _eventPath(Object? v) {
+    final sym = switch (v) {
+      final String s => s,
+      {
+        'Baseclass_SoundEventNameBase': {
+          'mEventGuid': {r'$sym': final String s},
+        },
+      } =>
+        s,
+      _ => null,
+    };
+    if (sym == null || sym == '0000000000000000' || sym.isEmpty) return null;
+    final p = _symbols[sym] ?? rt.slice.eventPath(sym);
+    if (p == null) problem('unresolved sound event $sym');
+    return p;
+  }
+
+  static String? _handleFile(Object? v) => switch (v) {
+    final String s when s.isNotEmpty => s,
+    {'file': final String f} when f.isNotEmpty => f,
+    _ => null,
+  };
+
+  /// The event parameter named by curve or property key [key] (by name,
+  /// case-insensitive, or Symbol), game-controlled only.
+  static ParameterDef? _param(EventDef def, String key, {String? crc}) {
+    final k = key.toLowerCase();
+    for (final p in def.parameters) {
+      if (p.type != 0) continue;
+      final n = p.name.toLowerCase();
+      if (n == k) return p;
+      final s = symbolOf(p.name);
+      if (s == key || s == crc) return p;
+    }
+    return null;
+  }
+
+  int _id() => _next++;
+
+  // --- chore sounds (§2–4) ---------------------------------------------------
+
+  void _updateChoreSounds(double now) {
+    final live = <ResourceBinding, ChoreInst>{};
+    void walk(ChoreInst inst) {
+      for (final b in inst.bindings) {
+        if (b.nested case final n?) walk(n);
+        if (!b.resource.enabled) continue;
+        if (b.resource.kind
+            case ResourceKind.soundEvent ||
+                ResourceKind.languageRes ||
+                ResourceKind.soundSnapshot) {
+          live[b] = inst;
+        }
+      }
+    }
+
+    for (final root in rt.engine.playing) {
+      walk(root);
+    }
+    // Resources whose chore stopped: their controller stopped (rc callback).
+    for (final b in [..._watched.keys]) {
+      if (!live.containsKey(b)) {
+        _stopAll(_watched.remove(b)!, now);
+      }
+    }
+    for (final MapEntry(key: b, value: inst) in live.entries) {
+      final w = _watched.putIfAbsent(b, () => _Watch(b));
+      if (!b.controller.active) {
+        _stopAll(w, now);
+        continue;
+      }
+      final t = inst.controller.time;
+      final c = inst.controller.contribution;
+      final paused = inst.controller.paused;
+      final snapshot = b.resource.kind == ResourceKind.soundSnapshot;
+      for (final (i, (s, e)) in b.resource.blocks.indexed) {
+        if (s <= t && t < e && c > 0) {
+          if (!w.triggered.containsKey(i)) w.triggered[i] = _startChore(b, now);
+        } else if (w.triggered.containsKey(i)) {
+          if (s > t || paused || (snapshot && t > e)) {
+            _stop(w.triggered.remove(i), now);
+          }
+        }
+      }
+      for (final ch in w.triggered.values) {
+        if (ch != null) _updateChoreChannel(ch, b, inst, now);
+      }
+    }
+  }
+
+  void _stopAll(_Watch w, double now) {
+    for (final ch in w.triggered.values) {
+      _stop(ch, now);
+    }
+    w.triggered.clear();
+  }
+
+  void _stop(_Channel? ch, double now) {
+    if (ch == null) return;
+    sink.command(
+      ch.snapshot ? StopSnapshot(ch.id) : StopChannel(ch.id),
+      at: now,
+    );
+  }
+
+  _Channel? _startChore(ResourceBinding b, double now) {
+    final r = b.resource;
+    String? path, voice;
+    switch (r.kind) {
+      case ResourceKind.languageRes:
+        final agent = b.agentInst.sceneAgent;
+        final play3d =
+            r.properties['Sound Data: Play in 3d On Chore Agent'] == true;
+        final v3d = play3d
+            ? _eventPath(_value(agent, 'Voice Speaker - 3D Dialog Event'))
+            : null;
+        path = v3d ?? _eventPath(_value(agent, 'Voice Speaker - Dialog Event'));
+        final line = rt.slice.line(r.nameCrc);
+        if (line == null) {
+          problem('no voice line ${r.nameCrc}');
+          return null;
+        }
+        voice = '${line.id}.mp3';
+      default:
+        path = rt.slice.eventPath(r.nameCrc) ?? _symbols[r.nameCrc];
+        if (path == null) problem('unresolved sound event ${r.nameCrc}');
+    }
+    if (path == null) return null;
+    final def = _events[path];
+    if (def == null) {
+      problem('no event $path');
+      return null;
+    }
+    final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot');
+    if (ch.snapshot) {
+      sink.command(StartSnapshot(ch.id, path), at: now);
+    } else {
+      // The desired position is the resource controller's time (§2).
+      sink.command(
+        StartEvent(ch.id, path, seek: b.time, voice: voice, resync: 0.5),
+        at: now,
+      );
+    }
+    return ch;
+  }
+
+  /// The channel update (0x9d7110): volume and parameters from the resource.
+  void _updateChoreChannel(
+    _Channel ch,
+    ResourceBinding b,
+    ChoreInst inst,
+    double now,
+  ) {
+    final r = b.resource;
+    final t = inst.controller.time;
+    double curve(String name, double empty) {
+      for (final MapEntry(:key, :value) in r.controls.entries) {
+        if (key.toLowerCase() != name.toLowerCase()) continue;
+        if (value.values.keys.isEmpty) return empty;
+        return value.floats?.evalFloat(t) ?? empty;
+      }
+      return empty;
+    }
+
+    var c = b.controller.contribution;
+    // At a block start a zero contribution looks ahead 1/30 and 1/15 s.
+    if (c == 0 && b.time < 1 / 15 && b.contributionCurve != null) {
+      final a = b.contributionCurve!.evalFloat(t + 1 / 30);
+      final a2 = b.contributionCurve!.evalFloat(t + 1 / 15);
+      if ((a - a2).abs() <= 1e-6) c = a * inst.controller.contribution;
+    }
+    var vol = c * curve('volume', 1) * curve('LangRes Volume', 1);
+    if (r.properties['Sound Data: Volume dB'] case final num db) {
+      vol *= math.pow(10, db / 20);
+    }
+    if (vol < 0.01) vol = 0;
+    if (ch.snapshot) {
+      _snapshotIntensity(ch, vol, now);
+      return;
+    }
+    if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
+      ch.volume = vol;
+      sink.command(SetVolume(ch.id, vol), at: now);
+    }
+    for (final MapEntry(:key, :value) in r.controls.entries) {
+      if (_reserved.contains(key.toLowerCase())) continue;
+      if (value.floats == null) continue;
+      final p = _param(ch.def, key, crc: value.crc);
+      if (p == null) continue;
+      final v = value.values.keys.isEmpty ? 1.0 : value.floats!.evalFloat(t);
+      _send(ch, p.name, v, now);
+    }
+    for (final (prop, from) in [
+      ('Audio Logic Properties', null),
+      ('Audio Agent Properties', b.agentInst.sceneAgent),
+    ]) {
+      for (final name in _symbolSet(r.properties[prop])) {
+        final p = _param(ch.def, name);
+        if (p == null) continue;
+        final v = from == null
+            ? (logic[name] ?? logic[p.name])
+            : _float(from, name);
+        if (v != null) _send(ch, p.name, v, now);
+      }
+    }
+  }
+
+  static List<String> _symbolSet(Object? v) => [
+    for (final e in (v as List? ?? const []))
+      switch (e) {
+        {'name': final String n} => n,
+        {r'$sym': final String s} => s,
+        final String s => s,
+        _ => '$e',
+      },
+  ];
+
+  void _send(_Channel ch, String name, double v, double now) {
+    if (ch.params[name] == v) return;
+    ch.params[name] = v;
+    sink.command(SetParameter(ch.id, name, v), at: now);
+  }
+
+  /// A snapshot's FMOD Intensity = min + (max − min) × volume (§4, §13).
+  void _snapshotIntensity(_Channel ch, double vol, double now) {
+    final p = _param(ch.def, 'Intensity');
+    final v = p == null ? vol * 100 : p.minimum + (p.maximum - p.minimum) * vol;
+    if (ch.params['Intensity'] == v) return;
+    ch.params['Intensity'] = v;
+    sink.command(SetSnapshotParameter(ch.id, 'Intensity', v), at: now);
+  }
+
+  // --- event and snapshot emitters (§5) ----------------------------------------
+
+  void _updateEmitter(_Emitter e, double now) {
+    final pre = e.snapshot ? 'Sound Snapshot - ' : 'Sound Event Emitter - ';
+    final name = _value(
+      e.agent,
+      e.snapshot ? '${pre}Snapshot Event' : '${pre}Event Name',
+    );
+    final sym = '$name';
+    final play = _bool(e.agent, e.snapshot ? '${pre}Active' : '${pre}Play');
+    final looping = e.snapshot || _bool(e.agent, '${pre}Event is Looping');
+    final volume =
+        _float(e.agent, e.snapshot ? '${pre}Intensity' : '${pre}Volume') ?? 1;
+    final dirty3 = e.first || sym != e.name;
+    final dirty2 = dirty3 || play != e.play || looping != e.looping;
+    e
+      ..first = false
+      ..name = sym
+      ..play = play
+      ..looping = looping;
+    if (dirty3) _stopEmitter(e, now);
+    if (dirty2) {
+      if (looping || !play) _stopEmitter(e, now);
+      if (play) {
+        final path = _eventPath(name);
+        final def = path == null ? null : _events[path];
+        if (path != null && def == null) problem('no event $path');
+        if (def != null) {
+          final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot');
+          sink.command(
+            ch.snapshot
+                ? StartSnapshot(ch.id, path!)
+                : StartEvent(ch.id, path!),
+            at: now,
+          );
+          e.instances.add(ch);
+        }
+      }
+    }
+    var vol = volume;
+    if (vol < 0.01) vol = 0;
+    for (final ch in e.instances) {
+      if (ch.snapshot) {
+        _snapshotIntensity(ch, vol, now);
+        continue;
+      }
+      if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
+        ch.volume = vol;
+        sink.command(SetVolume(ch.id, vol), at: now);
+      }
+      _agentParams(ch, e.agent, const {
+        'volume',
+        'min distance',
+        'max distance',
+      }, now);
+    }
+  }
+
+  void _stopEmitter(_Emitter e, double now) {
+    for (final ch in e.instances) {
+      _stop(ch, now);
+    }
+    e.instances.clear();
+  }
+
+  /// Every float of [agent] named like one of the event's game-controlled
+  /// parameters (module keys excluded) as that parameter.
+  void _agentParams(_Channel ch, String agent, Set<String> skip, double now) {
+    for (final p in ch.def.parameters) {
+      if (p.type != 0) continue;
+      final n = p.name.toLowerCase();
+      if (_reserved.contains(n) && n != 'stop trigger') continue;
+      if (skip.any((s) => n.endsWith(s))) continue;
+      final v = _float(agent, p.name);
+      if (v != null) _send(ch, p.name, v, now);
+    }
+  }
+
+  // --- music (§5) ---------------------------------------------------------------
+
+  void _updateMusic(_Music m, double now) {
+    const pre = 'Sound Music - ';
+    final play = _bool(m.agent, '${pre}Play');
+    final desired = play
+        ? _eventPath(_value(m.agent, '${pre}Event Name'))
+        : null;
+    if (desired != m.path) {
+      if (m.channel case final old?) {
+        if ((_float(m.agent, '${pre}Fade Time') ?? 0) > 0) {
+          problem('music fade-out is not modelled (StopChannel instead)');
+        }
+        _stop(old, now);
+      }
+      m
+        ..path = desired
+        ..channel = null;
+      final def = desired == null ? null : _events[desired];
+      if (desired != null && def == null) problem('no event $desired');
+      if (def != null) {
+        m.channel = _Channel(_id(), def, snapshot: false);
+        sink.command(StartEvent(m.channel!.id, desired!), at: now);
+      }
+    }
+    final ch = m.channel;
+    if (ch == null) return;
+    var vol = _float(m.agent, '${pre}Volume') ?? 1;
+    if (vol < 0.01) vol = 0;
+    if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
+      ch.volume = vol;
+      sink.command(SetVolume(ch.id, vol), at: now);
+    }
+    _agentParams(ch, m.agent, const {'volume', 'fade time'}, now);
+  }
+
+  // --- ambience (§5, rule 11) -----------------------------------------------------
+
+  void _updateAmbience(_Ambience a, double now, double dt) {
+    const pre = 'Sound Ambience - ';
+    final file = _bool(a.agent, '${pre}Play')
+        ? _handleFile(_value(a.agent, '${pre}Definition'))
+        : null;
+    if (file != a.file) {
+      for (final s in a.slots) {
+        _stop(s.channel, now);
+      }
+      a
+        ..file = file
+        ..slots = file == null ? [] : _ambienceSlots(file);
+    }
+    final gain = _float(a.agent, '${pre}Volume') ?? 1;
+    for (final s in a.slots) {
+      s.timer -= dt;
+      if (s.timer <= 0) {
+        if (s.chance >= _rng.next() * 100) {
+          s.db = _rng.range(s.volumeDb);
+          if (s.channel == null) {
+            final def = s.path == null ? null : _events[s.path];
+            if (def != null) {
+              s.channel = _Channel(_id(), def, snapshot: false);
+              sink.command(StartEvent(s.channel!.id, s.path!), at: now);
+              for (final p in def.parameters) {
+                if (p.type != 0 || _reserved.contains(p.name.toLowerCase()))
+                  continue;
+                _send(
+                  s.channel!,
+                  p.name,
+                  p.minimum + (p.maximum - p.minimum) * _rng.next(),
+                  now,
+                );
+              }
+            }
+          }
+          s.timer += _rng.range(s.play);
+        } else {
+          _stop(s.channel, now);
+          s.channel = null;
+          s.timer += _rng.range(s.silent);
+        }
+      }
+      if (s.channel case final ch?) {
+        var vol = gain * math.pow(10, s.db / 20);
+        if (vol < 0.01) vol = 0;
+        if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
+          ch.volume = vol.toDouble();
+          sink.command(SetVolume(ch.id, vol.toDouble()), at: now);
+        }
+      }
+    }
+  }
+
+  List<_Slot> _ambienceSlots(String file) {
+    final f = File('${rt.slice.root}/json/ambience/$file.json');
+    if (!f.existsSync()) {
+      problem('no ambience $file');
+      return [];
+    }
+    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+    (double, double) range(Object? r) => switch (r) {
+      {'min': final num lo, 'max': final num hi} => (
+        lo.toDouble(),
+        hi.toDouble(),
+      ),
+      _ => (0, 0),
+    };
+    return [
+      for (final c in (root['mEvents'] as List? ?? const []).cast<Map>())
+        _Slot(
+          _eventPath(c['mEventname']),
+          ((c['mPlayChance'] as num?) ?? 100).toDouble(),
+          range(c['mSilentTimeRange']),
+          range(c['mPlayTimeRange']),
+          range(c['mVolumeRangedB']),
+        ),
+    ];
+  }
+
+  // --- reverb (§5, rule 12) -------------------------------------------------------
+
+  void _updateReverb(_Reverb r, double now) {
+    const pre = 'Sound Reverb - ';
+    Object? name;
+    if (rt.camera.current?.agent case final cam?) {
+      final o = _value(cam, 'Audio Reverb Event Snapshot Override');
+      if (_eventSym(o) != null) name = o;
+    }
+    name ??= _value(r.agent, '${pre}Snapshot');
+    final path = _eventSym(name) == null ? null : _eventPath(name);
+    if (path != r.path) {
+      if (r.channel case final old?) _stop(old, now);
+      r
+        ..path = path
+        ..channel = null;
+      final def = path == null ? null : _events[path];
+      if (path != null && def == null) problem('no snapshot $path');
+      if (def != null) {
+        r.channel = _Channel(_id(), def, snapshot: true);
+        sink.command(StartSnapshot(r.channel!.id, path!), at: now);
+      }
+    }
+    if (r.channel case final ch?) {
+      _snapshotIntensity(ch, _float(r.agent, '${pre}Intensity') ?? 1, now);
+    }
+  }
+
+  static String? _eventSym(Object? v) => switch (v) {
+    final String s when s.isNotEmpty && s != '0000000000000000' => s,
+    {'Baseclass_SoundEventNameBase': {'mEventGuid': {r'$sym': final String s}}}
+        when s != '0000000000000000' =>
+      s,
+    _ => null,
+  };
+}
+
+/// A started FMOD instance (event or snapshot) and what was last sent to it.
+class _Channel {
+  _Channel(this.id, this.def, {required this.snapshot});
+  final int id;
+  final EventDef def;
+  final bool snapshot;
+  double? volume;
+  final params = <String, double>{};
+}
+
+/// A chore sound resource's block watcher state (0x7b1650).
+class _Watch {
+  _Watch(this.binding);
+  final ResourceBinding binding;
+
+  /// Block index → its channel (null when the event didn't resolve).
+  final triggered = <int, _Channel?>{};
+}
+
+class _Emitter {
+  _Emitter(this.agent, {required this.snapshot});
+  final String agent;
+  final bool snapshot;
+  bool first = true, play = false, looping = false;
+  String? name;
+  final instances = <_Channel>[];
+}
+
+class _Music {
+  _Music(this.agent);
+  final String agent;
+  String? path;
+  _Channel? channel;
+}
+
+class _Ambience {
+  _Ambience(this.agent);
+  final String agent;
+  String? file;
+  List<_Slot> slots = [];
+}
+
+/// One ambience EventContext: its timer starts at 0 (rule 11).
+class _Slot {
+  _Slot(this.path, this.chance, this.silent, this.play, this.volumeDb);
+  final String? path;
+  final double chance;
+  final (double, double) silent, play, volumeDb;
+  double timer = 0, db = 0;
+  _Channel? channel;
+}
+
+class _Reverb {
+  _Reverb(this.agent);
+  final String agent;
+  String? path;
+  _Channel? channel;
+}
+
+/// xorshift128 (the exe's RNG, 0x9f1650), seeded for reproducible runs.
+class _XorShift128 {
+  _XorShift128(int seed)
+    : _x = 123456789 ^ (seed & 0xffffffff),
+      _y = 362436069,
+      _z = 521288629,
+      _w = 88675123;
+  int _x, _y, _z, _w;
+
+  /// The next value in [0, 1).
+  double next() {
+    final t = (_x ^ (_x << 11)) & 0xffffffff;
+    _x = _y;
+    _y = _z;
+    _z = _w;
+    _w = (_w ^ (_w >>> 19) ^ (t ^ (t >>> 8))) & 0xffffffff;
+    return _w / 4294967296.0;
+  }
+
+  double range((double, double) r) => r.$1 + (r.$2 - r.$1) * next();
+}
