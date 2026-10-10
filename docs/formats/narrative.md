@@ -150,9 +150,8 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   - The resource's `mResourceProperties` key `d3f307f7bc0feea8` (`Map<String,String>`) renames parent agents to the nested chore's agents, e.g. `{"Jesse":"MinecraftGM"}`. [LOCAL]
   - `ChoreResource.mhObject` type CRCs: Animation `774cfa08ca715d06`, Chore `72b05ee52ab65857`, LanguageRes `3be17704e64cebda`, SoundEventData `809da55341ab9e70`, Procedural_LookAt `bc6b9f28cc33a947`, SoundEventSnapshotData `f9f4a9c47b852d14`.
   - **Embedded chores** (`mbEmbedded`) have a name CRC but no file.
-    - In the treehouse, 40 of 58 are held by no `ChoreAgent`. For example, `cs_punchIt_2`'s 122 agents have empty `mResources`, and all of its content sits in 3 embedded chores.
-    - Embedded siblings play each other by that name CRC.
-    - All of them run. [LOCAL]
+    - In the treehouse, 40 of 58 are held by no `ChoreAgent`. For example, `cs_punchIt_2`'s 122 agents have empty `mResources`, and all of its content sits in 3 embedded chores. [LOCAL]
+    - **Correction [EXE, REPORT-chore-nesting.md §5]:** a resource no agent lists is never instantiated when its chore plays. Embedded chores load inline and are registered under their `mResName` when resource `mFlags & 0x1000` (all 40 are), so they are reached only by name, e.g. through `Chore Scrubber - Chore` / `Struggle - Scrubbable Chore` handles. Two of them (`(Trimming Pass)`, `(Post Ratings)`) contain their own parent chore and look editor-only.
 - **Animations owned by props:**
   - A character prop's `AnimOrChore` keys name its walk (`5204a0ae17d2876d` = `Walk Animation - Forward`), face default (`066fa99e785587be` = `Walk Animation - Idle Face`) and idle (`1a23907d9f49150b` = `Walk Animation - Idle`). [LOCAL, names resolved in SP3 research]
   - Chores referenced from an agent's props address that agent as `default` (inferred from the data). [LOCAL]
@@ -164,9 +163,13 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 
 **S2:** `mAAStatus` becomes `AutoActStatus`; adds KV<Quaternion/Vector2/ScriptEnum/Handle<SoundData>>. Same reader otherwise.
 
-**Runtime semantics:** see `research/2026-10-10/sp3/REPORT-chores.md`, traced in GameApp.exe.
+**Runtime semantics** [EXE: `research/2026-10-10/sp3/REPORT-chores.md`, `REPORT-chore-nesting.md`; implemented in `packages/mcsm_chore`]:
 - **Blocks:** they are editor metadata; resource time comes from each resource's `Time` curve.
-- **Mixing:** contribution and additive curves feed a per-agent priority mixer, and bone-group masks come from the skeleton's `mResourceGroupMembership`.
+- **Instancing per agent:** `ChorePlay` creates one agent instance per `ChoreAgent` whose (remapped) name is a scene agent; each lists its resources by index, and each (agent, enabled resource) gets its own manual controller under the chore's. Remap maps are case-sensitive; agent lookup is case-insensitive.
+- **Nested chores:** one new instance per (agent, resource), running on the resource controller (length `mResLength`, priority `mPriority`, never end-paused or looped). It instantiates exactly one nested agent: the parent chore agent's name through `Chore- Agent Name Remap`, else the nested `default` agent. That agent drives the parent's scene agent, and its mixers enter the parent's at the resource priority.
+- **Time:** `Time(t) × length` goes through `SetTime`, which clamps above the length (unless looping), fmod-wraps below 0, adopts the time as length when the length is 0, and gives 0 for a negative length (the −100000 sentinel). A resource without a `Time` curve is time-synced: it takes the chore's time with no clamp.
+- **Empty curves:** a `KeyframedValue<float>` with no samples evaluates to 0 and is still bound by name, so an empty `Time` holds at 0 and an empty `contribution` mutes the resource.
+- **Mixing:** contribution and additive curves feed per-agent, per-value priority mixers; bone-group masks come from the skeleton's `mResourceGroupMembership`, applied at each nesting level. Under a non-empty include, non-skeletal values (properties) are dropped unless the receiving chore agent has `mFlags & 2`.
 - **End:** a chore releases its pose unless end-pause is set.
 
 **More resolved key names** [LOCAL]:
