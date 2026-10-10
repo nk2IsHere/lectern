@@ -23,6 +23,11 @@ void main() {
             ('Hero', propertySet(['hero.prop'], [])),
             ('Box', propertySet(['box.prop'], [])),
             ('Head', propertySet(['head.prop'], [])),
+            ('Lamp', propertySet(['module_light.prop'], [])),
+          ]),
+          'module_light.prop': propBytes([], [
+            ('Light Type', 'int', 1),
+            ('Light Intensity', 'float', 2.5),
           ]),
           'head.prop': propBytes([], [
             ('Skeleton File', 'Handle<Skeleton>', h('rig.skl')),
@@ -82,6 +87,10 @@ void main() {
       );
       expect(File('$s/rigs/head.glb').existsSync(), isTrue);
       expect(m['references'], isA<List>());
+      final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
+      expect(lamp['kind'], 'light');
+      final keys = lamp['keys'] as Map;
+      expect(keys['Light Type'] ?? keys[hex64(crc64OfName('Light Type'))], 1);
       expect(out.toString(), contains('0 failed'));
     },
   );

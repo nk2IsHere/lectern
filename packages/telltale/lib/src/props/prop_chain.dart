@@ -34,6 +34,26 @@ class PropChain {
     return null;
   }
 
+  /// The effective PropertySet: every key reachable through the chain, the first
+  /// occurrence in lookup order winning.
+  Map<int, PropValue> flatten(MetaPropertySet local) {
+    final out = <int, PropValue>{};
+    void take(MetaPropertySet ps, int? from) {
+      for (final g in ps.groups) {
+        for (final (k, v) in g.entries) {
+          out.putIfAbsent(k, () => PropValue(v, g.typeName, from));
+        }
+      }
+    }
+
+    take(local, null);
+    for (final p in parentsInOrder(local)) {
+      final ps = load(p);
+      if (ps != null) take(ps, p);
+    }
+    return out;
+  }
+
   /// Every reachable parent, in lookup order, each once.
   List<int> parentsInOrder(MetaPropertySet local) {
     final out = <int>[];

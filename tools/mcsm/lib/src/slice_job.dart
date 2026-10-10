@@ -317,6 +317,20 @@ SliceResult runSlice({
                 'skeleton': a.skeleton,
                 'meshProp': a.meshProp,
                 'props': a.props,
+                // Effective values (whole prop chain) where the .fscene needs them.
+                if (const {
+                  AgentKind.light,
+                  AgentKind.camera,
+                  AgentKind.scene,
+                }.contains(a.kind))
+                  'keys': {
+                    for (final MapEntry(key: crc, value: v)
+                        in chain.flatten(a.localProps).entries)
+                      recordNames.nameOf(crc) ?? hex64(crc): metaToJson(
+                        v.value,
+                        names: recordNames,
+                      ),
+                  },
                 'outputs': rigOf.containsKey(a.name)
                     ? {'rig': rigOf[a.name]}
                     : {

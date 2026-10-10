@@ -26,6 +26,7 @@ class SliceAgent {
     required this.skeleton,
     required this.meshProp,
     required this.props,
+    required this.localProps,
   });
   final String name;
   final AgentKind kind;
@@ -50,6 +51,9 @@ class SliceAgent {
 
   /// Parent props in lookup order.
   final List<String> props;
+
+  /// The agent's own (scene-level) PropertySet; resolve keys through its prop chain.
+  final MetaPropertySet localProps;
 }
 
 /// One animation to convert against one skeleton, and why.
@@ -567,6 +571,7 @@ class SliceWalk {
       skeleton: skeleton,
       meshProp: meshProp,
       props: props,
+      localProps: ps,
     );
   }
 }

@@ -51,4 +51,14 @@ void main() {
     expect(c.lookup(ps(['x.prop'], {}), 'Y')!.value, 4);
     expect(c.lookup(ps(['x.prop'], {}), 'Nope'), isNull);
   });
+
+  test('flatten: every key once, first in lookup order wins', () {
+    final f = chain.flatten(ps(['a.prop', 'b.prop'], {'L': ('int', 0)}));
+    expect(f.keys.toSet(), {
+      for (final k in ['K', 'Deep', 'Only B', 'L']) crc64OfName(k),
+    });
+    expect(f[crc64OfName('K')]!.value, 1);
+    expect(f[crc64OfName('K')]!.definedIn, crc64OfName('a.prop'));
+    expect(f[crc64OfName('L')]!.definedIn, isNull);
+  });
 }
