@@ -23,8 +23,19 @@ S1 animations (`.anm`, Animation v4) become glTF clips that animate a skeleton's
 - No same-layer conflicts.
 - One clip has a non-homogeneous (kind-3) value on a Jesse bone.
 - There are no STEP samplers: no root track has every key non-interpolating.
-- 11,363 clips list bones outside Jesse's rig in `extras.unboundBones`, which is expected when one skeleton is used for everything.
+- 1,378 clips list bones outside Jesse's rig in `extras.unboundBones`, which is expected when one skeleton is used for everything. The first sweep reported 11,363, mostly CSPK padding lanes (symbol 0) counted as bones; the review caught this and they're now ignored.
 - 1,772 clips have no channel on Jesse at all: other rigs, or non-skeletal values only.
+
+## Independent cross-checks (final review)
+
+- **`decodeCspkS1` vs the research decoder `cspk1.py`:** all 10,783 S1 CSPK values. Worst relative differences are T 6.0e-8 and Q 3.0e-8 (f32 output rounding); times are identical. The check covered 206 values that start with a delta run.
+- **`BoneAdjust` on all 314 S1 skeletons (7,834 bones):** R·(S·m̂) reproduces `mLocalPos` to 1.7e-12. 1,017 bones get a non-identity R, up to 56.6°. Every `mAnimTranslationScale` component is > 0 (min 0.1875), so the antiparallel case can't occur.
+- **Edge paths that never fire on S1 data:**
+  - no duplicate or decreasing times;
+  - no key with interpolation off;
+  - every skeletal value homogeneous;
+  - no file with two pose values, and no repeated SPV bone;
+  - no kind-3 value on a bone its own file's pose animates.
 
 ## Pose sanity (`packages/mcsm_convert/test/anim_gamedata_test.dart`)
 
@@ -37,7 +48,7 @@ Ten `skM1_jesse_*` clips were converted and evaluated at every key time, with jo
 
 - **Root values get their own layer** (`#root`). A root value (kind 9) drives joint 0, and the pose usually animates joint 0 too, with identical keys in most files. The order of the engine's root mixer (0x693a10) against the pose update wasn't traced. Keeping them apart loses nothing and never double-applies. Cost if wrong: the harness picks the precedence once it's traced.
 - **Additive layers stay in stored (bone-normalised) space.** They compose with the base pose before the bone scale (`T' = T + Q·Ta`, `Q' = Q ⊗ Qa`), which can't be pre-baked into local space. The clip carries `boneScale` and `boneRotationAdjust` per joint. Cost: the harness implements the composition (the rule is in visual.md).
-- **SPV spline tangent modes (3/4) → LINEAR.** Keys are 30 fps samples, so the difference is small. Recorded as an open item. Cost: slight interpolation differences between keys.
+- **Tangent modes → LINEAR.** S1 has no spline modes (3/4), so the earlier premise was wrong; the review corrected it. Mode 1 (likely "stepped") appears mid-clip on 1,275 SPV samples and 27 keyframed keys, and these are played LINEAR. Recorded as an open item. Cost: a pose that should snap instead blends over one 30 fps key.
 - **Mirroring isn't baked.** It's a playback-controller flag at runtime; the rule is in visual.md.
 - **Kind-3 non-homogeneous values** apply as `A ⊙ Ts` on the named bone (one clip in the Jesse sweep). Whether the engine ever applies them depends on the order values are added.
 - **The CLI's unknown `--skeleton`** is a `UsageException` (exit 64), asserted as the exception in-process.

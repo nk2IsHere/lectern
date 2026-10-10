@@ -307,4 +307,100 @@ void main() {
       );
     },
   );
+
+  test(
+    'CSPK padding lanes (bone symbol 0) are ignored, not reported unbound',
+    () {
+      final p = readGlb(
+        convertAnimationS1(
+          anim([
+            pose([arm, 0, 0, 0], [0], [
+              [
+                (id, [0, 1, 0]),
+                (id, [3, 3, 3]),
+                (id, [3, 3, 3]),
+                (id, [3, 3, 3]),
+              ],
+            ]),
+          ]),
+          skeleton: skel(),
+          name: 'clip',
+        ).glb,
+      );
+      expect(validateGltf(p.json, p.bin), isEmpty);
+      expect((p.json['extras'] as Map).containsKey('unboundBones'), isFalse);
+      expect(channel(p, 'clip', 1, 'translation'), [0, 2, 0]);
+    },
+  );
+
+  test(
+    'non-homogeneous bones are flagged in every layer; A travels in extras',
+    () {
+      AnimValueS1 bone(int flags) => AnimValueS1(
+        type: 'KeyframedValue<Transform>',
+        flags: flags,
+        name: arm,
+        transformKeys: TransformKeys(
+          Float32List.fromList([0]),
+          [true],
+          Float32List.fromList([0, 1, 0]),
+          Float32List.fromList(id),
+        ),
+      );
+      final p = readGlb(
+        convertAnimationS1(
+          anim([bone(0x03000000), bone(0x03010000)]),
+          skeleton: skel(armScale: [1, 1.17, 1]),
+          name: 'clip',
+        ).glb,
+      );
+      expect(validateGltf(p.json, p.bin), isEmpty);
+      Map ex(String name) =>
+          ((p.json['animations'] as List).cast<Map>().firstWhere(
+                (a) => a['name'] == name,
+              ))['extras']
+              as Map;
+      expect(ex('clip')['nonHomogeneous'], [hex64(arm)]);
+      expect(ex('clip#additive')['nonHomogeneous'], [hex64(arm)]);
+      // Non-homogeneous, absolute: T = A ⊙ Ts.
+      expect(channel(p, 'clip', 1, 'translation'), [0, closeTo(1.17, 1e-6), 0]);
+      expect(((p.json['extras'] as Map)['boneAnimScale'] as List)[1], [
+        1,
+        closeTo(1.17, 1e-6),
+        1,
+      ]);
+    },
+  );
+
+  test('a value that loses a conflict does not mark the joint', () {
+    final keys = TransformKeys(
+      Float32List.fromList([0]),
+      [true],
+      Float32List.fromList([0, 1, 0]),
+      Float32List.fromList(id),
+    );
+    final p = readGlb(
+      convertAnimationS1(
+        anim([
+          pose([arm], [0], [
+            [
+              (id, [0, 1, 0]),
+            ],
+          ]),
+          AnimValueS1(
+            type: 'KeyframedValue<Transform>',
+            flags: 0x03000000,
+            name: arm,
+            transformKeys: keys,
+          ),
+        ]),
+        skeleton: skel(),
+        name: 'clip',
+      ).glb,
+    );
+    final ex =
+        ((p.json['animations'] as List).cast<Map>().single)['extras'] as Map;
+    expect(ex['conflicts'], [hex64(arm)]);
+    expect(ex.containsKey('nonHomogeneous'), isFalse);
+  });
 }

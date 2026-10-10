@@ -89,11 +89,10 @@ ConvertedAnimation convertAnimationS1(
     List<double> Function(int) ts,
     List<double> Function(int) qs,
   ) {
-    if (!homogeneous && !l.additive) {
-      l.nonHomogeneous.add(jointName(joints[j].name, names));
-    }
     final tr = track(l, j, interpolation);
     if (tr == null) return;
+    // Flagged in every layer: the harness composes these with A, not S and R.
+    if (!homogeneous) l.nonHomogeneous.add(jointName(joints[j].name, names));
     for (var k = 0; k < n; k++) {
       final t = ts(k);
       tr.times.add(time(k));
@@ -109,6 +108,9 @@ ConvertedAnimation convertAnimationS1(
     if (v.kind == AnimValueKind.skeleton && s != null) {
       final nb = s.boneCount;
       for (var bi = 0; bi < nb; bi++) {
+        // CSPK pads B to a multiple of 4 with symbol-0 lanes (garbage data); the engine
+        // maps them to no bone.
+        if (s.bones[bi] == 0) continue;
         final j = skeleton.indexOf(s.bones[bi]);
         if (j == null) {
           unbound.add(jointName(s.bones[bi], names));
@@ -210,6 +212,7 @@ ConvertedAnimation convertAnimationS1(
     if (unbound.isNotEmpty) 'unboundBones': unbound.toList()..sort(),
     'boneScale': [for (final a in adj) a.scale],
     'boneRotationAdjust': [for (final a in adj) a.rotation],
+    'boneAnimScale': [for (final j in joints) j.animTranslationScale],
   };
   if (nodes.isNotEmpty) b.setScene([nodes.first]);
   return ConvertedAnimation(b.toGlb(), {

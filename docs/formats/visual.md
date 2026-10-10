@@ -245,7 +245,9 @@ Skeletal values (SPV, CSPK, root `KeyframedValue<Transform>` kind 9) store each 
   - If `L > 1e-6`: `n = P/L`, `m = normalize(n / A)` (per-axis divide). If `n·m < 1`, R rotates m onto n (axis `normalize(m × n)`, angle `acos(n·m)`); otherwise R = identity.
   - If `L ≤ 1e-6`: R = identity.
   - R is the identity whenever A is uniform (284 of 314 skeletons).
-- **Homogeneous values** (flag 0x200; every S1 SPV, CSPK and kind-9 value):
+- **Homogeneous values** (flag 0x200; every S1 SPV, CSPK and kind-9 value). Where the engine reads the flag differs by value type:
+  - SPV: per `BoneEntry` (0x83cea0); the value-level flag is not used.
+  - CSPK and `KeyframedValue`: on the value, and it applies to the bone named after the value (0x7dc520).
   - local T = R · (S · Ts);
   - **local Q = Qs**: the full local rotation, replacing `mLocalQuat` (absolute, not a delta);
   - bones no value animates keep their rest transform.
@@ -266,7 +268,7 @@ Data checks: Jesse's lowest heel sits at y −0.001 and his head 1.455 above it.
 | 0x00–0x5f | Vector4 MinDeltaV, RangeDeltaV, MinDeltaQ, RangeDeltaQ, MinVector, RangeVector |
 | 0x60 | i32 B (bones, a multiple of 4), i32 S (samples), i32 V (absolute samples), i32 K (runs) |
 | 0x70 | 16 zero bytes |
-| 0x80 | B × u64 bone symbols (bone b = group b/4, lane b%4) |
+| 0x80 | B × u64 bone symbols (bone b = group b/4, lane b%4). **Padding lanes:** B is rounded up to a multiple of 4 with trailing lanes of symbol 0, which hold garbage T and Q. 10,654 of 10,783 S1 values are padded (3 lanes: 9,325; 2: 1,189; 1: 140). Symbol 0 maps to no bone; ignore those lanes. [LOCAL, 2c review] |
 | A = 0x80+8B | V × B × 16 bytes absolute samples |
 | A+16BV | (S−V) × B × 8 bytes delta samples |
 | T | S × f32 sample times (ascending) |
@@ -354,7 +356,10 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - How S2 maps lightmap atlases to meshes (scene data).
 - Where the Mover applies kind-4 values (only the skeleton's rejection was traced).
 - Whether S1's 18 non-homogeneous kind-3 values ever take effect (depends on the order values are added).
-- Interpolation details: SPV tangent modes 3/4 use spline interpolation (0x83c6a0), which glTF clips approximate as LINEAR.
+- **Interpolation:**
+  - S1 skeletal data uses only tangent modes 2 and 1. SPV bone-samples: mode 2 ×10,032,023, mode 1 ×7,362 (6,087 of them on the last key). Kind-9/3 keys: mode 2 ×289,381, mode 1 ×187.
+  - The spline modes 3/4 (0x83c6a0) don't occur.
+  - Mode 1 ("stepped" in TTL's enum, untraced in the EXE) appears mid-clip on 1,275 SPV samples and 27 keys. Clips play these LINEAR. [LOCAL, 2c review]
 - Root mixer (0x693a10) vs pose update order on node 0. Clips keep root values in a separate `#root` layer.
 - Triangle-set and texture flag bits.
 - No render test of a posed character yet.
