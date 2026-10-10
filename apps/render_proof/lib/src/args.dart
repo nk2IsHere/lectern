@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'paths.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show joinPath;
 
 class UsageError implements Exception {
   UsageError(this.message);

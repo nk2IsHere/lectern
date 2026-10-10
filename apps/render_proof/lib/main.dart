@@ -7,12 +7,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart' hide Animation;
 import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'src/args.dart';
-import 'src/capture.dart';
-import 'src/load.dart';
+import 'src/pose.dart';
 import 'src/manifest.dart';
-import 'src/paths.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().
 // ignore: avoid_print
