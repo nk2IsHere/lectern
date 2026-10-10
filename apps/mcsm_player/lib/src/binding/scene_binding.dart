@@ -78,6 +78,9 @@ class SceneBinding {
         return a;
       });
 
+  /// [agent]'s node in the composed scene (case-insensitive).
+  Node? agentNode(String agent) => _agent(agent)?.node;
+
   static Matrix4 _mirrored(JointValue v, Vector3 scale) => Matrix4.compose(
     Vector3(v.translation.x, v.translation.y, -v.translation.z),
     Quaternion(-v.rotation.x, -v.rotation.y, v.rotation.z, v.rotation.w),
