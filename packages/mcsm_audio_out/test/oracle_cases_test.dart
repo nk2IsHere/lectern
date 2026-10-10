@@ -86,4 +86,19 @@ void main() {
     }
     w.close();
   }, skip: skip);
+
+  test('oracle cases: a body hit under jesseTreehouse at 0/30/100 (D1 runs it '
+      'at 30 throughout)', () {
+    const hit = 'event:/Common/Com SFX/Telltale custom SFX/Body/imp_Body_Hits_05';
+    render('e9_none', 4, hit);
+    for (final i in ['30', '100']) {
+      render(
+        'e9_$i',
+        4,
+        hit,
+        snapshot: 'snapshot:/101 Reverbs/jesseTreehouse',
+        snapshotIntensity: double.parse(i),
+      );
+    }
+  }, skip: skip);
 }

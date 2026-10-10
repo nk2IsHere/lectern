@@ -54,6 +54,17 @@ class PropChain {
     return out;
   }
 
+  /// The local set's own keys only (no parents), first occurrence winning.
+  Map<int, PropValue> flattenLocal(MetaPropertySet local) {
+    final out = <int, PropValue>{};
+    for (final g in local.groups) {
+      for (final (k, v) in g.entries) {
+        out.putIfAbsent(k, () => PropValue(v, g.typeName, null));
+      }
+    }
+    return out;
+  }
+
   /// Every reachable parent, in lookup order, each once.
   List<int> parentsInOrder(MetaPropertySet local) {
     final out = <int>[];

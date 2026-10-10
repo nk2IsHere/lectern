@@ -115,17 +115,8 @@ class AudioBridge {
 
   /// A SoundEventName value (a chore's Symbol or a record's map) → its path.
   String? _eventPath(Object? v) {
-    final sym = switch (v) {
-      final String s => s,
-      {
-        'Baseclass_SoundEventNameBase': {
-          'mEventGuid': {r'$sym': final String s},
-        },
-      } =>
-        s,
-      _ => null,
-    };
-    if (sym == null || sym == '0000000000000000' || sym.isEmpty) return null;
+    final sym = _eventSym(v);
+    if (sym == null) return null;
     final p = _symbols[sym] ?? rt.slice.eventPath(sym);
     if (p == null) problem('unresolved sound event $sym');
     return p;
@@ -371,6 +362,11 @@ class AudioBridge {
       if (looping || !play) _stopEmitter(e, now);
       if (play) {
         final path = _eventPath(name);
+        if (_eventSym(name) == null) {
+          problem(
+            '${e.agent}: ${e.snapshot ? 'Active' : 'Play'} with no event',
+          );
+        }
         final def = path == null ? null : _events[path];
         if (path != null && def == null) problem('no event $path');
         if (def != null) {
@@ -571,10 +567,11 @@ class AudioBridge {
     }
   }
 
+  /// The event Symbol of a SoundEventName value; null when it names none.
   static String? _eventSym(Object? v) => switch (v) {
     final String s when s.isNotEmpty && s != '0000000000000000' => s,
     {'Baseclass_SoundEventNameBase': {'mEventGuid': {r'$sym': final String s}}}
-        when s != '0000000000000000' =>
+        when s.isNotEmpty && s != '0000000000000000' =>
       s,
     _ => null,
   };

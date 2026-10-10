@@ -28,7 +28,10 @@ void main() {
               propertySet([], [('Voice', 'Handle<SoundData>', h('42.wav'))]),
             ),
             ('Hero', propertySet(['hero.prop'], [])),
-            ('Box', propertySet(['box.prop'], [])),
+            (
+              'Box',
+              propertySet(['box.prop'], [('Fog Override settings', 'bool', true)]),
+            ),
             ('Head', propertySet(['head.prop'], [])),
             ('Lamp', propertySet(['module_light.prop'], [])),
           ]),
@@ -144,6 +147,15 @@ void main() {
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;
       expect(keys['Light Type'] ?? keys[hex64(crc64OfName('Light Type'))], 1);
+      // Every agent carries the props its scene sets on it (3d review C1: a
+      // snapshot emitter's event name lives only there).
+      final box = agents.firstWhere((a) => a['name'] == 'Box');
+      final boxKeys = box['keys'] as Map;
+      expect(
+        boxKeys['Fog Override settings'] ??
+            boxKeys[hex64(crc64OfName('Fog Override settings'))],
+        true,
+      );
       expect(out.toString(), contains('0 failed'));
     },
   );
@@ -284,7 +296,7 @@ void main() {
       final m =
           jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
       // 3a: skeleton groups, project banks, events.json mixer/returns.
-      expect(m['converter'], '3d');
+      expect(m['converter'], '3d-r1');
       expect(m['profile'], {
         'episodeSet': 'Minecraft101',
         'jesse': 'female',

@@ -280,6 +280,76 @@ void main() {
       expect(music(g), closeTo(-6.02, 0.02));
     });
 
+    test('a fader change while the strip is skipped (silent) holds on resume: '
+        'no ramp from the stale gain (3d review I1)', () {
+      final g = withSnapshots();
+      for (var b = 0; b < 2; b++) {
+        g.render({'bus:/Music': dc(1024, 0.5)}, 1024);
+      }
+      for (var b = 0; b < 4; b++) {
+        g.render({}, 1024);
+      }
+      g.startSnapshot('snapshot:/Low');
+      for (var b = 0; b < 2; b++) {
+        g.render({}, 1024);
+      }
+      g.render({'bus:/Music': dc(1024, 0.5)}, 1024);
+      final out = g.bus('bus:/Music')!.output;
+      for (final i in [0, 200, 800]) {
+        expect(db(out[i * 2].abs() / 0.5 + 1e-12), lessThan(-60), reason: '$i');
+      }
+    });
+
+    test(
+      'an EQ gain entry at intensity 0.5 interpolates in linear gain (O: '
+      'SFX Mix EQ High at 50 → the high band −6.0 dB, at 56.7 → −7.24 dB)',
+      () {
+        final g =
+            MixerGraph.fromJson(
+              {
+                'buses': [
+                  busJson('master', kind: 'MBUS'),
+                  busJson(
+                    'sfx',
+                    output: 'master',
+                    effects: [
+                      builtin('eq', 28, [0, 0, 0, 400, 4000, 1]),
+                    ],
+                  ),
+                ],
+                'vcas': <Object?>[],
+                'sidechains': <Object?>[],
+              },
+              paths: {'master': 'bus:/', 'sfx': 'bus:/SFX'},
+            )..addSnapshots([
+              EventDef.fromJson(
+                snapshotEvent('snapshot:/Eq', 7, [('eq', 1002, -80)]),
+              ),
+            ]);
+        double level(int blocks) {
+          var e = 0.0, n = 0;
+          for (var b = 0; b < blocks; b++) {
+            final x = Float32List(2048);
+            for (var i = 0; i < 1024; i++) {
+              x[i * 2] = x[i * 2 + 1] =
+                  0.5 * math.sin(2 * math.pi * 12000 * (b * 1024 + i) / 48000);
+            }
+            final out = g.render({'bus:/SFX': x}, 1024);
+            if (b < blocks ~/ 2) continue;
+            for (var i = 0; i < 2048; i += 2) {
+              e += out[i] * out[i];
+              n++;
+            }
+          }
+          return 10 * math.log(e / n) / math.ln10;
+        }
+
+        final open = level(16);
+        g.startSnapshot('snapshot:/Eq')!.setParameter('Intensity', 50);
+        expect(level(16) - open, closeTo(-6.02, 0.3));
+      },
+    );
+
     test('a higher-priority snapshot applies over a lower one; stopping it '
         'returns the lower one\'s value', () {
       final g = withSnapshots();

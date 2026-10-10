@@ -37,6 +37,9 @@ class MixerGraph implements StripSink {
         for (final (i, p)
             in (fx['parameters'] as List? ?? const []).cast<Map>().indexed) {
           if (p['value'] case final num v) _base[(g, 1000 + i)] = v.toDouble();
+          if (_gainParams[fx['dspType']]?.contains(i) ?? false) {
+            _gainType.add((g, 1000 + i));
+          }
         }
       }
       _volumeType.add(def.guid);
@@ -54,6 +57,18 @@ class MixerGraph implements StripSink {
   final _compressors = <String, (BusStrip, Compressor)>{};
   final _base = <(String, int), double>{};
   final _volumeType = <String>{};
+  final _gainType = <(String, int)>{};
+
+  /// The dB parameters of each DSP type (FMOD 1.06 parameter enums), which a
+  /// snapshot blends in linear gain like a volume: three-EQ gains (O), and
+  /// by the same rule [I] the limiter's ceiling/maximizer, the compressor's
+  /// threshold/make-up and the SFX reverb's low-shelf, wet and dry levels.
+  static const _gainParams = {
+    11: {1, 2},
+    18: {0, 4},
+    19: {8, 11, 12},
+    28: {0, 1, 2},
+  };
   late final List<BusStrip> _order;
   BusStrip? master;
   final problems = <String>{};
@@ -124,8 +139,8 @@ class MixerGraph implements StripSink {
   final _resolved = <(String, int), double?>{};
 
   /// Snapshots over the stored value, lowest priority first, each pulling the
-  /// value toward its entry by its intensity: volumes in linear gain (O),
-  /// other properties linearly [I].
+  /// value toward its entry by its intensity: volumes and dB effect
+  /// parameters in linear gain (O), other properties linearly [I].
   double? _prop(String owner, int index) =>
       _resolved.putIfAbsent((owner, index), () {
         double? v;
@@ -135,7 +150,8 @@ class MixerGraph implements StripSink {
           for (final (t, p, value) in s.entries) {
             if (t != owner || p != index) continue;
             final from = v ?? _base[(owner, index)] ?? value;
-            if (index == 0 && _volumeType.contains(owner)) {
+            if ((index == 0 && _volumeType.contains(owner)) ||
+                _gainType.contains((owner, index))) {
               final g = dbGain(from) + (dbGain(value) - dbGain(from)) * k;
               v = g <= 0 ? -80 : 20 * math.log(g) / math.ln10;
             } else {

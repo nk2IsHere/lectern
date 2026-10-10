@@ -436,6 +436,39 @@ void main() {
     expect(r.of<SetSnapshotParameter>().first.value, closeTo(30, 1e-6));
   });
 
+  test('a snapshot emitter whose scene sets its event starts with Intensity '
+      '= 100 × Sound Snapshot - Intensity; one that is Active with no event '
+      'is a problem naming the agent (3d review C1)', () async {
+    manifest([
+      {
+        'name': 'audio_snapshot_Eq',
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {
+          'Sound Snapshot - Snapshot Event': eventName('eeee000000000001'),
+          'Sound Snapshot - Active': true,
+          'Sound Snapshot - Intensity': 1.0,
+        },
+        'props': ['module_soundsnapshot.prop'],
+      },
+      {
+        'name': 'audio_snapshot_Empty',
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {'Sound Snapshot - Active': true},
+        'props': ['module_soundsnapshot.prop'],
+      },
+    ]);
+    final (rt, b, r) = setup();
+    await run(rt, b, 0.2);
+    expect(r.of<StartSnapshot>().single.path, 'snapshot:/Room');
+    expect(r.of<SetSnapshotParameter>().first.value, closeTo(100, 1e-6));
+    expect(
+      b.problems.where((p) => p.contains('audio_snapshot_Empty')),
+      hasLength(1),
+    );
+  });
+
   test('an unresolved event is a problem named once, never an error', () async {
     manifest(const []);
     fx.chore(

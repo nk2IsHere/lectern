@@ -85,6 +85,30 @@ void main() {
     );
     expect(te, closeTo(8.682, 2 * frame));
 
+    // SFX Mix EQ High: its event is set only in the scene (3d review C1);
+    // REPORT-bridge §6: on at 100 from frame 0 to 8.259 s, then 24.233 →
+    // 37.193 s at 56.7.
+    const eq = 'snapshot:/Gen Mix Snapshots/SFX Mix EQ High';
+    final eqStarts = [
+      for (final e in rec.log)
+        if (e.$2 case StartSnapshot(:final path, :final id) when path == eq)
+          (e.$1!, id),
+    ];
+    expect(eqStarts, hasLength(2));
+    double stopOf(int id) =>
+        rec.log.firstWhere((e) => e.$2 is StopSnapshot && e.$2.id == id).$1!;
+    double intensity(int id) => rec.log
+        .map((e) => e.$2)
+        .whereType<SetSnapshotParameter>()
+        .firstWhere((p) => p.id == id && p.name == 'Intensity')
+        .value;
+    expect(eqStarts[0].$1, lessThanOrEqualTo(2 * frame + 1e-9));
+    expect(intensity(eqStarts[0].$2), closeTo(100, 1e-3));
+    expect(stopOf(eqStarts[0].$2), closeTo(8.259, 2 * frame));
+    expect(eqStarts[1].$1, closeTo(24.233, 2 * frame));
+    expect(intensity(eqStarts[1].$2), closeTo(56.7, 0.1));
+    expect(stopOf(eqStarts[1].$2), closeTo(37.193, 3 * frame));
+
     // NV grunts take the male track (logic_genderSFX 0).
     expect(
       rec.log

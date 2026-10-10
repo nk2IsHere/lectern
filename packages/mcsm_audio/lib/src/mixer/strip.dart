@@ -110,7 +110,15 @@ class BusStrip {
     }
     if (inPeak == 0 && _lastPeak < 1e-7 && !_keyed) {
       for (final st in _stages) {
-        if (st case _Effect(:final dsp)) dsp.idle(frames);
+        switch (st) {
+          // The fader keeps following its target while skipped, so a change
+          // made in silence holds when sound resumes (no stale ramp).
+          case _Fader():
+            _gain = dbGain(prop(guid, 0) ?? def.volume);
+          case _Effect(:final dsp):
+            dsp.idle(frames);
+          case _Send() || _Tap():
+        }
       }
       output.fillRange(0, frames * 2, 0);
       outputMono = mono;
