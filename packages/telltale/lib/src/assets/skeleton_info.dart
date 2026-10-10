@@ -1,0 +1,45 @@
+import '../errors.dart';
+import '../meta/meta_file.dart';
+import '../meta/value.dart';
+
+class Joint {
+  Joint(
+    this.name,
+    this.parentName,
+    this.parentIndex,
+    this.localPos,
+    this.localQuat,
+  );
+  final int name, parentName, parentIndex;
+  final List<double> localPos, localQuat;
+}
+
+/// Skeleton (S1 faa1dab0 / S2 5d2bab5b) — rest pose local T·R per joint.
+class SkeletonInfo {
+  SkeletonInfo._(this.joints) {
+    for (var i = 0; i < joints.length; i++) {
+      _index[joints[i].name] = i;
+    }
+  }
+
+  factory SkeletonInfo.fromMeta(MetaFile f) {
+    final o = f.root as MetaObject;
+    if (o.type != 'Skeleton') {
+      throw TelltaleFormatError('not a Skeleton (${o.type})');
+    }
+    return SkeletonInfo._([
+      for (final e in (o['mEntries'] as List).cast<MetaObject>())
+        Joint(
+          (e['mJointName'] as MetaSymbol).crc,
+          (e['mParentName'] as MetaSymbol).crc,
+          e['mParentIndex'] as int,
+          (e['mLocalPos'] as List).cast<double>(),
+          (e['mLocalQuat'] as List).cast<double>(),
+        ),
+    ]);
+  }
+
+  final List<Joint> joints;
+  final _index = <int, int>{};
+  int? indexOf(int symbol) => _index[symbol];
+}

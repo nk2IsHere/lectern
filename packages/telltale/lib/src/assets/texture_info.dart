@@ -1,0 +1,109 @@
+import 'dart:typed_data';
+
+import '../errors.dart';
+import '../meta/meta_file.dart';
+import '../meta/value.dart';
+
+class TextureRegion {
+  TextureRegion(
+    this.face,
+    this.mip,
+    this.mipCount,
+    this.dataSize,
+    this.pitch,
+    this.offset,
+  );
+  final int face, mip, mipCount, dataSize, pitch, offset;
+}
+
+/// S1 T3Texture (v5) — header fields plus region table into the async section.
+class TextureInfo {
+  TextureInfo._(
+    this.name,
+    this.width,
+    this.height,
+    this.mipCount,
+    this.format,
+    this.type,
+    this.gamma,
+    this.alphaMode,
+    this.sampler,
+    this.hdrLightmapScale,
+    this.regions,
+    this._data,
+    this._source,
+  );
+
+  factory TextureInfo.fromMeta(MetaFile f) {
+    final o = f.root as MetaObject;
+    if (o.type != 'T3Texture') {
+      throw TelltaleFormatError('not a T3Texture (${o.type})');
+    }
+    final regions = <TextureRegion>[];
+    var off = 0;
+    for (final r in (o.extra['regions'] as List).cast<List>()) {
+      final x = r.cast<int>();
+      regions.add(TextureRegion(x[0], x[1], x[2], x[3], x[4], off));
+      off += x[3];
+    }
+    if (off != f.async.length) {
+      throw TelltaleFormatError(
+        'texture regions total $off bytes, async section ${f.async.length}',
+      );
+    }
+    return TextureInfo._(
+      o['mName'] as String,
+      o['mWidth'] as int,
+      o['mHeight'] as int,
+      o['mNumMipLevels'] as int,
+      o['mSurfaceFormat'] as int,
+      o['mType'] as int,
+      o['mSurfaceGamma'] as int,
+      o['mAlphaMode'] as int,
+      (o['mSamplerState'] as MetaObject)['mData'] as int,
+      o['mHDRLightmapScale'] as double,
+      regions,
+      f.async,
+      o['mName'] as String,
+    );
+  }
+
+  final String name;
+  final int width, height, mipCount, format, type, gamma, alphaMode, sampler;
+  final double hdrLightmapScale;
+  final List<TextureRegion> regions;
+  final Uint8List _data;
+  final String _source;
+
+  bool get pointSampled => sampler & 0x100 == 0;
+  int get wrapU => sampler & 0xf;
+  int get wrapV => (sampler >> 4) & 0xf;
+
+  /// Bytes of mip 0 for this format at [width]×[height].
+  int get topMipSize => switch (format) {
+    0x00 || 0x0a => width * height * 4,
+    0x40 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 8,
+    0x42 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 16,
+    _ => throw TelltaleFormatError(
+      'unsupported texture format 0x${format.toRadixString(16)}',
+      source: _source,
+    ),
+  };
+
+  /// Face 0, mip 0 — size-checked against the format.
+  Uint8List topMip() {
+    final r =
+        regions.where((r) => r.face == 0 && r.mip == 0).firstOrNull ??
+        (throw TelltaleFormatError(
+          'texture has no mip 0 region',
+          source: _source,
+        ));
+    if (r.dataSize != topMipSize) {
+      throw TelltaleFormatError(
+        'mip 0 is ${r.dataSize} bytes, expected $topMipSize',
+        source: _source,
+      );
+    }
+    return Uint8List.sublistView(_data, r.offset, r.offset + r.dataSize);
+  }
+}
