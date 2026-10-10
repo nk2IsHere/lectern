@@ -39,10 +39,15 @@ class GameVfs {
   /// Mounts every archive of [install] in search order. With [tolerant], an
   /// archive that cannot be opened is recorded in [failedArchives] and skipped
   /// instead of failing the whole mount.
+  ///
+  /// [enabledSets] limits the non-constant sets that are mounted (null: all).
+  /// With [includeUnregistered] false, archives that no descriptor names are left
+  /// unmounted, as in an episode boot; by default they are mounted last.
   static GameVfs mount(
     GameInstall install, {
     Set<String>? enabledSets,
     bool tolerant = false,
+    bool includeUnregistered = true,
   }) {
     final failed = <String, String>{};
     MountedArchive? open(String path, ArchiveSet? set, int rank) {
@@ -87,7 +92,7 @@ class GameVfs {
       if (m != null) mounts.add(m);
     }
     for (final entry in onDisk.entries) {
-      if (!referenced.contains(entry.key)) {
+      if (includeUnregistered && !referenced.contains(entry.key)) {
         mountedNames.add(entry.key);
         final m = open(entry.value, null, mounts.length);
         if (m != null) mounts.add(m);

@@ -96,6 +96,19 @@ void main() {
       v.close();
     });
 
+    test('an episode profile mount leaves unregistered archives unmounted', () {
+      final v = GameVfs.mount(
+        inst,
+        enabledSets: {'Ep1'},
+        includeUnregistered: false,
+      );
+      expect(v.resolve('o.txt'), isNull);
+      expect(v.mounts.where((m) => m.set == null), isEmpty);
+      expect(v.unmountedArchives, contains('orphan.ttarch2'));
+      expect(read(v, 'b.prop'), 'ep1');
+      v.close();
+    });
+
     test('missing archive is reported, not fatal', () {
       final v = GameVfs.mount(inst);
       expect(v.missingArchives, ['gone.ttarch2']);
