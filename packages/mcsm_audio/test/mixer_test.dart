@@ -291,6 +291,42 @@ void main() {
       expect(music(g), lessThan(-60));
     });
 
+    test('two snapshots at different priorities and intensities blend in '
+        'priority order; stopping one ramps over a block (no click)', () {
+      final g = withSnapshots();
+      g.startSnapshot('snapshot:/Low')!.setParameter('Intensity', 50);
+      final high = g.startSnapshot('snapshot:/High')!
+        ..setParameter('Intensity', 50);
+      // From the bus's −1 dB: Low halves it (linear gain), High pulls that
+      // halfway to 0 dB.
+      final base = math.pow(10, -1 / 20);
+      final low = base * 0.5, both = low + (1 - low) * 0.5;
+      expect(music(g), closeTo(20 * math.log(both) / math.ln10 + 1, 0.02));
+      high.stop();
+      expect(music(g), lessThan(-60));
+    });
+
+    test('two snapshots at different priorities and intensities blend in '
+        'priority order; stopping one ramps over a block (no click)', () {
+      final g = withSnapshots();
+      g.startSnapshot('snapshot:/Low')!.setParameter('Intensity', 50);
+      final high = g.startSnapshot('snapshot:/High')!
+        ..setParameter('Intensity', 50);
+      // Low: 1 → 0.5 (linear gain); High pulls 0.5 halfway to 0 dB: 0.75.
+      expect(
+        music(g),
+        closeTo(20 * math.log(0.75 / math.pow(10, -1 / 20)) / math.ln10, 0.02),
+      );
+      high.stop();
+      final out = g.render({'bus:/Music': dc(1024, 0.5)}, 1024);
+      var maxStep = 0.0;
+      for (var i = 1; i < 1024; i++) {
+        maxStep = math.max(maxStep, (out[i * 2] - out[(i - 1) * 2]).abs());
+      }
+      expect(maxStep, lessThan(1e-3));
+      expect(out[0], greaterThan(out[2046]));
+    });
+
     test('an unknown snapshot is a problem, not an error', () {
       final g = withSnapshots();
       expect(g.startSnapshot('snapshot:/Nope'), isNull);
