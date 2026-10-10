@@ -3,3 +3,4 @@
 library;
 
 export 'src/curve.dart';
+export 'src/model.dart';

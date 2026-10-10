@@ -1,0 +1,141 @@
+/// Builders for slice chore JSON (the SP2a typed mirror), for tests.
+library;
+
+Map<String, Object?> sym(String hex, [String? name]) => {
+  r'$sym': hex,
+  'name': ?name,
+};
+
+Map<String, Object?> sample(double t, Object? v, [int tangent = 2]) => {
+  'mTime': t,
+  'mbInterpolateToNextKey': true,
+  'mTangentMode': tangent,
+  'mValue': v,
+};
+
+/// A KeyframedValue<[type]> named [name] with [samples].
+Map<String, Object?> kv(
+  String type,
+  String name,
+  List<Map<String, Object?>> samples,
+) => {
+  r'$type': 'KeyframedValue<$type>',
+  'Baseclass_AnimatedValueInterface<T>': {
+    r'$type': 'AnimatedValueInterface<$type>',
+    'Baseclass_AnimationValueInterfaceBase': {
+      r'$type': 'AnimationValueInterfaceBase',
+      'mName': sym('0000000000000000', name),
+      'mFlags': 0,
+    },
+  },
+  'mSamples': samples,
+};
+
+Map<String, Object?> control(List<Map<String, Object?>> values) => {
+  r'$type': 'Animation',
+  r'$extra': {
+    'values': values,
+    'valueNames': [
+      for (final v in values)
+        ((v['Baseclass_AnimatedValueInterface<T>']
+                as Map)['Baseclass_AnimationValueInterfaceBase']
+            as Map)['mName'],
+    ],
+  },
+};
+
+Map<String, Object?> resource({
+  String resName = '1111111111111111',
+  String? file,
+  String? typeCrc,
+  double resLength = 1,
+  int priority = 100,
+  int flags = 0,
+  bool enabled = true,
+  bool agentResource = false,
+  bool embedded = false,
+  Map<String, Object?>? embeddedChore,
+  List<Map<String, Object?>> values = const [],
+  List<(String, double)> groups = const [],
+  List<Map<String, Object?>> props = const [],
+}) => {
+  r'$type': 'ChoreResource',
+  'mResName': sym(resName, file),
+  'mResLength': resLength,
+  'mPriority': priority,
+  'mFlags': flags,
+  'mhObject': {
+    r'$handle': agentResource ? '0000000000000000' : resName,
+    'file': ?file,
+    'typeCrc': ?typeCrc,
+  },
+  'mControlAnimation': control(values),
+  'mBlocks': [],
+  'mbNoPose': false,
+  'mbEmbedded': embedded,
+  'mbEnabled': enabled,
+  'mbIsAgentResource': agentResource,
+  'mResourceProperties': {
+    r'$type': 'PropertySet',
+    'parents': [],
+    'props': props,
+  },
+  'mResourceGroupInclude': {
+    r'$map': [
+      for (final (g, w) in groups) [g, w],
+    ],
+  },
+  if (embeddedChore != null)
+    r'$extra': {'embeddedType': 'Chore', 'embedded': embeddedChore},
+};
+
+Map<String, Object?> chore(
+  String name,
+  double length,
+  List<Map<String, Object?>> resources,
+  List<(String, List<int>)> agents, {
+  int flags = 4,
+  Map<String, Map<String, Object?>> attachments = const {},
+}) => {
+  r'$type': 'Chore',
+  'mName': name,
+  'mFlags': flags,
+  'mLength': length,
+  'mNumResources': resources.length,
+  'mNumAgents': agents.length,
+  r'$extra': {
+    'resources': resources,
+    'agents': [
+      for (final (n, rs) in agents)
+        {
+          r'$type': 'ChoreAgent',
+          'mAgentName': n,
+          'mResources': rs,
+          'mAttachment': ?attachments[n],
+        },
+    ],
+  },
+};
+
+/// A `ChoreAgent::Attachment`.
+Map<String, Object?> attachment({
+  bool doAttach = true,
+  String to = '',
+  String node = '',
+  List<double> pos = const [0, 0, 0],
+  List<double> quat = const [0, 0, 0, 1],
+}) => {
+  r'$type': 'ChoreAgent::Attachment',
+  'mbDoAttach': doAttach,
+  'mAttachTo': to,
+  'mAttachToNode': node,
+  'mAttachPos': pos,
+  'mAttachQuat': quat,
+  'mbAttachPreserveWorldPos': true,
+  'mbLeaveAttachedWhenComplete': false,
+};
+
+Map<String, Object?> file(Map<String, Object?> root) => {
+  r'$file': {},
+  'root': root,
+};
