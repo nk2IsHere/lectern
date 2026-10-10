@@ -7,3 +7,4 @@ export 'src/ogg.dart';
 export 'src/vorbis_setups.g.dart';
 export 'src/strings.dart';
 export 'src/fev.dart';
+export 'src/model/schema.dart';
