@@ -1,6 +1,12 @@
 # Sub-project 3 (runtime core): decisions proposal
 
-**Status:** a proposal. The decisions marked **(you)** need the user's answer; the rest are executor rulings under the standing autonomy (`docs/memory/feedback-autonomy.md`) and are listed so they can be overruled.
+**Status:** answered on 2026-10-10 (`docs/memory/decision-sp3-runtime.md`):
+- D1 = A;
+- D2 = B;
+- D4 visual = public footage;
+- D4 audio = a CrossOver bottle (the user has CrossOver) running the game's own FMOD 1.06 DLLs.
+
+The remaining decisions are executor rulings under the standing autonomy (`docs/memory/feedback-autonomy.md`).
 
 **Inputs:**
 - Research, saved in the repo:
