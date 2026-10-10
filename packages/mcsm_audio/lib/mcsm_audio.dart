@@ -8,3 +8,6 @@ export 'src/events/model.dart';
 export 'src/events/player.dart';
 export 'src/pcm_source.dart';
 export 'src/slice_audio.dart';
+export 'src/clock.dart';
+export 'src/engine.dart';
+export 'src/wav.dart';

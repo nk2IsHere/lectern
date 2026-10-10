@@ -100,6 +100,10 @@ class EventInstance implements StripSink {
   (TransitionDef, int)? _pending;
 
   String get outputPath => def.inputBus?.outputPath ?? 'bus:/';
+
+  /// EventInstance volume (linear), ramped over a block.
+  double volume = 1;
+  double? _volume;
   bool get isDone => _done;
   double parameter(String name) =>
       _params[_paramByName[name.toLowerCase()]?.guid] ?? 0;
@@ -155,8 +159,10 @@ class EventInstance implements StripSink {
     }
     final m = last.output;
     final up = last.outputMono ? upmixGain : 1.0;
+    final v0 = _volume ?? volume, v1 = volume;
+    _volume = volume;
     for (var i = 0; i < frames; i++) {
-      var k = up;
+      var k = up * (v0 + (v1 - v0) * (i / frames));
       if (_stopping) {
         final left = _declick - _stopAt - i;
         k *= left <= 0 ? 0 : left / _declick;
