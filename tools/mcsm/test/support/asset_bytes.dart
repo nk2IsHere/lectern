@@ -369,3 +369,28 @@ Uint8List sceneBytes(String name, List<(String, MetaPropertySet)> agents) =>
         },
       ),
     );
+
+/// One MPEG-1 Layer III frame (64 kbps, 44.1 kHz, mono): 208 bytes.
+Uint8List mpegFrame(int seed) => Uint8List.fromList([
+  0xFF,
+  0xFB,
+  0x50,
+  0xC4,
+  for (var i = 4; i < 208; i++) (i * 7 + seed) & 0xff | 1,
+]);
+
+/// A voice `.wav`: single-sample FSB5 v1, codec 11 (MPEG), holding [stream].
+Uint8List voiceWavBytes(Uint8List stream, {int numSamples = 2304}) {
+  final mode =
+      8 << 1 | 0 << 5 | 0 << 7 | numSamples << 34; // 44100 Hz, mono, offset 0
+  final h = ByteData(0x3C + 8)
+    ..setUint32(0, 0x35425346, Endian.little) // 'FSB5'
+    ..setUint32(4, 1, Endian.little)
+    ..setUint32(8, 1, Endian.little)
+    ..setUint32(12, 8, Endian.little)
+    ..setUint32(16, 0, Endian.little)
+    ..setUint32(20, stream.length, Endian.little)
+    ..setUint32(24, 11, Endian.little)
+    ..setUint64(0x3C, mode, Endian.little);
+  return Uint8List.fromList([...h.buffer.asUint8List(), ...stream]);
+}

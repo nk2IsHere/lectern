@@ -7,6 +7,8 @@ resolution: workspace
 executables:
   mcsm: mcsm
 dependencies:
+  fmod_bank:
+    path: ../../packages/fmod_bank
   args: ^2.7.0
   telltale:
     path: ../../packages/telltale

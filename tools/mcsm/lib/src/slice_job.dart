@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 
 import 'glb_check.dart';
+import 'slice_audio.dart';
 import 'util.dart';
 
 /// [SliceInput] over a mounted VFS: parses files on demand, caching props (re-read often).
@@ -32,6 +35,12 @@ class VfsSliceInput implements SliceInput {
 
   @override
   String? nameOf(int crc) => names.nameOf(crc);
+
+  /// Raw bytes of [name] (non-MetaStream files: voice, banks).
+  Uint8List? bytesOf(String name) {
+    final c = vfs.resolve(name);
+    return c?.open().read(0, c.entry.size);
+  }
 }
 
 class SliceResult {
@@ -269,6 +278,69 @@ SliceResult runSlice({
       }, extra: {'skeleton': b.skeleton, 'via': via[k]});
     }
 
+    // Audio (plan 2e): voice, the event table, the scene's banks.
+    Uint8List raw(String name) =>
+        input.bytesOf(name) ??
+        (throw TelltaleFormatError('missing entry', source: name));
+    for (final w in (g.files['wav'] ?? const <String>{}).toList()..sort()) {
+      asset(w, 'voice', () {
+        final (ext, bytes) = convertVoice(raw(w), w);
+        final rel = 'audio/voice/${safeFileName(_stem(w))}.$ext';
+        write(rel, bytes);
+        return [rel];
+      });
+    }
+    StringTable? strings;
+    final eventPaths = <String, String>{}; // hex Telltale symbol → event path
+    final stringsBank = syms.nameOf(crc64OfName('Master Bank.strings.bank'));
+    if (stringsBank != null) {
+      asset(stringsBank, 'events', () {
+        strings = FevBank.parse(raw(stringsBank)).strings;
+        final table = strings!;
+        for (final e in table.entries) {
+          eventPaths[hex64(telltaleEventSymbol(e.guid))] = e.path;
+        }
+        write(
+          'audio/events.json',
+          utf8.encode(json({for (final e in table.entries) e.guid: e.path})),
+        );
+        return ['audio/events.json'];
+      });
+    }
+    final banks = <String>{};
+    void bankNames(Object? v) {
+      switch (v) {
+        case MetaSymbol sym:
+          final n = syms.nameOf(sym.crc);
+          if (n != null && n.toLowerCase().endsWith('.bank')) banks.add(n);
+        case MetaObject o:
+          o.fields.values.forEach(bankNames);
+        case List l:
+          l.forEach(bankNames);
+      }
+    }
+
+    for (final a in g.agents.where((a) => a.kind == AgentKind.scene)) {
+      bankNames(chain.lookup(a.localProps, 'Scene Audio Event Banks')?.value);
+    }
+    if (syms.nameOf(crc64OfName('Master Bank.bank')) case final String m) {
+      banks.add(m);
+    }
+    for (final b in banks.toList()..sort()) {
+      asset(b, 'bank', () {
+        final dirName = 'audio/banks/${safeFileName(_stem(b))}';
+        final out = convertBank(raw(b), b, strings);
+        for (final (file, bytes) in out.files) {
+          write('$dirName/$file', bytes);
+        }
+        write('$dirName/bank.json', utf8.encode(json(out.json)));
+        return [
+          '$dirName/bank.json',
+          for (final (file, _) in out.files) '$dirName/$file',
+        ];
+      });
+    }
+
     // Typed-JSON records of the logic files.
     for (final ext in const [
       'scene',
@@ -344,7 +416,12 @@ SliceResult runSlice({
       'assets': assets,
       'references': [
         for (final r in g.references)
-          {'ref': r.ref, 'kind': r.kind, 'from': r.from},
+          {
+            'ref': r.ref,
+            'kind': r.kind,
+            'from': r.from,
+            if (eventPaths[r.ref] case final String path) 'event': path,
+          },
       ],
       'unresolved': [
         for (final u in g.unresolved)

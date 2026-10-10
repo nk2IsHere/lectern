@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,7 +21,10 @@ void main() {
       archives: {
         'a.ttarch2': {
           'a.scene': sceneBytes('a.scene', [
-            ('a.scene', propertySet([], [])),
+            (
+              'a.scene',
+              propertySet([], [('Voice', 'Handle<SoundData>', h('42.wav'))]),
+            ),
             ('Hero', propertySet(['hero.prop'], [])),
             ('Box', propertySet(['box.prop'], [])),
             ('Head', propertySet(['head.prop'], [])),
@@ -42,6 +46,9 @@ void main() {
             ('D3D Mesh', 'Handle<D3DMesh>', h('tri.d3dmesh')),
           ]),
           'rig.skl': skeletonBytes([('root', -1)]),
+          '42.wav': voiceWavBytes(
+            Uint8List.fromList([...mpegFrame(1), 0, 0, 0, 0, ...mpegFrame(2)]),
+          ),
           'tri.d3dmesh': triangleMeshBytes('red.d3dtx'),
           'red.d3dtx': bc1TextureBytes('red.d3dtx'),
         },
@@ -91,6 +98,16 @@ void main() {
       final doc = readFscene(File('$s/scenes/a.fscene').readAsStringSync());
       final heroNode = doc.nodes.values.firstWhere((n) => n.name == 'Hero');
       expect(heroNode.instance!.source.key, '../rigs/hero.glb');
+      expect(File('$s/audio/voice/42.mp3').readAsBytesSync(), [
+        ...mpegFrame(1),
+        ...mpegFrame(2),
+      ]);
+      expect(
+        (m['assets'] as List).cast<Map>().any(
+          (a) => a['kind'] == 'voice' && a['source'] == '42.wav',
+        ),
+        isTrue,
+      );
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;
