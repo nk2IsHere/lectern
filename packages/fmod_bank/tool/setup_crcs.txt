@@ -1,0 +1,18 @@
+# Vorbis setup-packet CRC32s used by MCSM S1+S2 banks and voice (census 2026-10-10: 12,405 S1 + 17,881 S2 samples).
+a4f666fc
+be82e3b1
+571c7954
+4c64f0c0
+84d3ac87
+c55efa16
+2ba1a444
+f2781a42
+a68da568
+c4c30a29
+355295ca
+20591e7a
+d6e0bbd4
+6d39bf3e
+b62ad8df
+08474b3b
+28f00387
