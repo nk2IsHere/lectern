@@ -1,0 +1,143 @@
+banks (30): 101 Music.bank, 101 Streaming.bank, 101.bank, 102 Music.bank, 102 Streaming.bank, 102.bank, 103 Music.bank, 103 Streaming.bank, 103.bank, 104 Music.bank, 104 Streaming.bank, 104.bank, 105 Music.bank, 105 Streaming.bank, 105.bank, 106 Music.bank, 106 Streaming.bank, 106.bank, 107 Music.bank, 107 Streaming.bank, 107.bank, 108 Music.bank, 108 Streaming.bank, 108.bank, Common Streaming.bank, Common.bank, Menu Streaming.bank, Menu.bank, master.bank, master.strings.bank
+events by (kind | status):
+   event | no_instruments                        8
+   event | programmer                            6
+   event | waveforms                          8929
+   event | waveforms+programmer                461
+   nested | no_instruments                      16
+   nested | waveforms                          208
+   snapshot | no_instruments                   177
+   unnamed | waveforms                          69
+   unnamed | waveforms+programmer                1
+instrument objects by kind: {'single': 15580, 'multi': 791, 'scatterer': 113, 'programmer': 468, 'event': 275, 'silence': 0}
+chunks decoded exactly: {'BEFB': 16647, 'BNKI': 30, 'BUS ': 30166, 'CTRL': 16981, 'CTRO': 28241, 'CURV': 16981, 'EVIB': 275, 'EVTB': 9875, 'FMT ': 30, 'GBSB': 10585, 'IBSB': 9698, 'INST': 17227, 'LCNT': 18366, 'MAP ': 388, 'MBSB': 9876, 'MODU': 1002, 'MUIB': 791, 'PEFB': 41, 'PLST': 904, 'PMEF': 16688, 'PMLB': 18366, 'PRIB': 468, 'PRMB': 18366, 'PROP': 18042, 'RBSB': 7, 'SCEF': 4, 'SEFB': 1465, 'SNAB': 177, 'SNDH': 26, 'SPIB': 113, 'STDT': 1, 'TLNB': 9875, 'TRNB': 10899, 'TRTL': 10899, 'VCA ': 9, 'WAIB': 15580, 'WAV ': 12405}
+checks (name | pass/fail):
+   BNKI.guid -> bank:/ path | pass                                             30
+   CTRL.curve == CTRL.guid == CURV.owner | pass                              1581
+   CTRL.legacy_input -> PARM|TMLN | pass                                     1581
+   CTRL.property_index == PROP.index | pass                                  1581
+   CTRL.property_owner == PRPS owner | pass                                  1581
+   EVIB stub parameter -> nested event parameter | pass                        80
+   EVIB.event -> event in the same bank | pass                                294
+   EVTB.input_bus -> IBUS | pass                                             9990
+   EVTB.master_track -> MBUS | pass                                         10169
+   EVTB.parameter_layouts -> PMLO+PARM | pass                               18446
+   EVTB.snapshot -> SNAP | pass                                               179
+   EVTB.timeline -> TMLN | pass                                             10169
+   IBUS.routable.output -> mixer bus (Master Bank) | pass                    9532
+   INST.routable.output -> GBUS|MBUS|zero | pass                            17227
+   INST.timeline == placing timeline | pass                                 17918
+   MODU.owner == PRPS owner | pass                                           1010
+   MODU.property_index == PROP.index | pass                                  1010
+   PMLB.legacy_parent == owning event | pass                                18446
+   PMLB.parameter == PMLB.guid | pass                                       18446
+   PMLO.CTRO controller input == parameter | pass                           16355
+   PRMB.legacy_guids == [itself] | pass                                     18446
+   PROP.controller -> CTRL+CURV | pass                                       1581
+   PROP.mapping -> MAP | pass                                                2493
+   PROP.modulator -> MODU | pass                                             1010
+   TLNB.legacy_parent == owning event | pass                                10169
+   TMLN.CTRO controller input == timeline | pass                              846
+   TRNB has at most one condition | pass                                    10924
+   TRNB.condition.parameter -> event parameter | pass                       10924
+   TRNB.destination -> named marker of the timeline | pass                  10924
+   WAIB.waveform -> WAV | pass                                              16198
+   WAV -> existing FSB5 subsound | pass                                     16198
+   WAV subsounds == permutation of FSB samples | pass                          26
+   WAV used by a waveform instrument | pass                                 12405
+   WAV.sound_bank_index < SND count | pass                                     30
+   fade curve (u32 X) lies inside its placement (+1 sample) | pass            484
+   instrument reference -> instrument | pass                                17918
+   instrument referenced exactly once | pass                                17227
+   snapshot EVTB.input_bus == zero | pass                                     179
+   timeline instrument output -> event track/master track | pass            12121
+observations:
+   fade ends 1 sample after its placement                                                          15
+   inst event loop_count=-1 flags=1                                                                 2
+   inst event loop_count=0 flags=0                                                                292
+   inst event seek/delay/quantization set                                                          10
+   inst multi loop_count=-1 flags=1                                                                 2
+   inst multi loop_count=0 flags=0                                                                838
+   inst multi seek/delay/quantization set                                                          57
+   inst programmer loop_count=0 flags=0                                                           468
+   inst scatterer loop_count=0 flags=0                                                            118
+   inst scatterer seek/delay/quantization set                                                      11
+   inst single loop_count=-1 flags=1                                                                1
+   inst single loop_count=0 flags=0                                                             16197
+   inst single seek/delay/quantization set                                                          9
+   modulator ahdsr on scatterer index=1                                                             1
+   modulator random on event index=0                                                               12
+   modulator random on event index=1                                                               18
+   modulator random on multi index=0                                                              226
+   modulator random on multi index=1                                                              361
+   modulator random on multi index=5                                                               43
+   modulator random on multi index=6                                                               43
+   modulator random on multi index=7                                                               37
+   modulator random on multi index=9                                                                1
+   modulator random on scatterer index=0                                                            6
+   modulator random on scatterer index=1                                                           19
+   modulator random on single index=0                                                               1
+   modulator random on single index=1                                                              31
+   parameter type=0                                                                             18259
+   parameter type=1                                                                               186
+   parameter type=2                                                                                 1
+   parameter-sheet instrument                                                                     472
+   placement event on async list                                                                   63
+   placement multi on async list                                                                  722
+   placement scatterer on async list                                                              118
+   placement single on async list                                                                   1
+   placement single on timelocked list                                                          11217
+   playlist multi play_mode=0 selection_mode=1                                                      2
+   playlist multi play_mode=2 selection_mode=1                                                    838
+   playlist scatterer play_mode=0 selection_mode=1                                                118
+   property event index=0 method=2 type=1 auto=0 mod=1                                             12
+   property event index=1 method=2 type=0 auto=0 mod=1                                             18
+   property event index=stub method=2 type=0 auto=1 mod=0                                          56
+   property multi index=0 method=2 type=1 auto=0 mod=1                                            226
+   property multi index=1 method=2 type=0 auto=0 mod=1                                            361
+   property multi index=4 method=4 type=0 auto=1 mod=0                                             23
+   property multi index=4 method=4 type=0 auto=2 mod=0                                             12
+   property multi index=5 method=2 type=0 auto=0 mod=1                                             43
+   property multi index=6 method=2 type=0 auto=0 mod=1                                             43
+   property multi index=7 method=2 type=0 auto=0 mod=1                                             37
+   property multi index=9 method=1 type=0 auto=0 mod=1                                              1
+   property scatterer index=0 method=2 type=1 auto=0 mod=1                                          6
+   property scatterer index=1 method=2 type=0 auto=0 mod=1                                         18
+   property scatterer index=1 method=2 type=0 auto=0 mod=2                                          1
+   property scatterer index=4 method=4 type=0 auto=1 mod=0                                          6
+   property scatterer index=4 method=4 type=0 auto=2 mod=0                                          1
+   property single index=0 method=2 type=1 auto=0 mod=1                                             1
+   property single index=1 method=2 type=0 auto=0 mod=1                                            31
+   property single index=1 method=2 type=0 auto=1 mod=0                                             4
+   property single index=4 method=4 type=0 auto=1 mod=0                                           325
+   property single index=4 method=4 type=0 auto=2 mod=0                                            52
+   single placement length vs frames: rate=48000 eq                                             10761
+   single placement length vs frames: rate=48000 longer                                            71
+   single placement length vs frames: rate=48000 shorter                                          386
+   single routable layout=2 mask=0x1 vs sample channels=1                                        8291
+   single routable layout=3 mask=0x3 vs sample channels=1                                          10
+   single routable layout=3 mask=0x3 vs sample channels=2                                        7897
+   timeline tempo_markers=0 legacy_u32s=0 named_markers=0                                        8567
+   timeline tempo_markers=0 legacy_u32s=0 named_markers=1                                         918
+   timeline tempo_markers=0 legacy_u32s=0 named_markers=2                                          11
+   timeline tempo_markers=0 legacy_u32s=1 named_markers=0                                           5
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=0                                          41
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=1                                          32
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=10                                          4
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=12                                        346
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=2                                          17
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=3                                          23
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=4                                         176
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=5                                          16
+   timeline tempo_markers=1 legacy_u32s=0 named_markers=6                                          13
+   transition loop flags=0 legacy_bool=0 cond=False quant=(0, 0)                                  825
+   transition loop flags=1 legacy_bool=0 cond=False quant=(0, 0)                                 1864
+   transition loop flags=2 legacy_bool=0 cond=False quant=(0, 0)                                   65
+   transition loop flags=3 legacy_bool=0 cond=False quant=(0, 0)                                    2
+   transition loop flags=4 legacy_bool=0 cond=False quant=(0, 0)                                    2
+event GUIDs in more than one bank: 289
+strings: 8498 event:/ paths, 175 snapshot:/ paths
+  event:/ GUIDs found as EVTB in these banks: 8498 of 8498
+  snapshot:/ GUIDs found as snapshot EVTB: 175 of 175
+  EVTB GUIDs with no string: 294 (Counter({'nested': 224, 'unnamed': 70}))
+  EVTB GUIDs whose string is not event:/ or snapshot:/: 0
