@@ -1,0 +1,133 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'dsp.dart';
+
+/// FMOD_DSP_TYPE_COMPRESSOR (18): threshold dB (0), ratio (1), attack ms (2),
+/// release ms (3), make-up gain dB (4), sidechain (5, data: enable).
+///
+/// O: the detector is the channels' summed power Σx² (stereo L = R reads
+/// +3 dB over one channel), followed by a one-pole attack/release follower;
+/// the gain reduction is (1 − 1/ratio)·(10·log10(env) − threshold) above the
+/// threshold. Static curves match to 0.05 dB with the follower's time
+/// constants at half the attack/release (as amplitude-domain constants would
+/// give) plus 2 ms of gain smoothing; transients match to about 0.6 dB.
+class Compressor extends Dsp {
+  Compressor() : super([0, 2.5, 20, 100, 0]);
+
+  bool useSidechain = false;
+
+  /// The sidechain input for the next [process] (stereo, same frames), or
+  /// null for none (the input keys itself when the sidechain is off).
+  Float32List? sidechain;
+
+  double _env = 0, _gr = 0;
+  static final _smooth = onePole(2);
+
+  @override
+  bool process(Float32List buf, int frames, {bool mono = false}) {
+    final key = useSidechain ? sidechain : buf;
+    final aa = onePole(params[2] / 2), ar = onePole(params[3] / 2);
+    final s = 1 - 1 / math.max(1, params[1]);
+    final thr = params[0], makeup = params[4];
+    for (var i = 0; i < frames; i++) {
+      final double e;
+      if (key == null) {
+        e = 0;
+      } else {
+        final l = key[i * 2], r = key[i * 2 + 1];
+        // A mono signal held dual-mono is one channel's power.
+        e = identical(key, buf) && mono ? l * l : l * l + r * r;
+      }
+      _env += (e - _env) * (e > _env ? aa : ar);
+      final lvl = 10 * math.log(_env + 1e-30) / math.ln10;
+      final gr = lvl > thr ? s * (lvl - thr) : 0.0;
+      _gr += (gr - _gr) * _smooth;
+      final g = math.pow(10, (makeup - _gr) / 20).toDouble();
+      buf[i * 2] *= g;
+      buf[i * 2 + 1] *= g;
+    }
+    sidechain = null;
+    return mono;
+  }
+}
+
+/// FMOD_DSP_TYPE_LIMITER (11): release ms (0), ceiling dB (1), maximizer gain
+/// dB (2), mode (3: linked). O: no lookahead; the gain drops at once to
+/// ceiling/|x| and recovers by e^(1/(release·fs)) per sample (8.686 dB per
+/// release time); a new limiter starts at the ceiling's gain. Mode 0 limits
+/// each channel on its own.
+class Limiter extends Dsp {
+  Limiter() : super([10, 0, 0, 0]) {
+    _g[0] = _g[1] = dbGain(params[1]);
+  }
+  final _g = [1.0, 1.0];
+  bool _fresh = true;
+
+  @override
+  void changed(int index) {
+    if (index == 1 && _fresh) _g[0] = _g[1] = dbGain(params[1]);
+  }
+
+  @override
+  bool process(Float32List buf, int frames, {bool mono = false}) {
+    _fresh = false;
+    final c = dbGain(params[1]);
+    final up = math.exp(1 / (math.max(params[0], 0.01) * 1e-3 * mixRate));
+    final pre = dbGain(params[2]);
+    final linked = params[3] >= 0.5;
+    for (var i = 0; i < frames; i++) {
+      var a0 = (buf[i * 2] * pre).abs(), a1 = (buf[i * 2 + 1] * pre).abs();
+      if (linked) a0 = a1 = math.max(a0, a1);
+      for (var ch = 0; ch < 2; ch++) {
+        final a = ch == 0 ? a0 : a1;
+        final t = a > c ? c / a : 1.0;
+        final g = _g[ch];
+        _g[ch] = t < g ? t : math.min(t, g * up);
+        buf[i * 2 + ch] *= pre * _g[ch];
+      }
+    }
+    return mono;
+  }
+}
+
+/// FMOD_DSP_TYPE_TREMOLO (22), also Studio's "FMOD Tremolo": frequency Hz
+/// (0), depth (1), shape (2), skew (3), duty (4), square (5), phase (6),
+/// spread (7). O (defaults): a triangle LFO from its minimum, gain
+/// 1 − depth + depth·lfo. Shape, skew, duty and square are approximated
+/// [I]: shape morphs triangle → sine, square flattens it, spread offsets the
+/// right channel's phase.
+class Tremolo extends Dsp {
+  Tremolo() : super([5, 1, 0, 0, 0.5, 0, 0, 0]);
+  double _t = 0;
+
+  double _lfo(double p) {
+    p %= 1;
+    if (p < 0) p += 1;
+    final duty = params[4].clamp(0.01, 0.99);
+    final tri = p < duty ? p / duty : (1 - p) / (1 - duty);
+    final sine = 0.5 - 0.5 * math.cos(math.pi * tri);
+    var v = tri + (sine - tri) * params[2].clamp(0, 1);
+    final sq = params[5].clamp(0, 1);
+    if (sq > 0) {
+      final hard = v < 0.5 ? 0.0 : 1.0;
+      v += (hard - v) * sq;
+    }
+    return v;
+  }
+
+  @override
+  bool process(Float32List buf, int frames, {bool mono = false}) {
+    final f = math.max(params[0], 0.1), depth = params[1].clamp(0, 1);
+    final ph = params[6], spread = params[7] / 2;
+    for (var i = 0; i < frames; i++) {
+      final p = _t * f + ph;
+      final gl = 1 - depth + depth * _lfo(p);
+      final gr = spread == 0 ? gl : 1 - depth + depth * _lfo(p + spread);
+      buf[i * 2] *= gl;
+      buf[i * 2 + 1] *= gr;
+      _t += 1 / mixRate;
+    }
+    return mono && spread == 0;
+  }
+}

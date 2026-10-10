@@ -1,0 +1,8 @@
+/// The mixer: FMOD's built-in DSPs (rebuilt from the SP3d oracle's
+/// measurements), bus strips, the Master Bank graph and snapshots.
+library;
+
+export 'src/mixer/dsp.dart';
+export 'src/mixer/dsp_dynamics.dart';
+export 'src/mixer/dsp_filters.dart';
+export 'src/mixer/dsp_reverb.dart';

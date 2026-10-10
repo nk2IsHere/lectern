@@ -8,6 +8,7 @@ usage: python render_event.py <out.wav> <seconds> <event path> <bank>...
            [--repeat=N --gap=seconds]   start N instances, gap seconds apart
            [--trace]                    print the first instance's state each second
            [--realtime]                 pace updates at real time (streams)
+           [--snap=path@name=value]...  start a snapshot first (with a parameter)
 
 The event's sample data is loaded before the first start. The script prints
 `start_sample=<n>`, the blocks its own updates wrote before the start; the WAV
@@ -104,6 +105,16 @@ def main(argv):
         check(studio.FMOD_Studio_EventInstance_Start(inst), "start")
         instances.append(inst)
 
+    for sp in options(argv, "snap"):
+        spath, _, assign = sp.partition("@")
+        sdesc, sinst = c_void_p(), c_void_p()
+        check(studio.FMOD_Studio_System_GetEvent(system, c_char_p(spath.encode()), byref(sdesc)), "snapshot " + spath)
+        check(studio.FMOD_Studio_EventDescription_CreateInstance(sdesc, byref(sinst)), "snapshot instance")
+        if assign:
+            name, value = assign.split("=", 1)
+            check(studio.FMOD_Studio_EventInstance_SetParameterValue(sinst, c_char_p(name.encode()), c_float(float(value))), "snapshot param " + name)
+        check(studio.FMOD_Studio_EventInstance_Start(sinst), "snapshot start")
+        update()
     first = blocks
     print(f"start_sample={first * DSP_BLOCK}")
     print(f"block={DSP_BLOCK}")
