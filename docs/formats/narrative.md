@@ -63,6 +63,10 @@ Remaining failures:
 - MSV6: crc32 over (i32 −1 if the class is blocked, else 0), then for each serialized member crc32(name) → crc32(u64 crc64(typeName)) → crc32(u8 blocked). Reproduced on S2 `WalkBoxes::Edge` = 0x8091C03F. [LOCAL]
 - MSV5: the variant is not reproduced. Readers only need to look CRCs up.
 
+**Confirmed by our own reader (2026-10-10):** every winning S1 file of these six classes, 25,424 of 25,425, re-serializes byte-for-byte (`docs/reports/2026-10-10-sp2a-meta-sweep.md`). Two quirks:
+- Uninitialised float fields can hold **signaling NaNs**, so float bits must be preserved exactly, not converted through a double.
+- PropertySet value types include spellings such as `Set<Color,less<Color>>` and `List<Handle<Animation>>`.
+
 ## Scene (`.scene`)
 
 S1 `Scene` fc6959f2 / `AgentInfo` a1094dee; S2 64d0d306 / 98207049. Same member lists.

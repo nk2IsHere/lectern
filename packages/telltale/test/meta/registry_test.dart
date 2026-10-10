@@ -36,6 +36,7 @@ void main() {
         'ScriptEnum:DialogMode',
         'DlgNodeExchange',
         'Set<Color,less<Color>>',
+        'List<Handle<Animation>>',
         'Map<Symbol,Footsteps2::FootstepBank,less<Symbol>>',
         'LanguageRes',
       ]) {

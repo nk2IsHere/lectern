@@ -154,4 +154,6 @@ const extraTypeNames = <String>[
   'ScriptEnum:StruggleType',
   'ScriptEnum:ChaseForwardVector',
   'ChorecorderParameters',
+  // Resolved by brute-force search over template spellings (2026-10-10 sweep).
+  'List<Handle<Animation>>',
 ];
