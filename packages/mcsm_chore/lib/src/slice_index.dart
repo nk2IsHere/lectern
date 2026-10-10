@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:vector_math/vector_math.dart';
@@ -20,7 +21,13 @@ class SliceAgent {
 }
 
 class SkeletonJoint {
-  SkeletonJoint(this.name, this.parent, this.rest, this.resourceGroups);
+  SkeletonJoint(
+    this.name,
+    this.parent,
+    this.rest,
+    this.resourceGroups, [
+    Vector3? animTranslationScale,
+  ]) : animTranslationScale = animTranslationScale ?? Vector3(1, 1, 1);
   final String name;
   final int parent;
 
@@ -29,11 +36,46 @@ class SkeletonJoint {
 
   /// Resource-group membership (`AG_*` → weight).
   final Map<String, double> resourceGroups;
+
+  /// `mAnimTranslationScale` (A in visual.md).
+  final Vector3 animTranslationScale;
+}
+
+/// The joint's bone S and R (visual.md "Animation → bone transforms"):
+/// S = |localPos| (1 under 1e-6); R rotates m = normalize(n / A) onto
+/// n = localPos / S, identity when they agree.
+JointOps boneOps(SkeletonJoint j) {
+  final p = j.rest.translation;
+  final l = p.length;
+  if (l <= 1e-6) return const JointOps();
+  final n = p / l;
+  final a = j.animTranslationScale;
+  final m = Vector3(n.x / a.x, n.y / a.y, n.z / a.z)..normalize();
+  final d = n.dot(m);
+  if (d >= 1 - 1e-7) return JointOps(scale: l);
+  final axis = m.cross(n);
+  if (axis.length < 1e-9) return JointOps(scale: l);
+  return JointOps(
+    scale: l,
+    adjust: Quaternion.axisAngle(
+      axis.normalized(),
+      math.acos(d.clamp(-1.0, 1.0)),
+    ),
+  );
 }
 
 class SkeletonData {
   SkeletonData(this.joints);
   final List<SkeletonJoint> joints;
+
+  /// Per joint, the ops that carry stored-space additive deltas onto the
+  /// local pose.
+  late final List<JointOps> jointOps = [for (final j in joints) boneOps(j)];
+
+  late final Map<String, int> _index = {
+    for (final (i, j) in joints.indexed) j.name: i,
+  };
+  int? indexOf(String joint) => _index[joint];
 }
 
 /// A voice line from the slice's language DBs.
@@ -114,6 +156,12 @@ class SliceIndex {
                 in ((x['resourceGroups'] as Map?) ?? const {}).entries)
               key as String: (value as num).toDouble(),
           },
+          x['animTranslationScale'] == null
+              ? null
+              : () {
+                  final a = d(x['animTranslationScale']);
+                  return Vector3(a[0], a[1], a[2]);
+                }(),
         ),
     ]);
   });

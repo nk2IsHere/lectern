@@ -1,6 +1,8 @@
 /// Builders for slice chore JSON (the SP2a typed mirror), for tests.
 library;
 
+import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+
 Map<String, Object?> sym(String hex, [String? name]) => {
   r'$sym': hex,
   'name': ?name,
@@ -24,7 +26,10 @@ Map<String, Object?> kv(
     r'$type': 'AnimatedValueInterface<$type>',
     'Baseclass_AnimationValueInterfaceBase': {
       r'$type': 'AnimationValueInterfaceBase',
-      'mName': sym('0000000000000000', name),
+      // As the slice JSON: the Symbol, plus the name when it is known.
+      'mName': RegExp(r'^[0-9a-f]{16}$').hasMatch(name)
+          ? sym(name)
+          : sym(symbolOf(name), name),
       'mFlags': 0,
     },
   },

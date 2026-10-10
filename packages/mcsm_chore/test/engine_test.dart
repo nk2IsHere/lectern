@@ -1,0 +1,369 @@
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:test/test.dart';
+
+import 'support/chore_json.dart';
+import 'support/slice_fixture.dart';
+
+void main() {
+  late SliceFixture fx;
+  setUp(() => fx = SliceFixture());
+  tearDown(() => fx.close());
+
+  Map<String, Object?> anm(
+    String clip,
+    int priority, {
+    Map<String, double> groups = const {},
+    List<Map<String, Object?>> contribution = const [],
+  }) => resource(
+    file: '$clip.anm',
+    typeCrc: TypeCrc.animation,
+    resLength: 4,
+    priority: priority,
+    groups: [for (final e in groups.entries) (e.key, e.value)],
+    values: [
+      kv('float', 'Time', [sample(0, 0.0), sample(4, 1.0)]),
+      if (contribution.isNotEmpty) kv('float', 'contribution', contribution),
+    ],
+  );
+
+  ChoreEngine engine() => ChoreEngine(SliceIndex(fx.path));
+
+  /// Plays [chore] and steps to [t] in 1/30 s frames (the play frame shows 0).
+  Map<String, AgentState> playTo(
+    ChoreEngine e,
+    String chore,
+    double t, {
+    int priority = 100,
+  }) {
+    e.play(chore, priority: priority);
+    e.advance(0);
+    var state = e.evaluate();
+    var now = 0.0;
+    while (now < t - 1e-9) {
+      final dt = (t - now).clamp(0.0, 1 / 30);
+      e.advance(dt);
+      now += dt;
+      state = e.evaluate();
+    }
+    return state;
+  }
+
+  test('two animations on one agent: the higher priority pose wins', () {
+    fx
+      ..clip('low', x: 1)
+      ..clip('high', x: 2)
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [anm('low', 25), anm('high', 85)],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    final s = playTo(engine(), 'c.chore', 1);
+    expect(s['Jesse']!.pose['head']!.translation.x, 2);
+  });
+
+  test('a property track: Runtime: Visible false from 1 s', () {
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        4,
+        [
+          resource(
+            resName: '3333333333333333',
+            agentResource: true,
+            flags: 0x8,
+            priority: 100000,
+            values: [
+              kv('bool', 'Runtime: Visible', [
+                sample(0, true, 1),
+                sample(1, false, 1),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Reuben', [0]),
+        ],
+      ),
+    );
+    final e = engine();
+    expect(
+      playTo(e, 'c.chore', 0.5)['Reuben']!.properties['Runtime: Visible'],
+      true,
+    );
+    e.advance(1);
+    expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], false);
+  });
+
+  test('the frame after a chore ends, its pose is released (rest)', () {
+    fx
+      ..clip('a', x: 3)
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          1,
+          [anm('a', 50)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine();
+    expect(playTo(e, 'c.chore', 0.5)['Jesse']!.pose['head']!.translation.x, 3);
+    e.advance(1); // past the end: ended, not yet stopped
+    expect(e.evaluate()['Jesse']!.pose['head']!.translation.x, 3);
+    e.advance(1 / 30); // the next update stops it
+    final rest = e.evaluate()['Jesse']!.pose['head']!;
+    expect(rest.translation.y, closeTo(0.5, 1e-6));
+    expect(rest.translation.x, 0);
+  });
+
+  test('chore priority beats resource priority across chores', () {
+    fx
+      ..clip('a', x: 1)
+      ..clip('b', x: 2)
+      ..chore(
+        'a.chore',
+        chore(
+          'a.chore',
+          4,
+          [anm('a', 99)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'b.chore',
+        chore(
+          'b.chore',
+          4,
+          [anm('b', 1)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine()
+      ..play('a.chore', priority: 100)
+      ..play('b.chore', priority: 200)
+      ..advance(0)
+      ..advance(0.5);
+    expect(e.evaluate()['Jesse']!.pose['head']!.translation.x, 2);
+  });
+
+  test('a nested chore competes at its resource priority', () {
+    fx
+      ..clip('under', x: 1)
+      ..clip('inner', x: 5)
+      ..chore(
+        'inner.chore',
+        chore(
+          'inner.chore',
+          4,
+          [anm('inner', 1)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            anm('under', 50),
+            resource(
+              file: 'inner.chore',
+              typeCrc: TypeCrc.chore,
+              resLength: 4,
+              priority: 90,
+            ),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    expect(
+      playTo(engine(), 'c.chore', 1)['Jesse']!.pose['head']!.translation.x,
+      5,
+    );
+  });
+
+  test('resource groups mask joints: AG_Face only moves the head', () {
+    fx
+      ..clip('base', x: 1)
+      ..clip('face', x: 7)
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            anm('base', 10),
+            anm('face', 90, groups: {'AG_Face': 1}),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    final p = playTo(engine(), 'c.chore', 1)['Jesse']!.pose;
+    expect((p['root']!.translation.x, p['head']!.translation.x), (1.0, 7.0));
+  });
+
+  test('a contribution fade blends with the layer below', () {
+    fx
+      ..clip('low', x: 0)
+      ..clip('high', x: 4)
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            anm('low', 10),
+            anm('high', 90, contribution: [sample(0, 0.25)]),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    expect(
+      playTo(engine(), 'c.chore', 1)['Jesse']!.pose['head']!.translation.x,
+      closeTo(1, 1e-6),
+    );
+  });
+
+  test('a blocking track drives the agent mover', () {
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        4,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x10,
+            priority: 100000,
+            values: [
+              kv('Transform', 'absoluteNode', [
+                sample(0, {
+                  r'$type': 'Transform',
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [1.0, 2.0, 3.0],
+                }),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover!.translation.z, 3);
+  });
+
+  test('voice and sound resources start and end as events', () {
+    fx
+      ..clip(
+        '7',
+        x: 0,
+        sidecar: {
+          'values': [
+            {
+              'name': 'adabdb16901a7989',
+              'kind': 'property',
+              'value': kv('String', 'adabdb16901a7989', [
+                sample(0, 'AA', 1),
+                sample(0.5, 'MM', 1),
+              ]),
+            },
+          ],
+        },
+      )
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            resource(
+              resName: 'bbbb000000000007',
+              typeCrc: TypeCrc.languageRes,
+              resLength: 2,
+              values: [
+                kv('float', 'Time', [sample(1, 0.0), sample(3, 1.0)]),
+                kv('float', 'contribution', [
+                  sample(1, 0.0),
+                  sample(1, 1.0),
+                  sample(3, 1.0),
+                  sample(3, 0.0),
+                ]),
+              ],
+            ),
+            resource(
+              resName: 'aaaa000000000001',
+              typeCrc: TypeCrc.soundEvent,
+              resLength: 1,
+              values: [
+                kv('float', 'contribution', [
+                  sample(0.5, 0.0),
+                  sample(0.5, 1.0),
+                  sample(1.5, 1.0),
+                  sample(1.5, 0.0),
+                ]),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    final e = engine();
+    final log = <(String, String, String, double)>[];
+    e.events.listen(
+      (ev) => log.add((
+        ev is ResourceStarted ? 'start' : 'end',
+        ev.nameCrc,
+        ev.agent,
+        ev.choreTime,
+      )),
+    );
+    final s = playTo(e, 'c.chore', 1.6);
+    expect(s['Jesse']!.properties['Speaker - Mouth Shape'], 'MM');
+    for (var k = 0; k < 60; k++) {
+      e.advance(1 / 30);
+      e.evaluate();
+    }
+    void expectTimes(String crc, double start, double end) {
+      final l = log.where((x) => x.$2 == crc).toList();
+      expect(
+        [for (final x in l) (x.$1, x.$3)],
+        [('start', 'Jesse'), ('end', 'Jesse')],
+      );
+      expect(l[0].$4, closeTo(start, 1 / 30 + 1e-9));
+      expect(l[1].$4, closeTo(end, 1 / 30 + 1e-9));
+    }
+
+    expectTimes('bbbb000000000007', 1, 3);
+    expectTimes('aaaa000000000001', 0.5, 1.5);
+  });
+
+  test('a chore the slice lacks is an error naming it', () {
+    expect(() => engine().play('nope.chore'), throwsA(isA<ArgumentError>()));
+  });
+}

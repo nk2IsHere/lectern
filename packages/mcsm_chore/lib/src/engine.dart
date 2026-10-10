@@ -1,0 +1,479 @@
+import 'dart:async';
+
+import 'package:vector_math/vector_math.dart';
+
+import 'chore_inst.dart';
+import 'clip.dart';
+import 'controller.dart';
+import 'curve.dart';
+import 'groups.dart';
+import 'mixer.dart';
+import 'model.dart';
+import 'slice_index.dart';
+import 'symbol.dart';
+
+/// One agent's evaluated chore output for a frame.
+class AgentState {
+  AgentState(this.pose, this.properties, this.mover);
+
+  /// Every joint of the agent's skeleton by name, in local space; joints no
+  /// chore drives are at rest.
+  final Map<String, JointValue> pose;
+
+  /// Property values chores write this frame, by name (16 hex when the name
+  /// is unknown), e.g. `Runtime: Visible`, `Active Camera`,
+  /// `Speaker - Mouth Shape`.
+  final Map<String, Object?> properties;
+
+  /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
+  final JointValue? mover;
+}
+
+/// A voice, sound or snapshot resource starting or ending.
+sealed class ChoreEvent {
+  ChoreEvent(
+    this.chore,
+    this.agent,
+    this.nameCrc,
+    this.kind,
+    this.choreTime,
+    this.resourceTime,
+  );
+
+  /// The chore holding the resource (a nested chore's own name).
+  final String chore;
+
+  /// The scene agent it plays on.
+  final String agent;
+  final String nameCrc;
+  final ResourceKind kind;
+
+  /// The root chore's time and the resource's time.
+  final double choreTime, resourceTime;
+}
+
+class ResourceStarted extends ChoreEvent {
+  ResourceStarted(
+    super.chore,
+    super.agent,
+    super.nameCrc,
+    super.kind,
+    super.choreTime,
+    super.resourceTime,
+  );
+}
+
+class ResourceEnded extends ChoreEvent {
+  ResourceEnded(
+    super.chore,
+    super.agent,
+    super.nameCrc,
+    super.kind,
+    super.choreTime,
+    super.resourceTime,
+  );
+}
+
+/// Property names the engine reports by name even when the slice JSON only
+/// carries their Symbol (clip sidecars).
+const knownPropertyNames = [
+  'Speaker - Mouth Shape',
+  'Runtime: Visible',
+  'Active Camera',
+];
+
+/// Plays chores from a slice and evaluates every agent they drive
+/// (research/2026-10-10/sp3/REPORT-chores.md "Per frame",
+/// REPORT-chore-nesting.md).
+class ChoreEngine {
+  ChoreEngine(this.slice) {
+    for (final n in knownPropertyNames) {
+      _names[symbolOf(n)] = n;
+    }
+  }
+
+  final SliceIndex slice;
+  final _roots = <ChoreInst>[];
+  final _events = StreamController<ChoreEvent>.broadcast(sync: true);
+  final _names = <String, String>{};
+  final _driven = <String>{};
+  final _active = <ResourceBinding, (ChoreInst, double)>{};
+
+  /// Data problems, each reported once (missing clips, unsupported features).
+  final problems = <String>{};
+
+  Stream<ChoreEvent> get events => _events.stream;
+
+  /// The chores playing, oldest first.
+  Iterable<ChoreInst> get playing => _roots;
+
+  /// `ChorePlay` (0x76bd30): [remap] holds the agent pairs.
+  Controller play(
+    String chore, {
+    int priority = 100,
+    Map<String, String> remap = const {},
+  }) {
+    final d = slice.chore(chore);
+    if (d == null) {
+      throw ArgumentError.value(chore, 'chore', 'not in the slice');
+    }
+    final c = Controller(
+      length: d.length,
+      endPause: d.endPause,
+      priority: priority,
+    );
+    final inst = ChoreInst(
+      d,
+      controller: c,
+      remap: remap,
+      sceneAgent: (n) => slice.agent(n)?.name,
+      loader: slice.chore,
+    );
+    problems.addAll(inst.problems);
+    c.onStopped.add(() => _roots.remove(inst));
+    _roots.add(inst);
+    c.play();
+    return c;
+  }
+
+  /// Advances every playing chore (loop wrap, end-pause, end → stop).
+  void advance(double dt) {
+    for (final r in [..._roots]) {
+      r.controller.advance(dt);
+    }
+  }
+
+  /// Updates every chore's resources, emits voice/sound events and mixes each
+  /// agent. Agents driven once stay in the result (at rest when released).
+  Map<String, AgentState> evaluate() {
+    for (final r in _roots) {
+      r.update();
+    }
+    _emitEvents();
+    final perAgent = <String, _Layer>{};
+    for (final r in _roots) {
+      for (final ai in r.agents) {
+        final sk = _skeleton(ai.sceneAgent);
+        final parts = _gather(ai, sk).parts(sk, this);
+        perAgent
+            .putIfAbsent(ai.sceneAgent, _Layer.new)
+            .addParts(parts, priority: r.controller.priority);
+      }
+    }
+    _driven.addAll(perAgent.keys);
+    return {for (final a in _driven) a: _finish(a, perAgent[a])};
+  }
+
+  SkeletonData? _skeleton(String agent) {
+    final stem = slice.agent(agent)?.skeleton;
+    return stem == null ? null : slice.skeleton(stem);
+  }
+
+  String _name(Control c) {
+    if (c.name != c.crc) _names[c.crc] = c.name;
+    return c.crc;
+  }
+
+  AgentState _finish(String agent, _Layer? layer) {
+    final sk = _skeleton(agent);
+    final parts = layer?.parts(sk, this);
+    final pose = <String, JointValue>{};
+    if (sk != null) {
+      for (final (j, joint) in sk.joints.indexed) {
+        final p = parts?.joints[j];
+        pose[joint.name] = p == null
+            ? joint.rest
+            : finishMix(p, joint.rest, sk.jointOps[j]);
+      }
+    }
+    final props = <String, Object?>{};
+    for (final MapEntry(:key, :value) in (parts?.props ?? const {}).entries) {
+      if (value.hasMain) props[_names[key] ?? key] = value.main;
+    }
+    final m = parts?.mover;
+    return AgentState(pose, props, m != null && m.hasMain ? m.main : null);
+  }
+
+  /// One agent instance's values (0x6ed1a0 → meta-op 3 per resource, 0x7df970
+  /// per value), nested chores entering as mixers under their resource
+  /// controller (0x6ede50 → 0x6ee2fb).
+  _Layer _gather(ChoreAgentInst ai, SkeletonData? sk) {
+    final layer = _Layer();
+    final stem = slice.agent(ai.sceneAgent)?.skeleton;
+    for (final b in ai.bindings) {
+      final w = b.contribution;
+      if (w < 1e-5) continue;
+      final r = b.resource;
+      final rc = b.controller;
+      final gm = groupMask(r.groupInclude, sk);
+      // Non-skeletal values under a non-empty include are dropped unless the
+      // receiving chore agent has mFlags & 2 (0x7e04fe).
+      final dropProps = r.groupInclude.isNotEmpty && ai.agent.flags & 2 == 0;
+      Clip? clip;
+      switch (r.kind) {
+        case ResourceKind.animation:
+          if (stem != null && r.file != null) {
+            clip = slice.clip(stem, r.file!);
+            if (clip == null) problems.add('no clip ${r.file} for $stem');
+          }
+        case ResourceKind.languageRes:
+          final line = slice.line(r.nameCrc);
+          if (line == null) {
+            problems.add('no voice line ${r.nameCrc}');
+          } else if (stem != null) {
+            clip = slice.clip(stem, '${line.clip}.anm');
+            if (clip == null) problems.add('no lipsync ${line.clip} for $stem');
+          }
+        case ResourceKind.chore:
+          final n = b.nested;
+          if (n != null) {
+            for (final nai in n.agents) {
+              layer.addParts(
+                _gather(nai, sk).parts(sk, this),
+                priority: rc.priority,
+                mask: gm,
+                dropMover: r.flags & 1 != 0,
+                dropProps: dropProps,
+              );
+            }
+          }
+        default:
+      }
+      if (clip != null) {
+        if (r.flags & 0x10000 != 0) {
+          problems.add(
+            'mirrored resource ${r.file ?? r.nameCrc} played unmirrored',
+          );
+        }
+        if (!gm.drop && sk != null) {
+          for (final additive in [false, true]) {
+            for (final joint in (additive ? clip.additive : clip.pose).keys) {
+              final j = sk.indexOf(joint);
+              if (j == null) continue;
+              final mw = gm.weights?[j] ?? 1;
+              if (mw <= 0) continue;
+              layer
+                  .joint(j)
+                  .add(
+                    MixEntry(
+                      clip.sample(joint, b.time, additive: additive)!,
+                      priority: rc.priority,
+                      weight: w * mw,
+                      additiveMix: b.additiveMix,
+                      additive: additive,
+                    ),
+                  );
+            }
+          }
+        }
+        if (!dropProps) {
+          for (final c in clip.properties.values) {
+            layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
+          }
+        }
+      }
+      // The control animation's own values (meta-op 3 on it, 0x6ed706).
+      for (final c in r.controls.values) {
+        final lower = c.name.toLowerCase();
+        if (lower == 'time' || lower == 'contribution' || lower == 'additive') {
+          continue;
+        }
+        if (c.values.isEmpty) continue;
+        if (lower == 'absolutenode' || lower == 'relativenode') {
+          if (r.flags & 0x20000 != 0) {
+            problems.add(
+              'relativeNode track played as absolute (${r.nameCrc})',
+            );
+          }
+          final v = c.values.step(b.time);
+          if (v is Trs) {
+            layer.mover.add(
+              MixEntry(_joint(v), priority: rc.priority, weight: w),
+            );
+          }
+          continue;
+        }
+        if (dropProps) continue;
+        layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
+      }
+    }
+    return layer;
+  }
+
+  static JointValue _joint(Trs t) => JointValue(
+    Quaternion(t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]),
+    Vector3(t.translation[0], t.translation[1], t.translation[2]),
+  );
+
+  /// Voice/sound/snapshot resources start when their contribution rises above
+  /// 0 (or their time wraps back while playing) and end when it falls to 0 or
+  /// their chore stops.
+  void _emitEvents() {
+    final seen = <ResourceBinding>{};
+    void walk(ChoreInst root, ChoreInst ci) {
+      for (final b in ci.bindings) {
+        if (b.nested case final n?) walk(root, n);
+        final k = b.resource.kind;
+        if (k != ResourceKind.languageRes &&
+            k != ResourceKind.soundEvent &&
+            k != ResourceKind.soundSnapshot) {
+          continue;
+        }
+        seen.add(b);
+        final on = b.contribution > 0;
+        final prev = _active[b];
+        if (prev != null && (!on || b.time < prev.$2 - 1e-6)) {
+          _end(b, prev.$1);
+          _active.remove(b);
+        }
+        if (on && !_active.containsKey(b)) {
+          _events.add(
+            ResourceStarted(
+              ci.data.name,
+              b.agentInst.sceneAgent,
+              b.resource.nameCrc,
+              k,
+              root.controller.time,
+              b.time,
+            ),
+          );
+        }
+        if (on) _active[b] = (root, b.time);
+      }
+    }
+
+    for (final r in _roots) {
+      walk(r, r);
+    }
+    for (final b in [..._active.keys]) {
+      if (!seen.contains(b)) {
+        _end(b, _active[b]!.$1);
+        _active.remove(b);
+      }
+    }
+  }
+
+  void _end(ResourceBinding b, ChoreInst root) => _events.add(
+    ResourceEnded(
+      b.agentInst.inst.data.name,
+      b.agentInst.sceneAgent,
+      b.resource.nameCrc,
+      b.resource.kind,
+      root.controller.time,
+      b.time,
+    ),
+  );
+}
+
+/// Mixer inputs for one agent at one level: per joint, per property (by
+/// Symbol), and the mover.
+class _Layer {
+  final joints = <int, List<MixEntry<JointValue>>>{};
+  final props = <String, List<MixEntry<Object?>>>{};
+  final propOps = <String, MixOps<Object?>>{};
+  final mover = <MixEntry<JointValue>>[];
+
+  List<MixEntry<JointValue>> joint(int j) => joints.putIfAbsent(j, () => []);
+
+  void prop(
+    String key,
+    Control c,
+    double t,
+    int priority,
+    double weight,
+    double additiveMix,
+  ) {
+    final f = c.floats;
+    propOps[key] ??= f != null
+        ? const _FloatValues()
+        : const StepOps<Object?>();
+    props
+        .putIfAbsent(key, () => [])
+        .add(
+          MixEntry<Object?>(
+            f != null ? f.evalFloat(t) : c.values.step(t),
+            priority: priority,
+            weight: weight,
+            additiveMix: additiveMix,
+          ),
+        );
+  }
+
+  _Parts parts(SkeletonData? sk, ChoreEngine e) => _Parts(
+    {
+      for (final MapEntry(:key, :value) in joints.entries)
+        key: mixParts(
+          value,
+          sk != null && key < sk.jointOps.length
+              ? sk.jointOps[key]
+              : const JointOps(),
+        ),
+    },
+    {
+      for (final MapEntry(:key, :value) in props.entries)
+        key: mixParts(value, propOps[key]!),
+    },
+    propOps,
+    mover.isEmpty ? null : mixParts(mover, const JointOps()),
+  );
+
+  /// A nested (or chore-level) mixer's output entering this layer at
+  /// [priority], masked by the outer resource's groups.
+  void addParts(
+    _Parts p, {
+    required int priority,
+    GroupMask mask = const GroupMask(false, null),
+    bool dropMover = false,
+    bool dropProps = false,
+  }) {
+    if (!mask.drop) {
+      for (final MapEntry(:key, :value) in p.joints.entries) {
+        final m = mask.weights?[key] ?? 1;
+        if (m <= 0) continue;
+        joint(key).addAll(value.entries(priority: priority, mask: m));
+      }
+    }
+    if (!dropProps) {
+      for (final MapEntry(:key, :value) in p.props.entries) {
+        propOps[key] ??= p.propOps[key]!;
+        props
+            .putIfAbsent(key, () => [])
+            .addAll(value.entries(priority: priority));
+      }
+    }
+    if (!dropMover && p.mover != null) {
+      mover.addAll(p.mover!.entries(priority: priority));
+    }
+  }
+}
+
+class _Parts {
+  _Parts(this.joints, this.props, this.propOps, this.mover);
+  final Map<int, MixParts<JointValue>> joints;
+  final Map<String, MixParts<Object?>> props;
+  final Map<String, MixOps<Object?>> propOps;
+  final MixParts<JointValue>? mover;
+}
+
+/// Float properties through [FloatOps], as Object? values.
+class _FloatValues extends MixOps<Object?> {
+  const _FloatValues();
+  static const _f = FloatOps();
+  @override
+  Object? weightedSum(List<(Object?, double)> items) =>
+      _f.weightedSum([for (final (v, w) in items) ((v as num).toDouble(), w)]);
+  @override
+  Object? lerp(Object? a, Object? b, double t) =>
+      _f.lerp((a as num).toDouble(), (b as num).toDouble(), t);
+  @override
+  Object? get additiveIdentity => 0.0;
+  @override
+  Object? scaleAdditive(Object? delta, double w) =>
+      _f.scaleAdditive((delta as num).toDouble(), w);
+  @override
+  Object? combineAdditive(Object? acc, Object? delta) =>
+      _f.combineAdditive((acc as num).toDouble(), (delta as num).toDouble());
+  @override
+  Object? applyAdditive(Object? base, Object? acc) =>
+      _f.applyAdditive((base as num).toDouble(), (acc as num).toDouble());
+}
