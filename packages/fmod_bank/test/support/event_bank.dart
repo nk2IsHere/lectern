@@ -30,13 +30,17 @@ Uint8List _bus(
   String guid, {
   String output = zero,
   List<String> effects = const [],
+  int layout = 3,
 }) => list(type, [
   record(head, _v, {
     'guid': guid,
     if (head != 'MBSB')
       'routable': {'output': output, 'channelLayout': 0, 'channelMask': 0},
   }),
-  record('BUS ', _v, {'postFaderEffects': effects}),
+  record('BUS ', _v, {
+    'inputChannelLayout': layout,
+    'postFaderEffects': effects,
+  }),
   _prps(const []),
 ]);
 
@@ -173,7 +177,7 @@ Uint8List eventBank({
     ]),
     collection('RBSS', [_bus('RBUS', 'RBSB', rb, output: mb)]),
     collection('MBSS', [
-      _bus('MBUS', 'MBSB', mb, effects: [fxEq]),
+      _bus('MBUS', 'MBSB', mb, effects: [fxEq], layout: 2),
     ]),
     collection('BEFX', [
       list('BEFF', [

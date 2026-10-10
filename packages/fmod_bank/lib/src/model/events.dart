@@ -558,6 +558,8 @@ class _Resolver {
       },
       'volume': strip['volume'],
       'pitch': strip['pitch'],
+      // FMOD_SPEAKERMODE: 2 mono, 3 stereo (decides the panner's law).
+      'inputChannelLayout': b['inputChannelLayout'],
       'effects': effects,
       'sends': sends,
       'properties': properties(kind, g),

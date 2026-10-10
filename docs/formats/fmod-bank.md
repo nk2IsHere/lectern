@@ -188,6 +188,7 @@ Absent at 0x3F: left trim (0x47), seek % (0x48), autopitch-at-minimum (0x50), ev
 
 - **IBSB / GBSB / RBSB** (42) = GUID + Routable. **MBSB** (16) = GUID only; Routable is added at 0x49.
 - **BUS** = u8 flags, u32 input_layout, fixed list<GUID> pre-fader effects, fixed list<GUID> post-fader effects, MixerStrip {u16 8, f32 volume, f32 pitch}.
+  - [LOCAL] input_layout is an FMOD_SPEAKERMODE: 2 mono, 3 stereo. In Common and 101, 1,165 events with only mono waveforms have a mono master track and 644 stereo ones a stereo master; 230 mono-only events (and `event:/Langs/Character 2D`) have a stereo master. Master Bank has 85 stereo and 2 mono buses. `events.json` carries it as `inputChannelLayout` (converter tag `3d`).
 - **BEFB** (25) = GUID, u32 layout, u32 dsp_type, u8 bypass.
 - **PEFB** = GUID, u32 layout, string plugin, string name, u8 bypass.
 - **SEFB** (41) = GUID, u32 layout, GUID return, f32 level, u8 bypass.

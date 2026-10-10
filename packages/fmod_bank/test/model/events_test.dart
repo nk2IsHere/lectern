@@ -182,6 +182,10 @@ void main() {
       final r = resolve(eventBank());
       expect(r.problems, isEmpty);
       final a = byGuid(r, evA);
+      // A bus's input format (FMOD_SPEAKERMODE: 2 mono, 3 stereo) decides
+      // its panner's law.
+      expect((a['masterTrack'] as Map)['inputChannelLayout'], 2);
+      expect(((a['tracks'] as List).single as Map)['inputChannelLayout'], 3);
       final eq = ((a['masterTrack'] as Map)['effects'] as List).single as Map;
       expect(eq['kind'], 'builtin');
       expect(eq['dspType'], 28);
