@@ -6,4 +6,6 @@ environment:
 resolution: workspace
 dev_dependencies:
   lints: ^6.1.0
+  mcsm_chore:
+    path: ../mcsm_chore
   test: ^1.33.0

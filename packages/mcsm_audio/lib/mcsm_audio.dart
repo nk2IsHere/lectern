@@ -2,4 +2,8 @@
 /// bridge (docs/superpowers/plans/2026-10-10-sp3d-audio.md).
 library;
 
+export 'src/events/curve.dart' show Curve, PiecewiseMap, dbToGain;
+export 'src/events/instance.dart' show EventInstance, transitionLookahead;
+export 'src/events/model.dart';
+export 'src/events/player.dart';
 export 'src/pcm_source.dart';

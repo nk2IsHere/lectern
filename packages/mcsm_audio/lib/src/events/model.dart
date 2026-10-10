@@ -1,0 +1,343 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'curve.dart';
+
+/// The 48 kHz timeline unit (docs/formats/fmod-bank.md, P).
+const timelineRate = 48000;
+
+typedef Json = Map<String, Object?>;
+
+double _d(Object? v, [double or = 0]) => v is num ? v.toDouble() : or;
+int _i(Object? v, [int or = 0]) => v is num ? v.toInt() : or;
+List<Json> _list(Object? v) => [
+  for (final e in (v as List?) ?? const []) (e as Map).cast<String, Object?>(),
+];
+
+/// One bank's `events.json` (fmod_bank `resolveEvents`), with its directory for
+/// waveform files.
+class EventBank {
+  EventBank.fromJson(Json json, {required this.name, this.dir}) {
+    for (final e in _list(json['events'])) {
+      final d = EventDef.fromJson(e);
+      byGuid[d.guid] = d;
+      if (d.path != null) byPath[d.path!] = d;
+    }
+  }
+
+  /// Loads `<dir>/events.json`.
+  factory EventBank.load(String dir) {
+    final json =
+        jsonDecode(File('$dir/events.json').readAsStringSync()) as Json;
+    return EventBank.fromJson(
+      json,
+      name: dir.split('/').where((s) => s.isNotEmpty).last,
+      dir: dir,
+    );
+  }
+
+  final String name;
+
+  /// The bank's directory (waveform `file`s are relative to it).
+  final String? dir;
+  final byPath = <String, EventDef>{};
+  final byGuid = <String, EventDef>{};
+}
+
+class EventDef {
+  EventDef.fromJson(Json j)
+    : guid = j['guid'] as String,
+      path = j['path'] as String?,
+      kind = j['kind'] as String? ?? 'event',
+      inputBus = j['inputBus'] == null
+          ? null
+          : BusDef.fromJson((j['inputBus'] as Map).cast()),
+      masterTrack = BusDef.fromJson((j['masterTrack'] as Map).cast()),
+      tracks = [for (final t in _list(j['tracks'])) BusDef.fromJson(t)],
+      returns = [for (final t in _list(j['returns'])) BusDef.fromJson(t)],
+      properties = [
+        for (final p in _list(j['properties'])) PropertyDef.fromJson(p),
+      ],
+      parameters = [
+        for (final p in _list(j['parameters'])) ParameterDef.fromJson(p),
+      ],
+      timeline = j['timeline'] == null
+          ? TimelineDef.empty
+          : TimelineDef.fromJson((j['timeline'] as Map).cast()),
+      json = j;
+
+  final String guid;
+  final String? path;
+
+  /// `event`, `snapshot`, `nested` or `unnamed`.
+  final String kind;
+  final BusDef? inputBus;
+  final BusDef masterTrack;
+  final List<BusDef> tracks, returns;
+  final List<PropertyDef> properties;
+  final List<ParameterDef> parameters;
+  final TimelineDef timeline;
+  final Json json;
+}
+
+/// A track, master track, return or input bus.
+class BusDef {
+  BusDef.fromJson(Json j)
+    : guid = j['guid'] as String,
+      kind = j['kind'] as String,
+      output = j['output'] as String?,
+      outputPath = j['outputPath'] as String?,
+      volume = _d(j['volume']),
+      pitch = _d(j['pitch']),
+      effects = _list(j['effects']),
+      sends = _list(j['sends']),
+      properties = [
+        for (final p in _list(j['properties'])) PropertyDef.fromJson(p),
+      ];
+
+  final String guid, kind;
+  final String? output, outputPath;
+
+  /// Mixer strip volume (dB) and pitch.
+  final double volume, pitch;
+
+  /// Effect records as exported (DSP processing is the mixer's, plan Task 5).
+  final List<Json> effects, sends;
+  final List<PropertyDef> properties;
+
+  PropertyDef? property(int index) =>
+      properties.where((p) => p.index == index).firstOrNull;
+}
+
+/// A PROP: automation curves (from parameters or the timeline) and
+/// modulators on one property index of its owner.
+class PropertyDef {
+  PropertyDef.fromJson(Json j)
+    : index = _i(j['index']),
+      type = _i(j['type']),
+      method = _i(j['method']),
+      mapping = j['mapping'] == null
+          ? null
+          : PiecewiseMap([
+              for (final p in (j['mapping'] as List).cast<List>())
+                (_d(p[0]), _d(p[1])),
+            ]),
+      automation = [
+        for (final a in _list(j['automation'])) AutomationDef.fromJson(a),
+      ],
+      modulators = [
+        for (final m in _list(j['modulators'])) ModulatorDef.fromJson(m),
+      ];
+
+  /// 0 volume, 1 pitch, 4 fade gain, 1000 + n effect parameter n.
+  final int index, type, method;
+
+  /// UI units → property units (null: identity).
+  final PiecewiseMap? mapping;
+  final List<AutomationDef> automation;
+  final List<ModulatorDef> modulators;
+
+  /// Volume-type (dB): several curves add.
+  bool get isVolume => type == 1;
+}
+
+class AutomationDef {
+  AutomationDef.fromJson(Json j)
+    : onTimeline = ((j['input'] as Map?)?['kind']) == 'timeline',
+      parameterGuid = (j['input'] as Map?)?['guid'] as String?,
+      parameterName = (j['input'] as Map?)?['name'] as String?,
+      curve = Curve.fromJson(_list(j['curve']));
+
+  /// x is a timeline sample position, not a parameter value.
+  final bool onTimeline;
+  final String? parameterGuid, parameterName;
+  final Curve curve;
+}
+
+class ModulatorDef {
+  ModulatorDef.fromJson(Json j)
+    : type = j['type'] as String? ?? '?',
+      minimum = _d(j['minimum']),
+      maximum = _d(j['maximum']);
+  final String type;
+  final double minimum, maximum;
+}
+
+class WaveformDef {
+  WaveformDef.fromJson(Json j)
+    : file = j['file'] as String?,
+      name = j['name'] as String?,
+      frames = _i(j['frames']),
+      rate = _i(j['rate'], timelineRate),
+      channels = _i(j['channels'], 1);
+  final String? file, name;
+  final int frames, rate, channels;
+}
+
+class InstrumentDef {
+  InstrumentDef.fromJson(Json j)
+    : guid = j['guid'] as String,
+      kind = j['kind'] as String,
+      volume = _d(j['volume']),
+      pitch = _d(j['pitch']),
+      loopCount = _i(j['loopCount']),
+      flags = _i(j['flags']),
+      outputBus = (j['output'] as Map?)?['bus'] as String?,
+      properties = [
+        for (final p in _list(j['properties'])) PropertyDef.fromJson(p),
+      ],
+      waveform = j['waveform'] is Map
+          ? WaveformDef.fromJson((j['waveform'] as Map).cast())
+          : null,
+      playMode = _i((j['playlist'] as Map?)?['playMode']),
+      entries = [
+        for (final e in _list((j['playlist'] as Map?)?['entries']))
+          (
+            _d(e['weight'], 1),
+            InstrumentDef.fromJson((e['instrument'] as Map).cast()),
+          ),
+      ];
+
+  final String guid;
+
+  /// `single`, `multi`, `scatterer`, `programmer`, `event` or `missing`.
+  final String kind;
+
+  /// dB and semitones.
+  final double volume, pitch;
+
+  /// −1 loops forever.
+  final int loopCount;
+
+  /// Bit 0: cutoff (stops when its trigger region is left) [I].
+  final int flags;
+
+  /// The track (GBUS) or master track the instrument plays into; null in
+  /// playlist entries (they play into their multi's).
+  final String? outputBus;
+  final List<PropertyDef> properties;
+  final WaveformDef? waveform;
+  final int playMode;
+  final List<(double, InstrumentDef)> entries;
+
+  bool get cutoff => flags & 1 != 0;
+  PropertyDef? property(int index) =>
+      properties.where((p) => p.index == index).firstOrNull;
+}
+
+/// An instrument on the timeline: [start]/[length] in timeline samples.
+class Placement {
+  Placement.fromJson(Json j)
+    : start = _i(j['start']),
+      length = _i(j['length']),
+      timelocked = j['timelocked'] == true,
+      instrument = InstrumentDef.fromJson((j['instrument'] as Map).cast());
+  final int start, length;
+  final bool timelocked;
+  final InstrumentDef instrument;
+  int get end => start + length;
+}
+
+/// An instrument on a parameter sheet: [start]/[length] in parameter units.
+class SheetPlacement {
+  SheetPlacement.fromJson(Json j)
+    : start = _d(j['start']),
+      length = _d(j['length']),
+      instrument = InstrumentDef.fromJson((j['instrument'] as Map).cast());
+  final double start, length;
+  final InstrumentDef instrument;
+  bool contains(double v) => v >= start && v < start + length;
+}
+
+class ParameterDef {
+  ParameterDef.fromJson(Json j)
+    : guid = j['guid'] as String,
+      name = j['name'] as String? ?? '',
+      type = _i(j['type']),
+      minimum = _d(j['minimum']),
+      maximum = _d(j['maximum'], 1),
+      defaultValue = _d(j['defaultValue']),
+      seekSpeed = _d(j['seekSpeed']),
+      instruments = [
+        for (final s in _list(j['instruments'])) SheetPlacement.fromJson(s),
+      ];
+  final String guid, name;
+
+  /// 0 game-controlled.
+  final int type;
+  final double minimum, maximum, defaultValue, seekSpeed;
+  final List<SheetPlacement> instruments;
+}
+
+class TempoMarker {
+  TempoMarker.fromJson(Json j)
+    : position = _i(j['position']),
+      tempo = _d(j['tempo'], 120),
+      beatsPerBar = _i(j['timeSignatureA'], 4),
+      beatUnit = _i(j['timeSignatureB'], 4);
+  final int position;
+  final double tempo;
+  final int beatsPerBar, beatUnit;
+}
+
+class TransitionDef {
+  TransitionDef.fromJson(Json j)
+    : kind = j['kind'] as String? ?? 'transition',
+      start = _i(j['start']),
+      end = _i(j['end']),
+      destination = _i(j['destinationPosition']),
+      conditionParameter = (j['condition'] as Map?)?['parameter'] as String?,
+      conditionMin = _d((j['condition'] as Map?)?['minimum']),
+      conditionMax = _d((j['condition'] as Map?)?['maximum'], 1),
+      unit = _i((j['quantization'] as Map?)?['unit']),
+      multiplier = _i((j['quantization'] as Map?)?['multiplier']),
+      chancePercent = _d(j['chancePercent'], 100);
+
+  /// `loop`: [start] == [end] is the loop end, [destination] its start.
+  final String kind;
+  final int start, end, destination;
+  final String? conditionParameter;
+  final double conditionMin, conditionMax;
+
+  /// Quantization: unit 1 = bar, 2 = eighth note, interval = multiplier ×
+  /// unit (O: the oracle, docs/formats/fmod-bank.md); unit 0 = none.
+  final int unit, multiplier;
+  final double chancePercent;
+
+  bool get isLoop => kind == 'loop';
+  bool get isMarker => !isLoop && start == end;
+}
+
+class TimelineDef {
+  TimelineDef.fromJson(Json j)
+    : placements = [
+        for (final p in _list(j['instruments'])) Placement.fromJson(p),
+      ],
+      end = _i(j['end']),
+      tempo = [
+        for (final t in _list(j['tempoMarkers'])) TempoMarker.fromJson(t),
+      ]..sort((a, b) => a.position.compareTo(b.position)),
+      transitions = [
+        for (final t in _list(j['transitions'])) TransitionDef.fromJson(t),
+      ];
+  TimelineDef._empty()
+    : placements = const [],
+      end = 0,
+      tempo = const [],
+      transitions = const [];
+  static final empty = TimelineDef._empty();
+
+  final List<Placement> placements;
+
+  /// The last placement's end (timeline samples).
+  final int end;
+
+  /// Where the cursor stops: the last placement, loop region or transition
+  /// (a loop past the last instrument still holds the cursor).
+  late final int length = transitions.fold(
+    end,
+    (e, t) => [e, t.start, t.end].reduce((a, b) => a > b ? a : b),
+  );
+  final List<TempoMarker> tempo;
+  final List<TransitionDef> transitions;
+}
