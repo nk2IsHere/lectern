@@ -81,6 +81,36 @@ These come from the Lua embedded in the executables [LOCAL strings] and from Tel
 - **Lookup:** each logical location keeps a priority-ordered stack, and the highest priority is searched first; the first hit wins.
   - Example: patch set `PC_103_Boot` (priority 350, destination `<Boot>`) shadows Boot's own game data (0).
 
+### Episode boot [LOCAL: S1 scripts + data; plan 2h]
+
+The game plays one episode at a time:
+- `SubProject_Boot` / `SubProject_Switch` (`SubProject.lua`) enable the project's own set plus the sets its config prop lists under `SubProject - Resource Sets`, and nothing else.
+  - The switch path calls `ResetGame(firstScript, sets)`.
+  - The constant sets stay on, including every `PC_*` patch, since those are constant sets mapped into `<Boot>/<Menu>/<UI>/<Project>/<JesseMale>`.
+
+**Ep101 (S1) enables:**
+
+| Set | Why |
+|---|---|
+| `Minecraft101` | the episode itself |
+| `UI`, `Menu` | `Episode.prop` lists `SubProject - Resource Sets` = `["UI","Menu"]`; `Minecraft101.prop` inherits it |
+| male Jesse only: `JesseMale`, `JesseMale101`, `JesseMaleChores101` | sticky localization sets that `PlayerChoice.lua` enables for choices 4–6; choices 1–3 (female) are the base data |
+
+**Not enabled:**
+- `Boot`, which isn't in the switch list.
+- The other episodes' bootable sets and voice sets.
+- Platform sets: `resourceSets.prop` "Platforms" has no PC or Win entry.
+- Language sets: English is the base data.
+- The old localization-mode male patches `PC_103/104/105_Male` and `PC_D102_Male`, which no final script enables.
+- Unregistered archives.
+
+**Why it matters:** the global "winner" view picks later episodes' copies. For example, `env_theEnd.dlog` is 60,827 B globally but 2,194 B in Ep101, and `skM1_jesse.prop` is 1,581 B against 1,319 B. Re-slicing the treehouse under the Ep101 profile:
+- changed 42 assets;
+- left 10 references that only Ep102+ archives provide unresolved, as they are in the game;
+- gave Olivia and Axel their Ep101 models.
+
+`mcsm slice` mounts this profile (`--episode`, inferred from the scene, and `--jesse`, default male).
+
 Observed by the unpacker [LOCAL]:
 - `gameDataArchives` is **optional**. Some sets register no game data at all, e.g. S1 `_resdesc_50_Chinese102.lua` (a localization set mapped into `<Minecraft102>`).
 - Every archive named by a loose descriptor exists on disk in both seasons.
