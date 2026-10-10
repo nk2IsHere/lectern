@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:fmod_bank/fmod_bank.dart';
+
 Uint8List u32(int v) =>
     Uint8List(4)..buffer.asByteData().setUint32(0, v, Endian.little);
 Uint8List u16(int v) =>
@@ -74,5 +76,55 @@ Uint8List smallStdt(List<Uint8List> guids, {int type = 1}) {
     for (final n in [3, 4, 2]) ...u24(n),
     ...x16(nodes.length),
     for (final n in [0xFFFFFF, 0, 0, 1, 1]) ...u24(n),
+  ]);
+}
+
+/// A record chunk [id] at [version]: the layout's defaults with [fields] over them.
+Uint8List record(
+  String id,
+  int version, [
+  Map<String, Object?> fields = const {},
+]) {
+  final layout = chunkLayout(id, version)!;
+  return chunk(
+    id,
+    RecordWriter(
+      version,
+      id,
+    ).write(layout, {...defaultRecord(layout, version), ...fields}),
+  );
+}
+
+/// A collection LIST: LCNT, then [items]; no LCNT when empty.
+Uint8List collection(String type, List<Uint8List> items) => list(type, [
+  if (items.isNotEmpty) record('LCNT', 0x3F, {'count': items.length}),
+  ...items,
+]);
+
+/// A bank: RIFF FEV {FMT, LIST(PROJ){[proj]…, SNDH}, SND}. With [fsb], SNDH points at
+/// it inside SND, after zero padding to a 32-byte boundary; without, SNDH is empty.
+Uint8List bankBytes(
+  List<Uint8List> proj, {
+  int version = 0x3F,
+  Uint8List? fsb,
+}) {
+  final fmt = record('FMT ', version, {
+    'fileVersion': version,
+    'compatVersion': 0x3B,
+  });
+  Uint8List sndh(int offset) => fsb == null
+      ? chunk('SNDH', const [])
+      : record('SNDH', version, {
+          'sounds': [
+            {'offset': offset, 'size': fsb.length},
+          ],
+        });
+  final before = 12 + fmt.length + list('PROJ', [...proj, sndh(0)]).length;
+  final body = before + 8;
+  final pad = (32 - body % 32) % 32;
+  return riff([
+    fmt,
+    list('PROJ', [...proj, sndh(body + pad)]),
+    if (fsb != null) chunk('SND ', [...Uint8List(pad), ...fsb]),
   ]);
 }
