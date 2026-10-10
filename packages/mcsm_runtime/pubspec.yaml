@@ -1,0 +1,12 @@
+name: mcsm_runtime
+description: The runtime API over mcsm_chore (scene view, properties, chore handles, idle slots, scheduler, event log) that the D1 driver and SP4 drive (pure Dart).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  mcsm_chore:
+    path: ../mcsm_chore
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

@@ -7,4 +7,5 @@ workspace:
   - packages/mcsm_convert
   - packages/fmod_bank
   - packages/mcsm_chore
+  - packages/mcsm_runtime
   - tools/mcsm

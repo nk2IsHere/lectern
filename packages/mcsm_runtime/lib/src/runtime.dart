@@ -1,0 +1,126 @@
+import 'dart:async';
+
+import 'package:mcsm_chore/mcsm_chore.dart';
+
+import 'chore_handle.dart';
+import 'event_log.dart';
+import 'idle_slots.dart';
+import 'property_view.dart';
+import 'scheduler.dart';
+
+/// The scene's agents (`SceneOpen`/`SceneGetAgents`/`AgentFind`).
+class SceneView {
+  SceneView(this._slice);
+  final SliceIndex _slice;
+
+  /// Hidden scenes don't render (`SceneHide`).
+  bool hidden = false;
+
+  /// Case-insensitive.
+  SliceAgent? agent(String name) => _slice.agent(name);
+  Iterable<SliceAgent> get agents => _slice.agents;
+
+  /// The scene agent (`<scene>.scene`).
+  String? get sceneAgent {
+    for (final a in _slice.agents) {
+      if (a.kind == 'scene') return a.name;
+    }
+    return null;
+  }
+}
+
+/// One frame loop over the chore engine (spec "Data flow per frame"):
+/// advance the chores, run due driver tasks, evaluate, then apply property
+/// output and log events.
+class Runtime {
+  Runtime(this.slice) : engine = ChoreEngine(slice), scene = SceneView(slice) {
+    idle = IdleSlots((f, p, loop) => playChore(f, priority: p, loop: loop));
+    engine.events.listen(_onChoreEvent);
+  }
+
+  final SliceIndex slice;
+  final ChoreEngine engine;
+  final SceneView scene;
+  final scheduler = Scheduler();
+  final log = EventLog();
+  late final IdleSlots idle;
+  final _views = <String, PropertyView>{};
+  final _handles = <ChoreHandle>[];
+
+  /// Runtime time in seconds.
+  double time = 0;
+
+  /// The latest agent states.
+  Map<String, AgentState> states = const {};
+
+  /// [agent]'s properties (case-insensitive name).
+  PropertyView properties(String agent) {
+    final a = slice.agent(agent);
+    final name = a?.name ?? agent;
+    return _views.putIfAbsent(name.toLowerCase(), () {
+      final keys = (a?.json['keys'] as Map?)?.cast<String, Object?>() ?? {};
+      return PropertyView(name, keys, _onProperty);
+    });
+  }
+
+  ChoreHandle playChore(
+    String file, {
+    int priority = 100,
+    bool loop = false,
+    double timeScale = 1,
+  }) {
+    final c = engine.play(file, priority: priority)
+      ..looping = loop
+      ..timeScale = timeScale;
+    final h = ChoreHandle(file, c, loop: loop);
+    _handles.add(h);
+    log.add(time, 'chore_start', {'file': file, 'priority': priority});
+    c.onStopped.add(() {
+      _handles.remove(h);
+      log.add(time, 'chore_end', {'file': file});
+    });
+    return h;
+  }
+
+  Future<void> tick(double dt) async {
+    time += dt;
+    for (final h in [..._handles]) {
+      h.step(dt);
+    }
+    engine.advance(dt);
+    scheduler.tick(time);
+    // Let resumed tasks run (and chain) before the frame is evaluated.
+    await Future<void>(() {});
+    states = engine.evaluate();
+    for (final MapEntry(:key, :value) in states.entries) {
+      properties(key).applyChoreOutput(value.properties);
+    }
+  }
+
+  void _onProperty(String agent, String key, Object? value) {
+    if (key == 'Runtime: Visible') {
+      log.add(time, 'visible', {'agent': agent, 'value': value});
+    }
+  }
+
+  void _onChoreEvent(ChoreEvent e) {
+    final start = e is ResourceStarted;
+    switch (e.kind) {
+      case ResourceKind.languageRes:
+        final line = slice.line(e.nameCrc);
+        log.add(time, start ? 'line_start' : 'line_end', {
+          'id': line?.id,
+          'agent': e.agent,
+          if (start) 'speaker': line?.speaker,
+          if (start) 'text': line == null ? null : stripMarkup(line.text),
+        });
+      case ResourceKind.soundEvent || ResourceKind.soundSnapshot:
+        log.add(time, 'sound', {
+          'event': slice.eventPath(e.nameCrc) ?? e.nameCrc,
+          'state': start ? 'start' : 'stop',
+          'agent': e.agent,
+        });
+      default:
+    }
+  }
+}
