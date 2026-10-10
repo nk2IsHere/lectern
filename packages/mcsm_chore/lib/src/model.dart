@@ -124,9 +124,13 @@ class ResourceData {
 }
 
 class AgentData {
-  AgentData(this.name, this.resources, this.attachment);
+  AgentData(this.name, this.resources, this.attachment, {this.flags = 0});
   final String name;
   final List<int> resources;
+
+  /// `mFlags`: 4 keeps the agent without a scene match (0x7de0fe); 2 exempts
+  /// its non-skeletal values from resource-group includes (0x7e04fe).
+  final int flags;
 
   /// The agent's `mAttachment`, when `mbDoAttach` is set.
   final Attachment? attachment;
@@ -211,6 +215,7 @@ class ChoreData {
             a['mAgentName'] as String,
             (a['mResources'] as List).cast<int>(),
             Attachment.fromJson(a['mAttachment']),
+            flags: a['mFlags'] as int? ?? 0,
           ),
       ],
     );

@@ -98,6 +98,7 @@ void main() {
         ('Sheep05', [1, 4]),
         ('Olivia', [5]),
       ],
+      agentFlags: {'Olivia': 4},
       attachments: {
         'Jesse': attachment(to: 'Lukas', node: 'wrist_R', pos: [1, 2, 3]),
         'Olivia': attachment(doAttach: false),
@@ -158,6 +159,7 @@ void main() {
     expect(a.position, [1.0, 2.0, 3.0]);
     expect(a.rotation, [0.0, 0.0, 0.0, 1.0]);
     expect(c.agents[1].attachment, isNull);
+    expect(c.agents.map((a) => a.flags), [0, 0, 4]);
     expect(c.agents[2].attachment, isNull);
   });
 }

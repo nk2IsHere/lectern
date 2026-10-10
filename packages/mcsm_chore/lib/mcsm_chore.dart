@@ -2,6 +2,7 @@
 /// (research/2026-10-10/sp3/REPORT-chores.md).
 library;
 
+export 'src/chore_inst.dart';
 export 'src/clip.dart';
 export 'src/controller.dart';
 export 'src/curve.dart';

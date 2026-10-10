@@ -96,6 +96,7 @@ Map<String, Object?> chore(
   List<(String, List<int>)> agents, {
   int flags = 4,
   Map<String, Map<String, Object?>> attachments = const {},
+  Map<String, int> agentFlags = const {},
 }) => {
   r'$type': 'Chore',
   'mName': name,
@@ -110,6 +111,7 @@ Map<String, Object?> chore(
         {
           r'$type': 'ChoreAgent',
           'mAgentName': n,
+          'mFlags': agentFlags[n] ?? 0,
           'mResources': rs,
           'mAttachment': ?attachments[n],
         },
