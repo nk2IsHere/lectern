@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'args.dart';
@@ -12,28 +13,55 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   final s = await Session.open(a, log: log);
   final out = Directory(a.capture!)..createSync(recursive: true);
   const dt = 1 / 60;
-  final end = a.until ?? double.infinity;
-  var next = 0;
-  while (!s.finished && s.runtime.time < end) {
-    await s.step(dt);
-    while (next < a.at.length && s.runtime.time >= a.at[next] - 1e-9) {
-      final t = a.at[next++];
-      final camera = s.apply();
-      if (camera == null) {
+  Camera? camera;
+  await captureLoop(
+    at: a.at,
+    end: a.until ?? double.infinity,
+    finished: () => s.finished,
+    time: () => s.runtime.time,
+    step: () => s.step(dt),
+    apply: () => camera = s.apply(),
+    shoot: (t) async {
+      final cam = camera;
+      if (cam == null) {
         log('no active camera at $t s');
-        continue;
+        return;
       }
-      final image = await renderOffscreen(s.scene, camera, a.width, a.height, 2);
+      final image = await renderOffscreen(s.scene, cam, a.width, a.height, 2);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')
         ..writeAsBytesSync(png!.buffer.asUint8List());
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
-    }
-  }
-  File('${out.path}/events.jsonl').writeAsStringSync(s.runtime.log.toJsonLines());
+    },
+  );
+  File(
+    '${out.path}/events.jsonl',
+  ).writeAsStringSync(s.runtime.log.toJsonLines());
   log(
     'played ${s.runtime.time.toStringAsFixed(2)} s, '
     '${s.runtime.log.lines.length} events, '
     'engine problems: ${s.runtime.engine.problems.length}',
   );
+}
+
+/// The capture loop. The binding is applied after every step, as in real-time
+/// mode, because the Mover anchor (0x7daf10) moves frame by frame; frames are
+/// rendered only at the [at] times.
+Future<void> captureLoop({
+  required List<double> at,
+  required double end,
+  required bool Function() finished,
+  required double Function() time,
+  required Future<void> Function() step,
+  required void Function() apply,
+  required Future<void> Function(double t) shoot,
+}) async {
+  var next = 0;
+  while (!finished() && time() < end) {
+    await step();
+    apply();
+    while (next < at.length && time() >= at[next] - 1e-9) {
+      await shoot(at[next++]);
+    }
+  }
 }
