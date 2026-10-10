@@ -18,6 +18,7 @@ void render(
   String name,
   double seconds,
   String event, {
+  String? voice,
   Map<String, double> params = const {},
   String? snapshot,
   double? snapshotIntensity,
@@ -31,7 +32,7 @@ void render(
       e.apply(SetSnapshotParameter(100, 'Intensity', snapshotIntensity));
     }
   }
-  e.apply(StartEvent(1, event));
+  e.apply(StartEvent(1, event, voice: voice));
   for (final MapEntry(:key, :value) in params.entries) {
     e.apply(SetParameter(1, key, value));
   }
@@ -67,5 +68,6 @@ void main() {
       );
     }
     render('e0_sword', 2, 'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_swing_swish_wood');
+    render('e7_voice', 9, 'event:/Langs/Character 2D', voice: '367345665.mp3');
   }, skip: skip);
 }

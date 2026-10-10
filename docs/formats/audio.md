@@ -74,6 +74,8 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
   - chore property tracks on `audio_*_interface_*` and emitter agents (event, play, volume, ambience definition, reverb snapshot, music);
   - chore `LanguageRes` resources (voice).
 - **Voice playback:** the speaker's `Voice Speaker - Dialog Event` = `event:/Langs/Character 2D`. That event holds a programmer instrument ("Language Resource") on its "LangRes Trigger" parameter sheet, not on the timeline [LOCAL, `fmod-bank.md`]. The engine most likely feeds it with `<id>.wav`. [INF]
+- **Voice decoding (SP3d oracle, the game's FMOD 1.06.02):** FMOD's MPEG decoder doesn't trim the encoder delay. Its output lines up sample for sample with a non-gapless decode (minimp3, ffmpeg), so a line's first audible sample is ~1105 + lead-in samples into the file (1755 at 44.1 kHz for 367345665). Played as the programmer sound of `event:/Langs/Character 2D`, the mono line upmixes into the event's stereo master at 0.7071 per side, and the whole chain to `bus:/` matches `mcsm_audio` at +0.00 dB (50 ms envelope r 1.000). [O]
+- **Programmer sounds in 1.06:** the event callback's type bits are 8 = CREATE_PROGRAMMER_SOUND (the third argument points at {name, sound, subsoundIndex}) and 16 = DESTROY (traced; later FMOD versions moved them). [O]
 - **`.soundeventbankmap`** = Map<String, DCArray<String>>, the banks per set. S2 lists "20x Streaming" banks that don't exist.
 - **`.ambience`** = `DCArray<EventContext{SoundEventName<0>; f32 chance; 4 × TRange<f32>}>`.
 - **`.bankwavemap`** (S1) = `{crc64("<id>.wav"), f32 seconds, String}`. Only 173 of 2,599 entries ship as files; purpose unknown.

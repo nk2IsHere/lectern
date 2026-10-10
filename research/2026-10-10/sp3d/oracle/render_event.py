@@ -9,6 +9,8 @@ usage: python render_event.py <out.wav> <seconds> <event path> <bank>...
            [--trace]                    print the first instance's state each second
            [--realtime]                 pace updates at real time (streams)
            [--snap=path@name=value]...  start a snapshot first (with a parameter)
+           [--programmer=<file>]        the sound programmer instruments play
+                                        (path inside the bottle)
 
 The event's sample data is loaded before the first start. The script prints
 `start_sample=<n>`, the blocks its own updates wrote before the start; the WAV
@@ -26,6 +28,18 @@ STUDIO_INIT_SYNCHRONOUS_UPDATE = 0x4
 # Streams decode in update(): a stream thread starves in non-real-time output.
 INIT_STREAM_FROM_UPDATE = 0x4
 LOADING_STATE_LOADED = 3
+# FMOD_STUDIO_EVENT_CALLBACK_TYPE bits in 1.06 (traced: create = 8 carries the
+# properties) and FMOD_CREATESAMPLE.
+CALLBACK_CREATE_PROGRAMMER_SOUND = 0x8
+CALLBACK_DESTROY_PROGRAMMER_SOUND = 0x10
+CREATESAMPLE = 0x100
+
+
+class ProgrammerSoundProperties(ctypes.Structure):
+    _fields_ = [("name", c_char_p), ("sound", c_void_p), ("subsoundIndex", c_int)]
+
+
+EVENT_CALLBACK = ctypes.WINFUNCTYPE(c_int, c_uint, c_void_p, c_void_p)
 DSP_BLOCK = 1024
 RATE = 48000
 
@@ -50,6 +64,7 @@ def main(argv):
     trace = "--trace" in argv
     realtime = "--realtime" in argv
     repeat = int((options(argv, "repeat") or ["1"])[0])
+    programmer = (options(argv, "programmer") or [None])[0]
     gap = float((options(argv, "gap") or ["0"])[0])
     args = [a for a in argv if not a.startswith("--")]
     out, seconds, path, banks = args[0], float(args[1]), args[2], args[3:]
@@ -96,9 +111,31 @@ def main(argv):
         raise RuntimeError("sample data never loaded")
     instances = []
 
+    seen_types = set()
+
+    def on_event(kind, event, params):
+        seen_types.add(kind)
+        if os.environ.get("MCSM_TRACE_CALLBACK"):
+            print(f"callback type {kind} event {event} params {params}")
+        if kind == CALLBACK_CREATE_PROGRAMMER_SOUND and programmer:
+            props = ctypes.cast(params, ctypes.POINTER(ProgrammerSoundProperties)).contents
+            snd = c_void_p()
+            r = low.FMOD_System_CreateSound(ll, c_char_p(programmer.encode()), c_uint(CREATESAMPLE), None, byref(snd))
+            print(f"programmer sound {programmer}: result {r}")
+            props.sound = snd
+        elif kind == CALLBACK_DESTROY_PROGRAMMER_SOUND:
+            props = ctypes.cast(params, ctypes.POINTER(ProgrammerSoundProperties)).contents
+            if props.sound:
+                low.FMOD_Sound_Release(c_void_p(props.sound))
+        return 0
+
+    callback = EVENT_CALLBACK(on_event)
+
     def start():
         inst = c_void_p()
         check(studio.FMOD_Studio_EventDescription_CreateInstance(desc, byref(inst)), "instance")
+        if programmer:
+            check(studio.FMOD_Studio_EventInstance_SetCallback(inst, callback, c_uint(0xFFFFFFFF)), "callback")
         for p in params:
             name, value = p.split("=", 1)
             check(studio.FMOD_Studio_EventInstance_SetParameterValue(inst, c_char_p(name.encode()), c_float(float(value))), "param " + name)
@@ -139,6 +176,8 @@ def main(argv):
             check(studio.FMOD_Studio_EventInstance_GetTimelinePosition(instances[0], byref(pos)), "position")
             print(f"t={t:.2f} state={st.value} timeline_ms={pos.value}")
     check(studio.FMOD_Studio_System_Release(system), "release")
+    if programmer:
+        print(f"callback types seen: {sorted(seen_types)}")
     print(f"rendered {path} -> {out} ({seconds} s)")
 
 
