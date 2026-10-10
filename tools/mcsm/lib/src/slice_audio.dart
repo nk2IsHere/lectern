@@ -8,28 +8,49 @@ import 'util.dart';
 /// A Telltale sound-event symbol: `crc64("{guid}")` (docs/formats/audio.md).
 int telltaleEventSymbol(String guid) => crc64OfName('{$guid}');
 
-/// A voice `.wav` (single-sample FSB5) → (extension, bytes): MPEG → mp3, Vorbis → ogg.
-(String, Uint8List) convertVoice(Uint8List wav, String name) {
+/// A voice `.wav` (single-sample FSB5) → mp3 (MPEG) or ogg (Vorbis), plus what the
+/// container can't carry exactly: the original sample count, rate and channels (an mp3
+/// is padded to whole frames), and the bytes dropped at the end of the stream.
+({
+  String ext,
+  Uint8List bytes,
+  int numSamples,
+  int rate,
+  int channels,
+  int trailingBytes,
+})
+convertVoice(Uint8List wav, String name) {
   final fsb = Fsb5.parse(wav);
   if (fsb.samples.length != 1) {
     throw FormatException('voice $name holds ${fsb.samples.length} samples');
   }
-  return _sample(fsb.codec, fsb.samples.single, name);
+  final s = fsb.samples.single;
+  final (ext, bytes, trailing) = _sample(fsb.codec, s, name);
+  return (
+    ext: ext,
+    bytes: bytes,
+    numSamples: s.numSamples,
+    rate: s.frequency,
+    channels: s.channels,
+    trailingBytes: trailing,
+  );
 }
 
-(String, Uint8List) _sample(int codec, Fsb5Sample s, String name) =>
-    switch (codec) {
-      11 => ('mp3', mpegToMp3(s.data).bytes),
-      15 => ('ogg', vorbisToOgg(s, name: name)),
-      _ => throw FormatException('$name: FSB5 codec $codec is not converted'),
-    };
+(String, Uint8List, int) _sample(int codec, Fsb5Sample s, String name) {
+  switch (codec) {
+    case 11:
+      final r = mpegToMp3(s.data, numSamples: s.numSamples);
+      return ('mp3', r.bytes, r.trailingBytes);
+    case 15:
+      return ('ogg', vorbisToOgg(s, name: name), 0);
+    default:
+      throw FormatException('$name: FSB5 codec $codec is not converted');
+  }
+}
 
 /// A bank's sample files and its `bank.json` record (events named through [strings]).
-({Map<String, Object?> json, List<(String, Uint8List)> files}) convertBank(
-  Uint8List bytes,
-  String bankName,
-  StringTable? strings,
-) {
+({Map<String, Object?> json, List<(String, Uint8List)> files, int sampleErrors})
+convertBank(Uint8List bytes, String bankName, StringTable? strings) {
   final bank = FevBank.parse(bytes);
   final fsb = bank.fsb;
   final files = <(String, Uint8List)>[];
@@ -49,7 +70,7 @@ int telltaleEventSymbol(String guid) => crc64OfName('{$guid}');
       'numSamples': s.numSamples,
     };
     try {
-      final (ext, data) = _sample(
+      final (ext, data, _) = _sample(
         fsb!.codec,
         s,
         '$bankName#${s.name ?? s.index}',
@@ -75,5 +96,6 @@ int telltaleEventSymbol(String guid) => crc64OfName('{$guid}');
       'samples': samples,
     },
     files: files,
+    sampleErrors: samples.where((e) => e.containsKey('error')).length,
   );
 }

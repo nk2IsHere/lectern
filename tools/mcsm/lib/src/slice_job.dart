@@ -283,12 +283,19 @@ SliceResult runSlice({
         input.bytesOf(name) ??
         (throw TelltaleFormatError('missing entry', source: name));
     for (final w in (g.files['wav'] ?? const <String>{}).toList()..sort()) {
+      final info = <String, Object?>{};
       asset(w, 'voice', () {
-        final (ext, bytes) = convertVoice(raw(w), w);
-        final rel = 'audio/voice/${safeFileName(_stem(w))}.$ext';
-        write(rel, bytes);
+        final v = convertVoice(raw(w), w);
+        final rel = 'audio/voice/${safeFileName(_stem(w))}.${v.ext}';
+        write(rel, v.bytes);
+        info.addAll({
+          'numSamples': v.numSamples,
+          'rate': v.rate,
+          'channels': v.channels,
+          'trailingBytes': v.trailingBytes,
+        });
         return [rel];
-      });
+      }, extra: info);
     }
     StringTable? strings;
     final eventPaths = <String, String>{}; // hex Telltale symbol → event path
@@ -304,7 +311,17 @@ SliceResult runSlice({
           'audio/events.json',
           utf8.encode(json({for (final e in table.entries) e.guid: e.path})),
         );
-        return ['audio/events.json'];
+        // The Telltale side: a SoundEventName symbol is crc64("{guid}").
+        write(
+          'audio/event_symbols.json',
+          utf8.encode(
+            json({
+              for (final e in table.entries)
+                hex64(telltaleEventSymbol(e.guid)): e.path,
+            }),
+          ),
+        );
+        return ['audio/events.json', 'audio/event_symbols.json'];
       });
     }
     final banks = <String>{};
@@ -327,6 +344,7 @@ SliceResult runSlice({
       banks.add(m);
     }
     for (final b in banks.toList()..sort()) {
+      final info = <String, Object?>{};
       asset(b, 'bank', () {
         final dirName = 'audio/banks/${safeFileName(_stem(b))}';
         final out = convertBank(raw(b), b, strings);
@@ -334,11 +352,15 @@ SliceResult runSlice({
           write('$dirName/$file', bytes);
         }
         write('$dirName/bank.json', utf8.encode(json(out.json)));
+        if (out.sampleErrors > 0) {
+          // Converted, but not completely: failures stay visible (bank.json has each).
+          info.addAll({'status': 'partial', 'sampleErrors': out.sampleErrors});
+        }
         return [
           '$dirName/bank.json',
           for (final (file, _) in out.files) '$dirName/$file',
         ];
-      });
+      }, extra: info);
     }
 
     // Typed-JSON records of the logic files.
@@ -459,7 +481,7 @@ SliceResult runSlice({
       return [rel];
     });
 
-    final failed = assets.where((a) => a['status'] == 'failed').length;
+    final failed = assets.where((a) => a['status'] != 'converted').length;
     write('manifest.json', utf8.encode(json(manifest)));
     return SliceResult(
       dir,

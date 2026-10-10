@@ -394,3 +394,107 @@ Uint8List voiceWavBytes(Uint8List stream, {int numSamples = 2304}) {
     ..setUint64(0x3C, mode, Endian.little);
   return Uint8List.fromList([...h.buffer.asUint8List(), ...stream]);
 }
+
+/// A single-sample FSB5 v1 with [codec] (11 MPEG, 15 Vorbis) and an optional Vorbis setup CRC.
+Uint8List fsb5Bytes(
+  Uint8List stream, {
+  int codec = 11,
+  int numSamples = 2304,
+  int? setupCrc,
+}) {
+  final chunk = setupCrc == null
+      ? Uint8List(0)
+      : (BytesBuilder()
+              ..add(_u32(11 << 25 | 8 << 1))
+              ..add(_u32(setupCrc))
+              ..add(_u32(0)))
+            .takeBytes();
+  final mode = (setupCrc == null ? 0 : 1) | 8 << 1 | numSamples << 34;
+  final h = ByteData(0x3C + 8)
+    ..setUint32(0, 0x35425346, Endian.little) // 'FSB5'
+    ..setUint32(4, 1, Endian.little)
+    ..setUint32(8, 1, Endian.little)
+    ..setUint32(12, 8 + chunk.length, Endian.little)
+    ..setUint32(20, stream.length, Endian.little)
+    ..setUint32(24, codec, Endian.little)
+    ..setUint64(0x3C, mode, Endian.little);
+  return Uint8List.fromList([...h.buffer.asUint8List(), ...chunk, ...stream]);
+}
+
+Uint8List _u32(int v) =>
+    Uint8List(4)..buffer.asByteData().setUint32(0, v, Endian.little);
+List<int> _chunk(String id, List<int> body) => [
+  ...id.codeUnits,
+  ..._u32(body.length),
+  ...body,
+  if (body.length.isOdd) 0,
+];
+
+/// GUID bytes (Windows layout) for text 'dddddddd-dddd-dddd-dddd-dddddddddddd'.
+Uint8List guidOf(String g) {
+  final h = g.replaceAll('-', '');
+  int b(int i) => int.parse(h.substring(2 * i, 2 * i + 2), radix: 16);
+  return Uint8List.fromList([
+    b(3),
+    b(2),
+    b(1),
+    b(0),
+    b(5),
+    b(4),
+    b(7),
+    b(6),
+    for (var i = 8; i < 16; i++) b(i),
+  ]);
+}
+
+/// A FEV bank: optional strings (`LIST(PROJ)/STDT` with one path per GUID, each a root
+/// leaf) and optional FSB5 sounds located by `SNDH`.
+Uint8List fevBytes({Map<String, String> strings = const {}, Uint8List? fsb}) {
+  List<int> stdt() {
+    final pool = BytesBuilder();
+    final keys = <int>[];
+    for (final path in strings.values) {
+      keys.add(path.codeUnitAt(0) << 24 | pool.length);
+      pool
+        ..add(path.codeUnits)
+        ..addByte(0);
+    }
+    final n = strings.length, p = pool.takeBytes();
+    List<int> u16(int v) => [v & 0xff, v >> 8];
+    List<int> u24(int v) => [v & 0xff, v >> 8 & 0xff, v >> 16 & 0xff];
+    return [
+      ..._u32(1),
+      ...u16((n + 1) << 1 | 1), ...u16(8),
+      ..._u32(0xFFFFFF), ..._u32(n << 24 | 1), // root → nodes 1..n
+      for (var i = 0; i < n; i++) ...[..._u32(keys[i]), ..._u32(i)], // leaves
+      ...u16(n << 1 | 1), ...u16(16),
+      for (final g in strings.keys) ...guidOf(g),
+      ...u16(p.length), ...p,
+      ...u16(n), for (var i = 0; i < n; i++) ...u24(i + 1),
+      ...u16(n + 1), ...u24(0xFFFFFF), for (var i = 0; i < n; i++) ...u24(0),
+    ];
+  }
+
+  List<int> build(int fsbOffset) {
+    final body = [
+      ...'FEV '.codeUnits,
+      ..._chunk('FMT ', [..._u32(63), ..._u32(59)]),
+      ..._chunk('LIST', [
+        ...'PROJ'.codeUnits,
+        ..._chunk('SNDH', [
+          ..._u32(0x00080003),
+          ..._u32(fsbOffset),
+          ..._u32(fsb?.length ?? 0),
+        ]),
+        if (strings.isNotEmpty) ..._chunk('STDT', stdt()),
+      ]),
+      if (fsb != null) ..._chunk('SND ', fsb),
+    ];
+    return [...'RIFF'.codeUnits, ..._u32(body.length), ...body];
+  }
+
+  final probe = build(0);
+  if (fsb == null) return Uint8List.fromList(probe);
+  final at = String.fromCharCodes(probe).indexOf('SND ') + 8;
+  return Uint8List.fromList(build(at));
+}

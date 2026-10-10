@@ -46,6 +46,9 @@ void main() {
             ('D3D Mesh', 'Handle<D3DMesh>', h('tri.d3dmesh')),
           ]),
           'rig.skl': skeletonBytes([('root', -1)]),
+          'Master Bank.strings.bank': fevBytes(
+            strings: {'01234567-89ab-cdef-0123-456789abcdef': 'event:/a'},
+          ),
           '42.wav': voiceWavBytes(
             Uint8List.fromList([...mpegFrame(1), 0, 0, 0, 0, ...mpegFrame(2)]),
           ),
@@ -108,11 +111,76 @@ void main() {
         ),
         isTrue,
       );
+      final voice = (m['assets'] as List).cast<Map>().firstWhere(
+        (a) => a['kind'] == 'voice',
+      );
+      expect(
+        (
+          voice['numSamples'],
+          voice['rate'],
+          voice['channels'],
+          voice['trailingBytes'],
+        ),
+        (2304, 44100, 1, 0),
+      );
+      final symbols =
+          jsonDecode(File('$s/audio/event_symbols.json').readAsStringSync())
+              as Map;
+      expect(
+        symbols[hex64(crc64OfName('{01234567-89ab-cdef-0123-456789abcdef}'))],
+        'event:/a',
+      );
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;
       expect(keys['Light Type'] ?? keys[hex64(crc64OfName('Light Type'))], 1);
       expect(out.toString(), contains('0 failed'));
+    },
+  );
+
+  test(
+    'bank samples that fail are counted: partial asset, non-zero exit',
+    () async {
+      buildFakeInstall(
+        '${dir.path}/bad',
+        archives: {
+          'a.ttarch2': {
+            'a.scene': sceneBytes('a.scene', [
+              ('a.scene', propertySet([], [])),
+            ]),
+            'Master Bank.bank': fevBytes(
+              fsb: fsb5Bytes(Uint8List(16), codec: 15, setupCrc: 0x12345678),
+            ),
+          },
+        },
+        resdescs: {
+          '_resdesc_50_A.lua': resdescSource(
+            name: 'A',
+            priority: 0,
+            mode: 'constant',
+            archives: ['a.ttarch2'],
+          ),
+        },
+      );
+      final out = StringBuffer();
+      final code = await buildRunner(
+        out: out,
+        writeBytes: (_) {},
+      ).run(['slice', '${dir.path}/bad', 'a.scene', '--out', '${dir.path}/o2']);
+      expect(code, 1);
+      expect(out.toString(), contains('1 failed'));
+      final m =
+          jsonDecode(
+                File(
+                  '${dir.path}/o2/slices/a/manifest.json',
+                ).readAsStringSync(),
+              )
+              as Map;
+      final bank = (m['assets'] as List).cast<Map>().firstWhere(
+        (a) => a['kind'] == 'bank',
+      );
+      expect(bank['status'], 'partial');
+      expect(bank['sampleErrors'], 1);
     },
   );
 }
