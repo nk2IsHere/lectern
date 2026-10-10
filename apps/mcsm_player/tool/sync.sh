@@ -1,0 +1,6 @@
+#!/bin/zsh
+# Mirrors mcsm_player and the packages it path-depends on to the APFS toolchain
+# image (tools/toolchain/sync.sh). Prints the app's work dir.
+set -e
+root=$(${0:A:h:h:h:h}/tools/toolchain/sync.sh packages/mcsm_chore packages/mcsm_runtime packages/mcsm_slice_scene apps/mcsm_player)
+echo $root/apps/mcsm_player

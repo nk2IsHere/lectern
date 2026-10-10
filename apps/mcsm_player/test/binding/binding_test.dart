@@ -1,0 +1,123 @@
+import 'package:flutter_scene/scene.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/binding/mouth.dart';
+import 'package:mcsm_player/src/binding/scene_binding.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:vector_math/vector_math.dart';
+
+void main() {
+  // The meshes Olivia's rig has (Sad isn't one of Mouth.lua's 15 shapes).
+  const meshes = {
+    'U', 'Scared', 'SH', 'O', 'None', 'MM', 'LL', 'I', 'Happy', 'FV', 'EE', //
+    'Default', 'AA', 'Sad',
+  };
+
+  group('mouth rule (Mouth.lua, REPORT-mouth-mixing.md §5)', () {
+    test('one of the 15 shapes with a mesh shows itself', () {
+      for (final s in meshes.difference({'Sad'})) {
+        expect(mouthMesh(s, meshes), s);
+      }
+    });
+    test('empty, null, or not one of the 15 shapes → Default', () {
+      expect(mouthMesh('', meshes), 'Default');
+      expect(mouthMesh(null, meshes), 'Default');
+      expect(mouthMesh('Zzz', meshes), 'Default');
+      expect(mouthMesh('Sad', meshes), 'Default');
+    });
+    test('a shape without a mesh: HappyB/C → Happy, else Default; no re-check', () {
+      expect(mouthMesh('HappyB', meshes), 'Happy');
+      expect(mouthMesh('HappyC', meshes), 'Happy');
+      expect(mouthMesh('HappyB', meshes.difference({'Happy'})), 'Happy');
+      expect(mouthMesh('U', meshes.difference({'U'})), 'Default');
+    });
+    test('mouth visibility: exactly the picked mesh, or none when it is missing', () {
+      expect(mouthVisibility('AA', meshes)!['AA'], true);
+      expect(mouthVisibility('AA', meshes)!.values.where((v) => v), hasLength(1));
+      expect(mouthVisibility('AA', meshes)!.containsKey('Sad'), isFalse);
+      final noHappy = meshes.difference({'Happy'});
+      expect(mouthVisibility('HappyB', noHappy)!.values.where((v) => v), isEmpty);
+      // No AA mesh: Mouth.lua never registers its callback.
+      expect(mouthVisibility('O', meshes.difference({'AA'})), isNull);
+    });
+  });
+
+  group('scene binding', () {
+    late Node root, jesse, a, b, camB, mouthAA, mouthDefault;
+    setUp(() {
+      a = Node(name: 'a');
+      b = Node(name: 'b', localTransform: Matrix4.diagonal3Values(2, 2, 2));
+      a.add(b);
+      mouthAA = Node(name: 'skM1_jesse_mouthAA');
+      mouthDefault = Node(name: 'skM1_jesse_mouthDefault');
+      // An attached camera agent under Jesse, with a node named like a joint.
+      camB = Node(name: 'b');
+      final cam = Node(name: 'cam_x')..add(camB);
+      jesse = Node(name: 'Jesse')
+        ..add(a)
+        ..add(mouthAA)
+        ..add(mouthDefault)
+        ..add(cam);
+      root = Node(name: 'scene')..add(jesse);
+    });
+
+    SceneBinding binding(List<String> logs) => SceneBinding(
+      root,
+      agents: {'Jesse', 'cam_x', 'Reuben'},
+      log: logs.add,
+    );
+
+    AgentState state({
+      Map<String, JointValue> pose = const {},
+      JointValue? mover,
+    }) => AgentState(pose, const {}, mover);
+
+    test('joints get the mirrored local transform; scale is kept', () {
+      final s = binding([]);
+      s.apply({
+        'Jesse': state(
+          pose: {
+            'b': JointValue(
+              Quaternion(0.1, 0.2, 0.3, 0.9)..normalize(),
+              Vector3(1, 2, 3),
+            ),
+          },
+        ),
+      }, (_, _) => null);
+      final m = b.localTransform;
+      expect(m.getTranslation().storage, [1.0, 2.0, -3.0]);
+      final q = Quaternion.fromRotation(m.getRotation()..scale(0.5));
+      final want = Quaternion(-0.1, -0.2, 0.3, 0.9)..normalize();
+      expect(q.w.sign * q.z, closeTo(want.z * want.w.sign, 1e-5));
+      expect(m.getMaxScaleOnAxis(), closeTo(2, 1e-5));
+      // The camera's node named `b` belongs to another agent: untouched.
+      expect(camB.localTransform.getTranslation().storage, [0.0, 0.0, 0.0]);
+    });
+
+    test('the mover sets the agent node; visibility and mouth from properties', () {
+      final s = binding([]);
+      s.apply({
+        'Jesse': state(mover: JointValue(Quaternion.identity(), Vector3(4, 5, 6))),
+      }, (agent, key) => switch ((agent, key)) {
+        ('Jesse', 'Runtime: Visible') => false,
+        ('Jesse', 'Speaker - Mouth Shape') => 'AA',
+        _ => null,
+      });
+      expect(jesse.localTransform.getTranslation().storage, [4.0, 5.0, -6.0]);
+      expect(jesse.visible, isFalse);
+      expect((mouthAA.visible, mouthDefault.visible), (true, false));
+    });
+
+    test('a missing agent or joint is logged once', () {
+      final logs = <String>[];
+      final s = binding(logs);
+      for (var i = 0; i < 2; i++) {
+        s.apply({
+          'Reuben': state(),
+          'Jesse': state(pose: {'zz': JointValue.identity()}),
+        }, (_, _) => null);
+      }
+      expect(logs.where((l) => l.contains('Reuben')), hasLength(1));
+      expect(logs.where((l) => l.contains('zz')), hasLength(1));
+    });
+  });
+}
