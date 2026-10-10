@@ -81,7 +81,7 @@ class Runtime {
     final c = engine.play(file, priority: priority)
       ..looping = loop
       ..timeScale = timeScale;
-    final h = ChoreHandle(file, c, loop: loop);
+    final h = ChoreHandle(file, c, loop: loop, scheduler: scheduler);
     _handles.add(h);
     log.add(time, 'chore_start', {'file': file, 'priority': priority});
     c.onStopped.add(() {

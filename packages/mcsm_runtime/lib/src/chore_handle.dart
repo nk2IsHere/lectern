@@ -2,13 +2,27 @@ import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 
+import 'scheduler.dart';
+
 /// A playing chore (`ChorePlay` + `Controller*`).
 class ChoreHandle {
-  ChoreHandle(this.file, this.controller, {required this.loop}) {
-    controller.onStopped.add(() {
+  ChoreHandle(
+    this.file,
+    this.controller, {
+    required this.loop,
+    Scheduler? scheduler,
+  }) : _scheduler = scheduler {
+    void finish() {
       if (!_done.isCompleted) _done.complete();
-    });
+    }
+
+    // ChorePlayAndWait wakes on the end callback (REPORT-chores §8), so an
+    // end-paused chore, which keeps holding, still completes [done].
+    controller.onEnded.add(finish);
+    controller.onStopped.add(finish);
   }
+
+  final Scheduler? _scheduler;
 
   final String file;
   final Controller controller;
@@ -20,8 +34,10 @@ class ChoreHandle {
   int get priority => controller.priority;
   bool get isPlaying => controller.active;
 
-  /// Completes the frame after the chore ends, or when it is killed.
-  Future<void> get done => _done.future;
+  /// Completes the frame after the chore ends (end callback), or when it is
+  /// killed. Awaited inside a task, it is that task's await point: a killed
+  /// task does not resume from it.
+  Future<void> get done => _scheduler?.guard(_done.future) ?? _done.future;
 
   double get timeScale => controller.timeScale;
   set timeScale(double v) => controller.timeScale = v;

@@ -185,6 +185,70 @@ void main() {
       },
     );
 
+    test('a task killed while awaiting a chore never resumes', () async {
+      fx
+        ..clip('a', x: 1)
+        ..chore(
+          'a.chore',
+          chore(
+            'a.chore',
+            0.5,
+            [
+              resource(
+                file: 'a.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 0.5,
+              ),
+            ],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        );
+      final rt = runtime();
+      var resumed = false;
+      final task = rt.scheduler.start(() async {
+        await rt.playChore('a.chore').done;
+        resumed = true;
+      });
+      await run(rt, 0.1);
+      task.kill();
+      await run(rt, 1);
+      expect(resumed, isFalse);
+      expect(task.isDone, isTrue);
+    });
+
+    test('done completes when an end-paused chore reaches its end (the end '
+        'callback), while the chore keeps holding', () async {
+      fx
+        ..clip('a', x: 1)
+        ..chore(
+          'a.chore',
+          chore(
+            'a.chore',
+            0.5,
+            [
+              resource(
+                file: 'a.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 0.5,
+              ),
+            ],
+            [
+              ('Jesse', [0]),
+            ],
+            flags: 4 | 8,
+          ),
+        );
+      final rt = runtime();
+      final h = rt.playChore('a.chore');
+      double? doneAt;
+      h.done.then((_) => doneAt = rt.time);
+      await run(rt, 0.7);
+      expect(doneAt, isNotNull);
+      expect(h.isPlaying, isTrue);
+    });
+
     test('idle slots: replace, kill, loop, priority −500 + slot', () async {
       fx
         ..clip('a', x: 1)
