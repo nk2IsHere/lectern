@@ -62,14 +62,18 @@ Convert everything the **S1 Episode 101 ForestTreehouse** scene needs into edita
 
 **Sub-decision:** clips per file, or bundled per character? Separate files are recommended, because chores reference animations by file.
 
-### D5. Audio (needs your input on FMOD)
+### D5. Audio (updated after the FMOD survey and the user's "own tooling" preference)
 
 - **Voice:** lossless conversion, S1 → `.mp3`, S2 → `.ogg`. *(Recommended, no FMOD needed)*
-- **Music and SFX:**
-  - **A. Keep the original `.bank` files and play them through FMOD 2.03.x** via `flutter_scene_fmod`. *(Recommended for fidelity)*
-    - FMOD is proprietary. You'd need an FMOD account, an SDK download and a credit line, and it's free under an indie threshold.
-  - **B. Extract every bank sample to Ogg and rebuild the event logic ourselves.**
-    - No FMOD dependency, but FMOD events carry parameters, layering and randomisation that we'd have to reimplement.
+- **Music and SFX.** No open-source runtime can play FMOD bank events (see `docs/formats/audio.md`, "Open-source landscape"). The options:
+  - **A. Our own bank tooling.** *(Recommended, given the "own tooling" preference)*
+    - A Dart bank-structure parser, with FModBankParser (Apache-2.0) and Salt (MIT) as reference only.
+    - A converter from the event graph to an editable JSON description, plus all samples as Ogg.
+    - Our own event player, implementing only what the shipped events use, verified event by event.
+    - This is the most work, but there's no proprietary dependency and the result is fully editable.
+  - **B. The proprietary FMOD 2.03.x runtime** through `flutter_scene_fmod`, with the original banks.
+    - Highest fidelity for the least work, but it's a proprietary dependency that requires an account and a credit line.
+  - **C. A hybrid:** ship A, and keep B, or the official 1.06/1.09 runtime, as a development-only oracle for comparing behaviour.
 - Either way, emit a `symbol → {event GUID, path, bank}` table.
 
 ### D6. Where output goes

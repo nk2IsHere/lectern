@@ -69,6 +69,28 @@ Tags as in [ttarch2.md](ttarch2.md). Findings are from research on 2026-10-10; t
 
 **Not yet tested on a machine:** an actual FMOD 2.03 load of these banks, including whether 2.03 decodes the 1.0x MPEG FSB5 inside them.
 
+## Open-source landscape for banks (survey 2026-10-10; full report in `research/2026-10-10/REPORT-fmod.md`)
+
+- **Bank versions:** the `FMT ` chunk holds FileVersion/CompatVersion. Ours are **S1 0x3F/0x3B** and **S2 0x58/0x56**.
+- **Event-model parsers exist only as code; there's no written spec.**
+  - **FModBankParser** (Apache-2.0, C#; mirrored in CUE4Parse) is version-gated across 0x2C–0x92 and tested on 0x58 and on 0x3E/0x40. It covers events, timelines, instruments, playlists, parameters, transitions, buses, effects, snapshots, VCAs, modulators and curves.
+    - Known gap: for versions below 0x6A (both of ours) it **discards** the legacy parameter trigger-box position and length.
+  - **Salt** (MIT, C#) is an independent partial implementation, useful for cross-checking.
+- **No open-source runtime plays bank events.** openfmod and fmoad-cailin (both 2021) only play hand-made JSON manifests.
+- **Not documented anywhere:**
+  - property-index and flag semantics, curve shapes and modulator maths;
+  - multi-instrument random/sequential algorithms;
+  - quantization and tempo;
+  - how loop regions, magnets and transition markers are encoded in 1.x;
+  - snapshot, bus and VCA maths;
+  - polyphony.
+- **Licensing:** the current FMOD EULA has no reverse-engineering clause.
+
+**What this means for us** ([[feedback-own-the-tooling]]): our own bank reader is feasible.
+- Structure: write our own Dart parser, using FModBankParser and Salt as reference only, and validate against all S1/S2 banks with block-exact checks.
+- Behaviour: our own player for what the slice's events actually use, built up event by event.
+- Optionally, the official FMOD 1.06/1.09 runtime could serve as a dev-time oracle for checking behaviour, never shipped. Whether those builds can still be downloaded is unverified.
+
 ## Open
 
 - The bank-internal event → instrument → wave mapping (the `WAV ` chunk has the subsong index at +22).
