@@ -17,6 +17,13 @@ void main() {
   test('Jesse skeleton and head mesh decode sensibly', () {
     final skl = SkeletonInfo.fromMeta(load('skM1_jesse.skl'));
     expect(skl.joints.length, 53);
+    final grouped = [for (final j in skl.joints) ...j.resourceGroups.keys];
+    expect(grouped, isNotEmpty);
+    expect(
+      grouped.every((k) => k.startsWith('AG_')),
+      isTrue,
+      reason: '$grouped',
+    );
     final m = MeshS1.fromMeta(load('skM1_jesseMale_head.d3dmesh'));
     final pos = m.attribute(0);
     expect(pos.length, m.vertexCount * 3);

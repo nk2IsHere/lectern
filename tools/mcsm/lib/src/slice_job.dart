@@ -175,6 +175,7 @@ SliceResult runSlice({
                     'localPos': j.localPos,
                     'localQuat': j.localQuat,
                     'animTranslationScale': j.animTranslationScale,
+                    'resourceGroups': j.resourceGroups,
                   },
               ],
             }),

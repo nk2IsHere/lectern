@@ -97,6 +97,14 @@ void main() {
         'rigs/head.glb',
       );
       expect(File('$s/rigs/head.glb').existsSync(), isTrue);
+      final skl =
+          jsonDecode(File('$s/skeletons/rig.json').readAsStringSync()) as Map;
+      expect(
+        (skl['joints'] as List).cast<Map>().every(
+          (j) => j.containsKey('resourceGroups'),
+        ),
+        isTrue,
+      );
       expect(m['references'], isA<List>());
       final doc = readFscene(File('$s/scenes/a.fscene').readAsStringSync());
       final heroNode = doc.nodes.values.firstWhere((n) => n.name == 'Hero');

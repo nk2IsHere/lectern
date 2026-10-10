@@ -120,7 +120,12 @@ void main() {
   });
 
   test('SkeletonInfo indexes joints by symbol', () {
-    MetaObject entry(String name, String parent, int pi) => MetaObject(
+    MetaObject entry(
+      String name,
+      String parent,
+      int pi, [
+      Map<String, double> groups = const {},
+    ]) => MetaObject(
       'Skeleton::Entry',
       fields: {
         'mJointName': MetaSymbol(crc64OfName(name)),
@@ -140,7 +145,9 @@ void main() {
         'mGlobalTranslationScale': [1.0, 1.0, 1.0],
         'mLocalTranslationScale': [1.0, 1.0, 1.0],
         'mAnimTranslationScale': [1.0, 1.0, 1.0],
-        'mResourceGroupMembership': MetaMap([]),
+        'mResourceGroupMembership': MetaMap([
+          for (final MapEntry(:key, :value) in groups.entries) (key, value),
+        ]),
         'mConstraints': MetaObject(
           'BoneContraints',
           fields: {
@@ -159,7 +166,10 @@ void main() {
       MetaObject(
         'Skeleton',
         fields: {
-          'mEntries': [entry('root', '', -1), entry('head', 'root', 0)],
+          'mEntries': [
+            entry('root', '', -1),
+            entry('head', 'root', 0, {'AG_Face': 1.0, 'AG_Neck': 0.5}),
+          ],
         },
       ),
     );
@@ -167,5 +177,7 @@ void main() {
     expect(s.joints, hasLength(2));
     expect(s.indexOf(crc64OfName('HEAD')), 1);
     expect(s.joints[1].localPos, [0.0, 1.0, 0.0]);
+    expect(s.joints[0].resourceGroups, isEmpty);
+    expect(s.joints[1].resourceGroups, {'AG_Face': 1.0, 'AG_Neck': 0.5});
   });
 }
