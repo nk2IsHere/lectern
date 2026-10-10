@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../errors.dart';
+import '../hash/crc64.dart';
 import '../io/byte_source.dart';
 import 'meta_header.dart';
 import 'meta_reader.dart';
@@ -26,10 +27,19 @@ class MetaFile {
     for (final c in h.classes) {
       final n = reg.typeNameOf(c.typeCrc);
       if (n != null) names[n] = c.versionCrc;
+      final want = n == null ? null : reg.versionOf(n);
+      if (want != null && c.versionCrc != want && c.versionCrc != 0xffffffff) {
+        throw TelltaleFormatError(
+          'version mismatch for $n: file 0x${c.versionCrc.toRadixString(16)}, '
+          'descriptor 0x${want.toRadixString(16)}',
+          source: src.name,
+          offset: 20,
+        );
+      }
       rootType ??=
           n ??
           (throw TelltaleFormatError(
-            'root class ${c.typeCrc} unknown',
+            'root class ${hex64(c.typeCrc)} unknown',
             source: src.name,
           ));
     }
@@ -62,7 +72,24 @@ class MetaFile {
   final Object? root;
   final Uint8List debug;
   final Uint8List async;
+  MetaTypeRegistry get registry => _reg;
   final MetaTypeRegistry _reg;
+
+  /// The debug section as a list of length-prefixed strings (symbol and handle
+  /// names, e.g. LanguageDB `<id>.lang`/anm/wav), or null if it isn't that shape.
+  List<String>? get debugStrings {
+    if (debug.isEmpty) return const [];
+    final r = MetaReader(debug, _reg, source: 'debug');
+    final out = <String>[];
+    try {
+      while (r.pos < r.end) {
+        out.add(r.string());
+      }
+    } on TelltaleFormatError {
+      return null;
+    }
+    return out;
+  }
 
   Uint8List toBytes() {
     final body = (MetaWriter(_reg)..write(rootType, root)).takeBytes();

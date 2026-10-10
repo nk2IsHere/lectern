@@ -99,7 +99,8 @@ void main() {
                 ).readAsStringSync(),
               )
               as Map;
-      expect(j[r'$type'], 'WalkBoxes');
+      expect((j['root'] as Map)[r'$type'], 'WalkBoxes');
+      expect((j[r'$file'] as Map)['version'], 'MSV5');
       expect(out.toString(), contains('bad.wbox'));
       expect(out.toString(), contains('1 failed'));
     },

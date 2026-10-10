@@ -110,12 +110,33 @@ class MetaReader {
     fail('bad bool byte 0x${c.toRadixString(16)}', pos - 1);
   }
 
-  String string() {
+  Uint8List _stringBytes() {
     final n = u32();
     if (n > end - pos) fail('string length $n past end', pos - 4);
-    final s = latin1.decode(Uint8List.sublistView(bytes, pos, pos + n));
+    final b = Uint8List.sublistView(bytes, pos, pos + n);
     pos += n;
-    return s;
+    return b;
+  }
+
+  /// A String as text: UTF-8 when valid, otherwise latin1.
+  String string() {
+    final b = _stringBytes();
+    try {
+      return utf8.decode(b);
+    } on FormatException {
+      return latin1.decode(b);
+    }
+  }
+
+  /// A String value: text when valid UTF-8 (strings are UTF-8 on disk), otherwise
+  /// [MetaRawString] holding the exact bytes.
+  Object stringValue() {
+    final b = _stringBytes();
+    try {
+      return utf8.decode(b);
+    } on FormatException {
+      return MetaRawString(Uint8List.fromList(b));
+    }
   }
 
   /// `u32 size` (including itself) then [body]; the body must end exactly at the block end.
@@ -151,7 +172,22 @@ class MetaReader {
     return v;
   }
 
+  /// Maximum value nesting; deeper input is malformed (and would overflow the stack).
+  static const maxDepth = 200;
+  int _depth = 0;
+
   Object? read(String type) {
+    if (++_depth > maxDepth) {
+      fail('nesting deeper than $maxDepth at type "$type"');
+    }
+    try {
+      return _read(type);
+    } finally {
+      _depth--;
+    }
+  }
+
+  Object? _read(String type) {
     final t = normType(type);
     if (intrinsicInts.containsKey(t)) {
       final v = _int(t);
@@ -167,7 +203,7 @@ class MetaReader {
       case 'bool':
         return boolean();
       case 'String':
-        return string();
+        return stringValue();
       case 'Symbol':
         return MetaSymbol(u64());
       case 'Flags':

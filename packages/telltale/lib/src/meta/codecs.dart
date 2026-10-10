@@ -52,7 +52,7 @@ Object? _readPropertySet(MetaReader r, String _) {
       groups.add(MetaPropGroup(typeName ?? '#${_hex(typeCrc)}', entries));
     }
     if (flags & 0x400 != 0) {
-      embedded = _readPropertySet(r, 'PropertySet') as MetaPropertySet;
+      embedded = r.read('PropertySet') as MetaPropertySet;
     }
   }, 'PropertySet');
   return MetaPropertySet(version, flags, parents, groups, embedded: embedded);
@@ -173,7 +173,7 @@ void registerCoreCodecs() {
           r.fail('embedded resource of unknown type ${_hex(crc)}');
       o.extra
         ..['embeddedType'] = name
-        ..['embeddedSecond'] = second
+        ..['embeddedSecond'] = MetaU64(second)
         ..['embedded'] = r.read(name);
     },
     (w, o) {
@@ -181,7 +181,7 @@ void registerCoreCodecs() {
       final name = o.extra['embeddedType'] as String;
       w
         ..u64(crc64OfName(name))
-        ..u64(o.extra['embeddedSecond'] as int)
+        ..u64((o.extra['embeddedSecond'] as MetaU64).value)
         ..write(name, o.extra['embedded']);
     },
   );
@@ -213,7 +213,7 @@ void registerCoreCodecs() {
         final marker = r.u16();
         o.extra['marker'] = marker;
         o.extra['valueNames'] = marker == 0
-            ? [for (var i = 0; i < total; i++) r.u64()]
+            ? [for (var i = 0; i < total; i++) MetaSymbol(r.u64())]
             : null;
       }, 'Animation.values');
     },
@@ -239,7 +239,11 @@ void registerCoreCodecs() {
         }
         (o.extra['valueFlags'] as List).cast<int>().forEach(w.u32);
         w.u16(o.extra['marker'] as int);
-        (o.extra['valueNames'] as List?)?.cast<int>().forEach(w.u64);
+        for (final n
+            in (o.extra['valueNames'] as List?)?.cast<MetaSymbol>() ??
+                const <MetaSymbol>[]) {
+          w.u64(n.crc);
+        }
       });
     },
   );

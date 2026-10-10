@@ -52,7 +52,7 @@ JsonJobResult runJsonJob({
             ..writeAsStringSync(
               const JsonEncoder.withIndent(
                 ' ',
-              ).convert(metaToJson(f.root, names: syms)),
+              ).convert(metaFileToJson(f, names: syms)),
             );
         }
       } on TelltaleFormatError catch (err) {

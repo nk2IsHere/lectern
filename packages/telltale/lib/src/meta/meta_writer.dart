@@ -77,7 +77,7 @@ class MetaWriter {
   void boolean(bool v) => u8(v ? 0x31 : 0x30);
 
   void string(String s) {
-    final b = latin1.encode(s);
+    final b = utf8.encode(s);
     u32(b.length);
     _ensure(b.length);
     _buf.setRange(_len, _len + b.length, b);
@@ -135,6 +135,10 @@ class MetaWriter {
       case 'bool':
         return boolean(v is bool ? v : _bad(t, v));
       case 'String':
+        if (v is MetaRawString) {
+          u32(v.bytes.length);
+          return bytes(v.bytes);
+        }
         return string(v is String ? v : _bad(t, v));
       case 'Symbol':
         return u64(v is MetaSymbol ? v.crc : _bad(t, v));

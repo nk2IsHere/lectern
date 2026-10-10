@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import '../hash/crc64.dart';
 import 'symbol_names.dart';
+import 'meta_file.dart';
 import 'value.dart';
 
 Object? _num(double d) =>
@@ -33,6 +35,8 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
         };
       case MetaF32Bits f:
         return {r'$f32bits': f.bits.toRadixString(16).padLeft(8, '0')};
+      case MetaRawString r:
+        return {r'$rawString': latin1.decode(r.bytes)};
       case MetaU64 u:
         return {r'$u64': hex64(u.value)};
       case MetaMap m:
@@ -79,4 +83,34 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
   }
 
   return go(v);
+}
+
+/// Names for one file: [base] plus the file's own debug-section strings.
+SymbolNames fileSymbolNames(MetaFile f, SymbolNames base) =>
+    CompositeSymbolNames([base, MapSymbolNames(f.debugStrings ?? const [])]);
+
+/// Whole-file JSON: an envelope with the container facts (version, class table,
+/// section sizes, debug strings) plus the rendered root value.
+Object? metaFileToJson(MetaFile f, {SymbolNames? names}) {
+  final dbg = f.debugStrings;
+  return {
+    r'$file': {
+      'version': f.header.version,
+      'classes': [
+        for (final c in f.header.classes)
+          {
+            'type': f.registry.typeNameOf(c.typeCrc),
+            'typeCrc': hex64(c.typeCrc),
+            'versionCrc': c.versionCrc.toRadixString(16).padLeft(8, '0'),
+          },
+      ],
+      'debugSize': f.debug.length,
+      'asyncSize': f.async.length,
+      if (dbg != null && dbg.isNotEmpty) 'debugStrings': dbg,
+    },
+    'root': metaToJson(
+      f.root,
+      names: fileSymbolNames(f, names ?? MapSymbolNames(const [])),
+    ),
+  };
 }

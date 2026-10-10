@@ -36,7 +36,9 @@ MetaObject animation({
       'values': flat,
       'valueFlags': List.filled(flat.length, 0),
       'marker': names ? 0 : 1,
-      'valueNames': names ? List.filled(flat.length, 0) : null,
+      'valueNames': names
+          ? List.filled(flat.length, const MetaSymbol(0))
+          : null,
     },
   );
 }
@@ -87,7 +89,7 @@ void main() {
             )
             as MetaObject;
     expect((a.extra['values'] as List).single, isA<MetaObject>());
-    expect(a.extra['valueNames'], [0]);
+    expect((a.extra['valueNames'] as List).single, isA<MetaSymbol>());
   });
 
   test('ChoreResource with and without an embedded Chore; Chore tails', () {
@@ -119,7 +121,7 @@ void main() {
           ? {}
           : {
               'embeddedType': 'Chore',
-              'embeddedSecond': 0,
+              'embeddedSecond': const MetaU64(0),
               'embedded': embedded,
             },
     );

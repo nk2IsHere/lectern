@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// Lossless in-memory form of a MetaStream value. Primitives are Dart values:
 /// int (all integer intrinsics except unsigned 64-bit → [MetaU64]), double, bool,
 /// String; math tuples (Vector2/3/4, Quaternion, Color) are `List<double>`;
@@ -73,4 +75,10 @@ class MetaU64 {
 class MetaF32Bits {
   const MetaF32Bits(this.bits);
   final int bits;
+}
+
+/// A String whose bytes are not valid UTF-8; kept verbatim (rendered as latin1).
+class MetaRawString {
+  const MetaRawString(this.bytes);
+  final Uint8List bytes;
 }
