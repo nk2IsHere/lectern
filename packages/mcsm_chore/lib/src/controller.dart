@@ -96,6 +96,26 @@ class Controller {
     }
   }
 
+  /// SetTime (0x5fc7b0): a zero length adopts [t]; past the length clamps
+  /// unless looping; still past it, or below 0, wraps (C `fmod`, then + length
+  /// when negative); a positive length then clamps to [0, length]; a
+  /// non-finite or |t| ≥ 1e30 result is 0. So a negative length (the -100000
+  /// sentinel) always gives 0.
+  void setTime(double t) {
+    if (length == 0) length = t;
+    final l = length;
+    if (t > l && !looping) t = l;
+    if (t > l || t < 0) {
+      final r = t.remainder(l);
+      t = r < 0 ? l + r : r;
+    }
+    if (l > 0) {
+      if (t <= 0) t = 0;
+      if (l - t < 0) t = l;
+    }
+    time = t.isFinite && t.abs() < 1e30 ? t : 0;
+  }
+
   /// Deactivates, zeroes the contribution and stops the children (0x5fd2d0).
   void stop() {
     if (!_active) return;

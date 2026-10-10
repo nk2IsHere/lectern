@@ -114,4 +114,35 @@ void main() {
       ..advance(5);
     expect((stops, c.time, c.active), (1, 0.0, false));
   });
+
+  group('setTime follows SetTime (0x5fc7b0)', () {
+    double set(double t, {double length = 2, bool looping = false}) =>
+        (Controller(length: length, looping: looping)..setTime(t)).time;
+
+    test('past the length clamps, or wraps when looping', () {
+      expect(set(3), 2);
+      expect(set(3, looping: true), closeTo(1, 1e-12));
+    });
+
+    test('below 0 wraps with fmod (not a clamp)', () {
+      expect(set(-0.5), closeTo(1.5, 1e-12));
+      expect(set(-4.5), closeTo(1.5, 1e-12));
+    });
+
+    test('a zero length adopts the time as the length', () {
+      final c = Controller()..setTime(1.25);
+      expect((c.length, c.time), (1.25, 1.25));
+    });
+
+    test('a negative length (the -100000 sentinel) always gives 0', () {
+      for (final t in [0.0, -50000.0, -100000.0, 1.0]) {
+        expect(set(t, length: -100000), 0, reason: '$t');
+      }
+    });
+
+    test('a non-finite or huge time gives 0', () {
+      expect(set(double.nan), 0);
+      expect(set(double.infinity, looping: true), 0);
+    });
+  });
 }

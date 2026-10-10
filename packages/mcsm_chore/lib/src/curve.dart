@@ -31,7 +31,8 @@ class Curve<T> {
   }
 
   /// Non-numeric values step: the value of the last key at or before [t]; the
-  /// first value before the first key.
+  /// first value before the first key. An empty curve has no value (it
+  /// contributes nothing, 0x5bd1d0): check [isEmpty] first.
   T step(double t) {
     final i = _at(t);
     return keys[i < 0 ? 0 : i].value;
@@ -47,8 +48,12 @@ extension FloatCurve on Curve<double> {
   /// - flat (4): the far end's value, which gives a zero tangent.
   /// A stepped (1) start key holds its value across the segment. A stepped end
   /// key counts as linear on that side (INFERRED).
+  ///
+  /// An empty curve evaluates to 0 (0x5bd1d0). Bindings match by name only
+  /// (0x568c80), so an empty `Time` holds its resource at t = 0 and an empty
+  /// `contribution` mutes it.
   double evalFloat(double t) {
-    if (keys.isEmpty) throw StateError('empty curve');
+    if (keys.isEmpty) return 0;
     final i = _at(t);
     if (i < 0) return keys.first.value;
     if (i >= keys.length - 1) return keys.last.value;

@@ -63,4 +63,11 @@ void main() {
     expect(c.step(0.2), 'Default');
     expect(c.step(9), 'AA');
   });
+
+  test(
+    'an empty float curve evaluates to 0 (0x5bd1d0: value and contribution 0)',
+    () {
+      expect(Curve<double>([]).evalFloat(1.5), 0);
+    },
+  );
 }
