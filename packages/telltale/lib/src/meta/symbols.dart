@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../hash/crc64.dart';
+import 'symbol_names.dart';
 
 const _prim = {
   'C': 'signed char',
@@ -183,7 +184,7 @@ String normalizeTypeName(String undecorated) {
 }
 
 /// CRC64 → type name, built from the game's own executable.
-class SymbolTable {
+class SymbolTable implements SymbolNames {
   final Map<int, String> _names = {};
 
   static const primitives = [
@@ -196,6 +197,12 @@ class SymbolTable {
   void add(String name) => _names.putIfAbsent(crc64OfName(name), () => name);
   void addAll(Iterable<String> names) => names.forEach(add);
   String? lookup(int crc) => _names[crc];
+
+  @override
+  String? nameOf(int crc) => _names[crc];
+
+  /// Every harvested name.
+  Iterable<String> get names => _names.values;
   int get length => _names.length;
 
   static final _rtti = RegExp(r'\.\?A[VUW][\x21-\x7e]+?@@(?=\x00)');

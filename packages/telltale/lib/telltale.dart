@@ -24,3 +24,5 @@ export 'src/meta/types/member.dart';
 export 'src/meta/types/s1_types.g.dart';
 export 'src/meta/type_name.dart';
 export 'src/meta/registry.dart';
+export 'src/meta/value.dart';
+export 'src/meta/symbol_names.dart';
