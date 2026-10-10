@@ -175,4 +175,64 @@ void main() {
       expect(p.entries(priority: 1), isEmpty);
     });
   });
+
+  group('strings and bools (0x92c5d0 / 0x9253d0)', () {
+    String pick(List<MixEntry<String>> es) =>
+        mixValues(es, 'base', const StepOps<String>());
+
+    test('within a priority the last kept entry wins', () {
+      expect(
+        pick([MixEntry('a', priority: 5), MixEntry('b', priority: 5)]),
+        'b',
+      );
+    });
+
+    test('the highest group with weight ≥ 0.5 × the largest wins', () {
+      expect(
+        pick([
+          MixEntry('hi', priority: 9, weight: 0.6),
+          MixEntry('lo', priority: 1),
+        ]),
+        'hi',
+      );
+      expect(
+        pick([
+          MixEntry('hi', priority: 9, weight: 0.4),
+          MixEntry('lo', priority: 1),
+        ]),
+        'lo',
+      );
+    });
+
+    test('weights compare with the largest group (here the middle one)', () {
+      expect(
+        pick([
+          MixEntry('top', priority: 9, weight: 0.1),
+          MixEntry('mid', priority: 5, weight: 0.3),
+          MixEntry('low', priority: 1, weight: 0.05),
+        ]),
+        'mid',
+      );
+    });
+
+    test(
+      'a full-weight group stops processing; additive strings never show',
+      () {
+        final p = mixParts([
+          MixEntry('add', priority: 20, additive: true),
+          MixEntry('full', priority: 10),
+          MixEntry('below', priority: 1, weight: 0.9),
+        ], const StepOps<String>());
+        expect((p.main, p.coverage), ('full', 1.0));
+      },
+    );
+
+    test('coverage is the largest group weight', () {
+      final p = mixParts([
+        MixEntry('a', priority: 3, weight: 0.3),
+      ], const StepOps<String>());
+      expect((p.main, p.coverage), ('a', 0.3));
+      expect(pick([MixEntry('x', weight: 0)]), 'base');
+    });
+  });
 }

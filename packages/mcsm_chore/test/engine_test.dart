@@ -362,6 +362,110 @@ void main() {
     expectTimes('aaaa000000000001', 0.5, 1.5);
   });
 
+  Map<String, Object?> mouth(String v, {int flags = 0x5080000}) => {
+    'values': [
+      {
+        'name': 'adabdb16901a7989',
+        'kind': 'property',
+        'flags': flags,
+        'value': kv('String', 'adabdb16901a7989', [
+          sample(0, v, 1),
+        ], flags: flags),
+      },
+    ],
+  };
+
+  test('a voice line runs at priority 10000: its mouth beats a mood at 95', () {
+    fx
+      ..clip('7', x: 0, sidecar: mouth('AA'))
+      ..clip('mood', x: 0, sidecar: mouth('Happy'))
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [
+            anm('mood', 95, groups: {'AG_Face': 1}),
+            resource(
+              resName: 'bbbb000000000007',
+              typeCrc: TypeCrc.languageRes,
+              resLength: 4,
+              priority: 1,
+            ),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    final e = engine();
+    final s = playTo(e, 'c.chore', 1);
+    expect(s['Jesse']!.properties['Speaker - Mouth Shape'], 'AA');
+    expect(e.playing.single.bindings.last.controller.priority, 10000);
+  });
+
+  test(
+    'properties under a group include are kept (the shipped preference)',
+    () {
+      fx
+        ..clip('mood', x: 0, sidecar: mouth('Happy'))
+        ..chore(
+          'c.chore',
+          chore(
+            'c.chore',
+            4,
+            [
+              anm('mood', 95, groups: {'AG_Face': 1}),
+            ],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        );
+      expect(
+        playTo(
+          engine(),
+          'c.chore',
+          1,
+        )['Jesse']!.properties['Speaker - Mouth Shape'],
+        'Happy',
+      );
+      final off = ChoreEngine(
+        SliceIndex(fx.path),
+        groupFilterIncludesNonSkeleton: false,
+      );
+      expect(
+        playTo(off, 'c.chore', 1)['Jesse']!.properties['Speaker - Mouth Shape'],
+        isNull,
+      );
+    },
+  );
+
+  test('an additive (0x10000) string value never shows', () {
+    fx
+      ..clip('base', x: 0, sidecar: mouth('MM'))
+      ..clip('add', x: 0, sidecar: mouth('O', flags: 0x5090000))
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [anm('base', 10), anm('add', 90)],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+    expect(
+      playTo(
+        engine(),
+        'c.chore',
+        1,
+      )['Jesse']!.properties['Speaker - Mouth Shape'],
+      'MM',
+    );
+  });
+
   test('a chore the slice lacks is an error naming it', () {
     expect(() => engine().play('nope.chore'), throwsA(isA<ArgumentError>()));
   });

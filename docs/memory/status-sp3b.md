@@ -11,7 +11,10 @@ As of 2026-10-10 on branch `sp3-runtime`, `packages/mcsm_chore` (pure Dart, `vec
   - nested chores are per (agent, resource) on the resource controller, with remap/`default` selection;
   - `SetTime` clamps over the length and wraps under 0;
   - empty curves are 0;
-  - time-synced resources are unclamped.
+  - time-synced resources are unclamped;
+  - voice lines run at priority 10000;
+  - strings/bools mix by the exe's ≥ 0.5 group rule;
+  - properties under group includes are kept (shipped pref).
 - **Treehouse checks pass:** line 367345665 starts at 6.03 s; Olivia's mouth follows her lip sync; the camera cuts to `cam_olivia_OTS` at 8.27 s; Reuben is hidden at 9.06 s. A frame costs about 1.4 ms.
 - **Report:** `docs/reports/2026-10-10-sp3b-chore-engine.md`. Rules summary: `docs/formats/narrative.md` "Runtime semantics".
 

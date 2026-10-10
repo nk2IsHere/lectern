@@ -252,12 +252,7 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
         return c != 0 ? c : a.$1.compareTo(b.$1);
       });
   final sorted = [for (final (_, e) in live) e];
-  if (ops.stepped) {
-    for (final e in sorted) {
-      if (!e.additive) return MixParts._(true, e.value, 1, false, null);
-    }
-    return MixParts.none();
-  }
+  if (ops.stepped) return _stepParts(sorted);
   final groups = <List<MixEntry<T>>>[];
   for (final e in sorted) {
     if (groups.isEmpty || groups.last.first.priority != e.priority) {
@@ -312,10 +307,49 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   );
 }
 
+/// The String/bool mixer (0x92c5d0 / 0x9253d0): per priority group the last
+/// kept entry's value at the group's largest weight; additive values never
+/// show; a group above 0.99999 stops the walk. The pick is the highest group
+/// whose weight is at least half the largest, else the lowest group walked.
+MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted) {
+  final groups = <(T, double)>[];
+  T? value;
+  var weight = 0.0;
+  var has = false;
+  int? priority;
+  void close() {
+    if (has) groups.add((value as T, weight));
+    has = false;
+    weight = 0;
+  }
+
+  for (final e in sorted) {
+    if (e.priority != priority) {
+      close();
+      if (groups.isNotEmpty && groups.last.$2 > 0.99999) break;
+      priority = e.priority;
+    }
+    if (e.additive) continue;
+    value = e.value;
+    weight = math.max(weight, e.weight);
+    has = true;
+  }
+  if (groups.isEmpty || groups.last.$2 <= 0.99999) close();
+  final maxW = groups.fold(0.0, (m, g) => math.max(m, g.$2));
+  if (groups.isEmpty || maxW <= 0) return MixParts.none();
+  var pick = groups.last.$1;
+  for (var k = groups.length - 2; k >= 0; k--) {
+    if (groups[k].$2 / math.max(maxW, 1e-6) >= 0.5) pick = groups[k].$1;
+  }
+  return MixParts._(true, pick, maxW, false, null);
+}
+
 /// [parts] over [base]: the main lerps from the base by its coverage (a full
 /// cover replaces it, as SklNode::Update does above 0.999999), then the
 /// additive delta applies.
 T finishMix<T>(MixParts<T> parts, T base, MixOps<T> ops) {
+  // A String/bool mixer's value stands whenever anything is live.
+  if (ops.stepped) return parts.hasMain ? parts._main as T : base;
   var r = base;
   if (parts.hasMain) {
     r = parts.coverage >= 1 - 1e-5

@@ -15,7 +15,8 @@
 | Model | Typed chore JSON: resource kinds by handle type or agent flags, controls, remap, group includes, embedded chores, agent flags and attachments. | — |
 | Instances (`chore_inst.dart`) | Per chore agent (0x7dd560 → 0x6ed1a0), so resources no agent lists never play. Nested chores: new per (agent, resource) on the resource controller, with one agent (remap, else `default`) bound to the parent's scene agent (0x6ede50). Time-synced resources take the chore time with no clamp (0x5fc440). | PROVEN |
 | Mixer | Priority groups, normalised weights, a top-down cover that equals the lerp chain with early-out, additive masks. A nested mixer enters its parent as one entry. | PROVEN for floats; skeleton and strings INFERRED |
-| Groups | w = clamp(Σ include·membership, 0, 1) per bone, applied at each nesting level. Under a non-empty include, properties are dropped unless the chore agent has `mFlags & 2`. | PROVEN |
+| Groups | w = clamp(Σ include·membership, 0, 1) per bone, applied at each nesting level. Properties under a non-empty include are kept (the shipped pref "Chore Agent Group Filter Includes Nonskeleton" = true). | PROVEN |
+| Strings and bools | Last live entry per priority group; the highest group at ≥ 0.5 of the largest weight wins; additive strings never show. Voice lines run at priority 10000. | PROVEN (REPORT-mouth-mixing.md) |
 | Clips | GLB pose layer (local), additive layer (stored space, composed as T + R·(S·(Q·Ta)), Q ⊗ Qa). `#root` is not loaded. Sidecar property tracks. | Additive order INFERRED |
 | Engine | Hierarchical mixing: chore agent → nested at resource priority → agent at chore priority. Properties keyed by Symbol. Blocking `absoluteNode` → mover. Voice/sound/snapshot events on contribution crossings. | Structure PROVEN |
 
@@ -50,7 +51,7 @@
 
 - **Double contribution:** for nested mixers, the outer controller's contribution reaches nested values through parentage and again on the outer entry. The engine applies it once, as coverage. The exe's cancellation math for a mixer-of-mixers is untraced.
 - **Skeleton mixer:** per-bone mask application and rotation blending follow the float mixer (INFERRED).
-- **Mouth precedence:** in the data, the group-include rule keeps mood chores' mouth shapes off the speaker. A separate RE pass on the LanguageRes path and the string mixer is in progress; its answer goes into `research/2026-10-10/sp3/REPORT-mouth-mixing.md`.
+- **Mouth precedence (resolved):** see `research/2026-10-10/sp3/REPORT-mouth-mixing.md`. Voice lines run at priority 10000 and strings mix by the exe's rule, so lip sync beats moods. A first version credited the group-include rule for this, but the shipped pref keeps those values.
 - **Not implemented, reported as a problem when met:**
   - mirrored resources (3 in the slice): the mirror bone table isn't in the slice;
   - `relativeNode` blocking: 0 in the treehouse.

@@ -19,8 +19,9 @@ Map<String, Object?> sample(double t, Object? v, [int tangent = 2]) => {
 Map<String, Object?> kv(
   String type,
   String name,
-  List<Map<String, Object?>> samples,
-) => {
+  List<Map<String, Object?>> samples, {
+  int flags = 0,
+}) => {
   r'$type': 'KeyframedValue<$type>',
   'Baseclass_AnimatedValueInterface<T>': {
     r'$type': 'AnimatedValueInterface<$type>',
@@ -30,7 +31,7 @@ Map<String, Object?> kv(
       'mName': RegExp(r'^[0-9a-f]{16}$').hasMatch(name)
           ? sym(name)
           : sym(symbolOf(name), name),
-      'mFlags': 0,
+      'mFlags': flags,
     },
   },
   'mSamples': samples,

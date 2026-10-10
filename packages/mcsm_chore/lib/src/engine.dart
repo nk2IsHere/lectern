@@ -86,13 +86,17 @@ const knownPropertyNames = [
 /// (research/2026-10-10/sp3/REPORT-chores.md "Per frame",
 /// REPORT-chore-nesting.md).
 class ChoreEngine {
-  ChoreEngine(this.slice) {
+  /// [groupFilterIncludesNonSkeleton] is the engine pref "Chore Agent Group
+  /// Filter Includes Nonskeleton"; S1's `project_general.prop` sets it true,
+  /// which keeps non-skeletal values under group includes (REPORT-mouth-mixing.md §4).
+  ChoreEngine(this.slice, {this.groupFilterIncludesNonSkeleton = true}) {
     for (final n in knownPropertyNames) {
       _names[symbolOf(n)] = n;
     }
   }
 
   final SliceIndex slice;
+  final bool groupFilterIncludesNonSkeleton;
   final _roots = <ChoreInst>[];
   final _events = StreamController<ChoreEvent>.broadcast(sync: true);
   final _names = <String, String>{};
@@ -206,9 +210,12 @@ class ChoreEngine {
       final r = b.resource;
       final rc = b.controller;
       final gm = groupMask(r.groupInclude, sk);
-      // Non-skeletal values under a non-empty include are dropped unless the
-      // receiving chore agent has mFlags & 2 (0x7e04fe).
-      final dropProps = r.groupInclude.isNotEmpty && ai.agent.flags & 2 == 0;
+      // Non-skeletal values under a non-empty include are kept when the pref
+      // is on or the receiving chore agent has mFlags & 2 (0x7e04f6).
+      final dropProps =
+          r.groupInclude.isNotEmpty &&
+          !groupFilterIncludesNonSkeleton &&
+          ai.agent.flags & 2 == 0;
       Clip? clip;
       switch (r.kind) {
         case ResourceKind.animation:
@@ -218,6 +225,8 @@ class ChoreEngine {
           }
         case ResourceKind.languageRes:
           final line = slice.line(r.nameCrc);
+          // Resource mFlags & 0x2 / 0x400 skip the lip-sync (0x627054).
+          if (r.flags & 0x402 != 0) break;
           if (line == null) {
             problems.add('no voice line ${r.nameCrc}');
           } else if (stem != null) {
@@ -395,6 +404,8 @@ class _Layer {
             priority: priority,
             weight: weight,
             additiveMix: additiveMix,
+            // 0x10000: the value lands in the additive slot (strings never show).
+            additive: c.additive,
           ),
         );
   }

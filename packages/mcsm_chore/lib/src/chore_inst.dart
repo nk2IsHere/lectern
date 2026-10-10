@@ -168,6 +168,8 @@ class ChoreInst {
         manualTime: true,
         parent: controller,
       )..play();
+      // LanguageRes AddToChoreInst raises its controller to 10000 (0x626edf).
+      if (r.kind == ResourceKind.languageRes) rc.priority = 10000;
       final b = ResourceBinding(ai, r, idx, rc);
       ai.bindings.add(b);
       if (r.kind == ResourceKind.chore) b.nested = _nest(ai, r, rc);
