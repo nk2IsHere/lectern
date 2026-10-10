@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_tool/mcsm_tool.dart';
+import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
@@ -87,6 +88,9 @@ void main() {
       );
       expect(File('$s/rigs/head.glb').existsSync(), isTrue);
       expect(m['references'], isA<List>());
+      final doc = readFscene(File('$s/scenes/a.fscene').readAsStringSync());
+      final heroNode = doc.nodes.values.firstWhere((n) => n.name == 'Hero');
+      expect(heroNode.instance!.source.key, '../rigs/hero.glb');
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;

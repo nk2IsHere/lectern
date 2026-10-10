@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 
 import 'glb_check.dart';
@@ -292,75 +293,97 @@ SliceResult runSlice({
       }
     }
 
-    final failed = assets.where((a) => a['status'] == 'failed').length;
-    write(
-      'manifest.json',
-      utf8.encode(
-        json({
-          'slice': _stem(scene),
-          'season': inst.profile.season,
-          'scene': scene,
-          'converter': '2d1',
-          'agents': [
-            for (final a in g.agents)
-              {
-                'name': a.name,
-                'kind': a.kind.name,
-                'attachAgent': a.attachAgent,
-                'attachNode': hex64(a.attachNode),
-                'rotation': a.rotation,
-                'translation': a.translation,
-                'startVisible': a.startVisible,
-                'meshes': [
-                  for (final (m, v) in a.meshes) {'mesh': m, 'visible': v},
-                ],
-                'skeleton': a.skeleton,
-                'meshProp': a.meshProp,
-                'props': a.props,
-                // Effective values (whole prop chain) where the .fscene needs them.
-                if (const {
-                  AgentKind.light,
-                  AgentKind.camera,
-                  AgentKind.scene,
-                }.contains(a.kind))
-                  'keys': {
-                    for (final MapEntry(key: crc, value: v)
-                        in chain.flatten(a.localProps).entries)
-                      recordNames.nameOf(crc) ?? hex64(crc): metaToJson(
-                        v.value,
-                        names: recordNames,
-                      ),
+    final manifest = <String, Object?>{
+      'slice': _stem(scene),
+      'season': inst.profile.season,
+      'scene': scene,
+      'converter': '2d2',
+      'agents': [
+        for (final a in g.agents)
+          {
+            'name': a.name,
+            'kind': a.kind.name,
+            'attachAgent': a.attachAgent,
+            'attachNode': hex64(a.attachNode),
+            'rotation': a.rotation,
+            'translation': a.translation,
+            'startVisible': a.startVisible,
+            'meshes': [
+              for (final (m, v) in a.meshes) {'mesh': m, 'visible': v},
+            ],
+            'skeleton': a.skeleton,
+            'meshProp': a.meshProp,
+            'props': a.props,
+            // Effective values (whole prop chain) where the .fscene needs them.
+            if (const {
+              AgentKind.light,
+              AgentKind.camera,
+              AgentKind.scene,
+            }.contains(a.kind))
+              'keys': {
+                for (final MapEntry(key: crc, value: v)
+                    in chain.flatten(a.localProps).entries)
+                  recordNames.nameOf(crc) ?? hex64(crc): metaToJson(
+                    v.value,
+                    names: recordNames,
+                  ),
+              },
+            'outputs': rigOf.containsKey(a.name)
+                ? {'rig': rigOf[a.name]}
+                : {
+                    'meshes': [
+                      for (final (m, _) in a.meshes)
+                        'meshes/${safeFileName(_stem(m))}.glb',
+                    ],
                   },
-                'outputs': rigOf.containsKey(a.name)
-                    ? {'rig': rigOf[a.name]}
-                    : {
-                        'meshes': [
-                          for (final (m, _) in a.meshes)
-                            'meshes/${safeFileName(_stem(m))}.glb',
-                        ],
-                      },
-              },
-          ],
-          'files': {
-            for (final e in g.files.entries) e.key: (e.value.toList()..sort()),
           },
-          'assets': assets,
-          'references': [
-            for (final r in g.references)
-              {'ref': r.ref, 'kind': r.kind, 'from': r.from},
-          ],
-          'unresolved': [
-            for (final u in g.unresolved)
-              {
-                'ref': u.ref,
-                'kind': u.kind,
-                'from': u.from,
-                'reason': u.reason,
-              },
-          ],
-        }),
-      ),
-    );
+      ],
+      'files': {
+        for (final e in g.files.entries) e.key: (e.value.toList()..sort()),
+      },
+      'assets': assets,
+      'references': [
+        for (final r in g.references)
+          {'ref': r.ref, 'kind': r.kind, 'from': r.from},
+      ],
+      'unresolved': [
+        for (final u in g.unresolved)
+          {'ref': u.ref, 'kind': u.kind, 'from': u.from, 'reason': u.reason},
+      ],
+    };
+
+    // The .fscene (plan 2d-2), built from the manifest exactly as a reader would see it:
+    // rig node indices from the rigs written above, joint indices from the skeletons.
+    final rigNodes = <String, Map<String, int>>{
+      for (final a in assets)
+        if (a['kind'] == 'rig' && a['status'] == 'converted')
+          for (final o in (a['outputs'] as List).cast<String>())
+            o: {
+              for (final (i, n)
+                  in (readGlb(File('$dir/$o').readAsBytesSync()).json['nodes']
+                          as List)
+                      .cast<Map>()
+                      .indexed)
+                if (n['name'] case final String name) name: i,
+            },
+    };
+    final skeletonJoints = {
+      for (final MapEntry(key: k, value: s) in skeletons.entries)
+        k: {for (final (i, j) in s.joints.indexed) j.name: i},
+    };
+    asset(scene, 'scene', () {
+      final doc = buildSliceScene(
+        jsonDecode(json(manifest)) as Map<String, Object?>,
+        rigNodes: rigNodes,
+        skeletonJoints: skeletonJoints,
+      );
+      final rel = 'scenes/${safeFileName(_stem(scene))}.fscene';
+      write(rel, utf8.encode(writeFscene(doc)));
+      return [rel];
+    });
+
+    final failed = assets.where((a) => a['status'] == 'failed').length;
+    write('manifest.json', utf8.encode(json(manifest)));
     return SliceResult(
       dir,
       assets.length - failed,
