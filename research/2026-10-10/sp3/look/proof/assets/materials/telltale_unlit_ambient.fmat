@@ -1,0 +1,69 @@
+// mcsm SP3 research: MCSM S1 "Mesh" effect without a lightmap, VAR_DIFFUSE_LIGHT + VAR_FOG, the
+// per-vertex light term (vs 909 / ps 1: up to 4 SoA lights, wrap N.L, linear-squared falloff)
+// evaluated per pixel. Light data comes from the Telltale light agents in the object's light groups.
+material {
+  name: "TelltaleVertexLit",
+  shading_model: unlit,
+  blending: opaque,
+  culling: back,
+  alpha_to_coverage: true,
+  parameters: [
+    { type: vec4, name: diffuse_color, default: [1, 1, 1, 1] },
+    // x alpha test (1 on), y exposure
+    { type: vec4, name: params, default: [0, 1, 0, 0] },
+    // ambient (sum of ambient lights in the groups + scene ambient)
+    { type: vec4, name: ambient, default: [0, 0, 0, 0] },
+    // 4 lights, SoA: positions (directional: far along -direction), colors, falloff, wrap
+    { type: vec4, name: light_px, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_py, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_pz, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_r, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_g, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_b, default: [0, 0, 0, 0] },
+    // att = sat(att1 * dist + att0)^2
+    { type: vec4, name: light_att0, default: [1, 1, 1, 1] },
+    { type: vec4, name: light_att1, default: [0, 0, 0, 0] },
+    // diffuse = sat(ndotl * wrap_scale + wrap_bias)
+    { type: vec4, name: light_wrap_scale, default: [1, 1, 1, 1] },
+    { type: vec4, name: light_wrap_bias, default: [0, 0, 0, 0] },
+    { type: vec4, name: fog_color, default: [0.694, 0.608, 1, 1] },
+    { type: vec4, name: fog_params, default: [50, 290, 1, 0] },
+    { type: sampler2d, name: diffuse_map, hint: default_white },
+  ],
+}
+
+fragment {
+  vec3 TtSrgbToLinear(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+  }
+
+  void Surface(inout MaterialInputs material) {
+    vec4 d = texture(diffuse_map, GetUV0());
+    if (material_params.params.x > 0.5 && d.a < 0.5) {
+      discard;
+    }
+    vec3 p = GetWorldPosition();
+    vec3 n = GetWorldNormal();
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 dist2 = dx * dx + dy * dy + dz * dz;
+    vec4 inv = inversesqrt(max(dist2, vec4(1e-8)));
+    vec4 ndotl = (dx * n.x + dy * n.y + dz * n.z) * inv;
+    vec4 diff = clamp(ndotl * material_params.light_wrap_scale + material_params.light_wrap_bias, 0.0, 1.0);
+    vec4 att = clamp(material_params.light_att1 * (dist2 * inv) + material_params.light_att0, 0.0, 1.0);
+    vec4 w = diff * att * att;
+    vec3 l = vec3(dot(w, material_params.light_r), dot(w, material_params.light_g),
+                  dot(w, material_params.light_b)) + material_params.ambient.rgb;
+    vec3 c = l * d.rgb * material_params.diffuse_color.rgb;
+    float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
+    float f = clamp((depth - material_params.fog_params.x) /
+                        max(material_params.fog_params.y - material_params.fog_params.x, 1e-4),
+                    0.0, 1.0) *
+              material_params.fog_color.a * material_params.fog_params.z;
+    c = mix(c, material_params.fog_color.rgb, f);
+    c = max(c * material_params.params.y, vec3(0.0));
+    material.base_color = vec4(TtSrgbToLinear(c), 1.0);
+  }
+}

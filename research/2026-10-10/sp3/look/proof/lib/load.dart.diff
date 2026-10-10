@@ -1,0 +1,10 @@
+54a55,57
+> /// Research hook: sees every GLB (path, bytes) before import (SP3 look proof).
+> void Function(String path, Uint8List bytes)? glbMaterialHook;
+> 
+58c61,63
+<   final doc = importGlbToSceneDocument(_read(path, 'glb'));
+---
+>   final bytes = _read(path, 'glb');
+>   glbMaterialHook?.call(path, bytes);
+>   final doc = importGlbToSceneDocument(bytes);
