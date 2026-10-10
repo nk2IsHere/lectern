@@ -5,8 +5,12 @@ import 'package:telltale/telltale.dart';
 final _reg = MetaTypeRegistry.s1;
 
 /// MSV5 file bytes for [root] (+ optional async section).
-Uint8List metaBytes(MetaObject root, {Uint8List? async}) {
-  final body = (MetaWriter(_reg)..write(root.type, root)).takeBytes();
+Uint8List metaBytes(MetaObject root, {Uint8List? async}) =>
+    metaBytesOf(root.type, root, async: async);
+
+/// MSV5 file bytes for a root [value] of class [type] (e.g. a `PropertySet`).
+Uint8List metaBytesOf(String type, Object? value, {Uint8List? async}) {
+  final body = (MetaWriter(_reg)..write(type, value)).takeBytes();
   final a = async ?? Uint8List(0);
   return (MetaWriter(_reg)
         ..bytes(Uint8List.fromList('5VSM'.codeUnits))
@@ -14,8 +18,8 @@ Uint8List metaBytes(MetaObject root, {Uint8List? async}) {
         ..u32(0)
         ..u32(a.length)
         ..u32(1)
-        ..u64(crc64OfName(root.type))
-        ..u32(_reg.versionOf(root.type)!)
+        ..u64(crc64OfName(type))
+        ..u32(_reg.versionOf(type)!)
         ..bytes(body)
         ..bytes(a))
       .takeBytes();
@@ -325,3 +329,43 @@ Uint8List animationBytes() {
     ),
   );
 }
+
+/// A `.prop`: parent props and (key, value type, value) entries.
+Uint8List propBytes(
+  List<String> parents,
+  List<(String, String, Object?)> keys,
+) => metaBytesOf('PropertySet', propertySet(parents, keys));
+
+MetaPropertySet propertySet(
+  List<String> parents,
+  List<(String, String, Object?)> keys,
+) => MetaPropertySet(
+  2,
+  0x100,
+  [for (final p in parents) crc64OfName(p)],
+  [
+    for (final (k, t, v) in keys) MetaPropGroup(t, [(crc64OfName(k), v)]),
+  ],
+);
+
+/// A `.scene` with (agent name, agent PropertySet) agents.
+Uint8List sceneBytes(String name, List<(String, MetaPropertySet)> agents) =>
+    metaBytes(
+      MetaObject(
+        'Scene',
+        fields: {
+          'mbHidden': false,
+          'mName': name,
+          'mReferencedScenes': <Object?>[],
+        },
+        extra: {
+          'agents': [
+            for (final (n, ps) in agents)
+              MetaObject(
+                'Scene::AgentInfo',
+                fields: {'mAgentName': n, 'mAgentSceneProps': ps},
+              ),
+          ],
+        },
+      ),
+    );

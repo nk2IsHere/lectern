@@ -1,0 +1,75 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_tool/mcsm_tool.dart';
+import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
+import 'package:test/test.dart';
+
+import 'support/asset_bytes.dart';
+
+void main() {
+  late Directory dir;
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('slice');
+    MetaHandle h(String f) => MetaHandle(crc64OfName(f));
+    buildFakeInstall(
+      '${dir.path}/game',
+      archives: {
+        'a.ttarch2': {
+          'a.scene': sceneBytes('a.scene', [
+            ('a.scene', propertySet([], [])),
+            ('Hero', propertySet(['hero.prop'], [])),
+            ('Box', propertySet(['box.prop'], [])),
+          ]),
+          'hero.prop': propBytes([], [
+            ('Skeleton File', 'Handle<Skeleton>', h('rig.skl')),
+            ('D3D Mesh List', 'DCArray<Handle<D3DMesh>>', [h('tri.d3dmesh')]),
+          ]),
+          'box.prop': propBytes([], [
+            ('D3D Mesh', 'Handle<D3DMesh>', h('tri.d3dmesh')),
+          ]),
+          'rig.skl': skeletonBytes([('root', -1)]),
+          'tri.d3dmesh': triangleMeshBytes('red.d3dtx'),
+          'red.d3dtx': bc1TextureBytes('red.d3dtx'),
+        },
+      },
+      resdescs: {
+        '_resdesc_50_A.lua': resdescSource(
+          name: 'A',
+          priority: 0,
+          mode: 'constant',
+          archives: ['a.ttarch2'],
+        ),
+      },
+    );
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test(
+    'slice converts a scene closure: rig, rigid mesh, texture, records, manifest',
+    () async {
+      final out = StringBuffer();
+      final code = await buildRunner(
+        out: out,
+        writeBytes: (_) {},
+      ).run(['slice', '${dir.path}/game', 'a.scene', '--out', '${dir.path}/o']);
+      expect(code, 0, reason: out.toString());
+      final s = '${dir.path}/o/slices/a';
+      final rig = readGlb(File('$s/rigs/hero.glb').readAsBytesSync());
+      expect(validateGltf(rig.json, rig.bin), isEmpty);
+      expect(rig.json['skins'] as List, hasLength(1));
+      expect(File('$s/meshes/tri.glb').existsSync(), isTrue);
+      expect(File('$s/textures/red.png').existsSync(), isTrue);
+      expect(File('$s/json/scene/a.scene.json').existsSync(), isTrue);
+      final m = jsonDecode(File('$s/manifest.json').readAsStringSync()) as Map;
+      final agents = (m['agents'] as List).cast<Map>();
+      final hero = agents.firstWhere((a) => a['name'] == 'Hero');
+      expect(hero['kind'], 'character');
+      expect((hero['outputs'] as Map)['rig'], 'rigs/hero.glb');
+      expect(agents.firstWhere((a) => a['name'] == 'Box')['kind'], 'mesh');
+      expect(out.toString(), contains('0 failed'));
+    },
+  );
+}

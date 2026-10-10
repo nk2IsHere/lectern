@@ -1,0 +1,348 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:telltale/telltale.dart';
+
+import 'glb_check.dart';
+import 'util.dart';
+
+/// [SliceInput] over a mounted VFS: parses files on demand, caching props (re-read often).
+class VfsSliceInput implements SliceInput {
+  VfsSliceInput(this.vfs, this.names);
+  final GameVfs vfs;
+  final SymbolNames names;
+  final _props = <String, Object?>{};
+  final reg = MetaTypeRegistry.s1;
+
+  MetaFile? file(String name) {
+    final c = vfs.resolve(name);
+    return c == null ? null : MetaFile.parse(c.open(), reg);
+  }
+
+  @override
+  Object? root(String name) {
+    final low = name.toLowerCase();
+    if (low.endsWith('.prop')) {
+      return _props.putIfAbsent(low, () => file(name)?.root);
+    }
+    return file(name)?.root;
+  }
+
+  @override
+  String? nameOf(int crc) => names.nameOf(crc);
+}
+
+class SliceResult {
+  SliceResult(this.dir, this.converted, this.failed, this.unresolved);
+  final String dir;
+  final int converted, failed, unresolved;
+}
+
+String _stem(String n) =>
+    n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
+
+/// Converts [scene]'s reference closure into `<outRoot>/slices/<scene stem>/` with a
+/// manifest (plan 2d-1). Files are converted one at a time; nothing is mass-exported.
+SliceResult runSlice({
+  required String installDir,
+  required String scene,
+  required String outRoot,
+  String language = 'english',
+}) {
+  final inst = GameInstall.open(installDir);
+  final vfs = GameVfs.mount(inst, tolerant: true);
+  final fileNames = [for (final c in vfs.allCopies()) c.first.name];
+  final syms = MapSymbolNames(fileNames);
+  List<String> exeNames;
+  try {
+    exeNames = SymbolTable.fromExecutable(inst.readExecutable()).names.toList();
+  } on FileSystemException {
+    exeNames = const [];
+  }
+  final recordNames = MapSymbolNames([...fileNames, ...exeNames]);
+  final input = VfsSliceInput(vfs, syms);
+  final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
+  try {
+    final g = SliceWalk(input, language: language).walk(scene);
+    final assets = <Map<String, Object?>>[];
+
+    void write(String rel, List<int> bytes) => File('$dir/$rel')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+    String json(Object? v) => const JsonEncoder.withIndent(' ').convert(v);
+
+    /// Runs [convert] for one asset; records it as converted or failed, never throws.
+    void asset(
+      String source,
+      String kind,
+      List<String> Function() convert, {
+      Map<String, Object?> extra = const {},
+    }) {
+      try {
+        assets.add({
+          'source': source,
+          'kind': kind,
+          'outputs': convert(),
+          'status': 'converted',
+          ...extra,
+        });
+      } catch (e) {
+        assets.add({
+          'source': source,
+          'kind': kind,
+          'outputs': <String>[],
+          'status': 'failed',
+          'error': e is TelltaleFormatError ? e.message : '$e',
+          ...extra,
+        });
+      }
+    }
+
+    MetaFile need(String name) =>
+        input.file(name) ??
+        (throw TelltaleFormatError('missing entry', source: name));
+
+    // Textures (also gives meshes their sampler state).
+    final texInfo = <String, TextureInfo>{};
+    for (final t in (g.files['d3dtx'] ?? const <String>{}).toList()..sort()) {
+      asset(t, 'texture', () {
+        final info = TextureInfo.fromMeta(need(t));
+        texInfo[t.toLowerCase()] = info;
+        final c = convertTexture(info);
+        final stem = safeFileName(_stem(t));
+        write('textures/$stem.png', c.png);
+        write('textures/$stem.json', utf8.encode(json(c.sidecar)));
+        return ['textures/$stem.png', 'textures/$stem.json'];
+      });
+    }
+    TextureBinding? bind(int crc) {
+      final file = syms.nameOf(crc);
+      if (file == null) return null;
+      final uri = '../textures/${safeFileName(_stem(file))}.png';
+      final t = texInfo[file.toLowerCase()];
+      return TextureBinding(
+        uri,
+        nearest: t?.pointSampled ?? false,
+        wrapS: (t?.wrapU ?? 1) == 1 ? 'repeat' : 'clamp',
+        wrapT: (t?.wrapV ?? 1) == 1 ? 'repeat' : 'clamp',
+      );
+    }
+
+    // Skeletons.
+    final skeletons = <String, SkeletonInfo>{};
+    SkeletonInfo skeleton(String name) => skeletons.putIfAbsent(
+      name.toLowerCase(),
+      () => SkeletonInfo.fromMeta(need(name)),
+    );
+    for (final s in (g.files['skl'] ?? const <String>{}).toList()..sort()) {
+      asset(s, 'skeleton', () {
+        final skl = skeleton(s);
+        final rel = 'skeletons/${safeFileName(_stem(s))}.json';
+        write(
+          rel,
+          utf8.encode(
+            json({
+              'joints': [
+                for (final j in skl.joints)
+                  {
+                    'name': syms.nameOf(j.name) ?? hex64(j.name),
+                    'parent': j.parentIndex,
+                    'localPos': j.localPos,
+                    'localQuat': j.localQuat,
+                    'animTranslationScale': j.animTranslationScale,
+                  },
+              ],
+            }),
+          ),
+        );
+        return [rel];
+      });
+    }
+
+    // Rigs: one per (mesh-list prop, skeleton) among character agents.
+    final chain = PropChain((crc) {
+      final n = syms.nameOf(crc);
+      final r = n == null ? null : input.root(n);
+      return r is MetaPropertySet ? r : null;
+    });
+    final rigOf = <String, String>{}; // agent name → rig output
+    final rigMeshes = <String>{};
+    final rigs = <String, SliceAgent>{};
+    for (final a in g.agents) {
+      if (a.kind != AgentKind.character || a.meshListProp == null) continue;
+      var key = safeFileName(_stem(a.meshListProp!));
+      final first = rigs[key];
+      if (first != null && first.skeleton != a.skeleton) {
+        key = '${key}__${safeFileName(_stem(a.skeleton!))}';
+      }
+      rigs.putIfAbsent(key, () => a);
+      rigOf[a.name] = 'rigs/$key.glb';
+      rigMeshes.addAll(a.meshes.map((m) => m.$1.toLowerCase()));
+    }
+    for (final MapEntry(key: key, value: a) in rigs.entries) {
+      asset(a.meshListProp!, 'rig', () {
+        // Rig visibility = the prop's own defaults; per-agent overrides live in the manifest.
+        final prop = input.root(a.meshListProp!) as MetaPropertySet;
+        final glb = convertRigS1(
+          skeleton(a.skeleton!),
+          [
+            for (final (m, _) in a.meshes)
+              RigMesh(
+                _stem(m),
+                MeshS1.fromMeta(need(m)),
+                visible:
+                    chain.lookup(prop, 'Mesh ${_stem(m)} - Visible')?.value
+                        as bool? ??
+                    true,
+              ),
+          ],
+          name: key,
+          textures: bind,
+          names: syms,
+        );
+        checkGlb(glb);
+        write('rigs/$key.glb', glb);
+        return ['rigs/$key.glb'];
+      }, extra: {'skeleton': a.skeleton, 'agent': a.name});
+    }
+
+    // Rigid meshes: every closure mesh not only used by rigs.
+    final rigidUse = {
+      for (final a in g.agents)
+        if (!rigOf.containsKey(a.name))
+          for (final (m, _) in a.meshes) m.toLowerCase(),
+    };
+    for (final m in (g.files['d3dmesh'] ?? const <String>{}).toList()..sort()) {
+      final low = m.toLowerCase();
+      if (rigMeshes.contains(low) && !rigidUse.contains(low)) continue;
+      asset(m, 'mesh', () {
+        final glb = convertMeshS1(
+          MeshS1.fromMeta(need(m)),
+          textures: bind,
+          names: syms,
+        );
+        checkGlb(glb);
+        final rel = 'meshes/${safeFileName(_stem(m))}.glb';
+        write(rel, glb);
+        return [rel];
+      });
+    }
+
+    // Clips: each distinct (animation, skeleton).
+    final via = <(String, String), List<String>>{};
+    for (final b in g.animations) {
+      (via[(b.animation.toLowerCase(), b.skeleton.toLowerCase())] ??= []).add(
+        b.via,
+      );
+    }
+    final firstOf = {
+      for (final b in g.animations)
+        (b.animation.toLowerCase(), b.skeleton.toLowerCase()): b,
+    };
+    for (final MapEntry(key: k, value: b) in firstOf.entries) {
+      final sklStem = safeFileName(_stem(b.skeleton));
+      final stem = safeFileName(_stem(b.animation));
+      asset(b.animation, 'animation', () {
+        final c = convertAnimationS1(
+          AnimationS1.fromMeta(need(b.animation)),
+          skeleton: skeleton(b.skeleton),
+          name: _stem(b.animation),
+          skeletonName: b.skeleton,
+          names: syms,
+        );
+        checkGlb(c.glb);
+        write('animations/$sklStem/$stem.glb', c.glb);
+        write('animations/$sklStem/$stem.json', utf8.encode(json(c.sidecar)));
+        return [
+          'animations/$sklStem/$stem.glb',
+          'animations/$sklStem/$stem.json',
+        ];
+      }, extra: {'skeleton': b.skeleton, 'via': via[k]});
+    }
+
+    // Typed-JSON records of the logic files.
+    for (final ext in const [
+      'scene',
+      'prop',
+      'chore',
+      'dlog',
+      'landb',
+      'wbox',
+    ]) {
+      for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
+        asset(n, 'record', () {
+          final f = need(n);
+          final rel = 'json/$ext/${safeFileName(n)}.json';
+          write(
+            rel,
+            utf8.encode(
+              json(metaFileToJson(f, names: fileSymbolNames(f, recordNames))),
+            ),
+          );
+          return [rel];
+        });
+      }
+    }
+
+    final failed = assets.where((a) => a['status'] == 'failed').length;
+    write(
+      'manifest.json',
+      utf8.encode(
+        json({
+          'slice': _stem(scene),
+          'season': inst.profile.season,
+          'scene': scene,
+          'converter': '2d1',
+          'agents': [
+            for (final a in g.agents)
+              {
+                'name': a.name,
+                'kind': a.kind.name,
+                'attachAgent': a.attachAgent,
+                'attachNode': hex64(a.attachNode),
+                'rotation': a.rotation,
+                'translation': a.translation,
+                'startVisible': a.startVisible,
+                'meshes': [
+                  for (final (m, v) in a.meshes) {'mesh': m, 'visible': v},
+                ],
+                'skeleton': a.skeleton,
+                'meshListProp': a.meshListProp,
+                'props': a.props,
+                'outputs': rigOf.containsKey(a.name)
+                    ? {'rig': rigOf[a.name]}
+                    : {
+                        'meshes': [
+                          for (final (m, _) in a.meshes)
+                            'meshes/${safeFileName(_stem(m))}.glb',
+                        ],
+                      },
+              },
+          ],
+          'files': {
+            for (final e in g.files.entries) e.key: (e.value.toList()..sort()),
+          },
+          'assets': assets,
+          'unresolved': [
+            for (final u in g.unresolved)
+              {
+                'ref': u.ref,
+                'kind': u.kind,
+                'from': u.from,
+                'reason': u.reason,
+              },
+          ],
+        }),
+      ),
+    );
+    return SliceResult(
+      dir,
+      assets.length - failed,
+      failed,
+      g.unresolved.length,
+    );
+  } finally {
+    vfs.close();
+  }
+}

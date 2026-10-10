@@ -3,6 +3,7 @@ import 'package:args/command_runner.dart';
 import 'src/commands/cat_command.dart';
 import 'src/commands/catalog_command.dart';
 import 'src/commands/convert_command.dart';
+import 'src/commands/slice_command.dart';
 import 'src/commands/extract_command.dart';
 import 'src/commands/info_command.dart';
 import 'src/commands/json_command.dart';
@@ -24,4 +25,5 @@ CommandRunner<int> buildRunner({
       ..addCommand(VerifyCommand(out))
       ..addCommand(CatalogCommand(out))
       ..addCommand(JsonCommand(out))
-      ..addCommand(ConvertCommand(out));
+      ..addCommand(ConvertCommand(out))
+      ..addCommand(SliceCommand(out));

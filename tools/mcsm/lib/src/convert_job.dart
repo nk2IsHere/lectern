@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
+import 'glb_check.dart';
 import 'util.dart';
 
 class ConvertJobResult {
@@ -80,15 +80,6 @@ ConvertJobResult runConvertJob({
       reg,
     ),
   );
-  // Never write a GLB our own validator rejects.
-  void checkGlb(Uint8List glb) {
-    final g = readGlb(glb);
-    final problems = validateGltf(g.json, g.bin);
-    if (problems.isNotEmpty) {
-      throw TelltaleFormatError('invalid glTF: ${problems.take(3).join('; ')}');
-    }
-  }
-
   var converted = 0, skipped = 0;
   final failures = <String>[];
   void write(String rel, List<int> bytes) => File('$outDir/$rel')
