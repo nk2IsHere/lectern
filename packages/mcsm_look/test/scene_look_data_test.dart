@@ -1,0 +1,72 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:io';
+
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+
+import 'support/slice.dart';
+
+void main() {
+  test('treehouse: 40 lights, the scene look, agent looks and the material '
+      'census', () {
+    final slice = SliceIndex(slicePath);
+    Object? v(String a, String k) => slice.agentValue(a, k);
+    final lights = readLights(slice, v);
+    expect(lights, hasLength(40));
+    final key = lights.firstWhere(
+      (l) => l.name == 'lightrig_light_char_shared_key',
+    );
+    expect(key.type, 1);
+    expect(key.groups, {'b756933e692222b9'});
+    expect([key.minDistance, key.maxDistance], [300, 300]);
+    expect(
+      lights.where((l) => l.dynamicOnLightmap).map((l) => l.name).toSet(),
+      hasLength(5),
+    );
+
+    final scene = SceneLook.read(slice, v);
+    expect(scene.fogEnabled, isTrue);
+    expect([scene.fogNear, scene.fogFar], [50, 290]);
+    expect(scene.fogColor.x, closeTo(0.694, 1e-3));
+    expect(scene.lightEnvEnabled, isTrue);
+    expect(scene.lightEnvIntensity, closeTo(0.3, 1e-6));
+    expect(scene.lightEnvSaturation, 4);
+    expect(scene.probeFile, 'adv_forestTreehouse.probe');
+
+    final sky = AgentLook.read('obj_skydomeDayForestStage', v);
+    expect(sky.fogOverride, isTrue);
+    expect(sky.fogMeshEnabled, isFalse);
+    final jesse = AgentLook.read('Jesse', v);
+    expect(jesse.groupFor('skM1_jesse.d3dtx'), 'b756933e692222b9');
+    expect(jesse.lightEnv, isTrue);
+    expect(jesse.lightEnvNode, 'head');
+
+    final mats = <String, TtMaterial>{};
+    for (final d in ['meshes', 'rigs']) {
+      for (final f in Directory('$slicePath/$d').listSync()) {
+        if (f.path.endsWith('.glb')) mats.addAll(TtMaterial.readGlb(f.path));
+      }
+    }
+    int count(bool Function(TtMaterial) p) => mats.values.where(p).length;
+    expect(mats, hasLength(1225));
+    expect(count((m) => m.family == Family.lightmapped), 186);
+    expect(count((m) => m.family == Family.skinned), 136);
+    expect(count((m) => m.alphaTest), 466);
+    expect(count((m) => m.blend), 9);
+    expect(count((m) => m.vertexColor), 2);
+    expect(
+      count((m) => m.family == Family.lightmapped && m.lightmapUvSet != 1),
+      0,
+    );
+    final unsupported = <String, int>{};
+    for (final m in mats.values) {
+      for (final u in m.unsupported) {
+        unsupported[u] = (unsupported[u] ?? 0) + 1;
+      }
+    }
+    print('treehouse materials: ${mats.length}; unsupported $unsupported');
+  }, skip: sliceSkip);
+}

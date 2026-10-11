@@ -1,0 +1,190 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+
+import 'support/glb.dart';
+
+Map<String, Object?> material(
+  String name, {
+  int alphaMode = 0,
+  Map<String, String> textures = const {},
+  int flags = 0,
+  List<double> specular = const [0, 0, 0, 1],
+  double glow = 0,
+  int? baseColorImage,
+}) => {
+  'name': name,
+  'pbrMetallicRoughness': {
+    if (baseColorImage != null) 'baseColorTexture': {'index': baseColorImage},
+  },
+  'extras': {
+    'telltale': {
+      'mFlags': flags,
+      'mAlphaMode': alphaMode,
+      'mSpecularColor': specular,
+      'mGlowIntensity': glow,
+      'mDiffuseColor': [1.0, 1.0, 1.0, 1.0],
+      'mAmbientColor': [0.0, 0.0, 0.0, 1.0],
+      'mReceiveShadowIntensity': -1.0,
+      'mBoundingSphere': {
+        'mCenter': [1.0, 2.0, 3.0],
+        'mRadius': 4.0,
+      },
+    },
+    'textures': textures,
+  },
+};
+
+void main() {
+  late Directory dir;
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('look');
+    Directory('${dir.path}/meshes').createSync();
+    Directory('${dir.path}/textures').createSync();
+    File('${dir.path}/textures/lm.json').writeAsStringSync(
+      jsonEncode({'name': 'm_lightmap0.d3dtx', 'hdrLightmapScale': 1.6}),
+    );
+    File('${dir.path}/textures/wall.json').writeAsStringSync(
+      jsonEncode({'name': 'Wall_A.d3dtx', 'hdrLightmapScale': 1.0}),
+    );
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Map<String, TtMaterial> read(Map<String, Object?> json) {
+    final f = File('${dir.path}/meshes/m.glb')..writeAsBytesSync(glbOf(json));
+    return TtMaterial.readGlb(f.path);
+  }
+
+  test('families, alpha modes, lightmap scale and UV set, vertex colour, '
+      'diffuse texture name from the sidecar', () {
+    final m = read({
+      'images': [
+        {'uri': '../textures/wall.png'},
+      ],
+      'textures': [
+        {'source': 0},
+      ],
+      'materials': [
+        material(
+          'm.d3dmesh#0',
+          textures: {'lightmap': '../textures/lm.png'},
+          baseColorImage: 0,
+        ),
+        material('m.d3dmesh#1', alphaMode: 3),
+        material('m.d3dmesh#2', alphaMode: 1),
+        material('m.d3dmesh#3', alphaMode: 9),
+      ],
+      'meshes': [
+        {
+          'extras': {
+            'uvSets': {'uv0': 0, 'lightmap': 1},
+          },
+          'primitives': [
+            {
+              'material': 0,
+              'attributes': {'POSITION': 0, 'TEXCOORD_1': 1},
+            },
+            {
+              'material': 1,
+              'attributes': {'POSITION': 0, 'COLOR_0': 2},
+            },
+          ],
+        },
+        {
+          'primitives': [
+            {
+              'material': 2,
+              'attributes': {'POSITION': 0, 'JOINTS_0': 3, 'WEIGHTS_0': 4},
+            },
+            {
+              'material': 3,
+              'attributes': {'POSITION': 0},
+            },
+          ],
+        },
+      ],
+    });
+    final lm = m['m.d3dmesh#0']!;
+    expect(lm.family, Family.lightmapped);
+    expect(lm.lightmapScale, closeTo(1.6, 1e-9));
+    expect(lm.lightmapUvSet, 1);
+    expect(lm.lightmap, endsWith('textures/lm.png'));
+    expect(lm.diffuseTexture, 'Wall_A.d3dtx');
+    expect(lm.sphereRadius, 4);
+    expect(m['m.d3dmesh#1']!.alphaTest, isTrue);
+    expect(m['m.d3dmesh#1']!.vertexColor, isTrue);
+    expect(m['m.d3dmesh#1']!.family, Family.vertexLit);
+    expect(m['m.d3dmesh#2']!.blend, isTrue);
+    expect(m['m.d3dmesh#2']!.family, Family.skinned);
+    expect(m['m.d3dmesh#3']!.unsupported, contains('alpha mode 9'));
+  });
+
+  test('a lightmap without uv0 is on set 0 (RF2); features we do not draw '
+      'yet are listed', () {
+    final m = read({
+      'materials': [
+        material(
+          'n.d3dmesh#0',
+          textures: {'lightmap': '../textures/lm.png', 'normal': 'x.png'},
+          specular: [0.5, 0.5, 0.5, 1],
+          flags: 0x100000,
+          glow: 1,
+        ),
+      ],
+      'meshes': [
+        {
+          'extras': {
+            'uvSets': {'lightmap': 0},
+          },
+          'primitives': [
+            {
+              'material': 0,
+              'attributes': {'POSITION': 0, 'TEXCOORD_0': 1},
+            },
+          ],
+        },
+      ],
+    });
+    final n = m['n.d3dmesh#0']!;
+    expect(n.lightmapUvSet, 0);
+    expect(
+      n.unsupported,
+      containsAll(['specular', 'normal map', 'outline', 'glow']),
+    );
+  });
+
+  test('light groups: the texture\'s entry, else the most frequent group '
+      '(ties to the lowest Symbol), else default (LRE §3.4)', () {
+    final look = AgentLook.read('A', (agent, key) {
+      if (key == 'Render Lighting Groups') {
+        return {
+          r'$map': [
+            [
+              {r'$sym': symbolOf('a.d3dtx'), 'name': 'a.d3dtx'},
+              {r'$sym': '00000000000000f0'},
+            ],
+            [
+              {r'$sym': symbolOf('b.d3dtx')},
+              {r'$sym': '00000000000000aa'},
+            ],
+            [
+              {r'$sym': symbolOf('c.d3dtx')},
+              {r'$sym': '00000000000000bb'},
+            ],
+          ],
+        };
+      }
+      return null;
+    });
+    expect(look.groupFor('A.D3DTX'), '00000000000000f0');
+    // aa and bb tie at 1 each with f0: the lowest Symbol wins.
+    expect(look.groupFor('zzz.d3dtx'), '00000000000000aa');
+    final empty = AgentLook.read('B', (agent, key) => null);
+    expect(empty.groupFor('a.d3dtx'), symbolOf('default'));
+    expect(empty.alphaRef, 0.5);
+    expect(empty.lightEnvNode, 'head');
+  });
+}

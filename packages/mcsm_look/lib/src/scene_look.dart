@@ -1,0 +1,212 @@
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:vector_math/vector_math.dart';
+
+import 'light.dart';
+
+/// An agent's effective property value: the runtime's overlay (chore output,
+/// driver writes), then the slice (scene keys, then the prop chain).
+typedef ValueOf = Object? Function(String agent, String key);
+
+double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
+bool _bool(Object? v, bool fallback) => v is bool ? v : fallback;
+Vector4 _color(Object? v, Vector4 fallback) => v is List && v.length >= 3
+    ? Vector4(
+        (v[0] as num).toDouble(),
+        (v[1] as num).toDouble(),
+        (v[2] as num).toDouble(),
+        v.length > 3 ? (v[3] as num).toDouble() : 1,
+      )
+    : fallback;
+String? _sym(Object? v) => switch (v) {
+  {r'$sym': final String s} => s,
+  final String s => s,
+  _ => null,
+};
+String? _symName(Object? v) => switch (v) {
+  {'name': final String n} => n,
+  final String s => s,
+  _ => null,
+};
+
+/// The scene agent's look keys (REPORT-look-re §2.2, §3.3, §4).
+class SceneLook {
+  SceneLook._({
+    required this.fogEnabled,
+    required this.fogNear,
+    required this.fogFar,
+    required this.fogColor,
+    required this.ambient,
+    required this.shadowColor,
+    required this.lightEnvEnabled,
+    required this.lightEnvIntensity,
+    required this.lightEnvSaturation,
+    required this.lightEnvTint,
+    required this.probeFile,
+  });
+
+  static SceneLook read(SliceIndex slice, ValueOf v) {
+    final scene = slice.agents.firstWhere((a) => a.kind == 'scene').name;
+    Object? k(String key) => v(scene, key);
+    final probe = k('LightEnv Probe Data');
+    return SceneLook._(
+      fogEnabled: _bool(k('Fog Enabled'), false),
+      fogNear: _num(k('Fog Near Plane'), 0),
+      fogFar: _num(k('Fog Far Plane'), 0),
+      fogColor: _color(k('Fog Color'), Vector4(0, 0, 0, 0)),
+      ambient: _color(k('Ambient Color'), Vector4(0, 0, 0, 1)).xyz,
+      shadowColor: _color(k('Shadow Color'), Vector4(0, 0, 0, 1)).xyz,
+      lightEnvEnabled: _bool(k('LightEnv Enabled'), false),
+      lightEnvIntensity: _num(k('LightEnv Intensity'), 1),
+      lightEnvSaturation: _num(k('LightEnv Saturation'), 1),
+      lightEnvTint: _color(k('LightEnv Tint'), Vector4(1, 1, 1, 1)).xyz,
+      probeFile: probe is Map ? probe['file'] as String? : null,
+    );
+  }
+
+  final bool fogEnabled, lightEnvEnabled;
+  final double fogNear, fogFar, lightEnvIntensity, lightEnvSaturation;
+  final Vector4 fogColor;
+  final Vector3 ambient, shadowColor, lightEnvTint;
+  final String? probeFile;
+}
+
+/// A render object's look keys (REPORT-look-re §2.2 fog override, §2.3
+/// material constants, §3.4 groups, §4 LightEnv). Defaults are
+/// `module_renderable.prop`'s.
+class AgentLook {
+  AgentLook._(this.agent, this.lightingGroups, ValueOf v)
+    : fogOverride = _bool(v(agent, 'Fog Override settings'), false),
+      fogMeshEnabled = _bool(v(agent, 'Fog Mesh Enabled'), false),
+      fogMeshNear = _num(v(agent, 'Fog Mesh Near Plane'), 1),
+      fogMeshFar = _num(v(agent, 'Fog Mesh Far Plane'), 20),
+      lightEnv = _bool(v(agent, 'Render LightEnv Enable'), false),
+      lightEnvIntensity = _num(v(agent, 'Render LightEnv Intensity'), 1),
+      lightEnvNode = _symName(v(agent, 'Render LightEnv Node')) ?? 'head',
+      diffuseColor = _color(
+        v(agent, 'Render Diffuse Color'),
+        Vector4(1, 1, 1, 1),
+      ),
+      emissionColor = _color(
+        v(agent, 'Render Emission Color'),
+        Vector4(0, 0, 0, 0),
+      ),
+      constantAlpha = _num(v(agent, 'Render Constant Alpha'), -1),
+      constantAlphaMultiply = _num(
+        v(agent, 'Render Constant Alpha Multiply'),
+        1,
+      ),
+      alphaRef = _num(v(agent, 'Render Sorted Alpha Ref'), 0.5),
+      receiveShadowIntensity = _num(v(agent, 'Receive Shadow Intensity'), 1),
+      toonOutline = _bool(v(agent, 'Render Toon Outline'), true);
+
+  static AgentLook read(String agent, ValueOf v) {
+    final groups = <String, String>{};
+    final map = v(agent, 'Render Lighting Groups');
+    if (map case {r'$map': final List entries}) {
+      for (final e in entries.cast<List>()) {
+        final k = _sym(e[0]), g = _sym(e[1]);
+        if (k != null && g != null) groups[k] = g;
+      }
+    }
+    return AgentLook._(agent, groups, v);
+  }
+
+  final String agent;
+
+  /// Diffuse-texture Symbol → light group Symbol (hex).
+  final Map<String, String> lightingGroups;
+  final bool fogOverride, fogMeshEnabled, lightEnv, toonOutline;
+  final double fogMeshNear,
+      fogMeshFar,
+      lightEnvIntensity,
+      constantAlpha,
+      constantAlphaMultiply,
+      alphaRef,
+      receiveShadowIntensity;
+  final String lightEnvNode;
+  final Vector4 diffuseColor, emissionColor;
+
+  /// sVertexAlpha's agent part: Constant Alpha × Multiply when ≥ 0, else 1.
+  double get vertexAlpha =>
+      constantAlpha >= 0 ? constantAlpha * constantAlphaMultiply : 1;
+
+  late final String _fallback = () {
+    if (lightingGroups.isEmpty) return symbolOf('default');
+    final count = <String, int>{};
+    for (final g in lightingGroups.values) {
+      count[g] = (count[g] ?? 0) + 1;
+    }
+    final best = count.values.reduce((a, b) => a > b ? a : b);
+    final ties = [
+      for (final MapEntry(:key, :value) in count.entries)
+        if (value == best) key,
+    ]..sort();
+    return ties.first; // equal-length hex: the lowest u64
+  }();
+
+  /// The light group of a material whose diffuse texture is [texture]
+  /// (`name.d3dtx`): its map entry, else the agent's most frequent group
+  /// (ties to the lowest Symbol), else `default` (0x6a5197..0x6a54ae).
+  String groupFor(String? texture) =>
+      (texture == null ? null : lightingGroups[symbolOf(texture)]) ?? _fallback;
+}
+
+/// The scene's light agents with their keys (positions are set per frame).
+List<TtLight> readLights(SliceIndex slice, ValueOf v) => [
+  for (final a in slice.agents)
+    if (a.kind == 'light') lightFromKeys(a.name, (k) => v(a.name, k)),
+];
+
+/// One light agent from its `Light *` keys (module_light.prop defaults).
+TtLight lightFromKeys(String name, Object? Function(String key) k) {
+  final type = switch (k('Light Type')) {
+    {'mLightType': final num t} => t.toInt(),
+    _ => 1,
+  };
+  final groups = <String>{
+    for (final g in (k('Light Groups') as List?) ?? const [])
+      if (_sym(g) case final String s) s,
+  };
+  return TtLight(
+    name: name,
+    type: type,
+    groups: groups.isEmpty ? {symbolOf('default')} : groups,
+    color: _color(k('Light Color'), Vector4(1, 1, 1, 1)),
+    colorDark: _color(k('Light Color Dark'), Vector4(0, 0, 0, 1)),
+    intensity: _num(k('Light Intensity'), 1),
+    dimmer: _num(k('Light Dimmer'), 1),
+    colorCorrection: _num(k('Light Color Correction'), 0),
+    diffuseIntensity: _num(k('Light Intensity Diffuse'), 1),
+    specularIntensity: _num(k('Light Intensity Specular'), 1),
+    minDistance: _num(k('Light Min Distance'), 0.01),
+    maxDistance: _num(k('Light Max Distance'), 2),
+    wrap: _num(k('Light Wrap Around'), 0),
+    on: _bool(k('Light Turned On'), true),
+    dynamicOnLightmap: _bool(k('Dynamic on LightMap'), false),
+    keyLight: _bool(k('Light Key Light'), false),
+    toonPriority: _num(k('Light Toon Priority'), 1),
+  );
+}
+
+/// Re-reads the per-frame keys of [l] (colour, intensity, dimmer, on, …): a
+/// chore can key any of them (`Light Dimmer` in cs_treeHouse_1).
+void refreshLight(TtLight l, Object? Function(String key) k) {
+  final f = lightFromKeys(l.name, k);
+  l
+    ..type = f.type
+    ..groups = f.groups
+    ..color = f.color
+    ..colorDark = f.colorDark
+    ..intensity = f.intensity
+    ..dimmer = f.dimmer
+    ..colorCorrection = f.colorCorrection
+    ..diffuseIntensity = f.diffuseIntensity
+    ..specularIntensity = f.specularIntensity
+    ..minDistance = f.minDistance
+    ..maxDistance = f.maxDistance
+    ..wrap = f.wrap
+    ..on = f.on
+    ..dynamicOnLightmap = f.dynamicOnLightmap
+    ..keyLight = f.keyLight
+    ..toonPriority = f.toonPriority;
+}
