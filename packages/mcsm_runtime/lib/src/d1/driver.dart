@@ -36,6 +36,7 @@ Future<void> runD1(Runtime rt, {D1Pick? pick}) async {
   final s = rt.scheduler;
   rt.scene.hidden = true;
   rt.log.add(rt.time, 'scene_open', {'scene': rt.scene.sceneAgent});
+  rt.startLookAt();
   rt.startBaseLayers();
   rt.idle.set(1, 'bg_forestTreehouse_treeHouse_blocker.chore');
   rt.scene.hidden = false;

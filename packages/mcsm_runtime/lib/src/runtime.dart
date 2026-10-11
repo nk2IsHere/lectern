@@ -6,6 +6,7 @@ import 'camera_director.dart';
 import 'chore_handle.dart';
 import 'event_log.dart';
 import 'idle_slots.dart';
+import 'lookat_targets.dart';
 import 'property_view.dart';
 import 'scheduler.dart';
 import 'world.dart';
@@ -102,11 +103,34 @@ class Runtime {
     return h;
   }
 
+  /// `Project Generates Procedural Look At Targets` (project_auto_acting.prop,
+  /// set by Project.lua; the prop isn't in the slice, so it is on here, as is
+  /// `Animated Lookats Active`).
+  bool generateLookAtTargets = true;
+
+  /// Each look-at's latest solution, by agent and Compute Stage.
+  Map<String, Map<int, LookAtSolution>> get debugLookAt =>
+      engine.lookAtSolutions;
+
+  /// Scene open's look-at setup (REPORT-lookat §1.1, §2.4): the targets for
+  /// every agent with `Eye Look-At Properties`, then the solver's input from
+  /// the world model. Before the base layers, whose chores key the targets.
+  void startLookAt() {
+    if (generateLookAtTargets) createLookAtTargets(slice);
+    engine.lookAtInput = (agent, spec) =>
+        lookAtDirection(world, agent, spec, camera: camera.current?.agent);
+  }
+
   /// Characters' base layers (spec "Idle slots and characters' base layers",
-  /// ruling S3): each character's `Walk Animation - Idle` / `Idle Face` /
-  /// `Eyes` chore loops under everything at [baseLayerPriority]. An
-  /// AnimOrChore holding an animation rather than a chore is logged.
+  /// ruling S3): each character's `Walk Animation - Idle` / `Idle Face`
+  /// chore loops under everything at [baseLayerPriority], its `Eyes` chore
+  /// at [eyesPriority]. An AnimOrChore holding an animation rather than a
+  /// chore is logged.
   static const baseLayerPriority = -1000;
+
+  /// The WalkAnimator plays the eyes chore at −598 (0x6de4ec): above the
+  /// idle and face layers, so their masks don't reach its look-ats.
+  static const eyesPriority = -598;
   static const baseLayerKeys = [
     'Walk Animation - Idle',
     'Walk Animation - Idle Face',
@@ -128,7 +152,9 @@ class Runtime {
             // Prop chores address their owner as `default`.
             playChore(
               f,
-              priority: baseLayerPriority,
+              priority: k == 'Walk Animation - Eyes'
+                  ? eyesPriority
+                  : baseLayerPriority,
               loop: true,
               remap: {'default': a.name},
             );

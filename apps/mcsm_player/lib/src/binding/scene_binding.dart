@@ -49,8 +49,10 @@ class SceneBinding {
     Map<String, List<String>> meshes = const {},
     PropertyLookup? sceneValues,
     JointValue Function(String agent)? localOf,
+    bool Function(String agent)? runtimeOnly,
   }) : _sceneValues = sceneValues,
        _localOf = localOf,
+       _runtimeOnly = runtimeOnly,
        _agentNames = {for (final a in agents) a.toLowerCase()},
        _meshes = {
          for (final MapEntry(:key, :value) in meshes.entries)
@@ -82,6 +84,9 @@ class SceneBinding {
   final JointValue Function(String agent)? _localOf;
 
   final PropertyLookup? _sceneValues;
+
+  /// Agents the runtime created (look-at targets): no node, nothing to log.
+  final bool Function(String agent)? _runtimeOnly;
 
   /// Each agent's `Scene: Location Info` as last applied (the scene's own to
   /// begin with: the `.fscene` grafted it).
@@ -143,7 +148,9 @@ class SceneBinding {
     for (final MapEntry(key: agent, value: state) in states.entries) {
       final a = _agent(agent);
       if (a == null) {
-        _once('no node for agent $agent');
+        if (!(_runtimeOnly?.call(agent) ?? false)) {
+          _once('no node for agent $agent');
+        }
         continue;
       }
       for (final MapEntry(key: joint, value: v) in state.pose.entries) {

@@ -150,6 +150,25 @@ class SliceIndex {
   /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED).
   SliceAgent? agent(String name) => _agents[name.toLowerCase()];
 
+  final _runtime = <String>{};
+
+  /// An agent the game creates at run time (Lua `AgentCreate`, e.g. the
+  /// look-at targets): [json] has the manifest entry's shape (`kind`,
+  /// `attachAgent`, `translation`, `rotation`, `props`). It resolves like a
+  /// scene agent from now on, so chores keep its tracks.
+  SliceAgent addRuntimeAgent(String name, Map<String, Object?> json) {
+    final a = SliceAgent(name, json['kind'] as String? ?? '', null, {
+      ...json,
+      'name': name,
+    });
+    _agents[name.toLowerCase()] = a;
+    _runtime.add(name.toLowerCase());
+    return a;
+  }
+
+  /// Whether [name] was added by [addRuntimeAgent] (no scene node).
+  bool isRuntimeAgent(String name) => _runtime.contains(name.toLowerCase());
+
   SkeletonData? skeleton(String stem) => _skeletons.putIfAbsent(stem, () {
     final j = _json('skeletons/$stem.json');
     if (j == null) return null;

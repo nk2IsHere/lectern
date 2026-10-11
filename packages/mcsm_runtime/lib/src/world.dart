@@ -18,6 +18,12 @@ class AgentWorld {
   final _anchors = <String, JointValue>{};
   final _location = <String, LocationInfo?>{};
   final _poses = <String, Map<String, JointValue>>{};
+  final _absolutePoses = <String, Map<String, JointValue>>{};
+
+  /// The agent's last pose, or its last absolute pose (without additive
+  /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).
+  Map<String, JointValue>? pose(String agent, {bool absolute = false}) =>
+      (absolute ? _absolutePoses : _poses)[agent.toLowerCase()];
 
   /// The anchor after the last mover (null: never driven).
   JointValue? anchor(String agent) => _anchors[agent.toLowerCase()];
@@ -76,6 +82,7 @@ class AgentWorld {
   }) {
     for (final MapEntry(key: agent, value: s) in states.entries) {
       _poses[agent.toLowerCase()] = s.pose;
+      _absolutePoses[agent.toLowerCase()] = s.absolutePose;
       final add = s.moverAdditive;
       if (s.mover == null && add == null) continue;
       var next = local(agent);

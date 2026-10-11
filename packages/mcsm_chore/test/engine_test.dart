@@ -1309,6 +1309,88 @@ void main() {
     },
   );
 
+  group('nested additive masks (out.additiveMix, REPORT-transform-values)', () {
+    // A low root chore's additive gesture (+2 on both joints) under a higher
+    // root chore that nests an additive blocker (additive(t) = 1), keyed on
+    // the blocker's own resource or on the nested chore resource.
+    void setUpMask({required bool onNestedResource}) {
+      final masking = kv('float', 'additive', [sample(0, 1.0), sample(4, 1.0)]);
+      Map<String, Object?> res(String file, String type, {bool mask = false}) =>
+          resource(
+            file: file,
+            typeCrc: type,
+            resLength: 4,
+            priority: 1,
+            values: [
+              kv('float', 'Time', [sample(0, 0.0), sample(4, 1.0)]),
+              if (mask) masking,
+            ],
+          );
+      fx
+        ..clip('gesture', x: 2, additive: true)
+        ..clip('blocker', x: 0, additive: true)
+        ..chore(
+          'gesture.chore',
+          chore(
+            'gesture.chore',
+            4,
+            [anm('gesture', 1)],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        )
+        ..chore(
+          'off.chore',
+          chore(
+            'off.chore',
+            4,
+            [res('blocker.anm', TypeCrc.animation, mask: !onNestedResource)],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        )
+        ..chore(
+          'slot.chore',
+          chore(
+            'slot.chore',
+            4,
+            [res('off.chore', TypeCrc.chore, mask: onNestedResource)],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        );
+    }
+
+    double headDelta(AgentState s) =>
+        s.pose['head']!.translation.x - s.absolutePose['head']!.translation.x;
+
+    for (final onNested in [false, true]) {
+      test(
+        'a blocker nested in a higher root chore masks a lower root chore\'s '
+        'additive layer (${onNested ? 'the nested chore resource\'s' : 'its own'} '
+        'additive curve)',
+        () {
+          setUpMask(onNestedResource: onNested);
+          final e = engine()..play('gesture.chore', priority: -1000);
+          expect(
+            headDelta(playTo(e, 'slot.chore', 1, priority: -499)['Jesse']!),
+            closeTo(0, 1e-9),
+          );
+          // Without the blocker the gesture shows (+2 through the head's
+          // bone scale S = 0.5).
+          final bare = engine();
+          expect(
+            headDelta(playTo(bare, 'gesture.chore', 1)['Jesse']!),
+            closeTo(1, 1e-6),
+          );
+        },
+      );
+    }
+  });
+
   group('look-at resources (Procedural_LookAt, REPORT-lookat §2.3)', () {
     // An additive head clip: +1 at t = 0 → 0 at t = 1 (length 1), played by
     // the X axis chore; the eyes chore holds the look-at (LR ±45).
@@ -1427,6 +1509,15 @@ void main() {
         expect(e.problems.where((p) => p.contains('jaw')), hasLength(1));
       },
     );
+
+    test('each solution is kept per agent and Compute Stage', () {
+      setUpLookAt();
+      final e = engine()..lookAtInput = (_, _) => Vector3(1, 0, 1);
+      playTo(e, 'eyes.chore', 0.1);
+      final s = e.lookAtSolutions['Jesse']![2]!;
+      expect(s.yawC, closeTo(45, 1e-4));
+      expect(s.x, closeTo(1, 1e-6));
+    });
 
     test('the absolute pose leaves additive layers out', () {
       setUpLookAt();

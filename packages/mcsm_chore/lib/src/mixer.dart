@@ -196,19 +196,28 @@ class MixParts<T> {
     this._main,
     this.coverage,
     this.hasAdditive,
-    this._additive,
-  );
+    this._additive, [
+    this.additiveMix = 1,
+  ]);
   static MixParts<T> none<T>() => MixParts<T>._(false, null, 0, false, null);
 
   final bool hasMain, hasAdditive;
   final T? _main, _additive;
   final double coverage;
 
+  /// What this mixer leaves of the additive layers below it, the product of
+  /// its groups' masks (out.additiveMix = grpAddMin · remAdd,
+  /// REPORT-transform-values): as an outer entry it masks the outer mixer's
+  /// lower additive layers too.
+  final double additiveMix;
+
   T? get main => _main;
   T? get additive => _additive;
 
   /// As entries of an outer mixer at [priority]: the main at weight
-  /// coverage × [mask], the additive delta at weight [mask].
+  /// coverage × [mask], the additive delta at weight [mask]; both mask lower
+  /// additive layers by this mixer's [additiveMix] times the outer
+  /// resource's [additiveMix] (r.additiveMix · ctrl.additiveMix).
   List<MixEntry<T>> entries({
     required int priority,
     double mask = 1,
@@ -219,14 +228,14 @@ class MixParts<T> {
         _main as T,
         priority: priority,
         weight: coverage * mask,
-        additiveMix: additiveMix,
+        additiveMix: additiveMix * this.additiveMix,
       ),
     if (hasAdditive && mask >= 1e-5)
       MixEntry(
         _additive as T,
         priority: priority,
         weight: mask,
-        additiveMix: additiveMix,
+        additiveMix: additiveMix * this.additiveMix,
         additive: true,
       ),
   ];
@@ -304,6 +313,7 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     coverage,
     any,
     any ? acc : null,
+    remA,
   );
 }
 

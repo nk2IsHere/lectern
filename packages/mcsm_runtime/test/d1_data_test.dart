@@ -146,12 +146,14 @@ void main() {
       closeTo(seven + 17.990, 2 * frame + 1e-9),
     );
     // Characters' base layers (spec "Idle slots and characters' base
-    // layers", ruling S3): their Walk Animation - Idle / Idle Face / Eyes
-    // chores loop under everything at priority −1000 from scene open.
-    final base = [
+    // layers", ruling S3): their Walk Animation - Idle / Idle Face chores
+    // loop under everything at priority −1000 from scene open; Eyes at −598
+    // (WalkAnimator 0x6de4ec, REPORT-lookat §2.5).
+    List<Object?> startedAt(int priority) => [
       for (final l in log)
-        if (l['type'] == 'chore_start' && l['priority'] == -1000) l['file'],
+        if (l['type'] == 'chore_start' && l['priority'] == priority) l['file'],
     ];
+    final base = startedAt(-1000);
     // A base-layer chore addressed to `default` drives its owner (the
     // clouds' fx_cloud_idle.chore).
     expect(rt.states.keys, contains('obj_cloudsForestStage'));
@@ -160,9 +162,12 @@ void main() {
       containsAll([
         'adv_everywhere_jesse.chore',
         'jesse_face_default.chore',
-        'jesse_eyes_default.chore',
         'skM1_idle_olivia.chore',
       ]),
+    );
+    expect(
+      startedAt(-598),
+      containsAll(['jesse_eyes_default.chore', 'olivia_eyes_default.chore']),
     );
     final choices = log.firstWhere((l) => l['type'] == 'choices');
     expect(choices['t'] as double, greaterThanOrEqualTo(17.95));

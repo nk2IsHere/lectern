@@ -395,5 +395,21 @@ void main() {
       expect(logs.where((l) => l.contains('Reuben')), hasLength(1));
       expect(logs.where((l) => l.contains('zz')), hasLength(1));
     });
+
+    test('a runtime-only agent (a look-at target) has no node and is not '
+        'logged', () {
+      final logs = <String>[];
+      final s = SceneBinding(
+        root,
+        localOf: world.local,
+        agents: {'Jesse'},
+        log: logs.add,
+        runtimeOnly: (a) => a.toLowerCase() == 'obj_lookatjesse',
+      );
+      step(s, {
+        'obj_lookAtJesse': state(mover: JointValue.identity()),
+      }, (_, _) => null);
+      expect(logs, isEmpty);
+    });
   });
 }

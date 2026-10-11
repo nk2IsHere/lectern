@@ -119,6 +119,21 @@ void main() {
     expect(s.lineById(99), isNull);
   });
 
+  test('a runtime agent (AgentCreate) resolves by name, case-insensitively, '
+      'and is marked runtime-only', () {
+    slice();
+    final s = SliceIndex(dir.path);
+    final a = s.addRuntimeAgent('obj_lookAtOlivia', {
+      'kind': 'lookAt',
+      'attachAgent': 'Olivia',
+    });
+    expect(s.agent('OBJ_LOOKATOLIVIA'), same(a));
+    expect((a.name, a.kind, a.skeleton), ('obj_lookAtOlivia', 'lookAt', null));
+    expect(s.isRuntimeAgent('obj_lookatolivia'), isTrue);
+    expect(s.isRuntimeAgent('Olivia'), isFalse);
+    expect(s.agents.map((x) => x.name), contains('obj_lookAtOlivia'));
+  });
+
   group('errors name the file (plan global constraint)', () {
     test('a missing manifest', () {
       expect(

@@ -158,6 +158,10 @@ class ChoreEngine {
   /// The last [advance] step (the look-at rate limit's dt).
   double _dt = 0;
 
+  /// Each look-at's latest solution, by scene agent and Compute Stage (for
+  /// inspection; the axis times hold the effect).
+  final lookAtSolutions = <String, Map<int, LookAtSolution>>{};
+
   Stream<ChoreEvent> get events => _events.stream;
 
   final _attachments = StreamController<AttachmentEvent>.broadcast(sync: true);
@@ -294,6 +298,7 @@ class ChoreEngine {
       dt: _dt,
     );
     la.last = sol;
+    lookAtSolutions.putIfAbsent(ai.sceneAgent, () => {})[spec.stage] = sol;
     if (la.x case (_, final c)?) c.setTime(axisTime(sol.x, c.length));
     if (la.y case (_, final c)?) c.setTime(axisTime(sol.y, c.length));
     la.xFraction = (sol.x + 1) / 2;
@@ -540,6 +545,7 @@ class ChoreEngine {
                 mask: gm,
                 dropMover: true,
                 dropProps: true,
+                additiveMix: b.additiveMix,
               );
             }
           }
@@ -588,6 +594,7 @@ class ChoreEngine {
                 mask: gm,
                 dropMover: r.flags & 1 != 0 || agentDrops,
                 dropProps: dropProps,
+                additiveMix: b.additiveMix,
               );
             }
           }
@@ -826,19 +833,23 @@ class _Layer {
   );
 
   /// A nested (or chore-level) mixer's output entering this layer at
-  /// [priority], masked by the outer resource's groups.
+  /// [priority], masked by the outer resource's groups; [additiveMix] is the
+  /// outer resource's (its controller's 1 − additive(t)).
   void addParts(
     _Parts p, {
     required int priority,
     GroupMask mask = const GroupMask(false, null),
     bool dropMover = false,
     bool dropProps = false,
+    double additiveMix = 1,
   }) {
     if (!mask.drop) {
       for (final MapEntry(:key, :value) in p.joints.entries) {
         final m = mask.weights?[key] ?? 1;
         if (m <= 0) continue;
-        joint(key).addAll(value.entries(priority: priority, mask: m));
+        joint(key).addAll(
+          value.entries(priority: priority, mask: m, additiveMix: additiveMix),
+        );
       }
     }
     if (!dropProps) {
@@ -846,11 +857,15 @@ class _Layer {
         propOps[key] ??= p.propOps[key]!;
         props
             .putIfAbsent(key, () => [])
-            .addAll(value.entries(priority: priority));
+            .addAll(
+              value.entries(priority: priority, additiveMix: additiveMix),
+            );
       }
     }
     if (!dropMover && p.mover != null) {
-      mover.addAll(p.mover!.entries(priority: priority));
+      mover.addAll(
+        p.mover!.entries(priority: priority, additiveMix: additiveMix),
+      );
     }
   }
 }

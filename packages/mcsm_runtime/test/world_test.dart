@@ -119,6 +119,19 @@ void main() {
     expect(bySym.getTranslation().y, closeTo(1.5, 1e-6));
   });
 
+  test('the last pose and absolute pose are kept per agent (the look-at\'s '
+      'stage 2 and stage 0 sources)', () {
+    final w = AgentWorld(SliceIndex(fx.path));
+    expect(w.pose('Jesse'), isNull);
+    final full = {'head': JointValue(Quaternion.identity(), Vector3(0, 2, 0))};
+    final abs = {'head': JointValue(Quaternion.identity(), Vector3(0, 1, 0))};
+    w.update({
+      'Jesse': AgentState(full, const {}, null, 1, null, abs),
+    }, noProps);
+    expect(w.pose('jesse'), same(full));
+    expect(w.pose('Jesse', absolute: true), same(abs));
+  });
+
   test('an agent attached to a bone sits in that joint\'s frame', () {
     final w = AgentWorld(SliceIndex(fx.path));
     final info = LocationInfo(

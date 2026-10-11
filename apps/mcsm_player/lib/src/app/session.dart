@@ -109,6 +109,7 @@ class Session {
           log: (m) => runtime.log.add(runtime.time, 'warning', {'what': m}),
           sceneValues: runtime.slice.agentValue,
           localOf: runtime.world.local,
+          runtimeOnly: runtime.slice.isRuntimeAgent,
         )..applyRenderScales(
           runtime.slice.agents.map((ag) => ag.name),
           runtime.slice.agentValue,

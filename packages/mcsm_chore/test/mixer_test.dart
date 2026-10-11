@@ -169,6 +169,44 @@ void main() {
       expect(outer, closeTo(1 + 0.5 * 2 * 0.5, 1e-9));
     });
 
+    test('a nested mixer\'s mask reaches the outer mixer\'s lower additive '
+        'layers: out.additiveMix = Π group minima (REPORT-transform-values, '
+        '0x9ed2d0)', () {
+      final blocker = mixParts([
+        e(0, priority: 5, additiveMix: 0, additive: true),
+      ], const FloatOps());
+      expect(blocker.additiveMix, 0);
+      expect(
+        mix([e(1), ...blocker.entries(priority: 10), e(2, additive: true)]),
+        1,
+      );
+      // Under a half bone mask it lets half the lower delta through.
+      expect(
+        mix([
+          e(1),
+          ...blocker.entries(priority: 10, mask: 0.5),
+          e(2, additive: true),
+        ]),
+        closeTo(2, 1e-9),
+      );
+    });
+
+    test('the outer resource\'s own additiveMix multiplies the nested one '
+        '(r.additiveMix · ctrl.additiveMix)', () {
+      final plain = mixParts([
+        e(0, priority: 5, additive: true),
+      ], const FloatOps());
+      expect(plain.additiveMix, 1);
+      expect(
+        mix([
+          e(1),
+          ...plain.entries(priority: 10, additiveMix: 0),
+          e(2, additive: true),
+        ]),
+        1,
+      );
+    });
+
     test('nothing live: no parts', () {
       final p = mixParts([e(3, weight: 0)], const FloatOps());
       expect((p.main, p.coverage, p.additive), (null, 0.0, null));

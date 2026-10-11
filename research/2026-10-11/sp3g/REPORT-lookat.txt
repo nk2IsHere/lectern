@@ -258,6 +258,10 @@ Data (external drive): .../sp3g/lookat/probe_v2_d1.txt (full D1 probe output),
    arms ~40 deg, knees 10 deg.
  - Eyes X: eye_L/eye_R translation only, T.x -0.075 (t=0) .. 0 (t=1) .. +0.075 (t=2), eased; the Time
    window gives -0.0450 .. +0.0465 (x = -1 .. +1; x=0 -> +0.0009).
+   CORRECTION (3g Task 5): those numbers are Ep105+'s re-export (SkeletonPoseValue, 61 eased samples),
+   which la_anmdump's global mount resolved. Ep101's copy (Minecraft101 anichore, the one the episode
+   boot mounts) is a 2-sample CompressedSkeletonPoseKeys played with lerp (0x843910): x = -1 gives
+   -0.075 + 0.15 * 0.2870478 = -0.0319, x = +1 gives +0.0333. The solver numbers (x, y) are unaffected.
  - Eyes Y: T.y -0.0425 .. 0 .. +0.062; window -0.0117 (y=-1) .. +0.0184 (y=+1).
    Eye bones are zero-length (S = 1, R = I), so the slide is in eyePivot space; 0.063 = one pixel.
 
