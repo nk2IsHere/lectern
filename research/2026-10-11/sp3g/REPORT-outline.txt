@@ -1,0 +1,371 @@
+SP3g: S1 toon outline (SceneToonOutline2) -- is it visible, how GameApp.exe draws it, what our code must add
+=========================================================================================================
+Date 2026-10-11. S1 GameApp.exe (build "101 2015-RC 2016.05.17", GOG), pack MCSM_pc_Shaders_mem.t3fxpack.
+Tags: [EXE 0x...] = GameApp.exe VA (listing anim-translation/full_text.asm via research/2026-10-10/sp3e2/dis.py);
+      [LOCAL: ...] = game data / our converted data / our code; [footage t=...] = absolute time in YouTube Vi9Cf4hlG0M;
+      [SRC: ...] = third-party source. PROVEN = read directly; INFERRED = reasoned.
+Status: COMPLETE.
+
+-------------------------------------------------------------------------------------------------------------
+SUMMARY
+-------------------------------------------------------------------------------------------------------------
+1. The outline IS visible in the shipped PC game, as an inverted hull with a band of ~3.3 px at 1080p beyond 5 units.
+   It is mostly a gameplay highlight: QTE select/deselect chores, combat targeting (Lua) and a few always-on families.
+   [footage] PROVEN.
+2. The earlier "zero width" ruling (sp3e §7/§15, sp3e2 §4) is WRONG at its first step: the engine binds a global
+   default COLOR1 stream filled with 1.0f to every mesh that lacks slot 6, so COLOR1.x = 1.0.
+   [EXE 0x475527, 0x6a194e, 0x65da99, 0x9860a9] PROVEN. Footage widths agree (0.93-0.95 of the C1x = 1 prediction).
+3. The CPU multiplies mToonOutlineSize by 0.5 before upload (missed before): band (NDC) = size*0.5*C1x*0.05 /
+   (0.606693*dc [*aspect for x]), dc = clamp(view depth, MinZ=2, MaxZ=5). [EXE 0x6a2b08] PROVEN.
+   => 1080p band: size 0.8 -> 8.90 px (d<=2) .. 3.56 px (d>=5); size 0.4 -> 4.45 .. 1.78 px.
+4. In the D1 treehouse nothing changes: Creeper01..03 inherit "Render Toon Outline" = false from skM0_creeper.prop
+   (sp3e2's "keeps its default (true)" was wrong). [LOCAL: slice json/prop/skM0_creeper.prop.json] PROVEN.
+   Our "not drawn" is right for D1, for the wrong reason.
+5. To add: a hull primitive per outlined triangle set (NORMAL := _TOON_NORMAL so flutter_scene skins it), a
+   tt_outline .fmat (culling front / none) whose Vertex() reproduces VS 4002's clip-space offset, live agent keys
+   (Render Toon Outline / Override Toon Outline Color / Toon Outline Color), and the test vectors in section 5.
+
+-------------------------------------------------------------------------------------------------------------
+0. CARRIED FORWARD FROM THE KILLED ATTEMPT (data in this folder), re-checked
+-------------------------------------------------------------------------------------------------------------
+- outline_census.txt: 334 S1 materials have mFlags bits 20+21 (0x300000); none has only one of them. Sizes 0.8 (322)
+  / 0.4 (12); MinZ 2, MaxZ 5 on all; colour black (54) or 0.5 grey (280); invert colour black on all.
+  324 meshes carry slot 8 (_TOON_NORMAL); only ui_dot has slot 6 (COLOR1), and it has no outline material.
+  [LOCAL: converted/s1/meshes GLB extras] PROVEN.
+- outline_flags.txt (new): mFlags 0x13001c0 x249, 0x3001c0 x79, 0x13001d0 x5, 0x3001d0 x1 -> 6 materials carry 0x10
+  (cull none, 2.6); mAlphaMode 0 x310, 1 (alpha blend) x23, 3 (alpha test) x1. [LOCAL] PROVEN.
+- toonkey_census.txt: module_renderable.prop: Render Toon Outline = true, Override = false, Toon Outline Color =
+  (0,0,0,1) (same as the exe's defaults [EXE 0x6b8222-0x6b827f]). Almost every outlined family's own .prop sets
+  Render Toon Outline = false (skM0_creeper, skM1_zombie, enderman, petra, lukas, ...). Families with true:
+  skM1_magnus (only its neckBolts mesh is outlined), skM1_zombiePigman, obj_creeperFlat, obj_zombieFlat,
+  obj_zombieWalking, 20 obj_blockStone agents, skM5_horseGabriel, ZombieJesse (skM1_zombie107). [LOCAL] PROVEN.
+- "Render Outline Modify Size / Min Size / Max Size": set in 0 props; in the exe their symbols (0xdd65f0/f8,
+  0xdd6600) are only constructed at 0xc074e5-0xc07505, with no other reference in .text. Dead keys.
+  [EXE] PROVEN (direct references only).
+- chore_outline_keys.txt: ~140 chores key the three live keys. *_select / *_deselect pairs toggle Render Toon Outline.
+  QTE chores set Override Toon Outline Color = true and Toon Outline Color = red (1,0,0,1) or (0.8,0,0,1)
+  (e.g. env_townFair_amb_blockJump_1: (0.8,0,0,1)). ui_harperVR_* use blue/orange; ui_toonOutlineReticle_* use red.
+  [LOCAL: chores] PROVEN.
+- NEW: CombatJesse.lua (and CombatPlayer.lua) drive combat outlines through the agents' mProps [LOCAL: decrypted Lua
+  in lua/, research/2026-10-10/lua/disasm.py]:
+  * lines 38-40: kEnemyOutlineColorInRange = Color(1,1,0,0) (yellow), kEnemyOutlineColorTargeted = Color(1,1,1,0)
+    (white), kEnemyOutlineColorNeutral = Color(0,0,0,0) (black);
+  * lines 341-363, per enemy: Toon Outline Color = Neutral, Render Toon Outline = true, Override = true. In combat
+    mode: dist <= mTargetRange -> InRange; else, if it is the active target and there is more than 1 enemy ->
+    Targeted; else Neutral. PROVEN.
+  * The alpha-0 colours still render, because the PS writes alpha 1 (2.5).
+
+-------------------------------------------------------------------------------------------------------------
+1. IS THE OUTLINE VISIBLE IN THE SHIPPED GAME?  YES.
+-------------------------------------------------------------------------------------------------------------
+Source: GameZard "Minecraft Story Mode - Episode 1 [4K, 60fps, and No Commentary]" (uploaded 2019-11-08; the
+description links his Steam review of app 376870 -> PC/Steam, D3D9 build). Rendered at 3840x2160.
+Clips are on the drive under reference/footage/: the 1080p clips (exact starts) plus two new 4K (format 315) sections:
+  ep101-gamezard-4k-1636-1641s.webm  (actually starts at 1631.47 s; aligned to the 1080p clip by frame matching)
+  ep101-gamezard-4k-3042-3047s.webm  (actually starts at 3040.00 s)
+Widths are 1080p-equivalent (4K px / 2). Tools:
+  - outline_mask_width.py: colour mask -> medial ridge -> per-station profile integral of (line score / line level).
+    Linear blur and chroma subsampling preserve the integral.
+  - outline_width.py: raw yuv420p profiles along a hand-given edge.
+  - edgeprofile.py: luma dip at a silhouette.
+
+| footage t | what | outline | measured band @1080 | expected (C1x=1) |
+| 1633.47 s (4K t=2.0, crop 480x480+1280+760) | far zombie, combat, "Targeted" | WHITE | 3.32 px (IQR 2.9-3.6, n=216) | <= 3.56 (d>=5) |
+| 1636.47 s (4K t=5.0, crop 900x1400+1850+480) | near zombie (head ~240 px tall) | YELLOW ("InRange") | 3.38 px (IQR 2.9-3.6, n=701) | <= 3.56 |
+| 1638.0 s (1080 clip 1630 t=8.0) | same zombie, arm over torso | the yellow line also crosses the torso along the arm (per-part hulls) | - | - |
+| 3043.0 s (4K t=3.0) | obj_blockSlime, QTE select, colour (0.8,0,0) | RED | 2.8-3.05 px (two edges, level = p90 of line) | <= 3.56 x |cos| |
+| 3045.5 s (1080 clip 3028 t=17.5) | obj_glassCubeChickenBoothE (alpha-blend material) | RED, including bands along the back edges seen through the glass | qualitative | - |
+| 2009.0 s (1080 clip 1975 t=34.0) | cutscene creeper, prop Render Toon Outline = false | NONE: no luma dip at the head silhouette (dip median +1.6/-1.0, max +5.3; a 4.45 px black band would dip ~40) | 0 | 0 |
+
+All visibility rows are [footage] PROVEN; the widths are PROVEN as measurements.
+- The two zombies differ 3.2x in apparent size but have the same band. So both are in the screen-constant regime
+  (d >= MaxZ 5). Measured / predicted = 0.93-0.95.
+- The shortfall is expected. The hull moves along the screen direction of the smoothed toon normal (corner normals
+  like (-0.667,-0.667,0.333), [LOCAL obj_blockSlime.glb]), so the band across an edge is off*|cos theta| <= off.
+  The slime block (seen from above, corner normals at ~40 deg to the edges) lands lower, as expected.
+- These widths exclude C1x = 0 (no line) and C1x <= 0.5 (<= 1.78 px). They also exclude the formula without the
+  0.5 factor (7.12 px). INFERRED from widths; the mechanism (section 3) is PROVEN.
+
+-------------------------------------------------------------------------------------------------------------
+2. THE OUTLINE PIPELINE IN GameApp.exe
+-------------------------------------------------------------------------------------------------------------
+2.1 Effect choice. [EXE 0x6972b0] (sp3e) PROVEN:
+    - bit 20 (0x100000 eFlagNewToonOutline) -> outline slot 3 = effect 11 SceneToonOutline2, and slot 4 = effect 12
+      SceneToonOutline2_GBuffer;
+    - else bit 21 (0x200000 eFlagHasToonOutline) -> slot 3 = effect 10 SceneToonOutline (no extrusion).
+    All 334 S1 outline materials have both bits, so effect 10 is never used in S1. [LOCAL census] PROVEN.
+
+2.2 When it is drawn. Mesh submission 0x6a1ba0, per triangle set [EXE 0x6a3e30-0x6a3f29] PROVEN. The hull is drawn iff
+    all of these hold:
+      - render object +0x344 "Render Color Write" (setter 0x69bc10);
+      - render object +0x440 "Render Toon Outline" (setter 0x6ad0b0; module default true);
+      - [ebp-0x32e] = bit <list index> of the set's effect-slot mask [ebx+0x5c] (set at 0x6a36ba). It passes for
+        outline materials in lists 3/4, and in footage also for the alpha-blend booth;
+      - [ebp-0x382] = material bit 21 (0x6a1c94).
+    Render list: the item comes from 0x659130(list = [ebp-0x360], template), i.e. the same list as the mesh's own draw
+    (0x6a364c-0x6a367f):
+      - 6 = Render After Post-Effects (+0x454);
+      - 3 = shadow-receiving;
+      - else 4 (opaque) / 5 (translucent).
+    Program: 0x695f60(..., slot 3, &features [ebp-0x340], alpha mode). This is the SAME feature mask as the main draw,
+    so the outline gets the mesh's VAR_FOG / VAR_SHADOW / VAR_COLOR_CORRECTION / ALPHA_TEST variants. PROVEN.
+    The hull is drawn once per triangle set (per part), so internal silhouettes (arm over torso) are outlined too.
+
+2.3 BufferOutline fill [EXE 0x6a2a6f-0x6a2b22] PROVEN. It is filled only when bits 20 and 21 are both set
+    ([ebp-0x356], 0x6a1ca5):
+      sMaterialSilhouetteColor       = render object +0x441 "Override Toon Outline Color"
+                                         ? +0x444 "Toon Outline Color" : set +0xb0 mToonOutlineColor
+      sMaterialSilhouetteInvertColor = set +0xc0 mToonOutlineInvertColor
+      sMaterialSilhouetteParams      = ( set +0xdc mToonMinZConstOutlineSize,
+                                         set +0xd8 mToonMaxZConstOutlineSize,
+                                         set +0xd0 mToonOutlineSize * 0.5,      <- 0x6a2b08 mulss [0xc2c67c]=0.5
+                                         w never written )
+    - Member offsets come from the TriangleSet metaclass registration [EXE 0x4cb42b-0x4cb5a1] PROVEN
+      (+0xd4 = mToonShades).
+    - Key setters: 0x6ad0b0 (+0x440), 0x6ad0c0 (+0x441, dirties the material), 0x6ad0e0 (+0x444..+0x450).
+    - The Ep101 and Ep107/108 copies of skM1_zombie_head.d3dmesh differ: outline colour black vs 0.5 grey, and the 108
+      copy adds a second set [LOCAL extract/]. This doesn't matter when a chore or Lua overrides the colour; it does
+      for always-on agents.
+
+2.4 VS 4002 (VAR_FOG) [LOCAL fx/outline2.txt, fxnamed.py] PROVEN.
+    Variants: 3999 without fog, 4009/4012 alpha test, 4035-4042 skinned. In the skinned ones NORMAL1 is skinned like
+    POSITION (e.g. vs 4040 does dp3 v1 with the bone rows).
+    Inputs: POSITION, NORMAL1 (toon normal), COLOR1 (+BLENDINDICES/WEIGHT).
+    Registers: c0-c3 ViewProj rows, c4 sTransposeViewZ, c5.z sCameraParams.z, c7.w FogColor.w, c9 FogParams,
+    c10-c12 World rows, c15 SilParams.
+      wp   = World * pos;  clip = wp . VP;  d = -dot(wp,1 ; ViewZ)                  (view depth, > 0 in front)
+      fog  = sat((d - FogParams.x) * FogParams.y) * FogColor.w                     (o0.x)
+      dc   = clamp(d, SilParams.x, SilParams.y)                                    (MinZ 2, MaxZ 5)
+      s    = ( max(0.606693*CameraParams.z*dc, 0.01), max(0.606693*dc, 0.01) )
+      off  = SilParams.z * COLOR1.x * 0.05 / s                                     (per axis)
+      nc   = normalize(World3x3 * NORMAL1) . VP3x3  (no translation);  dir = normalize(nc.xy)
+      clip.xy += dir * off * clip.w
+      clip.z   = min(clip.w, clip.z + |nc.z| * 0.001 * clip.w)                     (push back; never past far)
+    - sCameraParams [EXE 0x67c04a-0x67c0ad] PROVEN: x = 2 tan(hFov/2), y = 2 tan(vFov/2), z = camera aspect
+      (0x5f3960: "Aspect Ratio" if > 0, else viewport w/h; S1 forces 16:9 per sp3f), w = far (+0xf0).
+    - So the band is a constant NDC offset. In pixels: band = size*0.025*C1x*H / (1.213386*dc). It is isotropic,
+      because the x offset is divided by the aspect.
+    - The direction is normalised in CLIP units, i.e. along (nvx/aspect, nvy). That skews it slightly toward vertical
+      for diagonal normals (vector V4).
+    - Between 2 and 5 units the band is a constant WORLD width (size*0.04121/P11 units). Nearer than 2 or farther
+      than 5 it is screen-constant.
+    - The constant 0.606693 is a shader literal of unknown meaning; use it verbatim.
+
+2.5 Pixel shaders [LOCAL fxnamed dumps] PROVEN. All write alpha 1 and max(.,0); colour is gamma-space, as in the mesh
+    path.
+      4000 plain:      c = SilColor * sExposure
+      4003 VAR_FOG:    c = lerp(SilColor, FogColor.rgb, fog) * sExposure
+      4001/4004 VAR_SHADOW: occ = 1 - shadow.a * sMaterialShadowIntensity (screen-space shadow buffer at
+                       (vPos+0.5) * sBackbufferParams); c = lerp(SilInvertColor, SilColor, occ) [then fog] * sExposure
+      4005 VAR_COLOR_CORRECTION: c += ColorPlane.w * (lum(c)*ColorPlane.rgb - c), lum = (.3,.59,.11)
+      4010.. ALPHA_TEST: texkill when diffuse.a * vertexAlpha <= sAlphaRef (vertex alpha = COLOR0.w, default 1, see 3.)
+
+2.6 Render state. The program's rs = 0x100 with mask 0x100: only field 5 "invert cull", which swaps CW/CCW at 0x987be6
+    (sp3e) [LOCAL pack] PROVEN.
+    Everything else comes from the mesh's template [EXE 0x6a321d-0x6a32ae] PROVEN:
+      ZENABLE = "Render Depth Test" (+0x33c, setter 0x69bb30)
+      ZFUNC   = "Render Depth Test Function" (+0x340, setter 0x69bc50) - 1, via table 0xc62f98
+      CULL    = 0 (none) if material flag 0x10 (and not [ebp-0x32f]); otherwise 1, or 2 under a template condition
+                ([ebp-0x345]) not decoded. With the invert:
+                - single-sided (328 materials) -> FRONT faces culled = inverted hull;
+                - the 6 0x10 materials -> no culling; the hull's front faces stay hidden behind the mesh by the
+                  +|nc.z|*0.001*w depth push.
+    The agent key "Render Cull" (+0x345, setter 0x69bc40) exists; its path into this field was not traced.
+    Per outline item [EXE 0x6a3eb9-0x6a3f26] PROVEN:
+      - opaque material: ZWRITEENABLE = "Render Depth Write" (+0x33d, setter 0x69bb60). Sort key
+        0x67a880(category 0, layer -0x8000 (lowest), program, vertex state).
+      - translucent material: ZWRITEENABLE = 0. Depth-sorted with 0x67a990(category, layer +0x30, sub 1, depth), i.e.
+        right after its own mesh (sub 0) at the same depth.
+    Whether the opaque outline sorts before or after the meshes is irrelevant: with z test + z write the result is the
+    same except at exactly equal depth. INFERRED.
+
+2.7 G-buffer hull (minor). The hull is ALSO drawn into list 0 with effect 12 for sets that:
+    - receive shadows,
+    - have bits 20+21,
+    - and have material flag bit 19 of the feature word.
+    Vs 4043 does the same extrusion and writes the view normal + Receive Shadows Doublesided into the G-buffer. This draw
+    is NOT gated by Render Toon Outline [EXE 0x6a39f6-0x6a3a9d] PROVEN.
+    It only widens the G-buffer normals around outlined casters for the deferred shadow pass. Our forward shadow path has
+    no G-buffer, so ignore it. INFERRED negligible.
+
+-------------------------------------------------------------------------------------------------------------
+3. WHAT COLOR1 READS WHEN THE MESH HAS NO SLOT 6 -- 1.0, supplied by the ENGINE. PROVEN.
+-------------------------------------------------------------------------------------------------------------
+- The meshes really lack slot 6. creeper_vdecl.py on skM0_creeper_head/torso/legs, skM1_zombie_head (Ep101 and Ep108
+  copies) and obj_blockSlime shows:
+  * vbuf0 = POSITION F32x3, NORMAL0 S16Nx3, BLENDINDICES U8x4 (the torso also BLENDWEIGHT S16Nx4);
+  * vbuf1 = TEXCOORD0 F16x2, NORMAL1 S16Nx3;
+  * component 6 type 0.
+  [LOCAL] PROVEN.
+- Default COLOR1 buffer [EXE 0x475527-0x47558b], created at renderer init:
+  * global buffer [0xdd53a8] = 0x657640(buf, kind 4, 0xffff);
+  * jump table 0x6575ac[4] = 0x657472 -> 0x679600(attr 6 = COLOR1, offset 0, count 1, type 1 = F32);
+  * then `rep stosd` writes 0xffff dwords of 0x3f800000 (1.0f): 65535 vertices, stride 4.
+  * 0x679600 writes the buffer's component entry +0x24+0xc*attr = (offset, count, type).
+- Default COLOR0 buffer [0xdd53a4] (0x4754ac-0x475524): kind 2 -> 0x657446 -> (attr 5 = COLOR0, count 4, type 3 = U8N).
+  Every vertex is 0xff000000 (bytes 00 00 00 FF), so COLOR0 = (0,0,0,1).
+- Vertex state assembly [EXE 0x6a1760-0x6a196a]. Each mesh instance's vertex state (+0x17c, cloned for +0x180..+0x190)
+  is assembled with 0x65da60 AddVertexBuffer:
+  * the mesh's COLOR0 buffer (+0x9c), else [0xdd53a4];
+  * the mesh's COLOR1 buffer (+0xa0), else [0xdd53a8] (0x6a191f-0x6a1954; the +0xa8 path does the same at
+    0x6a1830-0x6a1857).
+- AddVertexBuffer [EXE 0x65da99-0x65dabd]: for i in 0..12, if buffer.comp[i].type (+0x2c+0xc*i) != 0, then
+  state.attr[i] (+0x20+4i) = buffer. So state.attr[6] = the default buffer.
+- Declaration [EXE 0x985f82-0x9861f5, 0x67e7a3-0x67e7e9]. The builder emits one element per attribute that the shader
+  mask needs and the state has, and binds exactly those streams.
+  * COLOR1 = engine type 1, count 1 -> table 0x986de4 -> 0x9860a9 -> D3DDECLTYPE_FLOAT1. D3D9 expands FLOAT1 to (x,0,0,1).
+  * So the outline draw of skM0_creeper_head declares POSITION FLOAT3, BLENDINDICES UBYTE4, NORMAL1 SHORT4N
+    (S16Nx3 -> 10), and COLOR1 FLOAT1 (the default stream).
+  => COLOR1 = (1,0,0,1), and COLOR1.x = 1.0 for all 20,130 S1 meshes without slot 6. PROVEN.
+- For the record, this is moot because a stream IS bound. A VS colour input truly absent from the declaration reads:
+  * 0 on "newer AMD cards and Nvidia", and a previous draw's value on WARP/r500 [SRC: Wine dlls/d3d9/tests/visual.c
+    test_vshader_input, test_default_diffuse];
+  * (0,0,0,0) under wined3d-GL, which sets glVertexAttrib4f(i,0,0,0,0) [SRC: wined3d context_gl.c
+    wined3d_context_gl_load_numbered_arrays];
+  * a null stream under DXVK [SRC: dxvk d3d9_device.cpp BindInputLayout].
+  The CrossOver oracle sees the real default stream, so it WILL show outlines.
+- Side result: the same mechanism gives COLOR0 = (0,0,0,1) to meshes without vertex colour. That settles sp3e's open
+  question about alpha test reading COLOR0.w on meshes without vertex colour (w = 1). PROVEN.
+
+-------------------------------------------------------------------------------------------------------------
+4. WHAT OUR CODE MUST ADD
+-------------------------------------------------------------------------------------------------------------
+Current state [LOCAL]:
+- packages/mcsm_convert/lib/src/mesh/mesh_convert.dart:270-273 already keeps slot 8 as float VEC3 '_TOON_NORMAL'.
+  Slot 6 would travel as '_SLOT6' (:349-353). Material extras carry mFlags, mToonOutlineColor/InvertColor/Size/
+  Min/MaxZ and mAlphaMode. Nothing needs adding for data completeness.
+- flutter_scene 0.24.3:
+  * its glTF importer carries no custom attributes (no customAttributes in lib/src/importer);
+  * a custom attribute is not skinned;
+  * Vertex() can only write world_position (shaders/material_vertex.glsl:16-40);
+  * `culling: front|none` exist (preprocessed_material.dart:665-668).
+- packages/mcsm_look/lib/src/materials.dart:192 lists 'outline' as unsupported. scene_look.dart:139 reads
+  Render Toon Outline once (static).
+- mcsm_look_scene/lib/src/look_binding.dart:221-223 logs "zero width ... not drawn". That justification is now wrong;
+  keep "not drawn" only where the key is false.
+
+4.1 Converter (mcsm_convert). For every triangle set with mFlags & 0x300000, emit an extra glTF primitive "hull":
+    - it reuses the set's index range and the POSITION / JOINTS_0 / WEIGHTS_0 accessors;
+    - NORMAL := the _TOON_NORMAL accessor (plus TEXCOORD_0 when the material alpha-tests);
+    - material = a copy of the set's material with extras.telltale.outlineHull = true.
+    Accessors are shared, so the GLB grows by a primitive record only.
+    Reason: flutter_scene then skins the toon normal as the normal (matching vs 4036/4040) and hands it to Vertex() as
+    vertex.world_normal.
+    COLOR1: write nothing, since C1x = 1.0 for every outlined mesh. Assert that no outline set sits on a mesh with slot
+    6 (true for all of S1), or pass _SLOT6.x through if one ever does.
+4.2 mcsm_look (pure Dart).
+    - TtMaterial gains outline fields: bits 20/21, colour +0xb0, invert +0xc0, size +0xd0, maxZ +0xd8, minZ +0xdc,
+      doubleSided = flags & 0x10, alphaMode. Drop 'outline' from `unsupported`.
+    - A pure function outlineBuffer(mat, agent) -> (SilColor, SilInvertColor, SilParams = (minZ, maxZ, size*0.5)),
+      per 2.3.
+    - AgentLook keeps renderToonOutline / overrideToonOutlineColor / toonOutlineColor / renderColorWrite /
+      renderDepthWrite, but must re-read them every frame, because chores and Lua key them (see 0).
+4.3 mcsm_look_scene.
+    Materials:
+    - tt_outline.fmat: opaque, `culling: front`, depth_write true;
+    - tt_outline_2s.fmat: `culling: none`, for the 6 flag-0x10 materials;
+    - a translucent variant (blending transparent, output alpha 1, depth_write false) for the 23 alpha-blend materials.
+    Vertex(), all in the exe's terms. Use the same Telltale camera the player renders with (sp3f's exe projection), and
+    F = diag(1,1,-1) as the frame flip for positions/normals:
+      v  = view-space position (Telltale RH), d = -v.z; n = normalize(view-space world_normal of the hull primitive)
+      dc = clamp(d, minZ, maxZ); k = size*0.5*1.0*0.05
+      ndcOff = normalize(P00*n.x, P11*n.y) * (k/(0.606693*aspect*dc), k/(0.606693*dc))        aspect = P11/P00
+      ndcZ'  = min(1, ndcZ(d) + |P22*n.z| * 0.001)     with D3D RH ndcZ(d) = zf*(d-zn)/((zf-zn)*d)
+      d'     = zn*zf / (zf - ndcZ'*(zf-zn))
+    Then rebuild the view point that projects to (ndcXY + ndcOff) at distance d', and write it back through the
+    inverse view as vertex.world_position. This reproduces the clip-space offset exactly, whatever flutter_scene's own
+    depth convention is: the engine only sees a physically moved vertex.
+    Fragment():
+    - SilColor;
+    - VAR_SHADOW -> lerp(Invert, Sil, 1 - occ*sMaterialShadowIntensity), using tt_mesh's shadow sampling;
+    - VAR_FOG -> lerp to the fog colour with the per-vertex fog factor;
+    - colour correction as in 2.5;
+    - x exposure, max 0, then the same output transfer tt_mesh uses;
+    - alpha-test sets: sample the diffuse alpha against the alpha ref.
+    Binding:
+    - attach the outline material to the hull primitives;
+    - per frame, set visible = renderColorWrite && renderToonOutline (bit 21 is static);
+    - write sil_color from the agent override or the material;
+    - take the z test/func and z write from the agent keys;
+    - draw in the mesh's pass (the opaque list, or right after the mesh for blend sets);
+    - replace the "zero width" log text.
+4.4 Runtime/chore (mcsm_chore / mcsm_runtime). Three property keys must be applied to the agent's live props, which the
+    binding reads: "Render Toon Outline" (bool), "Override Toon Outline Color" (bool) and "Toon Outline Color" (Color).
+    They come from chore tracks (select/deselect/QTE chores) and from Lua (CombatJesse's mProps writes). Not needed for
+    D1.
+4.5 Docs/memory to correct (not edited here). These say "zero width":
+    - docs/formats/visual.md:221 ("zero width ... INFERRED D3D9 default 0");
+    - sp3e REPORT-look-re.md §7/§15;
+    - sp3e2 REPORT-shadows-specular.md §4, checklist item 6 and open item 7;
+    - the look_binding.dart comment.
+    Correct them to: COLOR1.x = 1 (engine default stream), size x 0.5, creepers off by prop.
+
+-------------------------------------------------------------------------------------------------------------
+5. TEST VECTORS (outline_ref.py; exe conventions: row-vector VP, RH view, D3D clip z in [0,w])
+-------------------------------------------------------------------------------------------------------------
+Camera: view = identity, PerspectiveFovRH(fovY 40 deg, aspect 16/9, zn 0.1, zf 100). World = identity unless noted.
+Material A: size 0.8, MinZ 2, MaxZ 5, colour (0.5,0.5,0.5,1), invert (0,0,0,1). Material B: size 0.4, colour black.
+T1 band px (max offset, along the projected normal):
+   1080p size 0.8: d=1 -> 8.9007, 2 -> 8.9007, 3 -> 5.9338, 3.5 -> 5.0861, 5 -> 3.5603, 10/50 -> 3.5603
+   1080p size 0.4: d<=2 -> 4.4504, 3 -> 2.9669, 3.5 -> 2.5431, >=5 -> 1.7801
+   2160p size 0.8, d=10 -> 7.1206
+T2 BufferOutline:
+   A -> SilColor (0.5,0.5,0.5,1), Invert (0,0,0,1), Params (2,5,0.4,-)
+   A + agent {override true, colour (1,0,0,1)} -> SilColor (1,0,0,1)
+   A + agent {override false, colour red} -> SilColor (0.5,0.5,0.5,1)
+   blockJump chore: override true, (0.8,0,0,1) -> SilColor (0.8,0,0,1)
+T3 VS (pos, toon normal) -> clip_in -> clip_out, NDC offset, px @1920x1080:
+   V1 A (0.5,0,-10) n(1,0,0):   [0.772728,0,9.9099099,10] -> [0.8098143,0,9.9099099,10]; NDC (0.0037086,0) dz 0; px (3.5603,0)
+   V2 A (0,0.4,-3) n(0,1,0):    [0,1.098991,2.9029029,3] -> [0,1.1319566,2.9029029,3]; NDC (0,0.0109885); px (0,5.9338)
+   V3 A (0.2,0,-1) n(0.6,0,0.8): [0.3090912,0,0.9009009,1] -> [0.3183628,0,0.9017017,1]; NDC (0.0092716,0) dz 0.0008008; px 8.9007
+   V4 B (2,1,-8) n(0.7071,0.7071,0): [3.0909121,2.7474774,7.9079079,8] -> [3.0981849,2.770463,7.9079079,8];
+      NDC (0.0009091,0.0028732); px (0.8727,1.5515) |1.7801|  (direction skewed by the clip-unit normalisation)
+   V5 A (-0.5,-0.5,-6) n(-0.667,-0.667,0.333): [-0.772728,-1.3737387,5.9059059,6] -> [-0.7836372,-1.4082171,5.9079052,6];
+      dz 0.0003332; px (-1.7455,-3.1031) |3.5603|
+   V6 A + red override, World rows [[0,0,1,1],[0,1,0,0.5],[-1,0,0,-12]], obj pos (0.25,0,0), toon n (0,0,1),
+      fog start 5, 1/range 0.1, FogColor.w 0.5: clip_out [1.5908868,1.3737387,12.1621622,12.25], fog 0.3625
+T4 PS (V6):
+   fog colour (0.1,0.1,0.3), exposure 1 -> (0.67375,0.03625,0.10875,1)
+   + VAR_SHADOW, shadow.a 0.6, intensity 1 -> (0.29125,0.03625,0.10875,1)
+   plain, exposure 2 -> (2,0,0,1) before output saturation
+   colour correction plane (1,1,1,0.5) -> (0.65,0.15,0.15,1)
+T5 gating:
+   - Render Toon Outline false (any creeper/zombie by prop) -> no hull draw;
+   - true via a chore *_select or Lua -> drawn;
+   - Render Color Write false -> none;
+   - set without bit 21 (e.g. creeper head set1 0x10001c0, slime core set0 0x1c0) -> none;
+   - D1 treehouse -> 0 outline draws.
+T6 footage acceptance (render the same shots):
+   - band integral width at 1080p for a size-0.8 hull beyond 5 units within [3.0, 3.6] px (footage 3.32/3.38);
+   - no band on cutscene creepers (t=2009.0).
+
+-------------------------------------------------------------------------------------------------------------
+6. OPEN / CAVEATS
+-------------------------------------------------------------------------------------------------------------
+- The sort direction of render lists (outline before/after meshes) is not traced; INFERRED visually equivalent with
+  z test.
+- The [ebp-0x32e] slot-bit gate for lists 5/6 (translucent / after-post) is not decoded beyond "passes for the
+  alpha-blend booth in footage".
+- The mAlphaMode -> translucent mapping goes through 0x4f6360, which was not traced. Per 0x6a2009 and mcsm_look's
+  reading (mode 1 = blend): 0/3 -> opaque path, 1 -> translucent path (INFERRED).
+- The default buffers hold 65535 vertices. A mesh with more vertices would over-read (none expected; not checked).
+- Footage absolute times assume the 1080p clips start exactly at their named second (their durations are exact).
+
+-------------------------------------------------------------------------------------------------------------
+FILES
+-------------------------------------------------------------------------------------------------------------
+Repo scripts (code only), in research/2026-10-11/sp3g/:
+  - outline_census.py, toonkey_census.py, scene_outline_agents.py, chore_outline_keys.py, creeper_vdecl.py,
+    edgeprofile.py (from the killed attempt);
+  - outline_flags.py (new);
+  - outline_mats.py (new): per-mesh fields + predicted px;
+  - outline_width.py (new): raw-yuv edge profiles;
+  - outline_mask_width.py (new): mask/ridge/profile-integral band width;
+  - outline_ref.py (new): reference port of VS 4002 / PS 4000-4005 / BufferOutline fill; prints section 5.
+Drive, research/2026-10-11/sp3g/:
+  - this report;
+  - outline_census.txt, outline_flags.txt, toonkey_census.txt, scene_outline_agents.txt, chore_outline_keys.txt;
+  - frames/ (contact sheets, crops, z4k_*.png, b4k_sheet.png, z4k_sheet.png);
+  - lua/ (decrypted S1 Lua, 313 files);
+  - extract/ (per-episode prop/mesh copies).
+Drive, reference/footage/: ep101-gamezard-4k-1636-1641s.webm, ep101-gamezard-4k-3042-3047s.webm (new).

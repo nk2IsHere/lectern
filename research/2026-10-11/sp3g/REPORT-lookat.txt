@@ -1,0 +1,410 @@
+SP3g -- PROCEDURAL LOOK-AT (head + eyes) in MCSM S1 GameApp.exe
+================================================================
+Status: COMPLETE (resumed from a killed attempt; everything below re-read or re-measured in this pass)
+Date: 2026-10-11
+
+Tags: [EXE 0x...]   GameApp.exe .text listing (full_text.asm, read with research/2026-10-10/sp3e2/dis.py)
+      [LOCAL: ...]  game data / converted slice / Lua pseudo on disk
+      [footage t=...] /Volumes/external/mcsm-data/reference/footage/ep101-gamezard-0-10m.mp4,
+                    footage t = 253.59 + runtime t
+      PROVEN = read directly from code or data (or measured); INFERRED = deduced, not single-stepped
+
+Helpers (repo, code only): research/2026-10-11/sp3g/
+  la_probe_lookat2.dart  D1 probe: targets, masks, stage-0 on the ABSOLUTE pose, head+eye rule,
+                         screen projection (supersedes la_probe_lookat.dart, which measured stage 0
+                         on the full pose -- wrong, see 2.4)
+  la_d1log.dart          D1 timeline (chores, cameras, lines) on the footage path
+  la_mover_trace.dart    an agent's mover/root-joint yaw over time
+  la_vectors.py          synthetic test vectors (solver -> x/y -> clip times -> bone deltas)
+  la_tracks.py / la_masks.py / la_choresum.py / la_propdump.py / la_strx.py / la_keyglob.py (prior attempt)
+Data (external drive): .../sp3g/lookat/probe_v2_d1.txt (full D1 probe output),
+  curve_jesse_eyes_look*_add.anm.txt (raw eye-clip dumps), probe_early.txt (old, superseded).
+
+==============================================================================================
+0. SUMMARY
+==============================================================================================
+- The look-at is NOT a direct bone rotation in S1. Each character's `Walk Animation - Eyes` chore
+  (<name>_eyes_default.chore, played by the WalkAnimator at priority -598) holds two embedded
+  Procedural_LookAt resources (chore typeCrc bc6b9f28cc33a947 = CRC64("Procedural_LookAt")):
+    HEAD: target obj_lookAt<Name>, stage 0 "Idle Look At", limits LR +-170 / UD +-80,
+          axis chores = full-body ADDITIVE clips skM1_minecraftGM_lookAtRightToLeft_add /
+          lookAtDownToUp_add (2.6667 s);
+    EYES: target obj_lookAt<Name>Eyes, stage 2 "Final Look At", limits LR +-45 / UD +-20 (Olivia +-25),
+          axis chores = pupil-slide ADDITIVE clips jesse_eyes_lookRightLeft_add / lookDownUp_add.
+- Per frame, inside the agent's SkeletonPose mixer: target point P = targetAgentWorld * (0,-0.25,0);
+  d = host("head")^-1 * P; yaw = sign(dx)*acos(dz/|dxz|), pitch = asin(dy/|d|); clamp to the
+  constraint; x = yaw/maxLR, y = pitch/maxUp (asymmetric form in 2.4); axis chore time =
+  (x+1)/2 * length; the two clips' additive deltas are mixed as an additive layer. No damping
+  (Max/s = 0 for Jesse/Olivia; Reuben 300 deg/s).
+- Stage 0 measures from the previous frame's ABSOLUTE (non-additive) pose, stage 2 from the final
+  pose (with the head look-at and all additives). Cutscene head turns are additive gestures, so the
+  head look-at only re-aims the absolute "body" head (usually ~0 deg in D1); gestures ride on top.
+- Off switches: *_lookAtsOff.chore = an additive=1 entry at higher priority, masking lower additive
+  layers per bone (1 - a*c*groupWeight): jesse_lookAtsOff kills the body/head layer, *_eyes_lookAtsOff
+  kills the pupils. Jesse's head look-at is masked for almost all of D1; the eyes are live and
+  match the footage (Jesse's pupils hard to his right = screen-left at 26/29/37 s, partly left at
+  17.5/24 s, centred at 19 s).
+- Our code needs: runtime target agents, a look-at evaluator in mcsm_chore (resource kind lookAt ->
+  solver -> nested additive axis-chore layer), the eyes base layer at -598, an absolute-pose hook,
+  and converter fixes (the eye RightLeft clip and Jesse's eye DownUp clip are missing from the slice).
+
+==============================================================================================
+1. TARGETS
+==============================================================================================
+1.1 Creation  [PROVEN unless marked]
+ - character.prop: `Eye Look-At Properties` = lookAt.prop, `Eye Look-At Child Properties` =
+   lookAtEyes.prop; module_walk_animator.prop (a parent): `Eye Look-At Position` = (0, 1.5, 1.5)
+   [LOCAL: propjson/character.prop.json, module_walk_animator.prop.json].
+ - Prefs: project_auto_acting.prop `Project Generates Procedural Look At Targets` = true,
+   `Animated Lookats Active` = true (also SetPreference in Project.lua 127/136)
+   [LOCAL: propjson/project_auto_acting.prop.json; pseudo/Project.pseudo.lua].
+ - Callback 0x6df620 registered on `Eye Look-At Properties` (0x6dfeeb); with the pref on it calls
+   Lua GenerateLookAtTargets(agent, props) [EXE 0x6df620..0x6df8a7; sp3f REPORT-attachments §6a].
+   It fires when the key is set, i.e. at character creation on scene load [INFERRED: not stepped].
+ - ProceduralLookAt.lua [LOCAL: sp3/scenario/pseudo/ProceduralLookAt.pseudo.lua]:
+     if not AgentExists("obj_lookAt"..Name):
+        AgentCreate("obj_lookAt"..Name, lookAt.prop, AgentGetProperty(agent,"Eye Look-At Position"),
+                    nil, scene, false, true)
+        AgentAttach(target, agent, false); SceneCaptureAgentInfo(scene, target)
+     if `Eye Look-At Child Properties` exists: the same for "obj_lookAt"..Name.."Eyes" with
+        lookAtEyes.prop, pos nil, parent = obj_lookAt<Name>.
+ - AgentAttach(a, parent, false) [EXE 0x4ed470..0x4ed58e, 0x4ed906..0x4ed940]: reads the agent's
+   `Scene: Location Info` (0x4d6b80), sets agent = parent, node = "" (0xd89320); bool=false skips the
+   world-preserving recompute, so the stored transform is kept as the LOCAL offset:
+     obj_lookAt<Name>      parent <Name> root node, local T (0, 1.5, 1.5), identity rotation
+     obj_lookAt<Name>Eyes  parent obj_lookAt<Name>,  local T (0, 0, 0)
+   [PROVEN attach path; INFERRED that AgentCreate's pos is that stored transform]
+ - No mesh: lookAt.prop / lookAtEyes.prop hold only selection extents and colour [LOCAL].
+ - In D1 the targets are Jesse, Olivia, Reuben (and Axel's exists in the slice).
+
+1.2 What moves them, in which space  [PROVEN, slice JSON via la_tracks.py]
+ Only blocking tracks (agent resource flags 0x10, `absoluteNode`, flags 0x4080100): the Mover writes
+ the target's LOCAL transform in its parent's space (same path as any attached agent). Keys are
+ translations with identity rotation (two cs7 keys carry a yaw). Tangent mode 1 = stepped,
+ 2 = linear, 4 = flat (mcsm_chore curve.dart), so most eye-target moves are snaps.
+ - Base layer: `Walk Animation - Idle Face` (jesse_face_default / olivia_face_default) nests
+   <name>_lookAtBlocking.chore (pri 1, Time 0->1): obj_lookAt<Name> = (0, 1.7979, 1.5000),
+   obj_lookAt<Name>Eyes = (0, 0, 0) -- "straight ahead of the root, at face height" (target point
+   y = 1.548 after the -0.25 offset). The skM1_idle_* chores nest the same blocking chore.
+ - D1 chores (runtime start: cs1 0.0, cs6 18.0, cs2 24.6, cs7 40.73; la_d1log.dart):
+     cs_treeHouse_1 (master cut: original at +4.5 s) Eyes targets only:
+        obj_lookAtJesseEyes  3.710 (0,0,0) | 10.027 (-0.1926, 0.2487, -0.4539)
+        obj_lookAtOliviaEyes 7.235 (0,0,0) | 9.061 (-0.8907,-0.1684,0) | 10.918 (1.1720,0.1210,0)
+                             | 12.659 (0.5105, 0.1210, 4.9479)
+     bg_forestTreehouse_treeHouse_blocker (idle slot, runtime priority -499) has tracks for all four
+        targets; the eyes keys repeat cs1's 2 s earlier; the head tracks have no keys.
+     cs_treeHouse_2: obj_lookAtJesse 0.536..13.034 (-0.9873,1.6655,0.7988), 16.206..18.264
+        (-0.6644,1.7979,0.9552); obj_lookAtOlivia 17.656 (-1.0291,1.7979,1.2249); Olivia eyes
+        8.769..14.627 (several).
+     cs_treeHouse_5: obj_lookAtJesse 1.758..3.306 (-1.0295,1.7426,0.8342); obj_lookAtOlivia 3.456
+        (-1.7773,1.7979,2.6205).
+     cs_treeHouse_7: obj_lookAtOlivia 1.380 (0.5229,1.1221,1.5001) .. 24.121; Olivia eyes 2.986
+        (-5.8155,0,-1.7307) .. ; obj_lookAtJesseEyes 12.130.. ; obj_lookAtReuben 12.518/14.619.
+ - Authoring convention (tool-only Lua, never runs in game) [LOCAL: pseudo/LookAtUtilities.pseudo.lua
+   AgentLookAt]: the block is attached to the other character's "head" node at (0, 0.25, 0.25)
+   (Minecraft), re-attached to the looker preserving world, and keyed. So a key is "the other's face,
+   frozen in the looker's root frame at authoring time". Check: at runtime 46 s Olivia's eye target
+   lands 0.26 m / 0.4 m from Jesse's head [LOCAL probe].
+ - `Walk Animation - Eyes` (Constants.lua kEyeAnim) is keyable: 249 S1 chores key it (swap/disable
+   the eyes chore); none in the treehouse slice [LOCAL census].
+
+==============================================================================================
+2. THE SOLVER
+==============================================================================================
+2.1 Resource kind and members  [PROVEN]
+ - typeCrc bc6b9f28cc33a947 = CRC64("Procedural_LookAt") (dlgflat.crc64). The embedded object is
+   empty; all settings are the resource's mResourceProperties (parents module_procedual_look_at.prop,
+   module_transition_map.prop) [LOCAL slice JSON].
+ - Members (property callbacks registered 0x825700..0x825a2e) [EXE]:
+     +0x0c Host Agent Node (default "head"; Symbol +0x28; private node "<host>:procedural look" +0x30)
+     +0x38 Target Agent (cb 0x8237b0)           +0x54 Target Agent Node (default "LookHere", 0x8237d0)
+     +0x70 Use Private Node (def true, 0x822ee0) +0x74 Target Agent Node Offset (Vector3, 0x829ba0)
+     +0x94 Constraints DCArray (count +0x98, data +0xa0, stride 0x18, 0x823050)
+     +0xa4 X Axis Chore, +0xb0 Y Axis Chore (AnimOrChore, 0x829bc0 / 0x829c10)
+     +0xbc Rotate Host Node (def true, 0x822ef0) +0xd0 Maximum Per Second Angle Increment (def 300, 0x822f00)
+     +0xd4 Compute Stage (def 1, 0x822f20)       +0xc0..+0xcc last (yawC, pitchC, x, y)
+   Constraint: +0 MaxLeftRight, +4 MinLeftRight, +8 MaxUp, +0xc MinUp, +0x10 LR fixed offset,
+   +0x14 UD fixed offset (from the clamp code).
+   Compute Stage enum: 0 "Idle Look At", 1 "Dialog Chore Look At", 2 "Final Look At" [EXE 0x5cea7e..0x5ceabb].
+ - AddToChoreInst (0x825a33..0x825c54): Rotate Host Node -> a Procedural_LookAt_Value (0x822fc0) that
+   rotates the host node; X or Y axis chore set -> a Procedural_AnimatedLookAt_Value (ctor 0x8247d0,
+   vtable 0xc59544), named "SkeletonPose", flags |= 0x200 (homogeneous), added to the ChoreAgentInst
+   through 0x7df970 like any skeletal value. It derives from AnimationMixer<SkeletonPose> (shared
+   slots; ComputeValue slot 8 = 0x8298f0 -> base 0x9e72c0); the ctor instantiates the X/Y axis
+   chores into it (0x823990 controller with flag 2 = never self-advances, then 0x823c40).
+   All Jesse/Olivia look-ats: Rotate Host Node = false + axis chores -> only the animated variant.
+ - Look-at resources without props (in face_default/idle chores, 805 in S1) get the module defaults
+   (Target Agent "") -> no target -> no effect [INFERRED].
+
+2.2 D1 data  [PROVEN, LOCAL slice JSON]
+ `Walk Animation - Eyes` = <name>_eyes_default.chore (skM1_jesse.prop, skM1_olivia.prop). Both
+ resources: Rotate Host Node false, Use Private Node false, Max/s 0, Host "head", Target Agent Node "",
+ Offset (0, -0.25, 0), contribution const 1, block 0..1, chore length 1 (looped).
+   res pri 1 HEAD: obj_lookAt<Name>, stage 0, X skM1_jesse_lookAtRightToLeft_add_noMask.chore,
+                   Y skM1_jesse_lookAtDownToUp_add_noMask.chore, constraint LR [-170,170] UD [-80,80]
+   res pri 2 EYES: obj_lookAt<Name>Eyes, stage 2, X skM1_jesse_lookAtRightToLeftEyes_add.chore,
+                   Y skM1_jesse_lookAtDownToUpEyes_add.chore, LR [-45,45], UD Jesse [-20,20] / Olivia [-25,25]
+ Axis chores (2.6667 s, agent "default" -> the owner, additive control curve 0 = no mask):
+   head X: skM1_minecraftGM_lookAtRightToLeft_add.anm (2.6667 s), Time 0 -> 1 (linear)
+   head Y: skM1_minecraftGM_lookAtDownToUp_add.anm   (2.6667 s), Time 0 -> 1
+   eyes X: jesse_eyes_lookRightLeft_add.anm (2.0 s), Time 0.2870478 -> 0.7211201, res pri 2
+   eyes Y: jesse_eyes_lookDownUp_add.anm    (2.0 s), Time 0.4071428 -> 0.5999992, res pri 2
+ Reuben (reuben_eyes_default.chore): one resource, target obj_lookAtReuben, X/Y = the ANIMS
+ reuben_eyes_lookRightLeft_add / lookDownUp_add (SetTimePercent path), constraint LR [-60,60]
+ UD [-50,70], and module defaults for the rest: stage 1, Max/s 300, offset (0,0,0), Target Agent
+ Node "LookHere" (target has no skeleton -> agent node used, 0x82837d).
+ Auto-act variant (not in D1): `Walk Animation - Auto Act Lookat` = skM1_jesse_lookAt*_add.chore
+ (additive control 1 = masking), stage 1, +-170/+-80.
+
+2.3 Frame flow  [PROVEN unless marked]
+ Procedural_AnimatedLookAt_Value::ComputeValue 0x8298f0, called from the agent's SkeletonPose mixer
+ during the SkeletonInstance pose update (0x68e030 -> mixer vtable+0x20):
+   a. find the agent's SkeletonInstance;
+   b. ok = Solve(skel, &yawC, &pitchC, &x, &y) (0x826c50, this = the Procedural_LookAt);
+   c. if ok: X chore time = (x + 1) * 0.5 * chore length (ChoreInst SetTime 0x7de590; a bare anim:
+      SetTimePercent 0x5fca50 with (x+1)/2); Y likewise [EXE 0x8299b0..0x829a43].
+      If not ok the axis chores keep their last time;
+   d. mix the axis chores' values (0x9e72c0) -> this value's pose: an ADDITIVE layer (the clips are
+      _add, flag 0x10000);
+   e. if Animated Lookats Active and stage == 0: find the agent's WalkAnimator; if bit 26 of
+      [arg+0x2c] is set, 0x6db4d0 copies the pose to WalkAnimator+0xdc and sets +0xac, else 0x6db6d0
+      clears +0xac [EXE 0x829ae8..0x829b87] -- bookkeeping; the value is still mixed normally
+      [INFERRED: what the WalkAnimator does with the copy was not traced].
+ The outer mixer treats the value like any additive animation entry at the resource controller's
+ priority and contribution (REPORT-chores §5/§6), so higher-priority additive masks suppress it
+ [INFERRED from the 0x7df970 wiring; the float-mixer mask rule is PROVEN below].
+ Additive mask rule [EXE float mixer 0x926dfb..0x926e43, controller 0x7de662..0x7de678, ctor 0x5fcd30]:
+ controller+0x4c = 1 - additive(t) (default 1); per entry factor = 1 - (1 - m*mix)*c; the group
+ minimum scales what lower groups' additives contribute; the walk stops at a full group only when
+ that remaining factor is < 1e-5. So additive(t)=1 masks lower additive layers, additive(t)=0
+ does not -- exactly what mcsm_chore mixParts already does.
+
+2.4 Solve (0x826c50) on the S1 path  [PROVEN]
+ - Prefs read: "Display Debug Lookat Data" (0x826d26), "Animated Lookats Active" (0x826dad);
+   active -> 0x827e18.
+ - Host node: 0x825dc0 = the skeleton node named Host Agent Node ("head"); the private node only when
+   Rotate Host Node && Use Private Node [EXE 0x825e56..0x825eb1].
+ - Target agent: name prefix "cam" -> the current camera agent (0x82805f), else AgentFind (0x4ec9d0);
+   not found -> return false [EXE 0x828132..0x828145].
+ - P (world) = targetAgentNodeWorld.T + targetAgentNodeWorld.Q * Offset (node world lazily
+   recomputed from local + parent) [EXE 0x828151..0x828340]. Target Agent Node non-empty -> that node
+   of the target's skeleton (0x82834b..), skipped when the target has no skeleton (0x82837d).
+ - Rotate Host Node false -> 0x828c0a -> 0x826730(stage): d = conj(Hq) * (P - Ht):
+     stage 0: 0x824e00 rebuilds the head's world transform from every ancestor bone's stored
+              "current" value (SklNode +0x00 Q, +0x10 T) through the bone rule T' = R*(S (.) T)
+              (+0x40 S, +0x4c R), then the agent node's world. SklNode::Update (0x68c960 stores at
+              0x68cd07..0x68cd3d) writes "current" = the blended ABSOLUTE pose BEFORE the additive
+              layer is applied. => stage 0 ignores all additive layers (gestures, its own output).
+     stage 1: 0x825ed0 (same shape, other source; not traced further).
+     stage 2: the host node's world (+0x9c Q, +0xac T) from its final local (+0x7c Q, +0x8c T) =
+              pose incl. additives and the head look-at.
+     else / failure: falls back to the node's world (0x828c3a..).
+   All of it reads node state before this frame's SklNode::Update -> previous frame (1-frame lag)
+   [INFERRED from call order 0x68e0f1 -> 0x68e179].
+ - Angles, host-local d = (dx, dy, dz), forward (0,0,1) [const 0xd893a4..ac]:
+     h = sqrt(dx^2 + dz^2) (1 if h^2 - 1e-20 < 0); c = dz/h; c = 1 if 1 - c < 0
+     yaw = sign(dx) * acos(c) * 57.2957764     (sign(0) = 0: a target exactly behind gives yaw 0)
+     l = |d| (1 if l^2 - 1e-20 < 0); pitch = asin(dy / l) * 57.2957764
+     wrap yaw to [-180, 180]                                   [EXE 0x828b96..0x828ffe]
+   +yaw = toward host +X, +pitch = toward host +Y.
+ - Constraints [EXE 0x829001..0x829200]: per constraint (only index +0x90 when it is not -1):
+   LR part skipped if Min == Max; inside [Min,Max] -> distance 0 and yawC = yaw; else distance to the
+   nearer bound and yawC = clamp (0x4706a0); the smallest distance wins. Same for pitch. The winner's
+   fixed offsets are added. No winner -> yawC = pitchC = 0, bounds +-90.
+ - Rate limit only when Max/s != 0: yawC, pitchC clamped to prev +- Max/s * dt (+0xc0/+0xc4),
+   dt = [[agent+0x54]+0x20] * [0xdd3cec] [EXE 0x829205..0x829268; dt meaning INFERRED].
+ - Normalise [EXE 0x829268..0x829366]:
+     x = yawC < 0 ? (MinLR == 0 ? 0 : (yawC - MinLR)/(-MinLR) - 1) : (MaxLR == 0 ? 1 : yawC/MaxLR)
+     y = pitchC < 0 ? (MinUp == 0 ? 0 : (pitchC - MinUp)/(-MinUp) - 1) : (MaxUp == 0 ? 1 : pitchC/MaxUp)
+     clamp both to [-1, 1]; store (yawC, pitchC, x, y) at +0xc0..+0xcc; return true.
+ - Clip times: head anim t = (x+1)/2 * 2.6667 s; eye anim t = (0.2870478 + 0.4340723*(x+1)/2) * 2 s,
+   DownUp (0.4071428 + 0.1928564*(y+1)/2) * 2 s.
+ - Damping: none on the animated path besides the rate limit (off for Jesse/Olivia), the blocking
+   curve of the target, and resource/chore fades. Response = 1 frame.
+
+2.5 Weights and order  [PROVEN unless marked]
+ - WalkAnimator priorities [EXE]: Idle chore -1000 (0x6dd71d -> Chore::Play), Idle Face -1000
+   (-1001 when [0xdd5a84] bit 0, 0x6ddb02..0x6ddb19), Eyes -598 ([0xd892e0] = 0xfffffdaa at
+   0x6de4ec; Chore::Play sets the controller priority from that argument at 0x6edbd7..0x6edbdd).
+   So the look-ats sit above the idle/face base layers (their additive=1 idle/mood masks do not
+   reach them) and below the idle slot (-500) and exchanges (9900). Each base chore also gets a
+   random time scale 0.85 + 0.3*rand (= `Idle Scale Range`, 0x6de355..0x6de371) and, via 0x5fc7b0
+   with a second rand (0x6de381..0x6de3a5), a random start [INFERRED: start phase].
+ - Resource weights: contribution const 1. Prefs `Procedural Look At Strength` 1.0, `Fade Time` 0.3,
+   `Base Priority` 0, `Priority Increment` 10 [LOCAL]; only the defaults builder references them in
+   the listing (0x600173..0x600215) -> no effect found [INFERRED].
+ - No property keys like "Look At ..." exist in S1 chores; weighting is only contribution, priority,
+   group includes and additive masks [LOCAL census of 17,838 chores].
+ - Masks (higher-priority additive=1 entries, per bone 1 - a*c*groupWeight, nested includes multiplied):
+     jesse_lookAtsOff.chore: skm1_minecraftGM_additiveBlocker_add.anm, additive 1, include
+       BodyLower/BodyUpper/Root = 1, Face = -100 -> kills the head layer (full body), keeps the eyes.
+     <name>_eyes_lookAtsOff.chore: <name>_face_moodNormalA.anm, additive 1, AG_Eyes = 1 -> kills
+       the pupil slide.
+     Moods with an empty include (e.g. jesse_face_moodFearX in skM1_idle_oliviaFearX) kill every
+       lower additive on the bones the outer resource lets through.
+     Blinks: AG_Eyes = -100 -> never touch the eyes.
+     Olivia's lookAtsOff in the blocker / cs6 sits under an outer include BodyUpper = -1 -> it only
+       stops the look-at's root/leg part; her upper body may still turn.
+ - Order vs the chore mixer and the Mover: the look-at IS a mixer entry (it is evaluated inside the
+   SkeletonPose mixer, before SklNode::Update). It reads the previous frame's skeleton and the target's
+   current node world; the Mover writes agent-node locals. Mover vs skeleton update order not traced
+   -> at most one frame of lag [INFERRED].
+
+2.6 The clips  [PROVEN, slice glb / raw anm dumps; la_vectors.py]
+ - Head X (lookAtRightToLeft_add): FULL BODY. t=0 (x=-1): Root 38.0 deg and head 96.0 deg about -Y,
+   ankles ~40 deg back; t=1.333 (x=0) ~identity (knee 4.6, ankle 2.5 deg residual); t=2.667 mirror.
+   x=0.2647 (45 deg left) -> head 29.0 deg + root 11.5 deg about +Y.
+ - Head Y (lookAtDownToUp_add): Spine2/3 9.0 deg, Head 7.9 deg (down end) / 15.1 deg (up end) about X,
+   arms ~40 deg, knees 10 deg.
+ - Eyes X: eye_L/eye_R translation only, T.x -0.075 (t=0) .. 0 (t=1) .. +0.075 (t=2), eased; the Time
+   window gives -0.0450 .. +0.0465 (x = -1 .. +1; x=0 -> +0.0009).
+ - Eyes Y: T.y -0.0425 .. 0 .. +0.062; window -0.0117 (y=-1) .. +0.0184 (y=+1).
+   Eye bones are zero-length (S = 1, R = I), so the slide is in eyePivot space; 0.063 = one pixel.
+
+2.7 Synthetic vectors (la_vectors.py; head limits +-170/+-80, Jesse eye limits +-45/+-20)
+   dir (host-local)           yaw/pitch   head x,y        head clip t     eye x,y   eye T (x,y)
+   (0,0,1) ahead              0 / 0       0, 0            1.3333/1.3333   0, 0      (0.0009, 0.0007)
+   (1,0,1) 45 left            45 / 0      0.2647, 0       1.6863/1.3333   1, 0      (0.0465, 0.0007)
+   (-1,0,1) 45 right          -45 / 0     -0.2647, 0      0.9804/1.3333   -1, 0     (-0.0450, 0.0007)
+   (0,1,1) up 45              0 / 45      0, 0.5625       1.3333/2.0833   0, 1      (0.0009, 0.0184)
+   (0,-0.5774,1) down 30      0 / -30     0, -0.375       1.3333/0.8333   0, -1     (0.0009, -0.0117)
+   (0,0,-1) exactly behind    0 / 0       0, 0  (sign(0) quirk)
+   (-0.001,0,-1)              -179.94 / 0 -1, 0           0.0000/1.3333   -1, 0     (-0.0450, 0.0007)
+   (sin10, tan5, cos10)       10 / 5      0.0588, 0.0625  1.4118/1.4167   0.2222, 0.25 (0.0117, 0.0051)
+   Reuben rate limit (300/s, dt 1/30, prev 0, 45 left): yawC 10 -> x 0.1667 (LR +-60).
+   Reuben asymmetric UD [-50,70]: pitch -25 -> y -0.5; pitch +35 -> y +0.5.  Olivia UD +-25: up 10 -> 0.4.
+
+==============================================================================================
+3. D1 EXPECTATIONS  (la_probe_lookat2.dart; footage path = choice 1 picked at 19 s, effective 24.6 s)
+==============================================================================================
+Method: two lock-stepped runtimes (full; additive layers stripped = the absolute pose for stage 0),
+eyes base layer taken at the exe's -598 for masking (our runtime still plays it at -1000),
+targets from the chore blocking (with the creation defaults), masks walked from every root above
+-598, head look-at applied with those masks, eyes solved on the result. Screen: the camera looks
+along its +Z and screen-right is its -X (checked: in cam_olivia_OTS at 17.5 s Olivia is left and
+Jesse right; at 53 s Olivia is right) [footage + LOCAL].
+
+Mask state over D1 [LOCAL chore data + probe]:
+ - Jesse HEAD masked (1 - 1*1): 0..40.73 by the blocker's jesse_lookAtsOff (body groups), plus cs1
+   6.5..17.95, all of cs6 (18.0..24.6), cs7 1.19..8.17 (fades 0..1.19, 8.17..9.36) = 41.9..48.9 and
+   cs7 15.11..23.12 = 55.8..63.9. UNMASKED only cs7 9.36..13.75 = runtime ~50.1..54.5.
+   Jesse EYES: no eye mask found in the D1 chores (la_masks.py) or at any probed time.
+ - Olivia: the blocker's and cs6's olivia_lookAtsOff sit under an outer include BodyUpper -1, so they
+   mask only her root and legs; her upper-body/head layer is live except
+     cs2 res 52 skM1_idle_oliviaFearX (pri 30, include AG_Head 1, Eyes -1, Face -1, ...): head masked
+       cs2 10.61..14.64 = runtime 35.2..39.2 (fades 34.6..35.2, 39.2..39.5), eyes stay live;
+     cs7 olivia_lookAtsOff (no include): cs7 8.07..11.53 = 48.8..52.3 and cs7 18.75..23.25 = 59.5..64.0
+       (fades around them), head and body masked, eyes live (the blocker anim excludes Face).
+
+Expected values (head x,y = stage-0 normalised; turn = head world yaw change from the look-at;
+eye slide = pupil T in eyePivot space; scr = slide direction on screen):
+ t     camera            Jesse                                         Olivia
+ 2.5   cs wide           head masked; eyes x-0.38 y0.25 (-0.017,0.005) head x0 y0.04 turn 0; eyes ~0
+ 11.0  cs wide           head masked; eyes x-0.66 y0.81 (-0.030,0.015) head x0 turn 0; eyes x0.89 (0.042)
+ 12.9  cam_olivia_OTS    head masked; eyes x0.38 y-1 (0.019,-0.012)    head 0; eyes x1.0 y0.41 (0.047,0.008)
+ 13.5  OTS               eyes x-1 y1 (-0.045, 0.018) scr left           eyes x1.0 (0.047) scr right
+ 14.5  OTS               eyes x-0.08 y1 (-0.003, 0.018)                 eyes x-1 y-0.80 (-0.045,-0.009)
+ 16.0  OTS               eyes x-0.54 y-0.04 (-0.025, 0) scr left        head 0; eyes x-0.19 y1.0
+ 17.5  OTS               eyes x-0.45 y0.48 (-0.021, 0.009) scr LEFT     head 0 (faces Jesse, misses his face
+                                                                        by 8.6 deg from the body anim);
+                                                                        eyes x0.10 (0.006) ~centred
+ 19.0  OTS               eyes x0.30 y1 (0.016, 0.018) scr centred/up    eyes x0.10 ~centred
+ 21.0  OTS (choice UI)   eyes x-0.51 y1 (-0.024, 0.018)                 eyes x0.10
+ 24.0  OTS               eyes x-0.22 y0.97 (-0.010, 0.018) scr left/up  eyes ~0
+ 26/29/37 OTS            head masked (target -0.99,1.67,0.80 -> x -0.39);
+                         eyes x-1 (-0.045) scr LEFT, y -0.56/-0.21/+0.53 head 0 (37: masked); eyes ~0 (37: x0.41)
+ 43.0  cs7               head masked; eyes ~0                          head x0.115 y-0.28 turn +17 deg
+                                                                        (toward the lamp target); eyes x0.12
+ 48.0  cs7               head masked; eyes x-0.41 y-0.58                head x0.113 y-0.28 turn +17; eyes x-0.44
+ 53.0  cs7               head UNMASKED x-0.065 y0.085 turn -9 deg;      head x0.112 y-0.24 turn +16;
+                         eyes x-0.66 (-0.031) scr left                  eyes x-0.51 (-0.024)
+ (full per-time output: .../sp3g/lookat/probe_v2_d1.txt)
+
+Footage checks:
+ - [footage t=271.09 / runtime 17.5] Jesse's pupils sit left of centre (~0.25 px) and high:
+   predicted slide -0.021 px-units = 0.33 px, screen-left, up. PROVEN direction, magnitude ~.
+ - [footage t=272.59 / 19.0] Jesse's pupils centred horizontally: predicted screen x 0.000. PROVEN.
+ - [footage t=277.59 / 24.0] pupils slightly left and high: predicted -0.010 left, +0.018 up. PROVEN.
+ - [footage t=279.59, 282.59, 290.59 / 26, 29, 37] pupils hard against the screen-left side:
+   predicted x = -1 (clamped at 45 deg), slide -0.045 screen-left. PROVEN. Our current render
+   (no look-at) shows centred pupils [LOCAL lookat/head_17.50.png] -- the most visible gap.
+ - [footage t=268.84, 269.59 / 15.25, 16.0] Olivia shows the symmetric back of her head while her
+   head gestures (minecraftGM_headGesture_lookUpRight/lookLeftSlow/lookDown_add) are active: the
+   absolute-pose head look-at is ~0 there (x ~ 0). An earlier full-pose variant of the rule would
+   have turned her 30-45 deg and is contradicted, which confirms "stage 0 = absolute pose". PROVEN.
+ - [footage t=270.34..271.09 / 16.75..17.5] "Olivia looks toward Jesse": her body anim turns her to
+   the camera/Jesse (head forward misses Jesse's face by 8.6 deg) and her eye target is keyed ~5 m
+   ahead (x 0.10) -> eyes nearly centred. Consistent; the look-at adds ~nothing here.
+ - [footage t=300.59..301.59 / 47..48] Olivia's face toward the camera while walking right;
+   predicted head look-at is a modest +17 deg toward the lamp target on top of that; not
+   contradicted at footage resolution. Caveat: our Olivia mover yaw in cs7 jumps 57.1 -> (none) ->
+   87.8 -> 59.2 -> 87.8 deg with the root joint at -29.5 (la_mover_trace.dart); her cs7 targets are in
+   that frame, so cs7 head expectations depend on the mover being right [INFERRED].
+
+==============================================================================================
+4. WHAT OUR CODE MUST ADD
+==============================================================================================
+4.1 mcsm_runtime
+ - Create the targets at scene open for every agent with `Eye Look-At Properties` (when the
+   project pref is on): obj_lookAt<Name> attached to <Name>'s root at local (0, 1.5, 1.5);
+   obj_lookAt<Name>Eyes attached to it at (0,0,0). Register them as scene agents so ChoreInst keeps
+   their blocking tracks (today SliceIndex.agent returns null and 0x7de0fe-style dropping hides
+   them; the probe's LookAtSlice shows the minimum). Resolve their world = parent world * Mover local.
+ - Play `Walk Animation - Eyes` at -598, not -1000 (WalkAnimator 0x6de4ec). Optionally the base-layer
+   random time scale 0.85..1.15 and start phase.
+4.2 mcsm_chore (engine)
+ - ResourceKind.lookAt: read the resource properties (+ module_procedual_look_at.prop defaults) into
+   a LookAtSpec (host, target, target node, offset, stage, constraints, max/s, rotate-host, axis
+   chores/anims).
+ - In _gather, treat it like a nested chore: instance the X and Y axis chores (agent "default" ->
+   owner) under the resource's controller (priority, contribution, group mask), set their times from
+   the solver ((x+1)/2 * length), and add their clip entries as additive entries of that layer.
+ - The solver needs world data the engine does not have: give the engine a callback
+   (agent, spec) -> (x, y)? supplied by the runtime, fed with the previous frame's
+   (a) absolute pose (stage 0: the mix WITHOUT additive entries -- expose it from finishMix, e.g.
+   AgentState.absolutePose), (b) final pose (stage 2), (c) agent/target world transforms.
+   On failure keep the last x/y (the exe keeps the chore times).
+ - Implement the solver exactly as 2.4 (sign(0)=0, the 1e-20 guards, the one-sided clamp of the
+   acos argument, constraint selection by distance, fixed offsets, asymmetric normalisation, rate
+   limit with dt for Reuben).
+ - Masking needs nothing new: the look-at layer is an additive entry, so mixParts' 1 - a*c rule and
+   group masks already give *_lookAtsOff, moods and blinks their effect.
+ - Stage 1 (cutscene-embedded look-ats, 940 S1 resources, e.g. env_sorenInterior_cs_Enter_28 targeting
+   "Jesse"/"LookHere") and Rotate Host Node = true are out of D1 scope; 0x825ed0 and 0x822fc0 still
+   need tracing before widening.
+4.3 Converter / slice (mcsm_convert / mcsm slice)
+ - MISSING in adv_forestTreehouse [LOCAL manifest.unresolved]: jesse_eyes_lookRightLeft_add.anm for
+   skM1_jesse AND skM1_olivia ("no player found": the axis chore's agent is "default");
+   jesse_eyes_lookDownUp_add.anm for skM1_jesse (only skM1_olivia has it); reuben_eyes_lookRightLeft_add
+   / lookDownUp_add for skM5_reuben. Fix: when a chore is reached through a character's prop
+   (`Walk Animation - Eyes`, `Auto Act Lookat`) or a Procedural_LookAt X/Y Axis Chore, bind its
+   "default" agent to that character's skeleton(s).
+ - Present: head clips skM1_minecraftGM_lookAtRightToLeft_add / lookAtDownToUp_add for skM1_jesse and
+   skM1_olivia; the axis chores; the eyes/face/blocking chores; lookAt.prop, lookAtEyes.prop,
+   character.prop, module_walk_animator.prop, module_procedual_look_at.prop, module_transition_map.prop.
+ - Missing pref: project_auto_acting.prop (Project Generates Procedural Look At Targets, Animated
+   Lookats Active) is not in the slice; add it to the boot or hard-wire both true (Project.lua sets them).
+ - Keep the resource-property parents so module defaults resolve (Reuben relies on them).
+4.4 Docs
+ - docs/formats/narrative.md "Chore": TypeCrc bc6b9f28cc33a947 = CRC64("Procedural_LookAt"); its
+   settings live in mResourceProperties (module_procedual_look_at.prop parent); member/enum table 2.1.
+   (Not edited by this research pass.)
+4.5 Tests / vectors
+ - Unit: the 2.7 table (solver + normalisation + clip times + eye T), plus sign(0), the wrap, the
+   asymmetric limits, the rate limit, constraint selection with two constraints.
+ - Data (slicedata tag, D1 footage path): Jesse eye x = -1.000 and eye_L T.x = -0.0450 at 26, 29, 37 s;
+   x = -0.453 +-0.02, T = (-0.021, +0.009) at 17.5 s; Jesse head layer weight 0 at 2.5..40 s and 1 at
+   ~52 s; Olivia stage-0 |x| < 0.01 at 15.25/16.0 s (absolute pose) while her full-pose yaw is -74 / -51.
+ - Render: at 26/29/37 s Jesse's pupils touch the screen-left side of the eye (footage crops in
+   .../sp3g/lookat/eyes_footage_*.png).
+
+==============================================================================================
+5. OPEN QUESTIONS (ranked)
+==============================================================================================
+ 1. Skeleton mixer (0x9e72c0) per-bone additive-mask handling and how a nested resource's outer
+    include combines with an inner mask: assumed identical to the float mixer (REPORT-chores §5,
+    INFERRED). Olivia's head in cs1/cs7 is the test case.
+ 2. Olivia's cs7 mover yaw (affects her cs7 head/eye targets) -- check against footage.
+ 3. Stage 1 source pose (0x825ed0) and the Rotate-Host-Node value (0x822fc0) for widening.
+ 4. Rate-limit dt source ([[agent+0x54]+0x20] * [0xdd3cec]) -- matters for Reuben.
+ 5. Whether GenerateLookAtTargets fires once at creation (INFERRED) or also on later prop changes.
