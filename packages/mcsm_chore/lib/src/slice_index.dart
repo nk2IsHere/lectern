@@ -125,6 +125,9 @@ class SliceIndex {
       );
       _agents[agent.name.toLowerCase()] = agent;
     }
+    for (final u in (m['unresolved'] as List? ?? const []).cast<Map>()) {
+      if (u['ref'] case final String ref) _unresolved.add(ref.toLowerCase());
+    }
     for (final r in (m['references'] as List? ?? const []).cast<Map>()) {
       if (r['event'] case final String e) _events[r['ref'] as String] = e;
     }
@@ -132,6 +135,10 @@ class SliceIndex {
 
   final String root;
   final _agents = <String, SliceAgent>{};
+  final _unresolved = <String>{};
+
+  /// Whether the manifest lists [ref] (a file name) as unresolved.
+  bool isUnresolved(String ref) => _unresolved.contains(ref.toLowerCase());
   final _events = <String, String>{};
   final _skeletons = <String, SkeletonData?>{};
   final _chores = <String, ChoreData?>{};

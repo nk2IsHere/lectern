@@ -1,6 +1,7 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
@@ -53,7 +54,19 @@ void main() {
     }
     printOnFailure('missing nested chores: $missing');
     printOnFailure('problems: $problems');
-    expect(problems, isEmpty);
+    // References the manifest lists as unresolved (outside this episode's
+    // boot) are named and skipped, as the game would (spec "Error handling");
+    // anything else is a problem.
+    final manifest =
+        jsonDecode(File('$slicePath/manifest.json').readAsStringSync()) as Map;
+    final unresolved = {
+      for (final u in (manifest['unresolved'] as List).cast<Map>())
+        u['ref'] as String,
+    };
+    expect(
+      problems.where((p) => !unresolved.any((u) => p.contains(u))),
+      isEmpty,
+    );
     expect(nested, greaterThan(0));
     // Chore references outside the boot are unresolved in the manifest.
     expect(missing.length, lessThan(20), reason: '$missing');

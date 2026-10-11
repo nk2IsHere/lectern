@@ -1,6 +1,7 @@
 import 'controller.dart';
 import 'curve.dart';
 import 'location_info.dart';
+import 'lookat.dart';
 import 'model.dart';
 import 'symbol.dart';
 
@@ -31,6 +32,9 @@ class ResourceBinding {
 
   /// For a chore resource: the nested chore, run by [controller] (0x6ede50).
   ChoreInst? nested;
+
+  /// For a Procedural_LookAt resource: its axis chores and solver state.
+  LookAtAxes? lookAt;
 
   /// Without a `Time` curve the resource is time-synced (0x5fc4a0): its time
   /// is the chore's eval time, with no clamp or wrap of its own (0x5fc440).
@@ -94,11 +98,13 @@ class ChoreInst {
     Map<String, String> remap = const {},
     SceneAgentLookup? sceneAgent,
     ChoreLoader? loader,
+    bool Function(String file)? knownMissing,
   }) : controller =
            controller ??
            Controller(length: data.length, endPause: data.endPause),
        parent = null,
        _sceneAgent = sceneAgent,
+       _knownMissing = knownMissing,
        _loader = loader,
        _depth = 0,
        problems = [] {
@@ -121,7 +127,8 @@ class ChoreInst {
     this._loader,
     this._depth,
   ) : problems = parent.problems,
-      _sceneAgent = null;
+      _sceneAgent = null,
+      _knownMissing = null;
 
   /// Nested chores deeper than this are not instanced (bad data guard).
   static const maxDepth = 16;
@@ -133,6 +140,13 @@ class ChoreInst {
 
   /// The root's scene-agent lookup (nested instances use their root's).
   final SceneAgentLookup? _sceneAgent;
+
+  /// Files the slice's manifest already lists as unresolved: skipped without
+  /// a problem, as the game would (spec "Error handling").
+  final bool Function(String file)? _knownMissing;
+  bool _missingIsKnown(String file) =>
+      (parent?._missingIsKnown(file) ?? false) ||
+      (_knownMissing?.call(file) ?? false);
   SceneAgentLookup? get _lookup => parent?._lookup ?? _sceneAgent;
   final int _depth;
 
@@ -191,6 +205,7 @@ class ChoreInst {
       final b = ResourceBinding(ai, r, idx, rc);
       ai.bindings.add(b);
       if (r.kind == ResourceKind.chore) b.nested = _nest(ai, r, rc);
+      if (r.kind == ResourceKind.lookAt) b.lookAt = _lookAtAxes(ai, r, rc);
     }
     return ai;
   }
@@ -223,6 +238,48 @@ class ChoreInst {
     );
   }
 
+  /// A Procedural_LookAt's X/Y axis chores (0x825a33 → 0x8247d0): each a
+  /// nested instance on its own manual controller under the resource's
+  /// (never self-advancing; the solver sets its time), its `default` agent
+  /// the owner. Axis anims are sampled by the engine.
+  LookAtAxes _lookAtAxes(ChoreAgentInst pai, ResourceData r, Controller rc) {
+    AxisSource? axis(String name) {
+      final p = r.properties;
+      return AxisSource.fromJson(p[name] ?? p[symbolOf(name)]);
+    }
+
+    (ChoreInst, Controller)? inst(AxisSource? a) {
+      final file = a?.chore;
+      if (file == null) return null;
+      final d = _loader?.call(file);
+      if (d == null) {
+        if (!_missingIsKnown(file)) {
+          problems.add(
+            '${data.name}: look-at axis chore $file is not in the slice',
+          );
+        }
+        return null;
+      }
+      final c = Controller(length: d.length, manualTime: true, parent: rc)
+        ..play();
+      final ci = ChoreInst._nested(d, c, this, _loader, _depth + 1);
+      AgentData? find(String n) {
+        final lower = n.toLowerCase();
+        for (final x in d.agents) {
+          if (x.name.toLowerCase() == lower) return x;
+        }
+        return null;
+      }
+
+      final nca = find(pai.agent.name) ?? find('default');
+      if (nca != null) ci._createAgentInst(nca, pai.sceneAgent);
+      return (ci, c);
+    }
+
+    final x = axis('X Axis Chore'), y = axis('Y Axis Chore');
+    return LookAtAxes(x, y, inst(x), inst(y));
+  }
+
   /// Chore `AddToChoreInst` (0x6ede50): a new nested instance per (agent,
   /// resource) with exactly one agent, the parent chore agent's name through
   /// the resource's remap, else `default`, bound to the parent's scene agent.
@@ -230,7 +287,7 @@ class ChoreInst {
     final d =
         r.embeddedChore ?? (r.file == null ? null : _loader?.call(r.file!));
     if (d == null) {
-      if (r.file != null && _loader != null) {
+      if (r.file != null && _loader != null && !_missingIsKnown(r.file!)) {
         problems.add(
           '${data.name}: nested chore ${r.file} is not in the slice',
         );
@@ -264,4 +321,17 @@ class ChoreInst {
     });
     return ci;
   }
+}
+
+/// A look-at resource's axes: chores instanced on manual controllers, or
+/// anims, and the last solution (kept when the solver has no answer).
+class LookAtAxes {
+  LookAtAxes(this.xSource, this.ySource, this.x, this.y);
+  final AxisSource? xSource, ySource;
+  final (ChoreInst, Controller)? x, y;
+  LookAtSpec? spec;
+  LookAtSolution? last;
+
+  /// Axis anim times (for anims rather than chores), as fractions of length.
+  double xFraction = 0.5, yFraction = 0.5;
 }

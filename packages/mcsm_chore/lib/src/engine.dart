@@ -8,6 +8,7 @@ import 'controller.dart';
 import 'curve.dart';
 import 'groups.dart';
 import 'location_info.dart';
+import 'lookat.dart';
 import 'mixer.dart';
 import 'model.dart';
 import 'slice_index.dart';
@@ -21,11 +22,16 @@ class AgentState {
     this.mover, [
     this.moverWeight = 1,
     this.moverAdditive,
-  ]);
+    Map<String, JointValue>? absolutePose,
+  ]) : absolutePose = absolutePose ?? pose;
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
   /// chore drives are at rest.
   final Map<String, JointValue> pose;
+
+  /// [pose] without the additive layers (the look-at's stage-0 source,
+  /// REPORT-lookat §2.4).
+  final Map<String, JointValue> absolutePose;
 
   /// Property values chores write this frame, by name (16 hex when the name
   /// is unknown), e.g. `Runtime: Visible`, `Active Camera`,
@@ -144,6 +150,14 @@ class ChoreEngine {
   /// The master cut the last [play] substituted, by name (null: none).
   String? lastCut;
 
+  /// The target point in a look-at host node's local frame, from the
+  /// previous frame's world (null: no solution; the axis times are kept).
+  /// The runtime supplies it (REPORT-lookat §2.4).
+  Vector3? Function(String agent, LookAtSpec spec)? lookAtInput;
+
+  /// The last [advance] step (the look-at rate limit's dt).
+  double _dt = 0;
+
   Stream<ChoreEvent> get events => _events.stream;
 
   final _attachments = StreamController<AttachmentEvent>.broadcast(sync: true);
@@ -181,6 +195,7 @@ class ChoreEngine {
       remap: remap,
       sceneAgent: (n) => slice.agent(n)?.name,
       loader: slice.chore,
+      knownMissing: slice.isUnresolved,
     );
     problems.addAll(inst.problems);
     // Every agent instance in the tree is controlled once the root plays, so
@@ -221,6 +236,7 @@ class ChoreEngine {
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
+    _dt = dt;
     for (final r in [..._roots]) {
       r.controller.advance(dt);
     }
@@ -245,6 +261,43 @@ class ChoreEngine {
     }
     _driven.addAll(perAgent.keys);
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
+  }
+
+  /// 0x826c50 for [la]: the host node must exist (else named once); a
+  /// missing input keeps the last axis times (0x8299b0).
+  void _solveLookAt(
+    ChoreAgentInst ai,
+    SkeletonData? sk,
+    LookAtAxes la,
+    LookAtSpec spec,
+  ) {
+    final host = spec.hostNode;
+    final hasHost =
+        sk != null &&
+        sk.joints.any(
+          (j) =>
+              j.name == host ||
+              j.name == symbolOf(host) ||
+              symbolOf(j.name) == host,
+        );
+    if (!hasHost) {
+      problems.add('look-at host ${ai.sceneAgent} has no $host node');
+      return;
+    }
+    final d = lookAtInput?.call(ai.sceneAgent, spec);
+    if (d == null) return;
+    final sol = solveLookAt(
+      d,
+      spec.constraints,
+      maxPerSecond: spec.maxPerSecond,
+      previous: la.last,
+      dt: _dt,
+    );
+    la.last = sol;
+    if (la.x case (_, final c)?) c.setTime(axisTime(sol.x, c.length));
+    if (la.y case (_, final c)?) c.setTime(axisTime(sol.y, c.length));
+    la.xFraction = (sol.x + 1) / 2;
+    la.yFraction = (sol.y + 1) / 2;
   }
 
   /// The resource's targeted-blocking frame T at its chore's time, when it
@@ -384,12 +437,16 @@ class ChoreEngine {
     final sk = _skeleton(agent);
     final parts = layer?.parts(sk, this);
     final pose = <String, JointValue>{};
+    final absolute = <String, JointValue>{};
     if (sk != null) {
       for (final (j, joint) in sk.joints.indexed) {
         final p = parts?.joints[j];
         pose[joint.name] = p == null
             ? joint.rest
             : finishMix(p, joint.rest, sk.jointOps[j]);
+        absolute[joint.name] = p == null
+            ? joint.rest
+            : finishMain(p, joint.rest, sk.jointOps[j]);
       }
     }
     final props = <String, Object?>{};
@@ -404,6 +461,7 @@ class ChoreEngine {
       driven ? m.main : null,
       driven ? m.coverage : 0,
       m != null && m.hasAdditive ? m.additive : null,
+      absolute,
     );
   }
 
@@ -457,6 +515,64 @@ class ChoreEngine {
           } else if (stem != null) {
             clip = slice.clip(stem, '${line.clip}.anm');
             if (clip == null) problems.add('no lipsync ${line.clip} for $stem');
+          }
+        case ResourceKind.lookAt:
+          final la = b.lookAt;
+          if (la == null) break;
+          final spec = la.spec ??= LookAtSpec.read(r.properties, [
+            for (final p in r.propertyParents) slice.prop(p) ?? const {},
+          ]);
+          _solveLookAt(ai, sk, la, spec);
+          // Until a first solution the layer stays out (a target-less
+          // look-at has no effect).
+          if (la.last == null) break;
+          // The value is a SkeletonPose value: only the axis chores' joints
+          // reach the agent (0x8247d0), as additive entries at this
+          // resource's priority and mask.
+          for (final axis in [la.x, la.y]) {
+            if (axis == null) continue;
+            final (ci, _) = axis;
+            ci.update();
+            for (final nai in ci.agents) {
+              layer.addParts(
+                _gather(nai, sk, frame: frame).parts(sk, this),
+                priority: rc.priority,
+                mask: gm,
+                dropMover: true,
+                dropProps: true,
+              );
+            }
+          }
+          for (final (src, f) in [
+            (la.xSource, la.xFraction),
+            (la.ySource, la.yFraction),
+          ]) {
+            final anim = src?.anim;
+            if (anim == null || stem == null || sk == null || gm.drop) continue;
+            final ac = slice.clip(stem, anim);
+            if (ac == null) {
+              problems.add('no look-at axis clip $anim for $stem');
+              continue;
+            }
+            for (final additive in [false, true]) {
+              for (final joint in (additive ? ac.additive : ac.pose).keys) {
+                final j = sk.indexOf(joint);
+                if (j == null) continue;
+                final mw = gm.weights?[j] ?? 1;
+                if (mw <= 0) continue;
+                layer
+                    .joint(j)
+                    .add(
+                      MixEntry(
+                        ac.sample(joint, f * ac.length, additive: additive)!,
+                        priority: rc.priority,
+                        weight: w * mw,
+                        additiveMix: b.additiveMix,
+                        additive: additive,
+                      ),
+                    );
+              }
+            }
           }
         case ResourceKind.chore:
           final n = b.nested;

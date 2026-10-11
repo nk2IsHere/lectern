@@ -359,6 +359,17 @@ T finishMix<T>(MixParts<T> parts, T base, MixOps<T> ops) {
   return parts.hasAdditive ? ops.applyAdditive(r, parts._additive as T) : r;
 }
 
+/// [finishMix] without the additive part: the blended absolute value (what
+/// SklNode::Update stores as "current" before the additive layer, 0x68cd07;
+/// the look-at's stage 0 reads it).
+T finishMain<T>(MixParts<T> parts, T base, MixOps<T> ops) {
+  if (ops.stepped) return parts.hasMain ? parts._main as T : base;
+  if (!parts.hasMain) return base;
+  return parts.coverage >= 1 - 1e-5
+      ? parts._main as T
+      : ops.lerp(base, parts._main as T, parts.coverage);
+}
+
 /// Mixes one value from its entries over [base] ([mixParts], [finishMix]).
 T mixValues<T>(List<MixEntry<T>> entries, T base, MixOps<T> ops) =>
     finishMix(mixParts(entries, ops), base, ops);

@@ -189,6 +189,7 @@ class ResourceData {
     this.blocks = const [],
     this.targetedBlocking,
     this.targetingNames,
+    this.propertyParents = const [],
   });
 
   final String nameCrc;
@@ -206,6 +207,10 @@ class ResourceData {
 
   /// The resource PropertySet's own keys (name, or 16-hex when unresolved).
   final Map<String, Object?> properties;
+
+  /// `mResourceProperties`' parent props (files): their keys are the
+  /// defaults of [properties] (e.g. `module_procedual_look_at.prop`).
+  final List<String> propertyParents;
 
   /// The control animation's kind-7 `absoluteNode`: the targeted-blocking
   /// frame T that wraps this resource's non-additive clip movers (T ∘ clip,
@@ -455,6 +460,10 @@ ResourceData _resource(Map<String, Object?> r) {
     controls: controls,
     properties: props,
     targetedBlocking: targeted,
+    propertyParents: [
+      for (final p in ((ps?['parents'] as List?) ?? const []).cast<Map>())
+        if (p['file'] case final String f when f.isNotEmpty) f,
+    ],
     targetingNames:
         switch (props['Chore Resource- Targeted Blocking Agent Names'] ??
         props['a0cdef2c704c1f56']) {

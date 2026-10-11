@@ -73,7 +73,8 @@ class SliceFixture {
   void chore(String name, Map<String, Object?> root) =>
       json('json/chore/$name.json', file(root));
 
-  /// A Jesse clip moving [joints] to x = [x] for its whole [length].
+  /// A Jesse clip moving [joints] to x = [x] for its whole [length], or
+  /// along [keys] (time, x).
   void clip(
     String name, {
     double x = 1,
@@ -81,6 +82,7 @@ class SliceFixture {
     double length = 4,
     bool additive = false,
     Map<String, Object?>? sidecar,
+    List<(double, double)>? keys,
   }) {
     final layer = additive ? '$name#additive' : name;
     File('${dir.path}/animations/skM1_jesse/$name.glb')
@@ -95,7 +97,17 @@ class SliceFixture {
               {'layer': 'pose', 'additive': additive},
               [
                 for (final j in joints) ...[
-                  (j, 'translation', [0.0], [x, 0.0, 0.0], 'LINEAR'),
+                  keys == null
+                      ? (j, 'translation', [0.0], [x, 0.0, 0.0], 'LINEAR')
+                      : (
+                          j,
+                          'translation',
+                          [for (final (t, _) in keys) t],
+                          [
+                            for (final (_, v) in keys) ...[v, 0.0, 0.0],
+                          ],
+                          'LINEAR',
+                        ),
                   (j, 'rotation', [0.0], [0.0, 0.0, 0.0, 1.0], 'LINEAR'),
                 ],
               ],
