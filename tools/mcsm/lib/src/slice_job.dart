@@ -514,7 +514,7 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '3f-r2',
+      'converter': '3g-r1',
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [

@@ -347,6 +347,34 @@ class SliceWalk {
           final via = 'chore:$choreName#$idx@$agentName';
           final child = _childRemap(res, remap, chain);
           final crc = _crc(res['mhObject']);
+          // A Procedural_LookAt plays its X/Y Axis Chore (resource
+          // properties, AnimOrChore) on this agent: an axis chore addresses
+          // it as `default` (REPORT-lookat §2.1–2.2).
+          if (res['mhObject'] case MetaHandleBase(
+            :final typeCrc,
+          ) when typeCrc == _lookAtType) {
+            final props = res['mResourceProperties'];
+            if (props is MetaPropertySet) {
+              for (final key in const ['X Axis Chore', 'Y Axis Chore']) {
+                final v = chain.lookup(props, key)?.value;
+                if (v is! MetaObject) continue;
+                for (final h in [v['mhAnim'], v['mhChore']]) {
+                  final n = input.nameOf(_crc(h));
+                  if (n == null) continue;
+                  switch (_ext(n)) {
+                    case 'anm':
+                      bind(n, agentName, 'lookat:$choreName#$idx@$agentName');
+                    case 'chore':
+                      final c = roots[n.toLowerCase()];
+                      if (c is MetaObject) {
+                        process(c, n, {'default': agentName}, const {});
+                      }
+                  }
+                }
+              }
+            }
+            continue;
+          }
           final own = local[crc];
           if (own != null && identical(own.$1, res)) {
             process(own.$2, embeddedName(crc), child, inScope);
@@ -456,6 +484,9 @@ class SliceWalk {
     ];
     return SliceGraph(sceneName, agents, files, bindings, references, unique);
   }
+
+  /// CRC64("Procedural_LookAt"): a chore resource's handle type.
+  static final _lookAtType = crc64OfName('Procedural_LookAt');
 
   static int _crc(Object? h) => switch (h) {
     MetaHandleBase b => b.crc,

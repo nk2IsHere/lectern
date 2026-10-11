@@ -747,4 +747,78 @@ void main() {
     expect(g.agents.first.scene, isNull);
     expect(g.files['prop'], contains('ui_fade.prop'));
   });
+
+  test('a Procedural_LookAt resource\'s X/Y Axis Chore play on its agent: '
+      'an axis chore\'s `default` binds to the owner, an axis anim directly '
+      '(REPORT-lookat §2.1–2.2)', () {
+    MetaObject animOrChore({String? anim, String? chore}) => MetaObject(
+      'AnimOrChore',
+      fields: {
+        'mhAnim': MetaHandle(anim == null ? 0 : crc64OfName(anim)),
+        'mhChore': MetaHandle(chore == null ? 0 : crc64OfName(chore)),
+      },
+    );
+    final lookAtRes = MetaObject(
+      'ChoreResource',
+      fields: {
+        'mhObject': MetaHandleBase(
+          crc64OfName('lookat#1'),
+          crc64OfName('Procedural_LookAt'),
+        ),
+        'mbEmbedded': false,
+        'mResourceProperties': ps([], {
+          'X Axis Chore': ('AnimOrChore', animOrChore(chore: 'axisX.chore')),
+          'Y Axis Chore': ('AnimOrChore', animOrChore(anim: 'axisY.anm')),
+        }),
+      },
+    );
+    final eyes = MetaObject(
+      'Chore',
+      extra: {
+        'resources': [lookAtRes],
+        'agents': [
+          MetaObject(
+            'ChoreAgent',
+            fields: {
+              'mAgentName': 'Jesse',
+              'mResources': [0],
+            },
+          ),
+        ],
+      },
+    );
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'skM1_jesse.prop': ps([], {
+              'Skeleton File': ('Handle<Skeleton>', h('skM1_jesse.skl')),
+              'D3D Mesh List': ('DCArray<Handle<D3DMesh>>', [h('j.d3dmesh')]),
+              'Walk Animation - Eyes': (
+                'AnimOrChore',
+                animOrChore(chore: 'eyes.chore'),
+              ),
+            }),
+            'eyes.chore': eyes,
+            'axisX.chore': chore(
+              agents: [
+                ('default', [0]),
+              ],
+              resources: [('eyesX.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [...skls, 'eyesX.anm', 'axisY.anm'],
+      ),
+    ).walk('a.scene');
+    final bound = {
+      for (final b in g.animations) (b.animation, b.skeleton, b.agent),
+    };
+    expect(bound, contains(('eyesX.anm', 'skM1_jesse.skl', 'Jesse')));
+    expect(bound, contains(('axisY.anm', 'skM1_jesse.skl', 'Jesse')));
+    expect(
+      g.unresolved.where((u) => u.ref == 'eyesX.anm' || u.ref == 'axisY.anm'),
+      isEmpty,
+    );
+  });
 }
