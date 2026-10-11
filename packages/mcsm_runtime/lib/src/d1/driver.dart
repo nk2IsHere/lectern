@@ -10,6 +10,18 @@ const d1Choices = [
   (3, null, 'cs_treeHouse_5'),
 ];
 
+/// A first-choice pick at a runtime time (the footage's path; the default
+/// choice fires on the timer when there is none, or it comes too late).
+class D1Pick {
+  const D1Pick(this.index, this.at);
+
+  /// The [d1Choices] index (0–3).
+  final int index;
+
+  /// Runtime seconds.
+  final double at;
+}
+
 /// Exchange chores play at the dialog priority 9900.
 const exchangePriority = 9900;
 
@@ -20,7 +32,7 @@ String _chore(String node) => 'env_forestTreehouse_$node.chore';
 /// default choice (wait for the current line, stop the idle exchange,
 /// `cs_treeHouse_5`, clear slot 1, `cs_treeHouse_7`). Run it as a scheduler
 /// task: `rt.scheduler.start(() => runD1(rt))`.
-Future<void> runD1(Runtime rt) async {
+Future<void> runD1(Runtime rt, {D1Pick? pick}) async {
   final s = rt.scheduler;
   rt.scene.hidden = true;
   rt.log.add(rt.time, 'scene_open', {'scene': rt.scene.sceneAgent});
@@ -50,16 +62,25 @@ Future<void> runD1(Runtime rt) async {
   );
   final timer = idle.length - idle.time;
   rt.log.add(rt.time, 'timer', {'seconds': timer});
-  await s.wait(timer);
+  // The player's pick, if it beats the timer; else the default on timeout.
+  final picked = pick != null && pick.at < rt.time + timer;
+  await s.wait(picked ? (pick.at - rt.time).clamp(0, timer) : timer);
+  final index = picked ? pick.index : 3;
 
-  // Dialog_ActivateDefaultChoice: the default choice waits for the current
-  // line to end (mbDelay), then stops the idle exchange and selects.
+  // ActivateChoice: a pick (not `Choice - Interrupt`) and the default
+  // (mbDelay) wait for the current line to end, then Dialog_StopAmbient stops
+  // the idle exchange and DlgSelectChoice runs the choice's chain.
   while (rt.activeLines.isNotEmpty) {
     await s.nextFrame();
   }
   idle.kill();
-  rt.log.add(rt.time, 'choice', {'index': 3, 'default': true});
-  await rt.playChore(_chore('cs_treeHouse_5'), priority: exchangePriority).done;
+  rt.log.add(rt.time, 'choice', {
+    'index': index,
+    if (index == 3) 'default': true,
+  });
+  await rt
+      .playChore(_chore(d1Choices[index].$3), priority: exchangePriority)
+      .done;
   // The post-choice 'Killer' idle clears slot 1; the chain resumes after Wait.
   rt.idle.set(1, null);
   await rt.playChore(_chore('cs_treeHouse_7'), priority: exchangePriority).done;

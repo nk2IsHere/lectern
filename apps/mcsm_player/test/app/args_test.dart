@@ -52,6 +52,22 @@ void main() {
     );
   });
 
+  test('choice: --choice=<index>@<seconds> picks a first-choice option at a '
+      'runtime time (the footage\'s path); none by default', () {
+    expect(PlayerArgs.parse(['--slice=/s']).choice, isNull);
+    expect(PlayerArgs.parse(['--slice=/s', '--choice=1@19.5']).choice, (
+      1,
+      19.5,
+    ));
+    for (final bad in ['7@1', '1', 'x@2', '1@x']) {
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', '--choice=$bad']),
+        throwsA(isA<UsageError>()),
+        reason: bad,
+      );
+    }
+  });
+
   test('usage errors', () {
     expect(() => PlayerArgs.parse([]), throwsA(isA<UsageError>()));
     expect(

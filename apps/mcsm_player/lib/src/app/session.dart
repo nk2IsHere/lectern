@@ -112,7 +112,15 @@ class Session {
           runtime.slice.agents.map((ag) => ag.name),
           runtime.slice.agentValue,
         );
-    final driver = runtime.scheduler.start(() => runD1(runtime));
+    final driver = runtime.scheduler.start(
+      () => runD1(
+        runtime,
+        pick: switch (a.choice) {
+          (final i, final t) => D1Pick(i, t),
+          null => null,
+        },
+      ),
+    );
     final s = Session._(scene, runtime, binding, driver)..look = look;
     if (a.audio) {
       void warn(String m) {

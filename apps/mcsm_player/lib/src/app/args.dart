@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--choice=<index>@<s>]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -19,6 +19,7 @@ class PlayerArgs {
     this.until,
     this.audio,
     this.telltaleLook,
+    this.choice,
   );
 
   final String slice, scene;
@@ -40,6 +41,10 @@ class PlayerArgs {
   /// default (`--look=pbr`, for comparison).
   final bool telltaleLook;
 
+  /// D1's first choice picked at a runtime time (index 0–3, seconds); null:
+  /// the default on timeout.
+  final (int, double)? choice;
+
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
@@ -56,6 +61,7 @@ class PlayerArgs {
         'until',
         'audio',
         'look',
+        'choice',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -98,6 +104,13 @@ class PlayerArgs {
         'telltale' => true,
         'pbr' => false,
         final v => throw UsageError('--look wants telltale or pbr, got "$v"'),
+      },
+      switch (opts['choice']) {
+        null => null,
+        final v => switch (RegExp(r'^([0-3])@(.+)$').firstMatch(v)) {
+          final m? => (int.parse(m[1]!), num(m[2]!, '--choice')),
+          _ => throw UsageError('--choice wants <0-3>@<seconds>, got "$v"'),
+        },
       },
     );
   }

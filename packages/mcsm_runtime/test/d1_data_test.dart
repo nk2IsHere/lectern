@@ -143,4 +143,42 @@ void main() {
     );
     expect(problems, isEmpty, reason: '$problems');
   }, skip: skip);
+
+  test('D1 with the footage\'s pick (choice 1 "Chicken-sized zombies"): '
+      'cs_treeHouse_2 after the current line, then slot 1 cleared, then '
+      'cs_treeHouse_7', () async {
+    final rt = Runtime(SliceIndex(slicePath));
+    final task = rt.scheduler.start(
+      () => runD1(rt, pick: const D1Pick(1, 19.0)),
+    );
+    while (!task.isDone && rt.time < 120) {
+      await rt.tick(1 / 60);
+    }
+    expect(task.isDone, isTrue);
+    final log = rt.log.lines;
+    final pick = log.firstWhere((l) => l['type'] == 'choice');
+    expect(pick['index'], 1);
+    expect(pick['t'] as double, greaterThanOrEqualTo(19.0));
+    final starts = [
+      for (final l in log)
+        if (l['type'] == 'chore_start') l['file'],
+    ];
+    expect(
+      starts,
+      containsAllInOrder([
+        'env_forestTreehouse_cs_treeHouse_6.chore',
+        'env_forestTreehouse_cs_treeHouse_2.chore',
+        'env_forestTreehouse_cs_treeHouse_7.chore',
+      ]),
+    );
+    expect(starts, isNot(contains('env_forestTreehouse_cs_treeHouse_5.chore')));
+    // The picked chain starts once no line plays (ActivateChoice waits for
+    // the current subtitle line, REPORT-scenario).
+    final two = log.firstWhere(
+      (l) =>
+          l['type'] == 'chore_start' &&
+          l['file'] == 'env_forestTreehouse_cs_treeHouse_2.chore',
+    );
+    expect(two['t'] as double, greaterThanOrEqualTo(pick['t'] as double));
+  }, skip: skip);
 }
