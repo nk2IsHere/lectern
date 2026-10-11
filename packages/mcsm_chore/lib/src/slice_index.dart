@@ -87,9 +87,15 @@ class VoiceLine {
     this.clip,
     this.speaker,
     this.text,
-    this.flags,
-  );
+    this.flags, {
+    String? voice,
+  }) : voice = voice ?? '$id';
   final int id;
+
+  /// The recording's stem (`audio/voice/<voice>.mp3`): the line's own
+  /// `mhVoiceData` when set (a line can borrow another's recording, e.g. the
+  /// narrator's 367346032 plays 367078220), else `<id>`.
+  final String voice;
 
   /// crc64(`"<id>.lang"`): the chore LanguageRes resource name.
   final String nameCrc;
@@ -217,6 +223,7 @@ class SliceIndex {
           final crc = (v['mResName'] as Map)[r'$sym'] as String;
           final id = v['mID'] as int;
           final anim = (v['mhAnimation'] as Map?)?['file'] as String? ?? '';
+          final wav = (v['mhVoiceData'] as Map?)?['file'] as String? ?? '';
           final local = (v['mResolvedLocalData'] as Map?) ?? const {};
           out[crc] = VoiceLine(
             id,
@@ -225,6 +232,7 @@ class SliceIndex {
             local['mPrefix'] as String? ?? '',
             local['mText'] as String? ?? '',
             v['mFlags'] as int? ?? 0,
+            voice: wav.isEmpty ? null : _stem(wav),
           );
         }
       }

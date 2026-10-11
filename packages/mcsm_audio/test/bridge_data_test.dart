@@ -70,6 +70,11 @@ void main() {
         .firstWhere((p) => p.id == verb.id);
     expect(vi.value, closeTo(30, 1e-3));
 
+    // The narrator line borrows recording 367078220 (its mhVoiceData;
+    // REPORT-opening §1): the voice is that file, not <id>.mp3.
+    final (tn, narrator) = first<StartEvent>((s) => s.voice == '367078220.mp3');
+    expect(narrator.path, 'event:/Langs/Character 2D');
+    expect(tn, closeTo(2.355, 2 * frame + 1e-9));
     final (tv, voice) = first<StartEvent>((s) => s.voice == '367345665.mp3');
     expect(voice.path, 'event:/Langs/Character 2D');
     expect(tv, closeTo(10.53, 2 * frame + 1e-9));

@@ -227,7 +227,7 @@ class AudioBridge {
           problem('no voice line ${r.nameCrc}');
           return null;
         }
-        voice = '${line.id}.mp3';
+        voice = '${line.voice}.mp3';
       default:
         path = rt.slice.eventPath(r.nameCrc) ?? _symbols[r.nameCrc];
         if (path == null) problem('unresolved sound event ${r.nameCrc}');

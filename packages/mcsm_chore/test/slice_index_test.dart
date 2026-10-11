@@ -81,6 +81,7 @@ void main() {
                 'mResName': {r'$sym': 'bbbb000000000008', 'name': '8.lang'},
                 'mID': 8,
                 'mhAnimation': {r'$handle': '1234', 'file': '5.anm'},
+                'mhVoiceData': {r'$handle': '5678', 'file': '5.wav'},
                 'mResolvedLocalData': {'mPrefix': 'JESSE', 'mText': 'Yo.'},
                 'mFlags': 72,
               },
@@ -110,6 +111,9 @@ void main() {
     expect((l.id, l.speaker, l.text, l.clip), (7, 'OLIVIA', 'Hi.', '7'));
     // A line borrowing another recording plays that clip.
     expect(s.line('bbbb000000000008')!.clip, '5');
+    // A line can borrow another's recording (mhVoiceData), else <id>.
+    expect(s.line('bbbb000000000008')!.voice, '5');
+    expect(l.voice, '7');
     expect(s.eventPath('aaaa000000000001'), 'event:/x');
     expect(s.lineById(8)!.nameCrc, 'bbbb000000000008');
     expect(s.lineById(99), isNull);
