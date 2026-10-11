@@ -1,0 +1,4 @@
+/// S1's look in flutter_scene: the TtMesh materials and their parameters.
+library;
+
+export 'src/materials.dart';

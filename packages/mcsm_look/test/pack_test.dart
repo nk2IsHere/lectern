@@ -1,0 +1,85 @@
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
+
+import 'lighting_test.dart' show light;
+
+void main() {
+  materialParamsTests();
+  test('slot i packs into SoA lane 3 − i with falloff, wrap and colour × fade '
+      '× diffuse intensity; unlit slots pack black (LRE §2.5)', () {
+    final key = light(
+      'a_key',
+      minD: 300,
+      maxD: 300,
+      wrap: 0.3,
+      at: Vector3(1, 2, 3),
+      color: Vector4(1, 0.5, 0.25, 1),
+    );
+    final p = light('b_p', at: Vector3(4, 5, 6));
+    final o = ObjectLighting(
+      [LightSlot(key, 1, lit: true), LightSlot(p, 0.5, lit: false)],
+      [for (var k = 0; k < 9; k++) Vector3.all(k.toDouble())],
+      Vector3.zero(),
+      null,
+      true,
+    );
+    final m = packLighting(o);
+    expect(m['light_px']!.w, 1);
+    expect(m['light_py']!.z, 5);
+    expect(m['light_r']!.w, 1);
+    expect(m['light_g']!.w, 0.5);
+    expect(m['light_r']!.z, 0); // lit: false
+    expect(m['light_min']!.w, 256);
+    expect(m['light_inv']!.w, closeTo(-256 / 300, 1e-6));
+    expect(m['light_wa']!.w, closeTo(1 / 1.3, 1e-6));
+    expect(m['light_wa']!.x, 1); // unused lane
+    expect(m['sh3']!.xyz, Vector3.all(3));
+    expect(m['sh_min']!.w, 1); // VAR_SH
+  });
+}
+
+void materialParamsTests() {
+  test('material constants: families, alpha ref, vertex alpha, colours and '
+      'fog with the agent override (LRE §2.2, §2.3)', () {
+    // Built through AgentLook/SceneLook readers on plain maps.
+    final agent = AgentLook.read(
+      'A',
+      (a, k) => switch (k) {
+        'Fog Override settings' => true,
+        'Fog Mesh Enabled' => true,
+        'Fog Mesh Near Plane' => 2.0,
+        'Fog Mesh Far Plane' => 6.0,
+        'Render Diffuse Color' => [0.5, 1.0, 1.0, 1.0],
+        'Render Emission Color' => [0.1, 0.0, 0.0, 0.0],
+        _ => null,
+      },
+    );
+    final p = materialParams(
+      family: Family.skinned,
+      alphaTest: true,
+      vertexColor: false,
+      lightmapScale: 1,
+      lightmapOnUv1: true,
+      materialDiffuse: Vector4(1, 0.5, 1, 1),
+      materialAmbient: Vector4(0, 0.2, 0, 1),
+      agent: agent,
+      sceneFog: (
+        enabled: false,
+        near: 50.0,
+        far: 290.0,
+        color: Vector4(0.7, 0.6, 1, 1),
+      ),
+      emissiveIntensity: 0,
+      exposure: 1,
+    );
+    expect(p['mode'], Vector4(0, 1, 1, 0));
+    expect(p['lm']!.y, 0.5); // module_renderable's Render Sorted Alpha Ref
+    expect(p['diffuse_color']!.xyz, Vector3(0.5, 0.5, 1));
+    expect(p['ambient_color']!.xyz, Vector3(0.1, 0.2, 0));
+    expect(p['misc']!.z, 1); // the override turns fog on for this agent
+    expect(p['fog_params']!.x, 2);
+    expect(p['fog_params']!.y, closeTo(1 / 4, 1e-9));
+    expect(p['fog_color']!.x, closeTo(0.7, 1e-6));
+  });
+}
