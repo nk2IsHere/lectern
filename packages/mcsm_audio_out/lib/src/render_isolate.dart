@@ -2,18 +2,37 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 
+import 'fill_loop.dart';
 import 'samples.dart';
 
 /// An [AudioEngine] for a slice on its own isolate: commands go in (with the
-/// frame they apply at), rendered blocks come back.
+/// frame they apply at). With a [spawn] `stream` (flutter_soloud's buffer
+/// stream, initialised on the main isolate) the isolate keeps it [lead]
+/// seconds ahead by itself, pushing through `SoLoudIsolate` — UI-isolate
+/// hitches no longer starve it; without one, [render] requests come back as
+/// [blocks].
 class RenderIsolate {
   RenderIsolate._(this._isolate, this._send, this._blocks, this._problems);
 
-  static Future<RenderIsolate> spawn(String slice, {int seed = 0}) async {
+  static Future<RenderIsolate> spawn(
+    String slice, {
+    int seed = 0,
+    SoundHash? stream,
+    double lead = 0,
+    int block = 960,
+  }) async {
     final reply = ReceivePort();
-    final isolate = await Isolate.spawn(_main, (slice, seed, reply.sendPort));
+    final isolate = await Isolate.spawn(_main, (
+      slice,
+      seed,
+      reply.sendPort,
+      stream?.hash,
+      lead,
+      block,
+    ));
     final blocks = StreamController<Float32List>();
     final problems = StreamController<String>.broadcast();
     final ready = Completer<SendPort>();
@@ -52,8 +71,8 @@ class RenderIsolate {
     _problems.close();
   }
 
-  static void _main((String, int, SendPort) args) {
-    final (slice, seed, reply) = args;
+  static void _main((String, int, SendPort, int?, double, int) args) {
+    final (slice, seed, reply, stream, lead, block) = args;
     final audio = SliceAudio.load(slice);
     final samples = SliceSamples(slice);
     final seen = <String>{};
@@ -64,8 +83,50 @@ class RenderIsolate {
       voices: samples.voice,
       seed: seed,
     );
+    void problems() {
+      for (final p in engine.problems) {
+        if (seen.add(p)) reply.send(('problem', p));
+      }
+    }
+
+    // Self-filling: push straight into the main isolate's buffer stream (its
+    // native engine is process-wide; SoLoudIsolate is safe off the main
+    // isolate once SoLoud.instance.init ran there).
+    FillLoop? fill;
+    if (stream != null) {
+      // flutter_soloud 5.2.0 (pinned) marks SoLoudIsolate experimental.
+      // ignore: experimental_member_use
+      final bindings = SoLoudIsolate.instance.bindings;
+      // An extension type over the int: the cast is free.
+      final hash = stream as SoundHash;
+      fill = FillLoop(
+        consumed: () => bindings.getStreamTimeConsumed(hash).value,
+        render: (frames) {
+          final sw = Stopwatch()..start();
+          final b = engine.render(frames);
+          // A block slower than its own duration eats into the lead.
+          final ms = sw.elapsedMicroseconds / 1000;
+          if (ms > frames / 48) {
+            reply.send((
+              'problem',
+              'audio render: a $frames-frame block took '
+                  '${ms.toStringAsFixed(1)} ms',
+            ));
+          }
+          problems();
+          return b;
+        },
+        push: (b) => bindings.addAudioDataStream(
+          stream,
+          b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes),
+        ),
+        lead: lead,
+        block: block,
+      );
+    }
     final port = ReceivePort();
     reply.send(('ready', port.sendPort));
+    fill?.start();
     port.listen((m) {
       switch (m) {
         case ('cmd', final AudioCommand c, final int? at):
@@ -73,10 +134,9 @@ class RenderIsolate {
         case ('render', final int frames):
           final b = engine.render(frames);
           reply.send(('block', TransferableTypedData.fromList([b])));
-          for (final p in engine.problems) {
-            if (seen.add(p)) reply.send(('problem', p));
-          }
+          problems();
         case ('stop',):
+          fill?.stop();
           port.close();
       }
     });
