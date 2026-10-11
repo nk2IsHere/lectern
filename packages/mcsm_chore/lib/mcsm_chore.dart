@@ -8,6 +8,7 @@ export 'src/controller.dart';
 export 'src/curve.dart';
 export 'src/engine.dart';
 export 'src/groups.dart';
+export 'src/location_info.dart';
 export 'src/mixer.dart';
 export 'src/model.dart';
 export 'src/slice_index.dart';

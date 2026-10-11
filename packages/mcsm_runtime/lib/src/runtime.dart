@@ -37,6 +37,7 @@ class Runtime {
   Runtime(this.slice) : engine = ChoreEngine(slice), scene = SceneView(slice) {
     idle = IdleSlots((f, p, loop) => playChore(f, priority: p, loop: loop));
     engine.events.listen(_onChoreEvent);
+    engine.attachments.listen(_onAttachment);
   }
 
   final SliceIndex slice;
@@ -116,6 +117,17 @@ class Runtime {
     if (key == 'Runtime: Visible') {
       log.add(time, 'visible', {'agent': agent, 'value': value});
     }
+  }
+
+  /// `ChoreAgent::Attachment` → the agent's `Scene: Location Info`, whose
+  /// handler re-parents its node (0x4ebfa0; the binding applies it).
+  void _onAttachment(AttachmentEvent e) {
+    properties(e.agent)['Scene: Location Info'] = e.info.toJson();
+    log.add(time, 'attach', {
+      'agent': e.agent,
+      'to': e.info.agent,
+      'node': e.info.node,
+    });
   }
 
   void _onChoreEvent(ChoreEvent e) {

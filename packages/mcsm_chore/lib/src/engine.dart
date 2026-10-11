@@ -7,6 +7,7 @@ import 'clip.dart';
 import 'controller.dart';
 import 'curve.dart';
 import 'groups.dart';
+import 'location_info.dart';
 import 'mixer.dart';
 import 'model.dart';
 import 'slice_index.dart';
@@ -98,6 +99,14 @@ class ResourceEnded extends ChoreEvent {
 
 const _kindMover = 4, _kindProperty = 5;
 
+/// A chore agent's attachment written as its `Scene: Location Info` when its
+/// root chore plays, or the detach when it stops (0x7deb10).
+class AttachmentEvent {
+  AttachmentEvent(this.agent, this.info);
+  final String agent;
+  final LocationInfo info;
+}
+
 /// Property names the engine reports by name even when the slice JSON only
 /// carries their Symbol (clip sidecars).
 const knownPropertyNames = [
@@ -137,6 +146,11 @@ class ChoreEngine {
 
   Stream<ChoreEvent> get events => _events.stream;
 
+  final _attachments = StreamController<AttachmentEvent>.broadcast(sync: true);
+
+  /// `ChoreAgent::Attachment`s, as each root chore plays and stops.
+  Stream<AttachmentEvent> get attachments => _attachments.stream;
+
   /// The chores playing, oldest first.
   Iterable<ChoreInst> get playing => _roots;
 
@@ -169,7 +183,36 @@ class ChoreEngine {
       loader: slice.chore,
     );
     problems.addAll(inst.problems);
-    c.onStopped.add(() => _roots.remove(inst));
+    // Every agent instance in the tree is controlled once the root plays, so
+    // its attachment applies now (0x7deb10 on the play-state callback; nested
+    // controllers mirror their parent's, REPORT-attachments §3.1, INFERRED).
+    final attached = [
+      for (final ai in _agentInsts(inst))
+        if (ai.attach != null) ai,
+    ];
+    for (final ai in attached) {
+      _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
+    }
+    c.onStopped.add(() {
+      _roots.remove(inst);
+      // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
+      // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
+      // (every attachment leaves attached), so the local identity is written.
+      for (final ai in attached) {
+        if (ai.agent.attachment!.leaveAttached) continue;
+        _attachments.add(
+          AttachmentEvent(
+            ai.sceneAgent,
+            const LocationInfo(
+              '',
+              LocationInfo.rootNode,
+              [0, 0, 0, 1],
+              [0, 0, 0],
+            ),
+          ),
+        );
+      }
+    });
     _roots.add(inst);
     c.play();
     return c;
@@ -201,6 +244,15 @@ class ChoreEngine {
     }
     _driven.addAll(perAgent.keys);
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
+  }
+
+  static Iterable<ChoreAgentInst> _agentInsts(ChoreInst i) sync* {
+    for (final ai in i.agents) {
+      yield ai;
+      for (final b in ai.bindings) {
+        if (b.nested case final n?) yield* _agentInsts(n);
+      }
+    }
   }
 
   SkeletonData? _skeleton(String agent) {

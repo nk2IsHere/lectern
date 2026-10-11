@@ -85,6 +85,19 @@ void main() {
       )['cut'],
       '(Post Ratings) env_forestTreehouse_cs_treeHouse_1.chore',
     );
+    // Jesse's sword: the nested hold/swing chores' ChoreAgent::Attachment
+    // puts it on his wrist_R from the Exchange's start and nothing detaches
+    // it in D1 (REPORT-attachments §4).
+    final attach = log.firstWhere(
+      (l) => l['type'] == 'attach' && l['agent'] == 'obj_swordWooden',
+    );
+    expect(attach['to'], 'Jesse');
+    expect(attach['node'], '35f49fbb806ff800');
+    expect(attach['t'] as double, lessThanOrEqualTo(2 * frame + 1e-9));
+    final sword = LocationInfo.parse(
+      rt.properties('obj_swordWooden')['Scene: Location Info'],
+    )!;
+    expect((sword.agent, sword.node), ('Jesse', '35f49fbb806ff800'));
     final choices = log.firstWhere((l) => l['type'] == 'choices');
     expect(choices['t'] as double, greaterThanOrEqualTo(17.95));
     expect(choices['choices'] as List, hasLength(4));

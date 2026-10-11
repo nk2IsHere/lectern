@@ -154,6 +154,8 @@ Map<String, Object?> attachment({
   String node = '',
   List<double> pos = const [0, 0, 0],
   List<double> quat = const [0, 0, 0, 1],
+  bool preserveWorldPos = true,
+  bool leaveAttached = false,
 }) => {
   r'$type': 'ChoreAgent::Attachment',
   'mbDoAttach': doAttach,
@@ -161,8 +163,8 @@ Map<String, Object?> attachment({
   'mAttachToNode': node,
   'mAttachPos': pos,
   'mAttachQuat': quat,
-  'mbAttachPreserveWorldPos': true,
-  'mbLeaveAttachedWhenComplete': false,
+  'mbAttachPreserveWorldPos': preserveWorldPos,
+  'mbLeaveAttachedWhenComplete': leaveAttached,
 };
 
 Map<String, Object?> file(Map<String, Object?> root) => {

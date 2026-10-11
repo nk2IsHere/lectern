@@ -1,6 +1,8 @@
 import 'controller.dart';
 import 'curve.dart';
+import 'location_info.dart';
 import 'model.dart';
+import 'symbol.dart';
 
 /// Finds a nested chore's data by file name (`json/chore/<name>.json`); null
 /// when the slice doesn't have it.
@@ -69,6 +71,11 @@ class ChoreAgentInst {
   /// The scene agent it drives (a nested agent drives its parent's).
   final String sceneAgent;
   final bindings = <ResourceBinding>[];
+
+  /// Its `ChoreAgent::Attachment` as the `Scene: Location Info` it writes
+  /// when the chore plays (0x7deb10); null without one, or when the target
+  /// has no scene agent (the value is written back unchanged, 0x7dedba).
+  LocationInfo? attach;
 }
 
 /// A playing chore: its controller, agent instances and remap.
@@ -86,6 +93,7 @@ class ChoreInst {
            controller ??
            Controller(length: data.length, endPause: data.endPause),
        parent = null,
+       _sceneAgent = sceneAgent,
        _loader = loader,
        _depth = 0,
        problems = [] {
@@ -107,7 +115,8 @@ class ChoreInst {
     ChoreInst this.parent,
     this._loader,
     this._depth,
-  ) : problems = parent.problems;
+  ) : problems = parent.problems,
+      _sceneAgent = null;
 
   /// Nested chores deeper than this are not instanced (bad data guard).
   static const maxDepth = 16;
@@ -116,6 +125,10 @@ class ChoreInst {
   final Controller controller;
   final ChoreInst? parent;
   final ChoreLoader? _loader;
+
+  /// The root's scene-agent lookup (nested instances use their root's).
+  final SceneAgentLookup? _sceneAgent;
+  SceneAgentLookup? get _lookup => parent?._lookup ?? _sceneAgent;
   final int _depth;
 
   /// {chore agent name → outer name}, case-sensitive (0x7dd140).
@@ -153,7 +166,7 @@ class ChoreInst {
   ]) {
     _remap[ca.name] = scene;
     _remap.addAll(extra);
-    final ai = ChoreAgentInst(this, ca, scene);
+    final ai = ChoreAgentInst(this, ca, scene)..attach = _attachOf(ca);
     agents.add(ai);
     for (final idx in ca.resources) {
       if (idx < 0 || idx >= data.resources.length) {
@@ -175,6 +188,34 @@ class ChoreInst {
       if (r.kind == ResourceKind.chore) b.nested = _nest(ai, r, rc);
     }
     return ai;
+  }
+
+  /// 0x7deb10: `"nothing"` detaches; else `mAttachTo` resolves through the
+  /// remap chain (0x7dce00, recursive) to a scene agent, with the node the
+  /// Symbol of `mAttachToNode` (empty: the agent's root) and the transform
+  /// (`mAttachQuat`, `mAttachPos`) (REPORT-attachments §3.1).
+  LocationInfo? _attachOf(AgentData ca) {
+    final at = ca.attachment;
+    if (at == null) return null;
+    if (at.to == 'nothing') {
+      return LocationInfo('', LocationInfo.rootNode, at.rotation, at.position);
+    }
+    final name = resolveAgent(at.to);
+    final lookup = _lookup;
+    final scene = lookup == null ? name : lookup(name);
+    if (scene == null) return null;
+    if (at.preserveWorldPos) {
+      problems.add(
+        'attachment with preserve-world-pos is not modelled '
+        '(${data.name}/${ca.name}): the local offset is used',
+      );
+    }
+    return LocationInfo(
+      scene,
+      at.node.isEmpty ? LocationInfo.rootNode : symbolOf(at.node),
+      at.rotation,
+      at.position,
+    );
   }
 
   /// Chore `AddToChoreInst` (0x6ede50): a new nested instance per (agent,

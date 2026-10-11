@@ -41,12 +41,17 @@ class SceneBinding {
   /// another agent (an attached camera or prop) begins.
   /// [meshes] are each agent's mesh stems (the manifest's `meshes`): their
   /// nodes are `<agent>/<stem>`, or `<stem>` inside a rig.
+  /// [sceneValues] gives each agent's scene-level values; its `Scene:
+  /// Location Info` is what the `.fscene` already grafted, so only a change
+  /// from it re-parents.
   SceneBinding(
     this.root, {
     required Set<String> agents,
     required this.log,
     Map<String, List<String>> meshes = const {},
-  }) : _agentNames = {for (final a in agents) a.toLowerCase()},
+    PropertyLookup? sceneValues,
+  }) : _sceneValues = sceneValues,
+       _agentNames = {for (final a in agents) a.toLowerCase()},
        _meshes = {
          for (final MapEntry(:key, :value) in meshes.entries)
            key.toLowerCase(): value,
@@ -74,6 +79,12 @@ class SceneBinding {
 
   /// Each agent's Mover anchor, in the Telltale frame.
   final _anchors = <String, JointValue>{};
+
+  final PropertyLookup? _sceneValues;
+
+  /// Each agent's `Scene: Location Info` as last applied (the scene's own to
+  /// begin with: the `.fscene` grafted it).
+  final _applied = <String, LocationInfo?>{};
 
   static final _mouth = RegExp(r'_mouth([A-Za-z]+)$');
 
@@ -201,6 +212,20 @@ class SceneBinding {
     final touched = {...states.keys, ...propertyAgents};
     applyRenderScales(touched, props);
     for (final agent in touched) {
+      final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
+      if (li == null) continue;
+      final key = agent.toLowerCase();
+      final was = _applied.putIfAbsent(
+        key,
+        () => LocationInfo.parse(
+          _sceneValues?.call(agent, 'Scene: Location Info'),
+        ),
+      );
+      if (li == was) continue;
+      final a = _agent(agent);
+      if (a != null && _reparent(agent, a, li)) _applied[key] = li;
+    }
+    for (final agent in touched) {
       final a = _agent(agent);
       if (a == null) continue;
       if (props(agent, 'Runtime: Visible') case final bool v) {
@@ -240,5 +265,51 @@ class SceneBinding {
         c.localTransform = a.scaled(m);
       }
     }
+  }
+
+  /// `Scene: Location Info`'s handler (0x4ebfa0): the node moves under the
+  /// target agent's root (node [LocationInfo.rootNode] or the agent's own
+  /// Symbol) or the joint whose name or Symbol is the node, else under the
+  /// scene root when unattached; its local transform becomes the info's
+  /// (mirrored) and the Mover restarts there. False (logged once) when the
+  /// target isn't found: the node stays where it is.
+  bool _reparent(String agent, _AgentNodes a, LocationInfo li) {
+    Node? target;
+    if (!li.attached) {
+      target = root;
+    } else if (_agent(li.agent) case final t?) {
+      if (li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)) {
+        target = t.node;
+      } else {
+        for (final MapEntry(key: name, value: n) in t.joints.entries) {
+          if (name == li.node || symbolOf(name) == li.node) {
+            target = n;
+            break;
+          }
+        }
+      }
+    }
+    if (target == null) {
+      _once('$agent: attach target ${li.agent}/${li.node} not found');
+      return false;
+    }
+    if (!identical(a.node.parent, target)) {
+      a.node.parent?.remove(a.node);
+      target.add(a.node);
+    }
+    final t = Vector3.zero(), q = Quaternion.identity(), s = Vector3.zero();
+    a.node.localTransform.decompose(t, q, s);
+    final local = JointValue(
+      Quaternion(
+        li.rotation[0],
+        li.rotation[1],
+        li.rotation[2],
+        li.rotation[3],
+      ),
+      Vector3(li.translation[0], li.translation[1], li.translation[2]),
+    );
+    a.node.localTransform = _mirrored(local, s);
+    _anchors[agent.toLowerCase()] = local;
+    return true;
   }
 }

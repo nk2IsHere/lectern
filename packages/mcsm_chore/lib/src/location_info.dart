@@ -1,0 +1,77 @@
+/// `Scene: Location Info` (layout 0x6d8ce0): the agent's attachment — agent
+/// name (empty: unattached), node Symbol (16 hex; [rootNode] is the agent's
+/// root) and local transform in the Telltale frame. Every attach (scene, chore
+/// `ChoreAgent::Attachment`, clip key, Lua `AgentAttach`) writes this property
+/// and its handler re-parents the node (0x4ebfa0;
+/// research/2026-10-11/sp3f/REPORT-attachments.md §3).
+class LocationInfo {
+  const LocationInfo(this.agent, this.node, this.rotation, this.translation);
+
+  static const rootNode = '0000000000000000';
+
+  final String agent, node;
+
+  /// x y z w; x y z.
+  final List<double> rotation, translation;
+
+  bool get attached => agent.isNotEmpty;
+
+  /// From the slice shape (`$type` LocationInfo with `mAttachmentAgent`,
+  /// `mAttachmentNode` {`$sym`}, `mInitialLocalTransform` {`mRot`, `mTrans`}).
+  static LocationInfo? parse(Object? json) {
+    if (json is! Map) return null;
+    final node = switch (json['mAttachmentNode']) {
+      {r'$sym': final String s} => s,
+      final String s => s,
+      _ => rootNode,
+    };
+    final t = json['mInitialLocalTransform'];
+    List<double> list(Object? v, List<double> fallback) =>
+        v is List ? [for (final x in v) (x as num).toDouble()] : fallback;
+    return LocationInfo(
+      json['mAttachmentAgent'] as String? ?? '',
+      node,
+      list(t is Map ? t['mRot'] : null, const [0, 0, 0, 1]),
+      list(t is Map ? t['mTrans'] : null, const [0, 0, 0]),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    r'$type': 'LocationInfo',
+    'mAttachmentAgent': agent,
+    'mAttachmentNode': {r'$sym': node},
+    'mInitialLocalTransform': {
+      r'$type': 'Transform',
+      'mRot': rotation,
+      'mTrans': translation,
+    },
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is LocationInfo &&
+      other.agent == agent &&
+      other.node == node &&
+      _same(other.rotation, rotation) &&
+      _same(other.translation, translation);
+
+  @override
+  int get hashCode => Object.hash(
+    agent,
+    node,
+    Object.hashAll(rotation),
+    Object.hashAll(translation),
+  );
+
+  static bool _same(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  String toString() =>
+      'LocationInfo($agent/$node, r $rotation, t $translation)';
+}

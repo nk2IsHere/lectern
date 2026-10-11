@@ -120,6 +120,96 @@ void main() {
       expect(scaleOf(a).z, closeTo(1, 1e-6));
     });
 
+    test('Scene: Location Info re-parents the agent node under the target '
+        'joint (0x4ebfa0) with the mirrored local transform; the mover '
+        'anchor restarts there', () {
+      final sword = Node(name: 'sword');
+      root.add(sword);
+      final s = SceneBinding(
+        root,
+        agents: {'Jesse', 'sword', 'cam_x'},
+        log: (_) {},
+      );
+      final info = LocationInfo(
+        'Jesse',
+        symbolOf('b'),
+        const [0, 0, 0, 1],
+        const [1, 2, 3],
+      ).toJson();
+      s.apply(
+        {},
+        (agent, key) =>
+            agent == 'sword' && key == 'Scene: Location Info' ? info : null,
+        propertyAgents: ['sword'],
+      );
+      expect(sword.parent, same(b));
+      expect(sword.localTransform.getTranslation().storage, [1.0, 2.0, -3.0]);
+      // A mover after the attach starts from the attached local transform.
+      s.apply(
+        {
+          'sword': AgentState(
+            const {},
+            const {},
+            JointValue(Quaternion.identity(), Vector3(4, 0, 0)),
+            0.5,
+          ),
+        },
+        (agent, key) =>
+            agent == 'sword' && key == 'Scene: Location Info' ? info : null,
+        propertyAgents: ['sword'],
+      );
+      expect(sword.localTransform.getTranslation().x, closeTo(2.5, 1e-6));
+    });
+
+    test('an unknown bone leaves the node in place and logs once', () {
+      final sword = Node(name: 'sword');
+      root.add(sword);
+      final logs = <String>[];
+      final s = SceneBinding(root, agents: {'Jesse', 'sword'}, log: logs.add);
+      final info = LocationInfo(
+        'Jesse',
+        'ffffffffffffffff',
+        const [0, 0, 0, 1],
+        const [0, 0, 0],
+      ).toJson();
+      for (var i = 0; i < 2; i++) {
+        s.apply(
+          {},
+          (agent, key) =>
+              key == 'Scene: Location Info' && agent == 'sword' ? info : null,
+          propertyAgents: ['sword'],
+        );
+      }
+      expect(sword.parent, same(root));
+      expect(logs.where((l) => l.contains('ffffffffffffffff')), hasLength(1));
+    });
+
+    test('the scene\'s own Location Info (grafted by the fscene) is not '
+        're-applied', () {
+      final info = LocationInfo(
+        'Jesse',
+        '0000000000000000',
+        const [0, 0, 0, 1],
+        const [5, 5, 5],
+      ).toJson();
+      final s = SceneBinding(
+        root,
+        agents: {'Jesse', 'cam_x'},
+        log: (_) {},
+        sceneValues: (agent, key) =>
+            agent == 'cam_x' && key == 'Scene: Location Info' ? info : null,
+      );
+      final cam = camB.parent!;
+      s.apply(
+        {},
+        (agent, key) =>
+            agent == 'cam_x' && key == 'Scene: Location Info' ? info : null,
+        propertyAgents: ['cam_x'],
+      );
+      expect(cam.parent, same(jesse));
+      expect(cam.localTransform.getTranslation().storage, [0.0, 0.0, 0.0]);
+    });
+
     test('joints get the mirrored local transform; scale is kept', () {
       final s = binding([]);
       s.apply({

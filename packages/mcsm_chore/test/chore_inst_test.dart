@@ -406,4 +406,112 @@ void main() {
     );
     expect(i.problems.single, contains('gone.chore'));
   });
+
+  group('attachments (ChoreAgent::Attachment, 0x7deb10)', () {
+    ChoreInst build(String to) {
+      final nested = ChoreData.fromJson(
+        chore(
+          'n.chore',
+          1,
+          [
+            resource(
+              resName: '3333333333333333',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('bool', 'Runtime: Visible', [sample(0, true, 1)]),
+              ],
+            ),
+          ],
+          [
+            ('prop_mgm', [0]),
+            ('MinecraftGM', []),
+          ],
+          attachments: {
+            'prop_mgm': attachment(
+              to: to,
+              node: 'wrist_R',
+              pos: [0.1, 0.2, 0.3],
+              preserveWorldPos: false,
+            ),
+          },
+        ),
+      );
+      final top = ChoreData.fromJson(
+        chore(
+          'top.chore',
+          1,
+          [
+            resource(
+              resName: '2222222222222222',
+              file: 'n.chore',
+              typeCrc: TypeCrc.chore,
+              props: [
+                {
+                  'type': 'Map<String,String>',
+                  'key': sym('d3f307f7bc0feea8'),
+                  'value': {
+                    r'$map': [
+                      ['Jesse', 'MinecraftGM'],
+                      ['sword', 'prop_mgm'],
+                    ],
+                  },
+                },
+              ],
+            ),
+          ],
+          [
+            ('sword', [0]),
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+      return ChoreInst(
+        top,
+        sceneAgent: (n) =>
+            const {'sword': 'sword', 'jesse': 'Jesse'}[n.toLowerCase()],
+        loader: (f) => f == 'n.chore' ? nested : null,
+      );
+    }
+
+    ChoreAgentInst prop(ChoreInst i) => i.bindings
+        .expand((b) => b.nested?.agents ?? const <ChoreAgentInst>[])
+        .firstWhere((ai) => ai.agent.name == 'prop_mgm');
+
+    test('mAttachTo resolves through the remap chain to a scene agent '
+        '(Resolve 0x7dce00); the node is the Symbol of mAttachToNode', () {
+      final a = prop(build('MinecraftGM'));
+      expect(a.sceneAgent, 'sword');
+      expect(a.attach!.agent, 'Jesse');
+      expect(a.attach!.node, symbolOf('wrist_R'));
+      expect(a.attach!.translation, [0.1, 0.2, 0.3]);
+    });
+
+    test('a target with no scene agent writes nothing (0x7dedba)', () {
+      expect(prop(build('Nobody')).attach, isNull);
+    });
+
+    test('"nothing" detaches (agent "", the root node)', () {
+      final a = prop(build('nothing')).attach!;
+      expect(a.agent, '');
+      expect(a.attached, isFalse);
+    });
+
+    test('LocationInfo round-trips the slice shape', () {
+      const json = {
+        r'$type': 'LocationInfo',
+        'mAttachmentAgent': 'Olivia',
+        'mAttachmentNode': {r'$sym': '35f49fbb806ff800'},
+        'mInitialLocalTransform': {
+          r'$type': 'Transform',
+          'mRot': [0.0, 0.0, 0.0, 1.0],
+          'mTrans': [1.0, 2.0, 3.0],
+        },
+      };
+      final li = LocationInfo.parse(json)!;
+      expect(li.agent, 'Olivia');
+      expect(li.node, '35f49fbb806ff800');
+      expect(LocationInfo.parse(li.toJson()), li);
+    });
+  });
 }
