@@ -161,6 +161,30 @@ void main() {
     },
   );
 
+  test('mesh extras carry the stored mBoundingBox and every bone-palette '
+      'entry\'s bone, sphere and vertex count (the shadow caster bounds, '
+      'research/2026-10-10/sp3e3/REPORT-caster-bounds.md Q1)', () {
+    final m = MeshS1.fromMeta(
+      meshFile(
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+        indices: [0, 1, 2],
+        sets: [(0, 1, -1)],
+        palettes: [
+          [0x1234, 0x5678],
+        ],
+      ),
+    );
+    final p = readGlb(convertMeshS1(m));
+    final extras = ((p.json['meshes'] as List).first as Map)['extras'] as Map;
+    final box = extras['boundingBox'] as Map;
+    expect(box.keys, containsAll(['min', 'max']));
+    final pal = (extras['bonePalettes'] as List).cast<Map>();
+    expect(pal.map((e) => e['bone']), ['0000000000001234', '0000000000005678']);
+    expect(pal.first['radius'], 1.0);
+    expect(pal.first['verts'], 0);
+    expect((pal.first['center'] as List).length, 3);
+  });
+
   test('zero source normals become the face normal (or +Y if degenerate)', () {
     final m = MeshS1.fromMeta(
       meshFile(

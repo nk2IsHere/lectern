@@ -93,11 +93,14 @@ class LookBinding {
   }) async {
     final slice = frame.slice.root;
     final mats = <String, TtMaterial>{};
+    final bounds = <String, MeshBounds>{};
     for (final d in ['meshes', 'rigs']) {
       final dir = Directory('$slice/$d');
       if (!dir.existsSync()) continue;
       for (final f in dir.listSync()) {
-        if (f.path.endsWith('.glb')) mats.addAll(TtMaterial.readGlb(f.path));
+        if (!f.path.endsWith('.glb')) continue;
+        mats.addAll(TtMaterial.readGlb(f.path));
+        bounds.addAll(MeshBounds.readGlb(f.path));
       }
     }
     final nodes = <String, Node>{};
@@ -258,10 +261,16 @@ class LookBinding {
       );
     } else if (lights.isNotEmpty) {
       final l = lights.first;
+      // Each caster's meshes (the manifest's list: hidden ones count).
+      List<MeshBounds> meshesOf(String agent) => [
+        for (final m
+            in (frame.slice.agent(agent)?.json['meshes'] as List?) ?? const [])
+          if (m case {'mesh': final String name}) ?bounds[name],
+      ];
       final s = shadows = TtShadows(l, [
         for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
           if (castsFor(frame.agent(agent), l, groups))
-            (agent, agentNodes[agent]!),
+            (agent, agentNodes[agent]!, meshesOf(agent)),
       ], warn: warn);
       final lookup = await file(noise.path);
       // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the

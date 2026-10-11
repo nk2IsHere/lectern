@@ -316,7 +316,7 @@ void main() {
       final m =
           jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
       // 3a: skeleton groups, project banks, events.json mixer/returns.
-      expect(m['converter'], '3e2');
+      expect(m['converter'], '3e2-r1');
       expect(m['profile'], {
         'episodeSet': 'Minecraft101',
         'jesse': 'female',

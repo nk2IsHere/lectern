@@ -15,6 +15,7 @@ List<Vector3> box(Vector3 mn, Vector3 mx) => [
 ];
 
 void main() {
+  boundsTests();
   test('the per-caster fit (S2 §1a): pad by half a texel, snap to texels of '
       'N = 1022, ortho over the light-view box, depth along the travel '
       'direction; bias in world units', () {
@@ -96,4 +97,38 @@ void main() {
       isFalse,
     );
   }, skip: sliceSkip);
+}
+
+void boundsTests() {
+  test('caster bounds (sp3e3 Q1): palette spheres with verts > 0 through the '
+      'agent-root skinning matrices, centre ± radius; the exe corner order; '
+      'mesh bounds from the GLB extras', () {
+    final entries = [
+      PaletteSphere('aa', Vector3(0, 1, 0), 0.5, 10),
+      PaletteSphere('bb', Vector3(0, 2, 0), 0.25, 3),
+      PaletteSphere('cc', Vector3(9, 9, 9), 1, 0), // no vertices: skipped
+      PaletteSphere('zz', Vector3(0, 0, 0), 1, 5), // no joint: skipped
+    ];
+    final box = paletteBox(
+      entries,
+      (bone) => switch (bone) {
+        'aa' => Matrix4.identity(),
+        'bb' => Matrix4.translation(Vector3(1, 0, 0)),
+        'cc' => Matrix4.identity(),
+        _ => null,
+      },
+    )!;
+    expect(box.$1, Vector3(-0.5, 0.5, -0.5));
+    expect(box.$2, Vector3(1.25, 2.25, 0.5));
+    final c = exeCorners(
+      Vector3(0, 0, 0),
+      Vector3(1, 2, 3),
+      Matrix4.identity(),
+    );
+    expect(c[0], Vector3(0, 0, 0));
+    expect(c[1], Vector3(0, 0, 3));
+    expect(c[2], Vector3(0, 2, 3));
+    expect(c[3], Vector3(0, 2, 0));
+    expect(c[7], Vector3(1, 2, 0)); // c0 − c7 is the local XY diagonal
+  });
 }

@@ -36,6 +36,38 @@ Object? _plain(Object? v) => switch (v) {
   _ => v,
 };
 
+List<double> _v3(Object? v) => switch (v) {
+  final List l => [for (final x in l.take(3)) (x as num).toDouble()],
+  final MetaObject o => [
+    for (final k in const ['x', 'y', 'z']) (o[k] as num).toDouble(),
+  ],
+  _ => const [0.0, 0.0, 0.0],
+};
+
+Map<String, Object?> _bounds(MeshS1 mesh, SymbolNames? names) {
+  final box = mesh.raw['mBoundingBox'];
+  final palettes = (mesh.raw['mBonePalettes'] as List?) ?? const [];
+  return {
+    if (box is MetaObject)
+      'boundingBox': {'min': _v3(box['mMin']), 'max': _v3(box['mMax'])},
+    if (palettes.isNotEmpty)
+      'bonePalettes': [
+        for (final p in palettes.cast<List>())
+          for (final e in p.cast<MetaObject>())
+            {
+              'bone': switch (e['mBoneName']) {
+                final MetaSymbol b => names?.nameOf(b.crc) ?? hex64(b.crc),
+                _ => null,
+              },
+              'center': _v3((e['mBoundingSphere'] as MetaObject)['mCenter']),
+              'radius': ((e['mBoundingSphere'] as MetaObject)['mRadius'] as num)
+                  .toDouble(),
+              'verts': (e['mNumVerts'] as num).toInt(),
+            },
+      ],
+  };
+}
+
 /// glTF requires unit normals; some source vertices carry (0,0,0) (mostly on degenerate
 /// triangles). Use the area-weighted normal of the triangles using the vertex, else +Y.
 void _repairZeroNormals(MeshS1 mesh, Float32List out, List<int> zero) {
@@ -393,6 +425,10 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     prims,
     extras: {
       if (uvSets.isNotEmpty) 'uvSets': uvSets,
+      // The shadow caster bounds (research/2026-10-10/sp3e3/
+      // REPORT-caster-bounds.md Q1): the stored box (rigid agents) and each
+      // bone-palette entry's bone, bind-pose sphere and vertex count (skinned).
+      ..._bounds(mesh, names),
       if (repairedNormals > 0) 'repairedZeroNormals': repairedNormals,
       if (repairedTangents > 0) 'repairedZeroTangents': repairedTangents,
     },

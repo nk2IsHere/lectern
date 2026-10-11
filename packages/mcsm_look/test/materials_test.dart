@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 

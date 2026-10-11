@@ -46,6 +46,17 @@ void main() {
     }
     // Hidden casters (the montage dragon) draw nothing; the characters do.
     expect(shadows.count, greaterThanOrEqualTo(4));
+    // Caster boxes (sp3e3 Q1): Jesse's from his palette spheres (bind-pose
+    // top 2.431 from the hidden helmet; posed here, so only roughly), the
+    // rigid montage blocks' the stored mesh box.
+    final jesse = shadows.debugBoxes['Jesse']!;
+    expect(jesse.$2.y, inInclusiveRange(1.8, 3.0));
+    expect(jesse.$1.y, lessThan(0.5));
+    final blocks = shadows.debugBoxes['obj_montageSandABlocks'];
+    if (blocks != null) {
+      expect(blocks.$1.x, closeTo(-49, 1e-3));
+      expect(blocks.$2.y, closeTo(2, 1e-3));
+    }
     // Receivers follow the group rule (S2 §1d).
     expect(shadows.receives('Jesse'), isTrue);
     expect(shadows.receives('adv_forestTreehouse_meshesA'), isTrue);

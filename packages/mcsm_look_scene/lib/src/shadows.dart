@@ -27,11 +27,15 @@ class _Receiver {
 
 /// One Cast-Shadow agent of the shadow light.
 class _Caster {
-  _Caster(this.agent, this.node);
+  _Caster(this.agent, this.node, this.meshes);
   final String agent;
   final Node node;
+  final List<MeshBounds> meshes;
   final items = <RenderItem>[];
   final skins = <Skin>[];
+
+  /// Palette bone (name or Symbol hex) → (joint, inverse bind matrix).
+  final bones = <String, (Node, Matrix4)>{};
 }
 
 /// S1's per-caster shadow maps (research/2026-10-10/sp3e2/
@@ -41,33 +45,36 @@ class _Caster {
 /// `Scene.render`. [info] holds each caster's flutter_scene world → (tile u,
 /// tile v, light depth − bias′) rows plus its tile, for the receivers.
 class TtShadows {
-  TtShadows(this.light, Iterable<(String, Node)> casters, {this.warn})
-    : _casters = [for (final (a, n) in casters) _Caster(a, n)],
-      atlas = gpu.gpuContext.createTexture(
-        gpu.StorageMode.devicePrivate,
-        tiles * tile,
-        tiles * tile,
-        format: gpu.PixelFormat.r32Float,
-        enableRenderTargetUsage: true,
-        enableShaderReadUsage: true,
-      ),
-      _depth = gpu.gpuContext.createTexture(
-        gpu.StorageMode.deviceTransient,
-        tiles * tile,
-        tiles * tile,
-        format: gpu.gpuContext.defaultDepthStencilFormat,
-        enableRenderTargetUsage: true,
-        enableShaderReadUsage: false,
-      ),
-      _ring = [
-        for (var i = 0; i < 3; i++)
-          gpu.gpuContext.createTexture(
-            gpu.StorageMode.hostVisible,
-            4,
-            16,
-            format: gpu.PixelFormat.r32g32b32a32Float,
-          ),
-      ];
+  TtShadows(
+    this.light,
+    Iterable<(String, Node, List<MeshBounds>)> casters, {
+    this.warn,
+  }) : _casters = [for (final (a, n, m) in casters) _Caster(a, n, m)],
+       atlas = gpu.gpuContext.createTexture(
+         gpu.StorageMode.devicePrivate,
+         tiles * tile,
+         tiles * tile,
+         format: gpu.PixelFormat.r32Float,
+         enableRenderTargetUsage: true,
+         enableShaderReadUsage: true,
+       ),
+       _depth = gpu.gpuContext.createTexture(
+         gpu.StorageMode.deviceTransient,
+         tiles * tile,
+         tiles * tile,
+         format: gpu.gpuContext.defaultDepthStencilFormat,
+         enableRenderTargetUsage: true,
+         enableShaderReadUsage: false,
+       ),
+       _ring = [
+         for (var i = 0; i < 3; i++)
+           gpu.gpuContext.createTexture(
+             gpu.StorageMode.hostVisible,
+             4,
+             16,
+             format: gpu.PixelFormat.r32g32b32a32Float,
+           ),
+       ];
 
   /// The map size (S2 §1a: 1024 at quality level 0) and the atlas grid.
   static const tile = 1024;
@@ -98,6 +105,9 @@ class TtShadows {
   gpu.Texture get info => _ring[_cursor];
 
   int get casters => _casters.length;
+
+  /// Each caster's last local box (Telltale agent space; tests).
+  final debugBoxes = <String, (Vector3, Vector3)>{};
   int get receivers => _receivers.length;
 
   /// Whether any of [agent]'s materials receive (tests).
@@ -157,6 +167,14 @@ class TtShadows {
       for (final c in _casters) {
         c.items.addAll(items.where((it) => _under(it.sourceNode, c.node)));
         _skins(c.node, c.skins);
+        for (final sk in c.skins) {
+          for (final (i, j) in sk.joints.indexed) {
+            if (j == null) continue;
+            final entry = (j, sk.inverseBindMatrices[i]);
+            c.bones[j.name] = entry;
+            c.bones[symbolOf(j.name)] = entry;
+          }
+        }
       }
     }
     count = 0;
@@ -181,8 +199,11 @@ class TtShadows {
     );
     // The light's travel direction (its rotation·(0,0,1), S2 §1a step 2).
     final travel = light.direction;
-    for (final c in _casters) {
-      if (!_visible(c.node) || c.items.isEmpty) continue;
+    final visible = [
+      for (final c in _casters)
+        if (_visible(c.node) && c.items.isNotEmpty) c,
+    ];
+    for (final c in visible) {
       if (count == tiles * tiles) {
         if (!_warnedOverflow) {
           _warnedOverflow = true;
@@ -203,9 +224,14 @@ class TtShadows {
           fit.viewProj *
           Matrix4.diagonal3Values(1, 1, -1);
       const s = gutterScale;
+      // The map is drawn into texels [1, 1023)² (the view's 1-texel gutter,
+      // sp3e3 Q4) …
+      const g = 2 / tile;
       final raster = Matrix4.identity()
-        ..setRow(0, Vector4(s, 0, 0, s - 1))
-        ..setRow(1, Vector4(0, s, 0, 1 - s));
+        ..setRow(0, Vector4(s, 0, 0, s - 1 + g))
+        ..setRow(1, Vector4(0, s, 0, 1 - s - g));
+      // … but sampled without the intended 1-texel offset (an integer
+      // division in 0x680250): u, v ∈ [0, s], a 1-texel shift toward −u/−v.
       final sample = Matrix4.identity()
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
@@ -222,8 +248,12 @@ class TtShadows {
         Vector3(eye.x, eye.y, -eye.z),
         ShadowCasterFaces.front,
       );
-      for (final it in c.items) {
-        enc.submit(it);
+      // Every Cast-Shadow object inside this caster's box goes into its map
+      // (sp3e3 Q2; the encoder culls to the light frustum).
+      for (final other in visible) {
+        for (final it in other.items) {
+          enc.submit(it);
+        }
       }
       enc.flush();
       final m = sample * toNdc;
@@ -273,37 +303,45 @@ class TtShadows {
     }
   }
 
-  /// The caster's box corners in the Telltale frame: its items' world bounds
-  /// and, for skinned meshes, every joint ±0.3 (the spike's rule;
-  /// INFERRED until the exe's animated +0x31c bounds are traced).
+  /// The caster's box corners in the Telltale frame (sp3e3 Q1): skinned —
+  /// every palette sphere with vertices through its bone's skinning matrix in
+  /// the agent's root space, hidden meshes included; rigid (or no palette
+  /// contributed) — the union of the stored mBoundingBoxes; then the 8
+  /// corners in the exe's order through the agent's world transform.
   List<Vector3>? _corners(_Caster c) {
-    Aabb3? box;
-    for (final it in c.items) {
-      final b = it.worldBounds;
-      if (b == null) continue;
-      box == null ? box = Aabb3.copy(b) : box.hull(b);
+    final f = Matrix4.diagonal3Values(1, 1, -1);
+    final agent = c.node.globalTransform;
+    (Vector3, Vector3)? box;
+    if (c.bones.isNotEmpty) {
+      final toAgent = Matrix4.inverted(agent);
+      // Telltale mesh space → flutter mesh space (F) → skinned world →
+      // the agent's root space (flutter frame) → Telltale (F).
+      final b = paletteBox(
+        [for (final m in c.meshes) ...m.palettes],
+        (bone) => switch (c.bones[bone]) {
+          (final j, final inv) => f * toAgent * j.globalTransform * inv * f,
+          _ => null,
+        },
+      );
+      box = b;
     }
-    for (final s in c.skins) {
-      for (final j in s.joints) {
-        if (j == null) continue;
-        final p = j.globalTransform.getTranslation();
-        box ??= Aabb3.minMax(p.clone(), p.clone());
-        box
-          ..hullPoint(p - Vector3.all(0.3))
-          ..hullPoint(p + Vector3.all(0.3));
+    if (box == null) {
+      Vector3? mn, mx;
+      for (final m in c.meshes) {
+        if (mn == null || mx == null) {
+          mn = m.min.clone();
+          mx = m.max.clone();
+        } else {
+          Vector3.min(mn, m.min, mn);
+          Vector3.max(mx, m.max, mx);
+        }
       }
+      if (mn == null || mx == null) return null;
+      box = (mn, mx);
     }
-    if (box == null) return null;
-    final mn = box.min, mx = box.max;
-    return [
-      for (var i = 0; i < 8; i++)
-        Vector3(
-          i & 1 == 0 ? mn.x : mx.x,
-          i & 2 == 0 ? mn.y : mx.y,
-          // flutter_scene → Telltale: F = diag(1, 1, −1).
-          -(i & 4 == 0 ? mn.z : mx.z),
-        ),
-    ];
+    debugBoxes[c.agent] = box;
+    // The agent's world transform in the Telltale frame (F·M·F).
+    return exeCorners(box.$1, box.$2, f * agent * f);
   }
 
   static bool _visible(Node n) {

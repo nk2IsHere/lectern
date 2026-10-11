@@ -13,3 +13,4 @@ export 'src/frames.dart';
 export 'src/look_frame.dart';
 export 'src/specular.dart';
 export 'src/shadows.dart';
+export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;

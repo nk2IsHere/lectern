@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
@@ -50,7 +53,8 @@ class ShadowFit {
 }
 
 /// The exe's fit (0x680910 → 0x987f80) for a caster's 8 world [corners]
-/// (Telltale frame), the light's [travel] direction (its rotation·(0,0,1))
+/// (Telltale frame, in [exeCorners]' order: the eye distance is
+/// 0.7·|c0 − c7|), the light's [travel] direction (its rotation·(0,0,1))
 /// and [bias] (Light Shadow Bias, world units):
 /// eye = C − dir·0.7·|c0 − c7| looking at C; the corners' light-view box,
 /// padded by half a texel and snapped to texels of N = 1022 per axis;
@@ -112,3 +116,92 @@ ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
     math.max(bias * sz, 0),
   );
 }
+
+/// One D3DMesh bone-palette entry: its bone (a name or Symbol hex), the
+/// bind-pose bounding sphere (mesh space, Telltale frame) and its vertex count.
+class PaletteSphere {
+  PaletteSphere(this.bone, this.center, this.radius, this.verts);
+  final String bone;
+  final Vector3 center;
+  final double radius;
+  final int verts;
+}
+
+/// A mesh's caster bounds from its GLB extras (converter 3e2-r1): the stored
+/// mBoundingBox and its palette spheres.
+class MeshBounds {
+  MeshBounds(this.min, this.max, this.palettes);
+  final Vector3 min, max;
+  final List<PaletteSphere> palettes;
+
+  /// Every glTF mesh in [glbPath] by name (`<mesh>.d3dmesh`).
+  static Map<String, MeshBounds> readGlb(String glbPath) {
+    final bytes = File(glbPath).readAsBytesSync();
+    final len = ByteData.sublistView(bytes).getUint32(12, Endian.little);
+    final j =
+        jsonDecode(utf8.decode(bytes.sublist(20, 20 + len)))
+            as Map<String, Object?>;
+    Vector3 v(Object? x) {
+      final l = (x as List).cast<num>();
+      return Vector3(l[0].toDouble(), l[1].toDouble(), l[2].toDouble());
+    }
+
+    return {
+      for (final m in ((j['meshes'] as List?) ?? const []).cast<Map>())
+        if ((m['extras'] as Map?)?['boundingBox'] case final Map box)
+          m['name'] as String: MeshBounds(v(box['min']), v(box['max']), [
+            for (final e
+                in (((m['extras'] as Map)['bonePalettes'] as List?) ?? const [])
+                    .cast<Map>())
+              PaletteSphere(
+                e['bone'] as String? ?? '',
+                v(e['center']),
+                (e['radius'] as num).toDouble(),
+                (e['verts'] as num).toInt(),
+              ),
+          ]),
+    };
+  }
+}
+
+/// The skinned caster box (0x69dac0, sp3e3 Q1): for every palette entry with
+/// vertices, `S_b·centre ± radius`, where [skin] gives the bone's skinning
+/// matrix into the agent's root space (null: no such joint, skipped).
+/// Null when no entry contributed (the exe then keeps the static box).
+(Vector3, Vector3)? paletteBox(
+  Iterable<PaletteSphere> entries,
+  Matrix4? Function(String bone) skin,
+) {
+  Vector3? mn, mx;
+  for (final e in entries) {
+    if (e.verts <= 0) continue;
+    final s = skin(e.bone);
+    if (s == null) continue;
+    final c = s.transformed3(e.center);
+    final r = Vector3.all(e.radius);
+    final lo = c - r, hi = c + r;
+    if (mn == null || mx == null) {
+      mn = lo;
+      mx = hi;
+    } else {
+      Vector3.min(mn, lo, mn);
+      Vector3.max(mx, hi, mx);
+    }
+  }
+  return mn == null || mx == null ? null : (mn, mx);
+}
+
+/// A local box's 8 corners in the exe's order (0x6a8f30: c0 (mnx, mny, mnz),
+/// c1 (mnx, mny, mxz), c2 (mnx, mxy, mxz), c3 (mnx, mxy, mnz), c4..c7 the
+/// same with mxx), through [toWorld]. [fitCaster]'s eye distance uses
+/// |c0 − c7|: the local XY diagonal.
+List<Vector3> exeCorners(Vector3 mn, Vector3 mx, Matrix4 toWorld) => [
+  for (final x in [mn.x, mx.x])
+    for (final (y, z) in [
+      (mn.y, mn.z),
+      (mn.y, mx.z),
+      (mx.y, mx.z),
+      (mx.y, mn.z),
+    ])
+      toWorld.transformed3(Vector3(x, y, z)),
+];
