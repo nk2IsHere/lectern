@@ -66,6 +66,7 @@ void main() {
           'tri.d3dmesh': triangleMeshBytes('red.d3dtx'),
           'red.d3dtx': bc1TextureBytes('red.d3dtx'),
           'x.probe': probeBytes(t: 1, p: 4),
+          'random_lookup.d3dtx': bc1TextureBytes('random_lookup.d3dtx'),
         },
       },
       resdescs: {
@@ -160,6 +161,8 @@ void main() {
       final side =
           jsonDecode(File('$s/textures/red.json').readAsStringSync()) as Map;
       expect(side.keys, containsAll(['uvScale', 'specularGlossExponent']));
+      // The shadow apply's sRandomLookup joins every slice (plan 3e2).
+      expect(File('$s/textures/random_lookup.png').existsSync(), isTrue);
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;
@@ -313,7 +316,7 @@ void main() {
       final m =
           jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
       // 3a: skeleton groups, project banks, events.json mixer/returns.
-      expect(m['converter'], '3e');
+      expect(m['converter'], '3e2');
       expect(m['profile'], {
         'episodeSet': 'Minecraft101',
         'jesse': 'female',

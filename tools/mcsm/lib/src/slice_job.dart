@@ -171,7 +171,13 @@ SliceResult runSlice({
 
     // Textures (also gives meshes their sampler state).
     final texInfo = <String, TextureInfo>{};
-    for (final t in (g.files['d3dtx'] ?? const <String>{}).toList()..sort()) {
+    // Engine textures the look samples whatever the scene references: the
+    // shadow apply's sRandomLookup (plan 3e2, S2 §1c).
+    final textures = {...?g.files['d3dtx']};
+    for (final t in const ['random_lookup.d3dtx']) {
+      if (input.vfs.resolve(t) != null) textures.add(t);
+    }
+    for (final t in textures.toList()..sort()) {
       asset(t, 'texture', () {
         final info = TextureInfo.fromMeta(need(t));
         texInfo[t.toLowerCase()] = info;
@@ -484,7 +490,7 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '3e',
+      'converter': '3e2',
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [
