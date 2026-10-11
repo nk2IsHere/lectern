@@ -1,6 +1,6 @@
 ---
 name: status-sp3e
-description: SP3e (look) is done — mcsm_look (pure-Dart BufferLights/SH/groups/probes/composer) + mcsm_look_scene (TtMesh .fmat, LookBinding) render D1 in S1's traced D3D9 shading; shadows/specular/glow/outlines are plan 3e2
+description: SP3e + 3e2 (look) done — mcsm_look (pure-Dart BufferLights/SH/groups/probes/composer/specular/shadow rules) + mcsm_look_scene (TtMesh .fmat, LookBinding, TtShadows per-caster maps) render D1 in S1's traced D3D9 shading; glow/outline/normal maps are rulings or open
 type: project
 ---
 
@@ -9,9 +9,10 @@ As of 2026-10-11 on branch `sp3-runtime`:
 - **`packages/mcsm_look_scene`** (Flutter): `tt_mesh.fmat` / `tt_mesh_blend.fmat` (built by flutter_scene's hook, loaded with `package: 'mcsm_look_scene'`), `LookBinding` (swap before mount, per-frame update, changed-only writes).
 - **`apps/mcsm_player`:** `--look=telltale|pbr` (default telltale); the composer's RenderDelay holds presentation; GPU tests are integration tests (`flutter test integration_test/… -d macos` on the image).
 - **Slice:** converter tag `3e` (probes, texture header fields); the treehouse probe is the Ep101-mounted one (T 39,127 / P 6,288).
-- **Report:** `docs/reports/2026-10-11-sp3e-look.md`.
+- **Plan 3e2 (shadows, specular):** banded specular; per-caster 1024² ortho shadow maps (exe caster bounds from palette spheres, every caster in every map, [1,1023) viewport + 1-texel shift) via flutter_scene's internal `ShadowEncoder`, rendered between `Scene.update` and `Scene.render`; forward receivers (bilinear PCF, MAX over casters). Slice converter tag `3e2-r1` (random_lookup, mesh bounds).
+- **Reports:** `docs/reports/2026-10-11-sp3e-look.md`, `docs/reports/2026-10-11-sp3e2-shadows-specular.md`.
 
-**Why:** 3f integrates look and audio for footage acceptance; 3e2 adds shadows, specular, glow and outlines from `research/2026-10-10/sp3e2/REPORT-shadows-specular.md`.
+**Why:** 3f integrates look and audio for footage acceptance (real-time audio underruns on UI hitches, glow composite, footage frames).
 
 **How to apply:**
 - Look maths in the Telltale frame (F = diag(1,1,−1)); quaternions in the exe convention (vector_math's `Quaternion.rotated` is the inverse).

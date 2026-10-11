@@ -217,9 +217,17 @@ class LookBinding {
       o.lightEnvNode = _find(o.agentNode, name);
     }
     for (final MapEntry(:key, :value) in unsupported.entries) {
-      warn(
-        'look: $key on ${value.length} materials is not drawn yet (plan 3e2)',
-      );
+      final why = switch (key) {
+        // SceneToonOutline2's width is size·COLOR1.x·0.05 and no treehouse
+        // mesh has COLOR1: zero width (S2 §4; INFERRED D3D9 default 0).
+        'outline' => 'zero width (COLOR1 absent, S2 §4), not drawn',
+        // Visible per sp3e3 Q5 (bloom 0 still passes the G-buffer glow
+        // alpha), but the final glow composite isn't traced.
+        'glow' => 'not drawn: the glow composite is untraced (sp3e3 Q5)',
+        'normal map' => 'not drawn: the normal-map maths is untraced (S2 §5)',
+        _ => 'not drawn',
+      };
+      warn('look: $key on ${value.length} materials: $why');
     }
     if (kept > 0) warn('look: $kept primitives keep their PBR material');
 

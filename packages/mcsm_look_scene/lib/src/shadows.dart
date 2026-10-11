@@ -160,7 +160,20 @@ class TtShadows {
 
   /// One frame's maps; call after `Scene.update` (transforms and joints are
   /// final) and before `Scene.render`.
+  /// CPU microseconds spent in [render] and the frames counted.
+  int timedUs = 0, timedFrames = 0;
+
   void render(Scene scene) {
+    final sw = Stopwatch()..start();
+    try {
+      _render(scene);
+    } finally {
+      timedUs += sw.elapsedMicroseconds;
+      timedFrames++;
+    }
+  }
+
+  void _render(Scene scene) {
     if (!_collected) {
       _collected = true;
       final items = scene.renderScene.items;

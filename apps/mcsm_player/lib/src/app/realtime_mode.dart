@@ -62,6 +62,13 @@ class _PlayerAppState extends State<PlayerApp>
             'max ${g.last.toStringAsFixed(1)} ms, >40 ms: ${g.where((x) => x > 40).length}',
           );
         }
+        if (s.look?.shadows case final sh? when sh.timedFrames > 0) {
+          widget.log?.call(
+            'shadow pass CPU per frame: '
+            '${(sh.timedUs / sh.timedFrames / 1000).toStringAsFixed(2)} ms '
+            '(${sh.casters} casters)',
+          );
+        }
         if (s.look case final l? when l.timedFrames > 0) {
           widget.log?.call(
             'look update per frame (refresh, lights, solve, apply): '
