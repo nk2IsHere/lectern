@@ -10,8 +10,9 @@ Future<ui.Image> renderOffscreen(
   Camera camera,
   int width,
   int height,
-  int frames,
-) async {
+  int frames, {
+  void Function()? beforeRender,
+}) async {
   final rect = ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
   ui.Image? image;
   for (var i = 0; i < frames; i++) {
@@ -19,6 +20,8 @@ Future<ui.Image> renderOffscreen(
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder, rect);
     scene.update(1 / 30);
+    // After the tick, before the render (the look's shadow maps).
+    beforeRender?.call();
     scene.render(camera, canvas, viewport: rect, pixelRatio: 1.0);
     final picture = recorder.endRecording();
     image = await picture.toImage(width, height);

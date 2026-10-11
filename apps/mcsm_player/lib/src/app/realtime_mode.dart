@@ -105,7 +105,13 @@ class _PlayerAppState extends State<PlayerApp>
       child: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(painter: _ScenePainter(s.scene, _camera)),
+            child: CustomPaint(
+              painter: _ScenePainter(
+                s.scene,
+                _camera,
+                beforeRender: s.beforeRender,
+              ),
+            ),
           ),
           Positioned(
             left: 8,
@@ -122,14 +128,22 @@ class _PlayerAppState extends State<PlayerApp>
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.scene, this.camera);
+  _ScenePainter(this.scene, this.camera, {this.beforeRender});
   final Scene scene;
   final Camera? camera;
+
+  /// Runs after this frame's scene tick and before its render (the look's
+  /// per-caster shadow maps).
+  final void Function()? beforeRender;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = camera;
     if (c == null) return;
+    // Tick first so the shadow maps see this frame's transforms and joints;
+    // render then skips its own tick.
+    scene.update(1 / 60);
+    beforeRender?.call();
     scene.render(c, canvas, viewport: Offset.zero & size);
   }
 

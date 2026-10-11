@@ -27,6 +27,9 @@ class Session {
   /// S1's look (null with `--look=pbr`).
   LookBinding? look;
 
+  /// After the scene's tick, before its render: the look's shadow maps.
+  void beforeRender() => look?.shadows?.render(scene);
+
   /// Whether the last applied frame is presented: the light composer's
   /// RenderDelay holds frames unrendered after a camera switch (the exe
   /// draws nothing, so the previous frame stays on screen).

@@ -9,6 +9,7 @@ import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 import 'package:vector_math/vector_math.dart';
 
 import 'materials.dart';
+import 'shadows.dart';
 
 class _Draw {
   _Draw(this.node, this.material, this.tt, this.statics, this.spec);
@@ -50,7 +51,11 @@ class LookBinding {
     this._nodes,
     this.composer,
     this._rig,
+    this.shadows,
   );
+
+  /// The type-3 light's per-caster maps (null without one).
+  final TtShadows? shadows;
 
   final LookFrame frame;
   final List<_Object> _objects;
@@ -97,6 +102,8 @@ class LookBinding {
     }
     final nodes = <String, Node>{};
     final objects = <String, _Object>{};
+    final agentGroups = <String, Set<String>>{};
+    final agentNodes = <String, Node>{};
     final unsupported = <String, Set<String>>{};
     var kept = 0;
     final bundle = FileAssetBundle();
@@ -131,6 +138,8 @@ class LookBinding {
           }
           final look = frame.agent(agent);
           final group = look.groupFor(tt.diffuseTexture);
+          (agentGroups[agent] ??= {}).add(group);
+          agentNodes[agent] = agentNode!;
           // One object per agent × group × lightmapped: a group that mixes
           // lightmapped and vertex-lit batches is solved per family (the
           // exe's lightmapped test is per batch, INFERRED; 3e review I2).
@@ -229,7 +238,32 @@ class LookBinding {
         ),
       );
     }
-    return LookBinding._(frame, objects.values.toList(), nodes, composer, rig);
+    // The type-3 light's casters (S2 §1a: Cast Shadow + the cast-group test
+    // against the agent's lighting groups).
+    TtShadows? shadows;
+    final lights = shadowLights(frame.lights);
+    if (lights.length > 1) {
+      warn(
+        'look: ${lights.length} type-3 shadow lights; only '
+        '${lights.first.name} is drawn',
+      );
+    }
+    if (lights.isNotEmpty) {
+      final l = lights.first;
+      shadows = TtShadows(l, [
+        for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
+          if (castsFor(frame.agent(agent), l, groups))
+            (agent, agentNodes[agent]!),
+      ], warn: warn);
+    }
+    return LookBinding._(
+      frame,
+      objects.values.toList(),
+      nodes,
+      composer,
+      rig,
+      shadows,
+    );
   }
 
   static Node? _find(Node? n, String name) {
