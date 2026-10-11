@@ -788,4 +788,80 @@ void main() {
       expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], true);
     });
   });
+
+  test('colour values blend per component (KeyframedValue<Color>, the float '
+      'rules per channel)', () {
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        1,
+        [
+          resource(
+            resName: '3333333333333333',
+            agentResource: true,
+            flags: 0x8,
+            priority: 100,
+            values: [
+              kv('Color', 'Text Background Color', [
+                sample(0, [0.0, 0.0, 0.0, 1.0], 2),
+                sample(1, [1.0, 0.5, 0.0, 0.0], 2),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Reuben', [0]),
+        ],
+      ),
+    );
+    final e = engine()..play('c.chore');
+    e.advance(0);
+    e.evaluate();
+    e.advance(0.5);
+    final c =
+        e.evaluate()['Reuben']!.properties['Text Background Color'] as List;
+    expect(c, [
+      closeTo(0.5, 1e-6),
+      closeTo(0.25, 1e-6),
+      0.0,
+      closeTo(0.5, 1e-6),
+    ]);
+  });
+
+  test('two colour layers at equal priority blend by their contributions', () {
+    Map<String, Object?> layer(String res, List<double> v) => resource(
+      resName: res,
+      agentResource: true,
+      flags: 0x8,
+      priority: 100,
+      values: [
+        kv('Color', 'Text Background Color', [sample(0, v, 1)]),
+      ],
+    );
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        1,
+        [
+          layer('3333333333333333', [1.0, 0.0, 0.0, 1.0]),
+          layer('4444444444444444', [0.0, 1.0, 0.0, 0.0]),
+        ],
+        [
+          ('Reuben', [0, 1]),
+        ],
+      ),
+    );
+    final e = engine()..play('c.chore');
+    e.advance(0);
+    final c =
+        e.evaluate()['Reuben']!.properties['Text Background Color'] as List;
+    expect(c, [
+      closeTo(0.5, 1e-6),
+      closeTo(0.5, 1e-6),
+      0.0,
+      closeTo(0.5, 1e-6),
+    ]);
+  });
 }

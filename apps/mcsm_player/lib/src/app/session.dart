@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Canvas, Paint, Rect;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
@@ -10,6 +11,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import '../binding/camera.dart';
+import '../binding/overlay.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
 
@@ -170,6 +172,13 @@ class Session {
   Future<void> close() async {
     lockstep?.wav?.close();
     await output?.dispose();
+  }
+
+  /// Draws the UI overlay (`ui_overlay`'s fade) over the scene in [rect].
+  void drawOverlay(Canvas canvas, Rect rect) {
+    final p = runtime.properties('ui_overlay');
+    final c = overlayColor((k) => p[k]);
+    if (c != null) canvas.drawRect(rect, Paint()..color = c);
   }
 
   /// Writes the latest chore output into the scene and returns the camera to

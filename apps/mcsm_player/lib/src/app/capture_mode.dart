@@ -40,6 +40,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         a.height,
         2,
         beforeRender: s.beforeRender,
+        afterRender: s.drawOverlay,
       );
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')

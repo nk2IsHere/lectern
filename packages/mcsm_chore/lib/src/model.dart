@@ -106,6 +106,27 @@ class Control {
             ]),
         ];
 
+  late final List<Curve<double>>? _colors = type != 'Color'
+      ? null
+      : [
+          for (var c = 0; c < 4; c++)
+            Curve([
+              for (final k in values.keys)
+                if (k.value case final List<double> v)
+                  Key(k.time, v[c], k.tangent),
+            ]),
+        ];
+
+  /// Whether this is a `KeyframedValue<Color>`: four float channels.
+  bool get isColor => _colors != null;
+
+  /// A Color control at [t]: [r, g, b, a], each channel by the float rules.
+  List<double>? colorAt(double t) {
+    final cs = _colors;
+    if (cs == null || values.isEmpty) return null;
+    return [for (final c in cs) c.evalFloat(t)];
+  }
+
   /// A Transform control at [t] (`KeyframedValue<Transform>`, 0x5bdde0):
   /// ends hold; a linear segment (lo linear, hi stepped or linear) lerps
   /// translation and slerps rotation (not renormalised); a stepped lo holds;
@@ -323,6 +344,9 @@ String _symName(Object? s) {
 
 Object? _value(String type, Object? v) {
   if (type == 'float') return (v as num).toDouble();
+  if (type == 'Color' && v is List && v.length >= 4) {
+    return [for (final c in v.take(4)) (c as num).toDouble()];
+  }
   if (type == 'Transform' && v is Map) {
     return Trs(_doubles(v['mRot']), _doubles(v['mTrans']));
   }

@@ -464,12 +464,18 @@ class _Layer {
     final f = c.floats;
     propOps[key] ??= f != null
         ? const _FloatValues()
+        : c.isColor
+        ? const _ColorValues()
         : const StepOps<Object?>();
     props
         .putIfAbsent(key, () => [])
         .add(
           MixEntry<Object?>(
-            f != null ? f.evalFloat(t) : c.values.step(t),
+            f != null
+                ? f.evalFloat(t)
+                : c.isColor
+                ? c.colorAt(t)
+                : c.values.step(t),
             priority: priority,
             weight: weight,
             additiveMix: additiveMix,
@@ -556,4 +562,47 @@ class _FloatValues extends MixOps<Object?> {
   @override
   Object? applyAdditive(Object? base, Object? acc) =>
       _f.applyAdditive((base as num).toDouble(), (acc as num).toDouble());
+}
+
+/// Color properties ([r, g, b, a]): the float rules per channel.
+class _ColorValues extends MixOps<Object?> {
+  const _ColorValues();
+  static List<double> _c(Object? v) =>
+      v is List ? [for (final x in v) (x as num).toDouble()] : [0, 0, 0, 0];
+  static List<double> _map(
+    Object? a,
+    Object? b,
+    double Function(double, double) f,
+  ) {
+    final x = _c(a), y = _c(b);
+    return [for (var i = 0; i < 4; i++) f(x[i], y[i])];
+  }
+
+  @override
+  Object? weightedSum(List<(Object?, double)> items) {
+    final out = [0.0, 0.0, 0.0, 0.0];
+    for (final (v, w) in items) {
+      final c = _c(v);
+      for (var i = 0; i < 4; i++) {
+        out[i] += c[i] * w;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Object? lerp(Object? a, Object? b, double t) =>
+      _map(a, b, (x, y) => x + (y - x) * t);
+  @override
+  Object? get additiveIdentity => [0.0, 0.0, 0.0, 0.0];
+  @override
+  Object? scaleAdditive(Object? delta, double w) => [
+    for (final x in _c(delta)) x * w,
+  ];
+  @override
+  Object? combineAdditive(Object? acc, Object? delta) =>
+      _map(acc, delta, (x, y) => x + y);
+  @override
+  Object? applyAdditive(Object? base, Object? acc) =>
+      _map(base, acc, (x, y) => x + y);
 }

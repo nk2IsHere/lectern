@@ -27,8 +27,13 @@ class SliceAgent {
     required this.meshProp,
     required this.props,
     required this.localProps,
+    this.scene,
   });
   final String name;
+
+  /// The overlay scene the agent comes from (e.g. `ui_overlay.scene`), or
+  /// null for the main scene's agents.
+  final String? scene;
   final AgentKind kind;
 
   /// Attachment target; [attachNode] == crc64OfName(attachAgent) means its root node.
@@ -135,7 +140,10 @@ class SliceWalk {
   /// install". [SliceInput.nameOf] still resolves only what the boot loads.
   final String? Function(int crc)? outsideBoot;
 
-  SliceGraph walk(String sceneName) {
+  /// [overlayScenes] are scenes the game adds over every scene (UI.lua
+  /// `SceneAdd("ui_overlay")`): their files are walked and their agents,
+  /// except each scene's own agent, follow the main scene's.
+  SliceGraph walk(String sceneName, {List<String> overlayScenes = const []}) {
     final files = <String, Set<String>>{};
     final canonical = <String, String>{}; // lowercased → name as found
     final referrers = <String, Set<String>>{};
@@ -156,6 +164,9 @@ class SliceWalk {
     }
 
     add(sceneName, null);
+    for (final o in overlayScenes) {
+      add(o, null);
+    }
     for (var i = 0; i < queue.length; i++) {
       final name = queue[i];
       final ext = _ext(name);
@@ -242,6 +253,12 @@ class SliceWalk {
         : const <MetaObject>[];
     final agents = [
       for (final a in rawAgents) _agent(a, chain, sceneName, unresolved),
+      for (final o in overlayScenes)
+        if (roots[o.toLowerCase()] case final MetaObject os)
+          for (final a
+              in (os.extra['agents'] as List? ?? const []).cast<MetaObject>())
+            if ((a['mAgentName'] as String).toLowerCase() != o.toLowerCase())
+              _agent(a, chain, o, unresolved, overlay: o),
     ];
 
     final byName = {for (final a in agents) a.name.toLowerCase(): a};
@@ -490,8 +507,9 @@ class SliceWalk {
     MetaObject a,
     PropChain chain,
     String sceneName,
-    List<Unresolved> unresolved,
-  ) {
+    List<Unresolved> unresolved, {
+    String? overlay,
+  }) {
     final name = a['mAgentName'] as String;
     final ps = a['mAgentSceneProps'] as MetaPropertySet;
     String? fileOf(Object? v) {
@@ -581,6 +599,7 @@ class SliceWalk {
       meshProp: meshProp,
       props: props,
       localProps: ps,
+      scene: overlay,
     );
   }
 }

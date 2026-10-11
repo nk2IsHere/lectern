@@ -34,7 +34,12 @@ SceneDocument buildSliceScene(
     allocator: IdAllocator(session: _session),
   )..generator = 'mcsm slice (2d-2)';
 
-  final agents = (manifest['agents'] as List).cast<Map<String, Object?>>();
+  // Overlay-scene agents (manifest `scene`, e.g. ui_overlay) are 2D, not
+  // placed in the 3D scene.
+  final agents = [
+    for (final a in (manifest['agents'] as List).cast<Map<String, Object?>>())
+      if (a['scene'] == null) a,
+  ];
   final names = {for (final a in agents) (a['name'] as String).toLowerCase()};
   final clips = _clipsByAgent(manifest);
   final byName = <String, NodeSpec>{};

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
+import 'dart:typed_data' show Endian;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
@@ -53,9 +55,44 @@ FsceneComponentRegistry telltaleRegistry() {
 /// A GLB on disk as a scene document in flutter_scene's native frame (the same
 /// emitter as its build hook), with texture keys made absolute.
 SceneDocument glbDocument(String path) {
-  final doc = importGlbToSceneDocument(_read(path, 'glb'));
+  final bytes = _read(path, 'glb');
+  final doc = _rekeyed(importGlbToSceneDocument(bytes), bytes);
   rebaseTextureKeys(doc, dirOf(path));
   return doc;
+}
+
+/// [doc] under a document id seeded from its geometry and its JSON (texture
+/// names included). flutter_scene 0.24.3 seeds it from the binary buffer alone, and
+/// compose shares prefab resources by (document id, local id), first wins: two
+/// GLBs with the same geometry and different textures (the treehouse banners)
+/// drew one texture.
+SceneDocument _rekeyed(SceneDocument doc, Uint8List bytes) {
+  // FNV-1a over the importer's (buffer-derived) id and the GLB's JSON chunk.
+  var hash = 0x811c9dc5;
+  void mix(int b) => hash = ((hash ^ b) * 0x01000193) & 0xffffffff;
+  doc.documentId.bytes.forEach(mix);
+  final json = ByteData.sublistView(bytes).getUint32(12, Endian.little);
+  for (var i = 20; i < 20 + json && i < bytes.length; i++) {
+    mix(bytes[i]);
+  }
+  final out = SceneDocument(
+    documentId: DocumentId.generate(Random(hash)),
+    allocator: doc.allocator,
+    stage: doc.stage,
+  )..formatVersion = doc.formatVersion;
+  out.generator = doc.generator;
+  out.featuresUsed.addAll(doc.featuresUsed);
+  out.featuresRequired.addAll(doc.featuresRequired);
+  out.resources.addAll(doc.resources);
+  out.nodes.addAll(doc.nodes);
+  out.roots.addAll(doc.roots);
+  out.skins.addAll(doc.skins);
+  out.animations.addAll(doc.animations);
+  out.payloads.addAll(doc.payloads);
+  out.unknown.addAll(doc.unknown);
+  out.unknownChunks.addAll(doc.unknownChunks);
+  out.views.addAll(doc.views);
+  return out;
 }
 
 /// Loads a slice `.fscene` from disk: composes every prefab instance from its GLB

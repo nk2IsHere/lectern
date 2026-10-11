@@ -329,4 +329,15 @@ void main() {
       expect(props['attachInvalid'], isA<StringValue>(), reason: n);
     }
   });
+
+  test('overlay-scene agents (manifest `scene`, e.g. ui_overlay) are not '
+      'placed in the 3D scene', () {
+    final m = manifest();
+    (m['agents'] as List<Map<String, Object?>>).add({
+      ...agent('ui_fade', 'other'),
+      'scene': 'ui_x.scene',
+    });
+    final d = buildSliceScene(m, rigNodes: const {}, skeletonJoints: const {});
+    expect(d.nodes.values.where((n) => n.name == 'ui_fade'), isEmpty);
+  });
 }

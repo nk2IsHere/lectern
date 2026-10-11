@@ -109,13 +109,21 @@ SliceResult runSlice({
   final input = VfsSliceInput(vfs, syms);
   final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
   try {
-    final g = SliceWalk(
-      input,
-      language: language,
-      outsideBoot: profile == null
-          ? null
-          : (crc) => syms.nameOf(crc) == null ? allSyms.nameOf(crc) : null,
-    ).walk(scene);
+    final g =
+        SliceWalk(
+          input,
+          language: language,
+          outsideBoot: profile == null
+              ? null
+              : (crc) => syms.nameOf(crc) == null ? allSyms.nameOf(crc) : null,
+        ).walk(
+          scene,
+          // UI.lua's init adds ui_overlay.scene over every scene (the fades,
+          // REPORT-opening §7.4).
+          overlayScenes: [
+            if (vfs.resolve('ui_overlay.scene') != null) 'ui_overlay.scene',
+          ],
+        );
     final assets = <Map<String, Object?>>[];
 
     void write(String rel, List<int> bytes) => File('$dir/$rel')
@@ -490,7 +498,7 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '3e2-r1',
+      'converter': '3f-r1',
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [
@@ -498,6 +506,7 @@ SliceResult runSlice({
           {
             'name': a.name,
             'kind': a.kind.name,
+            'scene': ?a.scene,
             'attachAgent': a.attachAgent,
             'attachNode': hex64(a.attachNode),
             'rotation': a.rotation,

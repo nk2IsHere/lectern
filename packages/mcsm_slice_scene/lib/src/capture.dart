@@ -12,6 +12,7 @@ Future<ui.Image> renderOffscreen(
   int height,
   int frames, {
   void Function()? beforeRender,
+  void Function(ui.Canvas canvas, ui.Rect viewport)? afterRender,
 }) async {
   final rect = ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
   ui.Image? image;
@@ -23,6 +24,8 @@ Future<ui.Image> renderOffscreen(
     // After the tick, before the render (the look's shadow maps).
     beforeRender?.call();
     scene.render(camera, canvas, viewport: rect, pixelRatio: 1.0);
+    // Over the scene (the UI overlay).
+    afterRender?.call(canvas, rect);
     final picture = recorder.endRecording();
     image = await picture.toImage(width, height);
     picture.dispose();

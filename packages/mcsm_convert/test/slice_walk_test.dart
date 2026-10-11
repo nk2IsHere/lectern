@@ -722,4 +722,25 @@ void main() {
     expect(g.agents.single.translation, [0, 1, 0]);
     expect(g.unresolved.where((u) => u.kind == 'transform'), hasLength(2));
   });
+
+  test('overlay scenes (UI.lua SceneAdd, e.g. ui_overlay.scene): their '
+      'agents follow the main scene\'s, tagged with their scene; the overlay '
+      'scene\'s own agent is not listed; their props are walked', () {
+    final g = SliceWalk(
+      MemSource({
+        ...world(),
+        'ui_x.scene': scene([
+          agent('ui_x.scene', ps([], {})),
+          agent('ui_fade', ps(['ui_fade.prop'], {})),
+        ]),
+        'ui_fade.prop': ps([], {}),
+      }, extraNames: skls),
+    ).walk('a.scene', overlayScenes: ['ui_x.scene']);
+    final names = [for (final a in g.agents) a.name];
+    expect(names.last, 'ui_fade');
+    expect(names, isNot(contains('ui_x.scene')));
+    expect(g.agents.last.scene, 'ui_x.scene');
+    expect(g.agents.first.scene, isNull);
+    expect(g.files['prop'], contains('ui_fade.prop'));
+  });
 }

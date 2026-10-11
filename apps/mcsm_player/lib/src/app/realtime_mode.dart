@@ -119,6 +119,7 @@ class _PlayerAppState extends State<PlayerApp>
                 _camera,
                 beforeRender: s.beforeRender,
                 onSize: s.setScreen,
+                afterRender: s.drawOverlay,
               ),
             ),
           ),
@@ -137,7 +138,13 @@ class _PlayerAppState extends State<PlayerApp>
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.scene, this.camera, {this.beforeRender, this.onSize});
+  _ScenePainter(
+    this.scene,
+    this.camera, {
+    this.beforeRender,
+    this.onSize,
+    this.afterRender,
+  });
   final Scene scene;
   final Camera? camera;
 
@@ -147,6 +154,9 @@ class _ScenePainter extends CustomPainter {
 
   /// The paint size in pixels, each frame (the receivers' sRandomLookup scale).
   final void Function(double width, double height)? onSize;
+
+  /// Draws over the rendered scene in its viewport (the UI overlay).
+  final void Function(Canvas canvas, Rect viewport)? afterRender;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -166,6 +176,7 @@ class _ScenePainter extends CustomPainter {
     onSize?.call(vp.width * ratio, vp.height * ratio);
     beforeRender?.call();
     scene.render(c, canvas, viewport: vp);
+    afterRender?.call(canvas, vp);
   }
 
   @override
