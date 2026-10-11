@@ -184,6 +184,26 @@ void main() {
     expectRgb(px, [byte(0.4), byte(0.4), byte(0.4)]);
   });
 
+  testWidgets('banded specular (VAR_SPECULAR_LIGHT): sat(R·L̂·A + B)² · att '
+      '× light specular × sat(colour remap) × intensity, after the albedo', (
+    tester,
+  ) async {
+    final px = await centre(tester, (m) {
+      m.parameters
+        ..setVec4('mode', Vector4(0, 1, 0, 0))
+        ..setVec4('light_py', Vector4(0, 0, 0, 10))
+        ..setVec4('light_sr', Vector4(0, 0, 0, 1))
+        ..setVec4('light_sg', Vector4(0, 0, 0, 1))
+        ..setVec4('light_sb', Vector4(0, 0, 0, 1))
+        ..setVec4('light_min', Vector4(0, 0, 0, 256))
+        ..setVec4('light_inv', Vector4(0, 0, 0, -256 / 300))
+        ..setVec4('spec', Vector4(1, 0, 1, 1))
+        ..setVec4('spec_color', Vector4(0.5, 0.5, 0.5, 0));
+    });
+    // Light and camera straight above: R = N, R·L̂ = 1, att = 1; no diffuse.
+    expectRgb(px, [byte(0.5), byte(0.5), byte(0.5)]);
+  });
+
   testWidgets('the blend material loads', (tester) async {
     final m = await tester.runAsync(() => loadTtMaterial(blend: true));
     expect(m, isA<PreprocessedMaterial>());

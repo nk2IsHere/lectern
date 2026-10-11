@@ -44,6 +44,14 @@ material {
     // diff = sat(N·L · light_wa + light_wb)
     { type: vec4, name: light_wa, default: [1, 1, 1, 1] },
     { type: vec4, name: light_wb, default: [0, 0, 0, 0] },
+    // specular per slot lane: final × fade × Light Intensity Specular
+    { type: vec4, name: light_sr, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_sg, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_sb, default: [0, 0, 0, 0] },
+    // x: FactorA, y: FactorB, z: intensity (mfReflectivity × Render Specular Intensity), w: 1 = VAR_SPECULAR_LIGHT
+    { type: vec4, name: spec, default: [1, 0, 0, 0] },
+    // rgb: sat(sMaterialSpecularColor·0.765625 − 0.015625)
+    { type: vec4, name: spec_color, default: [0, 0, 0, 0] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: light_map, hint: default_black },
     { type: sampler2d, name: emissive_map, hint: default_black },
@@ -93,6 +101,24 @@ vertex {
       l += vc;
     }
     return l;
+  }
+
+  // Banded specular (VAR_SPECULAR_LIGHT, S2 §2): sat(sat(R·L̂)·A + B)² · att
+  // per slot, × the light's specular colour, × the material's colour and
+  // intensity. No wrap.
+  vec3 TtSpec(vec3 p, vec3 n, vec3 v) {
+    vec3 r = 2.0 * dot(n, v) * n - v;
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 d = sqrt(dx * dx + dy * dy + dz * dz);
+    vec4 rl = clamp((dx * r.x + dy * r.y + dz * r.z) / max(d, vec4(1e-12)), 0.0, 1.0);
+    vec4 s = clamp(rl * material_params.spec.x + material_params.spec.y, 0.0, 1.0);
+    vec4 att = clamp(material_params.light_inv * d + material_params.light_min, 0.0, 1.0);
+    vec4 w = s * s * att * att;
+    return vec3(dot(w, material_params.light_sr), dot(w, material_params.light_sg),
+                dot(w, material_params.light_sb)) *
+           material_params.spec_color.rgb * material_params.spec.z;
   }
   // --- shared end ---
 
@@ -147,6 +173,24 @@ fragment {
     }
     return l;
   }
+
+  // Banded specular (VAR_SPECULAR_LIGHT, S2 §2): sat(sat(R·L̂)·A + B)² · att
+  // per slot, × the light's specular colour, × the material's colour and
+  // intensity. No wrap.
+  vec3 TtSpec(vec3 p, vec3 n, vec3 v) {
+    vec3 r = 2.0 * dot(n, v) * n - v;
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 d = sqrt(dx * dx + dy * dy + dz * dz);
+    vec4 rl = clamp((dx * r.x + dy * r.y + dz * r.z) / max(d, vec4(1e-12)), 0.0, 1.0);
+    vec4 s = clamp(rl * material_params.spec.x + material_params.spec.y, 0.0, 1.0);
+    vec4 att = clamp(material_params.light_inv * d + material_params.light_min, 0.0, 1.0);
+    vec4 w = s * s * att * att;
+    return vec3(dot(w, material_params.light_sr), dot(w, material_params.light_sg),
+                dot(w, material_params.light_sb)) *
+           material_params.spec_color.rgb * material_params.spec.z;
+  }
   // --- shared end ---
 
   vec3 TtSrgbToLinear(vec3 c) {
@@ -178,6 +222,12 @@ fragment {
       col = lit * alb;
     }
     col += texture(emissive_map, GetUV0()).rgb * alb * material_params.lm.w;
+    if (material_params.spec.w > 0.5) {
+      // V = camera − vertex (interpolated; the exe doesn't renormalise per
+      // pixel, we do).
+      col += TtSpec(TtFrame(GetWorldPosition()), normalize(TtFrame(GetWorldNormal())),
+                    normalize(TtFrame(v_viewvector)));
+    }
     float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
     float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
               material_params.fog_color.a * material_params.misc.z;

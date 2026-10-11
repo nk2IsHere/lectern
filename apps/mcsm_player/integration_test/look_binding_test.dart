@@ -46,7 +46,9 @@ void main() {
       return b;
     });
     expect(binding!.draws, greaterThan(3000));
-    expect(warnings, contains(contains('specular on 20 materials')));
+    // Specular is drawn since plan 3e2; the water's normal maps are not.
+    expect(warnings, contains(contains('normal map on 2 materials')));
+    expect(warnings.where((w) => w.contains('specular')), isEmpty);
     expect(binding.composer, isNotNull);
     final key = binding.frame.lights.firstWhere(
       (l) => l.name == 'lightrig_light_char_shared_key',
@@ -76,5 +78,14 @@ void main() {
       binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
     });
     expect(binding.debugMaterialParams(meshes)!['fog_params']!.x, 10);
+
+    // Plan 3e2: the water carries its specular band (P 20 → A 1.136544) and
+    // intensity (mfReflectivity 0.5); the variant is on exactly when its
+    // object's slots hold a light with Specular Intensity (all treehouse
+    // lights have 1), so spec.w agrees with mode.y.
+    final water = binding.debugMaterialParams('fx_water_forestTreehouse')!;
+    expect(water['spec']!.x, closeTo(1.136544, 1e-5));
+    expect(water['spec']!.z, closeTo(0.5, 1e-6));
+    if (water['spec']!.w == 1) expect(water['mode']!.y, 1);
   });
 }

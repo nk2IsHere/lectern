@@ -11,13 +11,18 @@ import 'package:vector_math/vector_math.dart';
 import 'materials.dart';
 
 class _Draw {
-  _Draw(this.node, this.material, this.tt, this.statics);
+  _Draw(this.node, this.material, this.tt, this.statics, this.spec);
   final Node node;
   final PreprocessedMaterial material;
   final TtMaterial tt;
 
   /// The material constants last written (agent and scene keys, exposure).
   Map<String, Vector4> statics;
+
+  /// The specular constants (agent keys × material) and whether the
+  /// VAR_SPECULAR_LIGHT variant is on (it depends on the frame's slots).
+  SpecParams spec;
+  bool specOn = false;
 }
 
 class _Object {
@@ -137,7 +142,8 @@ class LookBinding {
                   ..agentNode = agentNode,
           );
           final m = await loadTtMaterial(blend: tt.blend);
-          final p = _constants(tt, look, frame.scene, 1);
+          final spec = _spec(tt, look);
+          final p = _constants(tt, look, frame.scene, 1, spec, false);
           for (final MapEntry(:key, :value) in p.entries) {
             m.parameters.setVec4(key, value);
           }
@@ -182,7 +188,7 @@ class LookBinding {
           }
           m.doubleSided = old.doubleSided;
           prim.material = m;
-          o.draws.add(_Draw(n, m, tt, p));
+          o.draws.add(_Draw(n, m, tt, p, spec));
         }
       }
       for (final c in n.children) {
@@ -311,7 +317,8 @@ class LookBinding {
       final p = env == null
           ? null
           : telltaleTransform(env.globalTransform).position;
-      final packed = packLighting(frame.solve(o.look, lightEnvPoint: p));
+      final lighting = frame.solve(o.look, lightEnvPoint: p);
+      final packed = packLighting(lighting);
       final id = '${o.look.agent}|${o.look.group}|${o.look.lightmapped}';
       final last = _packed[id];
       _packed[id] = packed;
@@ -340,6 +347,8 @@ class LookBinding {
         look.emissionColor,
         look.alphaRef,
         look.vertexAlpha,
+        look.specularColor,
+        look.specularIntensity,
         _exposure,
       ];
       final rebuild = !_sameInputs(o.inputs, inputs);
@@ -348,8 +357,12 @@ class LookBinding {
         for (final k in changed) {
           d.material.parameters.setVec4(k, packed[k]!);
         }
-        if (!rebuild) continue;
-        final c = _constants(d.tt, look, sc, _exposure);
+        if (rebuild) d.spec = _spec(d.tt, look);
+        // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
+        final specOn = specularOn(d.spec, lighting);
+        if (!rebuild && specOn == d.specOn) continue;
+        d.specOn = specOn;
+        final c = _constants(d.tt, look, sc, _exposure, d.spec, specOn);
         for (final MapEntry(:key, :value) in c.entries) {
           if (d.statics[key] != value) {
             d.material.parameters.setVec4(key, value);
@@ -371,7 +384,31 @@ class LookBinding {
 
   /// [tt]'s material constants under the agent's [look] and the [scene]'s
   /// keys this frame.
+  static SpecParams _spec(TtMaterial tt, AgentLook look) => specularParams(
+    materialColor: tt.specularColor,
+    power: tt.specularPower,
+    reflectivity: tt.reflectivity,
+    agent: look,
+  );
+
   static Map<String, Vector4> _constants(
+    TtMaterial tt,
+    AgentLook look,
+    SceneLook scene,
+    double exposure,
+    SpecParams spec,
+    bool specOn,
+  ) {
+    final m = _materialConstants(tt, look, scene, exposure);
+    final c = spec.color;
+    // A specular variant lights per pixel, skinned or not (S2 §2).
+    if (specOn) m['mode']!.y = 1;
+    m['spec'] = Vector4(spec.a, spec.b, spec.intensity, specOn ? 1 : 0);
+    m['spec_color'] = Vector4(c.x, c.y, c.z, 0);
+    return m;
+  }
+
+  static Map<String, Vector4> _materialConstants(
     TtMaterial tt,
     AgentLook look,
     SceneLook scene,
