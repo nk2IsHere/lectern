@@ -1,0 +1,99 @@
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
+
+import 'support/slice.dart';
+
+List<Vector3> box(Vector3 mn, Vector3 mx) => [
+  for (var i = 0; i < 8; i++)
+    Vector3(
+      i & 1 == 0 ? mn.x : mx.x,
+      i & 2 == 0 ? mn.y : mx.y,
+      i & 4 == 0 ? mn.z : mx.z,
+    ),
+];
+
+void main() {
+  test('the per-caster fit (S2 §1a): pad by half a texel, snap to texels of '
+      'N = 1022, ortho over the light-view box, depth along the travel '
+      'direction; bias in world units', () {
+    final f = fitCaster(
+      box(Vector3(0, 0, 0), Vector3(1, 1, 1)),
+      Vector3(0.3, -1, 0.2).normalized(),
+      0.15,
+    );
+    for (var a = 0; a < 3; a++) {
+      final t = f.texel[a]; // from the padded range, before snapping
+      for (final v in [f.min[a], f.max[a]]) {
+        expect(
+          (v / t - (v / t).roundToDouble()).abs(),
+          // float32 storage, as the exe's: within a thousandth of a texel.
+          lessThan(1e-3),
+          reason: 'snapped, axis $a',
+        );
+      }
+    }
+    expect(f.far - f.near, greaterThan(1));
+    expect(f.biasDepth, closeTo(0.15 / (f.far - f.near), 1e-12));
+    // The top centre is nearer the light than the bottom centre.
+    final top = f.viewProj.transformed3(Vector3(0.5, 1, 0.5));
+    final bottom = f.viewProj.transformed3(Vector3(0.5, 0, 0.5));
+    expect(top.z, lessThan(bottom.z));
+    // Snapping the padded max down can cut up to about half a texel off the
+    // box (as the exe's floor does): every corner within a texel of it.
+    for (final c in box(Vector3(0, 0, 0), Vector3(1, 1, 1))) {
+      final p = f.viewProj.transformed3(c);
+      expect(p.x.abs(), lessThanOrEqualTo(1 + 2 / 1022));
+      expect(p.y.abs(), lessThanOrEqualTo(1 + 2 / 1022));
+      expect(p.z, inInclusiveRange(-1 / 1022, 1 + 1 / 1022));
+    }
+    expect(
+      f.viewProj.transformed3(Vector3(5, 0.5, 0.5)).x.abs(),
+      greaterThan(1),
+    );
+  });
+
+  test('treehouse: one type-3 shadow light; the 9 casters (S2 §1d); '
+      'characters and the default environment receive, the skydome and '
+      'grass don\'t', () {
+    final slice = SliceIndex(slicePath);
+    Object? v(String a, String k) => slice.agentValue(a, k);
+    final lights = readLights(slice, v);
+    final shadow = shadowLights(lights);
+    expect(shadow.map((l) => l.name), ['lightrig_light_char_shared_shadow']);
+    final l = shadow.single;
+    expect(l.shadowBias, closeTo(0.15, 1e-6));
+    Set<String> groupsOf(AgentLook a) => a.lightingGroups.isEmpty
+        ? {a.groupFor(null)}
+        : a.lightingGroups.values.toSet();
+    final casters = [
+      for (final a in slice.agents)
+        if (AgentLook.read(a.name, v) case final look
+            when look.castShadow && castsFor(look, l, groupsOf(look)))
+          a.name,
+    ]..sort();
+    expect(casters, [
+      'Axel',
+      'Jesse',
+      'Olivia',
+      'Reuben',
+      'obj_flintSteel',
+      'obj_headDragon',
+      'obj_montageSandABlocks',
+      'obj_shears',
+      'obj_wingsDragon',
+    ]);
+    bool receives(String agent, String texture) {
+      final look = AgentLook.read(agent, v);
+      return receivesFor(look, l, look.groupFor(texture));
+    }
+
+    expect(receives('Jesse', 'skM1_jesse.d3dtx'), isTrue);
+    expect(receives('adv_forestTreehouse_meshesA', 'tile_dirtA.d3dtx'), isTrue);
+    expect(
+      receives('obj_skydomeDayForestStage', 'obj_skydomeMiddayBlue.d3dtx'),
+      isFalse,
+    );
+  }, skip: sliceSkip);
+}

@@ -43,6 +43,7 @@ class TtLight {
     required this.dynamicOnLightmap,
     required this.keyLight,
     this.toonPriority = 1,
+    this.shadowBias = 0.2,
   });
 
   final String name;
@@ -59,7 +60,9 @@ class TtLight {
       minDistance,
       maxDistance,
       wrap,
-      toonPriority;
+      toonPriority,
+      /// Light Shadow Bias (world units along the light, S2 §1a).
+      shadowBias;
   bool on, dynamicOnLightmap, keyLight;
 
   /// World position (Telltale frame).

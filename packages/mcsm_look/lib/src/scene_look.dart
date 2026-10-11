@@ -22,6 +22,10 @@ String? _sym(Object? v) => switch (v) {
   final String s => s,
   _ => null,
 };
+String? _group(Object? v) => switch (_sym(v)) {
+  final String s when s.isNotEmpty && s != '0000000000000000' => s,
+  _ => null,
+};
 String? _symName(Object? v) => switch (v) {
   {'name': final String n} => n,
   final String s => s,
@@ -102,6 +106,15 @@ class AgentLook {
         Vector4(1, 1, 1, 1),
       ),
       specularIntensity = _num(v(agent, 'Render Specular Intensity'), 1),
+      castShadow = _bool(v(agent, 'Cast Shadow'), false),
+      receiveShadows = _bool(v(agent, 'Receive Shadows'), true),
+      receiveShadowsDecal = _bool(v(agent, 'Receive Shadows Decal'), false),
+      receiveShadowsDoublesided = _bool(
+        v(agent, 'Receive Shadows Doublesided'),
+        false,
+      ),
+      castGroup = _group(v(agent, 'Render Shadow Cast Group')),
+      receiveGroup = _group(v(agent, 'Render Shadow Receive Group')),
       toonOutline = _bool(v(agent, 'Render Toon Outline'), true);
 
   static AgentLook read(String agent, ValueOf v) {
@@ -131,6 +144,15 @@ class AgentLook {
   final String lightEnvNode;
   final Vector4 diffuseColor, emissionColor, specularColor;
   final double specularIntensity;
+
+  /// Shadow keys (S2 §1a, §1d, §1e; module_renderable.prop defaults).
+  final bool castShadow,
+      receiveShadows,
+      receiveShadowsDecal,
+      receiveShadowsDoublesided;
+
+  /// "Render Shadow Cast/Receive Group" Symbols; null when unset.
+  final String? castGroup, receiveGroup;
 
   /// sVertexAlpha's agent part: Constant Alpha × Multiply when ≥ 0, else 1.
   double get vertexAlpha =>
@@ -191,6 +213,7 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     dynamicOnLightmap: _bool(k('Dynamic on LightMap'), false),
     keyLight: _bool(k('Light Key Light'), false),
     toonPriority: _num(k('Light Toon Priority'), 1),
+    shadowBias: _num(k('Light Shadow Bias'), 0.2),
   );
 }
 
@@ -214,5 +237,6 @@ void refreshLight(TtLight l, Object? Function(String key) k) {
     ..on = f.on
     ..dynamicOnLightmap = f.dynamicOnLightmap
     ..keyLight = f.keyLight
-    ..toonPriority = f.toonPriority;
+    ..toonPriority = f.toonPriority
+    ..shadowBias = f.shadowBias;
 }
