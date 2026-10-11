@@ -344,6 +344,107 @@ void main() {
     },
   );
 
+  group('outline hulls (research/2026-10-11/sp3g/REPORT-outline.txt §4.1)', () {
+    MeshS1 quad(
+      List<int> flags, {
+      bool toon = true,
+      List<int>? alpha,
+      List<int>? blend,
+      List<List<int>> palettes = const [],
+    }) => MeshS1.fromMeta(
+      meshFile(
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0],
+        indices: [0, 1, 2, 1, 3, 2],
+        sets: [
+          for (var i = 0; i < flags.length; i++)
+            (3 * i, 1, palettes.isEmpty ? -1 : 0),
+        ],
+        normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+        toonNormals: toon ? [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0] : null,
+        setFlags: flags,
+        alphaModes: alpha,
+        blend: blend,
+        palettes: palettes,
+      ),
+    );
+    List<Map> prims(({Map<String, Object?> json, Uint8List bin}) p) =>
+        (((p.json['meshes'] as List).single as Map)['primitives'] as List)
+            .cast<Map>();
+    Map material(({Map<String, Object?> json, Uint8List bin}) p, Map prim) =>
+        (p.json['materials'] as List)[prim['material'] as int] as Map;
+
+    test(
+      'bits 20 and 21 (0x3001c0): a hull after the set, on its indices and '
+      'POSITION, NORMAL := _TOON_NORMAL, its material marked outlineHull',
+      () {
+        final p = readGlb(convertMeshS1(quad([0x3001c0])));
+        expect(validateGltf(p.json, p.bin), isEmpty);
+        final ps = prims(p);
+        expect(ps, hasLength(2));
+        final (set, hull) = (ps[0], ps[1]);
+        final a = set['attributes'] as Map, h = hull['attributes'] as Map;
+        expect(h['POSITION'], a['POSITION']);
+        expect(h['NORMAL'], a['_TOON_NORMAL']);
+        expect(h.containsKey('TEXCOORD_0'), isFalse, reason: 'opaque set');
+        expect(hull['indices'], set['indices']);
+        final m = material(p, hull);
+        expect(
+          ((m['extras'] as Map)['telltale'] as Map)['outlineHull'],
+          isTrue,
+        );
+        expect(m['name'], isNot(material(p, set)['name']));
+        expect(
+          ((material(p, set)['extras'] as Map)['telltale'] as Map).containsKey(
+            'outlineHull',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('bit 21 alone (0x1001c0) gets no hull', () {
+      expect(prims(readGlb(convertMeshS1(quad([0x1001c0])))), hasLength(1));
+    });
+
+    test('an alpha-tested set\'s hull keeps TEXCOORD_0', () {
+      final ps = prims(readGlb(convertMeshS1(quad([0x3001c0], alpha: [2]))));
+      expect((ps[1]['attributes'] as Map)['TEXCOORD_0'], isNotNull);
+    });
+
+    test('a skinned hull shares JOINTS_0 / WEIGHTS_0', () {
+      final skl = SkeletonInfo.fromMeta(skeletonFile([('root', -1)]));
+      final p = readGlb(
+        convertMeshS1(
+          quad(
+            [0x3001c0],
+            blend: [0, 0, 0, 0],
+            palettes: [
+              [crc64OfName('root')],
+            ],
+          ),
+          skeleton: skl,
+        ),
+      );
+      expect(validateGltf(p.json, p.bin), isEmpty);
+      final ps = prims(p);
+      for (final k in ['JOINTS_0', 'WEIGHTS_0']) {
+        expect(
+          (ps[1]['attributes'] as Map)[k],
+          (ps[0]['attributes'] as Map)[k],
+        );
+      }
+    });
+
+    test('an outlined set without _TOON_NORMAL gets no hull and a named '
+        'warning in the mesh extras', () {
+      final p = readGlb(convertMeshS1(quad([0x3001c0], toon: false)));
+      expect(prims(p), hasLength(1));
+      final extras =
+          ((p.json['meshes'] as List).single as Map)['extras'] as Map;
+      expect(extras['warnings'], [contains('no _TOON_NORMAL')]);
+    });
+  });
+
   group('malformed source meshes raise TelltaleFormatError', () {
     test('an index beyond the vertex count', () {
       expect(

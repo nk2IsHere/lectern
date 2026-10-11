@@ -32,48 +32,57 @@ MetaObject _comp(int offset, int count, int type) => MetaObject(
   fields: {'mOffset': offset, 'mCount': count, 'mType': type},
 );
 
-MetaObject _triSet(int start, int count, int palette, int minV, int maxV) =>
-    MetaObject(
-      'D3DMesh::TriangleSet',
-      fields: {
-        'mFlags': 0,
-        'mBonePaletteIndex': palette,
-        'mLocalTransformPaletteIndex': -1,
-        'mLocalTransformIndex': -1,
-        'mMinVertIndex': minV,
-        'mMaxVertIndex': maxV,
-        'mStartIndex': start,
-        'mNumPrimitives': count,
-        'mBoundingBox': _bbox(),
-        'mBoundingSphere': _sphere(),
-        'mTxIndex': List.filled(14, -1),
-        'mTriStrips': <Object?>[],
-        'mNumTotalIndices': 3 * count,
-        'mfBumpHeight': 0.0,
-        'mfDetailBumpHeight': 0.0,
-        'mSpecularPower': 0.0,
-        'mSpecularColor': _c(),
-        'mAmbientColor': _c(),
-        'mToonOutlineColor': _c(),
-        'mToonOutlineInvertColor': _c(),
-        'mToonOutlineSize': 0.0,
-        'mToonMaxZConstOutlineSize': 0.0,
-        'mToonMinZConstOutlineSize': 0.0,
-        'mGlowIntensity': 0.0,
-        'mReceiveShadowIntensity': 0.0,
-        'mAlphaMode': 0,
-        'mfReflectivity': 0.0,
-        'mToonShades': 0,
-        'mUVGenMode': 0,
-        'mUVScreenSpaceScaling': 0.0,
-        'mSpecularOnAlpha': 0.0,
-        'mSubsurfaceScateringRadius': 0.0,
-        'mDiffuseColor': _c(),
-      },
-    );
+MetaObject _triSet(
+  int start,
+  int count,
+  int palette,
+  int minV,
+  int maxV, {
+  int flags = 0,
+  int alphaMode = 0,
+}) => MetaObject(
+  'D3DMesh::TriangleSet',
+  fields: {
+    'mFlags': flags,
+    'mBonePaletteIndex': palette,
+    'mLocalTransformPaletteIndex': -1,
+    'mLocalTransformIndex': -1,
+    'mMinVertIndex': minV,
+    'mMaxVertIndex': maxV,
+    'mStartIndex': start,
+    'mNumPrimitives': count,
+    'mBoundingBox': _bbox(),
+    'mBoundingSphere': _sphere(),
+    'mTxIndex': List.filled(14, -1),
+    'mTriStrips': <Object?>[],
+    'mNumTotalIndices': 3 * count,
+    'mfBumpHeight': 0.0,
+    'mfDetailBumpHeight': 0.0,
+    'mSpecularPower': 0.0,
+    'mSpecularColor': _c(),
+    'mAmbientColor': _c(),
+    'mToonOutlineColor': _c(),
+    'mToonOutlineInvertColor': _c(),
+    'mToonOutlineSize': 0.0,
+    'mToonMaxZConstOutlineSize': 0.0,
+    'mToonMinZConstOutlineSize': 0.0,
+    'mGlowIntensity': 0.0,
+    'mReceiveShadowIntensity': 0.0,
+    'mAlphaMode': alphaMode,
+    'mfReflectivity': 0.0,
+    'mToonShades': 0,
+    'mUVGenMode': 0,
+    'mUVScreenSpaceScaling': 0.0,
+    'mSpecularOnAlpha': 0.0,
+    'mSubsurfaceScateringRadius': 0.0,
+    'mDiffuseColor': _c(),
+  },
+);
 
 /// Synthetic S1 mesh: buffer 0 = POSITION F32×3 (+ blend U8×4 when [blend] given),
-/// buffer 1 = UV F32×2 (+ detail UV F32×2, + NORMAL F32×3, + TANGENT F32×4 when given).
+/// buffer 1 = UV F32×2 (+ detail UV F32×2, + NORMAL F32×3, + TANGENT F32×4, + slot 12
+/// F32×2, + the toon normal (slot 8) F32×3 when given). [setFlags] / [alphaModes] are
+/// each set's `mFlags` / `mAlphaMode`.
 MetaFile meshFile({
   required List<double> positions,
   required List<int> indices,
@@ -87,6 +96,9 @@ MetaFile meshFile({
   List<double>? tangents,
   List<(int minV, int maxV)>? ranges,
   List<double>? slot12,
+  List<double>? toonNormals,
+  List<int>? setFlags,
+  List<int>? alphaModes,
 }) {
   final n = positions.length ~/ 3;
   final stride0 = blend == null && blend4 == null
@@ -141,7 +153,9 @@ MetaFile meshFile({
                                   ? _comp(slot12Offset, 2, 1)
                                   : _comp(0, 0, 0))))),
   ];
-  final stride1 = slot12Offset + (slot12 == null ? 0 : 8);
+  final toonOffset = slot12Offset + (slot12 == null ? 0 : 8);
+  final stride1 = toonOffset + (toonNormals == null ? 0 : 12);
+  if (toonNormals != null) comps1[8] = _comp(toonOffset, 3, 1);
   final b1 = ByteData(n * stride1);
   if (slot12 != null) {
     for (var v = 0; v < n; v++) {
@@ -149,6 +163,17 @@ MetaFile meshFile({
         b1.setFloat32(
           v * stride1 + slot12Offset + 4 * k,
           slot12[v * 2 + k],
+          Endian.little,
+        );
+      }
+    }
+  }
+  if (toonNormals != null) {
+    for (var v = 0; v < n; v++) {
+      for (var k = 0; k < 3; k++) {
+        b1.setFloat32(
+          v * stride1 + toonOffset + 4 * k,
+          toonNormals[v * 3 + k],
           Endian.little,
         );
       }
@@ -198,6 +223,8 @@ MetaFile meshFile({
                 palette,
                 ranges?[i].$1 ?? used.fold(0x7fffffff, (a, b) => a < b ? a : b),
                 ranges?[i].$2 ?? used.fold(-1, (a, b) => a > b ? a : b),
+                flags: setFlags?[i] ?? 0,
+                alphaMode: alphaModes?[i] ?? 0,
               );
             }(),
         ],

@@ -268,8 +268,27 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
     );
     used.add(5);
   }
+  var repairedToonNormals = 0;
   if (mesh.component(8)?.count == 3) {
-    attrs['_TOON_NORMAL'] = b.addFloatAccessor(mesh.attribute(8), 'VEC3');
+    // The outline hull's NORMAL (below): unit length, as glTF wants; the
+    // outline VS normalises World3x3·NORMAL1, so only the direction counts.
+    // A zero one takes the vertex normal, else +Y.
+    final t = mesh.attribute(8);
+    for (var v = 0; v < mesh.vertexCount; v++) {
+      final x = t[v * 3], y = t[v * 3 + 1], z = t[v * 3 + 2];
+      final l = sqrt(x * x + y * y + z * z);
+      if (l > 0) {
+        t[v * 3] = x / l;
+        t[v * 3 + 1] = y / l;
+        t[v * 3 + 2] = z / l;
+      } else {
+        t[v * 3] = normals == null ? 0.0 : normals[v * 3];
+        t[v * 3 + 1] = normals == null ? 1.0 : normals[v * 3 + 1];
+        t[v * 3 + 2] = normals == null ? 0.0 : normals[v * 3 + 2];
+        repairedToonNormals++;
+      }
+    }
+    attrs['_TOON_NORMAL'] = b.addFloatAccessor(t, 'VEC3');
     used.add(8);
   }
 
@@ -367,6 +386,7 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
   });
 
   final prims = <Map<String, Object?>>[];
+  final warnings = <String>[];
   for (var s = 0; s < mesh.sets.length; s++) {
     final set = mesh.sets[s];
     final idx = Uint16List.sublistView(
@@ -383,8 +403,8 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
 
     final diffuse = ref(0);
     final alpha = set.raw['mAlphaMode'] as int;
-    final mat = b.addMaterial({
-      'name': '${mesh.name}#$s',
+    Map<String, Object?> material({bool hull = false}) => {
+      'name': hull ? '${mesh.name}#$s#hull' : '${mesh.name}#$s',
       'pbrMetallicRoughness': {
         'metallicFactor': 0.0,
         'roughnessFactor': 1.0,
@@ -404,7 +424,10 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
       if (alpha >= 2 && alpha <= 4) 'alphaCutoff': 0.5,
       'doubleSided': set.flags & 0x10 != 0,
       'extras': {
-        'telltale': _plain(set.raw),
+        'telltale': {
+          ...?_plain(set.raw) as Map?,
+          if (hull) 'outlineHull': true,
+        },
         'textures': {
           for (final e in _slotNames.entries)
             if (ref(e.key) != null)
@@ -413,12 +436,35 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
                   hex64(ref(e.key)!.texture),
         },
       },
-    });
+    };
+    final indices = b.addIndexAccessor(Uint16List.fromList(idx));
     prims.add({
       'attributes': attrs,
-      'indices': b.addIndexAccessor(Uint16List.fromList(idx)),
-      'material': mat,
+      'indices': indices,
+      'material': b.addMaterial(material()),
     });
+    // SceneToonOutline2's inverted hull (research/2026-10-11/sp3g/
+    // REPORT-outline.txt §4.1): with bits 20 and 21, the set again on its
+    // own indices and positions (and skin), the toon normal as NORMAL so the
+    // engine skins it like vs 4036/4040, UVs when it alpha-tests.
+    if (set.flags & 0x300000 == 0x300000) {
+      final toon = attrs['_TOON_NORMAL'];
+      if (toon == null) {
+        warnings.add('set $s: toon outline with no _TOON_NORMAL, no hull');
+      } else {
+        prims.add({
+          'attributes': {
+            'POSITION': attrs['POSITION'],
+            'NORMAL': toon,
+            'JOINTS_0': ?attrs['JOINTS_0'],
+            'WEIGHTS_0': ?attrs['WEIGHTS_0'],
+            if (alpha >= 2 && alpha <= 4) 'TEXCOORD_0': ?attrs['TEXCOORD_0'],
+          },
+          'indices': indices,
+          'material': b.addMaterial(material(hull: true)),
+        });
+      }
+    }
   }
   final meshIndex = b.addMesh(
     mesh.name,
@@ -431,6 +477,9 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
       ..._bounds(mesh, names),
       if (repairedNormals > 0) 'repairedZeroNormals': repairedNormals,
       if (repairedTangents > 0) 'repairedZeroTangents': repairedTangents,
+      if (repairedToonNormals > 0)
+        'repairedZeroToonNormals': repairedToonNormals,
+      if (warnings.isNotEmpty) 'warnings': warnings,
     },
   );
   return (mesh: meshIndex, skinned: skinned);
