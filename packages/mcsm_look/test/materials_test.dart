@@ -156,6 +156,32 @@ void main() {
     );
   });
 
+  test('a lightmap without lightmap UVs is not sampled from UV1: the material '
+      'lights as unlightmapped and names the gap (3e review I3)', () {
+    final m = read({
+      'materials': [
+        material('u.d3dmesh#0', textures: {'lightmap': '../textures/lm.png'}),
+      ],
+      'meshes': [
+        {
+          'extras': {
+            'uvSets': {'uv0': 0, 'detail': 1},
+          },
+          'primitives': [
+            {
+              'material': 0,
+              'attributes': {'POSITION': 0, 'TEXCOORD_0': 1, 'TEXCOORD_1': 2},
+            },
+          ],
+        },
+      ],
+    });
+    final u = m['u.d3dmesh#0']!;
+    expect(u.lightmapUvSet, isNull);
+    expect(u.family, Family.vertexLit);
+    expect(u.unsupported, contains('lightmap without lightmap UVs'));
+  });
+
   test('light groups: the texture\'s entry, else the most frequent group '
       '(ties to the lowest Symbol), else default (LRE §3.4)', () {
     final look = AgentLook.read('A', (agent, key) {

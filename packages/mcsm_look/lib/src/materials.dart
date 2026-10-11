@@ -57,8 +57,10 @@ class TtMaterial {
   /// The lightmap texture's mHDRLightmapScale (sLightMapColor).
   final double lightmapScale;
 
-  /// The glTF TEXCOORD set holding the lightmap UV (`uvSets['lightmap']`).
-  final int lightmapUvSet;
+  /// The glTF TEXCOORD set holding the lightmap UV (`uvSets['lightmap']`);
+  /// null when the mesh has no lightmap UVs (then the material is not drawn
+  /// lightmapped, and `unsupported` names the gap).
+  final int? lightmapUvSet;
   final bool vertexColor;
   final Vector4 diffuseColor, ambientColor;
 
@@ -120,7 +122,11 @@ class TtMaterial {
           : null;
     }
 
-    final lightmap = abs(tx['lightmap']);
+    final lightmapUvSet = (uvSets['lightmap'] as num?)?.toInt();
+    final lightmapTexture = abs(tx['lightmap']);
+    // A lightmap texture without lightmap UVs can't be sampled (never from
+    // another UV set blindly): light it unlightmapped and name it.
+    final lightmap = lightmapUvSet == null ? null : lightmapTexture;
     String? diffuse;
     final bct =
         (m['pbrMetallicRoughness'] as Map?)?['baseColorTexture'] as Map?;
@@ -159,7 +165,7 @@ class TtMaterial {
       lightmap: lightmap,
       lightmapScale:
           (sidecar(lightmap)?['hdrLightmapScale'] as num?)?.toDouble() ?? 1,
-      lightmapUvSet: (uvSets['lightmap'] as num?)?.toInt() ?? 1,
+      lightmapUvSet: lightmapUvSet,
       emissive: abs(tx['emissive']),
       vertexColor: attrs.contains('COLOR_0'),
       diffuseColor: color(tt['mDiffuseColor'], Vector4(1, 1, 1, 1)),
@@ -170,6 +176,8 @@ class TtMaterial {
       sphereRadius: (sphere['mRadius'] as num?)?.toDouble() ?? 0,
       unsupported: [
         if (alphaMode < 0 || alphaMode > 4) 'alpha mode $alphaMode',
+        if (lightmapTexture != null && lightmapUvSet == null)
+          'lightmap without lightmap UVs',
         if (spec[0] != 0 || spec[1] != 0 || spec[2] != 0) 'specular',
         if (tx.containsKey('normal')) 'normal map',
         if (tx.containsKey('detail')) 'detail map',

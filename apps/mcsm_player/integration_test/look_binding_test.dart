@@ -24,6 +24,7 @@ void main() {
       return;
     }
     final warnings = <String>[];
+    final overlay = <String, Object?>{};
     final binding = await tester.runAsync(() async {
       await Scene.initializeStaticResources();
       final root = await loadSlice(
@@ -32,9 +33,11 @@ void main() {
         log: (_) {},
       );
       final index = SliceIndex(slice);
+      Object? valueOf(String agent, String key) =>
+          overlay['$agent|$key'] ?? index.agentValue(agent, key);
       final frame = LookFrame(
         index,
-        index.agentValue,
+        valueOf,
         probes: ProbeSet.load(slice, 'adv_forestTreehouse.probe'),
       );
       final b = await LookBinding.attach(root, frame, warn: warnings.add);
@@ -56,5 +59,22 @@ void main() {
       reason: 'key at ${key.position}, lanes $lanes',
     );
     expect(p['sh_min']!.w, 1); // the skyfill folds: VAR_SH
+
+    // 3e review I2: a group mixing lightmapped and vertex-lit materials is
+    // two objects (the montage's matte painting keeps its local ambient).
+    const montage = 'obj_montageMineForestTreehouseA';
+    const def = '4da51cb93be70ba1';
+    expect(binding.debugPacked(montage, def, lightmapped: true), isNotNull);
+    expect(binding.debugPacked(montage, def, lightmapped: false), isNotNull);
+
+    // 3e review I1: a chore-keyed scene/agent key reaches the materials on
+    // the next update.
+    const meshes = 'adv_forestTreehouse_meshesA';
+    expect(binding.debugMaterialParams(meshes)!['fog_params']!.x, 50);
+    overlay['adv_forestTreehouse.scene|Fog Near Plane'] = 10.0;
+    await tester.runAsync(() async {
+      binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
+    });
+    expect(binding.debugMaterialParams(meshes)!['fog_params']!.x, 10);
   });
 }

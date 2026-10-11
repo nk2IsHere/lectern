@@ -101,4 +101,20 @@ void main() {
     final after = packLighting(frame.solve(o))['light_r']!.w;
     expect(after, closeTo(before * 0.75, 1e-6));
   });
+
+  test('agent look keys follow the overlay each frame (3e review I1: a chore '
+      'keying Render Constant Alpha or fog must reach the material)', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    double? alpha;
+    Object? v(String agent, String key) =>
+        agent == 'A' && key == 'Render Constant Alpha'
+        ? alpha
+        : slice.agentValue(agent, key);
+    final frame = LookFrame(slice, v);
+    expect(frame.agent('A').vertexAlpha, 1);
+    alpha = 0.5;
+    frame.refresh();
+    expect(frame.agent('A').vertexAlpha, 0.5);
+  });
 }

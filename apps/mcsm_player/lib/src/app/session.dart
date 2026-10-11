@@ -42,12 +42,18 @@ class Session {
     LookBinding? look;
     if (a.telltaleLook) {
       // The overlay (chores, driver), then the slice's keys and prop chain.
+      // The slice never changes, so its answers (and the key Symbols) are
+      // memoized; the overlay is read live every frame.
+      final symbols = <String, String>{};
+      final fromSlice = <(String, String), Object?>{};
       Object? valueOf(String agent, String key) {
         final v = runtime.properties(agent);
         if (v.has(key)) return v[key];
-        final sym = symbolOf(key);
+        final sym = symbols[key] ??= symbolOf(key);
         if (v.has(sym)) return v[sym];
-        return runtime.slice.agentValue(agent, key);
+        final k = (agent, key);
+        if (fromSlice.containsKey(k)) return fromSlice[k];
+        return fromSlice[k] = runtime.slice.agentValue(agent, key);
       }
 
       final scenePeek = SceneLook.read(runtime.slice, valueOf);

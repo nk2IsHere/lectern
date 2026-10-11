@@ -11,13 +11,13 @@ import 'package:vector_math/vector_math.dart';
 import 'materials.dart';
 
 class _Draw {
-  _Draw(this.node, this.material, this.tt, this.misc);
+  _Draw(this.node, this.material, this.tt, this.statics);
   final Node node;
   final PreprocessedMaterial material;
   final TtMaterial tt;
 
-  /// `misc` with its exposure lane updated per frame.
-  final Vector4 misc;
+  /// The material constants last written (agent and scene keys, exposure).
+  Map<String, Vector4> statics;
 }
 
 class _Object {
@@ -25,7 +25,10 @@ class _Object {
   final LookObject look;
   final draws = <_Draw>[];
   Node? agentNode, lightEnvNode;
-  double? exposure;
+
+  /// The material constants' inputs last frame (fog, colours, alpha,
+  /// exposure).
+  List<Object?>? inputs;
 }
 
 /// S1's look on a loaded slice: [attach] swaps every Telltale mesh material
@@ -54,8 +57,22 @@ class LookBinding {
   int get objects => _objects.length;
 
   /// The light/SH parameters last packed for [agent]'s group [group] (tests).
-  Map<String, Vector4>? debugPacked(String agent, String group) =>
-      _packed['$agent|$group'];
+  Map<String, Vector4>? debugPacked(
+    String agent,
+    String group, {
+    bool lightmapped = false,
+  }) => _packed['$agent|$group|$lightmapped'];
+
+  /// The material constants last written to [agent]'s first draw (tests).
+  Map<String, Vector4>? debugMaterialParams(String agent) {
+    for (final o in _objects) {
+      if (o.look.agent == agent && o.draws.isNotEmpty) {
+        return o.draws.first.statics;
+      }
+    }
+    return null;
+  }
+
   final _packed = <String, Map<String, Vector4>>{};
   int get draws => _objects.fold(0, (n, o) => n + o.draws.length);
 
@@ -86,13 +103,6 @@ class LookBinding {
           sampling: const TextureSampling(mipmaps: false),
           bundle: bundle,
         )).sampledTexture!;
-    final scene = frame.scene;
-    final fog = (
-      enabled: scene.fogEnabled,
-      near: scene.fogNear,
-      far: scene.fogFar,
-      color: scene.fogColor,
-    );
 
     Future<void> walk(Node n, String? agent, Node? agentNode) async {
       nodes.putIfAbsent(n.name.toLowerCase(), () => n);
@@ -116,30 +126,18 @@ class LookBinding {
           }
           final look = frame.agent(agent);
           final group = look.groupFor(tt.diffuseTexture);
+          // One object per agent × group × lightmapped: a group that mixes
+          // lightmapped and vertex-lit batches is solved per family (the
+          // exe's lightmapped test is per batch, INFERRED; 3e review I2).
+          final lightmapped = tt.family == Family.lightmapped;
           final o = objects.putIfAbsent(
-            '$agent|$group',
-            () => _Object(
-              LookObject(
-                agent!,
-                group,
-                lightmapped: tt.family == Family.lightmapped,
-              ),
-            )..agentNode = agentNode,
+            '$agent|$group|$lightmapped',
+            () =>
+                _Object(LookObject(agent!, group, lightmapped: lightmapped))
+                  ..agentNode = agentNode,
           );
           final m = await loadTtMaterial(blend: tt.blend);
-          final p = materialParams(
-            family: tt.family,
-            alphaTest: tt.alphaTest,
-            vertexColor: tt.vertexColor,
-            lightmapScale: tt.lightmapScale,
-            lightmapOnUv1: tt.lightmapUvSet == 1,
-            materialDiffuse: tt.diffuseColor,
-            materialAmbient: tt.ambientColor,
-            agent: look,
-            sceneFog: fog,
-            emissiveIntensity: tt.emissive == null ? 0 : emissiveIntensity,
-            exposure: 1,
-          );
+          final p = _constants(tt, look, frame.scene, 1);
           for (final MapEntry(:key, :value) in p.entries) {
             m.parameters.setVec4(key, value);
           }
@@ -184,7 +182,7 @@ class LookBinding {
           }
           m.doubleSided = old.doubleSided;
           prim.material = m;
-          o.draws.add(_Draw(n, m, tt, p['misc']!));
+          o.draws.add(_Draw(n, m, tt, p));
         }
       }
       for (final c in n.children) {
@@ -314,32 +312,88 @@ class LookBinding {
           ? null
           : telltaleTransform(env.globalTransform).position;
       final packed = packLighting(frame.solve(o.look, lightEnvPoint: p));
-      final id = '${o.look.agent}|${o.look.group}';
+      final id = '${o.look.agent}|${o.look.group}|${o.look.lightmapped}';
       final last = _packed[id];
       _packed[id] = packed;
       lap(2);
       // Only what changed reaches the materials (most objects are static
-      // between camera cuts; every write re-uploads a uniform block).
+      // between camera cuts; each write costs CPU time per draw).
       final changed = [
         for (final MapEntry(:key, :value) in packed.entries)
           if (last == null || last[key] != value) key,
       ];
-      final exposureChanged = o.exposure != _exposure;
-      o.exposure = _exposure;
-      if (changed.isNotEmpty || exposureChanged) {
-        for (final d in o.draws) {
-          for (final k in changed) {
-            d.material.parameters.setVec4(k, packed[k]!);
-          }
-          if (exposureChanged) {
-            d.misc.y = _exposure;
-            d.material.parameters.setVec4('misc', d.misc);
+      // The material constants follow the agent's and the scene's keys each
+      // frame (chores key fog, colours, constant alpha: 3e review I1); they
+      // are rebuilt only when one of their inputs changed.
+      final look = frame.agent(o.look.agent);
+      final sc = frame.scene;
+      final inputs = [
+        sc.fogEnabled,
+        sc.fogNear,
+        sc.fogFar,
+        sc.fogColor,
+        look.fogOverride,
+        look.fogMeshEnabled,
+        look.fogMeshNear,
+        look.fogMeshFar,
+        look.diffuseColor,
+        look.emissionColor,
+        look.alphaRef,
+        look.vertexAlpha,
+        _exposure,
+      ];
+      final rebuild = !_sameInputs(o.inputs, inputs);
+      o.inputs = inputs;
+      for (final d in o.draws) {
+        for (final k in changed) {
+          d.material.parameters.setVec4(k, packed[k]!);
+        }
+        if (!rebuild) continue;
+        final c = _constants(d.tt, look, sc, _exposure);
+        for (final MapEntry(:key, :value) in c.entries) {
+          if (d.statics[key] != value) {
+            d.material.parameters.setVec4(key, value);
           }
         }
+        d.statics = c;
       }
       lap(3);
     }
   }
+
+  static bool _sameInputs(List<Object?>? a, List<Object?> b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// [tt]'s material constants under the agent's [look] and the [scene]'s
+  /// keys this frame.
+  static Map<String, Vector4> _constants(
+    TtMaterial tt,
+    AgentLook look,
+    SceneLook scene,
+    double exposure,
+  ) => materialParams(
+    family: tt.family,
+    alphaTest: tt.alphaTest,
+    vertexColor: tt.vertexColor,
+    lightmapScale: tt.lightmapScale,
+    lightmapOnUv1: tt.lightmapUvSet == 1,
+    materialDiffuse: tt.diffuseColor,
+    materialAmbient: tt.ambientColor,
+    agent: look,
+    sceneFog: (
+      enabled: scene.fogEnabled,
+      near: scene.fogNear,
+      far: scene.fogFar,
+      color: scene.fogColor,
+    ),
+    emissiveIntensity: tt.emissive == null ? 0 : emissiveIntensity,
+    exposure: exposure,
+  );
 
   /// The object's bounding sphere this frame (Telltale frame): one sphere
   /// around its batches' mBoundingSpheres (ruling: REPORT-look-re "Still

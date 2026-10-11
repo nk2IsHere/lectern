@@ -46,13 +46,17 @@ class LookFrame {
   AgentLook agent(String name) =>
       _agents.putIfAbsent(name, () => AgentLook.read(name, valueOf));
 
-  /// Re-reads every light's keys and the scene look (once per frame, before
-  /// [solve]): chores key them (`Light Dimmer` in cs_treeHouse_1).
+  /// Re-reads every light's keys, the scene look and the agents' looks (once
+  /// per frame, before [solve]): chores key them (`Light Dimmer` in
+  /// cs_treeHouse_1; fog and Render Diffuse Color in other treehouse chores).
   void refresh() {
     for (final l in lights) {
       refreshLight(l, (k) => valueOf(l.name, k));
     }
     scene = SceneLook.read(slice, valueOf);
+    // Agents' render keys too (fog override, colours, constant alpha, alpha
+    // ref, LightEnv): chores key them.
+    _agents.clear();
   }
 
   /// [o]'s BufferLights this frame; [lightEnvPoint] is its `Render LightEnv
