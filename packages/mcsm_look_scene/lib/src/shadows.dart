@@ -17,6 +17,14 @@ import 'package:flutter_scene/src/render/shadow_encoder.dart'
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:vector_math/vector_math.dart';
 
+/// A receiving TtMesh material and its static shadow constants.
+class _Receiver {
+  _Receiver(this.agent, this.material, this.doublesided, this.intensity);
+  final String agent;
+  final PreprocessedMaterial material;
+  final double doublesided, intensity;
+}
+
 /// One Cast-Shadow agent of the shadow light.
 class _Caster {
   _Caster(this.agent, this.node);
@@ -72,6 +80,9 @@ class TtShadows {
   final TtLight light;
   final void Function(String)? warn;
   final List<_Caster> _casters;
+  final _receivers = <_Receiver>[];
+  Vector4? _lastShadow;
+  Vector3? _lastToward;
   final gpu.Texture atlas;
   final gpu.Texture _depth;
   final List<gpu.Texture> _ring;
@@ -87,6 +98,54 @@ class TtShadows {
   gpu.Texture get info => _ring[_cursor];
 
   int get casters => _casters.length;
+  int get receivers => _receivers.length;
+
+  /// Whether any of [agent]'s materials receive (tests).
+  bool receives(String agent) => _receivers.any((r) => r.agent == agent);
+
+  /// Registers an opaque TtMesh material of [agent] that receives this
+  /// light's shadows (S2 §1d) with its doublesided flag and
+  /// sMaterialShadowIntensity; [atlas] and [randomLookup] are bound now.
+  void addReceiver(
+    String agent,
+    PreprocessedMaterial m, {
+    required bool doublesided,
+    required double intensity,
+    required gpu.Texture randomLookup,
+  }) {
+    final nearest = gpu.SamplerOptions(
+      minFilter: gpu.MinMagFilter.nearest,
+      magFilter: gpu.MinMagFilter.nearest,
+      mipFilter: gpu.MipFilter.nearest,
+      widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+      heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+    );
+    m.parameters
+      ..setTexture('tt_shadow_atlas', atlas, sampler: nearest)
+      ..setTexture(
+        'random_lookup',
+        randomLookup,
+        sampler: gpu.SamplerOptions(
+          minFilter: gpu.MinMagFilter.nearest,
+          magFilter: gpu.MinMagFilter.nearest,
+          mipFilter: gpu.MipFilter.nearest,
+          widthAddressMode: gpu.SamplerAddressMode.repeat,
+          heightAddressMode: gpu.SamplerAddressMode.repeat,
+        ),
+      );
+    _receivers.add(_Receiver(agent, m, doublesided ? 1 : 0, intensity));
+  }
+
+  /// The render size: sRandomLookup is read at screen pixel × 20 / size.
+  void setScreen(double width, double height) {
+    for (final r in _receivers) {
+      r.material.parameters.setVec4(
+        'shadow_screen',
+        Vector4(20 / width, 20 / height, tile.toDouble(), 0),
+      );
+    }
+  }
+
   int itemsOf(int i) => _casters[i].items.length;
 
   /// One frame's maps; call after `Scene.update` (transforms and joints are
@@ -101,7 +160,10 @@ class TtShadows {
       }
     }
     count = 0;
-    if (!light.on) return;
+    if (!light.on) {
+      _push();
+      return;
+    }
     for (final c in _casters) {
       for (final s in c.skins) {
         s.flushJointsUpload();
@@ -176,6 +238,39 @@ class TtShadows {
     rendererSubmissions.submit(cb);
     _cursor = (_cursor + 1) % _ring.length;
     _ring[_cursor].overwrite(ByteData.sublistView(_rows));
+    _push();
+  }
+
+  /// This frame's values to the receivers: the info texture always, the
+  /// caster count, light intensity and direction when they change.
+  void _push() {
+    final shadow = Vector4(count.toDouble(), 1, light.intensity, 0);
+    final toward = -light.direction;
+    final shadowChanged = _lastShadow != shadow;
+    final towardChanged = _lastToward != toward;
+    _lastShadow = shadow;
+    _lastToward = toward;
+    final nearest = gpu.SamplerOptions(
+      minFilter: gpu.MinMagFilter.nearest,
+      magFilter: gpu.MinMagFilter.nearest,
+      mipFilter: gpu.MipFilter.nearest,
+    );
+    for (final r in _receivers) {
+      final p = r.material.parameters
+        ..setTexture('tt_shadow_info', info, sampler: nearest);
+      if (shadowChanged) {
+        p.setVec4(
+          'shadow',
+          Vector4(count.toDouble(), 1, light.intensity, r.doublesided),
+        );
+      }
+      if (towardChanged) {
+        p.setVec4(
+          'shadow_light',
+          Vector4(toward.x, toward.y, toward.z, r.intensity),
+        );
+      }
+    }
   }
 
   /// The caster's box corners in the Telltale frame: its items' world bounds

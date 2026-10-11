@@ -110,6 +110,7 @@ class _PlayerAppState extends State<PlayerApp>
                 s.scene,
                 _camera,
                 beforeRender: s.beforeRender,
+                onSize: s.setScreen,
               ),
             ),
           ),
@@ -128,13 +129,16 @@ class _PlayerAppState extends State<PlayerApp>
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.scene, this.camera, {this.beforeRender});
+  _ScenePainter(this.scene, this.camera, {this.beforeRender, this.onSize});
   final Scene scene;
   final Camera? camera;
 
   /// Runs after this frame's scene tick and before its render (the look's
   /// per-caster shadow maps).
   final void Function()? beforeRender;
+
+  /// The paint size in pixels, each frame (the receivers' sRandomLookup scale).
+  final void Function(double width, double height)? onSize;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -143,6 +147,9 @@ class _ScenePainter extends CustomPainter {
     // Tick first so the shadow maps see this frame's transforms and joints;
     // render then skips its own tick.
     scene.update(1 / 60);
+    final ratio =
+        WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+    onSize?.call(size.width * ratio, size.height * ratio);
     beforeRender?.call();
     scene.render(c, canvas, viewport: Offset.zero & size);
   }

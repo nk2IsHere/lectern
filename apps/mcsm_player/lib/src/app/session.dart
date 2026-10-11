@@ -30,6 +30,15 @@ class Session {
   /// After the scene's tick, before its render: the look's shadow maps.
   void beforeRender() => look?.shadows?.render(scene);
 
+  /// The render size (the shadow receivers read sRandomLookup per pixel).
+  void setScreen(double width, double height) {
+    if (_screen == (width, height)) return;
+    _screen = (width, height);
+    look?.shadows?.setScreen(width, height);
+  }
+
+  (double, double)? _screen;
+
   /// Whether the last applied frame is presented: the light composer's
   /// RenderDelay holds frames unrendered after a camera switch (the exe
   /// draws nothing, so the previous frame stays on screen).

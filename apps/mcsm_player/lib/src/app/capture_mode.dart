@@ -10,7 +10,8 @@ import 'session.dart';
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
 /// each `--at` time plus `events.jsonl` into the capture directory.
 Future<void> runCapture(PlayerArgs a, {required Log log}) async {
-  final s = await Session.open(a, log: log);
+  final s = await Session.open(a, log: log)
+    ..setScreen(a.width.toDouble(), a.height.toDouble());
   final out = Directory(a.capture!)..createSync(recursive: true);
   const dt = 1 / 60;
   Camera? camera;

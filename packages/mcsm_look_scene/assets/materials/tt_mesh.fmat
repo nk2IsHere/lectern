@@ -53,9 +53,26 @@ material {
     { type: vec4, name: spec, default: [1, 0, 0, 0] },
     // rgb: sat(sMaterialSpecularColor·0.765625 − 0.015625)
     { type: vec4, name: spec_color, default: [0, 0, 0, 0] },
+    // Shadow receiving (opaque only; research/2026-10-10/sp3e2/REPORT-shadows-specular.md §1c,
+    // research/2026-10-10/sp3e3/REPORT-caster-bounds.md Q3/Q4).
+    // x: casters drawn this frame, y: 1 = receives the shadow light, z: its Light Intensity,
+    // w: Receive Shadows Doublesided (the G-buffer's g.z)
+    { type: vec4, name: shadow, default: [0, 0, 0, 0] },
+    // xyz: toward the shadow light (Telltale frame), w: sMaterialShadowIntensity
+    { type: vec4, name: shadow_light, default: [0, 1, 0, 1] },
+    // xy: 20 / screen size (sRandomLookup UV per pixel), z: tile texels (1024)
+    { type: vec4, name: shadow_screen, default: [0.015625, 0.027778, 1024, 0] },
+    // rgb: scene Shadow Color (raw)
+    { type: vec4, name: shadow_color, default: [0, 0, 0, 0] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: light_map, hint: default_black },
     { type: sampler2d, name: emissive_map, hint: default_black },
+    // the 3×3 atlas of 1024² caster maps (r32Float, cleared to 1)
+    { type: sampler2d, name: tt_shadow_atlas, hint: default_white },
+    // per caster i: texels (0..2, i) = flutter world → (tile u, tile v, depth − bias′) rows,
+    // texel (3, i).xy = its tile
+    { type: sampler2d, name: tt_shadow_info, hint: default_black },
+    { type: sampler2d, name: random_lookup, hint: default_black },
   ],
 }
 
@@ -202,6 +219,66 @@ fragment {
   // ps 908 (lightmap), 1306 (emissive), 143 (per pixel), 50 (alpha test);
   // fog after lighting, then exposure; gamma-space result encoded so the
   // resolve's sRGB encode gives back the original byte.
+  // One texel of a caster's map (clamped to the tile, as the exe's own
+  // texture clamps).
+  float TtShadowDepth(vec2 tileXY, vec2 texel) {
+    float n = material_params.shadow_screen.z;
+    vec2 c = clamp(texel, vec2(0.0), vec2(n - 1.0));
+    return texture(tt_shadow_atlas, (tileXY + (c + 0.5) / n) / 3.0).r;
+  }
+
+  // D24X8 hardware PCF (VAR_PCF_SAMPLE, program 41425): a bilinear-weighted
+  // 2×2 compare at the saturated tap coordinate.
+  float TtTapLit(vec2 t, vec2 tileXY, float z) {
+    float n = material_params.shadow_screen.z;
+    vec2 tex = clamp(t, 0.0, 1.0) * n - 0.5;
+    vec2 b = floor(tex);
+    vec2 f = tex - b;
+    float s00 = TtShadowDepth(tileXY, b) >= z ? 1.0 : 0.0;
+    float s10 = TtShadowDepth(tileXY, b + vec2(1.0, 0.0)) >= z ? 1.0 : 0.0;
+    float s01 = TtShadowDepth(tileXY, b + vec2(0.0, 1.0)) >= z ? 1.0 : 0.0;
+    float s11 = TtShadowDepth(tileXY, b + vec2(1.0, 1.0)) >= z ? 1.0 : 0.0;
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+  }
+
+  // One caster's occlusion: 4 taps rotated by sRandomLookup with the kernel
+  // k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1).
+  float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
+    vec3 s = vec3(dot(texelFetch(tt_shadow_info, ivec2(0, i), 0), p1),
+                  dot(texelFetch(tt_shadow_info, ivec2(1, i), 0), p1),
+                  dot(texelFetch(tt_shadow_info, ivec2(2, i), 0), p1));
+    vec2 tileXY = texelFetch(tt_shadow_info, ivec2(3, i), 0).xy;
+    float z = clamp(s.z, 0.0, 1.0);
+    float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
+                TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
+                TtTapLit(s.xy + (-1.125 / 1024.0) * rnd.zw, tileXY, z) +
+                TtTapLit(s.xy + (1.5 / 1024.0) * rnd.xy, tileXY, z);
+    return 0.25 * (4.0 - lit) * ndl * material_params.shadow.z;
+  }
+
+  // The occlusion this pixel gets: MAX over the casters (the apply passes
+  // blend alpha with BLENDOP MAX).
+  float TtShadowOcc() {
+    if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) {
+      return 0.0;
+    }
+    // The G-buffer normal: the interpolated vertex normal, not face-flipped.
+    vec3 n = normalize(TtFrame(v_normal));
+    float ndl = clamp(dot(n, material_params.shadow_light.xyz) + material_params.shadow.w,
+                      0.0, 1.0);
+    vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) *
+                   2.0 - 1.0;
+    vec4 p1 = vec4(GetWorldPosition(), 1.0);
+    float occ = 0.0;
+    for (int i = 0; i < 9; i++) {
+      if (float(i) >= material_params.shadow.x) {
+        break;
+      }
+      occ = max(occ, TtCasterOcc(i, p1, ndl, rnd));
+    }
+    return occ;
+  }
+
   void Surface(inout MaterialInputs material) {
     vec4 d = texture(diffuse_map, GetUV0());
     vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
@@ -229,6 +306,10 @@ fragment {
       col += TtSpec(TtFrame(GetWorldPosition()), normalize(TtFrame(GetWorldNormal())),
                     normalize(TtFrame(v_viewvector)));
     }
+    // Receivers: lerp(sShadowColor, col, 1 − occ·sMaterialShadowIntensity),
+    // before fog (program 22).
+    col = mix(material_params.shadow_color.rgb, col,
+              1.0 - TtShadowOcc() * material_params.shadow_light.w);
     float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
     float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
               material_params.fog_color.a * material_params.misc.z;

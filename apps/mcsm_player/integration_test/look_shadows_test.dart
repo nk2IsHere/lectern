@@ -46,5 +46,9 @@ void main() {
     }
     // Hidden casters (the montage dragon) draw nothing; the characters do.
     expect(shadows.count, greaterThanOrEqualTo(4));
+    // Receivers follow the group rule (S2 §1d).
+    expect(shadows.receives('Jesse'), isTrue);
+    expect(shadows.receives('adv_forestTreehouse_meshesA'), isTrue);
+    expect(shadows.receives('obj_skydomeDayForestStage'), isFalse);
   });
 }

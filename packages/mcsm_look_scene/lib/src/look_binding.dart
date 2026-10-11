@@ -103,6 +103,8 @@ class LookBinding {
     final nodes = <String, Node>{};
     final objects = <String, _Object>{};
     final agentGroups = <String, Set<String>>{};
+    final receiving =
+        <(String, PreprocessedMaterial, TtMaterial, AgentLook, String)>[];
     final agentNodes = <String, Node>{};
     final unsupported = <String, Set<String>>{};
     var kept = 0;
@@ -198,6 +200,7 @@ class LookBinding {
           m.doubleSided = old.doubleSided;
           prim.material = m;
           o.draws.add(_Draw(n, m, tt, p, spec));
+          if (!tt.blend) receiving.add((agent, m, tt, look, group));
         }
       }
       for (final c in n.children) {
@@ -215,7 +218,6 @@ class LookBinding {
         'look: $key on ${value.length} materials is not drawn yet (plan 3e2)',
       );
     }
-    warn('look: shadows are not drawn yet (plan 3e2)');
     if (kept > 0) warn('look: $kept primitives keep their PBR material');
 
     LightComposer? composer;
@@ -248,13 +250,40 @@ class LookBinding {
         '${lights.first.name} is drawn',
       );
     }
-    if (lights.isNotEmpty) {
+    final noise = File('$slice/textures/random_lookup.png');
+    if (lights.isNotEmpty && !noise.existsSync()) {
+      warn(
+        'look: the slice has no textures/random_lookup.png (converter < '
+        '3e2): shadows are not drawn',
+      );
+    } else if (lights.isNotEmpty) {
       final l = lights.first;
-      shadows = TtShadows(l, [
+      final s = shadows = TtShadows(l, [
         for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
           if (castsFor(frame.agent(agent), l, groups))
             (agent, agentNodes[agent]!),
       ], warn: warn);
+      final lookup = await file(noise.path);
+      // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
+      // material's group (or the receive group); opaque materials only.
+      for (final (agent, m, tt, look, group) in receiving) {
+        if (!receivesFor(look, l, group)) continue;
+        s.addReceiver(
+          agent,
+          m,
+          doublesided: look.receiveShadowsDoublesided,
+          // mReceiveShadowIntensity < 0: the agent's Receive Shadow
+          // Intensity (LRE §2.3).
+          intensity: tt.receiveShadowIntensity >= 0
+              ? tt.receiveShadowIntensity
+              : look.receiveShadowIntensity,
+          randomLookup: lookup,
+        );
+      }
+      final c = frame.scene.shadowColor;
+      for (final (_, m, _, _, _) in receiving) {
+        m.parameters.setVec4('shadow_color', Vector4(c.x, c.y, c.z, 0));
+      }
     }
     return LookBinding._(
       frame,
