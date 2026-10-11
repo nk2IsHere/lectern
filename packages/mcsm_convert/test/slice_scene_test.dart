@@ -340,4 +340,19 @@ void main() {
     final d = buildSliceScene(m, rigNodes: const {}, skeletonJoints: const {});
     expect(d.nodes.values.where((n) => n.name == 'ui_fade'), isEmpty);
   });
+
+  test('a prop clip (sidecar only, no .glb) carries no glTF clip for its '
+      'agent', () {
+    final m = manifest();
+    (m['assets'] as List).add({
+      'kind': 'animation',
+      'status': 'converted',
+      'outputs': ['animations/_props/swing.json'],
+      'via': ['chore:c#0@Hero'],
+    });
+    expect(
+      () => buildSliceScene(m, rigNodes: const {}, skeletonJoints: const {}),
+      returnsNormally,
+    );
+  });
 }

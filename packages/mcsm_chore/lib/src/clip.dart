@@ -151,6 +151,41 @@ class Clip {
     }
   }
 
+  /// A prop clip (a skeleton-less agent's, `animations/_props/<clip>.json`):
+  /// its sidecar's properties and movers, no joints (REPORT-attachments §7).
+  factory Clip.sidecarOnly(String name, Map<String, Object?> sidecar) {
+    final (properties, movers) = _sidecarValues(sidecar);
+    return Clip._(
+      name,
+      (sidecar['length'] as num?)?.toDouble() ?? 0,
+      const [],
+      const [],
+      const {},
+      const {},
+      properties,
+      movers,
+      const [],
+      const [],
+    );
+  }
+
+  static (Map<String, Control>, List<Control>) _sidecarValues(
+    Map<String, Object?>? sidecar,
+  ) {
+    final properties = <String, Control>{};
+    final movers = <Control>[];
+    for (final v in (sidecar?['values'] as List? ?? const []).cast<Map>()) {
+      switch (v['kind']) {
+        case 'property':
+          final c = Control.fromKeyframed((v['value'] as Map).cast());
+          properties[v['name'] as String? ?? c.name] = c;
+        case 'mover':
+          movers.add(Control.fromKeyframed((v['value'] as Map).cast()));
+      }
+    }
+    return (properties, movers);
+  }
+
   factory Clip.parse(
     Uint8List glb, {
     required String name,
@@ -241,17 +276,7 @@ class Clip {
       }
     }
     final ex = (json['extras'] as Map?) ?? const {};
-    final properties = <String, Control>{};
-    final movers = <Control>[];
-    for (final v in (sidecar?['values'] as List? ?? const []).cast<Map>()) {
-      switch (v['kind']) {
-        case 'property':
-          final c = Control.fromKeyframed((v['value'] as Map).cast());
-          properties[v['name'] as String? ?? c.name] = c;
-        case 'mover':
-          movers.add(Control.fromKeyframed((v['value'] as Map).cast()));
-      }
-    }
+    final (properties, movers) = _sidecarValues(sidecar);
     return Clip._(
       name,
       (ex['length'] as num?)?.toDouble() ??

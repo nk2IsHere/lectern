@@ -233,9 +233,12 @@ Map<String, List<String>> _clipsByAgent(Map<String, Object?> manifest) {
   final out = <String, Set<String>>{};
   for (final a in (manifest['assets'] as List? ?? const []).cast<Map>()) {
     if (a['kind'] != 'animation' || a['status'] != 'converted') continue;
-    final glb = (a['outputs'] as List).cast<String>().firstWhere(
-      (o) => o.endsWith('.glb'),
-    );
+    // Prop clips (skeleton-less agents) are sidecars only: no glTF clip.
+    final glb = (a['outputs'] as List)
+        .cast<String>()
+        .where((o) => o.endsWith('.glb'))
+        .firstOrNull;
+    if (glb == null) continue;
     for (final v in (a['via'] as List? ?? const []).cast<String>()) {
       final agent = v.substring(v.lastIndexOf('@') + 1).toLowerCase();
       (out[agent] ??= {}).add('../$glb');

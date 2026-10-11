@@ -246,6 +246,16 @@ class ChoreEngine {
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
   }
 
+  /// A clip LocationInfo value with its agent name resolved through [ai]'s
+  /// remap chain and the scene (0x569eec).
+  Object? _resolveLocation(ChoreAgentInst ai, Object? v) {
+    if (v is! Map) return v;
+    final name = v['mAttachmentAgent'];
+    if (name is! String || name.isEmpty) return v;
+    final resolved = ai.inst.resolveAgent(name);
+    return {...v, 'mAttachmentAgent': slice.agent(resolved)?.name ?? resolved};
+  }
+
   static Iterable<ChoreAgentInst> _agentInsts(ChoreInst i) sync* {
     for (final ai in i.agents) {
       yield ai;
@@ -316,6 +326,12 @@ class ChoreEngine {
           if (stem != null && r.file != null) {
             clip = slice.clip(stem, r.file!);
             if (clip == null) problems.add('no clip ${r.file} for $stem');
+          } else if (r.file != null) {
+            // A skeleton-less agent's prop clip (sidecar only).
+            clip = slice.propClip(r.file!);
+            if (clip == null) {
+              problems.add('no prop clip ${r.file} for ${ai.sceneAgent}');
+            }
           }
         case ResourceKind.languageRes:
           final line = slice.line(r.nameCrc);
@@ -372,7 +388,19 @@ class ChoreEngine {
         if (!dropProps) {
           for (final c in clip.properties.values) {
             if (c.disabled || c.kind != _kindProperty) continue;
-            layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
+            layer.prop(
+              _name(c),
+              c,
+              b.time,
+              rc.priority,
+              w,
+              b.additiveMix,
+              // 0x400000: each LocationInfo key's agent name resolves up the
+              // remap chain (0x569eec, REPORT-attachments §3.4).
+              map: c.flags & 0x400000 != 0
+                  ? (v) => _resolveLocation(ai, v)
+                  : null,
+            );
           }
         }
         // Clip movers reach the Mover unless the resource has mFlags & 1
@@ -382,8 +410,22 @@ class ChoreEngine {
         if (r.flags & 1 == 0) {
           for (final c in clip.movers) {
             if (c.disabled || c.kind != _kindMover) continue;
-            if (!c.additive) {
+            // An attached nested agent's absoluteNode skips the
+            // BlockingValue wrap (0x7e06b8: mbDoAttach and mAttachTo isn't
+            // "nothing"), so it is a plain mover; the wrap stays untraced.
+            final attached =
+                ai.agent.attachment != null &&
+                ai.agent.attachment!.to != 'nothing';
+            if (!c.additive && !attached) {
               problems.add('non-additive clip mover ${c.name} in ${clip.name}');
+              continue;
+            }
+            if (!c.additive) {
+              if (c.transformAt(b.time) case final v?) {
+                layer.mover.add(
+                  MixEntry(_joint(v), priority: rc.priority, weight: w),
+                );
+              }
               continue;
             }
             if (c.transformAt(b.time) case final v?) {
@@ -511,8 +553,9 @@ class _Layer {
     double t,
     int priority,
     double weight,
-    double additiveMix,
-  ) {
+    double additiveMix, {
+    Object? Function(Object?)? map,
+  }) {
     final f = c.floats;
     propOps[key] ??= f != null
         ? const _FloatValues()
@@ -527,7 +570,7 @@ class _Layer {
                 ? f.evalFloat(t)
                 : c.isColor
                 ? c.colorAt(t)
-                : c.values.step(t),
+                : (map ?? (v) => v)(c.values.step(t)),
             priority: priority,
             weight: weight,
             additiveMix: additiveMix,

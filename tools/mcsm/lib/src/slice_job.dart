@@ -343,26 +343,42 @@ SliceResult runSlice({
       });
     }
 
-    // Clips: each distinct (animation, skeleton).
+    // Clips: each distinct (animation, skeleton); a skeleton-less agent's
+    // clip is a prop clip, its sidecar only, at animations/_props/
+    // (REPORT-attachments §7.1).
+    const props = '_props';
     final via = <(String, String), List<String>>{};
     for (final b in g.animations) {
-      (via[(b.animation.toLowerCase(), b.skeleton.toLowerCase())] ??= []).add(
-        b.via,
-      );
+      (via[(b.animation.toLowerCase(), b.skeleton?.toLowerCase() ?? props)] ??=
+              [])
+          .add(b.via);
     }
     final firstOf = {
       for (final b in g.animations)
-        (b.animation.toLowerCase(), b.skeleton.toLowerCase()): b,
+        (b.animation.toLowerCase(), b.skeleton?.toLowerCase() ?? props): b,
     };
     for (final MapEntry(key: k, value: b) in firstOf.entries) {
-      final sklStem = safeFileName(_stem(b.skeleton));
       final stem = safeFileName(_stem(b.animation));
+      final skl = b.skeleton;
+      if (skl == null) {
+        asset(b.animation, 'animation', () {
+          final sidecar = convertPropAnimationS1(
+            AnimationS1.fromMeta(need(b.animation)),
+            name: _stem(b.animation),
+            names: syms,
+          );
+          write('animations/$props/$stem.json', utf8.encode(json(sidecar)));
+          return ['animations/$props/$stem.json'];
+        }, extra: {'skeleton': null, 'via': via[k]});
+        continue;
+      }
+      final sklStem = safeFileName(_stem(skl));
       asset(b.animation, 'animation', () {
         final c = convertAnimationS1(
           AnimationS1.fromMeta(need(b.animation)),
-          skeleton: skeleton(b.skeleton),
+          skeleton: skeleton(skl),
           name: _stem(b.animation),
-          skeletonName: b.skeleton,
+          skeletonName: skl,
           names: syms,
         );
         checkGlb(c.glb);
@@ -372,7 +388,7 @@ SliceResult runSlice({
           'animations/$sklStem/$stem.glb',
           'animations/$sklStem/$stem.json',
         ];
-      }, extra: {'skeleton': b.skeleton, 'via': via[k]});
+      }, extra: {'skeleton': skl, 'via': via[k]});
     }
 
     // Audio (plan 2e): voice, the event table, the scene's banks.
@@ -498,7 +514,7 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '3f-r1',
+      'converter': '3f-r2',
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [

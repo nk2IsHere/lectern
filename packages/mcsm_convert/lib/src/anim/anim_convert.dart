@@ -149,13 +149,7 @@ ConvertedAnimation convertAnimationS1(
         (i) => k.rotations.sublist(i * 4, i * 4 + 4),
       );
     } else {
-      sidecar.add({
-        'name': jointName(v.name, names),
-        'kind': v.kind.name,
-        'type': v.type,
-        'flags': v.flags,
-        'value': metaToJson(v.raw, names: names),
-      });
+      sidecar.add(_sidecarEntry(v, names));
     }
   }
 
@@ -221,6 +215,37 @@ ConvertedAnimation convertAnimationS1(
     'values': sidecar,
   });
 }
+
+/// A clip for an agent without a skeleton (a prop: the sword, the armour
+/// stand): only the sidecar — the values [convertAnimationS1] writes there
+/// (properties, movers, …); skeletal and bone values need a skeleton
+/// (research/2026-10-11/sp3f/REPORT-attachments.md §7.1).
+Map<String, Object?> convertPropAnimationS1(
+  AnimationS1 anim, {
+  required String name,
+  SymbolNames? names,
+}) => {
+  'source': name,
+  'length': anim.length,
+  'values': [
+    for (final v in anim.values)
+      if (!_skeletal(v)) _sidecarEntry(v, names),
+  ],
+};
+
+/// Values the skeleton layers take (everything else goes to the sidecar).
+bool _skeletal(AnimValueS1 v) =>
+    (v.kind == AnimValueKind.skeleton && v.skeletal != null) ||
+    ((v.kind == AnimValueKind.root || v.kind == AnimValueKind.bone) &&
+        v.transformKeys != null);
+
+Map<String, Object?> _sidecarEntry(AnimValueS1 v, SymbolNames? names) => {
+  'name': jointName(v.name, names),
+  'kind': v.kind.name,
+  'type': v.type,
+  'flags': v.flags,
+  'value': metaToJson(v.raw, names: names),
+};
 
 /// glTF-ready keys: strictly increasing times (equal times keep the last key),
 /// unit rotations, hemisphere-continuous.

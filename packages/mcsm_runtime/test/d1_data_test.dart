@@ -98,6 +98,27 @@ void main() {
       rt.properties('obj_swordWooden')['Scene: Location Info'],
     )!;
     expect((sword.agent, sword.node), ('Jesse', '35f49fbb806ff800'));
+    // cs_treeHouse_7 shows the sword at 17.281 and hides it at 17.990
+    // (priority 100000); Petra's prop clip (priority 300) keys it false from
+    // 17.814 but loses on priority (REPORT-attachments §4, §8: bool mixing
+    // decides).
+    final seven = at(
+      (l) =>
+          l['type'] == 'chore_start' &&
+          l['file'] == 'env_forestTreehouse_cs_treeHouse_7.chore',
+    );
+    final swordHidden = log.where(
+      (l) =>
+          l['type'] == 'visible' &&
+          l['agent'] == 'obj_swordWooden' &&
+          l['value'] == false &&
+          (l['t'] as double) > seven,
+    );
+    expect(swordHidden, isNotEmpty);
+    expect(
+      swordHidden.first['t'] as double,
+      closeTo(seven + 17.990, 2 * frame + 1e-9),
+    );
     final choices = log.firstWhere((l) => l['type'] == 'choices');
     expect(choices['t'] as double, greaterThanOrEqualTo(17.95));
     expect(choices['choices'] as List, hasLength(4));

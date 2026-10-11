@@ -344,8 +344,12 @@ void main() {
     expect(one('handle').ref, hex64(0x1234));
     expect(one('agent').ref, 'ghost');
     expect(one('agent').reason, contains('runtime'));
-    expect(one('animation').ref, 'swing.anm');
-    expect(one('animation').reason, contains('no skeleton'));
+    // A skeleton-less agent's clip is a prop clip (sidecar only), not
+    // unresolved (REPORT-attachments §7.1).
+    expect(g.unresolved.where((u) => u.kind == 'animation'), isEmpty);
+    final swing = g.animations.singleWhere((b) => b.animation == 'swing.anm');
+    expect(swing.skeleton, isNull);
+    expect(swing.agent, 'obj_sword');
   });
 
   test('closure: meshes pull their textures; files grouped by extension', () {

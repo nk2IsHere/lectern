@@ -44,7 +44,8 @@ void main() {
 
   Set<(String, String)> pairs() => {
     for (final b in g.animations)
-      (b.animation.toLowerCase(), b.skeleton.toLowerCase()),
+      if (b.skeleton case final skl?)
+        (b.animation.toLowerCase(), skl.toLowerCase()),
   };
 
   test('treehouse: agents, characters, skeletons', () {

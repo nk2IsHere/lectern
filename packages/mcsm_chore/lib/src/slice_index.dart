@@ -184,6 +184,22 @@ class SliceIndex {
         return f == null ? null : Clip.load(f.path);
       });
 
+  /// [anm]'s prop clip (`animations/_props/<clip>.json`, sidecar only): the
+  /// clip of a skeleton-less agent.
+  Clip? propClip(String anm) =>
+      _clips.putIfAbsent('_props/${anm.toLowerCase()}', () {
+        final f = _find('animations/_props', '${_stem(anm)}.json');
+        if (f == null) return null;
+        try {
+          return Clip.sidecarOnly(
+            _stem(anm),
+            jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+          );
+        } on Object catch (e) {
+          throw FormatException('${f.path}: bad prop clip ($e)');
+        }
+      });
+
   /// The voice line whose `mResName` is [nameCrc] (16-hex).
   VoiceLine? line(String nameCrc) => _allLines()[nameCrc];
 

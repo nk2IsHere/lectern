@@ -403,4 +403,36 @@ void main() {
     expect(ex['conflicts'], [hex64(arm)]);
     expect(ex.containsKey('nonHomogeneous'), isFalse);
   });
+
+  test('prop clips (skeleton-less agents): the sidecar alone, the same values '
+      'convertAnimationS1 writes', () {
+    final prop = AnimValueS1(
+      type: 'KeyframedValue<bool>',
+      flags: 0x05000000,
+      name: crc64OfName('Runtime: Visible'),
+      raw: MetaObject('KeyframedValue<bool>', fields: {'mSamples': []}),
+    );
+    final mover = AnimValueS1(
+      type: 'KeyframedValue<Transform>',
+      flags: 0x04000000,
+      name: crc64OfName('absoluteNode'),
+      raw: MetaObject('KeyframedValue<Transform>', fields: {'mSamples': []}),
+    );
+    final a = anim([
+      pose([arm], [0], [
+        [
+          (id, [0, 0, 0]),
+        ],
+      ]),
+      prop,
+      mover,
+    ]);
+    final full = convertAnimationS1(a, skeleton: skel(), name: 'clip').sidecar;
+    final side = convertPropAnimationS1(a, name: 'clip');
+    expect(side, full);
+    expect(
+      [for (final v in side['values'] as List) (v as Map)['kind']],
+      ['property', 'mover'],
+    );
+  });
 }

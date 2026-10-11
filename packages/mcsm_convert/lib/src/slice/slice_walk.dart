@@ -61,10 +61,12 @@ class SliceAgent {
   final MetaPropertySet localProps;
 }
 
-/// One animation to convert against one skeleton, and why.
+/// One animation to convert against one skeleton (null: a prop clip for a
+/// skeleton-less agent, sidecar only), and why.
 class AnimBinding {
   AnimBinding(this.animation, this.skeleton, this.agent, this.via);
-  final String animation, skeleton, agent;
+  final String animation, agent;
+  final String? skeleton;
 
   /// `chore:<chore>#<resource>@<agent>` or `lipsync:<line id>@<agent>`.
   final String via;
@@ -271,12 +273,9 @@ class SliceWalk {
         unresolved.add(
           Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
         );
-      } else if (a.skeleton == null) {
-        unresolved.add(
-          Unresolved(anm, 'animation', via, 'agent ${a.name} has no skeleton'),
-        );
       } else {
-        bindings.add(AnimBinding(anm, a.skeleton!, a.name, via));
+        // A skeleton-less agent (a prop) gets a sidecar-only prop clip.
+        bindings.add(AnimBinding(anm, a.skeleton, a.name, via));
       }
     }
 
