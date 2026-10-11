@@ -40,8 +40,14 @@ void main() {
         valueOf,
         probes: ProbeSet.load(slice, 'adv_forestTreehouse.probe'),
       );
-      final b = await LookBinding.attach(root, frame, warn: warnings.add);
-      Scene().add(root);
+      final scene = Scene();
+      final b = await LookBinding.attach(
+        root,
+        frame,
+        warn: warnings.add,
+        scene: scene,
+      );
+      scene.add(root);
       b.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
       return b;
     });
@@ -87,5 +93,23 @@ void main() {
     expect(water['spec']!.x, closeTo(1.136544, 1e-5));
     expect(water['spec']!.z, closeTo(0.5, 1e-6));
     if (water['spec']!.w == 1) expect(water['mode']!.y, 1);
+
+    // Plan 3g: the glow pass (REPORT-glow §3): only the sun glows, at
+    // mGlowIntensity × vertex alpha; After Effects gates it.
+    expect(warnings.where((w) => w.contains('glow')), isEmpty);
+    final glow = binding.glow!;
+    expect(glow.enabled, isTrue);
+    expect(glow.glow.values.toList(), [0.25]);
+    expect((glow.bloomThreshold, glow.bloomIntensity), (1.0, 0.0));
+    overlay['obj_sunForestStage|Render Constant Alpha'] = 0.5;
+    await tester.runAsync(() async {
+      binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
+    });
+    expect(glow.glow.values.toList(), [0.125]);
+    overlay['adv_forestTreehouse.scene|After Effects Enabled'] = false;
+    await tester.runAsync(() async {
+      binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
+    });
+    expect(glow.enabled, isFalse);
   });
 }

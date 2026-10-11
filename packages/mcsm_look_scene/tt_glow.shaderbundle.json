@@ -1,0 +1,18 @@
+{
+  "TtGlowRgbmFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_glow_rgbm.frag"
+  },
+  "TtGlowPrepareFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_glow_prepare.frag"
+  },
+  "TtGlowBlurFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_glow_blur.frag"
+  },
+  "TtGlowCompositeFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_glow_composite.frag"
+  }
+}

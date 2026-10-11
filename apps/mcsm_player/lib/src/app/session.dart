@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show Canvas, Paint, Rect;
 
 import 'package:flutter_scene/scene.dart';
@@ -9,6 +10,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../binding/camera.dart';
 import '../binding/overlay.dart';
@@ -82,6 +84,7 @@ class Session {
       look = await LookBinding.attach(
         root,
         frame,
+        scene: a.glow ? scene : null,
         warn: (m) {
           runtime.log.add(runtime.time, 'warning', {'what': m});
           log(m);
@@ -123,7 +126,20 @@ class Session {
         },
       ),
     );
-    final s = Session._(scene, runtime, binding, driver)..look = look;
+    final s = Session._(scene, runtime, binding, driver)
+      ..look = look
+      ..debugCamera = switch (a.camera) {
+        null => null,
+        final c => PerspectiveCamera(
+          // The Telltale frame mirrored into flutter_scene's (z → −z).
+          position: Vector3(c.eye[0], c.eye[1], -c.eye[2]),
+          target: Vector3(c.target[0], c.target[1], -c.target[2]),
+          up: Vector3(0, 1, 0),
+          fovRadiansY: c.fovDegrees * math.pi / 180,
+          fovNear: cameraNear,
+          fovFar: cameraFar,
+        ),
+      };
     if (a.audio) {
       void warn(String m) {
         runtime.log.add(runtime.time, 'warning', {'what': m});
@@ -166,6 +182,9 @@ class Session {
   final Task driver;
 
   bool get finished => driver.isDone;
+
+  /// `--camera`'s debug view, rendered instead of the runtime's camera.
+  Camera? debugCamera;
 
   /// One runtime frame, then the audio bridge (and, in capture, the audio up
   /// to the new runtime time).
@@ -211,6 +230,7 @@ class Session {
       }
       presenting = shown;
     }
+    if (debugCamera case final c?) return c;
     return view == null ? null : sceneCamera(binding, view);
   }
 }

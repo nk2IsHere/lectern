@@ -4,3 +4,4 @@ library;
 export 'src/materials.dart';
 export 'src/look_binding.dart';
 export 'src/shadows.dart';
+export 'src/glow.dart';

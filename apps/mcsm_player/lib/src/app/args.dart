@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--choice=<index>@<s>]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--choice=<index>@<s>] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -20,6 +20,8 @@ class PlayerArgs {
     this.audio,
     this.telltaleLook,
     this.choice,
+    this.camera,
+    this.glow,
   );
 
   final String slice, scene;
@@ -45,6 +47,15 @@ class PlayerArgs {
   /// the default on timeout.
   final (int, double)? choice;
 
+  /// A debug view instead of the runtime's camera: eye and target in the
+  /// Telltale world frame, vertical field of view in degrees (e.g. a sun
+  /// check, plan 3g Task 6); null: the scene's cameras.
+  final ({List<double> eye, List<double> target, double fovDegrees})? camera;
+
+  /// The glow render feature (REPORT-glow §3.2: feature 4, on on PC);
+  /// `--glow=off` for comparisons.
+  final bool glow;
+
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
@@ -62,6 +73,8 @@ class PlayerArgs {
         'audio',
         'look',
         'choice',
+        'camera',
+        'glow',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -111,6 +124,33 @@ class PlayerArgs {
           final m? => (int.parse(m[1]!), num(m[2]!, '--choice')),
           _ => throw UsageError('--choice wants <0-3>@<seconds>, got "$v"'),
         },
+      },
+      switch (opts['camera']) {
+        null => null,
+        final v => () {
+          final parts = v.split(':');
+          List<double> vec(String s) {
+            final xs = [for (final x in s.split(',')) double.tryParse(x)];
+            if (xs.length != 3 || xs.contains(null)) {
+              throw UsageError('--camera wants x,y,z, got "$s"');
+            }
+            return [for (final x in xs) x!];
+          }
+
+          if (parts.length != 3) {
+            throw UsageError('--camera wants <eye>:<target>:<fovY>, got "$v"');
+          }
+          return (
+            eye: vec(parts[0]),
+            target: vec(parts[1]),
+            fovDegrees: num(parts[2], '--camera fovY'),
+          );
+        }(),
+      },
+      switch (opts['glow'] ?? 'on') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--glow wants on or off, got "$v"'),
       },
     );
   }

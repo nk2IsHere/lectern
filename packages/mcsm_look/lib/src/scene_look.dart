@@ -67,6 +67,9 @@ class SceneLook {
     required this.lightEnvSaturation,
     required this.lightEnvTint,
     required this.probeFile,
+    required this.afterEffectsEnabled,
+    required this.bloomThreshold,
+    required this.bloomIntensity,
   });
 
   static SceneLook read(SliceIndex slice, ValueOf v) {
@@ -85,6 +88,9 @@ class SceneLook {
       lightEnvSaturation: _num(k('LightEnv Saturation'), 1),
       lightEnvTint: _color(k('LightEnv Tint'), Vector4(1, 1, 1, 1)).xyz,
       probeFile: probe is Map ? probe['file'] as String? : null,
+      afterEffectsEnabled: _bool(k('After Effects Enabled'), false),
+      bloomThreshold: _num(k('FX Bloom Threshold'), 1),
+      bloomIntensity: _num(k('FX Bloom Intensity'), 0),
     );
   }
 
@@ -93,6 +99,11 @@ class SceneLook {
   final Vector4 fogColor;
   final Vector3 ambient, shadowColor, lightEnvTint;
   final String? probeFile;
+
+  /// The post chain's gate (glow included, REPORT-glow §3.1) and the
+  /// GlowPrepare bloom term's keys (§3.4).
+  final bool afterEffectsEnabled;
+  final double bloomThreshold, bloomIntensity;
 }
 
 /// A render object's look keys (REPORT-look-re §2.2 fog override, §2.3

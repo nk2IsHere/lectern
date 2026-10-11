@@ -8,6 +8,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 import 'package:vector_math/vector_math.dart';
 
+import 'glow.dart';
 import 'materials.dart';
 import 'shadows.dart';
 
@@ -52,7 +53,14 @@ class LookBinding {
     this.composer,
     this._rig,
     this.shadows,
+    this.glow,
+    this._glowDraws,
   );
+
+  /// S1's glow pass, registered on the scene when any material glows (null
+  /// otherwise, or without a scene).
+  final TtGlow? glow;
+  final List<(String, _Draw)> _glowDraws;
 
   /// The type-3 light's per-caster maps (null without one).
   final TtShadows? shadows;
@@ -86,10 +94,12 @@ class LookBinding {
   final _packed = <String, Map<String, Vector4>>{};
   int get draws => _objects.fold(0, (n, o) => n + o.draws.length);
 
+  /// [scene], when given, gets the glow pass (REPORT-glow §5.4).
   static Future<LookBinding> attach(
     Node root,
     LookFrame frame, {
     required void Function(String) warn,
+    Scene? scene,
   }) async {
     final slice = frame.slice.root;
     final mats = <String, TtMaterial>{};
@@ -221,9 +231,6 @@ class LookBinding {
         // SceneToonOutline2's width is size·COLOR1.x·0.05 and no treehouse
         // mesh has COLOR1: zero width (S2 §4; INFERRED D3D9 default 0).
         'outline' => 'zero width (COLOR1 absent, S2 §4), not drawn',
-        // Visible per sp3e3 Q5 (bloom 0 still passes the G-buffer glow
-        // alpha), but the final glow composite isn't traced.
-        'glow' => 'not drawn: the glow composite is untraced (sp3e3 Q5)',
         'normal map' => 'not drawn: the normal-map maths is untraced (S2 §5)',
         _ => 'not drawn',
       };
@@ -308,6 +315,21 @@ class LookBinding {
         m.parameters.setVec4('shadow_color', Vector4(c.x, c.y, c.z, 0));
       }
     }
+    final glowDraws = [
+      for (final o in objects.values)
+        for (final d in o.draws)
+          if (d.tt.glowIntensity > 0) (o.look.agent, d),
+    ];
+    TtGlow? glow;
+    if (scene != null && glowDraws.isNotEmpty) {
+      glow = await TtGlow.load(scene);
+      glow.blended.addAll([
+        for (final o in objects.values)
+          for (final d in o.draws)
+            if (d.tt.blend) d.material,
+      ]);
+      scene.addRenderPass(glow);
+    }
     return LookBinding._(
       frame,
       objects.values.toList(),
@@ -315,6 +337,8 @@ class LookBinding {
       composer,
       rig,
       shadows,
+      glow,
+      glowDraws,
     );
   }
 
@@ -458,6 +482,31 @@ class LookBinding {
       }
       lap(3);
     }
+    _updateGlow();
+  }
+
+  /// The glow pass's g per material (mGlowIntensity × the agent's vertex
+  /// alpha, REPORT-glow §2.1) and its gate (§3.1, §3.6) for this frame.
+  void _updateGlow() {
+    final g = glow;
+    if (g == null) return;
+    final sc = frame.scene;
+    final visible = <double>[];
+    for (final (agent, d) in _glowDraws) {
+      var shown = true;
+      for (Node? n = d.node; n != null; n = n.parent) {
+        if (!n.visible) shown = false;
+      }
+      final v = shown
+          ? d.tt.glowIntensity * frame.agent(agent).vertexAlpha
+          : 0.0;
+      g.glow[d.material] = v;
+      visible.add(v);
+    }
+    g
+      ..bloomThreshold = sc.bloomThreshold
+      ..bloomIntensity = sc.bloomIntensity
+      ..enabled = glowEnabled(sc.afterEffectsEnabled, visible);
   }
 
   static bool _sameInputs(List<Object?>? a, List<Object?> b) {

@@ -68,6 +68,35 @@ void main() {
     }
   });
 
+  test('camera: --camera=<eye>:<target>:<fovY°> overrides the runtime\'s '
+      'camera (Telltale frame; a debug view); none by default', () {
+    expect(PlayerArgs.parse(['--slice=/s']).camera, isNull);
+    final c = PlayerArgs.parse([
+      '--slice=/s',
+      '--camera=1,2,-3:4.5,5,6:40',
+    ]).camera!;
+    expect(c.eye, [1.0, 2.0, -3.0]);
+    expect(c.target, [4.5, 5.0, 6.0]);
+    expect(c.fovDegrees, 40.0);
+    for (final bad in ['1,2,3:4,5,6', '1,2:4,5,6:40', 'a,2,3:4,5,6:40']) {
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', '--camera=$bad']),
+        throwsA(isA<UsageError>()),
+        reason: bad,
+      );
+    }
+  });
+
+  test('glow: the render feature (REPORT-glow §3.2) on by default; '
+      '--glow=off turns it off', () {
+    expect(PlayerArgs.parse(['--slice=/s']).glow, isTrue);
+    expect(PlayerArgs.parse(['--slice=/s', '--glow=off']).glow, isFalse);
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--glow=maybe']),
+      throwsA(isA<UsageError>()),
+    );
+  });
+
   test('usage errors', () {
     expect(() => PlayerArgs.parse([]), throwsA(isA<UsageError>()));
     expect(

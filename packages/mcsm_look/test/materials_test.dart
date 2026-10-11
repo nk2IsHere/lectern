@@ -149,7 +149,10 @@ void main() {
     });
     final n = m['n.d3dmesh#0']!;
     expect(n.lightmapUvSet, 0);
-    expect(n.unsupported, containsAll(['normal map', 'outline', 'glow']));
+    expect(n.unsupported, containsAll(['normal map', 'outline']));
+    // Glow is drawn since plan 3g (TtGlow): the material carries its g.
+    expect(n.unsupported, isNot(contains('glow')));
+    expect(n.glowIntensity, 1);
     // Specular is drawn since plan 3e2: the material carries its terms.
     expect(n.unsupported, isNot(contains('specular')));
     expect(n.specularColor.x, 0.5);

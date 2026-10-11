@@ -6,6 +6,8 @@
 #   --look=pbr                flutter_scene's default materials
 #   --audio=off               silent
 #   --capture=<dir> --at=5,12 write frames + events.jsonl (+ audio.wav) instead
+#   --glow=off                without S1's glow pass
+#   --camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>  a debug view (Telltale frame)
 set -e
 export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache
 app=$(${0:A:h}/sync.sh)

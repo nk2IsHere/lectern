@@ -11,5 +11,12 @@ void main(List<String> args) async {
     // loadFmatMaterial (and hot-reloadable). A no-op when there are none.
     await buildMaterials(buildInput: input, buildOutput: output);
 // flutter_scene:init:end
+    // S1's glow chain (lib/src/glow.dart).
+    await buildTargetShaderBundleJson(
+      buildInput: input,
+      buildOutput: output,
+      manifestFileName: 'tt_glow.shaderbundle.json',
+      includeDirectories: [input.packageRoot.resolve('shaders/')],
+    );
   });
 }

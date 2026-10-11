@@ -40,11 +40,15 @@ class TtMaterial {
     required this.specularColor,
     required this.specularPower,
     required this.reflectivity,
+    required this.glowIntensity,
   });
 
   /// mSpecularColor, mSpecularPower, mfReflectivity (S2 §2).
   final Vector4 specularColor;
   final double specularPower, reflectivity;
+
+  /// `mGlowIntensity`: the glow mask's g (REPORT-glow §2.1; 0: no glow).
+  final double glowIntensity;
 
   final String name;
   final Family family;
@@ -182,6 +186,7 @@ class TtMaterial {
       specularColor: color(tt['mSpecularColor'], Vector4(0, 0, 0, 1)),
       specularPower: (tt['mSpecularPower'] as num?)?.toDouble() ?? 0,
       reflectivity: (tt['mfReflectivity'] as num?)?.toDouble() ?? 0,
+      glowIntensity: (tt['mGlowIntensity'] as num?)?.toDouble() ?? 0,
       unsupported: [
         if (alphaMode < 0 || alphaMode > 4) 'alpha mode $alphaMode',
         if (lightmapTexture != null && lightmapUvSet == null)
@@ -190,7 +195,6 @@ class TtMaterial {
         if (tx.containsKey('detail')) 'detail map',
         if (tx.containsKey('environment')) 'environment map',
         if (flags & 0x300000 != 0) 'outline',
-        if (((tt['mGlowIntensity'] as num?) ?? 0) > 0) 'glow',
       ],
     );
   }

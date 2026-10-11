@@ -35,6 +35,9 @@ void main() {
     expect(scene.lightEnvIntensity, closeTo(0.3, 1e-6));
     expect(scene.lightEnvSaturation, 4);
     expect(scene.probeFile, 'adv_forestTreehouse.probe');
+    // The glow chain's keys (REPORT-glow §3.1, §3.4).
+    expect(scene.afterEffectsEnabled, isTrue);
+    expect([scene.bloomThreshold, scene.bloomIntensity], [1, 0]);
 
     final sky = AgentLook.read('obj_skydomeDayForestStage', v);
     expect(sky.fogOverride, isTrue);
@@ -57,6 +60,14 @@ void main() {
     expect(count((m) => m.alphaTest), 466);
     expect(count((m) => m.blend), 9);
     expect(count((m) => m.vertexColor), 2);
+    // Only the sun glows (§3.6).
+    expect(
+      {
+        for (final m in mats.values)
+          if (m.glowIntensity > 0) m.name: m.glowIntensity,
+      },
+      {'obj_sunForestStage.d3dmesh#0': 0.25},
+    );
     expect(
       count((m) => m.family == Family.lightmapped && m.lightmapUvSet != 1),
       0,
