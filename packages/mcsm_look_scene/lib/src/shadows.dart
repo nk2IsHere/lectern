@@ -48,8 +48,11 @@ class TtShadows {
   TtShadows(
     this.light,
     Iterable<(String, Node, List<MeshBounds>)> casters, {
+    Set<Node> agentNodes = const {},
+    this.scaleOf,
     this.warn,
-  }) : _casters = [for (final (a, n, m) in casters) _Caster(a, n, m)],
+  }) : _agentNodes = agentNodes,
+       _casters = [for (final (a, n, m) in casters) _Caster(a, n, m)],
        atlas = gpu.gpuContext.createTexture(
          gpu.StorageMode.devicePrivate,
          tiles * tile,
@@ -80,12 +83,22 @@ class TtShadows {
   static const tile = 1024;
   static const tiles = 3;
 
-  /// B = Scale(s, s, 1): the map is drawn into texels [0, 1022)² (1-texel
-  /// gutter, S2 §1a step 5).
+  /// B = Scale(s, s, 1) of the sample matrix: the map fills texels
+  /// [1, 1023)² (the viewport's 1-texel gutter, sp3e3 Q4), sampled over
+  /// [0, s] (S2 §1a step 5).
   static const gutterScale = 1022 / 1024;
 
   final TtLight light;
+
+  /// Every agent's node: a caster's subtree ends where another agent (an
+  /// attached prop or camera) begins.
+  final Set<Node> _agentNodes;
+
+  /// The agent's render scale (Render Axis × Global Scale, sp3e3 Q1); 1 when
+  /// null.
+  final Vector3 Function(String agent)? scaleOf;
   final void Function(String)? warn;
+  final _warnedDegenerate = <String>{};
   final List<_Caster> _casters;
   final _receivers = <_Receiver>[];
   Vector4? _lastShadow;
@@ -108,6 +121,9 @@ class TtShadows {
 
   /// Each caster's last local box (Telltale agent space; tests).
   final debugBoxes = <String, (Vector3, Vector3)>{};
+
+  /// Each caster's last fit (tests).
+  final debugFits = <String, ShadowFit>{};
   int get receivers => _receivers.length;
 
   /// Whether any of [agent]'s materials receive (tests).
@@ -178,8 +194,10 @@ class TtShadows {
       _collected = true;
       final items = scene.renderScene.items;
       for (final c in _casters) {
-        c.items.addAll(items.where((it) => _under(it.sourceNode, c.node)));
-        _skins(c.node, c.skins);
+        c.items.addAll(
+          items.where((it) => _under(it.sourceNode, c.node, _agentNodes)),
+        );
+        _skins(c.node, c.node, _agentNodes, c.skins);
         for (final sk in c.skins) {
           for (final (i, j) in sk.joints.indexed) {
             if (j == null) continue;
@@ -229,7 +247,11 @@ class TtShadows {
       }
       final corners = _corners(c);
       if (corners == null) continue;
-      final fit = fitCaster(corners, travel, light.shadowBias);
+      final fit = debugFits[c.agent] = fitCaster(
+        corners,
+        travel,
+        light.shadowBias,
+      );
       // flutter_scene world → Telltale (F) → light NDC, mirrored in x so the
       // winding (and culling) keeps flutter_scene's handedness (F flips it).
       final toNdc =
@@ -237,27 +259,38 @@ class TtShadows {
           fit.viewProj *
           Matrix4.diagonal3Values(1, 1, -1);
       const s = gutterScale;
-      // The map is drawn into texels [1, 1023)² (the view's 1-texel gutter,
-      // sp3e3 Q4) …
-      const g = 2 / tile;
-      final raster = Matrix4.identity()
-        ..setRow(0, Vector4(s, 0, 0, s - 1 + g))
-        ..setRow(1, Vector4(0, s, 0, 1 - s - g));
-      // … but sampled without the intended 1-texel offset (an integer
-      // division in 0x680250): u, v ∈ [0, s], a 1-texel shift toward −u/−v.
+      // Sampled without the intended 1-texel offset (an integer division in
+      // 0x680250): u, v ∈ [0, s], a 1-texel shift toward −u/−v.
       final sample = Matrix4.identity()
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
         ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
       final tx = count % tiles, ty = count ~/ tiles;
-      pass.setViewport(
-        gpu.Viewport(x: tx * tile, y: ty * tile, width: tile, height: tile),
-      );
+      // The map is drawn by a viewport of texels [1, 1023)² (sp3e3 Q4): the
+      // 1-texel gutter keeps the clear depth, so a saturated tap past the box
+      // reads lit even where a neighbouring caster crosses the box edge.
+      pass
+        ..setViewport(
+          gpu.Viewport(
+            x: tx * tile + 1,
+            y: ty * tile + 1,
+            width: tile - 2,
+            height: tile - 2,
+          ),
+        )
+        ..setScissor(
+          gpu.Scissor(
+            x: tx * tile + 1,
+            y: ty * tile + 1,
+            width: tile - 2,
+            height: tile - 2,
+          ),
+        );
       final eye = (corners[0] + corners[7]) * 0.5;
       final enc = ShadowEncoder(
         pass,
         uniformTransients,
-        raster * toNdc,
+        toNdc,
         Vector3(eye.x, eye.y, -eye.z),
         ShadowCasterFaces.front,
       );
@@ -323,7 +356,20 @@ class TtShadows {
   /// corners in the exe's order through the agent's world transform.
   List<Vector3>? _corners(_Caster c) {
     final f = Matrix4.diagonal3Values(1, 1, -1);
-    final agent = c.node.globalTransform;
+    // The agent's render root: its world transform × the render scale
+    // (diagonal, so the same in either frame).
+    final agent =
+        c.node.globalTransform *
+        Matrix4.diagonal3(scaleOf?.call(c.agent) ?? Vector3(1, 1, 1));
+    if (agent.determinant().abs() < 1e-12) {
+      if (_warnedDegenerate.add(c.agent)) {
+        warn?.call(
+          'look: shadow caster ${c.agent} has a degenerate transform; '
+          'its map is not drawn',
+        );
+      }
+      return null;
+    }
     (Vector3, Vector3)? box;
     if (c.bones.isNotEmpty) {
       final toAgent = Matrix4.inverted(agent);
@@ -366,20 +412,23 @@ class TtShadows {
     return true;
   }
 
-  static bool _under(Object? n, Node root) {
+  /// Whether [n] is in [root]'s own subtree (not under another agent).
+  static bool _under(Object? n, Node root, Set<Node> agents) {
     var c = n is Node ? n : null;
     while (c != null) {
       if (identical(c, root)) return true;
+      if (agents.contains(c)) return false;
       c = c.parent;
     }
     return false;
   }
 
-  static void _skins(Node n, List<Skin> out) {
+  static void _skins(Node n, Node root, Set<Node> agents, List<Skin> out) {
+    if (!identical(n, root) && agents.contains(n)) return;
     final s = n.skin;
     if (s != null && !out.contains(s)) out.add(s);
     for (final c in n.children) {
-      _skins(c, out);
+      _skins(c, root, agents, out);
     }
   }
 }

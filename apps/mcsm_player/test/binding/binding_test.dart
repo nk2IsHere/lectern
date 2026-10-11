@@ -82,6 +82,44 @@ void main() {
       JointValue? mover,
     }) => AgentState(pose, const {}, mover);
 
+    test('Render Axis × Global Scale scale the agent\'s own nodes about its '
+        'origin (0x674320), not attached agents; re-applying never '
+        'compounds', () {
+      final s = binding([]);
+      Object? props(String agent, String key) => switch ((agent, key)) {
+        ('Jesse', 'Render Axis Scale') => [0.5, 0.5, 0.55],
+        ('Jesse', 'Render Global Scale') => 2.0,
+        _ => null,
+      };
+      for (var i = 0; i < 2; i++) {
+        s.applyRenderScales(['Jesse', 'cam_x'], props);
+      }
+      Vector3 scaleOf(Node n) {
+        final t = Vector3.zero(), sc = Vector3.zero();
+        n.localTransform.decompose(t, Quaternion.identity(), sc);
+        return sc;
+      }
+
+      expect(scaleOf(a).x, closeTo(1, 1e-6));
+      expect(scaleOf(a).z, closeTo(1.1, 1e-6));
+      expect(scaleOf(mouthAA).z, closeTo(1.1, 1e-6));
+      // Joints below keep their own transform; the attached camera agent is
+      // untouched.
+      expect(scaleOf(b).x, closeTo(2, 1e-6));
+      expect(scaleOf(camB.parent!).x, closeTo(1, 1e-6));
+      // A posed joint directly under the agent keeps the render scale.
+      s.apply({
+        'Jesse': state(
+          pose: {'a': JointValue(Quaternion.identity(), Vector3(1, 0, 0))},
+        ),
+      }, props);
+      expect(scaleOf(a).z, closeTo(1.1, 1e-6));
+      expect(a.localTransform.getTranslation().x, closeTo(1, 1e-6));
+      // Changing the key re-scales from the original transform.
+      s.applyRenderScales(['Jesse'], (_, _) => null);
+      expect(scaleOf(a).z, closeTo(1, 1e-6));
+    });
+
     test('joints get the mirrored local transform; scale is kept', () {
       final s = binding([]);
       s.apply({

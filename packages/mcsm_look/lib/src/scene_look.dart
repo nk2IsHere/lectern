@@ -7,6 +7,27 @@ import 'light.dart';
 /// driver writes), then the slice (scene keys, then the prop chain).
 typedef ValueOf = Object? Function(String agent, String key);
 
+/// The agent's render scale (0x674320, sp3e3 Q1): `Render Axis Scale` ×
+/// `Render Global Scale`, each 1 when unset. It scales the agent's meshes
+/// about its origin: world = T + R·(scale ⊙ c).
+Vector3 renderScale(ValueOf v, String agent) {
+  final axis = switch (v(agent, 'Render Axis Scale')) {
+    final Vector3 s => s.clone(),
+    [final num x, final num y, final num z, ...] => Vector3(
+      x.toDouble(),
+      y.toDouble(),
+      z.toDouble(),
+    ),
+    {'x': final num x, 'y': final num y, 'z': final num z} => Vector3(
+      x.toDouble(),
+      y.toDouble(),
+      z.toDouble(),
+    ),
+    _ => Vector3(1, 1, 1),
+  };
+  return axis * _num(v(agent, 'Render Global Scale'), 1);
+}
+
 double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
 bool _bool(Object? v, bool fallback) => v is bool ? v : fallback;
 Vector4 _color(Object? v, Vector4 fallback) => v is List && v.length >= 3

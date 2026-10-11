@@ -131,4 +131,17 @@ void boundsTests() {
     expect(c[3], Vector3(0, 2, 0));
     expect(c[7], Vector3(1, 2, 0)); // c0 − c7 is the local XY diagonal
   });
+
+  test('render scale (sp3e3 Q1, 0x674320): Render Axis Scale × Render '
+      'Global Scale, each defaulting to 1', () {
+    Object? v(String agent, String key) => switch ((agent, key)) {
+      ('shears', 'Render Axis Scale') => [0.5, 0.5, 0.55],
+      ('shears', 'Render Global Scale') => 2.0,
+      ('pumpkin', 'Render Axis Scale') => [0.75, 0.75, 0.75],
+      _ => null,
+    };
+    expect(renderScale(v, 'shears'), Vector3(1, 1, 1.1));
+    expect(renderScale(v, 'pumpkin'), Vector3(0.75, 0.75, 0.75));
+    expect(renderScale(v, 'other'), Vector3(1, 1, 1));
+  });
 }

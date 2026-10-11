@@ -275,11 +275,17 @@ class LookBinding {
             in (frame.slice.agent(agent)?.json['meshes'] as List?) ?? const [])
           if (m case {'mesh': final String name}) ?bounds[name],
       ];
-      final s = shadows = TtShadows(l, [
-        for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
-          if (castsFor(frame.agent(agent), l, groups))
-            (agent, agentNodes[agent]!, meshesOf(agent)),
-      ], warn: warn);
+      final s = shadows = TtShadows(
+        l,
+        [
+          for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
+            if (castsFor(frame.agent(agent), l, groups))
+              (agent, agentNodes[agent]!, meshesOf(agent)),
+        ],
+        agentNodes: agentNodes.values.toSet(),
+        scaleOf: (agent) => renderScale(frame.valueOf, agent),
+        warn: warn,
+      );
       final lookup = await file(noise.path);
       // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
       // material's group (or the receive group); opaque materials only.

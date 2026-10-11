@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_look/mcsm_look.dart' show renderScale;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:vector_math/vector_math.dart';
@@ -19,6 +20,14 @@ class _AgentNodes {
 
   /// Mesh nodes with their visibility key: (node, name, hash).
   final meshKeys = <(Node, String, String)>[];
+
+  /// The render scale and the unscaled local transforms of the agent's own
+  /// direct child nodes it applies to.
+  Vector3 renderScale = Vector3(1, 1, 1);
+  final base = <Node, Matrix4>{};
+
+  Matrix4 scaled(Matrix4 m) =>
+      renderScale == Vector3(1, 1, 1) ? m : Matrix4.diagonal3(renderScale) * m;
 }
 
 /// Applies chore output to the composed scene: joint local transforms, the
@@ -158,7 +167,13 @@ class SceneBinding {
           _once('$agent: no joint node $joint');
           continue;
         }
-        n.localTransform = _mirrored(v, a.scales[joint]!);
+        final m = _mirrored(v, a.scales[joint]!);
+        if (identical(n.parent, a.node)) {
+          a.base[n] = m;
+          n.localTransform = a.scaled(m);
+        } else {
+          n.localTransform = m;
+        }
       }
       final add = state.moverAdditive;
       if (state.mover != null || add != null) {
@@ -183,7 +198,9 @@ class SceneBinding {
         a.node.localTransform = _mirrored(next, s);
       }
     }
-    for (final agent in {...states.keys, ...propertyAgents}) {
+    final touched = {...states.keys, ...propertyAgents};
+    applyRenderScales(touched, props);
+    for (final agent in touched) {
       final a = _agent(agent);
       if (a == null) continue;
       if (props(agent, 'Runtime: Visible') case final bool v) {
@@ -203,6 +220,24 @@ class SceneBinding {
         for (final MapEntry(:key, :value) in mouth.entries) {
           a.mouths[key]!.visible = value;
         }
+      }
+    }
+  }
+
+  /// Render Axis × Global Scale (0x674320: world = T + R·(scale ⊙ c)): the
+  /// agent's own direct child nodes (not attached agents) are scaled about
+  /// its origin, from their unscaled transforms.
+  void applyRenderScales(Iterable<String> agents, PropertyLookup props) {
+    for (final agent in agents) {
+      final a = _agent(agent);
+      if (a == null) continue;
+      final s = renderScale(props, agent);
+      if (s == a.renderScale) continue;
+      a.renderScale = s;
+      for (final c in a.node.children) {
+        if (_agentNames.contains(c.name.toLowerCase())) continue;
+        final m = a.base.putIfAbsent(c, () => c.localTransform.clone());
+        c.localTransform = a.scaled(m);
       }
     }
   }
