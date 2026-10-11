@@ -10,6 +10,7 @@ As of 2026-10-11 on branch `sp3-runtime`:
 - **`apps/mcsm_player`:** `--look=telltale|pbr` (default telltale); the composer's RenderDelay holds presentation; GPU tests are integration tests (`flutter test integration_test/… -d macos` on the image).
 - **Slice:** converter tag `3e` (probes, texture header fields); the treehouse probe is the Ep101-mounted one (T 39,127 / P 6,288).
 - **Plan 3e2 (shadows, specular):** banded specular; per-caster 1024² ortho shadow maps (exe caster bounds from palette spheres, every caster in every map, [1,1023) viewport + 1-texel shift) via flutter_scene's internal `ShadowEncoder`, rendered between `Scene.update` and `Scene.render`; forward receivers (bilinear PCF, MAX over casters). Slice converter tag `3e2-r1` (random_lookup, mesh bounds).
+- **3e2 final fixes:** maps drawn by an inset [1,1023) viewport + scissor; casters stop at attached agents; Render Axis × Global Scale applied in the main pass (`SceneBinding.applyRenderScales`) and the fit; degenerate casters skipped with a warning. Synthetic end-to-end test `integration_test/look_shadow_pass_test.dart`.
 - **Reports:** `docs/reports/2026-10-11-sp3e-look.md`, `docs/reports/2026-10-11-sp3e2-shadows-specular.md`.
 
 **Why:** 3f integrates look and audio for footage acceptance (real-time audio underruns on UI hitches, glow composite, footage frames).

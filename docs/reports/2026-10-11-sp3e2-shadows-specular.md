@@ -21,7 +21,7 @@ D1 now has S1's per-caster shadows and banded specular. Glow, the creeper outlin
 
 ## Evidence
 
-- **Unit tests** (`mcsm_look`, 32):
+- **Unit tests** (`mcsm_look`, 32; 33 after the final fix pass):
   - the band fit against `specfit.py` (P 20, 40, 8, 4);
   - specular lanes and constants (the water: 0.3671875 and 0.5);
   - the variant rule;
@@ -59,6 +59,48 @@ D1 now has S1's per-caster shadows and banded specular. Glow, the creeper outlin
   - whether hidden meshes and blended batches are drawn into the maps.
 - **Oracle checks still worth doing:** bilinear PCF and the 1-texel shift.
 
+## Final review
+
+An opus reviewer read the whole branch (6f907c7..69c030f): 1 Critical, 3 Important, 10 Minor. Minor 8 was re-graded to Important, because it throws every frame. Important 4 (test strength) was folded into Fix 1's end-to-end test. One fix pass, commit 4c8c251:
+
+| Finding | Fix | Test (RED → GREEN) |
+|---|---|---|
+| **Critical:** each tile was drawn with a full-tile viewport, so a neighbouring caster crossing a caster's box edge wrote its depth into the gutter texels 0/1023. Receivers past the edge then darkened in bands. | The maps are drawn by an inset viewport plus scissor, texels [1, 1023) (sp3e3 Q4); the raster is the identity. | `look_shadow_pass_test` (synthetic, in the app): a floor past a caster's edge, where a neighbour crosses it, was 51 and is now 128 (lit); under the caster it is 51 (shadowed) |
+| Attached agents under a caster (e.g. `obj_redstonePile`, Cast Shadow false) were drawn as part of it, skins included. | The item and skin walks stop at other agents' nodes. | The same file: the caster has 1 item, not 2 |
+| Render Axis × Global Scale was ignored, in the fit and in the main pass: the pile 0.5, the pumpkin 0.75, the montage tiles 0.5, the shears. | `renderScale` (`mcsm_look`). `SceneBinding.applyRenderScales` scales the agent's own direct children about its origin; posed direct joints keep the scale. `TtShadows` takes `scaleOf` in the corners. | `shadows_test`, `binding_test`, and the shadow-pass fit test (a half-size box ≈ 0.5 wide) |
+| A degenerate caster transform threw in `Matrix4.inverted` (or gave a NaN fit). | The caster is skipped with a named warning. | The shadow-pass test: a zero-height scale is skipped and named |
+
+**The suite after the pass** is green:
+- `mcsm_look` 33 tests;
+- `mcsm_look_scene` 2;
+- the app's unit tests 18;
+- the integration tests: pixels 9, binding 1, slice shadows 1, synthetic shadow pass 3.
+
+**D1 run2** (`reports/3e2/run2` vs run1):
+- At 10.5 s, the pile in Olivia's hand and the armour stand's pumpkin are at their scale, and 65,525 pixels are lighter: the gutter bands are gone.
+- At 47 s, 40,842 pixels are lighter and 1 is darker: the band on the wall behind the pig is gone.
+
+**Deferred minors:**
+- The pass binds the atlas it renders into. That is undefined behaviour on Metal and a Vulkan validation error.
+- Shadow inputs are read once, at attach.
+- Several drops are silent:
+  - casters without mesh bounds;
+  - blended caster batches;
+  - blended receivers;
+  - light types 4/5/6/9;
+  - FX Sharp Shadows;
+  - TriangleSet 0x100.
+- Two shader orderings are untraced: emissive inside the shadow lerp, and the cutout caster alpha.
+- The D3D9 half-pixel offset isn't modelled.
+- Some docs are stale (light `direction` wording, the visual.md sign note).
+- Test gaps:
+  - grass non-receivers;
+  - a lightmapped-receiver pixel test;
+  - MAX with unequal occlusions;
+  - within-tile addressing.
+- Performance nits.
+- The `symbolOf` re-export.
+
 ## Ledger rulings (verbatim)
 
 - Ruling: execution inline (executing-plans) as for 3a–3e; final review by an opus reviewer
@@ -80,3 +122,9 @@ D1 now has S1's per-caster shadows and banded specular. Glow, the creeper outlin
 - Task 5b: Ruling: full-mode bounds always (the exe's cheap mode runs only for objects not submitted to a view this frame; casters visible in the main view use full mode, sp3e3 Q1) — cost if wrong: an off-screen caster's box follows its pose instead of a root-delta approximation
 - Task 6: Ruling: glow is not drawn — sp3e3 Q5 finds the sun's 0.25 glow visible with bloom 0 (the G-buffer glow alpha passes), but the final composite (post passes 6 and 1) is untraced; named warning — cost if wrong: the sun disc lacks its halo
 - Task 6: Ruling: the creeper outline is zero width (SceneToonOutline2: size·COLOR1.x·0.05; no treehouse mesh has COLOR1; the D3D9 default 0 is INFERRED, oracle check open); named warning — cost if wrong: a missing thin outline on the creepers
+- Final: Ruling: (declined: research commit b5f9468's RE claims) stand as the RE authority, re-checked by the tests that consume them — cost if wrong: a wrong RE fact propagates until an oracle check
+- Final: Ruling: (declined: look-at up vector / sub-texel snapping, cheap-mode bounds, glow and creeper-outline, slope-scaled bias, fixed-dt scene.update, specular before the shadow lerp) stand as ruled in Tasks 3, 5, 5b, 6 — cost if wrong: as ledgered there
+- Final: Ruling: (declined: hidden meshes and blended batches in the maps) hidden meshes stay in per sp3e3 Q1; blended caster batches dropped by ShadowEncoder are a deferred minor (no warning yet) — cost if wrong: Axel's fishbowl casts no shadow
+- Final: Ruling: (declined: the directional light's sign in the SH fold) both proven uses read rot·(0,0,1) and the type-3 light only feeds the shadow camera, so the code is consistent; the stale visual.md note is a deferred minor — cost if wrong: a 3e SH fold sign error (3e's acceptance passed)
+- Final: Ruling: (declined: real-time underruns, footage acceptance) belong to 3f — cost if wrong: none (3f is next)
+- Final: Ruling: (declined: the main pass ignoring Render Axis/Global Scale) now fixed with the fit (Fix 3) — cost if wrong: none
