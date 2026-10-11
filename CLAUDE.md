@@ -39,3 +39,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: SP3b done](docs/memory/status-sp3b.md): mcsm_chore plays slice chores as the exe (per-agent instancing, nested chores, SetTime, mixers, groups, voice/sound events); cs_treeHouse_1 checks pass
 - [Status: SP3c done](docs/memory/status-sp3c.md): mcsm_runtime (runtime API, camera director, D1 driver) + apps/mcsm_player (binding, capture/real-time) play the treehouse opening silently; event log matches chore data
 - [Status: SP3d done](docs/memory/status-sp3d.md): mcsm_audio (event player, mixer/DSPs, Telltale bridge) + mcsm_audio_out play D1 with S1's mix; oracle = the game's FMOD 1.06 under CrossOver; audio.wav in capture, audible clock in real time
+- [Status: SP3e done](docs/memory/status-sp3e.md): mcsm_look (BufferLights/SH/groups/probes/composer, pure Dart) + mcsm_look_scene (TtMesh .fmat, LookBinding) render D1 in S1's traced shading; shadows/specular/glow/outlines → 3e2
