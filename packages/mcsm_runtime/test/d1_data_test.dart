@@ -152,6 +152,9 @@ void main() {
       for (final l in log)
         if (l['type'] == 'chore_start' && l['priority'] == -1000) l['file'],
     ];
+    // A base-layer chore addressed to `default` drives its owner (the
+    // clouds' fx_cloud_idle.chore).
+    expect(rt.states.keys, contains('obj_cloudsForestStage'));
     expect(
       base,
       containsAll([

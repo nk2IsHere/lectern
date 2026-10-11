@@ -15,7 +15,14 @@ import 'samples.dart';
 /// hitches no longer starve it; without one, [render] requests come back as
 /// [blocks].
 class RenderIsolate {
-  RenderIsolate._(this._isolate, this._send, this._blocks, this._problems);
+  RenderIsolate._(
+    this._isolate,
+    this._send,
+    this._blocks,
+    this._problems,
+    this._ports,
+    this._exited,
+  );
 
   static Future<RenderIsolate> spawn(
     String slice, {
@@ -24,15 +31,13 @@ class RenderIsolate {
     double lead = 0,
     int block = 960,
   }) async {
-    final reply = ReceivePort();
-    final isolate = await Isolate.spawn(_main, (
-      slice,
-      seed,
-      reply.sendPort,
-      stream?.hash,
-      lead,
-      block,
-    ));
+    final reply = ReceivePort(), errors = ReceivePort(), exit = ReceivePort();
+    final isolate = await Isolate.spawn(
+      _main,
+      (slice, seed, reply.sendPort, stream?.hash, lead, block),
+      onError: errors.sendPort,
+      onExit: exit.sendPort,
+    );
     final blocks = StreamController<Float32List>();
     final problems = StreamController<String>.broadcast();
     final ready = Completer<SendPort>();
@@ -40,17 +45,27 @@ class RenderIsolate {
       switch (m) {
         case ('ready', final SendPort p):
           ready.complete(p);
-        case ('block', final TransferableTypedData t):
+        case ('block', final TransferableTypedData t) when !blocks.isClosed:
           blocks.add(t.materialize().asFloat32List());
-        case ('problem', final String s):
+        case ('problem', final String s) when !problems.isClosed:
           problems.add(s);
       }
     });
-    return RenderIsolate._(isolate, await ready.future, blocks, problems);
+    // A crash in the isolate stops the audio: name it.
+    errors.listen((e) {
+      if (!problems.isClosed) problems.add('render isolate error: $e');
+    });
+    return RenderIsolate._(isolate, await ready.future, blocks, problems, [
+      reply,
+      errors,
+      exit,
+    ], exit.first);
   }
 
   final Isolate _isolate;
   final SendPort _send;
+  final List<ReceivePort> _ports;
+  final Future<Object?> _exited;
   final StreamController<Float32List> _blocks;
   final StreamController<String> _problems;
 
@@ -64,11 +79,19 @@ class RenderIsolate {
   /// Asks for the next [frames] frames.
   void render(int frames) => _send.send(('render', frames));
 
-  void dispose() {
+  /// Stops the isolate's fill loop, waits for it to exit, then closes the
+  /// ports and streams: nothing it sent late reaches a closed stream, and
+  /// nothing is pushed once this completes.
+  Future<void> dispose() async {
     _send.send(('stop',));
     _isolate.kill(priority: Isolate.beforeNextEvent);
-    _blocks.close();
-    _problems.close();
+    await _exited.timeout(const Duration(seconds: 2), onTimeout: () => null);
+    for (final p in _ports) {
+      p.close();
+    }
+    // Not awaited: a close only completes once a listener sees it.
+    unawaited(_blocks.close());
+    unawaited(_problems.close());
   }
 
   static void _main((String, int, SendPort, int?, double, int) args) {

@@ -253,10 +253,14 @@ class ChoreEngine {
   JointValue? _target(ChoreAgentInst ai, ResourceBinding b) {
     final k7 = b.resource.targetedBlocking;
     if (k7 == null || k7.disabled || k7.values.isEmpty) return null;
+    // The gate agent is FindAgent(the receiving chore agent's own name),
+    // not the remapped scene agent; none (e.g. `default`) means no gate
+    // (REPORT-blocking-movers §5.1).
     final names = b.resource.targetingNames;
-    if (names != null && !names.values.isEmpty) {
+    final gate = slice.agent(ai.agent.name);
+    if (names != null && !names.values.isEmpty && gate != null) {
       final n = '${names.values.step(b.choreTime)}'.toLowerCase();
-      if (n != parentSymbol(ai.sceneAgent)) return null;
+      if (n != parentSymbol(gate.name)) return null;
     }
     final t = k7.transformAt(b.choreTime);
     return t == null ? null : _joint(t);

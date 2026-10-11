@@ -78,8 +78,9 @@ class Runtime {
     int priority = 100,
     bool loop = false,
     double timeScale = 1,
+    Map<String, String> remap = const {},
   }) {
-    final c = engine.play(file, priority: priority)
+    final c = engine.play(file, priority: priority, remap: remap)
       ..looping = loop
       ..timeScale = timeScale;
     final h = ChoreHandle(file, c, loop: loop, scheduler: scheduler);
@@ -119,7 +120,18 @@ class Runtime {
               });
               continue;
             }
-            playChore(f, priority: baseLayerPriority, loop: true);
+            // Prop chores address their owner as `default`.
+            playChore(
+              f,
+              priority: baseLayerPriority,
+              loop: true,
+              remap: {'default': a.name},
+            );
+            if (engine.playing.last.agents.isEmpty) {
+              log.add(time, 'warning', {
+                'what': '${a.name}: $k $f drives no agent',
+              });
+            }
           case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
             log.add(time, 'warning', {
               'what': '${a.name}: $k is an animation ($f), not played',

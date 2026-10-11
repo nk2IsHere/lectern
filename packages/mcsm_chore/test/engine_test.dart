@@ -1112,6 +1112,179 @@ void main() {
         expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
       });
 
+      test('the gate tests the receiving chore agent itself (FindAgent, not '
+          'the remapped scene agent): a nested `default` agent has none, so T '
+          'applies even on a parented agent (REPORT-blocking-movers §5.1)', () {
+        fx.json('manifest.json', {
+          'agents': [
+            {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+            {
+              'name': 'Jesse',
+              'kind': 'character',
+              'skeleton': 'skM1_jesse.skl',
+              'translation': [1.0, 0.0, 0.0],
+              'rotation': [0.0, 0.0, 0.0, 1.0],
+            },
+            {
+              'name': 'Reuben',
+              'kind': 'mesh',
+              'skeleton': null,
+              'attachAgent': 'Jesse',
+              'attachNode': symbolOf('Jesse'),
+            },
+          ],
+        });
+        clipWith(id, [0, 0, 2]);
+        fx.chore(
+          'n.chore',
+          chore(
+            'n.chore',
+            1,
+            [
+              resource(
+                file: 'move.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 1,
+                priority: 150,
+                values: [
+                  kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+                  k7(yaw90, [1, 2, 3]),
+                ],
+                props: [
+                  {
+                    'type': 'KeyframedValue<unsigned__int64>',
+                    'key': sym('a0cdef2c704c1f56'),
+                    'value': kv('unsigned__int64', 'a0cdef2c704c1f56', [
+                      sample(0, {r'$u64': '0000000000000000'}, 1),
+                    ]),
+                  },
+                ],
+              ),
+            ],
+            [
+              ('default', [0]),
+            ],
+          ),
+        );
+        fx.chore(
+          'c.chore',
+          chore(
+            'c.chore',
+            1,
+            [
+              resource(
+                file: 'n.chore',
+                typeCrc: TypeCrc.chore,
+                resLength: 1,
+                values: [
+                  kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+                ],
+              ),
+            ],
+            [
+              ('Reuben', [0]),
+            ],
+          ),
+        );
+        expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
+      });
+
+      test('S2/S3 and a non-commuting case: the rotation is T.q·v.q (Hamilton, '
+          'T on the left)', () {
+        clipWith(yaw90, [0, 0, 0]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]));
+        expectTrs(moverAt(0.25), [0, 1, 0, 0], [1, 2, 3]);
+        final m61 = -61 / 2 * math.pi / 180;
+        clipWith([0, 1, 0, 0], [0, 0, 0]);
+        choreWith(k7: k7([0, math.sin(m61), 0, math.cos(m61)], [0.5, 16, 0.5]));
+        expectTrs(moverAt(0.25), [0, 0.861629, 0, 0.507538], [0.5, 16, 0.5]);
+        // Yaw 90 (T) after pitch 90 (clip): (0.5, 0.5, −0.5, 0.5); the other
+        // order would give z = +0.5.
+        const pitch90 = [0.7071067811865476, 0.0, 0.0, 0.7071067811865476];
+        clipWith(pitch90, [0, 0, 0]);
+        choreWith(k7: k7(yaw90, [0, 0, 0]));
+        expectTrs(moverAt(0.25), [0.5, 0.5, -0.5, 0.5], [0, 0, 0]);
+      });
+
+      test('S5: a nested chore\'s mix takes the outer resource\'s T after the '
+          'inner resource\'s own (outer ∘ inner ∘ clip)', () {
+        clipWith(id, [0, 0, 1]);
+        fx.chore(
+          'n.chore',
+          chore(
+            'n.chore',
+            1,
+            [
+              resource(
+                file: 'move.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 1,
+                priority: 150,
+                values: [
+                  kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+                  k7(yaw90, [0, 0, 0]),
+                ],
+              ),
+            ],
+            [
+              ('default', [0]),
+            ],
+          ),
+        );
+        fx.chore(
+          'c.chore',
+          chore(
+            'c.chore',
+            1,
+            [
+              resource(
+                file: 'n.chore',
+                typeCrc: TypeCrc.chore,
+                resLength: 1,
+                values: [
+                  kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+                  k7(id, [10, 0, 0]),
+                ],
+              ),
+            ],
+            [
+              ('Reuben', [0]),
+            ],
+          ),
+        );
+        // inner: yaw 90 ∘ (0, 0, 1) = (1, 0, 0); outer: + (10, 0, 0).
+        expectTrs(moverAt(0.25), yaw90, [11, 0, 0]);
+      });
+
+      test(
+        'a names track equal to the agent\'s parent symbol lets T apply on a '
+        'parented agent',
+        () {
+          fx.json('manifest.json', {
+            'agents': [
+              {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+              {
+                'name': 'Jesse',
+                'kind': 'character',
+                'skeleton': 'skM1_jesse.skl',
+                'translation': [1.0, 0.0, 0.0],
+                'rotation': [0.0, 0.0, 0.0, 1.0],
+              },
+              {
+                'name': 'Reuben',
+                'kind': 'mesh',
+                'skeleton': null,
+                'attachAgent': 'Jesse',
+                'attachNode': symbolOf('Jesse'),
+              },
+            ],
+          });
+          clipWith(id, [0, 0, 2]);
+          choreWith(k7: k7(yaw90, [1, 2, 3]), names: symbolOf('JesseJesse'));
+          expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
+        },
+      );
+
       test('M1: a blocking track at 100000 beats the wrapped clip at 150', () {
         clipWith(id, [0, 0, 2]);
         choreWith(

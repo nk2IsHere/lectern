@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -48,5 +49,22 @@ void main() {
     }
     expect(peak, greaterThan(0.01));
     expect(problems, isEmpty);
+  }, skip: skip);
+
+  test('dispose waits for the isolate to exit and closes the ports first: '
+      'a reply still in flight never reaches a closed stream', () async {
+    final r = await RenderIsolate.spawn(slice);
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      // Ask for work, then dispose at once: its replies may still arrive.
+      for (var i = 0; i < 20; i++) {
+        r.render(960);
+      }
+      // Await it when dispose is asynchronous (the contract under test).
+      final Object? done = (r as dynamic).dispose();
+      if (done is Future) await done;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }, (e, _) => errors.add(e));
+    expect(errors, isEmpty);
   }, skip: skip);
 }

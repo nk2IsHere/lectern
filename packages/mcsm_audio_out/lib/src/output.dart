@@ -90,7 +90,7 @@ class AudioOutput implements AudioSink {
   /// Stops the isolate's fill loop first, so nothing is pushed after the
   /// stream stops.
   Future<void> dispose() async {
-    _renderer.dispose();
+    await _renderer.dispose();
     if (_handle case final h?) await _so.stop(h);
   }
 }
