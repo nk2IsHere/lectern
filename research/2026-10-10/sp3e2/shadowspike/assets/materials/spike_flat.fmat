@@ -1,0 +1,26 @@
+// Spike: a flat caster colour with a cutout (like TtMesh's alpha test, the
+// discard runs in Surface(), so the engine's generated ShadowSurface variant
+// cuts the caster's shadow the same way).
+material {
+  name: "SpikeFlat",
+  shading_model: unlit,
+  blending: opaque,
+  alpha_to_coverage: true,
+  culling: back,
+  parameters: [
+    { type: vec4, name: col, default: [0.8, 0.2, 0.2, 1] },
+    // x: 1 = cut a 2x2 checker hole pattern
+    { type: vec4, name: cut, default: [0, 0, 0, 0] },
+  ],
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec2 uv = GetUV0();
+    if (material_params.cut.x > 0.5 && fract(uv.x * 2.0) < 0.5 && fract(uv.y * 2.0) < 0.5) {
+      discard;
+    }
+    material.base_color = vec4(material_params.col.rgb, 1.0);
+    PrepareMaterial(material);
+  }
+}

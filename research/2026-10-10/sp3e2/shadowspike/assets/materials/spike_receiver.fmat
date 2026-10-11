@@ -1,0 +1,99 @@
+// Spike: S1 effect-48 occlusion evaluated forward in a receiver (per caster:
+// 4 rotated taps, N.L, x intensity; casters combined by max; col * (1 - occ)).
+material {
+  name: "SpikeReceiver",
+  shading_model: unlit,
+  blending: opaque,
+  culling: none,
+  parameters: [
+    { type: vec4, name: base_col, default: [0.8, 0.8, 0.8, 1] },
+    // world -> (tile u, tile v, light depth - bias', 1) per caster
+    { type: mat4, name: shadow_m0 },
+    { type: mat4, name: shadow_m1 },
+    { type: mat4, name: shadow_m2 },
+    { type: mat4, name: shadow_m3 },
+    { type: mat4, name: shadow_m4 },
+    { type: mat4, name: shadow_m5 },
+    { type: mat4, name: shadow_m6 },
+    { type: mat4, name: shadow_m7 },
+    { type: mat4, name: shadow_m8 },
+    // x: caster count, y: tiles across the atlas strip, z: 1 = 2x2 bilinear compare per tap
+    { type: vec4, name: shadow_atlas, default: [0, 1, 0, 0] },
+    // xyz: unit vector toward the light (world), w: light intensity
+    { type: vec4, name: shadow_light, default: [0, 1, 0, 0.6] },
+    // xy: random-lookup uv per pixel (20 / screen size), z: tile texels (1024)
+    { type: vec4, name: shadow_screen, default: [0.015625, 0.015625, 1024, 0] },
+    { type: sampler2d, name: tt_shadow_atlas, hint: default_white },
+    { type: sampler2d, name: random_lookup, hint: default_black },
+    // RGBA32F, row i = caster i: texels 0..2 = rows u, v, z of its matrix
+    { type: sampler2d, name: tt_shadow_info, hint: default_black },
+  ],
+}
+
+fragment {
+  // One nearest texel of caster `tile`'s map at tile uv `t` (saturated, as PS 5609).
+  float TapDepth(vec2 t, float tile) {
+    t = clamp(t, 0.0, 1.0);
+    return texture(tt_shadow_atlas, vec2((tile + t.x) / material_params.shadow_atlas.y, t.y)).r;
+  }
+
+  // 1 = lit. Non-PCF: mapDepth >= sat(s.z); PCF: bilinear-weighted compare.
+  float TapLit(vec2 t, float tile, float z) {
+    if (material_params.shadow_atlas.z < 0.5) {
+      return TapDepth(t, tile) >= z ? 1.0 : 0.0;
+    }
+    float n = material_params.shadow_screen.z;
+    vec2 tex = t * n - 0.5;
+    vec2 b = floor(tex);
+    vec2 f = tex - b;
+    vec2 c = (b + 0.5) / n;
+    float s00 = TapDepth(c, tile) >= z ? 1.0 : 0.0;
+    float s10 = TapDepth(c + vec2(1.0 / n, 0.0), tile) >= z ? 1.0 : 0.0;
+    float s01 = TapDepth(c + vec2(0.0, 1.0 / n), tile) >= z ? 1.0 : 0.0;
+    float s11 = TapDepth(c + vec2(1.0 / n), tile) >= z ? 1.0 : 0.0;
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+  }
+
+  float CasterOcc(mat4 m, float tile, vec3 p, float ndl, vec4 rnd) {
+    vec4 s = m * vec4(p, 1.0);
+    if (material_params.shadow_atlas.w > 0.5) {
+      int i = int(tile);
+      vec4 p1 = vec4(p, 1.0);
+      s = vec4(dot(texelFetch(tt_shadow_info, ivec2(0, i), 0), p1),
+               dot(texelFetch(tt_shadow_info, ivec2(1, i), 0), p1),
+               dot(texelFetch(tt_shadow_info, ivec2(2, i), 0), p1), 1.0);
+    }
+    // Outside the map (+ kernel reach) every tap reads the cleared gutter: lit.
+    if (any(lessThan(s.xy, vec2(-0.004))) || any(greaterThan(s.xy, vec2(1.004)))) {
+      return 0.0;
+    }
+    float z = clamp(s.z, 0.0, 1.0);
+    // k_i = (-sin a r, cos a r) / 1024, a = i pi/2, r = 0.375 (i + 1)
+    float lit = TapLit(s.xy + 0.0 * rnd.xy + (0.375 / 1024.0) * rnd.zw, tile, z) +
+                TapLit(s.xy + (-0.75 / 1024.0) * rnd.xy + 0.0 * rnd.zw, tile, z) +
+                TapLit(s.xy + 0.0 * rnd.xy + (-1.125 / 1024.0) * rnd.zw, tile, z) +
+                TapLit(s.xy + (1.5 / 1024.0) * rnd.xy + 0.0 * rnd.zw, tile, z);
+    return 0.25 * (4.0 - lit) * ndl * material_params.shadow_light.w;
+  }
+
+  void Surface(inout MaterialInputs material) {
+    vec3 p = GetWorldPosition();
+    // The G-buffer normal is the interpolated vertex normal (no face flip).
+    vec3 n = normalize(v_normal);
+    float ndl = clamp(dot(n, material_params.shadow_light.xyz), 0.0, 1.0);
+    vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) * 2.0 - 1.0;
+    float count = material_params.shadow_atlas.x;
+    float occ = 0.0;
+    if (count > 0.5) occ = max(occ, CasterOcc(material_params.shadow_m0, 0.0, p, ndl, rnd));
+    if (count > 1.5) occ = max(occ, CasterOcc(material_params.shadow_m1, 1.0, p, ndl, rnd));
+    if (count > 2.5) occ = max(occ, CasterOcc(material_params.shadow_m2, 2.0, p, ndl, rnd));
+    if (count > 3.5) occ = max(occ, CasterOcc(material_params.shadow_m3, 3.0, p, ndl, rnd));
+    if (count > 4.5) occ = max(occ, CasterOcc(material_params.shadow_m4, 4.0, p, ndl, rnd));
+    if (count > 5.5) occ = max(occ, CasterOcc(material_params.shadow_m5, 5.0, p, ndl, rnd));
+    if (count > 6.5) occ = max(occ, CasterOcc(material_params.shadow_m6, 6.0, p, ndl, rnd));
+    if (count > 7.5) occ = max(occ, CasterOcc(material_params.shadow_m7, 7.0, p, ndl, rnd));
+    if (count > 8.5) occ = max(occ, CasterOcc(material_params.shadow_m8, 8.0, p, ndl, rnd));
+    material.base_color = vec4(material_params.base_col.rgb * (1.0 - occ), 1.0);
+    PrepareMaterial(material);
+  }
+}
