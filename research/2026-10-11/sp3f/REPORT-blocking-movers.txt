@@ -1,0 +1,593 @@
+REPORT: Non-additive clip movers, targeted blocking (BlockingValue) and the Mover
+================================================================================
+S1 GameApp.exe, SP3f. A research subagent wrote this report on 2026-10-11. It contains RE
+notes and numbers only. The helper scripts are in the repo, in research/2026-10-11/sp3f/:
+  blockmovers.py, blocksim.py, blockproj.py, blockvectors.py, blockwindows.py, targeted_census.py.
+Game-derived outputs are off-repo, in /Volumes/external/mcsm-data/research/2026-10-11/sp3f/:
+  blocking/ (windows.txt, *_timeline.txt, census_s1.txt, the projected footage frames),
+  choreall/ (mcsm json of all 17,838 S1 chores), json/ (project_*.prop), raw/prop/.
+
+Tags:
+  [EXE 0x...]      read in the disassembly (full_text.asm, via research/2026-10-10/sp3e2/dis.py)
+  [LOCAL: file]    read from our json mirror of the game data
+  [footage t=...]  measured on the public footage (footage t = 253.59 + runtime t)
+  PROVEN           traced in code, or measured exactly in data
+  INFERRED         fits the evidence, but the last step was not traced
+
+-------------------------------------------------------------------------------
+0. SUMMARY
+-------------------------------------------------------------------------------
+- A non-additive clip absoluteNode is not relative to where the clip started. No anchor is
+  captured at the block start.
+  - When the playing resource's own control animation has a kind-7 absoluteNode T, the clip
+    value is wrapped in a BlockingValue. The Mover then receives T o clip(t), and that is the
+    agent node's local transform: absolute in the parent's space (scene space for an
+    unattached agent). PROVEN [EXE 0x6ed5a6, 0x7e07b2..0x7e087c, 0x9e5110, 0x7daf10].
+  - T is the "targeted blocking" frame that the authoring tool baked onto the resource.
+    - It is evaluated live, every frame, at the owning chore's time and at weight 1, and it
+      is read from the value's ADDITIVE slot. Every T in S1 has the additive flag 0x10000.
+    - In data, T o clip(0) equals the blocking key where the move starts: within 0.03 mm for
+      Jesse's walk, and exactly for Jesse's turn and Olivia's walk. PROVEN [LOCAL].
+  - When the resource has no T, the clip value is NOT wrapped. It reaches the Mover as an
+    absolute parent-space transform, which is usually the identity, i.e. the scene origin.
+    In D1 such values are always masked by blocking or by wrapped movers (0 decisive
+    frames). PROVEN [EXE; LOCAL blockwindows.py].
+- The wrap applies when all of the following hold:
+  - the value is kind 4 and named absoluteNode;
+  - the resource's control animation has a kind-7 absoluteNode;
+  - S1's pref "Legacy- Enable Targeted Blocking on Attachments" is true
+    [LOCAL: project_auto_acting.prop]. With it true, the exe skips the attachment checks.
+  At evaluation time, T is applied only if:
+  - T has keys and is not disabled;
+  - the "Chore Resource- Targeted Blocking Agent Names" property is absent, or its value
+    equals the agent's parent symbol. That symbol is 0 for an unparented agent, and every D1
+    value is 0. PROVEN [EXE 0x7e055a..0x7e05f7, 0x9e5162..0x9e52cc, 0x9e4e90].
+- The wrap keeps the clip's weights. Blocking tracks (priority 100000, contribution 1) sit in
+  the same per-agent absoluteNode mixer and override everything below them. The editor keys
+  the blocking contribution to 0 exactly where a clip takes over (Jesse in cs_treeHouse_7:
+  12.1749 to 19.8494). When every weight is 0, the Mover keeps its last result, so the
+  agent stays where the clip left it. PROVEN [EXE 0x9ed610, 0x7daf10; LOCAL].
+- D1 check: Jesse at runtime 60 (chore t 19.267) is at (1.5956, 15.9958, -0.8136), yaw
+  +148.49 deg, walking toward the camera. We show (0.3805, 15.9958, 0.3658), yaw -60.98, with
+  his back to the camera. Projected through the chore camera, the prediction lands on
+  footage Jesse within about 12 px at 1280x720 [footage t=313.59]. The same holds for Olivia
+  at runtime 43 and 48, and for Reuben at runtime 60. PROVEN (measured).
+- Fix for mcsm_chore: §5 (rule, pseudo-code, test vectors).
+
+-------------------------------------------------------------------------------
+1. QUESTION 1: WHAT HAPPENS TO A NON-ADDITIVE CLIP absoluteNode
+-------------------------------------------------------------------------------
+1.1 The clip values are offered to the agent (PROVEN)
+  - AddResources (0x6ed1a0) builds an info block for each (agent, enabled resource).
+    [EXE 0x6ed5a6..0x6ed62b]
+      +0x00 receiving ChoreAgentInst
+      +0x04 nested ChoreAgentInst (0 at the top level)
+      +0x08 ChoreResource
+      +0x0c resource controller rc
+      +0x10 Time curve
+      +0x14 = 0x568c80(ctl, "absoluteNode" (0xdf8c90), type Transform (0x4cd610), kind 7):
+            the control animation's kind-7 absoluteNode, i.e. T. It is 0 when absent.
+      +0x18 = the resource property 0xe11220 "Chore Resource- Targeted Blocking Agent Names"
+            (KeyframedValue<u64>, symbol a0cdef2c704c1f56), or 0.
+  - Animation MetaOp3 (0x569ab0) walks the clip's values.
+    - If info.resource.mFlags & 1 is set, it skips every kind-4 value and every value
+      flagged 0x400000 [EXE 0x569bc7..0x569bef]. The same check runs on the control
+      animation, because MetaOp3(ctl, info) uses the same function.
+    - Each surviving value goes to ChoreAgentInst::AddValue, 0x7df970.
+    - ChoreAgent.mFlags & 1 (byte +0x3c) also skips kind-4 and 0x400000 values
+      [EXE 0x7df9b1..0x7df9d9].
+  - In 0x7df970:
+    - kind = top byte of the value's mFlags (movsx byte [value+0x13]) [EXE 0x7dfa30].
+    - Kind 7 is never added [EXE 0x7dfa8d].
+    - The wrap block runs only for kind 4 [EXE 0x7e055a: cmp [ebp-0x94],4].
+
+1.2 The wrap condition (PROVEN)
+  a) Pref gate [EXE 0x7e0567..0x7e05f7].
+     - attached = 0. ok = 1, then
+       ok = Prefs.GetKeyValue<bool>("Legacy- Enable Targeted Blocking on Attachments",
+       symbol 0xdd5f50, built at 0xc05090 from the string 0xc2fe2c).
+     - GetKeyValue (0x402620) leaves ok unchanged when the key is missing.
+     - If ok is true, or the prefs set is missing, the code jumps to 0x7e07b2 and skips the
+       attachment checks.
+  b) Attachment checks, reached only when the pref is false [EXE 0x7e05fd..0x7e07ae].
+     - attached = 1 if either is attached: the receiving ChoreAgent (+0x50 mbDoAttach and
+       +0x54 mAttachTo != "nothing" (0xc5708c), compared with 0x434030), or the nested
+       agent's ChoreAgent (info+0x04, 0x7e06b8).
+  c) The pref's value in S1: true [LOCAL: json/prop/project_auto_acting.prop, key
+     6b8ee0dead524b98 = CRC64 of the name, bool true].
+     - It is in the Project_data copy and in the 107 and 108 copies; no other .prop of the
+       11,645 S1 props carries it (symgrep).
+     - The prefs getter is the same one (0x403540 + 0x402620) that reads "Project Generates
+       Procedural Look At Targets" from the same file (REPORT-attachments).
+     - So in S1, step (b) is NEVER executed: attached agents are wrapped too, and the
+       evaluation-time symbol gate (1.4) decides. PROVEN.
+     - Consequence: the current mcsm_chore exemption for "attached nested agents" (engine.dart
+       `attached`, after REPORT-attachments §3.3) gives the right answer only because the
+       gate rejects T for an attached agent whose names value is 0. It is not the exe's
+       logic (§5.3).
+  d) Wrap when all hold [EXE 0x7e07b2..0x7e07e6]:
+     - the value name == absoluteNode (0xdf8c90);
+     - info+0x14 (T) != 0;
+     - attached == 0.
+  e) Construction [EXE 0x7e07ec..0x7e087c; 0x9e5050 ctor, vtable 0xc64674; init 0x9e54f0]:
+       BV+0x18 = the clip value          BV+0x1c = T (info+0x14)
+       BV+0x20 = names KV<u64> (info+0x18)
+       BV+0x24 = rc+0x80 = rc's PARENT controller (0x40aab0; 0x5fdfb0 SetParent writes +0x80)
+       BV+0x28 = FindAgent(Symbol(ChoreAgent.mAgentName)) (0x6f4870 -> ChoreAgent+4,
+                 0x43a850, 0x4ec9d0). This is the receiving ChoreAgent's own name, not remapped.
+       BV+0x08 name = the clip value's name; BV+0x10 flags = clip flags & ~0xc000, then
+                 |= 0x4000.
+       A callback 0x9e5440 is hooked on rc+0x90 to unhook the wrapper when rc goes away.
+     - The wrapper then replaces the value. It enters the per-agent mixer keyed by (name,
+       type, kind 4, flags & 0x180000) [EXE 0x7e0913..0x7e094a, 0x568c80].
+     - Blocking tracks (flags 0x4080100) and clip movers (0x4080000) both have
+       flags & 0x180000 = 0x80000, so they share one absoluteNode mixer per ChoreAgentInst.
+
+1.3 BlockingValue::ComputeValue, 0x9e5110 (vtable slot +0x20) (PROVEN)
+    Arguments: (out, ctrl, time, &w) = what the mixer passes for the entry, i.e. rc and
+    rc's time (clip seconds).
+    1. wrapped.ComputeValue(out, ctrl, time, &w). out.value = clip(t); out.wt = out.wr = w
+       for a non-additive value. An additive clip value fills out.additive instead.
+    2. If T is null, or T.flags & 1 (disabled), or T has no keys: return out unchanged.
+       - The no-keys test is vtable +0x34 = 0x5bf4b0, "keyCount == 0".
+    3. R = a fresh ComputedValue<Transform> (value 0, additive = identity, wt = wr = 0,
+       additiveMix 1).
+       - Call T.ComputeValue(&R, P = BV+0x24, P.time (+0x18), &[0xe0e560]).
+       - 0xe0e560 is a static array of 512 floats, all 1.0 (filled at 0x568960). So T is
+         evaluated at full weight, at the PARENT controller's time: the owning chore's time.
+       - Because every S1 T has value flag 0x10000 (additive), KeyframedValue<Transform>
+         0x5bdde0 writes T into R.additive, unscaled at w = 1.
+    4. Gate, only if BV+0x28 (agent) != 0:
+       - sym = 0 if agent.node (+0x50) is null.
+       - Otherwise sym = 0x9e4e90(&agent.node.parent (+0x64)) (1.4).
+       - If BV+0x20 (names) != 0: n = names.ComputeValue at P.time.
+         If n != sym (both u64 halves compared), return out unchanged.
+    5. Compose [EXE 0x9e52d5..0x9e5426]:
+         out.value.t = R.additive.q . out.value.t + R.additive.t     (0x675a00 rotate)
+         out.value.q = R.additive.q * out.value.q                    (inline Hamilton)
+       - It writes only the 8 dwords of out.value (0x481730). out.wt, out.wr, out.additive
+         and out.additiveMix are untouched.
+    So BlockingValue = T o clip, in T's frame, with the clip's own weight. An additive clip
+    value passes through unchanged: its additive slot is not touched.
+
+1.4 The gate symbol, 0x9e4e90 (PROVEN code; PROVEN on one data case)
+    p0 = agent.node.parent. p walks up from p0 (node+0x64 = parent [EXE 0x494c8c]) while
+    p's local transform is the identity: q == (0,0,0,1) exactly and |t|^2 < 1e-8
+    (node+0x1c q, node+0x2c t).
+    - If the walk reaches null, return 0. This covers "no parent".
+    - Otherwise return Symbol(p0.node+0x10).Concat(p0.node+0x60 agent.name).
+      - 0x43a710 is a CRC64 continuation (0x64a620), so the result is
+        CRC64(p0.name || p0.agent.name).
+    Data check: adv_arenaSpleef_bgFight01 (Red02, 7 resources) carries names value
+    3af74f0cc40885dc. That equals CRC64("group_competitorsRed" + "group_competitorsRed"):
+    the parent is an agent's root node, whose node name is the agent name [LOCAL: scene
+    strings x scene strings search; one exact 64-bit match]. For a bone parent it would be
+    CRC64(bone + agent) (INFERRED).
+    For D1: Jesse, Olivia, Reuben and obj_standArmor have Scene: Location Info
+    mAttachmentAgent "" (no parent) [LOCAL: adv_forestTreehouse.scene], so sym = 0. Every D1
+    names value is 0000000000000000, so T applies. The footage confirms T is applied (§3).
+
+1.5 How it reaches the Mover (PROVEN; REPORT-transform-values §3-4)
+  - Each ChoreAgentInst's absoluteNode mixer (AnimationMixer<Transform>, 0x9ed610) mixes
+    by resource priority:
+    - entries are grouped by equal priority;
+    - within a group, a weighted mean, with quaternions sign-aligned and not normalised;
+    - the lowest group is the base, and each higher group is lerped/nlerped in by
+      g.w / maxW;
+    - output weight = maxW (one channel each for translation and rotation).
+  - 0x95fae0 adds that mixer to the agent's Mover mixer +0x70 at the chore controller's
+    priority. Values flagged 0x100000 go to +0x74 instead; no D1 mover has that flag.
+  - Mover 0x7daf10, every frame:
+      anchor.t = lerp(anchor.t, mix.t, mix.wt);  anchor.q = slerp(anchor.q, mix.q, mix.wr);
+      anchor = anchor o mix.additive;  node.local = anchor.
+    - The anchor is last frame's result. It is re-based to node.local if something else
+      moved the node.
+    - With weight 1, node.local = the mix exactly. With weight 0 the anchor is kept.
+
+1.6 Relative or absolute? (PROVEN)
+    Neither "relative to the clip's start" nor "relative to the agent's position at block
+    start": no runtime anchor is captured. The clip's absoluteNode is expressed in the frame
+    T, which is authored data on the chore resource (kind-7 absoluteNode in its control
+    animation). The product T o clip is absolute in the agent's parent space, the same
+    space as the blocking tracks.
+
+1.7 Interaction with the blocking tracks (PROVEN code; PROVEN data)
+  - The blocking track (resource flags 0x10, kind-4 absoluteNode in its control animation,
+    priority 100000) has no kind-7 T, so it is not wrapped. Its controller is time-synced,
+    so its keys are evaluated at chore time.
+  - It shares the mixer with the clip movers. At contribution 1 its group alone sets
+    maxW = 1, so it overrides all clip movers (the stop test fires after it).
+  - Authored hand-off [LOCAL: cs_treeHouse_7 res 18]: the blocking contribution is stepped
+    1 / 0 at 12.174867 / 1 at 19.849373. In between, clip movers decide.
+  - The blocking keys inside the gap record the clip endpoints:
+    - key 6.035350 = T of the turn (res 104), exactly;
+    - key 17.281208 (0.289499, 15.995789, 1.317230; yaw 148.49) = T o clip(0) of the walk
+      (res 136): (0.289516, 15.995789, 1.317202), a 0.03 mm difference;
+    - Olivia: T of res 96 = her blocking key at 7.821089, exactly.
+    So the editor bakes T from the blocking (INFERRED intent, PROVEN equalities).
+
+1.8 Clip movers without T are absolute (PROVEN)
+  - With info+0x14 == 0 there is no wrap. The clip's non-additive absoluteNode, often the
+    identity, enters the mixer as an absolute parent-space transform. If it ever won, the
+    agent would jump to the scene origin.
+  - D1 data never lets it win.
+    - Jesse's skM1_idle_jesseHoldSwordOpen.chore res 138 (priority 1) is covered by the
+      blocking until 12.17, then by res 21 (the same idle, priority 145, with T) and the
+      turn.
+    - Olivia's oliviaConnectsRedstoneToLamp.chore res 95 (priority 161, no T) sits under
+      her blocking (contribution 1 from 7.8211).
+  - blockwindows.py, at 60 fps over the blocker, cs_treeHouse_1/6/5/7 for Jesse, Olivia,
+    Reuben and obj_standArmor: 0 frames where an unwrapped or T-empty clip mover changes the
+    result.
+  - S1-wide [LOCAL: choreall]:
+      Animation resources, movers enabled: 23,985 with T, 69,355 without.
+      Chore resources, movers enabled:      4,226 with T, 12,352 without.
+      Animation resources with mFlags & 1:   258,849.
+    No resource has both T and mFlags & 1. (Clips without T include every _add clip and
+    clips with no mover.)
+
+-------------------------------------------------------------------------------
+2. QUESTION 2: THE EXACT COMPOSITION RULE, STEP BY STEP
+-------------------------------------------------------------------------------
+Frame: the Telltale data frame, quaternions (x,y,z,w), Hamilton product. Characters face +Z,
+and a positive yaw about +Y turns them left (turnL180 keys yaw 0 to +180) [LOCAL].
+- A chore camera looking along +Z puts view +X on screen LEFT. Projections with this
+  convention land on the footage (§3.4), so the frame is right-handed (PROVEN by
+  measurement).
+- Our binding mirrors to flutter_scene afterwards. Compose in the Telltale frame, before
+  mirroring.
+
+Per frame, per scene agent, for each chore instance and each nested level:
+ S1  For each enabled resource r of the receiving ChoreAgent:
+       - w_r = contribution(t_chore) of r, times the group mask, times the parent weight.
+         These are the existing engine weights.
+       - t_res = SetTime(Time(t_chore) x r.mResLength), the existing rule.
+       - t_chore here is the time of the chore that owns r. For a resource inside a nested
+         chore, that is the nested chore's local time (BV+0x24 = rc.parent = that chore's
+         controller).
+ S2  If r.mFlags & 1, or the receiving ChoreAgent.mFlags & 1: drop all kind-4 values of r's
+     clip, and of r's nested mover mix. Stop here for movers. [0x569bc7, 0x7df9b1]
+ S3  Determine T for r:
+       k7 = r's control-animation value named absoluteNode with kind 7.
+       - If there is no k7: NO WRAP. The clip mover passes through as an absolute
+         transform (1.8).
+       - Otherwise the wrap exists, and at evaluation time T applies only if:
+           k7 has >= 1 key and k7.flags & 1 == 0, and
+           (names property absent, or names(t_chore) == parentSymbol(agent)).
+         Here agent = FindAgent(receiving ChoreAgent.mAgentName). With no such agent, there
+         is no gate.
+       - T = k7 evaluated at t_chore with the KeyframedValue<Transform> rules (step, linear,
+         or Catmull-Rom; hold before the first key and after the last), at weight 1, read
+         from its additive slot.
+         - k7 has 0x10000 in every S1 case. Without it T would be the identity.
+       - In S1, a missing pref or pref = true means attachments do not bypass the wrap.
+ S4  For each non-additive kind-4 absoluteNode clip value c of r (not disabled):
+       v = c(t_res)                       (KeyframedValue<Transform>, clip seconds)
+       if T applies: v = (T.q * v.q, T.q . v.t + T.t)
+       Add the Mover entry (v, priority r.mPriority, weight w_r), non-additive.
+     Additive clip movers (0x10000) are unchanged by T: they keep today's anchor o additive
+     path.
+ S5  Nested chore resource r: build the nested agent's absoluteNode mix as today. If T
+     applies for the OUTER r (S3, with r's own t_chore), compose T onto that mix's value
+     before it enters the outer mixer at r's priority with r's weight. Leave its additive
+     part alone.
+     - Composing T onto each non-additive nested entry instead is equivalent. Left-composing
+       by a rigid T is linear on the weighted translation means (weights sum to 1 in each
+       group; zero-weight groups never decide) and on the sign-aligned quaternion sums (the
+       left product preserves dot products). It also commutes with nlerp and normalise.
+     - Inner resources apply their own k7 at the nested level, at nested time.
+ S6  Mix by priority (0x9ed610), then the Mover (0x7daf10), as already implemented:
+       w_mix >= 0.99999: anchor = mix
+       0 < w_mix < 1:    anchor = (slerp(anchor.q, mix.q, w), lerp(anchor.t, mix.t, w)),
+                         which depends on frame rate
+       w_mix == 0, or no entries: anchor unchanged
+     then anchor = anchor o additive; node.local = anchor.
+
+Questions answered by the rule:
+- Transform spaces: the clip key is in T's frame. T, blocking keys and T o clip are in the
+  agent's parent space. The result is the node's local transform.
+- When the anchor is captured: never at a block start. T is a live keyframed value.
+  - When T has more than one key it moves with chore time while the clip plays.
+    S1: 7,798 of 28,337 T values have 2 or more keys, 7,428 with distinct values; D1:
+    cs_treeHouse_1 res 60 has 2 keys.
+  - The Mover's own anchor is only the previous frame's result. It matters only at mix
+    weight < 1, and for holding.
+- Contribution and weights: the BlockingValue keeps the clip's w. T is evaluated at weight
+  1 and does not scale with the clip. The "additive" curve (kind 6) affects only additive
+  values.
+- The clip's end:
+  - The Time curve clamps at the length. While contribution > 0, the entry keeps
+    T o clip(end).
+  - When contribution falls to 0 and nothing else has weight, the mixer outputs weight 0
+    and the Mover keeps its anchor: the agent stays at the final position. Example: Olivia
+    stays at her walk's end, cs_treeHouse_7 2.93 to 5.64.
+  - When the chore ends, its entries vanish, and the anchor still holds. A blocking track
+    that comes back at weight 1 snaps the agent; in D1 these snaps fall on camera cuts:
+    17.2812 and 19.8494 are cut keys of cam_cutsceneChore [LOCAL].
+- mFlags & 1: the clip's (and nested mix's) kind-4 movers and 0x400000 values are dropped.
+  They are never wrapped, and T is ignored. In S1 no resource has both T and & 1.
+
+Edge cases (S1-wide census, none in D1 unless noted):
+- 508 T values have 0 keys: wrap is inert, the clip passes through. D1: cs_treeHouse_1
+  res 55.
+- 15 T values are disabled (0x7090001): inert. D1: cs_treeHouse_6 res 30 (obj_standArmor);
+  it never decides (blockwindows).
+- 2,044 resources have non-zero names; 3,254 have no names property, so T always applies.
+  D1 has 3 of those, all on unattached agents.
+- 122 agent (blocking) resources carry a kind-7 next to their kind-4 absoluteNode. Their
+  blocking is wrapped. 118 have empty T (inert); 4 have keys.
+  - mcsm_chore's Control map is keyed by name only, so the two collide there (model.dart
+    `controls[c.name]`). Key by (name, kind) before using T.
+- 193 mirrored (0x10000) and 3 relative (0x20000) resources carry T.
+  - The relative rename to relativeNode happens after the wrap check [EXE 0x7e08ea], so
+    such a value would be wrapped and then routed as a velocity.
+  - Untraced; not in D1.
+
+-------------------------------------------------------------------------------
+3. QUESTION 3: CHECK AGAINST THE DATA (Jesse, cs_treeHouse_7)
+-------------------------------------------------------------------------------
+cs_treeHouse_7 starts at runtime 40.733. Runtime 48 is chore t 7.267; runtime 60 is chore
+t 19.267. Chore length 26.1 s. Camera cuts (cam_cutsceneChore keys): 3.4516, 5.6294,
+8.9022, 12.1749, 13.7470, 17.2812, 19.8494, 21.6705, 24.2438.
+
+3.1 Jesse's mover-relevant resources [LOCAL: env_forestTreehouse_cs_treeHouse_7.chore.json;
+    blockmovers.py]. Facial and additive resources with mFlags 1 are left out: they drop
+    their movers.
+  res 18  blocking  prio 100000  flags 0x10
+          contribution: 1 from -1, stepped to 0 at 12.174867, 1 at 19.849373
+          absoluteNode keys (all stepped):
+            6.035350   yaw -60.98   t (0.380472, 15.995789, 0.365814)
+            14.618643  yaw -85.0    t (same)
+            17.281208  yaw 148.49   t (0.289499, 15.995789, 1.317230)
+            19.849373  yaw 148.49   t (0.739499, 15.945789, 1.417230)
+  res 21  skM1_idle_jesseHoldSwordOpen.chore  prio 145
+          contribution 0 at 10.2589 -> 1 at 11.0968 -> 1 at 15.2755 -> 0 at 15.2756
+          T = yaw -60.98 at (0.380472, 15.995789, 0.365814), names 0
+          The nested clip mover is the identity, so T o id = T.
+  res 92/93  hitArmorStandA/B.chore  prio 30/35   T = the same frame, names 0
+             (identity clip movers for Jesse)
+  res 104 skM1_minecraftGM_turnL180.anm  prio 150  flags 0
+          Time 13.478734 (0) -> 16.201443 (1), flat tangents, i.e. smoothstep; length 1.6667
+          contribution 0 at 13.8203 -> 1 at 14.4558 (flat) -> 1 at 17.281208 -> 0 at 17.281307
+          T (kind 7, flags 0x7090000, 1 key at 13.478734):
+            q (0, -0.507423, 0, 0.861697), t (0.380472, 15.995789, 0.365814); names 0
+          Clip mover (0x4080000, linear keys): yaw 0 at 0..0.1667, +33.6 at 0.30, +60 at
+            0.433, +120 at 0.667, +180 at 1.10 to 1.667; translation 0.
+  res 136 skM1_minecraftGMWalk_toStandA.anm  prio 305  flags 0
+          Time 17.537979 (0) -> 20.371313 (1), linear; length 2.8333
+          contribution 0 at 17.2812 -> 1 at 17.2813 -> 1 at 20.1213 -> 0 at 20.3713
+          T (1 key at 17.537979): q (0, 0.962441, 0, 0.271490), i.e. yaw 148.49,
+            t (1.671288, 15.995789, -0.937121); names 0
+          Clip mover (linear, rotation identity): t.z = -2.644133 at 0, -1.4645 at 0.8,
+            -0.2236 at 1.6, 0 from 1.9667 to 2.8333.
+  res 138 skM1_idle_jesseHoldSwordOpen.chore  prio 1   NO T (unwrapped identity)
+          contribution 1 from 3.857 to 17.281. Always masked.
+  res 157 skM1_minecraftGMStandA_enragedGestureB_add.anm  prio 320. No mover value.
+
+3.2 Simulated Mover (blocksim.py; mix weight 1 at every listed time, so the values are exact
+    and do not depend on frame rate):
+    t (chore)   decided by                             position                     yaw
+     0 -12.17   blocking res 18                        (0.3805, 15.9958, 0.3658)    -60.98
+    12.17-13.82 res 21 (T o identity)                  same                         -60.98
+    14.200      res 21 base + res 104 at w 0.64        same                         -41.11
+    15.500      res 104, clip held at the end          same                         +119.02
+    17.300      res 136, clip t 0 (Time not started)   (0.2895, 15.9958, 1.3172)    +148.49
+    18.680      res 136                                (1.1832, 15.9958, -0.1408)   +148.49
+    19.267      res 136                                (1.5956, 15.9958, -0.8136)   +148.49
+    19.85-26.1  blocking res 18 (new shot)             (0.7395, 15.9458, 1.4172)    +148.49
+    At runtime 48 (t 7.267): (0.380472, 15.995789, 0.365814), q (0, -0.507423, 0, 0.861697).
+      This is blocking, which our engine already plays, so Jesse's mover is unaffected
+      there.
+    At runtime 60 (t 19.267): (1.5956, 15.9958, -0.8136), q (0, 0.962441, 0, 0.271490).
+      Our runtime holds the pre-12.17 blocking (0.3805, 0.3658, yaw -60.98): 1.69 m and
+      about 150 deg away.
+    Full timeline: blocking/jesse_cs7_timeline.txt.
+
+3.3 Other agents (same rule):
+  - Olivia: walk res 15 (0.10-2.93), then a hold, then walk res 96 (5.64-7.82). Then
+    blocking, under which the unwrapped redstone chore res 95 is masked.
+      t 2.267: (3.8402, 16.0042, -4.3679), yaw 57.13 (walk end, T of res 15)
+      t 7.267: (4.4601, 16.0042, -3.6652), yaw 87.75 (T of res 96 = blocking key 7.8211)
+      t 19.267: (3.9144, 16.0042, -4.1523), yaw 24.91 (blocking)
+  - Reuben: t 7.267 (-1.8080, 16.0042, 1.9141), yaw 131.28 (blocking).
+    t 19.267 (-2.2710, 16.0042, 1.3867), yaw 131.28, after reubenMovesArmorStand_toStandA
+    (res 26, 15.28-17.27).
+  - obj_standArmor:
+    - In 3.47-10.48 it is driven by Jesse's T through the hit chores: T o (0, 0, 1.543) and
+      T o (0, 0, 1.456), i.e. 1.5 m in front of Jesse, at yaw -61. The prop clip wobbles
+      about local Z.
+    - In 10.82-15.27 it follows Reuben's T (reubenMovesArmorStand, (0, 0, 0.86)).
+    - From 17.28: blocking at (-0.893, 15.996, 1.072), yaw 122.5.
+  - Windows where clip movers decide (blockwindows.py, blocking/windows.txt). All of these
+    are dropped by today's engine:
+      cs_treeHouse_7  Jesse 12.18-19.83 (res 21, 104, 136)
+                      Olivia 0.00-2.93, 5.65-7.82, 24.25-26.10
+                      Reuben 12.42-17.27, 21.68-26.10
+                      obj_standArmor 3.47-10.48, 10.82-15.27
+      cs_treeHouse_5  Olivia 2.75-3.70 (turn90LtoWalk)
+      cs_treeHouse_6  obj_standArmor 0.00-6.55
+      cs_treeHouse_1 (orig time; master cut = orig + 4.5, REPORT-opening)
+                      Jesse 2.02-8.25 (hit chores), 9.70-10.42 (walkBackwardsHoldSwordOpen)
+                      Olivia 2.02-12.50 (two walks, turnR90)
+                      obj_standArmor 2.02-13.40
+      blocker: blocking only.
+
+3.4 Footage comparison. Projection with blockproj.py:
+    - vFOV = 0.75 x FoV (lens_61mm 29.290 deg, lens_70mm 25.760, lens_50mm 35.095;
+      REPORT-camera-fov), 16:9, frames 1280x720;
+    - the camera = cam_cutsceneChore's key in the shot;
+    - points: the root, plus 2.0 m (or 0.9 m for Reuben) for the head.
+  Runtime 60 [footage t=313.59] (camera key 17.2812: q (0.0179, -0.2021, 0.0037, 0.9792),
+  t (3.899, 17.234, -6.026), lens_61mm):
+    predicted Jesse   feet (652, 607)   head (653, 124)   depth 5.74 m
+      Footage Jesse: feet about (640, 595), hair top about (650, 95). Within about 12 px.
+    our Jesse (0.3805, 0.3658)   feet (772, 543)   head (773, 164)   depth 7.30 m
+      This lands on Jesse in our capture (frame_60.00.png), not in the footage.
+    armour stand (-0.893, 15.996, 1.072)   feet (899, 511): on the stand base in both
+      frames.
+    Reuben (-2.271, 16.004, 1.387)   feet (1045, 492): on the pig in the footage.
+    Facing: the camera's bearing from predicted Jesse is 156.2 deg and his yaw is 148.49,
+      so he faces the camera, 7.7 deg off-axis. From our Jesse the bearing is 151.2 against
+      a yaw of -60.98: he faces away, as our capture shows.
+      [blocking/footage_60_pred.png, ours_60_pred.png]
+  Runtime 48 [footage t=301.59] (camera key 5.6294, lens_70mm):
+    predicted Olivia (4.4601, 16.0042, -3.6652)   feet (1030, 633)
+      Footage Olivia: feet about (1020, 625), at the redstone lamp. In our capture she is
+      absent.
+    Jesse is the OTS foreground (depth 1.6 m), at the blocking position in both.
+  Runtime 43 [footage t=296.59] (camera at t 2.267, lens_50mm):
+    predicted Olivia (3.8402, 16.0042, -4.3679)   head (705, 99)
+      This is on Olivia's head in the footage, feet at the bottom edge. In our capture she
+      is far behind the chest.
+  Verdict: the rule reproduces three independent footage frames. PROVEN (measurement).
+
+-------------------------------------------------------------------------------
+4-5. QUESTION 4: WHAT mcsm_chore MUST IMPLEMENT (subsections numbered 5.x)
+-------------------------------------------------------------------------------
+5.1 engine.dart, _gather, "Clip movers" block. Replace the skip with:
+
+    // Targeted blocking (BlockingValue 0x9e5110; wrap 0x7e07ec).
+    final k7 = r.controls.where(name == 'absoluteNode' && kind == 7).firstOrNull;
+                                            // needs a (name, kind) lookup, see 5.4
+    JointValue? target;                     // null = no wrap, or T rejected at evaluation
+    if (k7 != null && !k7.disabled && k7.values.isNotEmpty) {
+      final names = r.properties['Chore Resource- Targeted Blocking Agent Names']
+                    ?? r.properties['a0cdef2c704c1f56'];      // KeyframedValue<u64>
+      final ok = names == null ||
+                 stepU64(names, b.choreTime) == parentSymbol(ai.choreAgentName);
+      if (ok) target = k7.transformAt(b.choreTime) /* additive slot; S1 always 0x10000 */;
+    }
+    if (r.flags & 1 == 0 && ai.agent.flags & 1 == 0) {
+      for (final c in clip.movers) {
+        if (c.disabled || c.kind != 4) continue;
+        final v = c.transformAt(b.time);           // clip seconds
+        if (v == null) continue;
+        if (c.additive) { /* unchanged: additive mover entry; T never applies */ continue; }
+        final abs = target == null ? _joint(v) : target.compose(_joint(v));   // T o v
+        layer.mover.add(MixEntry(abs, priority: rc.priority, weight: w));
+      }
+    }
+    // Nested chore resources (ResourceKind.chore): compose `target` of the OUTER r onto the
+    // nested parts' non-additive mover mix before addParts. Additive parts untouched.
+
+  - b.choreTime is the time the resource's Time and contribution curves are evaluated at:
+    the owning chore's time, or the nested chore's local time inside a nested chore.
+  - compose(T, v) = (T.q * v.q, T.q.rotate(v.t) + T.t), in the Telltale frame, before
+    mirroring.
+  - parentSymbol(agent):
+    - 0 if the scene agent's node has no parent, or if every ancestor's local transform is
+      exactly the identity (|t|^2 < 1e-8);
+    - otherwise CRC64(parentNodeName + parentAgentName), lowercased as Symbol.
+    - For an agent root node, the node name is the agent name. For an attached prop under
+      a bone, it is bone + agent (INFERRED for bones).
+  - With D1 data (names 0): T applies to unattached agents and never to attached props.
+    The agent for the gate is FindAgent(receiving ChoreAgent.mAgentName). If that agent
+    does not exist (e.g. "default"), there is no gate and T applies.
+  - Remove the `attached` exemption. In S1 the exe never takes that path, because the pref
+    is true (1.2c). Keep the outcome via parentSymbol.
+  - Unwrapped non-additive clip movers (no k7, or k7 empty or disabled) must be added as
+    plain absolute entries, not skipped. In D1 they never decide. Report them as a
+    diagnostic if you like, but do not drop them.
+
+5.2 Mover (scene_binding.dart): no change. Keep the anchor and lerp/slerp by the mix weight,
+    and keep the anchor at weight 0.
+
+5.3 Model:
+  - ResourceData.controls is keyed by name. A resource whose control animation has both a
+    kind-4 and a kind-7 absoluteNode (S1: 122 blocking resources) loses one of them.
+    - Key the kind-7 value separately, e.g. controls['absoluteNode#7'], or keep a list.
+  - Expose the names property's KeyframedValue<u64> keys, which are stepped.
+
+5.4 Test vectors (blockvectors.py output; Telltale frame; q = (x, y, z, w))
+  Synthetic: composition
+    S1 T = yaw 90 @ (1,2,3), v = (id, (0,0,2))  -> q (0, 0.707107, 0, 0.707107), t (3, 2, 3)
+    S2 T = yaw 90 @ (1,2,3), v = (yaw 90, 0)    -> q (0, 1, 0, 0) (yaw 180), t (1, 2, 3)
+    S3 T = yaw -61 @ (0.5,16,0.5), v = yaw 180  -> q (0, 0.861629, 0, 0.507538) (yaw 119),
+                                                   t (0.5, 16, 0.5)
+    S4 T = yaw 148.5 @ (1.7,16,-0.9), v = (id, (0,0,-2.6441))
+                                                -> t (0.318462, 16, 1.354466), yaw 148.5
+  Synthetic: gate (expected: the clip value v unchanged, i.e. no T)
+    G1 names = [0], parentSymbol = CRC64("wrist_r" + "jesse") (attached prop)
+    G2 k7 with 0 keys
+    G3 k7 flags 0x7090001 (disabled)
+    G4 no k7 (unwrapped): v enters as absolute
+    G5 additive clip value (0x10000), with T: the additive entry is unchanged
+    G6 names absent and agent attached: T applies, so expect T o v
+  Synthetic: mixer + Mover (one weight channel)
+    M1 blocking prio 100000 w 1 at (5,0,0) + wrapped clip prio 150 w 1 -> (5, 0, 0), id
+    M2 the same with blocking w 0 -> the clip: q (0, 0.707107, 0, 0.707107), t (3, 2, 3),
+       mix w 1
+    M3 only the clip at w 0.5, anchor (id, 0):
+         frame 1: yaw 45, t (1.5, 1, 1.5); frame 2: yaw 67.5, t (2.25, 1.5, 2.25)
+    M4 all weights 0 -> mix w 0, the anchor is kept
+    M5 wrapped clips w 1 at prio 150 and 305 -> the 305 one wins
+    M6 prio 150 at w 1 (S1's value) under prio 305 at w 0.25 (T = yaw 148.5 @ (1.7,16,-0.9),
+       v = (id, (0,0,-1))) -> q (0, 0.790063, 0, 0.613025), yaw 104.383,
+       t (2.544375, 5.5, 2.238160), mix w 1
+  D1 (cs_treeHouse_7, chore time; mix weight 1, so exact; runtime = 40.733 + t)
+    Jesse  t 7.267 : t (0.380472, 15.995789, 0.365814)  q (0, -0.507423, 0, 0.861697)  yaw -60.98
+    Jesse  t 14.200: t (same)                           q (0, -0.351110, 0, 0.936334)  yaw -41.11
+    Jesse  t 15.500: t (same)                           q (0,  0.861697, 0, 0.507423)  yaw 119.02
+    Jesse  t 17.300: t (0.289516, 15.995789, 1.317202)  q (0,  0.962441, 0, 0.271490)  yaw 148.49
+    Jesse  t 18.680: t (1.1832, 15.9958, -0.1408)       yaw 148.49
+    Jesse  t 19.267: t (1.5956, 15.9958, -0.8136)       yaw 148.49
+    Olivia t 2.267 : t (3.8402, 16.0042, -4.3679)       q (0, 0.478159, 0, 0.878273)   yaw 57.13
+    Olivia t 7.267 : t (4.4601, 16.0042, -3.6652)       q (0, 0.693105, 0, 0.720837)   yaw 87.75
+    Reuben t 19.267: t (-2.2710, 16.0042, 1.3867)       q (0, 0.910971, 0, 0.412470)   yaw 131.28
+  - In flutter's mirrored frame these become (x, y, -z) and q (-x, -y, z, w), following the
+    binding's existing mirror.
+  - A capture at 60 fps should place Jesse on footage Jesse in pair_60 (§3.4) and Olivia at
+    the lamp in pair_48.
+
+-------------------------------------------------------------------------------
+6. S1 CENSUS (targeted_census.py over choreall, 17,838 chores; blocking/census_s1.txt)
+-------------------------------------------------------------------------------
+  kind-7 absoluteNode values: 28,337, all on enabled resources and all with mFlags & 1 == 0.
+    Resource types: 23,985 Animation, 4,226 nested Chore, 126 other (mostly agent
+      resources).
+    Flags: 0x7090000 26,897 | 0x7090100 1,329 | 0x7110000 94 | 0x7110100 2 |
+      0x7090001 15 (disabled). Every one has 0x10000.
+    Keys: 0 = 508, 1 = 20,031, 2 = 3,126, 3+ = 4,672.
+    Names property: absent 3,254 | all zero 23,039 | non-zero 2,044.
+  Treehouse slice (288 chores): 204 kind-7 values, 1 empty, 1 disabled, names zero 201,
+    absent 3.
+
+-------------------------------------------------------------------------------
+7. OPEN / INFERRED
+-------------------------------------------------------------------------------
+  - I: the authoring intent (the editor bakes T from the blocking). The equalities are
+    PROVEN.
+  - I: the gate symbol for bone parents (CRC64(bone + agent)). Only the agent-root case is
+    matched in data.
+  - I: the layout of ComputedValue<u64> (value at +0). It is consistent with D1: names 0
+    applies T, and the footage confirms it.
+  - Untraced: mirrored resources with T (0x10000, 193 in S1) and relative resources with T
+    (0x20000, 3). Neither is in D1.
+  - Untraced: Mover+0x74 (value flag 0x100000) for wrapped values. The BlockingValue copies
+    the clip's flags, and clip movers in D1 lack 0x100000.
+  - The frame-rate dependence of partial-weight Mover blends is real (0x7daf10). D1's
+    sampled times all have mix weight 1.
+
+-------------------------------------------------------------------------------
+8. FILES
+-------------------------------------------------------------------------------
+  Repo (code only), research/2026-10-11/sp3f/:
+    blockmovers.py      dumps an agent's resources: Time/contribution, kind-7 T, names,
+                        clip mover keys
+    blocksim.py         the rule as a simulator: Mover timeline, values at times, winner per
+                        step
+    blockproj.py        projects points through a chore camera key onto a frame
+    blockvectors.py     synthetic and D1 test vectors
+    blockwindows.py     windows where clip movers decide; unwrapped-mover check
+    targeted_census.py  S1-wide census of kind-7 T values
+  Off-repo, /Volumes/external/mcsm-data/research/2026-10-11/sp3f/:
+    REPORT-blocking-movers.txt (this file)
+    blocking/{windows.txt, jesse_cs7_timeline.txt, olivia_cs7_timeline.txt, census_s1.txt,
+      footage_60_pred.png, ours_60_pred.png, footage_48_pred.png, footage_43_pred.png, ...}
+    choreall/json/chore/*.json (mcsm json of every S1 chore; 1 failed:
+      env_labMesaUnderground_cs_portalNetwork_16, unknown value type)
+    json/json/prop/project_*.prop.json; raw/prop/ (every S1 .prop copy)
+  EXE functions read: 0x569ab0, 0x6ed4f0-0x6ed640, 0x7df970 (0x7df970-0x7dfac0,
+    0x7e0480-0x7e0960), 0x9e5050, 0x9e54f0, 0x9e5110, 0x9e4e90, 0x481730, 0x4ad680,
+    0x43a710, 0x43a850, 0x40aab0, 0x5fdfb0, 0x402620, 0x434030, 0x494c50, 0x568960,
+    vtables 0xc43af4 / 0xc64674 (slot +0x34 = 0x5bf4b0, keyCount == 0).
