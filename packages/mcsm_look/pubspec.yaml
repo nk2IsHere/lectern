@@ -1,0 +1,13 @@
+name: mcsm_look
+description: S1's look as GameApp.exe computes it on the CPU (pure Dart) — light groups, 4-slot light selection, SH folding, LightEnv probes, the light composer, material and fog constants — over a converted slice.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  mcsm_chore:
+    path: ../mcsm_chore
+  vector_math: ^2.1.4
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

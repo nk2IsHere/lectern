@@ -9,4 +9,5 @@ workspace:
   - packages/mcsm_chore
   - packages/mcsm_runtime
   - packages/mcsm_audio
+  - packages/mcsm_look
   - tools/mcsm

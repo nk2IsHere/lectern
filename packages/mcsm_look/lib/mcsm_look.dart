@@ -1,0 +1,6 @@
+/// S1's look on the CPU: what GameApp.exe writes into its light, material
+/// and scene constant buffers (research/2026-10-10/sp3e/REPORT-look-re.md).
+library;
+
+export 'src/light.dart';
+export 'src/lighting.dart';
