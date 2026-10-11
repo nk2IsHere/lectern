@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_scene/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/binding/camera.dart';
@@ -16,8 +18,26 @@ void main() {
     final c = sceneCamera(b, const CameraView('cam_a', 30))!;
     expect(c.position.storage, [1.0, 2.0, 3.0]);
     expect((c.target - c.position).z, closeTo(-1, 1e-6));
-    expect(c.fovRadiansY, closeTo(30 * degrees2Radians, 1e-9));
+    expect(c.fovRadiansY, closeTo(30 * math.pi / 240, 1e-9));
     expect((c.fovNear, c.fovFar), (cameraNear, cameraFar));
     expect(sceneCamera(b, const CameraView('cam_none', 30)), isNull);
+  });
+
+  test('vertical FoV = Field of View × π/240 (0x5f4320): the 70 mm lens '
+      '(34.3472°) renders 25.7604° vertical, 85 mm 21.4187°', () {
+    final cam = Node(name: 'cam_A');
+    final b = SceneBinding(
+      Node(name: 's')..add(cam),
+      agents: {'cam_A'},
+      log: (_) {},
+    );
+    for (final (fov, v) in [
+      (34.3472, 25.7604),
+      (28.5583, 21.4187),
+      (50.0, 37.5),
+    ]) {
+      final c = sceneCamera(b, CameraView('cam_A', fov))!;
+      expect(c.fovRadiansY * 180 / math.pi, closeTo(v, 1e-3));
+    }
   });
 }

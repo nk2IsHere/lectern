@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 
 import 'session.dart';
+import 'viewport.dart';
 
 /// Real-time mode: the D1 target at wall-clock time in a window, with the
 /// latest events (choices, lines, cuts) as a debug overlay.
@@ -156,9 +157,15 @@ class _ScenePainter extends CustomPainter {
     scene.update(1 / 60);
     final ratio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
-    onSize?.call(size.width * ratio, size.height * ratio);
+    // S1's forced 16:9 viewport, with black bars around it.
+    final vp = viewport169(size);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF000000),
+    );
+    onSize?.call(vp.width * ratio, vp.height * ratio);
     beforeRender?.call();
-    scene.render(c, canvas, viewport: Offset.zero & size);
+    scene.render(c, canvas, viewport: vp);
   }
 
   @override
