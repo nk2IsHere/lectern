@@ -96,6 +96,40 @@ class Runtime {
     return h;
   }
 
+  /// Characters' base layers (spec "Idle slots and characters' base layers",
+  /// ruling S3): each character's `Walk Animation - Idle` / `Idle Face` /
+  /// `Eyes` chore loops under everything at [baseLayerPriority]. An
+  /// AnimOrChore holding an animation rather than a chore is logged.
+  static const baseLayerPriority = -1000;
+  static const baseLayerKeys = [
+    'Walk Animation - Idle',
+    'Walk Animation - Idle Face',
+    'Walk Animation - Eyes',
+  ];
+
+  void startBaseLayers() {
+    for (final a in slice.agents) {
+      if (a.kind != 'character') continue;
+      for (final k in baseLayerKeys) {
+        switch (slice.agentValue(a.name, k)) {
+          case {'mhChore': {'file': final String f}} when f.isNotEmpty:
+            if (slice.chore(f) == null) {
+              log.add(time, 'warning', {
+                'what': '${a.name}: $k $f not in the slice',
+              });
+              continue;
+            }
+            playChore(f, priority: baseLayerPriority, loop: true);
+          case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
+            log.add(time, 'warning', {
+              'what': '${a.name}: $k is an animation ($f), not played',
+            });
+          default:
+        }
+      }
+    }
+  }
+
   Future<void> tick(double dt) async {
     time += dt;
     for (final h in [..._handles]) {

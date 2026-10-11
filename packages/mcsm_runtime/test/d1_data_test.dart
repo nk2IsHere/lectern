@@ -119,6 +119,22 @@ void main() {
       swordHidden.first['t'] as double,
       closeTo(seven + 17.990, 2 * frame + 1e-9),
     );
+    // Characters' base layers (spec "Idle slots and characters' base
+    // layers", ruling S3): their Walk Animation - Idle / Idle Face / Eyes
+    // chores loop under everything at priority −1000 from scene open.
+    final base = [
+      for (final l in log)
+        if (l['type'] == 'chore_start' && l['priority'] == -1000) l['file'],
+    ];
+    expect(
+      base,
+      containsAll([
+        'adv_everywhere_jesse.chore',
+        'jesse_face_default.chore',
+        'jesse_eyes_default.chore',
+        'skM1_idle_olivia.chore',
+      ]),
+    );
     final choices = log.firstWhere((l) => l['type'] == 'choices');
     expect(choices['t'] as double, greaterThanOrEqualTo(17.95));
     expect(choices['choices'] as List, hasLength(4));
