@@ -191,6 +191,7 @@ class ChoreEngine {
         if (ai.attach != null) ai,
     ];
     for (final ai in attached) {
+      _locations[ai.sceneAgent.toLowerCase()] = ai.attach!;
       _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
     }
     c.onStopped.add(() {
@@ -245,6 +246,106 @@ class ChoreEngine {
     _driven.addAll(perAgent.keys);
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
   }
+
+  /// The resource's targeted-blocking frame T at its chore's time, when it
+  /// applies (0x9e4e90): the kind-7 `absoluteNode` has keys and isn't
+  /// disabled, and the names track (if any) equals the agent's parent symbol.
+  JointValue? _target(ChoreAgentInst ai, ResourceBinding b) {
+    final k7 = b.resource.targetedBlocking;
+    if (k7 == null || k7.disabled || k7.values.isEmpty) return null;
+    final names = b.resource.targetingNames;
+    if (names != null && !names.values.isEmpty) {
+      final n = '${names.values.step(b.choreTime)}'.toLowerCase();
+      if (n != parentSymbol(ai.sceneAgent)) return null;
+    }
+    final t = k7.transformAt(b.choreTime);
+    return t == null ? null : _joint(t);
+  }
+
+  /// Each agent's attachment as this engine last wrote it (its chores'
+  /// `ChoreAgent::Attachment`s).
+  final _locations = <String, LocationInfo>{};
+
+  /// The agent's parent symbol for the targeted-blocking gate (0x9e4e90):
+  /// 0 when it has no parent or every ancestor is at the identity, else
+  /// crc64(parent node name + parent agent name) — the node name is the
+  /// agent's for its root, the bone's for a bone (INFERRED for bones).
+  String parentSymbol(String agent) {
+    var li =
+        _locations[agent.toLowerCase()] ??
+        LocationInfo.parse(slice.agentValue(agent, 'Scene: Location Info')) ??
+        _manifestLocation(agent);
+    if (li == null || !li.attached) return LocationInfo.rootNode;
+    // Identity ancestors (e.g. a group at the origin) count as no parent.
+    var identity = true;
+    for (var a = li.agent, depth = 0; depth < 16; depth++) {
+      final pa = slice.agent(a);
+      if (pa == null) break;
+      final t =
+          (pa.json['translation'] as List?)?.cast<num>() ?? const [0, 0, 0];
+      final q =
+          (pa.json['rotation'] as List?)?.cast<num>() ?? const [0, 0, 0, 1];
+      if (t[0] * t[0] + t[1] * t[1] + t[2] * t[2] >= 1e-8 ||
+          q[0] != 0 ||
+          q[1] != 0 ||
+          q[2] != 0) {
+        identity = false;
+        break;
+      }
+      final up = pa.json['attachAgent'] as String?;
+      if (up == null || up.isEmpty) break;
+      a = up;
+    }
+    if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
+      identity = false;
+    }
+    if (identity) return LocationInfo.rootNode;
+    final bone =
+        li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
+        ? li.agent
+        : _boneName(li.agent, li.node) ?? li.node;
+    return symbolOf('$bone${li.agent}');
+  }
+
+  LocationInfo? _manifestLocation(String agent) {
+    final a = slice.agent(agent);
+    final to = a?.json['attachAgent'] as String?;
+    if (to == null || to.isEmpty) return null;
+    return LocationInfo(
+      to,
+      (a!.json['attachNode'] as String?) ?? LocationInfo.rootNode,
+      const [0, 0, 0, 1],
+      const [0, 0, 0],
+    );
+  }
+
+  String? _boneName(String agent, String node) {
+    final stem = slice.agent(agent)?.skeleton;
+    final sk = stem == null ? null : slice.skeleton(stem);
+    for (final j in sk?.joints ?? const <SkeletonJoint>[]) {
+      if (symbolOf(j.name) == node) return j.name;
+    }
+    return null;
+  }
+
+  /// T ∘ v: (T.q·v.q, T.q·v.t + T.t), Hamilton product (the BlockingValue's
+  /// composition, 0x9e5110).
+  static JointValue _compose(JointValue? t, JointValue v) {
+    if (t == null) return v;
+    final a = t.rotation, b = v.rotation;
+    return JointValue(
+      Quaternion(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+      ),
+      JointOps.rotate(a, v.translation) + t.translation,
+    );
+  }
+
+  static JointValue? _composeOrNull(JointValue? outer, JointValue? inner) =>
+      inner == null ? outer : _compose(outer, inner);
 
   /// A clip LocationInfo value with its agent name resolved through [ai]'s
   /// remap chain and the scene (0x569eec).
@@ -305,14 +406,24 @@ class ChoreEngine {
   /// One agent instance's values (0x6ed1a0 → meta-op 3 per resource, 0x7df970
   /// per value), nested chores entering as mixers under their resource
   /// controller (0x6ede50 → 0x6ee2fb).
-  _Layer _gather(ChoreAgentInst ai, SkeletonData? sk) {
+  /// [frame] is an outer resource's targeted-blocking T: it is composed onto
+  /// every non-additive mover entry of this (nested) agent (REPORT-blocking-
+  /// movers §2 S5).
+  _Layer _gather(ChoreAgentInst ai, SkeletonData? sk, {JointValue? frame}) {
     final layer = _Layer();
     final stem = slice.agent(ai.sceneAgent)?.skeleton;
+    // Kind-4 values of the resource (and nested mixes) are dropped on
+    // mFlags & 1 of the resource (0x569bc7) or the receiving chore agent
+    // (0x7df9b1).
+    final agentDrops = ai.agent.flags & 1 != 0;
     for (final b in ai.bindings) {
       final w = b.contribution;
       if (w < 1e-5) continue;
       final r = b.resource;
       final rc = b.controller;
+      final target = _target(ai, b);
+      // A non-additive mover value: T (this resource's), then the outer frame.
+      JointValue framed(JointValue v) => _compose(frame, _compose(target, v));
       final gm = groupMask(r.groupInclude, sk);
       // Non-skeletal values under a non-empty include are kept when the pref
       // is on or the receiving chore agent has mFlags & 2 (0x7e04f6).
@@ -348,10 +459,14 @@ class ChoreEngine {
           if (n != null) {
             for (final nai in n.agents) {
               layer.addParts(
-                _gather(nai, sk).parts(sk, this),
+                _gather(
+                  nai,
+                  sk,
+                  frame: _composeOrNull(frame, target),
+                ).parts(sk, this),
                 priority: rc.priority,
                 mask: gm,
-                dropMover: r.flags & 1 != 0,
+                dropMover: r.flags & 1 != 0 || agentDrops,
                 dropProps: dropProps,
               );
             }
@@ -403,27 +518,18 @@ class ChoreEngine {
             );
           }
         }
-        // Clip movers reach the Mover unless the resource has mFlags & 1
-        // (0x569bc7). Additive ones are composed onto the anchor; the
-        // non-additive (BlockingValue-wrapped) path is untraced, so those
-        // are named and skipped.
-        if (r.flags & 1 == 0) {
+        // Clip movers reach the Mover unless the resource or the chore agent
+        // has mFlags & 1. Additive ones are composed onto the anchor;
+        // non-additive ones are absolute in the parent's space, wrapped by
+        // the resource's targeted-blocking T when it applies (T ∘ clip,
+        // BlockingValue 0x9e5110), with the clip's weight.
+        if (r.flags & 1 == 0 && !agentDrops) {
           for (final c in clip.movers) {
             if (c.disabled || c.kind != _kindMover) continue;
-            // An attached nested agent's absoluteNode skips the
-            // BlockingValue wrap (0x7e06b8: mbDoAttach and mAttachTo isn't
-            // "nothing"), so it is a plain mover; the wrap stays untraced.
-            final attached =
-                ai.agent.attachment != null &&
-                ai.agent.attachment!.to != 'nothing';
-            if (!c.additive && !attached) {
-              problems.add('non-additive clip mover ${c.name} in ${clip.name}');
-              continue;
-            }
             if (!c.additive) {
               if (c.transformAt(b.time) case final v?) {
                 layer.mover.add(
-                  MixEntry(_joint(v), priority: rc.priority, weight: w),
+                  MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
                 );
               }
               continue;
@@ -456,9 +562,10 @@ class ChoreEngine {
                 'relativeNode track played as absolute (${r.nameCrc})',
               );
             }
+            if (agentDrops) break;
             if (c.transformAt(b.time) case final v?) {
               layer.mover.add(
-                MixEntry(_joint(v), priority: rc.priority, weight: w),
+                MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
               );
             }
           case _kindProperty when !dropProps:

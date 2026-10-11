@@ -17,9 +17,35 @@ void main() {
   test('D1: the treehouse opening to the first choice\'s timeout', () async {
     final rt = Runtime(SliceIndex(slicePath));
     final task = rt.scheduler.start(() => runD1(rt));
+    // cs_treeHouse_7's walks and turns (targeted blocking, REPORT-blocking-
+    // movers §5.4): Jesse at chore t 19.267, Olivia at 7.267.
+    double? sevenAt;
+    JointValue? jesse, olivia;
     while (!task.isDone && rt.time < 90) {
       await rt.tick(1 / 60);
+      sevenAt ??= rt.log.lines
+          .where(
+            (l) =>
+                l['type'] == 'chore_start' &&
+                l['file'] == 'env_forestTreehouse_cs_treeHouse_7.chore',
+          )
+          .map((l) => l['t'] as double)
+          .firstOrNull;
+      if (sevenAt case final s?) {
+        if (olivia == null && rt.time >= s + 7.267 + 1 / 60) {
+          olivia = rt.states['Olivia']!.mover;
+        }
+        if (jesse == null && rt.time >= s + 19.267 + 1 / 60) {
+          jesse = rt.states['Jesse']!.mover;
+        }
+      }
     }
+    expect(jesse!.translation.x, closeTo(1.5956, 0.05));
+    expect(jesse.translation.z, closeTo(-0.8136, 0.05));
+    // yaw 148.49° about +Y: q.y = sin(74.245°).
+    expect(jesse.rotation.y.abs(), closeTo(0.9624, 0.01));
+    expect(olivia!.translation.x, closeTo(4.4601, 0.05));
+    expect(olivia.translation.z, closeTo(-3.6652, 0.05));
     expect(task.isDone, isTrue, reason: 'driver ran to the end');
     final log = rt.log.lines;
     File(

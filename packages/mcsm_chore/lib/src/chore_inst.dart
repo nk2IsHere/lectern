@@ -41,7 +41,12 @@ class ResourceBinding {
   double get additiveMix => controller.additiveMix;
 
   /// `ChoreAgentInst::Update` (0x7de590) for this resource at [choreTime].
+  /// The owning chore's time at the last [update] (where the resource's own
+  /// curves, and its targeted-blocking frame, are evaluated).
+  double choreTime = 0;
+
   void update(double choreTime) {
+    this.choreTime = choreTime;
     if (timeSynced) {
       controller.time = choreTime;
     } else {

@@ -187,6 +187,8 @@ class ResourceData {
     required this.controls,
     required this.properties,
     this.blocks = const [],
+    this.targetedBlocking,
+    this.targetingNames,
   });
 
   final String nameCrc;
@@ -204,6 +206,18 @@ class ResourceData {
 
   /// The resource PropertySet's own keys (name, or 16-hex when unresolved).
   final Map<String, Object?> properties;
+
+  /// The control animation's kind-7 `absoluteNode`: the targeted-blocking
+  /// frame T that wraps this resource's non-additive clip movers (T ∘ clip,
+  /// BlockingValue 0x9e5110; research/2026-10-11/sp3f REPORT-blocking-movers).
+  /// Kept apart from [controls], where it would collide with a kind-4
+  /// `absoluteNode` by name.
+  final Control? targetedBlocking;
+
+  /// `Chore Resource- Targeted Blocking Agent Names` (a0cdef2c704c1f56): a
+  /// stepped u64 track; T applies only where it equals the agent's parent
+  /// symbol (0x9e4e90).
+  final Control? targetingNames;
 
   /// `mBlocks` as (mStartTime, mEndTime) in chore time: when a sound resource
   /// triggers (REPORT-bridge.md §2).
@@ -355,6 +369,7 @@ Object? _value(String type, Object? v) {
     return (v['file'] as String?) ?? v[r'$handle'];
   }
   if (type == 'Symbol') return _symName(v);
+  if (type == 'unsigned__int64' && v is Map) return v[r'$u64'];
   if (type.startsWith('SoundEventName<') && v is Map) {
     final base = v['Baseclass_SoundEventNameBase'] as Map;
     return (base['mEventGuid'] as Map)[r'$sym'];
@@ -388,8 +403,13 @@ ResourceData _resource(Map<String, Object?> r) {
   final controls = <String, Control>{};
   final anim = r['mControlAnimation'] as Map?;
   final values = ((anim?[r'$extra'] as Map?)?['values'] as List?) ?? const [];
+  Control? targeted;
   for (final v in values.cast<Map<String, Object?>>()) {
     final c = Control.fromKeyframed(v);
+    if (c.kind == 7 && c.name == 'absoluteNode') {
+      targeted = c;
+      continue;
+    }
     controls[c.name] = c;
   }
   final props = <String, Object?>{};
@@ -434,5 +454,13 @@ ResourceData _resource(Map<String, Object?> r) {
     },
     controls: controls,
     properties: props,
+    targetedBlocking: targeted,
+    targetingNames:
+        switch (props['Chore Resource- Targeted Blocking Agent Names'] ??
+        props['a0cdef2c704c1f56']) {
+          final Map<String, Object?> v when v.containsKey('mSamples') =>
+            Control.fromKeyframed(v),
+          _ => null,
+        },
   );
 }

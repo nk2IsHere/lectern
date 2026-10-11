@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 
@@ -673,12 +675,14 @@ void main() {
       expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.moverAdditive, isNull);
     });
 
-    test('a non-additive clip absoluteNode is not routed, and is named', () {
+    test('a non-additive clip absoluteNode without a targeted-blocking '
+        'frame is an absolute mover entry (REPORT-blocking-movers §1): under '
+        'the blocking track it doesn\'t decide; nothing is named', () {
       lungeChore(clipFlags: 0x4080000);
       final e = engine();
       final s = playTo(e, 'c.chore', 0.5)['Jesse']!;
       expect((s.mover!.translation.z, s.moverAdditive), (3, null));
-      expect(e.problems.where((p) => p.contains('lunge')), hasLength(1));
+      expect(e.problems.where((p) => p.contains('lunge')), isEmpty);
     });
   });
 
@@ -936,15 +940,18 @@ void main() {
       expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], false);
     });
 
-    test('a non-additive mover drives an attached agent (0x7e06b8); '
-        'unattached it stays a named, skipped problem', () {
+    test('a non-additive prop-clip mover enters as absolute, attached or '
+        'not (no targeted-blocking frame here; REPORT-blocking-movers §1)', () {
       propClip();
       choreOn();
       final free = engine();
-      expect(playTo(free, 'c.chore', 0.25)['Reuben']!.mover, isNull);
+      expect(
+        playTo(free, 'c.chore', 0.25)['Reuben']!.mover!.translation.storage,
+        [1.0, 2.0, 3.0],
+      );
       expect(
         free.problems.where((p) => p.startsWith('non-additive clip mover')),
-        isNotEmpty,
+        isEmpty,
       );
       choreOn(attached: true);
       final held = engine();
@@ -952,4 +959,179 @@ void main() {
       expect(m.translation.storage, [1.0, 2.0, 3.0]);
     });
   });
+
+  group(
+    'targeted blocking (BlockingValue 0x9e5110, REPORT-blocking-movers)',
+    () {
+      Map<String, Object?> trs(List<double> q, List<double> t) => {
+        'mRot': q,
+        'mTrans': t,
+      };
+      const yaw90 = [0.0, 0.7071067811865476, 0.0, 0.7071067811865476];
+      const id = [0.0, 0.0, 0.0, 1.0];
+
+      // Reuben's prop clip: one non-additive (or additive) absoluteNode key.
+      void clipWith(List<double> q, List<double> t, {bool additive = false}) =>
+          fx.json('animations/_props/move.json', {
+            'source': 'move',
+            'length': 1.0,
+            'values': [
+              {
+                'name': 'absoluteNode',
+                'kind': 'mover',
+                'type': 'KeyframedValue<Transform>',
+                'flags': additive ? 0x04010000 : 0x04000000,
+                'value': kv('Transform', 'absoluteNode', [
+                  sample(0, trs(q, t), 1),
+                ], flags: additive ? 0x04010000 : 0x04000000),
+              },
+            ],
+          });
+
+      // The playing resource: Time, plus an optional kind-7 T and names.
+      void choreWith({
+        Map<String, Object?>? k7,
+        String? names,
+        List<Map<String, Object?>> blocking = const [],
+      }) => fx.chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          1,
+          [
+            resource(
+              file: 'move.anm',
+              typeCrc: TypeCrc.animation,
+              resLength: 1,
+              priority: 150,
+              values: [
+                kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+                ?k7,
+              ],
+              props: [
+                if (names != null)
+                  {
+                    'type': 'KeyframedValue<unsigned__int64>',
+                    'key': sym('a0cdef2c704c1f56'),
+                    'value': kv('unsigned__int64', 'a0cdef2c704c1f56', [
+                      sample(0, {r'$u64': names}, 1),
+                    ]),
+                  },
+              ],
+            ),
+            ...blocking,
+          ],
+          [
+            ('Reuben', [0, for (var i = 0; i < blocking.length; i++) i + 1]),
+          ],
+        ),
+      );
+
+      Map<String, Object?> k7(
+        List<double> q,
+        List<double> t, {
+        int flags = 0x07090000,
+        bool empty = false,
+      }) => kv(
+        'Transform',
+        'absoluteNode',
+        empty ? [] : [sample(0, trs(q, t), 1)],
+        flags: flags,
+      );
+
+      JointValue moverAt(double t) =>
+          playTo(engine(), 'c.chore', t)['Reuben']!.mover!;
+
+      void expectTrs(JointValue v, List<double> q, List<double> t) {
+        expect(v.rotation.x, closeTo(q[0], 1e-5));
+        expect(v.rotation.y, closeTo(q[1], 1e-5));
+        expect(v.rotation.z, closeTo(q[2], 1e-5));
+        expect(v.rotation.w, closeTo(q[3], 1e-5));
+        expect(v.translation.x, closeTo(t[0], 1e-5));
+        expect(v.translation.y, closeTo(t[1], 1e-5));
+        expect(v.translation.z, closeTo(t[2], 1e-5));
+      }
+
+      test('S1/S4: a wrapped clip mover is T ∘ clip(t)', () {
+        clipWith(id, [0, 0, 2]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]));
+        expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
+        final h = 148.5 / 2 * math.pi / 180;
+        clipWith(id, [0, 0, -2.6441]);
+        choreWith(k7: k7([0, math.sin(h), 0, math.cos(h)], [1.7, 16, -0.9]));
+        final m = moverAt(0.25);
+        expect(m.translation.x, closeTo(0.318462, 1e-4));
+        expect(m.translation.z, closeTo(1.354466, 1e-4));
+      });
+
+      test('G2/G3/G4: an empty or disabled T, or none, leaves the clip value '
+          'absolute — it is played, not skipped', () {
+        clipWith(id, [0, 0, 2]);
+        for (final c in [
+          k7(yaw90, [1, 2, 3], empty: true),
+          k7(yaw90, [1, 2, 3], flags: 0x07090001),
+          null,
+        ]) {
+          choreWith(k7: c);
+          expectTrs(moverAt(0.25), id, [0, 0, 2]);
+        }
+      });
+
+      test('G5: an additive clip mover is untouched by T', () {
+        clipWith(id, [0, 0, 2], additive: true);
+        choreWith(k7: k7(yaw90, [1, 2, 3]));
+        final s = playTo(engine(), 'c.chore', 0.25)['Reuben']!;
+        expect(s.moverAdditive!.translation.z, closeTo(2, 1e-6));
+      });
+
+      test('G1/G6: names 0 gate T off for a parented agent; without names T '
+          'applies', () {
+        fx.json('manifest.json', {
+          'agents': [
+            {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+            {
+              'name': 'Jesse',
+              'kind': 'character',
+              'skeleton': 'skM1_jesse.skl',
+              'translation': [1.0, 0.0, 0.0],
+              'rotation': [0.0, 0.0, 0.0, 1.0],
+            },
+            {
+              'name': 'Reuben',
+              'kind': 'mesh',
+              'skeleton': null,
+              'attachAgent': 'Jesse',
+              'attachNode': symbolOf('Jesse'),
+            },
+          ],
+        });
+        clipWith(id, [0, 0, 2]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]), names: '0000000000000000');
+        expectTrs(moverAt(0.25), id, [0, 0, 2]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]));
+        expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
+      });
+
+      test('M1: a blocking track at 100000 beats the wrapped clip at 150', () {
+        clipWith(id, [0, 0, 2]);
+        choreWith(
+          k7: k7(yaw90, [1, 2, 3]),
+          blocking: [
+            resource(
+              resName: '6666666666666666',
+              agentResource: true,
+              flags: 0x10,
+              priority: 100000,
+              values: [
+                kv('Transform', 'absoluteNode', [
+                  sample(0, trs(id, [5, 0, 0]), 1),
+                ]),
+              ],
+            ),
+          ],
+        );
+        expectTrs(moverAt(0.25), id, [5, 0, 0]);
+      });
+    },
+  );
 }

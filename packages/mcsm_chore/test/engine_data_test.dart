@@ -118,52 +118,59 @@ void main() {
     expect(agree / mouths.length, greaterThan(0.9), reason: '$mouths');
   }, skip: skip);
 
-  test(
-    'cs_treeHouse_1 movers: blocking tracks only (no kind-7), and they move',
-    () {
-      final slice = SliceIndex(slicePath);
-      final e = ChoreEngine(slice);
-      final c = e.play(
-        'env_forestTreehouse_cs_treeHouse_1.chore',
-        priority: 9900,
+  test('cs_treeHouse_1 movers: blocking tracks decide while they have weight; '
+      'the stand wobbles in place between them', () {
+    final slice = SliceIndex(slicePath);
+    final e = ChoreEngine(slice);
+    final c = e.play(
+      'env_forestTreehouse_cs_treeHouse_1.chore',
+      priority: 9900,
+    );
+    e.advance(0);
+    e.evaluate();
+    final cams = <double, Vector3>{};
+    var checked = 0;
+    double? lastX, lastZ;
+    while (c.time < 12.5) {
+      e.advance(1 / 60);
+      final s = e.evaluate();
+      // The armour stand moves only by its own kind-4 blocking track.
+      final b = _allBindings(e.playing.single).firstWhere(
+        (b) =>
+            b.agentInst.sceneAgent == 'obj_standArmor' &&
+            b.resource.kind == ResourceKind.blocking,
       );
-      e.advance(0);
-      e.evaluate();
-      final cams = <double, Vector3>{};
-      var checked = 0;
-      while (c.time < 12.5) {
-        e.advance(1 / 60);
-        final s = e.evaluate();
-        // The armour stand moves only by its own kind-4 blocking track.
-        final b = _allBindings(e.playing.single).firstWhere(
-          (b) =>
-              b.agentInst.sceneAgent == 'obj_standArmor' &&
-              b.resource.kind == ResourceKind.blocking,
-        );
-        final mover = s['obj_standArmor']?.mover;
-        if (b.contribution > 1e-5) {
-          final want = b.resource.controls.values
-              .firstWhere((v) => v.kind == 4)
-              .transformAt(b.time)!;
-          expect(mover, isNotNull, reason: 't ${c.time}');
-          expect(mover!.translation.x, closeTo(want.translation[0], 1e-4));
-          expect(mover.translation.z, closeTo(want.translation[2], 1e-4));
-          checked++;
-        } else {
-          expect(mover, isNull, reason: 'no kind-7 anchor at ${c.time}');
-        }
-        for (final m in [1.0, 10.5]) {
-          if (!cams.containsKey(m) && c.time >= m) {
-            cams[m] = s['cam_cutsceneChore']!.mover!.translation;
-          }
+      final mover = s['obj_standArmor']?.mover;
+      // At full weight the blocking track decides alone; a partial weight
+      // mixes with the clip movers beneath it.
+      if (b.contribution >= 0.99999) {
+        final want = b.resource.controls.values
+            .firstWhere((v) => v.kind == 4)
+            .transformAt(b.time)!;
+        expect(mover, isNotNull, reason: 't ${c.time}');
+        expect(mover!.translation.x, closeTo(want.translation[0], 1e-4));
+        expect(mover.translation.z, closeTo(want.translation[2], 1e-4));
+        lastX = want.translation[0];
+        lastZ = want.translation[2];
+        checked++;
+      } else if (mover != null && lastX != null) {
+        // Between blocking keys the stand's own hit clips move it, wrapped
+        // by their targeted-blocking frame (REPORT-blocking-movers): it
+        // wobbles in place — never teleports.
+        expect(mover.translation.x, closeTo(lastX, 0.3), reason: '${c.time}');
+        expect(mover.translation.z, closeTo(lastZ!, 0.3), reason: '${c.time}');
+        expect(mover.rotation.z.abs(), lessThan(0.13), reason: '${c.time}');
+      }
+      for (final m in [1.0, 10.5]) {
+        if (!cams.containsKey(m) && c.time >= m) {
+          cams[m] = s['cam_cutsceneChore']!.mover!.translation;
         }
       }
-      expect(checked, greaterThan(0));
-      // The master cut's crane rises through the canopy (y 2.3 → 13).
-      expect(cams[10.5]!.y - cams[1.0]!.y, greaterThan(5));
-    },
-    skip: skip,
-  );
+    }
+    expect(checked, greaterThan(0));
+    // The master cut's crane rises through the canopy (y 2.3 → 13).
+    expect(cams[10.5]!.y - cams[1.0]!.y, greaterThan(5));
+  }, skip: skip);
 
   test('cs_treeHouse_1: Jesse\'s sword lunge (an additive clip mover) '
       'reaches his mover, along his local Z', () {
