@@ -194,4 +194,30 @@ void main() {
     expect(shadows.count, 1);
     expect(warnings.where((w) => w.contains('B')), isNotEmpty);
   });
+
+  testWidgets('the map holds the light-facing surfaces (first depth, '
+      'REPORT-pig-shadow TV2): under a slanted light a contact point just '
+      'past the box is shadowed by its top, not lit through its near side '
+      'face', (tester) async {
+    // A (1, 0.5, 1) box spanning y 0.05–0.55; travel (0.6, −0.8, 0), bias
+    // 0.15. From x = 0.55 the ray toward the light enters the +x face at
+    // 0.083 (light-away) and leaves the top at 0.6875 (light-facing).
+    final a = boxAgent('A', Vector3(0, 0.30, 0), Vector3(1, 0.5, 1));
+    final light = downLight()
+      ..shadowBias = 0.15
+      ..direction = Vector3(0.6, -0.8, 0);
+    final shadows = TtShadows(light, [
+      ('A', a, [bounds(Vector3(1, 0.5, 1))]),
+    ]);
+    final scene = Scene()
+      ..toneMapping = ToneMappingMode.linear
+      ..exposure = 1
+      ..environment = EnvironmentMap.empty()
+      ..add(await floor(tester, shadows))
+      ..add(a);
+    // 0.5 × (1 − 0.6 × N·L 0.8) = 0.26.
+    expect(await floorAt(tester, scene, shadows, 0.55), closeTo(byte(0.26), 1));
+    expect(await floorAt(tester, scene, shadows, 0.75), closeTo(byte(0.26), 1));
+    expect(await floorAt(tester, scene, shadows, 1.2), closeTo(byte(0.5), 1));
+  });
 }

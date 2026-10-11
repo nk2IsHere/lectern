@@ -252,12 +252,7 @@ class TtShadows {
         travel,
         light.shadowBias,
       );
-      // flutter_scene world → Telltale (F) → light NDC, mirrored in x so the
-      // winding (and culling) keeps flutter_scene's handedness (F flips it).
-      final toNdc =
-          Matrix4.diagonal3Values(-1, 1, 1) *
-          fit.viewProj *
-          Matrix4.diagonal3Values(1, 1, -1);
+      final toNdc = lightNdc(fit);
       const s = gutterScale;
       // Sampled without the intended 1-texel offset (an integer division in
       // 0x680250): u, v ∈ [0, s], a 1-texel shift toward −u/−v.

@@ -1,0 +1,335 @@
+REPORT: Reuben's head shadow ("cast onto a transparent surface parallel to the head's bottom")
+sp3g pig-shadow research, 2026-10-11. S1 GameApp.exe; slice adv_forestTreehouse; D1 default path, runtime 47 s.
+STATUS: COMPLETE (sections 1-7).
+
+Tags: [EXE 0x...] = read from GameApp.exe machine code (listing full_text.asm via research/2026-10-10/sp3e2/dis.py);
+[LOCAL: ...] = our code, our dumps or a simulation; [footage t=...] = ep101-gamezard-0-10m.mp4.
+PROVEN = read directly / computed exactly; INFERRED = reasoned, not read.
+
+Resumed from the killed attempt (not restarted):
+  repo research/2026-10-11/sp3g/pigshadow_sim.py, pigshadow_variants.sh (kept), new: pigshadow_winding.py
+  drive research/2026-10-11/sp3g/pigshadow/v47/{base,nomirror,nomirror_b0,base_b0,nomirror_flip} (captures + MCSM_SHX_DUMP dumps)
+  research build /Volumes/mcsm-toolchain/research-sp3g (TtShadows reads MCSM_SHX_MIRROR / _BIAS / _TRAVEL / _FACES / _DUMP)
+
+======================================================================================================
+1. WHAT THE EXE'S SHADOW TEST COMPARES, END TO END
+======================================================================================================
+
+1.1 Light direction and the light camera  -- PROVEN
+  - dir = lightNodeWorldRot * (0,0,1): 0x6bc750 rotates the constant 0xd893a4 = (0,0,1) by the node's world
+    quaternion (0x6bc8fd..0x6bc903, rotate = 0x675a00). [EXE 0x6bc750] PROVEN.
+  - The per-caster loop passes that vector to the light-camera fit: 0x681aba call 0x6bc750 -> [ebp-0x4c];
+    0x681bb3 lea ecx,[ebp-0x4c]; call 0x680910 with eax = the caster bounds (centre at +0, 8 corners at +0xc).
+    [EXE 0x681aba, 0x681bb6] PROVEN.
+  - 0x680910: eye = C - dir * 0.7 * |c0 - c7| (0x680955 constant 0xc307ec = 0.7), then 0x5f5460(eye, C).
+    For a camera with no agent (the shadow camera) 0x5f5460 stores the eye and builds the orientation from
+    normalize(C - eye) = +dir through 0x677d10 (yaw = atan2(d.x, d.z), pitch = -asin(d.y), roll 0).
+    [EXE 0x680955, 0x5f5756..0x5f5804, 0x677d10] PROVEN.
+  - So the shadow camera sits UPSTREAM of the caster and looks ALONG dir: dir is the direction the shadow
+    light travels; "toward the light" = -dir. The receiver's N.L term uses the same sense: BufferShadow
+    sShadowDirection = -(dir * V_main3x3) (S2 report 1a, 0x6834e0). [EXE] PROVEN (S2), consistent here.
+  - Treehouse light at 47 s: dir = (-0.5411, -0.2559, +0.8010) (Telltale frame): it points DOWN, so the light
+    comes from above at asin(0.2559) = 14.8 deg elevation. [LOCAL: dump v47/base/dump/shx_1.json] PROVEN.
+  - Our TtShadows uses travel = light.direction = the same vector, toward = -travel. THE SIGN IS CORRECT.
+    [LOCAL: packages/mcsm_look_scene/lib/src/shadows.dart:232, :324] PROVEN.
+  - (Side note: visual.md's "buffer position rot*(0,0,1)*1000" for types 0/3/9 is the lighting path; the
+    shadow path never reads it. Not investigated further here.)
+
+1.2 Camera conventions: the light camera is built exactly like the main camera  -- PROVEN
+  - View matrix of every Camera: 0x5f6fe0 -> 0x674820(eye = pos, at = pos + rot*(0,0,1), up = rot*(0,1,0))
+    (constants 0xd893a4 = (0,0,1), 0xd89374 = (0,1,0)). [EXE 0x5f6fe0] PROVEN.
+  - 0x674820 is a RIGHT-handed look-at: zaxis = normalize(eye - at), xaxis = up x zaxis, yaxis = z x x
+    (D3DXMatrixLookAtRH). [EXE 0x674820..0x674a6b] PROVEN.
+  - Projection 0x5f4320: ortho flag camera+0x17c -> 0x672880 = OrthoOffCenterRH
+    (m00 = 2/(r-l), m11 = 2/(t-b), m22 = 1/(zn-zf), m32 = zn/(zn-zf)); else 0x672740 = PerspectiveFovRH
+    (m00 = cot/aspect, m11 = cot, m22 = zf/(zn-zf), m23 = -1). Both keep +x right, +y up.
+    [EXE 0x5f4356, 0x672880, 0x672740] PROVEN.
+  - 0x5f3600 (from the fit) stores l = min.x, r = max.x, b = min.y, t = max.y, near = -max.z, far = -min.z.
+    [EXE 0x5f3600, 0x680b67..0x680bc7] PROVEN.
+  => Main and light cameras have the same handedness and the same screen orientation, so a given cull mode
+     keeps, in the light pass, the faces that FACE THE LIGHT CAMERA (the light-facing faces). PROVEN given 1.3.
+
+1.3 Cull mode in the shadow-map pass  -- PROVEN
+  - Render-state field widths (table 0xc38900, decoded by 0x4f64e0): f0 1 bit, f1 1, f2 1, f3 3 bits
+    (bits 3-5), f4 2 bits (bits 6-7) = CULLMODE, f5 1 bit (bit 8) = cull invert, ..., f9 = bit 21 (blend).
+    [EXE 0xc38900, 0x4f64e0] PROVEN.
+  - SceneShadowMap's program state rs 0x1f / mask 0x20003f covers fields 0-3 and 9 only: SLOPESCALEDEPTHBIAS
+    on, ZENABLE, ZWRITE, ZFUNC = 3+1 = LESSEQUAL, blend off. Fields 4 and 5 (cull, invert) are NOT in the
+    mask, so they come from the batch's material state (merge helper 0x4f6480). [EXE] PROVEN.
+  - The material build sets field 4 = 0 (none) for double-sided, 2 for the mirrored case, else 1
+    [EXE 0x6a3286..0x6a32ae]; table 0xc62ff8 maps 1 -> D3DCULL_CW. Field 5 has exactly one writer in .text,
+    0x6a3d76, which stores byte [0xe06d6c]; 0xe06d6c lies in .bss (.data's raw bytes end at VA 0xdd2200)
+    and no instruction stores to it, so it is 0. The apply function swaps CW/CCW only when field 5 is set
+    [EXE 0x987be6..0x987c1b]. No pass inverts culling. PROVEN (all direct-address stores searched).
+  => THE EXE'S MAP IS A FIRST-DEPTH MAP: per texel, the light-facing surface nearest the light. PROVEN.
+
+1.4 The depth written  -- PROVEN except the depth format (INFERRED, S2)
+  - VS 3953 = pos * World * ViewProj(light); PS writes 0; only the hardware depth matters (S2 1b). The
+    projection is OrthoOffCenterRH, so the stored depth is LINEAR in light-view z:
+        D = (-v.z - near) / (far - near)  in [0,1] over the caster's box,   + the slope bias below.
+    Depth target D24X8 (ShadowMap24, S2 1a step 6; format INFERRED from naming). 24-bit steps of
+    (far - near)/2^24 = 3.3e-7 world units at 47 s: negligible.
+  - Slope-scaled bias on the caster pass: field 0 set -> D3DRS_SLOPESCALEDEPTHBIAS (0xaf) = +1.0f; it would
+    be -1.0 only if byte [0xdd3d76] (a reversed-depth flag, also read by the clear at 0x47d3de and by the
+    shadow matrix at 0x6802e3) were set; 0xdd3d76 is .bss and has no store (its neighbours 0xdd3d74/75/77
+    do), so it is 0. D3DRS_DEPTHBIAS (0xc3) = 0 (only the fill-mode and NVDB variants set -0.001 / -5e-7).
+    [EXE 0x987e1f..0x987e61, 0x987ea0..0x987efd] PROVEN.
+    D3D9 rule: written depth = D + 1.0 * max(|dD/dx|, |dD/dy|) per map pixel. In world units along the
+    light that is max(texel_x*|n.x_l|, texel_y*|n.y_l|) / |n.z_l| ~= texel * tan(theta) (theta = angle
+    between the occluder's normal and the light), texel = 0.0046-0.0048 world units here.
+
+1.5 How the bias enters and what far - near spans  -- PROVEN
+  - 0x680250: bias' = max(light+0xfc ("Light Shadow Bias") / (cam+0x178 - cam+0x174), [0xe069e0] = 0)
+    [EXE 0x6802bc..0x6802e0]; cam+0x174/+0x178 are the near/far the fit just set (0x5f38d0/0x5f3930), i.e.
+    far - near = the caster box's padded, texel-snapped extent along the light (5.5236 for Reuben at 47 s:
+    near 1.0431, far 6.5666). [EXE; LOCAL dump] PROVEN.
+  - With [0xdd3d76] = 0: A = Scale(0.5, -0.5, 1) * Translate(0.5, 0.5, -bias') (0x6802e3..0x680330: z scale
+    +1, z offset = -bias'); B = Scale(s, s, 1). [EXE] PROVEN.
+  - So the receiver's reference is z_ref = D(P) - bias/(far - near): the bias is exactly "Light Shadow Bias"
+    WORLD UNITS along the light (0.15), independent of the box size. PROVEN.
+  - Test (PS 5610, VAR_PCF_SAMPLE): per tap a hardware 2x2 bilinear compare, lit iff z_ref <= stored.
+  => END TO END, a receiver point P is shadowed by a tap iff
+        d_P - d_occ  >  0.15 + texel * tan(theta_occ)          (world units along dir)
+     where d_occ is the distance along dir of the FIRST LIGHT-FACING surface of any caster drawn into that
+     caster's map, at that texel. The slope term is <= 0.15 only for theta < 88 deg: it matters only at
+     grazing occluders, where the receiver's own N.L factor is ~0 anyway.
+
+1.6 What our port compares  -- PROVEN
+  - Map: flutter_scene ShadowEncoder + DepthOnlyFragment writes gl_FragCoord.z (window depth, lessEqual) of
+    the kept faces into the r32Float atlas; no slope bias (Flutter GPU has no setDepthBias).
+    [LOCAL: flutter_scene-0.24.3 shaders/flutter_scene_depth_only.frag, lib/src/render/shadow_encoder.dart:71-89]
+  - Depth row and bias: identical to the exe (fit.viewProj z = (-v.z - near)/(far-near); sample row 2 =
+    z - biasDepth, biasDepth = 0.15/(far-near) = 0.027157 at 47 s). [LOCAL: mcsm_look shadows.dart:101-116,
+    mcsm_look_scene shadows.dart:264-267; dump] PROVEN.
+  - Faces: toNdc = diag(-1,1,1) * fit.viewProj * F (mcsm_look_scene shadows.dart:257-260),
+    ShadowCasterFaces.front -> CullMode.backFace + WindingOrder.clockwise (the main pass uses the same pair).
+    Measured on Reuben's skinned triangles at 47 s (pigshadow_winding.py over the dumps):
+        main pass: camera-facing triangles all have the same NDC winding sign (100%)
+        as shipped (x mirror):  light-FACING triangles kept 0.0%,   light-AWAY triangles kept 100.0%
+        without the x mirror:   light-FACING triangles kept 100.0%, light-AWAY triangles kept 0.0%
+    (vertices mirrored z -> -z first, as flutter_scene's bakeNative glTF import does; see 2.0)
+    [LOCAL: pigshadow_winding.py on v47/base and v47/nomirror dumps] PROVEN.
+  - Why: the exe's look-at is right-handed (1.2); F = diag(1,1,-1) mirrors the world, and flutter_scene's
+    main camera lives in that mirrored world, so F alone already gives the exe's light camera the main
+    camera's orientation. The extra x mirror flips it back, and back-face culling then removes the
+    light-facing faces. INFERRED mechanism; the effect is PROVEN by the numbers above.
+  => OUR MAP IS A SECOND-DEPTH MAP (the light-away surface nearest the light); the exe's is first-depth.
+     With a 0.15 world-unit bias this is the bug (section 2).
+
+======================================================================================================
+2. THE EXACT FRAME: SIMULATION OF THE HEAD'S SHADOW ON THE TORSO (D1, runtime 47 s)
+======================================================================================================
+
+2.0 Method  [LOCAL: research/2026-10-11/sp3g/pigshadow_sim.py, pigshadow_bands.py, pigshadow_vectors.py]
+  - Input: the research build's dump at 47 s (v47/base/dump: the light, Reuben's fit, render items, the
+    52 skin joints' globals and inverse binds) and the camera (cam_47.00.json); the slice's
+    rigs/skM5_reuben.glb. Reuben's 8 visible meshes are skinned on the CPU, the camera ray-casts a
+    260x240 crop at (1950, 690) of the 2560x1440 frame, and from each visible point a ray toward the light
+    finds the exact occluder depths (no texels, no PCF): t_front = distance to the nearest-to-light
+    light-FACING surface, t_back = the same for light-AWAY surfaces.
+  - Bug fixed in the killed attempt's sim (its sim47 output is INVALID): flutter_scene imports glTF with
+    GltfCoordinatePolicy.bakeNative (positions/normals z -> -z, index order kept; coordinate_policy.dart),
+    so the raw GLB vertices must be mirrored before skinning with the dumped (native-frame) joints.
+    Without it the head landed 130 px right of the render. After the fix every mesh projects onto the
+    render (head x 1962..2190, y 697..862 vs the frame's 1960..2190, 695..860). Valid output: sim47c.
+    [LOCAL] PROVEN.
+  - Rules simulated (occ = 0.6 * sat(N.toward) where shadowed, as TtShadowOcc):
+      exe       first-depth, shadowed iff t_front > 0.15 + texel*tan(theta_occ)       (section 1.5)
+      exe0      first-depth, constant bias only (what Flutter GPU can do without a slope term)
+      ours      second-depth, shadowed iff t_back > 0.15   (the shipped x-mirrored map)
+      ours_b0   second-depth, bias 0 (the user's pigbias0 experiment)
+      exe_b0    first-depth, slope term only
+      flip      the light sign flipped (eye downstream, toward = +dir)
+      *_bnorm   "Light Shadow Bias" read as normalized depth (0.15 * (far-near) = 0.83 world units)
+
+2.1 Validation against the real renderer  [LOCAL: sim47c/compare_sim_vs_capture.png] PROVEN
+  - sim "ours" = capture v47/base (the shipped frame: lit gap + thin crescent);
+    sim "exe" = capture v47/nomirror (attached band); sim "ours_b0" = capture v47/base_b0 (attached +
+    stray lines on the head); sim "flip" = capture v47/nomirror_flip (no band at all).
+
+2.2 Per-column result (2560x1440 rows; torso front under the head)  [LOCAL: pigshadow_bands.py on sim47c] PROVEN
+       x    head edge  exe rows     shipped rows  shipped lit gap  exe band  shipped band
+     2006     862      862..872     869..872         7 px          11         4
+     2046     861      861..875     868..875         7 px          15         8
+     2078     860      860..877     868..877         8 px          18        10
+     2086     860      860..878     868..878         8 px          19        11
+     2110     860      860..873     867..873         7 px          14         7
+     2134     859      859..867     867..867         8 px           9         1
+  - Pixel counts over the crop (lit-side receivers): exe 2603 shadowed; exe0 2614 (differs from exe on
+    11 px = 0.02%); ours 1501 (differs on 1102 px); ours_b0 3499 and exe_b0 3500 (differ on ~900 px:
+    self-shadowing that a zero bias lets through); exe_bnorm/ours_bnorm 0 (no shadow at all).
+  - Depth vectors at x = 2078 (Telltale world; light depth D in [0,1]; s.z = D - 0.027157):
+      row 860  P (-1.9850, 16.4557, 1.1063)  D 0.450728  s.z 0.423571  Dfirst 0.387957  Dsecond 0.450101  exe SHADOW  shipped lit
+      row 864  P (-1.9853, 16.4427, 1.1065)  D 0.451393  s.z 0.424237  Dfirst 0.388363  Dsecond 0.436303  exe SHADOW  shipped lit
+      row 868  P (-1.9857, 16.4297, 1.1068)  D 0.452059  s.z 0.424903  Dfirst 0.388770  Dsecond 0.422504  exe SHADOW  shipped SHADOW
+      row 877  P (-1.9864, 16.4005, 1.1072)  D 0.453558  s.z 0.426401  Dfirst 0.389685  Dsecond 0.391478  exe SHADOW  shipped SHADOW
+      row 878  P (-1.9865, 16.3972, 1.1073)  D 0.453724  s.z 0.426568  (no occluder: 1.0)                exe lit     shipped lit
+    In world units: t_front = 0.347..0.352 (the head's light-facing top/front is ~0.35 up-light, far past
+    the 0.15 bias), t_back = 0.003 at the head's edge growing ~0.08 per 4 rows (the head's bottom face).
+
+2.3 Why the lit gap and the curved crescent  [LOCAL sim] PROVEN (geometry) / INFERRED (edge identity)
+  - Our map stores the head's BOTTOM face (light-away). A torso point is shadowed only if it lies more than
+    0.15 world units beyond that face along the light. The boundary of that set is the head's bottom face
+    translated 0.15 along dir: a copy of the head's bottom, parallel to it -- exactly the user's
+    "transparent parallel surface to the head's bottom". On the torso front it is a straight line 7-8 px
+    (1440p; 0.026 world units of torso height) below the head's edge: the LIT GAP.
+  - The footprint's lower edge is the shadow of the head's silhouette as seen from the light (its
+    bottom-front and bottom-side edges): it descends from row 872 (x 2006) to 878 (x 2086) and climbs back
+    to 867 (x 2134), two near-straight segments meeting at the projected head corner (edge identity
+    INFERRED). Between the straight gap line and this bent edge lies the CRESCENT: 1..11 px thick, thickest
+    at the corner, pinching to nothing at both ends.
+  - With bias 0 (pigbias0) t_back > 0 everywhere in the footprint, so the band attaches -- but the map still
+    holds light-away faces: the mouth meshes inside the head and the layered brows/eyelids put light-away
+    faces within millimetres of the head's lit surface, so they self-occlude: the acne on the snout and
+    brows (INFERRED; the sim's ours_b0 shows the same stray lines). The lower edge stays bent because it
+    is the same silhouette footprint under every rule (and in the footage, section 3).
+  - Under the exe rule the whole footprint is shadowed from the head's edge down (t_front ~0.35 > 0.15):
+    no gap, no acne; the bent lower edge remains.
+
+2.4 Alternatives rejected  [LOCAL sim + captures] PROVEN
+  - Light sign flipped: no shadow on the torso front at all (the eye sits below; shadows go up).
+  - Bias as normalized depth (0.83 world units): no shadow under the head at all (t_front max 0.35).
+  - Bias 0 / slope only: attached, but self-occlusion lines and acne (pigbias0, exe_b0).
+  - Second-depth with any bias: either the gap (bias 0.15) or acne (bias 0).
+
+======================================================================================================
+3. FOOTAGE COMPARISON  [footage t=312.6 s; LOCAL: pigshadow_profile.py, pigshadow/compare_footage_nomirror_base.png]
+======================================================================================================
+  Luma down three columns of the 1280x720 frame (crop 180x180 at 960,330; ours downscaled with area
+  filter). Rows are 720p y.
+    x=1035  footage : head edge 429, dark 430..437 (66-70), ramp 438..440, lit 441+ (143-150)
+            fixed   : head edge 429, dark 430..437 (72-76), ramp 438..439, lit 440+ (163-168)
+            shipped : head edge 429, LIT 430..433 (151-172), dark 435..437, lit 440+
+    x=1050  footage : dark 430..437 (65-69), ramp 438..440        fixed: dark 430..437 (76-79), ramp 438..439
+            shipped : LIT 430..433 (158-178), dark 434..437
+    x=1065  footage : dark 430..433 (67-70), ramp 434..436        fixed: dark 430..433 (78-79), ramp 434..435
+            shipped : nearly no band (154 at 433, 134 at 434)
+  - The footage band is attached to the head and its lower edge matches the first-depth (exe) footprint
+    row for row, including the bend; the shipped gap (4 rows at 720p = 8 at 1440p) is absent.
+    [footage t=312.6] PROVEN.
+  - Darkness: footage dark/lit = 67/148 = 0.45, ours (fixed) 76/168 = 0.45 = 1 - 0.6 * N.L (N.L ~0.93).
+    PROVEN to the measurement.
+  - The footage edge ramp is ~1 px (720p) softer than ours: video compression/scaling, or a PCF detail
+    (not investigated; the band extent matches). The head's pose differs slightly (look-at; separate
+    research), which does not change the band at these columns.
+  => The footage matches the exe rule (first-depth, 0.15 bias): variant (a) / "nomirror". The shipped
+     variant (b) does not. Flip and normalized-bias variants (c) produce no band and are rejected.
+
+======================================================================================================
+4. THE FIX
+======================================================================================================
+
+4.1 Change (one line + comment), packages/mcsm_look_scene/lib/src/shadows.dart:255-260
+  Replace
+      final toNdc =
+          Matrix4.diagonal3Values(-1, 1, 1) *
+          fit.viewProj *
+          Matrix4.diagonal3Values(1, 1, -1);
+  with
+      // flutter_scene world -> Telltale (F) -> light NDC. F mirrors the world and
+      // the exe's look-at (0x674820) and ortho (0x672880) are right-handed, so
+      // fit.viewProj * F already has the orientation of flutter_scene's own
+      // cameras: back-face culling keeps the LIGHT-FACING faces, the exe's
+      // first-depth map (material cull mode, no invert: 0x6a32ae, 0x987be6).
+      final toNdc = fit.viewProj * Matrix4.diagonal3Values(1, 1, -1);
+  Nothing else changes: the sample matrix is built from toNdc (u stays consistent), the bias row is
+  already the exe's, the encoder still uses ShadowCasterFaces.front. Side effect, also faithful: the
+  1-texel sampling shift (the integer-division bug) now points toward the exe's -u in the light's own
+  frame instead of the mirrored direction. The research build's MCSM_SHX_MIRROR=0 is exactly this
+  change (capture v47/nomirror). [LOCAL] PROVEN.
+  Whole-frame effect at 47 s (diff of v47/base vs v47/nomirror): only the pig band and a few pixels at
+  Jesse's chin/sleeve change (pigshadow/diff47_base_vs_nomirror.png). [LOCAL] PROVEN.
+  Also fix the stale comment in shadows.dart:76 of mcsm_look ("A right-handed look-at ... its up vector
+  isn't traced"): the up is the node's rot*(0,1,0) for real cameras; for the shadow camera it comes from
+  0x677d10's yaw/pitch with roll 0, which equals up = (0,1,0) except straight down/up -- unchanged here.
+  [EXE 0x677d10, 0x5f6fe0] PROVEN for the yaw/pitch/roll; the equivalence to fitCaster's up is INFERRED.
+
+4.2 Slope-scaled bias: not needed for this bug; recommended as a follow-up
+  - For Reuben the exe's slope term changes 11 of ~47,500 lit-side pixels in the crop (0.02%): its
+    1-texel push (0.0046*tan(theta)) is dwarfed by the 0.15 bias (equal only at tan(theta) = 31, 88 deg),
+    where the receiver's N.L ~ 0 anyway. [LOCAL sim] PROVEN.
+  - It is NOT negligible for big caster boxes: at 47 s obj_montageSandABlocks has texel 0.069 world units,
+    so its slope term equals the bias at tan(theta) = 2.2 (65 deg). Jesse 55, Olivia 53, Reuben 31.
+    [LOCAL dump] PROVEN.
+  - Closest faithful equivalent: put the slope term where the exe has it, on the caster. Our map is a
+    COLOR target (r32Float) written by the depth fragment, so the fragment can write
+        frag_color.r = gl_FragCoord.z + 1.0 * max(abs(dFdx(gl_FragCoord.z)), abs(dFdy(gl_FragCoord.z)));
+    which is D3D9's m = max(|dz/dx|, |dz/dy|) per map pixel times SLOPESCALEDEPTHBIAS 1.0 (the depth plane of
+    a triangle is linear, so quad derivatives give the exact plane slope, helper lanes included). The
+    only difference: D3D9 depth-tests the biased value, ours tests the unbiased one, which matters only
+    where two casters' surfaces are within one slope term of each other (INFERRED negligible).
+    flutter_scene 0.24.3 hard-codes the shadow fragment (shaders/flutter_scene_depth_only.frag, and the
+    fmat ShadowSurface emitter writes gl_FragCoord.z), so this needs an in-repo patch of that fragment (or a
+    shadow-surface hook) per "own the tooling". INFERRED feasible.
+  - Do NOT use a receiver normal offset: the exe has none; it moves the sampled point along N by a fixed
+    world distance, which shifts contact shadows (exactly the head/torso contact here) and changes the
+    band's edge. A receiver-side slope term (bias + texel*tan(theta_receiver), tan from the shader's N.L)
+    is exact only for self-shadowing (occluder = receiver) and wrong by texel*(tan_occ - tan_rec) at
+    contacts; acceptable only as a fallback if the flutter_scene patch is rejected.
+
+4.3 Test vectors
+  TV1 (pure Dart, no GPU) -- orientation. det(fit.viewProj) = det(OrthoRH)*det(LookAtRH) =
+      sx*sy*(-sz)*1 < 0 for every fit, so det(fit.viewProj * F) > 0 always; flutter_scene's main camera
+      has det(viewProj) > 0 (47 s: +2.06014). Assert det(toNdc) > 0 for several travel directions incl.
+      the treehouse (-0.5411474, -0.2558964, 0.8010471) and straight down.
+      47 s Reuben: span 5.523537 (near 1.043095, far 6.566632), biasDepth 0.027157,
+      fit.viewProj rows (Telltale frame):
+         -0.352942 +0.000000 -0.238430 -0.467131
+         -0.058231 +0.392975 +0.086199 -6.821305
+         -0.097971 -0.046328 +0.145024 +0.858176
+          0 0 0 1
+      det(toNdc) shipped -0.0313468, fixed +0.0313468. [LOCAL dump] PROVEN.
+      (Suggest exposing toNdc as a small function so the test can call it.)
+  TV2 (GPU integration test, apps/mcsm_player/integration_test/look_shadow_pass_test.dart style):
+      floor at y = 0 receiving (sh0 0.5, shadow colour black, noise 128); one Cast-Shadow box agent of size
+      (1, 0.5, 1) centred at (0, 0.30, 0) (spans y 0.05..0.55, x -0.5..0.5); type-3 light, travel
+      normalize(0.6, -0.8, 0), Light Intensity 0.6, shadowBias 0.15; floorAt(x) as in the existing test.
+        x = 0.55: the ray toward the light enters the +x face at t = 0.0833 (light-away) and leaves through the top
+                  at t = 0.6875 (light-facing). Expected (exe): byte(0.5 * (1 - 0.6 * 0.8)) = byte(0.26) = 66.
+                  Shipped (second-depth): 0.0833 < 0.15 -> lit, byte(0.5) = 128.   <- the regression check
+        x = 0.75: enters the +x face at t = 0.4167; both rules shadow: 66.
+        x = 1.20: misses the box: 128 under both.
+      [LOCAL: derived analytically] INFERRED until run.
+  TV3 (capture regression, D1 47 s, 2560x1440): torso rows 860..877 at x = 2078 are in the head's shadow
+      (luma at 720p x=1050 rows 430..437 ~ 0.45 of the lit torso below); rows 860..867 must NOT be lit.
+      Expected per-row depths in 2.2. [LOCAL sim + capture v47/nomirror] PROVEN.
+  TV4 (footage acceptance): 720p columns 1035/1050/1065, band from the head edge (y 429) to y 437/437/433,
+      dark/lit ~ 0.45; no lit gap. [footage t=312.6] PROVEN.
+
+======================================================================================================
+5. FORMAT DOC NOTE (proposed text; not applied, the caller decides)
+======================================================================================================
+  docs/formats/visual.md, Shadows bullet: "the map holds the faces the material culling keeps as seen
+  from the light camera, i.e. the light-facing faces (first-depth): the shadow camera is a right-handed
+  look-at + OrthoOffCenterRH like every camera (0x674820, 0x672880), the SceneShadowMap state mask
+  0x20003f leaves CULLMODE/invert to the material (0x6a32ae, field 5 never set); caster pass
+  SLOPESCALEDEPTHBIAS +1.0, DEPTHBIAS 0 (0x987e1f); dir = rot*(0,0,1) is the travel direction (the eye is
+  upstream). In flutter_scene: toNdc = fit.viewProj * F, no x mirror." And close the "sign question
+  left open" in the Frames bullet: for the shadow path rot*(0,0,1) is the travel direction.
+
+======================================================================================================
+6. FILES
+======================================================================================================
+  Repo (code only): research/2026-10-11/sp3g/
+    pigshadow_sim.py       exact CPU shadow sim (fixed: bakeNative mirror before skinning; new variants)
+    pigshadow_winding.py   which faces each light pass keeps (shipped vs fixed)
+    pigshadow_vectors.py   orientation dets + per-row depth vectors
+    pigshadow_bands.py     per-column band/gap extents
+    pigshadow_profile.py   720p luma profiles (footage vs captures)
+    pigshadow_variants.sh  research-build captures (from the killed attempt)
+  Drive: /Volumes/external/mcsm-data/research/2026-10-11/sp3g/pigshadow/
+    v47/*                  captures + dumps (base = shipped, nomirror = the fix, *_b0, nomirror_flip)
+    sim47c/                valid sim (sim_*.pgm/png, sim_arrays.npy, log.txt, compare_sim_vs_capture.png)
+    sim47, sim47b          INVALID (skinning frame bug) -- ignore
+    compare_footage_nomirror_base.png, diff47_base_vs_nomirror.png, zoom47_*.png, zoom_foot312.6.png
+
+======================================================================================================
+7. OPEN
+======================================================================================================
+  - The slope-term patch (4.2) for big casters (sand blocks) is untested; verify when that caster is on
+    screen.
+  - Footage edge softness slightly exceeds ours (~1 px at 720p); not traced.
+  - The torso's right side face is darker in ours (83-94) than in the footage (95-118) at x=1080: not a
+    shadow effect (all variants agree); lighting/pose, out of scope.
+
+STATUS: COMPLETE.

@@ -59,6 +59,16 @@ class ShadowFit {
 /// eye = C − dir·0.7·|c0 − c7| looking at C; the corners' light-view box,
 /// padded by half a texel and snapped to texels of N = 1022 per axis;
 /// orthographic with near = −max.z, far = −min.z (the view looks down −Z).
+/// The caster map's transform from flutter_scene world (the Telltale frame
+/// mirrored by F = diag(1, 1, −1)) to the light's NDC: F, then the fit. F
+/// mirrors the world and the exe's look-at (0x674820) and ortho (0x672880)
+/// are right-handed, so fit.viewProj · F already has the orientation of
+/// flutter_scene's own cameras: back-face culling keeps the light-facing
+/// faces, the exe's first-depth map (material cull mode, never inverted:
+/// 0x6a32ae, 0x987be6; research/2026-10-11/sp3g/REPORT-pig-shadow.txt).
+Matrix4 lightNdc(ShadowFit fit) =>
+    fit.viewProj * Matrix4.diagonal3Values(1, 1, -1);
+
 ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
   const n = 1022.0;
   final lo = corners.fold(corners.first.clone(), (a, c) {
@@ -73,7 +83,8 @@ ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
   final diag = (corners[0] - corners[7]).length;
   final f = travel.normalized();
   final eye = center - f * (0.7 * diag);
-  // A right-handed look-at toward C (0x5f5460; its up vector isn't traced).
+  // A right-handed look-at toward C (0x674820). The exe's up comes from
+  // 0x677d10's yaw/pitch with roll 0: (0, 1, 0) except straight up or down.
   final up = f.y.abs() > 0.99 ? Vector3(0, 0, 1) : Vector3(0, 1, 0);
   final zc = -f;
   final xc = up.cross(zc)..normalize();

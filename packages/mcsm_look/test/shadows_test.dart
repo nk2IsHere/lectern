@@ -55,6 +55,21 @@ void main() {
     );
   });
 
+  test('the light NDC keeps flutter_scene\'s camera orientation (det > 0), '
+      'so back-face culling keeps the light-facing faces: the exe\'s '
+      'first-depth map (0x674820, 0x672880; REPORT-pig-shadow §1.2–1.6)', () {
+    final corners = box(Vector3(-0.5, 0.05, -0.5), Vector3(0.5, 0.55, 0.5));
+    for (final travel in [
+      Vector3(-0.5411474, -0.2558964, 0.8010471), // the treehouse light
+      Vector3(0, -1, 0),
+      Vector3(0.6, -0.8, 0),
+      Vector3(0.3, -1, 0.2),
+    ]) {
+      final m = lightNdc(fitCaster(corners, travel.normalized(), 0.15));
+      expect(m.determinant(), greaterThan(0), reason: '$travel');
+    }
+  });
+
   test('treehouse: one type-3 shadow light; the 9 casters (S2 §1d); '
       'characters and the default environment receive, the skydome and '
       'grass don\'t', () {
