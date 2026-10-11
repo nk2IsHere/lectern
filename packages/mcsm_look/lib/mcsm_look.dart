@@ -4,3 +4,4 @@ library;
 
 export 'src/light.dart';
 export 'src/lighting.dart';
+export 'src/probes.dart';
