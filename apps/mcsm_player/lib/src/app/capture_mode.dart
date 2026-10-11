@@ -27,6 +27,11 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         log('no active camera at $t s');
         return;
       }
+      if (!s.presenting) {
+        // The exe shows the frame before the camera switch here; capture
+        // renders this frame's state and flags it.
+        log('frame at $t s is held unrendered in the exe (RenderDelay)');
+      }
       final image = await renderOffscreen(s.scene, cam, a.width, a.height, 2);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')

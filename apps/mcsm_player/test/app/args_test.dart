@@ -39,6 +39,19 @@ void main() {
     );
   });
 
+  test('look: the Telltale look by default; --look=pbr keeps flutter_scene\'s '
+      'materials; anything else is a usage error', () {
+    expect(PlayerArgs.parse(['--slice=/s']).telltaleLook, isTrue);
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--look=pbr']).telltaleLook,
+      isFalse,
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--look=toon']),
+      throwsA(isA<UsageError>()),
+    );
+  });
+
   test('usage errors', () {
     expect(() => PlayerArgs.parse([]), throwsA(isA<UsageError>()));
     expect(

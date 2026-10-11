@@ -30,9 +30,13 @@ class _PlayerAppState extends State<PlayerApp>
     _ticker = createTicker(_tick)..start();
   }
 
+  /// Wall-clock gaps between ticks (ms): the UI isolate's frame times.
+  final _gaps = <double>[];
+
   Future<void> _tick(Duration now) async {
     if (_busy) return;
     final s = widget.session;
+    if (_last != Duration.zero) _gaps.add((now - _last).inMicroseconds / 1000);
     final wall = ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = now;
     // With audio the runtime follows the audible time; it never runs back.
@@ -49,13 +53,32 @@ class _PlayerAppState extends State<PlayerApp>
           'audio consumed ${s.output?.consumed().toStringAsFixed(2) ?? '-'} s; '
           '${s.runtime.log.lines.where((l) => l['type'] == 'warning').length} warnings',
         );
+        if (_gaps.isNotEmpty) {
+          final g = [..._gaps]..sort();
+          String pct(double p) =>
+              g[((g.length - 1) * p).round()].toStringAsFixed(1);
+          widget.log?.call(
+            'frame gaps: ${g.length} frames, median ${pct(0.5)} ms, p95 ${pct(0.95)} ms, '
+            'max ${g.last.toStringAsFixed(1)} ms, >40 ms: ${g.where((x) => x > 40).length}',
+          );
+        }
+        if (s.look case final l? when l.timedFrames > 0) {
+          widget.log?.call(
+            'look update per frame (refresh, lights, solve, apply): '
+            '${[for (final t in l.timing) (t / l.timedFrames / 1000).toStringAsFixed(2)].join(' / ')} ms',
+          );
+        }
       }
       return;
     }
     _busy = true;
     await s.step(dt);
-    _camera = s.apply();
+    final camera = s.apply();
     _busy = false;
+    // A held frame (RenderDelay) is not presented: no repaint, so the
+    // previous frame stays on screen as in the exe.
+    if (!s.presenting) return;
+    _camera = camera;
     if (mounted) setState(() {});
   }
 

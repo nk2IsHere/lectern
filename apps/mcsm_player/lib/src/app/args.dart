@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -18,6 +18,7 @@ class PlayerArgs {
     this.height,
     this.until,
     this.audio,
+    this.telltaleLook,
   );
 
   final String slice, scene;
@@ -35,6 +36,10 @@ class PlayerArgs {
   /// Play (real time) or render (capture: `audio.wav`) the audio.
   final bool audio;
 
+  /// S1's look (mcsm_look's TtMesh materials, default) or flutter_scene's PBR
+  /// default (`--look=pbr`, for comparison).
+  final bool telltaleLook;
+
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
@@ -50,6 +55,7 @@ class PlayerArgs {
         'size',
         'until',
         'audio',
+        'look',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -87,6 +93,11 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--audio wants on or off, got "$v"'),
+      },
+      switch (opts['look'] ?? 'telltale') {
+        'telltale' => true,
+        'pbr' => false,
+        final v => throw UsageError('--look wants telltale or pbr, got "$v"'),
       },
     );
   }

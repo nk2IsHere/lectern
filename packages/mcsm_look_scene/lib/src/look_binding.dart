@@ -25,6 +25,7 @@ class _Object {
   final LookObject look;
   final draws = <_Draw>[];
   Node? agentNode, lightEnvNode;
+  double? exposure;
 }
 
 /// S1's look on a loaded slice: [attach] swaps every Telltale mesh material
@@ -242,9 +243,24 @@ class LookBinding {
   /// (research/2026-10-10/sp3e2/REPORT-shadows-specular.md "Texture fields").
   static const emissiveIntensity = 2.0;
 
+  /// Microseconds spent in [update] phases (refresh, lights+composer,
+  /// solve, apply) and the frames counted.
+  final timing = List<int>.filled(4, 0);
+  int timedFrames = 0;
+
   /// One frame, after the scene binding applied the runtime's state.
   void update({required String? activeCamera, required double dt}) {
+    final sw = Stopwatch()..start();
+    var mark = 0;
+    void lap(int i) {
+      final now = sw.elapsedMicroseconds;
+      timing[i] += now - mark;
+      mark = now;
+    }
+
+    timedFrames++;
     frame.refresh();
+    lap(0);
     final cam = activeCamera == null
         ? null
         : _nodes[activeCamera.toLowerCase()];
@@ -290,6 +306,7 @@ class LookBinding {
         ..position = t.position
         ..direction = exeRotate(t.rotation, Vector3(0, 0, 1));
     }
+    lap(1);
     for (final o in _objects) {
       _bound(o);
       final env = o.lightEnvNode ?? o.agentNode;
@@ -297,14 +314,30 @@ class LookBinding {
           ? null
           : telltaleTransform(env.globalTransform).position;
       final packed = packLighting(frame.solve(o.look, lightEnvPoint: p));
-      _packed['${o.look.agent}|${o.look.group}'] = packed;
-      for (final d in o.draws) {
-        for (final MapEntry(:key, :value) in packed.entries) {
-          d.material.parameters.setVec4(key, value);
+      final id = '${o.look.agent}|${o.look.group}';
+      final last = _packed[id];
+      _packed[id] = packed;
+      lap(2);
+      // Only what changed reaches the materials (most objects are static
+      // between camera cuts; every write re-uploads a uniform block).
+      final changed = [
+        for (final MapEntry(:key, :value) in packed.entries)
+          if (last == null || last[key] != value) key,
+      ];
+      final exposureChanged = o.exposure != _exposure;
+      o.exposure = _exposure;
+      if (changed.isNotEmpty || exposureChanged) {
+        for (final d in o.draws) {
+          for (final k in changed) {
+            d.material.parameters.setVec4(k, packed[k]!);
+          }
+          if (exposureChanged) {
+            d.misc.y = _exposure;
+            d.material.parameters.setVec4('misc', d.misc);
+          }
         }
-        d.misc.y = _exposure;
-        d.material.parameters.setVec4('misc', d.misc);
       }
+      lap(3);
     }
   }
 

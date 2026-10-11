@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
@@ -22,13 +24,56 @@ class Session {
   LockstepAudio? lockstep;
   AudioOutput? output;
 
+  /// S1's look (null with `--look=pbr`).
+  LookBinding? look;
+
+  /// Whether the last applied frame is presented: the light composer's
+  /// RenderDelay holds frames unrendered after a camera switch (the exe
+  /// draws nothing, so the previous frame stays on screen).
+  bool presenting = true;
+  double _dt = 1 / 60;
+
   static Future<Session> open(PlayerArgs a, {required Log log}) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
     final scene = Scene();
     final root = await loadSlice(a.scenePath, nearest: true, log: log);
-    scene.add(root);
     final runtime = Runtime(SliceIndex(a.slice));
+    LookBinding? look;
+    if (a.telltaleLook) {
+      // The overlay (chores, driver), then the slice's keys and prop chain.
+      Object? valueOf(String agent, String key) {
+        final v = runtime.properties(agent);
+        if (v.has(key)) return v[key];
+        final sym = symbolOf(key);
+        if (v.has(sym)) return v[sym];
+        return runtime.slice.agentValue(agent, key);
+      }
+
+      final scenePeek = SceneLook.read(runtime.slice, valueOf);
+      final frame = LookFrame(
+        runtime.slice,
+        valueOf,
+        probes: scenePeek.probeFile == null
+            ? null
+            : ProbeSet.load(a.slice, scenePeek.probeFile!),
+      );
+      // Before mount: flutter_scene picks up no material swap after it.
+      look = await LookBinding.attach(
+        root,
+        frame,
+        warn: (m) {
+          runtime.log.add(runtime.time, 'warning', {'what': m});
+          log(m);
+        },
+      );
+      scene
+        ..toneMapping = ToneMappingMode.linear
+        ..exposure = 1
+        ..environment = EnvironmentMap.empty();
+      log('look: ${look.draws} draws in ${look.objects} objects');
+    }
+    scene.add(root);
     final binding = SceneBinding(
       root,
       agents: {for (final ag in runtime.slice.agents) ag.name},
@@ -43,7 +88,7 @@ class Session {
       log: (m) => runtime.log.add(runtime.time, 'warning', {'what': m}),
     );
     final driver = runtime.scheduler.start(() => runD1(runtime));
-    final s = Session._(scene, runtime, binding, driver);
+    final s = Session._(scene, runtime, binding, driver)..look = look;
     if (a.audio) {
       void warn(String m) {
         runtime.log.add(runtime.time, 'warning', {'what': m});
@@ -90,6 +135,7 @@ class Session {
   /// One runtime frame, then the audio bridge (and, in capture, the audio up
   /// to the new runtime time).
   Future<void> step(double dt) async {
+    _dt = dt;
     await runtime.tick(dt);
     bridge?.update();
     lockstep?.advanceTo(runtime.time);
@@ -114,6 +160,15 @@ class Session {
       propertyAgents: rt.propertyAgents,
     );
     final view = rt.camera.current;
+    if (look case final l?) {
+      l.update(activeCamera: view?.agent, dt: _dt);
+      final c = l.composer;
+      final shown = c == null || c.consumeFrame();
+      if (!shown && presenting) {
+        rt.log.add(rt.time, 'held', {'frames': c.renderHold + 1});
+      }
+      presenting = shown;
+    }
     return view == null ? null : sceneCamera(binding, view);
   }
 }
