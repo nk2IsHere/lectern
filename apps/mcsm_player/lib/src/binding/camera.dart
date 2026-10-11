@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
-import 'package:vector_math/vector_math.dart';
 
 import 'scene_binding.dart';
 
