@@ -27,8 +27,10 @@ int byte(double v) => (v.clamp(0.0, 1.0) * 255).round();
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   if (!gpuAvailable()) {
-    test('TtMesh pixel tests need a GPU (--enable-impeller --enable-flutter-gpu)',
-        () => markTestSkipped('no Impeller GPU context'));
+    test(
+      'TtMesh pixel tests need a GPU (--enable-impeller --enable-flutter-gpu)',
+      () => markTestSkipped('no Impeller GPU context'),
+    );
     return;
   }
 
@@ -76,7 +78,11 @@ void main() {
 
   void expectRgb(List<int> got, List<int> want) {
     for (var i = 0; i < 3; i++) {
-      expect((got[i] - want[i]).abs(), lessThanOrEqualTo(1), reason: '$got vs $want');
+      expect(
+        (got[i] - want[i]).abs(),
+        lessThanOrEqualTo(1),
+        reason: '$got vs $want',
+      );
     }
   }
 
@@ -92,7 +98,11 @@ void main() {
         ..setVec4('sh0', Vector4(0.05, 0.05, 0.05, 0));
     });
     final l = math.pow(100 / 255 * 1.6, 2) + 0.05;
-    expectRgb(px, [byte(l * 128 / 255), byte(l * 64 / 255), byte(l * 32 / 255)]);
+    expectRgb(px, [
+      byte(l * 128 / 255),
+      byte(l * 64 / 255),
+      byte(l * 32 / 255),
+    ]);
   });
 
   testWidgets('vertex-lit: a point light above, wrap 0, unattenuated '
