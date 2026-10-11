@@ -92,6 +92,25 @@ The pick run's log against the research (`reports/3f/accept/events.jsonl`):
   - **The initial camera** (the first `Camera Push` agent, OPN §2.3). D1 doesn't need it, because the held `Active Camera` key gives `cam_cutsceneChore` from frame 0.
 - **Render proof:** its loader camera still renders the FoV as a vertical angle in degrees (dev tool).
 
+## Final review
+
+An opus reviewer read the whole range (6983385..4e66aec) and found 0 Critical, 4 Important and 11 Minor issues. All four Important findings stand, and one fix pass was made:
+
+| Finding | Fix | Test |
+|---|---|---|
+| **Isolate shutdown.** `dispose` returned while the isolate could still send. A late reply hit a closed stream (`StateError` at shutdown), and isolate crashes went unnamed. | The isolate is spawned with `onError`/`onExit`. `dispose` waits for exit, then closes the ports, and late replies are guarded. `AudioOutput` awaits it before stopping the stream. | `render_isolate_test`: RED (`Cannot add event after closing`) → GREEN |
+| **Base layers addressed to `default`** drove nothing. The clouds' idle never played. | `playChore` takes a remap, and base layers pass `{default: agent}`. A chore that drives no agent is a named warning. | `d1_data_test`: the clouds are driven, RED → GREEN |
+| **Targeted-blocking gate** tested the remapped scene agent. | The gate agent is `FindAgent(chore agent)`; when there is none, there is no gate (§5.1). | `engine_test`: RED → GREEN |
+| **Composition test gaps** | Added the S2/S3 vectors, a non-commuting product, outer ∘ inner nesting and a positive names match. | Green on the first run: the behaviour was already right, and the tests now pin it. |
+
+After the pass the suite is green:
+- Pure Dart: chore 147, runtime 21, audio 80, convert 82, look 33.
+- Flutter packages: slice_scene 6, look_scene 2, audio_out 11.
+- The app: 26 tests.
+- Integration: 9 / 1 / 1 / 3.
+
+The deferred minors are listed in the ledger lines below.
+
 ## Ledger rulings (verbatim)
 - Ruling: execution inline (executing-plans) as for 3a–3e2; final review by an opus reviewer — the user delegated process gates (feedback-autonomy)
 - Task 1: Ruling: apps/render_proof's loader camera (mcsm_slice_scene load.dart) keeps fovDegrees as a vertical angle — a dev proof outside the plan's files, no test covers it — cost if wrong: render-proof frames 1.35× wide
@@ -115,3 +134,19 @@ The pick run's log against the research (`reports/3f/accept/events.jsonl`):
 - Task 7: Ruling (finding, fixed in-task): the spec's characters' base layers (ruling S3: Walk Animation - Idle / Idle Face / Eyes looping at −1000) were never implemented; Runtime.startBaseLayers plays them from scene open (13 chores in the treehouse); AnimOrChore values holding an animation (sheep/chicken/squid faces, creeper idles — montage animals) are named warnings, not played — d1_data_test base-layer assertion RED → GREEN — cost if wrong: animals don't idle (not on screen in D1); ~0.6 ms more chore evaluation per frame
 - Task 7: Ruling: the pick time is 19.0 s — cs_treeHouse_2's first line (367345718) is at footage 278.170 (xcorr 0.617) = runtime 24.55; any pick during the idle exchange's overlapping lines (18.77–24.58) starts cs_treeHouse_2 at 24.60 — 3 frames from the footage — cost if wrong: none
 - Task 7: Ruling (finding, fixed in-task after research): non-additive clip movers follow the traced targeted-blocking rule (REPORT-blocking-movers: T ∘ clip with T the resource's kind-7 absoluteNode at chore time; names gate vs parent symbol; unwrapped values absolute; agent mFlags & 1 drops movers) — replaces the 3c skip and Task 5's attached exemption; engine_test targeted-blocking group (S1/S4/G1–G6/M1) and the D1 check (Jesse at _7 t 19.267 = (1.596, −0.814), yaw 148.5°; Olivia at 7.267 = (4.460, −3.665)) RED → GREEN; two old tests that encoded the skip were rewritten; the cs_treeHouse_1 movers data test now checks exact blocking only at full weight and the stand wobbling in place between blocking keys — cost if wrong: bones' parent symbols (INFERRED) only matter for non-zero names tracks (none in D1)
+- Final: Ruling: (review 4e: an additive colour layer) additive property slots are not applied to property outputs — proven for strings/bools (REPORT-mouth-mixing §3), untraced for floats/colours; the treehouse slice has no additive colour or float property tracks (0 of 15), so the test that asserted addition was removed rather than encode an untraced rule — cost if wrong: an additive colour/float layer in a later scene is ignored
+- Final: Ruling: (declined: SoLoudIsolate thread safety) the library's documented contract; the experimental use is ruled in Task 6 — cost if wrong: a race in flutter_soloud between pushes and main-isolate calls
+- Final: Ruling: (declined: mid-run decode underruns, Petra's bool mixing, detach world pose / preserve-world-pos, look-at targets, the mid-crane offset, mirrored/relative resources with T, cut owner redirect, the bone parent symbol) stand as ruled or open in the report — cost if wrong: as recorded there
+- Final: Ruling: (declined: footage numbers and Flutter tests not rerun by the reviewer) the executor ran them (ledger Task 7 and the fix suite) — cost if wrong: none
+- Final: Ruling: (declined: frame-rate dependence of Mover blends at partial weight) pre-existing design, REPORT-blocking-movers §2 S6 — cost if wrong: partial-weight blends differ slightly at other frame rates
+- Final: minor (deferred): resource mFlags & 1 not applied to control-animation kind-4 values or 0x400000 values (0 such in the slice)
+- Final: minor (deferred): an attachment to "nothing" uses (mAttachQuat, mAttachPos) instead of keeping the transform (0 in the slice)
+- Final: minor (deferred): a spurious "no node for agent ui_overlay" warning each run (overlay agents reach SceneBinding)
+- Final: minor (deferred): capture mode doesn't force 16:9 for non-16:9 --size
+- Final: minor (deferred): _rekeyed drops payloadSource and editor (null for GLB imports)
+- Final: minor (deferred): parentSymbol's identity walk uses static manifest transforms; _locations isn't cleared on detach
+- Final: minor (deferred): lastCut is a mutable side channel; attach logs before chore_start in the same play
+- Final: minor (deferred): stale bits — d1_data_test's dead "non-additive clip mover" filter, the update() doc on choreTime, superseded Task 5 rulings unmarked in the report, "all 45 character agents" vs 13 chores, the ~0.6 ms base-layer cost vs p95 16.7 → 25 ms (profile parentSymbol/LocationInfo.parse per frame)
+- Final: minor (deferred): D1Pick index unvalidated when built in code; an explicit pick of 3 logs default: true
+- Final: minor (deferred): FillLoop.fill has no per-poll cap after a jump in consumed()
+- Final: minor (deferred): a node re-parented under a joint inherits the target agent's render scale (no scaled characters in D1)
