@@ -21,9 +21,12 @@ void main() {
       ? false
       : 'no slice at $slicePath';
 
-  test('D1 through the bridge: music and the treehouse reverb from frame 0, '
-      'Olivia\'s line at 6.03 s with its voice, ambience, emitters; '
-      'unresolved symbols named once', () async {
+  // The Exchange plays cs_treeHouse_1's master cut: its music, ambience and
+  // VOX keys (priority 100000) beat the nested original's, and the original's
+  // times shift + 4.5 s (REPORT-opening §6, §7.5).
+  test('D1 through the bridge: the master cut\'s music at 0.544 s, the '
+      'treehouse reverb from frame 0, Olivia\'s line at 10.53 s with its '
+      'voice, ambience, emitters; unresolved symbols named once', () async {
     final rt = Runtime(SliceIndex(slicePath));
     final audio = SliceAudio.load(slicePath);
     final rec = Recorder();
@@ -42,17 +45,19 @@ void main() {
     final (tm, music) = first<StartEvent>(
       (s) => s.path == 'event:/Music/101/mus_autoChickenFarm',
     );
-    expect(tm, lessThanOrEqualTo(2 * frame + 1e-9));
+    expect(tm, closeTo(0.544, 2 * frame));
     double lastParam(int id, String name) => rec.log
         .map((e) => e.$2)
         .whereType<SetParameter>()
         .lastWhere((p) => p.id == id && p.name == name)
         .value;
     expect(lastParam(music.id, 'track 1 vol'), 1.0);
+    // The master cut ramps the music 0 → 0.1333 over 0.828–3.619 s.
     final mv = rec.log
+        .where((e) => e.$1! <= 5)
         .map((e) => e.$2)
         .whereType<SetVolume>()
-        .firstWhere((v) => v.id == music.id);
+        .lastWhere((v) => v.id == music.id);
     expect(mv.volume, closeTo(0.1333, 1e-3));
 
     final (tr, verb) = first<StartSnapshot>(
@@ -67,14 +72,14 @@ void main() {
 
     final (tv, voice) = first<StartEvent>((s) => s.voice == '367345665.mp3');
     expect(voice.path, 'event:/Langs/Character 2D');
-    expect(tv, closeTo(6.03, 2 * frame + 1e-9));
+    expect(tv, closeTo(10.53, 2 * frame + 1e-9));
     final vv = rec.log
         .map((e) => e.$2)
         .whereType<SetVolume>()
         .firstWhere((v) => v.id == voice.id);
     expect(vv.volume, closeTo(1.4, 1e-6));
     final (ts, _) = first<StopChannel>((s) => s.id == voice.id);
-    expect(ts, closeTo(13.45, 3 * frame));
+    expect(ts, closeTo(17.95, 3 * frame + 1e-9));
 
     final (ta, _) = first<StartEvent>(
       (s) => s.path.endsWith('AMB_ForestWindLeaves'),
@@ -83,11 +88,11 @@ void main() {
     final (te, _) = first<StartEvent>(
       (s) => s.path.endsWith('AMB_IntJesseTreehouse'),
     );
-    expect(te, closeTo(8.682, 2 * frame));
+    expect(te, closeTo(13.182, 2 * frame));
 
     // SFX Mix EQ High: its event is set only in the scene (3d review C1);
     // REPORT-bridge §6: on at 100 from frame 0 to 8.259 s, then 24.233 →
-    // 37.193 s at 56.7.
+    // 37.193 s at 56.7 — each + 4.5 s under the master cut.
     const eq = 'snapshot:/Gen Mix Snapshots/SFX Mix EQ High';
     final eqStarts = [
       for (final e in rec.log)
@@ -104,10 +109,10 @@ void main() {
         .value;
     expect(eqStarts[0].$1, lessThanOrEqualTo(2 * frame + 1e-9));
     expect(intensity(eqStarts[0].$2), closeTo(100, 1e-3));
-    expect(stopOf(eqStarts[0].$2), closeTo(8.259, 2 * frame));
-    expect(eqStarts[1].$1, closeTo(24.233, 2 * frame));
+    expect(stopOf(eqStarts[0].$2), closeTo(12.759, 2 * frame));
+    expect(eqStarts[1].$1, closeTo(28.733, 2 * frame));
     expect(intensity(eqStarts[1].$2), closeTo(56.7, 0.1));
-    expect(stopOf(eqStarts[1].$2), closeTo(37.193, 3 * frame));
+    expect(stopOf(eqStarts[1].$2), closeTo(41.693, 3 * frame));
 
     // NV grunts take the male track (logic_genderSFX 0).
     expect(

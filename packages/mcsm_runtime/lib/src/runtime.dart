@@ -83,7 +83,11 @@ class Runtime {
       ..timeScale = timeScale;
     final h = ChoreHandle(file, c, loop: loop, scheduler: scheduler);
     _handles.add(h);
-    log.add(time, 'chore_start', {'file': file, 'priority': priority});
+    log.add(time, 'chore_start', {
+      'file': file,
+      'priority': priority,
+      'cut': ?engine.lastCut,
+    });
     c.onStopped.add(() {
       _handles.remove(h);
       log.add(time, 'chore_end', {'file': file});

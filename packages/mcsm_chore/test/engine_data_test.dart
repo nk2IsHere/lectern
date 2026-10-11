@@ -26,6 +26,28 @@ void main() {
     'FV',
   };
 
+  test('cs_treeHouse_1 plays its (Post Ratings) master cut: 17.95 s, the '
+      'crane on cam_cutsceneChore at (7.616, 2.283, 36.716) at t = 0 '
+      '(REPORT-opening §2.1)', () {
+    final e = ChoreEngine(SliceIndex(slicePath));
+    final c = e.play(
+      'env_forestTreehouse_cs_treeHouse_1.chore',
+      priority: 9900,
+    );
+    expect(c.length, closeTo(17.95, 1e-3));
+    expect(
+      e.lastCut,
+      '(Post Ratings) env_forestTreehouse_cs_treeHouse_1.chore',
+    );
+    e.advance(0);
+    final m = e.evaluate()['cam_cutsceneChore']!.mover!;
+    expect(m.translation.x, closeTo(7.616, 1e-3));
+    expect(m.translation.y, closeTo(2.2828, 1e-3));
+    expect(m.translation.z, closeTo(36.7163, 1e-3));
+  }, skip: skip);
+
+  // The Exchange plays the master cut; the original runs nested from 4.5 s
+  // (REPORT-opening §7.5), so its times are + 4.5 here.
   test('cs_treeHouse_1 from 0 s: camera, visibility, line, pose, mouth', () {
     final slice = SliceIndex(slicePath);
     final e = ChoreEngine(slice);
@@ -38,15 +60,15 @@ void main() {
     e.advance(0);
     var states = e.evaluate();
     final at = <double, Map<String, AgentState>>{};
-    final marks = [6.1, 7.0, 8.4, 9.2];
+    final marks = [10.6, 11.5, 12.9, 13.7];
     final mouths = <(double, Object?)>[];
-    while (c.time < 9.3) {
+    while (c.time < 13.8) {
       e.advance(1 / 30);
       states = e.evaluate();
       for (final m in marks) {
         if (!at.containsKey(m) && c.time >= m) at[m] = states;
       }
-      if (c.time >= 6.5 && c.time <= 9.0) {
+      if (c.time >= 11.0 && c.time <= 13.5) {
         mouths.add((
           c.time,
           states['Olivia']?.properties['Speaker - Mouth Shape'],
@@ -56,19 +78,19 @@ void main() {
     printOnFailure('problems: ${e.problems}');
 
     final cam =
-        at[8.4]!['adv_forestTreehouse.scene']!.properties['Active Camera']
+        at[12.9]!['adv_forestTreehouse.scene']!.properties['Active Camera']
             as String;
     expect(cam.toLowerCase(), endsWith('cam_olivia_ots'));
-    expect(at[9.2]!['Reuben']!.properties['Runtime: Visible'], false);
+    expect(at[13.7]!['Reuben']!.properties['Runtime: Visible'], false);
 
     final line = events.whereType<ResourceStarted>().where(
       (ev) => ev.nameCrc == '101564a427adebbe',
     );
     expect(line, hasLength(1));
     expect(line.single.agent, 'Olivia');
-    expect(line.single.choreTime, closeTo(6.03, 1 / 30 + 1e-6));
+    expect(line.single.choreTime, closeTo(10.53, 1 / 30 + 1e-6));
 
-    final olivia = at[7.0]!['Olivia']!;
+    final olivia = at[11.5]!['Olivia']!;
     final sk = slice.skeleton('skM1_olivia')!;
     var moved = 0;
     for (final j in sk.joints) {
@@ -91,7 +113,7 @@ void main() {
         .values;
     var agree = 0;
     for (final (t, v) in mouths) {
-      if (lip.step(t - 6.03) == v) agree++;
+      if (lip.step(t - 10.53) == v) agree++;
     }
     expect(agree / mouths.length, greaterThan(0.9), reason: '$mouths');
   }, skip: skip);
@@ -109,11 +131,11 @@ void main() {
       e.evaluate();
       final cams = <double, Vector3>{};
       var checked = 0;
-      while (c.time < 8) {
+      while (c.time < 12.5) {
         e.advance(1 / 60);
         final s = e.evaluate();
         // The armour stand moves only by its own kind-4 blocking track.
-        final b = e.playing.single.bindings.firstWhere(
+        final b = _allBindings(e.playing.single).firstWhere(
           (b) =>
               b.agentInst.sceneAgent == 'obj_standArmor' &&
               b.resource.kind == ResourceKind.blocking,
@@ -130,15 +152,15 @@ void main() {
         } else {
           expect(mover, isNull, reason: 'no kind-7 anchor at ${c.time}');
         }
-        for (final m in [1.0, 6.0]) {
+        for (final m in [1.0, 10.5]) {
           if (!cams.containsKey(m) && c.time >= m) {
             cams[m] = s['cam_cutsceneChore']!.mover!.translation;
           }
         }
       }
       expect(checked, greaterThan(0));
-      // The opening camera dollies in (a linear key at −0.23 s → 8.27 s).
-      expect((cams[6.0]! - cams[1.0]!).length, greaterThan(1));
+      // The master cut's crane rises through the canopy (y 2.3 → 13).
+      expect(cams[10.5]!.y - cams[1.0]!.y, greaterThan(5));
     },
     skip: skip,
   );
@@ -153,16 +175,24 @@ void main() {
     e.advance(0);
     e.evaluate();
     final seen = <double, double?>{};
-    while (c.time < 9.65) {
+    while (c.time < 14.15) {
       e.advance(1 / 60);
       final s = e.evaluate()['Jesse']!;
-      for (final m in [5.0, 9.6]) {
+      for (final m in [9.5, 14.1]) {
         if (!seen.containsKey(m) && c.time >= m) {
           seen[m] = s.moverAdditive?.translation.z;
         }
       }
     }
-    expect(seen[5.0] ?? 0, closeTo(0, 1e-6));
-    expect(seen[9.6], greaterThan(0.9));
+    expect(seen[9.5] ?? 0, closeTo(0, 1e-6));
+    expect(seen[14.1], greaterThan(0.9));
   }, skip: skip);
+}
+
+/// Every binding in [inst]'s tree (the master cut nests the original).
+Iterable<ResourceBinding> _allBindings(ChoreInst inst) sync* {
+  for (final b in inst.bindings) {
+    yield b;
+    if (b.nested case final n?) yield* _allBindings(n);
+  }
 }

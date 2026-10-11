@@ -32,7 +32,7 @@ void main() {
     // The play frame shows chore t = 0 (one frame), plus one for the step.
     expect(
       at((l) => l['type'] == 'line_start' && l['id'] == 367345665),
-      closeTo(6.03, 2 * frame + 1e-9),
+      closeTo(10.53, 2 * frame + 1e-9),
     );
     expect(
       at(
@@ -40,7 +40,7 @@ void main() {
             l['type'] == 'camera' &&
             '${l['name']}'.toLowerCase() == 'cam_olivia_ots',
       ),
-      closeTo(8.266, 2 * frame + 1e-9),
+      closeTo(12.766, 2 * frame + 1e-9),
     );
     // Reuben's track keys false at 9.061 s and true at 15.98 s (past the end).
     // Before its first key a KeyframedValue<bool> holds that key's value
@@ -61,12 +61,32 @@ void main() {
             l['type'] == 'visible' &&
             l['agent'] == 'Reuben' &&
             l['value'] == true &&
-            (l['t'] as double) < 13.45,
+            (l['t'] as double) < 17.95,
       ),
       isEmpty,
     );
+    // The Exchange plays the master cut (REPORT-opening §7.5–7.6): the
+    // narrator line at 2.355 (on chore agent Olivia), never 367346012; the
+    // original nested from 4.5 s.
+    final narrator = log.firstWhere(
+      (l) => l['type'] == 'line_start' && l['id'] == 367346032,
+    );
+    expect(narrator['t'] as double, closeTo(2.355, 2 * frame + 1e-9));
+    expect(narrator['speaker'], 'NARRATOR');
+    expect(
+      log.where((l) => l['type'] == 'line_start' && l['id'] == 367346012),
+      isEmpty,
+    );
+    expect(
+      log.firstWhere(
+        (l) =>
+            l['type'] == 'chore_start' &&
+            l['file'] == 'env_forestTreehouse_cs_treeHouse_1.chore',
+      )['cut'],
+      '(Post Ratings) env_forestTreehouse_cs_treeHouse_1.chore',
+    );
     final choices = log.firstWhere((l) => l['type'] == 'choices');
-    expect(choices['t'] as double, greaterThanOrEqualTo(13.45));
+    expect(choices['t'] as double, greaterThanOrEqualTo(17.95));
     expect(choices['choices'] as List, hasLength(4));
     expect(((choices['choices'] as List).first as Map)['text'], 'Huh?');
     final timer = log.firstWhere((l) => l['type'] == 'timer');

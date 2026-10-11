@@ -132,21 +132,30 @@ class ChoreEngine {
   /// Data problems, each reported once (missing clips, unsupported features).
   final problems = <String>{};
 
+  /// The master cut the last [play] substituted, by name (null: none).
+  String? lastCut;
+
   Stream<ChoreEvent> get events => _events.stream;
 
   /// The chores playing, oldest first.
   Iterable<ChoreInst> get playing => _roots;
 
-  /// `ChorePlay` (0x76bd30): [remap] holds the agent pairs.
+  /// `ChorePlay` (0x76bd30): [remap] holds the agent pairs. The chore that
+  /// plays is the file's master cut, when it has one ([ChoreData.masterCut]).
   Controller play(
     String chore, {
     int priority = 100,
     Map<String, String> remap = const {},
   }) {
-    final d = slice.chore(chore);
-    if (d == null) {
+    final file = slice.chore(chore);
+    if (file == null) {
       throw ArgumentError.value(chore, 'chore', 'not in the slice');
     }
+    // Chore::Play runs the master cut (0x6eda60 → 0x6ec000); nested chores
+    // load by file in ChoreInst and never substitute (0x6ede50).
+    final (d, problem) = file.masterCut;
+    if (problem != null) problems.add('$chore: $problem');
+    lastCut = identical(d, file) ? null : d.name;
     final c = Controller(
       length: d.length,
       endPause: d.endPause,

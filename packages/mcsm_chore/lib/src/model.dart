@@ -247,6 +247,23 @@ class ChoreData {
   /// Chore `mFlags & 8`: hold the last frame at the end (REPORT-chores §1).
   bool get endPause => flags & 8 != 0;
 
+  /// `Chore::GetMasterCut` (0x6ec000), which `Chore::Play` runs: the first
+  /// resource with mFlags & 0x4000 (master cut; mbEnabled is not tested) —
+  /// its embedded chore — else this chore. A cut chore (mFlags & 0x40) would
+  /// redirect to its owner; the slice holds no owner links, so it plays as
+  /// itself (research/2026-10-11/sp3f/REPORT-opening.md §3). The String is a
+  /// problem when a 0x4000 resource has no embedded chore.
+  (ChoreData, String?) get masterCut {
+    for (final r in resources) {
+      if (r.flags & 0x4000 == 0) continue;
+      final e = r.embeddedChore;
+      return e == null
+          ? (this, 'master cut ${r.nameCrc} has no embedded chore')
+          : (e, null);
+    }
+    return (this, null);
+  }
+
   final String name;
   final int flags;
   final double length;
