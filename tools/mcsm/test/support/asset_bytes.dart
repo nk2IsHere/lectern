@@ -641,3 +641,23 @@ Uint8List eventFevBytes({
   final at = String.fromCharCodes(probe).indexOf('SND ') + 8;
   return Uint8List.fromList(build(at));
 }
+
+/// A synthetic `.probe` (LightProbeData) in the layout of
+/// research/2026-10-10/sp3e/probe/probe.py (same as telltale's test support).
+Uint8List probeBytes({int t = 1, int p = 4}) {
+  final blob = 72 * t + 80 * p;
+  final data = 8 + 12 + blob;
+  final b = ByteData(20 + 12 + data);
+  for (final (i, c) in '5VSM'.codeUnits.indexed) {
+    b.setUint8(i, c);
+  }
+  b.setUint32(4, data, Endian.little);
+  b.setUint32(16, 1, Endian.little);
+  var o = 32;
+  b.setUint32(o, 8, Endian.little);
+  o += 8;
+  b.setInt32(o, 1, Endian.little);
+  b.setInt32(o + 4, t, Endian.little);
+  b.setInt32(o + 8, p, Endian.little);
+  return b.buffer.asUint8List();
+}

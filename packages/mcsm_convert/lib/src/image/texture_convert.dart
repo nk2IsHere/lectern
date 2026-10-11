@@ -56,6 +56,12 @@ ConvertedTexture convertTexture(TextureInfo t) {
     'wrapV': _wrap(t.wrapV),
     'alphaMode': t.alphaMode,
     'hdrLightmapScale': t.hdrLightmapScale,
+    'importScale': t.importScale,
+    'importSpecularPower': t.importSpecularPower,
+    'specularGlossExponent': t.specularGlossExponent,
+    'toonGradientCutoff': t.toonGradientCutoff,
+    'uvOffset': t.uvOffset,
+    'uvScale': t.uvScale,
     'mipCount': t.mipCount,
   });
 }

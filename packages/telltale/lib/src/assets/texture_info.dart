@@ -29,6 +29,12 @@ class TextureInfo {
     this.alphaMode,
     this.sampler,
     this.hdrLightmapScale,
+    this.importScale,
+    this.importSpecularPower,
+    this.specularGlossExponent,
+    this.toonGradientCutoff,
+    this.uvOffset,
+    this.uvScale,
     this.regions,
     this._data,
     this._source,
@@ -62,6 +68,12 @@ class TextureInfo {
       o['mAlphaMode'] as int,
       (o['mSamplerState'] as MetaObject)['mData'] as int,
       o['mHDRLightmapScale'] as double,
+      o['mImportScale'] as double,
+      o['mImportSpecularPower'] as double,
+      o['mSpecularGlossExponent'] as double,
+      o['mToonGradientCutoff'] as double,
+      (o['mUVOffset'] as List).cast<double>(),
+      (o['mUVScale'] as List).cast<double>(),
       regions,
       f.async,
       o['mName'] as String,
@@ -71,6 +83,14 @@ class TextureInfo {
   final String name;
   final int width, height, mipCount, format, type, gamma, alphaMode, sampler;
   final double hdrLightmapScale;
+
+  /// Further header members (the look reads them: emissive intensity and UV
+  /// transforms, research/2026-10-10/sp3e/REPORT-look-re.md §2.3).
+  final double importScale,
+      importSpecularPower,
+      specularGlossExponent,
+      toonGradientCutoff;
+  final List<double> uvOffset, uvScale;
   final List<TextureRegion> regions;
   final Uint8List _data;
   final String _source;

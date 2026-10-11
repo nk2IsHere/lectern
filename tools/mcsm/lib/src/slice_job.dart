@@ -195,6 +195,32 @@ SliceResult runSlice({
       );
     }
 
+    // LightEnv probes (REPORT-look-re §4): header JSON + the raw blob.
+    for (final p in (g.files['probe'] ?? const <String>{}).toList()..sort()) {
+      asset(p, 'probe', () {
+        final bytes =
+            input.bytesOf(p) ??
+            (throw TelltaleFormatError('missing entry', source: p));
+        final d = LightProbeData.parse(bytes);
+        final stem = safeFileName(_stem(p));
+        write('probes/$stem.bin', d.blob);
+        write(
+          'probes/$stem.json',
+          utf8.encode(
+            json({
+              'source': p,
+              'version': d.version,
+              'tetrahedra': d.tetrahedraCount,
+              'probes': d.probeCount,
+              'blob': 'probes/$stem.bin',
+              'layout': 'tet72 pos12 ray12 sh56',
+            }),
+          ),
+        );
+        return ['probes/$stem.json', 'probes/$stem.bin'];
+      });
+    }
+
     // Skeletons.
     final skeletons = <String, SkeletonInfo>{};
     SkeletonInfo skeleton(String name) => skeletons.putIfAbsent(
@@ -458,7 +484,7 @@ SliceResult runSlice({
       'slice': _stem(scene),
       'season': inst.profile.season,
       'scene': scene,
-      'converter': '3d-r1',
+      'converter': '3e',
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [

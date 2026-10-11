@@ -193,6 +193,16 @@ Everything is in the default section; the debug and async sections are empty.
 - S1: per mesh `<mesh>_000.d3dtx` (DXT1, type 17, HDR scale e.g. 1.6), via mesh texture slot 1 + UV slot 9. How the HDR scale is applied isn't confirmed.
 - S2: per scene `adv_<scene>_lm_atlasNN_{hq,mq,lq}.d3dtx`, DXT5 2D array of 3 slices, type 37/39, linear. Meshes don't reference them; the mapping is in scene data (`MeshSceneLightmapData`, not yet decoded).
 
+## LightProbeData `.probe` (S1) [EXE: research/2026-10-10/sp3e/REPORT-look-re.md §4; LOCAL: `telltale` `LightProbeData`]
+
+- MSV5 header; `[b]String mName` (empty); `i32 mVersion` (1; a legacy member path 0x6ccfb0 exists, not seen); `i32 mTetrahedraCount` T; `i32 mProbeCount` P; then one blob of 72·T + 80·P bytes (serializer 0x6cd4b0), ending the file:
+  - T × 72-byte tetrahedra: `f32 M[3][4]` (row-major), `i32 neighbour[4]`, `u16 point[4]`. Inner cells: M's 3×3 is the inverse of `[v0−v3 | v1−v3 | v2−v3]`. Outer cells (`point[3]` = 0xffff cubic, 0xfffe quadratic) are hull prisms extruded along the hull rays. `neighbour[j]` is across the face opposite `point[j]`;
+  - P × 12-byte positions (Telltale world), P × 12-byte hull rays (unit outward on hull vertices, else 0);
+  - P × 56-byte ProbeSH: `i16 R[9], G[9], B[9]` + 2 pad bytes; value = i16 × 32/32767; coefficient order = the shader's (1, y, z, x, xy, yz, z², xz, x²−y²).
+- Sampling (0x6cc200) and the LightEnv SH constants: REPORT-look-re §4; ported in `packages/mcsm_look` (`ProbeSet`).
+- **The slice** writes `probes/<scene>.json` (`source`, `version`, `tetrahedra`, `probes`, `blob`, `layout`) and `probes/<scene>.bin` (the raw blob), converter tag 3e.
+- **Ep101's treehouse probe** (the episode-mounted file, SP2h order) has T = 39,127 (38,529 inner, 167 cubic, 431 quadratic) and P = 6,288. Another archive's `adv_forestTreehouse.probe` (the one REPORT-look-re sampled) has T = 124,262, P = 20,347; the runtime uses the mounted one. [LOCAL]
+
 ## Skeleton (S1 faa1dab0, S2 5d2bab5b; same layout) [LOCAL: every file]
 
 `[b]DCArray<Entry>`, where each Entry is:

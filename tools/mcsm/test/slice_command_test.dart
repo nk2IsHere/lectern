@@ -25,12 +25,18 @@ void main() {
           'a.scene': sceneBytes('a.scene', [
             (
               'a.scene',
-              propertySet([], [('Voice', 'Handle<SoundData>', h('42.wav'))]),
+              propertySet([], [
+                ('Voice', 'Handle<SoundData>', h('42.wav')),
+                ('LightEnv Probe Data', 'Handle<LightProbeData>', h('x.probe')),
+              ]),
             ),
             ('Hero', propertySet(['hero.prop'], [])),
             (
               'Box',
-              propertySet(['box.prop'], [('Fog Override settings', 'bool', true)]),
+              propertySet(
+                ['box.prop'],
+                [('Fog Override settings', 'bool', true)],
+              ),
             ),
             ('Head', propertySet(['head.prop'], [])),
             ('Lamp', propertySet(['module_light.prop'], [])),
@@ -59,6 +65,7 @@ void main() {
           ),
           'tri.d3dmesh': triangleMeshBytes('red.d3dtx'),
           'red.d3dtx': bc1TextureBytes('red.d3dtx'),
+          'x.probe': probeBytes(t: 1, p: 4),
         },
       },
       resdescs: {
@@ -143,6 +150,16 @@ void main() {
         symbols[hex64(crc64OfName('{01234567-89ab-cdef-0123-456789abcdef}'))],
         'event:/a',
       );
+      final probe = (m['assets'] as List).cast<Map>().firstWhere(
+        (a) => a['kind'] == 'probe',
+      );
+      expect(probe['status'], 'converted', reason: '$probe');
+      final ph = jsonDecode(File('$s/probes/x.json').readAsStringSync()) as Map;
+      expect([ph['version'], ph['tetrahedra'], ph['probes']], [1, 1, 4]);
+      expect(File('$s/probes/x.bin').lengthSync(), 72 + 80 * 4);
+      final side =
+          jsonDecode(File('$s/textures/red.json').readAsStringSync()) as Map;
+      expect(side.keys, containsAll(['uvScale', 'specularGlossExponent']));
       final lamp = agents.firstWhere((a) => a['name'] == 'Lamp');
       expect(lamp['kind'], 'light');
       final keys = lamp['keys'] as Map;
@@ -296,7 +313,7 @@ void main() {
       final m =
           jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
       // 3a: skeleton groups, project banks, events.json mixer/returns.
-      expect(m['converter'], '3d-r1');
+      expect(m['converter'], '3e');
       expect(m['profile'], {
         'episodeSet': 'Minecraft101',
         'jesse': 'female',
