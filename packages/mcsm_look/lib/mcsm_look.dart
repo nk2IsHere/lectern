@@ -11,3 +11,4 @@ export 'src/scene_look.dart';
 export 'src/pack.dart';
 export 'src/frames.dart';
 export 'src/look_frame.dart';
+export 'src/specular.dart';

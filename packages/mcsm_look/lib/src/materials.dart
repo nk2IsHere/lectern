@@ -37,7 +37,14 @@ class TtMaterial {
     required this.sphereCenter,
     required this.sphereRadius,
     required this.unsupported,
+    required this.specularColor,
+    required this.specularPower,
+    required this.reflectivity,
   });
+
+  /// mSpecularColor, mSpecularPower, mfReflectivity (S2 §2).
+  final Vector4 specularColor;
+  final double specularPower, reflectivity;
 
   final String name;
   final Family family;
@@ -140,8 +147,6 @@ class TtMaterial {
     }
     final alphaMode = (tt['mAlphaMode'] as num?)?.toInt() ?? 0;
     final flags = (tt['mFlags'] as num?)?.toInt() ?? 0;
-    final spec =
-        (tt['mSpecularColor'] as List?)?.cast<num>() ?? const [0, 0, 0];
     final sphere = (tt['mBoundingSphere'] as Map?) ?? const {};
     final c = (sphere['mCenter'] as List?)?.cast<num>() ?? const [0, 0, 0];
     Vector4 color(Object? v, Vector4 d) => v is List
@@ -174,11 +179,13 @@ class TtMaterial {
           (tt['mReceiveShadowIntensity'] as num?)?.toDouble() ?? -1,
       sphereCenter: Vector3(c[0].toDouble(), c[1].toDouble(), c[2].toDouble()),
       sphereRadius: (sphere['mRadius'] as num?)?.toDouble() ?? 0,
+      specularColor: color(tt['mSpecularColor'], Vector4(0, 0, 0, 1)),
+      specularPower: (tt['mSpecularPower'] as num?)?.toDouble() ?? 0,
+      reflectivity: (tt['mfReflectivity'] as num?)?.toDouble() ?? 0,
       unsupported: [
         if (alphaMode < 0 || alphaMode > 4) 'alpha mode $alphaMode',
         if (lightmapTexture != null && lightmapUvSet == null)
           'lightmap without lightmap UVs',
-        if (spec[0] != 0 || spec[1] != 0 || spec[2] != 0) 'specular',
         if (tx.containsKey('normal')) 'normal map',
         if (tx.containsKey('detail')) 'detail map',
         if (tx.containsKey('environment')) 'environment map',

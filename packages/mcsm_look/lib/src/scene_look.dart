@@ -97,6 +97,11 @@ class AgentLook {
       ),
       alphaRef = _num(v(agent, 'Render Sorted Alpha Ref'), 0.5),
       receiveShadowIntensity = _num(v(agent, 'Receive Shadow Intensity'), 1),
+      specularColor = _color(
+        v(agent, 'Render Specular Color'),
+        Vector4(1, 1, 1, 1),
+      ),
+      specularIntensity = _num(v(agent, 'Render Specular Intensity'), 1),
       toonOutline = _bool(v(agent, 'Render Toon Outline'), true);
 
   static AgentLook read(String agent, ValueOf v) {
@@ -124,7 +129,8 @@ class AgentLook {
       alphaRef,
       receiveShadowIntensity;
   final String lightEnvNode;
-  final Vector4 diffuseColor, emissionColor;
+  final Vector4 diffuseColor, emissionColor, specularColor;
+  final double specularIntensity;
 
   /// sVertexAlpha's agent part: Constant Alpha × Multiply when ≥ 0, else 1.
   double get vertexAlpha =>

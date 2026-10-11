@@ -150,10 +150,10 @@ void main() {
     });
     final n = m['n.d3dmesh#0']!;
     expect(n.lightmapUvSet, 0);
-    expect(
-      n.unsupported,
-      containsAll(['specular', 'normal map', 'outline', 'glow']),
-    );
+    expect(n.unsupported, containsAll(['normal map', 'outline', 'glow']));
+    // Specular is drawn since plan 3e2: the material carries its terms.
+    expect(n.unsupported, isNot(contains('specular')));
+    expect(n.specularColor.x, 0.5);
   });
 
   test('a lightmap without lightmap UVs is not sampled from UV1: the material '

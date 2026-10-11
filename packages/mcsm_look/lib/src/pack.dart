@@ -12,6 +12,7 @@ import 'scene_look.dart';
 Map<String, Vector4> packLighting(ObjectLighting o) {
   final px = Vector4.zero(), py = Vector4.zero(), pz = Vector4.zero();
   final r = Vector4.zero(), g = Vector4.zero(), b = Vector4.zero();
+  final sr = Vector4.zero(), sg = Vector4.zero(), sb = Vector4.zero();
   final mn = Vector4.zero(), inv = Vector4.zero();
   final wa = Vector4.all(1), wb = Vector4.zero();
   for (var i = 0; i < o.slots.length && i < 4; i++) {
@@ -28,6 +29,12 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
       g[lane] = c.y;
       b[lane] = c.z;
     }
+    // Specular: final × fade × Light Intensity Specular (not zeroed with
+    // the diffuse colour, LRE §2.5).
+    final sc = l.finalColor.xyz * (s.fade * l.specularIntensity);
+    sr[lane] = sc.x;
+    sg[lane] = sc.y;
+    sb[lane] = sc.z;
     final f = l.falloff;
     mn[lane] = f.minDistance;
     inv[lane] = f.invDelta;
@@ -42,6 +49,9 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
     'light_r': r,
     'light_g': g,
     'light_b': b,
+    'light_sr': sr,
+    'light_sg': sg,
+    'light_sb': sb,
     'light_min': mn,
     'light_inv': inv,
     'light_wa': wa,
