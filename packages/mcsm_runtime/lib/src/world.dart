@@ -1,0 +1,184 @@
+import 'dart:math' as math;
+
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// A property read: the runtime's overlay, then the slice.
+typedef PropertyRead = Object? Function(String agent, String key);
+
+/// Each agent's placement as GameApp.exe keeps it, in the Telltale frame:
+/// the Mover anchor (the node's local transform in its parent's space,
+/// 0x7daf10), its parent (the scene's `Scene: Location Info`, then runtime
+/// attachments, 0x4ebfa0) and, for skeletal agents, the joint chain of the
+/// last pose. The binding renders [local]; look-at reads [worldOf].
+class AgentWorld {
+  AgentWorld(this.slice);
+  final SliceIndex slice;
+
+  final _anchors = <String, JointValue>{};
+  final _location = <String, LocationInfo?>{};
+  final _poses = <String, Map<String, JointValue>>{};
+
+  /// The anchor after the last mover (null: never driven).
+  JointValue? anchor(String agent) => _anchors[agent.toLowerCase()];
+
+  /// The agent's local transform: the anchor, else the scene's own.
+  JointValue local(String agent) =>
+      _anchors[agent.toLowerCase()] ?? sceneLocal(agent);
+
+  /// The scene's local transform (the manifest's `rotation`/`translation`,
+  /// the scene Location Info's `mInitialLocalTransform`).
+  JointValue sceneLocal(String agent) {
+    final j = slice.agent(agent)?.json ?? const {};
+    final t = (j['translation'] as List?)?.cast<num>() ?? const [0, 0, 0];
+    final q = (j['rotation'] as List?)?.cast<num>() ?? const [0, 0, 0, 1];
+    return JointValue(
+      Quaternion(
+        q[0].toDouble(),
+        q[1].toDouble(),
+        q[2].toDouble(),
+        q[3].toDouble(),
+      ),
+      Vector3(t[0].toDouble(), t[1].toDouble(), t[2].toDouble()),
+    );
+  }
+
+  /// The agent's current attachment (runtime, else the scene's).
+  LocationInfo? parentOf(String agent) {
+    final key = agent.toLowerCase();
+    if (_location.containsKey(key)) return _location[key];
+    return _sceneLocation(agent);
+  }
+
+  LocationInfo? _sceneLocation(String agent) {
+    final li = LocationInfo.parse(
+      slice.agentValue(agent, 'Scene: Location Info'),
+    );
+    if (li != null) return li;
+    final j = slice.agent(agent)?.json;
+    final to = j?['attachAgent'] as String?;
+    if (to == null || to.isEmpty) return null;
+    return LocationInfo(
+      to,
+      (j!['attachNode'] as String?) ?? LocationInfo.rootNode,
+      const [0, 0, 0, 1],
+      const [0, 0, 0],
+    );
+  }
+
+  /// This frame's movers (lerp/slerp toward the absolute mix by its weight,
+  /// then the additive part; weight 0 keeps the anchor), then attachments: a
+  /// changed `Scene: Location Info` restarts the anchor at its transform.
+  void update(
+    Map<String, AgentState> states,
+    PropertyRead props, {
+    Iterable<String> propertyAgents = const [],
+  }) {
+    for (final MapEntry(key: agent, value: s) in states.entries) {
+      _poses[agent.toLowerCase()] = s.pose;
+      final add = s.moverAdditive;
+      if (s.mover == null && add == null) continue;
+      var next = local(agent);
+      if (s.mover case final m?) {
+        final w = s.moverWeight;
+        next = w >= 0.99999 ? m : blend(next, m, w);
+      }
+      if (add != null) next = const JointOps().applyAdditive(next, add);
+      _anchors[agent.toLowerCase()] = next;
+    }
+    for (final agent in {...states.keys, ...propertyAgents}) {
+      final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
+      if (li == null) continue;
+      final key = agent.toLowerCase();
+      final was = _location.containsKey(key)
+          ? _location[key]
+          : _sceneLocation(agent);
+      if (li == was) continue;
+      _location[key] = li;
+      _anchors[key] = JointValue(
+        Quaternion(
+          li.rotation[0],
+          li.rotation[1],
+          li.rotation[2],
+          li.rotation[3],
+        ),
+        Vector3(li.translation[0], li.translation[1], li.translation[2]),
+      );
+    }
+  }
+
+  /// The world transform of [agent]'s root, or of its [joint] (a name or its
+  /// Symbol) under [pose] (default: the last pose; joints it lacks are at
+  /// rest).
+  Matrix4 worldOf(
+    String agent, {
+    String? joint,
+    Map<String, JointValue>? pose,
+    int depth = 0,
+  }) {
+    var m = _matrix(local(agent));
+    final li = parentOf(agent);
+    if (li != null && li.attached && depth < 16) {
+      final bone =
+          li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
+          ? null
+          : li.node;
+      m = worldOf(li.agent, joint: bone, depth: depth + 1) * m;
+    }
+    if (joint == null) return m;
+    final stem = slice.agent(agent)?.skeleton;
+    final sk = stem == null ? null : slice.skeleton(stem);
+    if (sk == null) return m;
+    final p = pose ?? _poses[agent.toLowerCase()] ?? const {};
+    int? find(String j) {
+      for (final (i, x) in sk.joints.indexed) {
+        if (x.name == j || symbolOf(x.name) == j || x.name == symbolOf(j)) {
+          return i;
+        }
+      }
+      return null;
+    }
+
+    final i = find(joint);
+    if (i == null) return m;
+    final chain = <int>[];
+    for (var k = i; k >= 0; k = sk.joints[k].parent) {
+      chain.add(k);
+    }
+    for (final k in chain.reversed) {
+      final j = sk.joints[k];
+      m = m * _matrix(p[j.name] ?? j.rest);
+    }
+    return m;
+  }
+
+  static Matrix4 _matrix(JointValue v) =>
+      Matrix4.compose(v.translation, v.rotation, Vector3(1, 1, 1));
+
+  /// Lerp translation, shortest-arc slerp rotation (0x675b10).
+  static JointValue blend(JointValue a, JointValue b, double w) {
+    final qa = a.rotation, qb = b.rotation;
+    var c = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w;
+    final sign = c < 0 ? -1.0 : 1.0;
+    c = c.abs();
+    double s0, s1;
+    if (1 - c > 1e-6) {
+      final o = math.acos(c.clamp(-1.0, 1.0));
+      s0 = math.sin((1 - w) * o) / math.sin(o);
+      s1 = math.sin(w * o) / math.sin(o);
+    } else {
+      s0 = 1 - w;
+      s1 = w;
+    }
+    s1 *= sign;
+    return JointValue(
+      Quaternion(
+        s0 * qa.x + s1 * qb.x,
+        s0 * qa.y + s1 * qb.y,
+        s0 * qa.z + s1 * qb.z,
+        s0 * qa.w + s1 * qb.w,
+      ),
+      a.translation + (b.translation - a.translation) * w,
+    );
+  }
+}

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart' show renderScale;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -50,7 +48,9 @@ class SceneBinding {
     required this.log,
     Map<String, List<String>> meshes = const {},
     PropertyLookup? sceneValues,
+    JointValue Function(String agent)? localOf,
   }) : _sceneValues = sceneValues,
+       _localOf = localOf,
        _agentNames = {for (final a in agents) a.toLowerCase()},
        _meshes = {
          for (final MapEntry(:key, :value) in meshes.entries)
@@ -77,8 +77,9 @@ class SceneBinding {
   final _agents = <String, _AgentNodes?>{};
   final _logged = <String>{};
 
-  /// Each agent's Mover anchor, in the Telltale frame.
-  final _anchors = <String, JointValue>{};
+  /// Each agent's local transform from the runtime's world model (the Mover
+  /// anchor, 0x7daf10), in the Telltale frame.
+  final JointValue Function(String agent)? _localOf;
 
   final PropertyLookup? _sceneValues;
 
@@ -126,33 +127,6 @@ class SceneBinding {
   /// [agent]'s node in the composed scene (case-insensitive).
   Node? agentNode(String agent) => _agent(agent)?.node;
 
-  /// lerp translation, shortest-arc slerp rotation (0x675b10).
-  static JointValue _blend(JointValue a, JointValue b, double w) {
-    final qa = a.rotation, qb = b.rotation;
-    var c = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w;
-    final sign = c < 0 ? -1.0 : 1.0;
-    c = c.abs();
-    double s0, s1;
-    if (1 - c > 1e-6) {
-      final o = math.acos(c.clamp(-1.0, 1.0));
-      s0 = math.sin((1 - w) * o) / math.sin(o);
-      s1 = math.sin(w * o) / math.sin(o);
-    } else {
-      s0 = 1 - w;
-      s1 = w;
-    }
-    s1 *= sign;
-    return JointValue(
-      Quaternion(
-        s0 * qa.x + s1 * qb.x,
-        s0 * qa.y + s1 * qb.y,
-        s0 * qa.z + s1 * qb.z,
-        s0 * qa.w + s1 * qb.w,
-      ),
-      a.translation + (b.translation - a.translation) * w,
-    );
-  }
-
   static Matrix4 _mirrored(JointValue v, Vector3 scale) => Matrix4.compose(
     Vector3(v.translation.x, v.translation.y, -v.translation.z),
     Quaternion(-v.rotation.x, -v.rotation.y, v.rotation.z, v.rotation.w),
@@ -186,27 +160,18 @@ class SceneBinding {
           n.localTransform = m;
         }
       }
-      final add = state.moverAdditive;
-      if (state.mover != null || add != null) {
-        // The Mover (0x7daf10): the anchor moves toward the absolute mix by
-        // its weight, then takes the additive part (anchor ∘ additive), and
-        // is kept and written as the node's local transform.
-        final t = Vector3.zero(), q = Quaternion.identity(), s = Vector3.zero();
-        a.node.localTransform.decompose(t, q, s);
-        final key = agent.toLowerCase();
-        var next =
-            _anchors[key] ??
-            JointValue(
-              Quaternion(-q.x, -q.y, q.z, q.w),
-              Vector3(t.x, t.y, -t.z),
-            );
-        if (state.mover case final m?) {
-          final w = state.moverWeight;
-          next = w >= 0.99999 ? m : _blend(next, m, w);
+      if (state.mover != null || state.moverAdditive != null) {
+        // The Mover (0x7daf10) runs in the runtime's world model; the node
+        // takes its anchor as its local transform (scale kept).
+        final localOf = _localOf;
+        if (localOf == null) {
+          _once('$agent: mover without a world model');
+        } else {
+          final t = Vector3.zero(), q = Quaternion.identity();
+          final s = Vector3.zero();
+          a.node.localTransform.decompose(t, q, s);
+          a.node.localTransform = _mirrored(localOf(agent), s);
         }
-        if (add != null) next = const JointOps().applyAdditive(next, add);
-        _anchors[key] = next;
-        a.node.localTransform = _mirrored(next, s);
       }
     }
     final touched = {...states.keys, ...propertyAgents};
@@ -299,17 +264,19 @@ class SceneBinding {
     }
     final t = Vector3.zero(), q = Quaternion.identity(), s = Vector3.zero();
     a.node.localTransform.decompose(t, q, s);
-    final local = JointValue(
-      Quaternion(
-        li.rotation[0],
-        li.rotation[1],
-        li.rotation[2],
-        li.rotation[3],
-      ),
-      Vector3(li.translation[0], li.translation[1], li.translation[2]),
-    );
+    // The world model restarted the anchor at the info's transform.
+    final local =
+        _localOf?.call(agent) ??
+        JointValue(
+          Quaternion(
+            li.rotation[0],
+            li.rotation[1],
+            li.rotation[2],
+            li.rotation[3],
+          ),
+          Vector3(li.translation[0], li.translation[1], li.translation[2]),
+        );
     a.node.localTransform = _mirrored(local, s);
-    _anchors[agent.toLowerCase()] = local;
     return true;
   }
 }

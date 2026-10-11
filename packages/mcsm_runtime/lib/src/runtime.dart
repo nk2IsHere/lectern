@@ -8,6 +8,7 @@ import 'event_log.dart';
 import 'idle_slots.dart';
 import 'property_view.dart';
 import 'scheduler.dart';
+import 'world.dart';
 
 /// The scene's agents (`SceneOpen`/`SceneGetAgents`/`AgentFind`).
 class SceneView {
@@ -47,6 +48,10 @@ class Runtime {
   final log = EventLog();
   late final IdleSlots idle;
   late final camera = CameraDirector(this);
+
+  /// Agent placement: Mover anchors, attachments, joint chains (the binding
+  /// renders it; look-at reads it).
+  late final world = AgentWorld(slice);
   final _views = <String, PropertyView>{};
   final _handles = <ChoreHandle>[];
 
@@ -155,6 +160,11 @@ class Runtime {
     for (final MapEntry(:key, :value) in states.entries) {
       properties(key).applyChoreOutput(value.properties);
     }
+    world.update(
+      states,
+      (a, k) => properties(a)[k],
+      propertyAgents: propertyAgents,
+    );
     camera.update();
   }
 

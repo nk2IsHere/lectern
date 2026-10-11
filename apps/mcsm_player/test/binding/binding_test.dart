@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_scene/scene.dart';
@@ -57,7 +59,21 @@ void main() {
 
   group('scene binding', () {
     late Node root, jesse, a, b, camB, mouthAA, mouthDefault;
+    late Directory sliceDir;
+    late AgentWorld world;
     setUp(() {
+      // The runtime's world model over a minimal slice: the binding renders
+      // its anchors.
+      sliceDir = Directory.systemTemp.createTempSync('binding_world');
+      File('${sliceDir.path}/manifest.json').writeAsStringSync(
+        jsonEncode({
+          'agents': [
+            for (final n in ['scene', 'Jesse', 'cam_x', 'Reuben', 'sword'])
+              {'name': n, 'kind': 'other', 'skeleton': null},
+          ],
+        }),
+      );
+      world = AgentWorld(SliceIndex(sliceDir.path));
       a = Node(name: 'a');
       b = Node(name: 'b', localTransform: Matrix4.diagonal3Values(2, 2, 2));
       a.add(b);
@@ -73,9 +89,25 @@ void main() {
         ..add(cam);
       root = Node(name: 'scene')..add(jesse);
     });
+    tearDown(() => sliceDir.deleteSync(recursive: true));
 
-    SceneBinding binding(List<String> logs) =>
-        SceneBinding(root, agents: {'Jesse', 'cam_x', 'Reuben'}, log: logs.add);
+    /// One frame as the app runs it: the runtime's world, then the binding.
+    void step(
+      SceneBinding s,
+      Map<String, AgentState> states,
+      PropertyLookup props, {
+      Iterable<String> propertyAgents = const [],
+    }) {
+      world.update(states, props, propertyAgents: propertyAgents);
+      s.apply(states, props, propertyAgents: propertyAgents);
+    }
+
+    SceneBinding binding(List<String> logs) => SceneBinding(
+      root,
+      localOf: world.local,
+      agents: {'Jesse', 'cam_x', 'Reuben'},
+      log: logs.add,
+    );
 
     AgentState state({
       Map<String, JointValue> pose = const {},
@@ -108,7 +140,7 @@ void main() {
       expect(scaleOf(b).x, closeTo(2, 1e-6));
       expect(scaleOf(camB.parent!).x, closeTo(1, 1e-6));
       // A posed joint directly under the agent keeps the render scale.
-      s.apply({
+      step(s, {
         'Jesse': state(
           pose: {'a': JointValue(Quaternion.identity(), Vector3(1, 0, 0))},
         ),
@@ -127,6 +159,7 @@ void main() {
       root.add(sword);
       final s = SceneBinding(
         root,
+        localOf: world.local,
         agents: {'Jesse', 'sword', 'cam_x'},
         log: (_) {},
       );
@@ -136,7 +169,8 @@ void main() {
         const [0, 0, 0, 1],
         const [1, 2, 3],
       ).toJson();
-      s.apply(
+      step(
+        s,
         {},
         (agent, key) =>
             agent == 'sword' && key == 'Scene: Location Info' ? info : null,
@@ -145,7 +179,8 @@ void main() {
       expect(sword.parent, same(b));
       expect(sword.localTransform.getTranslation().storage, [1.0, 2.0, -3.0]);
       // A mover after the attach starts from the attached local transform.
-      s.apply(
+      step(
+        s,
         {
           'sword': AgentState(
             const {},
@@ -165,7 +200,12 @@ void main() {
       final sword = Node(name: 'sword');
       root.add(sword);
       final logs = <String>[];
-      final s = SceneBinding(root, agents: {'Jesse', 'sword'}, log: logs.add);
+      final s = SceneBinding(
+        root,
+        localOf: world.local,
+        agents: {'Jesse', 'sword'},
+        log: logs.add,
+      );
       final info = LocationInfo(
         'Jesse',
         'ffffffffffffffff',
@@ -173,7 +213,8 @@ void main() {
         const [0, 0, 0],
       ).toJson();
       for (var i = 0; i < 2; i++) {
-        s.apply(
+        step(
+          s,
           {},
           (agent, key) =>
               key == 'Scene: Location Info' && agent == 'sword' ? info : null,
@@ -194,13 +235,15 @@ void main() {
       ).toJson();
       final s = SceneBinding(
         root,
+        localOf: world.local,
         agents: {'Jesse', 'cam_x'},
         log: (_) {},
         sceneValues: (agent, key) =>
             agent == 'cam_x' && key == 'Scene: Location Info' ? info : null,
       );
       final cam = camB.parent!;
-      s.apply(
+      step(
+        s,
         {},
         (agent, key) =>
             agent == 'cam_x' && key == 'Scene: Location Info' ? info : null,
@@ -212,7 +255,7 @@ void main() {
 
     test('joints get the mirrored local transform; scale is kept', () {
       final s = binding([]);
-      s.apply({
+      step(s, {
         'Jesse': state(
           pose: {
             'b': JointValue(
@@ -236,7 +279,8 @@ void main() {
       'the mover sets the agent node; visibility and mouth from properties',
       () {
         final s = binding([]);
-        s.apply(
+        step(
+          s,
           {
             'Jesse': state(
               mover: JointValue(Quaternion.identity(), Vector3(4, 5, 6)),
@@ -257,7 +301,7 @@ void main() {
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {
-        s.apply({
+        step(s, {
           'Jesse': AgentState(
             const {},
             const {},
@@ -279,7 +323,7 @@ void main() {
       // The blocking value resets the anchor each frame; the additive
       // offset is along the agent's own (rotated) axes.
       for (var i = 0; i < 2; i++) {
-        s.apply({
+        step(s, {
           'Jesse': AgentState(
             const {},
             const {},
@@ -292,7 +336,7 @@ void main() {
         expect(at().z, closeTo(0, 1e-6));
       }
       // With no absolute value the persisted anchor takes the additive again.
-      s.apply({
+      step(s, {
         'Jesse': AgentState(const {}, const {}, null, 0, lunge),
       }, (_, _) => null);
       expect(at().x, closeTo(2, 1e-6));
@@ -313,6 +357,7 @@ void main() {
         jesse.add(helmet);
         final s = SceneBinding(
           root,
+          localOf: world.local,
           agents: {'Jesse', 'cam_x', 'obj_lamp'},
           log: (_) {},
           meshes: {
@@ -328,7 +373,7 @@ void main() {
           },
           'Jesse': {'Mesh skM1_jesse_helmet - Visible': true},
         };
-        s.apply({
+        step(s, {
           'obj_lamp': state(),
           'Jesse': state(),
         }, (agent, key) => props[agent]?[key]);
@@ -342,7 +387,7 @@ void main() {
       final logs = <String>[];
       final s = binding(logs);
       for (var i = 0; i < 2; i++) {
-        s.apply({
+        step(s, {
           'Reuben': state(),
           'Jesse': state(pose: {'zz': JointValue.identity()}),
         }, (_, _) => null);

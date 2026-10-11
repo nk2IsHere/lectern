@@ -48,7 +48,9 @@ void main() {
       }
       expect(c.boneScale.length, c.joints.length, reason: f.path);
     }
-    expect(clips, 872);
+    // 3g-r1: + the Procedural_LookAt axis clips (eyes for Jesse, Olivia,
+    // Reuben; head axes for skeletons reached only through look-at).
+    expect(clips, 879);
     expect(tracks, greaterThan(10000));
   }, skip: skip);
 }
