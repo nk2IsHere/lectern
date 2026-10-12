@@ -443,3 +443,34 @@ FlowVisibility visScript(String s, {bool diesOff = false}) =>
     FlowVisibility(script: s, diesOff: diesOff);
 FlowVisibility visRule(FlowRule r, {String script = ''}) =>
     FlowVisibility(flags: 1, rule: r, script: script);
+
+JumpNode jumpN(
+  int id,
+  int next, {
+  int cls = 1,
+  String? to,
+  int behavior = 1,
+  int vis = 2,
+  FlowHandle dlg = FlowHandle.none,
+  FlowLink prev = none,
+}) => JumpNode(
+  hdr(id, next: _n(next), prev: prev),
+  jumpToLink: none,
+  jumpToName: to == null ? FlowSym.zero : sym(symbolOf(to), to),
+  targetClass: cls,
+  behavior: behavior,
+  choiceTransparency: 0,
+  visibilityBehavior: vis,
+  jumpToDlg: dlg,
+);
+
+ConditionalNode condN(int id, List<FlowChild> cases, int next) =>
+    ConditionalNode(hdr(id, next: _n(next)), cases: cases);
+
+/// A Conditional case child [id] of node [parent] whose chain starts at [first].
+FlowChild caseC(
+  int id,
+  int first,
+  int parent, {
+  FlowVisibility vis = FlowVisibility.always,
+}) => child(ChildKind.conditionalCase, id, first, parent, visibility: vis);
