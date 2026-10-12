@@ -166,26 +166,30 @@ void main() {
   );
 
   group('the write target (agent props → runtime props, REPORT-api-rest A)', () {
-    test('writes, creates and removals through a set with a target land in the target', () {
-      final runtime = store.named('runtime')..addParent(store.resource('mid.prop')!);
-      final transient = store.named('transient')..addParent(runtime);
-      final agent = store.agent('Hero')
-        ..addParent(transient)
-        ..writeTarget = runtime;
-      agent.addKeyCallback(kA, 'cb');
-      expect(agent.set(kA, 7), isTrue);
-      expect(agent.own(kA), isNull);
-      expect(runtime.own(kA)!.value, 7);
-      expect(agent.get(kA)!.value, 7);
-      agent.create(0x4000, 'bool', true);
-      expect(runtime.own(0x4000)!.value, true);
-      agent.applyChoreValue(kC, 0.25);
-      expect(runtime.own(kC)!.value, 0.25);
-      flush();
-      expect(calls, ['cb agent:hero 1000=7']);
-      expect(agent.remove(kA), isTrue);
-      expect(agent.get(kA)!.value, 1);
-    });
+    test(
+      'writes, creates and removals through a set with a target land in the target',
+      () {
+        final runtime = store.named('runtime')
+          ..addParent(store.resource('mid.prop')!);
+        final transient = store.named('transient')..addParent(runtime);
+        final agent = store.agent('Hero')
+          ..addParent(transient)
+          ..writeTarget = runtime;
+        agent.addKeyCallback(kA, 'cb');
+        expect(agent.set(kA, 7), isTrue);
+        expect(agent.own(kA), isNull);
+        expect(runtime.own(kA)!.value, 7);
+        expect(agent.get(kA)!.value, 7);
+        agent.create(0x4000, 'bool', true);
+        expect(runtime.own(0x4000)!.value, true);
+        agent.applyChoreValue(kC, 0.25);
+        expect(runtime.own(kC)!.value, 0.25);
+        flush();
+        expect(calls, ['cb agent:hero 1000=7']);
+        expect(agent.remove(kA), isTrue);
+        expect(agent.get(kA)!.value, 1);
+      },
+    );
 
     test('the key owner is the set holding the effective value', () {
       final mid = store.resource('mid.prop')!;
@@ -196,13 +200,16 @@ void main() {
     });
   });
 
-  test('clearCallbacks(keep:) drops only the callbacks it doesn\'t keep (a Lua reset keeps the engine\'s)', () {
-    final mid = store.resource('mid.prop')!;
-    mid.addKeyCallback(kA, 'lua');
-    mid.addKeyCallback(kA, 'engine');
-    store.clearCallbacks(keep: (fn) => fn == 'engine');
-    mid.set(kA, 5);
-    flush();
-    expect(calls, ['engine mid.prop ${kA.toRadixString(16)}=5']);
-  });
+  test(
+    'clearCallbacks(keep:) drops only the callbacks it doesn\'t keep (a Lua reset keeps the engine\'s)',
+    () {
+      final mid = store.resource('mid.prop')!;
+      mid.addKeyCallback(kA, 'lua');
+      mid.addKeyCallback(kA, 'engine');
+      store.clearCallbacks(keep: (fn) => fn == 'engine');
+      mid.set(kA, 5);
+      flush();
+      expect(calls, ['engine mid.prop ${kA.toRadixString(16)}=5']);
+    },
+  );
 }

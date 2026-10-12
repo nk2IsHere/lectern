@@ -786,43 +786,63 @@ class GameSession implements SceneHooks {
   /// Each scene's camera as of its last change (to see chore switches).
   final _lastCamera = <GameScene, GameAgent?>{};
 
-  /// The scene agent's runtime "Active Camera" (`<chore>:<camera>`): a
-  /// chore's camera, outranking the Lua layer while it is set (INFERRED:
-  /// Camera.lua removes it when it sets a different camera).
+  /// The scene's "Chore" camera layer (REPORT-property-restore Q7): pushed
+  /// by each playing chore that has the scene agent (`ChoreAgentInst::Init`
+  /// 0x7df780 → 0x49b2e0, refcounted) and popped at its end (0x7de9d0 →
+  /// 0x49b5c0); it sits in front of the Lua camera layer.
+  bool choreLayer(GameScene s) {
+    final scene = s.name.toLowerCase();
+    bool has(ChoreData d, int depth) =>
+        depth < 8 &&
+        (d.agents.any((a) => a.name.toLowerCase() == scene) ||
+            d.resources.any(
+              (r) =>
+                  r.embeddedChore != null && has(r.embeddedChore!, depth + 1),
+            ));
+    return runtime.engine.playing.any((i) => has(i.data, 0));
+  }
+
+  /// The "Chore" layer's camera: what the scene agent's "Active Camera"
+  /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
+  /// layer exists; an empty value or an unknown camera clears it, and the
+  /// Lua layer shows.
   @override
   GameAgent? choreCamera(GameScene s) {
+    if (!choreLayer(s)) return null;
     final sceneAgent = s.agents
         .where((a) => a.alive && a.name.toLowerCase() == s.name.toLowerCase())
         .firstOrNull;
     if (sceneAgent == null) return null;
     final key = symbolOfLua('Active Camera');
     final name = cameraAgentName(agentProps(sceneAgent.name).get(key)?.value);
-    if (name != null) {
-      final lower = name.toLowerCase();
-      final cam = s.agents
-          .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
-          .firstOrNull;
-      if (cam != null) return _choreCamera[s] = cam;
-    }
-    // Emptied by a chore (still set in the runtime props): the last chore
-    // camera holds, as SP3's accepted director did (INFERRED). Removed
-    // (Camera.lua's PropertyRemove): the Lua layer takes over.
-    final held = _choreCamera[s];
-    if (runtime.agentRuntimeSet(sceneAgent.name).own(key) != null &&
-        held != null &&
-        held.alive) {
-      return held;
-    }
-    _choreCamera.remove(s);
-    return null;
+    if (name == null) return null;
+    final lower = name.toLowerCase();
+    return s.agents
+        .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
+        .firstOrNull;
   }
 
-  final _choreCamera = <GameScene, GameAgent>{};
+  /// Each scene's "Chore" layer as of the last check, and whether the scene
+  /// camera then was the layer's.
+  final _layerHeld = <GameScene, bool>{};
+
+  /// This frame was drawn: false while RenderDelay holds it, e.g. the frame
+  /// a "Chore" layer holding the current camera went (0x49b7c3: the skip
+  /// counter `[0xdd3d80]` = max(1, …); 0x655a90 skips the draw).
+  bool rendered = true;
 
   /// After the chores' values land (flush #5): a scene whose camera changed
   /// without a layer call (a chore camera cut) runs its change callbacks.
   void _checkCameras() {
     for (final sc in [...scenes.active]) {
+      // A popped "Chore" layer that held the current camera: the render of
+      // this frame is skipped.
+      final held = _layerHeld[sc] ?? false;
+      final chore = choreCamera(sc);
+      if (held && chore == null && !choreLayer(sc) && renderDelay < 1) {
+        renderDelay = 1;
+      }
+      _layerHeld[sc] = chore != null;
       final cam = sc.camera;
       final seen = _lastCamera.containsKey(sc);
       if (!seen && cam == null) continue;
@@ -1019,6 +1039,7 @@ class GameSession implements SceneHooks {
     flush();
     _step('render');
     runtime.updateWorld();
+    rendered = renderDelay <= 0;
     if (renderDelay > 0) renderDelay--;
     phase = '';
   }

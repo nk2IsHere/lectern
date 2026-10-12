@@ -86,7 +86,12 @@ class Runtime {
     final name = slice.agent(agent)?.name ?? agent;
     return _views.putIfAbsent(
       name.toLowerCase(),
-      () => PropertyView(name, agentSet(name), _onProperty),
+      () => PropertyView(
+        name,
+        agentSet(name),
+        _onProperty,
+        transient: agentTransientSet(name),
+      ),
     );
   }
 
@@ -247,7 +252,9 @@ class Runtime {
             f,
             priority:
                 priorities[k] ??
-                (k == 'Walk Animation - Eyes' ? eyesPriority : baseLayerPriority),
+                (k == 'Walk Animation - Eyes'
+                    ? eyesPriority
+                    : baseLayerPriority),
             loop: true,
             remap: {'default': a.name},
           );
@@ -304,7 +311,9 @@ class Runtime {
   /// are written into the agents' sets (equality-guarded).
   void applyChoreProperties() {
     for (final MapEntry(:key, :value) in states.entries) {
-      properties(key).applyChoreOutput(value.properties);
+      properties(
+        key,
+      ).applyChoreOutput(value.properties, value.transientProperties);
     }
   }
 

@@ -23,6 +23,7 @@ class AgentState {
     this.moverWeight = 1,
     this.moverAdditive,
     Map<String, JointValue>? absolutePose,
+    this.transientProperties = const {},
   ]) : absolutePose = absolutePose ?? pose;
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
@@ -33,10 +34,17 @@ class AgentState {
   /// REPORT-lookat §2.4).
   final Map<String, JointValue> absolutePose;
 
-  /// Property values chores write this frame, by name (16 hex when the name
-  /// is unknown), e.g. `Runtime: Visible`, `Active Camera`,
-  /// `Speaker - Mouth Shape`.
+  /// Persistent property values chores write this frame, by name (16 hex
+  /// when the name is unknown), e.g. `Speaker - Mouth Shape`: written into
+  /// the agent's runtime props, where they stay (AnimationManager map +0x38).
   final Map<String, Object?> properties;
+
+  /// Transient property values (value flag 0x100000), e.g. most
+  /// `Runtime: Visible` and `Active Camera` tracks: written into the
+  /// agent's transient props E, whose key goes when no chore drives it any
+  /// more (map +0x44; REPORT-property-restore Q1–Q2). Mixed apart from the
+  /// persistent values of the same key.
+  final Map<String, Object?> transientProperties;
 
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
   final JointValue? mover;
@@ -538,9 +546,15 @@ class ChoreEngine {
             : finishMain(p, joint.rest, sk.jointOps[j]);
       }
     }
-    final props = <String, Object?>{};
+    final props = <String, Object?>{}, transient = <String, Object?>{};
     for (final MapEntry(:key, :value) in (parts?.props ?? const {}).entries) {
-      if (value.hasMain) props[_names[key] ?? key] = value.main;
+      if (!value.hasMain) continue;
+      if (key.endsWith(_transientMark)) {
+        final crc = key.substring(0, key.length - _transientMark.length);
+        transient[_names[crc] ?? crc] = value.main;
+      } else {
+        props[_names[key] ?? key] = value.main;
+      }
     }
     final m = parts?.mover;
     final driven = m != null && m.hasMain;
@@ -551,6 +565,7 @@ class ChoreEngine {
       driven ? m.coverage : 0,
       m != null && m.hasAdditive ? m.additive : null,
       absolute,
+      transient,
     );
   }
 
@@ -862,6 +877,9 @@ class ChoreEngine {
   );
 }
 
+/// The mixing-key suffix of a transient (0x100000) property value.
+const _transientMark = '#transient';
+
 /// Mixer inputs for one agent at one level: per joint, per property (by
 /// Symbol), and the mover.
 class _Layer {
@@ -881,6 +899,9 @@ class _Layer {
     double additiveMix, {
     Object? Function(Object?)? map,
   }) {
+    // The mixers are keyed by flags too (0x180000): transient values mix
+    // apart from persistent ones of the same name.
+    if (c.flags & 0x100000 != 0) key = '$key$_transientMark';
     final f = c.floats;
     propOps[key] ??= f != null
         ? const _FloatValues()

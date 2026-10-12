@@ -99,6 +99,89 @@ void main() {
     });
 
     test(
+      'a transient (0x100000) value goes when its chore ends: the runtime value shows again',
+      () async {
+        fx.chore(
+          'hide.chore',
+          chore(
+            'hide.chore',
+            1,
+            [
+              resource(
+                resName: '3333333333333333',
+                agentResource: true,
+                flags: 0x8,
+                values: [
+                  kv('bool', 'Runtime: Visible', [
+                    sample(0, false, 1),
+                  ], flags: 0x05100000),
+                ],
+              ),
+            ],
+            [
+              ('Reuben', [0]),
+            ],
+          ),
+        );
+        final rt = runtime();
+        rt.properties('Reuben')['Runtime: Visible'] = true;
+        final events = <(String, Object?)>[];
+        rt.properties('Reuben').changes.listen(events.add);
+        final h = rt.playChore('hide.chore');
+        await run(rt, 0.5);
+        expect(rt.properties('Reuben')['Runtime: Visible'], false);
+        // The runtime set R still holds true under the transient E.
+        expect(
+          rt.agentRuntimeSet('Reuben').get(keyOf('Runtime: Visible'))?.value,
+          true,
+        );
+        await run(rt, 1);
+        expect(h.isPlaying, isFalse);
+        expect(rt.properties('Reuben')['Runtime: Visible'], true);
+        expect(events, [
+          ('Runtime: Visible', false),
+          ('Runtime: Visible', true),
+        ]);
+      },
+    );
+
+    test(
+      'a direct write under a transient value is hidden until the chore ends, then shows',
+      () async {
+        fx.chore(
+          'hide.chore',
+          chore(
+            'hide.chore',
+            1,
+            [
+              resource(
+                resName: '3333333333333333',
+                agentResource: true,
+                flags: 0x8,
+                values: [
+                  kv('bool', 'Runtime: Visible', [
+                    sample(0, true, 1),
+                  ], flags: 0x05100000),
+                ],
+              ),
+            ],
+            [
+              ('Reuben', [0]),
+            ],
+          ),
+        );
+        final rt = runtime();
+        rt.properties('Reuben')['Runtime: Visible'] = true;
+        rt.playChore('hide.chore');
+        await run(rt, 0.3);
+        rt.properties('Reuben')['Runtime: Visible'] = false;
+        expect(rt.properties('Reuben')['Runtime: Visible'], true);
+        await run(rt, 1.5);
+        expect(rt.properties('Reuben')['Runtime: Visible'], false);
+      },
+    );
+
+    test(
       'a direct write is overwritten while a chore still animates the key (AnimationManager 0x95ed30)',
       () async {
         fx.chore(

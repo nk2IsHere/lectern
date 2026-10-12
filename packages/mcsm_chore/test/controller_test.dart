@@ -250,7 +250,10 @@ void main() {
         ..advance(2)
         ..advance(0.1);
       expect(log, ['end']);
-      expect((c.finished, c.active, c.paused, c.playing), (true, true, true, true));
+      expect(
+        (c.finished, c.active, c.paused, c.playing),
+        (true, true, true, true),
+      );
     });
 
     test('kill fires the end callbacks synchronously, and again', () {
@@ -271,20 +274,23 @@ void main() {
       expect((c.paused, c.finished, c.playing), (false, false, false));
     });
 
-    test('a fade-out reaches 0, then ends the controller at the next update', () {
-      final c = Controller(length: 10)..play();
-      final log = logOf(c);
-      c
-        ..advance(0.1)
-        ..fadeOut(0.5);
-      c.advance(0.25);
-      expect(c.ownContribution, closeTo(0.5, 1e-9));
-      c.advance(0.25);
-      expect(log, ['fade']);
-      expect(c.ownContribution, 0);
-      c.advance(0.1);
-      expect(log, ['fade', 'end', 'deactivate', 'finish']);
-    });
+    test(
+      'a fade-out reaches 0, then ends the controller at the next update',
+      () {
+        final c = Controller(length: 10)..play();
+        final log = logOf(c);
+        c
+          ..advance(0.1)
+          ..fadeOut(0.5);
+        c.advance(0.25);
+        expect(c.ownContribution, closeTo(0.5, 1e-9));
+        c.advance(0.25);
+        expect(log, ['fade']);
+        expect(c.ownContribution, 0);
+        c.advance(0.1);
+        expect(log, ['fade', 'end', 'deactivate', 'finish']);
+      },
+    );
 
     test('an eased fade-out follows 1.5u² − u³ + 0.5u of controller time', () {
       final c = Controller(length: 10)..play();

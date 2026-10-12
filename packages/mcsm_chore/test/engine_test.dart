@@ -103,6 +103,45 @@ void main() {
     expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], false);
   });
 
+  test('transient values (flag 0x100000) mix apart and come out apart', () {
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        4,
+        [
+          resource(
+            resName: '3333333333333333',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('bool', 'Runtime: Visible', [
+                sample(0, false, 1),
+              ], flags: 0x05100000),
+            ],
+          ),
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('bool', 'Runtime: Visible', [sample(0, true, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+          ('Reuben', [1]),
+        ],
+      ),
+    );
+    final s = playTo(engine(), 'c.chore', 0.5);
+    expect(s['Jesse']!.transientProperties['Runtime: Visible'], false);
+    expect(s['Jesse']!.properties.containsKey('Runtime: Visible'), isFalse);
+    expect(s['Reuben']!.properties['Runtime: Visible'], true);
+    expect(s['Reuben']!.transientProperties, isEmpty);
+  });
+
   test('the frame after a chore ends, its pose is released (rest)', () {
     fx
       ..clip('a', x: 3)
@@ -1554,39 +1593,45 @@ void main() {
   // clip, linked without the Mover: REPORT-freewalk Q4): its pose at the
   // controller's time, weighted by its contribution; its movers never reach
   // the agent.
-  test('a clip layer poses its agent at the controller time, by contribution, without root motion', () {
-    fx.clip(
-      'walk',
-      keys: [(0, 0), (4, 4)],
-      sidecar: {
-        'source': 'walk',
-        'length': 4.0,
-        'values': [
-          {
-            'name': 'relativeNode',
-            'kind': 'mover',
-            'type': 'KeyframedValue<Transform>',
-            'flags': 0x04000000,
-            'value': kv('Transform', 'relativeNode', [
-              sample(0, {'mRot': [0.0, 0.0, 0.0, 1.0], 'mTrans': [0.0, 0.0, 2.5]}, 1),
-            ], flags: 0x04000000),
-          },
-        ],
-      },
-    );
-    final e = engine();
-    final c = Controller(length: 4, priority: -549, looping: true)..play();
-    c.advance(1 / 30); // the fresh frame
-    c.time = 2;
-    e.playClip('Jesse', 'walk.anm', c);
-    var s = e.evaluate();
-    expect(s['Jesse']!.pose['head']!.translation.x, closeTo(2, 1e-6));
-    expect(s['Jesse']!.mover, isNull);
-    expect(e.clipVelocity('Jesse', 'walk.anm', 0)!.z, closeTo(2.5, 1e-6));
-    c.ownContribution = 0;
-    s = e.evaluate();
-    expect(s['Jesse']!.pose['head']!.translation.x, isNot(closeTo(2, 1e-6)));
-    e.stopClip(c);
-    expect(e.clipLayers, isEmpty);
-  });
+  test(
+    'a clip layer poses its agent at the controller time, by contribution, without root motion',
+    () {
+      fx.clip(
+        'walk',
+        keys: [(0, 0), (4, 4)],
+        sidecar: {
+          'source': 'walk',
+          'length': 4.0,
+          'values': [
+            {
+              'name': 'relativeNode',
+              'kind': 'mover',
+              'type': 'KeyframedValue<Transform>',
+              'flags': 0x04000000,
+              'value': kv('Transform', 'relativeNode', [
+                sample(0, {
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [0.0, 0.0, 2.5],
+                }, 1),
+              ], flags: 0x04000000),
+            },
+          ],
+        },
+      );
+      final e = engine();
+      final c = Controller(length: 4, priority: -549, looping: true)..play();
+      c.advance(1 / 30); // the fresh frame
+      c.time = 2;
+      e.playClip('Jesse', 'walk.anm', c);
+      var s = e.evaluate();
+      expect(s['Jesse']!.pose['head']!.translation.x, closeTo(2, 1e-6));
+      expect(s['Jesse']!.mover, isNull);
+      expect(e.clipVelocity('Jesse', 'walk.anm', 0)!.z, closeTo(2.5, 1e-6));
+      c.ownContribution = 0;
+      s = e.evaluate();
+      expect(s['Jesse']!.pose['head']!.translation.x, isNot(closeTo(2, 1e-6)));
+      e.stopClip(c);
+      expect(e.clipLayers, isEmpty);
+    },
+  );
 }

@@ -258,15 +258,19 @@ class Session {
     final view = _gameView(game);
     final camera =
         debugCamera ?? (view == null ? null : sceneCamera(binding, view));
+    // The game's own render skip (RenderDelay, a popped "Chore" camera
+    // layer: REPORT-property-restore Q7) and the light composer's hold.
+    var shown = game.rendered;
     if (look case final l?) {
       l.update(activeCamera: view?.agent, dt: _dt, camera: camera);
       final c = l.composer;
-      final shown = c == null || c.consumeFrame();
-      if (!shown && presenting) {
+      final composed = c == null || c.consumeFrame();
+      if (!composed && presenting) {
         rt.log.add(rt.time, 'held', {'frames': c.renderHold + 1});
       }
-      presenting = shown;
+      shown = shown && composed;
     }
+    presenting = shown;
     return camera;
   }
 }

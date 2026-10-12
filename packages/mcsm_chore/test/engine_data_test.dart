@@ -78,10 +78,16 @@ void main() {
     printOnFailure('problems: ${e.problems}');
 
     final cam =
-        at[12.9]!['adv_forestTreehouse.scene']!.properties['Active Camera']
+        at[12.9]!['adv_forestTreehouse.scene']!
+                .transientProperties['Active Camera']
             as String;
     expect(cam.toLowerCase(), endsWith('cam_olivia_ots'));
-    expect(at[13.7]!['Reuben']!.properties['Runtime: Visible'], false);
+    final reuben = at[13.7]!['Reuben']!;
+    expect(
+      reuben.transientProperties['Runtime: Visible'] ??
+          reuben.properties['Runtime: Visible'],
+      false,
+    );
 
     final line = events.whereType<ResourceStarted>().where(
       (ev) => ev.nameCrc == '101564a427adebbe',

@@ -128,10 +128,11 @@ class PropSet {
     }
 
     walk(this);
-    return out.toList()
-      ..sort((a, b) => BigInt.from(a).toUnsigned(64).compareTo(
-        BigInt.from(b).toUnsigned(64),
-      ));
+    return out.toList()..sort(
+      (a, b) => BigInt.from(
+        a,
+      ).toUnsigned(64).compareTo(BigInt.from(b).toUnsigned(64)),
+    );
   }
 
   /// `FindKeyOwner` (0x42ab50): the set holding [crc]'s effective value —
@@ -159,6 +160,7 @@ class PropSet {
 
     return walk(this);
   }
+
   final _children = <PropSet>[];
   final _records = <int, _Record>{};
 
@@ -226,6 +228,15 @@ class PropSet {
   /// `PropertyRemove`: the local key only (along the write target,
   /// INFERRED).
   bool remove(int crc) => _target(crc)._keys.remove(crc) != null;
+
+  /// `PropertySet::RemoveKey` (0x42c200): children that inherit the key are
+  /// notified (0x42ca00), then the local key goes; false when absent.
+  bool removeKey(int crc) {
+    if (!_keys.containsKey(crc)) return false;
+    _mark(crc);
+    _keys.remove(crc);
+    return true;
+  }
 
   /// AnimationManager's apply (0x95ed30): the chore's mixed [value] is
   /// written when it differs from the current one, creating the key (typed

@@ -1,13 +1,46 @@
 import 'package:mcsm_chore/mcsm_chore.dart' show AgentState, JointValue;
+import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import 'support/session_fixture.dart';
 
+/// `cam.chore` (1 s) and `cam_empty.chore` (1.5 s, empty from 0.5 s): the
+/// scene agent's transient "Active Camera" naming cam2.
+void _cameraChores(SliceFixture fx) {
+  for (final (name, len, samples) in [
+    ('cam.chore', 1.0, [sample(0, 'cam.chore:cam2', 1)]),
+    (
+      'cam_empty.chore',
+      1.5,
+      [sample(0, 'cam_empty.chore:cam2', 1), sample(0.5, '', 1)],
+    ),
+  ]) {
+    fx.chore(
+      name,
+      chore(
+        name,
+        len,
+        [
+          resource(
+            resName: '6666666666666666',
+            agentResource: true,
+            flags: 0x8,
+            values: [kv('String', 'Active Camera', samples, flags: 0x05100000)],
+          ),
+        ],
+        [
+          ('a.scene', [0]),
+        ],
+      ),
+    );
+  }
+}
+
 /// One node per agent: chore movers and Lua setters move the same node.
 void main() {
   late SessionFixture f;
-  setUp(() => f = SessionFixture());
+  setUp(() => f = SessionFixture(prepare: _cameraChores));
   tearDown(() => f.close());
 
   test('a Lua setter moves the runtime world\'s anchor', () {
@@ -31,34 +64,47 @@ void main() {
     expect(f.out, ['2 3 4']);
   });
 
-  // The scene's runtime "Active Camera" (a chore's camera, "<chore>:<cam>")
-  // outranks the Lua camera layer (Camera.lua removes it when it sets a
-  // different camera; REPORT-api-engine open 4, INFERRED).
+  // The scene's "Chore" camera layer (REPORT-property-restore Q7): pushed
+  // while a chore with the scene agent plays, in front of the Lua layer; its
+  // camera is what "Active Camera" ("<chore>:<cam>") names. When the layer
+  // goes while it held the current camera, that frame's render is skipped.
   test(
-    'a chore\'s Active Camera is the scene camera; switching fires the callbacks',
+    'a scene chore\'s Active Camera outranks the Lua layer while it plays; its end skips one render',
     () {
       f.run('''
       SceneAddOnCameraChangeCallback("a", "OnCam")
       function OnCam(name) rec("changed", name) end
       CameraPush("cam1")
-      local rp = AgentGetRuntimeProperties("a.scene")
-      PropertyCreate(rp, "Active Camera", "String", "x.chore:cam2")
-      rec(AgentGetName(SceneGetCamera("a")))
+      ChorePlay("cam.chore")
     ''');
-      f.tick();
-      f.run(
-        'PropertyRemove(AgentGetRuntimeProperties("a.scene"), "Active Camera"); rec(AgentGetName(SceneGetCamera("a")))',
-      );
-      f.tick();
+      f.tick(2);
+      f.run('rec(AgentGetName(SceneGetCamera("a")))');
+      final skipped = <int>[];
+      for (var i = 0; i < 40; i++) {
+        f.tick();
+        if (!f.session.rendered) skipped.add(f.session.frame);
+      }
+      f.run('rec(AgentGetName(SceneGetCamera("a")))');
       expect(f.out, [
         'changed cam1',
-        'cam2',
         'changed cam2',
-        'cam1',
+        'cam2',
         'changed cam1',
+        'cam1',
       ]);
+      expect(skipped, hasLength(1));
     },
   );
+
+  test('a Lua-written Active Camera without a scene chore changes nothing', () {
+    f.run('''
+      CameraPush("cam1")
+      PropertyCreate(AgentGetRuntimeProperties("a.scene"), "Active Camera", "String", "x.chore:cam2")
+    ''');
+    f.tick();
+    f.run('rec(AgentGetName(SceneGetCamera("a")))');
+    expect(f.out, ['cam1']);
+  });
 
   // A camera's "Camera Push" key (0x5f8300): true pushes it on its scene's
   // layer (0x49bd20 → Push), false pops it (0x49bda0) — at setup too.
@@ -83,27 +129,24 @@ void main() {
     expect(f.out, ['nil']);
   });
 
-  // An emptied "Active Camera" (a chore's end) holds the last chore camera,
-  // as SP3's director did; only its removal (Camera.lua) falls back to the
-  // layer. The event log's camera events are the game scene's camera.
+  // An empty value clears the "Chore" layer's camera (0x49fb20): the Lua
+  // layer shows while the chore still plays, and its later end skips no
+  // render (the layer no longer held the current camera).
   test(
-    'an empty Active Camera holds the chore camera; a removal falls back; the log follows',
+    'an empty Active Camera falls back to the Lua layer; the log follows',
     () {
-      f.run('''
-      CameraPush("cam1")
-      local rp = AgentGetRuntimeProperties("a.scene")
-      PropertyCreate(rp, "Active Camera", "String", "x.chore:cam2")
-    ''');
-      f.tick();
-      f.run(
-        'PropertySet(AgentGetRuntimeProperties("a.scene"), "Active Camera", ""); rec(AgentGetName(SceneGetCamera("a")))',
-      );
-      f.tick();
-      f.run(
-        'PropertyRemove(AgentGetRuntimeProperties("a.scene"), "Active Camera"); rec(AgentGetName(SceneGetCamera("a")))',
-      );
-      f.tick();
+      f.run('CameraPush("cam1"); ChorePlay("cam_empty.chore")');
+      f.tick(2);
+      f.run('rec(AgentGetName(SceneGetCamera("a")))');
+      f.tick(20);
+      f.run('rec(AgentGetName(SceneGetCamera("a")))');
+      var skipped = 0;
+      for (var i = 0; i < 20; i++) {
+        f.tick();
+        if (!f.session.rendered) skipped++;
+      }
       expect(f.out, ['cam2', 'cam1']);
+      expect(skipped, 0);
       expect(
         [
           for (final l in f.session.runtime.log.lines)
