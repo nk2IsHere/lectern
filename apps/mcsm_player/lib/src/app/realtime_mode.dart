@@ -41,14 +41,17 @@ class _PlayerAppState extends State<PlayerApp>
     {
       widget.session.showCursor = true;
       final state = WidgetsBinding.instance.lifecycleState;
-      g.focused = state == null || state == AppLifecycleState.resumed;
+      _windowFocused = state == null || state == AppLifecycleState.resumed;
+      // A scripted run plays as a focused window whatever the desktop's
+      // focus (as capture runs do): the input gate would drop its events.
+      g.focused = _windowFocused || widget.session.script != null;
       // Lua moved the cursor (CursorSetPos, the reticle's re-centring every
       // frame): as the exe's SetCursorPos, the OS pointer is warped there
       // while the window has focus, so it never pins at the window edge.
       // Unfocused, the drawn cursor jumps and follows the pointer from
       // there.
       g.onCursorSet = (x, y) {
-        if (g.focused && _size != Size.zero) {
+        if (_windowFocused && _size != Size.zero) {
           final at = viewPoint(x, y, viewport169(_size));
           _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
           _point = (x, y);
@@ -64,8 +67,14 @@ class _PlayerAppState extends State<PlayerApp>
   /// The input gate follows the window's focus (REPORT-input headline 8).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    widget.session.game.focused = state == AppLifecycleState.resumed;
+    _windowFocused = state == AppLifecycleState.resumed;
+    widget.session.game.focused =
+        _windowFocused || widget.session.script != null;
   }
+
+  /// The window has focus (the pointer warp needs it; scripted runs pass
+  /// the input gate regardless).
+  bool _windowFocused = true;
 
   // --- Input: Flutter events → the exe's engine events (REPORT-input Q2) ---
   Size _size = Size.zero;
