@@ -11,3 +11,4 @@ vm_concat
 vm_compare
 err_messages
 co_basic
+base_lib

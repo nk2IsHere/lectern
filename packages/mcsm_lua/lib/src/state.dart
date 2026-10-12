@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'codec.dart';
 import 'debug.dart';
+import 'libs.dart';
 import 'number.dart';
 import 'opcodes.dart';
 import 'profile.dart';
@@ -154,18 +155,19 @@ class CallInfo {
 
 /// The global state: registry, globals, type metatables, profile and host.
 class LuaVm {
-  LuaVm({this.profile = LuaProfile.stock, LuaHost? host})
+  LuaVm({this.profile = LuaProfile.stock, LuaHost? host, bool openStd = true})
     : host = host ?? MemoryLuaHost() {
     mainThread = LuaThread._(this);
     globals = LuaTable();
     registry
       ..setInt(1, mainThread)
       ..setInt(2, globals);
+    if (openStd) openLibs(this);
   }
 
   final LuaProfile profile;
   final LuaHost host;
-  final LuaTable registry = LuaTable();
+  final LuaTable registry = LuaTable(2, 0);
   late final LuaTable globals;
   late final LuaThread mainThread;
 
@@ -790,6 +792,75 @@ class LuaThread extends LuaThreadBase {
   LuaTable checkTable(int i) {
     final v = arg(i);
     return v is LuaTable ? v : typeErrorArg(i, 'table');
+  }
+
+  /// `lua_getglobal`: pushes `_G[name]` (honouring `_G`'s metatable).
+  void getGlobal(String name) {
+    push(null);
+    getTable(this, vm.globals, name, top - 1, noLoc);
+  }
+
+  /// `lua_getfield`: pushes `t[k]` (with metamethods) for the value at [idx].
+  void getField(int idx, String k) {
+    final t = arg(idx);
+    push(null);
+    getTable(this, t, k, top - 1, noLoc);
+  }
+
+  /// `lua_setfield`: `t[k] = v` (with metamethods) for the value at [idx]
+  /// and the value on top, which is popped.
+  void setField(int idx, String k) {
+    final t = arg(idx);
+    final v = arg(-1);
+    pop();
+    setTable(this, t, k, v, noLoc);
+  }
+
+  /// `luaL_getmetafield`: the raw field [event] of the value's metatable.
+  Object? getMetaField(int obj, String event) => vm.metatableOf(arg(obj))?.get(event);
+
+  /// `luaL_callmeta`: pushes `mt[event](obj)` and returns true, or false.
+  bool callMeta(int obj, String event) {
+    final f = getMetaField(obj, event);
+    if (f == null) return false;
+    final o = arg(obj);
+    push(f);
+    push(o);
+    call(1, 1);
+    return true;
+  }
+
+  /// The text `%p` prints for an object (`lua_topointer`): the oracle's
+  /// "0x%08x" style, or the exe's MSVC "%08X".
+  String pointerText(Object? v) {
+    final id = v is LuaObject ? v.id : 0;
+    return vm.profile == LuaProfile.gameApp
+        ? id.toRadixString(16).toUpperCase().padLeft(8, '0')
+        : '0x${id.toRadixString(16).padLeft(8, '0')}';
+  }
+
+  /// `luaL_tolstring`: pushes the value's text (`__tostring`, or the
+  /// default) and returns it (`lua_tolstring` of the result; null if that
+  /// is neither a string nor a number).
+  String? toLString(int idx) {
+    if (!callMeta(idx, '__tostring')) {
+      final v = arg(idx);
+      push(switch (v) {
+        null => 'nil',
+        bool b => b ? 'true' : 'false',
+        double() || String() => v,
+        _ => '${luaTypeName(v)}: ${pointerText(v)}',
+      });
+    }
+    return toStr(-1);
+  }
+
+  /// `luaL_checkoption`.
+  int checkOption(int narg, String? def, List<String> options) {
+    final name = def != null ? optString(narg, def)! : checkString(narg);
+    final i = options.indexOf(name);
+    if (i < 0) argError(narg, "invalid option '$name'");
+    return i;
   }
 
   /// `luaL_checkany`.

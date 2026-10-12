@@ -11,10 +11,9 @@ List<String> corpusPrograms() => File('test/corpus/programs.txt')
 
 /// Runs `golden/<name>.luac` like `lua52f golden/<name>.luac` and returns its
 /// output (an uncaught error is printed as lua.c does, plus "exit 1").
-String runCorpus(String name, void Function(LuaVm vm) install) {
+String runCorpus(String name) {
   final host = MemoryLuaHost();
   final vm = LuaVm(profile: LuaProfile.stock, host: host);
-  install(vm);
   final bytes = File('test/corpus/golden/$name.luac').readAsBytesSync();
   try {
     vm.call(vm.load(bytes, '@golden/$name.luac'), const []);
