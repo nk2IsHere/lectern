@@ -126,11 +126,13 @@ void bindPropertyApi(LuaContext ctx) {
   b('PropertyHasGlobal', (L) {
     final set = ctx.toPropSet(L.arg(1));
     final parent = ctx.toPropSet(L.arg(2));
+    // 0x748ac0 → IsMyParent: direct parents unless arg 3 is true.
+    final recursive = L.arg(3) != null && L.arg(3) != false;
     L.push(
       set != null &&
           parent != null &&
           !identical(set, parent) &&
-          set.isOrInherits(parent),
+          (recursive ? set.isOrInherits(parent) : set.parents.contains(parent)),
     );
     return 1;
   });

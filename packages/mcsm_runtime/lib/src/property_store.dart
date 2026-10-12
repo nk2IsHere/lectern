@@ -149,6 +149,9 @@ class PropSet {
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) => _keys[crc] = v;
 
+  /// `ResetGame`'s runtime-set reset (0x42e8e0): the local keys go.
+  void clearLocal() => _keys.clear();
+
   /// `PropertyRemove`: the local key only.
   bool remove(int crc) => _keys.remove(crc) != null;
 
@@ -264,6 +267,9 @@ class PropertyStore {
   }
 
   bool hasAgent(String name) => _sets[('agent:${name.toLowerCase()}')] != null;
+
+  /// The sets loaded or made so far.
+  Iterable<PropSet> get sets => _sets.values.whereType<PropSet>();
 
   /// Drops every key callback (a Lua reset drops the engine's Lua refs).
   void clearCallbacks() {

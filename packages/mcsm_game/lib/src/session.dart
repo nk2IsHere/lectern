@@ -11,6 +11,7 @@ import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import 'api/agents.dart';
+import 'api/boot.dart';
 import 'api/chores.dart';
 import 'api/dialog.dart';
 import 'api/frame.dart';
@@ -27,9 +28,18 @@ import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
 import 'dialogs.dart';
 import 'input.dart';
+import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
+
+const _initChunks = [
+  '_ttbCollectGlobals = true;',
+  'function ttSetErrorOnGlobalCreation() _ttbCollectGlobals = false; end',
+  'function ttAgttemptToWriteReadOnlyTable(t,k,v) Print("Attemp to write read only value") end',
+  'function ttDoSystemFile(file) _ttbCollectGlobals = true; dofile(file); end',
+  'function math.log10(x) return math.log(x,10) end',
+];
 
 /// One Lua state with its engine side: rebuilt by every LoadScript reset.
 class LuaContext {
@@ -62,6 +72,14 @@ class LuaContext {
     bindPropertyApi(this);
     bindResourceApi(this);
     bindMiscApi(this);
+    bindBootApi(this);
+    // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
+    for (final chunk in _initChunks) {
+      sm.pcallMain(
+        vm.load(Uint8List.fromList(latin1.encode(chunk)), chunk),
+        const [],
+      );
+    }
   }
 
   final GameSession session;
@@ -212,8 +230,10 @@ class LuaContext {
     return null;
   }
 
-  /// Loads a script resource and runs it on the main state (a pcall);
-  /// false when it isn't there or doesn't load.
+  /// `RunScriptFile` (0x514810): the script on the main state (a pcall);
+  /// then a global `OnSetupAgent` joins the agent-setup callbacks and
+  /// `ttSetErrorOnGlobalCreation()` runs. False when the script isn't there
+  /// or doesn't load.
   bool runFile(String name) {
     final bytes = session.luaHost.readResource(name);
     if (bytes == null) {
@@ -228,6 +248,10 @@ class LuaContext {
       return false;
     }
     sm.pcallMain(fn, const []);
+    final setup = vm.globals.get('OnSetupAgent');
+    if (setup is LuaFunction) agentSetupCallbacks.add(setup);
+    final strict = vm.globals.get('ttSetErrorOnGlobalCreation');
+    if (strict is LuaFunction) sm.pcallMain(strict, const []);
     return true;
   }
 }
@@ -335,6 +359,33 @@ class GameSession implements SceneHooks {
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
 
+  /// `LangSetCurLanguage` (lower-cased).
+  String language = 'english';
+
+  /// The resource sets (`resource_sets.json`).
+  late final ResourceSets resourceSets = ResourceSets(slice.root);
+
+  /// The prefs (`ttcache:prefs.prop`, `GetPreferences`): local writes over
+  /// `project.prop` and its `project_*.prop` parents (REPORT-boot Q4).
+  late final PropSet prefs = () {
+    final p =
+        runtime.props.create('prefs.prop') ??
+        runtime.props.resource('prefs.prop')!;
+    final project = runtime.props.resource('project.prop');
+    if (project != null) p.addParent(project);
+    return p;
+  }();
+
+  /// The user store's save bundles: bundle → resource name → set.
+  final bundles = <String, Map<String, PropSet>>{};
+
+  /// A pending `ResetGame` (last wins): the script and the set Symbols.
+  (String, List<int>)? _resetRequest;
+  bool _pendingLoaded = false;
+
+  /// No Lua state (ResetGame shut it down).
+  bool _closed = false;
+
   /// `SetDoPostUpdateScriptCall` (`[0xe02d51]`).
   bool postUpdate = false;
 
@@ -431,7 +482,9 @@ class GameSession implements SceneHooks {
   /// scenes, `.prop` sets, chores and scripts the slice has.
   String? resourceName(String name) {
     final lower = name.toLowerCase();
-    if (createdResources.contains(lower)) return name;
+    if (createdResources.contains(lower) || bundles.containsKey(lower)) {
+      return name;
+    }
     if (lower.endsWith('.scene')) return scenes.sceneExact(name)?.name;
     if (lower.endsWith('.prop')) {
       return runtime.props.resource(name) == null ? null : name;
@@ -484,6 +537,8 @@ class GameSession implements SceneHooks {
       agents.forEach(setUpAgent);
       flush();
     }
+    _step('saveLoad');
+    _processResetGame();
     _step('scripts');
     scriptManagerStep();
     _step('flush3');
@@ -535,8 +590,12 @@ class GameSession implements SceneHooks {
     const [],
   );
 
-  /// `LoadScript`: the reset runs at the next ScriptManager update.
-  void loadScript(String name) => _pendingScript = name;
+  /// `LoadScript_SetPending(name, loaded)`: the reset runs at the next
+  /// ScriptManager update.
+  void loadScript(String name, {bool loaded = false}) {
+    _pendingScript = name;
+    _pendingLoaded = loaded;
+  }
 
   /// Frame step 11's script part: the pending LoadScript reset, then the
   /// thread walk.
@@ -544,16 +603,21 @@ class GameSession implements SceneHooks {
     final name = _pendingScript;
     if (name != null) {
       _pendingScript = null;
-      _reset(name);
+      _reset(name, _pendingLoaded);
     }
-    lua.sm.walk(dt);
+    if (!_closed) lua.sm.walk(dt);
   }
 
-  /// `ScriptManager_Init(1,1)`: shutdown (input maps off, engine refs and
-  /// threads dropped), a new state, `_engine.lua`, `_system.lua`, the
-  /// globals, then [script] on the main state. A LoadScript issued in here
-  /// waits for the next update.
-  void _reset(String script) {
+  /// `GameEngine::Initialize`'s Lua (0x40817c, 0x4081f5):
+  /// `ScriptManager_Init(0, 1)` (`_engine.lua`), then `_project.lua` once.
+  void initEngine() {
+    _init(system: false, engine: true, loaded: false);
+    lua.runFile('_project.lua');
+  }
+
+  /// `ScriptManager_Shutdown` (0x518130): input maps off, the engine's Lua
+  /// refs dropped, every thread killed, the state closed.
+  void _shutdown() {
     lua.sm.doString('InputMapperDeactivateAll()');
     runtime.props.clearCallbacks();
     dlg.callbacks.clear();
@@ -562,12 +626,124 @@ class GameSession implements SceneHooks {
       s.cameraCallbacks.clear();
     }
     lua.sm.killAll();
+    _closed = true;
+  }
+
+  /// A pref's string value, else [fallback] (project_general's data value).
+  String _pref(String key, String fallback) {
+    final v = prefs.get(symbolOfLua(key))?.value;
+    return v is String ? v : fallback;
+  }
+
+  /// `ScriptManager_Init(system, engine)` (0x51bfd0): a new state with the
+  /// globals `loaded` and `sceneOpenedFromTool`, then pref "Engine Script"
+  /// (`RunScriptFile`) and pref "LUA System File" (`ttDoSystemFile`), each
+  /// skipped when empty or missing.
+  void _init({required bool system, required bool engine, required bool loaded}) {
+    if (!_closed) _shutdown();
     lua = _newLua();
-    lua.runFile('_engine.lua');
-    lua.runFile('_system.lua');
+    _closed = false;
     lua.vm.globals
-      ..set('loaded', false)
+      ..set('loaded', loaded)
       ..set('sceneOpenedFromTool', false);
+    if (engine) {
+      final f = _pref('Engine Script', '_engine.lua');
+      if (f.isNotEmpty && luaHost.readResource(f) != null) lua.runFile(f);
+    }
+    if (system) {
+      final f = _pref('LUA System File', '_system.lua');
+      final fn = lua.vm.globals.get('ttDoSystemFile');
+      if (f.isNotEmpty && luaHost.readResource(f) != null && fn is LuaFunction) {
+        lua.sm.pcallMain(fn, [f]);
+      }
+    }
+  }
+
+  /// `ResetGame` (0x55ba10): a request, processed at frame step 10.
+  void requestResetGame(String script, List<int> sets) =>
+      _resetRequest = (script, sets);
+
+  /// SaveLoadManager::Update (0x55e260): dialogs stopped (and their runtime
+  /// state reset), scenes removed, Lua shut down, the runtime property sets
+  /// cleared, every controller killed, the bootable sets switched, then the
+  /// script pending (`loaded` false) for step 11 of this frame.
+  void _processResetGame() {
+    final r = _resetRequest;
+    if (r == null) return;
+    _resetRequest = null;
+    dlg.stopAll();
+    dlg.state.clear();
+    scenes.removeAll();
+    if (!_closed) _shutdown();
+    for (final set in runtime.props.sets) {
+      if (set.name.startsWith('agent:') ||
+          set.name.startsWith('agent-runtime:')) {
+        set.clearLocal();
+      }
+    }
+    for (final inst in [...runtime.engine.playing]) {
+      inst.controller.kill();
+    }
+    // A: enabled bootable sets not requested (disabled); C: requested sets
+    // not enabled (enabled). The exe's std::set address order is replaced
+    // by name order.
+    final requested = {
+      for (final c in r.$2) resourceSets.bySymbol(c),
+    }.whereType<ResourceSet>().toSet();
+    final a =
+        [
+          for (final set in resourceSets.all)
+            if (set.enabled && set.bootable && !requested.contains(set)) set,
+        ]..sort((x, y) => x.name.compareTo(y.name));
+    final c = [
+      for (final set in requested)
+        if (!set.enabled) set,
+    ]..sort((x, y) => x.name.compareTo(y.name));
+    for (final set in a) {
+      set.enabled = false;
+    }
+    for (final set in c) {
+      set.enabled = true;
+    }
+    if (r.$1.toLowerCase().endsWith('.lua')) loadScript(r.$1, loaded: false);
+  }
+
+  /// The slice entry (REPORT-boot Q7.4): the prologue's exit state — prefs,
+  /// the save slot (male Jesse), the logic it wrote — then [script] pending
+  /// as `Game_EndScene` leaves it. Call after [initEngine].
+  void seedSliceEntry({String script = 'ForestTreehouse.lua'}) {
+    void write(PropSet set, String key, Object? value) {
+      final crc = symbolOfLua(key);
+      if (set.has(crc)) {
+        set.set(crc, value);
+      } else {
+        set.setLocal(crc, inferPropType(value), value);
+      }
+    }
+
+    write(prefs, 'Current SubProject', 'Minecraft101');
+    write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
+    final meta = runtime.props.detached('bundle:saveslot1.bundle/metadata_slot.prop')
+      ..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
+    bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
+    for (final (agent, key, value) in const [
+      ('logic_script', 'Script - Current', 'TheEnd'),
+      ('logic_script', 'Script - Previous', 'TheEnd'),
+      ('logic_game', 'bEnteredTheEnd', true),
+      ('logic_game', 'logic_genderSFX', 1),
+      ('logic_saveload', 'Auto Save', false),
+      ('logic_saveload', 'Checkpoint Dialog File', 'env_theEnd.dlog'),
+      ('logic_saveload', 'Checkpoint Dialog Node', 'cs_orderOfTheStone'),
+    ]) {
+      write(agentProps(agent), key, value);
+    }
+    loadScript(script, loaded: false);
+  }
+
+  /// `ScriptManager_Init(1,1)` then `RunScriptFile(script)` on the main
+  /// state. A LoadScript issued in here waits for the next update.
+  void _reset(String script, bool loaded) {
+    _init(system: true, engine: true, loaded: loaded);
     lua.runFile(script.contains('.') ? script : '$script.lua');
   }
 
