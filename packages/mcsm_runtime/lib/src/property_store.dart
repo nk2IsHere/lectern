@@ -362,9 +362,19 @@ class PropertyStore {
   Iterable<PropSet> get sets => _sets.values.whereType<PropSet>();
 
   /// Drops every key callback (a Lua reset drops the engine's Lua refs).
-  void clearCallbacks() {
+  /// Drops the key callbacks — all, or those [keep] rejects (a Lua reset
+  /// keeps the engine's own) — and the pending flush.
+  void clearCallbacks({bool Function(Object fn)? keep}) {
     for (final s in _sets.values) {
-      s?._records.clear();
+      if (s == null) continue;
+      if (keep == null) {
+        s._records.clear();
+        continue;
+      }
+      for (final r in s._records.values) {
+        r.fns.removeWhere((f) => !keep(f));
+      }
+      s._records.removeWhere((_, r) => r.fns.isEmpty);
     }
     _pending.clear();
     _queued.clear();

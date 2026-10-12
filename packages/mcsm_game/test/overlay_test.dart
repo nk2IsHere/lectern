@@ -1,0 +1,52 @@
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+import 'support/session_fixture.dart';
+
+/// The overlay model: the shown UI scenes' visible text agents, placed
+/// through their scene's camera.
+void main() {
+  late SessionFixture f;
+  setUp(() => f = SessionFixture());
+  tearDown(() => f.close());
+
+  List<OverlayText> texts() => f.session.overlay().texts;
+
+  void ui() {
+    f.run('''
+      function ui_test() end SceneAdd("ui_test")
+    ''');
+    f.tick();
+    f.run('''
+      CameraPush("ui_cam"); PropertyCreate(AgentGetRuntimeProperties("ui_cam"), "Field of View", "float", 60)
+      PropertyCreate(AgentGetProperties("ui_label"), "Text String", "String", "Hi")
+      AgentSetPos("ui_label", Vector(0, 0, 5))
+    ''');
+  }
+
+  test('a visible text agent in a shown UI scene, with its box around it', () {
+    ui();
+    final t = texts().single;
+    expect(t.agent, 'ui_label');
+    expect(t.text, 'Hi');
+    expect([t.sx, t.sy], [closeTo(.5, 1e-6), closeTo(.5, 1e-6)]);
+    final b = t.box!;
+    expect(b.left < .5 && .5 < b.right && b.top < .5 && .5 < b.bottom, isTrue);
+  });
+
+  test('hidden agents, hidden scenes and empty texts are left out', () {
+    ui();
+    f.run('AgentHide("ui_label", true)');
+    expect(texts(), isEmpty);
+    f.run('AgentHide("ui_label", false); SceneHide("ui_test", true)');
+    expect(texts(), isEmpty);
+    f.run('SceneHide("ui_test", false); AgentSetProperty("ui_label", "Text String", "")');
+    expect(texts(), isEmpty);
+  });
+
+  test('the rollover agent is the selected one', () {
+    ui();
+    f.session.rollover = f.session.scenes.findAgent('ui_label');
+    expect(texts().single.selected, isTrue);
+  });
+}

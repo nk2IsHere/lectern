@@ -195,4 +195,14 @@ void main() {
       expect(mid.ownerOf(0x9999), isNull);
     });
   });
+
+  test('clearCallbacks(keep:) drops only the callbacks it doesn\'t keep (a Lua reset keeps the engine\'s)', () {
+    final mid = store.resource('mid.prop')!;
+    mid.addKeyCallback(kA, 'lua');
+    mid.addKeyCallback(kA, 'engine');
+    store.clearCallbacks(keep: (fn) => fn == 'engine');
+    mid.set(kA, 5);
+    flush();
+    expect(calls, ['engine mid.prop ${kA.toRadixString(16)}=5']);
+  });
 }

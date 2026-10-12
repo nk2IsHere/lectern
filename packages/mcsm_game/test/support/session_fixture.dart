@@ -19,6 +19,7 @@ class SessionFixture {
       'scenes': [
         {'name': 'a.scene', 'renderPriority': 0},
         {'name': 'b.scene', 'renderPriority': -5},
+        {'name': 'ui_test.scene', 'renderPriority': 50},
       ],
       'agents': [
         {'name': 'a.scene', 'kind': 'scene', 'skeleton': null},
@@ -74,6 +75,22 @@ class SessionFixture {
           'kind': 'other',
           'skeleton': null,
           'scene': 'b.scene',
+        },
+        // A UI scene: its camera and a selectable text agent.
+        {'name': 'ui_test.scene', 'kind': 'scene', 'skeleton': null, 'scene': 'ui_test.scene'},
+        {
+          'name': 'ui_cam',
+          'kind': 'camera',
+          'skeleton': null,
+          'scene': 'ui_test.scene',
+          'localKeys': {..._key('Camera Push', 'bool', true)},
+        },
+        {
+          'name': 'ui_label',
+          'kind': 'other',
+          'skeleton': null,
+          'scene': 'ui_test.scene',
+          'parents': ['module_selectable.prop'],
         },
       ],
     });

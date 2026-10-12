@@ -40,4 +40,27 @@ void main() {
     f.tick();
     expect(f.out, ['changed cam1', 'cam2', 'changed cam2', 'cam1', 'changed cam1']);
   });
+
+  // A camera's "Camera Push" key (0x5f8300): true pushes it on its scene's
+  // layer (0x49bd20 → Push), false pops it (0x49bda0) — at setup too.
+  test('"Camera Push" pushes a camera at setup and pops it when cleared', () {
+    f.run('function ui_test() end SceneAdd("ui_test")');
+    f.tick();
+    f.run('rec(AgentGetName(SceneGetCamera("ui_test")))');
+    f.run('AgentSetProperty("ui_cam", "Camera Push", false)');
+    f.tick();
+    f.run('rec(SceneGetCamera("ui_test"))');
+    expect(f.out, ['ui_cam', 'nil']);
+  });
+
+  test('engine key callbacks survive a LoadScript reset; Lua ones don\'t', () {
+    f.run('function ui_test() end SceneAdd("ui_test")');
+    f.tick();
+    f.session.loadScript('none');
+    f.session.scriptManagerStep();
+    f.run('AgentSetProperty("ui_cam", "Camera Push", false)');
+    f.tick();
+    f.run('rec(SceneGetCamera("ui_test"))');
+    expect(f.out, ['nil']);
+  });
 }

@@ -36,6 +36,7 @@ import 'dialogs.dart';
 import 'input.dart';
 import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
+import 'overlay.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
@@ -501,6 +502,9 @@ class GameSession implements SceneHooks {
     if (focused) input.queue.add(e);
   }
 
+  /// The overlay model as of now (the player's widgets read it).
+  OverlayModel overlay() => overlayOf(this);
+
   /// The pick (0x654f10): the frontmost selectable box under (x, y).
   GameAgent? pick(
     double x,
@@ -914,7 +918,7 @@ class GameSession implements SceneHooks {
   void _shutdown() {
     lua.sm.doString('InputMapperDeactivateAll()');
     input.dropHandlers();
-    runtime.props.clearCallbacks();
+    runtime.props.clearCallbacks(keep: (fn) => fn is EngineKeyCallback);
     dlg.callbacks.clear();
     subtitles.clearCallbacks();
     for (final s in scenes.scenes) {
@@ -1074,8 +1078,47 @@ class GameSession implements SceneHooks {
   @override
   void setupFlush() => flush();
 
+  /// `Scene::PushCamera` (0x49b8c0): onto the front of its scene's layer if
+  /// it isn't the top, then the change callbacks.
+  void pushCamera(GameAgent cam) {
+    final layer = cam.scene.cameraLayer;
+    if (layer.isEmpty || !identical(layer.first, cam)) {
+      layer.insert(0, cam);
+      cameraChanged(cam.scene);
+    }
+  }
+
+  /// `Scene::PopCamera` (0x49b9e0): out of the layer anywhere; the change
+  /// callbacks only if it was the scene's camera.
+  void popCamera(GameAgent cam) {
+    final scene = cam.scene;
+    final wasCurrent = identical(scene.camera, cam);
+    scene.cameraLayer.removeWhere((c) => identical(c, cam));
+    if (wasCurrent) cameraChanged(scene);
+  }
+
+  final _cameraPushed = Expando<bool>('cameraPushed');
+  static final _cameraPushKey = symbolOfLua('Camera Push');
+
+  /// The camera's "Camera Push" key (0x5f8300, the name INFERRED,
+  /// REPORT-api-engine): a change to true pushes it, to false pops it.
+  void _cameraPush(GameAgent cam) {
+    if (!cam.alive) return;
+    final on = agentProps(cam.name).get(_cameraPushKey)?.value == true;
+    if ((_cameraPushed[cam] ?? false) == on) return;
+    _cameraPushed[cam] = on;
+    on ? pushCamera(cam) : popCamera(cam);
+  }
+
   @override
   void setUpAgent(GameAgent a) {
+    if (a.isCamera) {
+      _cameraPush(a);
+      agentProps(a.name).addKeyCallback(
+        _cameraPushKey,
+        (PropSet _, int _) => _cameraPush(a),
+      );
+    }
     for (final fn in [...lua.agentSetupCallbacks]) {
       lua.sm.pcallMain(fn, [lua.agentTable(a)]);
     }

@@ -227,21 +227,12 @@ void bindAgentApi(LuaContext ctx) {
 
   b('CameraPush', (L) {
     final cam = camera(L.arg(1));
-    if (cam == null) return 0;
-    final layer = cam.scene.cameraLayer;
-    if (layer.isEmpty || !identical(layer.first, cam)) {
-      layer.insert(0, cam);
-      s.cameraChanged(cam.scene);
-    }
+    if (cam != null) s.pushCamera(cam);
     return 0;
   });
   b('CameraPop', (L) {
     final cam = camera(L.arg(1));
-    if (cam == null) return 0;
-    final scene = cam.scene;
-    final wasCurrent = identical(scene.camera, cam);
-    scene.cameraLayer.removeWhere((c) => identical(c, cam));
-    if (wasCurrent) s.cameraChanged(scene);
+    if (cam != null) s.popCamera(cam);
     return 0;
   });
   b('CameraActivate', (L) {

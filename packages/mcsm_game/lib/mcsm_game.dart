@@ -21,6 +21,7 @@ export 'src/lua/script_thread.dart';
 export 'src/lua/slice_host.dart';
 export 'src/dialogs.dart';
 export 'src/input.dart';
+export 'src/overlay.dart';
 export 'src/lua/containers.dart';
 export 'src/math3d.dart';
 export 'src/scenes.dart';
