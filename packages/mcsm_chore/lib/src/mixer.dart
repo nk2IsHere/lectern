@@ -11,12 +11,19 @@ class MixEntry<T> {
     this.weight = 1,
     this.additiveMix = 1,
     this.additive = false,
-  });
+    double? maskWeight,
+  }) : maskWeight = maskWeight ?? weight;
   final T value;
   final int priority;
 
   /// The controller's effective contribution.
   final double weight;
+
+  /// The weight its mask applies with: the entry's own (mask · contribution
+  /// · parent), which for a nested mixer's main is its bone mask, not the
+  /// covered weight (REPORT-transform-values: `1 + (r.additiveMix ·
+  /// ctrl.additiveMix − 1) · w`).
+  final double maskWeight;
 
   /// The controller's 1 − `additive(t)`: an entry masks lower additive layers
   /// by 1 − (1 − additiveMix)·weight.
@@ -229,6 +236,7 @@ class MixParts<T> {
         priority: priority,
         weight: coverage * mask,
         additiveMix: additiveMix * this.additiveMix,
+        maskWeight: mask,
       ),
     if (hasAdditive && mask >= 1e-5)
       MixEntry(
@@ -301,7 +309,7 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
         );
         any = true;
       }
-      mask = math.min(mask, 1 - (1 - e.additiveMix) * e.weight);
+      mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
     }
     remA *= mask;
   }

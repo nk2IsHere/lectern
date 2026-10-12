@@ -207,6 +207,20 @@ void main() {
       );
     });
 
+    test('a nested non-additive mask at weight 0.5 halves a lower additive: '
+        'the group minimum uses the entry\'s weight, not coverage × mask '
+        '(final review I1)', () {
+      final mood = mixParts([
+        e(3, priority: 5, weight: 0.5, additiveMix: 0),
+      ], const FloatOps());
+      expect(mood.additiveMix, 0.5);
+      // Main: lerp(1, 3, 0.5) = 2; the lower +2 additive × 0.5 = 1.
+      expect(
+        mix([e(1), ...mood.entries(priority: 10), e(2, additive: true)]),
+        closeTo(3, 1e-9),
+      );
+    });
+
     test('nothing live: no parts', () {
       final p = mixParts([e(3, weight: 0)], const FloatOps());
       expect((p.main, p.coverage, p.additive), (null, 0.0, null));

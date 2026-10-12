@@ -288,8 +288,19 @@ class ChoreEngine {
       problems.add('look-at host ${ai.sceneAgent} has no $host node');
       return;
     }
-    final d = lookAtInput?.call(ai.sceneAgent, spec);
-    if (d == null) return;
+    final input = lookAtInput;
+    final d = input?.call(ai.sceneAgent, spec);
+    if (d == null) {
+      // A target-less look-at (the module default "") has no effect by
+      // design; a named target that doesn't resolve is reported.
+      if (input != null && spec.targetAgent.isNotEmpty) {
+        problems.add(
+          'look-at target ${spec.targetAgent} of ${ai.sceneAgent} not found: '
+          'its axes hold',
+        );
+      }
+      return;
+    }
     final sol = solveLookAt(
       d,
       spec.constraints,
@@ -527,6 +538,13 @@ class ChoreEngine {
           final spec = la.spec ??= LookAtSpec.read(r.properties, [
             for (final p in r.propertyParents) slice.prop(p) ?? const {},
           ]);
+          if (spec.rotateHostNode && spec.targetAgent.isNotEmpty) {
+            problems.add(
+              'look-at on ${ai.sceneAgent}: Rotate Host Node '
+              '(Procedural_LookAt_Value, 0x822fc0) is not supported; only '
+              'its axis chores play',
+            );
+          }
           _solveLookAt(ai, sk, la, spec);
           // Until a first solution the layer stays out (a target-less
           // look-at has no effect).

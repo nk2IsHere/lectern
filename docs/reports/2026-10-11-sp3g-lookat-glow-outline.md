@@ -56,7 +56,13 @@ The 22 frames of the 3f acceptance (pick path, `reports/3g/accept`, footage t = 
 
 ## Final review
 
-(Recorded after the review.)
+An opus reviewer read the whole branch: no Critical findings; "ready to merge with fixes". One fix pass, each fix test-first:
+- **Nested mask weight (Important):** a nested mixer's main entry masked lower additives at coverage × mask; the group minimum uses the entry's own weight (`MixEntry.maskWeight` = the bone mask), so a faded non-additive mood masks by c, not c² — test "a nested non-additive mask at weight 0.5 halves a lower additive" RED (3.5) → GREEN.
+- **A missing look-at target (Important, Review Focus 1):** a named target that doesn't resolve is reported once ("its axes hold"); an empty target stays silent by design — RED → GREEN.
+- **Rotate Host Node (re-graded Important: never fail silently):** a look-at with Rotate Host Node and a target is named as unsupported; its axis chores still play — RED → GREEN. D1 reports 0 engine problems either way.
+- **The glow mismatch:** the reviewer's explanation (alpha < 1 un-premultiplied by the PNG) is ruled out by measurement: alpha is 255 at every pixel of the glow-on and glow-off frames, the mismatched ones included. It stays open.
+
+Deferred minors: the rate limit's first solve has no seeded previous (Reuben snaps); manifest-unresolved references aren't logged at run time; `renderDepthWrite` is read but unused; a blend set that is also double-sided culls front; the converter's hull warning stays in the GLB extras; the outline .fmat copy of the shadow GLSL isn't in the "shared GLSL" test; `fitCaster`'s doc comment sits on `lightNdc`; the glow gate is "visible", not "in view"; hull vertices nearer than near/2 collapse instead of clipping; no binding re-apply or world detach test; the world model runs movers before a same-frame attach; `mesh_test`'s "bit 21 alone" names 0x1001c0 (bit 20); per-frame `symbolOf` in the solver and `worldOf`.
 
 ## Ledger rulings (verbatim)
 
@@ -90,3 +96,5 @@ The 22 frames of the 3f acceptance (pick path, `reports/3g/accept`, footage t = 
 - Task 8: Ruling: the GPU band test uses a 1-deep box with its front face at the stated depth and its edges a quarter pixel off the pixel boundaries: a 0.1-thick slab's side faces leave a gap at the silhouette (the push exceeds their projected width) and 3.56 px sat 0.06 px from a pixel centre — cost if wrong: none
 - Task 8: Ruling: the treehouse binding has 15 hulls (5 per creeper × 3), not the plan's 5 (that was the rig GLB) — cost if wrong: none
 - Task 8: Ruling: tt_outline*.fmat were written before the GPU band test (the fmat parse/validate test and the pure T1–T5 tests were RED first); the off-switch case shows the band test fails without a drawn hull — cost if wrong: none
+- Final: Ruling: the reviewer's glow explanation (alpha < 1 un-premultiplied by the PNG capture) is rejected by measurement — alpha is 255 at every pixel of the glow-on and glow-off D1 frames, mismatched pixels included; the ~0.05% mismatch stays open — cost if wrong: none (it is recorded open either way)
+- Final: Ruling: declined-to-judge lines stand — the sp3b nested-weight model (outer controller applied once), stage 1's absolute source pose, the +0x90 constraint index (one constraint per D1 resource), the glow halo width (capture resolution), render-list order of translucent hulls, the look-at's one-frame lag, Task 1 beyond its doc slip, tooling and non-macOS backends, and attribute(8)'s in-place normalisation (slot 8 is marked used, nothing re-reads it) — each is research-open or outside this plan; cost if wrong: small, named in the report's open items

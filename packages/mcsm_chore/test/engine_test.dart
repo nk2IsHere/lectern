@@ -1394,7 +1394,7 @@ void main() {
   group('look-at resources (Procedural_LookAt, REPORT-lookat §2.3)', () {
     // An additive head clip: +1 at t = 0 → 0 at t = 1 (length 1), played by
     // the X axis chore; the eyes chore holds the look-at (LR ±45).
-    void setUpLookAt({String host = 'head'}) {
+    void setUpLookAt({String host = 'head', bool rotateHost = false}) {
       fx.clip(
         'look',
         additive: true,
@@ -1442,7 +1442,7 @@ void main() {
                 prop('Target Agent', 'String', 'T'),
                 prop('Host Agent Node', 'String', host),
                 prop('Maximum Per Second Angle Increment', 'float', 0.0),
-                prop('Rotate Host Node', 'bool', false),
+                prop('Rotate Host Node', 'bool', rotateHost),
                 prop(
                   'Compute Stage',
                   'Procedural_LookAt::EnumLookAtComputeStage',
@@ -1517,6 +1517,29 @@ void main() {
       final s = e.lookAtSolutions['Jesse']![2]!;
       expect(s.yawC, closeTo(45, 1e-4));
       expect(s.x, closeTo(1, 1e-6));
+    });
+
+    test('a target that doesn\'t resolve is named once (Review Focus 1; '
+        'final review I2)', () {
+      setUpLookAt();
+      final e = engine()..lookAtInput = (_, _) => null;
+      playTo(e, 'eyes.chore', 0.2);
+      expect(
+        e.problems.where((p) => p.contains('look-at target T')),
+        hasLength(1),
+      );
+    });
+
+    test('Rotate Host Node (0x822fc0) is named as unsupported; the axis '
+        'chores still play', () {
+      setUpLookAt(rotateHost: true);
+      final e = engine()..lookAtInput = (_, _) => Vector3(-1, 0, 1);
+      final s = playTo(e, 'eyes.chore', 0.1)['Jesse']!;
+      expect(
+        e.problems.where((p) => p.contains('Rotate Host Node')),
+        hasLength(1),
+      );
+      expect(headDelta(s), greaterThan(0.1));
     });
 
     test('the absolute pose leaves additive layers out', () {
