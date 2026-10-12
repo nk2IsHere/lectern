@@ -38,7 +38,7 @@ void main() {
     int priority = 100,
   }) {
     e.play(chore, priority: priority);
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     var state = e.evaluate();
     var now = 0.0;
     while (now < t - 1e-9) {
@@ -746,7 +746,7 @@ void main() {
       final c = e.play('c.chore');
       expect(c.length, 3);
       expect(e.lastCut, '(Post Ratings) c.chore');
-      e.advance(0);
+      e.advance(1 / 30); // the play frame
       expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], false);
     });
 
@@ -789,7 +789,7 @@ void main() {
         ),
       );
       final e = engine()..play('outer.chore');
-      e.advance(0);
+      e.advance(1 / 30); // the play frame
       expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], true);
     });
   });
@@ -821,7 +821,7 @@ void main() {
       ),
     );
     final e = engine()..play('c.chore');
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     e.evaluate();
     e.advance(0.5);
     final c =
@@ -859,7 +859,7 @@ void main() {
       ),
     );
     final e = engine()..play('c.chore');
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     final c =
         e.evaluate()['Reuben']!.properties['Text Background Color'] as List;
     expect(c, [

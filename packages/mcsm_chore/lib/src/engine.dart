@@ -240,6 +240,8 @@ class ChoreEngine {
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
+    // UpdateAll does nothing when dt ≤ 0 (0x5fdc00).
+    if (dt <= 0) return;
     _dt = dt;
     for (final r in [..._roots]) {
       r.controller.advance(dt);

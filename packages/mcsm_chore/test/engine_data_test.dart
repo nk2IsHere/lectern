@@ -39,7 +39,7 @@ void main() {
       e.lastCut,
       '(Post Ratings) env_forestTreehouse_cs_treeHouse_1.chore',
     );
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     final m = e.evaluate()['cam_cutsceneChore']!.mover!;
     expect(m.translation.x, closeTo(7.616, 1e-3));
     expect(m.translation.y, closeTo(2.2828, 1e-3));
@@ -57,7 +57,7 @@ void main() {
       'env_forestTreehouse_cs_treeHouse_1.chore',
       priority: 9900,
     );
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     var states = e.evaluate();
     final at = <double, Map<String, AgentState>>{};
     final marks = [10.6, 11.5, 12.9, 13.7];
@@ -126,7 +126,7 @@ void main() {
       'env_forestTreehouse_cs_treeHouse_1.chore',
       priority: 9900,
     );
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     e.evaluate();
     final cams = <double, Vector3>{};
     var checked = 0;
@@ -179,7 +179,7 @@ void main() {
       'env_forestTreehouse_cs_treeHouse_1.chore',
       priority: 9900,
     );
-    e.advance(0);
+    e.advance(1 / 30); // the play frame
     e.evaluate();
     final seen = <double, double?>{};
     while (c.time < 14.15) {

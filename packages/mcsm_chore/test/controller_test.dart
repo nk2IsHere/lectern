@@ -77,7 +77,12 @@ void main() {
     final c = Controller(length: 10)..play();
     c.advance(0);
     expect(c.fading, isFalse);
+    // From == to completes at once (0x5fcfe0), so fade from 0.
     c.fadeTo(1, 0.5);
+    expect(c.fading, isFalse);
+    c
+      ..ownContribution = 0
+      ..fadeTo(1, 0.5);
     expect(c.fading, isTrue);
     c.advance(0.25);
     expect(c.fading, isTrue);
@@ -210,6 +215,130 @@ void main() {
       expect((c.time, c.ownContribution), (0.0, 0.0));
       c.advance(0.5);
       expect(c.ownContribution, closeTo(0.5, 1e-12));
+    });
+  });
+
+  group('the exe flag model (REPORT-api-engine C0)', () {
+    List<String> logOf(Controller c) {
+      final log = <String>[];
+      c
+        ..onEnded.add(() => log.add('end'))
+        ..onStopped.add(() => log.add('deactivate'))
+        ..onFinished.add(() => log.add('finish'))
+        ..onFadeDone.add(() => log.add('fade'));
+      return log;
+    }
+
+    test('the end path: end callbacks, deactivate, finish, finished', () {
+      final c = Controller(length: 1)..play();
+      final log = logOf(c);
+      c
+        ..advance(0.5)
+        ..advance(2);
+      expect(c.finished, isFalse);
+      expect(log, isEmpty);
+      c.advance(0.1);
+      expect(log, ['end', 'deactivate', 'finish']);
+      expect((c.finished, c.playing), (true, false));
+    });
+
+    test('an end-paused controller finishes but keeps holding', () {
+      final c = Controller(length: 1, endPause: true)..play();
+      final log = logOf(c);
+      c
+        ..advance(0.5)
+        ..advance(2)
+        ..advance(0.1);
+      expect(log, ['end']);
+      expect((c.finished, c.active, c.paused, c.playing), (true, true, true, true));
+    });
+
+    test('kill fires the end callbacks synchronously, and again', () {
+      final c = Controller(length: 5)..play();
+      final log = logOf(c);
+      c.kill();
+      expect(log, ['end', 'deactivate', 'finish']);
+      expect((c.finished, c.playing), (true, false));
+      c.kill();
+      expect(log.where((l) => l == 'end'), hasLength(2));
+    });
+
+    test('stopNow deactivates without end or finish callbacks', () {
+      final c = Controller(length: 5)..pause();
+      final log = logOf(c);
+      c.stopNow();
+      expect(log, ['deactivate']);
+      expect((c.paused, c.finished, c.playing), (false, false, false));
+    });
+
+    test('a fade-out reaches 0, then ends the controller at the next update', () {
+      final c = Controller(length: 10)..play();
+      final log = logOf(c);
+      c
+        ..advance(0.1)
+        ..fadeOut(0.5);
+      c.advance(0.25);
+      expect(c.ownContribution, closeTo(0.5, 1e-9));
+      c.advance(0.25);
+      expect(log, ['fade']);
+      expect(c.ownContribution, 0);
+      c.advance(0.1);
+      expect(log, ['fade', 'end', 'deactivate', 'finish']);
+    });
+
+    test('an eased fade-out follows 1.5u² − u³ + 0.5u of controller time', () {
+      final c = Controller(length: 10)..play();
+      c
+        ..advance(0.1)
+        ..fadeOut(1, eased: true)
+        ..advance(0.25);
+      expect(c.ownContribution, closeTo(1 - 0.203125, 1e-9));
+    });
+
+    test('fadeOut(0) finishes now: finish callbacks only', () {
+      final c = Controller(length: 10)..play();
+      final log = logOf(c);
+      c.fadeOut(0);
+      expect(log, ['deactivate', 'finish']);
+      expect((c.finished, c.playing), (true, false));
+    });
+
+    test('fadeTo with pauseAtEnd pauses when the fade completes', () {
+      final c = Controller(length: 10)..play();
+      c
+        ..advance(0.1)
+        ..fadeTo(0.5, 0.2, pauseAtEnd: true)
+        ..advance(0.1);
+      expect(c.paused, isFalse);
+      c.advance(0.1);
+      expect((c.ownContribution, c.paused), (0.5, true));
+    });
+
+    test('playing is active or fresh; pause re-arms the fresh frame', () {
+      final c = Controller(length: 10);
+      expect(c.playing, isFalse);
+      c.pause();
+      expect((c.playing, c.active, c.paused), (true, true, true));
+      c.advance(0.1);
+      expect(c.time, 0);
+    });
+
+    test('a length below 1e-4 is killed by its first update', () {
+      final c = Controller(length: 0)..play();
+      final log = logOf(c);
+      c.advance(0.1);
+      expect(log, isEmpty);
+      c.advance(0.1);
+      expect(log, ['end', 'deactivate', 'finish']);
+    });
+
+    test("a scene's time scale multiplies the advance", () {
+      final c = Controller(length: 10)..play();
+      c
+        ..sceneTimeScale = (() => 0.5)
+        ..advance(0.1)
+        ..advance(0.2);
+      expect(c.time, closeTo(0.1, 1e-12));
     });
   });
 }

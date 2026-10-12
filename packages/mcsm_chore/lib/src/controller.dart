@@ -26,14 +26,34 @@ class Controller {
   final Controller? parent;
   final children = <Controller>[];
 
-  /// Fired on the update after the end, before [onStopped].
+  /// The end callbacks (+0x8c): the update after the end (or a fade-out's
+  /// completion), and synchronously on [kill].
   final onEnded = <void Function()>[];
+
+  /// Deactivation (+0x94): the controller stops contributing.
   final onStopped = <void Function()>[];
 
-  bool _active = false, _fresh = false, _ended = false;
+  /// The kill/finish callbacks (+0x90).
+  final onFinished = <void Function()>[];
+
+  /// A fade completed (+0x98).
+  final onFadeDone = <void Function()>[];
+
+  /// The root's scene time scale (`ControllerSetScene`, root +0x7c).
+  double Function()? sceneTimeScale;
+
+  bool _active = false, _fresh = false, _ended = false, _finished = false;
   double _fadeFrom = 1, _fadeTo = 1, _fadeLength = 0, _fadeTime = 0;
+  double _fadeStart = 0;
+  bool _fadeOut = false, _fadeEased = false, _pauseAtFadeEnd = false;
 
   bool get active => _active;
+
+  /// `ControllerIsPlaying`: active or fresh (0x01000000 | 0x4).
+  bool get playing => _active || _fresh;
+
+  /// Finished (0x1000): the end path, [kill], or an immediate [fadeOut].
+  bool get finished => _finished;
 
   /// A [fadeTo] is still under way.
   bool get fading => _fadeLength > 0;
@@ -45,23 +65,53 @@ class Controller {
   double get contribution =>
       _active ? ownContribution * (parent?.contribution ?? 1) : 0;
 
+  /// Play (0x5fc2d0): active, fresh, unpaused.
   void play() {
     _active = true;
     _fresh = true;
-    _ended = false;
+    paused = false;
   }
 
-  /// Fades [ownContribution] linearly to [c] over [seconds] of updates.
-  void fadeTo(double c, double seconds) {
-    if (seconds <= 0) {
+  /// `ControllerPause` (0x74b630): active, paused and fresh (0x24).
+  void pause() {
+    _active = true;
+    paused = true;
+    _fresh = true;
+  }
+
+  /// Fades [ownContribution] linearly to [c] over [seconds] of updates;
+  /// [pauseAtEnd] pauses when it completes (0x800000, `ControllerFadeTo`).
+  void fadeTo(double c, double seconds, {bool pauseAtEnd = false}) {
+    _fadeOut = false;
+    _fadeEased = false;
+    if (seconds <= 0 || c == ownContribution) {
       ownContribution = c;
       _fadeLength = 0;
+      if (pauseAtEnd) paused = true;
       return;
     }
     _fadeFrom = ownContribution;
     _fadeTo = c;
     _fadeLength = seconds;
     _fadeTime = 0;
+    _fadeStart = time;
+    _pauseAtFadeEnd = pauseAtEnd;
+  }
+
+  /// `ControllerFadeOut` (0x5fd110): to 0 over [seconds] (linear, or the
+  /// eased curve of controller time); completion ends the controller. With
+  /// nothing to fade it finishes now (finish callbacks only).
+  void fadeOut(double seconds, {bool eased = false}) {
+    if (ownContribution <= 0 || seconds <= 0) {
+      paused = false;
+      _fresh = false;
+      stop();
+      _finish();
+      return;
+    }
+    fadeTo(0, seconds);
+    _fadeOut = true;
+    _fadeEased = eased;
   }
 
   /// Fade-in (0x5fd080): unpauses and re-arms the play frame, then fades to 1.
@@ -71,36 +121,44 @@ class Controller {
     fadeTo(1, seconds);
   }
 
+  /// One `PlaybackController::UpdateAll` pass (0x5fdc00) for this
+  /// controller.
   void advance(double dt) {
-    if (!_active) return;
-    if (_ended) {
-      // Reached end (0x8): fire the end callbacks, then stop unless paused
-      // (end-pause keeps holding, 0x5fdc74..0x5fdca0).
-      _ended = false;
-      for (final f in [...onEnded]) {
-        f();
-      }
-      if (!paused) stop();
-      return;
-    }
-    // Play clears the update flag first (0x5fdc61): the first frame shows t = 0.
+    // Play/Pause/FadeIn's update flag: this pass only clears it (0x5fdc61).
     if (_fresh) {
       _fresh = false;
       return;
     }
-    // Advance returns for manual or paused controllers before the fade step
-    // (0x5fd7aa, fade at 0x5fd878).
-    if (paused || manualTime) return;
-    if (_fadeLength > 0) {
-      _fadeTime += dt;
-      final k = (_fadeTime / _fadeLength).clamp(0.0, 1.0);
-      ownContribution = _fadeFrom + (_fadeTo - _fadeFrom) * k;
-      if (k >= 1) _fadeLength = 0;
+    if (_ended) {
+      // Reached end (0x8): the end callbacks, then deactivate and finish
+      // unless paused; finished either way (0x5fdc74..0x5fdca0).
+      _ended = false;
+      _fire(onEnded);
+      if (!paused) {
+        stop();
+        _fire(onFinished);
+      }
+      _finished = true;
+      return;
     }
-    time += dt * timeScale;
-    if (time <= length) return;
+    _update(dt);
+  }
+
+  /// `Update` (0x5fd790): only an active, unpaused, self-timed controller.
+  void _update(double dt) {
+    if (!_active || paused || manualTime) return;
+    if (length < 1e-4) {
+      kill();
+      return;
+    }
+    time += dt * timeScale * (sceneTimeScale?.call() ?? 1);
+    if (_fadeLength > 0) _stepFade(dt);
+    if (time <= length && time >= 0) return;
     if (looping && length > 0) {
       time %= length;
+    } else if (time < 0) {
+      time = 0;
+      _ended = true;
     } else if (endPause) {
       // 0x5fd92f: paused + reached end (0x28).
       time = length;
@@ -109,6 +167,60 @@ class Controller {
     } else {
       time = length;
       _ended = true;
+    }
+  }
+
+  /// The fade step (0x5fd520).
+  void _stepFade(double dt) {
+    _fadeTime += dt;
+    final double k;
+    if (_fadeEased) {
+      final u = ((time - _fadeStart) / _fadeLength).clamp(0.0, 1.0);
+      k = 1.5 * u * u - u * u * u + 0.5 * u;
+    } else {
+      k = (_fadeTime / _fadeLength).clamp(0.0, 1.0);
+    }
+    ownContribution = (_fadeFrom + (_fadeTo - _fadeFrom) * k).clamp(0.0, 1.0);
+    final done = _fadeEased
+        ? time - _fadeStart >= _fadeLength
+        : _fadeTime >= _fadeLength;
+    if (!done) return;
+    ownContribution = _fadeTo;
+    _fadeLength = 0;
+    _fire(onFadeDone);
+    if (_fadeOut) {
+      _fadeOut = false;
+      _ended = true;
+    } else if (_pauseAtFadeEnd) {
+      paused = true;
+    }
+    _pauseAtFadeEnd = false;
+  }
+
+  /// `Kill` (0x5fd710): the end callbacks now, deactivate, finish.
+  void kill() {
+    _fresh = false;
+    _fire(onEnded);
+    stop();
+    _finish();
+  }
+
+  /// `ControllerStop` (0x74b740): unpaused, not fresh, deactivated; no end
+  /// or finish callbacks.
+  void stopNow() {
+    paused = false;
+    _fresh = false;
+    stop();
+  }
+
+  void _finish() {
+    _fire(onFinished);
+    _finished = true;
+  }
+
+  static void _fire(List<void Function()> fs) {
+    for (final f in [...fs]) {
+      f();
     }
   }
 
