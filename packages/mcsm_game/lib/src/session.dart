@@ -38,6 +38,9 @@ import 'scenes.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
 
+/// The engine's five init chunks, each `luaL_loadstring` + pcall at every
+/// reset [EXE 0x51c9af–0x51ca0f; REPORT-boot]. Engine behaviour reproduced
+/// as text, like the exe's message strings (the typos are the exe's).
 const _initChunks = [
   '_ttbCollectGlobals = true;',
   'function ttSetErrorOnGlobalCreation() _ttbCollectGlobals = false; end',
