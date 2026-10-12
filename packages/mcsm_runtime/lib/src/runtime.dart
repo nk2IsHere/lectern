@@ -204,17 +204,25 @@ class Runtime {
 
   void startBaseLayers() {
     for (final a in slice.agents) {
-      if (a.kind != 'character') continue;
-      for (final k in baseLayerKeys) {
-        switch (slice.agentValue(a.name, k)) {
-          case {'mhChore': {'file': final String f}} when f.isNotEmpty:
-            if (slice.chore(f) == null) {
-              log.add(time, 'warning', {
-                'what': '${a.name}: $k $f not in the slice',
-              });
-              continue;
-            }
-            // Prop chores address their owner as `default`.
+      startBaseLayersFor(a);
+    }
+  }
+
+  /// [a]'s base layers (a character only): the chores started.
+  List<ChoreHandle> startBaseLayersFor(SliceAgent a) {
+    final started = <ChoreHandle>[];
+    if (a.kind != 'character') return started;
+    for (final k in baseLayerKeys) {
+      switch (slice.agentValue(a.name, k)) {
+        case {'mhChore': {'file': final String f}} when f.isNotEmpty:
+          if (slice.chore(f) == null) {
+            log.add(time, 'warning', {
+              'what': '${a.name}: $k $f not in the slice',
+            });
+            continue;
+          }
+          // Prop chores address their owner as `default`.
+          started.add(
             playChore(
               f,
               priority: k == 'Walk Animation - Eyes'
@@ -222,20 +230,21 @@ class Runtime {
                   : baseLayerPriority,
               loop: true,
               remap: {'default': a.name},
-            );
-            if (engine.playing.last.agents.isEmpty) {
-              log.add(time, 'warning', {
-                'what': '${a.name}: $k $f drives no agent',
-              });
-            }
-          case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
+            ),
+          );
+          if (engine.playing.last.agents.isEmpty) {
             log.add(time, 'warning', {
-              'what': '${a.name}: $k is an animation ($f), not played',
+              'what': '${a.name}: $k $f drives no agent',
             });
-          default:
-        }
+          }
+        case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
+          log.add(time, 'warning', {
+            'what': '${a.name}: $k is an animation ($f), not played',
+          });
+        default:
       }
     }
+    return started;
   }
 
   /// The D1 driver's frame: controllers and idles, the driver's tasks, then

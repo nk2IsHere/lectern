@@ -40,6 +40,18 @@ class SessionFixture {
           'startVisible': false,
           'attachAgent': 'Hero',
         },
+        {
+          'name': 'Walker',
+          'kind': 'character',
+          'skeleton': null,
+          'keys': {
+            'Walk Animation - Idle': {
+              r'$type': 'AnimOrChore',
+              'mhAnim': {r'$handle': '0000000000000000'},
+              'mhChore': {r'$handle': 'aaaa000000000001', 'file': 'walker_idle.chore'},
+            },
+          },
+        },
         {'name': 'cam1', 'kind': 'camera', 'skeleton': null},
         {'name': 'cam2', 'kind': 'camera', 'skeleton': null},
         {
@@ -69,6 +81,21 @@ class SessionFixture {
         ],
       },
     });
+    fx.chore(
+      'walker_idle.chore',
+      chore('walker_idle.chore', 2, [
+        resource(
+          resName: '4444444444444444',
+          agentResource: true,
+          flags: 0x8,
+          values: [
+            kv('float', 'Speed', [sample(0, 1.0, 1)]),
+          ],
+        ),
+      ], [
+        ('default', [0]),
+      ]),
+    );
     for (final (name, len) in [('long.chore', 10.0), ('short.chore', 0.1)]) {
       fx.chore(
         name,

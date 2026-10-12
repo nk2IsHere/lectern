@@ -2,6 +2,7 @@
 // close (REPORT-engine Q5; processor 0x4a3590, Scene_Activate 0x4a32a0,
 // Scene_RemoveAll 0x49bf00).
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle;
 
 /// A live agent: created by its scene's activation, destroyed by its close.
 class GameAgent {
@@ -26,6 +27,9 @@ class GameAgent {
 
   /// Has a Camera component.
   bool get isCamera => data.kind == 'camera';
+
+  /// The WalkAnimator's base-layer chores (a character's).
+  final baseLayers = <ChoreHandle>[];
 
   /// The agent it is attached to in the scene data, if any.
   String? get attachedTo => data.json['attachAgent'] as String?;

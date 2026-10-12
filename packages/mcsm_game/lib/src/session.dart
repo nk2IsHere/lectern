@@ -583,6 +583,9 @@ class GameSession implements SceneHooks {
     runtime
         .agentRuntimeSet(a.name)
         .put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
+    // The WalkAnimator's idle/face/eyes layers (SP3 ruling S3; started at
+    // the agent's creation, INFERRED).
+    a.baseLayers.addAll(runtime.startBaseLayersFor(a.data));
   }
 
   @override
@@ -593,7 +596,13 @@ class GameSession implements SceneHooks {
   }
 
   @override
-  void destroyAgent(GameAgent a) => lua.objects.cache.kill(a);
+  void destroyAgent(GameAgent a) {
+    for (final h in a.baseLayers) {
+      h.kill();
+    }
+    a.baseLayers.clear();
+    lua.objects.cache.kill(a);
+  }
 
   @override
   void runSceneCode(String code) {
