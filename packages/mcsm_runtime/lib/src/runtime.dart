@@ -88,27 +88,38 @@ class Runtime {
 
   final _layered = <String>{};
 
-  /// [agent]'s props (Agent +0x58): its own keys are run-time writes (Lua,
-  /// chores, rules); its parents are its runtime set (+0xac) and then its
-  /// scene data (the AgentInfo's keys over their `.prop` parents). INFERRED
-  /// from the runtime set's link at 0x4ec4c6 (REPORT-api-engine Open 1).
+  /// [agent]'s props X (Agent +0x58; REPORT-api-rest A): no keys of its
+  /// own — writes (Lua, chores, rules) go to its write target, the runtime
+  /// set R. Reads go X → E (transient) → R (runtime, survives LoadScript) →
+  /// S (the scene file's AgentInfo keys) → the class `.prop` files.
   PropSet agentSet(String agent) {
     final a = slice.agent(agent);
     final name = a?.name ?? agent;
-    final s = props.agent(name);
+    final x = props.agent(name);
     if (_layered.add(name.toLowerCase())) {
-      final info = props.named('agent-scene:$name');
-      if (a != null) fillAgentSet(info, a.json);
-      s
-        ..addParent(agentRuntimeSet(name))
-        ..addParent(info);
+      final r = agentRuntimeSet(name);
+      final sceneProps = agentSceneSet(name);
+      if (a != null) fillAgentSet(sceneProps, a.json);
+      r.addParent(sceneProps);
+      x
+        ..addParent(agentTransientSet(name)..addParent(r))
+        ..writeTarget = r;
     }
-    return s;
+    return x;
   }
 
-  /// [agent]'s runtime properties (`AgentGetRuntimeProperties`, +0xac).
+  /// [agent]'s runtime properties R (`AgentGetRuntimeProperties`, +0xac,
+  /// `"<agent>:<scene>" Runtime Properties`).
   PropSet agentRuntimeSet(String agent) =>
       props.named('agent-runtime:${slice.agent(agent)?.name ?? agent}');
+
+  /// [agent]'s scene props S (`AgentGetSceneProperties`, AgentInfo +0x40).
+  PropSet agentSceneSet(String agent) =>
+      props.named('agent-scene:${slice.agent(agent)?.name ?? agent}');
+
+  /// [agent]'s transient props E (`AgentGetTransientProperties`, +0x5c).
+  PropSet agentTransientSet(String agent) =>
+      props.named('agent-transient:${slice.agent(agent)?.name ?? agent}');
 
   /// [s] from a manifest agent entry: its typed `localKeys` and direct
   /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and

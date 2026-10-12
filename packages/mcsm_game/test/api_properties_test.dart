@@ -231,4 +231,104 @@ void main() {
     ''');
     expect(f.out, ['true 1']);
   });
+
+  group('the agent chain and the C1 property calls (REPORT-api-rest)', () {
+    test("writes through mProps land in the runtime props; PropertyIsLocal follows the owner", () {
+      f.run('''
+        local h = AgentFind("Hero")
+        h.mProps["Count"] = 3
+        local rt = AgentGetRuntimeProperties(h)
+        rec(PropertyIsLocal(h.mProps, "Count"), PropertyIsLocal(rt, "Count"), rt["Count"],
+            PropertyIsLocal(AgentGetSceneProperties(h), "Game Selectable"))
+        rec(rawequal(PropertyGetValuePropertySet(h.mProps, "Count"), rt),
+            ResourceGetName(PropertyGetValuePropertySet(h.mProps, "Speed")),
+            PropertyGetValuePropertySet(h.mProps, "Nope"))
+        local first = AgentGetClassProperties(h)
+        rec(ResourceGetName(first), select("#", AgentGetClassProperties(h)))
+        rec(PropertyGetKeyType(h.mProps, "Count") == "int32", PropertyGetKeyType(h.mProps, "Nope"))
+        rec(type(AgentGetTransientProperties(h)), AgentGetTransientProperties("Nope"))
+      ''');
+      expect(f.out, [
+        'false true 3 true',
+        'true module_x.prop nil',
+        'module_x.prop 1',
+        'true nil',
+        'table nil',
+      ]);
+    });
+
+    test('PropertyMakeLocal copies into the target and fires callbacks with the same value', () {
+      f.run('''
+        function OnSpeed(k, v) rec("cb", v) end
+        local h = AgentFind("Hero")
+        PropertyAddKeyCallback(h.mProps, "Speed", OnSpeed)
+        rec(PropertyMakeLocal(h.mProps, "Speed"), PropertyMakeLocal(h.mProps, "Nope"),
+            PropertyIsLocal(AgentGetRuntimeProperties(h), "Speed"),
+            PropertyMakeLocal("set_y", "Label"))
+      ''');
+      f.session.flush();
+      expect(f.out, ['true false true false', 'cb 2.5']);
+    });
+
+    test('PropertyMakeLocal of an embedded set makes an inheriting copy', () {
+      f.run('''
+        Create("logical:<Project>/Properties/e.prop")
+        PropertyAddGlobal("e", "set_y")
+        rec(PropertyMakeLocal("e", "Sub"), PropertyMakeLocal("e", "Sub"))
+        local sub = PropertyGet("e", "Sub")
+        rec(PropertyGet(sub, "Deep"), PropertyIsLocal(sub, "Deep"))
+      ''');
+      expect(f.out, ['true false', 'true false']);
+    });
+
+    test('PropertyClearKeys drops the keys and every callback record', () {
+      f.run('''
+        function OnLabel() rec("cb") end
+        PropertyAddKeyCallback("set_y", "Label", OnLabel)
+        PropertyClearKeys("set_y")
+        rec(PropertyGet("set_y", "Label"), PropertyGet("set_y", "Inherited"),
+            PropertyHasKeyCallback("set_y", "Label", OnLabel))
+      ''');
+      expect(f.out, ['nil 4 false']);
+    });
+
+    test('PropertyImportKeyValues creates keys and takes the parents; ImportLocal only the keys', () {
+      f.run('''
+        Create("logical:<Project>/Properties/dst.prop")
+        Create("logical:<Project>/Properties/dst2.prop")
+        PropertyImportKeyValues("dst", "set_y")
+        rec(PropertyGet("dst", "Label"), PropertyIsLocal("dst", "Label"), PropertyGet("dst", "Inherited"),
+            PropertyHasGlobal("dst", "base_y"))
+        PropertyImportLocalKeyValues("dst2", "set_y")
+        rec(PropertyGet("dst2", "Label"), PropertyGet("dst2", "Inherited"))
+      ''');
+      expect(f.out, ['hello true 4 true', 'hello nil']);
+    });
+
+    test('a multi-key callback is registered per key of the key source', () {
+      f.run('''
+        function OnAny(k, v) rec("any", v) end
+        PropertyAddMultiKeyCallback("set_y", "base_y", "OnAny")
+        PropertySet("set_y", "Inherited", 6)
+      ''');
+      f.session.flush();
+      f.run('''
+        PropertyRemoveMultiKeyCallback("set_y", "base_y", OnAny)
+        PropertySet("set_y", "Inherited", 7)
+      ''');
+      f.session.flush();
+      expect(f.out, ['any 6']);
+    });
+
+    test('ContainerClear and ContainerGetElementName', () {
+      f.run('''
+        local names, pairs = PropertyGet("set_y", "Names"), PropertyGet("set_y", "Pairs")
+        rec(ContainerGetElementName(names, 7), ContainerGetElementName(pairs, 1),
+            ContainerGetElementName(pairs, -3), ContainerGetElementName(pairs, 9),
+            ContainerGetElementName(nil, 0))
+        ContainerClear(names); rec(ContainerGetNumElements(PropertyGet("set_y", "Names")))
+      ''');
+      expect(f.out, ['7 two one  ', '0']);
+    });
+  });
 }

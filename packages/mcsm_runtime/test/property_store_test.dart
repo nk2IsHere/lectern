@@ -164,4 +164,35 @@ void main() {
       expect(s.get(kB)!.value, true);
     },
   );
+
+  group('the write target (agent props → runtime props, REPORT-api-rest A)', () {
+    test('writes, creates and removals through a set with a target land in the target', () {
+      final runtime = store.named('runtime')..addParent(store.resource('mid.prop')!);
+      final transient = store.named('transient')..addParent(runtime);
+      final agent = store.agent('Hero')
+        ..addParent(transient)
+        ..writeTarget = runtime;
+      agent.addKeyCallback(kA, 'cb');
+      expect(agent.set(kA, 7), isTrue);
+      expect(agent.own(kA), isNull);
+      expect(runtime.own(kA)!.value, 7);
+      expect(agent.get(kA)!.value, 7);
+      agent.create(0x4000, 'bool', true);
+      expect(runtime.own(0x4000)!.value, true);
+      agent.applyChoreValue(kC, 0.25);
+      expect(runtime.own(kC)!.value, 0.25);
+      flush();
+      expect(calls, ['cb agent:hero 1000=7']);
+      expect(agent.remove(kA), isTrue);
+      expect(agent.get(kA)!.value, 1);
+    });
+
+    test('the key owner is the set holding the effective value', () {
+      final mid = store.resource('mid.prop')!;
+      final base = store.resource('base.prop')!;
+      expect(identical(mid.ownerOf(kC), mid), isTrue);
+      expect(identical(mid.ownerOf(kA), base), isTrue);
+      expect(mid.ownerOf(0x9999), isNull);
+    });
+  });
 }

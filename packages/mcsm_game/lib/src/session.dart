@@ -99,8 +99,6 @@ class LuaContext {
   /// `EngineAddOnAgentSetupCallback` refs, in registration order.
   final agentSetupCallbacks = <Object>[];
 
-  final _agentProps = <String, HandleRef>{};
-  final _runtimeProps = <String, HandleRef>{};
   final _controllers = <Controller>{};
 
   /// An agent's Lua table: `{__ScriptObject, mProps}`, no metatable.
@@ -109,30 +107,28 @@ class LuaContext {
     fields: {'mProps': objects.handleTable(agentPropsRef(a.name))},
   );
 
-  /// The agent's props handle (one per name; the set persists across scene
-  /// closes).
-  HandleRef agentPropsRef(String name) => _agentProps.putIfAbsent(
-    name.toLowerCase(),
-    () => HandleRef.owned(
-      symbolOfLua('$name.prop'),
-      '$name.prop',
-      session.agentProps(name),
-    ),
-  );
+  /// The agent's props handle (`agent.mProps`; one per set, which
+  /// persists across scene closes).
+  HandleRef agentPropsRef(String name) => setRef(session.agentProps(name));
 
   final _setRefs = Expando<HandleRef>('set handle');
 
-  /// A set's handle table: an owned ref per set (agents' and embedded
-  /// sets'), the resource's for a `.prop`.
-  LuaTable propSetTable(PropSet set) {
+  /// A set's handle: the resource's for a `.prop` resource, else one owned
+  /// ref per set (agents', runtime, scene and embedded sets).
+  HandleRef setRef(PropSet set) {
     final name = set.name;
     if (name.endsWith('.prop') && !name.contains(':')) {
-      return objects.handleTable(objects.handleRef(symbolOfLua(name), name));
+      return objects.handleRef(symbolOfLua(name), name);
     }
-    return objects.handleTable(
-      _setRefs[set] ??= HandleRef.owned(0, '$name.prop', set),
+    return _setRefs[set] ??= HandleRef.owned(
+      symbolOfLua('$name.prop'),
+      '$name.prop',
+      set,
     );
   }
+
+  /// A set's handle table (identity-stable).
+  LuaTable propSetTable(PropSet set) => objects.handleTable(setRef(set));
 
   /// A handle table's object copied as a typed value of [type]: a
   /// PropertySet's own keys and resource parents (0x519e18).
@@ -163,7 +159,7 @@ class LuaContext {
   final _embedded = Expando<PropSet>('embedded set');
 
   /// An embedded PropertySet value's set (identity-stable per value).
-  PropSet embeddedSet(Map value) => _embedded[value] ??= () {
+  PropSet embeddedSet(Map<Object?, Object?> value) => _embedded[value] ??= () {
     final set = session.runtime.props.detached('embedded');
     session.runtime.props.fill(set, value);
     return set;
@@ -206,14 +202,8 @@ class LuaContext {
   }
 
   /// The agent's runtime props handle (`AgentGetRuntimeProperties`).
-  HandleRef runtimePropsRef(String name) => _runtimeProps.putIfAbsent(
-    name.toLowerCase(),
-    () => HandleRef.owned(
-      symbolOfLua('$name.runtime.prop'),
-      '$name.runtime.prop',
-      session.runtime.agentRuntimeSet(name),
-    ),
-  );
+  HandleRef runtimePropsRef(String name) =>
+      setRef(session.runtime.agentRuntimeSet(name));
 
   /// A controller's Lua table (cached until the controller dies).
   LuaTable controllerTable(Controller c) {

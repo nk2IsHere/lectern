@@ -3,6 +3,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/containers.dart';
+import '../lua/objects.dart';
 import '../session.dart';
 
 /// A type name as `PropertyCreate` takes it (looked up by Symbol, so
@@ -143,6 +144,98 @@ void bindPropertyApi(LuaContext ctx) {
     return 1;
   });
 
+  // --- REPORT-api-rest C1 ---------------------------------------------
+
+  b('PropertyIsLocal', (L) {
+    final set = ctx.toPropSet(L.arg(1));
+    final k = key(L, 2);
+    L.setTop(0);
+    L.push(set != null && identical(set.ownerOf(k), set));
+    return 1;
+  });
+  b('PropertyMakeLocal', (L) {
+    final set = ctx.toPropSet(L.arg(1));
+    final k = key(L, 2);
+    L.setTop(0);
+    final owner = set?.ownerOf(k);
+    if (set == null || owner == null || identical(owner, set)) {
+      L.push(false);
+      return 1;
+    }
+    // MakeKeyLocal (0x42d6b0) in the write target: nothing if it holds the
+    // key already; else a copy, or for an embedded set an inheriting one.
+    final target = set.endTarget;
+    final cur = set.get(k)!;
+    if (!identical(target.ownerOf(k), target)) {
+      if (cur.type == 'PropertySet' && cur.value is Map) {
+        final copy = defaultPropValue('PropertySet') as Map;
+        target.forceLocal(k, 'PropertySet', copy);
+        ctx.embeddedSet(copy).addParent(ctx.embeddedSet(cur.value as Map));
+      } else {
+        target.forceLocal(k, cur.type, _deepCopy(cur.value));
+      }
+    }
+    L.push(true);
+    return 1;
+  });
+  b('PropertyClearKeys', (L) {
+    final set = ctx.toPropSet(L.arg(1));
+    L.setTop(0);
+    if (set != null) {
+      set.clearRecords();
+      set.endTarget.clearLocal();
+    }
+    return 0;
+  });
+  for (final (name, parents) in [
+    ('PropertyImportKeyValues', true),
+    ('PropertyImportLocalKeyValues', false),
+  ]) {
+    b(name, (L) {
+      final dst = ctx.toPropSet(L.arg(1));
+      final src = ctx.toPropSet(L.arg(2));
+      final filter = L.getTop() >= 3 ? ctx.toPropSet(L.arg(3)) : null;
+      L.setTop(0);
+      if (dst != null && src != null) {
+        importKeys(dst, src, parents: parents, filter: filter);
+      }
+      return 0;
+    });
+  }
+  for (final (name, add) in [
+    ('PropertyAddMultiKeyCallback', true),
+    ('PropertyRemoveMultiKeyCallback', false),
+  ]) {
+    b(name, (L) {
+      final set = ctx.toPropSet(L.arg(1));
+      final source = L.arg(2) == null ? null : ctx.toPropSet(L.arg(2));
+      final fn = callbackOf(L, 3);
+      final parents = L.getTop() <= 3 || (L.arg(4) != null && L.arg(4) != false);
+      L.setTop(0);
+      if (set == null || fn == null) return 0;
+      for (final k in (source ?? set).keys(parents: parents)) {
+        if (!add) {
+          set.removeKeyCallback(k, fn);
+        } else if (!set.addKeyCallback(k, fn)) {
+          ctx.session.log('ScriptError: PropertyAddMultiKeyCallback: duplicate');
+        }
+      }
+      return 0;
+    });
+  }
+  b('PropertyGetKeyType', (L) {
+    final v = ctx.toPropSet(L.arg(1))?.get(key(L, 2));
+    L.setTop(0);
+    L.push(v == null ? null : ctx.objects.symbols.push(symbolOfLua(v.type)));
+    return 1;
+  });
+  b('PropertyGetValuePropertySet', (L) {
+    final owner = ctx.toPropSet(L.arg(1))?.ownerOf(key(L, 2));
+    L.setTop(0);
+    L.push(owner == null ? null : ctx.propSetTable(owner));
+    return 1;
+  });
+
   // --- Containers (0x6f8860, 0x6f8980, 0x6f9390, 0x6f97d0) -------------
 
   ContainerRef? container(Object? v) {
@@ -180,6 +273,28 @@ void bindPropertyApi(LuaContext ctx) {
     }
     return 0;
   });
+  b('ContainerClear', (L) {
+    container(L.arg(1))?.entries.clear();
+    L.setTop(0);
+    return 0;
+  });
+  // 0x6f8c90: an array's name is "%d" of the index (no bounds check); a
+  // Map's is the i-th key (i ≤ 0 → the first; out of range → "").
+  b('ContainerGetElementName', (L) {
+    final c = container(L.arg(1));
+    final i = (L.toNumber(2) ?? 0).truncate();
+    L.setTop(0);
+    if (c == null) {
+      L.push('');
+    } else if (!c.keyed) {
+      L.push('$i');
+    } else {
+      final at = i <= 0 ? 0 : i;
+      final k = at < c.length ? c.keyAt(at) : null;
+      L.push(k == null ? '' : (k is String ? k : '$k'));
+    }
+    return 1;
+  });
   b('ContainerSetElement', (L) {
     final c = container(L.arg(1));
     if (c == null) return 0;
@@ -193,4 +308,39 @@ void bindPropertyApi(LuaContext ctx) {
     }
     return 0;
   });
+}
+
+Object? _deepCopy(Object? v) => switch (v) {
+  final Map m => {for (final e in m.entries) e.key: _deepCopy(e.value)},
+  final List l => [for (final x in l) _deepCopy(x)],
+  _ => v,
+};
+
+/// `PropSet_Import` (0x42d9a0): [src]'s own keys created or overwritten in
+/// [dst] (with a [filter], only keys it has); with [parents], each parent's
+/// keys added where [dst] lacks them, then the parent itself (only the
+/// [filter] when given).
+void importKeys(
+  PropSet dst,
+  PropSet src, {
+  required bool parents,
+  PropSet? filter,
+  bool overwrite = true,
+}) {
+  if (src.flags & 0x10000 == 0) {
+    for (final k in [...src.ownKeys]) {
+      final v = src.own(k)!;
+      if (v.value == null) continue;
+      if (filter != null && !filter.has(k)) continue;
+      if (!overwrite && dst.has(k)) continue;
+      dst.setLocal(k, v.type, _deepCopy(v.value));
+    }
+  }
+  if (!parents) return;
+  for (final p in [...src.parents]) {
+    importKeys(dst, p, parents: true, filter: filter, overwrite: false);
+    if (!dst.parents.contains(p) && (filter == null || identical(p, filter))) {
+      dst.addParent(p);
+    }
+  }
 }

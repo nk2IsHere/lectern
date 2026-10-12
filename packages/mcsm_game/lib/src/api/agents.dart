@@ -77,6 +77,56 @@ void bindAgentApi(LuaContext ctx) {
     );
     return 1;
   });
+  // The agent chain (REPORT-api-rest A): S = the scene file's AgentInfo
+  // props, its direct parents the class props, E = the transient props.
+  b('AgentGetSceneProperties', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    L.push(
+      a == null
+          ? null
+          : ctx.propSetTable(s.runtime.agentSceneSet(a.name)),
+    );
+    return 1;
+  });
+  b('AgentSetSceneProperty', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    if (a != null) {
+      ctx.writeProp(
+        s.runtime.agentSceneSet(a.name),
+        ctx.objects.symbols.luaToSymbol(L.arg(2)),
+        L.arg(3),
+      );
+    }
+    L.setTop(0);
+    return 0;
+  });
+  b('AgentGetClassProperties', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    if (a == null) {
+      L.push(null);
+      return 1;
+    }
+    final classes = [
+      for (final p in s.runtime.agentSceneSet(a.name).parents)
+        if (p.flags & 0x10000 == 0) p,
+    ];
+    for (final p in classes) {
+      L.push(ctx.propSetTable(p));
+    }
+    return classes.length;
+  });
+  b('AgentGetTransientProperties', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    L.push(
+      a == null
+          ? null
+          : ctx.propSetTable(s.runtime.agentTransientSet(a.name)),
+    );
+    return 1;
+  });
   b('AgentGetProperty', (L) {
     final a = ctx.toAgent(L.arg(1));
     final v = a == null

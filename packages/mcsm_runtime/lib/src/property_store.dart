@@ -77,6 +77,77 @@ class PropSet {
   final _keys = <int, PropValue>{};
   final parents = <PropSet>[];
 
+  /// Where writes go when this set doesn't hold the key itself (+0x4c): an
+  /// agent's props write into its runtime props (REPORT-api-rest A).
+  PropSet? writeTarget;
+
+  /// The set a write of [crc] lands in: this one if it holds the key, else
+  /// along the write targets.
+  PropSet _target(int crc) {
+    var s = this;
+    for (var guard = 0; guard < 16; guard++) {
+      final t = s.writeTarget;
+      if (s._keys.containsKey(crc) || t == null) return s;
+      s = t;
+    }
+    return s;
+  }
+
+  void _writeLocal(int crc, String type, Object? value) {
+    _keys[crc] = PropValue(type, value);
+    _mark(crc);
+  }
+
+  /// The last set along the write targets (this one when it has none).
+  PropSet get endTarget {
+    var s = this;
+    for (var guard = 0; guard < 16 && s.writeTarget != null; guard++) {
+      s = s.writeTarget!;
+    }
+    return s;
+  }
+
+  /// `KeyInfo_SetValue` on a fresh key in the write target: no equality
+  /// guard, so the key callbacks are queued even for an unchanged value
+  /// (`PropertyMakeLocal`, 0x42d6b0).
+  void forceLocal(int crc, String type, Object? value) =>
+      _target(crc)._writeLocal(crc, type, value);
+
+  /// Drops every key-callback record (`PropertyClearKeys`, 0x42fbc0).
+  void clearRecords() => _records.clear();
+
+  /// The keys here, and with [parents] in the parents too, unique, in
+  /// unsigned CRC order (`PropSet_GetKeys` 0x429a30).
+  List<int> keys({bool parents = true}) {
+    final out = <int>{};
+    final seen = <PropSet>{};
+    void walk(PropSet s) {
+      if (!seen.add(s)) return;
+      out.addAll(s._keys.keys);
+      if (parents) s.parents.forEach(walk);
+    }
+
+    walk(this);
+    return out.toList()
+      ..sort((a, b) => BigInt.from(a).toUnsigned(64).compareTo(
+        BigInt.from(b).toUnsigned(64),
+      ));
+  }
+
+  /// `FindKeyOwner` (0x42ab50): the set holding [crc]'s effective value —
+  /// this one, else the parents depth first — or null.
+  PropSet? ownerOf(int crc) => _ownerOf(crc, {});
+
+  PropSet? _ownerOf(int crc, Set<PropSet> seen) {
+    if (!seen.add(this)) return null;
+    if (_keys.containsKey(crc)) return this;
+    for (final p in parents) {
+      final o = p._ownerOf(crc, seen);
+      if (o != null) return o;
+    }
+    return null;
+  }
+
   /// [p] is this set or one of its ancestors (`IsMyParent`, recursive).
   bool isOrInherits(PropSet p) {
     final seen = <PropSet>{};
@@ -125,25 +196,25 @@ class PropSet {
     final cur = get(crc);
     if (cur == null) return false;
     if (propEquals(cur.type, cur.value, value)) return true;
-    _keys[crc] = PropValue(cur.type, value);
-    _mark(crc);
+    _target(crc)._writeLocal(crc, cur.type, value);
     return true;
   }
 
-  /// `PropertyCreate`: a new local key of [type] with [value]; an existing
-  /// local key keeps its type and value.
+  /// `PropertyCreate`: a new local key of [type] with [value] (in the write
+  /// target); an existing local key keeps its type and value.
   void create(int crc, String type, Object? value) {
-    if (_keys.containsKey(crc)) return;
-    _keys[crc] = PropValue(type, value);
+    final t = _target(crc);
+    if (t._keys.containsKey(crc)) return;
+    t._keys[crc] = PropValue(type, value);
   }
 
   /// A local write that creates the key with [type] if this set lacks it
   /// (`SetKeyValue<T>(…, create = 1)`); an equal value changes nothing.
   void setLocal(int crc, String type, Object? value) {
-    final cur = _keys[crc];
+    final t = _target(crc);
+    final cur = t._keys[crc];
     if (cur != null && propEquals(cur.type, cur.value, value)) return;
-    _keys[crc] = PropValue(cur?.type ?? type, value);
-    _mark(crc);
+    t._writeLocal(crc, cur?.type ?? type, value);
   }
 
   /// Loads a key without callbacks (data, scene setup).
@@ -152,8 +223,9 @@ class PropSet {
   /// `ResetGame`'s runtime-set reset (0x42e8e0): the local keys go.
   void clearLocal() => _keys.clear();
 
-  /// `PropertyRemove`: the local key only.
-  bool remove(int crc) => _keys.remove(crc) != null;
+  /// `PropertyRemove`: the local key only (along the write target,
+  /// INFERRED).
+  bool remove(int crc) => _target(crc)._keys.remove(crc) != null;
 
   /// AnimationManager's apply (0x95ed30): the chore's mixed [value] is
   /// written when it differs from the current one, creating the key (typed
@@ -161,13 +233,11 @@ class PropSet {
   void applyChoreValue(int crc, Object? value) {
     final cur = get(crc);
     if (cur == null) {
-      _keys[crc] = PropValue(inferPropType(value), value);
-      _mark(crc);
+      _target(crc)._writeLocal(crc, inferPropType(value), value);
       return;
     }
     if (propEquals(cur.type, cur.value, value)) return;
-    _keys[crc] = PropValue(cur.type, value);
-    _mark(crc);
+    _target(crc)._writeLocal(crc, cur.type, value);
   }
 
   /// 0x42ca00: this set's record goes dirty and the set is queued; children
