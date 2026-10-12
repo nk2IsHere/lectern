@@ -5,7 +5,9 @@ How S1's engine runs its Lua: the frame, script threads and waits, the objects L
 Evidence:
 - `research/2026-10-12/sp4d/REPORT-engine.md` (frame, threads, objects, properties, scenes, DoString, text);
 - `REPORT-api-engine.md` (agents, scenes, chores, controllers, camera, input, containers, boot setters);
-- `REPORT-api-dialog.md` (Dlg*, evaluation, subtitles, logic).
+- `REPORT-api-dialog.md` (Dlg*, evaluation, subtitles, logic);
+- `REPORT-boot.md` (process start to the first scene, ResetGame, resource sets, prefs, the PC platform);
+- `REPORT-container.md` (the container metatables).
 
 Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or the decompiled scripts; [INF] is a strong reading that wasn't fully traced.
 
@@ -43,13 +45,29 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 - **`LuaToHandle<T>`**: a string/number is a resource name with T's extension set when it has none; a Symbol is a CRC; any handle table is used without a type check. An agent table is not a property set.
 - **Typed values**: engine → Lua by the value's type (ints and floats → numbers, LanguageResProxy → its text, containers → a new table over the value in place, an embedded PropertySet → its set's handle, ScriptEnum → its string, handles → their tables, anything else → a generic table); Lua → engine converts to the key's existing type (atoi/atof for strings, `true 1 True TRUE t T` for bools), and a failure writes nothing.
 
+## Boot and resets [EXE 0x407e90, 0x51bfd0, 0x55e260]
+- **Process start:** a prefs set (`ttcache:prefs.prop`, what `GetPreferences` returns) over `project.prop` and its `project_*.prop` parents [INF for the parent wiring]; the resource descriptions run and every constant set is enabled (DebugMenu included, so the Lua `IsDebugBuild()` is true in the GOG build); `ScriptManager_Init(0, 1)` runs `_engine.lua`; then `_project.lua` **once per process**. The first `LoadScript` is the hard-coded `_boot.lua`.
+- **Every reset** (`LoadScript`, `ResetGame`): `ScriptManager_Init(1, 1)` — shutdown, a new state with five init chunks (`_ttbCollectGlobals`, `ttSetErrorOnGlobalCreation`, `ttDoSystemFile`, `math.log10`, …), the globals `loaded` and `sceneOpenedFromTool`, pref "Engine Script" (`_engine.lua`), pref "LUA System File" through `ttDoSystemFile` (`_system.lua`), then `RunScriptFile(script)`. `RunScriptFile` appends a global `OnSetupAgent` to the agent-setup callbacks.
+- **`ResetGame(script, sets)`** is a request (last wins) processed at frame step 10: dialogs stopped, scenes removed, Lua shut down, the runtime property sets cleared, every controller killed, the enabled bootable sets that weren't requested disabled and the requested ones enabled; the script then runs at step 11 of the same frame with `loaded` false.
+- **Logic** (agents' runtime property sets) survives `LoadScript` and is cleared by `ResetGame`.
+- **Episode 1 from the menu:** `SubProject_Switch("Minecraft101", "TheEnd")` → `ResetGame("TheEnd.lua", {"Minecraft101","UI","Menu"})`; TheEnd's dialog ends in `Game_EndScene("ForestTreehouse")` → `LoadScript("ForestTreehouse.lua")`. Jesse's voice set comes from the save slot's `Player Choice` (4 = male).
+- **Resource sets** carry flags (enabled, dynamic, bootable, sticky) and a priority. Quirks: `ResourceSetEnabled` of an unknown set is false, `ResourceSetIsSticky/IsBootable/IsDynamic` of one return nothing, `ResourceSetResourceExists` with an unknown set is **true**, `ResourceSetDisable` returns a boolean (nil for an unknown set).
+- **PC retail answers:** `IsEnginePC` true and every other `IsEngine*` false, `PlatformIsUserSignedIn` true, `FileGetHomeDirectory` `""`, `IsRunningGog`/`IsRunningSteam` false, `InputSupportsTouch` false.
+
 ## Properties [EXE 0x42d160, 0x42d460, 0x748210, 0x748450]
 - A set has own keys and an ordered parent list; a read searches the own keys, then the parents depth-first.
 - **Writes** (`PropertySet`, `props[k] = v`, `AgentSetProperty`): a key nothing defines is a no-op; nil is a no-op; an existing key gets a **local override** (the parent is untouched); an equal value changes nothing.
 - **`PropertyCreate(set, key, type[, value])`**: the type by Symbol (`"int"` is int32); an existing local key keeps its value and type.
 - **Key callbacks** (`PropertyAddKeyCallback`): a name resolves at registration; duplicates are ignored. A write marks the record dirty (and children that inherit the key); a **flush** runs each dirty record's callbacks as new threads with `(key Symbol, value re-read now)`. Two writes before a flush give one call.
 - **Agent props** (+0x58) hold run-time writes over the agent's runtime set (+0xac) and its scene data [INF 0x4ec4c6]. `AgentHide` writes "Runtime: Visible" into the runtime set; chores write the agent props (AnimationManager, equality-guarded).
-- **Containers** are 0-based (`ContainerGetElement(c, 0)` is the first); a Map also looks up by key.
+- `PropertyHasGlobal(set, parent[, recursive])` checks direct parents unless the third argument is true.
+
+## Containers [EXE 0x51ab80, 0x51a6f0, 0x51aa40]
+- A container value (DCArray, List, Set, Map) pushes as a **new table on every read** over the value in place, with ContainerMetaTable: `__index`, a `__newindex` that silently stores nothing, and `__tostring` → `"T3 Object"` (quotes included). No `__len`, `__eq` or `__pairs`: `#c` is 0 and two reads are never equal.
+- **`c[k]`:** the names `size`, `insert`, `iterator` first; then a non-empty string on a Map is an exact, case-sensitive key lookup (nil on a miss); anything else is a **0-based position** `trunc(tonumber(k) or 0)` — so `c.foo` and `c[true]` are element 0, and a Map's `m[0]` is the first value in key order.
+- **`c:insert(v)`** appends (DCArray, List) or inserts in order dropping duplicates (Set); **`m:insert(k[, v])`** sets the key (no value: the default element). It returns the element at the old size's position if the size grew, else nil; it fires no property callbacks.
+- **`c:iterator()`** returns a closure yielding the element (or the key and value for a Map) in order, advancing before it returns; arrays and Sets re-read their size each step, a List that has passed its end stays ended, a Map follows its current entry.
+- The globals `ContainerGetElement` etc. are 0-based too; a Map also looks up by key.
 
 ## Scenes [EXE 0x4a3590, 0x4a32a0]
 - `SceneOpen(name, fn, arg)` fills a **single pending slot** (last wins) with a code string (`"<name>()"` with one argument; `fn .. '("' .. arg .. '")'`; `fn()`); `SceneAdd` queues (first code wins; empty with one argument); `SceneRemove` queues.
