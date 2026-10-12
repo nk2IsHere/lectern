@@ -16,4 +16,4 @@ The user answered the SP4 questions on 2026-10-12 (research: `research/2026-10-1
 - Verification: the reference PUC-Rio 5.2.3 float build (research-only, `research/2026-10-12/sp4/build_ref_lua.sh`) as the oracle; byte-identical recompile for the decompiler; the CrossOver bottle as the behavioural oracle.
 - The full-scene scope pulls input, navigation and QTE systems into SP4; SP5 keeps menus, saves and choice tracking.
 
-Related: [[decision-sp3-runtime]], [[decision-vertical-slice]], [[decision-prior-art-as-reference]].
+Related: [[decision-sp3-runtime]], [[decision-vertical-slice]], [[decision-prior-art-as-reference]], [[status-sp4a]].

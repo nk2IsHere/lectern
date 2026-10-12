@@ -107,3 +107,8 @@ It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the ora
 | float→int out of int32 range | saturates (arm64 `fcvtzs`) | 0x80000000 (`_ftol2`) |
 
 **Verified 2026-10-12:** the oracle loads all 1,574 shipped chunks (S1 1,021 + S2 553 copies) and re-dumps every one byte-identically (`redump.lua`). With the fixed seed, inserting `alpha beta gamma delta x y z` into an empty table gives the `pairs` order `y beta z x delta gamma alpha`, and inserting the number keys `3.5 -1 100 2^40 0.25 -7.75 1e10` gives `-7.75 3.5 10000000000 100 0.25 -1 1099511627776`.
+
+**mcsm_lua against the oracle (2026-10-12, plan sp4a):**
+- 23 corpus programs (language, errors, coroutines, every library) print byte-identical output.
+- The codec re-dumps all 1,574 shipped chunks byte-identically.
+- Shipped game bytecode under a recording stub API traces identically in both VMs: the Ep101 boot scripts (141 lines, 25 modules) and the main chunks of all 313 S1 winner scripts (906 lines). This is `packages/mcsm_lua/test/boot_trace_test.dart`.
