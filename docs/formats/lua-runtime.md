@@ -1,0 +1,103 @@
+# The Lua runtime inside GameApp.exe (S1)
+
+Tags as in [ttarch2.md](ttarch2.md). `[EXE 0x…]` is an address in S1's GameApp.exe (32-bit), read from the disassembly at `/Volumes/external/mcsm-data/research/2026-10-10/anim-translation/full_text.asm` with `research/2026-10-12/sp4/funcat.py`.
+
+This page is the reference for `packages/mcsm_lua`'s `gameApp` profile. The bytecode format is in [lua-and-resdesc.md](lua-and-resdesc.md), and the engine API that scripts call is in [lua-api.md](lua-api.md).
+
+## Build
+
+- **PUC-Rio Lua 5.2.3** (`$LuaVersion: Lua 5.2.3`):
+  - `lua_Number` is a 4-byte float;
+  - `LUA_NUMBER_FMT` is `"%.14g"` (the only number format string in the exe);
+  - chunks have a 4-byte `size_t`.
+
+  [EXE strings; LOCAL: every shipped chunk's header]
+- **No `LUA_COMPAT_ALL`.** The `luaL_Reg` tables in `.rdata` list exactly: [EXE, `research/2026-10-12/sp4/lua_libs.py`]
+
+  | Library | Functions |
+  |---|---|
+  | base | `assert collectgarbage dofile error getmetatable ipairs loadfile load next pairs pcall print rawequal rawlen rawget rawset select setmetatable tonumber tostring type xpcall` |
+  | string | `byte char dump find format gmatch gsub len lower match rep reverse sub upper` |
+  | math | `abs acos asin atan2 atan ceil cosh cos deg exp floor fmod frexp ldexp log max min modf pow rad random randomseed sinh sin sqrt tanh tan` (no `log10`) |
+  | coroutine | `create resume running status wrap yield` |
+  | bit32 | stock 12 |
+  | io, os, debug | stock |
+
+  Base therefore has no `loadstring` or `unpack` of its own; the environment patches add them.
+- **Float→int conversion truncates.** `lua_tointegerx` [EXE 0xa0c110] loads the float (`fld`) and calls the CRT's `_ftol2` [EXE 0xb50580]. The `MS_ASM` `fistp` path (round to nearest) is not compiled in, so `lua_number2int`, `lua_number2integer` and `luai_hashnum` behave like a stock build.
+- **TValue** is 8 bytes: the value, then the type tag at +4 [EXE 0xa0c126, `lea eax, [eax + 8*ecx]`, tag compare at `[eax + 4]`]. There is no NaN-packing trick.
+- **The old static MSVC CRT** (strings `1#INF`, `1#IND`, `1#QNAN`; no UCRT imports):
+  - `%.14g` prints infinity as `1.#INF` / `-1.#INF`, the x86 default NaN (negative) as `-1.#IND`, and a positive quiet NaN as `1.#QNAN`;
+  - `string.format`'s `%d`/`%x` use 32-bit `long`;
+  - `%p` prints 8 uppercase hex digits without `0x` [INF from the CRT];
+  - the CRT's `strtod` has no hex support, so hex numerals go through Lua's own `lua_strx2number`.
+
+## Environment patches at boot [EXE 0x51c13c–0x51c45e]
+
+In order:
+1. `string.gfind = string.gmatch`.
+2. `math.mod = math.fmod`.
+3. Global `unpack = table.unpack`.
+4. Global `loadstring = load`.
+5. **`package.searchers` is emptied** (each entry set to nil from 1 until the first nil) and then holds only the engine searcher at index 1 [EXE 0x51c26f–0x51c315]. `package.preload` is no longer consulted.
+6. `debug.traceback` is replaced by 0x511900.
+
+Other engine replacements include `dofile` (0x514720), `loadfile` (0x514780), `print`, `error`, `math.random` and `math.randomseed` (below).
+
+**Engine searcher** [EXE 0x5146e0 → loader 0x5139f0]:
+- `name = luaL_checklstring(1)`. The name is looked up as given; every shipped `require` passes a full file name such as `"Game.lua"`, and the resource system is case-insensitive.
+- On success the loaded chunk function is the searcher's one result. `require` stores the module under that full name in `package.loaded`.
+- On failure the loader pushes `"Couldn't read file: %s"` [EXE 0xc3d0cc] with status 7 (`LUA_ERRFILE`), and **the searcher raises it** (`lua_error`). A missing module is therefore an error with that text, not Lua's stock `"module '%s' not found:"` list.
+- The chunk name it loads with starts with `@` [EXE 0xc3d0c8]. Binary chunks carry their own source name in the debug info.
+
+## Engine overrides of stock functions
+
+- **`error` [EXE 0x511770]:**
+  - for each argument i = 1..top whose type is string (`lua_type == 4`) and converts with `lua_tolstring`, it sets the console's channel to `"ScriptError"` (global 0xdeb7d4: +0x107c = 0, +0x1080 = 0xc3878c `"ScriptError"`);
+  - it **returns 0 values and never raises.** Execution continues after the call;
+  - the message text itself isn't printed by this function.
+- **`print` [EXE 0x5117e0]:** `xor eax, eax; ret`, a no-op that returns 0 values.
+- **`table.getn(t)` [EXE 0x78d7a0]:** `luaL_checktype(1, table)`, then `lua_pushinteger(lua_rawlen(1))`: the raw border, with no `__len`.
+- **`table.find(t, v)` [EXE 0x78d690]:**
+  - `luaL_checktype(1, table)`;
+  - walks `lua_next` from nil, and for each pair tests `lua_compare(L, 2, -1, LUA_OPEQ)` (v == value, so `__eq` applies);
+  - on a match it returns the key, otherwise nil.
+- **`table.contains(t, v)` [EXE 0x78d710]:** the same walk, returning `true` on a match, otherwise `false`.
+
+These three are registered into `table` by static initialisers [EXE 0xc1b565 `find`, 0xc1b585 `contains`, 0xc1b5a5 `getn`; strings 0xc556dc, 0xc556e4, 0xc556f0].
+
+## Random numbers [EXE]
+
+**Engine generator** (global object 0xdd58e8), Marsaglia's xorshift128 on four uint32s x, y, z, w:
+- **Default state** [0x6409d0]: x = 123456789, y = 362436069, z = 521288629, w = 88675123.
+- **Step** [0x640aa0]: t = x ^ (x << 11); x = y; y = z; z = w; w = w ^ (w >> 19) ^ t ^ (t >> 8); return w.
+- **Seed(a, b, c, d)** [0x640a10]: x = a; y = b ≠ 0 ? b : a·a; z = c ≠ 0 ? c : y·a; w = d ≠ 0 ? d : z·a (all mod 2³²).
+
+**`math.randomseed(n)`** [0x5117f0]: `n = luaL_checkunsigned(1)`. If n == 0 the generator is reset to the default state; otherwise Seed(n, 0, 0, 0).
+
+**`math.random(...)`** [0x511f60], by argument count:
+- **0:** r = Step(), result = float(r / 2³²). The code is x87 `fild` (signed), `+ 4294967296.0f` when negative, `× 2.3283064e-10f` [0xc323b8, 0xc3ca38], `fstp` to float, so r near 2³² can round to 1.0.
+- **1:** n = `luaL_checkinteger(1)`. If n < 1 → `luaL_argerror(1, "interval is empty")`. Result = r % n + 1, unsigned 32-bit division.
+- **2:** m = checkinteger(1), n = checkinteger(2). If m > n → `luaL_argerror(2, "interval is empty")`. Result = m + r % (n − m + 1), unsigned 32-bit division.
+- **3 or more:** `luaL_error("wrong number of arguments")` [0xc3cf14].
+
+Results are pushed with `lua_pushinteger`.
+
+From the default state the first steps return 3701687786, 458299110, 2500872618, 3633119408, 516391518.
+
+## The reference oracle
+
+`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe: float numbers, `%.14g`, 32-bit chunk layout, no compat. It also fixes the string-hash seed at 0, so `pairs` order over string keys is reproducible. `mcsm_lua` uses the same seed.
+
+It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the oracle; `gameApp` mirrors the exe):
+
+| | Oracle (macOS arm64 libc) | Exe |
+|---|---|---|
+| inf / NaN text | `inf`, `-inf`, `nan`, `-nan` | `1.#INF`, `-1.#INF`, `1.#QNAN`, `-1.#IND` |
+| `%d` / `%x` width | 64-bit `long` | 32-bit `long` |
+| `math.random` | libc `rand()` | engine xorshift128 (above) |
+| `error`, `print`, searchers, `table.getn/find/contains`, `gfind`, `mod`, `unpack`, `loadstring` | stock | engine (above) |
+| `math.modf` | broken: a float build writes a double through a `float*` | as compiled by Telltale (not traced) |
+| string hash seed | 0 (patched) | random per launch (time and addresses) |
+
+**Verified 2026-10-12:** the oracle loads all 1,574 shipped chunks (S1 1,021 + S2 553 copies) and re-dumps every one byte-identically (`redump.lua`). With the fixed seed, inserting `alpha beta gamma delta x y z` into an empty table gives the `pairs` order `y beta z x delta gamma alpha`.

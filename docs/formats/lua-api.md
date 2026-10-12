@@ -1,6 +1,6 @@
 # Game scripts and the Telltale Lua API surface
 
-Tags as in [ttarch2.md](ttarch2.md). The numbers come from a static analysis on 2026-10-10 of every in-archive script in both seasons.
+Tags as in [ttarch2.md](ttarch2.md). The numbers come from a static analysis on 2026-10-10 of every in-archive script in both seasons. How the exe configures and patches Lua itself (numbers, stdlib overrides, the RNG, the `require` searcher) is in [lua-runtime.md](lua-runtime.md).
 
 **Bytecode format**
 - Every script is Lua 5.2 bytecode with 4-byte float numbers.

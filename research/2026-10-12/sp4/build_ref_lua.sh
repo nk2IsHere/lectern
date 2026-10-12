@@ -2,15 +2,19 @@
 # Build the research-only reference oracle: PUC-Rio Lua 5.2.3 configured like GameApp.exe
 # (lua_Number = float, LUA_NUMBER_FMT "%.14g", lua_str2number = strtod) and reading/writing
 # the exe's 32-bit chunk layout (size_t = 4 in the header and in string lengths).
-# Not product code and not vendored: the Lua sources come from a local copy given as $1
-# (stock 5.2.3 `src/` directory). Output binaries go to $2 (use a scratch directory).
+# Like the exe it is built without LUA_COMPAT_ALL (the exe's library tables have no compat
+# functions), and its string-hash seed is fixed at 0 so that `pairs` order is reproducible:
+# the mcsm_lua differential tests use the same seed (docs/formats/lua-runtime.md).
+# Not product code and not vendored: the Lua sources come from a local stock copy given as $1
+# (fetch_lua_src.sh puts one on the drive). Output binaries go to $2.
 #
-# usage: sh build_ref_lua.sh <lua-5.2.3/src> <outdir>
+# usage: sh build_ref_lua.sh [lua-5.2.3/src] [outdir]
+#   defaults: /Volumes/external/mcsm-data/reference/lua-5.2.3/src, /Volumes/external/mcsm-data/tools/lua52f
 # Verified 2026-10-12: loads all 1,574 shipped chunks (S1 1,021 + S2 553 copies) and
 # re-dumps every one byte-identically (redump.lua).
 set -eu
-SRC=$1
-OUT=$2
+SRC=${1:-/Volumes/external/mcsm-data/reference/lua-5.2.3/src}
+OUT=${2:-/Volumes/external/mcsm-data/tools/lua52f}
 mkdir -p "$OUT/src"
 cp "$SRC"/*.c "$SRC"/*.h "$OUT/src/"
 cd "$OUT/src"
@@ -34,6 +38,9 @@ sub("lundump.c", [
     (r"^ size_t size;\n LoadVar\(S,size\);", " unsigned int size; /* 32-bit size_t chunk format */\n LoadVar(S,size);"),
     (r"\*h\+\+=cast_byte\(sizeof\(size_t\)\);", "*h++=cast_byte(4); /* chunks from the 32-bit exe */"),
 ])
+sub("lstate.c", [
+    (r"^  g->seed = makeseed\(L\);", "  g->seed = 0;  /* fixed hash seed: mcsm differential tests */"),
+])
 sub("ldump.c", [
     (r"^  size_t size=0;", "  unsigned int size=0;"),
     (r"^  size_t size=s->tsv.len\+1;", "  unsigned int size=(unsigned int)(s->tsv.len+1);"),
@@ -41,7 +48,7 @@ sub("ldump.c", [
 EOF
 CORE="lapi.c lcode.c lctype.c ldebug.c ldo.c ldump.c lfunc.c lgc.c llex.c lmem.c lobject.c lopcodes.c lparser.c lstate.c lstring.c ltable.c ltm.c lundump.c lvm.c lzio.c lauxlib.c lbaselib.c lbitlib.c lcorolib.c ldblib.c liolib.c lmathlib.c loslib.c lstrlib.c ltablib.c loadlib.c linit.c"
 # shellcheck disable=SC2086
-cc -O2 -DLUA_COMPAT_ALL -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/lua52f" lua.c $CORE -lm
+cc -O2 -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/lua52f" lua.c $CORE -lm
 # shellcheck disable=SC2086
-cc -O2 -DLUA_COMPAT_ALL -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/luac52f" luac.c $CORE -lm
+cc -O2 -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/luac52f" luac.c $CORE -lm
 echo 'print(_VERSION, tostring(0.1), 367345665)' | "$OUT/lua52f" -
