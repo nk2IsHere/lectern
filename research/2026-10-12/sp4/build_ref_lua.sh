@@ -3,7 +3,8 @@
 # (lua_Number = float, LUA_NUMBER_FMT "%.14g", lua_str2number = strtod) and reading/writing
 # the exe's 32-bit chunk layout (size_t = 4 in the header and in string lengths).
 # Like the exe it is built without LUA_COMPAT_ALL (the exe's library tables have no compat
-# functions), and its string-hash seed is fixed at 0 so that `pairs` order is reproducible:
+# functions) and with LUA_NUMBER_FLOAT instead of LUA_NUMBER_DOUBLE (the exe truncates float->int
+# and hashes number keys with frexp: no IEEE754 trick), and its string-hash seed is fixed at 0 so that `pairs` order is reproducible:
 # the mcsm_lua differential tests use the same seed (docs/formats/lua-runtime.md).
 # Not product code and not vendored: the Lua sources come from a local stock copy given as $1
 # (fetch_lua_src.sh puts one on the drive). Output binaries go to $2.
@@ -29,6 +30,9 @@ def sub(path, pairs):
             raise SystemExit(f"{path}: pattern not found: {pat}")
     open(path, "w").write(s)
 sub("luaconf.h", [
+    # LUA_NUMBER_FLOAT instead of LUA_NUMBER_DOUBLE: like the exe, no IEEE754/MSASM conversion
+    # tricks (float->int truncates, luai_hashnum is the frexp version, unsigned via floor).
+    (r"^#define LUA_NUMBER_DOUBLE[ \t]*$", "#define LUA_NUMBER_FLOAT"),
     (r"^#define LUA_NUMBER\t(double|float)[ \t]*$", "#define LUA_NUMBER\tfloat"),
     (r"^#define LUA_NUMBER_SCAN\t+\"%l?f\"[ \t]*$", "#define LUA_NUMBER_SCAN\t\t\"%f\""),
     (r"^#define LUA_NUMBER_FMT\t+\"[^\"]*\"[ \t]*$", "#define LUA_NUMBER_FMT\t\t\"%.14g\""),
