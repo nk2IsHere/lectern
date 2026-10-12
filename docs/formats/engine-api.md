@@ -1,0 +1,87 @@
+# The engine under the game's Lua (GameApp.exe, as `mcsm_game` reproduces it)
+
+How S1's engine runs its Lua: the frame, script threads and waits, the objects Lua sees, properties and their callbacks, scenes, controllers, the dialog and subtitle bindings, input maps and the boot-time calls. The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runtime.md](lua-runtime.md); the dialog executor is in [dialog-runtime.md](dialog-runtime.md).
+
+Evidence:
+- `research/2026-10-12/sp4d/REPORT-engine.md` (frame, threads, objects, properties, scenes, DoString, text);
+- `REPORT-api-engine.md` (agents, scenes, chores, controllers, camera, input, containers, boot setters);
+- `REPORT-api-dialog.md` (Dlg*, evaluation, subtitles, logic).
+
+Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or the decompiled scripts; [INF] is a strong reading that wasn't fully traced.
+
+## Binding conventions [EXE]
+- Every one of the **1,263** registered names is an ordinary global; scripts wrap and reassign them (Camera.lua wraps `CameraPush`, ToolDialog.lua wraps `DlgEvaluateToNode`).
+- A binding returns `lua_gettop` after `settop(0)` and its pushes. Exceptions return their own arguments: `WalkAnimatorUsePrioritiesVer2`, `WalkAnimatorUseCurrentPriorities`, `DlgClearRuntimeState` (no settop).
+- Errors go to the silent ScriptError channel: Lua sees nil, `""` or nothing, never an exception.
+
+## The frame [EXE 0x655f90]
+1. Frame number++, dt (raw elapsed, 0 above 5 s, at most 0.1, × the global time scale).
+2. **`PlaybackController::UpdateAll(dt)`**: end callbacks fire here, so `ChorePlayAndWait`/`ControllerWait` threads resume here, nested.
+3. **If dt ≤ 0, nothing else runs.**
+4. Property flush #1; input dispatch; flush #2.
+5. **Scene processor**: the pending SceneOpen, the add loop, the removes.
+6. Pending agent setup (agents created at run time), with a flush.
+7. **ScriptManager**: queued calls → the pending LoadScript reset → the **thread walk**.
+8. Flush #3; (the old Dialog System); flush #4.
+9. **`ChoreInst::UpdateAll`**; the AnimationManager applies chore-written property values (equality-guarded); flush #5.
+10. Triggers; the **Periodic list** head → tail: newest runtime objects first (subtitles), then `DlgManager::Update`, then the IdleManager.
+11. `EnginePostUpdate` (a main-state pcall, once `SetDoPostUpdateScriptCall(true)`); flush #6; render.
+
+`GetFrameTime` is the frame's dt; `GetTotalTime` is the float32 sum of the dts, never reset.
+
+## Script threads and waits [EXE 0x51d0d0, 0x6f6030]
+- **ScriptThreads** are a list in creation order. `ThreadStart(fn, …)` appends one and resumes it at once (nested); it returns a handle table (`{co, ud}` with a shared empty metatable).
+- **The walk** takes `next` before each visit, so a thread started during the walk is visited in the same pass unless it was started by the tail. A finished thread is unlinked right after its visit.
+- **Waits:** `Yield` (next visit), `Sleep(s)` (a float32 timer minus dt), `WaitForNextFrame` (frame number), `WaitForCallbacks` (the flush counter), controller waits (end callbacks), dialog waits (the instance's finished callbacks). Outside a ScriptThread, `Yield`/`Sleep` do nothing and the blocking `*AndWait` calls raise "attempt to yield from outside a coroutine".
+- **A release resumes the thread at once** (nested) unless it is `ThreadSleep`ed.
+- **Main-state pcalls** (no thread): agent-setup callbacks, camera-change callbacks, `EnginePostUpdate`, the files run at a reset. **New threads**: `DoString`, scene code and Finished hooks, property key callbacks, dialog and subtitle callbacks.
+- **`DoString(text)`**: compiled with the text as chunk name; a compile error gives `FAILED`; else run as a thread whose returned (or first yielded) values come back as strings.
+
+## Objects in Lua [EXE 0x514e90, 0x518af0, 0x5196e0]
+- **Engine objects** are cached tables `{__ScriptObject = ud}`; agents have no metatable and carry `mProps`; handles use the PropertySet metatable when the resource is a PropertySet, else the ScriptObject one. A dead object loses `__ScriptObject` (and `mProps`); getters then read fallbacks.
+- **Symbol** and **Vector3** are userdata. Symbol `__eq` hashes strings and numbers (CRC-64 of the lower-cased text), so `sym == "Name"` works in either order (the exe's mixed-type `__eq` patch).
+- **`LuaToHandle<T>`**: a string/number is a resource name with T's extension set when it has none; a Symbol is a CRC; any handle table is used without a type check. An agent table is not a property set.
+- **Typed values**: engine → Lua by the value's type (ints and floats → numbers, LanguageResProxy → its text, containers → a new table over the value in place, an embedded PropertySet → its set's handle, ScriptEnum → its string, handles → their tables, anything else → a generic table); Lua → engine converts to the key's existing type (atoi/atof for strings, `true 1 True TRUE t T` for bools), and a failure writes nothing.
+
+## Properties [EXE 0x42d160, 0x42d460, 0x748210, 0x748450]
+- A set has own keys and an ordered parent list; a read searches the own keys, then the parents depth-first.
+- **Writes** (`PropertySet`, `props[k] = v`, `AgentSetProperty`): a key nothing defines is a no-op; nil is a no-op; an existing key gets a **local override** (the parent is untouched); an equal value changes nothing.
+- **`PropertyCreate(set, key, type[, value])`**: the type by Symbol (`"int"` is int32); an existing local key keeps its value and type.
+- **Key callbacks** (`PropertyAddKeyCallback`): a name resolves at registration; duplicates are ignored. A write marks the record dirty (and children that inherit the key); a **flush** runs each dirty record's callbacks as new threads with `(key Symbol, value re-read now)`. Two writes before a flush give one call.
+- **Agent props** (+0x58) hold run-time writes over the agent's runtime set (+0xac) and its scene data [INF 0x4ec4c6]. `AgentHide` writes "Runtime: Visible" into the runtime set; chores write the agent props (AnimationManager, equality-guarded).
+- **Containers** are 0-based (`ContainerGetElement(c, 0)` is the first); a Map also looks up by key.
+
+## Scenes [EXE 0x4a3590, 0x4a32a0]
+- `SceneOpen(name, fn, arg)` fills a **single pending slot** (last wins) with a code string (`"<name>()"` with one argument; `fn .. '("' .. arg .. '")'`; `fn()`); `SceneAdd` queues (first code wins; empty with one argument); `SceneRemove` queues.
+- **Processing** (frame step 5): a pending open runs **RemoveAll** (every dialog stopped without its finished callbacks; every scene closed, its agents' tables dead), activates the scene (agents created, the active list sorted by "Scene Render Priority" ascending, agent-setup callbacks as main pcalls), runs the code as a thread, then `EngineOnSceneOpenFinished` as a thread, then clears the slot (a SceneOpen issued meanwhile is dropped). The add loop re-reads its queue; re-adding an active scene re-runs its code.
+- `SceneIsActive` is false until processed. `SceneGetBottomScene` is the first active scene that isn't hidden. `SceneGetActiveSceneNames()` without `true` repeats the head's name (an exe bug).
+- **LoadScript** pends a reset run at the next ScriptManager update: `InputMapperDeactivateAll()`, the engine's Lua refs dropped, every thread killed, a new state, `_engine.lua`, `_system.lua`, `loaded = false`, then the script on the main state. A LoadScript issued meanwhile waits a frame.
+
+## Controllers [EXE 0x5fdc00]
+- **Fresh** (Play, Pause, FadeIn): the next UpdateAll only clears it, so a chore played in frame N first advances in N+2 and shows t = 0 meanwhile.
+- **The end**: past its length the controller "reaches end"; the next UpdateAll fires the end callbacks, deactivates it unless paused, and sets **finished** (end-paused controllers finish too, holding their pose).
+- `Kill` fires the end callbacks **synchronously** (again on a second kill); `ControllerStop` deactivates with no end callbacks (waiters stay stuck); `ControllerFadeOut(c, t[, eased])` completes into an end (with `t ≤ 0` it finishes at once and releases no waiter); a length below 1e-4 is killed by its first update.
+- `ControllerIsPlaying` = active or fresh. `ChorePlay(c)` plays at priority 100, `ChorePlay(c, nil)` at 0; remap pairs follow at 3, 5, …; it never loops and isn't bound to a scene until `ControllerSetScene` (which scales its dt by the scene's time scale).
+
+## Cameras [EXE 0x49b8c0, 0x49b9e0, 0x49be60, 0x49adb0]
+Each scene has a Lua camera layer (front = top). `CameraPush` pushes a camera that isn't already on top; `CameraPop` removes it anywhere; `CameraActivate` makes the layer exactly it. A change of the current camera fires the scene's `SceneAddOnCameraChangeCallback` names (resolved at fire time, main pcalls, the new camera's name) **inside the call**; with no camera left nothing fires.
+
+## Dialog bindings [EXE 0x70d0c0 …]
+- `DlgRun(dlg, node)` → the instance id, or -1. A child (choice, case) starts its chain; its input conditions take input ids.
+- `DlgWait`/`DlgRunAndWait` release on the instance's finished callbacks: the chain's end (inside the dialog update, before dialog-end callbacks) or `DlgStop(id)`. `DlgStop(id, false)` and scene RemoveAll don't fire them.
+- `DlgEvaluateToNode(dlg, start, type, update)` runs a **throw-away instance** in mode 2 (3 with update) up to the first visible node of the type: no node or dialog callbacks, Exchanges and Scripts don't run, Exit halts mode 2, Jumps count in every mode. It consumes a context id.
+- `DlgGetChoices` entries: "Choice ID", "Choice Object ID" (`dlg_id: N`), **"First Line"** (a mode-2 evaluation to the first visible Exchange; its first line, directions stripped), "Dlog", and the choice's own "Choice Display Text" (raw) / "Choice Icon".
+- `DlgGetCurrentNode/Dialog/CurPlaybackController` read the leaf node through nested runs; the controller only for an Exchange, once played.
+- `DlgPause` skips the instance and pauses its Exchange's controller and its Time conditions.
+- **The director's-comments stripper** [0x64a840]: remove `[…]` pairs, then `{…}` pairs, taking the spaces around each beyond one (none kept after a full stop), then trim.
+
+## Subtitles [EXE 0x62f640, 0x6d9fe0]
+- `Chore::Play` makes a Subtitle per LanguageRes resource: ids from 1 (skipping live ones), `dialog_instance` **0 in S1** (so `SubtitleGetDlgInstanceID` never equals a dialog id).
+- The Subtitle periodic (ahead of the DlgManager) calls the create callback when the line's window starts and destroy when it ends; destroy also runs synchronously when the chore's controller dies. Hidden lines ("Hide Subtitles", "Is Silent") and lines whose stripped text is empty call nothing.
+- The setters replace their slot with the global resolved now; callbacks are threads with the id. `SubtitleGetText` is stripped; `SubtitleGetLangResID` is a decimal string.
+
+## Input maps [EXE 0x570450, 0x57475e]
+Activation appends to a pending list, merged at the tail of the active list when the next dispatch starts; dispatch walks head → tail (oldest first) and every active map sees every event. `InputMapperActivate(m, false)` deactivates; `InputMapperDeactivateAll` leaves pending maps alone. Every activation change drops the cached handler refs.
+
+## Boot-time and platform calls (PC retail)
+`IsToolBuild`/`IsRunningFromMaya` → false; `GetUserSystemLanguage` → `"english"`; `RandomSeed(0)` seeds the engine RNG from `time()`; the idle-slot setters write the preferences' IdleSlotDefaults in place; `TextGetExtents` → two zero `{x, y}` tables; render, telemetry and platform-report calls do nothing the logic sees.
