@@ -130,6 +130,9 @@ abstract interface class SceneHooks {
   /// Agent setup (0x4ee940): the agent-setup callbacks, main pcalls.
   void setUpAgent(GameAgent a);
 
+  /// The full property flush that ends agent setup (0x4ee940 → 0x42d460).
+  void setupFlush();
+
   /// `Agent::Destroy` (0x4ee7e0): the destroy callbacks with the live
   /// table, then the table loses `__ScriptObject` and `mProps`.
   void destroyAgent(GameAgent a);
@@ -339,6 +342,8 @@ class SceneManager {
     }
   }
 
+  /// `Scene_Activate` (0x4a32a0): the agents created (init 0x4ec500), the
+  /// scene inserted by render priority, then agent setup 0x4ee940.
   void _activate(GameScene s) {
     final created = [for (final d in s.agentData) GameAgent(d, s)];
     for (final a in created) {
@@ -346,24 +351,29 @@ class SceneManager {
       _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
       hooks.initAgent(a);
     }
-    // Set-up agents attach to the agent named in their Location Info
-    // (0x4ee940 step 3); scene data names it by `attachAgent`.
-    for (final a in created) {
-      final to = a.attachedTo;
-      if (to != null && to.isNotEmpty) {
-        final p = findAgent(to);
-        if (p != null && !identical(p, a)) a.attachTo(p);
-      }
-    }
     s.active = true;
     var at = active.length;
     while (at > 0 && active[at - 1].renderPriority > s.renderPriority) {
       at--;
     }
     active.insert(at, s);
-    for (final a in created) {
+    setUp(created);
+  }
+
+  /// Agent setup (0x4ee940) for [agents]: per agent the setup callbacks,
+  /// then the attach to the agent its Location Info names (scene data's
+  /// `attachAgent`); then a full property flush.
+  void setUp(List<GameAgent> agents) {
+    if (agents.isEmpty) return;
+    for (final a in agents) {
       hooks.setUpAgent(a);
+      final to = a.attachedTo;
+      if (a.alive && to != null && to.isNotEmpty) {
+        final p = findAgent(to);
+        if (p != null && !identical(p, a)) a.attachTo(p);
+      }
     }
+    hooks.setupFlush();
   }
 
   /// `Scene_Close` (0x49bb10): every agent destroyed (transient AgentInfos

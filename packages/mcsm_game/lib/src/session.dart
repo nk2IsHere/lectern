@@ -363,7 +363,7 @@ class GameSession implements SceneHooks {
     void Function(String)? log,
     this.dt = 1 / 30,
     int Function()? time,
-  }) : slice = SliceIndex(slicePath),
+  }) : slice = _SessionSlice(slicePath, log ?? ((_) {})),
        log = log ?? ((_) {}),
        time = time ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
     luaHost = SliceLuaHost(slicePath, log: this.log);
@@ -555,7 +555,6 @@ class GameSession implements SceneHooks {
   int renderDelay = 0;
 
   /// Agents created at run time, set up at frame step 9.
-  final pendingSetup = <GameAgent>[];
 
   /// An agent's property set: created from the slice's data on first use,
   /// kept for the session (INFERRED: the props resource outlives the agent).
@@ -700,12 +699,8 @@ class GameSession implements SceneHooks {
     _step('scenes');
     scenes.process(dt);
     _step('agentSetup');
-    if (pendingSetup.isNotEmpty) {
-      final agents = [...pendingSetup];
-      pendingSetup.clear();
-      agents.forEach(setUpAgent);
-      flush();
-    }
+    // Step 9's 0x4ee940 returns at once on an empty queue; agents created
+    // at run time are set up inside AgentCreate, so the queue stays empty.
     _step('saveLoad');
     _processResetGame();
     _step('scripts');
@@ -800,6 +795,10 @@ class GameSession implements SceneHooks {
     subtitles.clearCallbacks();
     for (final s in scenes.scenes) {
       s.cameraCallbacks.clear();
+      // The closed state's functions die with it (lua_close).
+      for (final a in s.agents) {
+        a.destroyCallbacks.clear();
+      }
     }
     lua.sm.killAll();
     _closed = true;
@@ -949,6 +948,9 @@ class GameSession implements SceneHooks {
   }
 
   @override
+  void setupFlush() => flush();
+
+  @override
   void setUpAgent(GameAgent a) {
     for (final fn in [...lua.agentSetupCallbacks]) {
       lua.sm.pcallMain(fn, [lua.agentTable(a)]);
@@ -1013,4 +1015,24 @@ int? _displayTextId(FlowChild c) {
     if (v is Map && v['mID'] is num) return (v['mID'] as num).toInt();
   }
   return null;
+}
+
+/// The session's slice: a chore the converter's data can't load plays as a
+/// missing one, logged once by name, instead of failing the frame.
+class _SessionSlice extends SliceIndex {
+  _SessionSlice(super.root, this._log);
+  final void Function(String) _log;
+  final _bad = <String>{};
+
+  @override
+  ChoreData? chore(String file) {
+    try {
+      return super.chore(file);
+    } on FormatException catch (e) {
+      if (_bad.add(file.toLowerCase())) {
+        _log('ScriptError: $file: unreadable chore: ${e.message}');
+      }
+      return null;
+    }
+  }
 }

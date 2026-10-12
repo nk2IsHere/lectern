@@ -128,8 +128,7 @@ void bindLifecycleApi(LuaContext ctx) {
       return 1;
     }
     final a = s.scenes.createAgent(scene, data);
-    s.setUpAgent(a);
-    s.flush();
+    s.scenes.setUp([a]);
     L.push(ctx.agentTable(a));
     return 1;
   });

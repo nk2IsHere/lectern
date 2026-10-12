@@ -342,7 +342,11 @@ void bindSelectableApi(LuaContext ctx) {
     final u = o.vectors.of(v);
     if (u != null) return (u[0].toDouble(), u[1].toDouble());
     if (v is LuaTable) {
-      double g(String k) => ((v.get(k) as num?) ?? 0).toDouble();
+      double g(String k) => switch (v.get(k)) {
+        final double d => d,
+        final String s => stringToNumber(s) ?? 0,
+        _ => 0,
+      };
       return (g('x'), g('y'));
     }
     return (0, 0);

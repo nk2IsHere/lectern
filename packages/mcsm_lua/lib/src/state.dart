@@ -947,6 +947,16 @@ class LuaThread extends LuaThreadBase {
   }
 }
 
+/// Whether [e], thrown through a native function, is the VM's own control
+/// flow (a Lua error, a yield, a resume error, a bad table key) that a
+/// native must let pass, as opposed to a host-side failure.
+bool isLuaSignal(Object e) =>
+    e is LuaError ||
+    e is _LuaYield ||
+    e is _ResumeError ||
+    e is LuaTableKeyError ||
+    e is LuaLoadError;
+
 class _LuaYield implements Exception {
   const _LuaYield();
 }

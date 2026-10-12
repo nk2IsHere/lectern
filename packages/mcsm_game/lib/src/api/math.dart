@@ -20,7 +20,7 @@ Vec? luaToVec(LuaObjects o, Object? v) {
   }
   if (v is LuaTable) {
     final t = v;
-    double g(String k) => f32((t.get(k) as double?) ?? 0);
+    double g(String k) => f32(_tonumber(t.get(k)));
     return Vec(g('x'), g('y'), g('z'));
   }
   return null;
@@ -36,7 +36,7 @@ Quat? luaToQuat(LuaObjects o, Object? v) {
   }
   if (v is LuaTable && o.cache.objectOf(v) == null) {
     final t = v;
-    double g(String k) => f32((t.get(k) as double?) ?? 0);
+    double g(String k) => f32(_tonumber(t.get(k)));
     return Quat(g('x'), g('y'), g('z'), g('w'));
   }
   return null;
@@ -190,3 +190,10 @@ void bindMathApi(
     return pushV(L, axisAngle(axis, h).rotate(v));
   });
 }
+
+/// `lua_tonumber` of a table field: a number, a numeric string; else 0.
+double _tonumber(Object? v) => switch (v) {
+  final double d => d,
+  final String s => stringToNumber(s) ?? 0,
+  _ => 0,
+};

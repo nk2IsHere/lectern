@@ -732,7 +732,7 @@ class LuaObjects {
           }
           return fail;
         }
-        double g(String k) => f32((t.get(k) as double?) ?? 0);
+        double g(String k) => f32(_tonumber(t.get(k)));
         switch (type) {
           case 'Vector3':
             return (true, [g('x'), g('y'), g('z')]);
@@ -750,3 +750,10 @@ class LuaObjects {
     }
   }
 }
+
+/// `lua_tonumber` of a table field: a number, a numeric string; else 0.
+double _tonumber(Object? v) => switch (v) {
+  final double d => d,
+  final String s => stringToNumber(s) ?? 0,
+  _ => 0,
+};

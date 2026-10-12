@@ -50,7 +50,17 @@ class EngineApi {
       name,
       LuaNative((L) {
         _calls[name] = _calls[name]! + 1;
-        return fn(L);
+        try {
+          return fn(L);
+        } catch (e, st) {
+          if (isLuaSignal(e)) rethrow;
+          // A host-side failure stays silent to Lua (nothing returned) but
+          // not to us: the dev log has it with the Dart stack.
+          final at = '$st'.split('\n').take(3).join(' | ');
+          _log('ScriptError: $name failed: $e ($at)');
+          L.setTop(0);
+          return 0;
+        }
       }, name),
     );
   }
