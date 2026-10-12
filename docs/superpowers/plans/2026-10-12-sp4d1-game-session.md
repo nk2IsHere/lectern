@@ -29,7 +29,7 @@
 
 **Research:**
 - `research/2026-10-12/sp4d/REPORT-engine.md`: frame order, threads and waits, objects, properties, scenes, LoadScript, DoString, text.
-- `research/2026-10-12/sp4d/REPORT-api-dialog.md` and `REPORT-api-engine.md`: per-function dossiers (saved in Task 8).
+- `research/2026-10-12/sp4d/REPORT-api-dialog.md` and `REPORT-api-engine.md`: per-function dossiers (saved with Tasks 6 and 7); `REPORT-boot.md`: the boot path, resource sets, `ResetGame`, prefs and resource properties (saved in Task 10).
 - Also `research/2026-10-12/sp4c/*`, `research/2026-10-12/sp4/REPORT-lua.md` and `REPORT-flow.md`.
 - Formats: `docs/formats/lua-runtime.md`, `dialog-runtime.md`, `flow.md`.
 
@@ -394,4 +394,120 @@ class EngineApi { void registerAll(Iterable<String> names); void bind(String nam
 - [ ] **Step 5: Commit** (`sp4d: GameSession.tick — the exe's frame order with the six flush points`).
 
 ---
-*(Tasks 8–13 follow once the API dossiers are saved: 8 dossiers + agent/scene/property bindings; 9 chore/controller/idle/thread/time bindings; 10 Dlg* bindings + the real FlowHost + evaluation run modes; 11 subtitles/text/input/cursor/sound/misc + boot setters + the boot census; 12 boot → ForestTreehouse → the D1 opening headless, event log vs SP3f, coverage report; 13 docs and memory.)*
+### Task 8: Agents, the scene camera, chores and controllers
+
+**Files:**
+- `packages/mcsm_chore/lib/src/controller.dart` (the exe's flag model), `packages/mcsm_chore/test/controller_test.dart`;
+- `packages/mcsm_game/lib/src/api/agents.dart`, `api/chores.dart`, `api/idle.dart`, `lib/src/scenes.dart` (agent transforms, runtime props, camera layers);
+- `packages/mcsm_game/test/api_agents_test.dart`, `test/api_chores_test.dart`.
+
+**Interfaces:**
+- Consumes: `GameSession`, `LuaContext.toAgent/toScene/agentTable`, `Runtime.playChore`, `PropertyStore` (Tasks 4, 6, 7).
+- Produces: `LuaContext.controllerTable(Controller)`, `LuaContext.toController(Object?)`, `GameAgent.position` (local translation), `GameAgent.runtimeProps` (`PropSet`), `GameScene.cameraLayer` (agent list, front = top), `SessionCamera.changed(GameScene)`.
+
+**Behaviour** (REPORT-api-engine §A–§C, §F):
+- **Controllers** (C0): `fresh` (Play/Pause/FadeIn) skips one UpdateAll; at the end `0x8` → the next UpdateAll fires the end callbacks, deactivates unless paused, and sets `finished` (also when end-paused); a length below 1e-4 kills; `IsPlaying` = active ∨ fresh; `Kill` fires the end callbacks synchronously (re-fires on a second Kill); `Stop` deactivates without end callbacks; `FadeOut(t, eased)` completes into "reached end" (immediate path: finished, no end callbacks); `FadeTo(t, target, pauseAtEnd)` linear; `SetScene` → dt × the scene's time scale; dead controllers read as missing (GetTime 0, GetLength/Priority/Chore nil, IsPlaying false, setters no-op). D1's existing behaviour (end-pause hold, fresh frame, the masters' cuts) must not change.
+- **Chores:** `ChorePlay(chore[, prio[, from, to, …]])` (100 only when nargs == 1, nil → 0, remap pairs while i < nargs, never looping, no scene binding, the controller table or nil); `ChorePlayAndWait` (yields on the end callbacks, returns nothing, nothing on a missing chore); `ChoreGetAgents` (0-based names).
+- **Controller bindings:** the C table (GetChore/Length/Priority/Time/Contribution, IsPlaying/IsPaused, Kill/Pause/Play/Stop, SetEndPause/Priority/Scene/Time/TimePercent/TimeScale/Contribution/Looping, FadeOut/FadeTo, ControllerWait = the IsPlaying gate).
+- **Agents:** AgentExists, AgentGetPos/SetPos (local, immediate, a bad vector → origin, no property write), AgentGetProperties/GetRuntimeProperties, AgentGetProperty/SetProperty/HasProperty, AgentIsParentProperty (`.prop` appended, recursive), AgentHide (immediate flag; a scene agent hides its scene; "Runtime: Visible" written into the runtime props, created if missing; recursive over attachments; a missing arg2 shows), AgentIsHidden (nil for no agent), AgentRestore(a, 1) (Location Info from the scene data, the runtime set's callbacks processed now), AgentSetSelectable ("Game Selectable").
+- **Scene camera** (§D): per-scene camera layer; CameraPush (push_front if not top, then the change callbacks synchronously), CameraPop (remove anywhere; callbacks only if it was current), CameraActivate (no-op if exactly [cam]; else clear + push); `SceneGetCamera` = the cached current or the first live layer top; change callbacks = `SceneAddOnCameraChangeCallback` names resolved at fire time, main pcalls with the camera agent's name. The runtime's `CameraDirector` follows the session's current camera.
+- **Idle defaults** (§F): IdleGetSlotDefaults (a generic table aliasing the prefs value in place), IdleSetSlotDefaultsTransitionStyle / BasePriority writing `IdleManager.defaults`.
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests:**
+  - controller: fresh frame, end → finished while end-paused, Kill fires end callbacks synchronously and twice, Stop fires none, FadeOut completion ends the controller on the next update, FadeOut(0) finishes without end callbacks, IsPlaying for fresh/paused/ended;
+  - `ChorePlay(c, nil)` plays at priority 0 and `ChorePlay(c)` at 100; remap pairs; `ChoreGetAgents` index 0;
+  - `ChorePlayAndWait` resumes in the controllers step after the end; a killed chore releases its waiter at once (nested);
+  - AgentHide on the scene agent hides the scene (SceneGetBottomScene skips it); AgentIsHidden(nil) is nil; AgentSetPos with a bad vector writes the origin; AgentGetPos returns a fresh Vector3;
+  - CameraPush fires the change callback inside the call with the new camera's name; CameraPop of a non-current camera fires nothing.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass;** `mcsm_chore` and `mcsm_runtime` suites (incl. slicedata) green.
+- [ ] **Step 5: Commit** (`sp4d: agents, scene cameras, chores and controllers as the exe binds them`).
+
+### Task 9: The dialog API, the real FlowHost, evaluation and subtitles
+
+**Files:**
+- `packages/mcsm_flow/lib/src/exec/*` (evaluation run modes 2/3, the node finder, child starts, Pause/Resume, StopAfterNodeCompletes, `strip`);
+- `packages/mcsm_game/lib/src/session_flow_host.dart` (Exchanges, idles, jumps, Script nodes), `lib/src/api/dialog.dart`, `lib/src/api/subtitles.dart`, `lib/src/subtitles.dart`;
+- tests: `packages/mcsm_flow/test/evaluate_test.dart`, `packages/mcsm_game/test/api_dialog_test.dart`, `test/subtitles_test.dart`.
+
+**Behaviour** (REPORT-api-dialog; REPORT-executor; REPORT-rules):
+- **FlowHost:** dialogs from the slice's `flows/` by handle; `playExchange` → `Runtime.playChore` (an Exchange-generated chore flagged 0x400000) returning a `FlowController` over the Task 8 controller; `setIdle`/`clearIdleGroup` → `IdleManager`; `startScript` loads the text with `_ENV` = `{self = nil}` over the globals and starts a ScriptThread; `timeScale` = the bottom scene's.
+- **Run modes 2/3** (`DlgEvaluateToNode` §B): a context id; the finder (class ids, 21 = any, stop on first; a match posts type-4 at 2000; the 12 pre-update-stop kinds); ≤ 3 × (update, processCommands({jump, stopAfter})); no mode-1 hooks; the mode table (Exit holds in 2, passes in 3; Jump behaviours 1/3 count in every mode; Conditional mode 3 fires the type-23 callback and NoteExecuted). The result table `{["Node ID"], NodeID, Dlog, Type = Symbol}` or nil.
+- **Choices:** "First Line" = a mode-2 evaluation to the first Exchange (+1 context id, input ids), the line's text through `strip` (`[…]`, `{…}` with the space rules, trim); "Choice Display Text" raw.
+- **Bindings:** DlgRun (node or child start), DlgRunAndWait/DlgWait, DlgStop (`gettop == 2` rule, deferred inside the update, fire → finished callbacks), DlgStopAfterNodeCompletes, DlgIsRunning, DlgPause/DlgResume (controller and Time conditions), DlgPreload no-op, DlgSelectChoice, DlgGetChoices, DlgGetCurPlaybackController, DlgGetCurrentDialog, DlgGetCurrentNode, DlgGetObjUserPropsValue (0 vs 1 values), DlgIsObjVisible (id and input-id side effects), DlgSetCallbackNodeBegin/End, DlgAddCallback*, DlgClearRuntimeState (returns its arguments), GameLogicGet/GameLogicSetAgent, RulesExecute.
+- **Subtitles** (§C): one Subtitle per LanguageRes resource at play (ids from 1, skipping live ones; `dialog_instance` 0); create/destroy on the contribution edges at the Subtitle periodic (ahead of DlgManager), destroy synchronously on the controller's death; hidden/empty gates; begin/end sequence with the speaker set; setters replace; callbacks are ScriptThreads with the id; getters per the table (GetDlgInstanceID 0, GetText stripped per the pref, GetLangResID a decimal string, GetAgentName through the agent maps).
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests:**
+  - `strip` on the dossier's example and the space/dot rules;
+  - evaluation: a mode-2 run halts at an Exit, mode 3 passes it; a Jump counts in mode 2; no begin/end callbacks; one context id consumed; nil when nothing matches;
+  - First Line of a choice whose chain is Exchange → the stripped first line; each round's ids advance as the dossier counts (4 choices → 8 instance ids);
+  - DlgStop(id, false) leaves a DlgWait waiter blocked, DlgStop(id) releases it nested; DlgStop inside a callback during the update is deferred;
+  - DlgGetObjUserPropsValue returns 0 values for an object without user props and 1 (nil) for a missing key;
+  - a Script node's `self` is nil in its `_ENV`, and globals it sets land in `_G`;
+  - a subtitle's create callback runs as a thread with the id when the voice line's block starts; destroy runs synchronously when the Exchange is killed by a choice.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass;** `mcsm_flow` suite green (treehouse data tests unchanged).
+- [ ] **Step 5: Commit** (`sp4d: the Dlg* API over the flow executor — evaluation modes, the real FlowHost, subtitles`).
+
+### Task 10: Properties, resources, prefs, containers and the boot setters
+
+**Files:** `packages/mcsm_game/lib/src/api/properties.dart`, `api/resources.dart`, `api/boot.dart`, `api/input.dart`, `api/text.dart`, `lib/src/resource_sets.dart`; tests `test/api_properties_test.dart`, `test/api_boot_test.dart`. Save the boot dossier as `research/2026-10-12/sp4d/REPORT-boot.md`.
+
+**Behaviour** (REPORT-engine Q4, Q8; REPORT-api-engine §D–§F; REPORT-boot):
+- **Property sets by argument:** handle tables, resource names (`.prop` appended), nil and `GetPreferences()` as REPORT-boot traces; PropertyGet/Set/Exists/Create (type names)/Remove/AddGlobal/HasGlobal/GetGlobals/MakeLocal/GetKeys; key callbacks Add/Remove/Has/AddMulti (Task 4's store; registration resolves names at registration); `PushTypedValue` of PropertySet-typed keys.
+- **Resources:** ResourceExists (a table → true), ResourceGetName, FileStripExtension/FileSetExtension, Create (in-memory user resource; false if it exists), Load, BundleGetResource, Save (never writes; a boolean), CRCToSymbol (symbols.json), the resource-set functions and `ResetGame` per REPORT-boot, modelled from the slice's mount; the archive/cache functions as REPORT-boot says (faithful returns, no work).
+- **Containers:** 0-based indices; keyed lookup; Insert/Set.
+- **Boot setters and platform:** the §F table, GetUserSystemLanguage → "english", LangSetCurLanguage, the Is*/Platform* PC retail values, WalkAnimatorUse* returning their arguments, Print/CreateEventLogEvent/PlatformReport* no-ops.
+- **Input, cursor, text, sound** (headless): InputMapperActivate/Deactivate/DeactivateAll with the pending list and the tail merge at dispatch (no events in 4d-1), CursorHide, RolloverResetStatus, TextGetExtents (REPORT-engine Q8: zero tables), SoundPlay → nil for a missing sound.
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests:** PropertyGet/Set on a `.prop` by bare name and on prefs; PropertyCreate of each type the boot uses; a PropertySet-typed key reads as a handle table; containers 0-based; Create twice → true then false; WalkAnimatorUsePrioritiesVer2 returns its arguments; the boot trace's load-time calls (REPORT-boot list) return the documented values.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass.**
+- [ ] **Step 5: Commit** (`sp4d: properties, resources, containers, prefs and the boot-time engine calls`).
+
+### Task 11: Boot to the treehouse
+
+**Files:** `packages/mcsm_game/lib/src/boot.dart`, `tool/census.dart` (the coverage report), `test/boot_test.dart` (tag `slicedata`); `tools/mcsm` re-slice with the UI scenes if the census needs them.
+
+**Behaviour** (REPORT-boot; spec "Boot"):
+- `GameSession.boot()` runs the exe's sequence (the init files, the subproject boot, the Ep101 episode start as `SubProject_StartEpisode` → `ResetGame` performs it) and then the slice entry: `Game_EndScene("ForestTreehouse")` from a ScriptThread with the prologue's state applied (REPORT-boot Q7).
+- The census tool boots a slice for N frames and writes the coverage report (every engine name called, bound or stub, with counts) and the dev log to the drive.
+- Every engine function the boot calls is bound or ruled a faithful no-op (with its return values) in the owning area file.
+
+**Steps:**
+- [ ] **Step 1: Write the failing test** (`slicedata`): boot the treehouse slice; within 200 frames `adv_forestTreehouse.scene` is active with the logic and UI scenes the boot adds, `ForestTreehouse()` has run, and the dev log has no Lua runtime errors.
+- [ ] **Step 2: Watch it fail.**
+- [ ] **Step 3: Implement,** driven by the census: bind or rule each called stub, citing the dossier; re-slice with `--add-scenes` for the UI scenes the boot adds.
+- [ ] **Step 4: Watch it pass;** every suite green.
+- [ ] **Step 5: Commit** (`sp4d: boot — the system scripts, the Ep101 start and the slice entry to the treehouse`).
+
+### Task 12: The D1 opening headless, against SP3f
+
+**Files:** `packages/mcsm_game/lib/src/event_log.dart` (the session's event log in the SP3 format), `test/d1_test.dart` (tag `slicedata`), `tool/census.dart` (the run report).
+
+**Behaviour:**
+- The booted session plays the treehouse opening through the game's own Lua (`Game_NewScene` → `Game_StartScene` → `Dialog_Run`) to the first choice, then takes the default.
+- The event log (chores, lines, sounds, visibility, cameras, choices) compares with SP3f's D1 baseline on the drive; each difference is either fixed or explained by a traced rule that SP3f's driver didn't model (a ledger ruling).
+- The run report lists the engine names called (bound/stub) and the logic values at the first choice.
+
+**Steps:**
+- [ ] **Step 1: Write the failing test** (`slicedata`): booted, the first choice registers 4 choices whose texts match the treehouse data; the voice lines before it play in D1's order with D1's start times (± one frame); the default choice is taken when the timer ends.
+- [ ] **Step 2: Watch it fail.**
+- [ ] **Step 3: Implement** the event log and fix what the comparison finds.
+- [ ] **Step 4: Watch it pass;** every suite green; the run report written.
+- [ ] **Step 5: Commit** (`sp4d: the D1 opening runs on the game's own Lua — event log vs SP3f, coverage report`).
+
+### Task 13: Docs and memory
+
+**Files:** `docs/formats/lua-runtime.md`, `docs/formats/dialog-runtime.md` (evaluation modes, DlgPause, subtitles), a new `docs/formats/engine-api.md` (the binding conventions, objects, frame order, scenes, properties; sourced), `docs/memory/status-sp4d1.md`, `CLAUDE.md` index.
+
+**Steps:**
+- [ ] **Step 1:** Write the format facts confirmed in 4d-1 with their [EXE]/[LOCAL]/[INF] tags; correct REPORT-engine's "end-paused never finishes" and "handler names resolved once" where the docs repeat them.
+- [ ] **Step 2:** Status memory: what runs, the coverage numbers, the open items for 4d-2.
+- [ ] **Step 3: Commit** (`sp4d: docs and status for the headless game session`).
