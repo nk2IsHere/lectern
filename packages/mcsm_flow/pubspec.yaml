@@ -1,0 +1,9 @@
+name: mcsm_flow
+description: The flow format (converted Telltale dialogs) and the dialog executor that runs it with GameApp.exe's semantics, in pure Dart.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

@@ -12,4 +12,5 @@ workspace:
   - packages/mcsm_look
   - packages/mcsm_lua
   - packages/mcsm_lua_native
+  - packages/mcsm_flow
   - tools/mcsm
