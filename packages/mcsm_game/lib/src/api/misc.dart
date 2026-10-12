@@ -34,7 +34,6 @@ void bindMiscApi(LuaContext ctx) {
     'StyleIdleUsePersistentBehavior',
     'ProjectSetID',
     'CursorHide',
-    'RolloverResetStatus',
     'Print',
     'CreateEventLogEvent',
     'PlatformReportIncrementChoiceMade',

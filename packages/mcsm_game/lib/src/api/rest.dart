@@ -9,6 +9,7 @@ import 'package:mcsm_flow/mcsm_flow.dart'
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Controller;
 
+import '../input.dart';
 import '../lua/objects.dart';
 import '../math3d.dart';
 import '../scenes.dart';
@@ -302,10 +303,50 @@ void bindRestApi(LuaContext ctx) {
     L.push(s.input.isActive(n.toLowerCase().endsWith('.imap') ? n : '$n.imap'));
     return 1;
   });
-  for (final n in ['InputMapperClear', 'InputMapperQueueEvent']) {
-    noop(n);
-  }
-  constant('InputPCIsVKeyPressed', false);
+  // InputMapperQueueEvent(code, type [, agent [, n]]) (0x75a640): queued
+  // only for 1 ≤ code ≤ 0x402, at cursor 0, controller 4.
+  b('InputMapperQueueEvent', (L) {
+    final n = L.getTop();
+    final code = (L.toNumber(1) ?? 0).truncate();
+    final type = (L.toNumber(2) ?? 0).truncate();
+    final a = n >= 3 ? ctx.toAgent(L.arg(3)) : null;
+    L.setTop(0);
+    if (code >= 1 && code <= 0x402) {
+      s.enqueue(
+        InputEvent(
+          code,
+          type,
+          x: s.cursor.x,
+          y: s.cursor.y,
+          controller: 4,
+          agent: a,
+        ),
+      );
+    }
+    return 0;
+  });
+  // InputMapperClear (0x759bd0): every mapping destroyed; state unchanged.
+  b('InputMapperClear', (L) {
+    final h = o.handleOf(L.arg(1));
+    final m = h?.file ?? L.toStr(1) ?? '';
+    L.setTop(0);
+    s.input.clear(m);
+    return 0;
+  });
+  // InputPCIsVKeyPressed (0x759040): the host's key state for the VK.
+  b('InputPCIsVKeyPressed', (L) {
+    final vk = (L.toNumber(1) ?? 0).truncate();
+    L.setTop(0);
+    L.push(s.keysDown.contains(vk));
+    return 1;
+  });
+  // InputPlatformSupportsEvent (0x759470): the PC remap set without a pad.
+  b('InputPlatformSupportsEvent', (L) {
+    final c = (L.toNumber(1) ?? 0).truncate();
+    L.setTop(0);
+    L.push(const {0x300, 0x301, 0x330, 0x331, 0x310}.contains(c));
+    return 1;
+  });
   constant('InputPCMouseButtonsAreSwapped', false);
   constant('IsJoystickXbox', false);
 
@@ -336,8 +377,45 @@ void bindRestApi(LuaContext ctx) {
     L.push(o.vectors.push(0, 0, 0));
     return 1;
   });
-  constant('CursorGetPos', null);
-  constant('CursorGetAgent', null);
+  // --- Cursor 0 (REPORT-api-rest D2, REPORT-input Q4) --------------------
+  b('CursorGetPos', (L) {
+    L.setTop(0);
+    L.push(o.vectors.push(f32(s.cursor.x), f32(s.cursor.y), 0));
+    return 1;
+  });
+  // Cursor::SetPos 0x566ee0: stored now (CursorGetPos sees it at once); the
+  // host warps its pointer.
+  void setCursor(double x, double y) {
+    s.cursor = (x: x, y: y);
+    s.onCursorSet?.call(x, y);
+  }
+
+  b('CursorSetPos', (L) {
+    final v = luaToVec(o, L.arg(1)) ?? Vec.zero;
+    L.setTop(0);
+    setCursor(v.x, v.y);
+    return 0;
+  });
+  // (trunc(w·0.5), trunc(h·0.5)) of the render rect (0x766450).
+  b('CursorSetAtScreenCenter', (L) {
+    L.setTop(0);
+    final w = s.renderWidth, h = s.renderHeight;
+    setCursor((w * 0.5).truncate() / w, (h * 0.5).truncate() / h);
+    return 0;
+  });
+  // CursorGetAgent (0x7674b0): the pick at cursor 0, selectable-only.
+  b('CursorGetAgent', (L) {
+    L.setTop(0);
+    final a = s.pick(s.cursor.x, s.cursor.y);
+    L.push(a == null ? null : ctx.agentTable(a));
+    return 1;
+  });
+  // RolloverResetStatus (0x73f200): the rollover agent dropped, no roll-off.
+  b('RolloverResetStatus', (L) {
+    L.setTop(0);
+    s.rollover = null;
+    return 0;
+  });
   b('GetAverageFrameTime', (L) {
     L.setTop(0);
     L.push(f32(s.averageFrameTime));

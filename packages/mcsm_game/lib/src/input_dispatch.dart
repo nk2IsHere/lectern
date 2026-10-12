@@ -1,0 +1,103 @@
+// Input dispatch at frame step 6 (0x5746a0, REPORT-input Q3) and
+// InputMapper::HandleEvent (0x5742a0).
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import 'input.dart';
+import 'lua/objects.dart' show luaString;
+import 'scenes.dart' show GameAgent;
+import 'session.dart';
+
+/// Frame step 6 (only when dt > 0): the cursor resample, the gate, the
+/// pending merge (a targeted roll-on per merged map), the rollover pick, then
+/// every queued event head → tail over the active maps.
+void dispatchInput(GameSession s) {
+  final input = s.input;
+  final host = s.hostCursor;
+  if (host != null) s.cursor = host;
+  if (!s.focused) {
+    input.queue.clear();
+    return;
+  }
+  bool live(GameAgent? a) => a != null && a.alive;
+  for (final m in input.mergePending()) {
+    final r = s.rollover;
+    if (live(r)) {
+      input.queue.add(
+        InputEvent(
+          0x320,
+          0,
+          x: s.cursor.x,
+          y: s.cursor.y,
+          agent: r,
+          targets: {m},
+        ),
+      );
+    }
+  }
+  final hit = s.pick(s.cursor.x, s.cursor.y);
+  final r = s.rollover;
+  if (hit != null && !identical(hit, r)) {
+    if (live(r)) {
+      s.enqueue(InputEvent(0x320, 1, x: s.cursor.x, y: s.cursor.y, agent: r));
+    }
+    s.rollover = hit;
+    s.enqueue(InputEvent(0x320, 0, x: s.cursor.x, y: s.cursor.y, agent: hit));
+  } else if (hit == null && r != null) {
+    if (live(r)) {
+      s.enqueue(InputEvent(0x320, 1, x: s.cursor.x, y: s.cursor.y, agent: r));
+    }
+    s.rollover = null;
+  }
+  // The count is re-read per event: events posted by handlers run now.
+  for (var i = 0; i < input.queue.length; i++) {
+    final e = input.queue[i];
+    var at = input.active.isEmpty ? null : input.active.first;
+    while (at != null) {
+      _handle(s, at, e);
+      final idx = input.active.indexOf(at);
+      // A map deactivated during its own walk nulls `next` (0x65d4a0).
+      if (idx < 0 || idx + 1 >= input.active.length) break;
+      at = input.active[idx + 1];
+    }
+  }
+  input.queue.clear();
+}
+
+/// `InputMapper::HandleEvent`: each mapping matching code and type, in
+/// order, runs its handler as a new thread resumed now with the event table.
+void _handle(GameSession s, String map, InputEvent e) {
+  final input = s.input;
+  if (!input.isActive(map)) return;
+  if (e.targets case final t? when !t.contains(map)) return;
+  final vm = s.lua.vm;
+  for (final m in [...input.mappings(map)]) {
+    if (m.code != e.code || m.type != e.type) continue;
+    final a = e.agent != null && e.agent!.alive ? e.agent : null;
+    if (m.cached == null) {
+      final name = a == null
+          ? m.handler
+          : m.handler.replaceAll('<AGENT>', a.name);
+      final v = vm.globals.get(name);
+      if (v != null && v is! LuaFunction) {
+        s.log('ScriptOutput: input handler $name is not a function');
+      }
+      m.cached = v;
+    }
+    final fn = m.cached;
+    if (fn is LuaFunction) {
+      final t = LuaTable()
+        ..set('code', e.code.toDouble())
+        ..set('type', e.type.toDouble())
+        ..set('x', f32(e.x))
+        ..set('y', f32(e.y))
+        ..set(
+          'controller',
+          (m.controller != -1 ? m.controller : e.controller).toDouble(),
+        )
+        ..set('agent', a == null ? null : s.lua.agentTable(a))
+        ..set('agentName', luaString(a?.name ?? ''));
+      s.lua.sm.start(fn, [t]);
+    }
+    if (!input.isActive(map)) break;
+  }
+}

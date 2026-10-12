@@ -33,6 +33,7 @@ import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
 import 'dialogs.dart';
 import 'input.dart';
+import 'input_dispatch.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
@@ -459,8 +460,52 @@ class GameSession implements SceneHooks {
   late final DialogLibrary dialogs;
   late final DlgManager dlg;
 
-  /// The input maps (`InputMapperActivate`).
-  final input = InputMappers();
+  /// The input maps (`InputMapperActivate`) and the event queue.
+  late final input = InputMappers('${slice.root}/json/imap');
+
+  /// The input gate `[0xdd3d3f]`: closed until the host has focus; while
+  /// closed nothing is queued and dispatch drops the queue.
+  bool focused = false;
+
+  /// Cursor 0, normalized render-area coordinates (top-left origin).
+  ({double x, double y}) cursor = (x: 0, y: 0);
+
+  /// The host's cursor position, resampled into [cursor] at dispatch.
+  ({double x, double y})? hostCursor;
+
+  /// The rollover agent `[0xdd8ca8]`.
+  GameAgent? rollover;
+
+  /// The host's held keys, by Windows VK (`InputPCIsVKeyPressed`).
+  final keysDown = <int>{};
+
+  /// Called when Lua moves the cursor (`CursorSetPos`, …): the host warps.
+  void Function(double x, double y)? onCursorSet;
+
+  /// Enqueue (0x56f820): platform codes fan out through the remap; nothing
+  /// is queued while the gate is closed.
+  void post(InputEvent e) {
+    if (e.code & 0x1000 != 0) {
+      for (final c in platformRemap[e.code] ?? const <int>[]) {
+        post(e.withCode(c));
+      }
+      return;
+    }
+    enqueue(e);
+  }
+
+  /// Appends to the queue if the gate is open.
+  void enqueue(InputEvent e) {
+    if (focused) input.queue.add(e);
+  }
+
+  /// The pick (0x654f10): the frontmost selectable box under (x, y).
+  GameAgent? pick(
+    double x,
+    double y, {
+    bool selectableOnly = true,
+    GameScene? scene,
+  }) => pickAt(this, x, y, selectableOnly, scene);
   late final SubtitleManager subtitles;
   late final SceneManager scenes;
   late LuaContext lua;
@@ -734,6 +779,7 @@ class GameSession implements SceneHooks {
     _step('flush1');
     flush();
     _step('input');
+    dispatchInput(this);
     _step('flush2');
     flush();
     _step('scenes');
@@ -830,6 +876,7 @@ class GameSession implements SceneHooks {
   /// refs dropped, every thread killed, the state closed.
   void _shutdown() {
     lua.sm.doString('InputMapperDeactivateAll()');
+    input.dropHandlers();
     runtime.props.clearCallbacks();
     dlg.callbacks.clear();
     subtitles.clearCallbacks();

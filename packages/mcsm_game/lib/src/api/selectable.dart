@@ -297,47 +297,6 @@ void bindSelectableApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Picking (D3): a ray from each scene's camera through the point,
-  // against the Selectable boxes of visible agents in shown scenes; the
-  // highest scene priority wins, then the nearest hit.
-  GameAgent? pick(double sx, double sy, bool selectableOnly, GameScene? only) {
-    GameAgent? best;
-    var bestPriority = -10000, bestT = double.infinity;
-    for (final scene in s.scenes.active) {
-      if (scene.hidden || (only != null && scene != only)) continue;
-      if (scene.renderPriority < bestPriority) continue;
-      final cam = scene.camera;
-      if (cam == null) continue;
-      final f = screenFocal(s, cam);
-      final (cp, cq) = cam.world;
-      final dir = cq.rotate(
-        Vec(
-          (s.renderWidth / 2 - sx * s.renderWidth) / f,
-          (s.renderHeight / 2 - sy * s.renderHeight) / f,
-          1,
-        ),
-      );
-      for (final a in scene.agents) {
-        if (!a.alive || a.hidden) continue;
-        final box = selectableBox(s, a);
-        if (box == null) continue;
-        if (selectableOnly &&
-            s.agentProps(a.name).get(symbolOfLua('Game Selectable'))?.value !=
-                true) {
-          continue;
-        }
-        final t = rayBox(a, box, cp, dir);
-        if (t == null) continue;
-        if (scene.renderPriority > bestPriority || t < bestT) {
-          best = a;
-          bestPriority = scene.renderPriority;
-          bestT = t;
-        }
-      }
-    }
-    return best;
-  }
-
   (double, double) vector2(Object? v) {
     final u = o.vectors.of(v);
     if (u != null) return (u[0].toDouble(), u[1].toDouble());
@@ -365,11 +324,63 @@ void bindSelectableApi(LuaContext ctx) {
     L.setTop(0);
     final w = s.renderWidth, h = s.renderHeight;
     final a = pixels
-        ? pick((w * x).truncate() / w, (h * y).truncate() / h, sel, only)
-        : pick(x, y, sel, only);
+        ? s.pick(
+            (w * x).truncate() / w,
+            (h * y).truncate() / h,
+            selectableOnly: sel,
+            scene: only,
+          )
+        : s.pick(x, y, selectableOnly: sel, scene: only);
     L.push(a == null ? null : ctx.agentTable(a));
     return 1;
   });
   bindPick('AgentAtScreenPos', pixels: true);
   bindPick('AgentAtLogicalScreenPos', pixels: false);
+}
+
+// --- Picking (D3): a ray from each scene's camera through the point,
+// against the Selectable boxes of visible agents in shown scenes; the
+// highest scene priority wins, then the nearest hit.
+GameAgent? pickAt(
+  GameSession s,
+  double sx,
+  double sy,
+  bool selectableOnly,
+  GameScene? only,
+) {
+  GameAgent? best;
+  var bestPriority = -10000, bestT = double.infinity;
+  for (final scene in s.scenes.active) {
+    if (scene.hidden || (only != null && scene != only)) continue;
+    if (scene.renderPriority < bestPriority) continue;
+    final cam = scene.camera;
+    if (cam == null) continue;
+    final f = screenFocal(s, cam);
+    final (cp, cq) = cam.world;
+    final dir = cq.rotate(
+      Vec(
+        (s.renderWidth / 2 - sx * s.renderWidth) / f,
+        (s.renderHeight / 2 - sy * s.renderHeight) / f,
+        1,
+      ),
+    );
+    for (final a in scene.agents) {
+      if (!a.alive || a.hidden) continue;
+      final box = selectableBox(s, a);
+      if (box == null) continue;
+      if (selectableOnly &&
+          s.agentProps(a.name).get(symbolOfLua('Game Selectable'))?.value !=
+              true) {
+        continue;
+      }
+      final t = rayBox(a, box, cp, dir);
+      if (t == null) continue;
+      if (scene.renderPriority > bestPriority || t < bestT) {
+        best = a;
+        bestPriority = scene.renderPriority;
+        bestT = t;
+      }
+    }
+  }
+  return best;
 }
