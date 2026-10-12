@@ -38,6 +38,7 @@ class LuaContext {
       profile: LuaProfile.gameApp,
       host: session.luaHost,
       compiler: const NativeLuaCompiler(),
+      rng: session.rng,
     );
     sm = ScriptManager(
       vm,
@@ -268,8 +269,10 @@ class GameSession implements SceneHooks {
     this.onNewLua,
     void Function(String)? log,
     this.dt = 1 / 30,
+    int Function()? time,
   }) : slice = SliceIndex(slicePath),
-       log = log ?? ((_) {}) {
+       log = log ?? ((_) {}),
+       time = time ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
     luaHost = SliceLuaHost(slicePath, log: this.log);
     final api = File('$slicePath/engine_api.json');
     engineNames = api.existsSync()
@@ -290,6 +293,13 @@ class GameSession implements SceneHooks {
 
   final SliceIndex slice;
   final void Function(String) log;
+
+  /// `time(NULL)` (`RandomSeed(0)`); capture runs fix it.
+  final int Function() time;
+
+  /// The engine RNG (`[0xdd58e8]`): `math.random` and `RandomSeed`; it
+  /// outlives LoadScript's Lua states.
+  final rng = LuaRng();
 
   /// Called with every new Lua state, after the engine bindings and before
   /// any script runs (tests and tools add globals here).

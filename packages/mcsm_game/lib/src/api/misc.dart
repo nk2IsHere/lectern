@@ -49,6 +49,13 @@ void bindMiscApi(LuaContext ctx) {
   ]) {
     b(n, (L) => L.getTop());
   }
+  // RandomSeed (0x74e880): truncated; 0 seeds from time(NULL).
+  b('RandomSeed', (L) {
+    final n = (L.toNumber(1) ?? 0).truncate();
+    L.setTop(0);
+    s.rng.seed(n == 0 ? s.time() : n);
+    return 0;
+  });
   b('GameSetName', (L) {
     s.gameName = L.toStr(1) ?? '';
     L.setTop(0);

@@ -207,4 +207,18 @@ void main() {
     f.run('InputMapperActivate("map_c", false)');
     expect(input.pending, isEmpty);
   });
+
+  test('RandomSeed seeds the engine RNG, which survives a LoadScript reset', () {
+    f.run('RandomSeed(42); a = math.random(1000); b = math.random(1000)');
+    f.run('RandomSeed(42); rec(math.random(1000) == a, math.random(1000) == b)');
+    f.run('RandomSeed(42); math.random(1000)');
+    final next = f.session.rng.next();
+    f.session.rng.seed(42);
+    f.session.rng.next();
+    expect(f.session.rng.next(), next);
+    expect(f.out, ['true true']);
+    f.session.loadScript('none');
+    f.session.scriptManagerStep();
+    expect(identical(f.session.lua.vm.rng, f.session.rng), isTrue);
+  });
 }

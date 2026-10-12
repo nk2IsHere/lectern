@@ -162,7 +162,9 @@ class LuaVm {
     LuaHost? host,
     bool openStd = true,
     this.compiler,
-  }) : host = host ?? MemoryLuaHost() {
+    LuaRng? rng,
+  }) : host = host ?? MemoryLuaHost(),
+       rng = rng ?? LuaRng() {
     mainThread = LuaThread._(this);
     globals = LuaTable();
     registry
@@ -186,7 +188,9 @@ class LuaVm {
 
   /// The engine's random generator (exe 0xdd58e8), shared by `math.random`
   /// in the gameApp profile and the engine API.
-  final rng = LuaRng();
+  /// `math.random`'s generator (the exe's engine RNG, which outlives a Lua
+  /// state: pass the same one to a successor VM).
+  final LuaRng rng;
 
   /// Capture `debug.traceback` text into raised errors.
   bool captureTracebacks = true;
