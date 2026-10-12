@@ -376,15 +376,12 @@ double? stringToNumber(String s) {
   return end == len ? r : null;
 }
 
-/// `lua_number2int` / `lua_number2integer`: a C `(int)` cast (truncation).
-/// Outside int32 (or NaN): the exe's `_ftol2` gives 0x80000000; the oracle's
-/// arm64 `fcvtzs` saturates (NaN → 0).
+/// `lua_number2int` / `lua_number2integer`: truncation; outside int32 (or
+/// NaN) 0x80000000, as the exe's `_ftol2` gives. The reference oracle and
+/// mcsm_lua_native are built with the same definition (C leaves the case
+/// undefined), so [p] doesn't change it.
 int numberToInt(double n, LuaProfile p) {
-  if (n.isNaN) return p == LuaProfile.gameApp ? -2147483648 : 0;
-  if (n >= 2147483648.0 || n <= -2147483649.0) {
-    if (p == LuaProfile.gameApp) return -2147483648;
-    return n > 0 ? 2147483647 : -2147483648;
-  }
+  if (n.isNaN || n >= 2147483648.0 || n < -2147483648.0) return -2147483648;
   return n.truncate();
 }
 

@@ -2,7 +2,7 @@
 ** mcsm: stock Lua 5.2.3 luaconf.h configured like Minecraft: Story Mode's GameApp.exe
 ** (docs/formats/lua-runtime.md): lua_Number = float, LUA_NUMBER_FLOAT instead of
 ** LUA_NUMBER_DOUBLE (no IEEE754/MSASM conversion tricks), "%.14g", strtod; no compat.
-** The three edits are marked "mcsm:". Everything else is stock.
+** The edits are marked "mcsm:". Everything else is stock.
 */
 /*
 ** $Id: luaconf.h,v 1.176.1.1 2013/04/12 18:48:47 roberto Exp $
@@ -406,6 +406,13 @@
 @@ LUAI_MAXNUMBER2STR is maximum size of previous conversion.
 */
 #define LUA_NUMBER_SCAN		"%f"  /* mcsm: float */
+
+/* mcsm: GameApp.exe converts float->int with the CRT's _ftol2 (0xa0c110 -> 0xb50580):
+** truncation, and 0x80000000 for out-of-range values or NaN. C leaves that case
+** undefined (arm64 saturates), which made stock luac's constant dedup depend on
+** addresses for constants >= 2^31. */
+#define lua_number2int(i,n) \
+  ((i) = ((n) >= (lua_Number)INT_MIN && (n) < -(lua_Number)INT_MIN) ? (int)(n) : INT_MIN)
 #define LUA_NUMBER_FMT		"%.14g"
 #define lua_number2str(s,n)	sprintf((s), LUA_NUMBER_FMT, (n))
 #define LUAI_MAXNUMBER2STR	32 /* 16 digits, sign, point, and \0 */

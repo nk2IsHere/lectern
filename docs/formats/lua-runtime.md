@@ -92,7 +92,7 @@ From the default state the first steps return 3701687786, 458299110, 2500872618,
 
 ## The reference oracle
 
-`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe: float numbers, `%.14g`, 32-bit chunk layout, no compat, and `LUA_NUMBER_FLOAT` in place of `LUA_NUMBER_DOUBLE`. The last one matters: with stock `LUA_NUMBER_DOUBLE` a macOS build uses `LUA_IEEE754TRICK`, which rounds float→int to nearest (`("abcdef"):sub(1.5)` starts at 2) and hashes number keys from double bits (a different `pairs` order). It also fixes the string-hash seed at 0, so `pairs` order over string keys is reproducible. `mcsm_lua` uses the same seed.
+`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe: float numbers, `%.14g`, 32-bit chunk layout, no compat, `LUA_NUMBER_FLOAT` in place of `LUA_NUMBER_DOUBLE`, and `lua_number2int` defined as the exe's `_ftol2` (out of range → 0x80000000). C leaves that last case undefined: arm64 saturates, and stock `luac` then dedups constants ≥ 2³¹ differently from run to run (seen on the Lua 5.2.2 test suite's `attrib.lua`). `LUA_NUMBER_FLOAT` matters too: with stock `LUA_NUMBER_DOUBLE` a macOS build uses `LUA_IEEE754TRICK`, which rounds float→int to nearest (`("abcdef"):sub(1.5)` starts at 2) and hashes number keys from double bits (a different `pairs` order). It also fixes the string-hash seed at 0, so `pairs` order over string keys is reproducible. `mcsm_lua` uses the same seed.
 
 It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the oracle; `gameApp` mirrors the exe):
 
@@ -104,7 +104,6 @@ It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the ora
 | `error`, `print`, searchers, `table.getn/find/contains`, `gfind`, `mod`, `unpack`, `loadstring` | stock | engine (above) |
 | `math.modf` | broken: a float build writes a double through a `float*` | as compiled by Telltale (not traced) |
 | string hash seed | 0 (patched) | random per launch (time and addresses) |
-| float→int out of int32 range | saturates (arm64 `fcvtzs`) | 0x80000000 (`_ftol2`) |
 
 **Verified 2026-10-12:** the oracle loads all 1,574 shipped chunks (S1 1,021 + S2 553 copies) and re-dumps every one byte-identically (`redump.lua`). With the fixed seed, inserting `alpha beta gamma delta x y z` into an empty table gives the `pairs` order `y beta z x delta gamma alpha`, and inserting the number keys `3.5 -1 100 2^40 0.25 -7.75 1e10` gives `-7.75 3.5 10000000000 100 0.25 -1 1099511627776`.
 

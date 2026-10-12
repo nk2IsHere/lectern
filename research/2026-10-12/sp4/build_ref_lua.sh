@@ -35,7 +35,9 @@ sub("luaconf.h", [
     (r"^#define LUA_NUMBER_DOUBLE[ \t]*$", "#define LUA_NUMBER_FLOAT"),
     (r"^#define LUA_NUMBER\t(double|float)[ \t]*$", "#define LUA_NUMBER\tfloat"),
     (r"^#define LUA_NUMBER_SCAN\t+\"%l?f\"[ \t]*$", "#define LUA_NUMBER_SCAN\t\t\"%f\""),
-    (r"^#define LUA_NUMBER_FMT\t+\"[^\"]*\"[ \t]*$", "#define LUA_NUMBER_FMT\t\t\"%.14g\""),
+    # float->int like the exe's _ftol2 (out of range -> INT_MIN), not C's undefined
+    # behaviour (arm64 saturates, which makes luac's constant dedup address-dependent).
+    (r"^#define LUA_NUMBER_FMT\t+\"[^\"]*\"[ \t]*$", "#define LUA_NUMBER_FMT\t\t\"%.14g\"\n#define lua_number2int(i,n) ((i) = ((n) >= (lua_Number)INT_MIN && (n) < -(lua_Number)INT_MIN) ? (int)(n) : INT_MIN)"),
     (r"^#define lua_str2number\(s,p\).*$", "#define lua_str2number(s,p)\tstrtod((s), (p))"),
 ])
 sub("lundump.c", [

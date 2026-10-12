@@ -106,8 +106,9 @@ void main() {
     expect(numberToInt(2.9, LuaProfile.gameApp), 2);
     expect(numberToInt(-2.9, LuaProfile.gameApp), -2);
     expect(numberToInt(3e9, LuaProfile.gameApp), -2147483648);
-    expect(numberToInt(3e9, LuaProfile.stock), 2147483647);
-    expect(numberToInt(-3e9, LuaProfile.stock), -2147483648);
+    expect(numberToInt(3e9, LuaProfile.stock), -2147483648);
+    expect(numberToInt(2147483648, LuaProfile.stock), -2147483648);
+    expect(numberToInt(-2147483648, LuaProfile.stock), -2147483648);
     expect(numberToUnsigned(-1), 4294967295);
     expect(numberToUnsigned(4294967296 + 5), 5);
     expect(numberToUnsigned(3.7), 3);
