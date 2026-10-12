@@ -283,6 +283,10 @@ class PropertyStore {
   /// Bumped by every [flush] (`WaitForCallbacks`).
   int counter = 0;
 
+  /// An embedded set value → the embedded value its unnamed parent handle
+  /// stands for.
+  final embeddedParent = Expando<Map>('embedded parent');
+
   final _pending = Queue<PropSet>();
   final _queued = Set<PropSet>.identity();
 
@@ -296,6 +300,22 @@ class PropertyStore {
     final s = _sets[key] = PropSet._(this, key);
     s.flags = (rec['flags'] as num?)?.toInt() ?? 0;
     fill(s, rec);
+    // An embedded set's parent handle without a name is an anonymous handle
+    // (PropertySet::GetHandle 0x428f20): the inheriting copy of the parent
+    // prop's embedded set for the same key (MakeKeyLocal's pattern, INFERRED).
+    for (final k in s.ownKeys) {
+      final v = s.own(k)!;
+      if (v.type != 'PropertySet' || v.value is! Map) continue;
+      final parentsJson = ((v.value as Map)['parents'] as List?) ?? const [];
+      if (!parentsJson.any((p) => p is Map && p['file'] == null)) continue;
+      for (final p in s.parents) {
+        final inherited = p.get(k);
+        if (inherited != null && inherited.value is Map) {
+          embeddedParent[v.value as Map] = inherited.value as Map;
+          break;
+        }
+      }
+    }
     return s;
   }
 

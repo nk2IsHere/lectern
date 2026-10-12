@@ -22,6 +22,27 @@ void main() {
             'props': [_prop('Inherited', 'int32', 4)],
           },
         });
+        // An embedded set inheriting the parent prop's set for the same key
+        // through an unnamed handle (the lens props' DOF settings).
+        fx.json('json/prop/child_y.prop.json', {
+          'root': {
+            'flags': 0,
+            'parents': [
+              {r'$handle': hex64(symbolOfLua('set_y.prop')), 'file': 'set_y.prop'},
+            ],
+            'props': [
+              _prop('Sub', 'PropertySet', {
+                r'$type': 'PropertySet',
+                'version': 2,
+                'flags': 8388608,
+                'parents': [
+                  {r'$handle': 'edc3860abf5c8615'},
+                ],
+                'props': [_prop('Own', 'int32', 5)],
+              }),
+            ],
+          },
+        });
         fx.json('json/prop/set_y.prop.json', {
           'root': {
             'flags': 0,
@@ -330,5 +351,13 @@ void main() {
       ''');
       expect(f.out, ['7 two one  ', '0']);
     });
+  });
+
+  test("an unnamed parent of an embedded set is the parent prop's set for that key", () {
+    f.run('''
+      local sub = PropertyGet("child_y", "Sub")
+      rec(PropertyGet(sub, "Own"), PropertyGet(sub, "Deep"))
+    ''');
+    expect(f.out, ['5 true']);
   });
 }

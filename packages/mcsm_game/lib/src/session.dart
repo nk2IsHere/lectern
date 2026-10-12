@@ -168,8 +168,13 @@ class LuaContext {
 
   /// An embedded PropertySet value's set (identity-stable per value).
   PropSet embeddedSet(Map<Object?, Object?> value) => _embedded[value] ??= () {
-    final set = session.runtime.props.detached('embedded');
-    session.runtime.props.fill(set, value);
+    final store = session.runtime.props;
+    final set = store.detached('embedded');
+    store.fill(set, value);
+    final inherited = store.embeddedParent[value];
+    if (inherited != null) {
+      set.addParent(embeddedSet(inherited as Map<Object?, Object?>));
+    }
     return set;
   }();
 
