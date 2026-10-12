@@ -111,3 +111,4 @@ It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the ora
 - 23 corpus programs (language, errors, coroutines, every library) print byte-identical output.
 - The codec re-dumps all 1,574 shipped chunks byte-identically.
 - Shipped game bytecode under a recording stub API traces identically in both VMs: the Ep101 boot scripts (141 lines, 25 modules) and the main chunks of all 313 S1 winner scripts (906 lines). This is `packages/mcsm_lua/test/boot_trace_test.dart`.
+- **Compiler** (`packages/mcsm_lua_native`, SP4b): stock 5.2.3 with the same configuration. Its output equals the oracle `luac`'s bytes for our corpus, the 27 files of the Lua 5.2.2 test suite and all 2,811 S1 dialog snippets.

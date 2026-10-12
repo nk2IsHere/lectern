@@ -32,9 +32,10 @@ As of 2026-10-12 (branch `sp4`; plan `docs/superpowers/plans/2026-10-12-sp4a-lua
   - no GC introspection;
   - the stock `math.random` is a stand-in;
   - os local time is UTC; os/io don't touch the machine;
+  - float→int out of int32 is 0x80000000, as the exe's `_ftol2` (both profiles; the oracle is built the same way);
   - gameApp decimal ties round half-up from 17 digits, and NaN results are x86's negative NaN (both INFERRED from the old MSVC CRT);
   - `TFORCALL` calls Lua iterators as reentry frames.
-- **Interim:** `LuaVm.load` of source text throws "source chunks need the compiler (sp4b)". Script nodes, `DoString` and vis conditions need 4b.
+- **Text chunks:** SP4b supplies them. Build `LuaVm(compiler: const NativeLuaCompiler())` from `mcsm_lua_native` ([[status-sp4b]]).
 - **For 4d:**
   - the engine API is natives on `LuaThread` (C-API style: `arg`, `push`, `check*`, `luaError`, `call`, `pcall`, `getGlobal`, `getField`);
   - script threads are `vm.newThread(fn)` plus `resume(args)`;
