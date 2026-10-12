@@ -111,8 +111,9 @@ class VectorType {
   VectorType(this.vm) {
     Float32List vec(LuaThread L, int i) {
       final v = of(L.arg(i));
-      if (v == null)
+      if (v == null) {
         L.argError(i, 'Vector3 expected, got ${luaTypeName(L.arg(i))}');
+      }
       return v;
     }
 
@@ -466,11 +467,12 @@ class LuaObjects {
       case String s:
         if (isInt) return (true, cAtoi(s));
         if (isFloat) return (true, f32(cAtof(s)));
-        if (type == 'bool')
+        if (type == 'bool') {
           return (
             true,
             const {'true', '1', 'True', 'TRUE', 't', 'T'}.contains(s),
           );
+        }
         if (type == 'String') return (true, s);
         if (type == 'Symbol') return (true, {r'$sym': hex64(symbolOfLua(s))});
         if (type == 'Vector3' || type == 'Vector2') {
@@ -490,10 +492,11 @@ class LuaObjects {
         return fail;
       case LuaUserdata u:
         final v = vectors.of(u);
-        if (v != null)
+        if (v != null) {
           return type == 'Vector3'
               ? (true, [v[0].toDouble(), v[1].toDouble(), v[2].toDouble()])
               : fail;
+        }
         if (u.payload is SymbolValue) {
           return type == 'Symbol'
               ? (true, {r'$sym': hex64((u.payload as SymbolValue).crc)})
@@ -503,8 +506,9 @@ class LuaObjects {
       case LuaTable t:
         final h = handleOf(t);
         if (h != null) {
-          if (type.startsWith('Handle<'))
+          if (type.startsWith('Handle<')) {
             return (true, {r'$handle': hex64(h.crc), 'file': ?h.file});
+          }
           if (type == 'AnimOrChore') {
             final anim = h.ext == 'anm';
             Object handle(bool on) => on
