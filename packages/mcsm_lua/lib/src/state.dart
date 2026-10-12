@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'codec.dart';
 import 'debug.dart';
 import 'number.dart';
+import 'opcodes.dart';
 import 'profile.dart';
 import 'proto.dart';
 import 'table.dart';
@@ -192,6 +193,13 @@ class LuaVm {
     }
     // INTERIM (sp4a): text chunks need the compiler, which sp4b adds.
     throw LuaLoadError('source chunks need the compiler (sp4b)');
+  }
+
+  /// `lua_newthread` with [fn] pushed as its body (`coroutine.create`).
+  LuaThread newThread([Object? fn]) {
+    final t = LuaThread.child(this);
+    if (fn != null) t.stack[t.top++] = fn;
+    return t;
   }
 
   /// Calls [fn] with [args] on the main thread (non-yieldable) and returns
@@ -482,6 +490,119 @@ class LuaThread extends LuaThreadBase {
     throwError(msg);
   }
 
+  // --- coroutines (ldo.c lua_resume / lua_yieldk) ---------------------------------
+
+  Never _resumeError(String msg, int firstArg) {
+    top = firstArg;
+    throw _ResumeError(msg);
+  }
+
+  void _resumeBody(int firstArg) {
+    if (nCcalls >= luaMaxCCalls) _resumeError('C stack overflow', firstArg);
+    if (status == luaOk) {
+      if (ciIndex != 0) {
+        _resumeError('cannot resume non-suspended coroutine', firstArg);
+      }
+      if (!precall(firstArg - 1, luaMultRet)) execute(this);
+    } else if (status != luaYield) {
+      _resumeError('cannot resume dead coroutine', firstArg);
+    } else {
+      status = luaOk;
+      final c = ci;
+      c.func = c.extra;
+      // A native yielded (no continuations): the resume arguments are its
+      // results.
+      poscall(firstArg);
+      // unroll: finish the interrupted CALL/TFORCALL and run on.
+      while (ciIndex != 0) {
+        final lc = ci;
+        final inst = lc.cl!.p.code[lc.savedPc - 1];
+        final op = opOf(inst);
+        if (op == Op.TFORCALL || (op == Op.CALL && argC(inst) - 1 >= 0)) {
+          top = lc.top;
+        }
+        execute(this);
+      }
+    }
+  }
+
+  /// `lua_resume`: starts or continues this thread with the [nargs] values
+  /// on its stack top. Returns [luaOk] (finished), [luaYield], or an error
+  /// status (the error object is then on the top and the thread is dead,
+  /// unless the resume itself was invalid).
+  int resumeRaw(LuaThread? from, int nargs) {
+    final oldNny = nny;
+    nCcalls = from != null ? from.nCcalls + 1 : 1;
+    nny = 0;
+    var result = luaOk;
+    try {
+      _resumeBody(top - nargs);
+    } on _LuaYield {
+      result = luaYield;
+    } on _ResumeError catch (e) {
+      stack[top++] = e.message;
+      result = luaErrRun;
+    } on LuaError catch (e) {
+      result = e.status;
+      status = result;
+      checkStack(1);
+      stack[top++] = e.status == luaErrErr ? 'error in error handling' : e.value;
+      ci.top = top;
+    }
+    nny = oldNny;
+    nCcalls--;
+    return result;
+  }
+
+  /// Resumes with [args] from Dart: the yielded or returned values, or the
+  /// error ([LuaResume.error]).
+  LuaResume resume(List<Object?> args, {LuaThread? from}) {
+    checkStack(args.length);
+    for (final a in args) {
+      stack[top++] = a;
+    }
+    final st = resumeRaw(from, args.length);
+    if (st == luaOk || st == luaYield) {
+      final n = top - (ci.func + 1);
+      final values = stack.sublist(top - n, top);
+      top -= n;
+      return LuaResume(st, values);
+    }
+    final err = stack[--top];
+    return LuaResume(st, const [], error: err);
+  }
+
+  bool get isYieldable => nny == 0;
+
+  /// `lua_yield`: suspends the running coroutine with the [nresults] top
+  /// values. Only natives called directly from Lua code can yield; call it
+  /// as `return L.yield(n);`. On the next resume its arguments become the
+  /// native's results.
+  int yield(int nresults) {
+    if (nny > 0) {
+      if (!identical(this, vm.mainThread)) {
+        runError('attempt to yield across a C-call boundary');
+      }
+      runError('attempt to yield from outside a coroutine');
+    }
+    status = luaYield;
+    final c = ci;
+    c.extra = c.func;
+    c.func = top - nresults - 1;
+    throw const _LuaYield();
+  }
+
+  /// `coroutine.status` of this thread as seen from [running].
+  String statusFrom(LuaThread running) {
+    if (identical(this, running)) return 'running';
+    if (status == luaYield) return 'suspended';
+    if (status == luaOk) {
+      if (ciIndex > 0) return 'normal';
+      return top - (ci.func + 1) == 0 ? 'dead' : 'suspended';
+    }
+    return 'dead';
+  }
+
   // --- the native API (lapi.c / lauxlib.c) --------------------------------------
 
   /// `lua_gettop`.
@@ -680,4 +801,24 @@ class LuaThread extends LuaThreadBase {
   void checkType(int i, String tname) {
     if (isNone(i) || luaTypeName(arg(i)) != tname) typeErrorArg(i, tname);
   }
+}
+
+class _LuaYield implements Exception {
+  const _LuaYield();
+}
+
+class _ResumeError implements Exception {
+  _ResumeError(this.message);
+  final String message;
+}
+
+/// The outcome of [LuaThread.resume]: [status] is [luaOk] (finished),
+/// [luaYield], or an error status with [error] set.
+class LuaResume {
+  LuaResume(this.status, this.values, {this.error});
+  final int status;
+  final List<Object?> values;
+  final Object? error;
+  bool get ok => status == luaOk || status == luaYield;
+  bool get yielded => status == luaYield;
 }

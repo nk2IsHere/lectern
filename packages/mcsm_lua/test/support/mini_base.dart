@@ -5,6 +5,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 void installMiniBase(LuaVm vm) {
   final g = vm.globals;
   baseErrorFunctions.forEach((k, f) => g.set(k, LuaNative(f, k)));
+  g.set('coroutine', coroutineLibrary());
   String show(Object? v) {
     final ts = vm.metatableOf(v)?.getStr('__tostring');
     if (ts != null) return show(vm.call(ts, [v]).first);
