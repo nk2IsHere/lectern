@@ -8,7 +8,8 @@ Evidence:
 - `REPORT-api-dialog.md` (Dlg*, evaluation, subtitles, logic);
 - `REPORT-boot.md` (process start to the first scene, ResetGame, resource sets, prefs, the PC platform);
 - `REPORT-container.md` (the container metatables);
-- `REPORT-api-rest.md` (agent lifecycle and property chain, transforms and math, saves, script helpers, screen, picking, pathing, platform).
+- `REPORT-api-rest.md` (agent lifecycle and property chain, transforms and math, saves, script helpers, screen, picking, pathing, platform);
+- `research/2026-10-12/sp4d2/REPORT-input.md` (the input path: codes, the queue, dispatch, handlers, cursor, rollover, UI cameras).
 
 Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or the decompiled scripts; [INF] is a strong reading that wasn't fully traced.
 
@@ -145,8 +146,15 @@ Each scene has a Lua camera layer (front = top). `CameraPush` pushes a camera th
 - The Subtitle periodic (ahead of the DlgManager) calls the create callback when the line's window starts and destroy when it ends; destroy also runs synchronously when the chore's controller dies. Hidden lines ("Hide Subtitles", "Is Silent") and lines whose stripped text is empty call nothing.
 - The setters replace their slot with the global resolved now; callbacks are threads with the id. `SubtitleGetText` is stripped; `SubtitleGetLangResID` is a decimal string.
 
-## Input maps [EXE 0x570450, 0x57475e]
-Activation appends to a pending list, merged at the tail of the active list when the next dispatch starts (the merge synthesizes a 0x320 rollover event for the agent under the cursor); dispatch walks head → tail (oldest first) and every active map sees every event; events queued inside a handler are dispatched in the same frame. `InputMapperIsActive` is true while a map is still pending. `InputMapperActivate(m, false)` deactivates; `InputMapperDeactivateAll` leaves pending maps alone. Every activation change drops the cached handler refs, so handler names are re-resolved (this corrects REPORT-engine's "resolved once").
+## Input [EXE 0x5746a0, 0x5742a0, 0x56f820; REPORT-input]
+- **Maps** (`.imap`, InputMapper `{mName, mMappedEvents[]}`, each EventMapping `{mInputCode, mEvent, mScriptFunction, mControllerIndexOverride}`) are resolved case-insensitively, with or without `.imap`. Activation appends to a pending list (true → `InputMapperIsActive` at once); `InputMapperActivate(m, false)` deactivates; `InputMapperDeactivateAll` leaves pending maps alone; every activation change drops the map's cached handlers.
+- **Codes:** keys are their Windows VK (auto-repeat dropped); the left button posts platform code 0x1080 and the right 0x1081, which the enqueue remap fans out to 0x330 then 0x300 (0x331 then 0x301); middle 0x302; wheel 0x321 up / 0x322 down with type 1 only; mouse move 0x310 type 0, leave 0x310 type 1; rollover 0x320. Types: 0 = Begin, 1 = End. Mouse buttons and the wheel carry the selectable agent under the cursor.
+- **The gate** `[0xdd3d3f]` follows the window's focus: closed, nothing is queued and dispatch drops the queue.
+- **Dispatch** (frame step 6, dt > 0 only): resample the cursor; the gate; merge the pending maps at the active tail (a roll-on targeted at each merged map for a live rollover agent); the rollover pick at the cursor (roll-off for the old agent, roll-on for the new; roll-off when nothing is hit) every frame; then each queued event — the count re-read, so handlers' events run in the same pass — head → tail over the active maps, `next` read after each map; a map deactivated during its own walk ends that event's walk.
+- **HandleEvent:** each mapping matching code and type (not the controller), in order, resolves its handler with `rawget(globals, name)` — a nil global is looked up again at the next match (this corrects REPORT-engine's "cached as nil") — and starts it as a new ScriptThread resumed at once with `{code, type, x, y, controller, agent, agentName}` (controller = the mapping's override ≠ −1, else the event's: −1 from the OS, 4 from `InputMapperQueueEvent`). The return value is ignored: no consumption. The loop stops if the map went inactive.
+- **Cursor:** `CursorGetPos` is cursor 0 in render-area coordinates (resampled at dispatch); `CursorSetPos`/`CursorSetAtScreenCenter` set it at once and warp the pointer; `CursorGetAgent` is the selectable pick under it; `RolloverResetStatus` drops the rollover agent without a roll-off; `ScreenToViewport` truncates to render pixels.
+- **On PC, choices are clicked:** no map binds keys 1–4. `ui_dialog_mouseN`'s `Button - Command` (`Dialog_ActivateChoice( N );`) runs through `DoString` on the button's release; the selection lands two frames after the click (ActivateChoice yields once).
+- **Cameras:** a camera's "Camera Push" key [0x5f8300] pushes it on its scene's layer when it turns true (also at setup) and pops it when false — the UI scenes' cameras come from it. A scene's camera is a chore's runtime "Active Camera" while set (Camera.lua removes it when it sets a different camera, so it outranks the Lua layer; INFERRED), else the layer top. UI cameras are perspective (the engine has no orthographic camera).
 
 ## Boot-time and platform calls (PC retail)
 `IsToolBuild`/`IsRunningFromMaya` → false; `GetUserSystemLanguage` → `"english"`; `RandomSeed(0)` seeds the engine RNG from `time()`; the idle-slot setters write the preferences' IdleSlotDefaults in place; `TextGetExtents` → two zero `{x, y}` tables; render, telemetry and platform-report calls do nothing the logic sees.
