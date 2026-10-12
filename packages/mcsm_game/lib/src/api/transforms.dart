@@ -154,6 +154,12 @@ void bindTransformApi(LuaContext ctx) {
     final (wp, wq) = a.world;
     return pushV(L, wq.conj.rotate(vec(L, 2) - wp));
   });
+  // AgentRotateToLocal (0x7874b0): conj(worldQuat)·v.
+  b('AgentRotateToLocal', (L) {
+    final a = agent(L);
+    if (a == null) return pushV(L, null);
+    return pushV(L, a.world.$2.conj.rotate(vec(L, 2)));
+  });
   for (final (name, axis) in [
     ('AgentGetForwardVec', const Vec(0, 0, 1)),
     ('AgentGetRightVec', const Vec(-1, 0, 0)),

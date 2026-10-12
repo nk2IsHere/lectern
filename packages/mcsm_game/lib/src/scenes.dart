@@ -103,7 +103,13 @@ class GameScene {
 
   /// `Scene::GetCamera` (0x499cf0): the cached current camera while alive,
   /// else the first live layer top (dead fronts pruned), cached.
+  /// The camera a chore's "Active Camera" names on this scene, if any: it
+  /// outranks the Lua camera layer (the session resolves it).
+  GameAgent? Function(GameScene)? choreCameraOf;
+
   GameAgent? get camera {
+    final chore = choreCameraOf?.call(this);
+    if (chore != null) return chore;
     final c = _camera;
     if (c != null && c.alive) return c;
     while (cameraLayer.isNotEmpty && !cameraLayer.first.alive) {
@@ -129,6 +135,9 @@ abstract interface class SceneHooks {
 
   /// Agent setup (0x4ee940): the agent-setup callbacks, main pcalls.
   void setUpAgent(GameAgent a);
+
+  /// The live camera agent [s]'s runtime "Active Camera" names, or null.
+  GameAgent? choreCamera(GameScene s);
 
   /// The full property flush that ends agent setup (0x4ee940 → 0x42d460).
   void setupFlush();
@@ -189,7 +198,7 @@ class SceneManager {
     for (final (name, prio) in listed) {
       _scenes[name.toLowerCase()] = GameScene(name, prio ?? 0, [
         for (final a in _agentsOf(name, main)) a,
-      ]);
+      ])..choreCameraOf = hooks.choreCamera;
     }
   }
 

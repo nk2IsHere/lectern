@@ -156,4 +156,25 @@ void main() {
     );
     expect(w.worldOf('sword').getTranslation().storage, [1.0, 1.5, 1.0]);
   });
+
+  test(
+    'anchors live in the node store: a mover writes it, local reads it (4d2)',
+    () {
+      final nodes = _Nodes();
+      final w = AgentWorld(SliceIndex(fx.path), nodes: nodes);
+      expect(w.local('sword').translation.storage, [0.0, 0.0, 5.0]);
+      w.update({'sword': mover(Vector3(4, 0, 4))}, noProps);
+      expect(nodes.m['sword']!.translation.storage, [4.0, 0.0, 4.0]);
+      nodes.m['sword'] = JointValue(Quaternion.identity(), Vector3(7, 0, 0));
+      expect(w.local('sword').translation.storage, [7.0, 0.0, 0.0]);
+    },
+  );
+}
+
+class _Nodes implements AgentNodes {
+  final m = <String, JointValue>{};
+  @override
+  JointValue? anchor(String agent) => m[agent.toLowerCase()];
+  @override
+  void setAnchor(String agent, JointValue v) => m[agent.toLowerCase()] = v;
 }

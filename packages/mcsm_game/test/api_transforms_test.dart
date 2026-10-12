@@ -76,4 +76,16 @@ void main() {
       expect(f.out, ['2 Other Lamp ', 'table Hero', '0 0 0', 'nil nil']);
     },
   );
+
+  // AgentRotateToLocal (0x7874b0): conj(worldQuat)·v; nil without an agent.
+  test('AgentRotateToLocal rotates a world vector into the agent frame', () {
+    f.run('''
+      AgentSetRot("Hero", Vector(0, 90, 0))
+      local w = AgentLocalToWorld("Hero", Vector(1, 0, 0)) - AgentGetWorldPos("Hero")
+      local v = AgentRotateToLocal("Hero", w)
+      rec(math.floor(v.x * 1000 + 0.5), math.floor(v.y * 1000 + 0.5), math.floor(v.z * 1000 + 0.5),
+          AgentRotateToLocal("Nope", Vector(1, 0, 0)))
+    ''');
+    expect(f.out, ['1000 0 0 nil']);
+  });
 }

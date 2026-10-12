@@ -15,6 +15,7 @@ dependencies:
     path: ../mcsm_lua_native
   mcsm_runtime:
     path: ../mcsm_runtime
+  vector_math: ^2.1.4
 dev_dependencies:
   lints: ^6.1.0
   test: ^1.33.0

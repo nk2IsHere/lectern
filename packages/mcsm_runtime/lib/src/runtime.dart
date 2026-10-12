@@ -41,7 +41,10 @@ class SceneView {
 /// advance the chores, run due driver tasks, evaluate, then apply property
 /// output and log events.
 class Runtime {
-  Runtime(this.slice) : engine = ChoreEngine(slice), scene = SceneView(slice) {
+  Runtime(this.slice, {AgentNodes? nodes})
+    : _nodes = nodes,
+      engine = ChoreEngine(slice),
+      scene = SceneView(slice) {
     idle = IdleManager((f, p, loop) => playChore(f, priority: p, loop: loop));
     engine.events.listen(_onChoreEvent);
     engine.attachments.listen(_onAttachment);
@@ -57,7 +60,8 @@ class Runtime {
 
   /// Agent placement: Mover anchors, attachments, joint chains (the binding
   /// renders it; look-at reads it).
-  late final world = AgentWorld(slice);
+  final AgentNodes? _nodes;
+  late final world = AgentWorld(slice, nodes: _nodes);
   final _views = <String, PropertyView>{};
 
   /// Every property set: the agents', the `.prop` resources', runtime ones.

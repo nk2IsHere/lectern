@@ -3,6 +3,23 @@ import 'dart:math' as math;
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:vector_math/vector_math.dart';
 
+/// Each agent's node, holding its anchor (the Mover's local transform);
+/// null for an agent no mover or attachment has placed.
+abstract interface class AgentNodes {
+  JointValue? anchor(String agent);
+  void setAnchor(String agent, JointValue value);
+}
+
+/// Anchors in a map, by lower-cased agent name.
+class MapAgentNodes implements AgentNodes {
+  final _anchors = <String, JointValue>{};
+  @override
+  JointValue? anchor(String agent) => _anchors[agent.toLowerCase()];
+  @override
+  void setAnchor(String agent, JointValue value) =>
+      _anchors[agent.toLowerCase()] = value;
+}
+
 /// A property read: the runtime's overlay, then the slice.
 typedef PropertyRead = Object? Function(String agent, String key);
 
@@ -12,10 +29,13 @@ typedef PropertyRead = Object? Function(String agent, String key);
 /// attachments, 0x4ebfa0) and, for skeletal agents, the joint chain of the
 /// last pose. The binding renders [local]; look-at reads [worldOf].
 class AgentWorld {
-  AgentWorld(this.slice);
+  AgentWorld(this.slice, {AgentNodes? nodes})
+    : nodes = nodes ?? MapAgentNodes();
   final SliceIndex slice;
 
-  final _anchors = <String, JointValue>{};
+  /// Where the anchors live: one node per agent (the game session backs it
+  /// with its agents' nodes, so movers and Lua setters share them).
+  final AgentNodes nodes;
   final _location = <String, LocationInfo?>{};
   final _poses = <String, Map<String, JointValue>>{};
   final _absolutePoses = <String, Map<String, JointValue>>{};
@@ -26,11 +46,10 @@ class AgentWorld {
       (absolute ? _absolutePoses : _poses)[agent.toLowerCase()];
 
   /// The anchor after the last mover (null: never driven).
-  JointValue? anchor(String agent) => _anchors[agent.toLowerCase()];
+  JointValue? anchor(String agent) => nodes.anchor(agent);
 
   /// The agent's local transform: the anchor, else the scene's own.
-  JointValue local(String agent) =>
-      _anchors[agent.toLowerCase()] ?? sceneLocal(agent);
+  JointValue local(String agent) => nodes.anchor(agent) ?? sceneLocal(agent);
 
   /// The scene's local transform (the manifest's `rotation`/`translation`,
   /// the scene Location Info's `mInitialLocalTransform`).
@@ -91,7 +110,7 @@ class AgentWorld {
         next = w >= 0.99999 ? m : blend(next, m, w);
       }
       if (add != null) next = const JointOps().applyAdditive(next, add);
-      _anchors[agent.toLowerCase()] = next;
+      nodes.setAnchor(agent, next);
     }
     for (final agent in {...states.keys, ...propertyAgents}) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
@@ -102,14 +121,17 @@ class AgentWorld {
           : _sceneLocation(agent);
       if (li == was) continue;
       _location[key] = li;
-      _anchors[key] = JointValue(
-        Quaternion(
-          li.rotation[0],
-          li.rotation[1],
-          li.rotation[2],
-          li.rotation[3],
+      nodes.setAnchor(
+        agent,
+        JointValue(
+          Quaternion(
+            li.rotation[0],
+            li.rotation[1],
+            li.rotation[2],
+            li.rotation[3],
+          ),
+          Vector3(li.translation[0], li.translation[1], li.translation[2]),
         ),
-        Vector3(li.translation[0], li.translation[1], li.translation[2]),
       );
     }
   }

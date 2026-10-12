@@ -9,6 +9,7 @@ import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import 'api/agents.dart';
 import 'api/boot.dart';
@@ -33,6 +34,7 @@ import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
 import 'dialogs.dart';
 import 'input.dart';
+import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
@@ -380,7 +382,7 @@ class GameSession implements SceneHooks {
     engineNames = api.existsSync()
         ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()
         : const [];
-    runtime = Runtime(slice);
+    runtime = Runtime(slice, nodes: _SessionNodes(this));
     dialogs = DialogLibrary(slicePath);
     dlg = DlgManager(SessionFlowHost(this));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
@@ -657,12 +659,46 @@ class GameSession implements SceneHooks {
     return c;
   }
 
+  /// Each scene's camera as of its last change (to see chore switches).
+  final _lastCamera = <GameScene, GameAgent?>{};
+
+  /// The scene agent's runtime "Active Camera" (`<chore>:<camera>`): a
+  /// chore's camera, outranking the Lua layer while it is set (INFERRED:
+  /// Camera.lua removes it when it sets a different camera).
+  @override
+  GameAgent? choreCamera(GameScene s) {
+    final sceneAgent = s.agents
+        .where((a) => a.alive && a.name.toLowerCase() == s.name.toLowerCase())
+        .firstOrNull;
+    if (sceneAgent == null) return null;
+    final v = agentProps(sceneAgent.name).get(symbolOfLua('Active Camera'))?.value;
+    final name = cameraAgentName(v);
+    if (name == null) return null;
+    final lower = name.toLowerCase();
+    return s.agents
+        .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
+        .firstOrNull;
+  }
+
+  /// After the chores' values land (flush #5): a scene whose camera changed
+  /// without a layer call (a chore camera cut) runs its change callbacks.
+  void _checkCameras() {
+    for (final sc in [...scenes.active]) {
+      final cam = sc.camera;
+      final seen = _lastCamera.containsKey(sc);
+      if (!seen && cam == null) continue;
+      if (seen && identical(cam, _lastCamera[sc])) continue;
+      cameraChanged(sc);
+    }
+  }
+
   /// `Scene_OnCameraChanged` (0x49adb0): the cache is recomputed; with a
   /// camera, the scene's change callbacks run as main pcalls with its name
   /// (resolved at fire time; empty names skipped).
   void cameraChanged(GameScene scene) {
     scene.clearCameraCache();
     final cam = scene.camera;
+    _lastCamera[scene] = cam;
     if (cam == null) return;
     for (final name in [...scene.cameraCallbacks]) {
       if (name.isEmpty) continue;
@@ -801,6 +837,7 @@ class GameSession implements SceneHooks {
     runtime.applyChoreProperties();
     _step('flush5');
     flush();
+    _checkCameras();
     _step('triggers');
     _step('periodics');
     subtitles.update();
@@ -1121,5 +1158,34 @@ class _SessionSlice extends SliceIndex {
       }
       return null;
     }
+  }
+}
+
+/// The runtime world's anchors are the session's agent nodes (the exe's one
+/// node per agent): chore movers write them, Lua's setters move them.
+class _SessionNodes implements AgentNodes {
+  _SessionNodes(this.s);
+  final GameSession s;
+
+  GameAgent? _live(String agent) {
+    final a = s.scenes.findAgent(agent);
+    return a != null && a.alive ? a : null;
+  }
+
+  @override
+  JointValue? anchor(String agent) {
+    final a = _live(agent);
+    if (a == null) return null;
+    final p = a.localPos, q = a.localQuat;
+    return JointValue(Quaternion(q.x, q.y, q.z, q.w), Vector3(p.x, p.y, p.z));
+  }
+
+  @override
+  void setAnchor(String agent, JointValue v) {
+    final a = _live(agent);
+    if (a == null) return;
+    final t = v.translation, r = v.rotation;
+    a.localPos = Vec(f32(t.x), f32(t.y), f32(t.z));
+    a.localQuat = Quat(f32(r.x), f32(r.y), f32(r.z), f32(r.w));
   }
 }
