@@ -85,27 +85,46 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  test('agents carry typed local keys and their parents; added scenes keep their scene agent', () async {
-    final out = StringBuffer();
-    final code = await buildRunner(out: out, writeBytes: (_) {}).run([
-      'slice', '${dir.path}/game', 'a.scene', '--out', '${dir.path}/o', '--add-scenes', 'b.scene',
-    ]);
-    expect(code, 0, reason: out.toString());
-    final m = jsonDecode(File('${dir.path}/o/slices/a/manifest.json').readAsStringSync()) as Map;
-    final agents = (m['agents'] as List).cast<Map>();
-    final box = agents.firstWhere((a) => a['name'] == 'Box');
-    expect(box['localKeys'], {
-      hex64(crc64OfName('Fog Override settings')): {'type': 'bool', 'value': true},
-    });
-    expect(box['parents'], ['box.prop']);
-    final b = agents.firstWhere((a) => a['name'] == 'b.scene');
-    expect((b['kind'], b['scene']), ('scene', 'b.scene'));
-    expect(agents.firstWhere((a) => a['name'] == 'Widget')['scene'], 'b.scene');
-    expect(m['scenes'], [
-      {'name': 'a.scene', 'renderPriority': null},
-      {'name': 'b.scene', 'renderPriority': 5},
-    ]);
-  });
+  test(
+    'agents carry typed local keys and their parents; added scenes keep their scene agent',
+    () async {
+      final out = StringBuffer();
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '${dir.path}/game',
+        'a.scene',
+        '--out',
+        '${dir.path}/o',
+        '--add-scenes',
+        'b.scene',
+      ]);
+      expect(code, 0, reason: out.toString());
+      final m =
+          jsonDecode(
+                File('${dir.path}/o/slices/a/manifest.json').readAsStringSync(),
+              )
+              as Map;
+      final agents = (m['agents'] as List).cast<Map>();
+      final box = agents.firstWhere((a) => a['name'] == 'Box');
+      expect(box['localKeys'], {
+        hex64(crc64OfName('Fog Override settings')): {
+          'type': 'bool',
+          'value': true,
+        },
+      });
+      expect(box['parents'], ['box.prop']);
+      final b = agents.firstWhere((a) => a['name'] == 'b.scene');
+      expect((b['kind'], b['scene']), ('scene', 'b.scene'));
+      expect(
+        agents.firstWhere((a) => a['name'] == 'Widget')['scene'],
+        'b.scene',
+      );
+      expect(m['scenes'], [
+        {'name': 'a.scene', 'renderPriority': null},
+        {'name': 'b.scene', 'renderPriority': 5},
+      ]);
+    },
+  );
 
   test(
     'slice converts a scene closure: rig, rigid mesh, texture, records, manifest',
@@ -313,7 +332,9 @@ void main() {
               code: [iABC(31, 0, 1, 0)],
               constants: ['project_audio', 'unrelated text'],
             ),
-            'project_audio.prop': propBytes([], [('Volume Master', 'float', 1.0)]),
+            'project_audio.prop': propBytes([], [
+              ('Volume Master', 'float', 1.0),
+            ]),
             'project_unused.prop': propBytes([], []),
             'ep.scene': sceneBytes('ep.scene', [
               ('hero', propertySet(['x.prop'], [])),
@@ -362,14 +383,30 @@ void main() {
       // Props the Lua names and the set's config prop come with their
       // parents; others don't.
       for (final p in ['project_audio', 'Minecraft101', 'project_base']) {
-        expect(File('$sliceDir/json/prop/$p.prop.json').existsSync(), isTrue, reason: p);
+        expect(
+          File('$sliceDir/json/prop/$p.prop.json').existsSync(),
+          isTrue,
+          reason: p,
+        );
       }
-      expect(File('$sliceDir/json/prop/project_unused.prop.json').existsSync(), isFalse);
-      final sets = (jsonDecode(File('$sliceDir/resource_sets.json').readAsStringSync()) as List).cast<Map>();
+      expect(
+        File('$sliceDir/json/prop/project_unused.prop.json').existsSync(),
+        isFalse,
+      );
+      final sets =
+          (jsonDecode(File('$sliceDir/resource_sets.json').readAsStringSync())
+                  as List)
+              .cast<Map>();
       final s101 = sets.firstWhere((x) => x['name'] == 'Minecraft101');
       final s102 = sets.firstWhere((x) => x['name'] == 'Minecraft102');
-      expect((s101['mode'], s101['priority'], s101['enabled']), ('bootable', 101, true));
-      expect(s101['files'], containsAll(['Boot.lua', 'Minecraft101.prop', 'x.prop']));
+      expect(
+        (s101['mode'], s101['priority'], s101['enabled']),
+        ('bootable', 101, true),
+      );
+      expect(
+        s101['files'],
+        containsAll(['Boot.lua', 'Minecraft101.prop', 'x.prop']),
+      );
       expect(s102['enabled'], isFalse);
       expect(s102['files'], isEmpty);
       // A scene the given episode doesn't hold is a usage error, not a failed slice.

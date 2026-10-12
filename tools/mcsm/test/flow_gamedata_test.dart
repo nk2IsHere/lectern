@@ -28,14 +28,19 @@ void main() {
         ...names,
         ...SymbolTable.fromExecutable(inst.readExecutable()).names,
       ]);
-      final dlogs = names.where((n) => n.toLowerCase().endsWith('.dlog')).toList()..sort();
+      final dlogs =
+          names.where((n) => n.toLowerCase().endsWith('.dlog')).toList()
+            ..sort();
       final census = <String, int>{};
       final failures = <String>[];
       final notes = <String>[];
       for (final n in dlogs) {
         final c = vfs.resolve(n)!;
         final f = MetaFile.parse(c.open(), MetaTypeRegistry.s1);
-        final root = (metaFileToJson(f, names: fileSymbolNames(f, recordNames)) as Map)['root'] as Map<String, Object?>;
+        final root =
+            (metaFileToJson(f, names: fileSymbolNames(f, recordNames))
+                    as Map)['root']
+                as Map<String, Object?>;
         final mirror = jsonDecode(jsonEncode(root)) as Map<String, Object?>;
         final FlowDoc doc;
         try {
@@ -47,10 +52,16 @@ void main() {
         for (final k in doc.nodes) {
           census.update(k.kind.json, (v) => v + 1, ifAbsent: () => 1);
         }
-        final reread = FlowDoc.fromJson(jsonDecode(jsonEncode(doc.toJson())) as Map<String, Object?>);
-        if (jsonEncode(stripMirrorNames(flowToDlogMirror(reread))) != jsonEncode(stripMirrorNames(mirror))) {
+        final reread = FlowDoc.fromJson(
+          jsonDecode(jsonEncode(doc.toJson())) as Map<String, Object?>,
+        );
+        if (jsonEncode(stripMirrorNames(flowToDlogMirror(reread))) !=
+            jsonEncode(stripMirrorNames(mirror))) {
           // Key order differs between the two; compare structurally to name the file.
-          if (!_deepEquals(stripMirrorNames(flowToDlogMirror(reread)), stripMirrorNames(mirror))) {
+          if (!_deepEquals(
+            stripMirrorNames(flowToDlogMirror(reread)),
+            stripMirrorNames(mirror),
+          )) {
             failures.add('$n: the inverse differs from the mirror');
           }
         }

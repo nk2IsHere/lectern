@@ -140,6 +140,7 @@ Map<String, Object?> world({
 const skls = ['skM1_jesse.skl', 'skM1_olivia.skl', 'j.d3dmesh', 'o.d3dmesh'];
 
 void main() {
+  styleGuideTests();
   test(
     'character agent: skeleton, meshes, scene override hides a mesh, attachment',
     () {
@@ -832,5 +833,43 @@ void main() {
     ).walk('a.scene', extraRoots: ['project_audio.prop']);
     expect(g.files['prop'], {'project_audio.prop', 'module_base.prop'});
     expect([for (final a in g.agents) a.name], ['Hero']);
+  });
+}
+
+/// Style guides (REPORT-style): "Style Guide"…"Style Guide5" values in
+/// chore tracks and property sets name `<value>.style`.
+void styleGuideTests() {
+  MetaObject track(String key, List<String> values) => MetaObject(
+    'KeyframedValue<String>',
+    fields: {
+      'Baseclass_AnimatedValueInterface<T>': MetaObject(
+        'AnimatedValueInterface<String>',
+        fields: {
+          'Baseclass_AnimationValueInterfaceBase': MetaObject(
+            'AnimationValueInterfaceBase',
+            fields: {'mName': MetaSymbol(crc64OfName(key)), 'mFlags': 0},
+          ),
+        },
+      ),
+      'mSamples': [
+        for (final v in values)
+          MetaObject('KeyframedValue<String>::Sample', fields: {'mValue': v}),
+      ],
+    },
+  );
+
+  test('style guide names from chore tracks and props', () {
+    final root = MetaObject(
+      'Chore',
+      extra: {
+        'values': [
+          track('Style Guide', ['REUBEN']),
+          track('Style Guide2', ['REUBEN-BODY', '']),
+          track('Style Idle', ['DisgustA']),
+        ],
+        'props': ps([], {'Style Guide3': ('String', 'JESSE')}),
+      },
+    );
+    expect(styleGuideNames(root), {'REUBEN', 'REUBEN-BODY', 'JESSE'});
   });
 }

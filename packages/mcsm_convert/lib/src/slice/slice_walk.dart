@@ -124,7 +124,62 @@ const _parsed = {
   'landb',
   'd3dmesh',
   'sprite',
+  'style',
 };
+
+/// The Style component's guide keys (REPORT-style Q1).
+final _styleGuideKeys = {
+  crc64OfName('Style Guide'),
+  for (var i = 2; i <= 5; i++) crc64OfName('Style Guide$i'),
+};
+
+/// The style guides [root] names: "Style Guide"…"Style Guide5" values in
+/// keyframed String tracks (chores) and property sets (props); each is
+/// `<value>.style`.
+Set<String> styleGuideNames(Object? root) {
+  final out = <String>{};
+  void walk(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        if (o.type.startsWith('KeyframedValue<')) {
+          final base =
+              (o['Baseclass_AnimatedValueInterface<T>']
+                  as MetaObject?)?['Baseclass_AnimationValueInterfaceBase'];
+          final name = base is MetaObject ? base['mName'] : null;
+          if (name is MetaSymbol && _styleGuideKeys.contains(name.crc)) {
+            for (final s in (o['mSamples'] as List? ?? const [])) {
+              final g = s is MetaObject ? s['mValue'] : null;
+              if (g is String && g.isNotEmpty) out.add(g);
+            }
+          }
+        }
+        o.fields.values.forEach(walk);
+        o.extra.values.forEach(walk);
+      case MetaPropertySet p:
+        for (final g in p.groups) {
+          for (final (k, val) in g.entries) {
+            if (_styleGuideKeys.contains(k) &&
+                val is String &&
+                val.isNotEmpty) {
+              out.add(val);
+            }
+            walk(val);
+          }
+        }
+        walk(p.embedded);
+      case List l:
+        l.forEach(walk);
+      case MetaMap m:
+        for (final (a, b) in m.entries) {
+          walk(a);
+          walk(b);
+        }
+    }
+  }
+
+  walk(root);
+  return out;
+}
 
 String _ext(String n) =>
     n.contains('.') ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : '';
@@ -197,6 +252,11 @@ class SliceWalk {
       if (r == null) continue;
       roots[name.toLowerCase()] = r;
       if (ext == 'chore' && r is MetaObject) _embeddedCrcs(r, embedded);
+      // The Style component plays idles from the guides these name.
+      for (final g in styleGuideNames(r)) {
+        final n = input.nameOf(crc64OfName('$g.style'));
+        if (n != null) add(n, name);
+      }
       for (final MapEntry(key: crc, value: type) in handleRefs(r).entries) {
         final n = input.nameOf(crc);
         if (n == null) {

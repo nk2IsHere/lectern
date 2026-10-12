@@ -62,13 +62,17 @@ String _stem(String n) =>
 /// string: each constant as given (when it has one of those extensions) or
 /// with `.prop`, `.chore`, `.dlog`, `.anm` or `.imap` appended, when [exists]
 /// (the mount resolves it).
-Set<String> luaNamedFiles(Iterable<String> constants, bool Function(String) exists) {
+Set<String> luaNamedFiles(
+  Iterable<String> constants,
+  bool Function(String) exists,
+) {
   const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap'];
   return {
     for (final c in constants)
       for (final n in [
         if (exts.any(c.toLowerCase().endsWith)) c,
-        if (!c.contains('.')) for (final e in exts) '$c$e',
+        if (!c.contains('.'))
+          for (final e in exts) '$c$e',
       ])
         if (exists(n)) n,
   };
@@ -145,10 +149,10 @@ SliceResult runSlice({
   // (`<set>.prop`), and the `<Project>` location's props (project.prop, the
   // prefs' parent chain; ResourceLocationGetNames): walked as extra roots.
   final luaProps = <String>{
-    ...luaNamedFiles(
-      [...luaConstants, for (final d in vfs.sets) d.setName],
-      (n) => vfs.resolve(n) != null,
-    ),
+    ...luaNamedFiles([
+      ...luaConstants,
+      for (final d in vfs.sets) d.setName,
+    ], (n) => vfs.resolve(n) != null),
     for (final MapEntry(key: set, value: files) in setFiles.entries)
       if (locationOf[set] == '<Project>')
         for (final f in files)
@@ -584,6 +588,7 @@ SliceResult runSlice({
       'ambience',
       'amap',
       'imap',
+      'style',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);
@@ -667,9 +672,9 @@ SliceResult runSlice({
                       d.enableMode == EnableMode.constant ||
                       (profile == null || on.contains(d.setName)),
                   'files': [
-                    for (final f in (setFiles[d.setName] ?? const <String>{})
-                        .toList()
-                      ..sort())
+                    for (final f
+                        in (setFiles[d.setName] ?? const <String>{}).toList()
+                          ..sort())
                       if (f.toLowerCase().endsWith('.lua') ||
                           f.toLowerCase().endsWith('.prop'))
                         f,
