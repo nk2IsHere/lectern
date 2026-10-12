@@ -12,3 +12,8 @@ vm_compare
 err_messages
 co_basic
 base_lib
+str_basic
+str_patterns
+str_gsub
+str_format
+str_dump

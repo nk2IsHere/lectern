@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -8,7 +9,8 @@ import 'support/corpus.dart';
 void main() {
   for (final name in corpusPrograms()) {
     test(name, () {
-      final want = File('test/corpus/golden/$name.out').readAsStringSync();
+      // Byte-exact: Lua strings are bytes (latin1 code units here).
+      final want = latin1.decode(File('test/corpus/golden/$name.out').readAsBytesSync());
       expect(runCorpus(name), want);
     });
   }

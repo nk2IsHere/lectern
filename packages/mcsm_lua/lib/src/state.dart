@@ -807,6 +807,15 @@ class LuaThread extends LuaThreadBase {
     getTable(this, t, k, top - 1, noLoc);
   }
 
+  /// `lua_gettable`: replaces the key on top with `t[key]` (with
+  /// metamethods) for the table at [idx].
+  void getTableAt(int idx) {
+    final t = arg(idx);
+    final k = stack[top - 1];
+    stack[top - 1] = null;
+    getTable(this, t, k, top - 1, noLoc);
+  }
+
   /// `lua_setfield`: `t[k] = v` (with metamethods) for the value at [idx]
   /// and the value on top, which is popped.
   void setField(int idx, String k) {

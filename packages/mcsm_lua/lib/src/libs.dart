@@ -5,6 +5,7 @@
 import 'lib/base.dart';
 import 'lib/coroutine.dart';
 import 'lib/package.dart';
+import 'lib/string.dart';
 import 'profile.dart';
 import 'state.dart';
 import 'table.dart';
@@ -28,10 +29,8 @@ void openLibs(LuaVm vm) {
   lib('table', LuaTable());
   lib('io', LuaTable());
   lib('os', LuaTable());
-  final string = LuaTable();
+  final string = openString(vm, LuaTable(0, 14));
   lib('string', string);
-  // createmetatable (lstrlib.c): strings index the string table.
-  vm.typeMetatables['string'] = LuaTable(0, 1)..set('__index', string);
   lib('bit32', LuaTable());
   lib('math', LuaTable());
   lib('debug', LuaTable());
