@@ -239,7 +239,9 @@ void bindPathingApi(LuaContext ctx) {
   b('AgentGetWalkAnimatorIdleController', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
-    final c = a == null || a.baseLayers.isEmpty ? null : a.baseLayers.first.controller;
+    final c = a == null || a.baseLayers.isEmpty
+        ? null
+        : a.baseLayers.first.controller;
     L.push(c == null ? null : ctx.controllerTable(c));
     return 1;
   });

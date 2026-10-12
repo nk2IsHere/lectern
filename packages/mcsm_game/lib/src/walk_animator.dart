@@ -74,9 +74,10 @@ class WalkAnimator {
         ? s.slice.propClip(anm)
         : s.slice.clip(stem.replaceAll(RegExp(r'\.[^.]*$'), ''), anm);
     if (clip == null) return;
-    final c = Controller(length: clip.length, priority: walkPriority, looping: true)
-      ..play()
-      ..ownContribution = 0;
+    final c =
+        Controller(length: clip.length, priority: walkPriority, looping: true)
+          ..play()
+          ..ownContribution = 0;
     // Out of the fresh state at once: the animator sets its time itself.
     c.advance(1e-9);
     c.time = 0;
@@ -126,7 +127,9 @@ class WalkAnimator {
       if (moving) {
         if (c < 1) {
           // float32, as the exe's fields are.
-          final step = f32(f32(dtS) / f32(_num('Walk Animation - Fade In Time', 0.1)));
+          final step = f32(
+            f32(dtS) / f32(_num('Walk Animation - Fade In Time', 0.1)),
+          );
           c = blend ? math.min(f32(c + step), 1.0) : 1.0;
         }
         final clipZ = _clipVelocity()?.z ?? 0;
@@ -143,7 +146,9 @@ class WalkAnimator {
         f.time = f32(t);
         f.ownContribution = f32(c);
       } else if (c > 0 && !choreMoved) {
-        final step = f32(f32(dtS) / f32(_num('Walk Animation - Fade Out Time', 0.1)));
+        final step = f32(
+          f32(dtS) / f32(_num('Walk Animation - Fade Out Time', 0.1)),
+        );
         f.ownContribution = blend
             ? math.max(f32(c - math.min(step, 1.0)), 0.0)
             : 0;

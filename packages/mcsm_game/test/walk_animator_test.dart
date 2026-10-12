@@ -7,30 +7,46 @@ import 'support/session_fixture.dart';
 /// motion and drives its forward clip to match; it owns the LookHere node.
 void main() {
   late SessionFixture f;
-  setUp(() => f = SessionFixture(prepare: (fx) => fx.json('json/wbox/t.wbox.json', {'root': floor()})));
+  setUp(
+    () => f = SessionFixture(
+      prepare: (fx) => fx.json('json/wbox/t.wbox.json', {'root': floor()}),
+    ),
+  );
   tearDown(() => f.close());
 
   String r(String e) => 'math.floor(($e) * 1000 + 0.5)';
 
-  test('the forward clip\'s velocity; empty AnimOrChore values reach Lua as nil', () {
-    f.run('rec(AgentGetForwardAnimVelocity("Runner"), AgentGetProperty("Runner", "Player - Run Anim"))');
-    expect(f.out, ['2 nil']);
-  });
+  test(
+    'the forward clip\'s velocity; empty AnimOrChore values reach Lua as nil',
+    () {
+      f.run(
+        'rec(AgentGetForwardAnimVelocity("Runner"), AgentGetProperty("Runner", "Player - Run Anim"))',
+      );
+      expect(f.out, ['2 nil']);
+    },
+  );
 
-  test('moving fades the walk in and plays it at the measured speed; stopping fades it out', () {
-    f.run('fwd = AgentGetWalkAnimatorForwardController("Runner")');
-    for (var i = 1; i <= 3; i++) {
-      // 2 m/s along +z: the clip's own speed, scale 1.
-      f.run('AgentSetPos("Runner", Vector(0, 0, ${2 * i / 30}))');
-      f.tick();
-    }
-    f.run('rec(${r('ControllerGetContribution(fwd)')}, ${r('ControllerGetTime(fwd)')})');
-    // The float32 fade reaches 0 on the third still frame; the next resets
-    // the time.
-    f.tick(4);
-    f.run('rec(${r('ControllerGetContribution(fwd)')}, ControllerGetTime(fwd))');
-    expect(f.out, ['1000 100', '0 0']);
-  });
+  test(
+    'moving fades the walk in and plays it at the measured speed; stopping fades it out',
+    () {
+      f.run('fwd = AgentGetWalkAnimatorForwardController("Runner")');
+      for (var i = 1; i <= 3; i++) {
+        // 2 m/s along +z: the clip's own speed, scale 1.
+        f.run('AgentSetPos("Runner", Vector(0, 0, ${2 * i / 30}))');
+        f.tick();
+      }
+      f.run(
+        'rec(${r('ControllerGetContribution(fwd)')}, ${r('ControllerGetTime(fwd)')})',
+      );
+      // The float32 fade reaches 0 on the third still frame; the next resets
+      // the time.
+      f.tick(4);
+      f.run(
+        'rec(${r('ControllerGetContribution(fwd)')}, ControllerGetTime(fwd))',
+      );
+      expect(f.out, ['1000 100', '0 0']);
+    },
+  );
 
   test('the PathMover moves at the walk clip\'s speed', () {
     f.run('''
@@ -43,26 +59,32 @@ void main() {
     expect(f.out, ['${((0.2 + 1.6 * d) * 1000).round()}']);
   });
 
-  test('LookHere: a node at (0, 1.5, 0) on the root; unknown nodes are nil; AgentHasNode is bones only', () {
-    f.run('''
+  test(
+    'LookHere: a node at (0, 1.5, 0) on the root; unknown nodes are nil; AgentHasNode is bones only',
+    () {
+      f.run('''
       AgentSetPos("Runner", Vector(1, 0, 2))
       local p = AgentGetWorldPos("Runner", "LookHere"); rec(p.x, p.y, p.z)
       local q = AgentGetLookAtPosition("Runner"); rec(q.x, q.y, q.z)
       rec(AgentGetWorldPos("Runner", "Nowhere"), AgentHasNode("Runner", "LookHere"), AgentHasNode("Runner", "head"))
     ''');
-    expect(f.out, ['1 1.5 2', '1 1.5 2', 'nil false true']);
-  });
+      expect(f.out, ['1 1.5 2', '1 1.5 2', 'nil false true']);
+    },
+  );
 
   // After WalkAnimatorUsePrioritiesVer2 (Project.lua:52): eyes −548, idle
   // −1000 with a random time scale in the Idle Scale Range and a random
   // start when Idle Force Start < 0 (0x6dd513).
   test('base layers after Ver2: eyes -548; the idle randomised', () {
-    f.run('WalkAnimatorUsePrioritiesVer2(1, 2); function b() end SceneOpen("b")');
+    f.run(
+      'WalkAnimatorUsePrioritiesVer2(1, 2); function b() end SceneOpen("b")',
+    );
     f.tick();
     f.run('function a() end SceneOpen("a")');
     f.tick();
     final w = f.session.scenes.findAgent('Walker')!;
-    final idle = w.baseLayers.first.controller, eyes = w.baseLayers.last.controller;
+    final idle = w.baseLayers.first.controller,
+        eyes = w.baseLayers.last.controller;
     expect((idle.priority, eyes.priority), (-1000, -548));
     expect(idle.timeScale, inInclusiveRange(0.85, 1.15));
     expect(idle.timeScale, isNot(1.0));

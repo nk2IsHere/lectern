@@ -11,9 +11,13 @@ void main() {
   tearDown(() => f.close());
 
   test('writing "Runtime: Visible" hides and shows the agent after the flush', () {
-    f.run('AgentSetProperty("Other", "Runtime: Visible", false); rec(AgentIsHidden("Other"))');
+    f.run(
+      'AgentSetProperty("Other", "Runtime: Visible", false); rec(AgentIsHidden("Other"))',
+    );
     f.tick();
-    f.run('rec(AgentIsHidden("Other")); PropertySet(AgentGetRuntimeProperties("Other"), "Runtime: Visible", true)');
+    f.run(
+      'rec(AgentIsHidden("Other")); PropertySet(AgentGetRuntimeProperties("Other"), "Runtime: Visible", true)',
+    );
     f.tick();
     f.run('rec(AgentIsHidden("Other"))');
     expect(f.out, ['false', 'true', 'false']);
@@ -27,8 +31,10 @@ void main() {
     expect(f.out, ['1 1 10']);
   });
 
-  test('the selectable agents of a scene; in camera: visible and in the frustum', () {
-    f.run('''
+  test(
+    'the selectable agents of a scene; in camera: visible and in the frustum',
+    () {
+      f.run('''
       CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)
       AgentSetPos("Other", Vector(0, 0, 5))
       local all = SceneGetSelectableAgents("a"); rec(#all, AgentGetName(all[1]))
@@ -36,15 +42,19 @@ void main() {
       AgentHide("Other", true); rec(#SceneGetSelectableAgentsInCamera("a"))
       rec(IsAgentAtLogicalScreenPos("Hero", Vector(0.5, 0.5, 0)))
     ''');
-    expect(f.out, ['1 Other', '1', '0', 'false']);
-  });
+      expect(f.out, ['1 Other', '1', '0', 'false']);
+    },
+  );
 
-  test("IsAgentAtLogicalScreenPos hit-tests one agent; the camera's own agent is never picked", () {
-    f.run('''
+  test(
+    "IsAgentAtLogicalScreenPos hit-tests one agent; the camera's own agent is never picked",
+    () {
+      f.run('''
       CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)
       AgentSetPos("Other", Vector(0, 0, 5))
       rec(IsAgentAtLogicalScreenPos("Other", Vector(0.5, 0.5, 0)), IsAgentAtLogicalScreenPos("Other", Vector(0.02, 0.02, 0)))
     ''');
-    expect(f.out, ['true false']);
-  });
+      expect(f.out, ['true false']);
+    },
+  );
 }
