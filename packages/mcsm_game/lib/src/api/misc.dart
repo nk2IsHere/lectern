@@ -55,7 +55,10 @@ void bindMiscApi(LuaContext ctx) {
     'WalkAnimatorUsePrioritiesVer2',
     'WalkAnimatorUseCurrentPriorities',
   ]) {
-    b(n, (L) => L.getTop());
+    b(n, (L) {
+      if (n == 'WalkAnimatorUsePrioritiesVer2') s.walkPrioritiesVer2 = true;
+      return L.getTop();
+    });
   }
   // RandomSeed (0x74e880): truncated; 0 seeds from time(NULL).
   b('RandomSeed', (L) {

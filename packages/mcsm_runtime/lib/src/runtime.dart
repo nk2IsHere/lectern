@@ -223,10 +223,16 @@ class Runtime {
     }
   }
 
-  /// [a]'s base layers (a character only): the chores started.
-  List<ChoreHandle> startBaseLayersFor(SliceAgent a) {
-    final started = <ChoreHandle>[];
-    if (a.kind != 'character') return started;
+  /// [a]'s base layers (a character only): the chores started. [priorities]
+  /// overrides the priority per key (the game session's, after
+  /// `WalkAnimatorUsePrioritiesVer2`); [started] sees each one.
+  List<ChoreHandle> startBaseLayersFor(
+    SliceAgent a, {
+    Map<String, int> priorities = const {},
+    void Function(String key, ChoreHandle h)? started,
+  }) {
+    final startedHandles = <ChoreHandle>[];
+    if (a.kind != 'character') return startedHandles;
     for (final k in baseLayerKeys) {
       switch (slice.agentValue(a.name, k)) {
         case {'mhChore': {'file': final String f}} when f.isNotEmpty:
@@ -237,16 +243,16 @@ class Runtime {
             continue;
           }
           // Prop chores address their owner as `default`.
-          started.add(
-            playChore(
-              f,
-              priority: k == 'Walk Animation - Eyes'
-                  ? eyesPriority
-                  : baseLayerPriority,
-              loop: true,
-              remap: {'default': a.name},
-            ),
+          final h = playChore(
+            f,
+            priority:
+                priorities[k] ??
+                (k == 'Walk Animation - Eyes' ? eyesPriority : baseLayerPriority),
+            loop: true,
+            remap: {'default': a.name},
           );
+          startedHandles.add(h);
+          started?.call(k, h);
           if (engine.playing.last.agents.isEmpty) {
             log.add(time, 'warning', {
               'what': '${a.name}: $k $f drives no agent',
@@ -259,7 +265,7 @@ class Runtime {
         default:
       }
     }
-    return started;
+    return startedHandles;
   }
 
   /// The D1 driver's frame: controllers and idles, the driver's tasks, then

@@ -1549,4 +1549,44 @@ void main() {
       expect(s.absolutePose['head']!.translation.x, closeTo(0, 1e-9));
     });
   });
+
+  // A clip played on an agent by a controller (the WalkAnimator's forward
+  // clip, linked without the Mover: REPORT-freewalk Q4): its pose at the
+  // controller's time, weighted by its contribution; its movers never reach
+  // the agent.
+  test('a clip layer poses its agent at the controller time, by contribution, without root motion', () {
+    fx.clip(
+      'walk',
+      keys: [(0, 0), (4, 4)],
+      sidecar: {
+        'source': 'walk',
+        'length': 4.0,
+        'values': [
+          {
+            'name': 'relativeNode',
+            'kind': 'mover',
+            'type': 'KeyframedValue<Transform>',
+            'flags': 0x04000000,
+            'value': kv('Transform', 'relativeNode', [
+              sample(0, {'mRot': [0.0, 0.0, 0.0, 1.0], 'mTrans': [0.0, 0.0, 2.5]}, 1),
+            ], flags: 0x04000000),
+          },
+        ],
+      },
+    );
+    final e = engine();
+    final c = Controller(length: 4, priority: -549, looping: true)..play();
+    c.advance(1 / 30); // the fresh frame
+    c.time = 2;
+    e.playClip('Jesse', 'walk.anm', c);
+    var s = e.evaluate();
+    expect(s['Jesse']!.pose['head']!.translation.x, closeTo(2, 1e-6));
+    expect(s['Jesse']!.mover, isNull);
+    expect(e.clipVelocity('Jesse', 'walk.anm', 0)!.z, closeTo(2.5, 1e-6));
+    c.ownContribution = 0;
+    s = e.evaluate();
+    expect(s['Jesse']!.pose['head']!.translation.x, isNot(closeTo(2, 1e-6)));
+    e.stopClip(c);
+    expect(e.clipLayers, isEmpty);
+  });
 }

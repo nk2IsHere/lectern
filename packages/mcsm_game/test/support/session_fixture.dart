@@ -52,14 +52,22 @@ class SessionFixture {
           'kind': 'character',
           'skeleton': null,
           'keys': {
-            'Walk Animation - Idle': {
-              r'$type': 'AnimOrChore',
-              'mhAnim': {r'$handle': '0000000000000000'},
-              'mhChore': {
-                r'$handle': 'aaaa000000000001',
-                'file': 'walker_idle.chore',
+            for (final k in ['Walk Animation - Idle', 'Walk Animation - Eyes'])
+              k: {
+                r'$type': 'AnimOrChore',
+                'mhAnim': {r'$handle': '0000000000000000'},
+                'mhChore': {
+                  r'$handle': 'aaaa000000000001',
+                  'file': 'walker_idle.chore',
+                },
               },
-            },
+          },
+          'localKeys': {
+            ..._key('Idle Force Start', 'float', -1.0),
+            ..._key('Idle Scale Range', 'TRange<float>', {
+              'min': 0.85,
+              'max': 1.15,
+            }),
           },
         },
         {'name': 'cam1', 'kind': 'camera', 'skeleton': null},
@@ -75,6 +83,13 @@ class SessionFixture {
           'kind': 'other',
           'skeleton': null,
           'scene': 'b.scene',
+        },
+        // A skeletal agent with a WalkAnimator (module_walk_animator).
+        {
+          'name': 'Runner',
+          'kind': 'character',
+          'skeleton': 'skM1_jesse.skl',
+          'parents': ['module_walk_animator.prop'],
         },
         // A UI scene: its camera and a selectable text agent.
         {
@@ -131,6 +146,67 @@ class SessionFixture {
         ],
       },
     });
+    // The WalkAnimator module: a forward clip (run.anm, root velocity 2 m/s
+    // along z), its fades and limits, the LookHere node.
+    final runClip = {
+      r'$type': 'AnimOrChore',
+      'mhAnim': {r'$handle': hex64(symbolOfLua('run.anm')), 'file': 'run.anm'},
+      'mhChore': {r'$handle': '0000000000000000'},
+    };
+    fx.json('json/prop/module_walk_animator.prop.json', {
+      'root': {
+        'flags': 0,
+        'parents': [],
+        'props': [
+          for (final (k, t, v) in <(String, String, Object?)>[
+            ('Walk Animation - Forward', 'AnimOrChore', runClip),
+            ('Player - Run Anim', 'AnimOrChore', {
+              r'$type': 'AnimOrChore',
+              'mhAnim': {r'$handle': '0000000000000000'},
+              'mhChore': {r'$handle': '0000000000000000'},
+            }),
+            ('Walk Animation - Fade In Time', 'float', 0.1),
+            ('Walk Animation - Fade Out Time', 'float', 0.1),
+            ('Walk Animator - Max Walk Speed', 'float', 10.0),
+            ('Walk Animator - Enabled', 'bool', true),
+            ('Walk Animation - Blend Animations', 'bool', true),
+            ('Walk Speed Scale', 'float', 1.0),
+            ('Turn Dampen', 'float', 12.5),
+            ('Use Forward Scale Min Clamp', 'bool', false),
+            ('Forward Scale Min Clamp', 'float', 1.0),
+            ('Look-at Target Node Name', 'String', 'LookHere'),
+            ('Look-at Target Node Position', 'Vector3', [0.0, 1.5, 0.0]),
+          ])
+            {
+              'key': {r'$sym': hex64(symbolOfLua(k))},
+              'type': t,
+              'value': v,
+            },
+        ],
+      },
+    });
+    fx.clip(
+      'run',
+      length: 1,
+      sidecar: {
+        'source': 'run',
+        'length': 1.0,
+        'values': [
+          {
+            'name': 'relativeNode',
+            'kind': 'mover',
+            'type': 'KeyframedValue<Transform>',
+            'flags': 0x04000000,
+            'value': kv('Transform', 'relativeNode', [
+              sample(0, {
+                'mRot': [0.0, 0.0, 0.0, 1.0],
+                'mTrans': [0.0, 0.0, 2.0],
+              }, 1),
+            ], flags: 0x04000000),
+          },
+        ],
+      },
+    );
     fx.chore(
       'walker_idle.chore',
       chore(

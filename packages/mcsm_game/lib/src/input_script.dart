@@ -29,8 +29,9 @@ class InputScript {
   /// `"click": agent` or `"key": vk` (a number or a `0x` string).
   factory InputScript.parse(String text) {
     final list = jsonDecode(text);
-    if (list is! List)
+    if (list is! List) {
       throw const FormatException('an input script is a JSON list');
+    }
     return InputScript([
       for (final e in list.cast<Map>())
         () {

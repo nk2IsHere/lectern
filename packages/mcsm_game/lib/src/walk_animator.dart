@@ -1,0 +1,167 @@
+// The WalkAnimator (MCD 0x4f05c0; REPORT-freewalk Q4): made for agents whose
+// props inherit module_walk_animator; it measures the agent's motion each
+// frame (frame step 20, 0x6dc1c0 → 0x6db930) and drives its forward clip to
+// match — it never moves the agent. It also makes the agent's LookHere
+// node (0x6dfa80).
+import 'dart:math' as math;
+
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:mcsm_lua/mcsm_lua.dart' show f32;
+
+import 'lua/objects.dart' show symbolOfLua;
+import 'math3d.dart';
+import 'scenes.dart';
+import 'session.dart';
+
+/// The forward clip's priority after `WalkAnimatorUsePrioritiesVer2`.
+const walkPriority = -549;
+
+class WalkAnimator {
+  WalkAnimator(this.s, this.agent) : prevPos = agent.world.$1 {
+    _makeLookHere();
+  }
+  final GameSession s;
+  final GameAgent agent;
+
+  String? forwardAnm;
+  Controller? forward;
+  Vec prevPos;
+
+  /// Set when a chore drove the agent's absoluteNode this frame.
+  bool choreMoved = false;
+
+  Object? _key(String k) => s.agentProps(agent.name).get(symbolOfLua(k))?.value;
+  double _num(String k, double d) => switch (_key(k)) {
+    final num v => v.toDouble(),
+    _ => d,
+  };
+  bool _bool(String k, bool d) => switch (_key(k)) {
+    final bool v => v,
+    _ => d,
+  };
+
+  /// "Look-at Target Node Position" (0x6dfa80): the named node made on the
+  /// root at that position (skeletal agents only).
+  void _makeLookHere() {
+    if (agent.data.skeleton == null) return;
+    final name = _key('Look-at Target Node Name');
+    final pos = _key('Look-at Target Node Position');
+    if (name is! String || name.isEmpty || pos is! List || pos.length < 3) {
+      return;
+    }
+    double c(int i) => f32((pos[i] as num).toDouble());
+    agent.additionalNodes[name.toLowerCase()] = Vec(c(0), c(1), c(2));
+  }
+
+  /// "Walk Animation - Forward" changed (0x6ddbb0): the old controller
+  /// killed; a new looping one at contribution 0, linked without the Mover.
+  void _syncForward() {
+    final anm = switch (_key('Walk Animation - Forward')) {
+      {'mhAnim': {'file': final String f}} when f.isNotEmpty => f,
+      _ => null,
+    };
+    if (anm == forwardAnm) return;
+    final old = forward;
+    if (old != null) {
+      s.runtime.engine.stopClip(old);
+      old.kill();
+    }
+    forwardAnm = anm;
+    forward = null;
+    if (anm == null) return;
+    final stem = agent.data.skeleton;
+    final clip = stem == null
+        ? s.slice.propClip(anm)
+        : s.slice.clip(stem.replaceAll(RegExp(r'\.[^.]*$'), ''), anm);
+    if (clip == null) return;
+    final c = Controller(length: clip.length, priority: walkPriority, looping: true)
+      ..play()
+      ..ownContribution = 0;
+    // Out of the fresh state at once: the animator sets its time itself.
+    c.advance(1e-9);
+    c.time = 0;
+    forward = c;
+    s.runtime.engine.playClip(agent.name, anm, c);
+  }
+
+  /// The forward clip's `relativeNode` at its current time.
+  Vec? _clipVelocity() {
+    final anm = forwardAnm, f = forward;
+    if (anm == null || f == null) return null;
+    final v = s.runtime.engine.clipVelocity(agent.name, anm, f.time);
+    return v == null ? null : Vec(v.x, v.y, v.z);
+  }
+
+  /// The clip's forward speed (its `relativeNode` z): the PathMover's.
+  double? get clipSpeed {
+    _syncForward();
+    return _clipVelocity()?.z;
+  }
+
+  /// `AgentGetForwardAnimVelocity` (0x6db7c0): |relativeNode| × "Walk Speed
+  /// Scale".
+  double get forwardAnimVelocity {
+    _syncForward();
+    final v = _clipVelocity();
+    return v == null ? 0 : f32(v.length * _num('Walk Speed Scale', 1));
+  }
+
+  /// Update (0x6db930), frame step 20.
+  void update(double frameDt) {
+    _syncForward();
+    final dtS = frameDt * agent.scene.timeScale;
+    if (dtS == 0) return;
+    final (p, q) = agent.world;
+    final v = q.conj.rotate(p - prevPos).scale(1 / dtS);
+    final speed = v.length;
+    final moving =
+        !choreMoved &&
+        _bool('Walk Animator - Enabled', true) &&
+        speed <= _num('Walk Animator - Max Walk Speed', 10) &&
+        speed > 1e-4;
+    final f = forward;
+    if (f != null) {
+      final blend = _bool('Walk Animation - Blend Animations', true);
+      var c = f.ownContribution;
+      if (moving) {
+        if (c < 1) {
+          // float32, as the exe's fields are.
+          final step = f32(f32(dtS) / f32(_num('Walk Animation - Fade In Time', 0.1)));
+          c = blend ? math.min(f32(c + step), 1.0) : 1.0;
+        }
+        final clipZ = _clipVelocity()?.z ?? 0;
+        var scale = clipZ == 0 ? double.nan : v.z / clipZ;
+        final minClamp = _num('Forward Scale Min Clamp', 1);
+        if (_bool('Use Forward Scale Min Clamp', false) && minClamp > scale) {
+          scale = minClamp;
+        }
+        final step = scale.isFinite && scale.abs() > 0.001 && scale.abs() < 1e30
+            ? scale
+            : 1.0;
+        var t = f.time + step * dtS;
+        if (f.length > 0) t %= f.length;
+        f.time = f32(t);
+        f.ownContribution = f32(c);
+      } else if (c > 0 && !choreMoved) {
+        final step = f32(f32(dtS) / f32(_num('Walk Animation - Fade Out Time', 0.1)));
+        f.ownContribution = blend
+            ? math.max(f32(c - math.min(step, 1.0)), 0.0)
+            : 0;
+      } else {
+        f.time = 0;
+        f.ownContribution = 0;
+      }
+    }
+    choreMoved = false;
+    prevPos = p;
+  }
+
+  void dispose() {
+    final f = forward;
+    if (f != null) {
+      s.runtime.engine.stopClip(f);
+      f.kill();
+    }
+    forward = null;
+  }
+}

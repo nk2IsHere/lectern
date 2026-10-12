@@ -22,8 +22,9 @@ void main() {
         lineAt ??=
             log.where((l) => l['type'] == 'line_start').firstOrNull?['t']
                 as double?;
-        if (lineAt != null && atLine == null && s.runtime.time > lineAt + 1)
+        if (lineAt != null && atLine == null && s.runtime.time > lineAt + 1) {
           atLine = s.overlay();
+        }
         if (choicesAt != null &&
             atChoices == null &&
             s.runtime.time > choicesAt + 1) {

@@ -128,7 +128,7 @@ void main() {
           if (i.data.name == 'walker_idle.chore')
             (i.agents.single.sceneAgent, i.controller.priority),
       ];
-      expect(layers(), [('Walker', -1000)]);
+      expect(layers(), [('Walker', -1000), ('Walker', -598)]);
       f.run('function b() end SceneOpen("b")');
       f.tick(2);
       expect(layers(), isEmpty);

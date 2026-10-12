@@ -221,4 +221,34 @@ void bindPathingApi(LuaContext ctx) {
     L.push(p != null && wb != null && p.tris.any(wb.triBlocked));
     return 1;
   });
+
+  // --- The WalkAnimator's bindings (REPORT-freewalk Q4) -------------------
+  b('AgentGetForwardAnimVelocity', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    L.push(a == null ? 0.0 : (s.walkAnimators[a]?.forwardAnimVelocity ?? 0.0));
+    return 1;
+  });
+  b('AgentGetWalkAnimatorForwardController', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final c = a == null ? null : s.walkAnimators[a]?.forward;
+    L.push(c == null ? null : ctx.controllerTable(c));
+    return 1;
+  });
+  b('AgentGetWalkAnimatorIdleController', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final c = a == null || a.baseLayers.isEmpty ? null : a.baseLayers.first.controller;
+    L.push(c == null ? null : ctx.controllerTable(c));
+    return 1;
+  });
+  b('AgentSetWalkAnimatorPrevPos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final v = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    final wa = a == null ? null : s.walkAnimators[a];
+    if (wa != null) wa.prevPos = v;
+    return 0;
+  });
 }

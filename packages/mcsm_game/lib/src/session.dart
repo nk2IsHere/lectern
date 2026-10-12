@@ -2,6 +2,7 @@
 // the Lua state the game scripts run in, with LoadScript's reset (REPORT-engine
 // Q5 "LoadScript", ScriptManager_Init 0x51bfd0).
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -43,6 +44,7 @@ import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
+import 'walk_animator.dart';
 import 'walk_boxes.dart';
 
 /// The engine's five init chunks, each `luaL_loadstring` + pcall at every
@@ -572,7 +574,10 @@ class GameSession implements SceneHooks {
 
   /// The speed of [a]'s walk clip (its forward `relativeNode` z), or null
   /// without a WalkAnimator (the PathMover then moves at 1.0).
-  double? walkForwardSpeed(GameAgent a) => null;
+  double? walkForwardSpeed(GameAgent a) => walkAnimators[a]?.clipSpeed;
+
+  /// WalkAnimators, made at agent setup for module_walk_animator agents.
+  final walkAnimators = <GameAgent, WalkAnimator>{};
 
   WalkBoxes? walkBoxesOf(GameAgent a) {
     final n = walkBoxesNameOf(a);
@@ -956,6 +961,15 @@ class GameSession implements SceneHooks {
     }
     dlg.update();
     runtime.idle.step(dt);
+    // WalkAnimator::UpdateAll (step 20, 0x6dc1c0).
+    for (final wa in [...walkAnimators.values]) {
+      if (!wa.agent.alive) {
+        walkAnimators.remove(wa.agent)?.dispose();
+        continue;
+      }
+      wa.choreMoved = runtime.states[wa.agent.name]?.mover != null;
+      wa.update(dt);
+    }
     _step('postUpdate');
     if (postUpdate) {
       final fn = lua.vm.globals.get('EnginePostUpdate');
@@ -1181,7 +1195,21 @@ class GameSession implements SceneHooks {
         .put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
     // The WalkAnimator's idle/face/eyes layers (SP3 ruling S3; started at
     // the agent's creation, INFERRED).
-    a.baseLayers.addAll(runtime.startBaseLayersFor(a.data));
+    a.baseLayers.addAll(
+      runtime.startBaseLayersFor(
+        a.data,
+        priorities: walkPrioritiesVer2
+            ? const {
+                'Walk Animation - Idle': -1000,
+                'Walk Animation - Idle Face': -1001,
+                'Walk Animation - Eyes': -548,
+              }
+            : const {},
+        started: (k, h) {
+          if (k == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
+        },
+      ),
+    );
   }
 
   @override
@@ -1219,8 +1247,40 @@ class GameSession implements SceneHooks {
     on ? pushCamera(cam) : popCamera(cam);
   }
 
+  /// `WalkAnimatorUsePrioritiesVer2` (0x74ea10, Project.lua:52): base
+  /// layers then play eyes at −548 and the idle face at −1001.
+  bool walkPrioritiesVer2 = false;
+
+  /// The idle's start (0x6dd513): with "Idle Force Start" < 0 and a real
+  /// "Idle Scale Range", a random time scale in it and a random start;
+  /// otherwise scale 1 from max(force start, 0).
+  void _randomiseIdle(GameAgent a, Controller c) {
+    final p = agentProps(a.name);
+    final force = switch (p.get(symbolOfLua('Idle Force Start'))?.value) {
+      final num v => v.toDouble(),
+      _ => -1.0,
+    };
+    final (lo, hi) = switch (p.get(symbolOfLua('Idle Scale Range'))?.value) {
+      {'min': final num a, 'max': final num b} => (a.toDouble(), b.toDouble()),
+      _ => (1.0, 1.0),
+    };
+    if (force < 0 && lo != hi) {
+      final u = rng.next() / 4294967296.0, v = rng.next() / 4294967296.0;
+      c.timeScale = f32(lo + (hi - lo) * u);
+      c.time = f32(v * c.length);
+    } else {
+      c.time = f32(math.max(force, 0));
+    }
+  }
+
   @override
   void setUpAgent(GameAgent a) {
+    // AgentModules_Setup (0x56e950): the module components, before the Lua
+    // setup callbacks.
+    final wam = runtime.props.resource('module_walk_animator.prop');
+    if (wam != null && agentProps(a.name).isOrInherits(wam)) {
+      walkAnimators[a] ??= WalkAnimator(this, a);
+    }
     if (a.isCamera) {
       _cameraPush(a);
       agentProps(

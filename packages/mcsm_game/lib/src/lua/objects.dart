@@ -559,6 +559,16 @@ class LuaObjects {
 
   Object? _pushTyped(String type, Object? json) {
     if (json == null) return null;
+    // An empty AnimOrChore (neither handle set) pushes nil (REPORT-freewalk
+    // Q4: Navigate's empty "Player - Run Anim" write is then a no-op).
+    if (type == 'AnimOrChore' && json is Map) {
+      bool set(Object? h) => switch (h) {
+        {'file': final String f} when f.isNotEmpty => true,
+        {r'$handle': final String x} => x != '0000000000000000',
+        _ => false,
+      };
+      if (!set(json['mhAnim']) && !set(json['mhChore'])) return null;
+    }
     switch (type) {
       case 'int32' ||
           'uint32' ||

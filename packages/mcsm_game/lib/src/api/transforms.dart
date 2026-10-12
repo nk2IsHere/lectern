@@ -74,9 +74,10 @@ void bindTransformApi(LuaContext ctx) {
     if (a == null) return pushV(L, null);
     final (wp, wq) = a.world;
     if (node.isEmpty) return pushV(L, wp);
-    final r = _restNode(s, a, node);
+    // FindNode (0x690710): the bones, then the additional nodes.
+    final r = _restNode(s, a, node)?.$1 ?? a.additionalNodes[node.toLowerCase()];
     if (r == null) s.log('ScriptError: AgentGetWorldPos: no node $node');
-    return pushV(L, r == null ? null : wp + wq.rotate(r.$1));
+    return pushV(L, r == null ? null : wp + wq.rotate(r));
   });
   b('AgentSetWorldPos', (L) {
     final a = agent(L);
@@ -203,17 +204,22 @@ void bindTransformApi(LuaContext ctx) {
     L.push(f32(-f32(math.asin(n.y)) * radToDeg));
     return 2;
   });
+  // AgentGetLookAtPosition (0x756800): "Look-at Target Node Name", else
+  // nil; a skeleton, else nil; the node found or created
+  // (FindOrCreateAdditionalNode 0x6916a0) → its world position.
   b('AgentGetLookAtPosition', (L) {
     final a = agent(L);
     if (a == null) return pushV(L, null);
     final v = s.agentProps(a.name).get(symbolOfLua('Look-at Target Node Name'));
-    final name = v?.value is String && (v!.value as String).isNotEmpty
-        ? v.value as String
-        : 'LookHere';
-    final r = _restNode(s, a, name);
-    if (r == null) return pushV(L, null);
+    final name = v?.value;
+    if (name is! String || name.isEmpty || a.data.skeleton == null) {
+      return pushV(L, null);
+    }
+    final r =
+        _restNode(s, a, name)?.$1 ??
+        a.additionalNodes.putIfAbsent(name.toLowerCase(), () => Vec.zero);
     final (wp, wq) = a.world;
-    return pushV(L, wp + wq.rotate(r.$1));
+    return pushV(L, wp + wq.rotate(r));
   });
   b('AgentHasNode', (L) {
     final a = agent(L);

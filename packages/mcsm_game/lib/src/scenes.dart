@@ -37,6 +37,10 @@ class GameAgent {
   /// `AgentAddOnDestroyCallback` functions (agent +0x24).
   final destroyCallbacks = <Object>[];
 
+  /// Skeleton "additional nodes" (FindOrCreateAdditionalNode 0x6916a0) by
+  /// lower-cased name: positions local to the agent's root (LookHere).
+  final additionalNodes = <String, Vec>{};
+
   Vec get localPos => Vec(position[0], position[1], position[2]);
   Quat get localQuat =>
       Quat(rotation[0], rotation[1], rotation[2], rotation[3]);

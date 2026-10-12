@@ -265,6 +265,43 @@ class ChoreEngine {
             .addParts(parts, priority: r.controller.priority);
       }
     }
+    // Clips played on agents by their own controllers (PlayAnimation, the
+    // WalkAnimator's forward clip): pose and properties only — linked
+    // without the Mover (flags −3, 0x95fae0).
+    for (final l in [...clipLayers]) {
+      final c = l.controller;
+      final w = c.contribution;
+      if (w < 1e-5) continue;
+      final clip = _clipFor(l.agent, l.anm);
+      if (clip == null) continue;
+      final sk = _skeleton(l.agent);
+      final layer = _Layer();
+      if (sk != null) {
+        for (final additive in [false, true]) {
+          for (final joint in (additive ? clip.additive : clip.pose).keys) {
+            final j = sk.indexOf(joint);
+            if (j == null) continue;
+            layer
+                .joint(j)
+                .add(
+                  MixEntry(
+                    clip.sample(joint, c.time, additive: additive)!,
+                    priority: c.priority,
+                    weight: w,
+                    additive: additive,
+                  ),
+                );
+          }
+        }
+      }
+      for (final pc in clip.properties.values) {
+        if (pc.disabled || pc.kind != _kindProperty) continue;
+        layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
+      }
+      perAgent
+          .putIfAbsent(l.agent, _Layer.new)
+          .addParts(layer.parts(sk, this), priority: c.priority);
+    }
     _driven.addAll(perAgent.keys);
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
   }
@@ -439,6 +476,40 @@ class ChoreEngine {
         if (b.nested case final n?) yield* _agentInsts(n);
       }
     }
+  }
+
+  /// Clips played on agents by their own controllers.
+  final clipLayers = <ClipLayer>[];
+
+  /// Plays [anm] on [agent] by [controller] (its time, contribution and
+  /// priority); the caller advances the controller.
+  ClipLayer playClip(String agent, String anm, Controller controller) {
+    final l = ClipLayer(agent, anm, controller);
+    clipLayers.add(l);
+    return l;
+  }
+
+  void stopClip(Controller controller) =>
+      clipLayers.removeWhere((l) => identical(l.controller, controller));
+
+  Clip? _clipFor(String agent, String anm) {
+    final stem = slice.agent(agent)?.skeleton;
+    return stem != null ? slice.clip(stem, anm) : slice.propClip(anm);
+  }
+
+  /// The clip's `relativeNode` translation at [t] (its root velocity, m/s),
+  /// or null without one.
+  Vector3? clipVelocity(String agent, String anm, double t) {
+    final clip = _clipFor(agent, anm);
+    if (clip == null) return null;
+    final rel = symbolOf('relativeNode');
+    for (final c in clip.movers) {
+      if (c.name != 'relativeNode' && c.crc != rel) continue;
+      final v = c.transformAt(t);
+      if (v == null) continue;
+      return Vector3(v.translation[0], v.translation[1], v.translation[2]);
+    }
+    return null;
   }
 
   SkeletonData? _skeleton(String agent) {
@@ -962,4 +1033,11 @@ class _ColorValues extends MixOps<Object?> {
   @override
   Object? applyAdditive(Object? base, Object? acc) =>
       _map(base, acc, (x, y) => x + y);
+}
+
+/// A clip on an agent played by its own controller.
+class ClipLayer {
+  ClipLayer(this.agent, this.anm, this.controller);
+  final String agent, anm;
+  final Controller controller;
 }
