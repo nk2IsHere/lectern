@@ -112,3 +112,14 @@ It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the ora
 - The codec re-dumps all 1,574 shipped chunks byte-identically.
 - Shipped game bytecode under a recording stub API traces identically in both VMs: the Ep101 boot scripts (141 lines, 25 modules) and the main chunks of all 313 S1 winner scripts (906 lines). This is `packages/mcsm_lua/test/boot_trace_test.dart`.
 - **Compiler** (`packages/mcsm_lua_native`, SP4b): stock 5.2.3 with the same configuration. Its output equals the oracle `luac`'s bytes for our corpus, the 27 files of the Lua 5.2.2 test suite and all 2,811 S1 dialog snippets.
+
+## Readable views (dev tool)
+
+unluac (MIT; github.com/HansWessels/unluac at `1b2bfed`, built with the local JDK into `/Volumes/external/mcsm-data/tools/unluac.jar`) reads the exe's float32 chunks as they are.
+
+On the 227 Ep101-mount scripts (2026-10-12):
+- all 227 decompile;
+- 223 of the outputs compile again with stock `luac`;
+- 4 don't (`AutoPlay`, `GameDialog`, `Menu_DLC`, `_engine`), because unluac puts a `break` outside its loop.
+
+The views are for reading, and a starting point for edits ([goal-editor](../memory/goal-editor.md)). The runtime runs the shipped bytecode.
