@@ -45,6 +45,7 @@ import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
+import 'triggers.dart';
 import 'walk_animator.dart';
 import 'walk_boxes.dart';
 
@@ -580,6 +581,17 @@ class GameSession implements SceneHooks {
   /// WalkAnimators, made at agent setup for module_walk_animator agents.
   final walkAnimators = <GameAgent, WalkAnimator>{};
 
+  /// Triggers (0x6d76a0), made at agent setup for agents whose props
+  /// inherit module_trigger; in creation order.
+  final triggers = <Trigger>[];
+
+  /// The trigger update (0x6d83a0, frame step 18, after the NavCams).
+  void updateTriggers() {
+    for (final t in [...triggers]) {
+      if (t.agent.alive) t.update();
+    }
+  }
+
   /// NavCams (0x8163f0), made at agent setup for agents whose props inherit
   /// module_nav_cam and module_camera; in creation order.
   final navCams = <GameAgent, NavCam>{};
@@ -976,6 +988,7 @@ class GameSession implements SceneHooks {
     _checkCameras();
     _step('triggers');
     updateNavCams();
+    updateTriggers();
     _step('periodics');
     subtitles.update();
     // PathMovers (Periodics, step 19), ahead of the DlgManager.
@@ -1323,6 +1336,10 @@ class GameSession implements SceneHooks {
     if (wam != null && agentProps(a.name).isOrInherits(wam)) {
       walkAnimators[a] ??= WalkAnimator(this, a);
     }
+    final trig = runtime.props.resource('module_trigger.prop');
+    if (trig != null && agentProps(a.name).isOrInherits(trig)) {
+      triggers.add(Trigger(this, a));
+    }
     final nav = runtime.props.resource('module_nav_cam.prop');
     final cam = runtime.props.resource('module_camera.prop');
     if (nav != null &&
@@ -1344,6 +1361,12 @@ class GameSession implements SceneHooks {
 
   @override
   void destroyAgent(GameAgent a) {
+    // 0x6d74c0: out of every trigger's list, with no Exit; its own trigger
+    // goes.
+    triggers.removeWhere((t) => t.agent == a);
+    for (final t in triggers) {
+      t.inside.remove(a);
+    }
     // Each destroy callback is a new thread with the still-live table.
     for (final fn in [...a.destroyCallbacks]) {
       lua.sm.start(fn, [lua.agentTable(a)]);

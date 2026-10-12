@@ -124,6 +124,11 @@ bool _obbOverlap(_Obb a, _Obb b) {
   return true;
 }
 
+/// Whether [a]'s box [ba] and [c]'s box [bc] overlap in their world
+/// transforms (0x9b9330: a sphere reject, then the separating axes).
+bool boxesOverlap(GameAgent a, (Vec, Vec) ba, GameAgent c, (Vec, Vec) bc) =>
+    _obbOverlap(_obb(a, ba), _obb(c, bc));
+
 /// Ray against a box in the agent's frame: the entry distance (0 when the
 /// origin is inside), or null on a miss.
 double? rayBox(GameAgent a, (Vec, Vec) box, Vec origin, Vec dir) {
@@ -277,7 +282,7 @@ void bindSelectableApi(LuaContext ctx) {
   }
 
   b('AgentCollide', (L) {
-    L.push(boxes(L, (a, ba, c, bc) => _obbOverlap(_obb(a, ba), _obb(c, bc))));
+    L.push(boxes(L, boxesOverlap));
     return 1;
   });
   b('AgentContaining', (L) {
