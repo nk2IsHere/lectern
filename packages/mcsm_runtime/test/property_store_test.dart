@@ -1,0 +1,167 @@
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:test/test.dart';
+
+const kA = 0x1000, kB = 0x2000, kC = 0x3000;
+
+void main() {
+  late PropertyStore store;
+  late List<String> calls;
+  setUp(() {
+    final records = <String, Map<String, Object?>>{
+      'base.prop': {
+        'version': 2,
+        'flags': 0,
+        'parents': [],
+        'props': [
+          {
+            'type': 'int32',
+            'key': {r'$sym': '0000000000001000'},
+            'value': 1,
+          },
+          {
+            'type': 'bool',
+            'key': {r'$sym': '0000000000002000'},
+            'value': false,
+          },
+        ],
+      },
+      'mid.prop': {
+        'version': 2,
+        'flags': 0,
+        'parents': [
+          {r'$handle': '0000000000000aaa', 'file': 'base.prop'},
+        ],
+        'props': [
+          {
+            'type': 'float',
+            'key': {r'$sym': '0000000000003000'},
+            'value': 0.5,
+          },
+        ],
+      },
+    };
+    store = PropertyStore(loadRecord: (f) => records[f.toLowerCase()]);
+    calls = [];
+  });
+
+  void flush() => store.flush(
+    (set, key, fn) => calls.add(
+      '$fn ${set.name} ${key.toRadixString(16)}=${set.get(key)?.value}',
+    ),
+  );
+
+  test('lookups go to own keys, then parents depth-first; missing → null', () {
+    final mid = store.resource('mid.prop')!;
+    expect(mid.get(kC)!.value, 0.5);
+    expect(mid.get(kA)!.value, 1);
+    expect(mid.get(kA)!.type, 'int32');
+    expect(mid.get(0x9999), isNull);
+    expect(store.resource('nope.prop'), isNull);
+  });
+
+  test(
+    'a write to a parent-only key overrides locally; a missing key is a no-op',
+    () {
+      final agent = store.agent('Reuben')
+        ..addParent(store.resource('mid.prop')!);
+      expect(agent.set(kA, 5), isTrue);
+      expect(agent.get(kA)!.value, 5);
+      expect(agent.get(kA)!.type, 'int32');
+      expect(store.resource('base.prop')!.get(kA)!.value, 1);
+      expect(agent.set(0x9999, 1), isFalse);
+      expect(agent.get(0x9999), isNull);
+    },
+  );
+
+  test(
+    'callbacks are deferred and coalesce; equal writes are silent; restore still calls',
+    () {
+      final s = store.named('logic_game')..create(kA, 'int32', 0);
+      s.addKeyCallback(kA, 'f');
+      s.set(kA, 1);
+      s.set(kA, 2);
+      expect(calls, isEmpty);
+      flush();
+      expect(calls, ['f logic_game 1000=2']);
+      s.set(kA, 2);
+      flush();
+      expect(calls, hasLength(1));
+      s.set(kA, 3);
+      s.set(kA, 2);
+      flush();
+      expect(calls.last, 'f logic_game 1000=2');
+      expect(calls, hasLength(2));
+    },
+  );
+
+  test(
+    'a parent write reaches a child that inherits the key, not one that overrides it',
+    () {
+      final base = store.resource('base.prop')!;
+      final inherit = store.agent('A')..addParent(base);
+      final override = store.agent('B')..addParent(base);
+      override.set(kA, 7);
+      inherit.addKeyCallback(kA, 'i');
+      override.addKeyCallback(kA, 'o');
+      flush();
+      calls.clear();
+      base.set(kA, 2);
+      flush();
+      expect(calls, ['i agent:a 1000=2']);
+    },
+  );
+
+  test(
+    'flush rules: the counter always advances; duplicates are ignored; callbacks registered or queued in a flush run in it',
+    () {
+      final s = store.named('x')
+        ..create(kA, 'int32', 0)
+        ..create(kB, 'bool', false);
+      expect(store.counter, 0);
+      flush();
+      expect(store.counter, 1);
+      expect(s.addKeyCallback(kA, 'f'), isTrue);
+      expect(s.addKeyCallback(kA, 'f'), isFalse);
+      s.addKeyCallback(kB, 'g');
+      s.set(kA, 1);
+      store.flush((set, key, fn) {
+        calls.add('$fn');
+        if (fn == 'f') set.set(kB, true);
+      });
+      expect(calls, ['f', 'g']);
+      expect(store.counter, 2);
+    },
+  );
+
+  test(
+    'create keeps an existing local key; remove drops only the local key',
+    () {
+      final s = store.agent('C')..addParent(store.resource('base.prop')!);
+      s.create(kC, 'float', 1.5);
+      s.create(kC, 'int32', 9);
+      expect(s.get(kC)!.type, 'float');
+      expect(s.get(kC)!.value, 1.5);
+      s.set(kA, 4);
+      expect(s.remove(kA), isTrue);
+      expect(s.get(kA)!.value, 1);
+      expect(s.remove(kA), isFalse);
+    },
+  );
+
+  test(
+    'chore output: written when it differs from the current value, so it overrides a direct write while animated',
+    () {
+      final s = store.agent('D')..create(kB, 'bool', false);
+      s.addKeyCallback(kB, 'v');
+      s.applyChoreValue(kB, true);
+      flush();
+      expect(calls, ['v agent:d 2000=true']);
+      s.applyChoreValue(kB, true);
+      flush();
+      expect(calls, hasLength(1));
+      s.set(kB, false);
+      s.applyChoreValue(kB, true);
+      expect(s.get(kB)!.value, true);
+    },
+  );
+}

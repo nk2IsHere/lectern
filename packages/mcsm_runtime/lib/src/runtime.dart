@@ -7,6 +7,7 @@ import 'chore_handle.dart';
 import 'event_log.dart';
 import 'idle_slots.dart';
 import 'lookat_targets.dart';
+import 'property_store.dart';
 import 'property_view.dart';
 import 'scheduler.dart';
 import 'world.dart';
@@ -54,6 +55,9 @@ class Runtime {
   /// renders it; look-at reads it).
   late final world = AgentWorld(slice);
   final _views = <String, PropertyView>{};
+
+  /// Every property set: the agents', the `.prop` resources', runtime ones.
+  late final props = PropertyStore(loadRecord: slice.propRecord);
   final _handles = <ChoreHandle>[];
 
   /// Runtime time in seconds.
@@ -74,8 +78,18 @@ class Runtime {
     final a = slice.agent(agent);
     final name = a?.name ?? agent;
     return _views.putIfAbsent(name.toLowerCase(), () {
-      final keys = (a?.json['keys'] as Map?)?.cast<String, Object?>() ?? {};
-      return PropertyView(name, keys, _onProperty);
+      final s = props.agent(name);
+      if (a != null && s.ownKeys.isEmpty) {
+        final keys = (a.json['keys'] as Map?)?.cast<String, Object?>() ?? {};
+        for (final MapEntry(:key, :value) in keys.entries) {
+          s.put(keyOf(key), PropValue(inferPropType(value), value));
+        }
+        for (final f in (a.json['props'] as List? ?? const []).cast<String>()) {
+          final p = props.resource(f);
+          if (p != null) s.addParent(p);
+        }
+      }
+      return PropertyView(name, s, _onProperty);
     });
   }
 

@@ -98,31 +98,32 @@ void main() {
       expect(rt.propertyAgents, contains('Reuben'));
     });
 
-    test('a direct write holds until the chore key changes', () async {
-      fx.chore(
-        'vis.chore',
-        chore(
+    test(
+      'a direct write is overwritten while a chore still animates the key (AnimationManager 0x95ed30)',
+      () async {
+        fx.chore(
           'vis.chore',
-          4,
-          [
-            visTrack([sample(0, true, 1), sample(2, false, 1)]),
-          ],
-          [
-            ('Reuben', [0]),
-          ],
-        ),
-      );
-      final rt = runtime()..playChore('vis.chore');
-      await run(rt, 0.5);
-      rt.properties('Reuben')['Runtime: Visible'] = false;
-      await run(rt, 0.5);
-      expect(rt.properties('Reuben')['Runtime: Visible'], false);
-      await run(rt, 0.5); // 1.5 s: still the chore's true, unchanged
-      expect(rt.properties('Reuben')['Runtime: Visible'], false);
-      rt.properties('Reuben')['Runtime: Visible'] = true;
-      await run(rt, 1); // 2.5 s: the chore key changed to false
-      expect(rt.properties('Reuben')['Runtime: Visible'], false);
-    });
+          chore(
+            'vis.chore',
+            4,
+            [
+              visTrack([sample(0, true, 1), sample(2, false, 1)]),
+            ],
+            [
+              ('Reuben', [0]),
+            ],
+          ),
+        );
+        final rt = runtime()..playChore('vis.chore');
+        await run(rt, 0.5);
+        rt.properties('Reuben')['Runtime: Visible'] = false;
+        expect(rt.properties('Reuben')['Runtime: Visible'], false);
+        await rt.tick(1 / 30); // the chore's mixed true differs: re-applied
+        expect(rt.properties('Reuben')['Runtime: Visible'], true);
+        await run(rt, 2); // 2.5 s: the chore key changed to false
+        expect(rt.properties('Reuben')['Runtime: Visible'], false);
+      },
+    );
 
     test('unset keys fall back to the manifest', () {
       fx.json('manifest.json', {

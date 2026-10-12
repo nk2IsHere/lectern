@@ -268,6 +268,15 @@ class SliceIndex {
 
   final _props = <String, Map<String, Object?>?>{};
 
+  /// The typed record (the PropertySet root: version, flags, parents,
+  /// typed props) of `.prop` [file], or null when the slice doesn't have it.
+  Map<String, Object?>? propRecord(String file) {
+    final f = _find('json/prop', '$file.json');
+    if (f == null) return null;
+    return (_json(f.path.substring(root.length + 1))!['root'] as Map)
+        .cast<String, Object?>();
+  }
+
   /// A `.prop`'s values by key Symbol (16 hex), its parents merged under its
   /// own keys; null when the slice doesn't have it. Values are the slice's
   /// JSON (a handle is `{$handle, file}`, a range `{min, max}`).

@@ -10,6 +10,7 @@ export 'src/camera_director.dart';
 export 'src/chore_handle.dart';
 export 'src/event_log.dart';
 export 'src/idle_slots.dart';
+export 'src/property_store.dart';
 export 'src/property_view.dart';
 export 'src/runtime.dart';
 export 'src/scheduler.dart';
