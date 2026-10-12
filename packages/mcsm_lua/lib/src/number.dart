@@ -1,0 +1,398 @@
+// Ported from Lua 5.2.3 lobject.c (luaO_str2d, lua_strx2number) and the
+// luaconf.h/llimits.h number macros (MIT; see LICENSE-lua). Numbers are
+// float32 as in GameApp.exe (docs/formats/lua-runtime.md).
+
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'profile.dart';
+
+final _f32 = Float32List(1);
+final _bits = ByteData(8);
+
+/// The NaN that invalid operations produce on x86 (sign set, quiet), which
+/// the exe prints as `-1.#IND`. Every NaN result is canonicalised to it.
+final double luaNaN = (ByteData(8)..setUint64(0, 0xFFF8000000000000)).getFloat64(0);
+
+/// Rounds [x] to the nearest float32 (as storing a C `float`).
+double f32(double x) {
+  _f32[0] = x;
+  final r = _f32[0];
+  return r.isNaN ? luaNaN : r;
+}
+
+/// `luai_nummod`: `a - floor(a/b)*b` with `a/b` in float, `floor` and the
+/// rest in double, then stored to float.
+double luaMod(double a, double b) =>
+    f32(a - (f32(a / b)).floorToDouble() * b);
+
+/// `luai_numpow`: double `pow`, stored to float.
+double luaPow(double a, double b) => f32(math.pow(a, b).toDouble());
+
+bool _signBit(double v) {
+  _bits.setFloat64(0, v);
+  return _bits.getUint8(0) & 0x80 != 0;
+}
+
+/// `lua_number2str`: C `"%.14g"` of the float widened to double.
+String numberToString(double n, LuaProfile p) {
+  if (n == n.truncateToDouble() && n.abs() < 1e14) {
+    if (n == 0) return _signBit(n) ? '-0' : '0';
+    return n.toInt().toString();
+  }
+  return cFormatG(n, 14, p);
+}
+
+/// The text the CRT prints for inf/NaN, or null for finite values.
+String? nonFiniteText(double v, LuaProfile p, {bool upper = false}) {
+  if (v.isFinite) return null;
+  final neg = _signBit(v);
+  String s;
+  if (p == LuaProfile.gameApp) {
+    s = v.isNaN ? (neg ? '-1.#IND' : '1.#QNAN') : (neg ? '-1.#INF' : '1.#INF');
+  } else {
+    s = v.isNaN ? (neg ? '-nan' : 'nan') : (neg ? '-inf' : 'inf');
+    if (upper) s = s.toUpperCase();
+  }
+  return s;
+}
+
+/// The exact decimal digits of a finite non-zero [v]: value =
+/// 0.`digits` × 10^`point` (no leading or trailing zeros in `digits`).
+(String, int) _exactDigits(double v) {
+  _bits.setFloat64(0, v.abs());
+  final bits = _bits.getUint64(0);
+  final exp = (bits >> 52) & 0x7FF;
+  var mant = bits & 0xFFFFFFFFFFFFF;
+  int e;
+  if (exp == 0) {
+    e = -1074;
+  } else {
+    mant |= 1 << 52;
+    e = exp - 1075;
+  }
+  while (mant & 1 == 0 && e < 0) {
+    mant >>= 1;
+    e++;
+  }
+  String d;
+  int point;
+  if (e >= 0) {
+    d = (BigInt.from(mant) << e).toString();
+    point = d.length;
+  } else {
+    d = (BigInt.from(mant) * BigInt.from(5).pow(-e)).toString();
+    point = d.length + e;
+  }
+  var end = d.length;
+  while (end > 1 && d.codeUnitAt(end - 1) == 0x30) {
+    end--;
+  }
+  return (d.substring(0, end), point);
+}
+
+/// Keeps the first [keep] digits of [d] (may be ≤ 0), rounding the rest:
+/// half-even on the exact value (macOS libc), or half-up on the digit
+/// string (old MSVC CRT). Returns the kept digits and 1 if a carry added a
+/// leading digit.
+(String, int) _roundAt(String d, int keep, bool halfEven) {
+  if (keep >= d.length) return (d, 0);
+  bool up;
+  if (keep < 0) {
+    up = false;
+  } else {
+    final c = d.codeUnitAt(keep) - 0x30;
+    if (c != 5) {
+      up = c > 5;
+    } else if (!halfEven) {
+      up = true;
+    } else {
+      var rest = false;
+      for (var i = keep + 1; i < d.length; i++) {
+        if (d.codeUnitAt(i) != 0x30) {
+          rest = true;
+          break;
+        }
+      }
+      up = rest || (keep > 0 && (d.codeUnitAt(keep - 1) - 0x30).isOdd);
+    }
+  }
+  final kept = keep <= 0 ? '' : d.substring(0, keep);
+  if (!up) return (kept, 0);
+  if (kept.isEmpty) return ('1', 1);
+  final cs = kept.codeUnits.toList();
+  var i = cs.length - 1;
+  while (i >= 0 && cs[i] == 0x39) {
+    cs[i] = 0x30;
+    i--;
+  }
+  if (i < 0) return ('1${String.fromCharCodes(cs)}', 1);
+  cs[i]++;
+  return (String.fromCharCodes(cs), 0);
+}
+
+/// The digits the CRT works from: exact for macOS libc; for the old MSVC CRT
+/// 17 significant digits (rounded half-up) followed by zeros. INFERRED from
+/// that CRT's documented behaviour (pre-VS2015 printf), not traced in the exe.
+(String, int) _crtDigits(double v, LuaProfile p) {
+  var (d, point) = _exactDigits(v);
+  if (p == LuaProfile.gameApp && d.length > 17) {
+    final (r, carry) = _roundAt(d, 17, false);
+    d = r;
+    point += carry;
+    var end = d.length;
+    while (end > 1 && d.codeUnitAt(end - 1) == 0x30) {
+      end--;
+    }
+    d = d.substring(0, end);
+  }
+  return (d, point);
+}
+
+String _sign(double v, bool plus, bool space) => _signBit(v)
+    ? '-'
+    : plus
+    ? '+'
+    : space
+    ? ' '
+    : '';
+
+/// C `%.<prec>e` (without width): mantissa and an exponent of at least two
+/// digits.
+String cFormatE(double v, int prec, LuaProfile p,
+    {bool upper = false, bool alt = false, bool plus = false, bool space = false}) {
+  final nf = nonFiniteText(v, p, upper: upper);
+  if (nf != null) return nf;
+  String r;
+  int x;
+  if (v == 0) {
+    r = '';
+    x = 0;
+  } else {
+    final (d, point) = _crtDigits(v, p);
+    final (rr, carry) = _roundAt(d, prec + 1, p == LuaProfile.stock);
+    r = carry == 1 ? rr.substring(0, prec + 1) : rr;
+    x = point - 1 + carry;
+  }
+  r = r.padRight(prec + 1, '0');
+  final mant = prec > 0 || alt ? '${r[0]}.${r.substring(1)}' : r[0];
+  final ex = x.abs().toString().padLeft(2, '0');
+  return '${_sign(v, plus, space)}$mant${upper ? 'E' : 'e'}${x < 0 ? '-' : '+'}$ex';
+}
+
+/// C `%.<prec>f` (without width).
+String cFormatF(double v, int prec, LuaProfile p,
+    {bool alt = false, bool plus = false, bool space = false, bool upper = false}) {
+  final nf = nonFiniteText(v, p, upper: upper);
+  if (nf != null) return nf;
+  String s; // the digits of round(|v| × 10^prec), with `point` integer digits
+  int point;
+  if (v == 0) {
+    s = '';
+    point = 0;
+  } else {
+    final (d, pt) = _crtDigits(v, p);
+    final (r, carry) = _roundAt(d, pt + prec, p == LuaProfile.stock);
+    s = r;
+    point = pt + carry;
+  }
+  final total = point + prec;
+  if (total > 0) s = s.padRight(total, '0');
+  String ip, fp;
+  if (point > 0) {
+    ip = s.substring(0, point);
+    fp = s.substring(point);
+  } else {
+    ip = '0';
+    fp = ('0' * -point + s);
+    fp = fp.length > prec ? fp.substring(0, prec) : fp.padRight(prec, '0');
+  }
+  final frac = prec > 0 || alt ? '.$fp' : '';
+  return '${_sign(v, plus, space)}$ip$frac';
+}
+
+/// C `%.<prec>g` (without width).
+String cFormatG(double v, int prec, LuaProfile p,
+    {bool upper = false, bool alt = false, bool plus = false, bool space = false}) {
+  final nf = nonFiniteText(v, p, upper: upper);
+  if (nf != null) return nf;
+  final pp = prec == 0 ? 1 : prec;
+  int x;
+  if (v == 0) {
+    x = 0;
+  } else {
+    final (d, point) = _crtDigits(v, p);
+    final (_, carry) = _roundAt(d, pp, p == LuaProfile.stock);
+    x = point - 1 + carry;
+  }
+  String s;
+  if (pp > x && x >= -4) {
+    s = cFormatF(v, pp - 1 - x, p, alt: alt, plus: plus, space: space);
+    if (!alt && s.contains('.')) {
+      var end = s.length;
+      while (s.codeUnitAt(end - 1) == 0x30) {
+        end--;
+      }
+      if (s.codeUnitAt(end - 1) == 0x2E) end--;
+      s = s.substring(0, end);
+    }
+  } else {
+    s = cFormatE(v, pp - 1, p, upper: upper, alt: alt, plus: plus, space: space);
+    if (!alt) {
+      final ei = s.indexOf(upper ? 'E' : 'e');
+      var m = s.substring(0, ei);
+      if (m.contains('.')) {
+        var end = m.length;
+        while (m.codeUnitAt(end - 1) == 0x30) {
+          end--;
+        }
+        if (m.codeUnitAt(end - 1) == 0x2E) end--;
+        m = m.substring(0, end);
+      }
+      s = m + s.substring(ei);
+    }
+  }
+  return s;
+}
+
+/// Lua's `lisspace` (C locale).
+bool luaIsSpace(int c) => c == 0x20 || (c >= 0x09 && c <= 0x0D);
+bool _isDigit(int c) => c >= 0x30 && c <= 0x39;
+
+int _hexValue(int c) {
+  if (_isDigit(c)) return c - 0x30;
+  return (c | 0x20) - 0x61 + 10;
+}
+
+bool _isHex(int c) =>
+    _isDigit(c) || ((c | 0x20) >= 0x61 && (c | 0x20) <= 0x66);
+
+/// `luaO_str2d`: [s] as a number, or null unless all of it (surrounding
+/// spaces allowed) is one. The result is a float32 value.
+double? stringToNumber(String s) {
+  if (s.contains('n') || s.contains('N')) return null;
+  final len = s.length;
+  var i = 0;
+  double r;
+  int end;
+  if (s.contains('x') || s.contains('X')) {
+    // lua_strx2number: hexadecimal, accumulated in lua_Number (float).
+    while (i < len && luaIsSpace(s.codeUnitAt(i))) {
+      i++;
+    }
+    var neg = false;
+    if (i < len && s.codeUnitAt(i) == 0x2D) {
+      neg = true;
+      i++;
+    } else if (i < len && s.codeUnitAt(i) == 0x2B) {
+      i++;
+    }
+    if (!(i + 1 < len &&
+        s.codeUnitAt(i) == 0x30 &&
+        (s.codeUnitAt(i + 1) | 0x20) == 0x78)) {
+      return null;
+    }
+    i += 2;
+    var acc = 0.0;
+    var nInt = 0, e = 0;
+    while (i < len && _isHex(s.codeUnitAt(i))) {
+      acc = f32(acc * 16 + _hexValue(s.codeUnitAt(i)));
+      nInt++;
+      i++;
+    }
+    if (i < len && s.codeUnitAt(i) == 0x2E) {
+      i++;
+      while (i < len && _isHex(s.codeUnitAt(i))) {
+        acc = f32(acc * 16 + _hexValue(s.codeUnitAt(i)));
+        e++;
+        i++;
+      }
+    }
+    if (nInt == 0 && e == 0) return null;
+    e *= -4;
+    end = i;
+    if (i < len && (s.codeUnitAt(i) | 0x20) == 0x70) {
+      var j = i + 1;
+      var neg1 = false;
+      if (j < len && s.codeUnitAt(j) == 0x2D) {
+        neg1 = true;
+        j++;
+      } else if (j < len && s.codeUnitAt(j) == 0x2B) {
+        j++;
+      }
+      if (j < len && _isDigit(s.codeUnitAt(j))) {
+        var exp1 = 0;
+        while (j < len && _isDigit(s.codeUnitAt(j))) {
+          exp1 = exp1 * 10 + s.codeUnitAt(j) - 0x30;
+          j++;
+        }
+        e += neg1 ? -exp1 : exp1;
+        end = j;
+      }
+    }
+    if (neg) acc = -acc;
+    r = f32(acc * math.pow(2.0, e));
+  } else {
+    // strtod, decimal.
+    while (i < len && luaIsSpace(s.codeUnitAt(i))) {
+      i++;
+    }
+    final start = i;
+    if (i < len && (s.codeUnitAt(i) == 0x2D || s.codeUnitAt(i) == 0x2B)) i++;
+    var digits = 0;
+    while (i < len && _isDigit(s.codeUnitAt(i))) {
+      i++;
+      digits++;
+    }
+    if (i < len && s.codeUnitAt(i) == 0x2E) {
+      i++;
+      while (i < len && _isDigit(s.codeUnitAt(i))) {
+        i++;
+        digits++;
+      }
+    }
+    if (digits == 0) return null;
+    if (i < len && (s.codeUnitAt(i) | 0x20) == 0x65) {
+      var j = i + 1;
+      if (j < len && (s.codeUnitAt(j) == 0x2D || s.codeUnitAt(j) == 0x2B)) j++;
+      if (j < len && _isDigit(s.codeUnitAt(j))) {
+        while (j < len && _isDigit(s.codeUnitAt(j))) {
+          j++;
+        }
+        i = j;
+      }
+    }
+    end = i;
+    var tok = s.substring(start, end);
+    if (tok.endsWith('.')) tok = '${tok}0';
+    if (tok.startsWith('.') || tok.startsWith('-.') || tok.startsWith('+.')) {
+      tok = tok.replaceFirst('.', '0.');
+    }
+    r = f32(double.parse(tok));
+  }
+  while (end < len && luaIsSpace(s.codeUnitAt(end))) {
+    end++;
+  }
+  return end == len ? r : null;
+}
+
+/// `lua_number2int` / `lua_number2integer`: a C `(int)` cast (truncation).
+/// Outside int32 (or NaN): the exe's `_ftol2` gives 0x80000000; the oracle's
+/// arm64 `fcvtzs` saturates (NaN → 0).
+int numberToInt(double n, LuaProfile p) {
+  if (n.isNaN) return p == LuaProfile.gameApp ? -2147483648 : 0;
+  if (n >= 2147483648.0 || n <= -2147483649.0) {
+    if (p == LuaProfile.gameApp) return -2147483648;
+    return n > 0 ? 2147483647 : -2147483648;
+  }
+  return n.truncate();
+}
+
+/// `lua_number2unsigned` (llimits.h `SUPUNSIGNED` formula, as the exe's
+/// `lua_tounsignedx` at 0xa0c1b0): n − floor(n / 2³²) · 2³², truncated to 64
+/// bits, low 32 bits kept.
+int numberToUnsigned(double n) {
+  if (!n.isFinite) return 0;
+  final r = n - (n / 4294967296.0).floorToDouble() * 4294967296.0;
+  return r.truncate() & 0xFFFFFFFF;
+}

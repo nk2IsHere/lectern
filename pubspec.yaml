@@ -10,4 +10,5 @@ workspace:
   - packages/mcsm_runtime
   - packages/mcsm_audio
   - packages/mcsm_look
+  - packages/mcsm_lua
   - tools/mcsm

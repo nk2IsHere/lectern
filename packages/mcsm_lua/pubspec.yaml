@@ -1,0 +1,11 @@
+name: mcsm_lua
+description: Lua 5.2.3 as GameApp.exe embeds it (float32 numbers, the exe's library patches, threads, chunk codec), in pure Dart.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  lints: ^6.1.0
+  telltale:
+    path: ../telltale
+  test: ^1.33.0

@@ -33,6 +33,8 @@ This page is the reference for `packages/mcsm_lua`'s `gameApp` profile. The byte
   - `%.14g` prints infinity as `1.#INF` / `-1.#INF`, the x86 default NaN (negative) as `-1.#IND`, and a positive quiet NaN as `1.#QNAN`;
   - `string.format`'s `%d`/`%x` use 32-bit `long`;
   - `%p` prints 8 uppercase hex digits without `0x` [INF from the CRT];
+  - decimal conversion (`%.14g`, `%f`, `%e`) works from 17 significant digits and rounds the requested digit half-up [INF: pre-VS2015 CRT behaviour, not traced]. A float32 whose exact expansion ties at the 15th digit, e.g. 12345·2⁻¹⁵ = 0.376739501953125, prints as `0.37673950195313` in the exe and `0.37673950195312` with macOS libc (half-even);
+  - invalid operations (0/0, ∞−∞) produce the x86 default NaN, which has its sign bit set and prints `-1.#IND`;
   - the CRT's `strtod` has no hex support, so hex numerals go through Lua's own `lua_strx2number`.
 
 ## Environment patches at boot [EXE 0x51c13c–0x51c45e]
