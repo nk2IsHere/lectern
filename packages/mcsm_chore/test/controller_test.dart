@@ -346,5 +346,20 @@ void main() {
         ..advance(0.2);
       expect(c.time, closeTo(0.1, 1e-12));
     });
+
+    // 0x5fcf30: S comes from the root's bound scene (+0x7c), so a nested
+    // chore's resource controllers freeze with their chore.
+    test('a child follows its root\'s scene scale; at 0 it holds', () {
+      final root = Controller(length: 10)..play();
+      final child = Controller(length: 10, parent: root)..play();
+      root.sceneTimeScale = () => 0;
+      for (final c in [root, child]) {
+        c
+          ..advance(0.1)
+          ..advance(0.2);
+      }
+      expect((root.time, child.time), (0, 0));
+      expect(child.sceneScale, 0);
+    });
   });
 }

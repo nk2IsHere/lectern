@@ -39,8 +39,20 @@ class Controller {
   /// A fade completed (+0x98).
   final onFadeDone = <void Function()>[];
 
-  /// The root's scene time scale (`ControllerSetScene`, root +0x7c).
+  /// This controller's bound scene's time scale (`ControllerSetScene`,
+  /// `Chore::Play`'s first agent; root +0x7c) — read through the root.
   double Function()? sceneTimeScale;
+
+  Controller get root {
+    var c = this;
+    while (c.parent != null) {
+      c = c.parent!;
+    }
+    return c;
+  }
+
+  /// S (0x5fcf30): the root's bound scene's time scale, 1 when unbound.
+  double get sceneScale => root.sceneTimeScale?.call() ?? 1;
 
   bool _active = false, _fresh = false, _ended = false, _finished = false;
   double _fadeFrom = 1, _fadeTo = 1, _fadeLength = 0, _fadeTime = 0;
@@ -151,7 +163,7 @@ class Controller {
       kill();
       return;
     }
-    time += dt * timeScale * (sceneTimeScale?.call() ?? 1);
+    time += dt * timeScale * sceneScale;
     if (_fadeLength > 0) _stepFade(dt);
     if (time <= length && time >= 0) return;
     if (looping && length > 0) {

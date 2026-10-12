@@ -182,6 +182,19 @@ class AudioBridge {
         _stopAll(w, now);
         continue;
       }
+      // The chore's bound scene time scale (REPORT-pause): at ≤ 0.01 the
+      // block watcher (0x7b1650) does nothing and the channels are paused
+      // (0x9d7110); above, they resume in place.
+      final frozen = inst.controller.sceneScale <= 0.01;
+      if (frozen != w.paused) {
+        w.paused = frozen;
+        for (final ch in w.triggered.values) {
+          if (ch != null && !ch.snapshot) {
+            sink.command(SetPaused(ch.id, frozen), at: now);
+          }
+        }
+      }
+      if (frozen) continue;
       final t = inst.controller.time;
       final c = inst.controller.contribution;
       final paused = inst.controller.paused;
@@ -602,6 +615,9 @@ class _Watch {
 
   /// Block index → its channel (null when the event didn't resolve).
   final triggered = <int, _Channel?>{};
+
+  /// Its channels are paused (the chore's scene time scale ≤ 0.01).
+  bool paused = false;
 }
 
 class _Emitter {

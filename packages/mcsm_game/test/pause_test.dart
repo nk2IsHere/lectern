@@ -1,0 +1,51 @@
+import 'package:test/test.dart';
+
+import 'support/session_fixture.dart';
+
+/// Scene time scale (REPORT-pause): `Chore::Play` binds the controller's
+/// root to its first agent's scene (AddAnimation 0x95fae0); the scene
+/// agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches the scene at
+/// the property flush (0x494be0) and scales its controllers.
+void main() {
+  late SessionFixture f;
+  setUp(() => f = SessionFixture());
+  tearDown(() => f.close());
+
+  String t() {
+    f.out.clear();
+    f.run('rec(math.floor(ControllerGetTime(c) * 1000 + 0.5))');
+    return f.out.single;
+  }
+
+  test('a scene at time scale 0 freezes its chores; 1 resumes them', () {
+    f.run('''
+      c = ChorePlay("long.chore")
+      PropertyCreate(AgentGetRuntimeProperties("a.scene"), "Scene Time Scale", "float", 1)
+    ''');
+    f.tick(3);
+    f.run('AgentSetProperty("a.scene", "Scene Time Scale", 0)');
+    // The controllers advance (frame step 2) before the flush applies it.
+    f.tick();
+    final held = t();
+    f.tick(10);
+    expect(t(), held);
+    f.run('AgentSetProperty("a.scene", "Scene Time Scale", 1)');
+    f.tick(10);
+    expect(int.parse(t()), greaterThan(int.parse(held)));
+  });
+
+  test('a chore of another scene keeps playing', () {
+    f.run('''
+      function b() end SceneAdd("b")
+    ''');
+    f.tick();
+    f.run('''
+      c = ChorePlay("long.chore")
+      PropertyCreate(AgentGetRuntimeProperties("b.scene"), "Scene Time Scale", "float", 0)
+    ''');
+    f.tick(3);
+    final at = t();
+    f.tick(10);
+    expect(int.parse(t()), greaterThan(int.parse(at)));
+  });
+}

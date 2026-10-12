@@ -53,6 +53,14 @@ class StopChannel extends AudioCommand {
   const StopChannel(super.id);
 }
 
+/// FMOD's `EventInstance::setPaused`: a paused event is silent and doesn't
+/// advance; resuming continues in place (the bridge pauses a chore's
+/// channels while its scene time scale is below 0.01, REPORT-pause).
+class SetPaused extends AudioCommand {
+  const SetPaused(super.id, this.paused);
+  final bool paused;
+}
+
 class StopEvent extends AudioCommand {
   const StopEvent(super.id, {this.fade = true});
   final bool fade;
@@ -153,6 +161,8 @@ class AudioEngine {
             (i.def.timeline.length - i.cursor) / timelineRate;
         if (i.def.isOneshot && left < 0.5) return;
         if (!i.setParameter('Stop Trigger', 1)) i.stop();
+      case SetPaused(:final id, :final paused):
+        _event(id)?.paused = paused;
       case StopEvent(:final id, :final fade):
         _event(id)?.stop(fade: fade);
       case StartSnapshot(:final id, :final path):

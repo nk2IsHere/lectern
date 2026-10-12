@@ -139,6 +139,50 @@ void main() {
     }
   }
 
+  // REPORT-pause: the block watcher starts nothing while the chore's bound
+  // scene scale is ≤ 0.01; a playing channel is paused, then resumed.
+  test(
+    'a chore whose scene is paused starts no block and pauses its channels',
+    () async {
+      manifest(const []);
+      fx.chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          3,
+          [
+            resource(
+              resName: 'aaaa000000000001',
+              typeCrc: TypeCrc.soundEvent,
+              resLength: 2,
+              blocks: [(0.5, 2.5)],
+              values: [
+                kv('float', 'Time', [sample(0.5, 0), sample(2.5, 2)]),
+              ],
+            ),
+          ],
+          [
+            ('sfx', [0]),
+          ],
+        ),
+      );
+      final (rt, b, r) = setup();
+      var scale = 0.0;
+      rt.playChore('c.chore').controller.sceneTimeScale = () => scale;
+      await run(rt, b, 1);
+      expect(r.of<StartEvent>(), isEmpty);
+      scale = 1;
+      await run(rt, b, 0.6);
+      expect(r.of<StartEvent>(), hasLength(1));
+      scale = 0;
+      await run(rt, b, 0.5);
+      expect(r.of<SetPaused>().map((p) => p.paused), [true]);
+      scale = 1;
+      await run(rt, b, 0.1);
+      expect(r.of<SetPaused>().map((p) => p.paused), [true, false]);
+    },
+  );
+
   test('a SoundEventData block starts its event once on block entry (offset '
       'by the resource time under the 0.5 s tolerance); contribution is its '
       'volume; curves become parameters by Symbol; the chore end sends a '

@@ -428,6 +428,19 @@ class GameSession implements SceneHooks {
       (fn, id) => lua.sm.start(fn, [id.toDouble()]),
     );
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
+    // AddAnimation (0x95fae0) per found chore agent in chore order: the
+    // first one binds an unbound root to its scene (REPORT-pause Q2).
+    runtime.chorePlayed.add((_, inst) {
+      final root = inst.controller.root;
+      if (root.sceneTimeScale != null) return;
+      for (final ad in inst.data.agents) {
+        final a = scenes.findAgent(ad.name);
+        if (a == null || !a.alive) continue;
+        final scene = a.scene;
+        root.sceneTimeScale = () => scene.timeScale;
+        return;
+      }
+    });
     runtime.engine.events.listen(subtitles.onEvent);
     // A chore's attachment writes the agent's Location Info, whose engine
     // callback (0x4ebfa0) re-parents the node and sets its local transform.
@@ -1368,6 +1381,20 @@ class GameSession implements SceneHooks {
         agentProps(a.name).isOrInherits(nav) &&
         agentProps(a.name).isOrInherits(cam)) {
       navCams[a] ??= NavCam(this, a);
+    }
+    // A scene agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches
+    // its scene at the property flush (0x494be0).
+    if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
+      final key = symbolOfLua('Scene Time Scale');
+      final scene = a.scene;
+      void apply() {
+        if (agentProps(a.name).get(key)?.value case final num v) {
+          scene.timeScale = f32(v.toDouble());
+        }
+      }
+
+      apply();
+      agentProps(a.name).addKeyCallback(key, (PropSet _, int _) => apply());
     }
     if (a.isCamera) {
       _cameraPush(a);

@@ -50,6 +50,19 @@ void main() {
       expect(e.position, 2048);
     });
 
+    // A paused channel (FMOD SetPaused: the bridge's scene time scale below
+    // 0.01, REPORT-pause): silent and not advancing; resumed in place.
+    test('a paused instance is silent and holds its position', () {
+      final e = engine()..apply(const StartEvent(1, 'event:/a'));
+      e.render(1000);
+      final at = e.instance(1)!.cursor;
+      e.apply(const SetPaused(1, true));
+      expect(e.render(1000).every((x) => x == 0), isTrue);
+      expect(e.instance(1)!.cursor, at);
+      e.apply(const SetPaused(1, false));
+      expect(e.render(1000)[0], closeTo(0.5, 1e-6));
+    });
+
     test('a command for a frame already rendered applies at the head', () {
       final e = engine();
       e.render(1024);

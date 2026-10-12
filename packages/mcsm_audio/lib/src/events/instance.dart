@@ -23,6 +23,9 @@ const _declick = 64;
 /// parameters, voices, and the event's tracks (with their effects, automation
 /// and sends) into its master track and input bus.
 class EventInstance implements StripSink {
+  /// FMOD's paused flag: no output, no advance.
+  bool paused = false;
+
   EventInstance(
     this.player,
     this.bank,
@@ -151,7 +154,7 @@ class EventInstance implements StripSink {
   /// mixer returns land in [sendOutputs].
   void render(Float32List out, int frames) {
     sendOutputs.clear();
-    if (_done) return;
+    if (_done || paused) return;
     for (final b in _strips.values) {
       b.begin(frames);
     }
