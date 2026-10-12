@@ -14,6 +14,7 @@ export 'src/exec/choices.dart'
 export 'src/exec/host.dart';
 export 'src/exec/manager.dart';
 export 'src/exec/state.dart';
+export 'src/exec/strip.dart';
 export 'src/exec/rules.dart';
 export 'src/exec/symbol.dart';
 export 'src/exec/values.dart';

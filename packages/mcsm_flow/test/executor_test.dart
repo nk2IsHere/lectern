@@ -67,7 +67,7 @@ void main() {
     );
 
     test(
-      'unknown names give -1 without using an id; dlg_id starts anywhere; a child id is refused',
+      'unknown names give -1 without using an id; dlg_id starts anywhere; a child id runs its chain',
       () {
         final d = doc(
           [startN(1, 'cs_test', 2), textN(2, 0), textN(3, 0)],
@@ -85,11 +85,10 @@ void main() {
         expect(m.run(d, DlgStart.parse('nope')!), -1);
         expect(m.run(d, DlgStart.parse('dlg_id: 3')!), 1);
         expect(m.currentNode(1)!.id, 3);
-        expect(
-          m.run(d, DlgStart.parse('dlg_id: 256')!),
-          -1,
-        ); // 0x100: a folder child
-        expect(host.lines('warn'), hasLength(1));
+        // 0x100: a folder child starts its chain (0x7ca740).
+        expect(m.run(d, DlgStart.parse('dlg_id: 256')!), 2);
+        expect(m.currentNode(2)!.id, 1);
+        expect(host.lines('warn'), isEmpty);
         expect(
           DlgStart.parse('{12345678-1234-1234-1234-123456789012}'),
           isNull,

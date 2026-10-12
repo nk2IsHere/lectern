@@ -58,7 +58,8 @@ class DlgChoiceEntry {
   /// `Choice Icon`), by Symbol.
   final Map<int, FlowProp> props;
 
-  /// The first line of the choice's chain (4d resolves its text).
+  /// The first line of the first visible Exchange the choice reaches
+  /// ("First Line": a mode-2 evaluation; 4d resolves and strips its text).
   final int? firstLineLangId;
 
   /// Timed entries: the duration (−1 indefinite) and the time left (10000
@@ -144,10 +145,15 @@ List<DlgChoiceEntry> choiceEntries(DlgInstance inst, {bool timed = false}) => [
   for (final reg in inst.ctx.choices.values)
     for (final ci in reg.choices)
       if (timed ? ci.conditions.time != null : ci.conditions.hasInput)
-        _entry(reg, ci, timed),
+        _entry(inst.m, reg, ci, timed),
 ];
 
-DlgChoiceEntry _entry(ChoiceRegistration reg, ChoiceInstance ci, bool timed) {
+DlgChoiceEntry _entry(
+  DlgManager m,
+  ChoiceRegistration reg,
+  ChoiceInstance ci,
+  bool timed,
+) {
   final t = ci.conditions.time;
   final indefinite = t == null || t.durationClass != 1;
   return DlgChoiceEntry(
@@ -160,7 +166,7 @@ DlgChoiceEntry _entry(ChoiceRegistration reg, ChoiceInstance ci, bool timed) {
         if (p.key.crc == kChoiceDisplayText || p.key.crc == kChoiceIcon)
           p.key.crc: p,
     },
-    firstLineLangId: _firstLine(reg.dlg, ci.child),
+    firstLineLangId: m.firstLineLangId(reg.dlg, ci.child),
     total: timed ? (indefinite ? -1 : t.seconds) : null,
     remaining: timed
         ? (indefinite
@@ -170,19 +176,6 @@ DlgChoiceEntry _entry(ChoiceRegistration reg, ChoiceInstance ci, bool timed) {
                     .toDouble())
         : null,
   );
-}
-
-/// The first line along the choice's chain (0x7bf3f0, INFERRED: the first
-/// Exchange line reached by `next`).
-int? _firstLine(FlowDoc dlg, FlowChild c) {
-  var n = dlg.node(c.link.id);
-  for (var guard = 0; n != null && guard <= dlg.nodes.length; guard++) {
-    if (n is ExchangeNode && n.lines != null && n.lines!.lines.isNotEmpty) {
-      return n.lines!.lines.first.langId;
-    }
-    n = dlg.node(n.next.id);
-  }
-  return null;
 }
 
 /// The presentation keys (module_dlg_choice_presentation.prop):

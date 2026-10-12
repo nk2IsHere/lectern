@@ -27,6 +27,17 @@ abstract class NodeInstance {
   DlgManager get m => inst.ctx.manager;
   FlowHost get host => m.host;
 
+  /// The context's run mode (1 run, 2/3 evaluation).
+  int get mode => inst.ctx.mode;
+
+  /// The current node through nested runs (a Conditional's or a
+  /// jump-and-return Jump's), 0x70a240's `vfunc[7]`.
+  NodeInstance get leaf => this;
+
+  /// `DlgPause`/`DlgResume` of the running node.
+  void pause() {}
+  void resume() {}
+
   /// Kinds whose update starts with a visibility test (REPORT-rules Q9).
   bool get prologue => true;
 
@@ -48,6 +59,7 @@ NodeInstance createNodeInstance(DlgInstance inst, FlowDoc dlg, FlowNode node) =>
       TextNode() ||
       NotesNode() ||
       MarkerNode() => _Simple(inst, dlg, node),
+      ExitNode() => _Exit(inst, dlg, node),
       LogicNode() => _Logic(inst, dlg, node),
       ScriptNode() => _Script(inst, dlg, node),
       IdleNode() => _Idle(inst, dlg, node),
@@ -73,15 +85,43 @@ class _Simple extends NodeInstance {
   bool get prologue => false;
   @override
   int step() {
-    if (status == 1) count();
+    if (status == 1 && mode != 2) count();
     return 3;
   }
+}
+
+/// Exit: in mode 2 the walk halts here; mode 3 walks past it. A dialog run
+/// reaching one isn't supported yet (not in S1's treehouse).
+class _Exit extends NodeInstance {
+  _Exit(super.inst, super.dlg, super.node);
+  @override
+  bool get prologue => false;
+  @override
+  int step() {
+    switch (mode) {
+      case 2:
+        return 2;
+      case 3:
+        if (status == 1) count();
+        return 3;
+      default:
+        throw UnsupportedNode(dlg, node);
+    }
+  }
+}
+
+/// An evaluation's update of a kind that does its work in mode 1 only:
+/// status 3 at once, counted in mode 3.
+int _evaluated(NodeInstance n) {
+  if (n.status == 1 && n.mode == 3) n.count();
+  return 3;
 }
 
 class _Logic extends NodeInstance {
   _Logic(super.inst, super.dlg, LogicNode super.node);
   @override
   int step() {
+    if (mode != 1) return _evaluated(this);
     if (status == 1) {
       count();
       m.rules.execute((node as LogicNode).rule);
@@ -97,6 +137,7 @@ class _Script extends NodeInstance {
 
   @override
   int step() {
+    if (mode != 1) return _evaluated(this);
     if (status == 1) {
       count();
       if (_n.script == '') return 3;
@@ -115,6 +156,7 @@ class _Idle extends NodeInstance {
   _Idle(super.inst, super.dlg, IdleNode super.node);
   @override
   int step() {
+    if (mode != 1) return _evaluated(this);
     if (status == 1) {
       count();
       final n = node as IdleNode;
@@ -136,6 +178,7 @@ class ExchangeInstance extends NodeInstance {
 
   @override
   int step() {
+    if (mode != 1) return _evaluated(this);
     if (status == 1) {
       count();
       final n = node as ExchangeNode;
@@ -159,6 +202,12 @@ class ExchangeInstance extends NodeInstance {
     final c = controller;
     if (c != null && !c.finished) c.stopAndKill();
   }
+
+  @override
+  void pause() => controller?.pause();
+
+  @override
+  void resume() => controller?.resume();
 }
 
 class _Wait extends NodeInstance {
@@ -168,12 +217,19 @@ class _Wait extends NodeInstance {
 
   @override
   int step() {
+    if (mode != 1) return _evaluated(this);
     if (status == 1) count();
     return _set.test() ? 3 : 2;
   }
 
   @override
   void release() => _set.release();
+
+  @override
+  void pause() => _set.pause();
+
+  @override
+  void resume() => _set.resume();
 }
 
 /// A nested run (the jump-and-return Jump's and the Conditional's organizer,
@@ -253,8 +309,9 @@ class _Jump extends NodeInstance {
   int step() {
     final j = _j;
     if (status == 1) {
-      count();
-      m.noteExecuted(j.visibility, j.id);
+      // Behaviours 1 and 3 count in every mode (0x96fa8f); 2 in modes 1, 3.
+      if (j.behavior != 2 || mode != 2) count();
+      if (mode == 1) m.noteExecuted(j.visibility, j.id);
       if (j.behavior == 3) {
         inst.ctx.queue.post(
           _return = DlgCommand(DlgCommandType.ret, owner: this),
@@ -296,6 +353,9 @@ class _Jump extends NodeInstance {
 
   @override
   void stop() => _nested?.stop();
+
+  @override
+  NodeInstance get leaf => _nested?.inst.current?.leaf ?? this;
 }
 
 class _Conditional extends NodeInstance {
@@ -305,21 +365,29 @@ class _Conditional extends NodeInstance {
   @override
   int step() {
     if (status == 1) {
-      count();
+      if (mode != 2) count();
       for (final c in (node as ConditionalNode).cases) {
         if (!m.isVisible(c.visibility, c.id)) continue;
         final first = dlg.node(c.link.id);
         if (first == null) continue;
-        m.callbacks.fireNode(
-          host,
-          begin: true,
-          type: 23,
-          dlg: dlg,
-          objectId: c.id,
-          instance: 0,
-          count: 0,
+        inst.ctx.finder?.visit(
+          inst.ctx,
+          dlg,
+          c.id,
+          childClassId(ChildKind.conditionalCase),
         );
-        m.noteExecuted(c.visibility, c.id);
+        if (mode != 2) {
+          m.callbacks.fireNode(
+            host,
+            begin: true,
+            type: 23,
+            dlg: dlg,
+            objectId: c.id,
+            instance: 0,
+            count: 0,
+          );
+          m.noteExecuted(c.visibility, c.id);
+        }
         _nested = Organizer(inst.ctx, 0, dlg, first);
         return _nested!.step() ? 3 : 2;
       }
@@ -330,12 +398,16 @@ class _Conditional extends NodeInstance {
 
   @override
   void stop() => _nested?.stop();
+
+  @override
+  NodeInstance get leaf => _nested?.inst.current?.leaf ?? this;
 }
 
 class _Choices extends NodeInstance {
   _Choices(super.inst, super.dlg, ChoicesNode super.node);
   @override
   int step() {
+    if (mode != 1) return _evaluated(this);
     if (status == 1) {
       count();
       return registerChoices(inst, dlg, node as ChoicesNode);

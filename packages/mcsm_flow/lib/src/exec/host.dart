@@ -13,6 +13,10 @@ abstract interface class FlowController {
 
   /// Stop + Kill, no fade (Exchange Stop, 0x96e5f0).
   void stopAndKill();
+
+  /// `DlgPause` (0x5fc2f0) and `DlgResume` (played again if paused).
+  void pause();
+  void resume();
 }
 
 /// A ScriptThread a Script node started.

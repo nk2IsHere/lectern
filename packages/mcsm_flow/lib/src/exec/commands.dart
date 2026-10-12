@@ -5,7 +5,10 @@ import '../model/flow.dart';
 enum DlgCommandType {
   jump(500, 1),
   ret(500, 4),
-  stopAfter(1000, 2);
+  stopAfter(1000, 2),
+
+  /// An evaluation's node finder matched (type 4): no executor flag runs it.
+  found(2000, 8);
 
   const DlgCommandType(this.priority, this.flag);
   final int priority, flag;

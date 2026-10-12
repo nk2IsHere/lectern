@@ -49,13 +49,36 @@ class ConditionSetInstance {
         return _m.state.inputs[_ids[i]] ?? false;
       case TimeCondition():
         // 0x9c6a90: real-time deltas × the scene's time scale; class 2 never.
-        final now = _m.host.clock;
-        _elapsed[i] += (now - _last[i]) * _m.host.timeScale;
-        _last[i] = now;
+        _count(i);
         return c.durationClass == 1 && _elapsed[i] >= c.seconds;
       case RuleCondition():
         return _m.rules.test(c.rule);
     }
+  }
+
+  bool _paused = false;
+
+  void _count(int i) {
+    final now = _m.host.clock;
+    if (!_paused) _elapsed[i] += (now - _last[i]) * _m.host.timeScale;
+    _last[i] = now;
+  }
+
+  /// `DlgPause` of the time conditions (0x9c62d0): the time so far counts,
+  /// none while paused.
+  void pause() {
+    for (final (i, c) in conditions.indexed) {
+      if (c is TimeCondition) _count(i);
+    }
+    _paused = true;
+  }
+
+  void resume() {
+    if (!_paused) return;
+    for (final (i, c) in conditions.indexed) {
+      if (c is TimeCondition) _count(i);
+    }
+    _paused = false;
   }
 
   /// The destructors: the input ids leave the map.

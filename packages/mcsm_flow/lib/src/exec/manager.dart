@@ -8,9 +8,10 @@ import '../model/ids.dart';
 import '../model/nodes.dart';
 import 'callbacks.dart';
 import 'choices.dart';
-import 'commands.dart';
+import 'conditions.dart';
 import 'host.dart';
 import 'instance.dart';
+import 'node_instances.dart';
 import 'rules.dart';
 import 'state.dart';
 import 'symbol.dart';
@@ -64,7 +65,7 @@ class DlgManager {
   final _instances = SplayTreeMap<int, DlgInstance>();
   int _nextId = 1;
   bool _inUpdate = false;
-  final _deferredStops = <int>[];
+  final _deferredStops = <(int, bool)>[];
 
   /// The instance of the latest Exchange that played (`DlgManager+0x40`).
   int? lastExchangeInstance;
@@ -81,15 +82,37 @@ class DlgManager {
   /// names no node. Dialog-begin fires now; the first node steps at the next
   /// [update].
   int run(FlowDoc dlg, DlgStart start) {
-    final node = _resolveNode(dlg, start);
-    if (node == null) return -1;
+    final (node, child) = resolve(dlg, start);
+    if (node == null && child == null) return -1;
     final id = newContextId();
-    _instances[id] = DlgInstance(DlgContext(this, id), dlg, node);
+    final ctx = DlgContext(this, id);
+    final inst = node != null
+        ? DlgInstance(ctx, dlg, node)
+        : _startChild(ctx, dlg, child!);
+    if (inst == null) return -1;
+    _instances[id] = inst;
     callbacks.fireList(host, callbacks.dialogBegin, id);
     return id;
   }
 
-  FlowNode? _resolveNode(FlowDoc dlg, DlgStart start) {
+  /// 0x7ca740: a child start: the parent's and the child's instances (a
+  /// choice's input conditions take ids), the child visited (and executed in
+  /// mode 1), then its chain runs. Null when its link is empty.
+  DlgInstance? _startChild(DlgContext ctx, FlowDoc dlg, FlowChild child) {
+    final parent = dlg.node(child.parent.id);
+    final probe = parent == null ? null : DlgInstance(ctx, dlg, parent);
+    final conds = ConditionSetInstance(this, child.conditions);
+    ctx.finder?.visit(ctx, dlg, child.id, childClassId(child.kind));
+    if (ctx.mode == 1) noteExecuted(child.visibility, child.id);
+    final head = dlg.node(child.link.id);
+    final inst = head == null ? null : DlgInstance(ctx, dlg, head);
+    conds.release();
+    probe?.current?.release();
+    return inst;
+  }
+
+  /// A start argument's node, else its child (0x70a3f0).
+  (FlowNode?, FlowChild?) resolve(FlowDoc dlg, DlgStart start) {
     final (FlowNode? node, FlowChild? child) = switch (start) {
       DlgStartName(:final crc) => (
         dlg.nodesNamed(crc).firstOrNull,
@@ -102,13 +125,76 @@ class DlgManager {
         ).where((c) => c.id == id && id != nullDlgObjId).firstOrNull,
       ),
     };
-    if (node != null) return node;
-    if (child != null) {
-      host.warn(
-        'DlgRun of a child (${u64Decimal(child.id)} in ${dlg.dlog}) is not supported',
-      );
+    return node != null ? (node, null) : (null, child);
+  }
+
+  /// `DlgEvaluateToNode` (0x70edf0 → 0x7cb940): a throw-away run in mode 2
+  /// (3 with [update]) from [start] to the first visible object of class
+  /// [typeName]; null when nothing matches or [start] isn't found (then no
+  /// context id is taken).
+  DlgEvaluation? evaluate(
+    FlowDoc dlg,
+    DlgStart start,
+    String typeName, {
+    required bool update,
+  }) {
+    final (node, child) = resolve(dlg, start);
+    if (node == null && child == null) return null;
+    final id = newContextId();
+    final finder = NodeFinder({nodeTypeId(typeName)});
+    final ctx = DlgContext(this, id, mode: update ? 3 : 2, finder: finder);
+    final inst = node != null
+        ? DlgInstance(ctx, dlg, node)
+        : _startChild(ctx, dlg, child!);
+    if (inst != null) {
+      _instances[id] = inst;
+      for (var i = 0; i < 3; i++) {
+        if (inst.update()) break;
+        if (!processCommands(inst, topFlags)) break;
+      }
+      inst.retire();
+      _releaseChoices(inst);
+      _instances.remove(id);
+    }
+    final f = finder.found;
+    return f == null ? null : DlgEvaluation(f.$2, f.$1, typeName);
+  }
+
+  /// "First Line" (0x7bf3f0): a mode-2 evaluation from [choice] to the
+  /// first visible Exchange, then that Exchange's first line.
+  int? firstLineLangId(FlowDoc dlg, FlowChild choice) {
+    final r = evaluate(dlg, DlgStartId(choice.id), 'exchange', update: false);
+    final n = r?.dlg.node(r.nodeId);
+    if (n is! ExchangeNode) return null;
+    final lines = n.lines?.lines ?? const [];
+    for (final e in n.entries) {
+      if (e.type != 1) continue;
+      for (final l in lines) {
+        if (l.key == e.id) return l.langId;
+      }
     }
     return null;
+  }
+
+  /// `DlgIsObjVisible` (0x710430): the object's instance (a context id and
+  /// its input ids taken), then its visibility; false when not found.
+  bool isObjVisible(FlowDoc dlg, DlgStart obj) {
+    final (node, child) = resolve(dlg, obj);
+    if (node == null && child == null) return false;
+    final ctx = DlgContext(this, newContextId());
+    if (node != null) {
+      final probe = DlgInstance(ctx, dlg, node);
+      final v = isVisible(node.visibility, node.id);
+      probe.current?.release();
+      return v;
+    }
+    final parent = dlg.node(child!.parent.id);
+    final probe = parent == null ? null : DlgInstance(ctx, dlg, parent);
+    final conds = ConditionSetInstance(this, child.conditions);
+    final v = isVisible(child.visibility, child.id);
+    conds.release();
+    probe?.current?.release();
+    return v;
   }
 
   static Iterable<FlowChild> _children(FlowDoc dlg) sync* {
@@ -148,7 +234,9 @@ class DlgManager {
     }
     final stops = [..._deferredStops];
     _deferredStops.clear();
-    stops.forEach(stop);
+    for (final (id, fire) in stops) {
+      stop(id, fire: fire);
+    }
   }
 
   /// Releases an instance's choice registrations.
@@ -194,25 +282,35 @@ class DlgManager {
     }
   }
 
-  /// `DlgStop`: deferred during an update; otherwise the current node is
-  /// retired and the instance removed. Unknown ids are ignored.
-  void stop(int id) {
+  /// `DlgStop` (0x7cab40): deferred during an update; otherwise the current
+  /// node is retired, the finished callbacks fire if [fire], and the
+  /// instance is removed. Unknown ids are ignored.
+  void stop(int id, {bool fire = true}) {
     if (_inUpdate) {
-      _deferredStops.add(id);
+      _deferredStops.add((id, fire));
       return;
     }
     final inst = _instances[id];
     if (inst == null) return;
     inst.retire();
+    if (fire) inst.fireFinished();
     _remove(inst);
   }
 
   /// `DlgExecutor_StopAll` (0x7c9d00, scene RemoveAll): every instance
-  /// stopped, in id order.
+  /// stopped in id order, the finished callbacks not fired.
   void stopAll() {
     for (final id in [..._instances.keys]) {
-      stop(id);
+      stop(id, fire: false);
     }
+  }
+
+  /// Registers [fn] on [id]'s finished callbacks (`DlgWait`); false when
+  /// the instance doesn't exist.
+  bool onFinished(int id, void Function() fn) {
+    final inst = _instances[id];
+    inst?.onFinished.add(fn);
+    return inst != null;
   }
 
   /// The running instance ids, ascending.
@@ -220,18 +318,37 @@ class DlgManager {
 
   bool isRunning(int id) => _instances.containsKey(id);
 
-  void setPaused(int id, bool paused) => _instances[id]?.paused = paused;
+  /// `DlgPause`/`DlgResume` (0x7cac70/0x7cae40): the executor skips a
+  /// paused instance; its running node (an Exchange's controller, a Wait's
+  /// Time conditions) and its registered choices' Time conditions pause.
+  void setPaused(int id, bool paused) {
+    final inst = _instances[id];
+    if (inst == null) return;
+    inst.paused = paused;
+    final cur = inst.current;
+    paused ? cur?.pause() : cur?.resume();
+    for (final r in inst.ctx.choices.values) {
+      for (final c in r.choices) {
+        paused ? c.conditions.pause() : c.conditions.resume();
+      }
+    }
+  }
 
-  /// `DlgStopAfterNodeCompletes`: a stop-after command (priority 1000).
-  void stopAfterNodeCompletes(int id) =>
-      _instances[id]?.ctx.queue.post(DlgCommand(DlgCommandType.stopAfter));
+  /// `DlgStopAfterNodeCompletes(id, b)` (0x7cdf60): the instance's flag.
+  void stopAfterNodeCompletes(int id, [bool on = true]) =>
+      _instances[id]?.stopAfterFlag = on;
 
-  FlowNode? currentNode(int id) => _instances[id]?.current?.node;
-  FlowDoc? currentDialog(int id) => _instances[id]?.current?.dlg;
+  /// The leaf current node (0x70a240): through nested runs.
+  FlowNode? currentNode(int id) => _instances[id]?.current?.leaf.node;
+  FlowDoc? currentDialog(int id) => _instances[id]?.current?.leaf.dlg;
 
-  /// `DlgGetCurPlaybackController`: the latest Exchange's controller.
+  /// `DlgGetCurPlaybackController` (0x70b740): the leaf Exchange's
+  /// controller, once it has played.
   FlowController? currentPlaybackController(int id) =>
-      _instances[id]?.ctx.controller;
+      switch (_instances[id]?.current?.leaf) {
+        ExchangeInstance(:final controller) => controller,
+        _ => null,
+      };
 
   void setNodeCallback({
     required bool begin,
@@ -287,6 +404,15 @@ class DlgManager {
     }
     return s.substring(a, b);
   }
+}
+
+/// A `DlgEvaluateToNode` result: the node found, its dialog, the type
+/// asked for.
+class DlgEvaluation {
+  DlgEvaluation(this.nodeId, this.dlg, this.typeName);
+  final int nodeId;
+  final FlowDoc dlg;
+  final String typeName;
 }
 
 /// A node's own children (Choices, Conditional, Sequence, Parallel).

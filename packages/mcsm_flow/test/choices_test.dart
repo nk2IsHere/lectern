@@ -38,7 +38,7 @@ FlowDoc round({
     hdr(40, prev: link(0x40)),
     priority: 9900,
     chore: const FlowHandle(4, 'cs_4.chore'),
-    entries: const [],
+    entries: const [(id: 1, type: 1)],
     lines: const ExchangeLines(
       nextUid: 2,
       lines: [ExchangeLine(key: 1, uid: 1, id: 0x77, langId: 367345700)],

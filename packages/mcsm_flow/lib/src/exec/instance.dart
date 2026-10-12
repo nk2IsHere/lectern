@@ -15,9 +15,16 @@ import 'node_instances.dart';
 /// command queue, the retire scripts (`post_exit_script_calls`) and the
 /// current playback controller.
 class DlgContext {
-  DlgContext(this.manager, this.id);
+  DlgContext(this.manager, this.id, {this.mode = 1, this.finder});
   final DlgManager manager;
   final int id;
+
+  /// The run mode: 1 runs the dialog; 2 and 3 evaluate it (`DlgEvaluateToNode`
+  /// without and with update, REPORT-api-dialog §B).
+  final int mode;
+
+  /// An evaluation's node finder (the context's visitor).
+  final NodeFinder? finder;
   final queue = CommandQueue();
   final retireScripts = <String>[];
   FlowController? controller;
@@ -25,6 +32,49 @@ class DlgContext {
   /// Registered choices by Choices node id, in registration order.
   final choices = <int, ChoiceRegistration>{};
 }
+
+/// `DlgVisitorNodeFinderCrit` (stop on first): the first visited object whose
+/// class id is in [classIds] (21 matches any).
+class NodeFinder {
+  NodeFinder(this.classIds);
+  final Set<int> classIds;
+  (FlowDoc, int)? found;
+
+  /// 0x641330: records a match and posts a type-4 command; true on a match.
+  bool visit(DlgContext ctx, FlowDoc dlg, int id, int classId) {
+    if (found != null) return false;
+    if (!classIds.contains(classId) && !classIds.contains(21)) return false;
+    found = (dlg, id);
+    ctx.queue.post(DlgCommand(DlgCommandType.found));
+    return true;
+  }
+}
+
+/// Child class ids (the statics at 0x41xxxx): matched only by "all".
+int childClassId(ChildKind k) => switch (k) {
+  ChildKind.choice => 100,
+  ChildKind.preChoice => 101,
+  ChildKind.postChoice => 102,
+  ChildKind.sequenceElement => 103,
+  ChildKind.conditionalCase => 104,
+  ChildKind.folder => 105,
+  ChildKind.parallelElement => 106,
+};
+
+/// The kinds a match stops before they update (0x7bdb60).
+const _stopOnMatch = {
+  NodeKind.choices,
+  NodeKind.conditional,
+  NodeKind.chore,
+  NodeKind.exchange,
+  NodeKind.idle,
+  NodeKind.jump,
+  NodeKind.logic,
+  NodeKind.script,
+  NodeKind.sequence,
+  NodeKind.parallel,
+  NodeKind.wait,
+};
 
 /// One chain being run: its current node, the pending deque (post-jump
 /// chains), and the stop-after flag.
@@ -42,31 +92,76 @@ class DlgInstance {
   final pending = Queue<(FlowDoc, int)>();
   bool finished = false, paused = false, stopAfter = false;
 
+  /// `DlgStopAfterNodeCompletes` (+0x70).
+  bool stopAfterFlag = false;
+
+  /// The "finished" callbacks (+0x78): `DlgWait` waiters.
+  final onFinished = <void Function()>[];
+  bool _finishedFired = false;
+
   DlgManager get m => ctx.manager;
+
+  /// Fires the finished callbacks once (the chain emptied, or `DlgStop`).
+  void fireFinished() {
+    if (_finishedFired) return;
+    _finishedFired = true;
+    for (final f in [...onFinished]) {
+      f();
+    }
+  }
+
+  /// The stop-after flag at a node's completion (0x7cee64/0x7cedfb): a
+  /// stop-after command, the node released with no advance.
+  bool _takeStopAfter() {
+    if (!stopAfterFlag) return false;
+    stopAfterFlag = false;
+    ctx.queue.post(DlgCommand(DlgCommandType.stopAfter));
+    current?.release();
+    current = null;
+    return true;
+  }
 
   /// 0x7ceb50: runs nodes until one relinquishes control (false) or the
   /// chain ends (true).
   bool update() {
     while (true) {
       final cur = current;
-      if (cur == null) return finished = true;
+      if (cur == null) {
+        if (!nested) fireFinished();
+        return finished = true;
+      }
       final n = cur.node;
       if (cur.status == 1) {
         if (!m.isVisible(n.visibility, n.id)) {
+          if (_takeStopAfter()) return false;
           advance();
           continue;
         }
-        m.callbacks.fireNode(
-          m.host,
-          begin: true,
-          type: callbackType(n.kind),
-          dlg: cur.dlg,
-          objectId: n.id,
-          instance: ctx.id,
-          count: m.state.executions(n.id),
-        );
+        if (ctx.mode == 1) {
+          m.callbacks.fireNode(
+            m.host,
+            begin: true,
+            type: callbackType(n.kind),
+            dlg: cur.dlg,
+            objectId: n.id,
+            instance: ctx.id,
+            count: m.state.executions(n.id),
+          );
+        }
       }
-      if (cur.prologue) m.isVisible(n.visibility, n.id);
+      // The prologue's visibility (scripts run every update) gates the
+      // visit for these kinds; the others are visited unconditionally.
+      final visible = !cur.prologue || m.isVisible(n.visibility, n.id);
+      if (visible &&
+          ctx.finder?.visit(ctx, cur.dlg, n.id, callbackType(n.kind)) ==
+              true &&
+          _stopOnMatch.contains(n.kind)) {
+        // Status 4: dropped, no end callback, no advance.
+        cur.stop();
+        cur.release();
+        current = null;
+        continue;
+      }
       final int s;
       try {
         s = cur.step();
@@ -80,15 +175,18 @@ class DlgInstance {
       }
       cur.status = s;
       if (s == 2) return false;
-      m.callbacks.fireNode(
-        m.host,
-        begin: false,
-        type: callbackType(n.kind),
-        dlg: cur.dlg,
-        objectId: n.id,
-        instance: ctx.id,
-        count: m.state.executions(n.id),
-      );
+      if (ctx.mode == 1) {
+        m.callbacks.fireNode(
+          m.host,
+          begin: false,
+          type: callbackType(n.kind),
+          dlg: cur.dlg,
+          objectId: n.id,
+          instance: ctx.id,
+          count: m.state.executions(n.id),
+        );
+      }
+      if (_takeStopAfter()) return false;
       advance();
     }
   }
@@ -97,13 +195,15 @@ class DlgInstance {
   /// node along `next`, else the front of the pending deque.
   void advance() {
     final left = current!;
-    m.noteExecuted(left.node.visibility, left.node.id);
+    if (ctx.mode == 1) m.noteExecuted(left.node.visibility, left.node.id);
     left.release();
     current = null;
     if (stopAfter) {
       pending.clear();
       return;
     }
+    // A finder's match at the queue head stops the walk (0x7d0420).
+    if (ctx.queue.head?.type == DlgCommandType.found) return;
     final dlg = left.dlg;
     var next = dlg.node(left.node.next.id);
     while (next != null) {
@@ -177,6 +277,8 @@ bool processCommands(DlgInstance inst, int flags) {
       inst.retire();
     case DlgCommandType.stopAfter:
       inst.stopAfter = true;
+    case DlgCommandType.found:
+      break;
   }
   return true;
 }

@@ -18,7 +18,7 @@ class FakeController implements FlowController {
   /// One frame of `PlaybackController::UpdateAll`: the update after the end
   /// sets the finished flag.
   void advance(double dt) {
-    if (_finished) return;
+    if (_finished || paused) return;
     if (_ended) {
       _finished = true;
       return;
@@ -35,6 +35,14 @@ class FakeController implements FlowController {
     killed = true;
     _finished = true;
   }
+
+  bool paused = false;
+
+  @override
+  void pause() => paused = true;
+
+  @override
+  void resume() => paused = false;
 }
 
 class FakeThread implements FlowThread {
