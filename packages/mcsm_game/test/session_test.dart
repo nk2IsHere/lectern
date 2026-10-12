@@ -60,7 +60,9 @@ void main() {
             LuaNative((L) {
               final n = L.getTop();
               out.add(
-                [for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '),
+                [
+                  for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil',
+                ].join(' '),
               );
               return 0;
             }, 'rec'),
@@ -138,24 +140,32 @@ void main() {
     expect(between('flush3', 'flush4'), ['cb false']);
   });
 
-  test("a chore-written key's callback runs at flush #5, before the dialogs", () {
-    s.agentProps('Hero').addKeyCallback(visible, (PropSet set, int key) {
-      out.add('cb ${set.get(key)!.value}');
-    });
-    s.runtime.playChore('hide.chore');
-    s.tick();
-    expect(between('flush5', 'triggers'), ['cb false']);
-  });
+  test(
+    "a chore-written key's callback runs at flush #5, before the dialogs",
+    () {
+      s.agentProps('Hero').addKeyCallback(visible, (PropSet set, int key) {
+        out.add('cb ${set.get(key)!.value}');
+      });
+      s.runtime.playChore('hide.chore');
+      s.tick();
+      expect(between('flush5', 'triggers'), ['cb false']);
+    },
+  );
 
-  test('a ChorePlayAndWait thread resumes in the controllers step after the end', () {
-    s.runMain('''
+  test(
+    'a ChorePlayAndWait thread resumes in the controllers step after the end',
+    () {
+      s.runMain('''
       ThreadStart(function() PLAYWAIT("hide.chore"); rec("resumed", PHASE()) end)
     ''');
-    for (var i = 0; i < 10 && !out.any((l) => l.startsWith('resumed')); i++) {
-      s.tick();
-    }
-    expect(out.where((l) => l.startsWith('resumed')), ['resumed controllers']);
-  });
+      for (var i = 0; i < 10 && !out.any((l) => l.startsWith('resumed')); i++) {
+        s.tick();
+      }
+      expect(out.where((l) => l.startsWith('resumed')), [
+        'resumed controllers',
+      ]);
+    },
+  );
 
   test('EnginePostUpdate runs on main after the periodics when enabled', () {
     s.runMain('''

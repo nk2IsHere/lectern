@@ -15,6 +15,9 @@ import 'api/chores.dart';
 import 'api/dialog.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
+import 'api/misc.dart';
+import 'api/properties.dart';
+import 'api/resources.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
 import 'api/subtitles.dart';
@@ -23,6 +26,7 @@ import 'lua/objects.dart';
 import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
 import 'dialogs.dart';
+import 'input.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
@@ -41,12 +45,11 @@ class LuaContext {
       flushCounter: () => session.runtime.props.counter,
       log: session.log,
     );
-    objects = LuaObjects(
-      vm,
-      langText: (id) => session.slice.lineById(id)?.text ?? '',
-    )..properties = _Properties(this);
-    api = EngineApi(vm, sm, log: session.log)
-      ..registerAll(session.engineNames);
+    objects =
+        LuaObjects(vm, langText: (id) => session.slice.lineById(id)?.text ?? '')
+          ..properties = _Properties(this)
+          ..embeddedSet = (value) => propSetTable(embeddedSet(value));
+    api = EngineApi(vm, sm, log: session.log)..registerAll(session.engineNames);
     bindThreadApi(vm, sm, frameTime: () => session.dt, bind: api.bind);
     bindSceneApi(this);
     bindFrameApi(this);
@@ -55,6 +58,9 @@ class LuaContext {
     bindIdleApi(this);
     bindDialogApi(this);
     bindSubtitleApi(this);
+    bindPropertyApi(this);
+    bindResourceApi(this);
+    bindMiscApi(this);
   }
 
   final GameSession session;
@@ -86,6 +92,65 @@ class LuaContext {
       session.agentProps(name),
     ),
   );
+
+  final _setRefs = Expando<HandleRef>('set handle');
+
+  /// A set's handle table: an owned ref per set (agents' and embedded
+  /// sets'), the resource's for a `.prop`.
+  LuaTable propSetTable(PropSet set) {
+    final name = set.name;
+    if (name.endsWith('.prop') && !name.contains(':')) {
+      return objects.handleTable(objects.handleRef(symbolOfLua(name), name));
+    }
+    return objects.handleTable(
+      _setRefs[set] ??= HandleRef.owned(0, '$name.prop', set),
+    );
+  }
+
+  final _embedded = Expando<PropSet>('embedded set');
+
+  /// An embedded PropertySet value's set (identity-stable per value).
+  PropSet embeddedSet(Map value) => _embedded[value] ??= () {
+    final set = session.runtime.props.detached('embedded');
+    session.runtime.props.fill(set, value);
+    return set;
+  }();
+
+  /// `LuaToHandle<PropertySet>` (0x6f9a00): a handle table (no type check),
+  /// a resource name with `.prop` set when it has no extension, or a Symbol
+  /// by CRC; agents and anything else are no set.
+  PropSet? toPropSet(Object? v) {
+    final o = objects.cache.objectOf(v);
+    if (o is HandleRef) {
+      if (o.owner case final PropSet p) return p;
+      final f = o.file ?? session.fileOfCrc(o.crc);
+      return f == null ? null : session.runtime.props.resource(f);
+    }
+    if (objects.symbols.isSymbol(v)) {
+      final f = session.fileOfCrc(objects.symbols.luaToSymbol(v));
+      return f == null ? null : session.runtime.props.resource(f);
+    }
+    final name = v is String
+        ? v
+        : v is double
+        ? numberToString(v, vm.profile)
+        : null;
+    if (name == null) return null;
+    final last = name.split('/').last;
+    return session.runtime.props.resource(
+      last.contains('.') ? name : '$name.prop',
+    );
+  }
+
+  /// `PropHandle_SetKeyFromLua`: an existing key (here or in a parent) takes
+  /// [value] converted to its type as a local override; nil, a missing key
+  /// or a failed conversion writes nothing.
+  void writeProp(PropSet set, int key, Object? value) {
+    final cur = set.get(key);
+    if (cur == null || value == null) return;
+    final (ok, v) = objects.toTyped(cur.type, value);
+    if (ok) set.set(key, v);
+  }
 
   /// The agent's runtime props handle (`AgentGetRuntimeProperties`).
   HandleRef runtimePropsRef(String name) => _runtimeProps.putIfAbsent(
@@ -186,12 +251,9 @@ class _Properties implements PropertyBinding {
   @override
   void set(HandleRef set, Object? key, Object? value) {
     final s = _set(set);
-    if (s == null) return;
-    final crc = ctx.objects.symbols.luaToSymbol(key);
-    final cur = s.get(crc);
-    if (cur == null) return;
-    final (ok, v) = ctx.objects.toTyped(cur.type, value);
-    if (ok) s.set(crc, v);
+    if (s != null) {
+      ctx.writeProp(s, ctx.objects.symbols.luaToSymbol(key), value);
+    }
   }
 }
 
@@ -239,6 +301,9 @@ class GameSession implements SceneHooks {
   late final Runtime runtime;
   late final DialogLibrary dialogs;
   late final DlgManager dlg;
+
+  /// The input maps (`InputMapperActivate`).
+  final input = InputMappers();
   late final SubtitleManager subtitles;
   late final SceneManager scenes;
   late LuaContext lua;
@@ -256,6 +321,9 @@ class GameSession implements SceneHooks {
   /// empty between frames) and a hook called as each starts.
   String phase = '';
   void Function(String phase)? onPhase;
+
+  /// `GameSetName`/`GameGetName`.
+  String gameName = '';
 
   /// `SetDoPostUpdateScriptCall` (`[0xe02d51]`).
   bool postUpdate = false;
@@ -302,15 +370,65 @@ class GameSession implements SceneHooks {
     }
   }
 
+  /// Resource files the slice has, by Symbol (props, scenes, dialogs, chores
+  /// and scripts), plus those `Create` made.
+  late final Map<int, String> _files = () {
+    final m = <int, String>{};
+    void dir(String d, String suffix, [String ext = '']) {
+      final f = Directory('${slice.root}/$d');
+      if (!f.existsSync()) return;
+      for (final e in f.listSync().whereType<File>()) {
+        final n = e.uri.pathSegments.last;
+        if (!n.endsWith(suffix)) continue;
+        final name = n.substring(0, n.length - suffix.length) + ext;
+        m[symbolOfLua(name)] = name;
+      }
+    }
+
+    dir('json/prop', '.json');
+    dir('json/chore', '.json');
+    dir('flows', '.flow.json', '.dlog');
+    dir('scripts', '.luac', '.lua');
+    dir('scripts', '.lua', '.lua');
+    for (final sc in scenes.scenes) {
+      m[symbolOfLua(sc.name)] = sc.name;
+    }
+    return m;
+  }();
+
+  /// The file a resource Symbol names, or null.
+  String? fileOfCrc(int crc) => _files[crc];
+
+  /// Resources `Create` made that aren't property sets (bundles), by
+  /// lower-case name.
+  final createdResources = <String>{};
+
+  /// `Create(path)`: a new empty resource at the path's file name; false
+  /// when it exists.
+  bool createResource(String path) {
+    final file = path.split('/').last;
+    if (resourceName(file) != null) return false;
+    if (file.toLowerCase().endsWith('.prop')) {
+      runtime.props.create(file);
+    } else {
+      createdResources.add(file.toLowerCase());
+    }
+    _files[symbolOfLua(file)] = file;
+    return true;
+  }
+
   /// A loadable resource's stored file name (with extension), or null:
   /// scenes, `.prop` sets, chores and scripts the slice has.
   String? resourceName(String name) {
     final lower = name.toLowerCase();
+    if (createdResources.contains(lower)) return name;
     if (lower.endsWith('.scene')) return scenes.sceneExact(name)?.name;
     if (lower.endsWith('.prop')) {
       return runtime.props.resource(name) == null ? null : name;
     }
-    if (lower.endsWith('.chore')) return slice.chore(name) == null ? null : name;
+    if (lower.endsWith('.chore')) {
+      return slice.chore(name) == null ? null : name;
+    }
     if (lower.endsWith('.dlog')) return dialogs.byName(name)?.dlog;
     if (lower.endsWith('.lua')) {
       return luaHost.readResource(name) == null ? null : name;
@@ -473,8 +591,7 @@ class GameSession implements SceneHooks {
   }
 
   @override
-  void sceneOpenFinished(GameScene s) =>
-      _hook('EngineOnSceneOpenFinished', s);
+  void sceneOpenFinished(GameScene s) => _hook('EngineOnSceneOpenFinished', s);
 
   @override
   void sceneAddFinished(GameScene s) => _hook('EngineOnSceneAddFinished', s);

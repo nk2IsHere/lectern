@@ -30,9 +30,8 @@ class GameAgent {
   /// The agent it is attached to in the scene data, if any.
   String? get attachedTo => data.json['attachAgent'] as String?;
 
-  static List<double> _vec(Object? v, List<double> d) => v is List
-      ? [for (final x in v) (x as num).toDouble()]
-      : [...d];
+  static List<double> _vec(Object? v, List<double> d) =>
+      v is List ? [for (final x in v) (x as num).toDouble()] : [...d];
 }
 
 /// A scene the slice has (`<name>.scene`), active or not. The hidden flag

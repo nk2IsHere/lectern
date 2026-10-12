@@ -24,7 +24,9 @@ ExchangeNode _exchange(int id, String chore, int next, {int? langId}) =>
           ? null
           : ExchangeLines(
               nextUid: 2,
-              lines: [ExchangeLine(key: 1, uid: 1, id: id + 500, langId: langId)],
+              lines: [
+                ExchangeLine(key: 1, uid: 1, id: id + 500, langId: langId),
+              ],
             ),
     );
 
@@ -96,7 +98,9 @@ FlowDoc testFlow() => FlowDoc(
         props: FlowObjectProps(
           flags: 1,
           user: FlowPropertySet(
-            parents: [FlowHandle(symbolOfLua('module_x.prop'), 'module_x.prop')],
+            parents: [
+              FlowHandle(symbolOfLua('module_x.prop'), 'module_x.prop'),
+            ],
             props: [
               FlowProp(FlowSym(symbolOfLua('Hint'), 'Hint'), 'String', 'hello'),
             ],
@@ -125,9 +129,15 @@ void main() {
                   [
                     id,
                     {
-                      'mResName': {r'$sym': 'cccc00000000000$id', 'name': '$id.lang'},
+                      'mResName': {
+                        r'$sym': 'cccc00000000000$id',
+                        'name': '$id.lang',
+                      },
                       'mID': id,
-                      'mhAnimation': {r'$handle': '0000000000000000', 'file': ''},
+                      'mhAnimation': {
+                        r'$handle': '0000000000000000',
+                        'file': '',
+                      },
                       'mResolvedLocalData': {'mPrefix': 'JESSE', 'mText': text},
                       'mFlags': 72,
                     },
@@ -141,38 +151,46 @@ void main() {
   });
   tearDown(() => f.close());
 
-  test('DlgRun plays the Exchange; the current node and controller are its', () {
-    f.run('''
+  test(
+    'DlgRun plays the Exchange; the current node and controller are its',
+    () {
+      f.run('''
       id = DlgRun("t", "go")
       rec(DlgIsRunning(id), DlgGetCurrentNode(id), DlgGetCurPlaybackController(id))
     ''');
-    f.tick();
-    f.run('''
+      f.tick();
+      f.run('''
       local c = DlgGetCurPlaybackController(id)
       rec(DlgGetCurrentNode(id), ControllerGetPriority(c),
           ResourceGetName(ControllerGetChore(c)), ResourceGetName(DlgGetCurrentDialog(id)))
       rec(DlgRun("t", "nope"), DlgRun("missing", "go"))
     ''');
-    expect(f.out, [
-      'true dlg_id: 1 nil',
-      'dlg_id: 2 9900 long.chore t.dlog',
-      '-1 -1',
-    ]);
-  });
+      expect(f.out, [
+        'true dlg_id: 1 nil',
+        'dlg_id: 2 9900 long.chore t.dlog',
+        '-1 -1',
+      ]);
+    },
+  );
 
-  test('DlgStop(id, false) leaves a DlgWait waiter blocked; DlgStop(id) releases it at once', () {
-    f.run('''
+  test(
+    'DlgStop(id, false) leaves a DlgWait waiter blocked; DlgStop(id) releases it at once',
+    () {
+      f.run('''
       a = DlgRun("t", "sc"); b = DlgRun("t", "sc")
       ThreadStart(function() DlgWait(a); rec("a released") end)
       ThreadStart(function() DlgWait(b); rec("b released") end)
       DlgStop(a, false); rec("stopped a")
       DlgStop(b); rec("stopped b")
     ''');
-    expect(f.out, ['stopped a', 'b released', 'stopped b']);
-  });
+      expect(f.out, ['stopped a', 'b released', 'stopped b']);
+    },
+  );
 
   test('DlgRunAndWait with a missing node returns at once', () {
-    f.run('ThreadStart(function() DlgRunAndWait("t", "nope"); rec("back") end)');
+    f.run(
+      'ThreadStart(function() DlgRunAndWait("t", "nope"); rec("back") end)',
+    );
     expect(f.out, ['back']);
   });
 
@@ -183,15 +201,18 @@ void main() {
     expect(f.out, ['true 1']);
   });
 
-  test('DlgGetObjUserPropsValue: 0 values without user props, nil for a missing key', () {
-    f.run('''
+  test(
+    'DlgGetObjUserPropsValue: 0 values without user props, nil for a missing key',
+    () {
+      f.run('''
       rec(select("#", DlgGetObjUserPropsValue("t", "dlg_id: 40", "Hint")))
       rec(DlgGetObjUserPropsValue("t", "dlg_id: 41", "Hint"),
           DlgGetObjUserPropsValue("t", "dlg_id: 41", "Speed"),
           select("#", DlgGetObjUserPropsValue("t", "dlg_id: 41", "Nope")))
     ''');
-    expect(f.out, ['0', 'hello 2.5 1']);
-  });
+      expect(f.out, ['0', 'hello 2.5 1']);
+    },
+  );
 
   test('DlgEvaluateToNode returns the node table, Type a Symbol', () {
     f.run('''
@@ -202,35 +223,41 @@ void main() {
     expect(f.out, ['dlg_id: 41 dlg_id: 41 t.dlog true', 'nil']);
   });
 
-  test('DlgGetChoices: ids, object ids, stripped First Line, raw Display Text', () {
-    f.run('id = DlgRun("t", "ch")');
-    f.tick();
-    f.run('''
+  test(
+    'DlgGetChoices: ids, object ids, stripped First Line, raw Display Text',
+    () {
+      f.run('id = DlgRun("t", "ch")');
+      f.tick();
+      f.run('''
       local cs = DlgGetChoices(id)
       for i, c in ipairs(cs) do
         rec(i, c["Choice Object ID"], c["First Line"], c["Choice Display Text"],
             ResourceGetName(c.Dlog), type(c["Choice ID"]))
       end
     ''');
-    expect(f.log, isEmpty);
-    expect(f.out, [
-      '1 dlg_id: 80 Hello there Pick {Sad}me t.dlog number',
-      '2 dlg_id: 81  nil t.dlog number',
-    ]);
-  });
+      expect(f.log, isEmpty);
+      expect(f.out, [
+        '1 dlg_id: 80 Hello there Pick {Sad}me t.dlog number',
+        '2 dlg_id: 81  nil t.dlog number',
+      ]);
+    },
+  );
 
-  test('dialog-begin callbacks resolve at registration and run as threads with the id', () {
-    f.run('''
+  test(
+    'dialog-begin callbacks resolve at registration and run as threads with the id',
+    () {
+      f.run('''
       function Begin(id) rec("begin", id, GetCurrentThread() ~= nil) end
       DlgAddCallbackDialogBegin("Begin")
       function Begin(id) rec("redefined") end
       DlgAddCallbackDialogBegin("NoSuchFunction")
       local id = DlgRun("t", "go"); rec("ran", id)
     ''');
-    expect(f.out.first, startsWith('begin '));
-    expect(f.out.first, endsWith(' true'));
-    expect(f.out.length, 2);
-  });
+      expect(f.out.first, startsWith('begin '));
+      expect(f.out.first, endsWith(' true'));
+      expect(f.out.length, 2);
+    },
+  );
 
   test('GameLogicSetAgent binds the Game Logic set', () {
     f.run('''

@@ -68,8 +68,9 @@ void bindDialogApi(LuaContext ctx) {
     return t == null ? null : DlgStart.parse(t);
   }
 
-  LuaTable dlgTable(FlowDoc d) =>
-      ctx.objects.handleTable(ctx.objects.handleRef(symbolOfLua(d.dlog), d.dlog));
+  LuaTable dlgTable(FlowDoc d) => ctx.objects.handleTable(
+    ctx.objects.handleRef(symbolOfLua(d.dlog), d.dlog),
+  );
 
   String nodeIdText(int id) => 'dlg_id: ${u64Decimal(id)}';
 
@@ -253,12 +254,20 @@ void bindDialogApi(LuaContext ctx) {
     return 1;
   });
   b('DlgSetCallbackNodeBegin', (L) {
-    m.setNodeCallback(begin: true, type: L.toStr(2) ?? '', function: L.toStr(1));
+    m.setNodeCallback(
+      begin: true,
+      type: L.toStr(2) ?? '',
+      function: L.toStr(1),
+    );
     L.setTop(0);
     return 0;
   });
   b('DlgSetCallbackNodeEnd', (L) {
-    m.setNodeCallback(begin: false, type: L.toStr(2) ?? '', function: L.toStr(1));
+    m.setNodeCallback(
+      begin: false,
+      type: L.toStr(2) ?? '',
+      function: L.toStr(1),
+    );
     L.setTop(0);
     return 0;
   });
@@ -303,7 +312,9 @@ void bindDialogApi(LuaContext ctx) {
     final name = L.toStr(1);
     L.setTop(0);
     // No .rules resource is converted yet (none on the treehouse path).
-    s.log('ScriptError: RulesExecute($name): rules resources are not in the slice');
+    s.log(
+      'ScriptError: RulesExecute($name): rules resources are not in the slice',
+    );
     return 0;
   });
 }

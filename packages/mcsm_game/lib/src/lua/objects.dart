@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 
+import 'containers.dart';
+
 // --- Symbols ----------------------------------------------------------------
 
 const int _poly = 0x42F0E1EBA9EA3693;
@@ -359,6 +361,10 @@ class LuaObjects {
   /// Wired by the property store (PropertySet handle `__index`/`__newindex`).
   PropertyBinding? properties;
 
+  /// An embedded PropertySet value's handle table (rule 10), from the
+  /// session.
+  Object? Function(Map value)? embeddedSet;
+
   final _handles = <int, HandleRef>{};
 
   /// The handle object for [crc] (one per resource).
@@ -420,6 +426,13 @@ class LuaObjects {
           ..set('w', _d(l[3]));
       case 'Symbol':
         return symbols.push(_parseHex64((json as Map)[r'$sym'] as String));
+    }
+    if (type == 'PropertySet' && json is Map) return embeddedSet?.call(json);
+    if (isContainerType(type) && (json is List || json is Map)) {
+      // A new container table per push, over the value in place.
+      return LuaTable()
+        ..set('__ScriptObject', LuaUserdata(ContainerRef(type, json)))
+        ..metatable = scriptObjectMeta;
     }
     if (type.startsWith('TRange')) {
       final m = json as Map;

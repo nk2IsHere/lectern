@@ -92,10 +92,8 @@ class SessionFlowHost implements FlowHost {
   void doString(String text) => session.lua.sm.doString(text);
 
   @override
-  void callFunction(Object function, List<Object?> args) =>
-      session.lua.sm.start(function, [
-        for (final a in args) a is int ? a.toDouble() : a,
-      ]);
+  void callFunction(Object function, List<Object?> args) => session.lua.sm
+      .start(function, [for (final a in args) a is int ? a.toDouble() : a]);
 
   /// 0x9708c0: `_ENV` = `{self = nil}` whose metatable sends `__index` and
   /// `__newindex` to the globals; started as a ScriptThread.
@@ -108,11 +106,7 @@ class SessionFlowHost implements FlowHost {
         ..set('__newindex', lua.vm.globals));
     final LuaClosure fn;
     try {
-      fn = lua.vm.load(
-        Uint8List.fromList(latin1.encode(text)),
-        text,
-        env: env,
-      );
+      fn = lua.vm.load(Uint8List.fromList(latin1.encode(text)), text, env: env);
     } on LuaLoadError catch (e) {
       warn('Script node: $e');
       return _Thread(null);

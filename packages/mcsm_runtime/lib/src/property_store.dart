@@ -76,6 +76,18 @@ class PropSet {
   int flags = 0;
   final _keys = <int, PropValue>{};
   final parents = <PropSet>[];
+
+  /// [p] is this set or one of its ancestors (`IsMyParent`, recursive).
+  bool isOrInherits(PropSet p) {
+    final seen = <PropSet>{};
+    bool walk(PropSet s) {
+      if (identical(s, p)) return true;
+      if (!seen.add(s)) return false;
+      return s.parents.any(walk);
+    }
+
+    return walk(this);
+  }
   final _children = <PropSet>[];
   final _records = <int, _Record>{};
 
@@ -210,17 +222,33 @@ class PropertyStore {
     if (rec == null) return _sets[key] = null;
     final s = _sets[key] = PropSet._(this, key);
     s.flags = (rec['flags'] as num?)?.toInt() ?? 0;
-    for (final p in (rec['parents'] as List? ?? const []).cast<Map>()) {
+    fill(s, rec);
+    return s;
+  }
+
+  /// `Create` of a `.prop` [file]: a new empty resource set, or null when
+  /// one by that name exists (loaded, in the slice, or created).
+  PropSet? create(String file) {
+    if (resource(file) != null) return null;
+    final key = file.toLowerCase();
+    return _sets[key] = PropSet._(this, key);
+  }
+
+  /// A set no name reaches (an embedded PropertySet value's).
+  PropSet detached(String name) => PropSet._(this, name);
+
+  /// [s] filled from a typed-mirror PropertySet value (`parents`, `props`).
+  void fill(PropSet s, Map<Object?, Object?> value) {
+    for (final p in (value['parents'] as List? ?? const []).cast<Map>()) {
       if (p['file'] case final String f when f.isNotEmpty) {
         final ps = resource(f);
         if (ps != null) s.addParent(ps);
       }
     }
-    for (final p in (rec['props'] as List? ?? const []).cast<Map>()) {
+    for (final p in (value['props'] as List? ?? const []).cast<Map>()) {
       final k = (p['key'] as Map)[r'$sym'] as String;
       s.put(parseKey(k), PropValue(p['type'] as String, p['value']));
     }
-    return s;
   }
 
   /// A named runtime set (created on demand).

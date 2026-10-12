@@ -46,7 +46,9 @@ void bindAgentApi(LuaContext ctx) {
       return 1;
     }
     if (node.isNotEmpty) {
-      final sk = a.data.skeleton == null ? null : s.slice.skeleton(a.data.skeleton!);
+      final sk = a.data.skeleton == null
+          ? null
+          : s.slice.skeleton(a.data.skeleton!);
       final i = sk?.indexOf(node);
       final t = i == null ? null : sk!.joints[i].rest.translation;
       L.push(t == null ? null : ctx.objects.vectors.push(t.x, t.y, t.z));
@@ -63,7 +65,9 @@ void bindAgentApi(LuaContext ctx) {
   });
   b('AgentGetProperties', (L) {
     final a = ctx.toAgent(L.arg(1));
-    L.push(a == null ? null : ctx.objects.handleTable(ctx.agentPropsRef(a.name)));
+    L.push(
+      a == null ? null : ctx.objects.handleTable(ctx.agentPropsRef(a.name)),
+    );
     return 1;
   });
   b('AgentGetRuntimeProperties', (L) {
@@ -84,7 +88,11 @@ void bindAgentApi(LuaContext ctx) {
   b('AgentSetProperty', (L) {
     final a = ctx.toAgent(L.arg(1));
     if (a != null) {
-      ctx.objects.properties?.set(ctx.agentPropsRef(a.name), L.arg(2), L.arg(3));
+      ctx.objects.properties?.set(
+        ctx.agentPropsRef(a.name),
+        L.arg(2),
+        L.arg(3),
+      );
     }
     return 0;
   });

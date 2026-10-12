@@ -89,7 +89,11 @@ void bindChoreApi(LuaContext ctx) {
   });
 
   /// A getter: [get] of the live controller, else [missing].
-  void getter(String name, Object? Function(Controller c) get, Object? missing) {
+  void getter(
+    String name,
+    Object? Function(Controller c) get,
+    Object? missing,
+  ) {
     b(name, (L) {
       final c = ctx.toController(L.arg(1));
       L.push(c == null ? missing : get(c));
@@ -117,11 +121,7 @@ void bindChoreApi(LuaContext ctx) {
   getter('ControllerGetTime', (c) => f32(c.time), 0.0);
   getter('ControllerGetContribution', (c) => f32(c.ownContribution), 0.0);
   getter('ControllerIsPlaying', (c) => c.playing, false);
-  getter(
-    'ControllerIsPaused',
-    (c) => c.parent?.paused ?? c.paused,
-    false,
-  );
+  getter('ControllerIsPaused', (c) => c.parent?.paused ?? c.paused, false);
   setter('ControllerKill', (L, c) => c.kill());
   setter('ControllerPause', (L, c) => c.pause());
   setter('ControllerPlay', (L, c) => c.play());

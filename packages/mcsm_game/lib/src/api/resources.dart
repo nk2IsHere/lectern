@@ -1,0 +1,83 @@
+// Resource and file-name bindings (REPORT-api-engine §E; REPORT-api-dialog
+// §D).
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../session.dart';
+
+/// `String_SetExtension` (0x436370): [ext] without a leading '.' replaces
+/// everything after the last '.', or is appended.
+String setExtension(String name, String ext) {
+  final e = ext.startsWith('.') ? ext.substring(1) : ext;
+  final dot = name.lastIndexOf('.');
+  return '${dot < 0 ? name : name.substring(0, dot)}.$e';
+}
+
+/// `Create`, `Load`, `Save`, `ResourceExists`, `FileStripExtension`,
+/// `FileSetExtension`.
+void bindResourceApi(LuaContext ctx) {
+  final s = ctx.session;
+  final b = ctx.api.bind;
+
+  /// A resource argument's file name: a handle's, a string as given, a
+  /// Symbol by CRC.
+  String? fileOf(Object? v) {
+    final h = ctx.objects.handleOf(v);
+    if (h != null) return h.file ?? s.fileOfCrc(h.crc);
+    if (ctx.objects.symbols.isSymbol(v)) {
+      return s.fileOfCrc(ctx.objects.symbols.luaToSymbol(v));
+    }
+    if (v is String) return v;
+    if (v is double) return numberToString(v, ctx.vm.profile);
+    return null;
+  }
+
+  b('Create', (L) {
+    final path = L.toStr(1);
+    L.setTop(0);
+    final ok = path != null && s.createResource(path);
+    if (!ok) s.log('ScriptError: Create($path): the resource exists');
+    L.push(ok);
+    return 1;
+  });
+  b('Load', (L) {
+    final f = fileOf(L.arg(1));
+    L.setTop(0);
+    final name = f == null ? null : s.resourceName(f);
+    L.push(
+      name == null
+          ? null
+          : ctx.objects.handleTable(
+              ctx.objects.handleRef(symbolOfLua(name), name),
+            ),
+    );
+    return 1;
+  });
+  b('Save', (L) {
+    // Never writes game data: a boolean only.
+    final f = fileOf(L.arg(1));
+    L.setTop(0);
+    L.push(f != null && s.resourceName(f) != null);
+    return 1;
+  });
+  b('ResourceExists', (L) {
+    final v = L.arg(1);
+    if (v is LuaTable) {
+      L.push(ctx.objects.cache.objectOf(v) != null);
+    } else {
+      final f = fileOf(v);
+      L.push(f != null && s.resourceName(f) != null);
+    }
+    return 1;
+  });
+  b('FileStripExtension', (L) {
+    final name = L.toStr(1) ?? '';
+    final dot = name.lastIndexOf('.');
+    L.push(dot < 0 ? name : name.substring(0, dot));
+    return 1;
+  });
+  b('FileSetExtension', (L) {
+    L.push(setExtension(L.toStr(1) ?? '', L.toStr(2) ?? ''));
+    return 1;
+  });
+}

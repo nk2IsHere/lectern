@@ -1,0 +1,120 @@
+// Platform, render, text, sound, input and boot-time calls whose PC retail
+// effect on the logic is fixed or nil (REPORT-api-engine §D, §F;
+// REPORT-engine Q8; REPORT-api-dialog §D).
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../session.dart';
+
+void bindMiscApi(LuaContext ctx) {
+  final s = ctx.session;
+  final b = ctx.api.bind;
+
+  void constant(String name, Object? value) => b(name, (L) {
+    L.setTop(0);
+    L.push(value);
+    return 1;
+  });
+
+  /// Bound so the coverage report counts them; nothing to do headless.
+  void noop(String name) => b(name, (L) {
+    L.setTop(0);
+    return 0;
+  });
+
+  constant('IsToolBuild', false);
+  constant('IsRunningFromMaya', false);
+  constant('GetUserSystemLanguage', 'english');
+  for (final n in [
+    'NoteAddCategory',
+    'StartExternalPlatforms',
+    'OverlayShowLoadingScreen',
+    'RenderForce_16_by_9_AspectRatio',
+    'RenderUseLightsRadiusForDistances',
+    'TextRenderEmptyChars',
+    'StyleIdleUsePersistentBehavior',
+    'ProjectSetID',
+    'CursorHide',
+    'RolloverResetStatus',
+    'Print',
+    'CreateEventLogEvent',
+    'PlatformReportIncrementChoiceMade',
+    'TextAdvancePage',
+  ]) {
+    noop(n);
+  }
+  // WalkAnimatorUse*: no settop, so they return their own arguments.
+  for (final n in [
+    'WalkAnimatorUsePrioritiesVer2',
+    'WalkAnimatorUseCurrentPriorities',
+  ]) {
+    b(n, (L) => L.getTop());
+  }
+  b('GameSetName', (L) {
+    s.gameName = L.toStr(1) ?? '';
+    L.setTop(0);
+    return 0;
+  });
+  b('GameGetName', (L) {
+    L.setTop(0);
+    L.push(s.gameName);
+    return 1;
+  });
+  b('Color', (L) {
+    double c(int i) => f32(L.toNumber(i) ?? 0);
+    final t = LuaTable()
+      ..set('r', c(1))
+      ..set('g', c(2))
+      ..set('b', c(3))
+      ..set('a', c(4));
+    L.setTop(0);
+    L.push(t);
+    return 1;
+  });
+
+  // Text metrics (Q8): the exe's own fallbacks.
+  b('TextGetExtents', (L) {
+    L.setTop(0);
+    L.push(
+      LuaTable()
+        ..set('x', 0.0)
+        ..set('y', 0.0),
+    );
+    L.push(
+      LuaTable()
+        ..set('x', 0.0)
+        ..set('y', 0.0),
+    );
+    return 2;
+  });
+  for (final n in ['TextGetWidth', 'TextGetHeight', 'TextGetLineHeight']) {
+    constant(n, 0.0);
+  }
+  for (final n in ['TextGetNumLines', 'TextGetNumPages']) {
+    constant(n, 1.0);
+  }
+  // No SoundData one-shots are in the slice: nothing loads.
+  constant('SoundPlay', null);
+
+  // Input maps (headless: activation state only).
+  String imap(LuaThread L) {
+    final h = ctx.objects.handleOf(L.arg(1));
+    final n = h?.file ?? L.toStr(1) ?? '';
+    return n.toLowerCase().endsWith('.imap') ? n : '$n.imap';
+  }
+
+  b('InputMapperActivate', (L) {
+    final on = L.getTop() < 2 || (L.arg(2) != null && L.arg(2) != false);
+    s.input.setActive(imap(L), on);
+    L.setTop(0);
+    return 0;
+  });
+  b('InputMapperDeactivate', (L) {
+    s.input.setActive(imap(L), false);
+    L.setTop(0);
+    return 0;
+  });
+  b('InputMapperDeactivateAll', (L) {
+    s.input.deactivateAll();
+    return 0;
+  });
+}

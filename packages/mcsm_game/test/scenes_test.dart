@@ -22,8 +22,18 @@ void main() {
       'agents': [
         {'name': 'a.scene', 'kind': 'scene', 'skeleton': null},
         {'name': 'Hero', 'kind': 'other', 'skeleton': null},
-        {'name': 'b.scene', 'kind': 'scene', 'skeleton': null, 'scene': 'b.scene'},
-        {'name': 'Widget', 'kind': 'other', 'skeleton': null, 'scene': 'b.scene'},
+        {
+          'name': 'b.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'b.scene',
+        },
+        {
+          'name': 'Widget',
+          'kind': 'other',
+          'skeleton': null,
+          'scene': 'b.scene',
+        },
       ],
     });
     for (final (n, src) in [
@@ -36,29 +46,40 @@ void main() {
         ..writeAsStringSync(src);
     }
     out = [];
-    s = GameSession(fx.path, onNewLua: (lua) {
-      lua.vm.globals.set('rec', LuaNative((L) {
-        final n = L.getTop();
-        out.add([for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '));
-        return 0;
-      }, 'rec'));
-    });
+    s = GameSession(
+      fx.path,
+      onNewLua: (lua) {
+        lua.vm.globals.set(
+          'rec',
+          LuaNative((L) {
+            final n = L.getTop();
+            out.add(
+              [for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '),
+            );
+            return 0;
+          }, 'rec'),
+        );
+      },
+    );
   });
   tearDown(() => fx.close());
 
   void process() => s.scenes.process(s.dt);
 
-  test('SceneOpen runs the scene function at the next process, after agent setup', () {
-    s.runMain('''
+  test(
+    'SceneOpen runs the scene function at the next process, after agent setup',
+    () {
+      s.runMain('''
       EngineAddOnAgentSetupCallback(function(a) rec("setup", AgentGetName(a)) end)
       function Fa() rec("Fa", SceneIsActive("a")) end
       SceneOpen("a", "Fa")
       rec("queued", SceneIsActive("a"))
     ''');
-    expect(out, ['queued false']);
-    process();
-    expect(out, ['queued false', 'setup a.scene', 'setup Hero', 'Fa true']);
-  });
+      expect(out, ['queued false']);
+      process();
+      expect(out, ['queued false', 'setup a.scene', 'setup Hero', 'Fa true']);
+    },
+  );
 
   test("a SceneOpen issued in the open's first segment is dropped", () {
     s.runMain('''
@@ -71,71 +92,102 @@ void main() {
     expect(out, ['Fa']);
   });
 
-  test('adds queued during the add loop run in it; re-adding an active scene re-runs its code', () {
-    s.runMain('''
+  test(
+    'adds queued during the add loop run in it; re-adding an active scene re-runs its code',
+    () {
+      s.runMain('''
       function Fb() rec("Fb"); SceneAdd("a", "Fa") end
       function Fa() rec("Fa") end
       SceneAdd("b", "Fb")
     ''');
-    process();
-    expect(out, ['Fb', 'Fa']);
-    s.runMain('SceneAdd("b", "Fb")');
-    process();
-    expect(out, ['Fb', 'Fa', 'Fb', 'Fa']);
-  });
+      process();
+      expect(out, ['Fb', 'Fa']);
+      s.runMain('SceneAdd("b", "Fb")');
+      process();
+      expect(out, ['Fb', 'Fa', 'Fb', 'Fa']);
+    },
+  );
 
-  test('the bottom scene is the first visible in render-priority order; active names', () {
-    s.runMain('SceneAdd("a"); SceneAdd("b")');
-    process();
-    s.runMain('''
+  test(
+    'the bottom scene is the first visible in render-priority order; active names',
+    () {
+      s.runMain('SceneAdd("a"); SceneAdd("b")');
+      process();
+      s.runMain('''
       rec(ResourceGetName(SceneGetBottomScene()))
       SceneHide("b", true)
       rec(ResourceGetName(SceneGetBottomScene()), SceneIsHidden("b"))
       local n = SceneGetActiveSceneNames(true); rec(#n, n[1], n[2])
       local m = SceneGetActiveSceneNames(); rec(#m, m[1], m[2])
     ''');
-    expect(out, [
-      'b.scene',
-      'a.scene true',
-      '2 b.scene a.scene',
-      '2 b.scene b.scene',
-    ]);
-  });
+      expect(out, [
+        'b.scene',
+        'a.scene true',
+        '2 b.scene a.scene',
+        '2 b.scene b.scene',
+      ]);
+    },
+  );
 
   test('opening a scene closes every scene and stops every dialog', () {
     s.runMain('SceneAdd("a"); SceneAdd("b")');
     process();
     final d = FlowDoc(
-      dlog: 't.dlog', id: 1, version: 1, defaultFolder: 2, projectId: 0,
-      resourceLocation: FlowSym.zero, chronology: 0, flags: 0, hasToolOnlyData: false,
-      toolFlag: null, taskId: 0, prodReportProps: FlowPropertySet(), extra: const {},
+      dlog: 't.dlog',
+      id: 1,
+      version: 1,
+      defaultFolder: 2,
+      projectId: 0,
+      resourceLocation: FlowSym.zero,
+      chronology: 0,
+      flags: 0,
+      hasToolOnlyData: false,
+      toolFlag: null,
+      taskId: 0,
+      prodReportProps: FlowPropertySet(),
+      extra: const {},
       folders: const [],
       nodes: [
-        StartNode(NodeHeader(id: 10, name: FlowSym(symbolOfLua('go'), 'go'), next: const FlowLink(11, 1)),
-            prodReportProps: FlowPropertySet()),
-        WaitNode(const NodeHeader(id: 11),
-            conditions: const [TimeCondition(nullDlgObjId, durationClass: 2, seconds: 1)]),
+        StartNode(
+          NodeHeader(
+            id: 10,
+            name: FlowSym(symbolOfLua('go'), 'go'),
+            next: const FlowLink(11, 1),
+          ),
+          prodReportProps: FlowPropertySet(),
+        ),
+        WaitNode(
+          const NodeHeader(id: 11),
+          conditions: const [
+            TimeCondition(nullDlgObjId, durationClass: 2, seconds: 1),
+          ],
+        ),
       ],
     );
     final id = s.dlg.run(d, DlgStart.parse('go')!);
     s.runMain('local hero = AgentFind("Hero"); keep = hero; SceneOpen("b")');
     process();
     expect(s.dlg.isRunning(id), isFalse);
-    s.runMain('rec(SceneIsActive("a"), SceneIsActive("b"), keep.__ScriptObject == nil, AgentFind("Hero"))');
+    s.runMain(
+      'rec(SceneIsActive("a"), SceneIsActive("b"), keep.__ScriptObject == nil, AgentFind("Hero"))',
+    );
     expect(out, ['false true true nil']);
   });
 
-  test('LoadScript resets the VM at the next ScriptManager step and runs the script on main', () {
-    s.runMain('''
+  test(
+    'LoadScript resets the VM at the next ScriptManager step and runs the script on main',
+    () {
+      s.runMain('''
       before = 1
       ThreadStart(function() Yield(); rec("old thread resumed") end)
       LoadScript("next")
       rec("caller continues")
     ''');
-    expect(out, ['caller continues']);
-    s.scriptManagerStep();
-    expect(out, ['caller continues', 'next 1 2 false nil']);
-    s.scriptManagerStep();
-    expect(out, hasLength(2));
-  });
+      expect(out, ['caller continues']);
+      s.scriptManagerStep();
+      expect(out, ['caller continues', 'next 1 2 false nil']);
+      s.scriptManagerStep();
+      expect(out, hasLength(2));
+    },
+  );
 }

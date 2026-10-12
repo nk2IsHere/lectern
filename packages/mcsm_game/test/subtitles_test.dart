@@ -32,10 +32,16 @@ void main() {
                 [
                   12,
                   {
-                    'mResName': {r'$sym': 'dddd000000000012', 'name': '12.lang'},
+                    'mResName': {
+                      r'$sym': 'dddd000000000012',
+                      'name': '12.lang',
+                    },
                     'mID': 12,
                     'mhAnimation': {r'$handle': '0000000000000000', 'file': ''},
-                    'mResolvedLocalData': {'mPrefix': 'NARR', 'mText': 'Secret'},
+                    'mResolvedLocalData': {
+                      'mPrefix': 'NARR',
+                      'mText': 'Secret',
+                    },
                     'mFlags': 4,
                   },
                 ],
@@ -49,9 +55,14 @@ void main() {
         ]) {
           fx.chore(
             name,
-            chore(name, 2, [lineResource(crc)], [
-              ('Hero', [0]),
-            ]),
+            chore(
+              name,
+              2,
+              [lineResource(crc)],
+              [
+                ('Hero', [0]),
+              ],
+            ),
           );
         }
       },
@@ -68,14 +79,17 @@ void main() {
   });
   tearDown(() => f.close());
 
-  test('create and destroy follow the line window, as threads in the periodics', () {
-    f.run('ChorePlay("line")');
-    f.tick(70);
-    expect(f.out, [
-      'create 1 periodics Hi. 7 0 JESSE',
-      'destroy 1 periodics',
-    ]);
-  });
+  test(
+    'create and destroy follow the line window, as threads in the periodics',
+    () {
+      f.run('ChorePlay("line")');
+      f.tick(70);
+      expect(f.out, [
+        'create 1 periodics Hi. 7 0 JESSE',
+        'destroy 1 periodics',
+      ]);
+    },
+  );
 
   test('killing the chore mid-line destroys the subtitle at once', () {
     f.run('c = ChorePlay("line")');
@@ -101,7 +115,9 @@ void main() {
   });
 
   test('unknown ids read empty', () {
-    f.run('rec(SubtitleGetText(99), SubtitleGetLangResID(99), SubtitleGetDlgInstanceID(99))');
+    f.run(
+      'rec(SubtitleGetText(99), SubtitleGetLangResID(99), SubtitleGetDlgInstanceID(99))',
+    );
     expect(f.out, ['  nil']);
   });
 }

@@ -24,12 +24,16 @@ void main() {
   });
 
   test('ChoreGetAgents is 0-based', () {
-    f.run('local t = ChoreGetAgents("long"); rec(t[0], t[1], ChoreGetAgents("nope"))');
+    f.run(
+      'local t = ChoreGetAgents("long"); rec(t[0], t[1], ChoreGetAgents("nope"))',
+    );
     expect(f.out, ['Hero nil nil']);
   });
 
   test('ChorePlayAndWait resumes in the controllers step after the end', () {
-    f.run('ThreadStart(function() ChorePlayAndWait("short"); rec("done", PHASE()) end)');
+    f.run(
+      'ThreadStart(function() ChorePlayAndWait("short"); rec("done", PHASE()) end)',
+    );
     f.tick(8);
     expect(f.out, ['done controllers']);
   });
@@ -53,17 +57,22 @@ void main() {
     expect(f.out, isEmpty);
   });
 
-  test('IsPlaying: fresh and paused count; a finished controller reads as missing', () {
-    f.run('''
+  test(
+    'IsPlaying: fresh and paused count; a finished controller reads as missing',
+    () {
+      f.run('''
       c = ChorePlay("short")
       rec(ControllerIsPlaying(c))
       ControllerPause(c); rec(ControllerIsPlaying(c), ControllerIsPaused(c))
       ControllerPlay(c)
     ''');
-    f.tick(10);
-    f.run('rec(ControllerIsPlaying(c), ControllerGetTime(c), ControllerGetLength(c))');
-    expect(f.out, ['true', 'true true', 'false 0 nil']);
-  });
+      f.tick(10);
+      f.run(
+        'rec(ControllerIsPlaying(c), ControllerGetTime(c), ControllerGetLength(c))',
+      );
+      expect(f.out, ['true', 'true true', 'false 0 nil']);
+    },
+  );
 
   test('ControllerFadeOut(c, 0) finishes now without releasing waiters', () {
     f.run('''

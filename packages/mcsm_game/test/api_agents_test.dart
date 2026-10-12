@@ -10,12 +10,16 @@ void main() {
   tearDown(() => f.close());
 
   test('AgentExists takes names, not tables', () {
-    f.run('rec(AgentExists("hero"), AgentExists(AgentFind("Hero")), AgentExists("Nope"))');
+    f.run(
+      'rec(AgentExists("hero"), AgentExists(AgentFind("Hero")), AgentExists("Nope"))',
+    );
     expect(f.out, ['true false false']);
   });
 
-  test('AgentGetPos is local and fresh; AgentSetPos takes vectors, tables and strings', () {
-    f.run('''
+  test(
+    'AgentGetPos is local and fresh; AgentSetPos takes vectors, tables and strings',
+    () {
+      f.run('''
       local h = AgentFind("Hero")
       local p = AgentGetPos(h)
       rec(p.x, p.y, p.z, rawequal(p, AgentGetPos(h)))
@@ -24,11 +28,14 @@ void main() {
       AgentSetPos(h, true); p = AgentGetPos(h); rec(p.x, p.y, p.z)
       rec(AgentGetPos("Nope"))
     ''');
-    expect(f.out, ['1 2 3 false', '4 6', '8', '0 0 0', 'nil']);
-  });
+      expect(f.out, ['1 2 3 false', '4 6', '8', '0 0 0', 'nil']);
+    },
+  );
 
-  test('agent properties read through parents; writes need an existing key', () {
-    f.run('''
+  test(
+    'agent properties read through parents; writes need an existing key',
+    () {
+      f.run('''
       local h = AgentFind("Hero")
       rec(AgentGetProperty(h, "Speed"), AgentHasProperty(h, "Speed"), AgentHasProperty(h, "Nope"))
       AgentSetProperty(h, "Count", 5); AgentSetProperty(h, "Nope", 1)
@@ -37,23 +44,26 @@ void main() {
       AgentSetSelectable(h, true); rec(h.mProps["Game Selectable"])
       rec(AgentIsParentProperty(h, "module_x"), AgentIsParentProperty(h, "other"))
     ''');
-    expect(f.out, [
-      '2.5 true false',
-      '5 nil',
-      'true nil',
-      'true',
-      'true false',
-    ]);
-  });
+      expect(f.out, [
+        '2.5 true false',
+        '5 nil',
+        'true nil',
+        'true',
+        'true false',
+      ]);
+    },
+  );
 
-  test('AgentHide: immediate flag, runtime Visible, scene agents hide their scene', () {
-    f.run('SceneAdd("b")');
-    f.tick();
-    final visible = symbolOfLua('Runtime: Visible');
-    f.session.agentProps('Hero').addKeyCallback(visible, (PropSet s, int k) {
-      f.out.add('cb ${s.get(k)!.value}');
-    });
-    f.run('''
+  test(
+    'AgentHide: immediate flag, runtime Visible, scene agents hide their scene',
+    () {
+      f.run('SceneAdd("b")');
+      f.tick();
+      final visible = symbolOfLua('Runtime: Visible');
+      f.session.agentProps('Hero').addKeyCallback(visible, (PropSet s, int k) {
+        f.out.add('cb ${s.get(k)!.value}');
+      });
+      f.run('''
       local h = AgentFind("Hero")
       rec(AgentIsHidden(h), AgentIsHidden("Nope"))
       AgentHide(h, true)
@@ -61,12 +71,15 @@ void main() {
       AgentHide(SceneGetSceneAgent("b"), true)
       rec(SceneIsHidden("b"), ResourceGetName(SceneGetBottomScene()))
     ''');
-    expect(f.out, ['false nil', 'true false', 'true a.scene']);
-    f.session.flush();
-    expect(f.out.last, 'cb false');
-    f.run('AgentHide(AgentFind("Hero")); rec(AgentIsHidden(AgentFind("Hero")))');
-    expect(f.out.last, 'false');
-  });
+      expect(f.out, ['false nil', 'true false', 'true a.scene']);
+      f.session.flush();
+      expect(f.out.last, 'cb false');
+      f.run(
+        'AgentHide(AgentFind("Hero")); rec(AgentIsHidden(AgentFind("Hero")))',
+      );
+      expect(f.out.last, 'false');
+    },
+  );
 
   test('AgentHide recursive reaches attached agents', () {
     f.run('''

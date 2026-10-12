@@ -42,8 +42,18 @@ class SessionFixture {
         },
         {'name': 'cam1', 'kind': 'camera', 'skeleton': null},
         {'name': 'cam2', 'kind': 'camera', 'skeleton': null},
-        {'name': 'b.scene', 'kind': 'scene', 'skeleton': null, 'scene': 'b.scene'},
-        {'name': 'Widget', 'kind': 'other', 'skeleton': null, 'scene': 'b.scene'},
+        {
+          'name': 'b.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'b.scene',
+        },
+        {
+          'name': 'Widget',
+          'kind': 'other',
+          'skeleton': null,
+          'scene': 'b.scene',
+        },
       ],
     });
     fx.json('json/prop/module_x.prop.json', {
