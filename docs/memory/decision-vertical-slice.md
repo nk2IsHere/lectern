@@ -16,7 +16,8 @@ After #1, build a **vertical slice**: the opening scene of Episode 101, carried 
 **Progress:**
 - #1 is done (status-unpacker-done).
 - #2 is done for the slice and merged to `main` locally on 2026-10-10. It covers S1 narrative JSON, textures, meshes, skeletons, animations, audio stage 1 and the bank event model, the treehouse slice + `.fscene`, and the render proof. See the status-sp2* memories.
-- Next is #3.
+- #3 is done for the slice (SP3a–3g merged to `main` locally by 2026-10-12): the Ep101 treehouse opening (D1) plays faithfully, driven by a scripted Dart driver standing in for #4. See the status-sp3* memories.
+- Next is #4: run the treehouse's real logic (scene script, dialog graph, choices) through our own flow format instead of the D1 driver.
 
 **Why:** proves the architecture end to end on real data before investing in breadth. Doing the unpacker in full first gives us complete knowledge of the formats to design against.
 
