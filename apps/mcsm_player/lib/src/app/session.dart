@@ -38,7 +38,7 @@ class Session {
   void setScreen(double width, double height) {
     if (_screen == (width, height)) return;
     _screen = (width, height);
-    look?.shadows?.setScreen(width, height);
+    look?.setScreen(width, height);
   }
 
   (double, double)? _screen;
@@ -221,8 +221,10 @@ class Session {
       propertyAgents: rt.propertyAgents,
     );
     final view = rt.camera.current;
+    final camera =
+        debugCamera ?? (view == null ? null : sceneCamera(binding, view));
     if (look case final l?) {
-      l.update(activeCamera: view?.agent, dt: _dt);
+      l.update(activeCamera: view?.agent, dt: _dt, camera: camera);
       final c = l.composer;
       final shown = c == null || c.consumeFrame();
       if (!shown && presenting) {
@@ -230,7 +232,6 @@ class Session {
       }
       presenting = shown;
     }
-    if (debugCamera case final c?) return c;
-    return view == null ? null : sceneCamera(binding, view);
+    return camera;
   }
 }

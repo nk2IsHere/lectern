@@ -14,6 +14,7 @@ Map<String, Object?> material(
   List<double> specular = const [0, 0, 0, 1],
   double glow = 0,
   int? baseColorImage,
+  Map<String, Object?> extraTelltale = const {},
 }) => {
   'name': name,
   'pbrMetallicRoughness': {
@@ -32,6 +33,7 @@ Map<String, Object?> material(
         'mCenter': [1.0, 2.0, 3.0],
         'mRadius': 4.0,
       },
+      ...extraTelltale,
     },
     'textures': textures,
   },
@@ -149,13 +151,55 @@ void main() {
     });
     final n = m['n.d3dmesh#0']!;
     expect(n.lightmapUvSet, 0);
-    expect(n.unsupported, containsAll(['normal map', 'outline']));
+    expect(n.unsupported, contains('normal map'));
+    // The outline is drawn since plan 3g (its hull primitive).
+    expect(n.unsupported, isNot(contains('outline')));
     // Glow is drawn since plan 3g (TtGlow): the material carries its g.
     expect(n.unsupported, isNot(contains('glow')));
     expect(n.glowIntensity, 1);
     // Specular is drawn since plan 3e2: the material carries its terms.
     expect(n.unsupported, isNot(contains('specular')));
     expect(n.specularColor.x, 0.5);
+  });
+
+  test('outline constants and the hull mark (REPORT-outline §2.3, §4.1)', () {
+    final m = read({
+      'materials': [
+        material(
+          'c.d3dmesh#0',
+          flags: 0x3001c0,
+          extraTelltale: {
+            'mToonOutlineColor': [0.5, 0.5, 0.5, 1.0],
+            'mToonOutlineInvertColor': [0.0, 0.0, 0.0, 1.0],
+            'mToonOutlineSize': 0.8,
+            'mToonMinZConstOutlineSize': 2.0,
+            'mToonMaxZConstOutlineSize': 5.0,
+          },
+        ),
+        material(
+          'c.d3dmesh#0#hull',
+          flags: 0x3001c0,
+          extraTelltale: {'outlineHull': true},
+        ),
+      ],
+      'meshes': [
+        {
+          'primitives': [
+            for (final i in [0, 1])
+              {
+                'material': i,
+                'attributes': {'POSITION': 0},
+              },
+          ],
+        },
+      ],
+    });
+    final c = m['c.d3dmesh#0']!;
+    expect(c.outlineHull, isFalse);
+    expect(c.outline.color.storage, [0.5, 0.5, 0.5, 1]);
+    expect(c.outline.size, closeTo(0.8, 1e-6));
+    expect((c.outline.minZ, c.outline.maxZ), (2.0, 5.0));
+    expect(m['c.d3dmesh#0#hull']!.outlineHull, isTrue);
   });
 
   test('a lightmap without lightmap UVs is not sampled from UV1: the material '

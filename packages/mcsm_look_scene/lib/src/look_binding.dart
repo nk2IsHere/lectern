@@ -10,6 +10,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'glow.dart';
 import 'materials.dart';
+import 'outline.dart';
 import 'shadows.dart';
 
 class _Draw {
@@ -25,6 +26,14 @@ class _Draw {
   /// VAR_SPECULAR_LIGHT variant is on (it depends on the frame's slots).
   SpecParams spec;
   bool specOn = false;
+}
+
+/// A triangle set's outline hull (converter 3g-r2) and its material.
+class _Outline {
+  _Outline(this.agent, this.material, this.tt);
+  final String agent;
+  final PreprocessedMaterial material;
+  final TtMaterial tt;
 }
 
 class _Object {
@@ -55,7 +64,27 @@ class LookBinding {
     this.shadows,
     this.glow,
     this._glowDraws,
+    this._outlines,
   );
+
+  final List<_Outline> _outlines;
+
+  /// The outline hulls carrying the outline material.
+  int get outlines => _outlines.length;
+
+  /// The hulls whose draw condition held in the last update (Render Color
+  /// Write × Render Toon Outline × bit 21, REPORT-outline §2.2).
+  int outlineDraws = 0;
+
+  /// The render viewport's width / height (the outline's P00).
+  double _aspect = 16 / 9;
+
+  /// The render size: the shadow receivers' sRandomLookup step and the
+  /// outline's aspect.
+  void setScreen(double width, double height) {
+    _aspect = width / height;
+    shadows?.setScreen(width, height);
+  }
 
   /// S1's glow pass, registered on the scene when any material glows (null
   /// otherwise, or without a scene).
@@ -120,6 +149,7 @@ class LookBinding {
         <(String, PreprocessedMaterial, TtMaterial, AgentLook, String)>[];
     final agentNodes = <String, Node>{};
     final unsupported = <String, Set<String>>{};
+    final outlines = <_Outline>[];
     var kept = 0;
     final bundle = FileAssetBundle();
     final textures = <String, gpu.Texture>{};
@@ -150,6 +180,44 @@ class LookBinding {
           }
           for (final u in tt.unsupported) {
             (unsupported[u] ??= {}).add(tt.name);
+          }
+          if (tt.outlineHull) {
+            // SceneToonOutline2 on the set's hull (REPORT-outline §4.3); its
+            // receivers get VAR_SHADOW like the mesh.
+            final m = await loadTtOutline(
+              blend: tt.blend,
+              doubleSided: tt.flags & 0x10 != 0,
+            );
+            if (tt.alphaTest && old is PhysicallyBasedMaterial) {
+              final src = old.baseColorTexture;
+              final t = src?.sampledTexture;
+              if (src != null && t != null) {
+                m.parameters.setTexture(
+                  'diffuse_map',
+                  t,
+                  sampler: gpu.SamplerOptions(
+                    minFilter: gpu.MinMagFilter.nearest,
+                    magFilter: gpu.MinMagFilter.nearest,
+                    mipFilter: gpu.MipFilter.nearest,
+                    widthAddressMode: src.sampledSampler.widthAddressMode,
+                    heightAddressMode: src.sampledSampler.heightAddressMode,
+                  ),
+                );
+              }
+            }
+            prim.material = m;
+            outlines.add(_Outline(agent, m, tt));
+            final look = frame.agent(agent);
+            if (!tt.blend) {
+              receiving.add((
+                agent,
+                m,
+                tt,
+                look,
+                look.groupFor(tt.diffuseTexture),
+              ));
+            }
+            continue;
           }
           final look = frame.agent(agent);
           final group = look.groupFor(tt.diffuseTexture);
@@ -228,9 +296,6 @@ class LookBinding {
     }
     for (final MapEntry(:key, :value) in unsupported.entries) {
       final why = switch (key) {
-        // SceneToonOutline2's width is size·COLOR1.x·0.05 and no treehouse
-        // mesh has COLOR1: zero width (S2 §4; INFERRED D3D9 default 0).
-        'outline' => 'zero width (COLOR1 absent, S2 §4), not drawn',
         'normal map' => 'not drawn: the normal-map maths is untraced (S2 §5)',
         _ => 'not drawn',
       };
@@ -339,6 +404,7 @@ class LookBinding {
       shadows,
       glow,
       glowDraws,
+      outlines,
     );
   }
 
@@ -363,7 +429,13 @@ class LookBinding {
   int timedFrames = 0;
 
   /// One frame, after the scene binding applied the runtime's state.
-  void update({required String? activeCamera, required double dt}) {
+  /// [camera] is the camera the frame renders with (the outline's push
+  /// needs its projection).
+  void update({
+    required String? activeCamera,
+    required double dt,
+    Camera? camera,
+  }) {
     final sw = Stopwatch()..start();
     var mark = 0;
     void lap(int i) {
@@ -483,6 +555,40 @@ class LookBinding {
       lap(3);
     }
     _updateGlow();
+    _updateOutlines(camera);
+  }
+
+  /// Each hull's draw condition, BufferOutline, fog/exposure/alpha-test
+  /// constants and the render camera for this frame (REPORT-outline §2.2–2.4).
+  void _updateOutlines(Camera? camera) {
+    var drawn = 0;
+    for (final o in _outlines) {
+      final look = frame.agent(o.agent);
+      final on = outlineDrawn(
+        o.tt.flags,
+        colorWrite: look.renderColorWrite,
+        toonOutline: look.toonOutline,
+      );
+      if (on) drawn++;
+      final shown = on && camera is PerspectiveCamera;
+      setOutlineBuffer(
+        o.material,
+        outlineBuffer(
+          o.tt.outline,
+          override: look.overrideToonOutlineColor,
+          color: look.toonOutlineColor,
+        ),
+        drawn: shown,
+        alphaTest: o.tt.alphaTest,
+      );
+      if (!shown) continue;
+      setOutlineCamera(o.material, camera, _aspect);
+      final c = _materialConstants(o.tt, look, frame.scene, _exposure);
+      for (final k in const ['lm', 'misc', 'fog_color', 'fog_params']) {
+        o.material.parameters.setVec4(k, c[k]!);
+      }
+    }
+    outlineDraws = drawn;
   }
 
   /// The glow pass's g per material (mGlowIntensity × the agent's vertex

@@ -94,6 +94,20 @@ void main() {
     expect(water['spec']!.z, closeTo(0.5, 1e-6));
     if (water['spec']!.w == 1) expect(water['mode']!.y, 1);
 
+    // Plan 3g: the creepers' hulls (5 each, 3 creepers) carry the outline
+    // material; none is drawn in D1 (skM0_creeper.prop: Render Toon Outline
+    // false, REPORT-outline §1.4); nothing is reported unsupported for
+    // outlines.
+    expect(binding.outlines, 15);
+    expect(binding.outlineDraws, 0);
+    expect(warnings.where((w) => w.contains('outline')), isEmpty);
+    overlay['Creeper01|Render Toon Outline'] = true;
+    await tester.runAsync(() async {
+      binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
+    });
+    expect(binding.outlineDraws, greaterThan(0));
+    overlay.remove('Creeper01|Render Toon Outline');
+
     // Plan 3g: the glow pass (REPORT-glow §3): only the sun glows, at
     // mGlowIntensity × vertex alpha; After Effects gates it.
     expect(warnings.where((w) => w.contains('glow')), isEmpty);

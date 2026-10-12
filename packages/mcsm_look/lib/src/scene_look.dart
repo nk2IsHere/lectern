@@ -147,7 +147,17 @@ class AgentLook {
       ),
       castGroup = _group(v(agent, 'Render Shadow Cast Group')),
       receiveGroup = _group(v(agent, 'Render Shadow Receive Group')),
-      toonOutline = _bool(v(agent, 'Render Toon Outline'), true);
+      toonOutline = _bool(v(agent, 'Render Toon Outline'), true),
+      overrideToonOutlineColor = _bool(
+        v(agent, 'Override Toon Outline Color'),
+        false,
+      ),
+      toonOutlineColor = _color(
+        v(agent, 'Toon Outline Color'),
+        Vector4(0, 0, 0, 1),
+      ),
+      renderColorWrite = _bool(v(agent, 'Render Color Write'), true),
+      renderDepthWrite = _bool(v(agent, 'Render Depth Write'), true);
 
   static AgentLook read(String agent, ValueOf v) {
     final groups = <String, String>{};
@@ -185,6 +195,13 @@ class AgentLook {
 
   /// "Render Shadow Cast/Receive Group" Symbols; null when unset.
   final String? castGroup, receiveGroup;
+
+  /// The outline's agent keys (REPORT-outline §2.2–2.3; chores and Lua key
+  /// them, so they are re-read with the frame): `Override Toon Outline
+  /// Color` / `Toon Outline Color`, and the render object's `Render Color
+  /// Write` / `Render Depth Write` (module_renderable.prop defaults).
+  final bool overrideToonOutlineColor, renderColorWrite, renderDepthWrite;
+  final Vector4 toonOutlineColor;
 
   /// sVertexAlpha's agent part: Constant Alpha × Multiply when ≥ 0, else 1.
   double get vertexAlpha =>

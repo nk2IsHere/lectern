@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
+import 'outline.dart';
+
 /// Which shading path a Telltale mesh material takes
 /// (research/2026-10-10/sp3e/REPORT-look-re.md §2.4).
 enum Family {
@@ -41,6 +43,8 @@ class TtMaterial {
     required this.specularPower,
     required this.reflectivity,
     required this.glowIntensity,
+    required this.outline,
+    required this.outlineHull,
   });
 
   /// mSpecularColor, mSpecularPower, mfReflectivity (S2 §2).
@@ -49,6 +53,13 @@ class TtMaterial {
 
   /// `mGlowIntensity`: the glow mask's g (REPORT-glow §2.1; 0: no glow).
   final double glowIntensity;
+
+  /// The set's outline constants (REPORT-outline §2.3); drawn when the flags
+  /// have bits 20 and 21, on the set's hull primitive.
+  final OutlineMaterial outline;
+
+  /// This is the hull primitive's copy (converter 3g-r2: `outlineHull`).
+  final bool outlineHull;
 
   final String name;
   final Family family;
@@ -187,6 +198,14 @@ class TtMaterial {
       specularPower: (tt['mSpecularPower'] as num?)?.toDouble() ?? 0,
       reflectivity: (tt['mfReflectivity'] as num?)?.toDouble() ?? 0,
       glowIntensity: (tt['mGlowIntensity'] as num?)?.toDouble() ?? 0,
+      outline: OutlineMaterial(
+        color: color(tt['mToonOutlineColor'], Vector4(0, 0, 0, 1)),
+        invertColor: color(tt['mToonOutlineInvertColor'], Vector4(0, 0, 0, 1)),
+        size: (tt['mToonOutlineSize'] as num?)?.toDouble() ?? 0,
+        minZ: (tt['mToonMinZConstOutlineSize'] as num?)?.toDouble() ?? 0,
+        maxZ: (tt['mToonMaxZConstOutlineSize'] as num?)?.toDouble() ?? 0,
+      ),
+      outlineHull: tt['outlineHull'] == true,
       unsupported: [
         if (alphaMode < 0 || alphaMode > 4) 'alpha mode $alphaMode',
         if (lightmapTexture != null && lightmapUvSet == null)
@@ -194,7 +213,6 @@ class TtMaterial {
         if (tx.containsKey('normal')) 'normal map',
         if (tx.containsKey('detail')) 'detail map',
         if (tx.containsKey('environment')) 'environment map',
-        if (flags & 0x300000 != 0) 'outline',
       ],
     );
   }

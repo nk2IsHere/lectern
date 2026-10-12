@@ -1,0 +1,168 @@
+// mcsm SP3g: S1's SceneToonOutline2 (effect 11, VS 4002 / PS 4000–4004) on a set's
+// hull primitive (converter 3g-r2: the set's indices, positions and skin, NORMAL = the
+// toon normal); research/2026-10-11/sp3g/REPORT-outline.txt §2.4–2.6, §4.3.
+// Double-sided sets (flag 0x10): no culling; the depth push hides the front faces.
+material {
+  name: "TtOutline2s",
+  shading_model: unlit,
+  blending: opaque,
+  culling: none,
+  depth_write: true,
+  varyings: [ { type: float, name: v_tt_fog } ],
+  parameters: [
+    // x: 1 = drawn (Render Color Write × Render Toon Outline × bit 21), y: 1 = alpha test
+    { type: vec4, name: outline_on, default: [0, 0, 0, 0] },
+    { type: vec4, name: sil_color, default: [0, 0, 0, 1] },
+    { type: vec4, name: sil_invert, default: [0, 0, 0, 1] },
+    // x: MinZ, y: MaxZ, z: k = size·0.5·COLOR1.x·0.05 (COLOR1.x = 1)
+    { type: vec4, name: sil_params, default: [2, 5, 0, 0] },
+    // The render camera (flutter_scene frame): screen right, up and forward.
+    { type: vec4, name: cam_right, default: [1, 0, 0, 0] },
+    { type: vec4, name: cam_up, default: [0, 1, 0, 0] },
+    { type: vec4, name: cam_fwd, default: [0, 0, 1, 0] },
+    // x: P00, y: P11, z: near, w: far
+    { type: vec4, name: proj, default: [1, 1, 0.25, 600] },
+    // x: HDR lightmap scale (unused), y: alpha ref, z: vertex alpha
+    { type: vec4, name: lm, default: [1, 0.5, 1, 0] },
+    // x: unused, y: exposure 2^Exposure, z: fog on
+    { type: vec4, name: misc, default: [1, 1, 0, 0] },
+    { type: vec4, name: fog_color, default: [0, 0, 0, 0] },
+    // x: near, y: 1/max(far − near, 1e-6)
+    { type: vec4, name: fog_params, default: [0, 1, 0, 0] },
+    // VAR_SHADOW (as tt_mesh's receivers; the invert colour takes the place of the shadow colour)
+    { type: vec4, name: shadow, default: [0, 0, 0, 0] },
+    { type: vec4, name: shadow_light, default: [0, 1, 0, 1] },
+    { type: vec4, name: shadow_screen, default: [0.015625, 0.027778, 1024, 0] },
+    { type: vec4, name: shadow_color, default: [0, 0, 0, 0] },
+    { type: sampler2d, name: diffuse_map, hint: default_white },
+    { type: sampler2d, name: tt_shadow_atlas, hint: default_white },
+    { type: sampler2d, name: tt_shadow_info, hint: default_black },
+    { type: sampler2d, name: random_lookup, hint: default_black },
+  ],
+}
+
+vertex {
+  // VS 4002 in flutter_scene's frame: the vertex's NDC moves along the projected toon
+  // normal by (k/(0.606693·aspect·dc), k/(0.606693·dc)), dc = clamp(view depth, MinZ,
+  // MaxZ); its depth is pushed back by |P22·n.z|·0.001 in D3D NDC (never past far); the
+  // moved point is written back as the world position. Not drawn: behind the camera.
+  void Vertex(inout VertexInputs vertex) {
+    vec3 right = material_params.cam_right.xyz;
+    vec3 up = material_params.cam_up.xyz;
+    vec3 fwd = material_params.cam_fwd.xyz;
+    vec3 rel = vertex.world_position - vertex.camera_position;
+    float d = dot(rel, fwd);
+    v_tt_fog = clamp((d - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
+               material_params.fog_color.a * material_params.misc.z;
+    if (material_params.outline_on.x < 0.5 || d <= material_params.proj.z * 0.5) {
+      vertex.world_position = vertex.camera_position - fwd;
+      return;
+    }
+    float p00 = material_params.proj.x;
+    float p11 = material_params.proj.y;
+    float zn = material_params.proj.z;
+    float zf = material_params.proj.w;
+    vec2 ndc = vec2(p00 * dot(rel, right), p11 * dot(rel, up)) / d;
+    vec3 n = normalize(vertex.world_normal);
+    vec3 nv = vec3(dot(n, right), dot(n, up), dot(n, fwd));
+    float dc = clamp(d, material_params.sil_params.x, material_params.sil_params.y);
+    float k = material_params.sil_params.z;
+    vec2 off = vec2(k / max(0.606693 * (p11 / p00) * dc, 0.01), k / max(0.606693 * dc, 0.01));
+    vec2 c = vec2(p00 * nv.x, p11 * nv.y);
+    float l = length(c);
+    if (l > 0.0) {
+      ndc += c / l * off;
+    }
+    float p22 = zf / (zn - zf);
+    float z = min(1.0, zf * (d - zn) / ((zf - zn) * d) + abs(p22 * nv.z) * 0.001);
+    float d2 = zn * zf / (zf - z * (zf - zn));
+    vertex.world_position = vertex.camera_position + right * (ndc.x * d2 / p00) +
+                            up * (ndc.y * d2 / p11) + fwd * d2;
+  }
+}
+
+fragment {
+  // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
+  vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
+
+  vec3 TtSrgbToLinear(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+  }
+
+  // One texel of a caster's map (clamped to the tile, as the exe's own
+  // texture clamps).
+  float TtShadowDepth(vec2 tileXY, vec2 texel) {
+    float n = material_params.shadow_screen.z;
+    vec2 c = clamp(texel, vec2(0.0), vec2(n - 1.0));
+    return texture(tt_shadow_atlas, (tileXY + (c + 0.5) / n) / 3.0).r;
+  }
+
+  // D24X8 hardware PCF (VAR_PCF_SAMPLE, program 41425): a bilinear-weighted
+  // 2×2 compare at the saturated tap coordinate.
+  float TtTapLit(vec2 t, vec2 tileXY, float z) {
+    float n = material_params.shadow_screen.z;
+    vec2 tex = clamp(t, 0.0, 1.0) * n - 0.5;
+    vec2 b = floor(tex);
+    vec2 f = tex - b;
+    float s00 = TtShadowDepth(tileXY, b) >= z ? 1.0 : 0.0;
+    float s10 = TtShadowDepth(tileXY, b + vec2(1.0, 0.0)) >= z ? 1.0 : 0.0;
+    float s01 = TtShadowDepth(tileXY, b + vec2(0.0, 1.0)) >= z ? 1.0 : 0.0;
+    float s11 = TtShadowDepth(tileXY, b + vec2(1.0, 1.0)) >= z ? 1.0 : 0.0;
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+  }
+
+  // One caster's occlusion: 4 taps rotated by sRandomLookup with the kernel
+  // k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1).
+  float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
+    vec3 s = vec3(dot(texelFetch(tt_shadow_info, ivec2(0, i), 0), p1),
+                  dot(texelFetch(tt_shadow_info, ivec2(1, i), 0), p1),
+                  dot(texelFetch(tt_shadow_info, ivec2(2, i), 0), p1));
+    vec2 tileXY = texelFetch(tt_shadow_info, ivec2(3, i), 0).xy;
+    float z = clamp(s.z, 0.0, 1.0);
+    float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
+                TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
+                TtTapLit(s.xy + (-1.125 / 1024.0) * rnd.zw, tileXY, z) +
+                TtTapLit(s.xy + (1.5 / 1024.0) * rnd.xy, tileXY, z);
+    return 0.25 * (4.0 - lit) * ndl * material_params.shadow.z;
+  }
+
+  // The occlusion this pixel gets: MAX over the casters (the apply passes
+  // blend alpha with BLENDOP MAX).
+  float TtShadowOcc() {
+    if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) {
+      return 0.0;
+    }
+    // The G-buffer normal: the interpolated vertex normal, not face-flipped.
+    vec3 n = normalize(TtFrame(v_normal));
+    float ndl = clamp(dot(n, material_params.shadow_light.xyz) + material_params.shadow.w,
+                      0.0, 1.0);
+    vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) *
+                   2.0 - 1.0;
+    vec4 p1 = vec4(GetWorldPosition(), 1.0);
+    float occ = 0.0;
+    for (int i = 0; i < 9; i++) {
+      if (float(i) >= material_params.shadow.x) {
+        break;
+      }
+      occ = max(occ, TtCasterOcc(i, p1, ndl, rnd));
+    }
+    return occ;
+  }
+
+  // PS 4000/4001/4003/4004: the silhouette colour, VAR_SHADOW's lerp toward the invert
+  // colour, VAR_FOG (per-vertex amount), × exposure, max 0; alpha 1; ALPHA_TEST kills
+  // where diffuse.a × vertex alpha ≤ the alpha ref.
+  void Surface(inout MaterialInputs material) {
+    if (material_params.outline_on.y > 0.5 &&
+        texture(diffuse_map, GetUV0()).a * material_params.lm.z <= material_params.lm.y) {
+      discard;
+    }
+    vec3 c = mix(material_params.sil_invert.rgb, material_params.sil_color.rgb,
+                 1.0 - TtShadowOcc() * material_params.shadow_light.w);
+    c = mix(c, material_params.fog_color.rgb, v_tt_fog);
+    c = max(c * material_params.misc.y, vec3(0.0));
+    material.base_color = vec4(TtSrgbToLinear(c), 1.0);
+    PrepareMaterial(material);
+  }
+}
