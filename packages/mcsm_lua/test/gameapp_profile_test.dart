@@ -44,4 +44,50 @@ void main() {
     final f = vm.load(File('test/fixtures/tablex.luac').readAsBytesSync(), '@tablex.lua');
     expect(vm.call(f, const []), [4.0, 4.0, null, 'x', true, false, 1.0, 5.0, 6.0]);
   });
+
+  group('mixed-type equality (0xa15590)', () {
+    late int calls;
+    List<Object?> run(LuaProfile profile) {
+      calls = 0;
+      final vm = LuaVm(profile: profile);
+      final u = LuaUserdata('key');
+      u.metatable = LuaTable()
+        ..set(
+          '__eq',
+          LuaNative((L) {
+            calls++;
+            final a = L.arg(1), b = L.arg(2);
+            String text(Object? v) =>
+                v is LuaUserdata ? v.payload as String : (v is String ? v.toLowerCase() : '');
+            L.push(text(a) == text(b));
+            return 1;
+          }, 'eq'),
+        );
+      final t = LuaTable();
+      t.metatable = LuaTable()
+        ..set(
+          '__eq',
+          LuaNative((L) {
+            calls++;
+            L.push(L.arg(2) == 5.0 || L.arg(1) == 5.0);
+            return 1;
+          }, 'teq'),
+        );
+      final f = vm.load(File('test/fixtures/eq_mixed.luac').readAsBytesSync(), '@eq_mixed.lua');
+      final r = vm.call(f, [u, t]).single as LuaTable;
+      return [for (var i = 1; i <= r.length(); i++) r.getInt(i)];
+    }
+
+    test('gameApp: __eq of either operand decides', () {
+      expect(run(LuaProfile.gameApp), [true, true, false, false, false, true, false, false, true]);
+      // u==key, key==u, u==other, u~=key, u==nil, t==5, contains: 7 calls.
+      expect(calls, 7);
+    });
+
+    test('stock: mixed types are never equal and __eq is not called', () {
+      expect(run(LuaProfile.stock), [false, false, false, true, false, false, false, false, false]);
+      expect(calls, 0);
+    });
+  });
 }
+

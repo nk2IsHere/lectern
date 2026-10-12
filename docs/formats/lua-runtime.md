@@ -42,6 +42,14 @@ This page is the reference for `packages/mcsm_lua`'s `gameApp` profile. The byte
   - invalid operations (0/0, ∞−∞) produce the x86 default NaN, which has its sign bit set and prints `-1.#IND`;
   - the CRT's `strtod` has no hex support, so hex numerals go through Lua's own `lua_strx2number`.
 
+## VM patch: mixed-type equality [EXE 0xa15590]
+`luaV_equalobj_` is called by OP_EQ (0xa16732) and `lua_compare` (0xa0c04e) with **no** type pre-check.
+- When the type tags differ (and L ≠ NULL), it takes operand 1's `__eq` (`luaT_gettmbyobj`, so a string uses the string metatable), else operand 2's. With neither, the operands are unequal. Otherwise the metamethod runs and the result is its truthiness. Same-tag comparisons are stock.
+- So a Symbol userdata compares equal to a string naming it, in either operand order. About 30 key-callback handlers rely on this.
+- `rawequal` stays raw.
+- A table `__eq` gets called for mixed types too: `table.find(t, tbl)` passes numbers to it, so it must be type-safe.
+- `mcsm_lua` does this in the gameApp profile (`equalObj`); the stock profile and the oracle stay stock. [EXE; REPORT-engine headline 2]
+
 ## Environment patches at boot [EXE 0x51c13c–0x51c45e]
 
 In order:

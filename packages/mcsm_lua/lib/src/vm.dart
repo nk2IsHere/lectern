@@ -6,6 +6,7 @@
 import 'debug.dart';
 import 'number.dart';
 import 'opcodes.dart';
+import 'profile.dart';
 import 'proto.dart';
 import 'state.dart';
 import 'table.dart';
@@ -135,15 +136,22 @@ Object? _getEqualTM(LuaTable? mt1, LuaTable? mt2) {
 
 /// `equalobj` (luaV_equalobj_ with the same-type test).
 bool equalObj(LuaThread L, Object? a, Object? b) {
-  if (a is double) return b is double && a == b;
+  if (a is double && b is double) return a == b;
   if (identical(a, b)) return true;
-  if (a is String) return b is String && a == b;
-  if (a is bool) return b is bool && a == b;
+  if (a is String && b is String) return a == b;
+  if (a is bool && b is bool) return a == b;
   Object? tm;
   if (a is LuaTable && b is LuaTable) {
     tm = _getEqualTM(a.metatable, b.metatable);
   } else if (a is LuaUserdata && b is LuaUserdata) {
     tm = _getEqualTM(a.metatable, b.metatable);
+  } else if (L.vm.profile == LuaProfile.gameApp &&
+      luaTypeName(a) != luaTypeName(b)) {
+    // GameApp.exe's patched luaV_equalobj_ (0xa15590): different type tags
+    // take operand 1's __eq, else operand 2's; no metamethod is unequal.
+    tm =
+        fastTM(L.vm.metatableOf(a), TM.eq) ??
+        fastTM(L.vm.metatableOf(b), TM.eq);
   } else {
     return false;
   }
