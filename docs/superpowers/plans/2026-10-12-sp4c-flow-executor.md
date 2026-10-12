@@ -20,7 +20,7 @@
 
 **Research:**
 - `research/2026-10-12/sp4c/REPORT-executor.md`: frame order, commands, jumps, visibility, idle slots, callbacks.
-- `research/2026-10-12/sp4c/REPORT-rules.md` (saved in Task 4): rules, choice IDs, the name map, dialog state, the node-callback text, the visibility script.
+- `research/2026-10-12/sp4c/REPORT-rules.md`: rules, choice IDs, the name map, dialog state, the node-callback text, the visibility script.
 - Background: `research/2026-10-12/sp4/REPORT-flow.md`.
 
 ## Global Constraints
@@ -308,3 +308,358 @@ class IdleManager {
   - `apps/mcsm_player` analyze, run on the toolchain image only if it references `IdleSlots`. Run `grep -r IdleSlots apps packages` first.
 - [ ] **Step 5: Commit** (`sp4c: IdleManager as traced (IdleSlotDefaults, counter priority, Activate, fades); the blocker idle at −500`).
 
+### Task 5: The rules engine (`mcsm_flow`)
+
+**Files:**
+- `packages/mcsm_flow/lib/src/exec/{host.dart, symbol.dart, values.dart, rules.dart}`;
+- `lib/mcsm_flow.dart` (exports);
+- `test/rules_test.dart`, `test/symbol_test.dart`, `test/support/fake_host.dart`.
+
+**The rule** (REPORT-rules Q1):
+- **`test(rule)`:**
+  - false if the rule is inactive, or if `!properties.hasGameLogic`;
+  - true if the conditions group is deep-empty;
+  - else `evalGroup(conditions)`.
+- **`evalGroup(g)`** starts at false:
+  - With items, only the items are evaluated, in file order, combined by `g.operator`: 1 AND (a false result returns false), 2 OR (a true result returns true), any other value gives the last result.
+  - Otherwise the nested groups are evaluated, combined by `g.groupOperator`.
+  - A nested empty group is false.
+- **`evalItem(item, op)`** starts at false and walks the item's own keys in ascending unsigned-CRC order:
+  - Agent = `"Game Logic"` (case-sensitive) → the game-logic set; else the agent named `item.name`.
+  - A missing agent → skip the key.
+  - A missing key (own + parents) → return false.
+  - Compare: code 0 equal; 1 agent < item; 2 >; 3 ≤; 4 ≥. Codes 1–4 work on numeric types only, else false. Negate gives 0 → ≠, 1↔4, 2↔3. Other codes → false.
+  - Combine with `op` as above. No keys → false.
+- **Values:**
+  - Equality is typed-mirror JSON equality, ignoring the decorative names, in the agent's type.
+  - If the item's type differs from the agent's, a 4-byte numeric pair (int32/uint32/float) reinterprets the item's bits as the agent's type. Any other mismatch is not equal and not ordered, with a warning (ledger ruling).
+  - Floats compare as float32.
+- **`perform(group)`** starts at true:
+  - With items, every item is performed (no short-circuit), ANDing their results. Otherwise every nested group is.
+  - Per own key (ascending CRC):
+    - a missing agent or key → false, skip, no key created;
+    - action 0 → the item's value; 1 → agent + item; 2 → agent − item, in the item's type (ints wrap to their width, floats round to float32); other codes → false and a warning;
+    - equal to the agent's value → no write; else `properties.set(agent, FlowProp(key, itemType, new))`.
+- **Execute-once:** `flags & 0x20` → after a perform or else that returned true, the runtime set named `runtimePropName` becomes inactive, for every rule sharing that name. `flags & 0x40` → no runtime set (always active). Other bits are ignored.
+- **`execute(rule)`** = `test ? perform(actions) : perform(else)` (`RuleExecute`).
+
+**Interfaces (Produces):**
+
+```dart
+int symbolOf(String name);          // CRC-64/ECMA of the ASCII-lowercased bytes (Symbol), 0x64a620
+abstract interface class PropertyAccess { bool get hasGameLogic; bool hasAgent(String agent);
+  FlowProp? get(String agent, int key); void set(String agent, FlowProp value); }  // "Game Logic" = the game-logic set
+class RuleEngine {
+  RuleEngine(PropertyAccess props, {void Function(String)? warn});
+  final Set<String> inactive;       // runtime-prop names made inactive by execute-once rules
+  bool test(FlowRule rule);
+  bool perform(FlowRule rule);      // the actions
+  bool performElse(FlowRule rule);
+  bool execute(FlowRule rule);
+}
+bool typedEquals(String type, Object? a, Object? b);   // values.dart
+int? typedCompare(String type, Object? a, Object? b);  // numeric types only: -1/0/1, null otherwise (or NaN)
+Object? typedArith(String type, Object? a, Object? b, {required bool subtract}); // null if not arithmetic
+```
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests.**
+  - **`symbol_test`:** `symbolOf('_*_**_TheEnd_**_*_') == nullDlgObjId`; `symbolOf('Choice Display Text') == 0xbf8120cd40f4b410`; `symbolOf('CS_TREEHOUSE') == symbolOf('cs_treeHouse')`.
+  - **`rules_test`** over `FakeProperties`:
+    - an empty rule tests true, and false without game logic;
+    - the Reuben cases: equal on int32 1/3 against stored 1, 2, 3;
+    - AND/OR/other operators with early exit, proved by a missing-key item placed after the deciding one;
+    - items over groups (groups ignored);
+    - a nested empty group is false;
+    - keys in ascending CRC: a later-CRC missing key under AND still returns false;
+    - codes 1–4 and their negations on int32 and float, including NaN;
+    - code 2 on bool and String → false;
+    - an unknown code → false;
+    - a missing agent → false;
+    - int32 vs float bits reinterpreted;
+    - perform:
+      - set, add and subtract;
+      - int32 wrap;
+      - float32 rounding;
+      - an equal value → no write;
+      - a missing key → no write, result false;
+      - nested groups only without items;
+      - else actions;
+      - execute-once making a second rule with the same runtime name inactive (its test false, its perform true without writes);
+      - 0x40 ignoring execute-once;
+    - `"Game Logic"` resolving to the game-logic set.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass;** `dart analyze` clean.
+- [ ] **Step 5: Commit** (`sp4c: rules engine as traced (LogicGroup AND/OR with early exit, ascending-CRC keys, typed compare/arith, execute-once)`).
+
+### Task 6: The executor core and the simple node kinds
+
+**Files:**
+- `packages/mcsm_flow/lib/src/exec/{state.dart, commands.dart, callbacks.dart, visibility.dart, conditions.dart, node_instances.dart, instance.dart, executor.dart, manager.dart}`;
+- `test/executor_test.dart`, `test/nodes_test.dart`, `test/visibility_test.dart`.
+
+**Behaviour** (REPORT-executor, REPORT-rules):
+- **`DlgState`** (process-global `all_dlg_state`):
+  - execution counts by node DlgObjID, global across dialogs;
+  - died flags by owner DlgObjID;
+  - the input-id generator (starts at 1) and the input map;
+  - `clear()` = `DlgClearRuntimeState`, which clears the counts and died flags.
+- **`DlgManager`:**
+  - **Context ids** come from `newContextId()` (from 1). `run` uses one. 4d's `DlgIsObjVisible`, "First Line" and the evaluators use it too.
+  - **`run(dlg, start)`** (start = `DlgStart.parse(arg)`):
+    - Resolution: a name → the first node with that name, else a child with that name; `"dlg_id: N"` → the node with that id, else the child with that id.
+    - A child start → a warning and −1 (untraced run path; ruling). Not found or a GUID → −1, with no id consumed.
+    - Found: an instance with the node current (status 1). The dialog-begin callbacks fire synchronously with the instance id. No step happens until `update()`.
+  - **`update()`**, the frame order:
+    1. Set in-update.
+    2. Run the choice pass for each instance in ascending id (Task 8).
+    3. Run the executor update.
+    4. Clear in-update.
+    5. Run the deferred stops.
+  - **Executor update:** each unpaused instance in ascending id, live (an instance added during the loop is reached in it). Up to 25 iterations of `instance.update()` (finished → stop) then `processCommands` (nothing run → stop). The 25th gives a `warn` and terminates the instance. Finished instances are removed after the loop.
+  - **Removal** (`OnInstanceRemoved`), top level only:
+    1. release the choice registrations;
+    2. `host.clearIdleGroup('DlgContext<id>')`;
+    3. the dialog-end callbacks (instance id);
+    4. the retire scripts by `doString`, in insertion order.
+  - **`stop(id)`:** deferred to the end of the update when called during it. Otherwise it retires the current node and removes the instance with the hooks. An unknown id is a no-op.
+  - **`setPaused(id, bool)`; `isRunning(id)`; `currentNode(id)`, `currentDialog(id)`; `currentPlaybackController(id)`** (the latest Exchange's).
+  - **`stopAfterNodeCompletes(id)`** posts a type-3 command (priority 1000). When run, the instance ends at its next `advance` (ruling: the trace names the command, not its effect).
+- **Commands:**
+  - a priority queue, highest priority first, FIFO among equals;
+  - one per top-level instance, shared by its nested runs;
+  - `processCommands(flags)` runs the head only if the executor's flags allow its type (1 jump → flag 1, 2 return → flag 4, 3 stop-after → flag 2); otherwise it stays queued.
+- **`Update()`** (instance):
+  - **Status 1:**
+    - invisible → `advance`, with this node as the one left: `NoteExecuted` (run mode 1), no count;
+    - else fire node-begin(type, count before), then the node's update.
+  - The result: 2 → return running; 3 → node-end callback, then `advance`; no current node → finished.
+- **`advance`:**
+  1. `NoteExecuted` the node left (mode 1), then release it.
+  2. Walk `next`: each candidate is created (its condition timers start) and checked for visibility. The first visible one becomes current; invisible ones get nothing.
+  3. At the chain's end, pop the pending deque with no check.
+  4. With stop-after set, the instance ends instead.
+- **Visibility** (`IsVisible`): the AND of rule-test (when `flags & 1`), ¬died (when diesOff), and the downstream test (`nodeTypeFlags` ≠ 0 → a warning, treated as true; never in S1).
+  - The script always runs: trim `" \t\r\n"`; if it doesn't contain `"return "` → `"return " + S + "\n"`; then `host.visibilityResults(S)`.
+  - Hidden iff any result equals "false" or "nil" case-insensitively. Errors give no results or `["FAILED"]`, which is visible.
+  - It runs at the advance look-ahead, at the status-1 check, and in the update prologue of Exchange, Script, Wait, Jump, Idle, Choices, Logic and Conditional, on every update call. The prologue's result is discarded (ruling).
+- **`NoteExecuted`** sets died for a diesOff owner.
+- **Node callbacks:**
+  - The text: `<fn>("<dlg.dlog>", "dlg_id: <u64 decimal id>", <instanceId>, <count>);`, through `host.doString`.
+  - One function per type, a new one replacing the old; null stores `""`, whose chunk then fails in the host.
+  - Dispatch is the type's function, then `all` (21) unless the type is 22/23.
+  - The type map is case-insensitive: choices 1, conditional 2, chore 3, exchange 4, exit 5, idle 6, jump 7, logic 8, script 9, sequence 10, start 11, text 12, wait 13, notes 14, cancel choices 15, parallel 16, marker 17, storyboard 18, all 21, choices child 22, conditional child 23. Anything else → 20, ignored.
+  - Dialog begin/end and choices-available keep append-only lists of opaque function refs; a null ref is kept but never called. Each call is `host.callFunction(ref, [instanceId])`, in insertion order.
+- **Node kinds:**
+  - Every update call first runs the prologue visibility (for the kinds listed above).
+  - **Status 1:**
+    - Start, Text, Notes, Marker: count++, done.
+    - Logic: count++, done, `execute(rule)`.
+    - Script: count++. Text `""` → done. On-retire → appended to the retire scripts, done. Else `host.startScript(text)`; blocking → status 2 unless the thread already finished; else done.
+    - Idle: count++, `host.setIdle('DlgContext<id>', slot, idle, style: optStyle == 2 ? styleOverride : 1, time: optTime == 2 ? timeOverride : -1)`, done.
+    - Exchange: count++, `host.playExchange(node, priority.truncate())`. Null → a warning and done. Else it is the current playback controller, status 2.
+    - Wait: count++, status 2, test in the same call.
+  - **Status 2:**
+    - Exchange: done when `finished`.
+    - Script: done when the thread `finished`.
+    - Wait: all conditions satisfied → done. Time class 1 accumulates `(clock − last) × timeScale` from the instance's creation, until ≥ seconds; class 2 never. Input = `inputMap[id] == true`. Rule = `test`.
+  - **Retire (Stop):** Exchange → `stopAndKill` unless finished; the others → nothing.
+  - **Sequence, Parallel, Chore, Exit:** a warning (`unsupported node kind <kind> at <id>`) and the instance terminates.
+
+**Interfaces (Produces):**
+
+```dart
+class DlgState { int nextInputId; Map<int, bool> inputs; int executions(int nodeId); bool died(int ownerId); void clear(); }
+sealed class DlgStart { static DlgStart? parse(String arg); }   // DlgStartName(crc) | DlgStartId(id); null = GUID
+class DlgManager {
+  DlgManager(FlowHost host, {DlgState? state});
+  final DlgState state; final RuleEngine rules;
+  int newContextId();
+  int run(FlowDoc dlg, DlgStart start);                       // instance id or -1
+  void update();
+  void stop(int id); void setPaused(int id, bool paused); bool isRunning(int id);
+  void stopAfterNodeCompletes(int id);
+  FlowNode? currentNode(int id); FlowDoc? currentDialog(int id); FlowController? currentPlaybackController(int id);
+  void setNodeCallback({required bool begin, required String type, String? function});
+  void addDialogBeginCallback(Object? function); void addDialogEndCallback(Object? function);
+  void addChoicesAvailableCallback(Object? function);
+  bool isVisible(FlowVisibility v, int ownerId);              // IsVisible, with the script step
+}
+// FlowHost changes: List<String> visibilityResults(String chunk); void callFunction(Object function, List<Object?> args)
+```
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests** (`FakeHost`; flows from `builders.dart`):
+  - **`executor_test`:**
+    - `run` returns 1 and fires dialog-begin at once; nothing is stepped before `update`.
+    - Start → Text → Marker → end in one `update`: begin/end texts exactly (`f("test.dlog", "dlg_id: 1", 1, 0);`, end count 1), then removal in order (idle clear, dialog-end, retire scripts). `isRunning` is false.
+    - `run` of an unknown name → −1 and no context id used; `dlg_id: 3` starts at node 3; a child id → −1 and a warning.
+    - A paused instance doesn't step.
+    - `stop` during a callback (the fake host calls `stop` from `doString`) is deferred until after the update. `stop` of an unknown id is a no-op.
+    - Callbacks: one function per type (replaced), `all` after the type except 22/23, unknown type names ignored, case-insensitive type names.
+    - Two instances step in id order.
+    - `newContextId` advances the id `run` gets.
+  - **`nodes_test`:**
+    - Exchange plays at `9900.7 → 9900` and `−0.5 → 0`, stays running while the controller plays, and completes the update after its end. Its end callback has count 1.
+    - Exchange retire = `stopAndKill`.
+    - A null-chore Exchange host result → a warning, continue.
+    - Idle passes group `DlgContext<id>`, slot and the resolved style/time for options 1 and 2.
+    - Script: non-blocking continues at once; blocking waits for `finished`; empty text runs nothing; on-retire runs after dialog-end.
+    - Logic `execute`s its rule.
+    - Wait: time class 1 at timeScale 0.5 takes twice as long; class 2 never finishes; a rule condition finishes when the property changes.
+    - Sequence → the unsupported warning, and the instance ends.
+    - Execution counts are global by node id across two runs.
+  - **`visibility_test`:**
+    - An invisible Script (script `false`) is skipped: no begin callback, no count, no thread.
+    - `return x` is run unchanged; `false` becomes `return false\n`.
+    - `["true", "NIL"]` hides; `["FAILED"]` shows; `[]` shows.
+    - A rule-hidden node still runs its script (logged).
+    - diesOff: a Script with diesOff runs once; a second instance skips it; `state.clear()` revives it.
+    - A Jump-free chain: the visibility script count matches the trace: look-ahead + status-1 + prologue for a Script reached by `advance`, 3 in all; plus 1 per extra update while a blocking Script waits.
+    - 25-step cap: built in Task 7 (it needs Jumps).
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass;** analyze clean.
+- [ ] **Step 5: Commit** (`sp4c: dialog executor core — manager, step loop, commands, visibility, callbacks, state; Start/Text/Notes/Marker/Logic/Script/Idle/Exchange/Wait`).
+
+### Task 7: Jumps, nested runs, Conditionals, and the step cap
+
+**Files:** `packages/mcsm_flow/lib/src/exec/{node_instances.dart, instance.dart, executor.dart}`, `test/jumps_test.dart`.
+
+**Behaviour** (REPORT-executor Q3, Q4):
+- **Jump at status 1:** count++ and `NoteExecuted` itself. Then the target:
+  - class 1: the first node named `jumpToName` in `host.dialog(jumpToDlg) ?? current dlg`;
+  - class 2: walk `prev` from the Jump through nodes to the chain head (a child id), then that child's `parent`;
+  - class 3: from the class-2 parent, follow `next` to the first Wait; the target is its `next`.
+
+  A child lookup covers every node child and folder child.
+- **Behaviour 1:** a null target → done. Obey (2) with an invisible target (a throw-away visibility check) → done. Else post jump (priority 500, the target and dlg, no pending) and stay running.
+- **Behaviour 2:** the same null/obey rules. Else an organizer (flags 1|4) runs the target as a nested instance sharing the context, stepped at once. Each later update steps it inside the Jump's update. When it ends, the Jump is done. Nested runs fire no dialog begin/end callbacks and run no retire scripts.
+- **Behaviour 3:** post return (priority 500) and stay running. On a later update, if the head command is its own return, the Jump consumes it and is done. Under a flag-4 executor the return releases the current node and ends that nested instance.
+- **`JumpTo`:**
+  1. retire the current node (Stop: an Exchange `stopAndKill`s; a Conditional or a jump-and-return Jump stops its nested run first, retiring the nested current node);
+  2. make the target current (status 1, no visibility check);
+  3. replace the pending deque.
+
+  No end callback.
+- **Conditional at status 1:** count++. The first case in child order that is visible and has a non-null link:
+  1. fires the type-23 begin callback (the case id, instance 0, count 0);
+  2. `NoteExecuted`s the case;
+  3. runs the case chain in an organizer with flags 0, stepped at once.
+
+  It stays running until that ends; no case → done.
+- **The step cap:** a class-1 Jump back to its own chain's start node, with nothing blocking, loops. The 25th iteration warns and terminates the instance; the frame returns.
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests** (`jumps_test`):
+  - class 1 by name (first of two same-named nodes);
+  - class 1 into another dlog via `jumpToDlg`, and back to the current dlg when that isn't loaded;
+  - class 2 to the parent Choices node;
+  - class 3 to the node after the parent's first Wait;
+  - a null target → continue after the Jump;
+  - Obey with a target hidden by a script → continue, and the visibility script ran once more for the throw-away check;
+  - Ignore with an invisible target → the instance advances from the target along `next`;
+  - jump-and-return: the nested chain plays an Exchange to its end, then the chain continues after the Jump. No dialog-end callback fires for the nested run;
+  - a return inside a jump-and-return chain ends the nested run early;
+  - a top-level return → a one-update no-op, then continue;
+  - a Jump inside a Conditional case → the top-level jump retires the Conditional, and the case's running Exchange is `stopAndKill`ed;
+  - a Conditional with no visible case continues;
+  - the first visible case wins (the female/male case by visibility script);
+  - the type-23 callback text has instance 0 and count 0;
+  - the 25-step cap warns, terminates, and the next `update` has no instance.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass;** all `mcsm_flow` tests pass and analyze is clean.
+- [ ] **Step 5: Commit** (`sp4c: jumps (classes 1–3, jump/return/jump+return, obey), nested organizers, Conditionals, the 25-step cap`).
+
+### Task 8: Choices
+
+**Files:** `packages/mcsm_flow/lib/src/exec/{choices.dart, manager.dart, node_instances.dart}`, `test/choices_test.dart`.
+
+**Behaviour** (REPORT-executor Q1, Q10; REPORT-rules Q2):
+- **Choices at status 1:**
+  1. count++;
+  2. release this node's registrations (their input ids leave the map);
+  3. the visibility pass: a throw-away choice instance per child in child order, allocating input ids, then checking visibility, then releasing;
+  4. register a new choice instance per visible child, allocating fresh ids. Every condition of the set is instantiated: an input gets `inputs[id] = false`, a time condition starts its timer;
+  5. fire choices-available `(instanceId)` if any registered choice has an input condition;
+  6. done.
+- **The choice pass** (per instance, in `update`, before the executor): for each registered Choices node in registration order, test each choice's set in order (AND; empty = true). The first satisfied choice:
+  1. fires type-22 begin `(choice id, 0, 0)`;
+  2. `NoteExecuted`s the choice;
+  3. sets the target: the first pre-choice child with a link that is visible becomes the target, with the choice link pending; otherwise the choice link is the target. Then each post-choice child with a link that is visible is pending, after the choice link. The pre and post children are `NoteExecuted` too;
+  4. posts a jump (priority 500) with the pending list;
+  5. unregisters that node's choices.
+
+  Ruling: only the first satisfied choice per node.
+- **`selectChoice(instance, id)`** sets `inputs[id] = true` only if a registered input of that instance has that id; otherwise a warning.
+- **`choices(instance, {timed})`:**
+  - Untimed: the registered choices with an input condition, in registration order.
+  - Each entry has: `choiceId` (its first input's id); `objectId` (`"dlg_id: N"`); the dlg; the choice's own user props (`Choice Display Text`, `Choice Icon`) when set on the choice itself; and the first line's landb id, which 4d turns into text.
+  - Timed: choices with a time condition plus `total`/`remaining` (−1 / 10000 when indefinite).
+- **Removal** releases the instance's registrations.
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests** (`choices_test`), on a hand-built copy of the `cs_treeHouse` first round:
+  1. The Choices node finishes in the same step, and the chain continues to the idle Exchange and then the Wait.
+  2. choices-available fires once, with the instance id.
+  3. `choices()` lists 4 entries with ids n+4…n+7, where n is `state.nextInputId` before the step. The default choice has no display text.
+  4. `selectChoice` with a wrong id → a warning and nothing else.
+  5. `selectChoice(id of choice 1)` → the next `update`: the type-22 text, then the idle Exchange `stopAndKill`ed without an end callback, then the choice chain, then the post chain (Idle null, class-3 Jump), then the node after the Wait.
+  6. With a pre-choice Idle: pre, choice, post, in order.
+  7. A choice hidden by a script is not registered, but its throw-away ids are still consumed.
+  8. A choice with no conditions is taken on the next update.
+  9. The inputs map has no entries left after the pick and after instance removal.
+  10. Timed `choices()` reports total/remaining for a class-1 time condition.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Watch them pass;** all `mcsm_flow` tests pass and analyze is clean.
+- [ ] **Step 5: Commit** (`sp4c: choices — registration with input ids, the choice pass (pre/choice/post), selectChoice, choices()`).
+
+### Task 9: The treehouse dialog walks (slicedata)
+
+**Files:** `packages/mcsm_flow/test/treehouse_data_test.dart` (tag `slicedata`), `test/support/treehouse_host.dart`.
+
+**The host** (a `FakeHost` extension):
+- reads chore lengths from the slice's `json/chore/*.chore.json` (`root.mLength`);
+- frames at 1/30 s;
+- answers `not PlayerChoice_IsFemale()` per run (male: true);
+- holds properties seeded from the scene's logic values: `logic_game` `1 - Reuben Choice` = 0, the inventory keys, the objects' `Game Selectable` = false and the trapdoor's `Runtime: Visible` = false;
+- implements `hasGameLogic` (logic_game);
+- records every chore, idle, script and callback with its frame time.
+
+**Steps:**
+- [ ] **Step 1: Write the tests.**
+  - **D1 opening** (default choices on timeout; the test calls `selectChoice` on the default choice's id when the idle Exchange's controller finishes, as `Dialog_ActivateDefaultChoice` does with `mbDelay`):
+    - `run(flow, DlgStart.parse('cs_treeHouse'))` gives, in order: idle slot 1 blocker (style 1, time −1), Checkpoint script, `cs_treeHouse_1` @9900, the tutorial script, choices-available, `cs_treeHouse_6`, then on the pick `cs_treeHouse_5`, idle slot 1 null, `cs_treeHouse_7`, idle blocker02, …
+    - The chore sequence equals SP3f's D1 event log (`chore_start` lines with priority 9900, from `/Volumes/external/mcsm-data/` if the baseline exists; else the listed sequence).
+  - **Run A** (all defaults): reaches `cs_dragonCostume`, then `logic_freeWalk`:
+    - `logic_game` `1 - Reuben Choice` stays 0;
+    - the dragon Conditional falls through (no case for 0) to `_19`;
+    - logic_freeWalk's Logic writes `Game Selectable` = true on the six objects and `Inventory - Sword Wooden` = 1;
+    - its script starts;
+    - the instance ends: idle group cleared, dialog-end callback.
+  - **Run B** (choice 0 in round 2 → Reuben 1; choice 1 → 3, with the Female-Jesse Conditional's male case `_13`; the female variant `_19`): the dragon Conditional plays `_17` for 1 and `_18` for 3.
+  - **`use_chestA` then `use_chestB`** (two `run`s on one manager and host):
+    - the first run's Obey jump-and-return is skipped (the trapdoor start is hidden by its rule);
+    - the second runs the nested trapdoor chain (`Runtime: Visible` = true and the nav-camera chores) before `use_chestB_1`.
+  - **Every start node** (47) walks under defaults until it ends, or until no node progressed for 60 s of frames (an indefinite Wait, a pending choice, a montage struggle Wait):
+    - no warnings other than the listed unsupported kinds (none in this dlog);
+    - no exceptions;
+    - every reached Exchange's chore exists in the slice.
+- [ ] **Step 2: Run them;** fix the executor where the walk shows a fault, each fault with a unit test first in the owning test file.
+- [ ] **Step 3: Commit** (`sp4c: the treehouse dialog walks under a fake host — D1 opening, runs A/B to logic_freeWalk, chests and trapdoor, every start node`).
+
+### Task 10: Docs, status and spec
+
+**Files:**
+- `docs/formats/dialog-runtime.md` (completed with rules, choice ids, callbacks, visibility counts);
+- `docs/formats/narrative.md` (open items closed, with links);
+- `docs/superpowers/specs/2026-10-12-sp4-logic-flow-design.md` (the 4c open questions answered; R4's "19 kinds" corrected to 16 serializable);
+- `docs/memory/status-sp4c.md` (new);
+- `CLAUDE.md` (index line).
+
+- [ ] **Step 1:** Write them; every fact tagged.
+- [ ] **Step 2:** All suites (`mcsm_flow`, `mcsm_convert`, `tools/mcsm` with gamedata, `mcsm_runtime` with slicedata, `mcsm_chore`) green; analyze clean.
+- [ ] **Step 3: Commit** (`memory: SP4c done (flow format, converter, dialog executor)`).
