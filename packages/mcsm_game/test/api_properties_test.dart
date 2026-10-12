@@ -194,6 +194,18 @@ void main() {
     },
   );
 
+  test(
+    'PropertyHasKeyCallback without a function: any callback on the key',
+    () {
+      f.run('''
+      rec(PropertyHasKeyCallback("set_y", "Label"))
+      PropertyAddKeyCallback("set_y", "Label", function() end)
+      rec(PropertyHasKeyCallback("set_y", "Label"), PropertyHasKeyCallback("set_y", "Other"))
+    ''');
+      expect(f.out, ['false', 'true false']);
+    },
+  );
+
   test('Create makes an empty resource once; ResourceExists; file names', () {
     f.run('''
       rec(Create("logical:<Project>/Properties/silo.prop"), Create("logical:<Project>/Properties/silo.prop"))

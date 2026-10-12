@@ -3,6 +3,8 @@
 // input path so the game's handlers see what a player's input makes.
 import 'dart:convert';
 
+import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
+
 import 'api/rest.dart' show worldToScreen;
 import 'api/selectable.dart' show boxCentre, selectableBox;
 import 'input.dart';
@@ -10,15 +12,42 @@ import 'session.dart';
 
 /// One step: a trigger ([at] seconds of runtime time, or [after] seconds
 /// after the [onChoices]-th `choices` event) and an action ([click] an agent,
-/// or press the key [vk]).
+/// press the key [vk] — held for [hold] seconds when set — [move] the
+/// cursor by a relative offset, or [aim] at an agent).
 class InputStep {
-  InputStep({this.at, this.onChoices, this.after = 0, this.click, this.vk});
+  InputStep({
+    this.at,
+    this.onChoices,
+    this.after = 0,
+    this.click,
+    this.vk,
+    this.hold,
+    this.move,
+    this.aim,
+  });
   final double? at;
   final int? onChoices;
   final double after;
   final String? click;
   final int? vk;
+  final double? hold;
+  final (double, double)? move;
+
+  /// An agent to aim at: a relative move by its screen position minus the
+  /// game's reticle position (`ReticleController_GetScreenPos`), or minus
+  /// the cursor when the game has no reticle.
+  final String? aim;
 }
+
+int? _vk(Object? v) => switch (v) {
+  final num n => n.toInt(),
+  final String s when s.startsWith('0x') => int.parse(
+    s.substring(2),
+    radix: 16,
+  ),
+  final String s => int.parse(s),
+  _ => null,
+};
 
 class InputScript {
   InputScript(this.steps);
@@ -26,7 +55,9 @@ class InputScript {
 
   /// A JSON list of steps, each with a trigger — `"at": s`, or
   /// `"on": "choices", "n": k, "after": s` — and an action —
-  /// `"click": agent` or `"key": vk` (a number or a `0x` string).
+  /// `"click": agent`, `"key": vk` (a number or a `0x` string; mouse
+  /// buttons press at the cursor), `"hold": [vk, seconds]`,
+  /// `"move": [dx, dy]` (render-area fractions) or `"aim": agent`.
   factory InputScript.parse(String text) {
     final list = jsonDecode(text);
     if (list is! List) {
@@ -35,18 +66,23 @@ class InputScript {
     return InputScript([
       for (final e in list.cast<Map>())
         () {
-          final key = switch (e['key']) {
-            final num n => n.toInt(),
-            final String s when s.startsWith('0x') => int.parse(
-              s.substring(2),
-              radix: 16,
-            ),
-            final String s => int.parse(s),
-            _ => null,
-          };
+          final hold = e['hold'];
+          final move = e['move'];
+          final key = _vk(hold is List && hold.isNotEmpty ? hold[0] : e['key']);
           final click = e['click'] as String?;
-          if ((click == null) == (key == null)) {
-            throw FormatException('a step wants one of "click" or "key": $e');
+          final aim = e['aim'] as String?;
+          final actions = [click, e['key'], hold, move, aim].nonNulls.length;
+          if (actions != 1 ||
+              (click == null && move == null && aim == null && key == null)) {
+            throw FormatException(
+              'a step wants one of "click", "key", "hold", "move" or "aim": $e',
+            );
+          }
+          if (hold != null && (hold is! List || hold.length != 2)) {
+            throw FormatException('"hold" is [vk, seconds]: $e');
+          }
+          if (move != null && (move is! List || move.length != 2)) {
+            throw FormatException('"move" is [dx, dy]: $e');
           }
           final on = e['on'];
           if (on != null && on != 'choices') {
@@ -61,6 +97,11 @@ class InputScript {
             after: (e['after'] as num? ?? 0).toDouble(),
             click: click,
             vk: key,
+            hold: hold is List ? (hold[1] as num).toDouble() : null,
+            move: move is List
+                ? ((move[0] as num).toDouble(), (move[1] as num).toDouble())
+                : null,
+            aim: aim,
           );
         }(),
     ]);
@@ -75,13 +116,24 @@ class InputScriptRunner {
   final _done = <InputStep>{};
   final _release = <InputEvent>[];
 
+  /// Held keys' releases, by runtime time.
+  final _held = <(double, int)>[];
+
   void beforeTick() {
     final s = session;
+    // The host cursor is set for one dispatch: the game's own warps (the
+    // reticle re-centres it every frame) then stand.
+    s.hostCursor = null;
     for (final e in _release) {
       s.post(e);
     }
     _release.clear();
     final t = s.runtime.time;
+    for (final h in [..._held]) {
+      if (t + 1e-9 < h.$1) continue;
+      _held.remove(h);
+      s.post(InputEvent(h.$2, 1));
+    }
     final choices = [
       for (final l in s.runtime.log.lines)
         if (l['type'] == 'choices') l['t']! as double,
@@ -94,7 +146,34 @@ class InputScriptRunner {
           : (choices.length >= n ? choices[n - 1] + step.after : null);
       if (when == null || t + 1e-9 < when) continue;
       _done.add(step);
+      if (step.move case (final dx, final dy)) {
+        s.hostCursor = (x: s.cursor.x + dx, y: s.cursor.y + dy);
+        continue;
+      }
+      if (step.aim case final name?) {
+        final p = _screenOf(name);
+        if (p == null) {
+          s.log('input script: no agent $name on screen');
+          continue;
+        }
+        final (ax, ay) = _aimPoint();
+        s.hostCursor = (x: s.cursor.x + p.$1 - ax, y: s.cursor.y + p.$2 - ay);
+        continue;
+      }
       if (step.vk case final vk?) {
+        if (step.hold case final secs?) {
+          s.post(InputEvent(vk, 0));
+          _held.add((t + secs, vk));
+          continue;
+        }
+        if (vk == 0x1080 || vk == 0x1081) {
+          // A mouse button presses where the cursor is.
+          final (x, y) = (s.cursor.x, s.cursor.y);
+          final at = s.pick(x, y);
+          s.post(InputEvent(vk, 0, x: x, y: y, agent: at));
+          _release.add(InputEvent(vk, 1, x: x, y: y, agent: at));
+          continue;
+        }
         s.post(InputEvent(vk, 0));
         _release.add(InputEvent(vk, 1));
         continue;
@@ -109,6 +188,18 @@ class InputScriptRunner {
       s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
       _release.add(InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at));
     }
+  }
+
+  /// The game's reticle position, else the cursor.
+  (double, double) _aimPoint() {
+    final s = session;
+    final fn = s.lua.vm.globals.get('ReticleController_GetScreenPos');
+    if (fn is LuaFunction) {
+      final r = s.lua.sm.pcallMain(fn, const []);
+      final v = r.isEmpty ? null : s.lua.objects.vectors.of(r.first);
+      if (v != null) return (v[0].toDouble(), v[1].toDouble());
+    }
+    return (s.cursor.x, s.cursor.y);
   }
 
   /// The agent's Selectable box centre (else its origin) through its

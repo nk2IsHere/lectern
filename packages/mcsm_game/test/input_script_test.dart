@@ -95,4 +95,65 @@ void main() {
     final t = f.session.runtime.time;
     expect(t, greaterThan(0.1));
   });
+
+  test('a hold: the key down now, up after the given seconds', () {
+    run(InputScript.parse('[{"at": 0, "hold": ["0x41", 0.2]}]'), 12);
+    final down = f.out.firstWhere((l) => l.startsWith('A ')).split(' ');
+    final up = f.out.firstWhere((l) => l.startsWith('A up')).split(' ');
+    // 0.2 s at 1/30: the release is posted six frames after the press.
+    expect(int.parse(up[2]) - int.parse(down[1]), 6);
+  });
+
+  test('a move offsets the cursor once; the game\'s warps then stand', () {
+    f.session.cursor = (x: 0.5, y: 0.5);
+    final r = InputScriptRunner(
+      f.session,
+      InputScript.parse('[{"at": 0, "move": [0.1, -0.05]}]'),
+    );
+    r.beforeTick();
+    f.session.tick();
+    final moved = f.session.cursor;
+    f.run('CursorSetPos(Vector(0.5, 0.5, 0))');
+    r.beforeTick();
+    f.session.tick();
+    expect(moved.x, closeTo(0.6, 1e-9));
+    expect(moved.y, closeTo(0.45, 1e-9));
+    expect(f.session.cursor.x, closeTo(0.5, 1e-6));
+  });
+
+  test('a mouse-button key presses at the cursor without moving it', () {
+    f.session.cursor = (x: 0.5, y: 0.5);
+    run(InputScript.parse('[{"at": 0, "key": "0x1080"}]'), 3);
+    expect(
+      f.out.where((l) => l.startsWith('down')).single,
+      startsWith('down Other'),
+    );
+  });
+
+  test('an aim moves by the agent\'s screen position minus the aim point', () {
+    // Without a reticle the aim point is the cursor.
+    f.session.cursor = (x: 0.3, y: 0.3);
+    final r = InputScriptRunner(
+      f.session,
+      InputScript.parse(
+        '[{"at": 0, "aim": "Other"}, {"at": 0.1, "aim": "Other"}]',
+      ),
+    );
+    r.beforeTick();
+    f.session.tick();
+    final first = f.session.cursor;
+    // With the game's reticle at (0.4, 0.4), from a cursor at the centre.
+    f.run(
+      'function ReticleController_GetScreenPos() return Vector(0.4, 0.4, 0) end',
+    );
+    f.session.cursor = (x: 0.5, y: 0.5);
+    for (var i = 0; i < 4; i++) {
+      r.beforeTick();
+      f.session.tick();
+    }
+    expect(first.x, closeTo(0.5, 1e-3));
+    expect(first.y, closeTo(0.5, 1e-3));
+    expect(f.session.cursor.x, closeTo(0.6, 1e-3));
+    expect(f.session.cursor.y, closeTo(0.6, 1e-3));
+  });
 }

@@ -264,8 +264,12 @@ class PropSet {
   bool removeKeyCallback(int crc, Object fn) =>
       _records[crc]?.fns.remove(fn) ?? false;
 
-  bool hasKeyCallback(int crc, Object fn) =>
-      _records[crc]?.fns.any((f) => identical(f, fn) || f == fn) ?? false;
+  /// [fn] among [crc]'s callbacks; with no [fn], any callback (0x428910).
+  bool hasKeyCallback(int crc, [Object? fn]) =>
+      _records[crc]?.fns.any(
+        (f) => fn == null || identical(f, fn) || f == fn,
+      ) ??
+      false;
 
   @override
   String toString() => 'PropSet($name)';

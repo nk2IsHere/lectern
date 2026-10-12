@@ -141,8 +141,16 @@ void bindPropertyApi(LuaContext ctx) {
     if (set != null && fn != null) set.removeKeyCallback(key(L, 2), fn);
     return 0;
   });
+  // PropertyHasKeyCallback(set, key [, fn]) (0x749c00): with two
+  // arguments, whether the key has any callback.
   b('PropertyHasKeyCallback', (L) {
     final set = ctx.toPropSet(L.arg(1));
+    if (L.getTop() <= 2) {
+      final k = key(L, 2);
+      L.setTop(0);
+      L.push(set != null && set.hasKeyCallback(k));
+      return 1;
+    }
     final fn = callbackOf(L, 3);
     L.push(set != null && fn != null && set.hasKeyCallback(key(L, 2), fn));
     return 1;
