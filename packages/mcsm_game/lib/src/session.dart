@@ -10,7 +10,10 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
+import 'api/agents.dart';
+import 'api/chores.dart';
 import 'api/frame.dart';
+import 'api/idle.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
 import 'api/threads.dart';
@@ -40,6 +43,9 @@ class LuaContext {
     bindThreadApi(vm, sm, frameTime: () => session.dt, bind: api.bind);
     bindSceneApi(this);
     bindFrameApi(this);
+    bindAgentApi(this);
+    bindChoreApi(this);
+    bindIdleApi(this);
   }
 
   final GameSession session;
@@ -52,6 +58,8 @@ class LuaContext {
   final agentSetupCallbacks = <Object>[];
 
   final _agentProps = <String, HandleRef>{};
+  final _runtimeProps = <String, HandleRef>{};
+  final _controllers = <Controller>{};
 
   /// An agent's Lua table: `{__ScriptObject, mProps}`, no metatable.
   LuaTable agentTable(GameAgent a) => objects.cache.push(
@@ -69,6 +77,39 @@ class LuaContext {
       session.agentProps(name),
     ),
   );
+
+  /// The agent's runtime props handle (`AgentGetRuntimeProperties`).
+  HandleRef runtimePropsRef(String name) => _runtimeProps.putIfAbsent(
+    name.toLowerCase(),
+    () => HandleRef.owned(
+      symbolOfLua('$name.runtime.prop'),
+      '$name.runtime.prop',
+      session.runtime.agentRuntimeSet(name),
+    ),
+  );
+
+  /// A controller's Lua table (cached until the controller dies).
+  LuaTable controllerTable(Controller c) {
+    _controllers.add(c);
+    return objects.cache.push(c, meta: objects.scriptObjectMeta);
+  }
+
+  /// `LuaToScriptObject` as a PlaybackController; null when missing or dead.
+  Controller? toController(Object? v) {
+    final o = objects.cache.objectOf(v);
+    return o is Controller ? o : null;
+  }
+
+  /// The end of UpdateAll: finished, inactive controllers are deleted; their
+  /// tables read as missing.
+  void reapControllers() {
+    for (final c in [..._controllers]) {
+      if (c.finished && !c.active) {
+        _controllers.remove(c);
+        objects.cache.kill(c);
+      }
+    }
+  }
 
   /// The scene's Handle table.
   LuaTable sceneTable(GameScene s) =>
@@ -209,13 +250,38 @@ class GameSession implements SceneHooks {
 
   /// An agent's property set: created from the slice's data on first use,
   /// kept for the session (INFERRED: the props resource outlives the agent).
-  PropSet agentProps(String name) {
-    final a = slice.agent(name);
-    final s = runtime.props.agent(a?.name ?? name);
-    if (a != null && s.ownKeys.isEmpty && s.parents.isEmpty) {
-      runtime.fillAgentSet(s, a.json);
+  PropSet agentProps(String name) => runtime.agentSet(name);
+
+  /// The chore file each Lua-played controller plays (`ControllerGetChore`).
+  final choreOf = Expando<String>('chore');
+
+  /// `ChorePlay`: the chore's controller (fresh), or null when the slice
+  /// doesn't have it.
+  Controller? playChore(
+    String file, {
+    required int priority,
+    Map<String, String> remap = const {},
+  }) {
+    if (slice.chore(file) == null) return null;
+    final c = runtime
+        .playChore(file, priority: priority, remap: remap)
+        .controller;
+    choreOf[c] = file;
+    return c;
+  }
+
+  /// `Scene_OnCameraChanged` (0x49adb0): the cache is recomputed; with a
+  /// camera, the scene's change callbacks run as main pcalls with its name
+  /// (resolved at fire time; empty names skipped).
+  void cameraChanged(GameScene scene) {
+    scene.clearCameraCache();
+    final cam = scene.camera;
+    if (cam == null) return;
+    for (final name in [...scene.cameraCallbacks]) {
+      if (name.isEmpty) continue;
+      final fn = lua.vm.globals.get(name);
+      if (fn is LuaFunction) lua.sm.pcallMain(fn, [luaString(cam.name)]);
     }
-    return s;
   }
 
   /// A loadable resource's stored file name (with extension), or null:
@@ -252,6 +318,7 @@ class GameSession implements SceneHooks {
     clock = f32(clock + dt);
     _step('controllers');
     runtime.advanceControllers(dt);
+    if (dt > 0) lua.reapControllers();
     if (dt <= 0) {
       phase = '';
       return;
@@ -301,14 +368,18 @@ class GameSession implements SceneHooks {
 
   /// A property-callback flush (0x42d460): Lua callbacks run as new threads
   /// with the key Symbol and the value re-read now.
-  void flush() => runtime.props.flush((set, key, fn) {
+  void flush() => runtime.props.flush(runKeyCallback);
+
+  /// One key callback: an engine one is called; a Lua one runs as a new
+  /// thread with the key Symbol and the value re-read from [set] now.
+  void runKeyCallback(PropSet set, int key, Object fn) {
     if (fn is EngineKeyCallback) return fn(set, key);
     final v = set.get(key);
     lua.sm.start(fn, [
       lua.objects.symbols.push(key),
       v == null ? null : lua.objects.pushTyped(v.type, v.value),
     ]);
-  });
+  }
 
   /// Runs [src] on the main state (a main pcall).
   void runMain(String src) => lua.sm.pcallMain(
@@ -355,6 +426,15 @@ class GameSession implements SceneHooks {
 
   @override
   void stopAllDialogs() => dlg.stopAll();
+
+  @override
+  void initAgent(GameAgent a) {
+    agentProps(a.name);
+    // "Runtime: Visible" from "Scene: Start Visibility" (0x4ec500).
+    runtime
+        .agentRuntimeSet(a.name)
+        .put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
+  }
 
   @override
   void setUpAgent(GameAgent a) {

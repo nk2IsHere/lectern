@@ -5,14 +5,34 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 
 /// A live agent: created by its scene's activation, destroyed by its close.
 class GameAgent {
-  GameAgent(this.data, this.scene);
+  GameAgent(this.data, this.scene)
+    : position = _vec(data.json['translation'], const [0, 0, 0]),
+      rotation = _vec(data.json['rotation'], const [0, 0, 0, 1]),
+      hidden = data.json['startVisible'] == false;
+
   final SliceAgent data;
   final GameScene scene;
 
   /// The name as stored (original case).
   String get name => data.name;
   bool alive = true;
-  bool hidden = false;
+
+  /// The hidden flag (+0xb0): `AgentHide`, `Runtime: Visible`.
+  bool hidden;
+
+  /// The node's local translation and rotation (node +0x2c; `AgentGetPos`).
+  List<double> position;
+  List<double> rotation;
+
+  /// Has a Camera component.
+  bool get isCamera => data.kind == 'camera';
+
+  /// The agent it is attached to in the scene data, if any.
+  String? get attachedTo => data.json['attachAgent'] as String?;
+
+  static List<double> _vec(Object? v, List<double> d) => v is List
+      ? [for (final x in v) (x as num).toDouble()]
+      : [...d];
 }
 
 /// A scene the slice has (`<name>.scene`), active or not. The hidden flag
@@ -35,6 +55,24 @@ class GameScene {
   /// Camera-change callback names (`SceneAddOnCameraChangeCallback`).
   final cameraCallbacks = <String>[];
 
+  /// The Lua camera layer (scene +0xe0), front = top; may repeat a camera.
+  final cameraLayer = <GameAgent>[];
+  GameAgent? _camera;
+
+  /// `Scene::GetCamera` (0x499cf0): the cached current camera while alive,
+  /// else the first live layer top (dead fronts pruned), cached.
+  GameAgent? get camera {
+    final c = _camera;
+    if (c != null && c.alive) return c;
+    while (cameraLayer.isNotEmpty && !cameraLayer.first.alive) {
+      cameraLayer.removeAt(0);
+    }
+    return _camera = cameraLayer.isEmpty ? null : cameraLayer.first;
+  }
+
+  /// Drops the cached camera (`Scene_OnCameraChanged` 0x49adb0).
+  void clearCameraCache() => _camera = null;
+
   @override
   String toString() => 'GameScene($name)';
 }
@@ -43,6 +81,9 @@ class GameScene {
 abstract interface class SceneHooks {
   /// `DlgExecutor_StopAll` (0x7c9d00): every dialog, no finish callbacks.
   void stopAllDialogs();
+
+  /// Agent init (0x4ec500): the agent exists, before its scene activates.
+  void initAgent(GameAgent a);
 
   /// Agent setup (0x4ee940): the agent-setup callbacks, main pcalls.
   void setUpAgent(GameAgent a);
@@ -141,6 +182,13 @@ class SceneManager {
 
   /// `Agent::Find` (0x4ec9d0): every live agent of every scene; the first
   /// created wins a name clash.
+  /// The live agents attached to [a] in the scene data.
+  Iterable<GameAgent> attachedTo(GameAgent a) => [
+    for (final s in active)
+      for (final x in s.agents)
+        if (x.attachedTo?.toLowerCase() == a.name.toLowerCase()) x,
+  ];
+
   GameAgent? findAgent(String name) {
     final l = _agents[name.toLowerCase()];
     return l == null || l.isEmpty ? null : l.first;
@@ -213,6 +261,7 @@ class SceneManager {
     for (final a in created) {
       s.agents.add(a);
       _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+      hooks.initAgent(a);
     }
     s.active = true;
     var at = active.length;
@@ -227,6 +276,8 @@ class SceneManager {
 
   void _close(GameScene s) {
     s.cameraCallbacks.clear();
+    s.cameraLayer.clear();
+    s.clearCameraCache();
     for (final a in s.agents) {
       a.alive = false;
       _agents[a.name.toLowerCase()]?.remove(a);

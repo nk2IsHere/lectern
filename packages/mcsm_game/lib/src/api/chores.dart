@@ -1,0 +1,172 @@
+// Chore and PlaybackController bindings (REPORT-api-engine §C).
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../lua/script_thread.dart';
+import '../session.dart';
+
+/// A chore name as `LuaToHandle_Chore` resolves it: a handle's file, or a
+/// string with `.chore` set.
+String? choreFileOf(LuaContext ctx, Object? v) {
+  final h = ctx.objects.handleOf(v);
+  if (h != null) return h.file;
+  final String name;
+  if (v is String) {
+    name = v;
+  } else if (v is double) {
+    name = numberToString(v, ctx.vm.profile);
+  } else {
+    return null;
+  }
+  return name.toLowerCase().endsWith('.chore') ? name : '$name.chore';
+}
+
+/// `ChorePlay`, `ChorePlayAndWait`, `ChoreGetAgents` and the `Controller*`
+/// bindings, `ControllerWait`.
+void bindChoreApi(LuaContext ctx) {
+  final s = ctx.session;
+  final b = ctx.api.bind;
+
+  /// 0x76bd30's arguments: the default priority only when nargs == 1; the
+  /// remap pairs at 3, 5, … while i < nargs.
+  Controller? play(LuaThread L) {
+    final n = L.getTop();
+    final file = choreFileOf(ctx, L.arg(1));
+    final priority = n == 1 ? 100 : (L.toNumber(2) ?? 0).truncate();
+    final remap = <String, String>{};
+    for (var i = 3; i < n; i += 2) {
+      remap[L.toStr(i) ?? ''] = L.toStr(i + 1) ?? '';
+    }
+    L.setTop(0);
+    if (file == null) return null;
+    final c = s.playChore(file, priority: priority, remap: remap);
+    c?.looping = false;
+    return c;
+  }
+
+  /// A one-shot release on the end callbacks.
+  int waitEnd(LuaThread L, Controller c) =>
+      ctx.sm.yieldOn(L, ScriptThread.controllerWait, (t) {
+        late void Function() release;
+        release = () {
+          c.onEnded.remove(release);
+          ctx.sm.release(t, ScriptThread.controllerWait);
+        };
+        c.onEnded.add(release);
+        t.detach = () => c.onEnded.remove(release);
+      });
+
+  b('ChorePlay', (L) {
+    final c = play(L);
+    L.push(c == null ? null : ctx.controllerTable(c));
+    return 1;
+  });
+  b('ChorePlayAndWait', (L) {
+    final c = play(L);
+    if (c == null) return 0;
+    return waitEnd(L, c);
+  });
+  b('ChoreGetAgents', (L) {
+    final file = choreFileOf(ctx, L.arg(1));
+    final d = file == null ? null : s.slice.chore(file);
+    if (d == null) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    for (var i = 0; i < d.agents.length; i++) {
+      t.set(i.toDouble(), luaString(d.agents[i].name));
+    }
+    L.push(t);
+    return 1;
+  });
+  b('ControllerWait', (L) {
+    final c = ctx.toController(L.arg(1));
+    L.setTop(0);
+    if (c == null || !c.playing) return 0;
+    return waitEnd(L, c);
+  });
+
+  /// A getter: [get] of the live controller, else [missing].
+  void getter(String name, Object? Function(Controller c) get, Object? missing) {
+    b(name, (L) {
+      final c = ctx.toController(L.arg(1));
+      L.push(c == null ? missing : get(c));
+      return 1;
+    });
+  }
+
+  /// A setter on a live controller; returns nothing.
+  void setter(String name, void Function(LuaThread L, Controller c) set) {
+    b(name, (L) {
+      final c = ctx.toController(L.arg(1));
+      if (c != null) set(L, c);
+      return 0;
+    });
+  }
+
+  getter('ControllerGetChore', (c) {
+    final f = s.choreOf[c];
+    return f == null
+        ? null
+        : ctx.objects.handleTable(ctx.objects.handleRef(symbolOfLua(f), f));
+  }, null);
+  getter('ControllerGetLength', (c) => f32(c.length), null);
+  getter('ControllerGetPriority', (c) => c.priority.toDouble(), null);
+  getter('ControllerGetTime', (c) => f32(c.time), 0.0);
+  getter('ControllerGetContribution', (c) => f32(c.ownContribution), 0.0);
+  getter('ControllerIsPlaying', (c) => c.playing, false);
+  getter(
+    'ControllerIsPaused',
+    (c) => c.parent?.paused ?? c.paused,
+    false,
+  );
+  setter('ControllerKill', (L, c) => c.kill());
+  setter('ControllerPause', (L, c) => c.pause());
+  setter('ControllerPlay', (L, c) => c.play());
+  setter('ControllerStop', (L, c) => c.stopNow());
+  setter('ControllerSetEndPause', (L, c) {
+    final v = L.arg(2);
+    c.endPause = v != null && v != false;
+  });
+  setter('ControllerSetPriority', (L, c) {
+    c.priority = (L.toNumber(2) ?? 0).truncate();
+  });
+  setter('ControllerSetScene', (L, c) {
+    final scene = ctx.toScene(L.arg(2));
+    if (scene == null) return;
+    var root = c;
+    while (root.parent != null) {
+      root = root.parent!;
+    }
+    root.sceneTimeScale = () => scene.timeScale;
+  });
+  setter('ControllerSetTime', (L, c) => c.setTime(L.toNumber(2) ?? 0));
+  setter(
+    'ControllerSetTimePercent',
+    (L, c) => c.setTime((L.toNumber(2) ?? 0) * c.length),
+  );
+  setter('ControllerSetTimeScale', (L, c) {
+    c.timeScale = f32(L.toNumber(2) ?? 0);
+  });
+  setter('ControllerSetContribution', (L, c) {
+    c.ownContribution = f32(L.toNumber(2) ?? 0);
+  });
+  setter('ControllerSetLooping', (L, c) {
+    final v = L.arg(2);
+    c.looping = v != null && v != false;
+  });
+  setter('ControllerFadeOut', (L, c) {
+    final e = L.arg(3);
+    c.fadeOut(L.toNumber(2) ?? 0, eased: e != null && e != false);
+  });
+  setter('ControllerFadeTo', (L, c) {
+    final p = L.arg(4);
+    c.fadeTo(
+      L.toNumber(3) ?? 0,
+      L.toNumber(2) ?? 0,
+      pauseAtEnd: p != null && p != false,
+    );
+  });
+}

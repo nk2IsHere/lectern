@@ -29,6 +29,21 @@ class IdleSlotDefaults {
   final IdleStyle inStyle, transitionStyle, outStyle;
   final double inTime, transitionTime, outTime;
   final int basePriority;
+
+  IdleSlotDefaults copyWith({
+    IdleStyle? inStyle,
+    IdleStyle? transitionStyle,
+    IdleStyle? outStyle,
+    int? basePriority,
+  }) => IdleSlotDefaults(
+    inStyle: inStyle ?? this.inStyle,
+    inTime: inTime,
+    transitionStyle: transitionStyle ?? this.transitionStyle,
+    transitionTime: transitionTime,
+    outStyle: outStyle ?? this.outStyle,
+    outTime: outTime,
+    basePriority: basePriority ?? this.basePriority,
+  );
 }
 
 class _Slot {

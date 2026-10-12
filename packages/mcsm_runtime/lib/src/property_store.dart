@@ -125,6 +125,15 @@ class PropSet {
     _keys[crc] = PropValue(type, value);
   }
 
+  /// A local write that creates the key with [type] if this set lacks it
+  /// (`SetKeyValue<T>(…, create = 1)`); an equal value changes nothing.
+  void setLocal(int crc, String type, Object? value) {
+    final cur = _keys[crc];
+    if (cur != null && propEquals(cur.type, cur.value, value)) return;
+    _keys[crc] = PropValue(cur?.type ?? type, value);
+    _mark(crc);
+  }
+
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) => _keys[crc] = v;
 
@@ -263,6 +272,18 @@ class PropertyStore {
             run(s, key, fn);
           }
         }
+      }
+    }
+  }
+
+  /// `PropProcessCallbacks(set)`: [s]'s dirty records run now (children
+  /// stay queued for the next flush).
+  void flushSet(PropSet s, void Function(PropSet set, int key, Object fn) run) {
+    for (final MapEntry(:key, :value) in [...s._records.entries]) {
+      if (!value.dirty) continue;
+      value.dirty = false;
+      for (final fn in [...value.fns]) {
+        run(s, key, fn);
       }
     }
   }

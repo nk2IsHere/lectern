@@ -79,14 +79,36 @@ class Runtime {
 
   /// [agent]'s properties (case-insensitive name).
   PropertyView properties(String agent) {
+    final name = slice.agent(agent)?.name ?? agent;
+    return _views.putIfAbsent(
+      name.toLowerCase(),
+      () => PropertyView(name, agentSet(name), _onProperty),
+    );
+  }
+
+  final _layered = <String>{};
+
+  /// [agent]'s props (Agent +0x58): its own keys are run-time writes (Lua,
+  /// chores, rules); its parents are its runtime set (+0xac) and then its
+  /// scene data (the AgentInfo's keys over their `.prop` parents). INFERRED
+  /// from the runtime set's link at 0x4ec4c6 (REPORT-api-engine Open 1).
+  PropSet agentSet(String agent) {
     final a = slice.agent(agent);
     final name = a?.name ?? agent;
-    return _views.putIfAbsent(name.toLowerCase(), () {
-      final s = props.agent(name);
-      if (a != null && s.ownKeys.isEmpty) fillAgentSet(s, a.json);
-      return PropertyView(name, s, _onProperty);
-    });
+    final s = props.agent(name);
+    if (_layered.add(name.toLowerCase())) {
+      final info = props.named('agent-scene:$name');
+      if (a != null) fillAgentSet(info, a.json);
+      s
+        ..addParent(agentRuntimeSet(name))
+        ..addParent(info);
+    }
+    return s;
   }
+
+  /// [agent]'s runtime properties (`AgentGetRuntimeProperties`, +0xac).
+  PropSet agentRuntimeSet(String agent) =>
+      props.named('agent-runtime:${slice.agent(agent)?.name ?? agent}');
 
   /// [s] from a manifest agent entry: its typed `localKeys` and direct
   /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and
