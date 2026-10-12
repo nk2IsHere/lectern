@@ -821,4 +821,16 @@ void main() {
       isEmpty,
     );
   });
+
+  test('extra roots are walked with their closure and add no agents', () {
+    final g = SliceWalk(
+      MemSource({
+        'a.scene': scene([agent('Hero', ps([], {}))]),
+        'project_audio.prop': ps(['module_base.prop'], {}),
+        'module_base.prop': ps([], {}),
+      }),
+    ).walk('a.scene', extraRoots: ['project_audio.prop']);
+    expect(g.files['prop'], {'project_audio.prop', 'module_base.prop'});
+    expect([for (final a in g.agents) a.name], ['Hero']);
+  });
 }

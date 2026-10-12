@@ -149,10 +149,14 @@ class SliceWalk {
   /// [addedScenes] are scenes the game's Lua adds (`SceneAdd`: logic, UI):
   /// walked the same way, but every agent is kept, the scene's own agent
   /// included (kind scene), each tagged with its scene.
+  ///
+  /// [extraRoots] are other files the game's Lua names (the boot's project
+  /// props): walked with their closure, adding no agents.
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
     List<String> addedScenes = const [],
+    List<String> extraRoots = const [],
   }) {
     final files = <String, Set<String>>{};
     final canonical = <String, String>{}; // lowercased → name as found
@@ -174,7 +178,7 @@ class SliceWalk {
     }
 
     add(sceneName, null);
-    for (final o in [...overlayScenes, ...addedScenes]) {
+    for (final o in [...overlayScenes, ...addedScenes, ...extraRoots]) {
       add(o, null);
     }
     for (var i = 0; i < queue.length; i++) {
