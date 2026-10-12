@@ -1,0 +1,93 @@
+import 'package:test/test.dart';
+
+import 'support/floor.dart';
+import 'support/session_fixture.dart';
+
+/// The PathMover and PathTo (REPORT-freewalk Q2, REPORT-api-rest D6). The
+/// fixture's Hero has no WalkAnimator, so its speed is the exe's 1.0 m/s.
+void main() {
+  late SessionFixture f;
+  setUp(() {
+    f = SessionFixture(
+      prepare: (fx) => fx.json('json/wbox/t.wbox.json', {'root': floor()}),
+    );
+    f.run(
+      'SceneSetWalkBoxes("a", "t.wbox"); AgentSetPos("Hero", Vector(0.2, 0, 0.8))',
+    );
+  });
+  tearDown(() => f.close());
+
+  String pos(String a) =>
+      'local p = AgentGetWorldPos("$a"); rec(math.floor(p.x * 1000 + 0.5), math.floor(p.z * 1000 + 0.5))';
+
+  test(
+    'PathAgentTo: a looping controller at -549, length 1; the agent moves 1 m/s along the path',
+    () {
+      f.run('''
+      c = PathAgentTo("Hero", Vector(1.8, 0, 0.2))
+      rec(ControllerGetPriority(c), ControllerGetLength(c), PathAgentIsPathing("Hero"))
+    ''');
+      f.tick(15);
+      f.run(pos('Hero'));
+      // 15 frames of 1/30 s at 1 m/s: 0.5 m along (0.2,0.8) → (1.8,0.2).
+      final d = 0.5 / 1.7088007490635062;
+      final x = 0.2 + 1.6 * d, z = 0.8 - 0.6 * d;
+      expect(f.out, [
+        '-549 1 true',
+        '${(x * 1000).round()} ${(z * 1000).round()}',
+      ]);
+    },
+  );
+
+  test(
+    'arrival: the frame after the end the controller is killed and the waiter resumes',
+    () {
+      f.run('''
+      ThreadStart(function() PathAgentToAndWait("Hero", Vector(0.5, 0, 0.9)); rec("arrived", PathAgentIsPathing("Hero")) end)
+    ''');
+      f.tick(20);
+      f.run(pos('Hero'));
+      expect(f.out, ['arrived false', '500 900']);
+    },
+  );
+
+  test('PathAgentStop and a new PathAgentTo release the waiter at once', () {
+    f.run('''
+      ThreadStart(function() PathAgentToAndWait("Hero", Vector(1.8, 0, 0.2)); rec("released") end)
+      PathAgentStop("Hero"); rec("after stop", PathAgentIsPathing("Hero"))
+    ''');
+    expect(f.out, ['released', 'after stop false']);
+  });
+
+  test('speed scale: get-or-create 1.0; 0 is ignored; 2 doubles the speed', () {
+    f.run('''
+      rec(PathAgentGetSpeedScale("Hero")); PathAgentSetSpeedScale("Hero", 0); rec(PathAgentGetSpeedScale("Hero"))
+      PathAgentSetSpeedScale("Hero", 2); PathAgentTo("Hero", Vector(1.8, 0, 0.2))
+    ''');
+    f.tick(15);
+    f.run(pos('Hero'));
+    final d = 1.0 / 1.7088007490635062;
+    expect(f.out.take(2), ['1', '1']);
+    expect(
+      f.out.last,
+      '${((0.2 + 1.6 * d) * 1000).round()} ${((0.8 - 0.6 * d) * 1000).round()}',
+    );
+  });
+
+  test(
+    'use position: target + its use direction × both walk radii; FacePos snaps; no path → nil',
+    () {
+      f.run('''
+      PropertyCreate(AgentGetProperties("Hero"), "Walk Radius", "float", 0.5)
+      PropertyCreate(AgentGetProperties("Other"), "Walk Radius", "float", 0.6)
+      AgentSetPos("Other", Vector(1, 0, 0))
+      local u = PathAgentGetUsePosition("Hero", "Other")
+      rec(math.floor(u.x * 1000 + 0.5), math.floor(u.z * 1000 + 0.5))
+      PathAgentFacePos("Hero", Vector(5.2, 0, 0.8)); rec(math.floor(AgentGetRot("Hero").y + 0.5))
+      PropertyCreate(AgentGetProperties("Hero"), "Enable Pathing", "bool", false)
+      rec(PathAgentTo("Hero", Vector(1.8, 0, 0.2)))
+    ''');
+      expect(f.out, ['1000 1100', '90', 'nil']);
+    },
+  );
+}

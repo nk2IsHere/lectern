@@ -38,6 +38,7 @@ import 'input.dart';
 import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
 import 'overlay.dart';
+import 'path_mover.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
@@ -515,9 +516,12 @@ class GameSession implements SceneHooks {
   WalkBoxes? walkBoxesNamed(String name) =>
       _walkBoxes.putIfAbsent(name.toLowerCase(), () {
         final files = _wboxFiles ??= {
-          for (final f in Directory('${slice.root}/json/wbox').existsSync()
-              ? Directory('${slice.root}/json/wbox').listSync().whereType<File>()
-              : const <File>[])
+          for (final f
+              in Directory('${slice.root}/json/wbox').existsSync()
+                  ? Directory(
+                      '${slice.root}/json/wbox',
+                    ).listSync().whereType<File>()
+                  : const <File>[])
             f.uri.pathSegments.last.toLowerCase(): f,
         };
         final f = files['${name.toLowerCase()}.json'];
@@ -559,6 +563,16 @@ class GameSession implements SceneHooks {
     );
     return scene != null && walkBoxesNamed(scene) != null ? scene : null;
   }
+
+  /// Each agent's PathMover, made by the first PathAgent* call that needs
+  /// one (get-or-create 0x7256e0); updated in the Periodic step.
+  final pathMovers = <GameAgent, PathMover>{};
+  PathMover pathMover(GameAgent a) =>
+      pathMovers.putIfAbsent(a, () => PathMover(this, a));
+
+  /// The speed of [a]'s walk clip (its forward `relativeNode` z), or null
+  /// without a WalkAnimator (the PathMover then moves at 1.0).
+  double? walkForwardSpeed(GameAgent a) => null;
 
   WalkBoxes? walkBoxesOf(GameAgent a) {
     final n = walkBoxesNameOf(a);
@@ -782,7 +796,8 @@ class GameSession implements SceneHooks {
     final cam = scene.camera;
     _lastCamera[scene] = cam;
     // The event log's camera: what the game scene renders.
-    if (cam != null && scene.name.toLowerCase() == slice.sceneName?.toLowerCase()) {
+    if (cam != null &&
+        scene.name.toLowerCase() == slice.sceneName?.toLowerCase()) {
       runtime.log.add(runtime.time, 'camera', {'name': cam.name});
     }
     if (cam == null) return;
@@ -931,6 +946,14 @@ class GameSession implements SceneHooks {
     _step('triggers');
     _step('periodics');
     subtitles.update();
+    // PathMovers (Periodics, step 19), ahead of the DlgManager.
+    for (final pm in [...pathMovers.values]) {
+      if (!pm.agent.alive) {
+        pathMovers.remove(pm.agent);
+        continue;
+      }
+      pm.update(dt);
+    }
     dlg.update();
     runtime.idle.step(dt);
     _step('postUpdate');
@@ -1200,10 +1223,9 @@ class GameSession implements SceneHooks {
   void setUpAgent(GameAgent a) {
     if (a.isCamera) {
       _cameraPush(a);
-      agentProps(a.name).addKeyCallback(
-        _cameraPushKey,
-        (PropSet _, int _) => _cameraPush(a),
-      );
+      agentProps(
+        a.name,
+      ).addKeyCallback(_cameraPushKey, (PropSet _, int _) => _cameraPush(a));
     }
     for (final fn in [...lua.agentSetupCallbacks]) {
       lua.sm.pcallMain(fn, [lua.agentTable(a)]);

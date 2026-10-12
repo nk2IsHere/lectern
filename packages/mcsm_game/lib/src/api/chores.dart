@@ -62,17 +62,7 @@ void bindChoreApi(LuaContext ctx) {
     return 1;
   });
 
-  /// A one-shot release on the end callbacks.
-  int waitEnd(LuaThread L, Controller c) =>
-      ctx.sm.yieldOn(L, ScriptThread.controllerWait, (t) {
-        late void Function() release;
-        release = () {
-          c.onEnded.remove(release);
-          ctx.sm.release(t, ScriptThread.controllerWait);
-        };
-        c.onEnded.add(release);
-        t.detach = () => c.onEnded.remove(release);
-      });
+  int waitEnd(LuaThread L, Controller c) => waitOnController(ctx, L, c);
 
   b('ChorePlay', (L) {
     final c = play(L);
@@ -187,3 +177,16 @@ void bindChoreApi(LuaContext ctx) {
     );
   });
 }
+
+/// A one-shot release on [c]'s end callbacks (ControllerWait,
+/// ChorePlayAndWait, PathAgentToAndWait).
+int waitOnController(LuaContext ctx, LuaThread L, Controller c) =>
+    ctx.sm.yieldOn(L, ScriptThread.controllerWait, (t) {
+      late void Function() release;
+      release = () {
+        c.onEnded.remove(release);
+        ctx.sm.release(t, ScriptThread.controllerWait);
+      };
+      c.onEnded.add(release);
+      t.detach = () => c.onEnded.remove(release);
+    });

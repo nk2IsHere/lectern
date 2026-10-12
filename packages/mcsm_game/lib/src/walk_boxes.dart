@@ -66,8 +66,7 @@ class WalkPath {
   /// The (possibly snapped) requested start and end.
   final Vec start, end;
 
-  double get length =>
-      segments.fold(0.0, (s, e) => s + _len(_sub(e.$2, e.$1)));
+  double get length => segments.fold(0.0, (s, e) => s + _len(_sub(e.$2, e.$1)));
 
   /// The tris the path crosses.
   Set<int> get tris => {for (final s in segments) s.$3};
@@ -125,19 +124,31 @@ class WalkBoxes {
       final normals = [for (final n in json['mNormals'] as List) vec(n)];
       final tris = <_Tri>[];
       for (final t in (json['mTris'] as List).cast<Map>()) {
-        final vs = (t['mVerts'] as List).cast<num>().map((e) => e.toInt()).toList();
+        final vs = (t['mVerts'] as List)
+            .cast<num>()
+            .map((e) => e.toInt())
+            .toList();
         final edges = (t['mEdgeInfo'] as List).cast<Map>();
         final tri = _Tri(
           vs,
           normals[(t['mNormal'] as num).toInt()],
           (t['mFlags'] as num).toInt(),
-          [for (final k in (t['mVertOffsets'] as List).cast<num>()) normals[k.toInt()]],
-          [for (final s in (t['mVertScales'] as List).cast<num>()) s.toDouble()],
+          [
+            for (final k in (t['mVertOffsets'] as List).cast<num>())
+              normals[k.toInt()],
+          ],
+          [
+            for (final s in (t['mVertScales'] as List).cast<num>())
+              s.toDouble(),
+          ],
           [for (final e in edges) (e['mEdgeDest'] as num).toInt()],
         );
-        final a = _sub(verts[vs[1]], verts[vs[0]]), b = _sub(verts[vs[2]], verts[vs[0]]);
+        final a = _sub(verts[vs[1]], verts[vs[0]]),
+            b = _sub(verts[vs[2]], verts[vs[0]]);
         final la = _len(a), lb = _len(b);
-        if (la == 0 || lb == 0 || _dot(_mul(a, 1 / la), _mul(b, 1 / lb)) >= 0.99999) {
+        if (la == 0 ||
+            lb == 0 ||
+            _dot(_mul(a, 1 / la), _mul(b, 1 / lb)) >= 0.99999) {
           tri.flags |= 0x40;
         }
         tris.add(tri);
@@ -157,7 +168,8 @@ class WalkBoxes {
     final n = t.n, v0 = _v[t.v[0]];
     final pp = _sub(p, _mul(n, _dot(n, p) - _dot(n, v0)));
     final c = [
-      for (var k = 0; k < 3; k++) _add(_v[t.v[k]], _mul(t.off[k], r * t.scale[k])),
+      for (var k = 0; k < 3; k++)
+        _add(_v[t.v[k]], _mul(t.off[k], r * t.scale[k])),
     ];
     final cands = <Vec>[];
     for (final (a, b) in const [(0, 1), (1, 2), (2, 0)]) {
@@ -169,7 +181,8 @@ class WalkBoxes {
     if (cands.isEmpty) return (true, pp);
     var best = cands.first;
     for (final x in cands.skip(1)) {
-      if (_dot(_sub(x, pp), _sub(x, pp)) < _dot(_sub(best, pp), _sub(best, pp))) {
+      if (_dot(_sub(x, pp), _sub(x, pp)) <
+          _dot(_sub(best, pp), _sub(best, pp))) {
         best = x;
       }
     }
@@ -226,9 +239,8 @@ class WalkBoxes {
       return Vec(o.x, o.y - d, o.z);
     }
 
-    double xz(Vec a, Vec b) => math.sqrt(
-      (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z),
-    );
+    double xz(Vec a, Vec b) =>
+        math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
     var hit = hitOf(0);
     final (ok0, c0) = closestInTri(0, hit, 0);
     var best = ok0 ? c0! : Vec.zero;
@@ -321,7 +333,15 @@ class WalkBoxes {
         final (a, b) = _portal(u, k, r);
         final x = _segSegClosestOnFirst(a, b, node.x, en);
         push(
-          _Node(u, w, k, node.g + _len(_sub(node.x, x)), _len(_sub(x, en)), node, x),
+          _Node(
+            u,
+            w,
+            k,
+            node.g + _len(_sub(node.x, x)),
+            _len(_sub(x, en)),
+            node,
+            x,
+          ),
         );
       }
     }
@@ -366,9 +386,12 @@ class WalkBoxes {
     var e = node.parent;
     var out = e?.x;
     final hd = math.sqrt(
-      (start.x - from.x) * (start.x - from.x) + (start.z - from.z) * (start.z - from.z),
+      (start.x - from.x) * (start.x - from.x) +
+          (start.z - from.z) * (start.z - from.z),
     );
-    final slope = (hd >= -1e-6 && hd <= 1e-6) ? 999999.875 : ((start.y - from.y) / hd).abs();
+    final slope = (hd >= -1e-6 && hd <= 1e-6)
+        ? 999999.875
+        : ((start.y - from.y) / hd).abs();
     var res = 0;
     if (_slopeMax > slope) {
       if (e == null) return (null, start);

@@ -279,21 +279,6 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Pathing without walk boxes (D6): nothing to path on ------------------
-  b('PathAgentTo', (L) {
-    L.setTop(0);
-    L.push(null);
-    return 1;
-  });
-  b('PathAgentToAndWait', (L) {
-    L.setTop(0);
-    return 0;
-  });
-  constant('PathAgentIsPathing', false);
-  noop('PathAgentStop');
-  noop('PathAgentSetSpeedScale');
-  noop('PathAgentFacePos');
-
   // --- Input (D1) ---------------------------------------------------------------
   b('InputMapperIsActive', (L) {
     final h = o.handleOf(L.arg(1));
@@ -462,7 +447,9 @@ void bindRestApi(LuaContext ctx) {
     final v = luaToVec(o, L.arg(1)) ?? Vec.zero;
     L.setTop(0);
     final w = s.renderWidth, h = s.renderHeight;
-    L.push(o.vectors.push((v.x * w).truncate() / w, (v.y * h).truncate() / h, 0));
+    L.push(
+      o.vectors.push((v.x * w).truncate() / w, (v.y * h).truncate() / h, 0),
+    );
     return 1;
   });
   b('CameraGetLogicalScreenPos', (L) {

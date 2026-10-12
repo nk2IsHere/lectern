@@ -1,8 +1,13 @@
 // Walk boxes and pathing (REPORT-api-rest D6, REPORT-freewalk Q1/Q2).
+import 'dart:math' as math;
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
 import '../math3d.dart';
+import '../path_mover.dart';
+import '../scenes.dart';
+import 'chores.dart' show waitOnController;
 import '../session.dart';
 import '../walk_boxes.dart';
 import 'math.dart' show luaToVec;
@@ -88,5 +93,132 @@ void bindPathingApi(LuaContext ctx) {
       {r'$handle': hex64(symbolOfLua(name)), 'file': name},
     );
     return 0;
+  });
+
+  PathMover? mover(LuaThread L) {
+    final a = ctx.toAgent(L.arg(1));
+    return a == null ? null : s.pathMover(a);
+  }
+
+  // PathAgentTo(a, pos) (0x7257f0): the path controller's table, or nil.
+  b('PathAgentTo', (L) {
+    final m = mover(L);
+    final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    final c = m?.pathTo(pos);
+    L.push(c == null ? null : ctx.controllerTable(c));
+    return 1;
+  });
+  // PathAgentToAndWait (0x725970): waits on the controller's end (arrival,
+  // Stop or a new PathTo kill it).
+  b('PathAgentToAndWait', (L) {
+    final m = mover(L);
+    final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    final c = m?.pathTo(pos);
+    return c == null ? 0 : waitOnController(ctx, L, c);
+  });
+  b('PathAgentIsPathing', (L) {
+    final m = mover(L);
+    L.setTop(0);
+    L.push(m?.isPathing ?? false);
+    return 1;
+  });
+  b('PathAgentStop', (L) {
+    final m = mover(L);
+    L.setTop(0);
+    m?.stop();
+    return 0;
+  });
+  // PathAgentSetSpeedScale (0x7276c0): ignored when 0.
+  b('PathAgentSetSpeedScale', (L) {
+    final m = mover(L);
+    final v = L.toNumber(2) ?? 0;
+    L.setTop(0);
+    if (m != null && v != 0) m.scale = f32(v);
+    return 0;
+  });
+  b('PathAgentGetSpeedScale', (L) {
+    final m = mover(L);
+    L.setTop(0);
+    L.push(m?.scale ?? 0.0);
+    return 1;
+  });
+  // PathAgentSetMaxPathLength (0x727f00): the prop, read at the next PathTo.
+  b('PathAgentSetMaxPathLength', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final v = L.toNumber(2) ?? 0;
+    L.setTop(0);
+    if (a != null) {
+      s.agentProps(a.name).set(symbolOfLua('Max Path Length'), f32(v));
+    }
+    return 0;
+  });
+  // PathAgentFacePos (0x725c60): instantly, in the agent's horizontal plane.
+  b('PathAgentFacePos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    if (a == null) return 0;
+    final (p, q) = a.world;
+    final l = q.conj.rotate(pos - p);
+    if (l.x == 0 && l.z == 0) return 0;
+    setWorld(a, p, q * yawQuat(math.atan2(l.x, l.z)));
+    return 0;
+  });
+  // PathAgentGetUsePosition(a, target) (0x727790).
+  b('PathAgentGetUsePosition', (L) {
+    final a = ctx.toAgent(L.arg(1)), t = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    if (a == null || t == null) return pushVec(L, Vec.zero);
+    double radius(GameAgent x) =>
+        switch (s.agentProps(x.name).get(symbolOfLua('Walk Radius'))?.value) {
+          final num r => r.toDouble(),
+          _ => 0,
+        };
+    final dir = switch (s
+        .agentProps(t.name)
+        .get(symbolOfLua('Use Direction'))
+        ?.value) {
+      [final num x, final num y, final num z, ...] => Vec(
+        x.toDouble(),
+        y.toDouble(),
+        z.toDouble(),
+      ),
+      _ => const Vec(0, 0, 1),
+    };
+    final (tp, tq) = t.world;
+    final w = tq.rotate(dir);
+    final n = w.length == 0 ? w : w.scale(1 / w.length);
+    return pushVec(L, tp + n.scale(f32(radius(a) + radius(t))));
+  });
+  // PathAgentDoesPathReachDestination (0x728160) and the path queries.
+  b('PathAgentDoesPathReachDestination', (L) {
+    final m = mover(L);
+    L.setTop(0);
+    final p = m?.path;
+    L.push(p != null && (p.end - p.segments.last.$2).length < 0.01);
+    return 1;
+  });
+  b('PathAgentGetPathDistanceRemaining', (L) {
+    final m = mover(L);
+    L.setTop(0);
+    final p = m?.path;
+    L.push(p == null ? 0.0 : f32(p.length - m!.dist));
+    return 1;
+  });
+  b('PathAgentSamplePath', (L) {
+    final m = mover(L);
+    final d = L.toNumber(2) ?? 0;
+    L.setTop(0);
+    return pushVec(L, m?.path?.sample(d) ?? Vec.zero);
+  });
+  b('PathAgentIsBlocked', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final p = a == null ? null : s.pathMovers[a]?.path;
+    final wb = a == null ? null : s.walkBoxesOf(a);
+    L.push(p != null && wb != null && p.tris.any(wb.triBlocked));
+    return 1;
   });
 }
