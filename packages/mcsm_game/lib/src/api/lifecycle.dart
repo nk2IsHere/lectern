@@ -88,6 +88,8 @@ void bindLifecycleApi(LuaContext ctx) {
             f32(rv[1] * degToRad),
             f32(rv[2] * degToRad),
           );
+    final camProps = s.runtime.props.resource('module_camera.prop');
+    final isCamera = camProps != null && prop.isOrInherits(camProps);
     final lower = name.toLowerCase();
     final info = scene.agentData
         .where((d) => d.name.toLowerCase() == lower)
@@ -102,7 +104,8 @@ void bindLifecycleApi(LuaContext ctx) {
     final data =
         info ??
         s.slice.addRuntimeAgent(name, {
-          'kind': 'other',
+          // AgentModules_Setup gives props inheriting module_camera a Camera.
+          'kind': isCamera ? 'camera' : 'other',
           'skeleton': null,
           'attachAgent': null,
           'translation': [pos.x, pos.y, pos.z],

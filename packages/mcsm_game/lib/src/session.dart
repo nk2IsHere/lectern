@@ -38,6 +38,7 @@ import 'dialogs.dart';
 import 'input.dart';
 import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
+import 'nav_cam.dart';
 import 'overlay.dart';
 import 'path_mover.dart';
 import 'resource_sets.dart';
@@ -579,6 +580,31 @@ class GameSession implements SceneHooks {
   /// WalkAnimators, made at agent setup for module_walk_animator agents.
   final walkAnimators = <GameAgent, WalkAnimator>{};
 
+  /// NavCams (0x8163f0), made at agent setup for agents whose props inherit
+  /// module_nav_cam and module_camera; in creation order.
+  final navCams = <GameAgent, NavCam>{};
+
+  /// NavCam::UpdateAll (0x815a70, frame step 18): an active NavCam (the
+  /// scene camera, or "Always Active") updates; an inactive one pauses and,
+  /// with "Reset on Activate", snaps when it next updates.
+  void updateNavCams() {
+    for (final nc in [...navCams.values]) {
+      final a = nc.agent;
+      if (!a.alive) {
+        navCams.remove(a);
+        continue;
+      }
+      if (!a.isCamera) continue;
+      if (!nc.alwaysActive && a.scene.camera != a) {
+        nc.controller?.pause();
+        if (nc.resetOnActivate) nc.reset = true;
+        continue;
+      }
+      nc.update(dt);
+      nc.reset = false;
+    }
+  }
+
   WalkBoxes? walkBoxesOf(GameAgent a) {
     final n = walkBoxesNameOf(a);
     return n == null ? null : walkBoxesNamed(n);
@@ -949,6 +975,7 @@ class GameSession implements SceneHooks {
     flush();
     _checkCameras();
     _step('triggers');
+    updateNavCams();
     _step('periodics');
     subtitles.update();
     // PathMovers (Periodics, step 19), ahead of the DlgManager.
@@ -1295,6 +1322,14 @@ class GameSession implements SceneHooks {
     final wam = runtime.props.resource('module_walk_animator.prop');
     if (wam != null && agentProps(a.name).isOrInherits(wam)) {
       walkAnimators[a] ??= WalkAnimator(this, a);
+    }
+    final nav = runtime.props.resource('module_nav_cam.prop');
+    final cam = runtime.props.resource('module_camera.prop');
+    if (nav != null &&
+        cam != null &&
+        agentProps(a.name).isOrInherits(nav) &&
+        agentProps(a.name).isOrInherits(cam)) {
+      navCams[a] ??= NavCam(this, a);
     }
     if (a.isCamera) {
       _cameraPush(a);

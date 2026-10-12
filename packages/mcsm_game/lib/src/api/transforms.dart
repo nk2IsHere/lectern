@@ -34,6 +34,11 @@ final _location = symbolOfLua('Scene: Location Info');
   return (pos, quat);
 }
 
+/// A node's offset from [a]'s root (FindNode 0x690710: the bones' rest
+/// pose, then the additional nodes), or null.
+Vec? nodeOffset(GameSession s, GameAgent a, String name) =>
+    _restNode(s, a, name)?.$1 ?? a.additionalNodes[name.toLowerCase()];
+
 void bindTransformApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;
@@ -75,7 +80,7 @@ void bindTransformApi(LuaContext ctx) {
     final (wp, wq) = a.world;
     if (node.isEmpty) return pushV(L, wp);
     // FindNode (0x690710): the bones, then the additional nodes.
-    final r = _restNode(s, a, node)?.$1 ?? a.additionalNodes[node.toLowerCase()];
+    final r = nodeOffset(s, a, node);
     if (r == null) s.log('ScriptError: AgentGetWorldPos: no node $node');
     return pushV(L, r == null ? null : wp + wq.rotate(r));
   });

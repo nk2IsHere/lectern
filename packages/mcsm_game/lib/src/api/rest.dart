@@ -12,6 +12,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show Controller;
 import '../input.dart';
 import '../lua/objects.dart';
 import '../math3d.dart';
+import '../nav_cam.dart' show navCamModes;
 import '../scenes.dart';
 import '../session.dart';
 import 'chores.dart' show choreFileOf;
@@ -408,6 +409,91 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
+  // --- NavCams (REPORT-freewalk Q6) --------------------------------------
+
+  /// A property write as Lua's (key callbacks included).
+  void navKey(GameAgent cam, String key, Object? luaValue) =>
+      o.properties?.set(ctx.agentPropsRef(cam.name), key, luaValue);
+
+  // CameraSettle(cam [, b = true]) (0x7728c0): arg 2 only when there are
+  // exactly two; the NavCam's snap flag = b, and with b an update now
+  // (0x815a50). No NavCam: nothing.
+  b('CameraSettle', (L) {
+    final n = L.getTop();
+    final a = ctx.toAgent(L.arg(1));
+    final on = n == 2 ? L.arg(2) != null && L.arg(2) != false : true;
+    L.setTop(0);
+    final nc = a == null ? null : s.navCams[a];
+    if (nc != null) {
+      nc.reset = on;
+      if (on) nc.update(s.dt);
+    }
+    return 0;
+  });
+  // CameraGetSettled(cam) (0x7736a0): true without a NavCam.
+  b('CameraGetSettled', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final nc = a == null ? null : s.navCams[a];
+    L.push(nc == null || !nc.unsettled);
+    return 1;
+  });
+  // CameraSetNavTarget(cam, agent) (0x772c70): "NavCam - Target Agent" =
+  // the agent's name; either missing → nothing.
+  b('CameraSetNavTarget', (L) {
+    final cam = ctx.toAgent(L.arg(1)), t = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    if (cam != null && t != null) navKey(cam, 'NavCam - Target Agent', t.name);
+    return 0;
+  });
+  // CameraSetNavTargetOffset / CameraSetNavHome(cam, x, y, z) (0x772d70 /
+  // 0x772e90): three numbers → "NavCam - Target Offset" / "Home Position".
+  for (final (name, key) in [
+    ('CameraSetNavTargetOffset', 'NavCam - Target Offset'),
+    ('CameraSetNavHome', 'NavCam - Home Position'),
+  ]) {
+    b(name, (L) {
+      final cam = ctx.toAgent(L.arg(1));
+      final v = [for (var i = 2; i <= 4; i++) L.toNumber(i) ?? 0.0];
+      L.setTop(0);
+      if (cam != null) navKey(cam, key, o.vectors.push(v[0], v[1], v[2]));
+      return 0;
+    });
+  }
+  // CameraSetNavMode(cam, name) (0x772fb0): eNone … eAnimation_Pos_
+  // ProceduralLookAt → "NavCam - Mode".
+  b('CameraSetNavMode', (L) {
+    final cam = ctx.toAgent(L.arg(1));
+    final mode = L.toStr(2) ?? '';
+    L.setTop(0);
+    final i = navCamModes.indexOf(mode);
+    if (cam != null && i >= 0 && i < 6) navKey(cam, 'NavCam - Mode', mode);
+    return 0;
+  });
+  // CameraSetNavResetOnActivate(cam, b) (0x7734b0).
+  b('CameraSetNavResetOnActivate', (L) {
+    final cam = ctx.toAgent(L.arg(1));
+    final on = L.arg(2) != null && L.arg(2) != false;
+    L.setTop(0);
+    if (cam != null) navKey(cam, 'NavCam - Reset on Activate', on);
+    return 0;
+  });
+  // CameraSetNavChore(cam, chore) (0x773590): LuaToHandle<Chore> →
+  // "NavCam - Animation".
+  b('CameraSetNavChore', (L) {
+    final cam = ctx.toAgent(L.arg(1));
+    final file = choreFileOf(ctx, L.arg(2));
+    L.setTop(0);
+    if (cam != null && file != null && s.slice.chore(file) != null) {
+      navKey(
+        cam,
+        'NavCam - Animation',
+        o.handleTable(o.handleRef(symbolOfLua(file), file)),
+      );
+    }
+    return 0;
+  });
+
   // CameraGetFOV (0x7729c0): the Camera's FOV × FOV scale (the fields the
   // "Field of View" / "Field of View Scale" keys feed); 0 without a camera.
   b('CameraGetFOV', (L) {
@@ -530,7 +616,6 @@ void bindRestApi(LuaContext ctx) {
     'RegisterSuspendCallback',
     'ResourceAdvancePreloadBatch',
     'SoundStartMusicDriftForSceneChange',
-    'CameraSettle',
     'ResetEngine',
   ]) {
     noop(n);

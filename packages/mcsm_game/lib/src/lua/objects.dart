@@ -7,6 +7,21 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 
 import 'containers.dart';
 
+/// Enum types Lua may write by value name, their names in value order
+/// from 1: `NavCam::EnumMode` (0x5cec32).
+const enumNames = <String, List<String>>{
+  'NavCam::EnumMode': [
+    'eNone',
+    'eLookAt',
+    'eOrbit',
+    'eAnimation_Track',
+    'eAnimation_Time',
+    'eAnimation_Pos_ProceduralLookAt',
+    'eScenePosition',
+    'eDynamicConversationCamera',
+  ],
+};
+
 // --- Symbols ----------------------------------------------------------------
 
 const int _poly = 0x42F0E1EBA9EA3693;
@@ -705,6 +720,16 @@ class LuaObjects {
         }
         if (type.startsWith('Handle<')) {
           return (true, {r'$handle': hex64(symbolOfLua(s)), 'file': s});
+        }
+        // An enum by its value name (FromString), 1-based.
+        if (enumNames[type] case final names?) {
+          final i = names.indexOf(s);
+          return i < 0
+              ? fail
+              : (
+                  true,
+                  {r'$type': type, 'mVal': i + 1, 'Baseclass_EnumBase': null},
+                );
         }
         return fail;
       case LuaUserdata u:
