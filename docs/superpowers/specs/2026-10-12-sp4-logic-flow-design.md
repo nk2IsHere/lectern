@@ -128,7 +128,7 @@ The exe's order (ScriptManager versus DlgManager versus chores) is traced in 4d.
 
 One file per dialog, converted node-for-node from the typed dlog mirror. Scripts address the graph through 50 Dlg* functions, so identity and structure are kept:
 - **Header:** format `mcsm.flow/1`, the dlog name, its `DlgObjID`, the default folder, chronology, the language ids used.
-- **Nodes:** `id` (DlgObjID, hex), `name` (resolved, or `#crc`), `kind` (all 19 Dlg node kinds), `prev`/`next` links, folder, user props, the visibility block, plus the per-kind payload:
+- **Nodes:** `id` (DlgObjID, hex), `name` (resolved, or `#crc`), `kind` (the 16 node classes S1's meta registry serializes; see R4), `prev`/`next` links, folder, user props, the visibility block, plus the per-kind payload:
   - **exchange:** chore, float priority, lines (lang ids, speaker), flags;
   - **idle:** chore or null, slot, override style and time;
   - **script:** the Lua text verbatim, blocking, execute-on-retire;
@@ -175,7 +175,7 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 - `selectChoice(instance, choiceId)` sets that choice's input condition.
 - Choice processing then jumps into the chosen chain, queues the post-choice nodes, and retires the running Exchange if the trace confirms it does (4c research).
 
-**Visibility:** the rule test, then the script condition through the host. The condition is trimmed, `return ` is prefixed when missing, and the results are compared as strings: `"false"`/`"nil"` → hidden, no result → visible. `diesOff` as traced in 4c.
+**Visibility:** the rule test and the diesOff flag, then the script condition through the host, which always runs. The condition is trimmed, and `return ` + text + `\n` is used when the text lacks `return `. It is hidden when **any** result is "false" or "nil" (case-insensitive); errors and no results are visible. It runs at the look-ahead, at status 1, and in every update prologue (traced in 4c: `docs/formats/dialog-runtime.md`).
 
 **Rules:** `Rule.test`/`perform`/`performElse` over a `PropertyAccess` interface: get and set an agent's property by name or symbol, typed. These are the same rules that `RulesExecute` and `Scene - Rules` use.
 
@@ -194,7 +194,7 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
   - key callbacks (`PropertyAddKeyCallback`) fired on every change, including writes from chores.
   `PropertyView` becomes a view over this store.
 - **Controllers:** `SetPriority`, `SetEndPause`, a wait-object completion hook, and the fade-out variants.
-- **Idle slots:** per-slot priority as traced (IdleSlotDefaults base priority plus the per-slot counter, REPORT-flow open question 1). This replaces SP3's −500 + slot assumption.
+- **Idle slots:** done in 4c as the traced IdleManager: groups per dialog instance, IdleSlotDefaults base priority (Project.lua: Background −500, the rest −998), a counter priority, Activate, and fades. This replaces SP3's −500 + slot assumption.
 - **Selection state** for the free walk: `Game Selectable`, `Runtime: Visible`.
 
 ### `mcsm_game`: the engine under the game's Lua
@@ -306,7 +306,7 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 - **R1.** One VM serves everything: archive scripts, Script nodes, visibility conditions, `DoString`. It is a bytecode VM (not a tree-walker), so evaluation order stays exactly as shipped and threads suspend anywhere without Dart `async`. Source is compiled by stock Lua itself (the user's decision after SP4a), so compiled code is luac's by construction.
 - **R2.** Fixed hash seed: the original's `pairs` order over string keys is random per launch, so any fixed seed is faithful. Using the same seed in the oracle makes the differential traces exact.
 - **R3.** The slice stores the shipped bytecode (decrypted `.luac`). Decompiled views are for people; editing workflows come with the editor ([[goal-editor]]).
-- **R4.** The flow format covers all 19 node kinds from the start, so widening doesn't change it. The executor implements the treehouse's kinds in SP4.
+- **R4.** The flow format covers every node kind S1's meta registry serializes (16; the exe's RTTI has 19, but CancelChoices, StoryBoard and ChorePlayer have no S1 meta class), so widening S1 doesn't change it. The executor implements the treehouse's kinds in SP4.
 - **R5.** UI scenes run (agents, props, chores, text state) but aren't rendered; the overlay shows their state. Rendering is SP5, as in the roadmap.
 - **R6.** Property keys are Symbols (CRC-64), so script names and `#crc` data keys meet without a complete name table.
 - **R7.** Until 4d traces the frame order, it is input → threads → dialogs → chores → evaluate/apply/audio.
@@ -316,11 +316,11 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 
 | Question | Plan |
 |---|---|
-| Does the choice jump retire the idle Exchange (stop + kill)? | 4c |
-| Does `DlgRun` execute the first node in the same frame? What is the latency of node, dialog and choices-available callbacks? | 4c |
-| Conditional case order, first match, and the no-match case | 4c |
-| The jump+return stack; `diesOff`; `mVisibilityBehavior`; `mChoiceTransparency` | 4c |
-| The idle-slot base priority and per-slot counter | 4c |
+| Does the choice jump retire the idle Exchange (stop + kill)? | 4c: yes, at once, with no end callback (`dialog-runtime.md`) |
+| Does `DlgRun` execute the first node in the same frame? What is the latency of node, dialog and choices-available callbacks? | 4c: no, at the next `DlgManager::Update`; dialog-begin fires inside `DlgRun`; all callbacks are synchronous ScriptThreads |
+| Conditional case order, first match, and the no-match case | 4c: child order, the first visible case, and no match continues |
+| The jump+return stack; `diesOff`; `mVisibilityBehavior`; `mChoiceTransparency` | 4c: a nested organizer run; died after `NoteExecuted`; obey pre-checks the target; transparency is never read |
+| The idle-slot base priority and per-slot counter | 4c: IdleSlotDefaults base (−500 Background, −998 others), counter++ then Activate → base |
 | ScriptManager order in the main loop; whether new threads link at the head or the tail | 4d |
 | Wait-object completion per blocking function (controller end versus after fade) | 4d |
 | How agents, controllers, scenes and dialog nodes look in Lua (`type`, equality, table keys); property marshalling per type | 4d |

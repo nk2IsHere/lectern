@@ -1,0 +1,271 @@
+# Dialog runtime (GameApp.exe's `DlgManager`, as `mcsm_flow` reproduces it)
+
+How S1's engine runs a dialog: the frame order, the step loop and its commands, each node kind, choices, jumps, conditionals, visibility, idle slots and the Lua callbacks. The flows it runs are in `flow.md`.
+
+Evidence:
+- `research/2026-10-12/sp4c/REPORT-executor.md` and `REPORT-rules.md`;
+- `research/2026-10-12/sp4/REPORT-flow.md`.
+
+Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data; [INF] is a strong reading that wasn't fully traced.
+
+## Frame order [EXE 0x655f90]
+1. `PlaybackController::UpdateAll(dt)` [0x656175].
+2. If dt ≤ 0, skip to after the dialog update.
+3. SaveLoadManager, then the **ScriptManager** (Lua threads) [0x6561ee].
+4. **`ChoreInst::UpdateAll`** [0x65620a].
+5. The `Periodic` list, head to tail, which includes **`DlgManager::Update`** [0x656241]. Periodics insert at the head, so the order is reverse construction.
+
+Consequences:
+- An Exchange's controller created in frame N first advances in frame N+1.
+- A chore that reaches its end in frame N is finished (flag 0x1000) in frame N+1's UpdateAll. Its Exchange completes in frame N+1's dialog update.
+
+## `DlgManager::Update` [EXE 0x55aec0]
+1. Sets the in-update flag.
+2. Runs the **choice pass** over every instance (0x55adf0 → 0x7c1490).
+3. Runs the **executor update** (0x7cb3d0).
+4. Clears the flag and runs the `DlgStop`s deferred during the update (0x55a760).
+
+**Executor update:** for each instance in id order, unless its `is_paused` key is set, it alternates `Update()` (0x7ceb50) and `ProcessCommands()` (0x7cf200):
+- up to **25 times**;
+- stopping when the instance finishes or no command was processed.
+
+The 25th step logs a warning and terminates the instance [`push 0x19` at 0x7cb66b]. Finished instances are removed after the loop. A top-level removal runs `OnInstanceRemoved` (below).
+
+**Commands** go into one priority queue per top-level instance, shared by its nested runs, highest priority first [0x7cf200]:
+
+| Type | Command | Priority | Run by |
+|---|---|---|---|
+| 1 | jump `{"jump to node id", "jump to node dlg", "pending nodes post jump"}` | 500 | executors with flag 1 |
+| 2 | return | 500 | executors with flag 4 |
+| 3 | stop after the current node | 1000 | executors with flag 2 |
+| 4 | stop request (never constructed in S1) | 2000 | — |
+
+- The top-level `DlgManager` has flags 1|2 [0x55a93d].
+- A jump-and-return organizer has flags 1|4 [0x96f5bb].
+- A Conditional's organizer has no flags.
+- A command an executor can't run stays queued.
+
+## The instance [EXE]
+**`Update()` (0x7ceb50)** loops over the current node:
+- **Status 1 (new):**
+  - If the node is invisible, `advance`.
+  - Otherwise fire the node-begin callback, with the count of executions before this one, then run the node's update.
+- **Status 2:** return "running".
+- **Status 3:** fire the node-end callback (0x7ced84), then `advance` and continue.
+- **Status 4:** stopped.
+- **No current node:** the instance is finished.
+
+**`advance` (0x7ce490):**
+1. `NoteExecuted` the node it leaves (diesOff), then release it.
+2. Walk `mNext`: the first *visible* node becomes current; invisible ones are skipped [0x7ce6c3–0x7ce86d].
+3. At the chain's end, pop the front of the pending deque (no visibility check; `Update` checks it at status 1) (0x7ce0b0).
+
+**`JumpTo` (0x7cf010):**
+1. Retire the current node with Stop (vfunc 14):
+   - an Exchange does Stop + Kill, no fade;
+   - a Conditional, Sequence or Parallel stops its nested run first.
+
+   There is no end callback and no `NoteExecuted`.
+2. Make the target current, with no visibility check here.
+3. Replace the pending deque with the command's list.
+
+The step loop then calls `Update()` again in the same frame.
+
+**Run modes** (+0x18): 1 normal; 2 skip; 3 begin callback then done. Callbacks fire in mode 1 only. [INF: modes 2/3 serve evaluation]
+
+## Node kinds [EXE]
+
+| Kind | At status 1 (after the begin callback; every kind counts an execution, 0x7d1760) | Later |
+|---|---|---|
+| Start, Text, Notes, Marker | done | — |
+| Exchange (0x96e0c0) | Plays its chore through a new PlaybackController at `cvttss2si(mPriority)`, so 9900.0 → 9900 [0x96e329]. Sets it as the instance's current playback controller (0x7d4220) and `DlgManager+0x40` = the instance id. Status 2. A null chore builds an "Exchange-generated chore" at 9900 with controller flag 0x400000 [0x96e425]. | Done when the controller's finished flag (0x1000) is set; then Stop. A "Chore Crossfade" value would end it early with a fade; no S1 chore has one. Stop = Stop + Kill, no fade (0x96e5f0). |
+| Idle (0x96ed00) | Sets slot `mIdleSlot` of group `"DlgContext" + id` (0x7d0270). Style = the override if `mOverrideOptionStyle == 2`, else 1; time = the override if `mOverrideOptionTime == 2`, else −1. Done in the same step. | — |
+| Script (0x9708c0) | Text exactly `""`: nothing. On-retire: appended to `"post_exit_script_calls"` [0x7d11f0]. Otherwise loaded (0x512460) with `_ENV` = `{self = <user table>}`, whose metatable sends `__index`/`__newindex` to the old `_ENV`, and started as a ScriptThread, resumed at once (0x512ab0). Status = `mbBlocking` ? 2 : 3. | Blocking: done when the thread finishes (+0x14 & 4). The thread is never killed by the dialog; Stop is a no-op. |
+| Logic (0x970020) | `Rule::TestConditions` → `PerformActions`, else `PerformElse`; done in the same step. | — |
+| Choices (0x7c11d0) | Removes its earlier registrations, registers its **visible** choices with their condition sets in child order, and fires choices-available if one has an input condition. Done in the same step. | — |
+| Wait (0x976e50) | Status 2; tests its conditions in the same call. | Done when all are satisfied, tested once per `Update`. |
+| Jump (0x96f880) | `NoteExecuted` itself. Then: behaviour 1 posts a jump; behaviour 2 runs the target in a nested run; behaviour 3 posts a return. | Below. |
+| Conditional (0x9674f0) | The first visible case in child order runs in a nested run (flags 0): type-23 callback, `NoteExecuted` the case. With no case it is done. | Done when the nested run ends. |
+| Sequence, Parallel, Chore, Exit | Not traced. `mcsm_flow` raises a named "unsupported node kind" error and terminates the instance. | — |
+
+**`self`** is the context's user-table ref (`DlgGetUserTable`), which no S1 code sets, so `self` is nil [0x443120, INF].
+
+## Jumps [EXE 0x96f880, `GetTarget` 0x635440]
+
+**Target:**
+- **Class 1** — by name: the dlg's name map (+0x40), the first node in that name's list. The dlg is `mhJumpToDlg` if loaded, else the current one.
+- **Class 2** — the parent: walk `mPrev` to the chain head, then the owning child's `mParent`.
+- **Class 3** — from the parent, follow `mNext` to the first Wait; the target is that Wait's `mNext`.
+
+`mJumpToLink` and `mChoiceTransparency` are never read at run time.
+
+**Behaviour:**
+- **1, jump:**
+  - a null target → done (continue after the Jump);
+  - with `mVisibilityBehavior` 2 (obey) and an invisible target → done;
+  - otherwise post a jump and stay running. The jump runs in the same step loop.
+- **2, jump and return:** same null/visibility rules. Otherwise the target runs in the Jump's own organizer (flags 1|4), as a nested instance sharing the context (instance id, runtime props, command queue). It starts with `runNow = 1` (stepped at once) and is updated inside the Jump's update each frame. When it ends the Jump is done. Nested runs fire no dialog begin/end callbacks and run no retire scripts.
+- **3, return:** post a return. Nested executors with flag 4 end the nested instance. At top level nobody can run it, so the Jump consumes its own command on its next update and is done: a one-frame no-op [0x96fc80].
+
+## Choices [EXE]
+- **`DlgSelectChoice(inst, id)`** (0x70a790) only sets that choice's input in the global input map (0xdd8e6c), and only if the id is a key there.
+- **Choice pass** (0x7c1490): for each registered Choices node, in registration order, test each choice's condition set (AND; an empty set is true). The first satisfied choice:
+  1. fires the type-22 callback with instance 0 and count 0;
+  2. `NoteExecuted`s the choice;
+  3. posts a jump to its chain.
+
+  A visible pre-choice child with a link becomes the target, with the choice chain pending. A visible post-choice child with a link is pending after it. The order is pre → choice → post. That Choices node's registrations are then removed.
+- The jump retires the running node in the same frame: the idle Exchange is Stop + Kill, with no end callback.
+
+## Visibility (`IsVisible`, 0x9e2ea0) [EXE]
+The result is the AND of four tests, and the script always runs:
+1. the Rule's conditions (when `flags & 1`);
+2. not died (when diesOff);
+3. downstream (when `mNodeTypeFlags` ≠ 0; never in S1);
+4. the script condition: trimmed, with `return ` prefixed unless the text contains it, run by `DoString`. A first result of `"false"` or `"nil"` hides.
+
+**`NoteExecuted`** (0x9e2dc0) sets the died flag of a diesOff owner in the context's runtime PropertySet. For a top-level run that is the global `all_dlg_state.prop` [0x7d0c66], which also holds the execution counts (0x7d16f0).
+
+## Instance removal (`OnInstanceRemoved`, 0x55aef0) [EXE]
+In order:
+1. clear the instance's choice registrations;
+2. 0x7d41f0;
+3. clear idle group `DlgContext<id>` with the out defaults;
+4. the **dialog-end callbacks**;
+5. every retire script, by `DoString`, in insertion order.
+
+**`DlgRun`** (0x70d0c0 → 0x7ca2b0) creates the instance with the start node current. It fires the dialog-begin callbacks **synchronously** [0x7ca66c], but doesn't step: the first node runs at the next `DlgManager::Update`. That is the same frame when `DlgRun` is called from a ScriptManager thread.
+
+## Callbacks into Lua [EXE]
+- **Node begin/end:** `DoString` of the text built at 0x7d2e90, for the function registered for the node's type, then for `"all"` unless the type is 22 or 23:
+  ```
+  <fn>("<Dlg::mName, with .dlog>", "dlg_id: <u64 decimal node id>", <instance id>, <count>);
+  ```
+  - There is no escaping. The count is the executions before this one at begin, and including it at end.
+  - Child callbacks (22 choices child, 23 conditional child) are begin-only, with instance 0 and count 0.
+  - One function per type, a later `DlgSetCallbackNode*` replacing the earlier. A nil name stores `""`, so the chunk fails to compile. Unknown type names (id 20) are ignored.
+
+  Type ids (0x437c10):
+
+  | Type | Id | Type | Id | Type | Id |
+  |---|---|---|---|---|---|
+  | choices | 1 | logic | 8 | wait | 13 |
+  | conditional | 2 | script | 9 | notes | 14 |
+  | chore | 3 | sequence | 10 | parallel | 16 |
+  | exchange | 4 | start | 11 | marker | 17 |
+  | exit | 5 | text | 12 | storyboard | 18 |
+  | idle | 6 | | | all | 21 |
+  | jump | 7 | | | choices child | 22 |
+  | | | cancel choices | 15 | conditional child | 23 |
+
+  Any other name is 20 and ignored.
+- **Dialog begin, dialog end, choices available:** `Callbacks::Call` → `LUAFunction`, with the instance id as a Lua number.
+  - The global is resolved when it is registered (`lua_getglobal` + `luaL_ref`); a nil global is never called.
+  - The lists are append-only, called in insertion order.
+  - Dialog-begin fires only for run mode 1.
+- Every callback starts a new ScriptThread that is resumed at once (0x512ab0). It continues in later ScriptManager updates if it yields.
+
+## Idle slots (IdleManager, 0xdd8cf0) [EXE]
+Groups are keyed by name. A slot's own settings default to "use defaults". It resolves through `IdleSlotDefaults` by `mIdleSlot`:
+
+| `mIdleSlot` | Defaults |
+|---|---|
+| 1 | "Idle Defaults: Background Slot" |
+| n ≥ 2 | "Idle Defaults: Idle Slot n−1" |
+
+- **Engine defaults:** base priority −998; styles 4 (ease); times 0.25. A slot with no entry has base 100.
+- **Project.lua `SetIdleSlotPrefs`:** every style 2 (immediate); the Background slot's base −500.
+
+**`Set`** (0x9e43e0):
+1. Style 1 resolves to the transition style if the slot is busy, else to the in style.
+2. Time −1 resolves to the default time; a time of 0 forces immediate.
+3. The chore plays at `counter++`, the counter starting at the base.
+
+**Activate** (immediately, or when a fade-in completes, 0x9e3af0):
+- Stop + Kill the old idles;
+- set the new one's priority to the base;
+- set the counter to base + 1.
+
+**Null idle:** `Clear` with the out style and time.
+
+So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
+
+## Rules [EXE, REPORT-rules Q1]
+`Rule::TestConditions` (0x845c40), `PerformActions` (0x845cd0) and `PerformElse` (0x845e20) are the same for Logic nodes, visibility rules, rule conditions and `RuleExecute`.
+
+**Test**
+- An inactive rule tests false. Without a Game Logic set, every test is false. Deep-empty conditions test true.
+- **A group** (0x853210): with items, only the items are tested, in file order; otherwise the nested groups. Operator 1 is AND (a false result returns false), 2 is OR (a true result returns true), and any other value gives the last result. A nested empty group is false.
+- **An item** (0x852c80): its own keys in ascending unsigned CRC order, combined by the group's operator.
+  - The agent is `"Game Logic"` (case-sensitive), meaning the Game Logic set, or else `Agent::Find(Symbol(mName))` over all loaded scenes.
+  - A missing agent skips the key. A key missing from the agent (own keys, then its parents depth first) fails the item at once.
+- **Comparison codes:** 0 equal (Equivalence); 1 agent < item; 2 >; 3 ≤; 4 ≥.
+  - Negation gives ≠, and swaps 1↔4 and 2↔3. Other codes are false.
+  - Codes 1–4 exist only for int8–uint32, float and double; other types are false.
+  - The agent's type reads the item's value.
+
+**Perform** (0x852b70)
+- With items, every item runs, ANDed, with no early exit; otherwise the nested groups.
+- Per own key in ascending CRC:
+  - a missing agent or key → false, and no key is created;
+  - the value: action 0 is the item's value, 1 agent + item, 2 agent − item, in the item's type (≥ 3 has no source);
+  - an equal value is not written. Otherwise it goes to the agent's own set (overriding a parent's key), through the same setter as a Lua write, so key callbacks fire.
+
+**Flags**
+- 0x20 is execute-once: a perform or else that returned true sets `"Inactive"` in the runtime set named `mRuntimePropName`. That set is shared, so every rule of that name goes inactive: tests false, perform/else true with no effect.
+- 0x40 binds no runtime set.
+- 1, 2 and 4 are never read, so 3 versus 5 doesn't matter.
+
+**Logic node:** at status 1, count, done, then `test ? perform : else`, all in one step.
+
+## Ids and state [EXE, REPORT-rules Q2–Q4, Q8]
+- **Instance ids** come from `DlgManager+0x28` (from 1, wrapping at INT_MAX). Every `DlgContext` built without a generator takes one:
+  - `DlgRun`, `DlgIsObjVisible` (so `Dialog_Run`'s run gets k+1);
+  - the evaluators (`DlgEvaluateToNode`, …);
+  - `DlgGetChoices`' "First Line".
+
+  Nested runs share their parent's id. `DlgRun` returns −1 when the node isn't found.
+- **`DlgRun(dlg, node)`:**
+  - `"dlg_id: N"` names an id;
+  - a 38-character `{…}` GUID is neither;
+  - anything else is `Symbol(name)`.
+
+  It resolves a node by name (the first in file order of the name map, which holds every node), else a child; or by id, else a child. Any node type can start a run.
+- **Choice ids** come from a process-global generator (0xdd8e60, from 1). Every input condition takes one when its condition set is instantiated, and the input map (0xdd8e6c) gets `id → false`; the destructor removes it.
+  - A Choices update instantiates every child twice: a throw-away for the visibility pass, then a registration. So the cs_treeHouse round-1 ids are n+4…n+7.
+  - `DlgSelectChoice` sets `true` only for an id the instance has registered.
+- **`DlgGetChoices`** returns the registered choices with an input, in child order:
+  - `"Choice ID"` (number);
+  - `"Choice Object ID"` (`"dlg_id: N"`);
+  - `"First Line"`;
+  - `"Dlog"`;
+  - the choice's own `Choice Display Text` and `Choice Icon`.
+
+  Timed: choices with a Time condition, plus `"Total"` and `"Remaining"`.
+- **`all_dlg_state.prop`:**
+  - `"id_execution_count_map"`: Map<DlgObjID, int>, keyed by node id only, so global across dialogs;
+  - died flags under `Symbol(crc64_continue(ownerId, "vis died off"))`.
+
+  Both persist for the process; only `DlgClearRuntimeState` clears them.
+
+## Visibility details [EXE, REPORT-rules Q7, Q9, Q10]
+- **The script:** trim `" \t\r\n"`. If it lacks `"return "` (case-sensitive), it becomes `"return " + S + "\n"`. `DoString` with chunk name = S, on the current thread or the main state.
+  - Hidden iff **any** result is "false" or "nil", case-insensitively.
+  - A compile failure (`["FAILED"]`), a runtime error (no results) or no results are visible.
+- **No cache.** It is evaluated:
+  - at `advance`'s look-ahead;
+  - again at the status-1 check;
+  - in the update prologue of Exchange, Script, Wait, Jump, Idle, Choices, Logic and Conditional on every update call, even while running.
+
+  The Jump obey check adds one. A node reached by `advance` runs its script at least 3 times in its first step.
+- **Skipped nodes:** nodes skipped in `advance`'s walk get no `NoteExecuted`, count or callbacks. A jumped-to or popped node found invisible at status 1 is `NoteExecuted` (as the node left), with no count.
+
+## Not reproduced yet
+- Sequence, Parallel, Chore, Exit, CancelChoices.
+- Downstream visibility.
+- Type-4 stop requests (never constructed in S1).
+- The ease curve of idle fades (linear for now).
+- A child as a `DlgRun` start.
+- `0x7d41f0` in instance removal.
+
+`mcsm_flow` warns by name when it reaches any of these.

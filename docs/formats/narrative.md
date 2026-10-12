@@ -283,7 +283,15 @@ Child/condition sets: u32 n × {u64 crc64(class); object}
 
 **Slice example** (`env_forestTreehouse.dlog`): 289 nodes; entry starts `cs_*`, `use_*`, `logic_*`; the performance chores are named `env_forestTreehouse_<start>_<n>.chore`. [LOCAL]
 
-**Open:** runtime semantics such as `mRequiredCCType`, choice transparency, op codes 0–4, conditional-case ordering, and `mbDiesOff`.
+**Runtime semantics:** in `dialog-runtime.md` [EXE, SP4c]:
+- comparison codes 0–4 (=, <, >, ≤, ≥, agent vs item) and action codes 0–2 (set, add, subtract);
+- conditional cases (the first visible in child order; no match continues);
+- `mbDiesOff` (died once `NoteExecuted`, kept in `all_dlg_state`);
+- choice transparency (never read at run time).
+
+The flow format is in `flow.md`.
+
+**Open:** `mRequiredCCType` (the walk's 0x7d0520 check against [0xc56ab0] is untraced).
 
 **Enums [SRC TTL `Dialog.h`; used by the treehouse dlog]:**
 
