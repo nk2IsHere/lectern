@@ -58,6 +58,21 @@ class SliceResult {
 String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
+/// The props, chores and dialogs Lua names by string: each constant as
+/// given (when it has one of those extensions) or with `.prop`, `.chore` or
+/// `.dlog` appended, when [exists] (the mount resolves it).
+Set<String> luaNamedFiles(Iterable<String> constants, bool Function(String) exists) {
+  const exts = ['.prop', '.chore', '.dlog'];
+  return {
+    for (final c in constants)
+      for (final n in [
+        if (exts.any(c.toLowerCase().endsWith)) c,
+        if (!c.contains('.')) for (final e in exts) '$c$e',
+      ])
+        if (exists(n)) n,
+  };
+}
+
 /// Converts [scene]'s reference closure into `<outRoot>/slices/<scene stem>/` with a
 /// manifest (plan 2d-1). Files are converted one at a time; nothing is mass-exported.
 SliceResult runSlice({
@@ -129,9 +144,10 @@ SliceResult runSlice({
   // (`<set>.prop`), and the `<Project>` location's props (project.prop, the
   // prefs' parent chain; ResourceLocationGetNames): walked as extra roots.
   final luaProps = <String>{
-    for (final c in [...luaConstants, for (final d in vfs.sets) d.setName])
-      for (final n in [c, if (!c.contains('.')) '$c.prop'])
-        if (n.toLowerCase().endsWith('.prop') && vfs.resolve(n) != null) n,
+    ...luaNamedFiles(
+      [...luaConstants, for (final d in vfs.sets) d.setName],
+      (n) => vfs.resolve(n) != null,
+    ),
     for (final MapEntry(key: set, value: files) in setFiles.entries)
       if (locationOf[set] == '<Project>')
         for (final f in files)
