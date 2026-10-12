@@ -2,16 +2,13 @@
 
 import 'package:mcsm_flow/mcsm_flow.dart';
 
-/// [doc]'s structural problems, one line each:
+/// [doc]'s structural problems (signs of a conversion error), one line each:
 /// - duplicate node ids;
 /// - a link or chain head to no node;
-/// - a node child whose parent is not its owner;
-/// - a prev that doesn't link back (its node's next, or its chain head's link);
-/// - a same-dialog Jump by name with no node of that name.
+/// - a prev that doesn't link back (its node's next, or its chain head's link).
 List<String> validateFlow(FlowDoc doc) {
   final problems = <String>[];
-  String label(FlowNode n) =>
-      'node ${hex64(n.id)} (${n.kind.json}${n.name.crc == 0 ? '' : ' ${n.name}'})';
+  const label = _label;
 
   final ids = <int>{};
   for (final n in doc.nodes) {
@@ -57,14 +54,28 @@ List<String> validateFlow(FlowDoc doc) {
       }
     }
     for (final c in _children(n)) {
-      if (c.parent.id != n.id) {
-        problems.add(
-          '${label(n)}: child ${hex64(c.id)} has parent ${hex64(c.parent.id)}',
-        );
-      }
       if (!isNode(c.link.id)) {
         problems.add(
           '${label(n)}: child ${hex64(c.id)} link → missing ${hex64(c.link.id)}',
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/// Quirks of the source data that run as they are, one line each:
+/// - a node child whose `mParent` is not its owner (nodes copied in Telltale's
+///   tool keep the original's parent; the exe follows the stale link);
+/// - a same-dialog Jump by name with no node of that name (the target was
+///   deleted; the exe finds no target and continues after the Jump).
+List<String> flowNotes(FlowDoc doc) {
+  final notes = <String>[];
+  for (final n in doc.nodes) {
+    for (final c in _children(n)) {
+      if (c.parent.id != n.id) {
+        notes.add(
+          '${_label(n)}: child ${hex64(c.id)} has parent ${hex64(c.parent.id)}',
         );
       }
     }
@@ -73,13 +84,16 @@ List<String> validateFlow(FlowDoc doc) {
         n.jumpToDlg.isNull &&
         n.jumpToName.crc != 0 &&
         doc.nodesNamed(n.jumpToName.crc).isEmpty) {
-      problems.add(
-        '${label(n)}: jump by name to missing ${hex64(n.jumpToName.crc)} (${n.jumpToName})',
+      notes.add(
+        '${_label(n)}: jump by name to missing ${hex64(n.jumpToName.crc)} (${n.jumpToName})',
       );
     }
   }
-  return problems;
+  return notes;
 }
+
+String _label(FlowNode n) =>
+    'node ${hex64(n.id)} (${n.kind.json}${n.name.crc == 0 ? '' : ' ${n.name}'})';
 
 List<FlowChild> _children(FlowNode n) => switch (n) {
   ChoicesNode() => [...n.choices, ...n.preChoice, ...n.postChoice],

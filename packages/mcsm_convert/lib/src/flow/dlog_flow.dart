@@ -501,3 +501,52 @@ class _Reader {
     );
   });
 }
+
+/// Names worth trying for a dlog's unnamed Symbols (node names live outside
+/// the dlog): from [fileNames], the `<node>` of every chore named
+/// `<dlog stem>_<node>[_<n>].chore` (the performance chores), and every quoted string literal in the
+/// dlog's script and visibility texts.
+Iterable<String> flowNameCandidates(
+  Map<String, Object?> root,
+  Iterable<String> fileNames,
+) sync* {
+  final stem = (root['mName'] as String? ?? '').replaceAll(
+    RegExp(r'\.dlog$', caseSensitive: false),
+    '',
+  );
+  final chore = RegExp(
+    '^${RegExp.escape(stem)}_(.+?)(?:_[0-9]+)?\\.chore\$',
+    caseSensitive: false,
+  );
+  for (final n in fileNames) {
+    final m = chore.firstMatch(n);
+    if (m != null) yield m[1]!;
+  }
+  final literal = RegExp(
+    '"([^"\\\\]*)"'
+    r"|'([^'\\]*)'",
+  );
+  Iterable<String> texts(Object? j) sync* {
+    switch (j) {
+      case Map<String, Object?> m:
+        for (final MapEntry(:key, :value) in m.entries) {
+          if ((key == 'mScriptText' || key == 'mScriptVisCond') &&
+              value is String) {
+            yield value;
+          } else {
+            yield* texts(value);
+          }
+        }
+      case List<Object?> l:
+        for (final x in l) {
+          yield* texts(x);
+        }
+    }
+  }
+
+  for (final t in texts(root)) {
+    for (final m in literal.allMatches(t)) {
+      yield m[1] ?? m[2]!;
+    }
+  }
+}

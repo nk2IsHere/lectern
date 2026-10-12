@@ -11,6 +11,7 @@ import 'package:telltale/telltale.dart';
 import 'bank_map.dart';
 import 'episode_profile.dart';
 import 'glb_check.dart';
+import 'lua_names.dart';
 import 'slice_audio.dart';
 import 'util.dart';
 
@@ -507,6 +508,42 @@ SliceResult runSlice({
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);
+      }
+    }
+
+    // Flows (plan 4c): each dlog in our flow format, its Symbols named from
+    // the records, the mount's Lua string constants, the performance chores'
+    // file names and the dlog's own script literals.
+    final dlogs = (g.files['dlog'] ?? const <String>{}).toList()..sort();
+    if (dlogs.isNotEmpty) {
+      final luaNames = MapSymbolNames(
+        luaStringConstants(input.vfs, inst.cipher),
+      );
+      for (final n in dlogs) {
+        final info = <String, Object?>{};
+        asset(n, 'flow', () {
+          final f = need(n);
+          final root =
+              (metaFileToJson(f, names: fileSymbolNames(f, recordNames))
+                      as Map)['root']
+                  as Map<String, Object?>;
+          final mirror = jsonDecode(jsonEncode(root)) as Map<String, Object?>;
+          final found = MapSymbolNames(flowNameCandidates(mirror, allNames));
+          final doc = dlogToFlow(
+            mirror,
+            names: (crc) => luaNames.nameOf(crc) ?? found.nameOf(crc),
+          );
+          final problems = validateFlow(doc);
+          final notes = flowNotes(doc);
+          if (problems.isNotEmpty) {
+            info['problems'] = problems;
+            warnings.add('$n: ${problems.length} flow problems');
+          }
+          if (notes.isNotEmpty) info['notes'] = notes;
+          final rel = 'flows/${safeFileName(_stem(n))}.flow.json';
+          write(rel, utf8.encode(json(doc.toJson())));
+          return [rel];
+        }, extra: info);
       }
     }
 

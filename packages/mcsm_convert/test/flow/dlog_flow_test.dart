@@ -119,8 +119,9 @@ void main() {
       );
     });
 
-    test('validateFlow is clean', () {
+    test('validateFlow and flowNotes are clean', () {
       expect(validateFlow(doc), isEmpty);
+      expect(flowNotes(doc), isEmpty);
     });
   });
 
@@ -136,6 +137,22 @@ void main() {
       'env_test_cs_test_2.chore',
     );
     expect(doc.node(2)!.name.name, isNull);
+  });
+
+  test('flowNameCandidates: chore-derived node names and script literals', () {
+    final names = flowNameCandidates(m.sampleDlog(), [
+      'env_test_cs_test_1.chore',
+      'env_test_use_chestA_12.chore',
+      'env_test_logic_end.chore',
+      'other_cs_other_1.chore',
+      'env_test.dlog',
+    ]).toSet();
+    expect(
+      names,
+      containsAll(['cs_test', 'use_chestA', 'logic_end', '101_chapter1']),
+    );
+    expect(names, isNot(contains('cs_other')));
+    expect(names, contains('logic_end'));
   });
 
   group('errors', () {
@@ -173,12 +190,17 @@ void main() {
     });
   });
 
-  group('validateFlow', () {
-    List<String> problems(void Function(List<J> nodes) edit) {
+  group('validateFlow and flowNotes', () {
+    FlowDoc edited(void Function(List<J> nodes) edit) {
       final root = m.sampleDlog();
       edit(((root[r'$extra'] as J)['nodes'] as List).cast<J>());
-      return validateFlow(dlogToFlow(root));
+      return dlogToFlow(root);
     }
+
+    List<String> problems(void Function(List<J> nodes) edit) =>
+        validateFlow(edited(edit));
+    List<String> notes(void Function(List<J> nodes) edit) =>
+        flowNotes(edited(edit));
 
     J base(J n) => n['Baseclass_DlgNode'] as J;
 
@@ -195,8 +217,8 @@ void main() {
       ]);
     });
 
-    test('a child whose parent is not its owner', () {
-      final p = problems((ns) {
+    test('a child whose parent is not its owner is a note', () {
+      final p = notes((ns) {
         final set = ns[3]['mChoices'] as J;
         final c =
             ((set['Baseclass_DlgChildSet'] as List).single
@@ -212,8 +234,8 @@ void main() {
       expect(p.single, allOf(contains('0000000000000003'), contains('prev')));
     });
 
-    test('a jump by name to a missing name', () {
-      final p = problems((ns) => ns[19]['mJumpToName'] = m.sym(0x1234));
+    test('a jump by name to a missing name is a note', () {
+      final p = notes((ns) => ns[19]['mJumpToName'] = m.sym(0x1234));
       expect(p.single, allOf(contains('jump'), contains('0000000000001234')));
     });
   });
