@@ -571,6 +571,32 @@ class GameSession implements SceneHooks {
   /// The chore file each Lua-played controller plays (`ControllerGetChore`).
   final choreOf = Expando<String>('chore');
 
+  /// Controllers started by `PlayAnimation`, advanced with the others.
+  final animations = <Controller>[];
+
+  /// `PlayAnimation` (0x77a8c0): a fresh controller of [anm]'s length on
+  /// [a]'s AnimationManager — the skeleton's clip, else the prop clip; null
+  /// when the slice has neither. The pose itself isn't applied headless.
+  Controller? playAnimation(
+    GameAgent a,
+    String anm, {
+    required int priority,
+    required bool loop,
+  }) {
+    final name = anm.contains('.') ? anm : '$anm.anm';
+    final skl = a.data.skeleton;
+    final clip =
+        (skl == null
+            ? null
+            : slice.clip(skl.replaceAll(RegExp(r'\.[^.]*$'), ''), name)) ??
+        slice.propClip(name);
+    if (clip == null) return null;
+    final c = Controller(length: clip.length, priority: priority, looping: loop)
+      ..play();
+    animations.add(c);
+    return c;
+  }
+
   /// `ChorePlay`: the chore's controller (fresh), or null when the slice
   /// doesn't have it.
   Controller? playChore(
@@ -694,7 +720,13 @@ class GameSession implements SceneHooks {
     }
     _step('controllers');
     runtime.advanceControllers(dt);
-    if (dt > 0) lua.reapControllers();
+    if (dt > 0) {
+      for (final c in [...animations]) {
+        c.advance(dt);
+        if (c.finished) animations.remove(c);
+      }
+      lua.reapControllers();
+    }
     if (dt <= 0) {
       phase = '';
       return;

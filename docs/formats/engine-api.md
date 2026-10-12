@@ -66,7 +66,7 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
   - `AgentHide` writes "Runtime: Visible" into R; chores write the agent props (AnimationManager, equality-guarded).
 - `PropertyMakeLocal` fires the key callbacks with an unchanged value; `PropertyClearKeys` deletes the set's callback records; `PropertyImport*` **create** missing keys (unlike `PropertySet`).
 - An embedded PropertySet whose parent handle has no resource name (e.g. the camera lens sets' `edc3860abf5c8615`) inherits the parent prop's embedded set for the same key [INF: the MakeKeyLocal copy pattern].
-- `PropertyHasGlobal(set, parent[, recursive])` checks direct parents unless the third argument is true.
+- `PropertyHasGlobal(set, parent[, recursive])` [EXE 0x748ac0 → IsMyParent 0x428c30] searches the parents **recursively** unless a third argument is given and false (nil counts as false), and is true when the set is the parent itself. This corrects REPORT-boot's "direct parents only"; Button.lua's agent setup (dialog buttons inheriting `ui_button.prop` two levels up) depends on it.
 
 ## Agents [EXE 0x77b740, 0x77cc10, 0x788360, 0x74f560]
 - **`AgentCreate(name, prop [, pos [, rotDeg [, scene [, hidden [, transient]]]]])`** sets the agent up **synchronously**: init, the agent-setup callbacks (main pcalls), the Location Info attach, then a full property flush, so key callbacks run as nested threads before it returns.
@@ -103,6 +103,8 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 - `ActorToAgent(actor)` maps a landb speaker prefix to an agent name through the project's agent map (pref "Agent Map", `_agents.amap`), case-insensitively; no match → `""`. `SubtitleGetAgentName` goes through it.
 - `CRCToSymbol(s)` parses a decimal (clamped to 2⁶⁴ − 1); `SymbolStringCompare` compares case-insensitively; `TypeName` names engine objects (`Agent`, `PlaybackController`, …); `DlgGetNodeName` is always `"?anonymous?"`.
 - `ChoreGetLength` of an unknown chore is 0; `ChoreSetLength` mutates the shared chore.
+- `PlayAnimation(agent, anim [, prio = 0 [, loop [, b5]]])` [EXE 0x77a8c0] plays the animation on a new controller of its length (fresh, no scene binding) and returns its table; nil for a missing agent or animation. Scripts cache the result (QuickTimeEvent_UI), so a missing animation is retried every frame.
+- `AgentSetWorldPosFromLogicalScreenPos(a, pos [, depth [, camAgent]])` [EXE 0x77fc40 → 0x5f8b20] and `AgentSetWorldPosFromScreenPos(a, pos [, depth])` [0x781b50, the scene camera] invert the projection at the view depth (below 0.001: the agent's own depth; at least the near clip) and write the node now.
 
 ## Pathing
 `PathAgentToAndWait` waits like `ChorePlayAndWait`; the path controller is killed on arrival, by `PathAgentStop` or by a new `PathAgentTo`. With no walk boxes `PathAgentTo` returns nil and the wait returns at once.

@@ -14,6 +14,7 @@ import '../math3d.dart';
 import '../scenes.dart';
 import '../session.dart';
 import 'chores.dart' show choreFileOf;
+import 'math.dart' show luaToVec;
 
 void bindRestApi(LuaContext ctx) {
   final s = ctx.session;
@@ -385,6 +386,46 @@ void bindRestApi(LuaContext ctx) {
       true,
       v == null ? null : worldToScreen(s, cam, Vec(v[0], v[1], v[2])),
     );
+  });
+
+  // AgentSetWorldPosFromLogicalScreenPos(a, pos [, depth [, camAgent]])
+  // (0x77fc40 → 0x5f8b20) and AgentSetWorldPosFromScreenPos(a, pos [, depth])
+  // (0x781b50, the scene camera): the world point at the screen position and
+  // view depth — below 0.001 the agent's own, then at least the near clip
+  // ("Clip Plane - Near", INFERRED) — written to the node now. No agent or
+  // camera: nothing.
+  void setFromScreen(LuaThread L, {required bool logical}) {
+    final n = L.getTop();
+    final a = ctx.toAgent(L.arg(1));
+    final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    var depth = n >= 3 ? (L.toNumber(3) ?? 0) : 0.0;
+    final cam = logical && n >= 4 ? ctx.toAgent(L.arg(4)) : a?.scene.camera;
+    L.setTop(0);
+    if (a == null || cam == null || !cam.isCamera) return;
+    final (cp, cq) = cam.world;
+    if (depth < 0.001) depth = cq.conj.rotate(a.world.$1 - cp).z;
+    final near = s.agentProps(cam.name).get(symbolOfLua('Clip Plane - Near'));
+    if (near?.value case final num v when depth < v) depth = v.toDouble();
+    final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+    final f = screenFocal(s, cam);
+    final v = Vec(
+      f32((w / 2 - pos.x * w) * depth / f),
+      f32((h / 2 - pos.y * h) * depth / f),
+      f32(depth),
+    );
+    final world = cp + cq.rotate(v);
+    final p = a.parent;
+    final pw = p == null || !p.alive ? null : p.world;
+    a.localPos = pw == null ? world : pw.$2.conj.rotate(world - pw.$1);
+  }
+
+  b('AgentSetWorldPosFromLogicalScreenPos', (L) {
+    setFromScreen(L, logical: true);
+    return 0;
+  });
+  b('AgentSetWorldPosFromScreenPos', (L) {
+    setFromScreen(L, logical: false);
+    return 0;
   });
 
   // ResourceSetNonPurgable: only gates Unload (no unloading modelled).

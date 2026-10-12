@@ -221,13 +221,17 @@ void main() {
     ]);
   });
 
-  test('PropertyHasGlobal checks direct parents unless told to recurse', () {
+  // 0x748ac0: recursive unless a third argument is given and false (nil
+  // counts as false); IsMyParent 0x428c30 is true for the set itself.
+  test('PropertyHasGlobal recurses by default; a set has itself', () {
     s.initEngine();
     s.runMain('''
       rec(PropertyHasGlobal("Minecraft101", "episode"), PropertyHasGlobal("Minecraft101", "subProject"),
-          PropertyHasGlobal("Minecraft101", "subProject", true))
+          PropertyHasGlobal("Minecraft101", "subProject", true), PropertyHasGlobal("Minecraft101", "subProject", false),
+          PropertyHasGlobal("Minecraft101", "subProject", nil), PropertyHasGlobal("Minecraft101", "Minecraft101"),
+          PropertyHasGlobal("episode", "Minecraft101"))
     ''');
-    expect(out.skip(2), ['true false true']);
+    expect(out.skip(2), ['true true true false false true false']);
   });
 
   test(

@@ -45,6 +45,23 @@ void bindChoreApi(LuaContext ctx) {
     return c;
   }
 
+  // PlayAnimation(agent, anim [, prio = 0 [, loop = false [, b5]]])
+  // (0x77a8c0): optionals only if present, prio truncated; the controller
+  // table, or nil for a missing agent or animation.
+  b('PlayAnimation', (L) {
+    final n = L.getTop();
+    final a = ctx.toAgent(L.arg(1));
+    final anm = L.toStr(2);
+    final priority = n >= 3 ? (L.toNumber(3) ?? 0).truncate() : 0;
+    final loop = n >= 4 && L.arg(4) != null && L.arg(4) != false;
+    L.setTop(0);
+    final c = a == null || anm == null
+        ? null
+        : s.playAnimation(a, anm, priority: priority, loop: loop);
+    L.push(c == null ? null : ctx.controllerTable(c));
+    return 1;
+  });
+
   /// A one-shot release on the end callbacks.
   int waitEnd(LuaThread L, Controller c) =>
       ctx.sm.yieldOn(L, ScriptThread.controllerWait, (t) {
