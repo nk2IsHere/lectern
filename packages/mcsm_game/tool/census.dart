@@ -7,7 +7,10 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 void main(List<String> argv) {
-  final args = [for (final a in argv) if (!a.startsWith('--')) a];
+  final args = [
+    for (final a in argv)
+      if (!a.startsWith('--')) a,
+  ];
   String? opt(String name) => [
     for (final a in argv)
       if (a.startsWith('--$name=')) a.substring(name.length + 3),
@@ -43,8 +46,7 @@ void main(List<String> argv) {
     },
   );
   final frames = args.length > 1 ? int.parse(args[1]) : 300;
-  s.initEngine();
-  s.seedSliceEntry(script: opt('script') ?? 'ForestTreehouse.lua');
+  s.boot(script: opt('script') ?? 'ForestTreehouse.lua');
   for (var i = 0; i < frames; i++) {
     s.tick();
   }

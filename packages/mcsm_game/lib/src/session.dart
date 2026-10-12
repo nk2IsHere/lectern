@@ -63,7 +63,8 @@ class LuaContext {
     );
     objects =
         LuaObjects(vm, langText: (id) => session.slice.lineById(id)?.text ?? '')
-          ..onBadValue = ((m) => session.log('ScriptError: bad typed value: $m'))
+          ..onBadValue = ((m) =>
+              session.log('ScriptError: bad typed value: $m'))
           ..copyObject = _copyObject
           ..properties = _Properties(this)
           ..embeddedSet = (value) => propSetTable(embeddedSet(value));
@@ -755,6 +756,13 @@ class GameSession implements SceneHooks {
     lua.runFile('_project.lua');
   }
 
+  /// Boot into the slice: [initEngine], then the slice entry
+  /// ([seedSliceEntry]) standing in for the menu and the prologue.
+  void boot({String script = 'ForestTreehouse.lua'}) {
+    initEngine();
+    seedSliceEntry(script: script);
+  }
+
   /// `ScriptManager_Shutdown` (0x518130): input maps off, the engine's Lua
   /// refs dropped, every thread killed, the state closed.
   void _shutdown() {
@@ -779,7 +787,11 @@ class GameSession implements SceneHooks {
   /// globals `loaded` and `sceneOpenedFromTool`, then pref "Engine Script"
   /// (`RunScriptFile`) and pref "LUA System File" (`ttDoSystemFile`), each
   /// skipped when empty or missing.
-  void _init({required bool system, required bool engine, required bool loaded}) {
+  void _init({
+    required bool system,
+    required bool engine,
+    required bool loaded,
+  }) {
     if (!_closed) _shutdown();
     lua = _newLua();
     _closed = false;
@@ -793,7 +805,9 @@ class GameSession implements SceneHooks {
     if (system) {
       final f = _pref('LUA System File', '_system.lua');
       final fn = lua.vm.globals.get('ttDoSystemFile');
-      if (f.isNotEmpty && luaHost.readResource(f) != null && fn is LuaFunction) {
+      if (f.isNotEmpty &&
+          luaHost.readResource(f) != null &&
+          fn is LuaFunction) {
         lua.sm.pcallMain(fn, [f]);
       }
     }
@@ -830,11 +844,10 @@ class GameSession implements SceneHooks {
     final requested = {
       for (final c in r.$2) resourceSets.bySymbol(c),
     }.whereType<ResourceSet>().toSet();
-    final a =
-        [
-          for (final set in resourceSets.all)
-            if (set.enabled && set.bootable && !requested.contains(set)) set,
-        ]..sort((x, y) => x.name.compareTo(y.name));
+    final a = [
+      for (final set in resourceSets.all)
+        if (set.enabled && set.bootable && !requested.contains(set)) set,
+    ]..sort((x, y) => x.name.compareTo(y.name));
     final c = [
       for (final set in requested)
         if (!set.enabled) set,
@@ -865,8 +878,9 @@ class GameSession implements SceneHooks {
 
     write(prefs, 'Current SubProject', 'Minecraft101');
     write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
-    final meta = runtime.props.detached('bundle:saveslot1.bundle/metadata_slot.prop')
-      ..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
+    final meta = runtime.props.detached(
+      'bundle:saveslot1.bundle/metadata_slot.prop',
+    )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
     bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
     for (final (agent, key, value) in const [
       ('logic_script', 'Script - Current', 'TheEnd'),
