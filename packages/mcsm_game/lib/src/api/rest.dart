@@ -65,7 +65,8 @@ void bindRestApi(LuaContext ctx) {
   String bundleName(Object? v) {
     final h = o.handleOf(v);
     final n = h?.file ?? (v is String ? v : '');
-    return (n.toLowerCase().endsWith('.bundle') ? n : '$n.bundle').toLowerCase();
+    return (n.toLowerCase().endsWith('.bundle') ? n : '$n.bundle')
+        .toLowerCase();
   }
 
   b('SaveGameToBundle', (L) {
@@ -310,14 +311,18 @@ void bindRestApi(LuaContext ctx) {
   // --- Screen (D0 1: a 16:9 render target equal to the window) -------------
   b('RenderGetScreenResolution', (L) {
     L.setTop(0);
-    L.push(LuaTable()
-      ..set('x', s.renderWidth.toDouble())
-      ..set('y', s.renderHeight.toDouble()));
+    L.push(
+      LuaTable()
+        ..set('x', s.renderWidth.toDouble())
+        ..set('y', s.renderHeight.toDouble()),
+    );
     return 1;
   });
   b('GetDeviceDimensions', (L) {
     L.setTop(0);
-    L.push(o.vectors.push(s.renderWidth.toDouble(), s.renderHeight.toDouble(), 0));
+    L.push(
+      o.vectors.push(s.renderWidth.toDouble(), s.renderHeight.toDouble(), 0),
+    );
     return 1;
   });
   b('RenderGetAspectRatio', (L) {
@@ -346,53 +351,40 @@ void bindRestApi(LuaContext ctx) {
     L.push(a == null || !a.isCamera ? 0.0 : cameraFov(s, a));
     return 1;
   });
-  // --- Screen projection (D0 2, Camera::WorldToScreen 0x5f8430) ----------
-  /// (sx, sy, z): normalized render-area coordinates and view depth.
-  Vec? project(GameAgent? cam, Vec p) {
-    if (cam == null || !cam.isCamera) return null;
-    final (cp, cq) = cam.world;
-    final v = cq.conj.rotate(p - cp);
-    final z = v.z == 0 ? -1e-6 : v.z;
-    final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
-    final f = (h / 2) / math.tan(0.5 * cameraFov(s, cam) * 0.75 * math.pi / 180);
-    return Vec(
-      f32((w / 2 - v.x * f / z) / w),
-      f32((h / 2 - v.y * f / z) / h),
-      f32(z),
-    );
+  // --- Screen projection (D4: no agent → nil; no scene camera → zero) -----
+  int pushScreen(LuaThread L, Object? a, Vec? r) {
+    L.push(a == null ? null : o.vectors.push(r?.x ?? 0, r?.y ?? 0, r?.z ?? 0));
+    return 1;
   }
 
   b('AgentGetScreenPos', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
-    final r = a == null ? null : project(a.scene.camera, a.world.$1);
-    L.push(r == null ? null : o.vectors.push(r.x, r.y, r.z));
-    return 1;
+    return pushScreen(
+      L,
+      a,
+      a == null ? null : worldToScreen(s, a.scene.camera, a.world.$1),
+    );
   });
   b('AgentGetLogicalScreenPos', (L) {
     final a = ctx.toAgent(L.arg(1));
     final cam = L.getTop() >= 2 ? ctx.toAgent(L.arg(2)) : a?.scene.camera;
     L.setTop(0);
-    final r = a == null ? null : project(cam, a.world.$1);
-    L.push(r == null ? null : o.vectors.push(r.x, r.y, r.z));
-    return 1;
+    return pushScreen(
+      L,
+      a,
+      a == null ? null : worldToScreen(s, cam, a.world.$1),
+    );
   });
   b('CameraGetLogicalScreenPos', (L) {
     final cam = ctx.toAgent(L.arg(1));
     final v = o.vectors.of(L.arg(2));
     L.setTop(0);
-    final r = v == null ? null : project(cam, Vec(v[0], v[1], v[2]));
-    L.push(o.vectors.push(r?.x ?? 0, r?.y ?? 0, r?.z ?? 0));
-    return 1;
-  });
-  // The exe tests the Selectable box against the frustum; this tests the
-  // agent's origin (its uses are render-side).
-  b('AgentIsOnScreen', (L) {
-    final a = ctx.toAgent(L.arg(1));
-    L.setTop(0);
-    final r = a == null ? null : project(a.scene.camera, a.world.$1);
-    L.push(r != null && r.z > 0 && r.x >= 0 && r.x <= 1 && r.y >= 0 && r.y <= 1);
-    return 1;
+    return pushScreen(
+      L,
+      true,
+      v == null ? null : worldToScreen(s, cam, Vec(v[0], v[1], v[2])),
+    );
   });
 
   // ResourceSetNonPurgable: only gates Unload (no unloading modelled).
@@ -450,5 +442,28 @@ double cameraFov(GameSession s, GameAgent cam) {
     return v is num ? v.toDouble() : d;
   }
 
-  return f32(f32(value('Field of View', 0)) * f32(value('Field of View Scale', 1)));
+  return f32(
+    f32(value('Field of View', 0)) * f32(value('Field of View Scale', 1)),
+  );
 }
+
+/// Camera::WorldToScreen (0x5f8430): (sx, sy, z), normalized render-area
+/// coordinates and view depth; null without a camera.
+Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
+  if (cam == null || !cam.isCamera) return null;
+  final (cp, cq) = cam.world;
+  final v = cq.conj.rotate(p - cp);
+  final z = v.z == 0 ? -1e-6 : v.z;
+  final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+  final f = screenFocal(s, cam);
+  return Vec(
+    f32((w / 2 - v.x * f / z) / w),
+    f32((h / 2 - v.y * f / z) / h),
+    f32(z),
+  );
+}
+
+/// The projection's focal length in pixels: `(H/2) / tan(½ · FOV · 0.75π/180)`.
+double screenFocal(GameSession s, GameAgent cam) =>
+    (s.renderHeight / 2) /
+    math.tan(0.5 * cameraFov(s, cam) * 0.75 * math.pi / 180);

@@ -1,0 +1,371 @@
+// The Selectable box and the queries built on it (REPORT-api-rest D3/D4):
+// selection centre and corners, on-screen, pixel scale, screen distance,
+// box collision and containment, and picking.
+import 'dart:math' as math;
+
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../math3d.dart';
+import '../scenes.dart';
+import '../session.dart';
+import 'math.dart' show luaToVec;
+import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
+
+/// An agent's Selectable box (local min, max). The component comes with
+/// module_selectable, whose keys "Extents Min" / "Extents Max" feed it; an
+/// agent whose chain has neither key has no Selectable.
+(Vec, Vec)? selectableBox(GameSession s, GameAgent a) {
+  final p = s.agentProps(a.name);
+  Vec? key(String k) {
+    final v = p.get(symbolOfLua(k))?.value;
+    if (v is! List || v.length < 3) return null;
+    double c(int i) => f32((v[i] as num).toDouble());
+    return Vec(c(0), c(1), c(2));
+  }
+
+  final lo = key('Extents Min'), hi = key('Extents Max');
+  if (lo == null && hi == null) return null;
+  return (lo ?? Vec.zero, hi ?? Vec.zero);
+}
+
+/// Corner [n] of a box: bit 0 picks min.x (else max.x), bit 1 y, bit 2 z.
+Vec boxCorner((Vec, Vec) box, int n) {
+  final (lo, hi) = box;
+  return Vec(
+    n & 1 != 0 ? lo.x : hi.x,
+    n & 2 != 0 ? lo.y : hi.y,
+    n & 4 != 0 ? lo.z : hi.z,
+  );
+}
+
+/// The box centre `(max + min) · 0.5` (0x786920's order).
+Vec boxCentre((Vec, Vec) box) => (box.$2 + box.$1).scale(0.5);
+
+/// The 8 corners placed in the agent's world transform (rotation +
+/// translation, no scale).
+List<Vec> worldCorners(GameAgent a, (Vec, Vec) box) {
+  final (p, q) = a.world;
+  return [for (var n = 0; n < 8; n++) p + q.rotate(boxCorner(box, n))];
+}
+
+/// A camera-space point (the WorldToScreen frame: +z ahead).
+Vec _toCamera(GameAgent cam, Vec p) {
+  final (cp, cq) = cam.world;
+  return cq.conj.rotate(p - cp);
+}
+
+/// Frustum test of the box corners: off screen when every corner is outside
+/// the same plane (behind the eye, or past one screen edge).
+bool boxOnScreen(GameSession s, GameAgent cam, List<Vec> corners) {
+  final f = screenFocal(s, cam);
+  final hw = s.renderWidth / 2, hh = s.renderHeight / 2;
+  final vs = [for (final c in corners) _toCamera(cam, c)];
+  final planes = <bool Function(Vec)>[
+    (v) => v.z > 0,
+    (v) => v.x * f <= hw * v.z,
+    (v) => -v.x * f <= hw * v.z,
+    (v) => v.y * f <= hh * v.z,
+    (v) => -v.y * f <= hh * v.z,
+  ];
+  return planes.every((inside) => vs.any(inside));
+}
+
+/// Oriented boxes in world space: centre, half extents, axes.
+typedef _Obb = (Vec, List<double>, List<Vec>);
+
+_Obb _obb(GameAgent a, (Vec, Vec) box) {
+  final (p, q) = a.world;
+  final (lo, hi) = box;
+  return (
+    p + q.rotate(boxCentre(box)),
+    [(hi.x - lo.x) / 2, (hi.y - lo.y) / 2, (hi.z - lo.z) / 2],
+    [
+      q.rotate(const Vec(1, 0, 0)),
+      q.rotate(const Vec(0, 1, 0)),
+      q.rotate(const Vec(0, 0, 1)),
+    ],
+  );
+}
+
+double _dot(Vec a, Vec b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+Vec _cross(Vec a, Vec b) =>
+    Vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+
+/// Separating-axis test of two oriented boxes (face axes of both, then the
+/// nine edge cross products).
+bool _obbOverlap(_Obb a, _Obb b) {
+  final d = Vec(b.$1.x - a.$1.x, b.$1.y - a.$1.y, b.$1.z - a.$1.z);
+  bool separates(Vec axis) {
+    if (_dot(axis, axis) < 1e-12) return false;
+    double radius(_Obb o) {
+      var r = 0.0;
+      for (var i = 0; i < 3; i++) {
+        r += o.$2[i].abs() * _dot(o.$3[i], axis).abs();
+      }
+      return r;
+    }
+
+    return _dot(d, axis).abs() > radius(a) + radius(b);
+  }
+
+  for (final axis in [...a.$3, ...b.$3]) {
+    if (separates(axis)) return false;
+  }
+  for (final u in a.$3) {
+    for (final v in b.$3) {
+      if (separates(_cross(u, v))) return false;
+    }
+  }
+  return true;
+}
+
+/// Ray against a box in the agent's frame: the entry distance (0 when the
+/// origin is inside), or null on a miss.
+double? rayBox(GameAgent a, (Vec, Vec) box, Vec origin, Vec dir) {
+  final (p, q) = a.world;
+  final o = q.conj.rotate(Vec(origin.x - p.x, origin.y - p.y, origin.z - p.z));
+  final d = q.conj.rotate(dir);
+  final (lo, hi) = box;
+  var t0 = 0.0, t1 = double.infinity;
+  for (final (oi, di, l, h) in [
+    (o.x, d.x, lo.x, hi.x),
+    (o.y, d.y, lo.y, hi.y),
+    (o.z, d.z, lo.z, hi.z),
+  ]) {
+    if (di.abs() < 1e-12) {
+      if (oi < l || oi > h) return null;
+      continue;
+    }
+    var a0 = (l - oi) / di, a1 = (h - oi) / di;
+    if (a0 > a1) (a0, a1) = (a1, a0);
+    t0 = math.max(t0, a0);
+    t1 = math.min(t1, a1);
+    if (t0 > t1) return null;
+  }
+  return t0;
+}
+
+/// Distance from [p] to the segment [a]–[b] in the screen plane.
+double _segmentDistance(Vec p, Vec a, Vec b) {
+  final ex = b.x - a.x, ey = b.y - a.y;
+  final len2 = ex * ex + ey * ey;
+  var t = len2 == 0 ? 0.0 : ((p.x - a.x) * ex + (p.y - a.y) * ey) / len2;
+  t = t.clamp(0.0, 1.0);
+  final dx = p.x - (a.x + ex * t), dy = p.y - (a.y + ey * t);
+  return math.sqrt(dx * dx + dy * dy);
+}
+
+void bindSelectableApi(LuaContext ctx) {
+  final s = ctx.session;
+  final o = ctx.objects;
+  final b = ctx.api.bind;
+  bool truthy(Object? v) => v != null && v != false;
+  int pushVec(LuaThread L, Vec? v) {
+    L.push(v == null ? null : o.vectors.push(v.x, v.y, v.z));
+    return 1;
+  }
+
+  b('AgentGetSelectionCenter', (L) {
+    final world = L.getTop() == 2 && truthy(L.arg(2));
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final box = a == null ? null : selectableBox(s, a);
+    if (a == null || box == null) return pushVec(L, null);
+    final c = boxCentre(box);
+    if (!world) return pushVec(L, c);
+    final (p, q) = a.world;
+    return pushVec(L, p + q.rotate(c));
+  });
+  b('AgentGetCorner', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final n = (L.toNumber(2) ?? 0).truncate();
+    L.setTop(0);
+    final box = a == null ? null : selectableBox(s, a);
+    return pushVec(L, box == null ? Vec.zero : boxCorner(box, n));
+  });
+  b('AgentGetSelectionScreenPos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    if (a == null) return pushVec(L, null);
+    final box = selectableBox(s, a);
+    final (p, q) = a.world;
+    final at = box == null ? p : p + q.rotate(boxCentre(box));
+    return pushVec(L, worldToScreen(s, a.scene.camera, at) ?? Vec.zero);
+  });
+  b('AgentIsOnScreen', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final cam = a?.scene.camera;
+    final box = a == null ? null : selectableBox(s, a);
+    L.push(
+      a != null &&
+          cam != null &&
+          box != null &&
+          boxOnScreen(s, cam, worldCorners(a, box)),
+    );
+    return 1;
+  });
+
+  // AgentGetPixelScale (0x785450 → 0x5f9380): 0.2 · z · tan(½ · FOV ·
+  // 0.75π/180 · aspect), z the agent's camera-space depth; aspect is the
+  // camera's "Aspect Ratio" when > 0, else W/H. 1 without agent or camera.
+  b('AgentGetPixelScale', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final cam = a?.scene.camera;
+    if (a == null || cam == null) {
+      L.push(1.0);
+      return 1;
+    }
+    final z = _toCamera(cam, a.world.$1).z;
+    final ar = s.agentProps(cam.name).get(symbolOfLua('Aspect Ratio'))?.value;
+    final aspect = ar is num && ar > 0
+        ? ar.toDouble()
+        : s.renderWidth / s.renderHeight;
+    final angle = cameraFov(s, cam) * 0.013089969754219055 * aspect * 0.5;
+    L.push(f32(math.tan(angle) * z * 0.20000000298023224));
+    return 1;
+  });
+
+  // AgentDistanceToScreenPos (0x785b30): the least 2D distance from pos to
+  // the 12 projected box edges; +inf with no agent, camera or Selectable.
+  b('AgentDistanceToScreenPos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    final cam = a?.scene.camera;
+    final box = a == null ? null : selectableBox(s, a);
+    if (a == null || cam == null || box == null) {
+      L.push(double.infinity);
+      return 1;
+    }
+    final pts = [
+      for (final c in worldCorners(a, box)) worldToScreen(s, cam, c)!,
+    ];
+    var best = double.infinity;
+    for (var i = 0; i < 8; i++) {
+      for (final bit in const [1, 2, 4]) {
+        if (i & bit == 0) {
+          best = math.min(best, _segmentDistance(pos, pts[i], pts[i | bit]));
+        }
+      }
+    }
+    L.push(f32(best));
+    return 1;
+  });
+
+  // AgentCollide (0x77d3d0) / AgentContaining (0x77d8a0): both boxes in
+  // their world transforms; false when either agent or box is missing.
+  bool boxes(
+    LuaThread L,
+    bool Function(GameAgent, (Vec, Vec), GameAgent, (Vec, Vec)) test,
+  ) {
+    final a = ctx.toAgent(L.arg(1)), c = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    final ba = a == null ? null : selectableBox(s, a);
+    final bc = c == null ? null : selectableBox(s, c);
+    return a != null &&
+        c != null &&
+        ba != null &&
+        bc != null &&
+        test(a, ba, c, bc);
+  }
+
+  b('AgentCollide', (L) {
+    L.push(boxes(L, (a, ba, c, bc) => _obbOverlap(_obb(a, ba), _obb(c, bc))));
+    return 1;
+  });
+  b('AgentContaining', (L) {
+    L.push(
+      boxes(L, (a, ba, c, bc) {
+        final (p, q) = a.world;
+        const eps = 1e-5;
+        return worldCorners(c, bc).every((w) {
+          final l = q.conj.rotate(Vec(w.x - p.x, w.y - p.y, w.z - p.z));
+          final (lo, hi) = ba;
+          return l.x >= lo.x - eps &&
+              l.x <= hi.x + eps &&
+              l.y >= lo.y - eps &&
+              l.y <= hi.y + eps &&
+              l.z >= lo.z - eps &&
+              l.z <= hi.z + eps;
+        });
+      }),
+    );
+    return 1;
+  });
+
+  // --- Picking (D3): a ray from each scene's camera through the point,
+  // against the Selectable boxes of visible agents in shown scenes; the
+  // highest scene priority wins, then the nearest hit.
+  GameAgent? pick(double sx, double sy, bool selectableOnly, GameScene? only) {
+    GameAgent? best;
+    var bestPriority = -10000, bestT = double.infinity;
+    for (final scene in s.scenes.active) {
+      if (scene.hidden || (only != null && scene != only)) continue;
+      if (scene.renderPriority < bestPriority) continue;
+      final cam = scene.camera;
+      if (cam == null) continue;
+      final f = screenFocal(s, cam);
+      final (cp, cq) = cam.world;
+      final dir = cq.rotate(
+        Vec(
+          (s.renderWidth / 2 - sx * s.renderWidth) / f,
+          (s.renderHeight / 2 - sy * s.renderHeight) / f,
+          1,
+        ),
+      );
+      for (final a in scene.agents) {
+        if (!a.alive || a.hidden) continue;
+        final box = selectableBox(s, a);
+        if (box == null) continue;
+        if (selectableOnly &&
+            s.agentProps(a.name).get(symbolOfLua('Game Selectable'))?.value !=
+                true) {
+          continue;
+        }
+        final t = rayBox(a, box, cp, dir);
+        if (t == null) continue;
+        if (scene.renderPriority > bestPriority || t < bestT) {
+          best = a;
+          bestPriority = scene.renderPriority;
+          bestT = t;
+        }
+      }
+    }
+    return best;
+  }
+
+  (double, double) vector2(Object? v) {
+    final u = o.vectors.of(v);
+    if (u != null) return (u[0].toDouble(), u[1].toDouble());
+    if (v is LuaTable) {
+      double g(String k) => ((v.get(k) as num?) ?? 0).toDouble();
+      return (g('x'), g('y'));
+    }
+    return (0, 0);
+  }
+
+  void bindPick(String name, {required bool pixels}) => b(name, (L) {
+    final n = L.getTop();
+    final (x, y) = vector2(L.arg(1));
+    final sel = n < 2 || truthy(L.arg(2));
+    final sceneArg = n >= 3 ? L.arg(3) : null;
+    final only = sceneArg == null
+        ? null
+        : sceneArg is String
+        ? s.scenes.scene(sceneArg)
+        : ctx.toScene(sceneArg);
+    L.setTop(0);
+    final w = s.renderWidth, h = s.renderHeight;
+    final a = pixels
+        ? pick((w * x).truncate() / w, (h * y).truncate() / h, sel, only)
+        : pick(x, y, sel, only);
+    L.push(a == null ? null : ctx.agentTable(a));
+    return 1;
+  });
+  bindPick('AgentAtScreenPos', pixels: true);
+  bindPick('AgentAtLogicalScreenPos', pixels: false);
+}

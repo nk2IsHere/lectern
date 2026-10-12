@@ -22,6 +22,7 @@ import 'api/misc.dart';
 import 'api/properties.dart';
 import 'api/resources.dart';
 import 'api/rest.dart';
+import 'api/selectable.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
 import 'api/subtitles.dart';
@@ -89,6 +90,7 @@ class LuaContext {
     bindTransformApi(this);
     bindLifecycleApi(this);
     bindRestApi(this);
+    bindSelectableApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(

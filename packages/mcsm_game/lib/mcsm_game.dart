@@ -11,6 +11,7 @@ export 'src/api/properties.dart';
 export 'src/api/resources.dart';
 export 'src/api/rest.dart';
 export 'src/api/scenes.dart';
+export 'src/api/selectable.dart';
 export 'src/api/subtitles.dart';
 export 'src/api/threads.dart';
 export 'src/api/transforms.dart';

@@ -1,6 +1,7 @@
-// A GameSession over a synthetic slice: scenes `a.scene` (Hero, Other, two
-// cameras, a hidden prop) and `b.scene` (Widget), chores `long.chore` (Hero,
-// 10 s) and `short.chore` (Hero, 0.1 s), the `.prop` `module_x`; globals
+// A GameSession over a synthetic slice: scenes `a.scene` (Hero, Other with a
+// Selectable box, two cameras, a hidden prop) and `b.scene` (Widget), chores
+// `long.chore` (Hero, 10 s) and `short.chore` (Hero, 0.1 s), the `.prop`s
+// `module_x` and `module_selectable`; globals
 // `rec(...)` (records its arguments' text in [out]) and `PHASE()`.
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
@@ -32,7 +33,12 @@ class SessionFixture {
             ..._key('Count', 'int32', 1),
           },
         },
-        {'name': 'Other', 'kind': 'other', 'skeleton': null},
+        {
+          'name': 'Other',
+          'kind': 'other',
+          'skeleton': null,
+          'parents': ['module_selectable.prop'],
+        },
         {
           'name': 'Lamp',
           'kind': 'other',
@@ -48,7 +54,10 @@ class SessionFixture {
             'Walk Animation - Idle': {
               r'$type': 'AnimOrChore',
               'mhAnim': {r'$handle': '0000000000000000'},
-              'mhChore': {r'$handle': 'aaaa000000000001', 'file': 'walker_idle.chore'},
+              'mhChore': {
+                r'$handle': 'aaaa000000000001',
+                'file': 'walker_idle.chore',
+              },
             },
           },
         },
@@ -81,20 +90,44 @@ class SessionFixture {
         ],
       },
     });
+    // The Selectable module: a ±0.5 box, selectable.
+    fx.json('json/prop/module_selectable.prop.json', {
+      'root': {
+        'flags': 0,
+        'parents': [],
+        'props': [
+          for (final (k, t, v) in [
+            ('Game Selectable', 'bool', true),
+            ('Extents Min', 'Vector3', [-0.5, -0.5, -0.5]),
+            ('Extents Max', 'Vector3', [0.5, 0.5, 0.5]),
+          ])
+            {
+              'key': {r'$sym': hex64(symbolOfLua(k))},
+              'type': t,
+              'value': v,
+            },
+        ],
+      },
+    });
     fx.chore(
       'walker_idle.chore',
-      chore('walker_idle.chore', 2, [
-        resource(
-          resName: '4444444444444444',
-          agentResource: true,
-          flags: 0x8,
-          values: [
-            kv('float', 'Speed', [sample(0, 1.0, 1)]),
-          ],
-        ),
-      ], [
-        ('default', [0]),
-      ]),
+      chore(
+        'walker_idle.chore',
+        2,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('float', 'Speed', [sample(0, 1.0, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('default', [0]),
+        ],
+      ),
     );
     for (final (name, len) in [('long.chore', 10.0), ('short.chore', 0.1)]) {
       fx.chore(
