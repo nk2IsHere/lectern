@@ -634,3 +634,32 @@ Consequences:
 8. MetaOp 0x18 object names and quoting for `tostring` of handles and controllers; FromString for Color, TRange, Polar and Handle extensions; ScriptEnum string writes (no op 0xa found).
 9. Other VM patches beyond OP_EQ/lua_compare equality were not audited. Run a differential test of the exe's `lvm.c` paths: LT/LE with mixed types, concat, len.
 10. The module require order that fixes the SceneAdd queue order after a LoadScript reset (nested requires).
+
+---
+
+## Additions from the researcher's final report (the version that superseded the interim hand-back)
+
+**New facts**
+- **Controller Play skips one advance.** Play (0x5fc2d0) and Pause set controller flag 0x4. `UpdateAll` skips advancing such a controller once and clears the flag [0x5fdc61].
+  - Timeline for a chore played in frame N during the walk:
+    - first advance at N+2;
+    - its end is reached in frame M;
+    - `ChorePlayAndWait` resumes at the start of M+1, inside `UpdateAll`.
+  - A following plain `Yield` resumes again in M+1's walk.
+  - `mcsm_chore`'s `Controller._fresh` already skips the first advance after `play()`; check it against this rule.
+- **Scene RemoveAll** (SceneOpen) calls `DlgStopAll` with third argument 0, so no instance-finished callbacks fire. `DlgWait` waiters on those instances stay blocked forever, as does `DlgStop(id, false)`.
+- **Input event `controller`:** the mapping's +0x2c value if it is ≠ −1, else the event's controller.
+- **Key-callback propagation:** marking propagates to child sets whose key resolves to the same source. A parent's change reaches agents that don't override the key.
+- **The 8 Lua metatables:** Vector3, ScriptObject, PropertySet, Agent (unused), Container, ContainerIterator, Symbol, GC.
+- **Periodics:** no non-Dlg Periodic calls Lua directly (reach check). DlgManager's Periodic sub-object is at +0x30.
+
+**Corrections to earlier reports**
+1. REPORT-lua's "[INF] callbacks run on the calling state" is wrong; see the Q6 table.
+2. REPORT-lua's "the resume helper logs a ScriptError" is wrong; retail is silent.
+3. REPORT-rules open item 2: key callbacks are deferred, with arguments (Symbol, current value).
+4. REPORT-executor open items 1 and 6:
+   - 0x607320 is the legacy Dialog System;
+   - the Periodic order is above;
+   - the Wait-node time-scale object is `SceneGetBottomScene`.
+5. REPORT-executor's "created in N, advanced in N+1": Play sets controller flag 0x4, which skips the next advance (see above).
+6. `mcsm_lua` equality needs the mixed-type `__eq` path.
