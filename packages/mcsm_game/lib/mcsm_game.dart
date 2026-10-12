@@ -4,6 +4,7 @@ library;
 
 export 'src/api/registry.dart';
 export 'src/api/dialog.dart';
+export 'src/api/math.dart';
 export 'src/api/misc.dart';
 export 'src/api/properties.dart';
 export 'src/api/resources.dart';
@@ -17,6 +18,7 @@ export 'src/lua/slice_host.dart';
 export 'src/dialogs.dart';
 export 'src/input.dart';
 export 'src/lua/containers.dart';
+export 'src/math3d.dart';
 export 'src/scenes.dart';
 export 'src/session.dart';
 export 'src/session_flow_host.dart';

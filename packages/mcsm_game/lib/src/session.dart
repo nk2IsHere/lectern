@@ -16,6 +16,7 @@ import 'api/chores.dart';
 import 'api/dialog.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
+import 'api/math.dart';
 import 'api/misc.dart';
 import 'api/properties.dart';
 import 'api/resources.dart';
@@ -81,6 +82,7 @@ class LuaContext {
     bindResourceApi(this);
     bindMiscApi(this);
     bindBootApi(this);
+    bindMathApi(vm, objects, bind: api.bind);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(

@@ -1,30 +1,15 @@
 // Agent and camera bindings (REPORT-api-engine §A, §B, §D).
-import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/objects.dart';
+import '../math3d.dart';
+import 'math.dart';
 import '../scenes.dart';
 import '../session.dart';
 
 final _visible = symbolOfLua('Runtime: Visible');
 final _location = symbolOfLua('Scene: Location Info');
 final _selectable = symbolOfLua('Game Selectable');
-
-/// `LuaToVector3Ptr` (0x5158a0): a Vector3, an `{x, y, z}` table or an
-/// `"x,y,z"` string; anything else fails.
-List<double>? luaToVector3(LuaContext ctx, Object? v) {
-  final vec = ctx.objects.vectors.of(v);
-  if (vec != null) return [vec[0], vec[1], vec[2]];
-  if (v is LuaTable) {
-    double g(String k) => f32((v.get(k) as double?) ?? 0);
-    return [g('x'), g('y'), g('z')];
-  }
-  if (v is String) {
-    final p = v.split(',');
-    return [for (var i = 0; i < 3; i++) i < p.length ? f32(cAtof(p[i])) : 0];
-  }
-  return null;
-}
 
 /// The agent bindings: existence, position, properties, visibility,
 /// restore, selection; the scene camera layer.
@@ -60,7 +45,10 @@ void bindAgentApi(LuaContext ctx) {
   });
   b('AgentSetPos', (L) {
     final a = ctx.toAgent(L.arg(1));
-    if (a != null) a.position = luaToVector3(ctx, L.arg(2)) ?? [0, 0, 0];
+    if (a != null) {
+      final v = luaToVec(ctx.objects, L.arg(2)) ?? Vec.zero;
+      a.position = [v.x, v.y, v.z];
+    }
     return 0;
   });
   b('AgentGetProperties', (L) {

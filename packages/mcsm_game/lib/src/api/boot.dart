@@ -69,13 +69,6 @@ void bindBootApi(LuaContext ctx) {
     L.push(ctx.objects.symbols.push(symbolOfLua(v)));
     return 1;
   });
-  b('Vector', (L) {
-    double c(int i) => L.toNumber(i) ?? 0;
-    final v = ctx.objects.vectors.push(c(1), c(2), c(3));
-    L.setTop(0);
-    L.push(v);
-    return 1;
-  });
   for (final n in [
     'ScriptEnumSetValues',
     'RenderSetCurQualityLevel',
