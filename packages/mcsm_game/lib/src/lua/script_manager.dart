@@ -291,6 +291,9 @@ class ScriptManager {
     }
   }
 
+  /// `luaL_tolstring` of [v] (nil → "nil").
+  String tolstring(Object? v) => _text(v);
+
   /// `luaL_tolstring` of [v].
   String _text(Object? v) {
     final L = vm.mainThread;

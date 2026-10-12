@@ -134,6 +134,29 @@ void main() {
     expect(s.agents.map((x) => x.name), contains('obj_lookAtOlivia'));
   });
 
+  // Agent names are unique per scene only: ui_header.scene and
+  // ui_headerBig.scene both hold "ui_header_reference".
+  test(
+    'the same name in two scenes: both kept per scene; lookup is first-wins',
+    () {
+      write('manifest.json', {
+        'agents': [
+          {'name': 'ref', 'kind': 'other', 'scene': 'a.scene', 'x': 1},
+          {'name': 'ref', 'kind': 'other', 'scene': 'b.scene', 'x': 2},
+        ],
+      });
+      final s = SliceIndex(dir.path);
+      expect(s.agent('ref')!.json['x'], 1);
+      expect(
+        [
+          for (final a in s.allAgents)
+            if (a.name == 'ref') a.json['scene'],
+        ],
+        ['a.scene', 'b.scene'],
+      );
+    },
+  );
+
   group('errors name the file (plan global constraint)', () {
     test('a missing manifest', () {
       expect(

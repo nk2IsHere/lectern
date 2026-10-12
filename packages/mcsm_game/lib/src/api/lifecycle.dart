@@ -3,6 +3,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
 import '../math3d.dart';
+import '../scenes.dart';
 import '../session.dart';
 
 void bindLifecycleApi(LuaContext ctx) {
@@ -135,4 +136,195 @@ void bindLifecycleApi(LuaContext ctx) {
     L.push(ctx.agentTable(a));
     return 1;
   });
+
+  // AgentDuplicate(newName, src [, b3 children, b4 keep parent, b5 scene
+  // keys, b6 all class props, b7 template [, scene [, renamer]]])
+  // (0x77c5b0 → Scene::DuplicateAgent 0x4a4790; REPORT-agent-duplicate).
+  b('AgentDuplicate', (L) {
+    final n = L.getTop();
+    final name = L.toStr(1) ?? '';
+    final src = ctx.toAgent(L.arg(2));
+    bool flag(int i) => n >= i && truthy(L.arg(i));
+    final (b3, b4, b5, b6) = (flag(3), flag(4), flag(5), flag(6));
+    final scene = (n >= 8 ? ctx.toScene(L.arg(8)) : null) ?? src?.scene;
+    final renamer = n >= 9 ? L.arg(9) : null;
+    if (src == null || scene == null || !scene.active) {
+      L.setTop(0);
+      s.log(
+        'ScriptError: AgentDuplicate($name): '
+        '${src == null
+            ? 'no source'
+            : scene == null
+            ? 'no scene'
+            : 'scene ${scene.name} inactive'}',
+      );
+      L.push(null);
+      return 1;
+    }
+    // b4 keeps src's parent (same scene only): its local transform.
+    final keepParent = b4 && identical(scene, src.scene) ? src.parent : null;
+    final copy = _duplicate(
+      ctx,
+      src,
+      name: name,
+      baseName: name,
+      scene: scene,
+      parent: keepParent,
+      parentNode: keepParent == null ? 0 : src.parentNode,
+      children: b3,
+      sceneKeys: b5,
+      allProps: b6,
+      renamer: renamer,
+    );
+    L.setTop(0);
+    if (copy == null) s.log('ScriptError: AgentDuplicate($name) failed');
+    L.push(copy == null ? null : ctx.agentTable(copy));
+    return 1;
+  });
+}
+
+/// One agent of Scene::DuplicateAgent (0x4a4790), then its root-attached
+/// children (0x4a55f1), newest first, under the copy's root.
+GameAgent? _duplicate(
+  LuaContext ctx,
+  GameAgent src, {
+  required String name,
+  required String baseName,
+  required GameScene scene,
+  required GameAgent? parent,
+  required int parentNode,
+  required bool children,
+  required bool sceneKeys,
+  required bool allProps,
+  required Object? renamer,
+}) {
+  final s = ctx.session;
+  bool live(String n) => s.scenes.findAgent(n)?.alive ?? false;
+  // The name: as given; else the renamer's (not made unique); else
+  // "<base>_<src>", then numbered (0x497ea0).
+  var newName = name;
+  if (newName.isEmpty && renamer != null) {
+    final r = s.lua.sm.pcallMain(renamer, [src.name]);
+    final v = r.isEmpty ? null : r.first;
+    newName = v is String ? v : s.lua.sm.tolstring(v);
+  } else if (newName.isEmpty) {
+    final base = '${baseName}_${src.name}';
+    newName = base;
+    for (var i = 1; live(newName); i++) {
+      newName = '$base$i';
+    }
+  }
+  if (newName.isEmpty || live(newName)) {
+    s.log('ScriptError: AgentDuplicate: the name "$newName" is taken');
+    return null;
+  }
+  // The class props: src's scene-prop parents minus flag 0x10000, by
+  // unsigned Symbol (0x430fc0); the first, else all with b6.
+  s.agentProps(src.name);
+  final sceneSet = s.runtime.agentSceneSet(src.name);
+  int unsigned(int x) => x ^ (1 << 63);
+  final classes =
+      [
+        for (final p in sceneSet.parents)
+          if (p.flags & 0x10000 == 0) p,
+      ]..sort(
+        (a, b) => unsigned(
+          symbolOfLua(a.name),
+        ).compareTo(unsigned(symbolOfLua(b.name))),
+      );
+  if (classes.isEmpty) {
+    s.log('ScriptError: AgentDuplicate(${src.name}): no class props');
+    return null;
+  }
+  final primary = classes.first;
+  final parents = [
+    ...(primary.flags & 0x2 != 0
+        ? [for (final p in primary.parents) p.name]
+        : [primary.name]),
+    if (allProps)
+      for (final p in classes.skip(1)) p.name,
+  ];
+  // The transform: src's local under a kept parent, else its world; with
+  // the scene keys, the scene file's placement.
+  var (pos, quat) = parent != null ? (src.localPos, src.localQuat) : src.world;
+  final keys = <String, Object?>{};
+  var startVisible = true;
+  if (sceneKeys) {
+    for (final k in sceneSet.ownKeys) {
+      final v = sceneSet.own(k)!;
+      keys[hex64(k)] = {'type': v.type, 'value': v.value};
+    }
+    List<double>? nums(Object? v) =>
+        v is List ? [for (final x in v) (x as num).toDouble()] : null;
+    if (nums(src.data.json['translation']) case [final x, final y, final z]) {
+      pos = Vec(x, y, z);
+    }
+    if (nums(src.data.json['rotation']) case [
+      final x,
+      final y,
+      final z,
+      final w,
+    ]) {
+      quat = Quat(x, y, z, w);
+    }
+    final sv = sceneSet.own(symbolOfLua('Scene: Start Visibility'))?.value;
+    startVisible = sv is bool ? sv : src.data.json['startVisible'] != false;
+  }
+  keys[hex64(symbolOfLua('Scene: Transient'))] = {
+    'type': 'bool',
+    'value': true,
+  };
+  keys[hex64(symbolOfLua('Scene: Start Visibility'))] = {
+    'type': 'bool',
+    'value': startVisible,
+  };
+  final data = s.slice.addRuntimeAgent(newName, {
+    for (final MapEntry(:key, :value) in src.data.json.entries)
+      if (!const {
+        'name',
+        'scene',
+        'translation',
+        'rotation',
+        'attachAgent',
+        'attachNode',
+        'startVisible',
+        'transient',
+        'keys',
+        'localKeys',
+        'parents',
+        'props',
+      }.contains(key))
+        key: value,
+    'scene': scene.name,
+    'attachAgent': parent?.name,
+    'translation': [pos.x, pos.y, pos.z],
+    'rotation': [quat.x, quat.y, quat.z, quat.w],
+    'startVisible': startVisible,
+    'transient': true,
+    'localKeys': keys,
+    'parents': parents,
+  });
+  scene.agentData.add(data);
+  final a = s.scenes.createAgent(scene, data);
+  s.scenes.setUp([a]);
+  if (parent != null && parentNode != 0) a.attachTo(parent, node: parentNode);
+  if (children) {
+    for (final c in [...src.children]) {
+      if (!c.alive || identical(c, src) || c.parentNode != 0) continue;
+      _duplicate(
+        ctx,
+        c,
+        name: '',
+        baseName: baseName,
+        scene: scene,
+        parent: a,
+        parentNode: 0,
+        children: true,
+        sceneKeys: sceneKeys,
+        allProps: allProps,
+        renamer: renamer,
+      );
+    }
+  }
+  return a;
 }

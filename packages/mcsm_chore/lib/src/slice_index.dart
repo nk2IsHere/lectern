@@ -123,7 +123,10 @@ class SliceIndex {
         skl == null ? null : _stem(skl),
         a,
       );
-      _agents[agent.name.toLowerCase()] = agent;
+      // Names are unique per scene only: the first entry answers lookups,
+      // every entry stays in [allAgents].
+      _agents.putIfAbsent(agent.name.toLowerCase(), () => agent);
+      _all.add(agent);
     }
     sceneName = m['scene'] as String?;
     scenes = [
@@ -160,6 +163,11 @@ class SliceIndex {
 
   Iterable<SliceAgent> get agents => _agents.values;
 
+  /// Every manifest agent, same-named ones of different scenes included,
+  /// then the runtime ones (a scene's agent list is built from these).
+  Iterable<SliceAgent> get allAgents => _all;
+  final _all = <SliceAgent>[];
+
   /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED).
   SliceAgent? agent(String name) => _agents[name.toLowerCase()];
 
@@ -175,6 +183,7 @@ class SliceIndex {
       'name': name,
     });
     _agents[name.toLowerCase()] = a;
+    _all.add(a);
     _runtime.add(name.toLowerCase());
     return a;
   }

@@ -20,8 +20,9 @@ void main() {
         .where((f) => f.path.endsWith('.chore.json'))
         .toList();
     // The 4d re-slice adds the chores the game's Lua names by string
-    // (dialog UI timers, and chores of later scenes the scripts mention).
-    expect(files, hasLength(2297));
+    // (dialog UI timers, and chores of later scenes the scripts mention);
+    // 4e adds the pause menu's widget template scenes.
+    expect(files, hasLength(2319));
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
     // Control value types not modelled yet (pose blocks, compressed path

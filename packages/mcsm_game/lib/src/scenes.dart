@@ -222,7 +222,7 @@ class SceneManager {
     bool mine(SliceAgent a) =>
         ((a.json['scene'] as String?) ?? main)?.toLowerCase() ==
         scene.toLowerCase();
-    final list = slice.agents.where(mine).toList();
+    final list = slice.allAgents.where(mine).toList();
     final self = list.where((a) => a.name.toLowerCase() == scene.toLowerCase());
     return [
       ...self,

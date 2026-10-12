@@ -1,0 +1,55 @@
+import 'package:test/test.dart';
+
+import 'support/session_fixture.dart';
+
+/// `AgentDuplicate` (0x77c5b0 → Scene::DuplicateAgent 0x4a4790;
+/// REPORT-agent-duplicate): Hero (module_x, Count 1 at (1, 2, 3)) with Lamp
+/// attached under it (start hidden).
+void main() {
+  late SessionFixture f;
+  setUp(() => f = SessionFixture());
+  tearDown(() => f.close());
+
+  test(
+    'two arguments: Hero at its world transform, its first class prop, no children, no scene keys',
+    () {
+      f.run('''
+      local c = AgentDuplicate("HeroCopy", "Hero")
+      local p = AgentGetWorldPos(c)
+      rec(AgentGetName(c), p.x, p.y, p.z, AgentGetProperty(c, "Speed"),
+          AgentGetProperty(c, "Count"), AgentExists("HeroCopy_Lamp"), AgentIsHidden(c))
+    ''');
+      expect(f.out, ['HeroCopy 1 2 3 2.5 nil false false']);
+    },
+  );
+
+  test(
+    'the Clone form: scene keys, children renamed and attached under the copy',
+    () {
+      f.run('''
+      AgentAttach("Other", "Hero")
+      AgentSetPos("Hero", Vector(5, 0, 0))
+      local c = AgentDuplicate("H2", "Hero", true, false, true, true, true, "a",
+        function(n) return "H2_" .. n end)
+      local o = AgentFind("H2_Other")
+      local p = AgentGetWorldPos(c)
+      rec(AgentGetName(c), p.x, AgentGetProperty(c, "Count"),
+          AgentGetName(AgentGetParent(o)), AgentExists("H2_Lamp"))
+    ''');
+      // b5: the scene file's placement (1, 2, 3), not the current (5, 0, 0);
+      // Lamp has no class props: that child fails silently.
+      expect(f.out, ['H2 1 1 H2 false']);
+    },
+  );
+
+  test(
+    'nil for a taken name or an inactive scene; an empty name without a renamer is "_" .. src',
+    () {
+      f.run('''
+      rec(AgentDuplicate("Hero", "Other"), AgentDuplicate("X", "Hero", false, false, false, false, false, "b"))
+      rec(AgentGetName(AgentDuplicate(nil, "Other")))
+    ''');
+      expect(f.out, ['nil nil', '_Other']);
+    },
+  );
+}
