@@ -50,6 +50,11 @@ int? vkOf(LogicalKeyboardKey k) {
   return ((p.dx - area.left) / area.width, (p.dy - area.top) / area.height);
 }
 
+/// A render-area point (normalized) in the view: where a Lua cursor warp
+/// puts the host pointer.
+Offset viewPoint(double x, double y, Rect area) =>
+    Offset(area.left + x * area.width, area.top + y * area.height);
+
 /// The button presses and releases between two button states, as the
 /// WndProc posts them: left 0x1080, right 0x1081 (platform codes the engine
 /// remaps), middle 0x302; type 0 press, 1 release.

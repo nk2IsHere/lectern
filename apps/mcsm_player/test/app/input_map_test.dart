@@ -27,6 +27,12 @@ void main() {
     expect(renderAreaPoint(const Offset(640, 30), area), isNull);
   });
 
+  test('a render-area point maps back into the view (a Lua cursor warp)', () {
+    const area = Rect.fromLTWH(0, 60, 1280, 720);
+    expect(viewPoint(0.5, 0.5, area), const Offset(640, 420));
+    expect(viewPoint(0, 1, area), const Offset(0, 780));
+  });
+
   test(
     'button changes become platform codes: left 0x1080, right 0x1081, middle 0x302',
     () {

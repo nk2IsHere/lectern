@@ -21,6 +21,9 @@ class PlayerApp extends StatefulWidget {
   State<PlayerApp> createState() => _PlayerAppState();
 }
 
+/// The macOS runner's pointer warp (MainFlutterWindow.swift).
+const _cursorChannel = MethodChannel('mcsm/cursor');
+
 class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
@@ -39,9 +42,19 @@ class _PlayerAppState extends State<PlayerApp>
       widget.session.showCursor = true;
       final state = WidgetsBinding.instance.lifecycleState;
       g.focused = state == null || state == AppLifecycleState.resumed;
-      // Lua moved the cursor (CursorSetPos, the reticle's re-centring): the
-      // drawn cursor jumps there and follows the pointer from there on.
+      // Lua moved the cursor (CursorSetPos, the reticle's re-centring every
+      // frame): as the exe's SetCursorPos, the OS pointer is warped there
+      // while the window has focus, so it never pins at the window edge.
+      // Unfocused, the drawn cursor jumps and follows the pointer from
+      // there.
       g.onCursorSet = (x, y) {
+        if (g.focused && _size != Size.zero) {
+          final at = viewPoint(x, y, viewport169(_size));
+          _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
+          _point = (x, y);
+          _offset = (0, 0);
+          return;
+        }
         final p = _point;
         if (p != null) _offset = (x - p.$1, y - p.$2);
       };
