@@ -1,0 +1,86 @@
+// Function prototypes (lobject.h `Proto`), as undumped or compiled.
+
+import 'dart:typed_data';
+
+/// An upvalue descriptor: captured from the enclosing function's registers
+/// ([inStack]) or from its upvalues, at [index].
+class UpvalDesc {
+  UpvalDesc(this.inStack, this.index, [this.name]);
+  final bool inStack;
+  final int index;
+  String? name;
+}
+
+/// A local variable's name and the pc range it is active in.
+class LocVar {
+  LocVar(this.name, this.startPc, this.endPc);
+  final String? name;
+  final int startPc;
+  final int endPc;
+}
+
+class LuaProto {
+  LuaProto({
+    required this.lineDefined,
+    required this.lastLineDefined,
+    required this.numParams,
+    required this.isVararg,
+    required this.maxStackSize,
+    required this.code,
+    required this.constants,
+    required this.protos,
+    required this.upvalues,
+    required this.source,
+    required this.lineInfo,
+    required this.locVars,
+    this.varargFlags,
+  });
+
+  final int lineDefined;
+  final int lastLineDefined;
+  final int numParams;
+
+  /// `is_vararg != 0`. [varargFlags] keeps the raw byte (5.2 compilers write
+  /// 1) so a re-dump is exact.
+  final bool isVararg;
+  final int? varargFlags;
+  final int maxStackSize;
+  final Uint32List code;
+
+  /// nil, bool, double (float32 value) or String.
+  final List<Object?> constants;
+  final List<LuaProto> protos;
+  final List<UpvalDesc> upvalues;
+  final String? source;
+  final Int32List lineInfo;
+  final List<LocVar> locVars;
+
+  /// The 5.2.3 closure cache (lvm.c `getcached`/`pushclosure`), set by the
+  /// VM.
+  Object? cache;
+
+  /// The line of instruction [pc], or 0 without debug info.
+  int lineAt(int pc) => pc < lineInfo.length ? lineInfo[pc] : 0;
+
+  /// `luaF_getlocalname`: the name of the [n]-th (1-based) local active at
+  /// [pc], or null.
+  String? localName(int n, int pc) {
+    for (final v in locVars) {
+      if (v.startPc > pc) break;
+      if (pc < v.endPc) {
+        n--;
+        if (n == 0) return v.name;
+      }
+    }
+    return null;
+  }
+}
+
+/// A chunk that cannot be loaded (`LUA_ERRSYNTAX`): bad or truncated
+/// precompiled chunks, and later syntax errors.
+class LuaLoadError implements Exception {
+  LuaLoadError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}

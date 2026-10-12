@@ -6,3 +6,6 @@ export 'src/number.dart';
 export 'src/profile.dart';
 export 'src/table.dart';
 export 'src/value.dart';
+export 'src/codec.dart';
+export 'src/opcodes.dart';
+export 'src/proto.dart';
