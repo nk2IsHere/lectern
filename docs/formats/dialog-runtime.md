@@ -97,7 +97,7 @@ The step loop then calls `Update()` again in the same frame.
 - **Class 2** — the parent: walk `mPrev` to the chain head, then the owning child's `mParent`.
 - **Class 3** — from the parent, follow `mNext` to the first Wait; the target is that Wait's `mNext`.
 
-`mJumpToLink` and `mChoiceTransparency` are never read at run time.
+`mJumpToLink` is never read at run time. `mChoiceTransparency` (+0x10c) is read by the node-finder criteria test [EXE 0x846f18] (`DlgChoicesGetDisplayProps`); it is 0 in every S1 dialog (this corrects REPORT-executor; research/2026-10-12/sp4e/REPORT-dlgnodes.md).
 
 **Behaviour:**
 - **1, jump:**

@@ -288,10 +288,10 @@ Skeletal values (SPV, CSPK, root `KeyframedValue<Transform>` kind 9) store each 
   - CSPK and `KeyframedValue`: on the value, and it applies to the bone named after the value (0x7dc520).
   - local T = R · (S · Ts);
   - **local Q = Qs**: the full local rotation, replacing `mLocalQuat` (absolute, not a delta);
-  - bones no value animates keep their rest transform.
+  - a bone no value animates is not written: it **holds its current transform** (rest until something first poses it), it does not return to rest [EXE 0x68cf70; research/2026-10-12/sp4e/REPORT-property-restore.md Q6b].
 - **Non-homogeneous** (0x200 clear; only 18 kind-3 values in S1): T = A ⊙ Ts, R = identity. A bone keeps the mode of its first value; a conflicting value is refused.
 - **Additive values** (flag 0x10000, `*_add.anm`) compose in the stored space before scaling: `T' = T + Q·Ta`, `Q' = Q ⊗ Qa`, then the scale. With weight w: `Qa ← slerp(identity, Qa, w)`, `Ta ← w·Ta`.
-- **Blending** (weight w, in stored space): `T = lerp(cur, Ts, w)`; `Q = Qs` if w > 0.999999, else nlerp. S and R are linear, so they apply after.
+- **Blending** (weight w, in stored space): `T = lerp(cur, Ts, w)`; `Q = Qs` if w > 0.999999, else nlerp. S and R are linear, so they apply after. `cur` is the node's value from the previous frame, stored before the additive layer (0x68cd07): a layer that ends drops at once, and bones under total weight 1 blend from where they were.
 - **Mirroring:** swap each bone with `mMirrorBoneIndex`, and negate T.x, Q.y and Q.z before scaling.
 - **Value kinds:**
   - kind 4 (mover) never reaches the skeleton; its translations are agent-space world units;
