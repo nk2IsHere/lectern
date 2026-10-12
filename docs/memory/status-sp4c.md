@@ -36,6 +36,7 @@ As of 2026-10-12 (branch `sp4`; plan `docs/superpowers/plans/2026-10-12-sp4c-flo
   - `properties` → the 4d property store (null agent = Game Logic).
 - The `Dlg*` bindings call `DlgManager`. `DlgIsObjVisible`, "First Line" and the evaluators must take `newContextId()`.
 - `DlgManager.update()` goes at its traced place in the frame (after ScriptManager and `ChoreInst::UpdateAll`).
-- **Rulings** (in the ledger): ease fades are linear; idles loop; type mismatches in rules; stop-after semantics; a child as a `DlgRun` start; and the unsupported kinds (Sequence, Parallel, Chore, Exit), which warn and terminate.
+- **Rulings** (in the ledger): ease fades are linear; idles loop; type mismatches in rules; stop-after semantics; a child as a `DlgRun` start; and the unsupported kinds (Sequence, Parallel, Chore, Exit), which warn and terminate the top-level instance.
+- **4d must add the evaluation run modes 2/3 and child starts**, after research. `DlgEvaluateToNode` (GameDialog's per-choice `"exit"` check by `"Choice Object ID"`; `Dialog_GetText`'s `"text"`) needs a mode passed through `NodeInstance.step`, `advance` and the callbacks. Also `DlgPause`'s timer freeze, and `DlgIsObjVisible` taking a context id.
 
 Related: [[status-sp4a]], [[status-sp4b]], [[decision-sp4]].

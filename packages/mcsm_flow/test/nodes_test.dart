@@ -211,8 +211,12 @@ void main() {
   });
 
   test('Sequence is unsupported: a named warning and the instance ends', () {
-    m.addDialogEndCallback('end');
-    final id = start(doc([startN(1, 'cs_test', 2), sequenceN(2, 0)]));
+    m
+      ..addDialogEndCallback('end')
+      ..setNodeCallback(begin: true, type: 'all', function: 'a');
+    final id = start(
+      doc([startN(1, 'cs_test', 2), sequenceN(2, 3), markerN(3, 0)]),
+    );
     frame();
     expect(
       host.lines('warn').single,
@@ -220,7 +224,40 @@ void main() {
     );
     expect(m.isRunning(id), isFalse);
     expect(host.lines('call'), ['call end(1)']);
+    // The chain stops at the Sequence: the Marker after it never begins.
+    expect(
+      host.lines('do a(').where((l) => l.contains('"dlg_id: 3"')),
+      isEmpty,
+    );
   });
+
+  test(
+    'an unsupported kind inside a nested run terminates the whole instance',
+    () {
+      m
+        ..addDialogEndCallback('end')
+        ..setNodeCallback(begin: true, type: 'all', function: 'a');
+      final id = start(
+        doc([
+          startN(1, 'cs_test', 2),
+          condN(2, [caseC(0x50, 20, 2)], 3),
+          markerN(3, 0),
+          sequenceN(20, 0),
+        ]),
+      );
+      frame();
+      expect(
+        host.lines('warn').single,
+        contains('unsupported node kind sequence'),
+      );
+      expect(m.isRunning(id), isFalse);
+      expect(host.lines('call'), ['call end(1)']);
+      expect(
+        host.lines('do a(').where((l) => l.contains('"dlg_id: 3"')),
+        isEmpty,
+      );
+    },
+  );
 
   test('execution counts are global by node id', () {
     final d = doc([startN(1, 'cs_test', 2), markerN(2, 0)]);

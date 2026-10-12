@@ -11,7 +11,8 @@ import 'manager.dart';
 
 /// A reached node kind the executor doesn't run yet.
 class UnsupportedNode implements Exception {
-  UnsupportedNode(this.node);
+  UnsupportedNode(this.dlg, this.node);
+  final FlowDoc dlg;
   final FlowNode node;
 }
 
@@ -63,7 +64,7 @@ class _Unsupported extends NodeInstance {
   @override
   bool get prologue => false;
   @override
-  int step() => throw UnsupportedNode(node);
+  int step() => throw UnsupportedNode(dlg, node);
 }
 
 class _Simple extends NodeInstance {
@@ -181,7 +182,7 @@ class _Wait extends NodeInstance {
 /// idle clearing or retire scripts.
 class Organizer {
   Organizer(DlgContext ctx, this.flags, FlowDoc dlg, FlowNode start)
-    : inst = DlgInstance(ctx, dlg, start);
+    : inst = DlgInstance(ctx, dlg, start, nested: true);
   final DlgInstance inst;
   final int flags;
   bool done = false;

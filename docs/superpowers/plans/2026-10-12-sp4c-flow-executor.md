@@ -47,7 +47,7 @@
 ## Review Focus
 
 1. **The step cap.** A cycle of Jumps (for example a class-1 Jump back to its own chain head with nothing blocking) must give the exe's 25-step warning and terminate that instance, never hang the frame. Tested in Task 7.
-2. **Retire without callbacks.** A choice picked or a Jump taken while an Exchange or a nested run (jump+return, Conditional) is current retires it: Stop + Kill, no end callback, not marked executed. Nested runs are stopped first. Tested in Tasks 7 and 8.
+2. **Retire without callbacks.** A choice picked or a Jump taken while an Exchange or a Conditional's nested run is current retires it: Stop + Kill, no end callback, not marked executed. Nested runs are stopped first. Tested in Tasks 7 and 8. (Final review correction: during a jump-and-return run, the nested executor itself runs the jump, because the queue is shared and its flags are 1|4. That is faithful, and pinned in jumps_test.)
 3. **Visibility side effects.** A script visibility condition runs exactly as often as the exe evaluates it (REPORT-rules Q9), including on nodes skipped as invisible. A Rule visibility test never short-circuits the script. Tested in Task 6.
 4. **Lossless conversion of the kinds the treehouse doesn't use** (Sequence, Parallel, Chore, Exit, Rule conditions, Time class 1, nested LogicGroups, non-zero comparison and action codes). Proved by the inverse over all 121 S1 dlogs (Task 3). An unknown class or a `$rawString` / `$f32bits` value is a named conversion error.
 5. **`DlgStop` during an update** (from a callback or a Script node) is deferred to the end of `DlgManager.update`, as the exe does. Stopping an unknown or finished instance is a no-op. Tested in Task 7.

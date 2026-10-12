@@ -116,13 +116,14 @@ The step loop then calls `Update()` again in the same frame.
 
   A visible pre-choice child with a link becomes the target, with the choice chain pending. A visible post-choice child with a link is pending after it. The order is pre → choice → post. That Choices node's registrations are then removed.
 - The jump retires the running node in the same frame: the idle Exchange is Stop + Kill, with no end callback.
+- **The shared queue decides who runs it.** While a jump-and-return Jump's nested run is current, its organizer (flags 1|4) pops the choice jump first. The nested current node is retired, the chosen and post chains run inside the nested instance, and the parent then continues after the Jump. A Conditional's organizer (flags 0) can't run jumps, so the top level does, retiring the Conditional and its nested run. [EXE, REPORT-executor Q3; `mcsm_flow` jumps_test]
 
 ## Visibility (`IsVisible`, 0x9e2ea0) [EXE]
 The result is the AND of four tests, and the script always runs:
 1. the Rule's conditions (when `flags & 1`);
 2. not died (when diesOff);
 3. downstream (when `mNodeTypeFlags` ≠ 0; never in S1);
-4. the script condition: trimmed, with `return ` prefixed unless the text contains it, run by `DoString`. A first result of `"false"` or `"nil"` hides.
+4. the script condition: trimmed, with `return ` prefixed unless the text contains it, run by `DoString`. **Any** result of `"false"` or `"nil"` (case-insensitive) hides (details below).
 
 **`NoteExecuted`** (0x9e2dc0) sets the died flag of a diesOff owner in the context's runtime PropertySet. For a top-level run that is the global `all_dlg_state.prop` [0x7d0c66], which also holds the execution counts (0x7d16f0).
 
@@ -261,11 +262,15 @@ So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
 - **Skipped nodes:** nodes skipped in `advance`'s walk get no `NoteExecuted`, count or callbacks. A jumped-to or popped node found invisible at status 1 is `NoteExecuted` (as the node left), with no count.
 
 ## Not reproduced yet
-- Sequence, Parallel, Chore, Exit, CancelChoices.
-- Downstream visibility.
+**Warned by name:**
+- Sequence, Parallel, Chore and Exit nodes: the top-level instance terminates, even when the node is in a nested run.
+- Downstream visibility (counted visible).
+- A child as a `DlgRun` start (−1).
+
+**Silent differences:**
+- CancelChoices (no S1 meta class).
 - Type-4 stop requests (never constructed in S1).
 - The ease curve of idle fades (linear for now).
-- A child as a `DlgRun` start.
 - `0x7d41f0` in instance removal.
-
-`mcsm_flow` warns by name when it reaches any of these.
+- Run modes 2 and 3 (evaluation): the executor runs mode 1 only. 4d needs them, after research, for `DlgEvaluateToNode`, which GameDialog calls with a choice's object id (a child start) and `Dialog_GetText` calls for text nodes.
+- `DlgPause` freezing Time conditions (0x9c62d0/0x9c6310): paused instances don't step, but their timers keep counting, and the choice pass still runs.

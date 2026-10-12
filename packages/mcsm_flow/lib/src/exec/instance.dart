@@ -29,11 +29,15 @@ class DlgContext {
 /// One chain being run: its current node, the pending deque (post-jump
 /// chains), and the stop-after flag.
 class DlgInstance {
-  DlgInstance(this.ctx, FlowDoc dlg, FlowNode start) {
+  DlgInstance(this.ctx, FlowDoc dlg, FlowNode start, {this.nested = false}) {
     current = createNodeInstance(this, dlg, start);
   }
 
   final DlgContext ctx;
+
+  /// A nested run (an organizer's): an unsupported node ends the top-level
+  /// instance, so it is passed up rather than handled here.
+  final bool nested;
   NodeInstance? current;
   final pending = Queue<(FlowDoc, int)>();
   bool finished = false, paused = false, stopAfter = false;
@@ -66,9 +70,10 @@ class DlgInstance {
       final int s;
       try {
         s = cur.step();
-      } on UnsupportedNode {
+      } on UnsupportedNode catch (e) {
+        if (nested) rethrow;
         m.host.warn(
-          'unsupported node kind ${n.kind.json} at ${u64Decimal(n.id)} in ${cur.dlg.dlog}; terminating instance ${ctx.id}',
+          'unsupported node kind ${e.node.kind.json} at ${u64Decimal(e.node.id)} in ${e.dlg.dlog}; terminating instance ${ctx.id}',
         );
         retire();
         return finished = true;

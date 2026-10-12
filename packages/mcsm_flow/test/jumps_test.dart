@@ -198,6 +198,35 @@ void main() {
       },
     );
 
+    test(
+      'a choice picked during a jump-and-return run is taken by the nested executor (shared queue, flags 1|4)',
+      () {
+        host.lengths['long.chore'] = 30;
+        final id = start(
+          doc([
+            startN(1, 'cs_test', 4),
+            choicesN(4, [choiceC(0x40, 40, 4)], 5),
+            jumpN(5, 6, to: 'sub', behavior: 2),
+            markerN(6, 0),
+            startN(10, 'sub', 11),
+            exchangeN(11, 'long.chore', 0),
+            MarkerNode(hdr(40, prev: link(0x40))),
+          ]),
+        );
+        frame();
+        expect(begun(), ['1', '4', '5', '10', '11']);
+        m.selectChoice(id, m.choices(id).single.choiceId!);
+        frame();
+        // The nested executor pops the choice jump: its Exchange is cut, the
+        // chosen chain runs inside the nested instance, then the parent goes on
+        // after the Jump (REPORT-executor Q3: the nested context shares the
+        // queue and runs type 1). The Jump itself is never retired.
+        expect(host.controllers.single.killed, isTrue);
+        expect(begun(), ['1', '4', '5', '10', '11', '40', '6']);
+        expect(m.isRunning(id), isFalse);
+      },
+    );
+
     test('a return inside a jump-and-return chain ends the nested run', () {
       start(
         doc([
