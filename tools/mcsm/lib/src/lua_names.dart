@@ -10,7 +10,11 @@ Iterable<String> luaStringConstants(GameVfs vfs, Blowfish cipher) sync* {
     if (!c.name.toLowerCase().endsWith('.lua')) continue;
     final LuaChunk chunk;
     try {
-      final d = decodeLua(c.open().read(0, c.entry.size), cipher, source: c.name);
+      final d = decodeLua(
+        c.open().read(0, c.entry.size),
+        cipher,
+        source: c.name,
+      );
       if (d.form != LuaForm.bytecode) continue;
       chunk = LuaChunk.parse(d.bytes, source: c.name);
     } on TelltaleFormatError {

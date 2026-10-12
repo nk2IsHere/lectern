@@ -24,8 +24,12 @@ class SceneView {
   SliceAgent? agent(String name) => _slice.agent(name);
   Iterable<SliceAgent> get agents => _slice.agents;
 
-  /// The scene agent (`<scene>.scene`).
+  /// The scene agent (`<scene>.scene`): the main scene's.
   String? get sceneAgent {
+    final main = _slice.sceneName;
+    if (main != null && _slice.agent(main) != null) {
+      return _slice.agent(main)!.name;
+    }
     for (final a in _slice.agents) {
       if (a.kind == 'scene') return a.name;
     }
@@ -79,18 +83,35 @@ class Runtime {
     final name = a?.name ?? agent;
     return _views.putIfAbsent(name.toLowerCase(), () {
       final s = props.agent(name);
-      if (a != null && s.ownKeys.isEmpty) {
-        final keys = (a.json['keys'] as Map?)?.cast<String, Object?>() ?? {};
-        for (final MapEntry(:key, :value) in keys.entries) {
-          s.put(keyOf(key), PropValue(inferPropType(value), value));
-        }
-        for (final f in (a.json['props'] as List? ?? const []).cast<String>()) {
-          final p = props.resource(f);
-          if (p != null) s.addParent(p);
-        }
-      }
+      if (a != null && s.ownKeys.isEmpty) fillAgentSet(s, a.json);
       return PropertyView(name, s, _onProperty);
     });
+  }
+
+  /// [s] from a manifest agent entry: its typed `localKeys` and direct
+  /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and
+  /// `props`.
+  void fillAgentSet(PropSet s, Map<String, Object?> json) {
+    final local = (json['localKeys'] as Map?)?.cast<String, Object?>();
+    if (local != null) {
+      for (final MapEntry(:key, :value) in local.entries) {
+        final v = value as Map;
+        s.put(
+          PropertyStore.parseKey(key),
+          PropValue(v['type'] as String, v['value']),
+        );
+      }
+    } else {
+      final keys = (json['keys'] as Map?)?.cast<String, Object?>() ?? {};
+      for (final MapEntry(:key, :value) in keys.entries) {
+        s.put(keyOf(key), PropValue(inferPropType(value), value));
+      }
+    }
+    final parents = (json['parents'] ?? json['props']) as List? ?? const [];
+    for (final f in parents.cast<String>()) {
+      final p = props.resource(f);
+      if (p != null) s.addParent(p);
+    }
   }
 
   ChoreHandle playChore(

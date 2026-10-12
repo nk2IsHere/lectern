@@ -145,7 +145,15 @@ class SliceWalk {
   /// [overlayScenes] are scenes the game adds over every scene (UI.lua
   /// `SceneAdd("ui_overlay")`): their files are walked and their agents,
   /// except each scene's own agent, follow the main scene's.
-  SliceGraph walk(String sceneName, {List<String> overlayScenes = const []}) {
+  ///
+  /// [addedScenes] are scenes the game's Lua adds (`SceneAdd`: logic, UI):
+  /// walked the same way, but every agent is kept, the scene's own agent
+  /// included (kind scene), each tagged with its scene.
+  SliceGraph walk(
+    String sceneName, {
+    List<String> overlayScenes = const [],
+    List<String> addedScenes = const [],
+  }) {
     final files = <String, Set<String>>{};
     final canonical = <String, String>{}; // lowercased → name as found
     final referrers = <String, Set<String>>{};
@@ -166,7 +174,7 @@ class SliceWalk {
     }
 
     add(sceneName, null);
-    for (final o in overlayScenes) {
+    for (final o in [...overlayScenes, ...addedScenes]) {
       add(o, null);
     }
     for (var i = 0; i < queue.length; i++) {
@@ -261,6 +269,11 @@ class SliceWalk {
               in (os.extra['agents'] as List? ?? const []).cast<MetaObject>())
             if ((a['mAgentName'] as String).toLowerCase() != o.toLowerCase())
               _agent(a, chain, o, unresolved, overlay: o),
+      for (final o in addedScenes)
+        if (roots[o.toLowerCase()] case final MetaObject os)
+          for (final a
+              in (os.extra['agents'] as List? ?? const []).cast<MetaObject>())
+            _agent(a, chain, o, unresolved, overlay: o),
     ];
 
     final byName = {for (final a in agents) a.name.toLowerCase(): a};

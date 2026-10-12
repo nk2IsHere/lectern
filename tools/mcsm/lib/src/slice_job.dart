@@ -11,7 +11,9 @@ import 'package:telltale/telltale.dart';
 import 'bank_map.dart';
 import 'episode_profile.dart';
 import 'glb_check.dart';
+import 'exe_reg_table.dart';
 import 'lua_names.dart';
+import 'slice_scripts.dart';
 import 'slice_audio.dart';
 import 'util.dart';
 
@@ -65,6 +67,8 @@ SliceResult runSlice({
   String language = 'english',
   String? episodeSet,
   JesseVoice jesse = JesseVoice.male,
+  List<String> addedScenes = const [],
+  String? unluacJar,
 }) {
   final inst = GameInstall.open(installDir);
   // Mount what the game loads for this scene's episode (plan 2h); scenes held by
@@ -101,8 +105,10 @@ SliceResult runSlice({
       'no episode set holds $scene: the global mount is used and --jesse is not applied',
   ];
   List<String> exeNames;
+  Uint8List? exeBytes;
   try {
-    exeNames = SymbolTable.fromExecutable(inst.readExecutable()).names.toList();
+    exeBytes = inst.readExecutable();
+    exeNames = SymbolTable.fromExecutable(exeBytes).names.toList();
   } on FileSystemException {
     exeNames = const [];
   }
@@ -122,7 +128,19 @@ SliceResult runSlice({
           // UI.lua's init adds ui_overlay.scene over every scene (the fades,
           // REPORT-opening §7.4).
           overlayScenes: [
-            if (vfs.resolve('ui_overlay.scene') != null) 'ui_overlay.scene',
+            if (vfs.resolve('ui_overlay.scene') != null &&
+                !addedScenes.any((a) => a.toLowerCase() == 'ui_overlay.scene'))
+              'ui_overlay.scene',
+          ],
+          addedScenes: [
+            for (final a in addedScenes)
+              if (vfs.resolve(a) != null)
+                a
+              else
+                ?(() {
+                  early.add('added scene $a is not in the boot');
+                  return null;
+                })(),
           ],
         );
     final assets = <Map<String, Object?>>[];
@@ -515,10 +533,9 @@ SliceResult runSlice({
     // the records, the mount's Lua string constants, the performance chores'
     // file names and the dlog's own script literals.
     final dlogs = (g.files['dlog'] ?? const <String>{}).toList()..sort();
+    final luaNames = MapSymbolNames(luaStringConstants(input.vfs, inst.cipher));
+    final candidateNames = <String>{};
     if (dlogs.isNotEmpty) {
-      final luaNames = MapSymbolNames(
-        luaStringConstants(input.vfs, inst.cipher),
-      );
       for (final n in dlogs) {
         final info = <String, Object?>{};
         asset(n, 'flow', () {
@@ -528,7 +545,9 @@ SliceResult runSlice({
                       as Map)['root']
                   as Map<String, Object?>;
           final mirror = jsonDecode(jsonEncode(root)) as Map<String, Object?>;
-          final found = MapSymbolNames(flowNameCandidates(mirror, allNames));
+          final candidates = flowNameCandidates(mirror, allNames).toList();
+          candidateNames.addAll(candidates);
+          final found = MapSymbolNames(candidates);
           final doc = dlogToFlow(
             mirror,
             names: (crc) => luaNames.nameOf(crc) ?? found.nameOf(crc),
@@ -546,6 +565,54 @@ SliceResult runSlice({
         }, extra: info);
       }
     }
+
+    // Scripts (plan 4d-1): the mount's .lua as shipped bytecode (+ views)
+    // with an index; the engine's Lua function names; Symbol names.
+    asset('scripts', 'scripts', () {
+      final r = writeSliceScripts(
+        input.vfs,
+        inst.cipher,
+        dir,
+        unluacJar: unluacJar,
+      );
+      warnings.addAll(r.warnings);
+      return ['scripts/index.json'];
+    });
+    if (exeBytes != null) {
+      final exe = exeBytes;
+      asset(inst.profile.exeName, 'engine_api', () {
+        write('engine_api.json', utf8.encode(json(engineApiNames(exe))));
+        return ['engine_api.json'];
+      });
+    }
+    asset('symbols', 'symbols', () {
+      final crcs = <int>{};
+      final re = RegExp(r'"\$(?:sym|handle)": "([0-9a-f]{16})"');
+      for (final d in const ['json', 'flows']) {
+        final dd = Directory('$dir/$d');
+        if (!dd.existsSync()) continue;
+        for (final f in dd.listSync(recursive: true).whereType<File>()) {
+          for (final m in re.allMatches(f.readAsStringSync())) {
+            crcs.add(_hexToInt(m[1]!));
+          }
+        }
+      }
+      final names = CompositeSymbolNames([
+        recordNames,
+        luaNames,
+        MapSymbolNames(candidateNames),
+      ]);
+      write(
+        'symbols.json',
+        utf8.encode(
+          json({
+            for (final c in crcs)
+              if (c != 0 && names.nameOf(c) != null) hex64(c): names.nameOf(c),
+          }),
+        ),
+      );
+      return ['symbols.json'];
+    });
 
     final manifest = <String, Object?>{
       'slice': _stem(scene),
@@ -571,6 +638,17 @@ SliceResult runSlice({
             'skeleton': a.skeleton,
             'meshProp': a.meshProp,
             'props': a.props,
+            'parents': [
+              for (final p in a.localProps.parents) input.nameOf(p) ?? hex64(p),
+            ],
+            'localKeys': {
+              for (final g in a.localProps.groups)
+                for (final (k, v) in g.entries)
+                  hex64(k): {
+                    'type': g.typeName,
+                    'value': metaToJson(v, names: recordNames),
+                  },
+            },
             // Effective values (whole prop chain) where the .fscene needs
             // them; every other agent carries the props its scene sets on it
             // (the runtime reads the rest through `props`).
@@ -597,6 +675,26 @@ SliceResult runSlice({
                         'meshes/${safeFileName(_stem(m))}.glb',
                     ],
                   },
+          },
+      ],
+      'scenes': [
+        for (final sc in [
+          scene,
+          ...addedScenes.where((a) => input.vfs.resolve(a) != null),
+        ])
+          {
+            'name': sc,
+            'renderPriority': () {
+              for (final a in g.agents) {
+                if (a.kind == AgentKind.scene &&
+                    a.name.toLowerCase() == sc.toLowerCase()) {
+                  return chain
+                      .lookup(a.localProps, 'Scene Render Priority')
+                      ?.value;
+                }
+              }
+              return null;
+            }(),
           },
       ],
       'files': {
@@ -660,3 +758,7 @@ SliceResult runSlice({
     vfs.close();
   }
 }
+
+int _hexToInt(String h) =>
+    (int.parse(h.substring(0, 8), radix: 16) << 32) |
+    int.parse(h.substring(8), radix: 16);

@@ -125,6 +125,11 @@ class SliceIndex {
       );
       _agents[agent.name.toLowerCase()] = agent;
     }
+    sceneName = m['scene'] as String?;
+    scenes = [
+      for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
+        (sc['name'] as String, (sc['renderPriority'] as num?)?.toInt()),
+    ];
     for (final u in (m['unresolved'] as List? ?? const []).cast<Map>()) {
       if (u['ref'] case final String ref) _unresolved.add(ref.toLowerCase());
     }
@@ -134,6 +139,14 @@ class SliceIndex {
   }
 
   final String root;
+
+  /// The main scene (`<name>.scene`), when the manifest names it.
+  late final String? sceneName;
+
+  /// The main scene and the added ones, with their `Scene Render Priority`
+  /// (null when unset): the manifest's `scenes`.
+  late final List<(String, int?)> scenes;
+
   final _agents = <String, SliceAgent>{};
   final _unresolved = <String>{};
 

@@ -21,6 +21,16 @@ class SliceCommand extends Command<int> {
             'Episode resource set to mount (e.g. Minecraft101). Default: the episode holding the scene; none for menu scenes.',
       )
       ..addOption(
+        'add-scenes',
+        help:
+            'Comma-separated scenes the game adds (SceneAdd: logic.scene, ui_*.scene): walked with their scene agents.',
+      )
+      ..addFlag(
+        'views',
+        help:
+            'Also write unluac views of the scripts (scripts/view/; needs java and <MCSM_DATA>/tools/unluac.jar).',
+      )
+      ..addOption(
         'jesse',
         allowed: ['male', 'female'],
         defaultsTo: 'male',
@@ -60,6 +70,15 @@ class SliceCommand extends Command<int> {
       language: argResults!['language'] as String,
       episodeSet: argResults!['episode'] as String?,
       jesse: JesseVoice.values.byName(argResults!['jesse'] as String),
+      addedScenes: [
+        for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(
+          ',',
+        ))
+          if (n.trim().isNotEmpty) n.trim(),
+      ],
+      unluacJar: argResults!['views'] as bool
+          ? '${defaultOutDir() ?? '/Volumes/external/mcsm-data'}/tools/unluac.jar'
+          : null,
     );
     out.writeln(
       '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved -> ${r.dir}',

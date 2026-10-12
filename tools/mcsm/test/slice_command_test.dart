@@ -41,6 +41,10 @@ void main() {
             ('Head', propertySet(['head.prop'], [])),
             ('Lamp', propertySet(['module_light.prop'], [])),
           ]),
+          'b.scene': sceneBytes('b.scene', [
+            ('b.scene', propertySet([], [('Scene Render Priority', 'int', 5)])),
+            ('Widget', propertySet([], [('Runtime: Visible', 'bool', false)])),
+          ]),
           'module_light.prop': propBytes([], [
             ('Light Type', 'int', 1),
             ('Light Intensity', 'float', 2.5),
@@ -80,6 +84,28 @@ void main() {
     );
   });
   tearDown(() => dir.deleteSync(recursive: true));
+
+  test('agents carry typed local keys and their parents; added scenes keep their scene agent', () async {
+    final out = StringBuffer();
+    final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+      'slice', '${dir.path}/game', 'a.scene', '--out', '${dir.path}/o', '--add-scenes', 'b.scene',
+    ]);
+    expect(code, 0, reason: out.toString());
+    final m = jsonDecode(File('${dir.path}/o/slices/a/manifest.json').readAsStringSync()) as Map;
+    final agents = (m['agents'] as List).cast<Map>();
+    final box = agents.firstWhere((a) => a['name'] == 'Box');
+    expect(box['localKeys'], {
+      hex64(crc64OfName('Fog Override settings')): {'type': 'bool', 'value': true},
+    });
+    expect(box['parents'], ['box.prop']);
+    final b = agents.firstWhere((a) => a['name'] == 'b.scene');
+    expect((b['kind'], b['scene']), ('scene', 'b.scene'));
+    expect(agents.firstWhere((a) => a['name'] == 'Widget')['scene'], 'b.scene');
+    expect(m['scenes'], [
+      {'name': 'a.scene', 'renderPriority': null},
+      {'name': 'b.scene', 'renderPriority': 5},
+    ]);
+  });
 
   test(
     'slice converts a scene closure: rig, rigid mesh, texture, records, manifest',
