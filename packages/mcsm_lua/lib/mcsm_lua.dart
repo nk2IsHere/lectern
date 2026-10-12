@@ -4,3 +4,5 @@ library;
 
 export 'src/number.dart';
 export 'src/profile.dart';
+export 'src/table.dart';
+export 'src/value.dart';
