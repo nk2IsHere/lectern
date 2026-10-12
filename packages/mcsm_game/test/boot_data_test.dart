@@ -25,6 +25,8 @@ void main() {
         'ui_dialog.scene',
         'ui_inventory.scene',
         'ui_subtitle.scene',
+        // Reticle.lua's Callback_OnGameSceneOpen adds it (REPORT-input).
+        'ui_reticle.scene',
       });
       // ForestTreehouse() starts the scene's dialog.
       expect(s.apiCalls['DlgRun'], 1);

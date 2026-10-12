@@ -58,11 +58,12 @@ class SliceResult {
 String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
-/// The props, chores and dialogs Lua names by string: each constant as
-/// given (when it has one of those extensions) or with `.prop`, `.chore` or
-/// `.dlog` appended, when [exists] (the mount resolves it).
+/// The props, chores, dialogs, animations and input maps Lua names by
+/// string: each constant as given (when it has one of those extensions) or
+/// with `.prop`, `.chore`, `.dlog`, `.anm` or `.imap` appended, when [exists]
+/// (the mount resolves it).
 Set<String> luaNamedFiles(Iterable<String> constants, bool Function(String) exists) {
-  const exts = ['.prop', '.chore', '.dlog'];
+  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap'];
   return {
     for (final c in constants)
       for (final n in [
@@ -154,6 +155,10 @@ SliceResult runSlice({
           if (f.toLowerCase().endsWith('.prop')) f,
     // prefs "Agent Map" (project_general): ActorToAgent's actor → agent map.
     if (vfs.resolve('_agents.amap') != null) '_agents.amap',
+    // Every input map of the mount: Lua names them by string, in any case
+    // and with or without the extension (REPORT-input Q1, plan 4d-2).
+    for (final f in fileNames)
+      if (f.toLowerCase().endsWith('.imap')) f,
   }.toList()..sort();
   final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
   try {
@@ -408,14 +413,26 @@ SliceResult runSlice({
     // clip is a prop clip, its sidecar only, at animations/_props/
     // (REPORT-attachments §7.1).
     const props = '_props';
+    // Animations the Lua plays by name (PlayAnimation: QuickTimeEvent_UI's
+    // skeleton-less arrows) convert as prop clips (plan 4d-2).
+    final animations = [
+      ...g.animations,
+      for (final a in luaProps.where((n) => n.toLowerCase().endsWith('.anm')))
+        if (!g.animations.any(
+          (b) =>
+              b.skeleton == null &&
+              b.animation.toLowerCase() == a.toLowerCase(),
+        ))
+          AnimBinding(a, null, '', 'lua:$a'),
+    ];
     final via = <(String, String), List<String>>{};
-    for (final b in g.animations) {
+    for (final b in animations) {
       (via[(b.animation.toLowerCase(), b.skeleton?.toLowerCase() ?? props)] ??=
               [])
           .add(b.via);
     }
     final firstOf = {
-      for (final b in g.animations)
+      for (final b in animations)
         (b.animation.toLowerCase(), b.skeleton?.toLowerCase() ?? props): b,
     };
     for (final MapEntry(key: k, value: b) in firstOf.entries) {
@@ -566,6 +583,7 @@ SliceResult runSlice({
       'wbox',
       'ambience',
       'amap',
+      'imap',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);

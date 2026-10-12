@@ -12,4 +12,12 @@ void main() {
       {'project_audio.prop', 'ui_dialog_timer.chore', 'ui_text.dlog'},
     );
   });
+
+  test('Lua-named animations and input maps, bare or with their extension (4d2)', () {
+    final files = {'ui_action_arrowCurved.anm', 'Dialog.imap', 'Button.imap'};
+    expect(
+      luaNamedFiles(['ui_action_arrowCurved.anm', 'Dialog', 'Button.imap', 'x.anm'], files.contains),
+      {'ui_action_arrowCurved.anm', 'Dialog.imap', 'Button.imap'},
+    );
+  });
 }

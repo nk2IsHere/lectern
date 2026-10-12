@@ -231,7 +231,10 @@ class AgentLook {
 /// The scene's light agents with their keys (positions are set per frame).
 List<TtLight> readLights(SliceIndex slice, ValueOf v) => [
   for (final a in slice.agents)
-    if (a.kind == 'light') lightFromKeys(a.name, (k) => v(a.name, k)),
+    // The game scene's lights only: an added scene's agents carry `scene`
+    // (ui_menuPause's lights light its own UI, not the treehouse).
+    if (a.kind == 'light' && a.json['scene'] == null)
+      lightFromKeys(a.name, (k) => v(a.name, k)),
 ];
 
 /// One light agent from its `Light *` keys (module_light.prop defaults).
