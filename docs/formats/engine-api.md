@@ -7,7 +7,8 @@ Evidence:
 - `REPORT-api-engine.md` (agents, scenes, chores, controllers, camera, input, containers, boot setters);
 - `REPORT-api-dialog.md` (Dlg*, evaluation, subtitles, logic);
 - `REPORT-boot.md` (process start to the first scene, ResetGame, resource sets, prefs, the PC platform);
-- `REPORT-container.md` (the container metatables).
+- `REPORT-container.md` (the container metatables);
+- `REPORT-api-rest.md` (agent lifecycle and property chain, transforms and math, saves, script helpers, screen, picking, pathing, platform).
 
 Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or the decompiled scripts; [INF] is a strong reading that wasn't fully traced.
 
@@ -59,8 +60,51 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 - **Writes** (`PropertySet`, `props[k] = v`, `AgentSetProperty`): a key nothing defines is a no-op; nil is a no-op; an existing key gets a **local override** (the parent is untouched); an equal value changes nothing.
 - **`PropertyCreate(set, key, type[, value])`**: the type by Symbol (`"int"` is int32); an existing local key keeps its value and type.
 - **Key callbacks** (`PropertyAddKeyCallback`): a name resolves at registration; duplicates are ignored. A write marks the record dirty (and children that inherit the key); a **flush** runs each dirty record's callbacks as new threads with `(key Symbol, value re-read now)`. Two writes before a flush give one call.
-- **Agent props** (+0x58) hold run-time writes over the agent's runtime set (+0xac) and its scene data [INF 0x4ec4c6]. `AgentHide` writes "Runtime: Visible" into the runtime set; chores write the agent props (AnimationManager, equality-guarded).
+- **The agent chain** [EXE 0x49cd40, 0x4ec410]: `agent.mProps` X (+0x58, no own keys) → E (the transient embedded set, +0x5c, `AgentGetTransientProperties`) → R (the runtime set "`<agent>:<scene>` Runtime Properties", +0xac, persistent) → S (the scene file's AgentInfo props, `AgentGetSceneProperties`) → the class `.prop` files (`AgentGetClassProperties`, one return value each).
+  - **X's write target is R**: `agent.mProps[k] = v`, `AgentSetProperty`, `PropertyMakeLocal(agent.mProps, …)` and `PropertyRemove` land in R, so `PropertyIsLocal(agent.mProps, k)` is always false and logic survives scene changes.
+  - `AgentHide` writes "Runtime: Visible" into R; chores write the agent props (AnimationManager, equality-guarded).
+- `PropertyMakeLocal` fires the key callbacks with an unchanged value; `PropertyClearKeys` deletes the set's callback records; `PropertyImport*` **create** missing keys (unlike `PropertySet`).
+- An embedded PropertySet whose parent handle has no resource name (e.g. the camera lens sets' `edc3860abf5c8615`) inherits the parent prop's embedded set for the same key [INF: the MakeKeyLocal copy pattern].
 - `PropertyHasGlobal(set, parent[, recursive])` checks direct parents unless the third argument is true.
+
+## Agents [EXE 0x77b740, 0x77cc10, 0x788360, 0x74f560]
+- **`AgentCreate(name, prop [, pos [, rotDeg [, scene [, hidden [, transient]]]]])`** sets the agent up **synchronously**: init, the agent-setup callbacks (main pcalls), the Location Info attach, then a full property flush, so key callbacks run as nested threads before it returns.
+  - The optionals count only with 3–7 arguments; pos and rot only from Vector3 userdata (rot in degrees); the scene defaults to `SceneGetBottomScene()` (also for an explicit nil); "Scene: Transient" defaults to true.
+  - A name already live in that scene returns the existing agent. With the prop's flag 0x2 the agent gets the prop's parents instead of the prop.
+  - In an inactive scene the agent stays pending until the scene activates (ours: the AgentInfo is added and nil is returned).
+- **`AgentDestroy`** is deferred to the next frame's processor (step 5) and deletes the AgentInfo too. A scene close destroys every agent and deletes the AgentInfos whose "Scene: Transient" is true.
+- **Destroy callbacks** (`AgentAddOnDestroyCallback`: functions only, no dedupe) run as new threads with the still-valid table; then `__ScriptObject` and `mProps` are nil-ed.
+- **Liveness:** `IsScriptObject(x)` is the scripts' test (false for a destroyed agent, true for a dead controller's table); `AgentIsValid` returns true or **nil**; `SceneFind` returns nil; `SceneGetAgentNames` is sorted.
+
+## Transforms and math [EXE; REPORT-api-rest B]
+- **Nodes:** a local position and quaternion; world = parent.pos + rotate(parent.q, local), parent.q ⊗ local. Setters write the node at once; getters refresh the world cache. `AgentGetRot`/`SetRot` are local, `AgentGet/SetWorldRot` world; `AgentGetForwardVec`/`RightVec` use the local rotation. Children are listed newest first.
+- **Attachments** go through the runtime set's "Scene: Location Info", whose callback re-parents the node synchronously; a chore's attachment writes it too.
+- **Euler:** `SetEuler(X, Y, Z)` = qY ⊗ qZ ⊗ qX (products in double, then normalised); `GetEuler` tests the singularity at 0.499 and returns attitude +π/2 at **both** poles. Degrees are ×57.2957763671875 and ×0.0174532924.
+- **Quaternion(…)**: `(vec)` is a look rotation, `(axis, angle)` takes radians, `(x, y, z, w)` truncates to integers; MathRotateAroundAxis, AgentIncRot and AgentIncYRot take degrees.
+- **Vectors:** float32 with the exe's operation order (dot = (y·y′ + x·x′) + z·z′); the eps rule `n² − 1e‑20 < 0` → length 1; in-place functions mutate only Vector3 userdata (a table or string argument becomes a temporary); `VectorNormalize(v, nil)` gives zero; `VectorGetYawDelta` is in radians.
+
+## Screen, picking and the Selectable box [EXE 0x5f8430, 0x786920, 0x785450]
+- Screen and logical coordinates are one normalized 0..1 render-area space, top-left origin. **WorldToScreen:** v = conj(camQ)·(p − camPos); x = (W/2 − v.x·f/v.z)/W, y = (H/2 − v.y·f/v.z)/H, z = v.z, with f = (H/2)/tan(½ · FOV · FOV scale · 0.75π/180).
+- No agent → nil; the agent's scene has no camera → (0, 0, 0).
+- **The Selectable box** (component MCD 0x6d5800; min at +0x10, max at +0x1c) comes from module_selectable's "Extents Min"/"Extents Max" [INF for the source]. On it:
+  - `AgentGetSelectionCenter(a [, world])` = (max + min) · 0.5, placed in the world (rotation + translation, no scale) only when there are exactly 2 arguments and the second is truthy; no box → nil.
+  - `AgentGetCorner(a, n)`: bit 0 set → min.x else max.x, bit 1 → y, bit 2 → z; no box → (0, 0, 0).
+  - `AgentGetSelectionScreenPos` projects the world centre, else the agent's position.
+  - `AgentIsOnScreen` tests the box against the camera frustum; no agent, camera or box → false.
+  - `AgentDistanceToScreenPos` is the least 2D distance to the 12 projected edges; +inf without agent, camera or box.
+  - `AgentCollide` is a sphere reject then an oriented-box SAT; `AgentContaining(a, b)` tests b's box inside a's [INF direction].
+- **`AgentGetPixelScale(a)`** [EXE 0x5f9380] = 0.2 · z · tan(½ · FOV · FOV scale · 0.75π/180 · aspect), z the agent's camera-space depth, aspect the camera's "Aspect Ratio" when > 0 else W/H; 1 without agent or camera.
+- **Picking** (`AgentAtScreenPos` pixels `trunc(W·x)`, `AgentAtLogicalScreenPos` floats; selectable-only by default; an optional scene filter): a ray through the point against the render objects, skipping hidden agents, hidden scenes and (selectable-only) unselectable objects; the highest scene priority wins (from −10000), then the frontmost hit [EXE 0x654f10; the hit shape is the mesh — ours tests the Selectable box].
+
+## Saves, bundles and script helpers [REPORT-api-rest C5, C6]
+- **The render-skip counter** (`RenderIsRendering` is false while it is > 0; scripts spin on it): raised by `RenderDelay(n)`, `CameraActivate` (1), camera-layer removal (1), LoadGame (3) and resume (4); consumed one per frame with dt > 0.
+- `SetSaveFinishedCallback(code)` stores a **code string**; `SaveLoadPostSave` at depth 0 runs it synchronously through DoString and keeps it. `SaveGameToBundle` returns a boolean; `BundleCreateResource` is find-or-create.
+- `ActorToAgent(actor)` maps a landb speaker prefix to an agent name through the project's agent map (pref "Agent Map", `_agents.amap`), case-insensitively; no match → `""`. `SubtitleGetAgentName` goes through it.
+- `CRCToSymbol(s)` parses a decimal (clamped to 2⁶⁴ − 1); `SymbolStringCompare` compares case-insensitively; `TypeName` names engine objects (`Agent`, `PlaybackController`, …); `DlgGetNodeName` is always `"?anonymous?"`.
+- `ChoreGetLength` of an unknown chore is 0; `ChoreSetLength` mutates the shared chore.
+
+## Pathing
+`PathAgentToAndWait` waits like `ChorePlayAndWait`; the path controller is killed on arrival, by `PathAgentStop` or by a new `PathAgentTo`. With no walk boxes `PathAgentTo` returns nil and the wait returns at once.
 
 ## Containers [EXE 0x51ab80, 0x51a6f0, 0x51aa40]
 - A container value (DCArray, List, Set, Map) pushes as a **new table on every read** over the value in place, with ContainerMetaTable: `__index`, a `__newindex` that silently stores nothing, and `__tostring` → `"T3 Object"` (quotes included). No `__len`, `__eq` or `__pairs`: `#c` is 0 and two reads are never equal.
@@ -77,7 +121,7 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 
 ## Controllers [EXE 0x5fdc00]
 - **Fresh** (Play, Pause, FadeIn): the next UpdateAll only clears it, so a chore played in frame N first advances in N+2 and shows t = 0 meanwhile.
-- **The end**: past its length the controller "reaches end"; the next UpdateAll fires the end callbacks, deactivates it unless paused, and sets **finished** (end-paused controllers finish too, holding their pose).
+- **The end**: past its length the controller "reaches end"; the next UpdateAll fires the end callbacks, deactivates it unless paused, and sets **finished** (end-paused controllers finish too, holding their pose; this corrects REPORT-engine's "end-paused never finishes").
 - `Kill` fires the end callbacks **synchronously** (again on a second kill); `ControllerStop` deactivates with no end callbacks (waiters stay stuck); `ControllerFadeOut(c, t[, eased])` completes into an end (with `t ≤ 0` it finishes at once and releases no waiter); a length below 1e-4 is killed by its first update.
 - `ControllerIsPlaying` = active or fresh. `ChorePlay(c)` plays at priority 100, `ChorePlay(c, nil)` at 0; remap pairs follow at 3, 5, …; it never loops and isn't bound to a scene until `ControllerSetScene` (which scales its dt by the scene's time scale).
 
@@ -99,7 +143,7 @@ Each scene has a Lua camera layer (front = top). `CameraPush` pushes a camera th
 - The setters replace their slot with the global resolved now; callbacks are threads with the id. `SubtitleGetText` is stripped; `SubtitleGetLangResID` is a decimal string.
 
 ## Input maps [EXE 0x570450, 0x57475e]
-Activation appends to a pending list, merged at the tail of the active list when the next dispatch starts; dispatch walks head → tail (oldest first) and every active map sees every event. `InputMapperActivate(m, false)` deactivates; `InputMapperDeactivateAll` leaves pending maps alone. Every activation change drops the cached handler refs.
+Activation appends to a pending list, merged at the tail of the active list when the next dispatch starts (the merge synthesizes a 0x320 rollover event for the agent under the cursor); dispatch walks head → tail (oldest first) and every active map sees every event; events queued inside a handler are dispatched in the same frame. `InputMapperIsActive` is true while a map is still pending. `InputMapperActivate(m, false)` deactivates; `InputMapperDeactivateAll` leaves pending maps alone. Every activation change drops the cached handler refs, so handler names are re-resolved (this corrects REPORT-engine's "resolved once").
 
 ## Boot-time and platform calls (PC retail)
 `IsToolBuild`/`IsRunningFromMaya` → false; `GetUserSystemLanguage` → `"english"`; `RandomSeed(0)` seeds the engine RNG from `time()`; the idle-slot setters write the preferences' IdleSlotDefaults in place; `TextGetExtents` → two zero `{x, y}` tables; render, telemetry and platform-report calls do nothing the logic sees.

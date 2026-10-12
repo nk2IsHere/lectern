@@ -38,7 +38,7 @@ The 25th step logs a warning and terminates the instance [`push 0x19` at 0x7cb66
 | 1 | jump `{"jump to node id", "jump to node dlg", "pending nodes post jump"}` | 500 | executors with flag 1 |
 | 2 | return | 500 | executors with flag 4 |
 | 3 | stop after the current node | 1000 | executors with flag 2 |
-| 4 | stop request (never constructed in S1) | 2000 | — |
+| 4 | stop request (posted only by an evaluation run's node finder, REPORT-api-dialog B5) | 2000 | — |
 
 - The top-level `DlgManager` has flags 1|2 [0x55a93d].
 - A jump-and-return organizer has flags 1|4 [0x96f5bb].
@@ -261,16 +261,28 @@ So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
   The Jump obey check adds one. A node reached by `advance` runs its script at least 3 times in its first step.
 - **Skipped nodes:** nodes skipped in `advance`'s walk get no `NoteExecuted`, count or callbacks. A jumped-to or popped node found invisible at status 1 is `NoteExecuted` (as the node left), with no count.
 
+## Evaluation runs (modes 2 and 3) [EXE 0x70edf0, 0x7cb940; REPORT-api-dialog B]
+`DlgEvaluateToNode(dlg, start, typeName, update)` and `DlgGetChoices`' "First Line" run a **throw-away instance**:
+- The start is a node or a child (by name, `"dlg_id: N"` or Symbol); not found → nil with no id consumed. Otherwise the context takes a fresh instance id, mode 2 (3 with `update`).
+- The type name maps case-insensitively to a class id (Choices 1, Conditional 2, Chore 3, Exchange 4, Exit 5, Idle 6, Jump 7, Logic 8, Script 9, Sequence 10, Start 11, Text 12, Wait 13, Notes 14, …; unknown → 20; "all" 21 matches any node). Children are never matched.
+- The runner loops `Update` at most 3 times, following jumps (so at most 2 jump targets). A node finder visits each visible node in its update prologue; the first match is recorded, its node stopped (status 4) and a type-4 command posted, ending the walk. Invisible nodes are never found.
+- **Per kind:** nothing runs in mode 2 — no chores, idles, scripts, rules, condition tests, choice registration or choices-available; mode 3 adds the execution counts. **Exit halts mode 2** (status 2) and continues in mode 3. Jumps count in every mode. A Conditional picks its case (case scripts run) and runs the case chain nested; in mode 3 its type-23 begin callback fires and the case is NoteExecuted.
+- Modes 2 and 3 fire no node or dialog callbacks, no NoteExecuted in `advance`, no idle-group clear and no retire scripts; visibility evaluates exactly as in mode 1.
+- The result is the found node's table (`Dlog`, `Type` as a Symbol, …) or nil. On the treehouse every "exit" check returns nil, and a 4-choice round consumes 8 instance ids and 8 input ids after registration.
+
+## Child starts and pausing [EXE; REPORT-api-dialog A]
+- **`DlgRun` with a child** (a choice or case) starts the child's chain; the child's input conditions take input ids like a registration.
+- **`DlgPause(id)`** skips the instance in the update and pauses its current Exchange's controller and its Time conditions (their elapsed time freezes); `DlgResume` undoes it.
+- **`DlgStop(id[, fire])`**: deferred while the manager updates; the current node is retired, the finished callbacks fire unless `fire` is false, then the instance is removed. `DlgStopAll` and a scene RemoveAll don't fire them.
+- **Leaf queries** (`DlgGetCurrentNode/Dialog/CurPlaybackController`) follow nested runs to the innermost node; the controller only for an Exchange once played.
+
 ## Not reproduced yet
 **Warned by name:**
 - Sequence, Parallel, Chore and Exit nodes: the top-level instance terminates, even when the node is in a nested run.
 - Downstream visibility (counted visible).
-- A child as a `DlgRun` start (−1).
 
 **Silent differences:**
 - CancelChoices (no S1 meta class).
-- Type-4 stop requests (never constructed in S1).
 - The ease curve of idle fades (linear for now).
 - `0x7d41f0` in instance removal.
-- Run modes 2 and 3 (evaluation): the executor runs mode 1 only. 4d needs them, after research, for `DlgEvaluateToNode`, which GameDialog calls with a choice's object id (a child start) and `Dialog_GetText` calls for text nodes.
-- `DlgPause` freezing Time conditions (0x9c62d0/0x9c6310): paused instances don't step, but their timers keep counting, and the choice pass still runs.
+- Sequence, Parallel, Chore and CancelChoices in evaluation runs (untraced).
