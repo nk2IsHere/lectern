@@ -73,6 +73,20 @@ void main() {
     expect(c.ownContribution, 1);
   });
 
+  test('fading is true until a fade completes', () {
+    final c = Controller(length: 10)..play();
+    c.advance(0);
+    expect(c.fading, isFalse);
+    c.fadeTo(1, 0.5);
+    expect(c.fading, isTrue);
+    c.advance(0.25);
+    expect(c.fading, isTrue);
+    c.advance(0.25);
+    expect(c.fading, isFalse);
+    c.fadeTo(0, 0);
+    expect(c.fading, isFalse);
+  });
+
   test('a paused controller does not advance', () {
     final c = Controller(length: 2)..play();
     c

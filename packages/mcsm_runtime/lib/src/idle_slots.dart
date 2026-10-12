@@ -1,19 +1,169 @@
 import 'chore_handle.dart';
 
-/// Idle slots (DlgNodeIdle): one looping chore per slot at priority −500 +
-/// slot (`Project.lua` base −500), with immediate transitions.
-class IdleSlots {
-  IdleSlots(this._play);
+/// Idle transition styles (`IdleSlotDefaults`, string compares at
+/// 0x709303–0x7094d4): 1 means "use the slot defaults".
+enum IdleStyle {
+  useDefaults,
+  immediate,
+  linear,
+  ease;
+
+  int get code => index + 1;
+  static IdleStyle of(int code) => values[code - 1];
+}
+
+/// The preferences for one `mIdleSlot` (`IdleSlotDefaults`, 0x847d10; layout
+/// in REPORT-executor Q6). The defaults are the engine's (ctor 0x847b70,
+/// `project_idle.prop` base priority −998 at 0xc2d444).
+class IdleSlotDefaults {
+  const IdleSlotDefaults({
+    this.inStyle = IdleStyle.ease,
+    this.inTime = 0.25,
+    this.transitionStyle = IdleStyle.ease,
+    this.transitionTime = 0.25,
+    this.outStyle = IdleStyle.ease,
+    this.outTime = 0.25,
+    this.basePriority = -998,
+  });
+
+  final IdleStyle inStyle, transitionStyle, outStyle;
+  final double inTime, transitionTime, outTime;
+  final int basePriority;
+}
+
+class _Slot {
+  _Slot(this.base) : counter = base;
+  final int base;
+  int counter;
+  ChoreHandle? current;
+  final fadingIn = <ChoreHandle>[];
+}
+
+/// The IdleManager (global 0xdd8cf0; REPORT-executor Q6): named groups of
+/// slots (`DlgContext<instance id>` for a dialog), each slot one looping idle
+/// chore with the traced priority counter, transitions and Activate.
+class IdleManager {
+  IdleManager(this._play);
+
   final ChoreHandle Function(String file, int priority, bool loop) _play;
-  final _slots = <int, ChoreHandle>{};
 
-  ChoreHandle? slot(int n) => _slots[n];
+  /// Preferences by `mIdleSlot`: the engine defaults for slots 1–11
+  /// (1 = "Idle Defaults: Background Slot", n = "Idle Slot n−1").
+  final defaults = <int, IdleSlotDefaults>{
+    for (var s = 1; s <= 11; s++) s: const IdleSlotDefaults(),
+  };
 
-  /// Plays [chore] in slot [n], stopping what was there; null clears the slot
-  /// (the post-choice 'Killer').
-  ChoreHandle? set(int n, String? chore) {
-    _slots.remove(n)?.kill();
-    if (chore == null) return null;
-    return _slots[n] = _play(chore, -500 + n, true);
+  /// `Project.lua` `SetIdleSlotPrefs`: every slot's styles immediate; the
+  /// Background slot's base priority −500.
+  static Map<int, IdleSlotDefaults> projectDefaults() => {
+    for (var s = 1; s <= 11; s++)
+      s: IdleSlotDefaults(
+        inStyle: IdleStyle.immediate,
+        transitionStyle: IdleStyle.immediate,
+        outStyle: IdleStyle.immediate,
+        basePriority: s == 1 ? -500 : -998,
+      ),
+  };
+
+  final _groups = <String, Map<int, _Slot>>{};
+
+  _Slot _slot(String group, int n) => (_groups[group] ??= {}).putIfAbsent(
+    n,
+    () => _Slot(defaults[n]?.basePriority ?? 100),
+  );
+
+  ChoreHandle? current(String group, int slot) =>
+      _groups[group]?[slot]?.current;
+
+  /// `IdleSlot::Set` (0x9e43e0): plays [chore] in [slot] of [group], or
+  /// clears the slot when [chore] is null.
+  ChoreHandle? set(
+    String group,
+    int slot,
+    String? chore, {
+    IdleStyle style = IdleStyle.useDefaults,
+    double time = -1,
+  }) {
+    final s = _slot(group, slot);
+    final d = defaults[slot] ?? const IdleSlotDefaults();
+    if (chore == null) {
+      _clear(s, d, style, time);
+      return null;
+    }
+    final busy = s.current != null || s.fadingIn.isNotEmpty;
+    var st = style == IdleStyle.useDefaults
+        ? (busy ? d.transitionStyle : d.inStyle)
+        : style;
+    if (st == IdleStyle.useDefaults) st = IdleStyle.ease;
+    var t = (time + 1).abs() <= 1e-6
+        ? (busy ? d.transitionTime : d.inTime)
+        : time;
+    if (t.abs() <= 1e-6) st = IdleStyle.immediate;
+    final h = _play(chore, s.counter++, true);
+    if (st == IdleStyle.immediate) {
+      _activate(s, h);
+    } else {
+      // Linear and ease both ramp linearly until the ease curve is traced.
+      h.controller
+        ..ownContribution = 0
+        ..fadeTo(1, t);
+      s.fadingIn.add(h);
+    }
+    return h;
+  }
+
+  /// Activate (0x9e3af0): cuts the current idle and every one still fading
+  /// in, then the new one takes the base priority.
+  void _activate(_Slot s, ChoreHandle h) {
+    for (final o in [?s.current, ...s.fadingIn]) {
+      if (!identical(o, h)) o.kill();
+    }
+    s.fadingIn.clear();
+    s.current = h;
+    h.controller.priority = s.base;
+    s.counter = s.base + 1;
+  }
+
+  /// Clear (0x9e3ed0) with the "out" style and time.
+  void _clear(_Slot s, IdleSlotDefaults d, IdleStyle style, double time) {
+    var st = style == IdleStyle.useDefaults ? d.outStyle : style;
+    if (st == IdleStyle.useDefaults) st = IdleStyle.ease;
+    final t = (time + 1).abs() <= 1e-6 ? d.outTime : time;
+    if (t.abs() <= 1e-6) st = IdleStyle.immediate;
+    for (final o in [?s.current, ...s.fadingIn]) {
+      st == IdleStyle.immediate ? o.kill() : o.fadeOut(t);
+    }
+    s.current = null;
+    s.fadingIn.clear();
+  }
+
+  /// Clears every slot of [group] with the out defaults (a dialog instance's
+  /// removal, 0x55afcc).
+  void clearGroup(String group) {
+    for (final MapEntry(key: n, value: s)
+        in (_groups[group] ?? const {}).entries) {
+      _clear(
+        s,
+        defaults[n] ?? const IdleSlotDefaults(),
+        IdleStyle.useDefaults,
+        -1,
+      );
+    }
+  }
+
+  /// Completes the fade-ins that reached full contribution (their fade
+  /// callback runs Activate).
+  void step(double dt) {
+    for (final g in _groups.values) {
+      for (final s in g.values) {
+        for (final h in [...s.fadingIn]) {
+          if (!h.isPlaying) {
+            s.fadingIn.remove(h);
+          } else if (!h.controller.fading) {
+            _activate(s, h);
+          }
+        }
+      }
+    }
   }
 }

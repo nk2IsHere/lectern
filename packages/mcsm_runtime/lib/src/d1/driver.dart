@@ -1,3 +1,4 @@
+import '../idle_slots.dart';
 import '../runtime.dart';
 
 /// The first choice of `cs_treeHouse` (REPORT-scenario "Opening node chain"):
@@ -25,6 +26,9 @@ class D1Pick {
 /// Exchange chores play at the dialog priority 9900.
 const exchangePriority = 9900;
 
+/// The cs_treeHouse instance's idle group (`DlgContext<id>`, REPORT-executor Q6).
+const _group = 'DlgContext1';
+
 String _chore(String node) => 'env_forestTreehouse_$node.chore';
 
 /// Plays the D1 target: scene open → slot-1 blocker → `cs_treeHouse_1` →
@@ -38,7 +42,9 @@ Future<void> runD1(Runtime rt, {D1Pick? pick}) async {
   rt.log.add(rt.time, 'scene_open', {'scene': rt.scene.sceneAgent});
   rt.startLookAt();
   rt.startBaseLayers();
-  rt.idle.set(1, 'bg_forestTreehouse_treeHouse_blocker.chore');
+  // Project.lua's SetIdleSlotPrefs; the dialog's idle group is its instance's.
+  rt.idle.defaults.addAll(IdleManager.projectDefaults());
+  rt.idle.set(_group, 1, 'bg_forestTreehouse_treeHouse_blocker.chore');
   rt.scene.hidden = false;
   rt.log.add(rt.time, 'scene_show');
 
@@ -84,7 +90,7 @@ Future<void> runD1(Runtime rt, {D1Pick? pick}) async {
       .playChore(_chore(d1Choices[index].$3), priority: exchangePriority)
       .done;
   // The post-choice 'Killer' idle clears slot 1; the chain resumes after Wait.
-  rt.idle.set(1, null);
+  rt.idle.set(_group, 1, null);
   await rt.playChore(_chore('cs_treeHouse_7'), priority: exchangePriority).done;
   rt.log.add(rt.time, 'd1_end');
 }

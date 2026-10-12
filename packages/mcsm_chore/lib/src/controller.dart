@@ -35,6 +35,9 @@ class Controller {
 
   bool get active => _active;
 
+  /// A [fadeTo] is still under way.
+  bool get fading => _fadeLength > 0;
+
   /// Clamped at the length and waiting for the next update to stop.
   bool get ended => _ended;
 

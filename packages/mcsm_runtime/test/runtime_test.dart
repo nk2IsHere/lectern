@@ -249,55 +249,95 @@ void main() {
       expect(h.isPlaying, isTrue);
     });
 
-    test('idle slots: replace, kill, loop, priority −500 + slot', () async {
-      fx
-        ..clip('a', x: 1)
-        ..chore(
-          'a.chore',
-          chore(
-            'a.chore',
-            0.5,
-            [
-              resource(
-                file: 'a.anm',
-                typeCrc: TypeCrc.animation,
-                resLength: 0.5,
-              ),
-            ],
-            [
-              ('Jesse', [0]),
-            ],
-          ),
-        )
-        ..chore(
-          'b.chore',
-          chore(
-            'b.chore',
-            0.5,
-            [
-              resource(
-                file: 'a.anm',
-                typeCrc: TypeCrc.animation,
-                resLength: 0.5,
-              ),
-            ],
-            [
-              ('Jesse', [0]),
-            ],
-          ),
-        );
-      final rt = runtime();
-      final a = rt.idle.set(1, 'a.chore')!;
-      expect((a.priority, a.loop), (-499, true));
-      await run(rt, 1); // loops past its 0.5 s length
-      expect(a.isPlaying, isTrue);
-      final b = rt.idle.set(1, 'b.chore')!;
-      await rt.tick(1 / 30);
-      expect((a.isPlaying, b.isPlaying), (false, true));
-      expect(rt.idle.set(1, null), isNull);
-      await rt.tick(1 / 30);
-      expect(b.isPlaying, isFalse);
-      expect(rt.idle.slot(1), isNull);
+    group('idle slots (IdleManager, REPORT-executor Q6)', () {
+      void two() {
+        for (final n in const ['a', 'b']) {
+          fx.chore(
+            '$n.chore',
+            chore(
+              '$n.chore',
+              0.5,
+              [
+                resource(
+                  file: 'a.anm',
+                  typeCrc: TypeCrc.animation,
+                  resLength: 0.5,
+                ),
+              ],
+              [
+                ('Jesse', [0]),
+              ],
+            ),
+          );
+        }
+        fx.clip('a', x: 1);
+      }
+
+      List<Object?> starts(Runtime rt) => [
+        for (final l in rt.log.lines)
+          if (l['type'] == 'chore_start') (l['file'], l['priority']),
+      ];
+
+      test('Project.lua prefs: immediate, Background base -500', () async {
+        two();
+        final rt = runtime();
+        rt.idle.defaults.addAll(IdleManager.projectDefaults());
+        final a = rt.idle.set('DlgContext1', 1, 'a.chore')!;
+        expect((a.priority, a.loop), (-500, true));
+        await run(rt, 1); // loops past its 0.5 s length
+        expect(a.isPlaying, isTrue);
+        final b = rt.idle.set('DlgContext1', 1, 'b.chore')!;
+        // Played at counter++ (base + 1), then activated to the base.
+        expect(starts(rt), [('a.chore', -500), ('b.chore', -499)]);
+        expect((a.isPlaying, b.isPlaying, b.priority), (false, true, -500));
+        expect(rt.idle.current('DlgContext1', 1), same(b));
+        expect(rt.idle.set('DlgContext1', 1, null), isNull);
+        expect(b.isPlaying, isFalse);
+        expect(rt.idle.current('DlgContext1', 1), isNull);
+      });
+
+      test(
+        'engine defaults: ease 0.25 from contribution 0, base -998',
+        () async {
+          two();
+          final rt = runtime();
+          final a = rt.idle.set('DlgContext1', 2, 'a.chore')!;
+          expect(a.priority, -998);
+          expect(a.controller.ownContribution, 0);
+          await run(rt, 0.1);
+          expect(a.controller.ownContribution, inExclusiveRange(0, 1));
+          await run(rt, 0.3);
+          expect(a.controller.ownContribution, 1);
+          expect(rt.idle.current('DlgContext1', 2), same(a));
+          final b = rt.idle.set('DlgContext1', 2, 'b.chore')!;
+          expect(b.priority, -997);
+          await run(rt, 0.1);
+          expect((a.isPlaying, b.isPlaying), (true, true));
+          await run(rt, 0.3);
+          expect((a.isPlaying, b.isPlaying, b.priority), (false, true, -998));
+        },
+      );
+
+      test(
+        'clearGroup clears that group only, at once with immediate prefs',
+        () async {
+          two();
+          final rt = runtime();
+          rt.idle.defaults.addAll(IdleManager.projectDefaults());
+          final a = rt.idle.set('DlgContext1', 1, 'a.chore')!;
+          final b = rt.idle.set('DlgContext1', 3, 'b.chore')!;
+          final c = rt.idle.set('DlgContext2', 1, 'a.chore')!;
+          rt.idle.clearGroup('DlgContext1');
+          expect((a.isPlaying, b.isPlaying, c.isPlaying), (false, false, true));
+          expect(b.priority, -998);
+        },
+      );
+
+      test('a slot without defaults has base priority 100', () {
+        two();
+        final rt = runtime();
+        expect(rt.idle.set('g', 12, 'a.chore')!.priority, 100);
+      });
     });
   });
 

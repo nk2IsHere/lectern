@@ -40,6 +40,16 @@ void main() {
         }
       }
     }
+    // The Background slot's idle plays at its base priority (Project.lua
+    // -500; REPORT-executor Q6), not SP3's -500 + slot.
+    expect(
+      rt.log.lines.firstWhere(
+        (l) =>
+            l['type'] == 'chore_start' &&
+            l['file'] == 'bg_forestTreehouse_treeHouse_blocker.chore',
+      )['priority'],
+      -500,
+    );
     expect(jesse!.translation.x, closeTo(1.5956, 0.05));
     expect(jesse.translation.z, closeTo(-0.8136, 0.05));
     // yaw 148.49° about +Y: q.y = sin(74.245°).

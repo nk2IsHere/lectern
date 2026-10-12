@@ -245,3 +245,66 @@ Slice output: `flows/<dlog stem>.flow.json` for every dlog in the closure, one m
 - [ ] **Step 4: Watch them pass** (`dart test`, `dart test -t gamedata` in `tools/mcsm`).
 - [ ] **Step 5: Commit** (`sp4c: all 121 S1 dlogs round-trip through the flow format; the slice writes flows/ with Lua-constant names`).
 
+### Task 4: The traced IdleManager in `mcsm_runtime`
+
+**Files:**
+- `packages/mcsm_runtime/lib/src/idle_slots.dart` (rewritten as `IdleManager`);
+- `lib/src/runtime.dart` (`idle` is an `IdleManager`; `tick` steps it);
+- `lib/src/d1/driver.dart` (Project.lua's prefs; group `DlgContext1`);
+- `packages/mcsm_chore/lib/src/controller.dart` (a `fading` getter);
+- tests `packages/mcsm_runtime/test/runtime_test.dart` (the idle group), `packages/mcsm_chore/test/controller_test.dart`.
+
+**The rule** (REPORT-executor Q6):
+- Groups are keyed by name. A dialog instance uses `DlgContext<instanceId>`.
+- Each slot has its own settings ("use defaults": styles 1, times −1, base −99999) and resolves through `IdleSlotDefaults` for its `mIdleSlot`:
+  - engine defaults for slots 1–11: base priority −998, every style 4 (ease), every time 0.25;
+  - no entry → base priority 100.
+- **`Set(chore, style, time)`:**
+  1. A null chore → `Clear` with the "out" style and time.
+  2. Style 1 resolves to the "transition" style if something plays or fades in the slot, else to the "in" style (the slot's own, then the defaults, then 4). Time −1 (±1e−6) resolves to that phase's default time; |time| ≤ 1e−6 forces style 2.
+  3. The chore plays looping at priority `counter++`; the counter starts at the base.
+  4. **Style 2 (immediate):** Activate now:
+     - Stop + Kill the current idle and every idle still fading in;
+     - set the new one's priority to the base, and the counter to base + 1.
+  5. **Styles 3/4:** the new idle fades in from contribution 0 over `time`, the old one still playing; when the fade completes, Activate.
+- **`Clear(style, time)`:** immediate = Stop + Kill the current and fading idles; linear/ease = fade them out over `time`.
+- **`clearGroup(group)`:** Clear with style 1 and time −1 for every slot of the group (the instance-removed rule).
+- **Project.lua's `SetIdleSlotPrefs`:** every slot's in/transition/out style is 2, and the Background slot (1) has base −500. So the treehouse blocker idle plays at −500, not SP3's −499.
+- Ease uses the linear contribution ramp until its curve is traced. The treehouse never fades an idle, since every slot is immediate. Ledger it as a ruling.
+
+**Interfaces (Produces):**
+
+```dart
+enum IdleStyle { useDefaults, immediate, linear, ease }        // codes 1–4: IdleStyle.of(int)
+class IdleSlotDefaults { const IdleSlotDefaults({IdleStyle inStyle = IdleStyle.ease, double inTime = 0.25,
+  IdleStyle transitionStyle = IdleStyle.ease, double transitionTime = 0.25, IdleStyle outStyle = IdleStyle.ease,
+  double outTime = 0.25, int basePriority = -998}); }
+class IdleManager {
+  IdleManager(ChoreHandle Function(String file, int priority, bool loop) play);
+  final Map<int, IdleSlotDefaults> defaults;                   // engine defaults, slots 1–11
+  static Map<int, IdleSlotDefaults> projectDefaults();          // Project.lua SetIdleSlotPrefs
+  ChoreHandle? current(String group, int slot);
+  ChoreHandle? set(String group, int slot, String? chore, {IdleStyle style = IdleStyle.useDefaults, double time = -1});
+  void clearGroup(String group);
+  void step(double dt);                                        // completes fade-ins (Activate)
+}
+// mcsm_chore Controller: bool get fading
+```
+
+**Steps:**
+- [ ] **Step 1: Write the failing tests.**
+  - `controller_test`: `fading` is true during `fadeTo(1, 0.5)` and false once complete.
+  - `runtime_test` idle group (replacing "priority −500 + slot"):
+    - **(a) Project defaults.** `set('DlgContext1', 1, 'a.chore')` plays `a` at −500, looping. Setting `b` logs `chore_start` at −499 and then holds −500, with `a` killed in that call. `set(…, null)` kills `b`, and `current` is null.
+    - **(b) Engine defaults (ease 0.25).** Slot 2 plays `a` at −998 with contribution 0 rising; after 0.25 s `a` is active at −998. Setting `b` fades `b` in at −997 while `a` plays. After the fade, `a` is killed and `b` is at −998.
+    - **(c)** `clearGroup('DlgContext1')` with project defaults kills slot 1 and slot 3 at once; another group is untouched.
+    - **(d)** Slot 12 has no defaults entry → base 100.
+  - The D1 slicedata test still passes. Its blocker `chore_start` is at −500.
+- [ ] **Step 2: Watch them fail.**
+- [ ] **Step 3: Implement** `IdleManager`, the `fading` getter, `Runtime.idle`/`tick`, and the D1 driver's `rt.idle.defaults.addAll(IdleManager.projectDefaults())` plus `set('DlgContext1', 1, …)`.
+- [ ] **Step 4: Watch them pass:**
+  - `mcsm_chore` and `mcsm_runtime` `dart test`;
+  - `dart test -t slicedata` in `mcsm_runtime`;
+  - `apps/mcsm_player` analyze, run on the toolchain image only if it references `IdleSlots`. Run `grep -r IdleSlots apps packages` first.
+- [ ] **Step 5: Commit** (`sp4c: IdleManager as traced (IdleSlotDefaults, counter priority, Activate, fades); the blocker idle at −500`).
+

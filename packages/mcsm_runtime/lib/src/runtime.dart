@@ -37,7 +37,7 @@ class SceneView {
 /// output and log events.
 class Runtime {
   Runtime(this.slice) : engine = ChoreEngine(slice), scene = SceneView(slice) {
-    idle = IdleSlots((f, p, loop) => playChore(f, priority: p, loop: loop));
+    idle = IdleManager((f, p, loop) => playChore(f, priority: p, loop: loop));
     engine.events.listen(_onChoreEvent);
     engine.attachments.listen(_onAttachment);
   }
@@ -47,7 +47,7 @@ class Runtime {
   final SceneView scene;
   final scheduler = Scheduler();
   final log = EventLog();
-  late final IdleSlots idle;
+  late final IdleManager idle;
   late final camera = CameraDirector(this);
 
   /// Agent placement: Mover anchors, attachments, joint chains (the binding
@@ -178,6 +178,7 @@ class Runtime {
     for (final h in [..._handles]) {
       h.step(dt);
     }
+    idle.step(dt);
     engine.advance(dt);
     scheduler.tick(time);
     // Let resumed tasks run (and chain) before the frame is evaluated.
