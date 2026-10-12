@@ -14,3 +14,6 @@ export 'src/anim/anim_convert.dart';
 export 'src/rig/rig_convert.dart';
 export 'src/slice/slice_walk.dart';
 export 'src/slice/slice_scene.dart';
+export 'src/flow/dlog_flow.dart';
+export 'src/flow/flow_mirror.dart';
+export 'src/flow/validate_flow.dart';

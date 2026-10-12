@@ -559,7 +559,7 @@ final class FlowCriteria {
       criteriaThreshold: m['criteriaThreshold'] as int,
       defaultResult: m['defaultResult'] as int,
       classFlags: m['classFlags'] as int,
-      classIds: (m['classIds'] as List).cast<int>(),
+      classIds: [for (final c in m['classIds'] as List) c as int],
     );
   }
 
