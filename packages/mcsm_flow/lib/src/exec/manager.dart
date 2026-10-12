@@ -104,13 +104,13 @@ class DlgManager {
   }
 
   /// 0x7ca740: a child start: the parent's and the child's instances (a
-  /// choice's input conditions take ids), the child visited (and executed in
-  /// mode 1), then its chain runs. Null when its link is empty.
+  /// choice's input conditions take ids), the child executed in mode 1
+  /// (finders never see children), then its chain runs. Null when its link
+  /// is empty.
   DlgInstance? _startChild(DlgContext ctx, FlowDoc dlg, FlowChild child) {
     final parent = dlg.node(child.parent.id);
     final probe = parent == null ? null : DlgInstance(ctx, dlg, parent);
     final conds = ConditionSetInstance(this, child.conditions);
-    ctx.finder?.visit(ctx, dlg, child.id, childClassId(child.kind));
     if (ctx.mode == 1) noteExecuted(child.visibility, child.id);
     final head = dlg.node(child.link.id);
     final inst = head == null ? null : DlgInstance(ctx, dlg, head);
@@ -146,10 +146,41 @@ class DlgManager {
     String typeName, {
     required bool update,
   }) {
-    final (node, child) = resolve(dlg, start);
-    if (node == null && child == null) return null;
-    final id = newContextId();
     final finder = NodeFinder({nodeTypeId(typeName)});
+    if (!_find(dlg, start, finder, update: update)) return null;
+    final f = finder.found;
+    return f == null ? null : DlgEvaluation(f.$2, f.$1, typeName);
+  }
+
+  /// `DlgCollectNodesOfType` (0x70fa90 → 0x7cbc60): the same throw-away run
+  /// without stopping, so every visible [typeName] object it passes, in
+  /// visit order; null when none match, the start isn't found or the type
+  /// is unknown (no context id is taken for the last two).
+  List<(FlowDoc, int)>? collect(
+    FlowDoc dlg,
+    DlgStart start,
+    String typeName, {
+    required bool update,
+  }) {
+    final type = nodeTypeId(typeName);
+    if (type == 20) return null;
+    final finder = NodeFinder({type}, stopOnFirst: false);
+    if (!_find(dlg, start, finder, update: update)) return null;
+    return finder.matches.isEmpty ? null : finder.matches;
+  }
+
+  /// The evaluation runner (0x7cb010): a context (one id) in mode 2, or 3
+  /// with [update], up to three update rounds; false when [start] isn't
+  /// found.
+  bool _find(
+    FlowDoc dlg,
+    DlgStart start,
+    NodeFinder finder, {
+    required bool update,
+  }) {
+    final (node, child) = resolve(dlg, start);
+    if (node == null && child == null) return false;
+    final id = newContextId();
     final ctx = DlgContext(this, id, mode: update ? 3 : 2, finder: finder);
     final inst = node != null
         ? DlgInstance(ctx, dlg, node)
@@ -164,8 +195,7 @@ class DlgManager {
       _releaseChoices(inst);
       _instances.remove(id);
     }
-    final f = finder.found;
-    return f == null ? null : DlgEvaluation(f.$2, f.$1, typeName);
+    return true;
   }
 
   /// "First Line" (0x7bf3f0): a mode-2 evaluation from [choice] to the

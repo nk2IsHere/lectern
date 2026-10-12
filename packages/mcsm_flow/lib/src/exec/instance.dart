@@ -33,33 +33,34 @@ class DlgContext {
   final choices = <int, ChoiceRegistration>{};
 }
 
-/// `DlgVisitorNodeFinderCrit` (stop on first): the first visited object whose
-/// class id is in [classIds] (21 matches any).
+/// `DlgVisitorNodeFinderCrit`: visited objects whose class id is in
+/// [classIds] (21 matches any). Stop-on-first (+0x44, the factory default)
+/// records the first and posts a type-4 command; `DlgCollectNodesOfType`
+/// clears it (0x7cbe19) and every match is only recorded, in visit order.
+/// Children are never visited: its child slot is the base no-op (0x978010).
 class NodeFinder {
-  NodeFinder(this.classIds);
+  NodeFinder(this.classIds, {this.stopOnFirst = true});
   final Set<int> classIds;
+  final bool stopOnFirst;
   (FlowDoc, int)? found;
 
-  /// 0x641330: records a match and posts a type-4 command; true on a match.
+  /// Every match, in visit order (no dedupe).
+  final matches = <(FlowDoc, int)>[];
+
+  /// 0x641330: records a match; with stop-on-first, posts a type-4 command
+  /// and returns true.
   bool visit(DlgContext ctx, FlowDoc dlg, int id, int classId) {
-    if (found != null) return false;
     if (!classIds.contains(classId) && !classIds.contains(21)) return false;
+    if (!stopOnFirst) {
+      matches.add((dlg, id));
+      return false;
+    }
+    if (found != null) return false;
     found = (dlg, id);
     ctx.queue.post(DlgCommand(DlgCommandType.found));
     return true;
   }
 }
-
-/// Child class ids (the statics at 0x41xxxx): matched only by "all".
-int childClassId(ChildKind k) => switch (k) {
-  ChildKind.choice => 100,
-  ChildKind.preChoice => 101,
-  ChildKind.postChoice => 102,
-  ChildKind.sequenceElement => 103,
-  ChildKind.conditionalCase => 104,
-  ChildKind.folder => 105,
-  ChildKind.parallelElement => 106,
-};
 
 /// The kinds a match stops before they update (0x7bdb60).
 const _stopOnMatch = {

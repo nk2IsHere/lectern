@@ -48,6 +48,20 @@ void bindDialogApi(LuaContext ctx) {
 
   String nodeIdText(int id) => 'dlg_id: ${u64Decimal(id)}';
 
+  /// The node table (0x70bf90): "Node ID", "NodeID", "Dlog" and "Type" (a
+  /// Symbol of the class name).
+  LuaTable nodeTable(FlowDoc d, int nodeId) {
+    final id = nodeIdText(nodeId);
+    return LuaTable()
+      ..set('Node ID', id)
+      ..set('NodeID', id)
+      ..set('Dlog', dlgTable(d))
+      ..set(
+        'Type',
+        ctx.objects.symbols.push(symbolOfLua(_className(d, nodeId))),
+      );
+  }
+
   /// A DlgWait on [id]'s finished callbacks.
   int waitOn(LuaThread L, int id) =>
       ctx.sm.yieldOn(L, ScriptThread.dlgWait, (t) {
@@ -214,17 +228,30 @@ void bindDialogApi(LuaContext ctx) {
       L.push(null);
       return 1;
     }
-    final id = nodeIdText(r.nodeId);
-    L.push(
-      LuaTable()
-        ..set('Node ID', id)
-        ..set('NodeID', id)
-        ..set('Dlog', dlgTable(r.dlg))
-        ..set(
-          'Type',
-          ctx.objects.symbols.push(symbolOfLua(_className(r.dlg, r.nodeId))),
-        ),
-    );
+    L.push(nodeTable(r.dlg, r.nodeId));
+    return 1;
+  });
+  // DlgCollectNodesOfType(dlg, start, type, update) (0x70fa90): the
+  // evaluation without stopping; a list of node tables in visit order, or
+  // nil (REPORT-dlgnodes Q1).
+  b('DlgCollectNodesOfType', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    final type = L.toStr(3) ?? '';
+    final update = truthy(L.arg(4));
+    L.setTop(0);
+    final r = d == null || start == null
+        ? null
+        : m.collect(d, start, type, update: update);
+    if (r == null) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    for (var i = 0; i < r.length; i++) {
+      t.setInt(i + 1, nodeTable(r[i].$1, r[i].$2));
+    }
+    L.push(t);
     return 1;
   });
   b('DlgSetCallbackNodeBegin', (L) {

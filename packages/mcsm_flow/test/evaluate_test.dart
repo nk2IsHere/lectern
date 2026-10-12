@@ -290,4 +290,40 @@ void main() {
       expect(m.newContextId(), a + 3);
     });
   });
+
+  group('DlgCollectNodesOfType', () {
+    final d = doc([
+      startN(1, 'go', 2),
+      exchangeN(2, 'a.chore', 3),
+      choicesN(3, [choiceC(30, 7, 3)], 4),
+      exchangeN(4, 'b.chore', 5),
+      exitN(5, 6),
+      exchangeN(6, 'c.chore', 0),
+      exchangeN(7, 'in.chore', 0),
+    ]);
+    List<int>? ids(List<(FlowDoc, int)>? r) => r?.map((e) => e.$2).toList();
+
+    test('every visible match in visit order, past Choices, up to an Exit', () {
+      final go = DlgStart.parse('go')!;
+      expect(ids(m.collect(d, go, 'exchange', update: false)), [2, 4]);
+      expect(ids(m.collect(d, go, 'choices', update: false)), [3]);
+      // Mode 3 walks past the Exit.
+      expect(ids(m.collect(d, go, 'exchange', update: true)), [2, 4, 6]);
+      expect(host.lines('play'), isEmpty);
+    });
+
+    test('null when nothing matches; children are never collected', () {
+      final go = DlgStart.parse('go')!;
+      expect(m.collect(d, go, 'text', update: false), isNull);
+      expect(ids(m.collect(d, go, 'all', update: false)), [1, 2, 3, 4, 5]);
+    });
+
+    test('one context id; none for an unknown start or type', () {
+      final a = m.newContextId();
+      m.collect(d, DlgStart.parse('go')!, 'text', update: false);
+      m.collect(d, DlgStart.parse('nope')!, 'exchange', update: false);
+      m.collect(d, DlgStart.parse('go')!, 'bogus', update: false);
+      expect(m.newContextId(), a + 2);
+    });
+  });
 }

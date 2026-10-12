@@ -224,6 +224,21 @@ void main() {
   });
 
   test(
+    'DlgCollectNodesOfType: every visible match as node tables, else nil',
+    () {
+      f.run('''
+      local t = DlgCollectNodesOfType("t", "ch", "choices", false)
+      rec(#t, t[1]["Node ID"], t[1].Type == "Choices", ResourceGetName(t[1].Dlog))
+      rec(DlgCollectNodesOfType("t", "go", "exchange", false)[1].NodeID)
+      rec(DlgCollectNodesOfType("t", "ch", "exchange", false),
+          DlgCollectNodesOfType("t", "go", "bogus", false),
+          DlgCollectNodesOfType("t", "nope", "exchange"))
+    ''');
+      expect(f.out, ['1 dlg_id: 21 true t.dlog', 'dlg_id: 2', 'nil nil nil']);
+    },
+  );
+
+  test(
     'DlgGetChoices: ids, object ids, stripped First Line, raw Display Text',
     () {
       f.run('id = DlgRun("t", "ch")');

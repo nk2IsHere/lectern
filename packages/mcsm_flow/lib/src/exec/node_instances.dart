@@ -370,12 +370,6 @@ class _Conditional extends NodeInstance {
         if (!m.isVisible(c.visibility, c.id)) continue;
         final first = dlg.node(c.link.id);
         if (first == null) continue;
-        inst.ctx.finder?.visit(
-          inst.ctx,
-          dlg,
-          c.id,
-          childClassId(ChildKind.conditionalCase),
-        );
         if (mode != 2) {
           m.callbacks.fireNode(
             host,
