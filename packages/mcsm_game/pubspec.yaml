@@ -1,0 +1,20 @@
+name: mcsm_game
+description: The engine under the game's Lua — ScriptManager, engine objects, scenes, the engine API and the frame — over mcsm_lua, mcsm_flow, mcsm_runtime and mcsm_chore (pure Dart plus the native Lua compiler).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  mcsm_chore:
+    path: ../mcsm_chore
+  mcsm_flow:
+    path: ../mcsm_flow
+  mcsm_lua:
+    path: ../mcsm_lua
+  mcsm_lua_native:
+    path: ../mcsm_lua_native
+  mcsm_runtime:
+    path: ../mcsm_runtime
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
