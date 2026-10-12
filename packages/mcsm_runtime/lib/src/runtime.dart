@@ -136,6 +136,10 @@ class Runtime {
     }
   }
 
+  /// Called after every chore play with the file, its instance and its
+  /// controller (`Chore::Play`'s resource hookups, e.g. subtitles).
+  final chorePlayed = <void Function(String file, ChoreInst inst)>[];
+
   ChoreHandle playChore(
     String file, {
     int priority = 100,
@@ -146,6 +150,10 @@ class Runtime {
     final c = engine.play(file, priority: priority, remap: remap)
       ..looping = loop
       ..timeScale = timeScale;
+    final inst = engine.playing.last;
+    for (final f in [...chorePlayed]) {
+      f(file, inst);
+    }
     final h = ChoreHandle(file, c, loop: loop, scheduler: scheduler);
     _handles.add(h);
     log.add(time, 'chore_start', {

@@ -11,7 +11,8 @@ Map<String, Object?> _key(String name, String type, Object? value) => {
 };
 
 class SessionFixture {
-  SessionFixture({bool openA = true}) {
+  /// [prepare] adds files to the slice before the session opens it.
+  SessionFixture({bool openA = true, void Function(SliceFixture)? prepare}) {
     fx.json('manifest.json', {
       'scene': 'a.scene',
       'scenes': [
@@ -81,8 +82,10 @@ class SessionFixture {
         ),
       );
     }
+    prepare?.call(fx);
     session = GameSession(
       fx.path,
+      log: log.add,
       onNewLua: (lua) {
         lua.vm.globals
           ..set(
@@ -107,7 +110,7 @@ class SessionFixture {
       },
     );
     if (openA) {
-      session.runMain('SceneOpen("a")');
+      session.runMain('function a() end SceneOpen("a")');
       session.tick();
     }
   }
@@ -115,6 +118,9 @@ class SessionFixture {
   final fx = SliceFixture();
   late final GameSession session;
   final out = <String>[];
+
+  /// The session's dev log (ScriptErrors).
+  final log = <String>[];
 
   void run(String src) => session.runMain(src);
   void tick([int n = 1]) {

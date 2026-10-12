@@ -1,0 +1,309 @@
+// The Dlg* bindings over the flow executor, Game Logic and RulesExecute
+// (REPORT-api-dialog §A, §B, §D; REPORT-rules Q2, Q3, Q6; REPORT-engine Q2).
+import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../lua/script_thread.dart';
+import '../session.dart';
+import '../session_flow_host.dart';
+
+/// The class names node and child Symbols carry (ToolDialog.lua's keys).
+String _className(FlowDoc d, int id) {
+  final n = d.node(id);
+  if (n != null) return n.kind.json;
+  for (final c in [
+    for (final f in d.folders) ...f.children,
+    for (final n in d.nodes) ...nodeChildren(n),
+  ]) {
+    if (c.id != id) continue;
+    return switch (c.kind) {
+      ChildKind.choice => 'Choice',
+      ChildKind.preChoice => 'Pre-Choice',
+      ChildKind.postChoice => 'Post-Choice',
+      ChildKind.sequenceElement => 'Element',
+      ChildKind.conditionalCase => 'Case',
+      ChildKind.folder => 'Folder Child',
+      ChildKind.parallelElement => 'PElement',
+    };
+  }
+  return '';
+}
+
+/// The Dlg* bindings, `GameLogicGet`/`GameLogicSetAgent`, `RulesExecute`.
+void bindDialogApi(LuaContext ctx) {
+  final s = ctx.session;
+  final m = s.dlg;
+  final b = ctx.api.bind;
+  final props = (m.host as SessionFlowHost).properties;
+  bool truthy(Object? v) => v != null && v != false;
+  int idArg(LuaThread L, int i) => (L.toNumber(i) ?? 0).truncate();
+
+  /// `LuaToHandle<Dlg>`: a handle table, or a name with `.dlog` set.
+  FlowDoc? dlgOf(Object? v) {
+    final h = ctx.objects.handleOf(v);
+    if (h != null) return s.dialogs.byCrc(h.crc);
+    final name = v is String
+        ? v
+        : v is double
+        ? numberToString(v, ctx.vm.profile)
+        : null;
+    if (name == null) return null;
+    return s.dialogs.byName(
+      name.toLowerCase().endsWith('.dlog') ? name : '$name.dlog',
+    );
+  }
+
+  /// 0x517d50: a string or number (`dlg_id: N`, a GUID, a name), or a
+  /// Symbol.
+  DlgStart? startOf(Object? v) {
+    if (ctx.objects.symbols.isSymbol(v)) {
+      return DlgStartName(ctx.objects.symbols.luaToSymbol(v));
+    }
+    final t = v is String
+        ? v
+        : v is double
+        ? numberToString(v, ctx.vm.profile)
+        : null;
+    return t == null ? null : DlgStart.parse(t);
+  }
+
+  LuaTable dlgTable(FlowDoc d) =>
+      ctx.objects.handleTable(ctx.objects.handleRef(symbolOfLua(d.dlog), d.dlog));
+
+  String nodeIdText(int id) => 'dlg_id: ${u64Decimal(id)}';
+
+  /// A DlgWait on [id]'s finished callbacks.
+  int waitOn(LuaThread L, int id) =>
+      ctx.sm.yieldOn(L, ScriptThread.dlgWait, (t) {
+        var live = true;
+        t.detach = () => live = false;
+        m.onFinished(id, () {
+          if (!live) return;
+          live = false;
+          ctx.sm.release(t, ScriptThread.dlgWait);
+        });
+      });
+
+  int run(LuaThread L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    L.setTop(0);
+    return d == null || start == null ? -1 : m.run(d, start);
+  }
+
+  b('DlgRun', (L) {
+    L.push(run(L).toDouble());
+    return 1;
+  });
+  b('DlgRunAndWait', (L) {
+    final id = run(L);
+    return id < 0 ? 0 : waitOn(L, id);
+  });
+  b('DlgWait', (L) {
+    final id = idArg(L, 1);
+    L.setTop(0);
+    return m.isRunning(id) ? waitOn(L, id) : 0;
+  });
+  b('DlgStop', (L) {
+    final n = L.getTop();
+    final id = idArg(L, 1);
+    final fire = n == 2 ? truthy(L.arg(2)) : true;
+    L.setTop(0);
+    m.stop(id, fire: fire);
+    return 0;
+  });
+  b('DlgStopAfterNodeCompletes', (L) {
+    final n = L.getTop();
+    final id = idArg(L, 1);
+    final on = n == 2 ? truthy(L.arg(2)) : true;
+    L.setTop(0);
+    m.stopAfterNodeCompletes(id, on);
+    return 0;
+  });
+  b('DlgIsRunning', (L) {
+    L.push(m.isRunning(idArg(L, 1)));
+    return 1;
+  });
+  b('DlgPause', (L) {
+    m.setPaused(idArg(L, 1), true);
+    return 0;
+  });
+  b('DlgResume', (L) {
+    m.setPaused(idArg(L, 1), false);
+    return 0;
+  });
+  b('DlgPreload', (L) {
+    L.setTop(0);
+    return 0;
+  });
+  b('DlgSelectChoice', (L) {
+    m.selectChoice(idArg(L, 1), idArg(L, 2));
+    L.setTop(0);
+    return 0;
+  });
+  b('DlgGetChoices', (L) {
+    final id = idArg(L, 1);
+    final timed = truthy(L.arg(2));
+    final t = LuaTable();
+    var i = 1;
+    for (final e in m.choices(id, timed: timed)) {
+      final first = e.firstLineLangId;
+      final c = LuaTable()
+        ..set('Choice ID', (e.choiceId ?? 0).toDouble())
+        ..set('Choice Object ID', e.objectId)
+        ..set(
+          'First Line',
+          luaString(
+            stripDirections(
+              first == null ? '' : (s.slice.lineById(first)?.text ?? ''),
+            ),
+          ),
+        )
+        ..set('Dlog', dlgTable(e.dlg));
+      for (final p in e.props.values) {
+        final name = p.key.crc == kChoiceDisplayText
+            ? 'Choice Display Text'
+            : 'Choice Icon';
+        c.set(name, ctx.objects.pushTyped(p.type, p.value));
+      }
+      if (timed) {
+        c
+          ..set('Total', f32(e.total ?? -1))
+          ..set('Remaining', f32(e.remaining ?? 10000));
+      }
+      t.setInt(i++, c);
+    }
+    L.push(t);
+    return 1;
+  });
+  b('DlgGetCurPlaybackController', (L) {
+    final c = m.currentPlaybackController(idArg(L, 1));
+    L.push(c is ExchangeController ? ctx.controllerTable(c.controller) : null);
+    return 1;
+  });
+  b('DlgGetCurrentDialog', (L) {
+    final d = m.currentDialog(idArg(L, 1));
+    L.push(d == null ? null : dlgTable(d));
+    return 1;
+  });
+  b('DlgGetCurrentNode', (L) {
+    final n = m.currentNode(idArg(L, 1));
+    L.push(n == null ? null : nodeIdText(n.id));
+    return 1;
+  });
+  b('DlgGetObjUserPropsValue', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    final key = ctx.objects.symbols.luaToSymbol(L.arg(3));
+    L.setTop(0);
+    if (d == null || start == null || key == 0) return 0;
+    final (node, child) = m.resolve(d, start);
+    final op = node?.props ?? child?.props;
+    final user = op?.user;
+    if (op == null || op.flags & 1 == 0 || user == null) return 0;
+    for (final p in user.props) {
+      if (p.key.crc == key) {
+        L.push(ctx.objects.pushTyped(p.type, p.value));
+        return 1;
+      }
+    }
+    for (final h in user.parents) {
+      final f = h.file;
+      final v = f == null ? null : s.runtime.props.resource(f)?.get(key);
+      if (v != null) {
+        L.push(ctx.objects.pushTyped(v.type, v.value));
+        return 1;
+      }
+    }
+    L.push(null);
+    return 1;
+  });
+  b('DlgIsObjVisible', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    L.setTop(0);
+    L.push(d != null && start != null && m.isObjVisible(d, start));
+    return 1;
+  });
+  b('DlgEvaluateToNode', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    final type = L.toStr(3) ?? '';
+    final update = truthy(L.arg(4));
+    L.setTop(0);
+    final r = d == null || start == null
+        ? null
+        : m.evaluate(d, start, type, update: update);
+    if (r == null) {
+      L.push(null);
+      return 1;
+    }
+    final id = nodeIdText(r.nodeId);
+    L.push(
+      LuaTable()
+        ..set('Node ID', id)
+        ..set('NodeID', id)
+        ..set('Dlog', dlgTable(r.dlg))
+        ..set(
+          'Type',
+          ctx.objects.symbols.push(symbolOfLua(_className(r.dlg, r.nodeId))),
+        ),
+    );
+    return 1;
+  });
+  b('DlgSetCallbackNodeBegin', (L) {
+    m.setNodeCallback(begin: true, type: L.toStr(2) ?? '', function: L.toStr(1));
+    L.setTop(0);
+    return 0;
+  });
+  b('DlgSetCallbackNodeEnd', (L) {
+    m.setNodeCallback(begin: false, type: L.toStr(2) ?? '', function: L.toStr(1));
+    L.setTop(0);
+    return 0;
+  });
+
+  /// `LUAFunction` by name, resolved at registration (a non-function is a
+  /// ref that is never called).
+  Object? fnRef(LuaThread L) {
+    final f = ctx.vm.globals.get(L.toStr(1) ?? '');
+    L.setTop(0);
+    return f is LuaFunction ? f : null;
+  }
+
+  b('DlgAddCallbackDialogBegin', (L) {
+    m.addDialogBeginCallback(fnRef(L));
+    return 0;
+  });
+  b('DlgAddCallbackDialogEnd', (L) {
+    m.addDialogEndCallback(fnRef(L));
+    return 0;
+  });
+  b('DlgAddCallbackChoicesAvailable', (L) {
+    m.addChoicesAvailableCallback(fnRef(L));
+    return 0;
+  });
+  b('DlgClearRuntimeState', (L) {
+    m.state.clear();
+    return L.getTop();
+  });
+  b('GameLogicGet', (L) {
+    L.setTop(0);
+    final a = props.gameLogicAgent;
+    L.push(a == null ? null : ctx.objects.handleTable(ctx.agentPropsRef(a)));
+    return 1;
+  });
+  b('GameLogicSetAgent', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    if (a != null) props.gameLogicAgent = a.name;
+    L.setTop(0);
+    return 0;
+  });
+  b('RulesExecute', (L) {
+    final name = L.toStr(1);
+    L.setTop(0);
+    // No .rules resource is converted yet (none on the treehouse path).
+    s.log('ScriptError: RulesExecute($name): rules resources are not in the slice');
+    return 0;
+  });
+}

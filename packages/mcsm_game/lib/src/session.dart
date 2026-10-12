@@ -12,16 +12,20 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import 'api/agents.dart';
 import 'api/chores.dart';
+import 'api/dialog.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
+import 'api/subtitles.dart';
 import 'api/threads.dart';
 import 'lua/objects.dart';
 import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
+import 'dialogs.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
+import 'subtitles.dart';
 
 /// One Lua state with its engine side: rebuilt by every LoadScript reset.
 class LuaContext {
@@ -37,7 +41,10 @@ class LuaContext {
       flushCounter: () => session.runtime.props.counter,
       log: session.log,
     );
-    objects = LuaObjects(vm)..properties = _Properties(this);
+    objects = LuaObjects(
+      vm,
+      langText: (id) => session.slice.lineById(id)?.text ?? '',
+    )..properties = _Properties(this);
     api = EngineApi(vm, sm, log: session.log)
       ..registerAll(session.engineNames);
     bindThreadApi(vm, sm, frameTime: () => session.dt, bind: api.bind);
@@ -46,6 +53,8 @@ class LuaContext {
     bindAgentApi(this);
     bindChoreApi(this);
     bindIdleApi(this);
+    bindDialogApi(this);
+    bindSubtitleApi(this);
   }
 
   final GameSession session;
@@ -205,7 +214,14 @@ class GameSession implements SceneHooks {
         ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()
         : const [];
     runtime = Runtime(slice);
+    dialogs = DialogLibrary(slicePath);
     dlg = DlgManager(SessionFlowHost(this));
+    subtitles = SubtitleManager(
+      slice,
+      (fn, id) => lua.sm.start(fn, [id.toDouble()]),
+    );
+    runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
+    runtime.engine.events.listen(subtitles.onEvent);
     scenes = SceneManager(slice, this);
     lua = _newLua();
   }
@@ -221,7 +237,9 @@ class GameSession implements SceneHooks {
   /// The engine's registered Lua names (the slice's `engine_api.json`).
   late final List<String> engineNames;
   late final Runtime runtime;
+  late final DialogLibrary dialogs;
   late final DlgManager dlg;
+  late final SubtitleManager subtitles;
   late final SceneManager scenes;
   late LuaContext lua;
 
@@ -293,6 +311,7 @@ class GameSession implements SceneHooks {
       return runtime.props.resource(name) == null ? null : name;
     }
     if (lower.endsWith('.chore')) return slice.chore(name) == null ? null : name;
+    if (lower.endsWith('.dlog')) return dialogs.byName(name)?.dlog;
     if (lower.endsWith('.lua')) {
       return luaHost.readResource(name) == null ? null : name;
     }
@@ -351,6 +370,7 @@ class GameSession implements SceneHooks {
     flush();
     _step('triggers');
     _step('periodics');
+    subtitles.update();
     dlg.update();
     runtime.idle.step(dt);
     _step('postUpdate');
@@ -409,6 +429,7 @@ class GameSession implements SceneHooks {
     lua.sm.doString('InputMapperDeactivateAll()');
     runtime.props.clearCallbacks();
     dlg.callbacks.clear();
+    subtitles.clearCallbacks();
     for (final s in scenes.scenes) {
       s.cameraCallbacks.clear();
     }

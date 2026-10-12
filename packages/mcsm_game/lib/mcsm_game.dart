@@ -3,12 +3,16 @@
 library;
 
 export 'src/api/registry.dart';
+export 'src/api/dialog.dart';
 export 'src/api/scenes.dart';
+export 'src/api/subtitles.dart';
 export 'src/api/threads.dart';
 export 'src/lua/script_manager.dart';
 export 'src/lua/objects.dart';
 export 'src/lua/script_thread.dart';
 export 'src/lua/slice_host.dart';
+export 'src/dialogs.dart';
 export 'src/scenes.dart';
 export 'src/session.dart';
 export 'src/session_flow_host.dart';
+export 'src/subtitles.dart';

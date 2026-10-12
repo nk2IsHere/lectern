@@ -1,0 +1,149 @@
+// Subtitles: one per LanguageRes resource of a playing chore, with Lua
+// callbacks on its active window (REPORT-api-dialog §C; Subtitle 0x6d9600,
+// Update 0x6d9fe0, ClearController 0x6da4d0).
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
+
+/// One subtitle: its id, the resource binding and line, and its state.
+class Subtitle {
+  Subtitle(this.id, this.binding, this.root, this.line);
+  final int id;
+  final ResourceBinding binding;
+  final Controller root;
+  final VoiceLine? line;
+
+  /// "dialog_instance": `[0xdd5b10]`, 0 in S1 (only the old Dialog System
+  /// writes it).
+  final int dialogInstance = 0;
+
+  /// The resource's window is active (contribution > 0), and was at the
+  /// last update.
+  bool active = false, shown = false;
+
+  int get _resFlags => binding.resource.flags;
+  bool get beginsSequence => _resFlags & 0x100 != 0;
+  bool get endsSequence => _resFlags & 0x200 != 0;
+
+  /// The localized text.
+  String get text => line?.text ?? '';
+  String get speaker => line?.speaker ?? '';
+
+  /// 0x6d9710: "Hide Subtitles" (4), or "Is Silent" (0x10) on a chore that
+  /// isn't Exchange-generated (S1 plays none).
+  bool get hidden {
+    final f = line?.flags ?? 0;
+    return f & 4 != 0 || f & 0x10 != 0;
+  }
+
+  /// The create/destroy gate: not hidden, and text left after the strip.
+  bool get calls => !hidden && stripDirections(text).isNotEmpty;
+}
+
+/// The subtitles and their four callback slots.
+class SubtitleManager {
+  SubtitleManager(this.slice, this.call);
+  final SliceIndex slice;
+
+  /// Runs a Lua callback as a new ScriptThread with the subtitle id.
+  final void Function(Object fn, int id) call;
+
+  /// Live subtitles by id, and newest first (the Periodic list's order).
+  final byId = <int, Subtitle>{};
+  final _order = <Subtitle>[];
+  final _byBinding = <ResourceBinding, Subtitle>{};
+  int _next = 1;
+  final _speakers = <String>{};
+
+  /// The callback slots (`SubtitleSet*Callback`: each replaces).
+  Object? onCreate, onDestroy, onBeginSequence, onEndSequence;
+
+  /// `Chore::Play` → LanguageRes AddToChoreInst (0x62f640): a subtitle per
+  /// LanguageRes resource, ids from 1 skipping live ones.
+  void chorePlayed(ChoreInst inst) {
+    for (final b in _bindings(inst)) {
+      if (b.resource.kind != ResourceKind.languageRes) continue;
+      final s = Subtitle(
+        _allocate(),
+        b,
+        inst.controller,
+        slice.line(b.resource.nameCrc),
+      );
+      byId[s.id] = s;
+      _order.insert(0, s);
+      _byBinding[b] = s;
+      // ClearController on the controller's death (+0x90, 0x6d93f0).
+      inst.controller.onFinished.add(() => _died(s));
+    }
+  }
+
+  static Iterable<ResourceBinding> _bindings(ChoreInst inst) sync* {
+    for (final b in inst.bindings) {
+      yield b;
+      final n = b.nested;
+      if (n != null) yield* _bindings(n);
+    }
+  }
+
+  int _allocate() {
+    while (true) {
+      final id = _next;
+      _next = _next >= 0x7fffffff ? 1 : _next + 1;
+      if (!byId.containsKey(id)) return id;
+    }
+  }
+
+  /// The chore engine's resource window events.
+  void onEvent(ChoreEvent e) {
+    if (e.kind != ResourceKind.languageRes) return;
+    final s = _byBinding[e.binding];
+    if (s != null) s.active = e is ResourceStarted;
+  }
+
+  /// The Subtitle Periodic (frame step 19, ahead of the DlgManager): the
+  /// window's edges call create/destroy (and the sequence callbacks).
+  void update() {
+    for (final s in [..._order]) {
+      if (!s.shown && s.active) {
+        s.shown = true;
+        if (s.beginsSequence) _beginSequence(s);
+        if (s.calls) _call(onCreate, s);
+      } else if (s.shown && !s.active) {
+        s.shown = false;
+        if (s.calls) _call(onDestroy, s);
+        if (s.endsSequence) _endSequence(s);
+      }
+    }
+  }
+
+  void _died(Subtitle s) {
+    if (s.shown) {
+      s.shown = false;
+      if (s.calls) _call(onDestroy, s);
+      if (s.endsSequence) _endSequence(s);
+    }
+    byId.remove(s.id);
+    _order.remove(s);
+    _byBinding.remove(s.binding);
+  }
+
+  /// 0x6d9ed0: only when no speaker is active and the subtitle isn't hidden.
+  void _beginSequence(Subtitle s) {
+    if (_speakers.isEmpty && !s.hidden) _call(onBeginSequence, s);
+    _speakers.add(s.speaker);
+  }
+
+  /// INFERRED as the mirror of begin: the speaker leaves; the callback when
+  /// none is left.
+  void _endSequence(Subtitle s) {
+    _speakers.remove(s.speaker);
+    if (_speakers.isEmpty && !s.hidden) _call(onEndSequence, s);
+  }
+
+  void _call(Object? fn, Subtitle s) {
+    if (fn != null) call(fn, s.id);
+  }
+
+  /// A Lua reset drops the engine's callback refs.
+  void clearCallbacks() =>
+      onCreate = onDestroy = onBeginSequence = onEndSequence = null;
+}

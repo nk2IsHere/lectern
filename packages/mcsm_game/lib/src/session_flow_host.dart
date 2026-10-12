@@ -1,16 +1,54 @@
-// The dialog executor's engine side over a GameSession (FlowHost). Lua,
-// properties and the clock; Exchanges, idles, jumps and Script nodes are
-// bound with the Dlg* API.
-import 'package:mcsm_flow/mcsm_flow.dart';
+// The dialog executor's engine side over a GameSession (FlowHost;
+// docs/formats/dialog-runtime.md, REPORT-executor, REPORT-api-dialog).
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:mcsm_flow/mcsm_flow.dart';
+import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+
+import 'lua/script_thread.dart';
 import 'session.dart';
+
+/// An Exchange's PlaybackController.
+class ExchangeController implements FlowController {
+  ExchangeController(this.controller);
+  final Controller controller;
+
+  @override
+  bool get finished => controller.finished;
+
+  /// Stop, then Kill (0x96e5f0).
+  @override
+  void stopAndKill() {
+    controller
+      ..stopNow()
+      ..kill();
+  }
+
+  @override
+  void pause() => controller.pause();
+
+  /// Played again if paused.
+  @override
+  void resume() {
+    if (controller.paused) controller.play();
+  }
+}
+
+class _Thread implements FlowThread {
+  _Thread(this.thread);
+  final ScriptThread? thread;
+  @override
+  bool get finished => thread?.finished ?? true;
+}
 
 class SessionFlowHost implements FlowHost {
   SessionFlowHost(this.session) : properties = SessionProperties(session);
   final GameSession session;
 
   @override
-  final PropertyAccess properties;
+  final SessionProperties properties;
 
   @override
   double get clock => session.clock;
@@ -19,10 +57,18 @@ class SessionFlowHost implements FlowHost {
   double get timeScale => session.scenes.bottomScene?.timeScale ?? 1;
 
   @override
-  FlowDoc? dialog(FlowHandle handle) => null;
+  FlowDoc? dialog(FlowHandle handle) => session.dialogs.byCrc(handle.crc);
 
   @override
-  FlowController? playExchange(ExchangeNode node, int priority) => null;
+  FlowController? playExchange(ExchangeNode node, int priority) {
+    final file = node.chore.file;
+    if (node.chore.isNull || file == null || file.isEmpty) {
+      warn('Exchange-generated chores are not supported (${node.id})');
+      return null;
+    }
+    final c = session.playChore(file, priority: priority);
+    return c == null ? null : ExchangeController(c);
+  }
 
   @override
   void setIdle(
@@ -31,21 +77,48 @@ class SessionFlowHost implements FlowHost {
     FlowHandle chore, {
     required int style,
     required double time,
-  }) {}
+  }) => session.runtime.idle.set(
+    group,
+    slot,
+    chore.isNull ? null : chore.file,
+    style: IdleStyle.of(style),
+    time: time,
+  );
 
   @override
-  void clearIdleGroup(String group) {}
+  void clearIdleGroup(String group) => session.runtime.idle.clearGroup(group);
 
   @override
   void doString(String text) => session.lua.sm.doString(text);
 
   @override
   void callFunction(Object function, List<Object?> args) =>
-      session.lua.sm.start(function, args);
+      session.lua.sm.start(function, [
+        for (final a in args) a is int ? a.toDouble() : a,
+      ]);
 
+  /// 0x9708c0: `_ENV` = `{self = nil}` whose metatable sends `__index` and
+  /// `__newindex` to the globals; started as a ScriptThread.
   @override
-  FlowThread startScript(String text) =>
-      throw UnsupportedError('Script nodes need the Dlg API binding');
+  FlowThread startScript(String text) {
+    final lua = session.lua;
+    final env = LuaTable()
+      ..metatable = (LuaTable()
+        ..set('__index', lua.vm.globals)
+        ..set('__newindex', lua.vm.globals));
+    final LuaClosure fn;
+    try {
+      fn = lua.vm.load(
+        Uint8List.fromList(latin1.encode(text)),
+        text,
+        env: env,
+      );
+    } on LuaLoadError catch (e) {
+      warn('Script node: $e');
+      return _Thread(null);
+    }
+    return _Thread(lua.sm.start(fn, const []));
+  }
 
   @override
   List<String> visibilityResults(String chunk) =>
@@ -82,10 +155,12 @@ class SessionProperties implements PropertyAccess {
     final name = agent ?? gameLogicAgent;
     if (name == null) return;
     final s = session.agentProps(name);
-    if (s.get(value.key.crc) == null) {
-      s.create(value.key.crc, value.type, value.value);
-    } else {
+    // An existing key (here or in a parent) takes the value as a local
+    // override, equivalence-guarded; a missing one is created.
+    if (s.has(value.key.crc)) {
       s.set(value.key.crc, value.value);
+    } else {
+      s.setLocal(value.key.crc, value.type, value.value);
     }
   }
 }
