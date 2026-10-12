@@ -8,14 +8,23 @@ import '../lua/script_manager.dart';
 /// them). An unbound name is a stub: it returns no values, is logged once
 /// and counted.
 class EngineApi {
-  EngineApi(this.vm, this.scripts, {void Function(String)? log})
-    : _log = log ?? ((_) {});
+  /// [calls] and [bound] may be shared by successive states (a session's
+  /// coverage spans its LoadScript resets).
+  EngineApi(
+    this.vm,
+    this.scripts, {
+    void Function(String)? log,
+    Map<String, int>? calls,
+    Set<String>? bound,
+  }) : _log = log ?? ((_) {}),
+       _calls = calls ?? {},
+       _bound = bound ?? {};
 
   final LuaVm vm;
   final ScriptManager scripts;
   final void Function(String) _log;
-  final _calls = <String, int>{};
-  final _bound = <String>{};
+  final Map<String, int> _calls;
+  final Set<String> _bound;
 
   /// Registers each of [names] as a stub (bound names keep their binding).
   void registerAll(Iterable<String> names) {

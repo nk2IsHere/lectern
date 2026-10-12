@@ -60,7 +60,13 @@ class LuaContext {
         LuaObjects(vm, langText: (id) => session.slice.lineById(id)?.text ?? '')
           ..properties = _Properties(this)
           ..embeddedSet = (value) => propSetTable(embeddedSet(value));
-    api = EngineApi(vm, sm, log: session.log)..registerAll(session.engineNames);
+    api = EngineApi(
+      vm,
+      sm,
+      log: session.log,
+      calls: session.apiCalls,
+      bound: session.apiBound,
+    )..registerAll(session.engineNames);
     bindThreadApi(vm, sm, frameTime: () => session.dt, bind: api.bind);
     bindSceneApi(this);
     bindFrameApi(this);
@@ -355,6 +361,10 @@ class GameSession implements SceneHooks {
   /// empty between frames) and a hook called as each starts.
   String phase = '';
   void Function(String phase)? onPhase;
+
+  /// Engine API calls by name over every Lua state (the coverage report).
+  final apiCalls = <String, int>{};
+  final apiBound = <String>{};
 
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
