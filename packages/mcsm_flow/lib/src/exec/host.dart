@@ -71,16 +71,18 @@ abstract interface class FlowHost {
   void doString(String text);
 
   /// `Callbacks::Call` of a `LUAFunction` (dialog begin/end, choices
-  /// available): the global [name] on a new ScriptThread, resumed at once.
-  void callFunction(String name, List<Object?> args);
+  /// available): [function] (the ref the registration resolved) on a new
+  /// ScriptThread, resumed at once.
+  void callFunction(Object function, List<Object?> args);
 
   /// A Script node's text, loaded with `_ENV` = `{self = nil}` over the
   /// globals and started as a ScriptThread, resumed at once.
   FlowThread startScript(String text);
 
-  /// Runs a visibility [chunk] (already `return `-prefixed) and gives its
-  /// first result as the engine's string form, or null for none.
-  String? visibilityResult(String chunk);
+  /// `DoString` of a visibility [chunk] (chunk name = the text): every
+  /// result as `lua_tolstring`/`luaL_tolstring` gives it; `["FAILED"]` when
+  /// it doesn't compile; none when it raises (REPORT-rules Q7).
+  List<String> visibilityResults(String chunk);
 
   PropertyAccess get properties;
 

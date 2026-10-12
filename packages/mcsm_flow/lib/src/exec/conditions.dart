@@ -1,0 +1,69 @@
+// Condition-set instances (DlgConditionSetInstance 0x9c6710; REPORT-executor
+// Q8, REPORT-rules Q2).
+import '../model/conditions.dart';
+import 'manager.dart';
+
+/// Every condition of a set, instantiated and enabled at creation: an input
+/// takes a fresh id (unselected), a time condition starts its timer.
+class ConditionSetInstance {
+  ConditionSetInstance(this._m, this.conditions)
+    : _ids = [
+        for (final c in conditions)
+          if (c is InputCondition) _m.state.allocateInput() else null,
+      ],
+      _elapsed = List.filled(conditions.length, 0.0),
+      _last = List.filled(conditions.length, _m.host.clock);
+
+  final DlgManager _m;
+  final List<FlowCondition> conditions;
+  final List<int?> _ids;
+  final List<double> _elapsed, _last;
+  bool _released = false;
+
+  /// The first input condition's id (a choice's "Choice ID").
+  int? get inputId => _ids.whereType<int>().firstOrNull;
+  Iterable<int> get inputIds => _ids.whereType<int>();
+  bool get hasInput => inputId != null;
+
+  /// The first time condition (timed choices).
+  TimeCondition? get time => conditions.whereType<TimeCondition>().firstOrNull;
+
+  /// Seconds the first time condition has counted.
+  double get timeElapsed {
+    final i = conditions.indexWhere((c) => c is TimeCondition);
+    return i < 0 ? 0 : _elapsed[i];
+  }
+
+  /// 0x9c6890: all satisfied (an empty set is). Every condition is tested.
+  bool test() {
+    var ok = true;
+    for (final (i, c) in conditions.indexed) {
+      if (!_test(i, c)) ok = false;
+    }
+    return ok;
+  }
+
+  bool _test(int i, FlowCondition c) {
+    switch (c) {
+      case InputCondition():
+        return _m.state.inputs[_ids[i]] ?? false;
+      case TimeCondition():
+        // 0x9c6a90: real-time deltas × the scene's time scale; class 2 never.
+        final now = _m.host.clock;
+        _elapsed[i] += (now - _last[i]) * _m.host.timeScale;
+        _last[i] = now;
+        return c.durationClass == 1 && _elapsed[i] >= c.seconds;
+      case RuleCondition():
+        return _m.rules.test(c.rule);
+    }
+  }
+
+  /// The destructors: the input ids leave the map.
+  void release() {
+    if (_released) return;
+    _released = true;
+    for (final id in inputIds) {
+      _m.state.releaseInput(id);
+    }
+  }
+}

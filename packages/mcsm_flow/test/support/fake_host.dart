@@ -79,7 +79,9 @@ class FakeProperties implements PropertyAccess {
 }
 
 class FakeHost implements FlowHost {
-  FakeHost({this.lengths = const {}, this.dialogs = const {}});
+  FakeHost({Map<String, double>? lengths, Map<int, FlowDoc>? dialogs})
+    : lengths = lengths ?? {},
+      dialogs = dialogs ?? {};
 
   /// Chore lengths by file name (default 1 s).
   final Map<String, double> lengths;
@@ -91,14 +93,18 @@ class FakeHost implements FlowHost {
   final controllers = <FakeController>[];
   final threads = <FakeThread>[];
 
-  /// Visibility answers by script text (the chunk as the executor builds it).
-  final visibility = <String, String?>{};
+  /// Visibility results by chunk (as the executor builds it); default
+  /// `["true"]`.
+  final visibility = <String, List<String>>{};
+
+  /// Runs inside [doString] (a test can stop or run dialogs from a callback).
+  void Function(String text)? onDo;
 
   /// Blocking scripts stay running until a test finishes them.
   bool scriptsFinishAtOnce = true;
 
   @override
-  final properties = FakeProperties();
+  final FakeProperties properties = FakeProperties();
 
   @override
   double clock = 0;
@@ -141,11 +147,14 @@ class FakeHost implements FlowHost {
   void clearIdleGroup(String group) => log.add('idle clear $group');
 
   @override
-  void doString(String text) => log.add('do $text');
+  void doString(String text) {
+    log.add('do $text');
+    onDo?.call(text);
+  }
 
   @override
-  void callFunction(String name, List<Object?> args) =>
-      log.add('call $name(${args.join(', ')})');
+  void callFunction(Object function, List<Object?> args) =>
+      log.add('call $function(${args.join(', ')})');
 
   @override
   FlowThread startScript(String text) {
@@ -156,10 +165,16 @@ class FakeHost implements FlowHost {
   }
 
   @override
-  String? visibilityResult(String chunk) {
+  List<String> visibilityResults(String chunk) {
     log.add('vis $chunk');
-    return visibility.containsKey(chunk) ? visibility[chunk] : 'true';
+    return visibility[chunk] ?? const ['true'];
   }
+
+  /// [log] lines starting with [prefix].
+  List<String> lines(String prefix) => [
+    for (final l in log)
+      if (l.startsWith(prefix)) l,
+  ];
 
   @override
   void warn(String message) => log.add('warn $message');

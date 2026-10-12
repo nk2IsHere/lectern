@@ -346,3 +346,100 @@ FlowDoc everyKindDoc() {
     ],
   );
 }
+
+// Chain builders for executor tests: `next` 0 = the null link.
+FlowLink _n(int next) => next == 0 ? none : link(next);
+
+StartNode startN(
+  int id,
+  String name,
+  int next, {
+  FlowVisibility vis = FlowVisibility.always,
+}) => StartNode(
+  hdr(
+    id,
+    name: sym(symbolOf(name), name),
+    next: _n(next),
+    chainContext: 1,
+    visibility: vis,
+  ),
+  prodReportProps: FlowPropertySet(),
+);
+TextNode textN(
+  int id,
+  int next, {
+  FlowVisibility vis = FlowVisibility.always,
+}) => TextNode(hdr(id, next: _n(next), visibility: vis), langId: 1);
+MarkerNode markerN(
+  int id,
+  int next, {
+  FlowVisibility vis = FlowVisibility.always,
+}) => MarkerNode(hdr(id, next: _n(next), visibility: vis));
+NotesNode notesN(int id, int next) =>
+    NotesNode(hdr(id, next: _n(next)), note: '');
+ScriptNode scriptN(
+  int id,
+  String text,
+  int next, {
+  bool blocking = false,
+  bool onRetire = false,
+  FlowVisibility vis = FlowVisibility.always,
+}) => ScriptNode(
+  hdr(id, next: _n(next), visibility: vis),
+  script: text,
+  blocking: blocking,
+  executeOnRetire: onRetire,
+);
+ExchangeNode exchangeN(
+  int id,
+  String chore,
+  int next, {
+  double priority = 9900,
+  FlowVisibility vis = FlowVisibility.always,
+}) => ExchangeNode(
+  hdr(id, next: _n(next), visibility: vis),
+  priority: priority,
+  chore: FlowHandle(symbolOf(chore), chore),
+  entries: const [],
+);
+IdleNode idleN(
+  int id,
+  String? chore,
+  int next, {
+  int slot = 1,
+  int optTime = 1,
+  int optStyle = 1,
+  double timeOverride = 0.25,
+  int styleOverride = 4,
+}) => IdleNode(
+  hdr(id, next: _n(next)),
+  idle: chore == null ? FlowHandle.none : FlowHandle(symbolOf(chore), chore),
+  overrideOptionTime: optTime,
+  overrideOptionStyle: optStyle,
+  transitionTimeOverride: timeOverride,
+  transitionStyleOverride: styleOverride,
+  slot: slot,
+);
+WaitNode waitN(int id, List<FlowCondition> conditions, int next) =>
+    WaitNode(hdr(id, next: _n(next)), conditions: conditions);
+LogicNode logicN(int id, FlowRule r, int next) =>
+    LogicNode(hdr(id, next: _n(next)), rule: r);
+SequenceNode sequenceN(int id, int next) => SequenceNode(
+  hdr(id, next: _n(next)),
+  elements: const [],
+  playbackMode: 1,
+  lifetimeMode: 1,
+  criteria: const FlowCriteria(
+    testType: 1,
+    flagsThreshold: 1,
+    criteriaThreshold: 1,
+    defaultResult: 2,
+    classFlags: 0,
+    classIds: [],
+  ),
+);
+
+FlowVisibility visScript(String s, {bool diesOff = false}) =>
+    FlowVisibility(script: s, diesOff: diesOff);
+FlowVisibility visRule(FlowRule r, {String script = ''}) =>
+    FlowVisibility(flags: 1, rule: r, script: script);

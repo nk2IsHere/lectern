@@ -1,0 +1,84 @@
+// Callbacks into Lua (REPORT-rules Q6; docs/formats/dialog-runtime.md).
+import '../model/flow.dart';
+import '../model/nodes.dart';
+import 'host.dart';
+
+/// Node type names (0x437c10, case-insensitive); anything else is 20.
+const nodeTypeIds = {
+  'choices': 1,
+  'conditional': 2,
+  'chore': 3,
+  'exchange': 4,
+  'exit': 5,
+  'idle': 6,
+  'jump': 7,
+  'logic': 8,
+  'script': 9,
+  'sequence': 10,
+  'start': 11,
+  'text': 12,
+  'wait': 13,
+  'notes': 14,
+  'cancel choices': 15,
+  'parallel': 16,
+  'marker': 17,
+  'storyboard': 18,
+  'all': 21,
+  'choices child': 22,
+  'conditional child': 23,
+};
+
+int nodeTypeId(String name) => nodeTypeIds[name.toLowerCase()] ?? 20;
+
+/// The callback type of a node kind.
+int callbackType(NodeKind k) => nodeTypeIds[k.json]!;
+
+/// [v] as `_ui64toa` prints it (unsigned decimal).
+String u64Decimal(int v) => BigInt.from(v).toUnsigned(64).toString();
+
+/// The registries: one function name per node type for begin and end
+/// (a new one replaces the old; null stores ""), and the append-only lists of
+/// dialog begin/end and choices-available function refs.
+class DlgCallbacks {
+  final _begin = <int, String>{}, _end = <int, String>{};
+  final dialogBegin = <Object?>[];
+  final dialogEnd = <Object?>[];
+  final choicesAvailable = <Object?>[];
+
+  /// `DlgSetCallbackNodeBegin/End`; an unknown type is ignored.
+  void setNode({required bool begin, required String type, String? function}) {
+    final t = nodeTypeId(type);
+    if (t == 20) return;
+    (begin ? _begin : _end)[t] = function ?? '';
+  }
+
+  /// 0x7d3100/0x7d31a0: the type's function, then `all` unless the type is a
+  /// child type (22/23); each as `DoString` of the 0x7d2e90 text.
+  void fireNode(
+    FlowHost host, {
+    required bool begin,
+    required int type,
+    required FlowDoc dlg,
+    required int objectId,
+    required int instance,
+    required int count,
+  }) {
+    final map = begin ? _begin : _end;
+    String text(String fn) =>
+        '$fn("${dlg.dlog}", "dlg_id: ${u64Decimal(objectId)}", $instance, $count);';
+    final f = map[type];
+    if (f != null) host.doString(text(f));
+    if (type != 22 && type != 23) {
+      final a = map[21];
+      if (a != null) host.doString(text(a));
+    }
+  }
+
+  /// `Callbacks::Call` (0x6323c0): each ref in insertion order with the
+  /// instance id; a null ref (an unresolved global) is never called.
+  void fireList(FlowHost host, List<Object?> list, int instance) {
+    for (final f in [...list]) {
+      if (f != null) host.callFunction(f, [instance]);
+    }
+  }
+}
