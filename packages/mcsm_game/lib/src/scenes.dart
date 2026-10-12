@@ -93,6 +93,9 @@ class GameScene {
   /// Camera-change callback names (`SceneAddOnCameraChangeCallback`).
   final cameraCallbacks = <String>[];
 
+  /// `AgentDestroy`s waiting for the next processor pass (scene +0xcc).
+  final destroyQueue = <GameAgent>[];
+
   /// The Lua camera layer (scene +0xe0), front = top; may repeat a camera.
   final cameraLayer = <GameAgent>[];
   GameAgent? _camera;
@@ -126,8 +129,12 @@ abstract interface class SceneHooks {
   /// Agent setup (0x4ee940): the agent-setup callbacks, main pcalls.
   void setUpAgent(GameAgent a);
 
-  /// The agent died: its Lua table loses `__ScriptObject` and `mProps`.
+  /// `Agent::Destroy` (0x4ee7e0): the destroy callbacks with the live
+  /// table, then the table loses `__ScriptObject` and `mProps`.
   void destroyAgent(GameAgent a);
+
+  /// A scene closed (its agents destroyed): the property flush that follows.
+  void sceneClosed(GameScene s);
 
   /// `DoString(code)` as a ScriptThread (empty: nothing).
   void runSceneCode(String code);
@@ -252,10 +259,47 @@ class SceneManager {
     return null;
   }
 
+  /// `AgentDestroy` (0x496c70): queued unless already queued.
+  void queueDestroy(GameAgent a) {
+    if (!a.alive || a.scene.destroyQueue.contains(a)) return;
+    a.scene.destroyQueue.add(a);
+  }
+
+  /// A new agent from [data] in active [s] (`Scene::CreateAgentFromInfo`):
+  /// findable at once, initialised; its setup is the caller's.
+  GameAgent createAgent(GameScene s, SliceAgent data) {
+    final a = GameAgent(data, s);
+    s.agents.add(a);
+    _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+    hooks.initAgent(a);
+    return a;
+  }
+
+  void _destroy(GameAgent a, {required bool removeInfo}) {
+    if (!a.alive) return;
+    hooks.destroyAgent(a);
+    a.alive = false;
+    _agents[a.name.toLowerCase()]?.remove(a);
+    a.scene.agents.remove(a);
+    for (final c in [...a.children]) {
+      c.attachTo(null);
+    }
+    a.attachTo(null);
+    if (removeInfo) a.scene.agentData.remove(a.data);
+  }
+
   /// Frame step 8 (0x4a3590).
   void process(double dt) {
     for (final s in active) {
       s.time += dt * s.timeScale;
+    }
+    // Deferred agent deletions (`Scene_FlushDeferredAgentDeletes`).
+    for (final s in [...active]) {
+      final queued = [...s.destroyQueue];
+      s.destroyQueue.clear();
+      for (final a in queued) {
+        _destroy(a, removeInfo: true);
+      }
     }
     final open = _open;
     if (open != null) {
@@ -321,21 +365,20 @@ class SceneManager {
     }
   }
 
+  /// `Scene_Close` (0x49bb10): every agent destroyed (transient AgentInfos
+  /// dropped), then the property flush.
   void _close(GameScene s) {
     s.cameraCallbacks.clear();
     s.cameraLayer.clear();
     s.clearCameraCache();
-    for (final a in s.agents) {
-      hooks.destroyAgent(a);
-      a.alive = false;
-      _agents[a.name.toLowerCase()]?.remove(a);
-      a.attachTo(null);
-      for (final c in [...a.children]) {
-        c.attachTo(null);
-      }
+    s.destroyQueue.clear();
+    for (final a in [...s.agents]) {
+      _destroy(a, removeInfo: false);
     }
+    s.agentData.removeWhere((d) => d.json['transient'] == true);
     s.agents.clear();
     s.active = false;
     active.remove(s);
+    hooks.sceneClosed(s);
   }
 }

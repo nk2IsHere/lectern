@@ -4,6 +4,7 @@ library;
 
 export 'src/api/registry.dart';
 export 'src/api/dialog.dart';
+export 'src/api/lifecycle.dart';
 export 'src/api/math.dart';
 export 'src/api/misc.dart';
 export 'src/api/properties.dart';

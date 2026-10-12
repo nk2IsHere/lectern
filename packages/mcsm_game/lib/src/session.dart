@@ -16,6 +16,7 @@ import 'api/chores.dart';
 import 'api/dialog.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
+import 'api/lifecycle.dart';
 import 'api/math.dart';
 import 'api/misc.dart';
 import 'api/properties.dart';
@@ -85,6 +86,7 @@ class LuaContext {
     bindBootApi(this);
     bindMathApi(vm, objects, bind: api.bind);
     bindTransformApi(this);
+    bindLifecycleApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(
@@ -825,12 +827,19 @@ class GameSession implements SceneHooks {
 
   @override
   void destroyAgent(GameAgent a) {
+    // Each destroy callback is a new thread with the still-live table.
+    for (final fn in [...a.destroyCallbacks]) {
+      lua.sm.start(fn, [lua.agentTable(a)]);
+    }
     for (final h in a.baseLayers) {
       h.kill();
     }
     a.baseLayers.clear();
     lua.objects.cache.kill(a);
   }
+
+  @override
+  void sceneClosed(GameScene s) => flush();
 
   @override
   void runSceneCode(String code) {

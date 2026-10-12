@@ -48,13 +48,12 @@ void bindSceneApi(LuaContext ctx) {
     return 0;
   });
   // SceneFind (0x73b8c0): the Handle<Scene> (loaded; need not be active),
-  // or nothing.
+  // or nil (REPORT-api-rest A).
   b('SceneFind', (L) {
     final v = L.arg(1);
     final sc = v is String ? s.scenes.scene(v) : ctx.toScene(v);
     L.setTop(0);
-    if (sc == null) return 0;
-    L.push(ctx.sceneTable(sc));
+    L.push(sc == null ? null : ctx.sceneTable(sc));
     return 1;
   });
   b('SceneIsActive', (L) {

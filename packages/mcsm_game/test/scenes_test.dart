@@ -191,12 +191,12 @@ void main() {
     },
   );
 
-  test('SceneFind gives a scene handle, active or not, or nothing', () {
+  test('SceneFind gives a scene handle, active or not, or nil', () {
     s.runMain('''
       local h = SceneFind("b")
       rec(ResourceGetName(h), SceneIsActive(h), rawequal(h, SceneFind("b.scene")),
           select("#", SceneFind("nope")))
     ''');
-    expect(out, ['b.scene false true 0']);
+    expect(out, ['b.scene false true 1']);
   });
 }
