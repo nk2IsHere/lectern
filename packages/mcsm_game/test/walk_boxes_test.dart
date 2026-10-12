@@ -7,16 +7,19 @@ void main() {
   late WalkBoxes wb;
   setUp(() => wb = WalkBoxes.load(floor())!);
 
-  test('FindTri: inside each tri; outside → −1; a disabled tri still found', () {
-    expect(wb.findTri(const Vec(0.2, 0, 0.8)), 0);
-    expect(wb.findTri(const Vec(1.8, 0, 0.2)), 1);
-    expect(wb.findTri(const Vec(3, 0, 3)), -1);
-    wb.disableTri(1);
-    expect(wb.findTri(const Vec(1.8, 0, 0.2)), 1);
-    expect(wb.validate(const Vec(1.8, 0, 0.2)), isFalse);
-    wb.enableAll();
-    expect(wb.validate(const Vec(1.8, 0, 0.2)), isTrue);
-  });
+  test(
+    'FindTri: inside each tri; outside → −1; a disabled tri still found',
+    () {
+      expect(wb.findTri(const Vec(0.2, 0, 0.8)), 0);
+      expect(wb.findTri(const Vec(1.8, 0, 0.2)), 1);
+      expect(wb.findTri(const Vec(3, 0, 3)), -1);
+      wb.disableTri(1);
+      expect(wb.findTri(const Vec(1.8, 0, 0.2)), 1);
+      expect(wb.validate(const Vec(1.8, 0, 0.2)), isFalse);
+      wb.enableAll();
+      expect(wb.validate(const Vec(1.8, 0, 0.2)), isTrue);
+    },
+  );
 
   test('a collinear tri is degenerate (0x40): never found, never nearest', () {
     expect(wb.findTri(const Vec(6, 0, 5)), -1);
@@ -35,20 +38,26 @@ void main() {
     expect(q.z, closeTo(0.22, 1e-9));
   });
 
-  test('a path within one tri is one segment; across tris it crosses the portal', () {
-    final one = wb.path(const Vec(0.2, 0, 0.8), const Vec(0.5, 0, 0.9))!;
-    expect(one.segments, hasLength(1));
-    // Across the portal: the line-of-sight prune leaves one straight
-    // segment, labelled with the start node's tri.
-    final two = wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2))!;
-    expect(two.segments, hasLength(1));
-    expect(two.length, closeTo(Vec(1.6, 0, -0.6).length, 1e-6));
-    expect(two.sample(two.length + 5).x, closeTo(1.8, 1e-9));
-    expect(two.sample(0).x, closeTo(0.2, 1e-9));
-  });
+  test(
+    'a path within one tri is one segment; across tris it crosses the portal',
+    () {
+      final one = wb.path(const Vec(0.2, 0, 0.8), const Vec(0.5, 0, 0.9))!;
+      expect(one.segments, hasLength(1));
+      // Across the portal: the line-of-sight prune leaves one straight
+      // segment, labelled with the start node's tri.
+      final two = wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2))!;
+      expect(two.segments, hasLength(1));
+      expect(two.length, closeTo(Vec(1.6, 0, -0.6).length, 1e-6));
+      expect(two.sample(two.length + 5).x, closeTo(1.8, 1e-9));
+      expect(two.sample(0).x, closeTo(0.2, 1e-9));
+    },
+  );
 
-  test('an end in a disabled tri: no portal, no closest tri → no path (nil)', () {
-    wb.disableTri(1);
-    expect(wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2)), isNull);
-  });
+  test(
+    'an end in a disabled tri: no portal, no closest tri → no path (nil)',
+    () {
+      wb.disableTri(1);
+      expect(wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2)), isNull);
+    },
+  );
 }

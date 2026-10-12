@@ -40,7 +40,9 @@ void main() {
     expect(texts(), isEmpty);
     f.run('AgentHide("ui_label", false); SceneHide("ui_test", true)');
     expect(texts(), isEmpty);
-    f.run('SceneHide("ui_test", false); AgentSetProperty("ui_label", "Text String", "")');
+    f.run(
+      'SceneHide("ui_test", false); AgentSetProperty("ui_label", "Text String", "")',
+    );
     expect(texts(), isEmpty);
   });
 
@@ -52,7 +54,9 @@ void main() {
 
   test('texts are decoded from the Lua string bytes (UTF-8)', () {
     ui();
-    f.run(r'AgentSetProperty("ui_label", "Text String", "wouldn\226\128\153t")');
+    f.run(
+      r'AgentSetProperty("ui_label", "Text String", "wouldn\226\128\153t")',
+    );
     expect(texts().single.text, 'wouldn’t');
   });
 }

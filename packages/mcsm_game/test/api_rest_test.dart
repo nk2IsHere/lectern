@@ -150,7 +150,9 @@ void main() {
 
   // ScreenToViewport (0x74f7c0): pixel-truncated, identity without bars.
   test('ScreenToViewport truncates to render pixels', () {
-    f.run('local v = ScreenToViewport(Vector(0.5004, 0.25, 0)); rec(v.x, v.y, v.z)');
+    f.run(
+      'local v = ScreenToViewport(Vector(0.5004, 0.25, 0)); rec(v.x, v.y, v.z)',
+    );
     expect(f.out, ['0.5 0.25 0']);
   });
 }

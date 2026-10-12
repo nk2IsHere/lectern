@@ -9,7 +9,12 @@ Map<String, Object?> _imap(List<(int, int, String)> m) => {
     'mName': 'Test.imap',
     'mMappedEvents': [
       for (final (code, type, fn) in m)
-        {'mInputCode': code, 'mEvent': type, 'mScriptFunction': fn, 'mControllerIndexOverride': -1},
+        {
+          'mInputCode': code,
+          'mEvent': type,
+          'mScriptFunction': fn,
+          'mControllerIndexOverride': -1,
+        },
     ],
   },
 };
@@ -22,7 +27,12 @@ void main() {
     f = SessionFixture(
       prepare: (fx) => fx.json(
         'json/imap/Test.imap.json',
-        _imap([(0x330, 0, 'OnDown'), (0x330, 1, 'OnUp'), (0x41, 0, 'OnA'), (0x41, 1, 'OnAUp')]),
+        _imap([
+          (0x330, 0, 'OnDown'),
+          (0x330, 1, 'OnUp'),
+          (0x41, 0, 'OnA'),
+          (0x41, 1, 'OnAUp'),
+        ]),
       ),
     );
     f.session.focused = true;
@@ -60,19 +70,27 @@ void main() {
     expect(() => InputScript.parse('[{"at": 1}]'), throwsFormatException);
   });
 
-  test('a click: the cursor on the agent, the press, then the release a frame later', () {
-    run(InputScript.parse('[{"at": 0, "click": "Other"}]'), 4);
-    final down = f.out.firstWhere((l) => l.startsWith('down')).split(' ');
-    final up = f.out.firstWhere((l) => l.startsWith('up')).split(' ');
-    expect(down[1], 'Other');
-    expect(up[1], 'Other');
-    expect(int.parse(up[2]) - int.parse(down[2]), 1);
-    expect(f.session.cursor.x, closeTo(.5, 1e-3));
-  });
+  test(
+    'a click: the cursor on the agent, the press, then the release a frame later',
+    () {
+      run(InputScript.parse('[{"at": 0, "click": "Other"}]'), 4);
+      final down = f.out.firstWhere((l) => l.startsWith('down')).split(' ');
+      final up = f.out.firstWhere((l) => l.startsWith('up')).split(' ');
+      expect(down[1], 'Other');
+      expect(up[1], 'Other');
+      expect(int.parse(up[2]) - int.parse(down[2]), 1);
+      expect(f.session.cursor.x, closeTo(.5, 1e-3));
+    },
+  );
 
   test('a key press after the n-th choices event', () {
     f.session.runtime.log.add(0.0, 'choices', const {});
-    run(InputScript.parse('[{"on": "choices", "n": 1, "after": 0.1, "key": "0x41"}]'), 8);
+    run(
+      InputScript.parse(
+        '[{"on": "choices", "n": 1, "after": 0.1, "key": "0x41"}]',
+      ),
+      8,
+    );
     expect(f.out.where((l) => l.startsWith('A')).length, 2);
     final t = f.session.runtime.time;
     expect(t, greaterThan(0.1));

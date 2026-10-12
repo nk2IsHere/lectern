@@ -28,7 +28,11 @@ Map<String, Object?> floor() {
       [0, 1, 0],
     ],
     // Wound so the in-tri test (n·(e × w) ≥ −eps) holds inside.
-    'mTris': [tri([0, 3, 2], [-1, -1, 1]), tri([0, 2, 1], [0, -1, -1]), tri([4, 5, 6], [-1, -1, -1])],
+    'mTris': [
+      tri([0, 3, 2], [-1, -1, 1]),
+      tri([0, 2, 1], [0, -1, -1]),
+      tri([4, 5, 6], [-1, -1, -1]),
+    ],
     'mQuads': [],
   };
 }

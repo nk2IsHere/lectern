@@ -77,7 +77,12 @@ class SessionFixture {
           'scene': 'b.scene',
         },
         // A UI scene: its camera and a selectable text agent.
-        {'name': 'ui_test.scene', 'kind': 'scene', 'skeleton': null, 'scene': 'ui_test.scene'},
+        {
+          'name': 'ui_test.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'ui_test.scene',
+        },
         {
           'name': 'ui_cam',
           'kind': 'camera',
