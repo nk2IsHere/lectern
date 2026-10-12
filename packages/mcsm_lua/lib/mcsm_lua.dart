@@ -2,10 +2,12 @@
 /// patches and overrides, threads, and the chunk codec.
 library;
 
+export 'src/codec.dart';
+export 'src/debug.dart' show chunkId, traceback;
 export 'src/number.dart';
+export 'src/opcodes.dart';
 export 'src/profile.dart';
+export 'src/proto.dart';
+export 'src/state.dart';
 export 'src/table.dart';
 export 'src/value.dart';
-export 'src/codec.dart';
-export 'src/opcodes.dart';
-export 'src/proto.dart';
