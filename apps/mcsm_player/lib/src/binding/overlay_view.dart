@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
-import 'package:mcsm_game/mcsm_game.dart' show OverlayModel, OverlayText;
+import 'package:mcsm_game/mcsm_game.dart'
+    show OverlayMark, OverlayModel, OverlayText;
 
 /// Where an overlay text sits in the viewport [vp]: its Selectable box when
 /// it has one, else a point at its position.
@@ -13,6 +14,11 @@ Rect overlayTextRect(OverlayText t, Rect vp) {
   return Rect.fromPoints(at(b.left, b.top), at(b.right, b.bottom));
 }
 
+/// A text's backing: its box grown to cover the laid-out [text] with a
+/// margin (a wrapped subtitle is taller than its agent's box).
+Rect overlayBacking(Rect box, Rect text, double scale) =>
+    box.expandToInclude(text.inflate(6 * scale));
+
 Color _color(List<double>? c, Color fallback) => c == null
     ? fallback
     : Color.from(
@@ -23,9 +29,9 @@ Color _color(List<double>? c, Color fallback) => c == null
       );
 
 /// Paints the overlay model over the rendered scene in [vp] as plain
-/// widgets-in-canvas (spec "Overlay model"): the fade, each text (buttons on
-/// a backing, the rollover highlighted), the dialog timer bar, "Paused" and
-/// the session cursor.
+/// widgets-in-canvas (spec "Overlay model"): the fade, the reticle's marks,
+/// each text (buttons on a backing, the rollover highlighted), the dialog
+/// timer bar, "Paused" and the session cursor.
 void paintOverlay(
   Canvas canvas,
   Rect vp,
@@ -37,22 +43,10 @@ void paintOverlay(
     canvas.drawRect(vp, Paint()..color = _color(fade, const Color(0x00000000)));
   }
   final scale = vp.height / 720;
+  _paintReticle(canvas, vp, m.marks, scale);
   Rect? buttons;
   for (final t in m.texts) {
     final r = overlayTextRect(t, vp);
-    if (t.box != null) {
-      // The dialog's choice buttons carry the timer bar above them.
-      if (t.scene.toLowerCase().startsWith('ui_dialog')) {
-        buttons = buttons == null ? r : buttons.expandToInclude(r);
-      }
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(r, Radius.circular(6 * scale)),
-        Paint()
-          ..color = t.selected
-              ? const Color(0xC0806020)
-              : const Color(0x90000000),
-      );
-    }
     final tp = TextPainter(
       text: TextSpan(
         text: t.text,
@@ -67,7 +61,22 @@ void paintOverlay(
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: vp.width * 0.8);
-    tp.paint(canvas, r.center - Offset(tp.width / 2, tp.height / 2));
+    final at = r.center - Offset(tp.width / 2, tp.height / 2);
+    if (t.box != null) {
+      final back = overlayBacking(r, at & Size(tp.width, tp.height), scale);
+      // The dialog's choice buttons carry the timer bar above them.
+      if (t.scene.toLowerCase().startsWith('ui_dialog')) {
+        buttons = buttons == null ? back : buttons.expandToInclude(back);
+      }
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(back, Radius.circular(6 * scale)),
+        Paint()
+          ..color = t.selected
+              ? const Color(0xC0806020)
+              : const Color(0x90000000),
+      );
+    }
+    tp.paint(canvas, at);
   }
   final timer = m.timer;
   if (timer != null && buttons != null) {
@@ -111,5 +120,48 @@ void paintOverlay(
         ..color = const Color(0xFF000000)
         ..style = PaintingStyle.stroke,
     );
+  }
+}
+
+/// The reticle's meshes stand in as marks: a verb backing (it has a box) as
+/// a rounded outline, anything else (the cursor, the expand ring) as a ring.
+/// Only ui_reticle's: other UI meshes sit behind their texts' backings.
+void _paintReticle(
+  Canvas canvas,
+  Rect vp,
+  List<OverlayMark> marks,
+  double scale,
+) {
+  final stroke = Paint()
+    ..color = const Color(0xE0FFFFFF)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2 * scale;
+  final shade = Paint()
+    ..color = const Color(0x80000000)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 4 * scale;
+  for (final k in marks) {
+    if (k.scene.toLowerCase() != 'ui_reticle.scene') continue;
+    final b = k.box;
+    if (b != null) {
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          vp.left + b.left * vp.width,
+          vp.top + b.top * vp.height,
+          vp.left + b.right * vp.width,
+          vp.top + b.bottom * vp.height,
+        ),
+        Radius.circular(4 * scale),
+      );
+      canvas
+        ..drawRRect(r, shade)
+        ..drawRRect(r, stroke);
+      continue;
+    }
+    final c = Offset(vp.left + k.sx * vp.width, vp.top + k.sy * vp.height);
+    final ring = k.agent.toLowerCase().contains('cursor') ? 10.0 : 22.0;
+    canvas
+      ..drawCircle(c, ring * scale, shade)
+      ..drawCircle(c, ring * scale, stroke);
   }
 }

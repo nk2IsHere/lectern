@@ -37,9 +37,32 @@ class OverlayText {
   final bool selected;
 }
 
+/// A shown mesh agent of a UI scene without text (the reticle's cursor,
+/// rings and verb backings): the player has no UI-scene renderer, so it
+/// draws these as marks.
+class OverlayMark {
+  OverlayMark({
+    required this.agent,
+    required this.scene,
+    required this.sx,
+    required this.sy,
+    this.box,
+  });
+  final String agent, scene;
+  final double sx, sy;
+  final ({double left, double top, double right, double bottom})? box;
+}
+
 class OverlayModel {
-  OverlayModel(this.texts, {this.timer, this.fade, this.paused = false});
+  OverlayModel(
+    this.texts, {
+    this.marks = const [],
+    this.timer,
+    this.fade,
+    this.paused = false,
+  });
   final List<OverlayText> texts;
+  final List<OverlayMark> marks;
 
   /// `1 − time/length` of the controller playing `ui_dialog_timer.chore`.
   final double? timer;
@@ -65,34 +88,53 @@ OverlayModel overlayOf(GameSession s) {
   bool shown(GameAgent a) =>
       a.alive && s.agentProps(a.name).get(_visible)?.value != false;
   final texts = <OverlayText>[];
+  final marks = <OverlayMark>[];
   for (final sc in s.scenes.active) {
     if (sc.hidden || !sc.name.toLowerCase().startsWith('ui_')) continue;
     final cam = sc.camera;
     if (cam == null) continue;
+    ({double left, double top, double right, double bottom})? boxOf(
+      GameAgent a,
+    ) {
+      final b = selectableBox(s, a);
+      if (b == null) return null;
+      final pts = [
+        for (final c in worldCorners(a, b)) ?worldToScreen(s, cam, c),
+      ];
+      if (pts.isEmpty) return null;
+      return (
+        left: pts.map((q) => q.x).reduce((x, y) => x < y ? x : y),
+        top: pts.map((q) => q.y).reduce((x, y) => x < y ? x : y),
+        right: pts.map((q) => q.x).reduce((x, y) => x > y ? x : y),
+        bottom: pts.map((q) => q.y).reduce((x, y) => x > y ? x : y),
+      );
+    }
+
     for (final a in sc.agents) {
-      if (!shown(a)) continue;
+      if (!shown(a) || a.hidden) continue;
       final props = s.agentProps(a.name);
       final raw = props.get(_text)?.value;
-      if (raw is! String || raw.isEmpty) continue;
-      // Lua strings hold the text's UTF-8 bytes.
-      final t = utf8.decode(latin1.encode(raw), allowMalformed: true);
       final p = worldToScreen(s, cam, a.world.$1);
       if (p == null || p.z <= 0) continue;
-      final b = selectableBox(s, a);
-      ({double left, double top, double right, double bottom})? box;
-      if (b != null) {
-        final pts = [
-          for (final c in worldCorners(a, b)) ?worldToScreen(s, cam, c),
-        ];
-        if (pts.isNotEmpty) {
-          box = (
-            left: pts.map((q) => q.x).reduce((x, y) => x < y ? x : y),
-            top: pts.map((q) => q.y).reduce((x, y) => x < y ? x : y),
-            right: pts.map((q) => q.x).reduce((x, y) => x > y ? x : y),
-            bottom: pts.map((q) => q.y).reduce((x, y) => x > y ? x : y),
+      if (raw is! String || raw.isEmpty) {
+        final meshes = a.data.json['meshes'];
+        if (meshes is List &&
+            meshes.any((m) => m is Map && m['visible'] != false)) {
+          marks.add(
+            OverlayMark(
+              agent: a.name,
+              scene: sc.name,
+              sx: p.x,
+              sy: p.y,
+              box: boxOf(a),
+            ),
           );
         }
+        continue;
       }
+      // Lua strings hold the text's UTF-8 bytes.
+      final t = utf8.decode(latin1.encode(raw), allowMalformed: true);
+      final box = boxOf(a);
       texts.add(
         OverlayText(
           agent: a.name,
@@ -120,6 +162,7 @@ OverlayModel overlayOf(GameSession s) {
   final paused = s.scenes.findAgent('ui_overlay_textPaused');
   return OverlayModel(
     texts,
+    marks: marks,
     timer: timer,
     fade: fade,
     paused: paused != null && shown(paused) && !paused.scene.hidden,

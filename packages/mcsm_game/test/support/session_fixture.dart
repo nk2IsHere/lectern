@@ -111,6 +111,9 @@ class SessionFixture {
           'skeleton': null,
           'scene': 'ui_test.scene',
           'parents': ['module_selectable.prop'],
+          'meshes': [
+            {'mesh': 'ui_label.d3dmesh', 'visible': true},
+          ],
         },
       ],
     });
@@ -160,11 +163,15 @@ class SessionFixture {
         'props': [
           for (final (k, t, v) in <(String, String, Object?)>[
             ('Walk Animation - Forward', 'AnimOrChore', runClip),
-            ('Player - Run Anim', 'AnimOrChore', {
-              r'$type': 'AnimOrChore',
-              'mhAnim': {r'$handle': '0000000000000000'},
-              'mhChore': {r'$handle': '0000000000000000'},
-            }),
+            (
+              'Player - Run Anim',
+              'AnimOrChore',
+              {
+                r'$type': 'AnimOrChore',
+                'mhAnim': {r'$handle': '0000000000000000'},
+                'mhChore': {r'$handle': '0000000000000000'},
+              },
+            ),
             ('Walk Animation - Fade In Time', 'float', 0.1),
             ('Walk Animation - Fade Out Time', 'float', 0.1),
             ('Walk Animator - Max Walk Speed', 'float', 10.0),

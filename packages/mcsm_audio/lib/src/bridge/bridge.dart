@@ -19,6 +19,7 @@ class AudioBridge {
     this.sink, {
     Map<String, String> symbols = const {},
     this.logic = const {'logic_genderSFX': 0.0},
+    this.agentLive,
     int seed = 0,
     this.log,
   }) : _symbols = symbols,
@@ -52,6 +53,11 @@ class AudioBridge {
   /// is `logic_genderSFX` 0 (PlayerChoice.lua; REPORT-bridge unknown 2).
   final Map<String, double> logic;
   final void Function(String message)? log;
+
+  /// Whether a module agent exists now (its scene is open): the modules of
+  /// agents that don't play nothing. Null: every slice agent exists.
+  final bool Function(String agent)? agentLive;
+  bool _live(String agent) => agentLive?.call(agent) ?? true;
   final Map<String, String> _symbols;
   final _events = <String, EventDef>{};
   final problems = <String>{};
@@ -346,7 +352,9 @@ class AudioBridge {
       e.snapshot ? '${pre}Snapshot Event' : '${pre}Event Name',
     );
     final sym = '$name';
-    final play = _bool(e.agent, e.snapshot ? '${pre}Active' : '${pre}Play');
+    final play =
+        _live(e.agent) &&
+        _bool(e.agent, e.snapshot ? '${pre}Active' : '${pre}Play');
     final looping = e.snapshot || _bool(e.agent, '${pre}Event is Looping');
     final volume =
         _float(e.agent, e.snapshot ? '${pre}Intensity' : '${pre}Volume') ?? 1;
@@ -424,7 +432,7 @@ class AudioBridge {
 
   void _updateMusic(_Music m, double now) {
     const pre = 'Sound Music - ';
-    final play = _bool(m.agent, '${pre}Play');
+    final play = _live(m.agent) && _bool(m.agent, '${pre}Play');
     final desired = play
         ? _eventPath(_value(m.agent, '${pre}Event Name'))
         : null;
@@ -460,7 +468,7 @@ class AudioBridge {
 
   void _updateAmbience(_Ambience a, double now, double dt) {
     const pre = 'Sound Ambience - ';
-    final file = _bool(a.agent, '${pre}Play')
+    final file = _live(a.agent) && _bool(a.agent, '${pre}Play')
         ? _handleFile(_value(a.agent, '${pre}Definition'))
         : null;
     if (file != a.file) {

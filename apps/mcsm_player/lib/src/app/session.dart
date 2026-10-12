@@ -187,6 +187,9 @@ class Session {
         sink,
         symbols: audio.symbols,
         log: warn,
+        // Only agents of open scenes (the pause menu's music agent exists
+        // only while its scene is open).
+        agentLive: (n) => game.scenes.findAgent(n)?.alive ?? false,
       );
     }
     return s;

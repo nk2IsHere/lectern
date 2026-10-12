@@ -156,4 +156,16 @@ void main() {
     expect(f.session.cursor.x, closeTo(0.6, 1e-3));
     expect(f.session.cursor.y, closeTo(0.6, 1e-3));
   });
+
+  test(
+    'the host\'s own cursor stands: only the script\'s offsets are one-shot',
+    () {
+      final r = InputScriptRunner(f.session, InputScript.parse('[]'));
+      f.session.hostCursor = (x: 0.3, y: 0.7);
+      r.beforeTick();
+      f.session.tick();
+      expect(f.session.hostCursor, (x: 0.3, y: 0.7));
+      expect(f.session.cursor, (x: 0.3, y: 0.7));
+    },
+  );
 }

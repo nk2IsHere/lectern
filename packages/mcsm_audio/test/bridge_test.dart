@@ -324,6 +324,40 @@ void main() {
     expect(r.of<StopChannel>(), hasLength(1));
   });
 
+  test('modules of agents not in an open scene play nothing; the scene '
+      'opening starts them, closing stops them', () async {
+    manifest([
+      {
+        'name': 'audio_music_interface_menu',
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {
+          'Sound Music - Event Name': eventName('dddd000000000002'),
+          'Sound Music - Play': true,
+        },
+        'props': ['module_sound_music_interface.prop'],
+      },
+    ]);
+    var live = false;
+    final rt = Runtime(SliceIndex(fx.path));
+    final r = Recorder();
+    final b = AudioBridge(
+      rt,
+      banks(),
+      r,
+      symbols: symbols,
+      agentLive: (_) => live,
+    );
+    await run(rt, b, 0.5);
+    expect(r.of<StartEvent>(), isEmpty);
+    live = true;
+    await run(rt, b, 0.5);
+    expect(r.of<StartEvent>().single.path, 'event:/music/a');
+    live = false;
+    await run(rt, b, 0.5);
+    expect(r.of<StopChannel>(), hasLength(1));
+  });
+
   test('music: Play + Event Name start from 0 with the music Volume and the '
       'agent floats as parameters; a new event stops the old one', () async {
     manifest([

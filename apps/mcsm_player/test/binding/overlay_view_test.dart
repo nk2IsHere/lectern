@@ -61,4 +61,13 @@ void main() {
       expect(rec.endRecording(), isNotNull);
     },
   );
+
+  test('a backing grows to cover wrapped text', () {
+    const box = Rect.fromLTRB(100, 600, 1180, 640);
+    const text = Rect.fromLTRB(300, 580, 980, 660);
+    final b = overlayBacking(box, text, 1);
+    expect(b.top, 574);
+    expect(b.bottom, 666);
+    expect((b.left, b.right), (100, 1180));
+  });
 }

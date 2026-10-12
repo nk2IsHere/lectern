@@ -116,14 +116,19 @@ class InputScriptRunner {
   final _done = <InputStep>{};
   final _release = <InputEvent>[];
 
+  /// The host cursor this script last placed.
+  ({double x, double y})? _placed;
+
   /// Held keys' releases, by runtime time.
   final _held = <(double, int)>[];
 
   void beforeTick() {
     final s = session;
-    // The host cursor is set for one dispatch: the game's own warps (the
-    // reticle re-centres it every frame) then stand.
-    s.hostCursor = null;
+    // A cursor the script set holds for one dispatch: the game's own warps
+    // (the reticle re-centres it every frame) then stand. A real host's
+    // pointer (the player's mouse) is left alone.
+    if (_placed != null && s.hostCursor == _placed) s.hostCursor = null;
+    _placed = null;
     for (final e in _release) {
       s.post(e);
     }
@@ -147,7 +152,7 @@ class InputScriptRunner {
       if (when == null || t + 1e-9 < when) continue;
       _done.add(step);
       if (step.move case (final dx, final dy)) {
-        s.hostCursor = (x: s.cursor.x + dx, y: s.cursor.y + dy);
+        s.hostCursor = _placed = (x: s.cursor.x + dx, y: s.cursor.y + dy);
         continue;
       }
       if (step.aim case final name?) {
@@ -157,7 +162,10 @@ class InputScriptRunner {
           continue;
         }
         final (ax, ay) = _aimPoint();
-        s.hostCursor = (x: s.cursor.x + p.$1 - ax, y: s.cursor.y + p.$2 - ay);
+        s.hostCursor = _placed = (
+          x: s.cursor.x + p.$1 - ax,
+          y: s.cursor.y + p.$2 - ay,
+        );
         continue;
       }
       if (step.vk case final vk?) {
@@ -183,7 +191,7 @@ class InputScriptRunner {
         s.log('input script: no agent ${step.click} on screen');
         continue;
       }
-      s.hostCursor = (x: p.$1, y: p.$2);
+      s.hostCursor = _placed = (x: p.$1, y: p.$2);
       final at = s.pick(p.$1, p.$2);
       s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
       _release.add(InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at));

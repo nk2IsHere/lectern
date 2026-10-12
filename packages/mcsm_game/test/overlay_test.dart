@@ -59,4 +59,17 @@ void main() {
     );
     expect(texts().single.text, 'wouldn’t');
   });
+
+  test('a shown mesh agent without text is a mark, with its box', () {
+    ui();
+    expect(f.session.overlay().marks, isEmpty);
+    f.run('AgentSetProperty("ui_label", "Text String", "")');
+    final m = f.session.overlay().marks.single;
+    expect(m.agent, 'ui_label');
+    expect(m.scene, 'ui_test.scene');
+    expect([m.sx, m.sy], [closeTo(.5, 1e-6), closeTo(.5, 1e-6)]);
+    expect(m.box!.left, lessThan(.5));
+    f.run('AgentHide("ui_label", true)');
+    expect(f.session.overlay().marks, isEmpty);
+  });
 }
