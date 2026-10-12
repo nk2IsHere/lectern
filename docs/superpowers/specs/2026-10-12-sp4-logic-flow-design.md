@@ -1,6 +1,6 @@
 # Logic, flow format and harness: design (sub-project 4)
 
-**Status:** approved through the SP4 decisions (`docs/memory/decision-sp4.md`, 2026-10-12). The process gates are delegated (`feedback-autonomy`), so the details below are executor rulings, recorded here.
+**Status:** approved through the SP4 decisions (`docs/memory/decision-sp4.md`, 2026-10-12, including its update after SP4a: the compiler is stock Lua via FFI, and scripts are stored as decrypted bytecode with decompiled views). The process gates are delegated (`feedback-autonomy`), so the details below are executor rulings, recorded here.
 
 **Inputs:**
 - Research:
@@ -29,16 +29,17 @@ Choices, timers, struggles and QTEs take player input in real time. Nothing in t
    The `logic_game`/`logic_inventory` values after each run equal what the dialog's Logic nodes write for those inputs.
 3. **Real time.** The whole scene is playable with keyboard and mouse in the player, with sound.
 4. **API coverage.** A per-run report lists every engine function the Lua called. Each is implemented, or is on a no-op allowlist with a reason (render-quality setters, platform services, achievements and so on).
-5. **Stored form.** Every script in the slice is decompiled Lua 5.2 source that recompiles byte-identically to the shipped chunk, debug info included, and run A's event log is identical whether the slice holds source or the shipped bytecode.
+5. **Stored form.** The slice holds every script as its decrypted shipped bytecode, plus a decompiled `.lua` view (unluac). The runtime also loads `.lua` source scripts through the stock compiler, so an edited script can replace a chunk ([[goal-editor]]).
 6. **Lua conformance.**
    - All 1,574 shipped chunks (S1 1,021 + S2 553 copies) load and re-dump byte-identically.
    - The differential test corpus matches the reference oracle.
-   - All 2,811 S1 dialog snippets compile to byte-identical bytecode.
+   - Shipped-code traces are identical to the oracle's.
+   - The native compiler gives the oracle `luac`'s bytes for our corpus, the Lua 5.2 test suite and all 2,811 S1 dialog snippets.
 
 ### Non-goals
 
 - **Rendering the game's UI scenes (SP5).** The Lua drives `ui_dialog`, `ui_notification`, the subtitles, the reticle and the QTE prompts for real: it adds the scenes, sets text and visibility, and plays their chores. SP4 shows that state through a plain functional overlay (choice texts, timer progress, subtitles, prompts, notifications). Font rendering, UI layout and UI-agent cursor picking are SP5.
-- **Saves to disk, menus, choice tracking (SP5).** `Checkpoint` and `SaveMe` record an in-memory SaveGame snapshot and a log event. Restoring it is in scope only if a montage failure path needs it (4g).
+- **Saves to disk, menus, choice tracking (SP5).** `Checkpoint` and `SaveMe` record an in-memory SaveGame snapshot and a log event. Restoring it is in scope only if a montage failure path needs it (4f).
 - **Playing ForestStage beyond its first node.** Its slice is converted and opened; its fidelity is not checked.
 - **Female Jesse, other episodes, S2.** The formats and the VM don't preclude them.
 - **Reproducing randomness of the original run.** The RNG algorithm is the exe's; seeds are ours.
@@ -47,7 +48,9 @@ Choices, timers, struggles and QTEs take player input in real time. Nothing in t
 
 ```
 packages/mcsm_lua/      pure Dart: Lua 5.2.3 as GameApp.exe builds it (values, tables, VM with explicit frames,
-                        threads, stdlib + the exe's patches, chunk codec, compiler, decompiler)
+                        threads, stdlib + the exe's patches, chunk codec); text chunks via a LuaCompiler
+packages/mcsm_lua_native/  stock Lua 5.2.3 (configured like the exe) as a native library through a build
+                        hook; NativeLuaCompiler (FFI) compiles source to protos
 packages/mcsm_flow/     pure Dart: the flow format model, the dialog executor, conditions, visibility, rules
 packages/mcsm_game/     pure Dart: the Telltale engine API for Lua, ScriptManager (threads, waits), boot,
                         scene lifecycle, input mapping, the overlay model, free walk and montage engine parts
@@ -58,11 +61,12 @@ apps/mcsm_player/       a game session instead of the D1 driver; input; overlay;
 ```
 
 **Dependencies:**
-- `mcsm_lua` depends on nothing of ours. It owns the chunk codec (undump and dump); `telltale` keeps its read-only `lua52.dart` for verify, and a dev test cross-checks the two.
+- `mcsm_lua` depends on nothing of ours. It owns the chunk codec (undump and dump); `telltale` keeps its read-only `lua52.dart` for verify, and a dev test cross-checks the two. Text chunks go through a `LuaCompiler` interface.
+- `mcsm_lua_native` implements that interface with stock Lua's own parser and code generator (C, FFI). It is used by the player and by tools that load source; pure-Dart users without it can't load text.
 - `mcsm_flow` depends on nothing of ours. Script nodes, visibility expressions, chores, idles and properties reach it through a `FlowHost` interface, so it is testable with a fake host.
 - `mcsm_game` depends on `mcsm_lua`, `mcsm_flow`, `mcsm_runtime` and `mcsm_chore`.
 - The rule from SP3 holds: runtime packages read only converted data, and `telltale` is a dev dependency for cross-checks only.
-- `mcsm_lua` is a port of PUC-Rio Lua 5.2.3, the language implementation the exe embeds. It is MIT-licensed, so the package carries Lua's copyright notice. This is not the community Telltale prior art that `decision-prior-art-as-reference` covers.
+- `mcsm_lua` is a port of PUC-Rio Lua 5.2.3, the language implementation the exe embeds. `mcsm_lua_native` vendors its stock sources. Both are MIT-licensed, so the packages carry Lua's copyright notice. This is not the community Telltale prior art that `decision-prior-art-as-reference` covers.
 
 ### Per frame
 
@@ -116,15 +120,9 @@ The exe's order (ScriptManager versus DlgManager versus chores) is traced in 4d.
 
 **Chunk codec:** undump and dump of the 5.2 binary format with the exe's header (4-byte `size_t`, 4-byte float numbers). Undump → dump is byte-identical for all 1,574 shipped chunks.
 
-**Compiler:** a port of `llex.c`/`lparser.c`/`lcode.c`, including constant folding in float32. It produces the same protos as the oracle's `luac`, debug info included, and therefore byte-identical dumps. It compiles Script nodes, visibility conditions, `DoString` text and the decompiled sources.
+**Compiler (`mcsm_lua_native`):** stock `llex.c`/`lparser.c`/`lcode.c`, built with the exe's `luaconf.h` settings (float numbers, `LUA_NUMBER_FLOAT`, `%.14g`). A small C entry point compiles a buffer and returns the dumped chunk or the 5.2.3 error message, so no Lua error or `longjmp` ever crosses into Dart. `mcsm_lua` undumps it into a `LuaProto`. It compiles Script nodes, visibility conditions, `DoString` text and `.lua` source scripts.
 
-**Decompiler:** protos (with their full debug info) → Lua 5.2 source that recompiles byte-identically:
-- statements on their original lines, original local names and scopes;
-- `function`/`end` on `lineDefined`/`lastLineDefined`;
-- structured control flow (S1 has no `goto`);
-- the chunk name kept in the script index.
-
-The byte-identical recompile is the acceptance test, per function and per file. A file that fails stays in the slice as bytecode, and the manifest names it as a warning.
+**Readable views:** unluac (Java, a dev-time tool on the drive) decompiles each shipped chunk into a `.lua` view. It is for reading and as the starting point for edits. An edited or decompiled script is checked for equivalence with differential traces (the same engine calls and results), not for byte-identity.
 
 ### Flow format (`flows/<dlog>.flow.json`) and its converter
 
@@ -210,7 +208,7 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 
 **Engine API:**
 - All 1,263 registered names exist as ordinary global functions, since scripts wrap and reassign them.
-- Implemented functions are grouped by area: scene, agent, property, chore, controller, dialog (the 50 Dlg* the scripts read, over the flow model), thread, camera, subtitle, sound, input, text, logic, platform, misc, then walk and QTE in 4f/4g.
+- Implemented functions are grouped by area: scene, agent, property, chore, controller, dialog (the 50 Dlg* the scripts read, over the flow model), thread, camera, subtitle, sound, input, text, logic, platform, misc, then walk and QTE in 4e/4f.
 - Unimplemented functions log `ScriptError: <name> not implemented` once per run and return no values. The coverage report lists what was called.
 - Engine objects (agents, scenes, controllers, chores, dialog nodes) cross into Lua as the exe passes them, and property values marshal per type as the exe does. Both are traced in 4d.
 
@@ -237,23 +235,21 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 
 **Input:**
 - Converted input maps (`.imap`): events → Lua handler names, on an activation stack with priorities.
-- Flutter keyboard, mouse and gamepad events map to the exe's key and button codes (traced in 4d/4f).
+- Flutter keyboard, mouse and gamepad events map to the exe's key and button codes (traced in 4d/4e).
 - In capture mode an input script feeds the same path: time-triggered and event-triggered actions such as "on the n-th choices-available, press 2 after 1.5 s".
 
 **Overlay model:** read-only state for the player's overlay: choice texts and slots, timer progress (from the `ui_dialog_timer` controller), the current subtitle (via `SubtitleGetText`), notifications, the reticle target, QTE and struggle prompts and meters. It decides nothing.
 
 **Saves:** `SaveMe` builds the SaveGame structure (`mLuaDoFile`, agent transforms, runtime prop names, enabled sets) in memory and logs it.
 
-**Free walk (4f) and montage (4g):** these are engine parts under the game's own `Navigate`/`DirectControl`/`Use`/`Struggle`/`QTE`/`ButtonMash`/`ChoreScrubber` Lua: walk-box queries and pathing, the walk animator (walk and run blending from the character's `Walk Animation - *` props), selection and use, nav cameras, chore scrubbing and timers. Their exact behaviour comes from research at the start of each plan.
+**Free walk (4e) and montage (4f):** these are engine parts under the game's own `Navigate`/`DirectControl`/`Use`/`Struggle`/`QTE`/`ButtonMash`/`ChoreScrubber` Lua: walk-box queries and pathing, the walk animator (walk and run blending from the character's `Walk Animation - *` props), selection and use, nav cameras, chore scrubbing and timers. Their exact behaviour comes from research at the start of each plan.
 
 ### Slice additions (`mcsm slice`)
 
-- **`scripts/`:** every `.lua` the episode mount resolves (227 for Ep101), plus `scripts/index.json` (name → file, chunk name, winning archive, the original chunk's hash).
-  - **4d (interim):** the decrypted shipped chunks (`.luac`).
-  - **4e:** the decompiled source (`.lua`), with `.luac` kept only for files that fail the round trip, each named in the manifest.
+- **`scripts/`:** every `.lua` the episode mount resolves (227 for Ep101), as decrypted shipped chunks (`.luac`) plus unluac's decompiled views (`.lua`, under `scripts/view/`), and `scripts/index.json` (name → file, chunk name, winning archive, the original chunk's hash). The runtime loads `.luac`. A `.lua` in `scripts/` itself (an edited script) takes precedence and is compiled at load.
 - **`flows/`:** every dlog in the slice closure (`env_forestTreehouse`, `ui_text`, and any others the scripts name).
 - **Scenes:** `logic.scene` and every `ui_*.scene` in the mount, with their props and chores (the dialog UI chores: `mouseShow` 0.4 s, `timer` 15.5 s, and so on).
-- **Input maps:** `.imap` → JSON (4d/4f).
+- **Input maps:** `.imap` → JSON (4d/4e).
 - **`symbols.json`:** the names known for the slice's CRCs, from Lua string constants, dlog and prop names, and exe strings. These are for `CRCToSymbol`, logs and readability; runtime lookups go by CRC.
 - **Font metrics,** only if 4d finds `TextGetExtents` results steer the Lua.
 - **ForestStage:** `mcsm slice adv_forestStage` with the same additions.
@@ -282,8 +278,7 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
   - differential tests against the **reference oracle**: PUC-Rio 5.2.3 built like the exe (float, `%.14g`, 32-bit chunks, fixed hash seed) by `build_ref_lua.sh`. Its sources and binaries live on the drive (`reference/lua-5.2.3/`, `tools/lua52f/`). Our own test programs' oracle outputs are committed as goldens, and a script regenerates them;
   - game-chunk differential traces: the boot scripts under a recording stub API, run in both VMs, must log the same calls and values;
   - the codec over all 1,574 chunks;
-  - the compiler over the 2,811 snippets and our corpus;
-  - the decompiler's byte-identical round trip over S1 (per-function pass rate; 100% for the slice).
+  - the native compiler against the oracle's `luac` over our corpus, the Lua 5.2 test suite and the 2,811 snippets.
   Tests that need the oracle or game data are dev tests that skip with a reason when it is absent.
 - **`mcsm_flow`:**
   - unit tests per node kind and rule operator on synthetic flows;
@@ -300,18 +295,17 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 | Plan | Covers |
 |---|---|
 | 4a | `mcsm_lua` runtime: values, float32, ltable port, VM with explicit frames and threads, errors and messages, stdlib + `gameApp` profile, chunk codec; the oracle on the drive; differential tests; boot-chunk traces under stubs |
-| 4b | `mcsm_lua` compiler: llex/lparser/lcode port; byte-identical against the oracle's `luac` on the 2,811 snippets and our corpus; `load`/`DoString` from source |
+| 4b | `mcsm_lua_native`: stock Lua 5.2.3 built like the exe through a build hook; `NativeLuaCompiler` behind `mcsm_lua`'s `LuaCompiler`; byte-identical against the oracle's `luac` on our corpus, the Lua 5.2 test suite and the 2,811 snippets; `load`/`DoString` from source |
 | 4c | Flow format, the dlog → flow converter, and `mcsm_flow` (executor, the treehouse node kinds, choices, visibility, rules). Research first: the choice jump and Exchange retire, DlgRun and callback timing, Conditional with no match, the jump+return stack, `diesOff`, the idle-slot priority |
-| 4d | `mcsm_game`: ScriptManager, the engine API for the path to `logic_freeWalk`, boot, scene lifecycle, several scenes, the property store with key callbacks; the slice gains scripts (`.luac`), flows, logic and UI scenes, symbols; the player runs the real logic with keyboard choices and the overlay; the D1 regression. Research first: frame order, wait objects, engine-object and property marshalling, the callbacks' thread context, `SceneOpen`, the input path, `TextGetExtents` |
-| 4e | Decompiler; the slice's stored form switches to source; the round trip at 100% for the slice and measured for S1; run A identical with source and bytecode |
-| 4f | Free walk: input maps, walk boxes and pathing, the walk animator, selection and use, nav cameras, `use_*` flows; through the trapdoor to `cs_forestWalk`. Research first |
-| 4g | Montage: struggles, QTEs, the chore scrubber, timers, and failure paths (in-memory checkpoint restore if needed); `Game_EndScene("ForestStage")`; the ForestStage slice opens; scripted runs A/B and real-time acceptance; report. Research first |
+| 4d | `mcsm_game`: ScriptManager, the engine API for the path to `logic_freeWalk`, boot, scene lifecycle, several scenes, the property store with key callbacks; the slice gains scripts (`.luac` + unluac views), flows, logic and UI scenes, symbols; the player runs the real logic with keyboard choices and the overlay; the D1 regression. Research first: frame order, wait objects, engine-object and property marshalling, the callbacks' thread context, `SceneOpen`, the input path, `TextGetExtents` |
+| 4e | Free walk: input maps, walk boxes and pathing, the walk animator, selection and use, nav cameras, `use_*` flows; through the trapdoor to `cs_forestWalk`. Research first |
+| 4f | Montage: struggles, QTEs, the chore scrubber, timers, and failure paths (in-memory checkpoint restore if needed); `Game_EndScene("ForestStage")`; the ForestStage slice opens; scripted runs A/B and real-time acceptance; report. Research first |
 
 ## Rulings (executor)
 
-- **R1.** One Lua implementation serves everything: archive scripts, Script nodes, visibility conditions, `DoString`. A bytecode VM with a luac-identical compiler (not a tree-walker) keeps evaluation order exactly as shipped and lets threads suspend anywhere without Dart `async`.
+- **R1.** One VM serves everything: archive scripts, Script nodes, visibility conditions, `DoString`. It is a bytecode VM (not a tree-walker), so evaluation order stays exactly as shipped and threads suspend anywhere without Dart `async`. Source is compiled by stock Lua itself (the user's decision after SP4a), so compiled code is luac's by construction.
 - **R2.** Fixed hash seed: the original's `pairs` order over string keys is random per launch, so any fixed seed is faithful. Using the same seed in the oracle makes the differential traces exact.
-- **R3.** 4d runs the shipped bytecode (decrypted `.luac` in the slice) so the slice runs real logic before the decompiler exists. 4e switches the stored form to source and proves the switch changes nothing (identical event log).
+- **R3.** The slice stores the shipped bytecode (decrypted `.luac`). Decompiled views are for people; editing workflows come with the editor ([[goal-editor]]).
 - **R4.** The flow format covers all 19 node kinds from the start, so widening doesn't change it. The executor implements the treehouse's kinds in SP4.
 - **R5.** UI scenes run (agents, props, chores, text state) but aren't rendered; the overlay shows their state. Rendering is SP5, as in the roadmap.
 - **R6.** Property keys are Symbols (CRC-64), so script names and `#crc` data keys meet without a complete name table.
@@ -332,8 +326,8 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 | How agents, controllers, scenes and dialog nodes look in Lua (`type`, equality, table keys); property marshalling per type | 4d |
 | Whether `SceneOpen` calls the named global after load; which call closes the old scene | 4d |
 | The callbacks' thread context and error reporting | 4d |
-| Exe key and button codes; how input maps reach Lua | 4d / 4f |
+| Exe key and button codes; how input maps reach Lua | 4d / 4e |
 | Whether `table.getn/find/contains` and `#` differ on tables with holes | 4a |
 | Telltale changes to `lvm.c` beyond configuration (the differential tests settle it) | 4a |
-| Walk animator, pathing, selection, nav cameras | 4f |
-| Struggle, QTE and scrubber engine parts; montage failure paths | 4g |
+| Walk animator, pathing, selection, nav cameras | 4e |
+| Struggle, QTE and scrubber engine parts; montage failure paths | 4f |
