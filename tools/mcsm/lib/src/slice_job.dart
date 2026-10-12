@@ -114,6 +114,19 @@ SliceResult runSlice({
   }
   final recordNames = MapSymbolNames([...allNames, ...exeNames]);
   final input = VfsSliceInput(vfs, syms);
+  final luaConstants = luaStringConstants(vfs, inst.cipher).toSet();
+  // Props the game's Lua names by string (the boot's project props:
+  // project_audio, resourceSets, module_camera, …) and each mounted set's
+  // config prop (`<set>.prop`, SubProject_Boot): walked as extra roots.
+  final luaProps = <String>{
+    for (final c in [
+      ...luaConstants,
+      ...?profile?.enabledSets,
+      ?profile?.episodeSet,
+    ])
+      for (final n in [c, if (!c.contains('.')) '$c.prop'])
+        if (n.toLowerCase().endsWith('.prop') && vfs.resolve(n) != null) n,
+  }.toList()..sort();
   final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
   try {
     final g =
@@ -142,6 +155,7 @@ SliceResult runSlice({
                   return null;
                 })(),
           ],
+          extraRoots: luaProps,
         );
     final assets = <Map<String, Object?>>[];
 
@@ -533,7 +547,7 @@ SliceResult runSlice({
     // the records, the mount's Lua string constants, the performance chores'
     // file names and the dlog's own script literals.
     final dlogs = (g.files['dlog'] ?? const <String>{}).toList()..sort();
-    final luaNames = MapSymbolNames(luaStringConstants(input.vfs, inst.cipher));
+    final luaNames = MapSymbolNames(luaConstants);
     final candidateNames = <String>{};
     if (dlogs.isNotEmpty) {
       for (final n in dlogs) {

@@ -307,7 +307,14 @@ void main() {
         '${dir.path}/eps',
         archives: {
           'ep101.ttarch2': {
-            'Minecraft101.prop': propBytes([], []),
+            'Minecraft101.prop': propBytes(['project_base.prop'], []),
+            'project_base.prop': propBytes([], []),
+            'Boot.lua': buildLua52Chunk(
+              code: [iABC(31, 0, 1, 0)],
+              constants: ['project_audio', 'unrelated text'],
+            ),
+            'project_audio.prop': propBytes([], [('Volume Master', 'float', 1.0)]),
+            'project_unused.prop': propBytes([], []),
             'ep.scene': sceneBytes('ep.scene', [
               ('hero', propertySet(['x.prop'], [])),
             ]),
@@ -352,6 +359,12 @@ void main() {
         File('$sliceDir/json/prop/x.prop.json').readAsStringSync(),
         contains('ep101'),
       );
+      // Props the Lua names and the set's config prop come with their
+      // parents; others don't.
+      for (final p in ['project_audio', 'Minecraft101', 'project_base']) {
+        expect(File('$sliceDir/json/prop/$p.prop.json').existsSync(), isTrue, reason: p);
+      }
+      expect(File('$sliceDir/json/prop/project_unused.prop.json').existsSync(), isFalse);
       // A scene the given episode doesn't hold is a usage error, not a failed slice.
       await expectLater(
         buildRunner(out: StringBuffer(), writeBytes: (_) {}).run([
