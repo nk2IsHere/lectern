@@ -48,6 +48,13 @@ class Runtime {
     idle = IdleManager((f, p, loop) => playChore(f, priority: p, loop: loop));
     engine.events.listen(_onChoreEvent);
     engine.attachments.listen(_onAttachment);
+    // The targeted-blocking gate's parent (0x9e4e90) is the agent's live
+    // attachment.
+    engine.locationOf = (agent) => slice.agent(agent) == null
+        ? null
+        : LocationInfo.parse(
+            agentSet(agent).get(keyOf('Scene: Location Info'))?.value,
+          );
   }
 
   final SliceIndex slice;

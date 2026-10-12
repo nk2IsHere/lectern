@@ -437,6 +437,20 @@ class PropertyStore {
     }
   }
 
+  /// [flushSet] for one key of [s].
+  void flushKey(
+    PropSet s,
+    int crc,
+    void Function(PropSet set, int key, Object fn) run,
+  ) {
+    final r = s._records[crc];
+    if (r == null || !r.dirty) return;
+    r.dirty = false;
+    for (final fn in [...r.fns]) {
+      run(s, crc, fn);
+    }
+  }
+
   /// A key Symbol from 16 hex digits.
   static int parseKey(String hex) =>
       (int.parse(hex.substring(0, 8), radix: 16) << 32) |

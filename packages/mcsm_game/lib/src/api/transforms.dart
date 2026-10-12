@@ -270,12 +270,19 @@ void bindTransformApi(LuaContext ctx) {
         'mTrans': [pos.x, pos.y, pos.z],
       },
     });
-    // The Location Info key callback (0x4ebfa0) re-parents the node now.
+    // The Location Info key callback (0x4ebfa0) re-parents the node now;
+    // the agent props' pending callback runs here too, so a later flush
+    // doesn't re-apply this transform over Lua's next moves.
     child
       ..attachTo(parent, node: node)
       ..localPos = pos
       ..localQuat = quat;
     s.runtime.props.flushSet(rt, s.runKeyCallback);
+    s.runtime.props.flushKey(
+      s.agentProps(child.name),
+      _location,
+      s.runKeyCallback,
+    );
   }
 
   bool keep(LuaThread L, int i) =>

@@ -394,6 +394,8 @@ class GameSession implements SceneHooks {
         : const [];
     runtime = Runtime(slice, nodes: _SessionNodes(this))
       ..camera.logChanges = false;
+    // Attachment targets are the live scenes' agents (AgentDuplicate's too).
+    runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
     dialogs = DialogLibrary(slicePath);
     dlg = DlgManager(SessionFlowHost(this));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
@@ -1368,6 +1370,34 @@ class GameSession implements SceneHooks {
     final visibleKey = symbolOfLua('Runtime: Visible');
     agentProps(a.name).addKeyCallback(visibleKey, (PropSet set, int key) {
       if (a.alive) setVisible(a, set.get(key)?.value != false);
+    });
+    // ... and the Location Info callback (0x4ebfa0): a write (a clip's or a
+    // chore's persistent track, the dragon costume's attach to Reuben)
+    // re-parents the node and sets its local transform. An attachment agent
+    // not in the scene keeps the node where it is (INFERRED).
+    final locationKey = symbolOfLua('Scene: Location Info');
+    agentProps(a.name).addKeyCallback(locationKey, (PropSet set, int key) {
+      if (!a.alive) return;
+      final v = set.get(key)?.value;
+      if (v is! Map) return;
+      final to = v['mAttachmentAgent'] as String? ?? '';
+      final p = to.isEmpty ? null : scenes.findAgent(to);
+      if (to.isNotEmpty && p == null) return;
+      final node = switch (v['mAttachmentNode']) {
+        {r'$sym': final String h} when h.length == 16 =>
+          int.parse(h.substring(0, 8), radix: 16) << 32 |
+              int.parse(h.substring(8), radix: 16),
+        _ => 0,
+      };
+      final t = v['mInitialLocalTransform'];
+      List<double> l(Object? x) => [
+        for (final e in (x as List? ?? const [])) (e as num).toDouble(),
+      ];
+      final r = t is Map ? l(t['mRot']) : const <double>[];
+      final tr = t is Map ? l(t['mTrans']) : const <double>[];
+      a.attachTo(p, node: node);
+      if (tr.length == 3) a.position = tr;
+      if (r.length == 4) a.rotation = r;
     });
     // AgentModules_Setup (0x56e950): the module components, before the Lua
     // setup callbacks.

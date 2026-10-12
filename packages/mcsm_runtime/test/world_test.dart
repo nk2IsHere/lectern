@@ -101,6 +101,24 @@ void main() {
     expect(w.local('sword').translation.x, closeTo(0.1, 1e-6));
   });
 
+  test('an attach to an agent that doesn\'t exist (a clip\'s authoring '
+      'name, "Donkey") keeps the parent and anchor (INFERRED, 0x4ebfa0)', () {
+    final w = AgentWorld(SliceIndex(fx.path));
+    Object? Function(String, String) at(String to) =>
+        (a, k) => a == 'sword' && k == 'Scene: Location Info'
+        ? LocationInfo(
+            to,
+            LocationInfo.rootNode,
+            const [0, 0, 0, 1],
+            const [1, 2, 3],
+          ).toJson()
+        : null;
+    w.update({}, at('Jesse'), propertyAgents: ['sword']);
+    w.update({}, at('Donkey'), propertyAgents: ['sword']);
+    expect(w.parentOf('sword')?.agent, 'Jesse');
+    expect(w.worldOf('sword').getTranslation().storage, [2.0, 2.0, 3.0]);
+  });
+
   test('a joint\'s world is the agent world through the skeleton chain '
       '(pose locals T·R), by name or by Symbol', () {
     final w = AgentWorld(SliceIndex(fx.path));

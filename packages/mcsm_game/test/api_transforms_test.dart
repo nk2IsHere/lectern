@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:mcsm_game/mcsm_game.dart';
 
 import 'support/session_fixture.dart';
 
@@ -103,4 +104,44 @@ void main() {
       expect(f.out, ['table 0 nil', 'Other']);
     },
   );
+
+  test(
+    'a Location Info written into the runtime props re-parents the agent at the flush (0x4ebfa0)',
+    () {
+      // As a clip's persistent Location Info track writes it (the dragon
+      // costume's attach to Reuben).
+      f.session.runtime.agentRuntimeSet('Other').setLocal(
+        symbolOfLua('Scene: Location Info'),
+        'LocationInfo',
+        {
+          r'\$type': 'LocationInfo',
+          'mAttachmentAgent': 'Hero',
+          'mAttachmentNode': {r'\$sym': '0000000000000000'},
+          'mInitialLocalTransform': {
+            r'\$type': 'Transform',
+            'mRot': [0.0, 0.0, 0.0, 1.0],
+            'mTrans': [0.0, 1.0, 0.0],
+          },
+        },
+      );
+      f.tick();
+      f.run('''$r
+      rec(AgentGetName(AgentGetParent("Other")))
+      local w = AgentGetWorldPos("Other"); rec(r(w.x), r(w.y), r(w.z))
+    ''');
+      expect(f.out, ['Hero', '1 3 3']);
+    },
+  );
+
+  test('a move after AgentAttach survives the next flush', () {
+    f.run('''$r
+      AgentAttach("Other", "Hero")
+      AgentSetPos("Other", Vector(5, 0, 0))
+    ''');
+    f.tick();
+    f.run('''$r
+      local l = AgentGetPos("Other"); rec(r(l.x), r(l.y), r(l.z))
+    ''');
+    expect(f.out, ['5 0 0']);
+  });
 }

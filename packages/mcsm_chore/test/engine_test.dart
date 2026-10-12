@@ -1152,6 +1152,30 @@ void main() {
         expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
       });
 
+      test('the gate reads the agent\'s live Location Info: one attached at '
+          'run time (a clip\'s persistent track) is parented', () {
+        fx.json('manifest.json', {
+          'agents': [
+            {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+            {
+              'name': 'Jesse',
+              'kind': 'character',
+              'skeleton': 'skM1_jesse.skl',
+              'translation': [1.0, 0.0, 0.0],
+              'rotation': [0.0, 0.0, 0.0, 1.0],
+            },
+            {'name': 'Reuben', 'kind': 'mesh', 'skeleton': null},
+          ],
+        });
+        clipWith(id, [0, 0, 2]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]), names: '0000000000000000');
+        final e = engine()
+          ..locationOf = (a) => a == 'Reuben'
+              ? LocationInfo('Jesse', symbolOf('Jesse'), id, const [0, 0, 0])
+              : null;
+        expectTrs(playTo(e, 'c.chore', 0.25)['Reuben']!.mover!, id, [0, 0, 2]);
+      });
+
       test('the gate tests the receiving chore agent itself (FindAgent, not '
           'the remapped scene agent): a nested `default` agent has none, so T '
           'applies even on a parented agent (REPORT-blocking-movers §5.1)', () {

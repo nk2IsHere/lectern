@@ -40,6 +40,10 @@ class AgentWorld {
   final _poses = <String, Map<String, JointValue>>{};
   final _absolutePoses = <String, Map<String, JointValue>>{};
 
+  /// Whether an attachment target exists (default: the slice has it; the
+  /// game session answers from its live scenes).
+  late bool Function(String agent) agentExists = (a) => slice.agent(a) != null;
+
   /// The agent's last pose, or its last absolute pose (without additive
   /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).
   Map<String, JointValue>? pose(String agent, {bool absolute = false}) =>
@@ -115,6 +119,9 @@ class AgentWorld {
     for (final agent in {...states.keys, ...propertyAgents}) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) continue;
+      // An attachment agent that doesn't exist (a clip's authoring name)
+      // leaves the node where it is (INFERRED, as the binding does).
+      if (li.attached && !agentExists(li.agent)) continue;
       final key = agent.toLowerCase();
       final was = _location.containsKey(key)
           ? _location[key]

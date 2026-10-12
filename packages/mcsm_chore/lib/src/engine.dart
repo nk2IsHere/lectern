@@ -163,6 +163,11 @@ class ChoreEngine {
   /// The runtime supplies it (REPORT-lookat §2.4).
   Vector3? Function(String agent, LookAtSpec spec)? lookAtInput;
 
+  /// The agent's live `Scene: Location Info` (the runtime props: Lua's
+  /// attaches, clips' persistent tracks); null falls back to this engine's
+  /// chore attachments, then the scene data.
+  LocationInfo? Function(String agent)? locationOf;
+
   /// The last [advance] step (the look-at rate limit's dt).
   double _dt = 0;
 
@@ -392,6 +397,7 @@ class ChoreEngine {
   /// agent's for its root, the bone's for a bone (INFERRED for bones).
   String parentSymbol(String agent) {
     var li =
+        locationOf?.call(agent) ??
         _locations[agent.toLowerCase()] ??
         LocationInfo.parse(slice.agentValue(agent, 'Scene: Location Info')) ??
         _manifestLocation(agent);
