@@ -5,4 +5,5 @@ library;
 export 'src/api/registry.dart';
 export 'src/api/threads.dart';
 export 'src/lua/script_manager.dart';
+export 'src/lua/objects.dart';
 export 'src/lua/script_thread.dart';
