@@ -384,6 +384,166 @@ class LuaObjects {
   /// Called with a description when a value doesn't have its type's shape.
   void Function(String)? onBadValue;
 
+  /// `LuaToTypedValue`'s HOI case (0x519e18): a handle table whose object
+  /// has [type] → a copy of that object as a typed value (from the session).
+  Object? Function(String type, Object? lua)? copyObject;
+
+  /// ContainerMetaTable (REPORT-container §1): `__index`, a no-op
+  /// `__newindex`, `__tostring`.
+  late final LuaTable containerMeta = _containerMeta();
+
+  ContainerRef? _container(Object? v) {
+    final o = cache.objectOf(v);
+    return o is ContainerRef ? o : null;
+  }
+
+  LuaTable _containerMeta() {
+    final size = LuaNative((L) {
+      final c = _container(L.arg(1));
+      if (c == null) return 0;
+      L.push(c.length.toDouble());
+      return 1;
+    }, 'size');
+    final insert = LuaNative(_containerInsert, 'insert');
+    final iterator = LuaNative(_containerIterator, 'iterator');
+    return LuaTable()
+      ..set(
+        '__index',
+        LuaNative((L) {
+          final c = _container(L.arg(1));
+          if (c == null) return 0;
+          final k = L.arg(2);
+          var key = k is String ? k : '';
+          final nul = key.indexOf('\u0000');
+          if (nul >= 0) key = key.substring(0, nul);
+          switch (key) {
+            case 'size':
+              L.push(size);
+              return 1;
+            case 'insert':
+              L.push(insert);
+              return 1;
+            case 'iterator':
+              L.push(iterator);
+              return 1;
+          }
+          if (key.isNotEmpty && c.keyed) {
+            if (c.keyType != 'String') {
+              onBadValue?.call('${c.type} indexed by the string "$key"');
+              L.push(null);
+              return 1;
+            }
+            final e = c.byKey(key);
+            L.push(e == null ? null : pushTyped(c.elementType, e));
+            return 1;
+          }
+          final n = L.toNumber(2) ?? 0;
+          final i = n.isNaN || n.abs() >= 2147483648 ? -2147483648 : n.truncate();
+          if (i == -1 || i >= c.length) {
+            L.push(null);
+            return 1;
+          }
+          if (i < -1) {
+            if (c.isArray || c.length == 0) {
+              onBadValue?.call('${c.type} indexed at $i');
+              L.push(null);
+              return 1;
+            }
+            L.push(pushTyped(c.elementType, c.at(0)));
+            return 1;
+          }
+          final e = c.at(i);
+          L.push(e == null ? null : pushTyped(c.elementType, e));
+          return 1;
+        }, '__index'),
+      )
+      ..set('__newindex', LuaNative((L) => 0, '__newindex'))
+      ..set(
+        '__tostring',
+        LuaNative((L) {
+          if (cache.objectOf(L.arg(1)) == null) return 0;
+          L.push('"T3 Object"');
+          return 1;
+        }, '__tostring'),
+      );
+  }
+
+  /// `c:insert` (0x51a6f0 → 0x6f8f80): a Map takes (key, value), others
+  /// (value); no value is the default element; a failed value conversion
+  /// inserts nothing; the element at the old size comes back if the size
+  /// grew, else nil.
+  int _containerInsert(LuaThread L) {
+    final c = _container(L.arg(1));
+    if (c == null) return 0;
+    Object? key;
+    if (c.keyed) {
+      final (ok, k) = toTyped(c.keyType, L.arg(2));
+      // The exe dereferences a NULL key here (a crash).
+      if (!ok) L.luaError('container insert: invalid key');
+      key = k;
+    }
+    final valueAt = c.keyed ? 3 : 2;
+    final v = L.arg(valueAt);
+    final Object? element;
+    if (v == null) {
+      element = defaultPropValue(c.elementType);
+    } else {
+      final h = copyObject?.call(c.elementType, v);
+      if (h != null) {
+        element = h;
+      } else {
+        final (ok, e) = toTyped(c.elementType, v);
+        if (!ok) {
+          L.push(null);
+          return 1;
+        }
+        element = e;
+      }
+    }
+    final before = c.length;
+    c.insert(element, key: key);
+    if (c.length == before) {
+      L.push(null);
+      return 1;
+    }
+    final e = c.at(before);
+    L.push(e == null ? null : pushTyped(c.elementType, e));
+    return 1;
+  }
+
+  /// `c:iterator()` (0x51aa40, step 0x51a860): a closure yielding the
+  /// element, or (key, value) for a Map, advancing before it returns.
+  /// Arrays and Sets go by index (the size re-read each step); a List stays
+  /// at its end once past it; a Map follows its current entry.
+  int _containerIterator(LuaThread L) {
+    final c = _container(L.arg(1));
+    if (c == null) return 0;
+    var i = 0;
+    var atEnd = c.length == 0 && !c.isArray && !c.isSet;
+    List? node = c.keyed && c.length > 0 ? c.entries[0] as List : null;
+    L.push(
+      LuaNative((l2) {
+        if (c.keyed) {
+          final n = node;
+          if (n == null) return 0;
+          final idx = c.entries.indexWhere((e) => identical(e, n));
+          node = idx >= 0 && idx + 1 < c.length
+              ? c.entries[idx + 1] as List
+              : null;
+          l2.push(pushTyped(c.keyType, n[0]));
+          l2.push(pushTyped(c.elementType, n[1]));
+          return 2;
+        }
+        if (atEnd || i >= c.length) return 0;
+        final e = c.at(i++);
+        if (c.isList && i >= c.length) atEnd = true;
+        l2.push(e == null ? null : pushTyped(c.elementType, e));
+        return 1;
+      }, 'container iterator'),
+    );
+    return 1;
+  }
+
   /// Engine → Lua, by the key's type. A value that doesn't fit its type is
   /// reported and pushed as a generic ScriptObject table.
   Object? pushTyped(String type, Object? json) {
@@ -453,7 +613,7 @@ class LuaObjects {
       // A new container table per push, over the value in place.
       return LuaTable()
         ..set('__ScriptObject', LuaUserdata(ContainerRef(type, json)))
-        ..metatable = scriptObjectMeta;
+        ..metatable = containerMeta;
     }
     if (type.startsWith('TRange')) {
       final m = json as Map;

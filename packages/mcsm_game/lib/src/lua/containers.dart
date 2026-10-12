@@ -33,6 +33,49 @@ bool isContainerType(String type) => const [
   'Deque<',
 ].any(type.startsWith);
 
+/// The default value of a new key or element of [type].
+Object? defaultPropValue(String type) {
+  const zero = {r'$handle': '0000000000000000'};
+  return switch (type) {
+    'bool' => false,
+    'int32' || 'uint32' || 'int' => 0,
+    'float' || 'double' => 0.0,
+    'String' => '',
+    'Symbol' => {r'$sym': '0000000000000000'},
+    'Vector2' => [0.0, 0.0],
+    'Vector3' => [0.0, 0.0, 0.0],
+    'Color' => [0.0, 0.0, 0.0, 0.0],
+    'Quaternion' => [0.0, 0.0, 0.0, 1.0],
+    'PropertySet' => <String, Object?>{
+      r'$type': 'PropertySet',
+      'version': 2,
+      'flags': 0,
+      'parents': <Object?>[],
+      'props': <Object?>[],
+    },
+    'AnimOrChore' => {r'$type': 'AnimOrChore', 'mhAnim': zero, 'mhChore': zero},
+    _ when type.startsWith('Map<') => {r'$map': <Object?>[]},
+    _ when isContainerType(type) => <Object?>[],
+    _ when type.startsWith('Handle<') => zero,
+    _ when type.startsWith('TRange<') => {r'$type': type, 'min': 0.0, 'max': 0.0},
+    _ when type.startsWith('ScriptEnum:') => {r'$type': type, 'mCurValue': ''},
+    _ => null,
+  };
+}
+
+/// `less<T>` for Set elements and Map keys: Strings byte-wise then by length
+/// (0x9c5850), numbers numerically, Symbols by CRC (INFERRED); null when the
+/// type has no order we model.
+int? containerCompare(Object? a, Object? b) {
+  if (a is String && b is String) return a.compareTo(b);
+  if (a is num && b is num) return a.compareTo(b);
+  if (a is Map && b is Map && a.containsKey(r'$sym') && b.containsKey(r'$sym')) {
+    return BigInt.parse(a[r'$sym'] as String, radix: 16)
+        .compareTo(BigInt.parse(b[r'$sym'] as String, radix: 16));
+  }
+  return null;
+}
+
 /// A container value: a JSON list, or `{$map: [[k, v], …]}` for a Map.
 class ContainerRef {
   ContainerRef(this.type, this.value);
@@ -40,12 +83,18 @@ class ContainerRef {
   final Object value;
 
   bool get keyed => type.startsWith('Map<');
+  bool get isSet => type.startsWith('Set<');
+  bool get isList => type.startsWith('List<');
+  bool get isArray => !keyed && !isSet && !isList;
   List<String> get _args => templateArgs(type);
   String get keyType => keyed ? _args.first : 'int32';
   String get elementType => keyed ? _args[1] : _args.first;
 
   List get _entries =>
       keyed ? ((value as Map)[r'$map'] as List) : value as List;
+
+  /// The live entries: values, or `[key, value]` lists for a Map.
+  List get entries => _entries;
 
   int get length => _entries.length;
 
@@ -65,12 +114,41 @@ class ContainerRef {
     return null;
   }
 
+  /// The key of the [i]th Map entry.
+  Object? keyAt(int i) => (_entries[i] as List)[0];
+
+  /// `AddElement` (+0x4c): an array or List appends; a Set inserts in order
+  /// and drops a duplicate; a Map sets the key's value (in key order).
   void insert(Object? element, {Object? key}) {
+    final e = _entries;
     if (keyed) {
-      _entries.add([key, element]);
+      for (final p in e.cast<List>()) {
+        if (_same(p[0], key)) {
+          p[1] = element;
+          return;
+        }
+      }
+      e.insert(_position(e.map((p) => (p as List)[0]), key), [key, element]);
+    } else if (isSet) {
+      if (e.any((x) => _same(x, element))) return;
+      e.insert(_position(e, element), element);
     } else {
-      _entries.add(element);
+      e.add(element);
     }
+  }
+
+  static bool _same(Object? a, Object? b) =>
+      a == b || (containerCompare(a, b) ?? 1) == 0;
+
+  /// Where [x] goes in the ordered [items] (the end when unordered).
+  static int _position(Iterable<Object?> items, Object? x) {
+    var i = 0;
+    for (final y in items) {
+      final c = containerCompare(x, y);
+      if (c != null && c < 0) return i;
+      i++;
+    }
+    return i;
   }
 
   /// Sets the [i]th element or [key]'s value; false when out of range or

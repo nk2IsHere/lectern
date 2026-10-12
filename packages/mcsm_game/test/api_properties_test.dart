@@ -221,4 +221,14 @@ void main() {
     f.session.scriptManagerStep();
     expect(identical(f.session.lua.vm.rng, f.session.rng), isTrue);
   });
+
+  test('a Map<String,PropertySet> insert copies a set given by its handle', () {
+    f.run('''
+      PropertyCreate("set_y", "Sets", "Map<String,PropertySet,less<String>>")
+      local m = PropertyGet("set_y", "Sets")
+      m:insert("copy", PropertyGet("set_y", "Sub"))
+      rec(PropertyGet(m.copy, "Deep"), m:size())
+    ''');
+    expect(f.out, ['true 1']);
+  });
 }

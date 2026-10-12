@@ -44,40 +44,6 @@ String? canonicalPropType(String name) {
   return null;
 }
 
-/// The default value of a new key of [type].
-Object? defaultPropValue(String type) {
-  const zero = {r'$handle': '0000000000000000'};
-  return switch (type) {
-    'bool' => false,
-    'int32' || 'uint32' => 0,
-    'float' || 'double' => 0.0,
-    'String' => '',
-    'Symbol' => {r'$sym': '0000000000000000'},
-    'Vector2' => [0.0, 0.0],
-    'Vector3' => [0.0, 0.0, 0.0],
-    'Color' => [0.0, 0.0, 0.0, 0.0],
-    'Quaternion' => [0.0, 0.0, 0.0, 1.0],
-    'PropertySet' => <String, Object?>{
-      r'$type': 'PropertySet',
-      'version': 2,
-      'flags': 0,
-      'parents': <Object?>[],
-      'props': <Object?>[],
-    },
-    'AnimOrChore' => {r'$type': 'AnimOrChore', 'mhAnim': zero, 'mhChore': zero},
-    _ when type.startsWith('Map<') => {r'$map': <Object?>[]},
-    _ when isContainerType(type) => <Object?>[],
-    _ when type.startsWith('Handle<') => zero,
-    _ when type.startsWith('TRange<') => {
-      r'$type': type,
-      'min': 0.0,
-      'max': 0.0,
-    },
-    _ when type.startsWith('ScriptEnum:') => {r'$type': type, 'mCurValue': ''},
-    _ => null,
-  };
-}
-
 /// `PropertyGet/Set/Exists/Create/Remove`, `PropertyAddGlobal`,
 /// `PropertyHasGlobal`, `PropertyGetGlobals`, the key callbacks, the
 /// containers.

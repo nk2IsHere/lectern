@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
+import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -59,6 +59,7 @@ class LuaContext {
     objects =
         LuaObjects(vm, langText: (id) => session.slice.lineById(id)?.text ?? '')
           ..onBadValue = ((m) => session.log('ScriptError: bad typed value: $m'))
+          ..copyObject = _copyObject
           ..properties = _Properties(this)
           ..embeddedSet = (value) => propSetTable(embeddedSet(value));
     api = EngineApi(
@@ -131,6 +132,32 @@ class LuaContext {
     return objects.handleTable(
       _setRefs[set] ??= HandleRef.owned(0, '$name.prop', set),
     );
+  }
+
+  /// A handle table's object copied as a typed value of [type]: a
+  /// PropertySet's own keys and resource parents (0x519e18).
+  Object? _copyObject(String type, Object? lua) {
+    if (type != 'PropertySet' || lua is! LuaTable) return null;
+    final set = toPropSet(lua);
+    if (set == null) return null;
+    return <String, Object?>{
+      r'$type': 'PropertySet',
+      'version': 2,
+      'flags': 0,
+      'parents': <Object?>[
+        for (final p in set.parents)
+          if (p.name.endsWith('.prop') && !p.name.contains(':'))
+            {r'$handle': hex64(symbolOfLua(p.name)), 'file': p.name},
+      ],
+      'props': <Object?>[
+        for (final k in set.ownKeys)
+          {
+            'key': {r'$sym': hex64(k)},
+            'type': set.own(k)!.type,
+            'value': set.own(k)!.value,
+          },
+      ],
+    };
   }
 
   final _embedded = Expando<PropSet>('embedded set');
