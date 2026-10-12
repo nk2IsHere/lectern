@@ -55,13 +55,15 @@ void main() {
     }
     int count(bool Function(TtMaterial) p) => mats.values.where(p).length;
     // 3g-r2: + the creeper's 5 outline hull materials (skinned).
-    expect(mats, hasLength(1230));
+    // 4d re-slice: + the logic and UI scenes' meshes and the Lua-named props'
+    // (the counts below include them; the UI's blended quads, for one).
+    expect(mats, hasLength(1506));
     expect(mats.keys.where((k) => k.endsWith('#hull')), hasLength(5));
-    expect(count((m) => m.family == Family.lightmapped), 186);
-    expect(count((m) => m.family == Family.skinned), 141);
-    expect(count((m) => m.alphaTest), 466);
-    expect(count((m) => m.blend), 9);
-    expect(count((m) => m.vertexColor), 2);
+    expect(count((m) => m.family == Family.lightmapped), 189);
+    expect(count((m) => m.family == Family.skinned), 151);
+    expect(count((m) => m.alphaTest), 474);
+    expect(count((m) => m.blend), 96);
+    expect(count((m) => m.vertexColor), 8);
     // Only the sun glows (§3.6).
     expect(
       {

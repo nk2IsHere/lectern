@@ -19,13 +19,26 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.chore.json'))
         .toList();
-    expect(files, hasLength(288));
+    // The 4d re-slice adds the chores the game's Lua names by string
+    // (dialog UI timers, and chores of later scenes the scripts mention).
+    expect(files, hasLength(2297));
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
+    // Control value types not modelled yet (pose blocks, compressed path
+    // blocking); the chores that carry them belong to later scenes.
+    final unmodelled = <String, List<String>>{};
     for (final f in files) {
       final raw = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
       final root = raw['root'] as Map<String, Object?>;
-      final c = ChoreData.load(f.path);
+      final ChoreData c;
+      try {
+        c = ChoreData.load(f.path);
+      } on FormatException catch (e) {
+        final m = RegExp(r'control value type (\w+)').firstMatch(e.message);
+        expect(m, isNotNull, reason: e.message);
+        (unmodelled[m![1]!] ??= []).add(f.uri.pathSegments.last);
+        continue;
+      }
       expect(c.resources, hasLength(root['mNumResources']), reason: f.path);
       expect(c.agents, hasLength(root['mNumAgents']), reason: f.path);
       for (final r in c.resources) {
@@ -37,8 +50,17 @@ void main() {
       }
     }
     printOnFailure('$kinds');
-    expect(kinds[ResourceKind.other], isNull, reason: '$kinds');
-    expect(embedded, 40);
+    // SoundData (.wav) handles in later scenes' chores (not modelled).
+    expect(kinds[ResourceKind.other], 9, reason: '$kinds');
+    expect(
+      {for (final e in unmodelled.entries) e.key: e.value.length},
+      {'SkeletonPoseValue': 45, 'CompressedPathBlockingValue': 19},
+    );
+    expect(
+      unmodelled.values.expand((l) => l).where((f) => f.contains('treeHouse')),
+      isEmpty,
+    );
+    expect(embedded, 173);
   }, skip: skip);
 
   test('cs_treeHouse_1: 139 resources, 25 agents, 3 lines, 9 sounds', () {
