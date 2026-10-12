@@ -1,178 +1,170 @@
-# SP4b — Lua compiler (`mcsm_lua`) Implementation Plan
+# SP4b — Native Lua compiler (`mcsm_lua_native`) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Lua 5.2.3 source → `LuaProto`, identical to the reference oracle's `luac`:
-- the same instructions, constants, line info, locals and upvalue names, so dumps are byte-identical;
-- the same syntax-error messages.
+**Goal:** Lua source text compiles with stock Lua 5.2.3 itself (configured like GameApp.exe), shipped as a native library and called through FFI. `mcsm_lua`'s `load`, `loadstring`, `dofile`/`loadfile` and the searchers then accept text. This unblocks Script nodes, visibility conditions and `DoString` (4c/4d), and edited `.lua` scripts later (goal-editor).
 
-`load`, `loadstring`, `dofile`/`loadfile` and the engine searcher then accept text. This unblocks Script nodes, visibility conditions and `DoString` (4c/4d), and the decompiler's round trip (4e).
+**Architecture:**
+- `packages/mcsm_lua_native` vendors the stock Lua 5.2.3 sources (MIT) minus `luaconf.h`. Its own `src/luaconf.h` is configured like the exe: float numbers, `LUA_NUMBER_FLOAT`, `%.14g`, `strtod`, no compat.
+- A build hook (`hooks` + `native_toolchain_c`, the pattern of `mcsm_audio_out`) builds them with a small C entry point, `mcsm_luac_compile`. It compiles a buffer in a fresh `lua_State` and returns either the dumped chunk or the error text, so no Lua error or `longjmp` crosses into Dart.
+- `NativeLuaCompiler` implements a new `LuaCompiler` interface in `mcsm_lua`: it undumps the host-format dump (8-byte `size_t`) into a `LuaProto`.
+- `LuaVm(compiler: …)` uses it for text chunks.
 
-**Architecture:** a port of `llex.c`, `lparser.c` and `lcode.c` into `packages/mcsm_lua/lib/src/compiler/`:
-- the single-pass recursive-descent parser drives the code generator through `expdesc`, exactly as 5.2.3 does;
-- constants fold in float32 (`luaO_arith` = `arithOp`);
-- the constant table dedups by value, with -0 and NaN keyed by their raw bytes (`luaK_numberK`).
+**Tech Stack:** Dart 3.13 (`dart:ffi`, `@Native` assets), `hooks`, `code_assets`, `native_toolchain_c`, `ffi`; C (stock Lua 5.2.3).
 
-**Tech Stack:** Dart 3.13, `package:test`. The oracle's `luac52f` (4a, Task 1) is the reference.
-
-**Spec:** `docs/superpowers/specs/2026-10-12-sp4-logic-flow-design.md`, "`mcsm_lua`" (compiler) and Testing; `docs/memory/status-sp4a.md` for what 4a built.
+**Spec:** `docs/superpowers/specs/2026-10-12-sp4-logic-flow-design.md` (the `mcsm_lua_native` paragraph and Testing); decision: `docs/memory/decision-sp4.md` ("Update (2026-10-12, after SP4a)").
 
 ## Global Constraints
 
-- **Package `packages/mcsm_lua`.** No new dependencies. Ported files start with `// Ported from Lua 5.2.3 <file>.c (MIT; see LICENSE-lua).`
-- **Byte-identical means `dumpChunk(compile(src, name))` equals `luac52f`'s output byte for byte.** The chunk name for a file is `@<file>`, as `luac` gives it.
-- **Numbers are float32 everywhere:** numerals go through `stringToNumber`; folding through `arithOp`/`luaMod`/`luaPow`.
-- **Committed fixtures stay our own programs.**
-  - The Lua 5.2.2 test suite is lua.org's; it is read from `/Volumes/external/mcsm-data/reference/lua-5.2.2-tests/` (sha256 of the tarball `07c1071c66d9cb4dc80200ed430fc21ebbbccf1f55148b87eb0b9522932e4eb6`) and never committed.
-  - The 2,811 dialog snippets are game data: they are read from `/Volumes/external/mcsm-data/research/2026-10-12/sp4/dlog_snippets.rec` and never committed.
-- **Test tags:** `oracle` (needs `luac52f`), `gamedata` (needs game data). Both skip with a reason when the path is missing.
-- **Commands:** `cd packages/mcsm_lua && dart test`; `dart test -t oracle`; `dart analyze` (clean).
+- **New package `packages/mcsm_lua_native`** (pure Dart plus a native asset; no Flutter), added to the root workspace.
+  - Dependencies: `ffi`, `hooks`, `code_assets`, `native_toolchain_c` (the versions `mcsm_audio_out` pins), and `mcsm_lua` (path).
+  - Dev dependencies: `test`, `lints`.
+- **Vendored sources:** `third_party/lua-5.2.3/` holds the unmodified `src/*.c`/`*.h` from lua.org's `lua-5.2.3.tar.gz` (md5 `dc7f94ec6ff15c985d2d6ad0f1b35654`), except `luaconf.h`, plus `LICENSE` (the notice from `lua.h`) and a README with the version, checksum and the luaconf note.
+  - Only the core and auxlib are built: no `lua.c`, `luac.c` or standard libraries beyond what `luaL_newstate` needs.
+  - **Exception to "nothing extracted from game files":** this is upstream open source, not game data, so it is committed.
+- **`src/luaconf.h`:** stock 5.2.3's `luaconf.h` with exactly these edits, each marked `/* mcsm: … */`:
+  - `LUA_NUMBER_DOUBLE` → `LUA_NUMBER_FLOAT`;
+  - `LUA_NUMBER double` → `float`;
+  - `LUA_NUMBER_SCAN "%lf"` → `"%f"`;
+  - `LUA_NUMBER_FMT "%.14g"` (already stock);
+  - `lua_str2number` = `strtod` (already stock).
+
+  These are the same settings `research/2026-10-12/sp4/build_ref_lua.sh` applies to the oracle, minus the dump-layout patches: the compiler doesn't need them, because Dart reads the host-format dump.
+- **Byte-identity:** `dumpChunk(NativeLuaCompiler().compile(src, name))` (the exe's 32-bit layout) must equal the oracle `luac52f`'s output for the same source and chunk name.
+- **Fixtures and tags as in 4a:** test programs are ours, committed with oracle goldens. The Lua 5.2.2 test suite (drive, `reference/lua-5.2.2-tests/`) and the 2,811 dialog snippets (drive, `research/2026-10-12/sp4/dlog_snippets.rec`) are only read by dev tests tagged `oracle`/`gamedata`.
+- **Commands:**
+  - `cd packages/mcsm_lua_native && dart test` (it builds the native asset through the hook);
+  - `dart test -t oracle`;
+  - `dart analyze` in both packages (clean).
 - **Commits:** stage explicit paths; messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
-1. **Line info.** Each instruction's line is `ls->lastline` when it was emitted, with the `luaK_fixline` adjustments for calls and the line of `function` and `end` in `lineDefined`/`lastLineDefined`. Multi-line expressions and calls whose arguments span lines must match.
-2. **Constant indices.** Dedup order and RK limits (`MAXINDEXRK` 255: constants past 255 go through a register via LOADK), -0 and NaN as distinct constants, and string/number keys in constructors.
-3. **Jump lists:** `and`/`or` in values versus conditions, `not` folding, comparisons in assignments (`LOADBOOL` pairs), nested `if`/`elseif` with `break`, and `goto`/labels with pending-jump closing (`JMP` A > 0 when upvalues escape).
-4. **Register allocation:** multiple assignment order (`check_conflict`), `local function` versus `local f = function`, varargs adjusting, method calls (`SELF`), and `maxstacksize`.
-5. **Syntax errors.** Message and line for each error kind (unexpected symbol, `'=' expected`, unfinished string, malformed number, `<name> expected`, too many locals, goto/label errors), with the chunk-id prefix of text chunks (`[string "..."]`).
+1. **Build configuration drift.** If `luaconf.h` loses `LUA_NUMBER_FLOAT`, numerals silently become doubles and constants differ. The byte-identity tests must catch it: they include non-integer and > 2^24 constants and folded expressions.
+2. **Error texts.** Syntax errors come back verbatim, with chunk-id prefixes for `=`, `@` and string chunk names. A chunk name containing NUL is truncated at the NUL, as C does.
+3. **Memory and threads.** Every native buffer is freed, including on error. The compiler is safe to call repeatedly and from any isolate: a fresh `lua_State` per call, no globals.
+4. **A missing compiler** (pure-Dart use of `mcsm_lua`) gives a clear `LuaLoadError` from text loads, never a crash.
+5. **Text-resource loading in gameApp** (`require` engine searcher, `dofile`, `loadfile`): a text resource compiles with chunk name `@<name>`, and a binary one undumps, as the exe's loader accepts both.
 
 ---
 
-### Task 1: Lexer (`llex.c`)
+### Task 1: Package, vendored Lua, configured luaconf, C entry point, build hook
 
-**Files:** `lib/src/compiler/lexer.dart`, `test/lexer_test.dart`.
+**Files:** `packages/mcsm_lua_native/{pubspec.yaml, analysis_options.yaml, dart_test.yaml, hook/build.dart, src/luaconf.h, src/mcsm_luac.c, lib/mcsm_lua_native.dart, lib/src/native.dart, third_party/lua-5.2.3/{src/*, LICENSE, README.md}}`, `test/native_test.dart`; root `pubspec.yaml`.
+
+**Interfaces (Produces):**
+
+```c
+/* Compiles `len` bytes of Lua source as a text chunk named `name` in a fresh state.
+   Returns 0 and the dumped chunk (host layout) in *out, or 1 (syntax error) / 4 (memory)
+   and the error message in *out. *out is malloc'd; release it with mcsm_luac_free. */
+int mcsm_luac_compile(const char *src, size_t len, const char *name, char **out, size_t *outlen);
+void mcsm_luac_free(void *p);
+```
+
+```dart
+// lib/src/native.dart (@ffi.DefaultAsset('package:mcsm_lua_native/src/native.dart'))
+external int luacCompile(Pointer<Uint8> src, int len, Pointer<Uint8> name,
+    Pointer<Pointer<Uint8>> out, Pointer<IntPtr> outLen);
+external void luacFree(Pointer<Void> p);
+```
+
+**Steps:**
+- [ ] **Step 1: Vendor the sources.** Copy `src/*.c`/`*.h`, except `luaconf.h`, `lua.c` and `luac.c`, from `/Volumes/external/mcsm-data/reference/lua-5.2.3/src/` (checksummed in 4a Task 1). Write `LICENSE` and the README. Write `src/luaconf.h` with the marked edits. Write `mcsm_luac.c`:
+  - `luaL_newstate()`;
+  - `luaL_loadbufferx(L, src, len, name, "t")`;
+  - on `LUA_OK`, `lua_dump` into a growing malloc'd buffer; otherwise copy `lua_tolstring(L, -1)`;
+  - `lua_close`.
+- [ ] **Step 2: Write the failing test.** `native_test.dart`:
+  - compiling `return 0.1 + 16777217` with name `=t` returns status 0 and a chunk whose header has `sizeof(lua_Number)` 4 and integral flag 0;
+  - `x = = 1` returns status 1 and `t:1: unexpected symbol near '='`.
+- [ ] **Step 3: Watch it fail** (no package).
+- [ ] **Step 4: Implement** the hook (`CBuilder.library(name: 'mcsm_luac', assetName: 'src/native.dart', sources: [the core .c files, 'src/mcsm_luac.c'], includes: ['src', 'third_party/lua-5.2.3/src'], defines: {'LUA_USE_POSIX': null})`, with warnings off for the vendored code) and the bindings. Our `src/` comes first in the include path, so it supplies `luaconf.h`.
+- [ ] **Step 5: Watch it pass** under `dart test`, which builds the asset. If `dart test` doesn't run hooks for a pure-Dart package on Dart 3.13, rule on the fallback (`dart test` with the native-assets experiment flag, or building the dylib in a test setup) and ledger it.
+- [ ] **Step 6: Commit** (`sp4b: mcsm_lua_native — stock Lua 5.2.3 configured like the exe, built by a hook; mcsm_luac_compile`).
+
+### Task 2: `LuaCompiler` in `mcsm_lua`; `NativeLuaCompiler`; byte-identity on the committed corpus
+
+**Files:**
+- `packages/mcsm_lua/lib/src/compiler.dart` (new interface);
+- `lib/src/state.dart` (the `compiler` field; text path; the interim error replaced);
+- `lib/src/codec.dart` (`undumpChunk(..., {int sizeT = 4})`);
+- `test/vm_test.dart` (the interim test becomes the no-compiler test);
+- `packages/mcsm_lua_native/lib/src/native_compiler.dart`, `test/compile_corpus_test.dart`.
 
 **Interfaces (Produces):**
 
 ```dart
-enum Tok { and_, break_, do_, else_, elseif, end, false_, for_, function, goto, if_, in_, local, nil,
-  not, or, repeat, return_, then, true_, until, while_, concat, dots, eq, ge, le, ne, dbcolon, eos,
-  number, name, string, char }   // `char` = a single-character token; its code in Token.char
-class Token { Tok t; int char; double? n; String? s; }
-class Lexer {
-  Lexer(String source /* bytes as code units */, String chunkName, this.syntaxError);
-  int lineNumber; int lastLine; Token t; Token lookahead;
-  void next(); Tok peek();           // luaX_next, luaX_lookahead
-  Never error(String msg, [Tok? near]); // lexerror: "<chunkid>:<line>: <msg> near '<token>'"
-  String token2str(Token t);
+// mcsm_lua
+abstract interface class LuaCompiler {
+  /// The main function of [source] (bytes as code units) named [chunkName];
+  /// throws [LuaLoadError] with Lua's message on a syntax error.
+  LuaProto compile(String source, String chunkName);
 }
+LuaVm({LuaProfile profile, LuaHost? host, bool openStd = true, LuaCompiler? compiler});
+// text chunk without a compiler → LuaLoadError('no Lua compiler: text chunks need mcsm_lua_native (NativeLuaCompiler)')
+LuaProto undumpChunk(Uint8List bytes, String chunkName, {int sizeT = 4});
+// mcsm_lua_native
+class NativeLuaCompiler implements LuaCompiler { const NativeLuaCompiler(); }
 ```
 
-**Rules (llex.c 5.2.3):**
-- **Reserved words** in `luaX_tokens` order. Names are `[A-Za-z_][A-Za-z0-9_]*`, using Lua's `lislalpha`/`lislalnum` (ASCII only; `LUA_UCID` off).
-- **Newlines:** `\n`, `\r`, `\n\r` and `\r\n` each count as one line (`inclinenumber`). Too many lines → "chunk has too many lines".
-- **Numerals** (`read_numeral`):
-  - starting with a digit, or `.` followed by a digit;
-  - `0x`/`0X` switches the exponent letters to `Pp`;
-  - the scan takes hex digits and `.`, plus an exponent sign after an exponent letter;
-  - then `stringToNumber`; failure gives "malformed number" near the text.
-- **Strings** (`read_string`):
-  - escapes `\a \b \f \n \r \t \v \\ \" \' \<newline>`, `\xXX` (exactly two hex digits: "hexadecimal digit expected"), `\z` (skips following spaces and newlines), and `\ddd` (up to three digits, ≤ 255: "decimal escape too large");
-  - anything else: "invalid escape sequence";
-  - a newline or EOF inside: "unfinished string".
-- **Long brackets** `[=*[ … ]=*]`: the first newline is skipped; an unclosed one is "unfinished long string" or "unfinished long comment"; `[=` without a second `[` is "invalid long string delimiter".
-- **Comments:** `--` to end of line, or a long bracket.
-- **Errors** use `luaG_addinfo`'s `chunkId(source):line:` prefix. The `near` text is:
-  - for names, strings and numbers, the token's saved text in quotes;
-  - for other tokens, `luaX_token2str`: reserved words quoted, single chars `'c'`, control chars `'char(%d)'`;
-  - for EOF, `<eof>`.
-
 **Steps:**
-- [ ] **Step 1: Write the failing tests:**
-  - token sequences for `local x = 0x1p4 .. "a\x41\65\z   b" -- c` and a long string with `==` levels;
-  - numerals `3`, `3.0`, `.5`, `3e2`, `0xA`, `0Xa.8p1`, `1e39` → float32 values;
-  - error messages (expected texts from `luac52f -p`): `x = "abc`, `x = 3e`, `x = "\q"`, `x = "\300"`, `x = "\xZZ"`, `x = [==[ abc`, `--[[ open`.
-- [ ] **Step 2: Watch them fail** (no lexer).
+- [ ] **Step 1: Write the failing tests.**
+  - `compile_corpus_test`: for every `*.lua` in `../mcsm_lua/test/corpus/`, `../mcsm_lua/test/fixtures/` and `../mcsm_lua/test/support/trace_harness.lua`, `dumpChunk(NativeLuaCompiler().compile(src, '@<basename>'))` equals the committed `.luac` (the corpus uses `golden/<name>.luac`). Every corpus program also runs from source in `LuaVm(compiler: …)`, and its output equals `golden/<name>.out`.
+  - `vm_test`: text load without a compiler throws the no-compiler `LuaLoadError`.
+- [ ] **Step 2: Watch them fail.**
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Watch them pass;** `dart analyze` stays clean.
-- [ ] **Step 5: Commit** (`sp4b: lexer (llex.c port)`).
+  - `LuaVm.load`: text → `compiler.compile(String.fromCharCodes(chunk), chunkName)` → a closure with `_ENV`, as for binary.
+  - `undumpChunk(sizeT: 8)` reads 8-byte string lengths and accepts header byte 8 = 8.
+  - `NativeLuaCompiler` marshals source and name as bytes (name NUL-terminated), calls `luacCompile`, frees, and throws `LuaLoadError(message)` on status ≠ 0.
+- [ ] **Step 4: Watch them pass;** both packages' suites pass and analyze is clean.
+- [ ] **Step 5: Commit** (`sp4b: LuaCompiler interface; NativeLuaCompiler byte-identical to luac on the committed corpus; text chunks in LuaVm`).
 
-### Task 2: Parser and code generator (`lparser.c`, `lcode.c`)
+### Task 3: Text loading through the libraries; syntax-error and load corpus
 
-**Files:** `lib/src/compiler/code.dart` (lcode), `lib/src/compiler/parser.dart` (lparser, `expdesc`, `FuncState`, `BlockCnt`, `Dyndata`), `lib/src/compiler/compiler.dart` (`compileChunk`), `test/compiler_test.dart`.
-
-**Interfaces (Produces):**
-
-```dart
-/// `luaY_parser`: the main function of [source]. Throws [LuaLoadError] with
-/// the 5.2.3 message on a syntax error. [nCcalls] is the caller's C-call
-/// depth (the parser's "C levels" limit counts from it).
-LuaProto compileChunk(String source, String chunkName, {int nCcalls = 0});
-```
-
-**Rules:** port the files line for line. The points that decide byte-identity:
-- **Expressions.** `expdesc` kinds VVOID…VVARARG, `t`/`f` jump lists, `luaK_exp2nextreg`/`exp2anyreg`/`exp2RK`, `discharge2reg`, `jumponcond` (`NOT` folding), `luaK_goiftrue`/`goiffalse`, `codecomp` (operand swap for `>`/`>=`), `constfolding` (only numerals without jumps; no folding for division or modulo by 0), and `luaK_prefix`/`infix`/`posfix` with `priority[]`.
-- **Constants.** `addk` through a per-function map: strings by content; numbers by value, except -0 and NaN, keyed by raw 4-byte form; booleans; nil keyed by the map itself. `luaK_numberK`/`stringK`/`boolK`/`nilK`. Constants past `MAXINDEXRK` go to a register.
-- **Jumps.** `luaK_jump` (joins `jpc`), `luaK_patchlist`/`patchtohere`/`concat`, `patchtestreg` (TESTSET → TEST when the register isn't needed), `fixjump`, and `luaK_patchclose` for `goto` out of upvalue scopes.
-- **Lines.** `luaK_code` records `ls->lastline`; `luaK_fixline` rewrites the last instruction's line (calls: the line of the function expression). `close_func` emits the final `RETURN 0 1` and shrinks arrays.
-- **Statements.** All of 5.2.3:
-  - `if`/`while`/`repeat` (the `until` scope with upvalues);
-  - numeric and generic `for` (FORPREP/FORLOOP, TFORCALL/TFORLOOP, `forbody`);
-  - `function`/`local function`/`local`;
-  - assignment with `check_conflict`;
-  - `return` (TAILCALL when the single result is a call);
-  - `break` as `goto break`; labels and `goto` (`findlabel`, `movegotosout`, `undefgoto`, "jumps into the scope of local").
-- **Limits and messages.**
-  - `MAXVARS` 200 ("local variables"), `MAXUPVAL` 255 ("upvalues"), `LUAI_MAXCCALLS` 200 ("C levels", via `enterlevel`), `MAXREGS` 250 ("function or expression too complex"), `LFIELDS_PER_FLUSH` 50.
-  - `errorlimit` text: "function at line %d has more than %d %s" or "main function has more than %d %s".
-- **The main function** is vararg, with upvalue `_ENV` in-stack index 0 (`mainfunc`).
+**Files:**
+- `packages/mcsm_lua_native/test/corpus/{load_text.lua, err_syntax.lua, programs.txt, golden/*}`;
+- `packages/mcsm_lua_native/tool/goldens.sh` (as mcsm_lua's);
+- `test/text_corpus_test.dart`;
+- `test/gameapp_text_test.dart`.
 
 **Steps:**
-- [ ] **Step 1: Write the failing test.** For every committed source (`test/corpus/*.lua`, `test/fixtures/*.lua`, `test/support/trace_harness.lua`), `dumpChunk(compileChunk(src, '@<file>'))` equals the committed `.luac` byte for byte. On a mismatch the test prints the first differing proto path and field (code index plus disassembly, constant, line info) via a small `lib/src/compiler/listing.dart` (`luac -l`-style listing; also useful to 4e).
-- [ ] **Step 2: Watch it fail.**
-- [ ] **Step 3: Implement** `code.dart`, `parser.dart` and `compiler.dart`.
-- [ ] **Step 4: Watch it pass,** then add unit tests for constructs the corpus doesn't reach, each compiled by `luac52f` into a committed fixture (`test/fixtures/compile_*.lua`):
-  - `goto` and labels;
-  - more than 255 constants;
-  - a constructor with 120 array items (two SETLIST flushes) and mixed hash items;
-  - method definitions `function a.b.c:m() end`;
-  - `repeat … until` with an upvalue in the body;
-  - long `and`/`or` chains used as values and as conditions;
-  - nested functions 5 deep.
-- [ ] **Step 5: Commit** (`sp4b: parser and code generator (lparser/lcode port), byte-identical on the committed corpus`).
+- [ ] **Step 1: Write the programs.**
+  - `load_text.lua`:
+    - `load("return 1 + 1")()`; load with an env table; load from a reader function returning pieces; an empty reader (an empty chunk);
+    - `load(5)` (the number converts to text); mode errors both ways;
+    - runtime errors inside text-loaded code with long, multi-line, `=` and `@` chunk names (chunk-id formatting);
+    - `string.dump` of a text-loaded function, loaded back;
+    - `loadstring` absent (stock).
+  - `err_syntax.lua`: `print(load(src))` for:
+    - `x = = 1`, `local function end`, `for i = 1 do end`, `goto nowhere`, `::a:: ::a::`;
+    - `break` outside a loop, `f(` at EOF, `x = "abc`, `x = 3e`, `x = "\q"`, `x = "\300"`, `x = "\xZZ"`, `x = [==[ abc`, `--[[ open`;
+    - `local x <const> = 1`, 201 locals, 256 upvalues.
 
-### Task 3: Text chunks in `load`, `loadfile`, `dofile` and the searchers; syntax-error messages
+  Generate goldens with the oracle.
 
-**Files:** `lib/src/state.dart` (`LuaVm.load` text path; the INTERIM error removed), `lib/src/lib/base.dart` (reader-function text loads), `test/corpus/load_text.lua`, `test/corpus/err_syntax.lua` (+ goldens), `test/vm_test.dart` (the interim test replaced).
-
-**Rules:**
-- **`LuaVm.load`:** text → `compileChunk(src, chunkName, nCcalls: mainThread.nCcalls)`, then a closure with `_ENV` = env or the globals. Binary stays undump.
-- **`load`** (string or reader) honours mode `"t"`/`"b"`/`"bt"`. The default chunk name is the string itself, so error prefixes are `[string "..."]`.
-- **The engine searcher and `dofile`/`loadfile`** accept text resources (the exe loads both). The chunk name is `@<name>`.
-
-**Steps:**
-- [ ] **Step 1: Write the corpus.**
-  - `load_text.lua` covers: `load("return 1 + 1")()`; load with an env table; load from a reader function returning pieces; an empty reader (an empty chunk); `load(5)` (the number is converted to text); mode errors both ways; chunk-name formatting for long, multi-line and `=`/`@` names in runtime errors from the loaded code; `string.dump` of a text-loaded function, loaded back.
-  - `err_syntax.lua` runs `print(load(src))` for each syntax error kind in the Review Focus, plus `x = = 1`, `local function end`, `for i = 1 do end`, `goto nowhere`, `::a:: ::a::`, `break` outside a loop, `f(` at EOF, `local x <const> = 1` (a 5.4 attribute, an error in 5.2), and 201 locals.
-
-  Generate goldens with `tool/goldens.sh`.
-- [ ] **Step 2: Watch them fail** (load of text is the interim error).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Watch them pass;** the whole suite stays green.
-- [ ] **Step 5: Commit** (`sp4b: load/loadfile/dofile/searchers accept text; syntax errors as 5.2.3`).
+  `gameapp_text_test`: under the gameApp profile, a text resource through `require` (engine searcher), `dofile` and `loadfile`, plus `loadstring` (= `load`).
+- [ ] **Step 2: Watch them fail** where the libraries still assume binary.
+- [ ] **Step 3: Implement** whatever the libraries need (base `load` from a reader and text through `vm.load`; the searchers and `dofile`/`loadfile` already route through `loadBytes`).
+- [ ] **Step 4: Watch them pass;** both suites pass.
+- [ ] **Step 5: Commit** (`sp4b: text chunks through load/loadstring/dofile/loadfile/require; syntax errors as 5.2.3`).
 
 ### Task 4: Large corpora (dev tests)
 
-**Files:** `test/compiler_corpus_test.dart` (tags `oracle`, `gamedata`).
+**Files:** `packages/mcsm_lua_native/test/large_corpus_test.dart` (tags `oracle`, `gamedata`).
 
-**Steps:**
 - [ ] **Step 1: Write the test.**
-  - **(a)** Every `*.lua` in `/Volumes/external/mcsm-data/reference/lua-5.2.2-tests/` is compiled by `luac52f` (to a temp dir) and by `compileChunk`, and the two must be byte-identical.
-  - **(b)** Every record in `dlog_snippets.rec` (`<kind> <len>\n<text>`; visibility conditions already carry `return `) is compiled with chunk name `=snippet` by ours and by the oracle (`research/2026-10-12/sp4/compile_snippets.lua`, rerun into a temp dir with the current oracle): 2,811 byte-identical dumps.
+  - **(a)** Every `*.lua` in `reference/lua-5.2.2-tests/`: ours equals `luac52f -o`, byte for byte.
+  - **(b)** The 2,811 snippets in `dlog_snippets.rec`, chunk name `=snippet`: ours equals the oracle's `compile_snippets.lua` dumps, rerun into a temp dir with the current oracle.
 
-  The test prints counts and timings.
-- [ ] **Step 2: Run it,** and fix every mismatch in the owning module with a committed fixture that reproduces it (RED → GREEN).
-- [ ] **Step 3: All identical. Commit** (`sp4b: compiler byte-identical to luac on the Lua 5.2 test suite and all 2,811 S1 dialog snippets`).
+  Print the counts.
+- [ ] **Step 2: Run it.** Any mismatch is a configuration difference: fix `luaconf.h` or the build defines and add a corpus case for it.
+- [ ] **Step 3: Commit** (`sp4b: native compiler identical to luac on the Lua 5.2 test suite and all 2,811 S1 dialog snippets`).
 
 ### Task 5: Docs and status
 
-**Files:**
-- `docs/formats/lua-runtime.md` (the compiler's results);
-- `docs/memory/status-sp4b.md` (new);
-- `CLAUDE.md` (index line);
-- `docs/memory/status-sp4a.md` (drop the "interim" note).
+**Files:** `docs/formats/lua-runtime.md` (the compiler), `docs/memory/status-sp4b.md` (new), `CLAUDE.md` (index line), `docs/memory/status-sp4a.md` (the interim note replaced).
 
-- [ ] **Step 1:** Write the status: what 4c/4d/4e can now rely on, and the rulings.
-- [ ] **Step 2:** The full suite, `-t oracle`, `-t gamedata` and analyze are green.
-- [ ] **Step 3: Commit** (`memory: SP4b done (Lua compiler)`).
+- [ ] **Step 1:** Write the status and the rulings.
+- [ ] **Step 2:** All suites and analyze green.
+- [ ] **Step 3: Commit** (`memory: SP4b done (native Lua compiler)`).
