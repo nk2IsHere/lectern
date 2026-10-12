@@ -11,8 +11,14 @@ void main() {
           r'$type': 'AgentMap',
           'maAgents': {
             r'$map': [
-              ['Hero', {'mzName': 'Hero', 'mzActor': 'HERO'}],
-              ['Olivia', {'mzName': 'Olivia', 'mzActor': 'OLIVIA'}],
+              [
+                'Hero',
+                {'mzName': 'Hero', 'mzActor': 'HERO'},
+              ],
+              [
+                'Olivia',
+                {'mzName': 'Olivia', 'mzActor': 'OLIVIA'},
+              ],
             ],
           },
         },
@@ -21,16 +27,21 @@ void main() {
   );
   tearDown(() => f.close());
 
-  test('the render-skip counter: RenderDelay and CameraActivate raise it; renders consume it', () {
-    f.run('RenderDelay(2); rec(RenderIsRendering())');
-    f.tick();
-    f.run('rec(RenderIsRendering())');
-    f.tick();
-    f.run('rec(RenderIsRendering()); CameraActivate(AgentFind("cam1")); rec(RenderIsRendering())');
-    f.tick();
-    f.run('rec(RenderIsRendering())');
-    expect(f.out, ['false', 'false', 'true', 'false', 'true']);
-  });
+  test(
+    'the render-skip counter: RenderDelay and CameraActivate raise it; renders consume it',
+    () {
+      f.run('RenderDelay(2); rec(RenderIsRendering())');
+      f.tick();
+      f.run('rec(RenderIsRendering())');
+      f.tick();
+      f.run(
+        'rec(RenderIsRendering()); CameraActivate(AgentFind("cam1")); rec(RenderIsRendering())',
+      );
+      f.tick();
+      f.run('rec(RenderIsRendering())');
+      expect(f.out, ['false', 'false', 'true', 'false', 'true']);
+    },
+  );
 
   test('the save-finished code runs at the outermost PostSave and stays', () {
     f.run('''
@@ -43,8 +54,10 @@ void main() {
     expect(f.out, ['inner', 'saved', 'saved']);
   });
 
-  test('bundles: find-or-create by extension; SaveGameToBundle; event logs', () {
-    f.run('''
+  test(
+    'bundles: find-or-create by extension; SaveGameToBundle; event logs',
+    () {
+      f.run('''
       rec(Create("logical:<User>/slot.bundle"))
       local m = BundleCreateResource("slot", "meta.prop")
       rec(type(m), rawequal(m, BundleCreateResource("slot.bundle", "meta.prop")),
@@ -53,8 +66,16 @@ void main() {
       rec(EventLogActive("stats")); EventLogCreate("stats", {}, "x.estore", 10); rec(EventLogActive("stats"))
       rec(type(QueryEventLog("x", {})))
     ''');
-    expect(f.out, ['true', 'table true nil nil', 'true false', 'false', 'true', 'table']);
-  });
+      expect(f.out, [
+        'true',
+        'table true nil nil',
+        'true false',
+        'false',
+        'true',
+        'table',
+      ]);
+    },
+  );
 
   test('symbols and types: CRCToSymbol, SymbolStringCompare, TypeName', () {
     f.run('''
@@ -85,7 +106,13 @@ void main() {
       rec(PlatformIsConnectedToInternet(), IsEditorMode(), ResourceGetURLAsLocal("x"), SavePrefs(), Execute("open", "x"))
       rec(InputMapperIsActive("m")); InputMapperActivate("m"); rec(InputMapperIsActive("m"))
     ''');
-    expect(f.out, ['nil false', 'no wait', 'false false nil true -1', 'false', 'true']);
+    expect(f.out, [
+      'nil false',
+      'no wait',
+      'false false nil true -1',
+      'false',
+      'true',
+    ]);
   });
 
   test('screen positions project through the scene camera (WorldToScreen)', () {
@@ -101,8 +128,11 @@ void main() {
     expect(f.out, ['60 0', '0.5 0.5 5 true', 'false']);
   });
 
-  test('ActorToAgent maps a landb speaker through the agent map, case-insensitively', () {
-    f.run('rec(ActorToAgent("olivia"), ActorToAgent("NOBODY") == "")');
-    expect(f.out, ['Olivia true']);
-  });
+  test(
+    'ActorToAgent maps a landb speaker through the agent map, case-insensitively',
+    () {
+      f.run('rec(ActorToAgent("olivia"), ActorToAgent("NOBODY") == "")');
+      expect(f.out, ['Olivia true']);
+    },
+  );
 }

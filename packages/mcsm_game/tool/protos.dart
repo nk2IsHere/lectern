@@ -10,7 +10,10 @@ void main(List<String> args) {
   final want = args.length > 1 ? int.parse(args[1]) : null;
   void walk(LuaProto p) {
     if (want == null || (p.lineDefined <= want && want <= p.lastLineDefined)) {
-      final strings = [for (final c in p.constants) if (c is String) c];
+      final strings = [
+        for (final c in p.constants)
+          if (c is String) c,
+      ];
       print('${p.lineDefined}-${p.lastLineDefined}: ${strings.join(' | ')}');
     }
     p.protos.forEach(walk);

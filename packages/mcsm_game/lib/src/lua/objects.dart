@@ -438,7 +438,9 @@ class LuaObjects {
             return 1;
           }
           final n = L.toNumber(2) ?? 0;
-          final i = n.isNaN || n.abs() >= 2147483648 ? -2147483648 : n.truncate();
+          final i = n.isNaN || n.abs() >= 2147483648
+              ? -2147483648
+              : n.truncate();
           if (i == -1 || i >= c.length) {
             L.push(null);
             return 1;

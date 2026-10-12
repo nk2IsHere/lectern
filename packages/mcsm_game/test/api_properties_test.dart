@@ -28,7 +28,10 @@ void main() {
           'root': {
             'flags': 0,
             'parents': [
-              {r'$handle': hex64(symbolOfLua('set_y.prop')), 'file': 'set_y.prop'},
+              {
+                r'$handle': hex64(symbolOfLua('set_y.prop')),
+                'file': 'set_y.prop',
+              },
             ],
             'props': [
               _prop('Sub', 'PropertySet', {
@@ -229,19 +232,24 @@ void main() {
     expect(input.pending, isEmpty);
   });
 
-  test('RandomSeed seeds the engine RNG, which survives a LoadScript reset', () {
-    f.run('RandomSeed(42); a = math.random(1000); b = math.random(1000)');
-    f.run('RandomSeed(42); rec(math.random(1000) == a, math.random(1000) == b)');
-    f.run('RandomSeed(42); math.random(1000)');
-    final next = f.session.rng.next();
-    f.session.rng.seed(42);
-    f.session.rng.next();
-    expect(f.session.rng.next(), next);
-    expect(f.out, ['true true']);
-    f.session.loadScript('none');
-    f.session.scriptManagerStep();
-    expect(identical(f.session.lua.vm.rng, f.session.rng), isTrue);
-  });
+  test(
+    'RandomSeed seeds the engine RNG, which survives a LoadScript reset',
+    () {
+      f.run('RandomSeed(42); a = math.random(1000); b = math.random(1000)');
+      f.run(
+        'RandomSeed(42); rec(math.random(1000) == a, math.random(1000) == b)',
+      );
+      f.run('RandomSeed(42); math.random(1000)');
+      final next = f.session.rng.next();
+      f.session.rng.seed(42);
+      f.session.rng.next();
+      expect(f.session.rng.next(), next);
+      expect(f.out, ['true true']);
+      f.session.loadScript('none');
+      f.session.scriptManagerStep();
+      expect(identical(f.session.lua.vm.rng, f.session.rng), isTrue);
+    },
+  );
 
   test('a Map<String,PropertySet> insert copies a set given by its handle', () {
     f.run('''
@@ -254,8 +262,10 @@ void main() {
   });
 
   group('the agent chain and the C1 property calls (REPORT-api-rest)', () {
-    test("writes through mProps land in the runtime props; PropertyIsLocal follows the owner", () {
-      f.run('''
+    test(
+      "writes through mProps land in the runtime props; PropertyIsLocal follows the owner",
+      () {
+        f.run('''
         local h = AgentFind("Hero")
         h.mProps["Count"] = 3
         local rt = AgentGetRuntimeProperties(h)
@@ -269,17 +279,20 @@ void main() {
         rec(PropertyGetKeyType(h.mProps, "Count") == "int32", PropertyGetKeyType(h.mProps, "Nope"))
         rec(type(AgentGetTransientProperties(h)), AgentGetTransientProperties("Nope"))
       ''');
-      expect(f.out, [
-        'false true 3 true',
-        'true module_x.prop nil',
-        'module_x.prop 1',
-        'true nil',
-        'table nil',
-      ]);
-    });
+        expect(f.out, [
+          'false true 3 true',
+          'true module_x.prop nil',
+          'module_x.prop 1',
+          'true nil',
+          'table nil',
+        ]);
+      },
+    );
 
-    test('PropertyMakeLocal copies into the target and fires callbacks with the same value', () {
-      f.run('''
+    test(
+      'PropertyMakeLocal copies into the target and fires callbacks with the same value',
+      () {
+        f.run('''
         function OnSpeed(k, v) rec("cb", v) end
         local h = AgentFind("Hero")
         PropertyAddKeyCallback(h.mProps, "Speed", OnSpeed)
@@ -287,9 +300,10 @@ void main() {
             PropertyIsLocal(AgentGetRuntimeProperties(h), "Speed"),
             PropertyMakeLocal("set_y", "Label"))
       ''');
-      f.session.flush();
-      expect(f.out, ['true false true false', 'cb 2.5']);
-    });
+        f.session.flush();
+        expect(f.out, ['true false true false', 'cb 2.5']);
+      },
+    );
 
     test('PropertyMakeLocal of an embedded set makes an inheriting copy', () {
       f.run('''
@@ -313,8 +327,10 @@ void main() {
       expect(f.out, ['nil 4 false']);
     });
 
-    test('PropertyImportKeyValues creates keys and takes the parents; ImportLocal only the keys', () {
-      f.run('''
+    test(
+      'PropertyImportKeyValues creates keys and takes the parents; ImportLocal only the keys',
+      () {
+        f.run('''
         Create("logical:<Project>/Properties/dst.prop")
         Create("logical:<Project>/Properties/dst2.prop")
         PropertyImportKeyValues("dst", "set_y")
@@ -323,8 +339,9 @@ void main() {
         PropertyImportLocalKeyValues("dst2", "set_y")
         rec(PropertyGet("dst2", "Label"), PropertyGet("dst2", "Inherited"))
       ''');
-      expect(f.out, ['hello true 4 true', 'hello nil']);
-    });
+        expect(f.out, ['hello true 4 true', 'hello nil']);
+      },
+    );
 
     test('a multi-key callback is registered per key of the key source', () {
       f.run('''
@@ -353,11 +370,14 @@ void main() {
     });
   });
 
-  test("an unnamed parent of an embedded set is the parent prop's set for that key", () {
-    f.run('''
+  test(
+    "an unnamed parent of an embedded set is the parent prop's set for that key",
+    () {
+      f.run('''
       local sub = PropertyGet("child_y", "Sub")
       rec(PropertyGet(sub, "Own"), PropertyGet(sub, "Deep"))
     ''');
-    expect(f.out, ['5 true']);
-  });
+      expect(f.out, ['5 true']);
+    },
+  );
 }

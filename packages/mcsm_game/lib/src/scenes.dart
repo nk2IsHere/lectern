@@ -38,7 +38,8 @@ class GameAgent {
   final destroyCallbacks = <Object>[];
 
   Vec get localPos => Vec(position[0], position[1], position[2]);
-  Quat get localQuat => Quat(rotation[0], rotation[1], rotation[2], rotation[3]);
+  Quat get localQuat =>
+      Quat(rotation[0], rotation[1], rotation[2], rotation[3]);
   set localPos(Vec v) => position = [v.x, v.y, v.z];
   set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];
 

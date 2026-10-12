@@ -8,7 +8,8 @@ void main() {
   tearDown(() => f.close());
 
   /// Rounds a Lua number to 3 places in the output.
-  const r = 'local function r(x) return math.floor(x * 1000 + 0.5) / 1000 end\n';
+  const r =
+      'local function r(x) return math.floor(x * 1000 + 0.5) / 1000 end\n';
 
   test('world = parent ⊗ local; the scene data attaches Lamp to Hero', () {
     f.run('''$r
@@ -34,15 +35,18 @@ void main() {
     expect(f.out, ['30', '60 90', 'table 966', '90']);
   });
 
-  test('forward and right default to the local rotation; world with a true second argument', () {
-    f.run('''$r
+  test(
+    'forward and right default to the local rotation; world with a true second argument',
+    () {
+      f.run('''$r
       AgentSetRot("Hero", Vector(0, 90, 0))
       local fw = AgentGetForwardVec("Lamp"); rec(r(fw.x), r(fw.z))
       fw = AgentGetForwardVec("Lamp", true); rec(r(fw.x), r(fw.z))
       local rt = AgentGetRightVec("Hero"); rec(r(rt.x), r(rt.z))
     ''');
-    expect(f.out, ['0 1', '1 0', '0 1']);
-  });
+      expect(f.out, ['0 1', '1 0', '0 1']);
+    },
+  );
 
   test('local/world conversions and the angles to a target', () {
     f.run('''$r
@@ -54,8 +58,10 @@ void main() {
     expect(f.out, ['1 2 4', '1', '90 0', '0 0']);
   });
 
-  test('attach and detach go through the runtime Location Info; children are newest-first', () {
-    f.run('''$r
+  test(
+    'attach and detach go through the runtime Location Info; children are newest-first',
+    () {
+      f.run('''$r
       AgentAttach("Other", "Hero")
       AgentAttach("Widget", "Hero")
       local kids = AgentGetChildren("Hero")
@@ -66,7 +72,8 @@ void main() {
       AgentDetach("Other")
       rec(AgentGetParent("Other"), AgentGetChildren("Other"))
     ''');
-    // Widget's scene isn't active: no agent, no attach.
-    expect(f.out, ['2 Other Lamp ', 'table Hero', '0 0 0', 'nil nil']);
-  });
+      // Widget's scene isn't active: no agent, no attach.
+      expect(f.out, ['2 Other Lamp ', 'table Hero', '0 0 0', 'nil nil']);
+    },
+  );
 }

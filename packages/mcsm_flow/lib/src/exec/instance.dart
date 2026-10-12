@@ -153,8 +153,7 @@ class DlgInstance {
       // visit for these kinds; the others are visited unconditionally.
       final visible = !cur.prologue || m.isVisible(n.visibility, n.id);
       if (visible &&
-          ctx.finder?.visit(ctx, cur.dlg, n.id, callbackType(n.kind)) ==
-              true &&
+          ctx.finder?.visit(ctx, cur.dlg, n.id, callbackType(n.kind)) == true &&
           _stopOnMatch.contains(n.kind)) {
         // Status 4: dropped, no end callback, no advance.
         cur.stop();

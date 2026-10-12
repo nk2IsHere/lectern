@@ -210,14 +210,17 @@ void bindPropertyApi(LuaContext ctx) {
       final set = ctx.toPropSet(L.arg(1));
       final source = L.arg(2) == null ? null : ctx.toPropSet(L.arg(2));
       final fn = callbackOf(L, 3);
-      final parents = L.getTop() <= 3 || (L.arg(4) != null && L.arg(4) != false);
+      final parents =
+          L.getTop() <= 3 || (L.arg(4) != null && L.arg(4) != false);
       L.setTop(0);
       if (set == null || fn == null) return 0;
       for (final k in (source ?? set).keys(parents: parents)) {
         if (!add) {
           set.removeKeyCallback(k, fn);
         } else if (!set.addKeyCallback(k, fn)) {
-          ctx.session.log('ScriptError: PropertyAddMultiKeyCallback: duplicate');
+          ctx.session.log(
+            'ScriptError: PropertyAddMultiKeyCallback: duplicate',
+          );
         }
       }
       return 0;

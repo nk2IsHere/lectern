@@ -175,7 +175,10 @@ void bindMathApi(
         return n;
     }
   });
-  b('QuaternionGetForward', (L) => pushV(L, quat(L, 1).rotate(const Vec(0, 0, 1))));
+  b(
+    'QuaternionGetForward',
+    (L) => pushV(L, quat(L, 1).rotate(const Vec(0, 0, 1))),
+  );
   b('QuaternionGetEuler', (L) {
     final (x, y, z) = quat(L, 1).toEuler();
     return pushV(L, Vec(x, y, z));

@@ -120,14 +120,18 @@ void main() {
     expect(f.out, ['nil']);
   });
 
-  test("a character's base layers play from its creation until its scene closes", () {
-    List<(String, int)> layers() => [
-      for (final i in f.session.runtime.engine.playing)
-        if (i.data.name == 'walker_idle.chore') (i.agents.single.sceneAgent, i.controller.priority),
-    ];
-    expect(layers(), [('Walker', -1000)]);
-    f.run('function b() end SceneOpen("b")');
-    f.tick(2);
-    expect(layers(), isEmpty);
-  });
+  test(
+    "a character's base layers play from its creation until its scene closes",
+    () {
+      List<(String, int)> layers() => [
+        for (final i in f.session.runtime.engine.playing)
+          if (i.data.name == 'walker_idle.chore')
+            (i.agents.single.sceneAgent, i.controller.priority),
+      ];
+      expect(layers(), [('Walker', -1000)]);
+      f.run('function b() end SceneOpen("b")');
+      f.tick(2);
+      expect(layers(), isEmpty);
+    },
+  );
 }

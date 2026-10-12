@@ -14,7 +14,9 @@ void main(List<String> args) {
       'rec',
       LuaNative((L) {
         final n = L.getTop();
-        print([for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join('\t'));
+        print(
+          [for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join('\t'),
+        );
         return 0;
       }, 'rec'),
     ),

@@ -71,9 +71,7 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
     L.push(
-      a == null
-          ? null
-          : ctx.propSetTable(s.runtime.agentSceneSet(a.name)),
+      a == null ? null : ctx.propSetTable(s.runtime.agentSceneSet(a.name)),
     );
     return 1;
   });
@@ -109,9 +107,7 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
     L.push(
-      a == null
-          ? null
-          : ctx.propSetTable(s.runtime.agentTransientSet(a.name)),
+      a == null ? null : ctx.propSetTable(s.runtime.agentTransientSet(a.name)),
     );
     return 1;
   });

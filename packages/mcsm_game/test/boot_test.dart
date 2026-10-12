@@ -11,7 +11,10 @@ Map<String, Object?> _prop(String key, String type, Object? value) => {
   'value': value,
 };
 
-Map<String, Object?> _set(List<String> parents, List<Map<String, Object?>> props) => {
+Map<String, Object?> _set(
+  List<String> parents,
+  List<Map<String, Object?>> props,
+) => {
   'root': {
     'flags': 0,
     'parents': [
@@ -69,43 +72,100 @@ void main() {
     fx.json('json/prop/episode.prop.json', _set(['subProject.prop'], []));
     fx.json('json/prop/subProject.prop.json', _set([], []));
     fx.json('resource_sets.json', [
-      {'name': 'Project', 'priority': 0, 'mode': 'constant', 'location': '<Project>', 'enabled': true, 'files': ['project.prop']},
-      {'name': 'DebugMenu', 'priority': 101, 'mode': 'constant', 'location': '<>', 'enabled': true, 'files': ['DebugLoader.lua']},
-      {'name': 'Minecraft101', 'priority': 101, 'mode': 'bootable', 'location': '<Minecraft101>', 'enabled': true, 'files': ['Episode.lua', 'Minecraft101.prop']},
-      {'name': 'Minecraft102', 'priority': 102, 'mode': 'bootable', 'location': '<Minecraft102>', 'enabled': false, 'files': []},
-      {'name': 'JesseMale101', 'priority': 150, 'mode': 'localization', 'location': '<>', 'enabled': true, 'files': []},
+      {
+        'name': 'Project',
+        'priority': 0,
+        'mode': 'constant',
+        'location': '<Project>',
+        'enabled': true,
+        'files': ['project.prop'],
+      },
+      {
+        'name': 'DebugMenu',
+        'priority': 101,
+        'mode': 'constant',
+        'location': '<>',
+        'enabled': true,
+        'files': ['DebugLoader.lua'],
+      },
+      {
+        'name': 'Minecraft101',
+        'priority': 101,
+        'mode': 'bootable',
+        'location': '<Minecraft101>',
+        'enabled': true,
+        'files': ['Episode.lua', 'Minecraft101.prop'],
+      },
+      {
+        'name': 'Minecraft102',
+        'priority': 102,
+        'mode': 'bootable',
+        'location': '<Minecraft102>',
+        'enabled': false,
+        'files': [],
+      },
+      {
+        'name': 'JesseMale101',
+        'priority': 150,
+        'mode': 'localization',
+        'location': '<>',
+        'enabled': true,
+        'files': [],
+      },
     ]);
-    script('_engine.lua', 'rec("engine", loaded, ttDoSystemFile ~= nil, math.log10(100))');
+    script(
+      '_engine.lua',
+      'rec("engine", loaded, ttDoSystemFile ~= nil, math.log10(100))',
+    );
     script('_project.lua', 'rec("project")');
     script('_system.lua', 'rec("system")');
     script('next.lua', 'rec("next", loaded)');
-    script('agentsetup.lua', 'function OnSetupAgent(a) rec("setup", AgentGetName(a)) end; SceneOpen("a")');
+    script(
+      'agentsetup.lua',
+      'function OnSetupAgent(a) rec("setup", AgentGetName(a)) end; SceneOpen("a")',
+    );
     out = [];
     log = [];
-    s = GameSession(fx.path, log: log.add, time: () => 1000, onNewLua: (lua) {
-      lua.vm.globals.set('rec', LuaNative((L) {
-        final n = L.getTop();
-        out.add([for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '));
-        return 0;
-      }, 'rec'));
-    });
+    s = GameSession(
+      fx.path,
+      log: log.add,
+      time: () => 1000,
+      onNewLua: (lua) {
+        lua.vm.globals.set(
+          'rec',
+          LuaNative((L) {
+            final n = L.getTop();
+            out.add(
+              [for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '),
+            );
+            return 0;
+          }, 'rec'),
+        );
+      },
+    );
   });
   tearDown(() => fx.close());
 
-  test('engine init runs _engine.lua then _project.lua once; resets run _engine, _system, the script', () {
-    s.initEngine();
-    expect(out, ['engine false true 2', 'project']);
-    s.loadScript('next.lua');
-    s.tick();
-    expect(out.skip(2), ['engine false true 2', 'system', 'next false']);
-  });
+  test(
+    'engine init runs _engine.lua then _project.lua once; resets run _engine, _system, the script',
+    () {
+      s.initEngine();
+      expect(out, ['engine false true 2', 'project']);
+      s.loadScript('next.lua');
+      s.tick();
+      expect(out.skip(2), ['engine false true 2', 'system', 'next false']);
+    },
+  );
 
   test("a script's OnSetupAgent joins the agent-setup callbacks", () {
     s.initEngine();
     s.loadScript('agentsetup.lua');
     s.tick();
     s.tick();
-    expect(out.where((l) => l.startsWith('setup')), ['setup a.scene', 'setup logic_game']);
+    expect(out.where((l) => l.startsWith('setup')), [
+      'setup a.scene',
+      'setup logic_game',
+    ]);
   });
 
   test('prefs: a set over project.prop; writes stay local', () {
@@ -119,9 +179,11 @@ void main() {
     expect(out.skip(2), ['true _engine.lua ', 'Minecraft101 ']);
   });
 
-  test('resource sets: flags, the quirks of unknown sets, enable and disable', () {
-    s.initEngine();
-    s.runMain('''
+  test(
+    'resource sets: flags, the quirks of unknown sets, enable and disable',
+    () {
+      s.initEngine();
+      s.runMain('''
       rec(ResourceSetExists("minecraft101"), ResourceSetEnabled("Minecraft102"), ResourceSetEnabled("Nope"))
       rec(ResourceSetIsSticky("JesseMale101"), ResourceSetIsBootable("Minecraft101"), select("#", ResourceSetIsSticky("Nope")))
       rec(ResourceSetResourceExists("Minecraft101", "Episode.lua"), ResourceSetResourceExists("Minecraft101", "x.lua"),
@@ -130,15 +192,16 @@ void main() {
       ResourceSetEnable("JesseMale101"); rec(ResourceSetEnabled("JesseMale101"))
       rec(ResourceSetEnabled("DebugMenu"))
     ''');
-    expect(out.skip(2), [
-      'true false false',
-      'true true 0',
-      'true false true',
-      'true false nil',
-      'true',
-      'true',
-    ]);
-  });
+      expect(out.skip(2), [
+        'true false false',
+        'true true 0',
+        'true false true',
+        'true false nil',
+        'true',
+        'true',
+      ]);
+    },
+  );
 
   test('the PC retail platform answers', () {
     s.initEngine();
@@ -167,22 +230,31 @@ void main() {
     expect(out.skip(2), ['true false true']);
   });
 
-  test('ResetGame queues; the frame after resets scenes, logic and Lua, then runs the script', () {
-    s.initEngine();
-    s.runMain('''
+  test(
+    'ResetGame queues; the frame after resets scenes, logic and Lua, then runs the script',
+    () {
+      s.initEngine();
+      s.runMain('''
       SceneOpen("a")
       ThreadStart(function() while true do Yield() end end)
     ''');
-    s.tick();
-    s.agentProps('logic_game').set(symbolOfLua('Count'), 5);
-    s.runMain('ResetGame("next.lua", {"Minecraft101"}); rec("queued", SceneIsActive("a"))');
-    expect(out.last, 'queued true');
-    s.tick();
-    expect(s.scenes.active, isEmpty);
-    expect(s.agentProps('logic_game').get(symbolOfLua('Count'))!.value, 0);
-    expect(out.skip(out.length - 3), ['engine false true 2', 'system', 'next false']);
-    expect(s.lua.sm.threads, isEmpty);
-  });
+      s.tick();
+      s.agentProps('logic_game').set(symbolOfLua('Count'), 5);
+      s.runMain(
+        'ResetGame("next.lua", {"Minecraft101"}); rec("queued", SceneIsActive("a"))',
+      );
+      expect(out.last, 'queued true');
+      s.tick();
+      expect(s.scenes.active, isEmpty);
+      expect(s.agentProps('logic_game').get(symbolOfLua('Count'))!.value, 0);
+      expect(out.skip(out.length - 3), [
+        'engine false true 2',
+        'system',
+        'next false',
+      ]);
+      expect(s.lua.sm.threads, isEmpty);
+    },
+  );
 
   test('LoadScript keeps logic; the slice entry seeds the prologue state', () {
     s.initEngine();
@@ -192,9 +264,15 @@ void main() {
     expect(s.agentProps('logic_game').get(symbolOfLua('Count'))!.value, 5);
     s.seedSliceEntry(script: 'next.lua');
     s.tick();
-    expect(s.agentProps('logic_game').get(symbolOfLua('bEnteredTheEnd'))!.value, true);
+    expect(
+      s.agentProps('logic_game').get(symbolOfLua('bEnteredTheEnd'))!.value,
+      true,
+    );
     // Seeded values take the keys' own types, as Lua writes do.
-    expect(s.agentProps('logic_game').get(symbolOfLua('logic_genderSFX'))!.value, isA<double>());
+    expect(
+      s.agentProps('logic_game').get(symbolOfLua('logic_genderSFX'))!.value,
+      isA<double>(),
+    );
     s.runMain('''
       rec(GetPreferences()["Current SubProject"])
       local meta = BundleGetResource("saveslot1.bundle", "metadata_slot.prop")

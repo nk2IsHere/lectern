@@ -57,7 +57,11 @@ Object? defaultPropValue(String type) {
     _ when type.startsWith('Map<') => {r'$map': <Object?>[]},
     _ when isContainerType(type) => <Object?>[],
     _ when type.startsWith('Handle<') => zero,
-    _ when type.startsWith('TRange<') => {r'$type': type, 'min': 0.0, 'max': 0.0},
+    _ when type.startsWith('TRange<') => {
+      r'$type': type,
+      'min': 0.0,
+      'max': 0.0,
+    },
     _ when type.startsWith('ScriptEnum:') => {r'$type': type, 'mCurValue': ''},
     _ => null,
   };
@@ -69,9 +73,14 @@ Object? defaultPropValue(String type) {
 int? containerCompare(Object? a, Object? b) {
   if (a is String && b is String) return a.compareTo(b);
   if (a is num && b is num) return a.compareTo(b);
-  if (a is Map && b is Map && a.containsKey(r'$sym') && b.containsKey(r'$sym')) {
-    return BigInt.parse(a[r'$sym'] as String, radix: 16)
-        .compareTo(BigInt.parse(b[r'$sym'] as String, radix: 16));
+  if (a is Map &&
+      b is Map &&
+      a.containsKey(r'$sym') &&
+      b.containsKey(r'$sym')) {
+    return BigInt.parse(
+      a[r'$sym'] as String,
+      radix: 16,
+    ).compareTo(BigInt.parse(b[r'$sym'] as String, radix: 16));
   }
   return null;
 }

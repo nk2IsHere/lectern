@@ -64,10 +64,22 @@ final class Quat {
   Quat operator *(Quat b) {
     final a = this;
     return Quat(
-      _sub(_add(_add(_mul(b.w, a.x), _mul(b.x, a.w)), _mul(b.z, a.y)), _mul(b.y, a.z)),
-      _sub(_add(_add(_mul(b.w, a.y), _mul(b.y, a.w)), _mul(a.z, b.x)), _mul(b.z, a.x)),
-      _sub(_add(_add(_mul(b.w, a.z), _mul(b.z, a.w)), _mul(b.y, a.x)), _mul(a.y, b.x)),
-      _sub(_sub(_sub(_mul(b.w, a.w), _mul(b.x, a.x)), _mul(b.y, a.y)), _mul(b.z, a.z)),
+      _sub(
+        _add(_add(_mul(b.w, a.x), _mul(b.x, a.w)), _mul(b.z, a.y)),
+        _mul(b.y, a.z),
+      ),
+      _sub(
+        _add(_add(_mul(b.w, a.y), _mul(b.y, a.w)), _mul(a.z, b.x)),
+        _mul(b.z, a.x),
+      ),
+      _sub(
+        _add(_add(_mul(b.w, a.z), _mul(b.z, a.w)), _mul(b.y, a.x)),
+        _mul(a.y, b.x),
+      ),
+      _sub(
+        _sub(_sub(_mul(b.w, a.w), _mul(b.x, a.x)), _mul(b.y, a.y)),
+        _mul(b.z, a.z),
+      ),
     );
   }
 
@@ -97,7 +109,12 @@ final class Quat {
   factory Quat.fromEuler(double bx, double hy, double az) {
     double c(double a) => f32(math.cos(f32(a * 0.5)));
     double s(double a) => f32(math.sin(f32(a * 0.5)));
-    final cX = c(bx), sX = s(bx), cY = c(hy), sY = s(hy), cZ = c(az), sZ = s(az);
+    final cX = c(bx),
+        sX = s(bx),
+        cY = c(hy),
+        sY = s(hy),
+        cZ = c(az),
+        sZ = s(az);
     return Quat(
       f32(cZ * cY * sX + sZ * sY * cX),
       f32(sZ * cY * sX + cZ * sY * cX),
@@ -137,5 +154,10 @@ final class Quat {
 /// An axis-angle rotation, normalised with the eps rule (the axis isn't).
 Quat axisAngle(Vec axis, double halfAngle) {
   final s = f32(math.sin(halfAngle)), c = f32(math.cos(halfAngle));
-  return Quat(_mul(axis.x, s), _mul(axis.y, s), _mul(axis.z, s), c).normalized();
+  return Quat(
+    _mul(axis.x, s),
+    _mul(axis.y, s),
+    _mul(axis.z, s),
+    c,
+  ).normalized();
 }

@@ -236,7 +236,9 @@ void bindTransformApi(LuaContext ctx) {
       pos = pw.$2.conj.rotate(cp - pw.$1);
       quat = pw.$2.conj * cq;
     } else if (stored is Map) {
-      List<double> l(Object? v) => [for (final x in (v as List? ?? const [])) (x as num).toDouble()];
+      List<double> l(Object? v) => [
+        for (final x in (v as List? ?? const [])) (x as num).toDouble(),
+      ];
       final r = l(stored['mRot']), t = l(stored['mTrans']);
       if (r.length == 4) quat = Quat(r[0], r[1], r[2], r[3]);
       if (t.length == 3) pos = Vec(t[0], t[1], t[2]);
@@ -294,14 +296,19 @@ void bindTransformApi(LuaContext ctx) {
     L.push(
       p == null
           ? null
-          : o.symbols.push(a!.parentNode == 0 ? symbolOfLua(p.name) : a.parentNode),
+          : o.symbols.push(
+              a!.parentNode == 0 ? symbolOfLua(p.name) : a.parentNode,
+            ),
     );
     return 1;
   });
   b('AgentGetChildren', (L) {
     final a = agent(L);
     L.setTop(0);
-    final kids = [for (final c in a?.children ?? const <GameAgent>[]) if (c.alive) c];
+    final kids = [
+      for (final c in a?.children ?? const <GameAgent>[])
+        if (c.alive) c,
+    ];
     if (kids.isEmpty) {
       L.push(null);
       return 1;
@@ -359,7 +366,11 @@ void bindTransformApi(LuaContext ctx) {
         });
       }
       if (mask & 2 != 0) {
-        sp.forceLocal(symbolOfLua('Scene: Start Visibility'), 'bool', !a.hidden);
+        sp.forceLocal(
+          symbolOfLua('Scene: Start Visibility'),
+          'bool',
+          !a.hidden,
+        );
       }
     }
     return none(L);
@@ -383,7 +394,10 @@ void bindTransformApi(LuaContext ctx) {
           : <String, Object?>{r'$type': 'LocationInfo', 'mAttachmentAgent': ''};
       final tr = Map<String, Object?>.from(
         (m['mInitialLocalTransform'] as Map?) ??
-            {r'$type': 'Transform', 'mRot': [0.0, 0.0, 0.0, 1.0]},
+            {
+              r'$type': 'Transform',
+              'mRot': [0.0, 0.0, 0.0, 1.0],
+            },
       )..['mTrans'] = [p.x, p.y, p.z];
       m['mInitialLocalTransform'] = tr;
       sp.setLocal(_location, 'LocationInfo', m);

@@ -119,7 +119,8 @@ void bindBootApi(LuaContext ctx) {
   });
   b('ResourceSetEnabled', (L) {
     final set = sets.bySymbol(sym(L, 1));
-    if (set == null) s.log('ScriptError: ResourceSetEnabled: no set ${L.toStr(1)}');
+    if (set == null)
+      s.log('ScriptError: ResourceSetEnabled: no set ${L.toStr(1)}');
     L.setTop(0);
     L.push(set?.enabled ?? false);
     return 1;

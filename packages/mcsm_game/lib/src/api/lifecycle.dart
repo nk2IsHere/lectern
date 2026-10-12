@@ -118,11 +118,7 @@ void bindLifecycleApi(LuaContext ctx) {
       scene.agentData.add(data);
       final sceneProps = s.runtime.agentSceneSet(name);
       sceneProps
-        ..setLocal(
-          symbolOfLua('Scene: Transient'),
-          'bool',
-          transient,
-        )
+        ..setLocal(symbolOfLua('Scene: Transient'), 'bool', transient)
         ..setLocal(symbolOfLua('Scene: Start Visibility'), 'bool', !hidden);
     }
     if (!scene.active) {
