@@ -461,6 +461,7 @@ class LuaThread extends LuaThreadBase {
   Never throwError(Object? value) {
     if (errFunc != 0) {
       final h = stack[errFunc];
+      if (h is! LuaFunction) throw LuaError(value, status: luaErrErr);
       checkStack(2);
       stack[top] = h;
       stack[top + 1] = value;
@@ -560,6 +561,35 @@ class LuaThread extends LuaThreadBase {
     callAt(func, nresults);
     if (nresults == luaMultRet && ci.top < top) ci.top = top;
   }
+
+  /// `lua_pcall`: calls the function below the [nargs] top values; on an
+  /// error the error object replaces the function and the status is returned.
+  /// [msgh] is the stack index of a message handler, or 0.
+  int pcall(int nargs, int nresults, int msgh) {
+    final func = top - (nargs + 1);
+    final oldErr = errFunc;
+    errFunc = msgh == 0 ? 0 : _index(msgh);
+    final oldCi = ciIndex, oldNny = nny, oldNCcalls = nCcalls;
+    try {
+      callAt(func, nresults);
+      errFunc = oldErr;
+      if (nresults == luaMultRet && ci.top < top) ci.top = top;
+      return luaOk;
+    } on LuaError catch (e) {
+      closeUpvals(func);
+      stack[func] = e.status == luaErrErr ? 'error in error handling' : e.value;
+      top = func + 1;
+      ciIndex = oldCi;
+      nny = oldNny;
+      nCcalls = oldNCcalls;
+      errFunc = oldErr;
+      shrinkStack();
+      return e.status;
+    }
+  }
+
+  /// `lua_copy`.
+  void copy(int from, int to) => stack[_index(to)] = arg(from);
 
   /// `lua_error`: raises the value on top.
   Never error() => throwError(stack[top - 1]);

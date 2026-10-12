@@ -4,13 +4,18 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 /// library exists (plan sp4a Task 8 replaces them).
 void installMiniBase(LuaVm vm) {
   final g = vm.globals;
-  String show(Object? v) => switch (v) {
-    null => 'nil',
-    bool b => '$b',
-    double d => numberToString(d, vm.profile),
-    String s => s,
-    _ => '${luaTypeName(v)}: ?',
-  };
+  baseErrorFunctions.forEach((k, f) => g.set(k, LuaNative(f, k)));
+  String show(Object? v) {
+    final ts = vm.metatableOf(v)?.getStr('__tostring');
+    if (ts != null) return show(vm.call(ts, [v]).first);
+    return switch (v) {
+      null => 'nil',
+      bool b => '$b',
+      double d => numberToString(d, vm.profile),
+      String s => s,
+      _ => '${luaTypeName(v)}: ?',
+    };
+  }
   g.set('print', LuaNative((L) {
     final n = L.getTop();
     vm.host.write('${[for (var i = 1; i <= n; i++) show(L.arg(i))].join('\t')}\n');

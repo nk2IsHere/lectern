@@ -9,3 +9,4 @@ vm_loops
 vm_meta
 vm_concat
 vm_compare
+err_messages
