@@ -73,4 +73,17 @@ void main() {
     ''');
     expect(f.out, ['nil false', 'no wait', 'false false nil true -1', 'false', 'true']);
   });
+
+  test('screen positions project through the scene camera (WorldToScreen)', () {
+    f.run('''
+      local cam = AgentFind("cam1")
+      PropertyCreate(AgentGetRuntimeProperties(cam), "Field of View", "float", 60)
+      CameraPush(cam)
+      rec(CameraGetFOV(cam), CameraGetFOV("Hero"))
+      AgentSetPos("Other", Vector(0, 0, 5))
+      local p = AgentGetScreenPos("Other"); rec(p.x, p.y, p.z, AgentIsOnScreen("Other"))
+      AgentSetPos("Other", Vector(0, 0, -5)); rec(AgentIsOnScreen("Other"))
+    ''');
+    expect(f.out, ['60 0', '0.5 0.5 5 true', 'false']);
+  });
 }

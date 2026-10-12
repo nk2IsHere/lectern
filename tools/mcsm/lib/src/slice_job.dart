@@ -152,6 +152,8 @@ SliceResult runSlice({
       if (locationOf[set] == '<Project>')
         for (final f in files)
           if (f.toLowerCase().endsWith('.prop')) f,
+    // prefs "Agent Map" (project_general): ActorToAgent's actor → agent map.
+    if (vfs.resolve('_agents.amap') != null) '_agents.amap',
   }.toList()..sort();
   final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
   try {
@@ -563,6 +565,7 @@ SliceResult runSlice({
       'landb',
       'wbox',
       'ambience',
+      'amap',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);

@@ -2,12 +2,15 @@
 // the render-skip counter, saves and bundles, event logs, symbol and type
 // helpers, chore lengths, dialog helpers, pathing without walk boxes, and the
 // PC platform's fixed answers.
+import 'dart:math' as math;
+
 import 'package:mcsm_flow/mcsm_flow.dart'
     show ExchangeNode, TextNode, u64Decimal;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Controller;
 
 import '../lua/objects.dart';
+import '../math3d.dart';
 import '../scenes.dart';
 import '../session.dart';
 import 'chores.dart' show choreFileOf;
@@ -328,6 +331,66 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
+  // CameraGetFOV (0x7729c0): the Camera's FOV × FOV scale (the fields the
+  // "Field of View" / "Field of View Scale" keys feed); 0 without a camera.
+  b('CameraGetFOV', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    L.push(a == null || !a.isCamera ? 0.0 : cameraFov(s, a));
+    return 1;
+  });
+  // --- Screen projection (D0 2, Camera::WorldToScreen 0x5f8430) ----------
+  /// (sx, sy, z): normalized render-area coordinates and view depth.
+  Vec? project(GameAgent? cam, Vec p) {
+    if (cam == null || !cam.isCamera) return null;
+    final (cp, cq) = cam.world;
+    final v = cq.conj.rotate(p - cp);
+    final z = v.z == 0 ? -1e-6 : v.z;
+    final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+    final f = (h / 2) / math.tan(0.5 * cameraFov(s, cam) * 0.75 * math.pi / 180);
+    return Vec(
+      f32((w / 2 - v.x * f / z) / w),
+      f32((h / 2 - v.y * f / z) / h),
+      f32(z),
+    );
+  }
+
+  b('AgentGetScreenPos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final r = a == null ? null : project(a.scene.camera, a.world.$1);
+    L.push(r == null ? null : o.vectors.push(r.x, r.y, r.z));
+    return 1;
+  });
+  b('AgentGetLogicalScreenPos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final cam = L.getTop() >= 2 ? ctx.toAgent(L.arg(2)) : a?.scene.camera;
+    L.setTop(0);
+    final r = a == null ? null : project(cam, a.world.$1);
+    L.push(r == null ? null : o.vectors.push(r.x, r.y, r.z));
+    return 1;
+  });
+  b('CameraGetLogicalScreenPos', (L) {
+    final cam = ctx.toAgent(L.arg(1));
+    final v = o.vectors.of(L.arg(2));
+    L.setTop(0);
+    final r = v == null ? null : project(cam, Vec(v[0], v[1], v[2]));
+    L.push(o.vectors.push(r?.x ?? 0, r?.y ?? 0, r?.z ?? 0));
+    return 1;
+  });
+  // The exe tests the Selectable box against the frustum; this tests the
+  // agent's origin (its uses are render-side).
+  b('AgentIsOnScreen', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final r = a == null ? null : project(a.scene.camera, a.world.$1);
+    L.push(r != null && r.z > 0 && r.x >= 0 && r.x <= 1 && r.y >= 0 && r.y <= 1);
+    return 1;
+  });
+
+  // ResourceSetNonPurgable: only gates Unload (no unloading modelled).
+  noop('ResourceSetNonPurgable');
+
   // --- Platform, network, engine (D7, C7) ----------------------------------
   for (final n in [
     'PlatformIsConnectedToInternet',
@@ -370,3 +433,15 @@ String _typeOfExt(String ext) => switch (ext) {
   'bundle' => 'ResourceBundle',
   _ => ext,
 };
+
+/// A camera's FOV × FOV scale (`CameraGetFOV`, the fields the "Field of
+/// View" and "Field of View Scale" keys feed).
+double cameraFov(GameSession s, GameAgent cam) {
+  final p = s.agentProps(cam.name);
+  double value(String k, double d) {
+    final v = p.get(symbolOfLua(k))?.value;
+    return v is num ? v.toDouble() : d;
+  }
+
+  return f32(f32(value('Field of View', 0)) * f32(value('Field of View Scale', 1)));
+}
