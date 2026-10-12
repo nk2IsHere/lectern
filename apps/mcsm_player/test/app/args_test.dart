@@ -52,22 +52,6 @@ void main() {
     );
   });
 
-  test('choice: --choice=<index>@<seconds> picks a first-choice option at a '
-      'runtime time (the footage\'s path); none by default', () {
-    expect(PlayerArgs.parse(['--slice=/s']).choice, isNull);
-    expect(PlayerArgs.parse(['--slice=/s', '--choice=1@19.5']).choice, (
-      1,
-      19.5,
-    ));
-    for (final bad in ['7@1', '1', 'x@2', '1@x']) {
-      expect(
-        () => PlayerArgs.parse(['--slice=/s', '--choice=$bad']),
-        throwsA(isA<UsageError>()),
-        reason: bad,
-      );
-    }
-  });
-
   test('camera: --camera=<eye>:<target>:<fovY°> overrides the runtime\'s '
       'camera (Telltale frame; a debug view); none by default', () {
     expect(PlayerArgs.parse(['--slice=/s']).camera, isNull);
@@ -118,19 +102,19 @@ void main() {
     );
   });
 
-  test('entry: boot by default, d1 on request; --input and --seed', () {
-    final a = PlayerArgs.parse(['--slice=/s']);
-    expect((a.entry, a.input, a.seed), ('boot', null, 0));
-    final b = PlayerArgs.parse([
-      '--slice=/s',
-      '--entry=d1',
-      '--input=/x.json',
-      '--seed=7',
-    ]);
-    expect((b.entry, b.input, b.seed), ('d1', '/x.json', 7));
-    expect(
-      () => PlayerArgs.parse(['--slice=/s', '--entry=menu']),
-      throwsA(isA<UsageError>()),
-    );
-  });
+  test(
+    '--input and --seed; the D1 driver\'s --entry and --choice are gone',
+    () {
+      final a = PlayerArgs.parse(['--slice=/s']);
+      expect((a.input, a.seed), (null, 0));
+      final b = PlayerArgs.parse(['--slice=/s', '--input=/x.json', '--seed=7']);
+      expect((b.input, b.seed), ('/x.json', 7));
+      for (final gone in ['--entry=d1', '--choice=1@19']) {
+        expect(
+          () => PlayerArgs.parse(['--slice=/s', gone]),
+          throwsA(isA<UsageError>()),
+        );
+      }
+    },
+  );
 }

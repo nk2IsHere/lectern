@@ -99,4 +99,80 @@ void main() {
     },
     skip: skip,
   );
+
+  test(
+    'the picked D1: a click on "Chicken-sized zombies." at D1\'s pick time; lines through cs_treeHouse_7',
+    () {
+      final base = [
+        for (final l in File(_baseline).readAsLinesSync())
+          jsonDecode(l) as Map<String, Object?>,
+      ];
+      final s = GameSession(slicePath, log: (_) {}, time: () => 0, dt: 1 / 60)
+        ..boot()
+        ..focused = true;
+      double start(List<Map<String, Object?>> ls) =>
+          ls.firstWhere(
+                (l) =>
+                    l['type'] == 'chore_start' &&
+                    l['file'] == 'env_forestTreehouse_cs_treeHouse_1.chore',
+              )['t']!
+              as double;
+      double at(List<Map<String, Object?>> ls, String type) =>
+          ls.firstWhere((l) => l['type'] == type)['t']! as double;
+      final b0 = start(base);
+      // D1 modelled the selection's time; the click comes two frames earlier
+      // (dispatch → ActivateChoice's Yield → DlgSelectChoice → the next dialog
+      // update).
+      final after = at(base, 'choice') - at(base, 'choices') - 2 / 60;
+      final runner = InputScriptRunner(
+        s,
+        InputScript.parse(
+          '[{"on": "choices", "n": 1, "after": $after, "click": "ui_dialog_mouse2"}]',
+        ),
+      );
+      final log = s.runtime.log.lines;
+      final end = at(base, 'd1_end') - b0;
+      while (s.clock < 90) {
+        runner.beforeTick();
+        s.tick();
+        if (log.any(
+              (l) =>
+                  l['type'] == 'chore_start' &&
+                  l['file'] == 'env_forestTreehouse_cs_treeHouse_1.chore',
+            ) &&
+            s.runtime.time - start(log) > end + 1) {
+          break;
+        }
+      }
+      final t0 = start(log);
+      final choice = log.firstWhere((l) => l['type'] == 'choice');
+      expect(choice['index'], 1);
+      expect(
+        (choice['t']! as double) - t0,
+        closeTo(at(base, 'choice') - b0, 1 / 60 + 1e-6),
+      );
+      List<(Object?, double)> lines(
+        List<Map<String, Object?>> ls,
+        double from,
+      ) => [
+        for (final l in ls)
+          if (l['type'] == 'line_start' &&
+              (l['t']! as double) - from <= end + 1e-6)
+            (l['id'], (l['t']! as double) - from),
+      ];
+      final ours = lines(log, t0), theirs = lines(base, b0);
+      expect(
+        [for (final (id, _) in ours) id],
+        [for (final (id, _) in theirs) id],
+      );
+      for (var i = 0; i < ours.length; i++) {
+        expect(
+          ours[i].$2,
+          closeTo(theirs[i].$2, 1 / 60 + 1e-6),
+          reason: 'line ${ours[i].$1}',
+        );
+      }
+    },
+    skip: skip,
+  );
 }

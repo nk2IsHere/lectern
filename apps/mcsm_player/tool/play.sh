@@ -1,8 +1,8 @@
 #!/bin/zsh
 # play.sh [mcsm_player args…]: mirrors the repo to the APFS toolchain image
 # (attaching it if needed), builds the release player there and plays the
-# treehouse slice in real time. Extra args pass through, e.g.
-#   --choice=1@19             pick "Chicken-sized zombies" at 19 s
+# treehouse slice in real time on S1's own Lua (mouse and keyboard). Extra args pass through, e.g.
+#   --input=<script.json>     scripted clicks and keys (mcsm_game InputScript)
 #   --look=pbr                flutter_scene's default materials
 #   --audio=off               silent
 #   --capture=<dir> --at=5,12 write frames + events.jsonl (+ audio.wav) instead

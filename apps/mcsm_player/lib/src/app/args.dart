@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--entry=boot|d1] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--choice=<index>@<s>] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -19,10 +19,8 @@ class PlayerArgs {
     this.until,
     this.audio,
     this.telltaleLook,
-    this.choice,
     this.camera,
     this.glow,
-    this.entry,
     this.input,
     this.seed,
   );
@@ -46,10 +44,6 @@ class PlayerArgs {
   /// default (`--look=pbr`, for comparison).
   final bool telltaleLook;
 
-  /// D1's first choice picked at a runtime time (index 0–3, seconds); null:
-  /// the default on timeout.
-  final (int, double)? choice;
-
   /// A debug view instead of the runtime's camera: eye and target in the
   /// Telltale world frame, vertical field of view in degrees (e.g. a sun
   /// check, plan 3g Task 6); null: the scene's cameras.
@@ -58,10 +52,6 @@ class PlayerArgs {
   /// The glow render feature (REPORT-glow §3.2: feature 4, on on PC);
   /// `--glow=off` for comparisons.
   final bool glow;
-
-  /// `boot`: the game's own Lua (GameSession, the slice entry); `d1`: SP3's
-  /// D1 driver.
-  final String entry;
 
   /// An input script (mcsm_game's InputScript) fed to the session.
   final String? input;
@@ -85,10 +75,8 @@ class PlayerArgs {
         'until',
         'audio',
         'look',
-        'choice',
         'camera',
         'glow',
-        'entry',
         'input',
         'seed',
       }.contains(m[1])) {
@@ -134,13 +122,6 @@ class PlayerArgs {
         'pbr' => false,
         final v => throw UsageError('--look wants telltale or pbr, got "$v"'),
       },
-      switch (opts['choice']) {
-        null => null,
-        final v => switch (RegExp(r'^([0-3])@(.+)$').firstMatch(v)) {
-          final m? => (int.parse(m[1]!), num(m[2]!, '--choice')),
-          _ => throw UsageError('--choice wants <0-3>@<seconds>, got "$v"'),
-        },
-      },
       switch (opts['camera']) {
         null => null,
         final v => () {
@@ -167,10 +148,6 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--glow wants on or off, got "$v"'),
-      },
-      switch (opts['entry'] ?? 'boot') {
-        final v && ('boot' || 'd1') => v,
-        final v => throw UsageError('--entry wants boot or d1, got "$v"'),
       },
       opts['input'],
       int.tryParse(opts['seed'] ?? '0') ??

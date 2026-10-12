@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show Canvas, Paint, Rect;
+import 'dart:ui' show Canvas, Rect;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
@@ -8,24 +8,22 @@ import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
-import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../binding/camera.dart';
-import '../binding/overlay.dart';
 import '../binding/overlay_view.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
 
-/// A loaded slice, its runtime with the D1 driver started, and the binding
+/// A loaded slice, the game session running S1's Lua on it, and the binding
 /// between them. Both modes step it.
 class Session {
-  Session._(this.scene, this.runtime, this.binding, this.driver, {this.game});
+  Session._(this.scene, this.game, this.binding) : runtime = game.runtime;
 
-  /// The game's own Lua (`--entry=boot`); null on SP3's D1 driver.
-  final GameSession? game;
+  /// The game's own Lua: S1's scripts on the slice (GameSession.boot).
+  final GameSession game;
 
   /// `--input`'s script, fed before each game tick.
   InputScriptRunner? script;
@@ -62,26 +60,20 @@ class Session {
     await Scene.preload();
     final scene = Scene();
     final root = await loadSlice(a.scenePath, nearest: true, log: log);
-    GameSession? game;
-    final Runtime runtime;
-    if (a.entry == 'boot') {
-      // Distinct dev-log lines once each (a free-walk ScriptError repeats
-      // every frame).
-      final seen = <String>{};
-      game = GameSession(
-        a.slice,
-        log: (m) {
-          if (seen.add(m)) log('dev: $m');
-        },
-        time: a.capture == null ? null : () => a.seed,
-        dt: 1 / 60,
-      )..boot();
-      // Capture runs have no window focus to wait for.
-      if (a.capture != null) game.focused = true;
-      runtime = game.runtime;
-    } else {
-      runtime = Runtime(SliceIndex(a.slice));
-    }
+    // Distinct dev-log lines once each (a free-walk ScriptError repeats
+    // every frame).
+    final seen = <String>{};
+    final game = GameSession(
+      a.slice,
+      log: (m) {
+        if (seen.add(m)) log('dev: $m');
+      },
+      time: a.capture == null ? null : () => a.seed,
+      dt: 1 / 60,
+    )..boot();
+    // Capture runs have no window focus to wait for.
+    if (a.capture != null) game.focused = true;
+    final runtime = game.runtime;
     LookBinding? look;
     if (a.telltaleLook) {
       // The overlay (chores, driver), then the slice's keys and prop chain.
@@ -144,18 +136,7 @@ class Session {
           runtime.slice.agents.map((ag) => ag.name),
           runtime.slice.agentValue,
         );
-    final driver = game != null
-        ? null
-        : runtime.scheduler.start(
-            () => runD1(
-              runtime,
-              pick: switch (a.choice) {
-                (final i, final t) => D1Pick(i, t),
-                null => null,
-              },
-            ),
-          );
-    final s = Session._(scene, runtime, binding, driver, game: game)
+    final s = Session._(scene, game, binding)
       ..look = look
       ..debugCamera = switch (a.camera) {
         null => null,
@@ -169,7 +150,7 @@ class Session {
           fovFar: cameraFar,
         ),
       };
-    if (a.input case final path? when game != null) {
+    if (a.input case final path?) {
       s.script = InputScriptRunner(
         game,
         InputScript.parse(File(path).readAsStringSync()),
@@ -214,10 +195,9 @@ class Session {
   final Scene scene;
   final Runtime runtime;
   final SceneBinding binding;
-  final Task? driver;
 
-  /// The D1 driver's end; a game session runs until `--until`.
-  bool get finished => driver?.isDone ?? false;
+  /// A game session runs until `--until` (or the window closes).
+  bool get finished => false;
 
   /// `--camera`'s debug view, rendered instead of the runtime's camera.
   Camera? debugCamera;
@@ -226,12 +206,8 @@ class Session {
   /// to the new runtime time).
   Future<void> step(double dt) async {
     _dt = dt;
-    if (game case final g?) {
-      script?.beforeTick();
-      g.tick(dt);
-    } else {
-      await runtime.tick(dt);
-    }
+    script?.beforeTick();
+    game.tick(dt);
     bridge?.update();
     lockstep?.advanceTo(runtime.time);
   }
@@ -248,18 +224,12 @@ class Session {
   /// Draws the UI overlay over the scene in [rect]: with a game session its
   /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   void drawOverlay(Canvas canvas, Rect rect) {
-    if (game case final g?) {
-      paintOverlay(
-        canvas,
-        rect,
-        g.overlay(),
-        cursor: showCursor ? g.cursor : null,
-      );
-      return;
-    }
-    final p = runtime.properties('ui_overlay');
-    final c = overlayColor((k) => p[k]);
-    if (c != null) canvas.drawRect(rect, Paint()..color = c);
+    paintOverlay(
+      canvas,
+      rect,
+      game.overlay(),
+      cursor: showCursor ? game.cursor : null,
+    );
   }
 
   /// Draw the session cursor (real time; the OS pointer is hidden).
@@ -282,7 +252,7 @@ class Session {
       (agent, key) => rt.properties(agent)[key],
       propertyAgents: rt.propertyAgents,
     );
-    final view = game == null ? rt.camera.current : _gameView(game!);
+    final view = _gameView(game);
     final camera =
         debugCamera ?? (view == null ? null : sceneCamera(binding, view));
     if (look case final l?) {

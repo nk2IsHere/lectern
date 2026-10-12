@@ -57,7 +57,8 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   File(
     '${out.path}/events.jsonl',
   ).writeAsStringSync(s.runtime.log.toJsonLines());
-  if (s.game case final g?) {
+  {
+    final g = s.game;
     // The coverage report: every engine name the Lua called, bound or stub.
     final cov = g.apiCalls.entries.where((e) => e.value > 0).toList()
       ..sort((a, b) => a.key.compareTo(b.key));

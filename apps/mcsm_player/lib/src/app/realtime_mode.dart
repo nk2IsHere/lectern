@@ -9,8 +9,8 @@ import 'input_map.dart';
 import 'session.dart';
 import 'viewport.dart';
 
-/// Real-time mode: the D1 target at wall-clock time in a window, with the
-/// latest events (choices, lines, cuts) as a debug overlay.
+/// Real-time mode: the game session at wall-clock time in a window, with
+/// player input, the overlay and the latest events as a debug strip.
 class PlayerApp extends StatefulWidget {
   const PlayerApp(this.session, {super.key, this.until, this.log});
   final Session session;
@@ -35,7 +35,7 @@ class _PlayerAppState extends State<PlayerApp>
     _ticker = createTicker(_tick)..start();
     WidgetsBinding.instance.addObserver(this);
     final g = widget.session.game;
-    if (g != null) {
+    {
       widget.session.showCursor = true;
       final state = WidgetsBinding.instance.lifecycleState;
       g.focused = state == null || state == AppLifecycleState.resumed;
@@ -51,7 +51,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// The input gate follows the window's focus (REPORT-input headline 8).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    widget.session.game?.focused = state == AppLifecycleState.resumed;
+    widget.session.game.focused = state == AppLifecycleState.resumed;
   }
 
   // --- Input: Flutter events → the exe's engine events (REPORT-input Q2) ---
@@ -68,13 +68,12 @@ class _PlayerAppState extends State<PlayerApp>
     _point = q;
     final x = (q.$1 + _offset.$1).clamp(0.0, 1.0);
     final y = (q.$2 + _offset.$2).clamp(0.0, 1.0);
-    widget.session.game?.hostCursor = (x: x, y: y);
+    widget.session.game.hostCursor = (x: x, y: y);
     return (x, y);
   }
 
   void _pointer(PointerEvent e) {
     final g = widget.session.game;
-    if (g == null) return;
     final at = _cursorAt(e.localPosition);
     if (at == null) return;
     final (x, y) = at;
@@ -83,8 +82,9 @@ class _PlayerAppState extends State<PlayerApp>
     }
     if (e is PointerScrollEvent) {
       final code = wheelCode(e.scrollDelta.dy);
-      if (code != null)
+      if (code != null) {
         g.post(InputEvent(code, 1, x: x, y: y, agent: g.pick(x, y)));
+      }
     }
     if (e is PointerDownEvent || e is PointerUpEvent) {
       for (final c in buttonChanges(before: _buttons, after: e.buttons)) {
@@ -97,7 +97,7 @@ class _PlayerAppState extends State<PlayerApp>
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     final g = widget.session.game;
     final vk = vkOf(e.logicalKey);
-    if (g == null || vk == null) return KeyEventResult.ignored;
+    if (vk == null) return KeyEventResult.ignored;
     // Auto-repeat is dropped (0x9f1b72).
     if (e is KeyDownEvent) {
       g.keysDown.add(vk);
@@ -213,13 +213,12 @@ class _PlayerAppState extends State<PlayerApp>
         ],
       ),
     );
-    if (s.game == null) return scene;
     return Focus(
       autofocus: true,
       onKeyEvent: _key,
       child: MouseRegion(
         cursor: SystemMouseCursors.none,
-        onExit: (_) => s.game!.post(InputEvent(0x310, 1)),
+        onExit: (_) => s.game.post(InputEvent(0x310, 1)),
         child: Listener(
           onPointerDown: _pointer,
           onPointerUp: _pointer,

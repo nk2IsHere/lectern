@@ -7,8 +7,9 @@ Rect overlayTextRect(OverlayText t, Rect vp) {
   Offset at(double x, double y) =>
       Offset(vp.left + x * vp.width, vp.top + y * vp.height);
   final b = t.box;
-  if (b == null)
+  if (b == null) {
     return Rect.fromCenter(center: at(t.sx, t.sy), width: 0, height: 0);
+  }
   return Rect.fromPoints(at(b.left, b.top), at(b.right, b.bottom));
 }
 
@@ -32,8 +33,9 @@ void paintOverlay(
   ({double x, double y})? cursor,
 }) {
   final fade = m.fade;
-  if (fade != null)
+  if (fade != null) {
     canvas.drawRect(vp, Paint()..color = _color(fade, const Color(0x00000000)));
+  }
   final scale = vp.height / 720;
   Rect? buttons;
   for (final t in m.texts) {
