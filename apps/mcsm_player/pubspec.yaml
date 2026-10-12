@@ -14,6 +14,14 @@ dependencies:
     path: ../../packages/mcsm_audio_out
   mcsm_chore:
     path: ../../packages/mcsm_chore
+  mcsm_flow:
+    path: ../../packages/mcsm_flow
+  mcsm_game:
+    path: ../../packages/mcsm_game
+  mcsm_lua:
+    path: ../../packages/mcsm_lua
+  mcsm_lua_native:
+    path: ../../packages/mcsm_lua_native
   mcsm_look:
     path: ../../packages/mcsm_look
   mcsm_look_scene:

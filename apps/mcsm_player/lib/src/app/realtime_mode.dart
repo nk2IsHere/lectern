@@ -1,7 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_game/mcsm_game.dart' show InputEvent;
 
+import 'input_map.dart';
 import 'session.dart';
 import 'viewport.dart';
 
@@ -18,7 +22,7 @@ class PlayerApp extends StatefulWidget {
 }
 
 class _PlayerAppState extends State<PlayerApp>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   Camera? _camera;
@@ -29,6 +33,80 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    WidgetsBinding.instance.addObserver(this);
+    final g = widget.session.game;
+    if (g != null) {
+      widget.session.showCursor = true;
+      final state = WidgetsBinding.instance.lifecycleState;
+      g.focused = state == null || state == AppLifecycleState.resumed;
+      // Lua moved the cursor (CursorSetPos, the reticle's re-centring): the
+      // drawn cursor jumps there and follows the pointer from there on.
+      g.onCursorSet = (x, y) {
+        final p = _point;
+        if (p != null) _offset = (x - p.$1, y - p.$2);
+      };
+    }
+  }
+
+  /// The input gate follows the window's focus (REPORT-input headline 8).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.session.game?.focused = state == AppLifecycleState.resumed;
+  }
+
+  // --- Input: Flutter events → the exe's engine events (REPORT-input Q2) ---
+  Size _size = Size.zero;
+  int _buttons = 0;
+
+  /// The pointer in the render area, and the virtual cursor's offset from it.
+  (double, double)? _point;
+  (double, double) _offset = (0, 0);
+
+  (double, double)? _cursorAt(Offset p) {
+    final q = renderAreaPoint(p, viewport169(_size));
+    if (q == null) return null;
+    _point = q;
+    final x = (q.$1 + _offset.$1).clamp(0.0, 1.0);
+    final y = (q.$2 + _offset.$2).clamp(0.0, 1.0);
+    widget.session.game?.hostCursor = (x: x, y: y);
+    return (x, y);
+  }
+
+  void _pointer(PointerEvent e) {
+    final g = widget.session.game;
+    if (g == null) return;
+    final at = _cursorAt(e.localPosition);
+    if (at == null) return;
+    final (x, y) = at;
+    if (e is PointerMoveEvent || e is PointerHoverEvent) {
+      g.post(InputEvent(0x310, 0, x: x, y: y));
+    }
+    if (e is PointerScrollEvent) {
+      final code = wheelCode(e.scrollDelta.dy);
+      if (code != null)
+        g.post(InputEvent(code, 1, x: x, y: y, agent: g.pick(x, y)));
+    }
+    if (e is PointerDownEvent || e is PointerUpEvent) {
+      for (final c in buttonChanges(before: _buttons, after: e.buttons)) {
+        g.post(InputEvent(c.code, c.type, x: x, y: y, agent: g.pick(x, y)));
+      }
+      _buttons = e.buttons;
+    }
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    final g = widget.session.game;
+    final vk = vkOf(e.logicalKey);
+    if (g == null || vk == null) return KeyEventResult.ignored;
+    // Auto-repeat is dropped (0x9f1b72).
+    if (e is KeyDownEvent) {
+      g.keysDown.add(vk);
+      g.post(InputEvent(vk, 0));
+    } else if (e is KeyUpEvent) {
+      g.keysDown.remove(vk);
+      g.post(InputEvent(vk, 1));
+    }
+    return KeyEventResult.handled;
   }
 
   /// Wall-clock gaps between ticks (ms): the UI isolate's frame times.
@@ -38,7 +116,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (_busy) return;
     final s = widget.session;
     if (_last != Duration.zero) _gaps.add((now - _last).inMicroseconds / 1000);
-    final wall = ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    final wall = frameDt((now - _last).inMicroseconds / 1e6);
     _last = now;
     // With audio the runtime follows the audible time; it never runs back.
     final audible = s.audioTime;
@@ -92,6 +170,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     super.dispose();
   }
@@ -108,7 +187,7 @@ class _PlayerAppState extends State<PlayerApp>
               '${l['text'] ?? l['name'] ?? l['file'] ?? ''}',
         )
         .toList();
-    return Directionality(
+    final scene = Directionality(
       textDirection: TextDirection.ltr,
       child: Stack(
         children: [
@@ -132,6 +211,28 @@ class _PlayerAppState extends State<PlayerApp>
             ),
           ),
         ],
+      ),
+    );
+    if (s.game == null) return scene;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _key,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.none,
+        onExit: (_) => s.game!.post(InputEvent(0x310, 1)),
+        child: Listener(
+          onPointerDown: _pointer,
+          onPointerUp: _pointer,
+          onPointerMove: _pointer,
+          onPointerHover: _pointer,
+          onPointerSignal: _pointer,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              _size = c.biggest;
+              return scene;
+            },
+          ),
+        ),
       ),
     );
   }

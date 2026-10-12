@@ -2,6 +2,8 @@
 // plain-widget overlay — the shown UI scenes' visible text agents placed
 // through their scene's camera, the dialog timer and the screen fade. It
 // decides nothing.
+import 'dart:convert';
+
 import 'lua/objects.dart' show symbolOfLua;
 
 import 'api/rest.dart' show worldToScreen;
@@ -70,8 +72,10 @@ OverlayModel overlayOf(GameSession s) {
     for (final a in sc.agents) {
       if (!shown(a)) continue;
       final props = s.agentProps(a.name);
-      final t = props.get(_text)?.value;
-      if (t is! String || t.isEmpty) continue;
+      final raw = props.get(_text)?.value;
+      if (raw is! String || raw.isEmpty) continue;
+      // Lua strings hold the text's UTF-8 bytes.
+      final t = utf8.decode(latin1.encode(raw), allowMalformed: true);
       final p = worldToScreen(s, cam, a.world.$1);
       if (p == null || p.z <= 0) continue;
       final b = selectableBox(s, a);

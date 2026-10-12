@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--choice=<index>@<s>] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--entry=boot|d1] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--choice=<index>@<s>] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -22,6 +22,9 @@ class PlayerArgs {
     this.choice,
     this.camera,
     this.glow,
+    this.entry,
+    this.input,
+    this.seed,
   );
 
   final String slice, scene;
@@ -56,6 +59,16 @@ class PlayerArgs {
   /// `--glow=off` for comparisons.
   final bool glow;
 
+  /// `boot`: the game's own Lua (GameSession, the slice entry); `d1`: SP3's
+  /// D1 driver.
+  final String entry;
+
+  /// An input script (mcsm_game's InputScript) fed to the session.
+  final String? input;
+
+  /// The session's time source in capture runs (`os.time`, `RandomSeed(0)`).
+  final int seed;
+
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
@@ -75,6 +88,9 @@ class PlayerArgs {
         'choice',
         'camera',
         'glow',
+        'entry',
+        'input',
+        'seed',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -152,6 +168,13 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--glow wants on or off, got "$v"'),
       },
+      switch (opts['entry'] ?? 'boot') {
+        final v && ('boot' || 'd1') => v,
+        final v => throw UsageError('--entry wants boot or d1, got "$v"'),
+      },
+      opts['input'],
+      int.tryParse(opts['seed'] ?? '0') ??
+          (throw UsageError('--seed wants an integer')),
     );
   }
 }

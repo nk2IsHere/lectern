@@ -117,4 +117,20 @@ void main() {
       throwsA(isA<UsageError>()),
     );
   });
+
+  test('entry: boot by default, d1 on request; --input and --seed', () {
+    final a = PlayerArgs.parse(['--slice=/s']);
+    expect((a.entry, a.input, a.seed), ('boot', null, 0));
+    final b = PlayerArgs.parse([
+      '--slice=/s',
+      '--entry=d1',
+      '--input=/x.json',
+      '--seed=7',
+    ]);
+    expect((b.entry, b.input, b.seed), ('d1', '/x.json', 7));
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--entry=menu']),
+      throwsA(isA<UsageError>()),
+    );
+  });
 }

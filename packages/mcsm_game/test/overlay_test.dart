@@ -49,4 +49,10 @@ void main() {
     f.session.rollover = f.session.scenes.findAgent('ui_label');
     expect(texts().single.selected, isTrue);
   });
+
+  test('texts are decoded from the Lua string bytes (UTF-8)', () {
+    ui();
+    f.run(r'AgentSetProperty("ui_label", "Text String", "wouldn\226\128\153t")');
+    expect(texts().single.text, 'wouldn’t');
+  });
 }

@@ -135,4 +135,22 @@ void main() {
       expect(f.out, ['Olivia true']);
     },
   );
+
+  // DoString (0x753220): the text compiled with itself as chunk name and run
+  // as a thread at once; its returned values come back as strings;
+  // "FAILED" on a compile error (REPORT-engine Q2).
+  test('DoString runs code now and returns its values as strings', () {
+    f.run('''
+      DoString("rec('ran')")
+      rec(DoString("return 1, 'x'"))
+      rec(DoString("this is not lua"))
+    ''');
+    expect(f.out, ['ran', '1 x', 'FAILED']);
+  });
+
+  // ScreenToViewport (0x74f7c0): pixel-truncated, identity without bars.
+  test('ScreenToViewport truncates to render pixels', () {
+    f.run('local v = ScreenToViewport(Vector(0.5004, 0.25, 0)); rec(v.x, v.y, v.z)');
+    expect(f.out, ['0.5 0.25 0']);
+  });
 }

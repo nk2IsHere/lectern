@@ -29,6 +29,16 @@ void bindThreadApi(
   });
   b('WaitForNextFrame', sm.yieldNextFrame);
   b('WaitForCallbacks', sm.yieldCallbacks);
+  // DoString (0x753220): ScriptManager.doString's strings, one per value.
+  b('DoString', (L) {
+    final text = L.toStr(1) ?? '';
+    L.setTop(0);
+    final out = sm.doString(text);
+    for (final v in out) {
+      L.push(v);
+    }
+    return out.length;
+  });
   b('ThreadStart', (L) {
     final n = L.getTop();
     final fn = L.arg(1);

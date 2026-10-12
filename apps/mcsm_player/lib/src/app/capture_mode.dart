@@ -57,6 +57,18 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   File(
     '${out.path}/events.jsonl',
   ).writeAsStringSync(s.runtime.log.toJsonLines());
+  if (s.game case final g?) {
+    // The coverage report: every engine name the Lua called, bound or stub.
+    final cov = g.apiCalls.entries.where((e) => e.value > 0).toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    File('${out.path}/coverage.txt').writeAsStringSync(
+      [
+        'called ${cov.length} (bound ${cov.where((e) => g.apiBound.contains(e.key)).length})',
+        for (final e in cov)
+          '${g.apiBound.contains(e.key) ? 'B' : '-'} ${e.value.toString().padLeft(6)} ${e.key}',
+      ].join('\n'),
+    );
+  }
   log(
     'played ${s.runtime.time.toStringAsFixed(2)} s, '
     '${s.runtime.log.lines.length} events, '

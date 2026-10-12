@@ -1,0 +1,65 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/input_map.dart';
+
+void main() {
+  test('Flutter keys map to Windows VKs (REPORT-input Q2)', () {
+    expect(vkOf(LogicalKeyboardKey.keyW), 0x57);
+    expect(vkOf(LogicalKeyboardKey.digit2), 0x32);
+    expect(vkOf(LogicalKeyboardKey.arrowLeft), 0x25);
+    expect(vkOf(LogicalKeyboardKey.arrowDown), 0x28);
+    expect(vkOf(LogicalKeyboardKey.enter), 0x0d);
+    expect(vkOf(LogicalKeyboardKey.escape), 0x1b);
+    expect(vkOf(LogicalKeyboardKey.space), 0x20);
+    expect(vkOf(LogicalKeyboardKey.shiftLeft), 0x10);
+    expect(vkOf(LogicalKeyboardKey.shiftRight), 0x10);
+    expect(vkOf(LogicalKeyboardKey.tab), 0x09);
+    expect(vkOf(LogicalKeyboardKey.f1), 0x70);
+    expect(vkOf(LogicalKeyboardKey.f12), 0x7b);
+    expect(vkOf(LogicalKeyboardKey.period), 0xbe);
+    expect(vkOf(LogicalKeyboardKey.capsLock), isNull);
+  });
+
+  test('a point maps into the 16:9 render area, or nowhere in the bars', () {
+    const area = Rect.fromLTWH(0, 60, 1280, 720);
+    expect(renderAreaPoint(const Offset(640, 420), area), (0.5, 0.5));
+    expect(renderAreaPoint(const Offset(640, 30), area), isNull);
+  });
+
+  test(
+    'button changes become platform codes: left 0x1080, right 0x1081, middle 0x302',
+    () {
+      expect(
+        buttonChanges(
+          before: 0,
+          after: kPrimaryButton,
+        ).map((c) => (c.code, c.type)),
+        [(0x1080, 0)],
+      );
+      expect(
+        buttonChanges(
+          before: kPrimaryButton | kSecondaryButton,
+          after: 0,
+        ).map((c) => (c.code, c.type)),
+        [(0x1080, 1), (0x1081, 1)],
+      );
+      expect(
+        buttonChanges(before: 0, after: kMiddleMouseButton).single.code,
+        0x302,
+      );
+    },
+  );
+
+  test('the wheel posts End only: up 0x321, down 0x322', () {
+    expect(wheelCode(-1), 0x321);
+    expect(wheelCode(3), 0x322);
+    expect(wheelCode(0), isNull);
+  });
+
+  test('the frame dt follows the exe: 0 above 5 s, at most 0.1', () {
+    expect(frameDt(0.016), 0.016);
+    expect(frameDt(0.5), 0.1);
+    expect(frameDt(6), 0.0);
+  });
+}

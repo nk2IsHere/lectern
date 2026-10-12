@@ -1,0 +1,78 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+
+/// A Flutter key as the Windows virtual-key code the exe posts (REPORT-input
+/// Q2: the engine code is the VK): letters and digits as ASCII upper case,
+/// arrows 0x25–0x28, Enter, Esc, Space, Shift (either), Tab, F1–F12, '.';
+/// null for keys S1's maps don't use.
+int? vkOf(LogicalKeyboardKey k) {
+  final id = k.keyId;
+  // Letters a–z and digits 0–9 are their ASCII codes in Flutter's key ids.
+  if (id >= 0x61 && id <= 0x7a) return id - 0x20;
+  if (id >= 0x30 && id <= 0x39) return id;
+  if (k == LogicalKeyboardKey.shiftLeft || k == LogicalKeyboardKey.shiftRight) {
+    return 0x10;
+  }
+  const f = [
+    LogicalKeyboardKey.f1,
+    LogicalKeyboardKey.f2,
+    LogicalKeyboardKey.f3,
+    LogicalKeyboardKey.f4,
+    LogicalKeyboardKey.f5,
+    LogicalKeyboardKey.f6,
+    LogicalKeyboardKey.f7,
+    LogicalKeyboardKey.f8,
+    LogicalKeyboardKey.f9,
+    LogicalKeyboardKey.f10,
+    LogicalKeyboardKey.f11,
+    LogicalKeyboardKey.f12,
+  ];
+  final fi = f.indexOf(k);
+  if (fi >= 0) return 0x70 + fi;
+  return switch (k) {
+    LogicalKeyboardKey.arrowLeft => 0x25,
+    LogicalKeyboardKey.arrowUp => 0x26,
+    LogicalKeyboardKey.arrowRight => 0x27,
+    LogicalKeyboardKey.arrowDown => 0x28,
+    LogicalKeyboardKey.enter => 0x0d,
+    LogicalKeyboardKey.escape => 0x1b,
+    LogicalKeyboardKey.space => 0x20,
+    LogicalKeyboardKey.tab => 0x09,
+    LogicalKeyboardKey.period => 0xbe,
+    _ => null,
+  };
+}
+
+/// [p] in normalized render-area coordinates (top-left origin), or null in
+/// the bars around the 16:9 area.
+(double, double)? renderAreaPoint(Offset p, Rect area) {
+  if (!area.contains(p)) return null;
+  return ((p.dx - area.left) / area.width, (p.dy - area.top) / area.height);
+}
+
+/// The button presses and releases between two button states, as the
+/// WndProc posts them: left 0x1080, right 0x1081 (platform codes the engine
+/// remaps), middle 0x302; type 0 press, 1 release.
+List<({int code, int type})> buttonChanges({
+  required int before,
+  required int after,
+}) => [
+  for (final (mask, code) in const [
+    (kPrimaryButton, 0x1080),
+    (kSecondaryButton, 0x1081),
+    (kMiddleMouseButton, 0x302),
+  ])
+    if ((before & mask) != (after & mask))
+      (code: code, type: after & mask != 0 ? 0 : 1),
+];
+
+/// The wheel's code for a scroll of [dy] (negative is up): 0x321 up, 0x322
+/// down, posted with type 1 only; null for no scroll.
+int? wheelCode(double dy) => dy < 0
+    ? 0x321
+    : dy > 0
+    ? 0x322
+    : null;
+
+/// The exe's frame dt (0x5ab110): 0 for a gap above 5 s, at most 0.1.
+double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);

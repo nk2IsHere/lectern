@@ -455,6 +455,15 @@ void bindRestApi(LuaContext ctx) {
       a == null ? null : worldToScreen(s, cam, a.world.$1),
     );
   });
+  // ScreenToViewport (0x74f7c0): the window point to render-area coordinates,
+  // through whole pixels; our coordinates already are the render area.
+  b('ScreenToViewport', (L) {
+    final v = luaToVec(o, L.arg(1)) ?? Vec.zero;
+    L.setTop(0);
+    final w = s.renderWidth, h = s.renderHeight;
+    L.push(o.vectors.push((v.x * w).truncate() / w, (v.y * h).truncate() / h, 0));
+    return 1;
+  });
   b('CameraGetLogicalScreenPos', (L) {
     final cam = ctx.toAgent(L.arg(1));
     final v = o.vectors.of(L.arg(2));
