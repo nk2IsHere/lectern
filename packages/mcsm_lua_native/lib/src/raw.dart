@@ -8,6 +8,14 @@ import 'native.dart';
 /// The raw result of `mcsm_luac_compile`: status 0 with the host-layout
 /// dump, or 1/4 with the error text (bytes).
 (int, Uint8List) compileRaw(List<int> source, List<int> chunkName) {
+  // Lua strings are bytes: a code unit above 0xFF would be silently cut to
+  // its low byte, so callers must encode text (UTF-8) first.
+  for (final c in source) {
+    if (c > 0xFF) throw ArgumentError('source is not a byte string (code unit $c)');
+  }
+  for (final c in chunkName) {
+    if (c > 0xFF) throw ArgumentError('chunk name is not a byte string (code unit $c)');
+  }
   final src = malloc<ffi.Uint8>(source.isEmpty ? 1 : source.length);
   final name = malloc<ffi.Uint8>(chunkName.length + 1);
   final out = malloc<ffi.Pointer<ffi.Uint8>>();

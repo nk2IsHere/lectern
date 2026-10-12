@@ -37,12 +37,22 @@ sub("luaconf.h", [
     (r"^#define LUA_NUMBER_SCAN\t+\"%l?f\"[ \t]*$", "#define LUA_NUMBER_SCAN\t\t\"%f\""),
     # float->int like the exe's _ftol2 (out of range -> INT_MIN), not C's undefined
     # behaviour (arm64 saturates, which makes luac's constant dedup address-dependent).
-    (r"^#define LUA_NUMBER_FMT\t+\"[^\"]*\"[ \t]*$", "#define LUA_NUMBER_FMT\t\t\"%.14g\"\n#define lua_number2int(i,n) ((i) = ((n) >= (lua_Number)INT_MIN && (n) < -(lua_Number)INT_MIN) ? (int)(n) : INT_MIN)"),
+    (r"^#define LUA_NUMBER_FMT\t+\"[^\"]*\"[ \t]*$", "#define LUA_NUMBER_FMT\t\t\"%.14g\"\n#define lua_number2int(i,n) ((i) = ((n) >= (lua_Number)INT_MIN && (n) < -(lua_Number)INT_MIN) ? (int)(n) : INT_MIN)\n#define lua_number2integer(i,n) lua_number2int(i,n)"),
+    # lua_Integer is the exe's 32-bit ptrdiff_t (luaL_checkint/checkinteger, lua_tointeger).
+    (r"^#define LUA_INTEGER\tptrdiff_t[ \t]*$", "#define LUA_INTEGER\tint"),
+    # luai_nummod as the exe's x87 code at 53-bit precision (D3D9 device created with
+    # D3DCREATE_FPU_PRESERVE): a/b in double, floor stored as float, the rest in double.
+    (r"^#define luai_nummod\(L,a,b\).*$", "#define luai_nummod(L,a,b)\t((lua_Number)((double)(a) - (double)(lua_Number)l_mathop(floor)((double)(a)/(double)(b))*(double)(b)))"),
     (r"^#define lua_str2number\(s,p\).*$", "#define lua_str2number(s,p)\tstrtod((s), (p))"),
 ])
 sub("lundump.c", [
     (r"^ size_t size;\n LoadVar\(S,size\);", " unsigned int size; /* 32-bit size_t chunk format */\n LoadVar(S,size);"),
     (r"\*h\+\+=cast_byte\(sizeof\(size_t\)\);", "*h++=cast_byte(4); /* chunks from the 32-bit exe */"),
+])
+# tonumber(s, base) accumulates like the exe's x87 code (0xa26f01: fild/fmul/fiadd/fstp
+# dword at 53-bit precision): one rounding to float per digit, not two.
+sub("lbaselib.c", [
+    (r"n = n \* \(lua_Number\)base \+ \(lua_Number\)digit;", "n = (lua_Number)((double)n * (double)base + (double)digit);"),
 ])
 sub("lstate.c", [
     (r"^  g->seed = makeseed\(L\);", "  g->seed = 0;  /* fixed hash seed: mcsm differential tests */"),
@@ -54,7 +64,7 @@ sub("ldump.c", [
 EOF
 CORE="lapi.c lcode.c lctype.c ldebug.c ldo.c ldump.c lfunc.c lgc.c llex.c lmem.c lobject.c lopcodes.c lparser.c lstate.c lstring.c ltable.c ltm.c lundump.c lvm.c lzio.c lauxlib.c lbaselib.c lbitlib.c lcorolib.c ldblib.c liolib.c lmathlib.c loslib.c lstrlib.c ltablib.c loadlib.c linit.c"
 # shellcheck disable=SC2086
-cc -O2 -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/lua52f" lua.c $CORE -lm
+cc -O2 -ffp-contract=off -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/lua52f" lua.c $CORE -lm
 # shellcheck disable=SC2086
-cc -O2 -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/luac52f" luac.c $CORE -lm
+cc -O2 -ffp-contract=off -DLUA_USE_POSIX -DLUA_USE_DLOPEN -w -o "$OUT/luac52f" luac.c $CORE -lm
 echo 'print(_VERSION, tostring(0.1), 367345665)' | "$OUT/lua52f" -

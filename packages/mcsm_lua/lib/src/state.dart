@@ -471,7 +471,8 @@ class LuaThread extends LuaThreadBase {
     final oldErrFunc = errFunc;
     try {
       body();
-    } on LuaError {
+    } catch (_) {
+      // Lua errors and Dart exceptions from natives alike: restore, rethrow.
       closeUpvals(oldTop);
       top = oldTop;
       ciIndex = oldCi;
@@ -570,6 +571,12 @@ class LuaThread extends LuaThreadBase {
       checkStack(1);
       stack[top++] = e.status == luaErrErr ? 'error in error handling' : e.value;
       ci.top = top;
+    } catch (_) {
+      // A Dart exception from a native: the thread is dead; propagate.
+      status = luaErrRun;
+      nny = oldNny;
+      nCcalls--;
+      rethrow;
     }
     nny = oldNny;
     nCcalls--;
@@ -728,6 +735,17 @@ class LuaThread extends LuaThreadBase {
       errFunc = oldErr;
       shrinkStack();
       return e.status;
+    } catch (_) {
+      // A Dart exception from a native is a bug, not a Lua error: restore the
+      // thread to its state at the pcall and let it propagate.
+      closeUpvals(func);
+      top = func;
+      ciIndex = oldCi;
+      nny = oldNny;
+      nCcalls = oldNCcalls;
+      errFunc = oldErr;
+      shrinkStack();
+      rethrow;
     }
   }
 

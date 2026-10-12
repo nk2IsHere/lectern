@@ -25,12 +25,17 @@ This page is the reference for `packages/mcsm_lua`'s `gameApp` profile. The byte
 
   Base therefore has no `loadstring` or `unpack` of its own; the environment patches add them.
 - **No conversion tricks: the build behaves as if `LUA_NUMBER_FLOAT` were defined instead of `LUA_NUMBER_DOUBLE`.** Stock `luaconf.h` with `LUA_NUMBER_DOUBLE` would enable `LUA_MSASMTRICK` + `LUA_NANTRICK` on x86 MSVC, or `LUA_IEEE754TRICK` elsewhere. Neither is in the exe:
-  - **float→int truncates:** `lua_tointegerx` [EXE 0xa0c110] does `fld`, then the CRT's `_ftol2` [EXE 0xb50580];
+  - **float→int truncates:** `lua_tointegerx` [EXE 0xa0c110] does `fld`, then the CRT's `_ftol2_sse` [EXE 0xb50580]. With SSE2 present that is `cvttsd2si`, which gives 0x80000000 out of range and for NaN. (The x87 fallback at 0xb505b6 isn't taken on any SSE2 machine; don't model it.);
   - **float→unsigned** is the generic `SUPUNSIGNED` formula: `lua_tounsignedx` [EXE 0xa0c1b0] computes d − floor(d · 2⁻³²) · 2³², then truncating `fistp` (control word 0xc00) to 64 bits and keeps the low 32;
   - **`luai_hashnum` is the generic frexp version** [EXE 0xa16f34 `hashnum`, 0xa1782b `luaH_getint`]: m = (float)frexp(n, &e); n = (float)(m · 2147482624.0) [double constant 0xc657d0 = (float)(INT_MAX − DBL_MAX_EXP)]; i = `_ftol2`(n) + e; if i < 0 then (i == −i ? 0 : −i); node = i % ((2^lsizenode − 1) | 1).
 - **TValue** is 8 bytes: the value, then the type tag at +4 [EXE 0xa0c126, `lea eax, [eax + 8*ecx]`, tag compare at `[eax + 4]`]. There is no NaN-packing trick.
+- **The FPU runs at 53-bit precision.** The D3D9 device is created with behaviour flags 0x56 or 0x26 [EXE 0x47dd3b, 0x47ddfa], both of which include `D3DCREATE_FPU_PRESERVE` (0x2), so Direct3D leaves the CRT's x87 control word alone. The VM's x87 code rounds intermediates to double and stores to float only at the end:
+  - **`%`** (OP_MOD 0xa164f0, `luaO_arith` 0xa11f89): a/b in double (`fdiv`, `fstp qword`), `floor`, stored as float, then the product and difference in double, stored as float. So `1 % 0.1` = 0.099999986588955, where a C build with float a/b gives −1.49e−8;
+  - **`tonumber(s, base)`** accumulates with `fild`/`fmul`/`fiadd`/`fstp dword` [EXE 0xa26f01]: one rounding per digit;
+  - single operations (+ − × ÷) round the same as float arithmetic.
 - **The old static MSVC CRT** (strings `1#INF`, `1#IND`, `1#QNAN`; no UCRT imports):
-  - `%.14g` prints infinity as `1.#INF` / `-1.#INF`, the x86 default NaN (negative) as `-1.#IND`, and a positive quiet NaN as `1.#QNAN`;
+  - exponents have at least 3 digits: `_cftoe` [EXE 0xb63042] copies the template `"e+000"` [0xcc0408] and drops a digit only when `_outputformat & 1` [0xe23c88], a `.bss` global nothing sets. So `tostring(1e-5)` = `9.9999997473788e-006` and `1e15` = `9.999999869911e+014`;
+  - `%.14g` prints infinity as `1.#INF` / `-1.#INF`, the x86 default NaN (negative) as `-1.#IND`, and a positive quiet NaN as `1.#QNAN`. With an explicit precision these strings act as digits [INF]: `%f` of inf is `1.#INF00`, `%e` is `1.#INF00e+000`, and `%.2f` is `1.#J` (half-up "rounding" of `#I`);
   - `string.format`'s `%d`/`%x` use 32-bit `long`;
   - `%p` prints 8 uppercase hex digits without `0x` [INF from the CRT];
   - decimal conversion (`%.14g`, `%f`, `%e`) works from 17 significant digits and rounds the requested digit half-up [INF: pre-VS2015 CRT behaviour, not traced]. A float32 whose exact expansion ties at the 15th digit, e.g. 12345·2⁻¹⁵ = 0.376739501953125, prints as `0.37673950195313` in the exe and `0.37673950195312` with macOS libc (half-even);
@@ -45,7 +50,7 @@ In order:
 3. Global `unpack = table.unpack`.
 4. Global `loadstring = load`.
 5. **`package.searchers` is emptied** (each entry set to nil from 1 until the first nil) and then holds only the engine searcher at index 1 [EXE 0x51c26f–0x51c315]. `package.preload` is no longer consulted.
-6. `debug.traceback` is replaced by 0x511900.
+6. `debug.traceback` is replaced by 0x511900, which pushes `""` (`lua_pushlstring` of an empty constant) and returns 1.
 
 Other engine replacements include `dofile` (0x514720), `loadfile` (0x514780), `print`, `error`, `math.random` and `math.randomseed` (below).
 
@@ -92,7 +97,13 @@ From the default state the first steps return 3701687786, 458299110, 2500872618,
 
 ## The reference oracle
 
-`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe: float numbers, `%.14g`, 32-bit chunk layout, no compat, `LUA_NUMBER_FLOAT` in place of `LUA_NUMBER_DOUBLE`, and `lua_number2int` defined as the exe's `_ftol2` (out of range → 0x80000000). C leaves that last case undefined: arm64 saturates, and stock `luac` then dedups constants ≥ 2³¹ differently from run to run (seen on the Lua 5.2.2 test suite's `attrib.lua`). `LUA_NUMBER_FLOAT` matters too: with stock `LUA_NUMBER_DOUBLE` a macOS build uses `LUA_IEEE754TRICK`, which rounds float→int to nearest (`("abcdef"):sub(1.5)` starts at 2) and hashes number keys from double bits (a different `pairs` order). It also fixes the string-hash seed at 0, so `pairs` order over string keys is reproducible. `mcsm_lua` uses the same seed.
+`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe:
+- float numbers, `%.14g`, 32-bit chunk layout, no compat;
+- `LUA_NUMBER_FLOAT` in place of `LUA_NUMBER_DOUBLE`;
+- `lua_number2int` and `lua_number2integer` defined as the exe's `_ftol2` (out of range → 0x80000000), with a 32-bit `lua_Integer`;
+- `luai_nummod` and `tonumber(s, base)` computed in double as the exe's x87 code does, and `-ffp-contract=off` (the exe never fuses).
+
+ C leaves that last case undefined: arm64 saturates, and stock `luac` then dedups constants ≥ 2³¹ differently from run to run (seen on the Lua 5.2.2 test suite's `attrib.lua`). `LUA_NUMBER_FLOAT` matters too: with stock `LUA_NUMBER_DOUBLE` a macOS build uses `LUA_IEEE754TRICK`, which rounds float→int to nearest (`("abcdef"):sub(1.5)` starts at 2) and hashes number keys from double bits (a different `pairs` order). It also fixes the string-hash seed at 0, so `pairs` order over string keys is reproducible. `mcsm_lua` uses the same seed.
 
 It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the oracle; `gameApp` mirrors the exe):
 

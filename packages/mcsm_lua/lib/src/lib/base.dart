@@ -65,7 +65,8 @@ int _tonumber(LuaThread L) {
         final c = s.codeUnitAt(i);
         final digit = c <= 0x39 ? c - 0x30 : (c | 0x20) - 0x61 + 10;
         if (digit >= base) break;
-        n = f32(f32(n * base) + digit);
+        // One rounding per digit, like the exe's x87 code (0xa26f01).
+        n = f32(n * base + digit);
         i++;
       } while (i < s.length && _isAlnum(s.codeUnitAt(i)));
       while (i < s.length && _isSpaceChar(s.codeUnitAt(i))) {

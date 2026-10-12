@@ -1,8 +1,9 @@
 /*
 ** mcsm: stock Lua 5.2.3 luaconf.h configured like Minecraft: Story Mode's GameApp.exe
-** (docs/formats/lua-runtime.md): lua_Number = float, LUA_NUMBER_FLOAT instead of
-** LUA_NUMBER_DOUBLE (no IEEE754/MSASM conversion tricks), "%.14g", strtod; no compat.
-** The edits are marked "mcsm:". Everything else is stock.
+** (docs/formats/lua-runtime.md): lua_Number = float with LUA_NUMBER_FLOAT instead of
+** LUA_NUMBER_DOUBLE (no IEEE754/MSASM conversion tricks), "%f" scan, float->int as the
+** exe's _ftol2, the exe's 32-bit lua_Integer, and luai_nummod as the exe's x87 code
+** ("%.14g" and strtod are stock); no compat. Every edit is marked "mcsm:".
 */
 /*
 ** $Id: luaconf.h,v 1.176.1.1 2013/04/12 18:48:47 roberto Exp $
@@ -413,6 +414,7 @@
 ** addresses for constants >= 2^31. */
 #define lua_number2int(i,n) \
   ((i) = ((n) >= (lua_Number)INT_MIN && (n) < -(lua_Number)INT_MIN) ? (int)(n) : INT_MIN)
+#define lua_number2integer(i,n)	lua_number2int(i,n)  /* mcsm: lua_Integer is 32-bit */
 #define LUA_NUMBER_FMT		"%.14g"
 #define lua_number2str(s,n)	sprintf((s), LUA_NUMBER_FMT, (n))
 #define LUAI_MAXNUMBER2STR	32 /* 16 digits, sign, point, and \0 */
@@ -446,7 +448,10 @@
 /* the following operations need the math library */
 #if defined(lobject_c) || defined(lvm_c)
 #include <math.h>
-#define luai_nummod(L,a,b)	((a) - l_mathop(floor)((a)/(b))*(b))
+/* mcsm: as GameApp.exe's x87 code at 53-bit precision (its D3D9 device keeps the FPU
+** control word, D3DCREATE_FPU_PRESERVE): a/b in double, floor stored as float, the
+** product and difference in double. Constant folding of '%' uses this. */
+#define luai_nummod(L,a,b)	((lua_Number)((double)(a) - (double)(lua_Number)l_mathop(floor)((double)(a)/(double)(b))*(double)(b)))
 #define luai_numpow(L,a,b)	(l_mathop(pow)(a,b))
 #endif
 
@@ -470,7 +475,7 @@
 ** CHANGE that if ptrdiff_t is not adequate on your machine. (On most
 ** machines, ptrdiff_t gives a good choice between int or long.)
 */
-#define LUA_INTEGER	ptrdiff_t
+#define LUA_INTEGER	int  /* mcsm: the exe's 32-bit ptrdiff_t */
 
 /*
 @@ LUA_UNSIGNED is the integral type used by lua_pushunsigned/lua_tounsigned.

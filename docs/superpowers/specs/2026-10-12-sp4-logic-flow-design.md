@@ -91,7 +91,7 @@ The exe's order (ScriptManager versus DlgManager versus chores) is traced in 4d.
 
 **Numbers (float32, REPORT-lua §2):**
 - **Arithmetic:** compute in double, then round to float32 after every operation. This is exact for + − × ÷.
-- **`%`:** as `luai_nummod` in the exe (a/b in float, `floor` in double, rounded to float).
+- **`%`:** as the exe's x87 code at 53-bit precision (the D3D9 device keeps the FPU control word): a/b in double, `floor` stored as float, the product and difference in double, rounded to float.
 - **Math functions:** double libm, then cast to float.
 - **`tostring` and `..`:** C `%.14g` of the widened float (`0.1` → `0.10000000149012`).
 - **`tonumber` and constants:** `strtod` to double, then cast to float; hex as `lua_strx2number`.

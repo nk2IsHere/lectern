@@ -49,6 +49,11 @@ void openLibs(LuaVm vm) {
     g.set('loadstring', g.get('load'));
     patchPackageGameApp(vm);
     patchTableGameApp(g.get('table') as LuaTable);
+    // debug.traceback (0x511900): lua_pushlstring(L, "", 0); return 1.
+    (g.get('debug') as LuaTable).set('traceback', LuaNative((L) {
+      L.push('');
+      return 1;
+    }, 'traceback'));
     patchBaseGameApp(vm);
   }
 }

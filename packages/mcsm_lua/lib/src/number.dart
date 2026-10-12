@@ -21,10 +21,12 @@ double f32(double x) {
   return r.isNaN ? luaNaN : r;
 }
 
-/// `luai_nummod`: `a - floor(a/b)*b` with `a/b` in float, `floor` and the
-/// rest in double, then stored to float.
+/// `luai_nummod` as GameApp.exe computes it (x87 at 53-bit precision; the D3D9
+/// device is created with D3DCREATE_FPU_PRESERVE): a/b in double, `floor`
+/// stored as float, the product and difference in double, stored as float.
+/// The reference oracle is built with the same definition.
 double luaMod(double a, double b) =>
-    f32(a - (f32(a / b)).floorToDouble() * b);
+    f32(a - f32((a / b).floorToDouble()) * b);
 
 /// `luai_numpow`: double `pow`, stored to float.
 double luaPow(double a, double b) => f32(math.pow(a, b).toDouble());
@@ -41,6 +43,28 @@ String numberToString(double n, LuaProfile p) {
     return n.toInt().toString();
   }
   return cFormatG(n, 14, p);
+}
+
+/// The old MSVC CRT formats inf/NaN as the digit string "1#INF" (or "1#IND",
+/// "1#QNAN") with the usual precision and half-up rounding on characters:
+/// `%f` of inf is `1.#INF00`, `%.2f` is `1.#J`. INFERRED from that CRT's
+/// documented behaviour; the 3-digit exponent template is traced.
+String _msvcSpecial(double v, int prec, bool alt) {
+  final neg = _signBit(v);
+  final body = v.isInfinite ? '#INF' : (neg ? '#IND' : '#QNAN');
+  var lead = 0x31; // '1'
+  final digits = body.padRight(prec + 1, '0').codeUnits.toList();
+  final frac = digits.sublist(0, prec);
+  if (digits[prec] >= 0x35) {
+    if (prec == 0) {
+      lead++;
+    } else {
+      frac[prec - 1]++;
+    }
+  }
+  final sign = neg ? '-' : '';
+  final f = prec > 0 || alt ? '.${String.fromCharCodes(frac)}' : '';
+  return '$sign${String.fromCharCode(lead)}$f';
 }
 
 /// The text the CRT prints for inf/NaN, or null for finite values.
@@ -161,6 +185,9 @@ String _sign(double v, bool plus, bool space) => _signBit(v)
 /// digits.
 String cFormatE(double v, int prec, LuaProfile p,
     {bool upper = false, bool alt = false, bool plus = false, bool space = false}) {
+  if (!v.isFinite && p == LuaProfile.gameApp) {
+    return '${_msvcSpecial(v, prec, alt)}${upper ? 'E' : 'e'}+000';
+  }
   final nf = nonFiniteText(v, p, upper: upper);
   if (nf != null) return nf;
   String r;
@@ -176,13 +203,15 @@ String cFormatE(double v, int prec, LuaProfile p,
   }
   r = r.padRight(prec + 1, '0');
   final mant = prec > 0 || alt ? '${r[0]}.${r.substring(1)}' : r[0];
-  final ex = x.abs().toString().padLeft(2, '0');
+  // The exe's old MSVC CRT (_cftoe 0xb63042) writes at least 3 digits.
+  final ex = x.abs().toString().padLeft(p == LuaProfile.gameApp ? 3 : 2, '0');
   return '${_sign(v, plus, space)}$mant${upper ? 'E' : 'e'}${x < 0 ? '-' : '+'}$ex';
 }
 
 /// C `%.<prec>f` (without width).
 String cFormatF(double v, int prec, LuaProfile p,
     {bool alt = false, bool plus = false, bool space = false, bool upper = false}) {
+  if (!v.isFinite && p == LuaProfile.gameApp) return _msvcSpecial(v, prec, alt);
   final nf = nonFiniteText(v, p, upper: upper);
   if (nf != null) return nf;
   String s; // the digits of round(|v| × 10^prec), with `point` integer digits
@@ -214,9 +243,23 @@ String cFormatF(double v, int prec, LuaProfile p,
 /// C `%.<prec>g` (without width).
 String cFormatG(double v, int prec, LuaProfile p,
     {bool upper = false, bool alt = false, bool plus = false, bool space = false}) {
+  final pp = prec == 0 ? 1 : prec;
+  if (!v.isFinite && p == LuaProfile.gameApp) {
+    // %g of a special value takes the %f form (exponent 0), then drops
+    // trailing zeros as usual.
+    var s = _msvcSpecial(v, pp - 1, alt);
+    if (!alt && s.contains('.')) {
+      var end = s.length;
+      while (s.codeUnitAt(end - 1) == 0x30) {
+        end--;
+      }
+      if (s.codeUnitAt(end - 1) == 0x2E) end--;
+      s = s.substring(0, end);
+    }
+    return s;
+  }
   final nf = nonFiniteText(v, p, upper: upper);
   if (nf != null) return nf;
-  final pp = prec == 0 ? 1 : prec;
   int x;
   if (v == 0) {
     x = 0;

@@ -203,7 +203,9 @@ class MatchState {
   int _matchCapture(int si, int l) {
     l = _checkCapture(l);
     final len = capLen[l];
-    if (srcEnd - si >= len &&
+    // A position capture has len -2: (size_t)-2 never fits, so no match.
+    if (len >= 0 &&
+        srcEnd - si >= len &&
         src.substring(capInit[l], capInit[l] + len) == src.substring(si, si + len)) {
       return si + len;
     }

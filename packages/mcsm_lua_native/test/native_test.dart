@@ -1,3 +1,4 @@
+import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:test/test.dart';
 
@@ -14,5 +15,11 @@ void main() {
     final (status, bytes) = compileRaw('x = = 1'.codeUnits, '=t'.codeUnits);
     expect(status, 1);
     expect(String.fromCharCodes(bytes), "t:1: unexpected symbol near '='");
+  });
+
+  test('source and chunk names must be byte strings (code units <= 255)', () {
+    expect(() => const NativeLuaCompiler().compile('x = "\u013d"', '=y'), throwsArgumentError);
+    expect(() => const NativeLuaCompiler().compile('x = 1', '=\u2019'), throwsArgumentError);
+    expect(const NativeLuaCompiler().compile('x = "\u00e9"', '=y'), isA<LuaProto>());
   });
 }

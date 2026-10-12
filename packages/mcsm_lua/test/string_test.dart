@@ -31,4 +31,15 @@ void main() {
     expect(s.getStr('gfind'), same(s.getStr('gmatch')));
     expect((LuaVm().globals.getStr('string') as LuaTable).getStr('gfind'), isNull);
   });
+
+  test('%s stops at the first NUL (C sprintf) unless copied whole', () {
+    expect(fmt(LuaVm(), ['%s|%.3s|%5s|', 'a\u0000b', 'a\u0000bcd', 'a\u0000b']), 'a|a|    a|');
+    final long = 'x' * 120 + '\u0000y';
+    expect((fmt(LuaVm(), ['%s', long]) as String).length, long.length);
+  });
+
+  test('tonumber(s, base) rounds once per digit, like the exe x87 code', () {
+    final vm = LuaVm();
+    expect(vm.call(vm.globals.getStr('tonumber'), ['374068124', 10.0]).single, 374068128.0);
+  });
 }

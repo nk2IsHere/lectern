@@ -133,7 +133,13 @@ String _strftime(String spec, _Tm t) {
 
 int _date(LuaThread L) {
   var s = L.optString(1, '%c')!;
-  final t = L.arg(2) == null ? L.vm.host.time() : L.checkNumber(2).truncate();
+  final tn = L.arg(2) == null ? L.vm.host.time().toDouble() : L.checkNumber(2);
+  if (!tn.isFinite) {
+    // (time_t) of inf/NaN is undefined in C; gmtime then fails: nil.
+    L.push(null);
+    return 1;
+  }
+  final t = tn.truncate();
   if (s.startsWith('!')) s = s.substring(1);
   final tm = _Tm.fromEpoch(t);
   if (s == '*t') {
@@ -231,9 +237,11 @@ LuaTable openOs(LuaTable t) {
     }),
     ('date', _date),
     ('difftime', (L) {
-      final a = L.checkNumber(1).truncate();
-      final b = (L.optNumber(2, 0) ?? 0).truncate();
-      L.push(f32((a - b).toDouble()));
+      final a = L.checkNumber(1);
+      final b = L.optNumber(2, 0) ?? 0;
+      L.push(a.isFinite && b.isFinite
+          ? f32((a.truncate() - b.truncate()).toDouble())
+          : f32(a - b));
       return 1;
     }),
     ('execute', (L) {

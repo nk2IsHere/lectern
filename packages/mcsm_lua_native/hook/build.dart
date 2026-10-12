@@ -1,27 +1,29 @@
-import 'dart:io';
-
+import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:native_toolchain_c/native_toolchain_c.dart';
+
+/// The Lua core and auxlib: all the compiler needs (no standard libraries,
+/// no lua.c/luac.c).
+const _core = [
+  'lapi', 'lcode', 'lctype', 'ldebug', 'ldo', 'ldump', 'lfunc', 'lgc', 'llex',
+  'lmem', 'lobject', 'lopcodes', 'lparser', 'lstate', 'lstring', 'ltable',
+  'ltm', 'lundump', 'lvm', 'lzio', 'lauxlib', //
+];
 
 /// Builds stock Lua 5.2.3 (third_party/lua-5.2.3, with the exe-configured
 /// src/luaconf.h) and the compiler entry point src/mcsm_luac.c.
 void main(List<String> args) async {
   await build(args, (input, output) async {
-    final lua = input.packageRoot.resolve('third_party/lua-5.2.3/src/');
-    final sources = Directory.fromUri(lua)
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.c'))
-        .map((f) => 'third_party/lua-5.2.3/src/${f.uri.pathSegments.last}')
-        .toList()
-      ..sort();
+    final windows = input.config.code.targetOS == OS.windows;
     await CBuilder.library(
       name: 'mcsm_luac',
       assetName: 'src/native.dart',
-      sources: [...sources, 'src/mcsm_luac.c'],
+      sources: [
+        for (final f in _core) 'third_party/lua-5.2.3/src/$f.c',
+        'src/mcsm_luac.c',
+      ],
       includes: ['src', 'third_party/lua-5.2.3/src'],
-      defines: {'LUA_USE_POSIX': null},
-      flags: ['-w'],
+      flags: [if (!windows) '-fvisibility=hidden'],
     ).run(input: input, output: output);
   });
 }

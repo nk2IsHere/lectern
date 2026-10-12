@@ -450,9 +450,12 @@ int _format(LuaThread L) {
         if (!hasDot && s.length >= 100) {
           b.write(s);
         } else {
-          final t = sp.precision >= 0 && s.length > sp.precision
-              ? s.substring(0, sp.precision)
-              : s;
+          // sprintf("%s") stops at the first NUL.
+          final nul = s.indexOf('\u0000');
+          final c = nul >= 0 ? s.substring(0, nul) : s;
+          final t = sp.precision >= 0 && c.length > sp.precision
+              ? c.substring(0, sp.precision)
+              : c;
           b.write(_pad(t, sp.width, sp.has('-')));
         }
         L.pop();

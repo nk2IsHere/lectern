@@ -9,6 +9,12 @@
 #include "lua.h"
 #include "lauxlib.h"
 
+#if defined(_WIN32)
+#define MCSM_EXPORT __declspec(dllexport)
+#else
+#define MCSM_EXPORT __attribute__((visibility("default"))) __attribute__((used))
+#endif
+
 typedef struct {
   char *buf;
   size_t len, cap;
@@ -38,8 +44,8 @@ static int writer(lua_State *L, const void *p, size_t sz, void *ud) {
 /* Compiles `len` bytes of Lua source as a text chunk named `name` in a fresh state.
    Returns 0 and the dumped chunk (host layout) in *out, 1 (syntax error) or 4 (memory)
    with the error message in *out. *out is malloc'd; release it with mcsm_luac_free. */
-int mcsm_luac_compile(const char *src, size_t len, const char *name,
-                      char **out, size_t *outlen) {
+MCSM_EXPORT int mcsm_luac_compile(const char *src, size_t len, const char *name,
+                                  char **out, size_t *outlen) {
   Buf b = {NULL, 0, 0, 0};
   int status;
   lua_State *L = luaL_newstate();
@@ -65,4 +71,4 @@ int mcsm_luac_compile(const char *src, size_t len, const char *name,
   return status;
 }
 
-void mcsm_luac_free(void *p) { free(p); }
+MCSM_EXPORT void mcsm_luac_free(void *p) { free(p); }
