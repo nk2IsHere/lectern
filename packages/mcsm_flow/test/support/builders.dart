@@ -474,3 +474,46 @@ FlowChild caseC(
   int parent, {
   FlowVisibility vis = FlowVisibility.always,
 }) => child(ChildKind.conditionalCase, id, first, parent, visibility: vis);
+
+ChoicesNode choicesN(
+  int id,
+  List<FlowChild> choices,
+  int next, {
+  List<FlowChild> pre = const [],
+  List<FlowChild> post = const [],
+}) => ChoicesNode(
+  hdr(id, next: _n(next)),
+  choices: choices,
+  preChoice: pre,
+  postChoice: post,
+);
+
+const kDisplayText = FlowSym(0xbf8120cd40f4b410, 'Choice Display Text');
+
+/// A choice child (one input condition by default) with its display text.
+FlowChild choiceC(
+  int id,
+  int first,
+  int parent, {
+  int? text,
+  List<FlowCondition> conditions = const [InputCondition(nullDlgObjId)],
+  FlowVisibility vis = FlowVisibility.always,
+}) => child(
+  ChildKind.choice,
+  id,
+  first,
+  parent,
+  visibility: vis,
+  conditions: conditions,
+  props: text == null
+      ? FlowObjectProps.none
+      : FlowObjectProps(
+          flags: 1,
+          user: ps([
+            FlowProp(kDisplayText, 'LanguageResProxy', {
+              r'$type': 'LanguageResProxy',
+              'mID': text,
+            }),
+          ]),
+        ),
+);

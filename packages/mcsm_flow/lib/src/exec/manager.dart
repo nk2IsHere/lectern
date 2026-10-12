@@ -7,6 +7,7 @@ import '../model/flow.dart';
 import '../model/ids.dart';
 import '../model/nodes.dart';
 import 'callbacks.dart';
+import 'choices.dart';
 import 'commands.dart';
 import 'host.dart';
 import 'instance.dart';
@@ -150,17 +151,42 @@ class DlgManager {
     stops.forEach(stop);
   }
 
-  /// The choice pass (Task 8).
-  void choicePass(DlgInstance inst) {}
+  /// Releases an instance's choice registrations.
+  void _releaseChoices(DlgInstance inst) {
+    for (final r in inst.ctx.choices.values) {
+      r.release();
+    }
+    inst.ctx.choices.clear();
+  }
 
-  /// Releases an instance's choice registrations (Task 8).
-  void releaseChoices(DlgInstance inst) {}
+  /// `DlgSelectChoice` (0x70a790): selects [choiceId] only if it is one of
+  /// [id]'s registered inputs; otherwise a warning.
+  void selectChoice(int id, int choiceId) {
+    final inst = _instances[id];
+    final known =
+        inst != null &&
+        inst.ctx.choices.values.any(
+          (r) => r.choices.any((c) => c.conditions.inputIds.contains(choiceId)),
+        );
+    if (!known) {
+      host.warn('DlgSelectChoice: no choice $choiceId in instance $id');
+      return;
+    }
+    state.inputs[choiceId] = true;
+  }
+
+  /// `DlgGetChoices`: [id]'s registered choices with an input condition (or,
+  /// [timed], with a time condition), in registration order.
+  List<DlgChoiceEntry> choices(int id, {bool timed = false}) {
+    final inst = _instances[id];
+    return inst == null ? const [] : choiceEntries(inst, timed: timed);
+  }
 
   /// `OnInstanceRemoved` (0x55aef0).
   void _remove(DlgInstance inst) {
     final id = inst.ctx.id;
     _instances.remove(id);
-    releaseChoices(inst);
+    _releaseChoices(inst);
     host.clearIdleGroup('DlgContext$id');
     callbacks.fireList(host, callbacks.dialogEnd, id);
     for (final s in inst.ctx.retireScripts) {

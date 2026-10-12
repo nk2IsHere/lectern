@@ -9,6 +9,8 @@ export 'src/model/nodes.dart';
 export 'src/model/props.dart';
 export 'src/model/rule.dart';
 export 'src/exec/callbacks.dart';
+export 'src/exec/choices.dart'
+    show DlgChoiceEntry, kChoiceDisplayText, kChoiceIcon;
 export 'src/exec/host.dart';
 export 'src/exec/manager.dart';
 export 'src/exec/state.dart';

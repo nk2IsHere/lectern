@@ -2,6 +2,7 @@
 import '../model/flow.dart';
 import '../model/nodes.dart';
 import 'callbacks.dart';
+import 'choices.dart';
 import 'commands.dart';
 import 'conditions.dart';
 import 'host.dart';
@@ -53,6 +54,7 @@ NodeInstance createNodeInstance(DlgInstance inst, FlowDoc dlg, FlowNode node) =>
       WaitNode() => _Wait(inst, dlg, node),
       JumpNode() => _Jump(inst, dlg, node),
       ConditionalNode() => _Conditional(inst, dlg, node),
+      ChoicesNode() => _Choices(inst, dlg, node),
       _ => _Unsupported(inst, dlg, node),
     };
 
@@ -327,4 +329,16 @@ class _Conditional extends NodeInstance {
 
   @override
   void stop() => _nested?.stop();
+}
+
+class _Choices extends NodeInstance {
+  _Choices(super.inst, super.dlg, ChoicesNode super.node);
+  @override
+  int step() {
+    if (status == 1) {
+      count();
+      return registerChoices(inst, dlg, node as ChoicesNode);
+    }
+    return 3;
+  }
 }

@@ -5,6 +5,7 @@ import 'dart:collection';
 import '../model/flow.dart';
 import '../model/nodes.dart';
 import 'callbacks.dart';
+import 'choices.dart';
 import 'commands.dart';
 import 'host.dart';
 import 'manager.dart';
@@ -20,6 +21,9 @@ class DlgContext {
   final queue = CommandQueue();
   final retireScripts = <String>[];
   FlowController? controller;
+
+  /// Registered choices by Choices node id, in registration order.
+  final choices = <int, ChoiceRegistration>{};
 }
 
 /// One chain being run: its current node, the pending deque (post-jump
@@ -117,11 +121,18 @@ class DlgInstance {
   /// current, replace the pending deque.
   void jumpTo(FlowDoc dlg, int id, List<(FlowDoc, int)> list) {
     retire();
-    final n = dlg.node(id);
-    current = n == null ? null : createNodeInstance(this, dlg, n);
     pending
       ..clear()
       ..addAll(list);
+    final n = dlg.node(id);
+    if (n != null) {
+      current = createNodeInstance(this, dlg, n);
+    } else if (pending.isNotEmpty) {
+      // A choice with no chain of its own: go on with the pending chains.
+      final (d, pid) = pending.removeFirst();
+      final p = d.node(pid);
+      if (p != null) current = createNodeInstance(this, d, p);
+    }
   }
 
   /// Stops and releases the current node.
