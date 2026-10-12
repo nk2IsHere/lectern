@@ -381,8 +381,21 @@ class LuaObjects {
     return o is HandleRef ? o : null;
   }
 
-  /// Engine → Lua, by the key's type.
+  /// Called with a description when a value doesn't have its type's shape.
+  void Function(String)? onBadValue;
+
+  /// Engine → Lua, by the key's type. A value that doesn't fit its type is
+  /// reported and pushed as a generic ScriptObject table.
   Object? pushTyped(String type, Object? json) {
+    try {
+      return _pushTyped(type, json);
+    } on TypeError catch (e) {
+      onBadValue?.call('$type value $json: $e');
+      return json == null ? null : cache.push(json, meta: scriptObjectMeta);
+    }
+  }
+
+  Object? _pushTyped(String type, Object? json) {
     if (json == null) return null;
     switch (type) {
       case 'int32' ||

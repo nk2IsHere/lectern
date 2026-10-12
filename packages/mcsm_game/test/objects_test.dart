@@ -211,4 +211,13 @@ void main() {
       },
     );
   });
+
+  test('a value without its type\'s shape is reported, not thrown', () {
+    final h = Harness();
+    final o = LuaObjects(h.vm);
+    final bad = <String>[];
+    o.onBadValue = bad.add;
+    expect(o.pushTyped('Symbol', 'not a map'), isA<LuaTable>());
+    expect(bad, hasLength(1));
+  });
 }

@@ -58,7 +58,12 @@ void main() {
     );
     fx.json(
       'json/prop/logic_game.prop.json',
-      _set([], [_prop('bEnteredTheEnd', 'bool', false), _prop('Count', 'int32', 0)]),
+      _set([], [
+        _prop('bEnteredTheEnd', 'bool', false),
+        _prop('Count', 'int32', 0),
+        _prop('logic_genderSFX', 'float', 0.0),
+        _prop('Script - Current', 'Symbol', {r'$sym': '0000000000000000'}),
+      ]),
     );
     fx.json('json/prop/Minecraft101.prop.json', _set(['episode.prop'], []));
     fx.json('json/prop/episode.prop.json', _set(['subProject.prop'], []));
@@ -188,6 +193,8 @@ void main() {
     s.seedSliceEntry(script: 'next.lua');
     s.tick();
     expect(s.agentProps('logic_game').get(symbolOfLua('bEnteredTheEnd'))!.value, true);
+    // Seeded values take the keys' own types, as Lua writes do.
+    expect(s.agentProps('logic_game').get(symbolOfLua('logic_genderSFX'))!.value, isA<double>());
     s.runMain('''
       rec(GetPreferences()["Current SubProject"])
       local meta = BundleGetResource("saveslot1.bundle", "metadata_slot.prop")

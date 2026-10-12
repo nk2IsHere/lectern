@@ -58,6 +58,7 @@ class LuaContext {
     );
     objects =
         LuaObjects(vm, langText: (id) => session.slice.lineById(id)?.text ?? '')
+          ..onBadValue = ((m) => session.log('ScriptError: bad typed value: $m'))
           ..properties = _Properties(this)
           ..embeddedSet = (value) => propSetTable(embeddedSet(value));
     api = EngineApi(
@@ -722,10 +723,12 @@ class GameSession implements SceneHooks {
   /// the save slot (male Jesse), the logic it wrote — then [script] pending
   /// as `Game_EndScene` leaves it. Call after [initEngine].
   void seedSliceEntry({String script = 'ForestTreehouse.lua'}) {
+    // As a Lua write would: converted to an existing key's type; a missing
+    // key is created with the value's own type.
     void write(PropSet set, String key, Object? value) {
       final crc = symbolOfLua(key);
       if (set.has(crc)) {
-        set.set(crc, value);
+        lua.writeProp(set, crc, value is int ? value.toDouble() : value);
       } else {
         set.setLocal(crc, inferPropType(value), value);
       }
