@@ -228,6 +228,15 @@ class PropertyStore {
 
   bool hasAgent(String name) => _sets[('agent:${name.toLowerCase()}')] != null;
 
+  /// Drops every key callback (a Lua reset drops the engine's Lua refs).
+  void clearCallbacks() {
+    for (final s in _sets.values) {
+      s?._records.clear();
+    }
+    _pending.clear();
+    _queued.clear();
+  }
+
   void _queue(PropSet s) {
     if (_queued.add(s)) _pending.add(s);
   }

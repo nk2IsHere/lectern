@@ -45,6 +45,15 @@ class DlgCallbacks {
   final dialogEnd = <Object?>[];
   final choicesAvailable = <Object?>[];
 
+  /// Drops every registration (a Lua reset drops the engine's Lua refs).
+  void clear() {
+    _begin.clear();
+    _end.clear();
+    dialogBegin.clear();
+    dialogEnd.clear();
+    choicesAvailable.clear();
+  }
+
   /// `DlgSetCallbackNodeBegin/End`; an unknown type is ignored.
   void setNode({required bool begin, required String type, String? function}) {
     final t = nodeTypeId(type);

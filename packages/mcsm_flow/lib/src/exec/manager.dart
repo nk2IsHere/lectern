@@ -207,6 +207,17 @@ class DlgManager {
     _remove(inst);
   }
 
+  /// `DlgExecutor_StopAll` (0x7c9d00, scene RemoveAll): every instance
+  /// stopped, in id order.
+  void stopAll() {
+    for (final id in [..._instances.keys]) {
+      stop(id);
+    }
+  }
+
+  /// The running instance ids, ascending.
+  Iterable<int> get instanceIds => _instances.keys;
+
   bool isRunning(int id) => _instances.containsKey(id);
 
   void setPaused(int id, bool paused) => _instances[id]?.paused = paused;

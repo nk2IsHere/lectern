@@ -257,9 +257,14 @@ class ObjectCache {
 
 /// A resource handle (HOI): the file's Symbol and its name when known.
 final class HandleRef {
-  HandleRef(this.crc, [this.file]);
+  HandleRef(this.crc, [this.file]) : owner = null;
+
+  /// An in-memory resource owned by an engine object (an agent's props).
+  HandleRef.owned(this.crc, this.file, Object this.owner);
+
   final int crc;
   final String? file;
+  final Object? owner;
 
   /// The extension (no dot), lowercased, or ''.
   String get ext {
