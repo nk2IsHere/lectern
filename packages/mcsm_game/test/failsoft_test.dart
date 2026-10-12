@@ -29,7 +29,12 @@ void main() {
     f.session.lua.api.bind('Boom', (L) => throw StateError('kaboom'));
     f.run('rec(select("#", Boom()), "after")');
     expect(f.out, ['0 after']);
-    expect(f.log.where((l) => l.startsWith('ScriptError: Boom') && l.contains('kaboom')), hasLength(1));
+    expect(
+      f.log.where(
+        (l) => l.startsWith('ScriptError: Boom') && l.contains('kaboom'),
+      ),
+      hasLength(1),
+    );
   });
 
   test('a Lua error raised by a binding still reaches Lua', () {
@@ -38,8 +43,13 @@ void main() {
     expect(f.out, ['false raised']);
   });
 
-  test('vector tables read their fields with tonumber (a numeric string counts)', () {
-    f.run('rec(VectorLength({x = "3", y = 4, z = 0}), VectorLength({x = "no", y = 4, z = 0}))');
-    expect(f.out, ['5 4']);
-  });
+  test(
+    'vector tables read their fields with tonumber (a numeric string counts)',
+    () {
+      f.run(
+        'rec(VectorLength({x = "3", y = 4, z = 0}), VectorLength({x = "no", y = 4, z = 0}))',
+      );
+      expect(f.out, ['5 4']);
+    },
+  );
 }

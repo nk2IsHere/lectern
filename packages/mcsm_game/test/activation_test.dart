@@ -15,18 +15,23 @@ void main() {
   // reach none. So a WaitForCallbacks in an open's code is released in the
   // same frame only by a later activation in that pass (an add); otherwise
   // FLUSH #3 releases it in the next frame's walk.
-  test('WaitForCallbacks in scene code: an add’s activation flush releases it this frame', () {
-    f.run('''
+  test(
+    'WaitForCallbacks in scene code: an add’s activation flush releases it this frame',
+    () {
+      f.run('''
       function Go() local f0 = GetFrameNumber(); WaitForCallbacks(); rec("released +" .. (GetFrameNumber() - f0)) end
       function a() end
       SceneOpen("b", "Go"); SceneAdd("a")
     ''');
-    f.tick(2);
-    expect(f.out, ['released +0']);
-  });
+      f.tick(2);
+      expect(f.out, ['released +0']);
+    },
+  );
 
   test('WaitForCallbacks in an open’s code with no add: the next frame', () {
-    f.run('function Go() local f0 = GetFrameNumber(); WaitForCallbacks(); rec("released +" .. (GetFrameNumber() - f0)) end SceneOpen("b", "Go")');
+    f.run(
+      'function Go() local f0 = GetFrameNumber(); WaitForCallbacks(); rec("released +" .. (GetFrameNumber() - f0)) end SceneOpen("b", "Go")',
+    );
     f.tick(2);
     expect(f.out, ['released +1']);
   });

@@ -6,12 +6,22 @@ import 'dart:typed_data';
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 class SliceLuaHost implements LuaHost {
-  SliceLuaHost(String slicePath, {void Function(String)? log})
-    : _dir = Directory('$slicePath/scripts'),
-      _log = log ?? ((_) {});
+  /// [time] (`os.time`, `os.date`'s default) and [clock] (`os.clock`)
+  /// default to the wall clock; a session passes its own.
+  SliceLuaHost(
+    String slicePath, {
+    void Function(String)? log,
+    int Function()? time,
+    double Function()? clock,
+  }) : _dir = Directory('$slicePath/scripts'),
+       _log = log ?? ((_) {}),
+       _time = time,
+       _clockFn = clock;
 
   final Directory _dir;
   final void Function(String) _log;
+  final int Function()? _time;
+  final double Function()? _clockFn;
   Map<String, File>? _files;
   final _clock = Stopwatch()..start();
 
@@ -36,8 +46,8 @@ class SliceLuaHost implements LuaHost {
   void log(String channel, String message) => _log('$channel: $message');
 
   @override
-  double clock() => _clock.elapsedMicroseconds / 1e6;
+  double clock() => _clockFn?.call() ?? _clock.elapsedMicroseconds / 1e6;
 
   @override
-  int time() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  int time() => _time?.call() ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
 }

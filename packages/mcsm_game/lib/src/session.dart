@@ -366,7 +366,12 @@ class GameSession implements SceneHooks {
   }) : slice = _SessionSlice(slicePath, log ?? ((_) {})),
        log = log ?? ((_) {}),
        time = time ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
-    luaHost = SliceLuaHost(slicePath, log: this.log);
+    luaHost = SliceLuaHost(
+      slicePath,
+      log: this.log,
+      time: this.time,
+      clock: () => clock,
+    );
     final api = File('$slicePath/engine_api.json');
     engineNames = api.existsSync()
         ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()

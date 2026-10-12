@@ -91,12 +91,17 @@ void main() {
     },
   );
 
-  test('a reset drops the closed state\'s destroy callbacks (lua_close frees them)', () {
-    f.run('AgentAddOnDestroyCallback("Other", function() rec("old state") end)');
-    f.session.loadScript('none');
-    f.session.scriptManagerStep();
-    f.run('function b() end SceneOpen("b")');
-    f.tick(2);
-    expect(f.out, isEmpty);
-  });
+  test(
+    'a reset drops the closed state\'s destroy callbacks (lua_close frees them)',
+    () {
+      f.run(
+        'AgentAddOnDestroyCallback("Other", function() rec("old state") end)',
+      );
+      f.session.loadScript('none');
+      f.session.scriptManagerStep();
+      f.run('function b() end SceneOpen("b")');
+      f.tick(2);
+      expect(f.out, isEmpty);
+    },
+  );
 }

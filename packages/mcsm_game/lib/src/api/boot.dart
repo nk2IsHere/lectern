@@ -185,12 +185,14 @@ void bindBootApi(LuaContext ctx) {
     L.push(set == null ? null : ctx.propSetTable(set));
     return 1;
   });
+  // PropertyGetKeys (PropSet_GetKeys 0x429a30): ascending CRC order, the
+  // parents' keys included (INFERRED, REPORT-engine Q3).
   b('PropertyGetKeys', (L) {
     final set = ctx.toPropSet(L.arg(1));
     L.setTop(0);
     final t = LuaTable();
     var i = 1;
-    for (final k in set?.ownKeys ?? const <int>[]) {
+    for (final k in set?.keys() ?? const <int>[]) {
       t.setInt(i++, ctx.objects.symbols.push(k));
     }
     L.push(t);
