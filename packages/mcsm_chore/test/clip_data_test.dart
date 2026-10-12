@@ -51,7 +51,7 @@ void main() {
     // 3g-r1: + the Procedural_LookAt axis clips (eyes for Jesse, Olivia,
     // Reuben; head axes for skeletons reached only through look-at).
     // 4d re-slice: + the clips of the chores the game's Lua names.
-    expect(clips, 3178);
+    expect(clips, 3199); // with the style guides' idles (sp4e)
     expect(tracks, greaterThan(10000));
   }, skip: skip);
 }

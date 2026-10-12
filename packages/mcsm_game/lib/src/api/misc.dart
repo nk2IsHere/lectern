@@ -15,6 +15,29 @@ void bindMiscApi(LuaContext ctx) {
     return 1;
   });
 
+  // Style (REPORT-style Q3): 0x78beb0 sets every index persistent;
+  // 0x78bee0 one (1-based); 0x78bf30 manual control, which also makes all
+  // persistent.
+  b('StyleIdleUsePersistentBehavior', (L) {
+    s.style.persistent.fillRange(0, 5, true);
+    L.setTop(0);
+    return 0;
+  });
+  b('StyleIdleSetPersistentBehavior', (L) {
+    final i = (L.toNumber(1) ?? 0).truncate();
+    if (i >= 1 && i <= 5) {
+      s.style.persistent[i - 1] = L.arg(2) != null && L.arg(2) != false;
+    }
+    L.setTop(0);
+    return 0;
+  });
+  b('StyleIdleSetManualControl', (L) {
+    s.style.manual = L.arg(1) != null && L.arg(1) != false;
+    if (s.style.manual) s.style.persistent.fillRange(0, 5, true);
+    L.setTop(0);
+    return 0;
+  });
+
   /// Bound so the coverage report counts them; nothing to do headless.
   void noop(String name) => b(name, (L) {
     L.setTop(0);
@@ -31,7 +54,6 @@ void bindMiscApi(LuaContext ctx) {
     'RenderForce_16_by_9_AspectRatio',
     'RenderUseLightsRadiusForDistances',
     'TextRenderEmptyChars',
-    'StyleIdleUsePersistentBehavior',
     'ProjectSetID',
     'CursorHide',
     'Print',

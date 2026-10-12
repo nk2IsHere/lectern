@@ -1,0 +1,170 @@
+import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+import 'support/session_fixture.dart';
+
+Map<String, Object?> _key(String k, String t, Object? v) => {
+  'key': {r'$sym': hex64(symbolOfLua(k))},
+  'type': t,
+  'value': v,
+};
+
+Map<String, Object?> _class(String name, String idle) => {
+  'mName': name,
+  'mInstantChange': false,
+  'mDefaultPaletteGroupID': 1,
+  'mAlternateNames': <Object?>[],
+  r'$extra': {
+    'groups': [
+      {
+        'Baseclass_UID::Owner': {'miUniqueID': 1},
+        'mName': 'Default',
+        'mIdle': {
+          r'$type': 'AnimOrChore',
+          'mhAnim': {r'$handle': '0000000000000000'},
+          'mhChore': {r'$handle': hex64(symbolOfLua(idle)), 'file': idle},
+        },
+        'mIdleTransitionTimeOverride': -1.0,
+      },
+    ],
+  },
+};
+
+/// module_style.prop, the guide TEST (Sad → idle_sad, Happy → idle_happy),
+/// and mood chores writing Pig's "Style Guide"/"Style Idle" (flags
+/// 0x05081000: persistent kind 5 + style 0x1000).
+void _styleSlice(SliceFixture fx) {
+  fx.json('json/prop/module_style.prop.json', {
+    'root': {
+      'flags': 0,
+      'parents': <Object?>[],
+      'props': [
+        for (final k in [
+          'Style Guide',
+          'Style Idle',
+          'Style Guide2',
+          'Style Idle2',
+        ])
+          _key(k, 'String', ''),
+        _key('Style Idles On', 'bool', false),
+      ],
+    },
+  });
+  fx.json('json/style/TEST.style.json', {
+    'root': {
+      r'$extra': {
+        'classes': [
+          _class('Sad', 'idle_sad.chore'),
+          _class('Happy', 'idle_happy.chore'),
+        ],
+      },
+    },
+  });
+  for (final idle in ['idle_sad.chore', 'idle_happy.chore']) {
+    fx.chore(
+      idle,
+      chore(
+        idle,
+        1,
+        [
+          resource(
+            resName: '7777777777777777',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('float', 'Speed', [sample(0, 1.0, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('default', [0]),
+        ],
+      ),
+    );
+  }
+  for (final (name, mood) in [
+    ('mood.chore', 'Sad'),
+    ('mood2.chore', 'Happy'),
+  ]) {
+    fx.chore(
+      name,
+      chore(
+        name,
+        0.5,
+        [
+          resource(
+            resName: '8888888888888888',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('String', 'Style Guide', [
+                sample(0, 'TEST', 1),
+              ], flags: 0x05081000),
+              kv('String', 'Style Idle', [
+                sample(0, mood, 1),
+              ], flags: 0x05081000),
+            ],
+          ),
+        ],
+        [
+          ('Pig', [0]),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Style component (REPORT-style): a chore's style values turn the
+/// idles on and pick the guide's idle; its end turns them off; the next
+/// style chore replays the persisted values.
+void main() {
+  late SessionFixture f;
+  setUp(() {
+    f = SessionFixture(prepare: _styleSlice);
+    f.run(
+      'StyleIdleUsePersistentBehavior(); AgentCreate("Pig", "module_style.prop")',
+    );
+  });
+  tearDown(() => f.close());
+
+  List<(String, int, bool)> idles() => [
+    for (final i in f.session.runtime.engine.playing)
+      if (i.data.name.startsWith('idle_'))
+        (i.data.name, i.controller.priority, i.controller.looping),
+  ];
+
+  test('a style chore turns the idles on: the guide\'s idle loops at -600', () {
+    f.run('ChorePlay("mood.chore")');
+    f.tick(2);
+    expect(idles(), [('idle_sad.chore', -600, true)]);
+  });
+
+  test(
+    'its end turns them off; the next style chore replays the persisted idle',
+    () {
+      f.run('ChorePlay("mood.chore")');
+      f.tick(30);
+      expect(idles(), isEmpty);
+      f.run('ChorePlay("mood.chore")');
+      f.tick(2);
+      expect(idles(), [('idle_sad.chore', -600, true)]);
+    },
+  );
+
+  test(
+    'a new class crossfades: the old idle goes after the 0.2 s transition',
+    () {
+      f.run('ChorePlay("mood.chore")');
+      f.tick(2);
+      f.run('ChorePlay("mood2.chore")');
+      f.tick(2);
+      expect(
+        idles().map((i) => i.$1),
+        containsAll(['idle_sad.chore', 'idle_happy.chore']),
+      );
+      f.tick(10);
+      expect(idles().map((i) => i.$1), ['idle_happy.chore']);
+    },
+  );
+}

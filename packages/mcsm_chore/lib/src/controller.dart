@@ -126,10 +126,12 @@ class Controller {
     _fadeEased = eased;
   }
 
-  /// Fade-in (0x5fd080): unpauses and re-arms the play frame, then fades to 1.
+  /// Fade-in (0x5fd080): unpauses and re-arms the play frame; a positive
+  /// [seconds] restarts the weight at 0 and fades it to 1 (0x5fd0b0).
   void fadeIn(double seconds) {
     paused = false;
     _fresh = true;
+    if (seconds > 0) ownContribution = 0;
     fadeTo(1, seconds);
   }
 

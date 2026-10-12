@@ -216,6 +216,24 @@ void main() {
       c.advance(0.5);
       expect(c.ownContribution, closeTo(0.5, 1e-12));
     });
+
+    test('fadeIn restarts the weight at 0 and fades to 1 (0x5fd0b0)', () {
+      final c = Controller(length: 4)..play();
+      c.advance(0);
+      expect(c.ownContribution, 1);
+      final done = <bool>[];
+      c
+        ..onFadeDone.add(() => done.add(true))
+        ..fadeIn(0.2);
+      expect(c.ownContribution, 0);
+      c
+        ..advance(0.1)
+        ..advance(0.1);
+      expect(c.ownContribution, closeTo(0.5, 1e-12));
+      c.advance(0.1);
+      expect(c.ownContribution, 1);
+      expect(done, [true]);
+    });
   });
 
   group('the exe flag model (REPORT-api-engine C0)', () {

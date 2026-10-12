@@ -1,0 +1,298 @@
+// The Style component (REPORT-style): characters (props inheriting
+// module_style.prop) play their style guide's idle chores — a mood (index 1,
+// the face guide) and a body idle (index 2) — as looping chores at −600,
+// over the base layers. A chore's style values (flag 0x1000) turn the idles
+// on when it plays (Style::AddController 0x7ffb40) and off when it is
+// removed (0x800ab0); with persistent behaviour (S1's boot) the values stay
+// in the runtime props and the next style chore replays them.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, PropSet;
+
+import 'lua/objects.dart' show symbolOfLua;
+import 'scenes.dart';
+import 'session.dart';
+
+/// The Style keys of index [i] (1–5).
+String _guideKey(int i) => i == 1 ? 'Style Guide' : 'Style Guide$i';
+String _idleKey(int i) => i == 1 ? 'Style Idle' : 'Style Idle$i';
+const _idlesOnKey = 'Style Idles On';
+
+/// "Style Idle Transition Time" (Project.lua:144); the In and Out
+/// overrides are 0 (instant).
+const _transitionTime = 0.2;
+
+/// The session's Style state: the persistent-behaviour flags
+/// (`StyleIdleUsePersistentBehavior`, `[0xe0fcdc..e0]`), manual control
+/// (`[0xe0fce1]`) and each styled agent's component.
+class StyleSystem {
+  StyleSystem(this.s);
+  final GameSession s;
+  final persistent = List<bool>.filled(5, false);
+  bool manual = false;
+  final agents = <GameAgent, AgentStyle>{};
+  final _guides = <String, Map<String, Object?>?>{};
+
+  /// `Style::SetupAgent` 0x803640.
+  void setUpAgent(GameAgent a) {
+    final style = s.runtime.props.resource('module_style.prop');
+    if (style == null || !s.agentProps(a.name).isOrInherits(style)) return;
+    agents[a] ??= AgentStyle(this, a);
+  }
+
+  /// AnimationManager::AddAnimation's 0x1000 values (0x95ff11): each styled
+  /// agent of [inst] registers its chore's style keys; the controller's
+  /// removal (+0x90) unregisters them.
+  void chorePlayed(ChoreInst inst) {
+    final c = inst.controller;
+    for (final ai in inst.agents) {
+      final a = s.scenes.findAgent(ai.sceneAgent);
+      final st = a == null ? null : agents[a];
+      if (st == null) continue;
+      var added = false;
+      for (final ri in ai.agent.resources) {
+        if (ri < 0 || ri >= inst.data.resources.length) continue;
+        for (final ctl in inst.data.resources[ri].controls.values) {
+          if (ctl.flags & 0x1000 != 0 && st.add(c, ctl.name)) added = true;
+        }
+      }
+      if (added) c.onFinished.add(() => st.remove(c));
+    }
+  }
+
+  /// The style guide `<name>.style` (json/style), case-insensitive.
+  Map<String, Object?>? guide(String name) =>
+      _guides.putIfAbsent(name.toLowerCase(), () {
+        final dir = Directory('${s.slice.root}/json/style');
+        if (!dir.existsSync()) return null;
+        final want = '${name.toLowerCase()}.style.json';
+        for (final f in dir.listSync().whereType<File>()) {
+          if (f.uri.pathSegments.last.toLowerCase() != want) continue;
+          return (jsonDecode(f.readAsStringSync()) as Map)['root']
+              as Map<String, Object?>;
+        }
+        return null;
+      });
+}
+
+/// One slot's playing idle (`PaletteClassStatus`).
+class _Status {
+  _Status(this.className, this.group, this.handle);
+  final String? className, group;
+  final ChoreHandle handle;
+  Controller get controller => handle.controller;
+}
+
+/// One agent's Style.
+class AgentStyle {
+  AgentStyle(this.sys, this.agent) {
+    final props = s.agentProps(agent.name);
+    // Persistent behaviour registers the callbacks at agent setup
+    // (0x8037cf–0x803e37).
+    props.addKeyCallback(
+      symbolOfLua(_idlesOnKey),
+      (PropSet _, int _) => _idlesChanged(),
+    );
+    for (var i = 1; i <= 5; i++) {
+      props.addKeyCallback(symbolOfLua(_idleKey(i)), (PropSet _, int _) {
+        if (sys.persistent[i - 1]) _apply(i);
+      });
+      props.addKeyCallback(symbolOfLua(_guideKey(i)), (PropSet _, int _) {
+        if (sys.persistent[i - 1]) _reapplyAll();
+      });
+      props.addKeyCallback(
+        symbolOfLua('User Idle $i'),
+        (PropSet _, int _) => _reapplyAll(),
+      );
+    }
+  }
+
+  final StyleSystem sys;
+  final GameAgent agent;
+  GameSession get s => sys.s;
+  final _idleOwner = List<Controller?>.filled(5, null);
+  final _guideOwner = List<Controller?>.filled(5, null);
+  final _slots = List<_Status?>.filled(5, null);
+
+  Object? _value(String key) =>
+      s.agentProps(agent.name).get(symbolOfLua(key))?.value;
+  String _str(String key) => switch (_value(key)) {
+    final String v => v,
+    _ => '',
+  };
+  bool get _idlesOn => _value(_idlesOnKey) == true;
+
+  /// The runtime write of "Style Idles On" (0x4024b0 mode 1).
+  void _setIdlesOn(bool on) {
+    if (sys.manual) return;
+    s.runtime
+        .agentRuntimeSet(agent.name)
+        .setLocal(symbolOfLua(_idlesOnKey), 'bool', on);
+  }
+
+  /// `Style::AddController` 0x7ffb40 for [key]; true when registered.
+  bool add(Controller c, String key) {
+    for (var i = 1; i <= 5; i++) {
+      if (key == _idleKey(i)) {
+        if (_idleOwner[i - 1] != null) return false;
+        _idleOwner[i - 1] = c;
+        _setIdlesOn(true);
+        return true;
+      }
+      if (key == _guideKey(i)) {
+        if (_guideOwner[i - 1] != null) return false;
+        _guideOwner[i - 1] = c;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// `Style::RemoveController` 0x800ab0: an owned idle slot turns the idles
+  /// off (its status id is −1 in S1, INFERRED); the owners clear.
+  void remove(Controller c) {
+    for (var i = 0; i < 5; i++) {
+      if (identical(_idleOwner[i], c)) {
+        _idleOwner[i] = null;
+        _setIdlesOn(false);
+      }
+      if (identical(_guideOwner[i], c)) _guideOwner[i] = null;
+    }
+  }
+
+  /// The "Style Idles On" callback 0x802810.
+  void _idlesChanged() {
+    if (_idlesOn) {
+      _reapplyAll();
+    } else {
+      for (var i = 1; i <= 5; i++) {
+        if (sys.persistent[i - 1]) _stop(i);
+      }
+    }
+  }
+
+  /// `ReapplyAll` 0x7ff660.
+  void _reapplyAll() {
+    for (var i = 1; i <= 5; i++) {
+      if (sys.persistent[i - 1]) _apply(i);
+    }
+  }
+
+  /// A null class: the slot's idle stops at once (Out override 0).
+  void _stop(int i) {
+    final st = _slots[i - 1];
+    _slots[i - 1] = null;
+    st?.controller.kill();
+  }
+
+  /// `Style::ApplyIdle(i)` 0x7feff0 → 0x61a2d0.
+  void _apply(int i) {
+    if (!_idlesOn) return;
+    final guideName = _str(_guideKey(i));
+    if (guideName.isEmpty) return;
+    var idle = _str(_idleKey(i));
+    // A property named like the value holds the idle (User Idle N).
+    if (idle.isNotEmpty) {
+      if (_value(idle) case final String v) idle = v;
+    }
+    String? file, className, groupName;
+    Map<String, Object?>? group;
+    Map<String, Object?>? cls;
+    final low = idle.toLowerCase();
+    if (low.endsWith('.chore') || low.endsWith('.anm')) {
+      file = idle;
+    } else if (idle.isNotEmpty) {
+      final m = RegExp(r'^(.*)\((.*)\)$').firstMatch(idle);
+      className = m == null ? idle : m[1]!.trim();
+      groupName = m?[2]?.trim();
+      cls = _class(sys.guide(guideName), className);
+      group = cls == null ? null : _group(cls, groupName);
+      file = switch (group?['mIdle']) {
+        {'mhChore': {'file': final String f}} when f.isNotEmpty => f,
+        {'mhAnim': {'file': final String f}} when f.isNotEmpty => f,
+        _ => null,
+      };
+    }
+    final prev = _slots[i - 1];
+    if (file == null) {
+      _stop(i);
+      return;
+    }
+    if (prev != null &&
+        prev.className?.toLowerCase() == className?.toLowerCase() &&
+        prev.group == groupName &&
+        !prev.controller.finished) {
+      return;
+    }
+    // Priority (0x61ab22–0x61ab96): −600, the face slot one over a live
+    // previous; Fix Pop demotes the body slot's previous to −601.
+    final live = prev != null && !prev.controller.finished;
+    var priority = -600;
+    if (live && i == 1) priority = prev.controller.priority + 1;
+    if (live && i == 2) prev.controller.priority = -601;
+    final h = s.runtime.playChore(
+      file,
+      priority: priority,
+      loop: true,
+      remap: {
+        'default': agent.name,
+        'Default': agent.name,
+        'DEFAULT': agent.name,
+      },
+    );
+    _slots[i - 1] = _Status(className, groupName, h);
+    if (!live) return;
+    // A change crossfades (0x619b60): the group's override, else the
+    // transition time; an instant class changes at once.
+    final override = switch (group?['mIdleTransitionTimeOverride']) {
+      final num v when v >= 0 => v.toDouble(),
+      _ => _transitionTime,
+    };
+    final fade = cls?['mInstantChange'] == true ? 0.0 : override;
+    if (fade <= 0) {
+      prev.controller.kill();
+      return;
+    }
+    h.controller.fadeIn(fade);
+    h.controller.onFadeDone.add(prev.controller.kill);
+  }
+
+  static Map<String, Object?>? _class(
+    Map<String, Object?>? guide,
+    String name,
+  ) {
+    final classes =
+        ((guide?[r'$extra'] as Map?)?['classes'] as List?) ?? const [];
+    final low = name.toLowerCase();
+    for (final c in classes.cast<Map<String, Object?>>()) {
+      if ((c['mName'] as String?)?.toLowerCase() == low) return c;
+      for (final alt in (c['mAlternateNames'] as List? ?? const [])) {
+        if ('$alt'.toLowerCase() == low) return c;
+      }
+    }
+    return null;
+  }
+
+  /// The named group, else the class's default (`mDefaultPaletteGroupID`),
+  /// else its first.
+  static Map<String, Object?>? _group(Map<String, Object?> cls, String? name) {
+    final groups = (((cls[r'$extra'] as Map?)?['groups'] as List?) ?? const [])
+        .cast<Map<String, Object?>>();
+    if (groups.isEmpty) return null;
+    if (name != null) {
+      for (final g in groups) {
+        if ((g['mName'] as String?)?.toLowerCase() == name.toLowerCase()) {
+          return g;
+        }
+      }
+    }
+    final id = cls['mDefaultPaletteGroupID'];
+    for (final g in groups) {
+      final owner = g['Baseclass_UID::Owner'];
+      if (owner is Map && owner.values.contains(id)) return g;
+    }
+    return groups.first;
+  }
+}

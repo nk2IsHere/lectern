@@ -43,6 +43,7 @@ import 'overlay.dart';
 import 'path_mover.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
+import 'style.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
 import 'triggers.dart';
@@ -428,6 +429,7 @@ class GameSession implements SceneHooks {
       (fn, id) => lua.sm.start(fn, [id.toDouble()]),
     );
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
+    runtime.chorePlayed.add((_, inst) => style.chorePlayed(inst));
     // AddAnimation (0x95fae0) per found chore agent in chore order: the
     // first one binds an unbound root to its scene (REPORT-pause Q2).
     runtime.chorePlayed.add((_, inst) {
@@ -608,6 +610,9 @@ class GameSession implements SceneHooks {
   /// NavCams (0x8163f0), made at agent setup for agents whose props inherit
   /// module_nav_cam and module_camera; in creation order.
   final navCams = <GameAgent, NavCam>{};
+
+  /// The Style component of each styled agent (REPORT-style).
+  late final style = StyleSystem(this);
 
   /// NavCam::UpdateAll (0x815a70, frame step 18): an active NavCam (the
   /// scene camera, or "Always Active") updates; an inactive one pauses and,
@@ -1382,6 +1387,7 @@ class GameSession implements SceneHooks {
         agentProps(a.name).isOrInherits(cam)) {
       navCams[a] ??= NavCam(this, a);
     }
+    style.setUpAgent(a);
     // A scene agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches
     // its scene at the property flush (0x494be0).
     if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
@@ -1412,6 +1418,7 @@ class GameSession implements SceneHooks {
     // 0x6d74c0: out of every trigger's list, with no Exit; its own trigger
     // goes.
     triggers.removeWhere((t) => t.agent == a);
+    style.agents.remove(a);
     for (final t in triggers) {
       t.inside.remove(a);
     }

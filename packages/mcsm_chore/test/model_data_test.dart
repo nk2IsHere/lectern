@@ -22,7 +22,7 @@ void main() {
     // The 4d re-slice adds the chores the game's Lua names by string
     // (dialog UI timers, and chores of later scenes the scripts mention);
     // 4e adds the pause menu's widget template scenes.
-    expect(files, hasLength(2319));
+    expect(files, hasLength(2733)); // with the style guides' idles (sp4e)
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
     // Control value types not modelled yet (pose blocks, compressed path
