@@ -365,6 +365,13 @@ void main() {
         expect(File('$sliceDir/json/prop/$p.prop.json').existsSync(), isTrue, reason: p);
       }
       expect(File('$sliceDir/json/prop/project_unused.prop.json').existsSync(), isFalse);
+      final sets = (jsonDecode(File('$sliceDir/resource_sets.json').readAsStringSync()) as List).cast<Map>();
+      final s101 = sets.firstWhere((x) => x['name'] == 'Minecraft101');
+      final s102 = sets.firstWhere((x) => x['name'] == 'Minecraft102');
+      expect((s101['mode'], s101['priority'], s101['enabled']), ('bootable', 101, true));
+      expect(s101['files'], containsAll(['Boot.lua', 'Minecraft101.prop', 'x.prop']));
+      expect(s102['enabled'], isFalse);
+      expect(s102['files'], isEmpty);
       // A scene the given episode doesn't hold is a usage error, not a failed slice.
       await expectLater(
         buildRunner(out: StringBuffer(), writeBytes: (_) {}).run([

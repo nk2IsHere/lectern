@@ -115,17 +115,27 @@ SliceResult runSlice({
   final recordNames = MapSymbolNames([...allNames, ...exeNames]);
   final input = VfsSliceInput(vfs, syms);
   final luaConstants = luaStringConstants(vfs, inst.cipher).toSet();
-  // Props the game's Lua names by string (the boot's project props:
-  // project_audio, resourceSets, module_camera, …) and each mounted set's
-  // config prop (`<set>.prop`, SubProject_Boot): walked as extra roots.
+  // Files each mounted set maps, by set name (every copy, not only winners).
+  final setFiles = <String, Set<String>>{};
+  for (final copies in vfs.allCopies()) {
+    for (final c in copies) {
+      final set = c.mount.set?.setName;
+      if (set != null) (setFiles[set] ??= {}).add(c.name);
+    }
+  }
+  final locationOf = {for (final d in vfs.sets) d.setName: d.logicalName};
+  // Props the boot reads (REPORT-boot Q4, Q6): those the game's Lua names
+  // by string (project_audio, resourceSets, …), every set's config prop
+  // (`<set>.prop`), and the `<Project>` location's props (project.prop, the
+  // prefs' parent chain; ResourceLocationGetNames): walked as extra roots.
   final luaProps = <String>{
-    for (final c in [
-      ...luaConstants,
-      ...?profile?.enabledSets,
-      ?profile?.episodeSet,
-    ])
+    for (final c in [...luaConstants, for (final d in vfs.sets) d.setName])
       for (final n in [c, if (!c.contains('.')) '$c.prop'])
         if (n.toLowerCase().endsWith('.prop') && vfs.resolve(n) != null) n,
+    for (final MapEntry(key: set, value: files) in setFiles.entries)
+      if (locationOf[set] == '<Project>')
+        for (final f in files)
+          if (f.toLowerCase().endsWith('.prop')) f,
   }.toList()..sort();
   final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
   try {
@@ -599,6 +609,40 @@ SliceResult runSlice({
         return ['engine_api.json'];
       });
     }
+    // The resource sets (REPORT-boot Q2): every description, its mode,
+    // priority and location, whether this boot enables it, and the scripts
+    // and props it maps (ResourceSetResourceExists, ResourceLocationGetNames).
+    asset('resource_sets', 'resource_sets', () {
+      final on = {...?profile?.enabledSets, ?profile?.episodeSet};
+      final seen = <String>{};
+      write(
+        'resource_sets.json',
+        utf8.encode(
+          json([
+            for (final d in vfs.sets)
+              if (seen.add(d.setName))
+                {
+                  'name': d.setName,
+                  'priority': d.priority,
+                  'mode': d.enableMode.name,
+                  'location': d.logicalName,
+                  'enabled':
+                      d.enableMode == EnableMode.constant ||
+                      (profile == null || on.contains(d.setName)),
+                  'files': [
+                    for (final f in (setFiles[d.setName] ?? const <String>{})
+                        .toList()
+                      ..sort())
+                      if (f.toLowerCase().endsWith('.lua') ||
+                          f.toLowerCase().endsWith('.prop'))
+                        f,
+                  ],
+                },
+          ]),
+        ),
+      );
+      return ['resource_sets.json'];
+    });
     asset('symbols', 'symbols', () {
       final crcs = <int>{};
       final re = RegExp(r'"\$(?:sym|handle)": "([0-9a-f]{16})"');
