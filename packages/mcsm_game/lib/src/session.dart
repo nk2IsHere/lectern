@@ -1273,8 +1273,23 @@ class GameSession implements SceneHooks {
     }
   }
 
+  /// `Agent::SetVisible` (0x4edb90): the hidden flag (and, for a scene
+  /// agent, its scene's).
+  void setVisible(GameAgent a, bool visible) {
+    a.hidden = !visible;
+    if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
+      a.scene.hidden = !visible;
+    }
+  }
+
   @override
   void setUpAgent(GameAgent a) {
+    // Agent setup registers SetVisible as the "Runtime: Visible" key
+    // callback (0x4ee612–0x4ee683).
+    final visibleKey = symbolOfLua('Runtime: Visible');
+    agentProps(a.name).addKeyCallback(visibleKey, (PropSet set, int key) {
+      if (a.alive) setVisible(a, set.get(key)?.value != false);
+    });
     // AgentModules_Setup (0x56e950): the module components, before the Lua
     // setup callbacks.
     final wam = runtime.props.resource('module_walk_animator.prop');

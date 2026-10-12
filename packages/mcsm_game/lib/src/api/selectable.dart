@@ -24,9 +24,12 @@ import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
     return Vec(c(0), c(1), c(2));
   }
 
-  final lo = key('Extents Min'), hi = key('Extents Max');
-  if (lo == null && hi == null) return null;
-  return (lo ?? Vec.zero, hi ?? Vec.zero);
+  final lo0 = key('Extents Min'), hi0 = key('Extents Max');
+  if (lo0 == null && hi0 == null) return null;
+  final lo = lo0 ?? Vec.zero, h = hi0 ?? Vec.zero;
+  // Setup keeps the box non-flat: max = max(max, min + 0.001) per axis.
+  double up(double mx, double mn) => math.max(mx, f32(mn + 0.001));
+  return (lo, Vec(up(h.x, lo.x), up(h.y, lo.y), up(h.z, lo.z)));
 }
 
 /// Corner [n] of a box: bit 0 picks min.x (else max.x), bit 1 y, bit 2 z.
@@ -336,6 +339,75 @@ void bindSelectableApi(LuaContext ctx) {
   });
   bindPick('AgentAtScreenPos', pixels: true);
   bindPick('AgentAtLogicalScreenPos', pixels: false);
+
+  // The selectable agents of a scene (0x73e230): "Game Selectable" ones,
+  // newest first (the Selectable list's order); in camera (0x73e9d0) also
+  // visible and in the frustum, none without a camera.
+  bool selectable(GameAgent a) =>
+      selectableBox(s, a) != null &&
+      s.agentProps(a.name).get(symbolOfLua('Game Selectable'))?.value == true;
+  List<GameAgent> selectables(GameScene sc) => [
+    for (final a in sc.agents.reversed)
+      if (a.alive && selectable(a)) a,
+  ];
+  int pushList(LuaThread L, List<GameAgent> as) {
+    final t = LuaTable();
+    for (var i = 0; i < as.length; i++) {
+      t.setInt(i + 1, ctx.agentTable(as[i]));
+    }
+    L.push(t);
+    return 1;
+  }
+
+  GameScene? sceneArg(LuaThread L) => L.arg(1) is String
+      ? s.scenes.scene(L.arg(1) as String)
+      : ctx.toScene(L.arg(1));
+  b('SceneGetSelectableAgents', (L) {
+    final sc = sceneArg(L);
+    L.setTop(0);
+    return pushList(L, sc == null ? const [] : selectables(sc));
+  });
+  b('SceneGetSelectableAgentsInCamera', (L) {
+    final sc = sceneArg(L);
+    L.setTop(0);
+    final cam = sc?.camera;
+    if (sc == null || cam == null) return pushList(L, const []);
+    return pushList(L, [
+      for (final a in selectables(sc))
+        if (!a.hidden &&
+            boxOnScreen(s, cam, worldCorners(a, selectableBox(s, a)!)))
+          a,
+    ]);
+  });
+  // IsAgentAtLogicalScreenPos(agent, pos) (0x77cee0): the agent's own hit
+  // test at pos through its scene's camera.
+  b('IsAgentAtLogicalScreenPos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final (x, y) = vector2(L.arg(2));
+    L.setTop(0);
+    final cam = a?.scene.camera;
+    final box = a == null ? null : selectableBox(s, a);
+    if (a == null || cam == null || box == null) {
+      L.push(false);
+      return 1;
+    }
+    final f = screenFocal(s, cam);
+    final (cp, cq) = cam.world;
+    final dir = cq.rotate(
+      Vec(
+        (s.renderWidth / 2 - x * s.renderWidth) / f,
+        (s.renderHeight / 2 - y * s.renderHeight) / f,
+        1,
+      ),
+    );
+    L.push(rayBox(a, box, cp, dir) != null);
+    return 1;
+  });
+  // RulesAddAgentSelectionFilter (0x728920): a no-op in retail.
+  b('RulesAddAgentSelectionFilter', (L) {
+    L.setTop(0);
+    return 0;
+  });
 }
 
 // --- Picking (D3): a ray from each scene's camera through the point,
@@ -365,7 +437,8 @@ GameAgent? pickAt(
       ),
     );
     for (final a in scene.agents) {
-      if (!a.alive || a.hidden) continue;
+      // The camera's own agent is never picked.
+      if (!a.alive || a.hidden || identical(a, cam)) continue;
       final box = selectableBox(s, a);
       if (box == null) continue;
       if (selectableOnly &&
