@@ -536,20 +536,30 @@ class ChoreEngine {
     return c.crc;
   }
 
+  /// Each agent's joints as SklNode::Update last stored them (the blended
+  /// absolute value, before the additive layer, 0x68cd07), by lower-cased
+  /// agent name.
+  final _current = <String, Map<String, JointValue>>{};
+
   AgentState _finish(String agent, _Layer? layer) {
     final sk = _skeleton(agent);
     final parts = layer?.parts(sk, this);
     final pose = <String, JointValue>{};
     final absolute = <String, JointValue>{};
     if (sk != null) {
+      // SklNode::Update (0x68cf70): T += (v.T − T)·w from the current value,
+      // so a joint no layer covers holds and a partly covered one blends
+      // from where it was (REPORT-property-restore Q6b).
+      final current = _current.putIfAbsent(agent.toLowerCase(), () => {});
       for (final (j, joint) in sk.joints.indexed) {
         final p = parts?.joints[j];
+        final base = current[joint.name] ?? joint.rest;
         pose[joint.name] = p == null
-            ? joint.rest
-            : finishMix(p, joint.rest, sk.jointOps[j]);
-        absolute[joint.name] = p == null
-            ? joint.rest
-            : finishMain(p, joint.rest, sk.jointOps[j]);
+            ? base
+            : finishMix(p, base, sk.jointOps[j]);
+        absolute[joint.name] = current[joint.name] = p == null
+            ? base
+            : finishMain(p, base, sk.jointOps[j]);
       }
     }
     final props = <String, Object?>{}, transient = <String, Object?>{};

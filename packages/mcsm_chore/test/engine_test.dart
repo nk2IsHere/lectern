@@ -142,7 +142,9 @@ void main() {
     expect(s['Reuben']!.transientProperties, isEmpty);
   });
 
-  test('the frame after a chore ends, its pose is released (rest)', () {
+  test('the frame after a chore ends, its layer drops and the uncovered '
+      'joints hold their last value (SklNode::Update 0x68cf70: w = 0 holds; '
+      'REPORT-property-restore Q6b)', () {
     fx
       ..clip('a', x: 3)
       ..chore(
@@ -161,9 +163,52 @@ void main() {
     e.advance(1); // past the end: ended, not yet stopped
     expect(e.evaluate()['Jesse']!.pose['head']!.translation.x, 3);
     e.advance(1 / 30); // the next update stops it
-    final rest = e.evaluate()['Jesse']!.pose['head']!;
-    expect(rest.translation.y, closeTo(0.5, 1e-6));
-    expect(rest.translation.x, 0);
+    final held = e.evaluate()['Jesse']!;
+    expect(held.pose['head']!.translation.x, 3);
+    expect(held.absolutePose['head']!.translation.x, 3);
+  });
+
+  test('a partly covered joint blends from its last value, not the rest', () {
+    fx
+      ..clip('a', x: 3)
+      ..clip('b', x: 1)
+      ..chore(
+        'a.chore',
+        chore(
+          'a.chore',
+          1,
+          [anm('a', 50)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'b.chore',
+        chore(
+          'b.chore',
+          4,
+          [anm('b', 50)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine();
+    playTo(e, 'a.chore', 0.5);
+    e
+      ..advance(1)
+      ..advance(1 / 30)
+      ..evaluate(); // a's layer gone: head holds x = 3
+    final c = e.play('b.chore', priority: 100);
+    e.advance(1 / 30); // the play frame
+    c.ownContribution = 0.5;
+    e.advance(1 / 30);
+    // 3 + (1 − 3)·0.5
+    expect(
+      e.evaluate()['Jesse']!.pose['head']!.translation.x,
+      closeTo(2, 1e-6),
+    );
   });
 
   test('chore priority beats resource priority across chores', () {
@@ -1651,9 +1696,11 @@ void main() {
       expect(s['Jesse']!.pose['head']!.translation.x, closeTo(2, 1e-6));
       expect(s['Jesse']!.mover, isNull);
       expect(e.clipVelocity('Jesse', 'walk.anm', 0)!.z, closeTo(2.5, 1e-6));
+      // Weight 0 holds the joint where it was (0x68cf70).
       c.ownContribution = 0;
+      c.time = 3;
       s = e.evaluate();
-      expect(s['Jesse']!.pose['head']!.translation.x, isNot(closeTo(2, 1e-6)));
+      expect(s['Jesse']!.pose['head']!.translation.x, closeTo(2, 1e-6));
       e.stopClip(c);
       expect(e.clipLayers, isEmpty);
     },
