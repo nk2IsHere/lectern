@@ -43,9 +43,9 @@ This page is the reference for `packages/mcsm_lua`'s `gameApp` profile. The byte
   - the CRT's `strtod` has no hex support, so hex numerals go through Lua's own `lua_strx2number`.
 
 ## VM patch: mixed-type equality [EXE 0xa15590]
-`luaV_equalobj_` is called by OP_EQ (0xa16732) and `lua_compare` (0xa0c04e) with **no** type pre-check.
+`luaV_equalobj_` (0xa15590) is called by OP_EQ (0xa16732) and by `lua_compare`'s EQ arm (0xa0c04e; its LT and LE arms call 0xa15370 and 0xa152d0) with **no** type pre-check.
 - When the type tags differ (and L ≠ NULL), it takes operand 1's `__eq` (`luaT_gettmbyobj`, so a string uses the string metatable), else operand 2's. With neither, the operands are unequal. Otherwise the metamethod runs and the result is its truthiness. Same-tag comparisons are stock.
-- So a Symbol userdata compares equal to a string naming it, in either operand order. About 30 key-callback handlers rely on this.
+- So a Symbol userdata compares equal to a string naming it, in either operand order. Scripts rely on this: ToolDialog.lua compares a node's `Type` (a Symbol) with string literals [LOCAL; REPORT-api-dialog B].
 - `rawequal` stays raw.
 - A table `__eq` gets called for mixed types too: `table.find(t, tbl)` passes numbers to it, so it must be type-safe.
 - `mcsm_lua` does this in the gameApp profile (`equalObj`); the stock profile and the oracle stay stock. [EXE; REPORT-engine headline 2]

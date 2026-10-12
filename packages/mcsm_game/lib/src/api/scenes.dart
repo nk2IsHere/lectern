@@ -79,7 +79,8 @@ void bindSceneApi(LuaContext ctx) {
     final t = LuaTable();
     final active = s.scenes.active;
     for (var i = 0; i < active.length; i++) {
-      // Without `true` the exe repeats the head's name (0x73e6d0).
+      // Without `true` the exe repeats the head's name (SceneGetActiveSceneNames
+      // 0x73b0a0; REPORT-engine Q5).
       t.setInt(i + 1, luaString((withExt ? active[i] : active[0]).name));
     }
     L.push(t);
