@@ -36,21 +36,6 @@ class LuaTableKeyError implements Exception {
   String toString() => message;
 }
 
-final _b = ByteData(8);
-
-(double, int) _frexp(double x) {
-  if (x == 0 || !x.isFinite) return (x, 0);
-  _b.setFloat64(0, x);
-  final bits = _b.getUint64(0);
-  final exp = (bits >> 52) & 0x7FF;
-  if (exp == 0) {
-    final (m, e) = _frexp(x * 18014398509481984.0); // 2^54
-    return (m, e - 54);
-  }
-  _b.setUint64(0, (bits & 0x800FFFFFFFFFFFFF) | (1022 << 52));
-  return (_b.getFloat64(0), exp - 1022);
-}
-
 /// `_ftol2`: truncation; NaN or out of int32 → 0x80000000.
 int _ftol(double x) {
   if (x.isNaN || x >= 2147483648.0 || x <= -2147483649.0) return -2147483648;
@@ -59,7 +44,7 @@ int _ftol(double x) {
 
 /// `luai_hashnum` + the sign fix of `hashnum` (exe 0xa16f34).
 int _hashNum(double n) {
-  final (m, e) = _frexp(n);
+  final (m, e) = frexp(n);
   var i = _ftol(f32(f32(m) * 2147482624.0)) + e;
   i = i.toSigned(32);
   if (i < 0) i = i == -2147483648 ? 0 : -i;

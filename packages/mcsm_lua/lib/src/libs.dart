@@ -3,9 +3,15 @@
 // (docs/formats/lua-runtime.md).
 
 import 'lib/base.dart';
+import 'lib/bit32.dart';
 import 'lib/coroutine.dart';
+import 'lib/dblib.dart';
+import 'lib/io.dart';
+import 'lib/math.dart';
+import 'lib/os.dart';
 import 'lib/package.dart';
 import 'lib/string.dart';
+import 'lib/table.dart';
 import 'profile.dart';
 import 'state.dart';
 import 'table.dart';
@@ -26,14 +32,14 @@ void openLibs(LuaVm vm) {
 
   lib('package', openPackage(vm));
   lib('coroutine', coroutineLibrary());
-  lib('table', LuaTable());
-  lib('io', LuaTable());
-  lib('os', LuaTable());
+  lib('table', openTable(LuaTable(0, 7)));
+  lib('io', openIo(vm, LuaTable(0, 11)));
+  lib('os', openOs(LuaTable(0, 11)));
   final string = openString(vm, LuaTable(0, 14));
   lib('string', string);
-  lib('bit32', LuaTable());
-  lib('math', LuaTable());
-  lib('debug', LuaTable());
+  lib('bit32', openBit32(LuaTable(0, 12)));
+  lib('math', openMath(LuaTable(0, 28), gameApp: vm.profile == LuaProfile.gameApp));
+  lib('debug', openDebug(LuaTable(0, 16)));
   if (vm.profile == LuaProfile.gameApp) {
     // Environment patches (0x51c13c–0x51c45e), then the engine overrides.
     final g = vm.globals;
@@ -42,6 +48,7 @@ void openLibs(LuaVm vm) {
     g.set('unpack', (g.get('table') as LuaTable).get('unpack'));
     g.set('loadstring', g.get('load'));
     patchPackageGameApp(vm);
+    patchTableGameApp(g.get('table') as LuaTable);
     patchBaseGameApp(vm);
   }
 }

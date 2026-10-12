@@ -8,6 +8,7 @@ export 'src/libs.dart' show openLibs;
 export 'src/number.dart';
 export 'src/opcodes.dart';
 export 'src/profile.dart';
+export 'src/rng.dart';
 export 'src/proto.dart';
 export 'src/state.dart';
 export 'src/table.dart';

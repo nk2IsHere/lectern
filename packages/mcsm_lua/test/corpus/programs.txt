@@ -17,3 +17,8 @@ str_patterns
 str_gsub
 str_format
 str_dump
+lib_table
+lib_math
+lib_bit32
+lib_os
+lib_debug

@@ -396,3 +396,18 @@ int numberToUnsigned(double n) {
   final r = n - (n / 4294967296.0).floorToDouble() * 4294967296.0;
   return r.truncate() & 0xFFFFFFFF;
 }
+
+/// C `frexp`: (m, e) with [x] = m·2^e and 0.5 ≤ |m| < 1 (m = x for 0,
+/// inf and NaN, with e = 0).
+(double, int) frexp(double x) {
+  if (x == 0 || !x.isFinite) return (x, 0);
+  final b = ByteData(8)..setFloat64(0, x);
+  final bits = b.getUint64(0);
+  final exp = (bits >> 52) & 0x7FF;
+  if (exp == 0) {
+    final (m, e) = frexp(x * 18014398509481984.0); // 2^54
+    return (m, e - 54);
+  }
+  b.setUint64(0, (bits & ~(0x7FF << 52)) | (1022 << 52));
+  return (b.getFloat64(0), exp - 1022);
+}

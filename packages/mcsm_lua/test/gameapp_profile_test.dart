@@ -38,4 +38,10 @@ void main() {
       throwsA(isA<LuaError>().having((e) => e.message, 'message', 'gameapp.lua:3: boom')),
     );
   });
+
+  test('gameApp: table.getn/find/contains, math.mod, unpack', () {
+    final vm = LuaVm(profile: LuaProfile.gameApp);
+    final f = vm.load(File('test/fixtures/tablex.luac').readAsBytesSync(), '@tablex.lua');
+    expect(vm.call(f, const []), [4.0, 4.0, null, 'x', true, false, 1.0, 5.0, 6.0]);
+  });
 }

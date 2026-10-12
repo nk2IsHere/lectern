@@ -12,6 +12,7 @@ import 'number.dart';
 import 'opcodes.dart';
 import 'profile.dart';
 import 'proto.dart';
+import 'rng.dart';
 import 'table.dart';
 import 'value.dart';
 import 'vm.dart';
@@ -174,6 +175,10 @@ class LuaVm {
   /// Metatables of the non-table, non-userdata types (`G(L)->mt`), by type
   /// name; the string library sets `string`.
   final typeMetatables = <String, LuaTable>{};
+
+  /// The engine's random generator (exe 0xdd58e8), shared by `math.random`
+  /// in the gameApp profile and the engine API.
+  final rng = LuaRng();
 
   /// Capture `debug.traceback` text into raised errors.
   bool captureTracebacks = true;
@@ -823,6 +828,28 @@ class LuaThread extends LuaThreadBase {
     final v = arg(-1);
     pop();
     setTable(this, t, k, v, noLoc);
+  }
+
+  /// `lua_rawgeti`: pushes `t[n]` (raw) of the table at [idx].
+  void rawGetI(int idx, int n) => push((arg(idx) as LuaTable).getInt(n));
+
+  /// `lua_rawseti`: pops the top value into `t[n]` (raw) of the table at [idx].
+  void rawSetI(int idx, int n) {
+    final t = arg(idx) as LuaTable;
+    final v = stack[top - 1];
+    top--;
+    t.setInt(n, v);
+  }
+
+  /// `luaL_len`: `#` of the value at [idx] (with `__len`), as an int.
+  int lenOf(int idx) {
+    final v = arg(idx);
+    push(null);
+    objLen(this, top - 1, v, noLoc);
+    final n = arg(-1);
+    pop();
+    if (n is! double) luaError('object length is not a number');
+    return numberToInt(n, vm.profile);
   }
 
   /// `luaL_getmetafield`: the raw field [event] of the value's metatable.
