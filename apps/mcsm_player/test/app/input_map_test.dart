@@ -62,4 +62,29 @@ void main() {
     expect(frameDt(0.5), 0.1);
     expect(frameDt(6), 0.0);
   });
+
+  test(
+    'the button state follows every event, inside the render area or not',
+    () {
+      final t = ButtonTracker();
+      expect(t.update(kPrimaryButton).map((c) => (c.code, c.type)), [
+        (0x1080, 0),
+      ]);
+      // Released over a bar: the change is still taken (not posted there).
+      expect(t.update(0).map((c) => (c.code, c.type)), [(0x1080, 1)]);
+      expect(t.update(kPrimaryButton).map((c) => (c.code, c.type)), [
+        (0x1080, 0),
+      ]);
+    },
+  );
+
+  test(
+    'mouse buttons as VKs for InputPCIsVKeyPressed: left 1, right 2, middle 4',
+    () {
+      expect(
+        [vkOfButton(0x1080), vkOfButton(0x1081), vkOfButton(0x302)],
+        [1, 2, 4],
+      );
+    },
+  );
 }

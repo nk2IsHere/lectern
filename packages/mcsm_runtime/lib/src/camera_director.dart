@@ -38,6 +38,9 @@ class CameraDirector {
   CameraDirector(this._rt);
   final Runtime _rt;
   CameraView? current;
+
+  /// Log `camera` events (the game session logs its scene camera instead).
+  bool logChanges = true;
   String? _missing;
 
   /// The current camera's zoom fraction since its activation, if changed.
@@ -75,7 +78,7 @@ class CameraDirector {
     if (current?.agent != agent.name || lens != _lens) _zoom = null;
     _lens = lens;
     final view = CameraView(agent.name, _fov(agent.name));
-    if (current?.agent != view.agent) {
+    if (logChanges && current?.agent != view.agent) {
       _rt.log.add(_rt.time, 'camera', {'name': view.agent});
     }
     return current = view;

@@ -63,4 +63,25 @@ void main() {
     f.run('rec(SceneGetCamera("ui_test"))');
     expect(f.out, ['nil']);
   });
+
+  // An emptied "Active Camera" (a chore's end) holds the last chore camera,
+  // as SP3's director did; only its removal (Camera.lua) falls back to the
+  // layer. The event log's camera events are the game scene's camera.
+  test('an empty Active Camera holds the chore camera; a removal falls back; the log follows', () {
+    f.run('''
+      CameraPush("cam1")
+      local rp = AgentGetRuntimeProperties("a.scene")
+      PropertyCreate(rp, "Active Camera", "String", "x.chore:cam2")
+    ''');
+    f.tick();
+    f.run('PropertySet(AgentGetRuntimeProperties("a.scene"), "Active Camera", ""); rec(AgentGetName(SceneGetCamera("a")))');
+    f.tick();
+    f.run('PropertyRemove(AgentGetRuntimeProperties("a.scene"), "Active Camera"); rec(AgentGetName(SceneGetCamera("a")))');
+    f.tick();
+    expect(f.out, ['cam2', 'cam1']);
+    expect(
+      [for (final l in f.session.runtime.log.lines) if (l['type'] == 'camera') l['name']],
+      ['cam1', 'cam2', 'cam1'],
+    );
+  });
 }

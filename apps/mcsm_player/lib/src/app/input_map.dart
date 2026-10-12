@@ -66,6 +66,28 @@ List<({int code, int type})> buttonChanges({
       (code: code, type: after & mask != 0 ? 0 : 1),
 ];
 
+/// The pointer's buttons across events: every event updates it, so a
+/// release over the letterbox bars still counts.
+class ButtonTracker {
+  int _buttons = 0;
+
+  /// The changes from the last state to [buttons]; [buttons] is kept.
+  List<({int code, int type})> update(int buttons) {
+    final c = buttonChanges(before: _buttons, after: buttons);
+    _buttons = buttons;
+    return c;
+  }
+}
+
+/// The VK a button code stands for (0x838a20's inverse): VK_LBUTTON 1,
+/// VK_RBUTTON 2, VK_MBUTTON 4 — what `InputPCIsVKeyPressed` reads.
+int vkOfButton(int code) => switch (code) {
+  0x1080 => 1,
+  0x1081 => 2,
+  0x302 => 4,
+  _ => 0,
+};
+
 /// The wheel's code for a scroll of [dy] (negative is up): 0x321 up, 0x322
 /// down, posted with type 1 only; null for no scroll.
 int? wheelCode(double dy) => dy < 0

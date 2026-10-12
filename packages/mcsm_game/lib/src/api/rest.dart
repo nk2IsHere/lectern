@@ -387,6 +387,8 @@ void bindRestApi(LuaContext ctx) {
   // host warps its pointer.
   void setCursor(double x, double y) {
     s.cursor = (x: x, y: y);
+    // The warp moves the host's pointer too, so the next resample reads it.
+    if (s.hostCursor != null) s.hostCursor = (x: x, y: y);
     s.onCursorSet?.call(x, y);
   }
 

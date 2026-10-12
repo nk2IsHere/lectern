@@ -76,8 +76,9 @@ const platformRemap = <int, List<int>>{
 /// The input maps, the active and pending lists, and the event queue.
 class InputMappers {
   /// [dir] holds `<Name>.imap.json` records (the slice's `json/imap`).
-  InputMappers([this.dir]);
+  InputMappers([this.dir, void Function(String)? log]) : _log = log ?? ((_) {});
   final String? dir;
+  final void Function(String) _log;
 
   /// Head → tail: the dispatch order (oldest activation first).
   final active = <String>[];
@@ -101,16 +102,23 @@ class InputMappers {
   List<InputMapping> mappings(String name) => _maps.putIfAbsent(key(name), () {
     final f = (_files ??= _index())[key(name)];
     if (f == null) return [];
-    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
-    return [
-      for (final m in (root['mMappedEvents'] as List? ?? const []).cast<Map>())
-        InputMapping(
-          (m['mInputCode'] as num).toInt(),
-          (m['mEvent'] as num).toInt(),
-          m['mScriptFunction'] as String? ?? '',
-          (m['mControllerIndexOverride'] as num?)?.toInt() ?? -1,
-        ),
-    ];
+    try {
+      final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+      return [
+        for (final m
+            in (root['mMappedEvents'] as List? ?? const []).cast<Map>())
+          InputMapping(
+            (m['mInputCode'] as num).toInt(),
+            (m['mEvent'] as num).toInt(),
+            m['mScriptFunction'] as String? ?? '',
+            (m['mControllerIndexOverride'] as num?)?.toInt() ?? -1,
+          ),
+      ];
+    } on Object catch (e) {
+      // A bad record maps nothing (silent to Lua, named for us).
+      _log('ScriptError: ${f.uri.pathSegments.last}: unreadable input map: $e');
+      return [];
+    }
   });
 
   Map<String, File> _index() {

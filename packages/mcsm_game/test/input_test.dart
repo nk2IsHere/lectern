@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
@@ -38,7 +40,10 @@ void main() {
             (0x320, 1, 'OnRollOff'),
           ]),
         )
-        ..json('json/imap/other.imap.json', _imap('other.imap', [(0x41, 0, 'OnOther')])),
+        ..json(
+          'json/imap/other.imap.json',
+          _imap('other.imap', [(0x41, 0, 'OnOther')]),
+        ),
     );
     f.session.focused = true;
     f.run('''
@@ -58,13 +63,16 @@ void main() {
     f.out.clear();
   }
 
-  test('mappings match code and type, in order, one new thread each; mappers head to tail', () {
-    activate();
-    f.run('function OnA2(e) Yield(); rec("A2 resumed") end');
-    f.session.post(InputEvent(0x41, 0));
-    f.tick();
-    expect(f.out, ['A 65 0 true nil', 'other', 'A2 resumed']);
-  });
+  test(
+    'mappings match code and type, in order, one new thread each; mappers head to tail',
+    () {
+      activate();
+      f.run('function OnA2(e) Yield(); rec("A2 resumed") end');
+      f.session.post(InputEvent(0x41, 0));
+      f.tick();
+      expect(f.out, ['A 65 0 true nil', 'other', 'A2 resumed']);
+    },
+  );
 
   test('a handler that deactivates its mapper ends that event\'s walk', () {
     activate();
@@ -74,29 +82,43 @@ void main() {
     expect(f.out, ['A']);
   });
 
-  test('the platform remap: a left release is 0x330 then 0x300, with the agent', () {
-    activate();
-    f.session.post(InputEvent(0x1080, 1, x: .5, y: .5, agent: f.session.scenes.findAgent('Other')));
-    f.tick();
-    expect(f.out, ['click 816 1 Other -1']);
-  });
+  test(
+    'the platform remap: a left release is 0x330 then 0x300, with the agent',
+    () {
+      activate();
+      f.session.post(
+        InputEvent(
+          0x1080,
+          1,
+          x: .5,
+          y: .5,
+          agent: f.session.scenes.findAgent('Other'),
+        ),
+      );
+      f.tick();
+      expect(f.out, ['click 816 1 Other -1']);
+    },
+  );
 
-  test('rollover: on for the agent under the cursor, off when it leaves; reset re-arms', () {
-    f.run('''
+  test(
+    'rollover: on for the agent under the cursor, off when it leaves; reset re-arms',
+    () {
+      f.run('''
       CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)
       AgentSetPos("Other", Vector(0, 0, 5))
     ''');
-    activate();
-    f.session.hostCursor = (x: .5, y: .5);
-    f.tick(2);
-    f.session.hostCursor = (x: .02, y: .02);
-    f.tick();
-    f.session.hostCursor = (x: .5, y: .5);
-    f.tick();
-    f.run('RolloverResetStatus()');
-    f.tick();
-    expect(f.out, ['on Other', 'off Other', 'on Other', 'on Other']);
-  });
+      activate();
+      f.session.hostCursor = (x: .5, y: .5);
+      f.tick(2);
+      f.session.hostCursor = (x: .02, y: .02);
+      f.tick();
+      f.session.hostCursor = (x: .5, y: .5);
+      f.tick();
+      f.run('RolloverResetStatus()');
+      f.tick();
+      expect(f.out, ['on Other', 'off Other', 'on Other', 'on Other']);
+    },
+  );
 
   test('the gate: nothing is queued or dispatched without focus', () {
     activate();
@@ -143,13 +165,46 @@ void main() {
     expect(f.out.first, startsWith('A'));
   });
 
-  test('InputMapperQueueEvent: controller 4, the cursor position; codes outside 1..0x402 dropped', () {
-    activate();
-    f.session.hostCursor = (x: .25, y: .5);
-    f.tick();
-    f.run('function OnA(e) rec("q", e.controller, e.x, e.y) end OnA2 = nil OnOther = nil');
-    f.run('InputMapperQueueEvent(0x41, 0); InputMapperQueueEvent(0x500, 0)');
-    f.tick();
-    expect(f.out, ['q 4 0.25 0.5']);
-  });
+  test(
+    'InputMapperQueueEvent: controller 4, the cursor position; codes outside 1..0x402 dropped',
+    () {
+      activate();
+      f.session.hostCursor = (x: .25, y: .5);
+      f.tick();
+      f.run(
+        'function OnA(e) rec("q", e.controller, e.x, e.y) end OnA2 = nil OnOther = nil',
+      );
+      f.run('InputMapperQueueEvent(0x41, 0); InputMapperQueueEvent(0x500, 0)');
+      f.tick();
+      expect(f.out, ['q 4 0.25 0.5']);
+    },
+  );
+
+  // The exe's warp moves the OS pointer, so the next resample reads the
+  // warped position (REPORT-input Q4): a still host cursor keeps it.
+  test(
+    'a Lua cursor warp survives the next dispatch while the host cursor is still',
+    () {
+      f.session.hostCursor = (x: .7, y: .5);
+      f.tick();
+      f.run('CursorSetAtScreenCenter()');
+      f.tick();
+      f.run('local p = CursorGetPos(); rec(p.x, p.y)');
+      expect(f.out, ['0.5 0.5']);
+    },
+  );
+
+  test(
+    'a malformed input map loads as empty, logged, and the frame goes on',
+    () {
+      final fx = f.session.slice.root;
+      File(
+        '$fx/json/imap/Broken.imap.json',
+      ).writeAsStringSync('{"root": {"mMappedEvents": [{"mInputCode": "x"}]}}');
+      f.run('InputMapperActivate("Broken")');
+      f.session.post(InputEvent(0x41, 0));
+      f.tick(2);
+      expect(f.log.where((l) => l.contains('Broken.imap')), hasLength(1));
+    },
+  );
 }

@@ -383,7 +383,8 @@ class GameSession implements SceneHooks {
     engineNames = api.existsSync()
         ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()
         : const [];
-    runtime = Runtime(slice, nodes: _SessionNodes(this));
+    runtime = Runtime(slice, nodes: _SessionNodes(this))
+      ..camera.logChanges = false;
     dialogs = DialogLibrary(slicePath);
     dlg = DlgManager(SessionFlowHost(this));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
@@ -464,7 +465,7 @@ class GameSession implements SceneHooks {
   late final DlgManager dlg;
 
   /// The input maps (`InputMapperActivate`) and the event queue.
-  late final input = InputMappers('${slice.root}/json/imap');
+  late final input = InputMappers('${slice.root}/json/imap', log);
 
   /// The input gate `[0xdd3d3f]`: closed until the host has focus; while
   /// closed nothing is queued and dispatch drops the queue.
@@ -675,14 +676,29 @@ class GameSession implements SceneHooks {
         .where((a) => a.alive && a.name.toLowerCase() == s.name.toLowerCase())
         .firstOrNull;
     if (sceneAgent == null) return null;
-    final v = agentProps(sceneAgent.name).get(symbolOfLua('Active Camera'))?.value;
-    final name = cameraAgentName(v);
-    if (name == null) return null;
-    final lower = name.toLowerCase();
-    return s.agents
-        .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
-        .firstOrNull;
+    final key = symbolOfLua('Active Camera');
+    final name = cameraAgentName(agentProps(sceneAgent.name).get(key)?.value);
+    if (name != null) {
+      final lower = name.toLowerCase();
+      final cam = s.agents
+          .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
+          .firstOrNull;
+      if (cam != null) return _choreCamera[s] = cam;
+    }
+    // Emptied by a chore (still set in the runtime props): the last chore
+    // camera holds, as SP3's accepted director did (INFERRED). Removed
+    // (Camera.lua's PropertyRemove): the Lua layer takes over.
+    final held = _choreCamera[s];
+    if (runtime.agentRuntimeSet(sceneAgent.name).own(key) != null &&
+        held != null &&
+        held.alive) {
+      return held;
+    }
+    _choreCamera.remove(s);
+    return null;
   }
+
+  final _choreCamera = <GameScene, GameAgent>{};
 
   /// After the chores' values land (flush #5): a scene whose camera changed
   /// without a layer call (a chore camera cut) runs its change callbacks.
@@ -703,6 +719,10 @@ class GameSession implements SceneHooks {
     scene.clearCameraCache();
     final cam = scene.camera;
     _lastCamera[scene] = cam;
+    // The event log's camera: what the game scene renders.
+    if (cam != null && scene.name.toLowerCase() == slice.sceneName?.toLowerCase()) {
+      runtime.log.add(runtime.time, 'camera', {'name': cam.name});
+    }
     if (cam == null) return;
     for (final name in [...scene.cameraCallbacks]) {
       if (name.isEmpty) continue;

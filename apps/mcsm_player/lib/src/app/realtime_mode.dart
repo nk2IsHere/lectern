@@ -56,7 +56,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   // --- Input: Flutter events → the exe's engine events (REPORT-input Q2) ---
   Size _size = Size.zero;
-  int _buttons = 0;
+  final _buttons = ButtonTracker();
 
   /// The pointer in the render area, and the virtual cursor's offset from it.
   (double, double)? _point;
@@ -75,6 +75,15 @@ class _PlayerAppState extends State<PlayerApp>
   void _pointer(PointerEvent e) {
     final g = widget.session.game;
     final at = _cursorAt(e.localPosition);
+    // Button state follows every event (held VKs too); events are posted
+    // only inside the render area.
+    final changes = e is PointerDownEvent || e is PointerUpEvent
+        ? _buttons.update(e.buttons)
+        : const <({int code, int type})>[];
+    for (final c in changes) {
+      final vk = vkOfButton(c.code);
+      c.type == 0 ? g.keysDown.add(vk) : g.keysDown.remove(vk);
+    }
     if (at == null) return;
     final (x, y) = at;
     if (e is PointerMoveEvent || e is PointerHoverEvent) {
@@ -86,11 +95,8 @@ class _PlayerAppState extends State<PlayerApp>
         g.post(InputEvent(code, 1, x: x, y: y, agent: g.pick(x, y)));
       }
     }
-    if (e is PointerDownEvent || e is PointerUpEvent) {
-      for (final c in buttonChanges(before: _buttons, after: e.buttons)) {
-        g.post(InputEvent(c.code, c.type, x: x, y: y, agent: g.pick(x, y)));
-      }
-      _buttons = e.buttons;
+    for (final c in changes) {
+      g.post(InputEvent(c.code, c.type, x: x, y: y, agent: g.pick(x, y)));
     }
   }
 
