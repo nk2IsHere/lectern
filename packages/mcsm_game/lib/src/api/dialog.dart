@@ -39,34 +39,8 @@ void bindDialogApi(LuaContext ctx) {
   bool truthy(Object? v) => v != null && v != false;
   int idArg(LuaThread L, int i) => (L.toNumber(i) ?? 0).truncate();
 
-  /// `LuaToHandle<Dlg>`: a handle table, or a name with `.dlog` set.
-  FlowDoc? dlgOf(Object? v) {
-    final h = ctx.objects.handleOf(v);
-    if (h != null) return s.dialogs.byCrc(h.crc);
-    final name = v is String
-        ? v
-        : v is double
-        ? numberToString(v, ctx.vm.profile)
-        : null;
-    if (name == null) return null;
-    return s.dialogs.byName(
-      name.toLowerCase().endsWith('.dlog') ? name : '$name.dlog',
-    );
-  }
-
-  /// 0x517d50: a string or number (`dlg_id: N`, a GUID, a name), or a
-  /// Symbol.
-  DlgStart? startOf(Object? v) {
-    if (ctx.objects.symbols.isSymbol(v)) {
-      return DlgStartName(ctx.objects.symbols.luaToSymbol(v));
-    }
-    final t = v is String
-        ? v
-        : v is double
-        ? numberToString(v, ctx.vm.profile)
-        : null;
-    return t == null ? null : DlgStart.parse(t);
-  }
+  FlowDoc? dlgOf(Object? v) => ctx.dlgOf(v);
+  DlgStart? startOf(Object? v) => ctx.dlgStartOf(v);
 
   LuaTable dlgTable(FlowDoc d) => ctx.objects.handleTable(
     ctx.objects.handleRef(symbolOfLua(d.dlog), d.dlog),

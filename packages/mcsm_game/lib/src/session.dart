@@ -21,6 +21,7 @@ import 'api/math.dart';
 import 'api/misc.dart';
 import 'api/properties.dart';
 import 'api/resources.dart';
+import 'api/rest.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
 import 'api/subtitles.dart';
@@ -87,6 +88,7 @@ class LuaContext {
     bindMathApi(vm, objects, bind: api.bind);
     bindTransformApi(this);
     bindLifecycleApi(this);
+    bindRestApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(
@@ -232,6 +234,35 @@ class LuaContext {
         objects.cache.kill(c);
       }
     }
+  }
+
+  /// `LuaToHandle<Dlg>`: a handle table, or a name with `.dlog` set.
+  FlowDoc? dlgOf(Object? v) {
+    final h = objects.handleOf(v);
+    if (h != null) return session.dialogs.byCrc(h.crc);
+    final name = v is String
+        ? v
+        : v is double
+        ? numberToString(v, vm.profile)
+        : null;
+    if (name == null) return null;
+    return session.dialogs.byName(
+      name.toLowerCase().endsWith('.dlog') ? name : '$name.dlog',
+    );
+  }
+
+  /// 0x517d50: a string or number (`dlg_id: N`, a GUID, a name), or a
+  /// Symbol.
+  DlgStart? dlgStartOf(Object? v) {
+    if (objects.symbols.isSymbol(v)) {
+      return DlgStartName(objects.symbols.luaToSymbol(v));
+    }
+    final t = v is String
+        ? v
+        : v is double
+        ? numberToString(v, vm.profile)
+        : null;
+    return t == null ? null : DlgStart.parse(t);
   }
 
   /// The scene's Handle table.
@@ -411,6 +442,26 @@ class GameSession implements SceneHooks {
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
 
+  /// `SaveLoadPreSave`/`PostSave` depth and the `SetSaveFinishedCallback`
+  /// code (`[0xd98e54]`).
+  int saveDepth = 0;
+  String saveFinished = '';
+
+  /// Event logs by name (`EventLogCreate`).
+  final eventLogs = <String>{};
+
+  /// `ControllerSetSoundVolume` (controller +0x50), for the audio bridge.
+  final soundVolume = Expando<double>('sound volume');
+
+  /// The render target (a 16:9 window equal to it, REPORT-api-rest D0 1).
+  int renderWidth = 1920, renderHeight = 1080;
+
+  /// `GetAverageFrameTime`: the last 64 positive frame dts.
+  final _frameTimes = <double>[];
+  double get averageFrameTime => _frameTimes.isEmpty
+      ? 0
+      : _frameTimes.reduce((a, b) => a + b) / _frameTimes.length;
+
   /// `LangSetCurLanguage` (lower-cased).
   String language = 'english';
 
@@ -521,10 +572,13 @@ class GameSession implements SceneHooks {
   bool createResource(String path) {
     final file = path.split('/').last;
     if (resourceName(file) != null) return false;
-    if (file.toLowerCase().endsWith('.prop')) {
+    final lower = file.toLowerCase();
+    if (lower.endsWith('.prop')) {
       runtime.props.create(file);
+    } else if (lower.endsWith('.bundle')) {
+      bundles.putIfAbsent(lower, () => {});
     } else {
-      createdResources.add(file.toLowerCase());
+      createdResources.add(lower);
     }
     _files[symbolOfLua(file)] = file;
     return true;
@@ -568,6 +622,10 @@ class GameSession implements SceneHooks {
     frame++;
     if (step != null) dt = step;
     clock = f32(clock + dt);
+    if (dt > 0) {
+      _frameTimes.add(dt);
+      if (_frameTimes.length > 64) _frameTimes.removeAt(0);
+    }
     _step('controllers');
     runtime.advanceControllers(dt);
     if (dt > 0) lua.reapControllers();
