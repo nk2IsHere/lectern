@@ -5,11 +5,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_flow/mcsm_flow.dart';
+import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
+import 'api/frame.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
 import 'api/threads.dart';
@@ -38,6 +39,7 @@ class LuaContext {
       ..registerAll(session.engineNames);
     bindThreadApi(vm, sm, frameTime: () => session.dt, bind: api.bind);
     bindSceneApi(this);
+    bindFrameApi(this);
   }
 
   final GameSession session;
@@ -143,6 +145,10 @@ class _Properties implements PropertyBinding {
   }
 }
 
+/// An engine-side key callback (Dart): run at the flush with the set and
+/// the key.
+typedef EngineKeyCallback = void Function(PropSet set, int key);
+
 /// The engine under the game: run a slice from its Lua.
 class GameSession implements SceneHooks {
   GameSession(
@@ -187,6 +193,20 @@ class GameSession implements SceneHooks {
 
   String? _pendingScript;
 
+  /// The frame step running now (`controllers`, `flush1`, …, `render`;
+  /// empty between frames) and a hook called as each starts.
+  String phase = '';
+  void Function(String phase)? onPhase;
+
+  /// `SetDoPostUpdateScriptCall` (`[0xe02d51]`).
+  bool postUpdate = false;
+
+  /// `RenderDelay` frames left (render bookkeeping).
+  int renderDelay = 0;
+
+  /// Agents created at run time, set up at frame step 9.
+  final pendingSetup = <GameAgent>[];
+
   /// An agent's property set: created from the slice's data on first use,
   /// kept for the session (INFERRED: the props resource outlives the agent).
   PropSet agentProps(String name) {
@@ -218,6 +238,77 @@ class GameSession implements SceneHooks {
     onNewLua?.call(ctx);
     return ctx;
   }
+
+  void _step(String p) {
+    phase = p;
+    onPhase?.call(p);
+  }
+
+  /// One frame (0x655f90; REPORT-engine Q1). [step] replaces the frame's
+  /// dt.
+  void tick([double? step]) {
+    frame++;
+    if (step != null) dt = step;
+    clock = f32(clock + dt);
+    _step('controllers');
+    runtime.advanceControllers(dt);
+    if (dt <= 0) {
+      phase = '';
+      return;
+    }
+    _step('flush1');
+    flush();
+    _step('input');
+    _step('flush2');
+    flush();
+    _step('scenes');
+    scenes.process(dt);
+    _step('agentSetup');
+    if (pendingSetup.isNotEmpty) {
+      final agents = [...pendingSetup];
+      pendingSetup.clear();
+      agents.forEach(setUpAgent);
+      flush();
+    }
+    _step('scripts');
+    scriptManagerStep();
+    _step('flush3');
+    flush();
+    _step('flush4');
+    flush();
+    _step('chores');
+    runtime.updateChores();
+    _step('apply');
+    runtime.applyChoreProperties();
+    _step('flush5');
+    flush();
+    _step('triggers');
+    _step('periodics');
+    dlg.update();
+    runtime.idle.step(dt);
+    _step('postUpdate');
+    if (postUpdate) {
+      final fn = lua.vm.globals.get('EnginePostUpdate');
+      if (fn is LuaFunction) lua.sm.pcallMain(fn, const []);
+    }
+    _step('flush6');
+    flush();
+    _step('render');
+    runtime.updateWorld();
+    if (renderDelay > 0) renderDelay--;
+    phase = '';
+  }
+
+  /// A property-callback flush (0x42d460): Lua callbacks run as new threads
+  /// with the key Symbol and the value re-read now.
+  void flush() => runtime.props.flush((set, key, fn) {
+    if (fn is EngineKeyCallback) return fn(set, key);
+    final v = set.get(key);
+    lua.sm.start(fn, [
+      lua.objects.symbols.push(key),
+      v == null ? null : lua.objects.pushTyped(v.type, v.value),
+    ]);
+  });
 
   /// Runs [src] on the main state (a main pcall).
   void runMain(String src) => lua.sm.pcallMain(

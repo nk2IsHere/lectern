@@ -208,20 +208,48 @@ class Runtime {
     }
   }
 
+  /// The D1 driver's frame: controllers and idles, the driver's tasks, then
+  /// the chores, their property output and the world.
   Future<void> tick(double dt) async {
     time += dt;
-    for (final h in [..._handles]) {
-      h.step(dt);
-    }
+    _stepHandles(dt);
     idle.step(dt);
     engine.advance(dt);
     scheduler.tick(time);
     // Let resumed tasks run (and chain) before the frame is evaluated.
     await Future<void>(() {});
-    states = engine.evaluate();
+    updateChores();
+    applyChoreProperties();
+    updateWorld();
+  }
+
+  void _stepHandles(double dt) {
+    for (final h in [..._handles]) {
+      h.step(dt);
+    }
+  }
+
+  /// Frame step 2 (`PlaybackController::UpdateAll`): the controllers
+  /// advance; end callbacks fire.
+  void advanceControllers(double dt) {
+    time += dt;
+    _stepHandles(dt);
+    engine.advance(dt);
+  }
+
+  /// Frame step 15 (`ChoreInst::UpdateAll`): every chore evaluates.
+  void updateChores() => states = engine.evaluate();
+
+  /// Frame step 16 (AnimationManager 0x960530): the mixed property values
+  /// are written into the agents' sets (equality-guarded).
+  void applyChoreProperties() {
     for (final MapEntry(:key, :value) in states.entries) {
       properties(key).applyChoreOutput(value.properties);
     }
+  }
+
+  /// Agent placement and the camera (render side).
+  void updateWorld() {
     world.update(
       states,
       (a, k) => properties(a)[k],
