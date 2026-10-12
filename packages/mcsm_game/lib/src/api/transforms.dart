@@ -337,18 +337,21 @@ void bindTransformApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
+  // AgentGetAttachments (0x77f1e0): the attached agents breadth-first, as
+  // a table — empty without attachments (0x77f310 creates it whatever the
+  // walk found); nil only without an agent.
   b('AgentGetAttachments', (L) {
     final a = agent(L);
     L.setTop(0);
+    if (a == null) {
+      L.push(null);
+      return 1;
+    }
     final out = <GameAgent>[];
-    final queue = [...?a?.children];
+    final queue = [...a.children];
     while (queue.isNotEmpty) {
       final c = queue.removeAt(0);
       if (c.alive) out.add(c);
-    }
-    if (out.isEmpty) {
-      L.push(null);
-      return 1;
     }
     final t = LuaTable();
     for (var i = 0; i < out.length; i++) {

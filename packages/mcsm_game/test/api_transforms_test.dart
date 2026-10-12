@@ -88,4 +88,19 @@ void main() {
     ''');
     expect(f.out, ['1000 0 0 nil']);
   });
+
+  // 0x77f1e0: a table for any agent (empty without attachments: menu
+  // widgets ipairs it unguarded); nil only without an agent.
+  test(
+    'AgentGetAttachments: an empty table without attachments, nil without an agent',
+    () {
+      f.run('''
+      local t = AgentGetAttachments("Other")
+      rec(type(t), #t, AgentGetAttachments("Nobody"))
+      AgentAttach("Other", "Hero")
+      rec(AgentGetName(AgentGetAttachments("Hero")[1]))
+    ''');
+      expect(f.out, ['table 0 nil', 'Other']);
+    },
+  );
 }
