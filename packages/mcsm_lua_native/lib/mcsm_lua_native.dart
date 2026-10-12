@@ -2,4 +2,5 @@
 /// compiler for mcsm_lua's text chunks.
 library;
 
+export 'src/native_compiler.dart';
 export 'src/raw.dart' show compileRaw;

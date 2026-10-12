@@ -6,6 +6,7 @@
 import 'dart:typed_data';
 
 import 'codec.dart';
+import 'compiler.dart';
 import 'debug.dart';
 import 'libs.dart';
 import 'number.dart';
@@ -156,8 +157,12 @@ class CallInfo {
 
 /// The global state: registry, globals, type metatables, profile and host.
 class LuaVm {
-  LuaVm({this.profile = LuaProfile.stock, LuaHost? host, bool openStd = true})
-    : host = host ?? MemoryLuaHost() {
+  LuaVm({
+    this.profile = LuaProfile.stock,
+    LuaHost? host,
+    bool openStd = true,
+    this.compiler,
+  }) : host = host ?? MemoryLuaHost() {
     mainThread = LuaThread._(this);
     globals = LuaTable();
     registry
@@ -168,6 +173,9 @@ class LuaVm {
 
   final LuaProfile profile;
   final LuaHost host;
+
+  /// Compiles text chunks; without one, only binary chunks load.
+  final LuaCompiler? compiler;
   final LuaTable registry = LuaTable(2, 0);
   late final LuaTable globals;
   late final LuaThread mainThread;
@@ -190,16 +198,23 @@ class LuaVm {
   };
 
   /// Loads a chunk as a function whose first upvalue (`_ENV`) is [env] or
-  /// the globals (`lua_load`). Binary chunks only until the compiler (sp4b).
+  /// the globals (`lua_load`). Text chunks go through [compiler].
   LuaClosure load(Uint8List chunk, String chunkName, {LuaTable? env}) {
+    LuaProto p;
     if (chunk.isNotEmpty && chunk[0] == 0x1B) {
-      final p = undumpChunk(chunk, chunkName);
-      final cl = LuaClosure(p, [for (var i = 0; i < p.upvalues.length; i++) UpVal.closed()]);
-      if (cl.upvals.length == 1) cl.upvals[0].v = env ?? globals;
-      return cl;
+      p = undumpChunk(chunk, chunkName);
+    } else {
+      final c = compiler;
+      if (c == null) {
+        throw LuaLoadError(
+          'no Lua compiler: text chunks need mcsm_lua_native (NativeLuaCompiler)',
+        );
+      }
+      p = c.compile(String.fromCharCodes(chunk), chunkName);
     }
-    // INTERIM (sp4a): text chunks need the compiler, which sp4b adds.
-    throw LuaLoadError('source chunks need the compiler (sp4b)');
+    final cl = LuaClosure(p, [for (var i = 0; i < p.upvalues.length; i++) UpVal.closed()]);
+    if (cl.upvals.length == 1) cl.upvals[0].v = env ?? globals;
+    return cl;
   }
 
   /// `lua_newthread` with [fn] pushed as its body (`coroutine.create`).

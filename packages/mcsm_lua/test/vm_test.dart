@@ -46,10 +46,26 @@ void main() {
     );
   });
 
-  test('loading text is the interim error until sp4b', () {
+  test('text chunks without a compiler are a clear LuaLoadError', () {
     expect(
       () => LuaVm().load(Uint8List.fromList('return 1'.codeUnits), '=x'),
-      throwsA(isA<LuaLoadError>()),
+      throwsA(isA<LuaLoadError>().having((e) => e.message, 'message', contains('mcsm_lua_native'))),
     );
   });
+
+  test('text chunks go through the LuaCompiler', () {
+    final vm = LuaVm(compiler: _Fixed(vm0Proto()));
+    final f = vm.load(Uint8List.fromList('ignored'.codeUnits), '=x');
+    expect(vm.call(f, const []), [1.0, 2.0, 3.0]);
+  });
 }
+
+/// A compiler that returns a fixed proto (multi.lua's first function wrapped).
+class _Fixed implements LuaCompiler {
+  _Fixed(this.p);
+  final LuaProto p;
+  @override
+  LuaProto compile(String source, String chunkName) => p;
+}
+
+LuaProto vm0Proto() => undumpChunk(File('test/fixtures/compile_fixed.luac').readAsBytesSync(), '=f');

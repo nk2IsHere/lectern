@@ -13,10 +13,11 @@ const luaSignatureHeader = [
 ];
 
 class _Loader {
-  _Loader(this.b, this.name) : bd = ByteData.sublistView(b);
+  _Loader(this.b, this.name, this.sizeT) : bd = ByteData.sublistView(b);
   final Uint8List b;
   final ByteData bd;
   final String name;
+  final int sizeT;
   int pos = 0;
 
   Never error(String why) => throw LuaLoadError('$name: $why precompiled chunk');
@@ -46,9 +47,11 @@ class _Loader {
   }
 
   String? string() {
-    need(4);
-    final size = bd.getUint32(pos, Endian.little);
-    pos += 4;
+    need(sizeT);
+    final size = sizeT == 8
+        ? bd.getUint64(pos, Endian.little)
+        : bd.getUint32(pos, Endian.little);
+    pos += sizeT;
     if (size == 0) return null;
     need(size);
     final s = String.fromCharCodes(b, pos, pos + size - 1);
@@ -57,7 +60,7 @@ class _Loader {
   }
 
   void header() {
-    const h = luaSignatureHeader;
+    final h = [...luaSignatureHeader]..[8] = sizeT;
     need(1);
     // The loader has already seen the first byte (LUA_SIGNATURE[0]).
     final got = List<int>.filled(h.length, 0)..[0] = h[0];
@@ -150,14 +153,16 @@ class _Loader {
 
 /// `luaU_undump`: the main function of a binary chunk. [chunkName] is the
 /// name `load` was given (it names errors: "@x"/"=x" → "x", a binary string →
-/// "binary string").
-LuaProto undumpChunk(Uint8List bytes, String chunkName) {
+/// "binary string"). [sizeT] is the chunk's `size_t` width: 4 for the exe's
+/// layout (the only one `load` accepts), 8 for dumps from the 64-bit native
+/// compiler.
+LuaProto undumpChunk(Uint8List bytes, String chunkName, {int sizeT = 4}) {
   final name = chunkName.startsWith('@') || chunkName.startsWith('=')
       ? chunkName.substring(1)
       : chunkName.startsWith('\x1b')
       ? 'binary string'
       : chunkName;
-  final l = _Loader(bytes, name)..header();
+  final l = _Loader(bytes, name, sizeT)..header();
   return l.function();
 }
 

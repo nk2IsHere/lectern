@@ -3,6 +3,7 @@
 library;
 
 export 'src/codec.dart';
+export 'src/compiler.dart';
 export 'src/debug.dart' show LuaDebugInfo, chunkId, getFunctionInfo, getStackInfo, traceback;
 export 'src/libs.dart' show openLibs;
 export 'src/number.dart';
