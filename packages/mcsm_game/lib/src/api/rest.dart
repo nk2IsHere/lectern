@@ -293,7 +293,6 @@ void bindRestApi(LuaContext ctx) {
   noop('PathAgentStop');
   noop('PathAgentSetSpeedScale');
   noop('PathAgentFacePos');
-  constant('PathAgentGetWalkBoxes', null);
 
   // --- Input (D1) ---------------------------------------------------------------
   b('InputMapperIsActive', (L) {

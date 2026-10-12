@@ -22,6 +22,7 @@ import 'api/math.dart';
 import 'api/misc.dart';
 import 'api/properties.dart';
 import 'api/resources.dart';
+import 'api/pathing.dart';
 import 'api/rest.dart';
 import 'api/selectable.dart';
 import 'api/registry.dart';
@@ -41,6 +42,7 @@ import 'resource_sets.dart';
 import 'scenes.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
+import 'walk_boxes.dart';
 
 /// The engine's five init chunks, each `luaL_loadstring` + pcall at every
 /// reset [EXE 0x51c9af–0x51ca0f; REPORT-boot]. Engine behaviour reproduced
@@ -99,6 +101,7 @@ class LuaContext {
     bindLifecycleApi(this);
     bindRestApi(this);
     bindSelectableApi(this);
+    bindPathingApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(
@@ -503,6 +506,65 @@ class GameSession implements SceneHooks {
     if (focused) input.queue.add(e);
   }
 
+  // --- Walk boxes (REPORT-freewalk Q1) ------------------------------------
+  final _walkBoxes = <String, WalkBoxes?>{};
+  Map<String, File>? _wboxFiles;
+
+  /// The slice's walk boxes named [name] (`json/wbox/<name>.json`), loaded
+  /// once; null when missing or unreadable.
+  WalkBoxes? walkBoxesNamed(String name) =>
+      _walkBoxes.putIfAbsent(name.toLowerCase(), () {
+        final files = _wboxFiles ??= {
+          for (final f in Directory('${slice.root}/json/wbox').existsSync()
+              ? Directory('${slice.root}/json/wbox').listSync().whereType<File>()
+              : const <File>[])
+            f.uri.pathSegments.last.toLowerCase(): f,
+        };
+        final f = files['${name.toLowerCase()}.json'];
+        if (f == null) return null;
+        try {
+          return WalkBoxes.load(
+            (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+          );
+        } on Object catch (e) {
+          log('ScriptError: $name: unreadable walk boxes: $e');
+          return null;
+        }
+      });
+
+  static String? _handleFile(Object? v) => switch (v) {
+    {'file': final String f} when f.isNotEmpty => f,
+    final String f when f.isNotEmpty => f,
+    _ => null,
+  };
+
+  /// The scene's walk boxes: its scene agent's "Walk Boxes" handle
+  /// (scene+0x134, set by that key's callback).
+  WalkBoxes? sceneWalkBoxes(GameScene sc) {
+    final name = _handleFile(
+      agentProps(sc.name).get(symbolOfLua('Walk Boxes'))?.value,
+    );
+    return name == null ? null : walkBoxesNamed(name);
+  }
+
+  /// The walk boxes [a] paths on (0x724ae0): its "Walk Animator - Walk
+  /// Boxes" if that loads, else its scene's.
+  String? walkBoxesNameOf(GameAgent a) {
+    final own = _handleFile(
+      agentProps(a.name).get(symbolOfLua('Walk Animator - Walk Boxes'))?.value,
+    );
+    if (own != null && walkBoxesNamed(own) != null) return own;
+    final scene = _handleFile(
+      agentProps(a.scene.name).get(symbolOfLua('Walk Boxes'))?.value,
+    );
+    return scene != null && walkBoxesNamed(scene) != null ? scene : null;
+  }
+
+  WalkBoxes? walkBoxesOf(GameAgent a) {
+    final n = walkBoxesNameOf(a);
+    return n == null ? null : walkBoxesNamed(n);
+  }
+
   /// The overlay model as of now (the player's widgets read it).
   OverlayModel overlay() => overlayOf(this);
 
@@ -748,6 +810,7 @@ class GameSession implements SceneHooks {
 
     dir('json/prop', '.json');
     dir('json/chore', '.json');
+    dir('json/wbox', '.json');
     dir('flows', '.flow.json', '.dlog');
     dir('scripts', '.luac', '.lua');
     dir('scripts', '.lua', '.lua');
@@ -796,6 +859,9 @@ class GameSession implements SceneHooks {
       return slice.chore(name) == null ? null : name;
     }
     if (lower.endsWith('.dlog')) return dialogs.byName(name)?.dlog;
+    if (lower.endsWith('.wbox')) {
+      return walkBoxesNamed(name) == null ? null : name;
+    }
     if (lower.endsWith('.lua')) {
       return luaHost.readResource(name) == null ? null : name;
     }

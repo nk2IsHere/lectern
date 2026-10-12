@@ -29,3 +29,4 @@ export 'src/scenes.dart';
 export 'src/session.dart';
 export 'src/session_flow_host.dart';
 export 'src/subtitles.dart';
+export 'src/walk_boxes.dart';

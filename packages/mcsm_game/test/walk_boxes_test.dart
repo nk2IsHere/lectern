@@ -1,0 +1,54 @@
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+import 'support/floor.dart';
+
+void main() {
+  late WalkBoxes wb;
+  setUp(() => wb = WalkBoxes.load(floor())!);
+
+  test('FindTri: inside each tri; outside → −1; a disabled tri still found', () {
+    expect(wb.findTri(const Vec(0.2, 0, 0.8)), 0);
+    expect(wb.findTri(const Vec(1.8, 0, 0.2)), 1);
+    expect(wb.findTri(const Vec(3, 0, 3)), -1);
+    wb.disableTri(1);
+    expect(wb.findTri(const Vec(1.8, 0, 0.2)), 1);
+    expect(wb.validate(const Vec(1.8, 0, 0.2)), isFalse);
+    wb.enableAll();
+    expect(wb.validate(const Vec(1.8, 0, 0.2)), isTrue);
+  });
+
+  test('a collinear tri is degenerate (0x40): never found, never nearest', () {
+    expect(wb.findTri(const Vec(6, 0, 5)), -1);
+    expect(wb.triBlocked(2), isTrue);
+  });
+
+  test('nearest: off the floor to its edge; skips disabled tris', () {
+    final (exact, p) = wb.nearest(const Vec(1, 0, 3), 0);
+    expect(exact, isFalse);
+    expect([p.x, p.z], [1.0, 1.0]);
+    wb.disableTri(0);
+    // Off tri 1 (tri 0 disabled): onto tri 1's diagonal, which tri 0 shares
+    // (FindTri takes the first containing tri).
+    final q = wb.nearest(const Vec(0.1, 0, 0.9), 0).$2;
+    expect(q.x, closeTo(0.44, 1e-9));
+    expect(q.z, closeTo(0.22, 1e-9));
+  });
+
+  test('a path within one tri is one segment; across tris it crosses the portal', () {
+    final one = wb.path(const Vec(0.2, 0, 0.8), const Vec(0.5, 0, 0.9))!;
+    expect(one.segments, hasLength(1));
+    // Across the portal: the line-of-sight prune leaves one straight
+    // segment, labelled with the start node's tri.
+    final two = wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2))!;
+    expect(two.segments, hasLength(1));
+    expect(two.length, closeTo(Vec(1.6, 0, -0.6).length, 1e-6));
+    expect(two.sample(two.length + 5).x, closeTo(1.8, 1e-9));
+    expect(two.sample(0).x, closeTo(0.2, 1e-9));
+  });
+
+  test('an end in a disabled tri: no portal, no closest tri → no path (nil)', () {
+    wb.disableTri(1);
+    expect(wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2)), isNull);
+  });
+}
