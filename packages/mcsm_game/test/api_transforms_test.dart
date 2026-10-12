@@ -1,0 +1,72 @@
+import 'package:test/test.dart';
+
+import 'support/session_fixture.dart';
+
+void main() {
+  late SessionFixture f;
+  setUp(() => f = SessionFixture());
+  tearDown(() => f.close());
+
+  /// Rounds a Lua number to 3 places in the output.
+  const r = 'local function r(x) return math.floor(x * 1000 + 0.5) / 1000 end\n';
+
+  test('world = parent ⊗ local; the scene data attaches Lamp to Hero', () {
+    f.run('''$r
+      local w = AgentGetWorldPos("Lamp")
+      rec(r(w.x), r(w.y), r(w.z), AgentGetName(AgentGetParent("Lamp")))
+      AgentSetRot("Hero", Vector(0, 90, 0))
+      AgentSetPos("Lamp", Vector(0, 0, 1))
+      w = AgentGetWorldPos("Lamp"); rec(r(w.x), r(w.y), r(w.z))
+      local l = AgentGetPos("Lamp"); rec(r(l.x), r(l.z))
+    ''');
+    expect(f.out, ['1 2 3 Hero', '2 2 3', '0 1']);
+  });
+
+  test('rotation getters and setters, local and world, in degrees', () {
+    f.run('''$r
+      AgentSetRot("Hero", Vector(0, 30, 0))
+      local e = AgentGetRot("Hero"); rec(r(e.y))
+      AgentSetWorldRot("Lamp", Vector(0, 90, 0))
+      rec(r(AgentGetRot("Lamp").y), r(AgentGetWorldRot("Lamp").y))
+      local q = AgentGetQuat("Hero"); rec(type(q), math.floor(q.w * 1000 + 0.5))
+      AgentIncYRot("Hero", 60); rec(r(AgentGetRot("Hero").y))
+    ''');
+    expect(f.out, ['30', '60 90', 'table 966', '90']);
+  });
+
+  test('forward and right default to the local rotation; world with a true second argument', () {
+    f.run('''$r
+      AgentSetRot("Hero", Vector(0, 90, 0))
+      local fw = AgentGetForwardVec("Lamp"); rec(r(fw.x), r(fw.z))
+      fw = AgentGetForwardVec("Lamp", true); rec(r(fw.x), r(fw.z))
+      local rt = AgentGetRightVec("Hero"); rec(r(rt.x), r(rt.z))
+    ''');
+    expect(f.out, ['0 1', '1 0', '0 1']);
+  });
+
+  test('local/world conversions and the angles to a target', () {
+    f.run('''$r
+      local p = AgentLocalToWorld("Hero", Vector(0, 0, 1)); rec(r(p.x), r(p.y), r(p.z))
+      local l = AgentWorldToLocal("Hero", Vector(1, 2, 4)); rec(r(l.z))
+      local yaw, pitch = AgentGetAnglesTo("Hero", Vector(2, 2, 3)); rec(r(yaw), r(pitch))
+      rec(AgentGetAnglesTo("Nope", Vector(0, 0, 0)))
+    ''');
+    expect(f.out, ['1 2 4', '1', '90 0', '0 0']);
+  });
+
+  test('attach and detach go through the runtime Location Info; children are newest-first', () {
+    f.run('''$r
+      AgentAttach("Other", "Hero")
+      AgentAttach("Widget", "Hero")
+      local kids = AgentGetChildren("Hero")
+      rec(#kids, AgentGetName(kids[1]), AgentGetName(kids[2]), AgentGetName(kids[3]))
+      local li = AgentGetRuntimeProperties("Other")["Scene: Location Info"]
+      rec(type(li), AgentGetName(AgentGetParent("Other")))
+      local w = AgentGetWorldPos("Other"); rec(r(w.x), r(w.y), r(w.z))
+      AgentDetach("Other")
+      rec(AgentGetParent("Other"), AgentGetChildren("Other"))
+    ''');
+    // Widget's scene isn't active: no agent, no attach.
+    expect(f.out, ['2 Other Lamp ', 'table Hero', '0 0 0', 'nil nil']);
+  });
+}

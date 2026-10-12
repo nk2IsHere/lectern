@@ -1,0 +1,393 @@
+// Agent transforms and attachments (REPORT-api-rest B). Setters write the
+// node at once and no property; getters read the world through the parents.
+// A bone-node parent counts as its agent's root (bones aren't posed here).
+import 'dart:math' as math;
+
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../math3d.dart';
+import '../scenes.dart';
+import '../session.dart';
+import 'math.dart';
+
+final _location = symbolOfLua('Scene: Location Info');
+
+/// The agent's skeleton node [name]'s rest transform in the agent's space
+/// (joint chains composed), or null.
+(Vec, Quat)? _restNode(GameSession s, GameAgent a, String name) {
+  final stem = a.data.skeleton;
+  final sk = stem == null ? null : s.slice.skeleton(stem);
+  var i = sk?.indexOf(name);
+  if (sk == null || i == null) return null;
+  var pos = Vec.zero;
+  var quat = Quat.identity;
+  for (var guard = 0; i != null && i >= 0 && guard < 256; guard++) {
+    final j = sk.joints[i];
+    final r = j.rest;
+    final q = Quat(r.rotation.x, r.rotation.y, r.rotation.z, r.rotation.w);
+    final t = Vec(r.translation.x, r.translation.y, r.translation.z);
+    pos = t + q.rotate(pos);
+    quat = q * quat;
+    i = j.parent;
+  }
+  return (pos, quat);
+}
+
+void bindTransformApi(LuaContext ctx) {
+  final s = ctx.session;
+  final o = ctx.objects;
+  final b = ctx.api.bind;
+  GameAgent? agent(LuaThread L) => ctx.toAgent(L.arg(1));
+  Vec vec(LuaThread L, int i) => luaToVec(o, L.arg(i)) ?? Vec.zero;
+  int pushV(LuaThread L, Vec? v) {
+    L.setTop(0);
+    L.push(v == null ? null : pushVec(o, v));
+    return 1;
+  }
+
+  int none(LuaThread L) {
+    L.setTop(0);
+    return 0;
+  }
+
+  Vec deg(Quat q) {
+    final (x, y, z) = q.toEuler();
+    return Vec(f32(x * radToDeg), f32(y * radToDeg), f32(z * radToDeg));
+  }
+
+  Quat euler(Vec d) => Quat.fromEuler(
+    f32(d.x * degToRad),
+    f32(d.y * degToRad),
+    f32(d.z * degToRad),
+  );
+
+  /// The parent's world transform, or null without a parent.
+  (Vec, Quat)? parentWorld(GameAgent a) {
+    final p = a.parent;
+    return p == null || !p.alive ? null : p.world;
+  }
+
+  b('AgentGetWorldPos', (L) {
+    final a = agent(L);
+    final node = L.toStr(2) ?? '';
+    if (a == null) return pushV(L, null);
+    final (wp, wq) = a.world;
+    if (node.isEmpty) return pushV(L, wp);
+    final r = _restNode(s, a, node);
+    if (r == null) s.log('ScriptError: AgentGetWorldPos: no node $node');
+    return pushV(L, r == null ? null : wp + wq.rotate(r.$1));
+  });
+  b('AgentSetWorldPos', (L) {
+    final a = agent(L);
+    final v = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    if (a != null) {
+      final pw = parentWorld(a);
+      a.localPos = pw == null ? v : pw.$2.conj.rotate(v - pw.$1);
+    }
+    return none(L);
+  });
+  b('AgentGetRot', (L) {
+    final a = agent(L);
+    final node = L.toStr(2) ?? '';
+    if (a == null) return pushV(L, null);
+    if (node.isEmpty) return pushV(L, deg(a.localQuat));
+    final r = _restNode(s, a, node);
+    return pushV(L, r == null ? Vec.zero : deg(r.$2));
+  });
+  b('AgentSetRot', (L) {
+    final a = agent(L);
+    final v = luaToVec(o, L.arg(2));
+    if (a != null && (L.toStr(3) ?? '').isEmpty) {
+      a.localQuat = v == null ? Quat.identity : euler(v);
+    }
+    return none(L);
+  });
+  b('AgentGetQuat', (L) {
+    final a = agent(L);
+    L.setTop(0);
+    L.push(a == null ? null : quatTable(a.localQuat));
+    return 1;
+  });
+  b('AgentSetRotFromQuat', (L) {
+    final a = agent(L);
+    final q = luaToQuat(o, L.arg(2)) ?? Quat.identity;
+    if (a != null && (L.toStr(3) ?? '').isEmpty) a.localQuat = q;
+    return none(L);
+  });
+  b('AgentGetWorldRot', (L) {
+    final a = agent(L);
+    return pushV(L, a == null ? null : deg(a.world.$2));
+  });
+  void setWorldRot(GameAgent a, Quat w) {
+    final pw = parentWorld(a);
+    a.localQuat = pw == null ? w : pw.$2.conj * w;
+  }
+
+  b('AgentSetWorldRot', (L) {
+    final a = agent(L);
+    final v = luaToVec(o, L.arg(2));
+    if (a != null) setWorldRot(a, v == null ? Quat.identity : euler(v));
+    return none(L);
+  });
+  b('AgentGetWorldRotQuat', (L) {
+    final a = agent(L);
+    L.setTop(0);
+    L.push(a == null ? null : quatTable(a.world.$2));
+    return 1;
+  });
+  b('AgentSetWorldRotFromQuat', (L) {
+    final a = agent(L);
+    final q = luaToQuat(o, L.arg(2)) ?? Quat.identity;
+    if (a != null) setWorldRot(a, q);
+    return none(L);
+  });
+  b('AgentLocalToWorld', (L) {
+    final a = agent(L);
+    if (a == null) return pushV(L, null);
+    final (wp, wq) = a.world;
+    return pushV(L, wp + wq.rotate(vec(L, 2)));
+  });
+  b('AgentWorldToLocal', (L) {
+    final a = agent(L);
+    if (a == null) return pushV(L, null);
+    final (wp, wq) = a.world;
+    return pushV(L, wq.conj.rotate(vec(L, 2) - wp));
+  });
+  for (final (name, axis) in [
+    ('AgentGetForwardVec', const Vec(0, 0, 1)),
+    ('AgentGetRightVec', const Vec(-1, 0, 0)),
+  ]) {
+    b(name, (L) {
+      final a = agent(L);
+      final world = L.getTop() == 2 && L.arg(2) != null && L.arg(2) != false;
+      if (a == null) return pushV(L, null);
+      return pushV(L, (world ? a.world.$2 : a.localQuat).rotate(axis));
+    });
+  }
+  b('AgentIncYRot', (L) {
+    final a = agent(L);
+    final ang = f32((L.toNumber(2) ?? 0) * degToRad);
+    if (a != null) {
+      a.localQuat = a.localQuat * axisAngle(const Vec(0, 1, 0), f32(ang * 0.5));
+    }
+    return none(L);
+  });
+  b('AgentIncRot', (L) {
+    final a = agent(L);
+    final axis = vec(L, 2);
+    final ang = f32((L.toNumber(3) ?? 0) * degToRad);
+    if (a != null) a.localQuat = a.localQuat * axisAngle(axis, f32(ang * 0.5));
+    return none(L);
+  });
+  b('AgentGetAnglesTo', (L) {
+    final a = agent(L);
+    final target = vec(L, 2);
+    final offset = L.getTop() >= 3 ? vec(L, 3) : Vec.zero;
+    L.setTop(0);
+    if (a == null) {
+      L.push(0.0);
+      L.push(0.0);
+      return 2;
+    }
+    final (wp, wq) = a.world;
+    final d = wq.conj.rotate(target - (wp + offset));
+    final n = d.normalized();
+    L.push(f32(f32(math.atan2(n.x, n.z)) * radToDeg));
+    L.push(f32(-f32(math.asin(n.y)) * radToDeg));
+    return 2;
+  });
+  b('AgentGetLookAtPosition', (L) {
+    final a = agent(L);
+    if (a == null) return pushV(L, null);
+    final v = s.agentProps(a.name).get(symbolOfLua('Look-at Target Node Name'));
+    final name = v?.value is String && (v!.value as String).isNotEmpty
+        ? v.value as String
+        : 'LookHere';
+    final r = _restNode(s, a, name);
+    if (r == null) return pushV(L, null);
+    final (wp, wq) = a.world;
+    return pushV(L, wp + wq.rotate(r.$1));
+  });
+  b('AgentHasNode', (L) {
+    final a = agent(L);
+    final name = L.toStr(2) ?? '';
+    L.setTop(0);
+    L.push(a != null && _restNode(s, a, name) != null);
+    return 1;
+  });
+  b('AgentGetCamera', (L) {
+    final cam = agent(L)?.scene.camera;
+    L.setTop(0);
+    L.push(cam == null ? null : ctx.agentTable(cam));
+    return 1;
+  });
+
+  // --- Attachments (0x4ed470): through the runtime Location Info ---------
+
+  void attach(GameAgent child, GameAgent? parent, int node, bool keepWorld) {
+    final rt = s.runtime.agentRuntimeSet(child.name);
+    final cur = s.agentProps(child.name).get(_location)?.value;
+    final stored = cur is Map ? cur['mInitialLocalTransform'] : null;
+    var (pos, quat) = (child.localPos, child.localQuat);
+    if (keepWorld) {
+      final (cp, cq) = child.world;
+      final pw = parent?.world ?? (Vec.zero, Quat.identity);
+      pos = pw.$2.conj.rotate(cp - pw.$1);
+      quat = pw.$2.conj * cq;
+    } else if (stored is Map) {
+      List<double> l(Object? v) => [for (final x in (v as List? ?? const [])) (x as num).toDouble()];
+      final r = l(stored['mRot']), t = l(stored['mTrans']);
+      if (r.length == 4) quat = Quat(r[0], r[1], r[2], r[3]);
+      if (t.length == 3) pos = Vec(t[0], t[1], t[2]);
+    }
+    rt.setLocal(_location, 'LocationInfo', {
+      r'$type': 'LocationInfo',
+      'mAttachmentAgent': parent?.name ?? '',
+      'mAttachmentNode': {r'$sym': hex64(node)},
+      'mInitialLocalTransform': {
+        r'$type': 'Transform',
+        'mRot': [quat.x, quat.y, quat.z, quat.w],
+        'mTrans': [pos.x, pos.y, pos.z],
+      },
+    });
+    // The Location Info key callback (0x4ebfa0) re-parents the node now.
+    child
+      ..attachTo(parent, node: node)
+      ..localPos = pos
+      ..localQuat = quat;
+    s.runtime.props.flushSet(rt, s.runKeyCallback);
+  }
+
+  bool keep(LuaThread L, int i) =>
+      L.getTop() < i || (L.arg(i) != null && L.arg(i) != false);
+
+  b('AgentAttach', (L) {
+    final child = agent(L), parent = ctx.toAgent(L.arg(2));
+    final k = keep(L, 3);
+    if (child != null && parent != null) attach(child, parent, 0, k);
+    return none(L);
+  });
+  b('AgentAttachToNode', (L) {
+    final child = agent(L), parent = ctx.toAgent(L.arg(2));
+    final node = o.symbols.luaToSymbol(L.arg(3));
+    final k = keep(L, 4);
+    if (child != null && parent != null) attach(child, parent, node, k);
+    return none(L);
+  });
+  b('AgentDetach', (L) {
+    final a = agent(L);
+    final k = keep(L, 2);
+    if (a != null) attach(a, null, 0, k);
+    return none(L);
+  });
+  b('AgentGetParent', (L) {
+    final p = agent(L)?.parent;
+    L.setTop(0);
+    L.push(p == null || !p.alive ? null : ctx.agentTable(p));
+    return 1;
+  });
+  b('AgentGetParentNode', (L) {
+    final a = agent(L);
+    L.setTop(0);
+    final p = a?.parent;
+    L.push(
+      p == null
+          ? null
+          : o.symbols.push(a!.parentNode == 0 ? symbolOfLua(p.name) : a.parentNode),
+    );
+    return 1;
+  });
+  b('AgentGetChildren', (L) {
+    final a = agent(L);
+    L.setTop(0);
+    final kids = [for (final c in a?.children ?? const <GameAgent>[]) if (c.alive) c];
+    if (kids.isEmpty) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    for (var i = 0; i < kids.length; i++) {
+      t.setInt(i + 1, ctx.agentTable(kids[i]));
+    }
+    L.push(t);
+    return 1;
+  });
+  b('AgentGetAttachments', (L) {
+    final a = agent(L);
+    L.setTop(0);
+    final out = <GameAgent>[];
+    final queue = [...?a?.children];
+    while (queue.isNotEmpty) {
+      final c = queue.removeAt(0);
+      if (c.alive) out.add(c);
+    }
+    if (out.isEmpty) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    for (var i = 0; i < out.length; i++) {
+      t.setInt(i + 1, ctx.agentTable(out[i]));
+    }
+    L.push(t);
+    return 1;
+  });
+
+  // --- Scene AgentInfo bindings (0x73e380, 0x73b000, 0x73bbf0) ------------
+
+  b('SceneCaptureAgentInfo', (L) {
+    final a = ctx.toAgent(L.arg(2));
+    final n = L.getTop() >= 3 ? (L.toNumber(3) ?? 0).truncate() : 0;
+    final mask = n == 1 || n == 2 ? n : 0x0fffffff;
+    if (a != null) {
+      final sp = s.runtime.agentSceneSet(a.name);
+      if (mask & 1 != 0) {
+        final p = a.localPos, q = a.localQuat;
+        final cur = s.agentProps(a.name).get(_location)?.value;
+        sp.forceLocal(_location, 'LocationInfo', {
+          r'$type': 'LocationInfo',
+          'mAttachmentAgent': cur is Map ? cur['mAttachmentAgent'] ?? '' : '',
+          'mAttachmentNode': cur is Map
+              ? cur['mAttachmentNode'] ?? {r'$sym': '0000000000000000'}
+              : {r'$sym': '0000000000000000'},
+          'mInitialLocalTransform': {
+            r'$type': 'Transform',
+            'mRot': [q.x, q.y, q.z, q.w],
+            'mTrans': [p.x, p.y, p.z],
+          },
+        });
+      }
+      if (mask & 2 != 0) {
+        sp.forceLocal(symbolOfLua('Scene: Start Visibility'), 'bool', !a.hidden);
+      }
+    }
+    return none(L);
+  });
+  b('SceneSetAgentStartPosition', (L) {
+    final scene = ctx.toScene(L.arg(1));
+    final name = L.toStr(2) ?? '';
+    final p = Vec(
+      f32(L.toNumber(3) ?? 0),
+      f32(L.toNumber(4) ?? 0),
+      f32(L.toNumber(5) ?? 0),
+    );
+    final known =
+        scene != null &&
+        scene.agentData.any((d) => d.name.toLowerCase() == name.toLowerCase());
+    if (known) {
+      final sp = s.runtime.agentSceneSet(name);
+      final cur = sp.get(_location)?.value;
+      final m = cur is Map
+          ? Map<String, Object?>.from(cur)
+          : <String, Object?>{r'$type': 'LocationInfo', 'mAttachmentAgent': ''};
+      final tr = Map<String, Object?>.from(
+        (m['mInitialLocalTransform'] as Map?) ??
+            {r'$type': 'Transform', 'mRot': [0.0, 0.0, 0.0, 1.0]},
+      )..['mTrans'] = [p.x, p.y, p.z];
+      m['mInitialLocalTransform'] = tr;
+      sp.setLocal(_location, 'LocationInfo', m);
+    }
+    return none(L);
+  });
+}

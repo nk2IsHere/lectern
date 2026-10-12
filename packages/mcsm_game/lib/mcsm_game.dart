@@ -11,6 +11,7 @@ export 'src/api/resources.dart';
 export 'src/api/scenes.dart';
 export 'src/api/subtitles.dart';
 export 'src/api/threads.dart';
+export 'src/api/transforms.dart';
 export 'src/lua/script_manager.dart';
 export 'src/lua/objects.dart';
 export 'src/lua/script_thread.dart';

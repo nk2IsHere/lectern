@@ -2,6 +2,8 @@
 // close (REPORT-engine Q5; processor 0x4a3590, Scene_Activate 0x4a32a0,
 // Scene_RemoveAll 0x49bf00).
 import 'package:mcsm_chore/mcsm_chore.dart';
+
+import 'math3d.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle;
 
 /// A live agent: created by its scene's activation, destroyed by its close.
@@ -21,9 +23,42 @@ class GameAgent {
   /// The hidden flag (+0xb0): `AgentHide`, `Runtime: Visible`.
   bool hidden;
 
-  /// The node's local translation and rotation (node +0x2c; `AgentGetPos`).
+  /// The node's local translation and rotation (node +0x2c, +0x1c;
+  /// `AgentGetPos`).
   List<double> position;
   List<double> rotation;
+
+  /// The node it is attached to: [parent]'s root, or its node [parentNode]
+  /// (a Symbol; 0 = the root). Children are newest-first (0x6b23d9).
+  GameAgent? parent;
+  int parentNode = 0;
+  final children = <GameAgent>[];
+
+  /// `AgentAddOnDestroyCallback` functions (agent +0x24).
+  final destroyCallbacks = <Object>[];
+
+  Vec get localPos => Vec(position[0], position[1], position[2]);
+  Quat get localQuat => Quat(rotation[0], rotation[1], rotation[2], rotation[3]);
+  set localPos(Vec v) => position = [v.x, v.y, v.z];
+  set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];
+
+  /// The world transform: `P.pos + rotate(P.quat, local)`, `P.quat ⊗
+  /// local` (0x4866c0); a node of the parent (a bone) counts as its root.
+  (Vec, Quat) get world {
+    final p = parent;
+    if (p == null || !p.alive) return (localPos, localQuat);
+    final (pp, pq) = p.world;
+    return (pp + pq.rotate(localPos), pq * localQuat);
+  }
+
+  /// `Node::AttachTo` (0x6b1ff0): out of the old parent's list, at the head
+  /// of the new one's.
+  void attachTo(GameAgent? p, {int node = 0}) {
+    parent?.children.remove(this);
+    parent = p;
+    parentNode = p == null ? 0 : node;
+    p?.children.insert(0, this);
+  }
 
   /// Has a Camera component.
   bool get isCamera => data.kind == 'camera';
@@ -266,6 +301,15 @@ class SceneManager {
       _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
       hooks.initAgent(a);
     }
+    // Set-up agents attach to the agent named in their Location Info
+    // (0x4ee940 step 3); scene data names it by `attachAgent`.
+    for (final a in created) {
+      final to = a.attachedTo;
+      if (to != null && to.isNotEmpty) {
+        final p = findAgent(to);
+        if (p != null && !identical(p, a)) a.attachTo(p);
+      }
+    }
     s.active = true;
     var at = active.length;
     while (at > 0 && active[at - 1].renderPriority > s.renderPriority) {
@@ -282,9 +326,13 @@ class SceneManager {
     s.cameraLayer.clear();
     s.clearCameraCache();
     for (final a in s.agents) {
+      hooks.destroyAgent(a);
       a.alive = false;
       _agents[a.name.toLowerCase()]?.remove(a);
-      hooks.destroyAgent(a);
+      a.attachTo(null);
+      for (final c in [...a.children]) {
+        c.attachTo(null);
+      }
     }
     s.agents.clear();
     s.active = false;

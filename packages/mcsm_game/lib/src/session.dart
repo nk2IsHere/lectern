@@ -24,6 +24,7 @@ import 'api/registry.dart';
 import 'api/scenes.dart';
 import 'api/subtitles.dart';
 import 'api/threads.dart';
+import 'api/transforms.dart';
 import 'lua/objects.dart';
 import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
@@ -83,6 +84,7 @@ class LuaContext {
     bindMiscApi(this);
     bindBootApi(this);
     bindMathApi(vm, objects, bind: api.bind);
+    bindTransformApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(
@@ -337,6 +339,24 @@ class GameSession implements SceneHooks {
     );
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
     runtime.engine.events.listen(subtitles.onEvent);
+    // A chore's attachment writes the agent's Location Info, whose engine
+    // callback (0x4ebfa0) re-parents the node and sets its local transform.
+    runtime.engine.attachments.listen((e) {
+      final a = scenes.findAgent(e.agent);
+      if (a == null) return;
+      final info = e.info;
+      final p = info.attached ? scenes.findAgent(info.agent) : null;
+      a
+        ..attachTo(
+          p,
+          node: info.node == LocationInfo.rootNode
+              ? 0
+              : int.parse(info.node.substring(0, 8), radix: 16) << 32 |
+                    int.parse(info.node.substring(8), radix: 16),
+        )
+        ..position = [...info.translation]
+        ..rotation = [...info.rotation];
+    });
     scenes = SceneManager(slice, this);
     lua = _newLua();
   }
