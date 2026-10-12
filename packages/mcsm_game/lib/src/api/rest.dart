@@ -269,6 +269,13 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
+  b('ActorToAgent', (L) {
+    final actor = L.toStr(1) ?? '';
+    L.setTop(0);
+    L.push(luaString(s.actorToAgent(actor) ?? ''));
+    return 1;
+  });
+
   // --- Pathing without walk boxes (D6): nothing to path on ------------------
   b('PathAgentTo', (L) {
     L.setTop(0);

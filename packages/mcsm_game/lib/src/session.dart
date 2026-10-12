@@ -447,6 +447,29 @@ class GameSession implements SceneHooks {
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
 
+  /// prefs "Agent Map" (`_agents.amap`): (actor, agent name) in key order.
+  late final List<(String, String)> agentMap = () {
+    final name = _pref('Agent Map', '_agents.amap');
+    final f = File('${slice.root}/json/amap/$name.json');
+    if (!f.existsSync()) return const <(String, String)>[];
+    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+    final entries = ((root['maAgents'] as Map)[r'$map'] as List).cast<List>();
+    return [
+      for (final e in entries)
+        ((e[1] as Map)['mzActor'] as String, (e[1] as Map)['mzName'] as String),
+    ];
+  }();
+
+  /// `ActorToAgent` (0x7c8d20): the first entry whose actor matches
+  /// case-insensitively, else null.
+  String? actorToAgent(String actor) {
+    final a = actor.toLowerCase();
+    for (final (act, name) in agentMap) {
+      if (act.toLowerCase() == a) return name;
+    }
+    return null;
+  }
+
   /// `SaveLoadPreSave`/`PostSave` depth and the `SetSaveFinishedCallback`
   /// code (`[0xd98e54]`).
   int saveDepth = 0;

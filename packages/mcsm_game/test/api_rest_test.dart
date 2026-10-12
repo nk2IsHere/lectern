@@ -4,7 +4,21 @@ import 'support/session_fixture.dart';
 
 void main() {
   late SessionFixture f;
-  setUp(() => f = SessionFixture());
+  setUp(
+    () => f = SessionFixture(
+      prepare: (fx) => fx.json('json/amap/_agents.amap.json', {
+        'root': {
+          r'$type': 'AgentMap',
+          'maAgents': {
+            r'$map': [
+              ['Hero', {'mzName': 'Hero', 'mzActor': 'HERO'}],
+              ['Olivia', {'mzName': 'Olivia', 'mzActor': 'OLIVIA'}],
+            ],
+          },
+        },
+      }),
+    ),
+  );
   tearDown(() => f.close());
 
   test('the render-skip counter: RenderDelay and CameraActivate raise it; renders consume it', () {
@@ -85,5 +99,10 @@ void main() {
       AgentSetPos("Other", Vector(0, 0, -5)); rec(AgentIsOnScreen("Other"))
     ''');
     expect(f.out, ['60 0', '0.5 0.5 5 true', 'false']);
+  });
+
+  test('ActorToAgent maps a landb speaker through the agent map, case-insensitively', () {
+    f.run('rec(ActorToAgent("olivia"), ActorToAgent("NOBODY") == "")');
+    expect(f.out, ['Olivia true']);
   });
 }

@@ -52,9 +52,12 @@ void bindSubtitleApi(LuaContext ctx) {
     L.push(luaString(s == null ? '' : stripDirections(s.text)));
     return 1;
   });
+  // The speaker prefix through prefs "Agent Map" (REPORT-api-dialog §C),
+  // else the prefix itself.
   b('SubtitleGetAgentName', (L) {
     final s = sub(L);
-    L.push(luaString(s?.speaker ?? ''));
+    final prefix = s?.speaker ?? '';
+    L.push(luaString(ctx.session.actorToAgent(prefix) ?? prefix));
     return 1;
   });
   b('SubtitleGetLangResID', (L) {
