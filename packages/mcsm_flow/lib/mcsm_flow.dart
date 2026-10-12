@@ -8,3 +8,7 @@ export 'src/model/ids.dart';
 export 'src/model/nodes.dart';
 export 'src/model/props.dart';
 export 'src/model/rule.dart';
+export 'src/exec/host.dart';
+export 'src/exec/rules.dart';
+export 'src/exec/symbol.dart';
+export 'src/exec/values.dart';
