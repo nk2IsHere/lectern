@@ -190,4 +190,13 @@ void main() {
       expect(out, hasLength(2));
     },
   );
+
+  test('SceneFind gives a scene handle, active or not, or nothing', () {
+    s.runMain('''
+      local h = SceneFind("b")
+      rec(ResourceGetName(h), SceneIsActive(h), rawequal(h, SceneFind("b.scene")),
+          select("#", SceneFind("nope")))
+    ''');
+    expect(out, ['b.scene false true 0']);
+  });
 }

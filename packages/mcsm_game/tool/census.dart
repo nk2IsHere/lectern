@@ -2,6 +2,7 @@
 // engine functions the Lua called (bound or stubbed), the dev log and the
 // active scenes: `dart run tool/census.dart <slice> [frames] [script]`.
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart';
 
 void main(List<String> args) {
   final log = <String>[];
@@ -21,9 +22,16 @@ void main(List<String> args) {
   for (final e in called) {
     print('${e.value.$2 ? 'B' : '-'} ${e.value.$1.toString().padLeft(6)} ${e.key}');
   }
-  print('--- log (${log.length})');
-  for (final l in log.where((l) => !l.endsWith('not implemented')).take(120)) {
-    print(l);
+  print('--- log (${log.length}; distinct lines, first-seen order)');
+  final counts = <String, int>{};
+  for (final l in log) {
+    if (!l.endsWith('not implemented')) counts[l] = (counts[l] ?? 0) + 1;
+  }
+  counts.forEach((l, n) => print('${n.toString().padLeft(5)} $l'));
+  print('--- threads (${s.lua.sm.threads.length})');
+  for (final t in s.lua.sm.threads) {
+    print('flags 0x${t.flags.toRadixString(16)}');
+    print(traceback(t.co, null, 0));
   }
   print('active: ${s.scenes.active.map((x) => x.name).join(', ')}');
   print('dialogs: ${s.dlg.instanceIds.toList()}');
