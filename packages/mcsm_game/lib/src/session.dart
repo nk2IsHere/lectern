@@ -374,6 +374,34 @@ class GameSession implements SceneHooks {
     runtime = Runtime(slice);
     dialogs = DialogLibrary(slicePath);
     dlg = DlgManager(SessionFlowHost(this));
+    // The event log's player choices (SP3's D1 format): Choices nodes with an
+    // input choice; the default is the one keyed "Choice - Default".
+    dlg.onChoicesRegistered.add((id, reg) {
+      if (!reg.choices.any((c) => c.conditions.hasInput)) return;
+      runtime.log.add(runtime.time, 'choices', {
+        'instance': id,
+        'choices': [
+          for (final (i, c) in reg.choices.indexed)
+            {
+              'index': i,
+              'lineId': _displayTextId(c.child),
+              'text': switch (_displayTextId(c.child)) {
+                final int t => slice.lineById(t)?.text,
+                null => null,
+              },
+              if (_isDefault(c.child)) 'default': true,
+            },
+        ],
+      });
+    });
+    dlg.onChoiceTaken.add((id, reg, i) {
+      if (!reg.choices.any((c) => c.conditions.hasInput)) return;
+      runtime.log.add(runtime.time, 'choice', {
+        'instance': id,
+        'index': i,
+        if (_isDefault(reg.choices[i].child)) 'default': true,
+      });
+    });
     subtitles = SubtitleManager(
       slice,
       (fn, id) => lua.sm.start(fn, [id.toDouble()]),
@@ -941,7 +969,10 @@ class GameSession implements SceneHooks {
   }
 
   @override
-  void sceneClosed(GameScene s) => flush();
+  void sceneClosed(GameScene s) {
+    runtime.log.add(runtime.time, 'scene_close', {'scene': s.name});
+    flush();
+  }
 
   @override
   void runSceneCode(String code) {
@@ -949,13 +980,37 @@ class GameSession implements SceneHooks {
   }
 
   @override
-  void sceneOpenFinished(GameScene s) => _hook('EngineOnSceneOpenFinished', s);
+  void sceneOpenFinished(GameScene s) {
+    runtime.log.add(runtime.time, 'scene_open', {'scene': s.name});
+    _hook('EngineOnSceneOpenFinished', s);
+  }
 
   @override
-  void sceneAddFinished(GameScene s) => _hook('EngineOnSceneAddFinished', s);
+  void sceneAddFinished(GameScene s) {
+    runtime.log.add(runtime.time, 'scene_open', {'scene': s.name, 'add': true});
+    _hook('EngineOnSceneAddFinished', s);
+  }
 
   void _hook(String name, GameScene s) {
     final fn = lua.vm.globals.get(name);
     if (fn is LuaFunction) lua.sm.start(fn, [lua.sceneTable(s)]);
   }
+}
+
+/// Whether a choice is keyed "Choice - Default" (the timeout's pick).
+bool _isDefault(FlowChild c) {
+  final crc = symbolOfLua('Choice - Default');
+  return (c.props.user?.props ?? const <FlowProp>[]).any(
+    (p) => p.key.crc == crc && p.value == true,
+  );
+}
+
+/// A choice's "Choice Display Text" language id, if it has one.
+int? _displayTextId(FlowChild c) {
+  for (final p in c.props.user?.props ?? const <FlowProp>[]) {
+    if (p.key.crc != kChoiceDisplayText) continue;
+    final v = p.value;
+    if (v is Map && v['mID'] is num) return (v['mID'] as num).toInt();
+  }
+  return null;
 }

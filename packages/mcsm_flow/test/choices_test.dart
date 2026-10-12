@@ -135,6 +135,21 @@ void main() {
     },
   );
 
+  test('Dart observers see the registration and the choice the pass takes', () {
+    final seen = <String>[];
+    m
+      ..onChoicesRegistered.add(
+        (id, reg) => seen.add('reg $id ${reg.choices.length} ${reg.node.id}'),
+      )
+      ..onChoiceTaken.add(
+        (id, reg, i) => seen.add('take $id $i ${reg.choices[i].child.id}'),
+      );
+    final id = toChoices(round());
+    m.selectChoice(id, 7);
+    frame();
+    expect(seen, ['reg 1 4 4', 'take 1 2 66']);
+  });
+
   test('a wrong id is refused with a warning', () {
     final id = toChoices(round());
     m.selectChoice(id, 999);

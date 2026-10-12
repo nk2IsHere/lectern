@@ -1,0 +1,102 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+import 'support/slice.dart';
+
+/// SP3f's accepted D1 run (the baseline event log).
+final _baseline =
+    Platform.environment['MCSM_D1_BASELINE'] ??
+    '/Volumes/external/mcsm-data/reports/3g/accept/events.jsonl';
+
+void main() {
+  final skip = sliceSkip != false
+      ? sliceSkip
+      : File(_baseline).existsSync()
+      ? false
+      : 'no D1 baseline at $_baseline';
+
+  test(
+    'the D1 opening on the game\'s own Lua: lines, the first choice, the default',
+    () {
+      final base = [
+        for (final l in File(_baseline).readAsLinesSync())
+          jsonDecode(l) as Map<String, Object?>,
+      ];
+      final s = GameSession(slicePath, log: (_) {}, time: () => 0, dt: 1 / 60)
+        ..boot();
+      final log = s.runtime.log.lines;
+      bool taken() => log.any((l) => l['type'] == 'choice');
+      while (!taken() && s.clock < 40) {
+        s.tick();
+      }
+
+      // Times relative to cs_treeHouse_1's start (D1's t = 0 is its scene open).
+      double start(List<Map<String, Object?>> ls) =>
+          ls.firstWhere(
+                (l) =>
+                    l['type'] == 'chore_start' &&
+                    l['file'] == 'env_forestTreehouse_cs_treeHouse_1.chore',
+              )['t']!
+              as double;
+      final t0 = start(log), b0 = start(base);
+
+      final choices = log.firstWhere((l) => l['type'] == 'choices');
+      final baseChoices = base.firstWhere((l) => l['type'] == 'choices');
+      // The input choices' texts; the default (no display text; D1 wrote
+      // "...") is the last.
+      List<Object?> texts(Map<String, Object?> e) => [
+        for (final c in e['choices']! as List)
+          (c as Map)['default'] == true ? 'default' : c['text'],
+      ];
+      expect(texts(choices), texts(baseChoices));
+      expect(
+        (choices['t']! as double) - t0,
+        closeTo((baseChoices['t']! as double) - b0, 1 / 60 + 1e-6),
+      );
+
+      // The voice lines up to the pick, in D1's order at D1's times (± a frame).
+      final choiceAt =
+          log.firstWhere((l) => l['type'] == 'choice')['t']! as double;
+      final baseChoiceAt =
+          base.firstWhere((l) => l['type'] == 'choice')['t']! as double;
+      List<(Object?, double)> lines(
+        List<Map<String, Object?>> ls,
+        double from,
+        double until,
+      ) => [
+        for (final l in ls)
+          if (l['type'] == 'line_start' && (l['t']! as double) < until)
+            (l['id'], (l['t']! as double) - from),
+      ];
+      final ours = lines(log, t0, choiceAt);
+      final theirs = lines(base, b0, baseChoiceAt);
+      expect(
+        [for (final (id, _) in ours) id],
+        [for (final (id, _) in theirs) id],
+      );
+      for (var i = 0; i < ours.length; i++) {
+        expect(
+          ours[i].$2,
+          closeTo(theirs[i].$2, 1 / 60 + 1e-6),
+          reason: 'line ${ours[i].$1}',
+        );
+      }
+
+      // No pick: the default, when the 7 s timer runs out.
+      final choice = log.firstWhere((l) => l['type'] == 'choice');
+      expect(choice['default'], isTrue);
+      expect(choice['index'], 3);
+      expect(
+        choiceAt - (choices['t']! as double),
+        inInclusiveRange(7.0, 7.0 + 0.25),
+      );
+    },
+    skip: skip,
+  );
+}

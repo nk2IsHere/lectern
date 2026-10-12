@@ -59,6 +59,14 @@ class DlgManager {
   late final RuleEngine rules;
   final callbacks = DlgCallbacks();
 
+  /// Dart observers (event logs; no exe counterpart): a Choices node
+  /// registered instance [id]'s choices, before choices-available fires.
+  final onChoicesRegistered = <void Function(int id, ChoiceRegistration reg)>[];
+
+  /// The choice pass took choice [index] of [reg] (visible-child order).
+  final onChoiceTaken =
+      <void Function(int id, ChoiceRegistration reg, int index)>[];
+
   /// The top-level executor's flags: jump and stop-after (0x55a93d).
   static const topFlags = 1 | 2;
 

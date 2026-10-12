@@ -84,6 +84,9 @@ int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
     for (final c in visible) ChoiceInstance(m, dlg, c),
   ]);
   ctx.choices[node.id] = reg;
+  for (final f in m.onChoicesRegistered) {
+    f(ctx.id, reg);
+  }
   if (reg.choices.any((c) => c.conditions.hasInput)) {
     m.callbacks.fireList(m.host, m.callbacks.choicesAvailable, ctx.id);
   }
@@ -100,6 +103,9 @@ void choicePass(DlgInstance inst) {
     if (reg == null) continue;
     for (final ci in reg.choices) {
       if (!ci.conditions.test()) continue;
+      for (final f in m.onChoiceTaken) {
+        f(ctx.id, reg, reg.choices.indexOf(ci));
+      }
       m.callbacks.fireNode(
         m.host,
         begin: true,
