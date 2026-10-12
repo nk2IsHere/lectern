@@ -438,6 +438,14 @@ class LuaObjects {
           ..set('z', _d(l[2]))
           ..set('w', _d(l[3]));
       case 'Symbol':
+        // The chore engine's short form: a name, or 16 hex digits.
+        if (json is String) {
+          return symbols.push(
+            RegExp(r'^[0-9a-f]{16}$').hasMatch(json)
+                ? _parseHex64(json)
+                : symbolOfLua(json),
+          );
+        }
         return symbols.push(_parseHex64((json as Map)[r'$sym'] as String));
     }
     if (type == 'PropertySet' && json is Map) return embeddedSet?.call(json);
@@ -455,6 +463,12 @@ class LuaObjects {
     }
     if (type.startsWith('ScriptEnum:')) {
       return luaString((json as Map)['mCurValue'] as String);
+    }
+    if (type.startsWith('Handle<') && json is String) {
+      // The chore engine's short form: the file name.
+      return json.isEmpty
+          ? null
+          : handleTable(handleRef(symbolOfLua(json), json));
     }
     if (type.startsWith('Handle<')) {
       final m = json as Map;

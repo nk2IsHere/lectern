@@ -217,7 +217,20 @@ void main() {
     final o = LuaObjects(h.vm);
     final bad = <String>[];
     o.onBadValue = bad.add;
-    expect(o.pushTyped('Symbol', 'not a map'), isA<LuaTable>());
+    expect(o.pushTyped('Vector3', 'not a list'), isA<LuaTable>());
     expect(bad, hasLength(1));
+  });
+
+  test("chore-written values in the chore engine's short forms push as their types", () {
+    final h = Harness();
+    final o = LuaObjects(h.vm);
+    final handle = o.pushTyped('Handle<PropertySet>', 'lens_70mm.prop');
+    expect(o.handleOf(handle)?.file, 'lens_70mm.prop');
+    expect(o.handleOf(handle)?.crc, symbolOfLua('lens_70mm.prop'));
+    expect(o.pushTyped('Handle<Chore>', null), isNull);
+    final sym = o.pushTyped('Symbol', 'Some Name');
+    expect(o.symbols.luaToSymbol(sym), symbolOfLua('Some Name'));
+    final hex = o.pushTyped('Symbol', '00000000000000ff');
+    expect(o.symbols.luaToSymbol(hex), 0xff);
   });
 }
