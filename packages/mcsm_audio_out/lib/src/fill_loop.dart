@@ -13,6 +13,7 @@ class FillLoop {
     required this.lead,
     required this.block,
     this.period = const Duration(milliseconds: 5),
+    this.onError,
   }) : _consumed = consumed,
        _render = render,
        _push = push;
@@ -23,6 +24,11 @@ class FillLoop {
   final double lead;
   final int block;
   final Duration period;
+
+  /// A block whose render threw: it plays as silence and the loop goes on
+  /// (an uncaught error would end the isolate, and with it the stream and
+  /// the audible clock the game is paced by).
+  final void Function(Object error, StackTrace stack)? onError;
 
   Timer? _timer;
   var _stopped = false;
@@ -35,7 +41,14 @@ class FillLoop {
   void fill() {
     if (_stopped) return;
     while (_requested / 48000 - _consumed() < lead) {
-      _push(_render(block));
+      Float32List b;
+      try {
+        b = _render(block);
+      } catch (e, st) {
+        onError?.call(e, st);
+        b = Float32List(block * 2);
+      }
+      _push(b);
       _requested += block;
     }
   }

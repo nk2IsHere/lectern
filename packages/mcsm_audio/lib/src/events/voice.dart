@@ -30,9 +30,11 @@ class SourceReader {
     final frames = source.frames;
     if (frames <= 0) return null;
     final ch = source.channels;
-    // The source span this call touches, read once.
+    // The source span this call touches, read once. The loop steps pos by
+    // rate, which can drift past pos + (n − 1)·rate by an ulp onto the next
+    // frame: the span reaches a frame further.
     final first = pos < 0 ? 0 : pos.floor();
-    final last = (pos + (n - 1) * rate).floor() + 1;
+    final last = (pos + n * rate).floor() + 1;
     final span = loop ? 0 : (last < frames ? last : frames - 1) - first + 1;
     if (span > 0) {
       if (_chunk.length < span * ch) _chunk = Float32List(span * ch);

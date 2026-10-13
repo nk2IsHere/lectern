@@ -4,6 +4,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio_out/src/fill_loop.dart';
 
 void main() {
+  test('a block whose render throws plays as silence and is reported; the '
+      'stream (and the clock it paces) goes on', () {
+    var calls = 0;
+    final pushed = <Float32List>[];
+    final errors = <Object>[];
+    final f = FillLoop(
+      consumed: () => 0,
+      render: (n) {
+        if (calls++ == 1) throw RangeError('boom');
+        return Float32List(n * 2)..fillRange(0, n * 2, 0.5);
+      },
+      push: pushed.add,
+      lead: 0.05,
+      block: 960,
+      onError: (e, _) => errors.add(e),
+    );
+    f.fill();
+    expect(pushed, hasLength(3));
+    expect(pushed[1].every((v) => v == 0), isTrue);
+    expect(pushed[1].length, 960 * 2);
+    expect(pushed[2].first, 0.5);
+    expect(errors.single, isA<RangeError>());
+  });
+
   test('fills to the lead, then only as the consumer advances', () {
     var consumed = 0.0;
     final pushed = <int>[];

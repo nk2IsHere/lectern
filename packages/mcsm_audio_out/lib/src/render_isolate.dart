@@ -161,6 +161,15 @@ class RenderIsolate {
         ),
         lead: lead,
         block: block,
+        // Each distinct failure once (a broken voice may throw every block).
+        onError: (e, st) {
+          if (seen.add('render error: $e')) {
+            reply.send((
+              'problem',
+              'audio render failed (silent block): $e\n$st',
+            ));
+          }
+        },
       );
     }
     final port = ReceivePort();
