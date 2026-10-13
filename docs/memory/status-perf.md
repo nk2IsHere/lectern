@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — phase A (hot paths) done, measured 25 → 60 fps median on the UI isolate; phases B (jobs/preload) and C (sim isolate) next; how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; C (sim isolate) next for headroom; how to profile without disturbing the user
 type: project
 ---
 
@@ -26,6 +26,35 @@ What fixed it:
 Fidelity: the D1 capture (10.53 s, 40 s) and its event log are byte-identical to the pre-plan build.
 
 **Left for phase B:** every remaining in-play spike over 50 ms is a lazy load: clips 43–130 ms, chores up to 17 ms, startup scripts 61 ms and scenes 88 ms. The steady state is borderline (about 20 % of frames take 20–25 ms), so phase C (sim off the UI isolate) is what gives headroom.
+
+## Phase B (job pool and preloading): done
+
+Plan: `docs/superpowers/plans/2026-10-13-perf-b-jobs-preload.md`.
+
+**What it added:**
+- **`packages/mcsm_jobs`:** a pool of one-shot worker isolates with priorities, tokens, stats, a quiescent `idle`, and a cap on background workers.
+- **`SliceIndex.prefetchChore`/`prefetchClip`:** parse on workers and fill the same caches; synchronous loads after warm-up are reported as hitches.
+- **`Preloader`** (mcsm_game, opt-in `GameSession(preload:)`). Its signals:
+  - S1's own `DlgPreload` (Preload.lua), which walks the node chain;
+  - played and prefetched chores, which chain their nested chores and clips;
+  - a budgeted background warm of the slice's dialogs.
+- **The player** preloads in real time only (captures stay synchronous and byte-identical).
+
+**Measured** (release, unattended):
+
+| Stretch | Worst load | Gaps > 50 ms | Max gap |
+|---|---|---|---|
+| Free walk | 130 → 3.2 ms | 7 → 3 | 142 → 68 ms |
+| Montage | ≤ 2.7 ms | 3 | 63 ms |
+| D1 | (startup only) | 2 startup + 5 at the 60 s scene change | |
+
+RSS is about 1.1 GB.
+
+**Lesson:** worker isolates share the heap with the UI isolate. Six unthrottled parse workers caused 215 gaps over 50 ms, because their collections pause the whole group. So the pool is 4 workers, with background jobs limited to 1.
+
+**Left for C:**
+- 22–31 gaps per stretch are over 33 ms (heavy frames, GC, the scene change), not loads.
+- The UI tick is about 10–11 ms p50, 12–17 ms p95, plus about 4 ms of paint, which is borderline at 16.7 ms.
 
 ## Tools
 
