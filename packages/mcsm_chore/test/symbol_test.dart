@@ -30,4 +30,21 @@ void main() {
       'a3a7a0a8f0e44a68',
     );
   });
+
+  test('symbolKey is symbolOf as an int, and both are stable on repeat', () {
+    for (final n in [
+      'Runtime: Visible',
+      'Walk Animation - Idle',
+      'Ünïcode',
+      '',
+    ]) {
+      final hex = symbolOf(n);
+      final want =
+          (int.parse(hex.substring(0, 8), radix: 16) << 32) |
+          int.parse(hex.substring(8), radix: 16);
+      expect(symbolKey(n), want, reason: n);
+      expect(symbolKey(n), symbolKey(n));
+      expect(identical(symbolOf(n), symbolOf(n)), isTrue, reason: 'memoised');
+    }
+  });
 }

@@ -1,14 +1,25 @@
 import 'dart:async';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+import 'package:mcsm_chore/mcsm_chore.dart' show symbolKey;
 
 import 'property_store.dart';
 
-/// A key name (or 16 hex digits) as its Symbol.
-int keyOf(String name) {
-  final hex = RegExp(r'^[0-9a-f]{16}$').hasMatch(name) ? name : symbolOf(name);
-  return PropertyStore.parseKey(hex);
+final _keys = <String, int>{};
+
+bool _isHexKey(String s) {
+  if (s.length != 16) return false;
+  for (var i = 0; i < 16; i++) {
+    final c = s.codeUnitAt(i);
+    if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) return false;
+  }
+  return true;
 }
+
+/// A key name (or 16 lowercase hex digits) as its Symbol, memoised (the
+/// look and the binding look up the same names every frame).
+int keyOf(String name) => _keys[name] ??= _isHexKey(name)
+    ? PropertyStore.parseKey(name)
+    : symbolKey(name);
 
 /// One agent's properties by key name: a view over its [PropSet] (own keys,
 /// then its props). Chore output is applied as AnimationManager does
