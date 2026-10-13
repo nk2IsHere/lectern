@@ -76,10 +76,14 @@ void main() {
   test('a warmed chore chains its children at background priority', () async {
     final stats = <JobStats>[];
     f.session.onJobStats = stats.add;
-    f.session.preloader!.choreFile(
-      'nested.chore',
-      priority: JobPriority.background,
-    );
+    // The session doesn't warm in play (budget 0): a warming preloader of
+    // its own over the session's slice.
+    final slice = f.session.slice;
+    final p = Preloader(slice, () => const [], budgetBytes: 1 << 30);
+    slice.onPrefetched = (kind, name, chore, priority) {
+      if (chore != null) p.chore(chore, priority: priority);
+    };
+    p.choreFile('nested.chore', priority: JobPriority.background);
     await f.session.slice.jobs!.idle();
     final short = stats.where((s) => s.label.contains('short.chore'));
     expect(short, isNotEmpty);

@@ -410,7 +410,11 @@ class GameSession implements SceneHooks {
         backgroundWorkers: 1,
         onStats: (st) => onJobStats?.call(st),
       );
-      final p = preloader = Preloader(slice, () => dialogs.all);
+      // No background warm in play (budget 0): one parser's garbage alone
+      // costs more frame time through the shared GC than its loads save;
+      // S1's own preload signals cover what play needs (perf-b-walk-nowarm:
+      // gaps > 33 ms 31 → 9). The warm is for a future loading screen.
+      final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
         if (chore != null) p.chore(chore, priority: priority);
