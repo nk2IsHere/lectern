@@ -50,10 +50,15 @@ Plan: `docs/superpowers/plans/2026-10-13-perf-b-jobs-preload.md`.
 
 RSS is about 1.1 GB.
 
-**Lesson:** worker isolates share the heap with the UI isolate. Six unthrottled parse workers caused 215 gaps over 50 ms, because their collections pause the whole group. So the pool is 4 workers, with background jobs limited to 1.
+**Lesson:** worker isolates share the heap with the UI isolate (and `Isolate.spawnUri`, a separate heap, is unsupported in AOT Flutter).
+- Six unthrottled parse workers caused 215 gaps over 50 ms, because their collections pause the whole group.
+- Even one continuous background warm worker cost 54 gaps over 50 ms.
+- So the pool is 4 workers with background limited to 1, and **there is no background warm in play** (budget 0). S1's own `DlgPreload`, plus chaining from played chores, covers play.
+- After the review fixes: free walk p95 gap 20.1 ms, 9 gaps over 33 ms, 0 over 50 ms; the worst in-play load is a 16.6 ms chore hitch.
+- The warm is meant for a future loading screen.
 
 **Left for C:**
-- 22–31 gaps per stretch are over 33 ms (heavy frames, GC, the scene change), not loads.
+- In free walk, 9 gaps are over 33 ms; the other stretches still need measuring without the warm.
 - The UI tick is about 10–11 ms p50, 12–17 ms p95, plus about 4 ms of paint, which is borderline at 16.7 ms.
 
 ## Tools
