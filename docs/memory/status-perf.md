@@ -61,6 +61,22 @@ RSS is about 1.1 GB.
 - In free walk, 9 gaps are over 33 ms; the other stretches still need measuring without the warm.
 - The UI tick is about 10–11 ms p50, 12–17 ms p95, plus about 4 ms of paint, which is borderline at 16.7 ms.
 
+## Phase C1 (GC pass): measured, closed
+
+Plan: `docs/superpowers/plans/2026-10-13-perf-c1-gc.md`. Tools: `tools/profiler` and `tool/profile.sh` (CPU, GC pauses with heap samples, allocation; `PROFILE_TRACE` under JIT).
+
+**Findings:**
+- **The young-generation size isn't tunable.** Flutter's engine rejects `--new_gen_semi_max_size` and `--no-inline-alloc` in release, profile and debug builds (`[FATAL] switches.cc: disallowed Dart VM flag`).
+- **The allocation rate is about 1 GB/s** (about 55 young collections/s × 16–32 MB).
+  - The audio render isolate shares the heap and accounts for about 17 % of it.
+  - The game side (chore mixer, clip sampling) is about 15 %.
+  - The rest is spread across the binding, look, paint and flutter_scene.
+- **GC isn't what causes the remaining frames over 33 ms:** young collections total 41 ms/s (about 0.7 ms per frame, 4 %), with max pauses young 6.2 ms, old 3.8 ms and stop-the-world 5.2 ms.
+
+**Done:** parent walks no longer allocate a Set per lookup, and names are lowercased once. These are CPU savings only.
+
+**Next:** C2, the sim isolate.
+
 ## Tools
 
 - `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame), `timings.jsonl` and `summary.txt`.
