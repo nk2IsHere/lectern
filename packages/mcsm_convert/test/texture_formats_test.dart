@@ -42,6 +42,21 @@ void main() {
       200,
     ]);
   });
+  test('A4R4G4B4 (0x04, font pages): nibbles × 17, alpha the top', () {
+    final t = TextureInfo.fromMeta(
+      textureFile(
+        width: 2,
+        height: 1,
+        format: 0x04,
+        // 0x0fff transparent white; 0xf31c: a=15 r=3 g=1 b=12 (LE words).
+        pixels: Uint8List.fromList([0xff, 0x0f, 0x1c, 0xf3]),
+      ),
+    );
+    expect(pngPixels(convertTexture(t).png, 2, 1), [
+      255, 255, 255, 0, //
+      51, 17, 204, 255,
+    ]);
+  });
   test('L8 (0x11): grey, opaque', () {
     final t = TextureInfo.fromMeta(
       textureFile(

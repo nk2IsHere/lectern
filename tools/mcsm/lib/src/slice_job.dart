@@ -279,6 +279,21 @@ SliceResult runSlice({
       );
     }
 
+    // Fonts (Text2's `Text Font`): the glyph table and each page as a PNG.
+    for (final n in (g.files['font'] ?? const <String>{}).toList()..sort()) {
+      asset(n, 'font', () {
+        final c = convertFont(need(n));
+        final stem = safeFileName(_stem(n));
+        final out = <String>[];
+        for (var i = 0; i < c.pages.length; i++) {
+          write('fonts/$stem/$i.png', c.pages[i]);
+          out.add('fonts/$stem/$i.png');
+        }
+        write('fonts/$stem.json', utf8.encode(json(c.json)));
+        return ['fonts/$stem.json', ...out];
+      });
+    }
+
     // LightEnv probes (REPORT-look-re §4): header JSON + the raw blob.
     for (final p in (g.files['probe'] ?? const <String>{}).toList()..sort()) {
       asset(p, 'probe', () {

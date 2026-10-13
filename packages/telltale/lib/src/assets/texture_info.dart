@@ -40,8 +40,14 @@ class TextureInfo {
     this._source,
   );
 
-  factory TextureInfo.fromMeta(MetaFile f) {
-    final o = f.root as MetaObject;
+  factory TextureInfo.fromMeta(MetaFile f) =>
+      TextureInfo.fromObject(f.root as MetaObject, f.async);
+
+  /// A T3Texture object and its pixel bytes: a `.d3dtx`'s async section, or
+  /// an embedded texture's own span of its file's (a font's pages follow
+  /// one another, [embeddedSpans]).
+  factory TextureInfo.fromObject(MetaObject o, Uint8List data) {
+    final f = (async: data);
     if (o.type != 'T3Texture') {
       throw TelltaleFormatError('not a T3Texture (${o.type})');
     }
@@ -80,6 +86,31 @@ class TextureInfo {
     );
   }
 
+  /// Embedded textures' pixel spans in their file's async section, in
+  /// order (each is its regions' total).
+  static List<Uint8List> embeddedSpans(
+    List<MetaObject> textures,
+    Uint8List async,
+  ) {
+    var off = 0;
+    final out = <Uint8List>[];
+    for (final t in textures) {
+      var n = 0;
+      for (final r in (t.extra['regions'] as List).cast<List>()) {
+        n += r[3] as int;
+      }
+      if (off + n > async.length) {
+        throw TelltaleFormatError(
+          'embedded textures need ${off + n} bytes, async section '
+          '${async.length}',
+        );
+      }
+      out.add(Uint8List.sublistView(async, off, off + n));
+      off += n;
+    }
+    return out;
+  }
+
   final String name;
   final int width, height, mipCount, format, type, gamma, alphaMode, sampler;
   final double hdrLightmapScale;
@@ -102,6 +133,7 @@ class TextureInfo {
   /// Bytes of mip 0 for this format at [width]×[height].
   int get topMipSize => switch (format) {
     0x00 || 0x0a => width * height * 4,
+    0x04 => width * height * 2, // A4R4G4B4 (font pages)
     0x10 || 0x11 => width * height, // A8, L8
     0x40 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 8,
     0x42 => ((width + 3) ~/ 4) * ((height + 3) ~/ 4) * 16,
@@ -121,6 +153,7 @@ class TextureInfo {
         ));
     final bpp = switch (format) {
       0x00 || 0x0a => 4,
+      0x04 => 2,
       0x10 || 0x11 => 1,
       _ => 0,
     };
