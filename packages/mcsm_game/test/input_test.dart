@@ -156,6 +156,14 @@ void main() {
     expect(f.out, ['0.5 0.5 Other', '0.25 0.75']);
   });
 
+  test('CursorHide only hides the drawn cursor (+0xd; REPORT-input)', () {
+    expect(f.session.cursorHidden, isFalse);
+    f.run('CursorHide(true)');
+    expect(f.session.cursorHidden, isTrue);
+    f.run('CursorHide(false)');
+    expect(f.session.cursorHidden, isFalse);
+  });
+
   test('queued events wait out dt <= 0 frames', () {
     activate();
     f.session.post(InputEvent(0x41, 0));

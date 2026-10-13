@@ -18,6 +18,12 @@ void bindMiscApi(LuaContext ctx) {
   // Style (REPORT-style Q3): 0x78beb0 sets every index persistent;
   // 0x78bee0 one (1-based); 0x78bf30 manual control, which also makes all
   // persistent.
+  // CursorHide(b) (REPORT-input): only the cursor's drawing (+0xd).
+  b('CursorHide', (L) {
+    s.cursorHidden = L.arg(1) != null && L.arg(1) != false;
+    L.setTop(0);
+    return 0;
+  });
   b('StyleIdleUsePersistentBehavior', (L) {
     s.style.persistent.fillRange(0, 5, true);
     L.setTop(0);
@@ -55,7 +61,6 @@ void bindMiscApi(LuaContext ctx) {
     'RenderUseLightsRadiusForDistances',
     'TextRenderEmptyChars',
     'ProjectSetID',
-    'CursorHide',
     'Print',
     'CreateEventLogEvent',
     'PlatformReportIncrementChoiceMade',

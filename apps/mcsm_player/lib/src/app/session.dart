@@ -231,7 +231,7 @@ class Session {
       canvas,
       rect,
       game.overlay(),
-      cursor: showCursor ? game.cursor : null,
+      cursor: showCursor && !game.cursorHidden ? game.cursor : null,
     );
   }
 

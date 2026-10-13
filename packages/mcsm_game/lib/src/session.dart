@@ -503,6 +503,9 @@ class GameSession implements SceneHooks {
   /// The host's cursor position, resampled into [cursor] at dispatch.
   ({double x, double y})? hostCursor;
 
+  /// `CursorHide`: the cursor isn't drawn (it still moves and picks).
+  bool cursorHidden = false;
+
   /// The rollover agent `[0xdd8ca8]`.
   GameAgent? rollover;
 

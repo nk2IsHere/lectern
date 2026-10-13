@@ -6,6 +6,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart' show InputEvent;
 
 import 'input_map.dart';
+import 'run_trace.dart';
 import 'session.dart';
 import 'viewport.dart';
 
@@ -32,6 +33,12 @@ class _PlayerAppState extends State<PlayerApp>
   bool _busy = false;
   bool _reported = false;
 
+  /// The run's diagnosis record (trace.jsonl + events.jsonl).
+  late final RunTrace? _trace = RunTrace.open(log: widget.log);
+
+  /// The debug event list (F3).
+  bool _showLog = false;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +61,10 @@ class _PlayerAppState extends State<PlayerApp>
         if (_windowFocused && _size != Size.zero) {
           final at = viewPoint(x, y, viewport169(_size));
           _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
+          _trace?.note({
+            'warp': [x, y],
+            'view': [at.dx, at.dy],
+          });
           _point = (x, y);
           _offset = (0, 0);
           return;
@@ -124,7 +135,16 @@ class _PlayerAppState extends State<PlayerApp>
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     final g = widget.session.game;
+    if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f3) {
+      setState(() => _showLog = !_showLog);
+      return KeyEventResult.handled;
+    }
     final vk = vkOf(e.logicalKey);
+    _trace?.note({
+      'key': e.logicalKey.keyLabel,
+      'vk': vk,
+      'kind': e.runtimeType.toString(),
+    });
     if (vk == null) return KeyEventResult.ignored;
     // Auto-repeat is dropped (0x9f1b72).
     if (e is KeyDownEvent) {
@@ -187,6 +207,14 @@ class _PlayerAppState extends State<PlayerApp>
     }
     _busy = true;
     await s.step(dt);
+    _trace?.tick(
+      g: s.game,
+      wall: wall,
+      dt: dt,
+      audible: audible,
+      windowFocused: _windowFocused,
+      window: (_size.width, _size.height),
+    );
     final camera = s.apply();
     _busy = false;
     // A held frame (RenderDelay) is not presented: no repaint, so the
@@ -198,6 +226,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    _trace?.close(widget.session.game);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     super.dispose();
@@ -230,14 +259,15 @@ class _PlayerAppState extends State<PlayerApp>
               ),
             ),
           ),
-          Positioned(
-            left: 8,
-            bottom: 8,
-            child: Text(
-              recent.join('\n'),
-              style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
+          if (_showLog)
+            Positioned(
+              left: 8,
+              bottom: 8,
+              child: Text(
+                recent.join('\n'),
+                style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
+              ),
             ),
-          ),
         ],
       ),
     );
