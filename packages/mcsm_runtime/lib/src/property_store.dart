@@ -77,6 +77,28 @@ class PropSet {
   final _keys = <int, PropValue>{};
   final parents = <PropSet>[];
 
+  /// [PropertyStore.clock] at this set's last change (own keys written,
+  /// put, removed or cleared; a parent added). Reads don't change it.
+  int version = 0;
+  void _bump() => version = ++store.clock;
+
+  /// The latest change here or in any ancestor: parents are shared .prop
+  /// sets, so a write to one changes every set that inherits it (perf spec
+  /// R3, the look's and the binding's change-only caches).
+  int get deepVersion {
+    var v = version;
+    if (parents.isEmpty) return v;
+    final seen = <PropSet>{this};
+    final stack = [...parents];
+    while (stack.isNotEmpty) {
+      final p = stack.removeLast();
+      if (!seen.add(p)) continue;
+      if (p.version > v) v = p.version;
+      stack.addAll(p.parents);
+    }
+    return v;
+  }
+
   /// Where writes go when this set doesn't hold the key itself (+0x4c): an
   /// agent's props write into its runtime props (REPORT-api-rest A).
   PropSet? writeTarget;
@@ -95,6 +117,7 @@ class PropSet {
 
   void _writeLocal(int crc, String type, Object? value) {
     _keys[crc] = PropValue(type, value);
+    _bump();
     _mark(crc);
   }
 
@@ -169,6 +192,7 @@ class PropSet {
     if (identical(p, this) || parents.contains(p)) return;
     parents.add(p);
     p._children.add(this);
+    _bump();
   }
 
   Iterable<int> get ownKeys => _keys.keys;
@@ -208,6 +232,7 @@ class PropSet {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
     t._keys[crc] = PropValue(type, value);
+    t._bump();
   }
 
   /// A local write that creates the key with [type] if this set lacks it
@@ -220,14 +245,25 @@ class PropSet {
   }
 
   /// Loads a key without callbacks (data, scene setup).
-  void put(int crc, PropValue v) => _keys[crc] = v;
+  void put(int crc, PropValue v) {
+    _keys[crc] = v;
+    _bump();
+  }
 
   /// `ResetGame`'s runtime-set reset (0x42e8e0): the local keys go.
-  void clearLocal() => _keys.clear();
+  void clearLocal() {
+    _keys.clear();
+    _bump();
+  }
 
   /// `PropertyRemove`: the local key only (along the write target,
   /// INFERRED).
-  bool remove(int crc) => _target(crc)._keys.remove(crc) != null;
+  bool remove(int crc) {
+    final t = _target(crc);
+    if (t._keys.remove(crc) == null) return false;
+    t._bump();
+    return true;
+  }
 
   /// `PropertySet::RemoveKey` (0x42c200): children that inherit the key are
   /// notified (0x42ca00), then the local key goes; false when absent.
@@ -235,6 +271,7 @@ class PropSet {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
     _keys.remove(crc);
+    _bump();
     return true;
   }
 
@@ -301,6 +338,9 @@ class PropertyStore {
 
   /// Bumped by every [flush] (`WaitForCallbacks`).
   int counter = 0;
+
+  /// The sets' change clock ([PropSet.version]).
+  int clock = 0;
 
   /// An embedded set value → the embedded value its unnamed parent handle
   /// stands for.

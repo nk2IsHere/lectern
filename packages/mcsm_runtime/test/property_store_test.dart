@@ -212,4 +212,37 @@ void main() {
       expect(calls, ['engine mid.prop ${kA.toRadixString(16)}=5']);
     },
   );
+
+  // perf spec R3: change-only consumers (the look, the binding) key their
+  // caches on these versions.
+  group('versions', () {
+    test('own writes, removals and parent changes bump; parents propagate; '
+        'reads do not', () {
+      final s = PropertyStore();
+      final parent = s.named('p'), child = s.named('c');
+      final v0 = child.deepVersion;
+      child.addParent(parent);
+      final v1 = child.deepVersion;
+      expect(v1, greaterThan(v0));
+      // A shared parent prop written (Review Focus 2).
+      parent.create(kA, 'int32', 1);
+      final v2 = child.deepVersion;
+      expect(v2, greaterThan(v1));
+      child.applyChoreValue(kA, 2);
+      final v3 = child.deepVersion;
+      expect(v3, greaterThan(v2));
+      // A removal (Review Focus 3).
+      expect(child.remove(kA), isTrue);
+      final v4 = child.deepVersion;
+      expect(v4, greaterThan(v3));
+      child.get(kA);
+      child.has(kB);
+      expect(child.deepVersion, v4);
+      child.put(kB, PropValue('bool', true));
+      expect(child.deepVersion, greaterThan(v4));
+      final v5 = child.deepVersion;
+      child.clearLocal();
+      expect(child.deepVersion, greaterThan(v5));
+    });
+  });
 }
