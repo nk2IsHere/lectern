@@ -522,6 +522,9 @@ class LookBinding {
         ..position = t.position
         ..direction = exeRotate(t.rotation, Vector3(0, 0, 1));
     }
+    // The frame's light state is final: unchanged objects reuse their
+    // lighting (perf spec R3 A2).
+    frame.beginSolve();
     lap(1);
     for (final o in _objects) {
       _bound(o);
@@ -530,17 +533,21 @@ class LookBinding {
           ? null
           : telltaleTransform(env.globalTransform).position;
       final lighting = frame.solve(o.look, lightEnvPoint: p);
-      final packed = packLighting(lighting);
       final id = '${o.look.agent}|${o.look.group}|${o.look.lightmapped}';
       final last = _packed[id];
+      // Reused lighting packs to the same constants: nothing to write.
+      final reuse = o.look.reused && last != null;
+      final packed = reuse ? last : packLighting(lighting);
       _packed[id] = packed;
       lap(2);
       // Only what changed reaches the materials (most objects are static
       // between camera cuts; each write costs CPU time per draw).
-      final changed = [
-        for (final MapEntry(:key, :value) in packed.entries)
-          if (last == null || last[key] != value) key,
-      ];
+      final changed = reuse
+          ? const <String>[]
+          : [
+              for (final MapEntry(:key, :value) in packed.entries)
+                if (last == null || last[key] != value) key,
+            ];
       // The material constants follow the agent's and the scene's keys each
       // frame (chores key fog, colours, constant alpha: 3e review I1); they
       // are rebuilt only when one of their inputs changed.

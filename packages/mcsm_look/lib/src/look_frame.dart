@@ -26,6 +26,40 @@ class LookObject {
   Vector3? _probePoint;
   int _probeCell = 0;
   List<Vector3>? _probeSh;
+
+  /// Whether the last [LookFrame.solve] returned the cached lighting (its
+  /// inputs were unchanged; perf spec R3 A2).
+  bool reused = false;
+  _SolveKey? _key;
+  ObjectLighting? _cached;
+}
+
+/// What an object's lighting depends on: the frame's light state, its
+/// bounds, its LightEnv constants and its agent look (a re-read look is a
+/// new instance).
+class _SolveKey {
+  _SolveKey(this.lights, this.center, this.radius, this.env, this.look);
+  final int lights;
+  final Vector3 center;
+  final double radius;
+  final List<Vector3>? env;
+  final AgentLook look;
+
+  bool same(_SolveKey o) {
+    if (lights != o.lights ||
+        radius != o.radius ||
+        center != o.center ||
+        !identical(look, o.look)) {
+      return false;
+    }
+    final a = env, b = o.env;
+    if (a == null || b == null) return a == null && b == null;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// One frame of S1's per-object lighting over the slice: the scene's light
@@ -54,10 +88,63 @@ class LookFrame {
     return AgentLook.read(name, valueOf);
   });
 
+  List<double> _lightState = const [];
+  int _lightsVersion = 0;
+  bool _solveReady = false;
+
+  /// Call once the lights' positions and directions are set for the frame:
+  /// a changed light or scene-lighting state invalidates every object's
+  /// cached lighting. Until it is called after a [refresh], [solve] reuses
+  /// nothing.
+  void beginSolve() {
+    final s = <double>[
+      for (final l in lights) ...[
+        l.type.toDouble(),
+        l.on ? 1 : 0,
+        ...l.color.storage,
+        ...l.colorDark.storage,
+        l.intensity,
+        l.dimmer,
+        l.colorCorrection,
+        l.diffuseIntensity,
+        l.specularIntensity,
+        l.minDistance,
+        l.maxDistance,
+        l.wrap,
+        l.toonPriority,
+        l.shadowBias,
+        ...l.position.storage,
+        ...l.direction.storage,
+        l.dynamicOnLightmap ? 1 : 0,
+        l.keyLight ? 1 : 0,
+        l.groups.length.toDouble(),
+      ],
+      ...scene.ambient.storage,
+      scene.lightEnvEnabled ? 1 : 0,
+      scene.lightEnvIntensity,
+      scene.lightEnvSaturation,
+      ...scene.lightEnvTint.storage,
+    ];
+    if (!_sameList(s, _lightState)) {
+      _lightState = s;
+      _lightsVersion++;
+    }
+    _solveReady = true;
+  }
+
+  static bool _sameList(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   /// Re-reads every light's keys, the scene look and the agents' looks (once
   /// per frame, before [solve]): chores key them (`Light Dimmer` in
   /// cs_treeHouse_1; fog and Render Diffuse Color in other treehouse chores).
   void refresh() {
+    _solveReady = false;
     for (final l in lights) {
       refreshLight(l, (k) => valueOf(l.name, k));
     }
@@ -101,6 +188,11 @@ class LookFrame {
         agentIntensity: a.lightEnvIntensity,
       );
     }
+    final key = _SolveKey(_lightsVersion, o.center.clone(), o.radius, env, a);
+    if (_solveReady && o._cached != null && o._key!.same(key)) {
+      o.reused = true;
+      return o._cached!;
+    }
     final r = lightObject(
       lights: lights.where((l) => l.groups.contains(o.group)),
       center: o.center,
@@ -111,6 +203,10 @@ class LookFrame {
       lightEnvSh: env,
     );
     o.previousSlot0 = r.slot0;
+    o
+      .._key = key
+      .._cached = r
+      ..reused = false;
     return r;
   }
 }

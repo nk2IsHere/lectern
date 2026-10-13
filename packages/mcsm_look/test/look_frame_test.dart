@@ -150,4 +150,39 @@ void main() {
     frame.agent('B');
     expect(reads, r, reason: 'B is still cached');
   });
+
+  // perf spec R3 A2: an object's lighting is reused while its inputs hold.
+  test('after beginSolve, solve reuses lighting until a light, the object or '
+      'the ambient changes', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    final frame = LookFrame(slice, slice.agentValue);
+    final key = frame.lights.firstWhere((l) => l.name == 'key')
+      ..position = Vector3(1, 0, 0);
+    final o = LookObject('A', 'aaaaaaaaaaaaaaaa', lightmapped: false)
+      ..center = Vector3(0, 0, 0);
+    frame.beginSolve();
+    final first = frame.solve(o);
+    expect(o.reused, isFalse);
+    frame.beginSolve();
+    expect(frame.solve(o), same(first));
+    expect(o.reused, isTrue);
+    // Light Dimmer keyed (Review Focus 4).
+    key.dimmer = 0.25;
+    frame.beginSolve();
+    frame.solve(o);
+    expect(o.reused, isFalse);
+    frame.beginSolve();
+    frame.solve(o);
+    expect(o.reused, isTrue);
+    o.center = Vector3(0, 0.5, 0);
+    frame.beginSolve();
+    frame.solve(o);
+    expect(o.reused, isFalse);
+    // Without beginSolve after a refresh, nothing is reused (callers that
+    // don't announce the frame's light state keep the old behaviour).
+    frame.refresh();
+    frame.solve(o);
+    expect(o.reused, isFalse);
+  });
 }
