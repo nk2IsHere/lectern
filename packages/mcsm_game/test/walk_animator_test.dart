@@ -1,3 +1,4 @@
+import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/floor.dart';
@@ -9,7 +10,37 @@ void main() {
   late SessionFixture f;
   setUp(
     () => f = SessionFixture(
-      prepare: (fx) => fx.json('json/wbox/t.wbox.json', {'root': floor()}),
+      prepare: (fx) {
+        fx.json('json/wbox/t.wbox.json', {'root': floor()});
+        // A blocking chore carrying Runner +z at 2 m/s for 2 s.
+        Map<String, Object?> at(double z) => {
+          'mRot': [0.0, 0.0, 0.0, 1.0],
+          'mTrans': [0.0, 0.0, z],
+        };
+        fx.chore(
+          'block.chore',
+          chore(
+            'block.chore',
+            2,
+            [
+              resource(
+                agentResource: true,
+                priority: 100000,
+                values: [
+                  kv('float', 'contribution', [sample(0, 1.0)]),
+                  kv('Transform', 'absoluteNode', [
+                    sample(0, at(0)),
+                    sample(2, at(4)),
+                  ]),
+                ],
+              ),
+            ],
+            [
+              ('Runner', [0]),
+            ],
+          ),
+        );
+      },
     ),
   );
   tearDown(() => f.close());
@@ -47,6 +78,17 @@ void main() {
       expect(f.out, ['1000 100', '0 0']);
     },
   );
+
+  test('a chore\'s blocking moving the agent drives the walk clip: '
+      'chore-moved only masks the play frame (0x7deb10 → 0x6db490)', () {
+    f.run('''
+      fwd = AgentGetWalkAnimatorForwardController("Runner")
+      ChorePlay("block.chore")
+    ''');
+    f.tick(10);
+    f.run('rec(ControllerGetContribution(fwd) > 0.5)');
+    expect(f.out, ['true']);
+  });
 
   test('the PathMover moves at the walk clip\'s speed', () {
     f.run('''

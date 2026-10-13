@@ -433,6 +433,26 @@ class GameSession implements SceneHooks {
     );
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
     runtime.chorePlayed.add((_, inst) => style.chorePlayed(inst));
+    // ChoreAgentInst at play (0x7deb10): an agent with an absoluteNode mixer
+    // marks its WalkAnimator chore-moved (0x6db490); the WalkAnimator's update
+    // clears it, so only the play frame's jump is masked and the chore's
+    // blocking then drives the walk clip as measured motion.
+    runtime.chorePlayed.add((_, inst) {
+      for (final ai in inst.agents) {
+        final a = scenes.findAgent(ai.sceneAgent);
+        final wa = a == null ? null : walkAnimators[a];
+        if (wa == null) continue;
+        final moves = ai.agent.resources.any(
+          (ri) =>
+              ri >= 0 &&
+              ri < inst.data.resources.length &&
+              inst.data.resources[ri].controls.values.any(
+                (c) => c.name == 'absoluteNode',
+              ),
+        );
+        if (moves) wa.choreMoved = true;
+      }
+    });
     // AddAnimation (0x95fae0) per found chore agent in chore order: the
     // first one binds an unbound root to its scene (REPORT-pause Q2).
     runtime.chorePlayed.add((_, inst) {
@@ -1062,7 +1082,6 @@ class GameSession implements SceneHooks {
         walkAnimators.remove(wa.agent)?.dispose();
         continue;
       }
-      wa.choreMoved = runtime.states[wa.agent.name]?.mover != null;
       wa.update(dt);
     }
     _step('postUpdate');
