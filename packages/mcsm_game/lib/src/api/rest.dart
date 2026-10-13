@@ -192,6 +192,65 @@ void bindRestApi(LuaContext ctx) {
       return 1;
     });
   }
+  // 0x76ced0 (REPORT-sp4f-montage Q3): the chore agent's property resource
+  // (the resource named like the agent), the first control named
+  // [propertyName]; per key its time, tangent mode and value as a string, at
+  // 3i+1…3i+3; nil without keys, agent, resource or control.
+  b('ChoreGetPropertyKeysAsStrings', (L) {
+    final file = choreFileOf(ctx, L.arg(1));
+    final agent = L.arg(2) is String ? L.arg(2) as String : null;
+    final prop = L.arg(3) is String ? L.arg(3) as String : null;
+    L.setTop(0);
+    final d = file == null ? null : s.slice.chore(file);
+    if (d == null || agent == null || prop == null) {
+      L.push(null);
+      return 1;
+    }
+    final low = agent.toLowerCase();
+    final agentSym = hex64(symbolOfLua(agent));
+    final hasAgent = d.agents.any((a) => a.name.toLowerCase() == low);
+    final res = !hasAgent
+        ? null
+        : d.resources
+              .where(
+                (r) =>
+                    r.name?.toLowerCase() == low ||
+                    r.nameCrc.toLowerCase() == agentSym,
+              )
+              .firstOrNull;
+    final propSym = hex64(symbolOfLua(prop));
+    final ctl = res?.controls.values
+        .where((c) => c.name == prop || c.crc.toLowerCase() == propSym)
+        .firstOrNull;
+    final keys = ctl?.values.keys ?? const [];
+    if (keys.isEmpty) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    var i = 1;
+    for (final k in keys) {
+      final v = switch (k.value) {
+        // INFERRED: the bool MetaOperation 0x17 text (the Lua compares
+        // "True"/"False").
+        final bool b => b ? 'True' : 'False',
+        final int n => '$n',
+        final double x when x == x.truncateToDouble() && x.abs() < 1e15 =>
+          '${x.toInt()}',
+        final double x => '$x',
+        final String str => str,
+        {r'$sym': _, 'name': final String n} => n,
+        null => null,
+        final o => '$o',
+      };
+      if (v == null) continue;
+      t.setInt(i++, k.time);
+      t.setInt(i++, k.tangent.toDouble());
+      t.setInt(i++, luaString(v));
+    }
+    L.push(t);
+    return 1;
+  });
   b('ControllerSetLength', (L) {
     final c = ctx.toController(L.arg(1));
     if (c != null) c.length = (L.toNumber(2) ?? 0);

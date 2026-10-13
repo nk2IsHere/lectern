@@ -78,6 +78,38 @@ Set<String> luaNamedFiles(
   };
 }
 
+/// Files Lua builds by concatenation (REPORT-sp4f-montage Q4:
+/// `"ui_action_promptShow" .. "Timed" .. "Keyboard" .. dir`): for each
+/// constant of at least 16 characters with an underscore, the chores,
+/// meshes, animations and props named the constant plus an alphanumeric
+/// suffix (at most 24 characters), at most 64 per constant — every QTE
+/// prompt variant (keyboard, facebutton, timed, touch).
+Set<String> luaFamilyFiles(Iterable<String> constants, Iterable<String> files) {
+  const exts = ['.chore', '.d3dmesh', '.anm', '.prop'];
+  final byLower = <String, String>{for (final f in files) f.toLowerCase(): f};
+  final suffix = RegExp(r'^[A-Za-z0-9]{1,24}$');
+  final out = <String>{};
+  for (final c in constants) {
+    if (c.length < 16 ||
+        !c.contains('_') ||
+        c.contains('.') ||
+        c.contains(' ')) {
+      continue;
+    }
+    final prefix = c.toLowerCase();
+    final family = <String>[];
+    for (final MapEntry(key: low, value: f) in byLower.entries) {
+      if (!low.startsWith(prefix)) continue;
+      final ext = exts.where(low.endsWith).firstOrNull;
+      if (ext == null) continue;
+      final mid = low.substring(prefix.length, low.length - ext.length);
+      if (suffix.hasMatch(mid)) family.add(f);
+    }
+    if (family.length <= 64) out.addAll(family);
+  }
+  return out;
+}
+
 /// Converts [scene]'s reference closure into `<outRoot>/slices/<scene stem>/` with a
 /// manifest (plan 2d-1). Files are converted one at a time; nothing is mass-exported.
 SliceResult runSlice({
@@ -159,6 +191,9 @@ SliceResult runSlice({
           if (f.toLowerCase().endsWith('.prop')) f,
     // prefs "Agent Map" (project_general): ActorToAgent's actor → agent map.
     if (vfs.resolve('_agents.amap') != null) '_agents.amap',
+    // Files Lua names by concatenation (the QTE prompts' keyboard chores and
+    // meshes).
+    ...luaFamilyFiles(luaConstants, fileNames),
     // Every input map of the mount: Lua names them by string, in any case
     // and with or without the extension (REPORT-input Q1, plan 4d-2).
     for (final f in fileNames)

@@ -37,4 +37,28 @@ void main() {
       );
     },
   );
+
+  test('Lua-built families: a long constant plus a short suffix (SP4f: '
+      '"ui_action_promptShowKeyboard" .. dir)', () {
+    final files = [
+      'ui_action_promptShowKeyboardUp.chore',
+      'ui_action_promptShowKeyboardQ.chore',
+      'ui_action_promptKeyboardDown.d3dmesh',
+      'ui_action_promptKeyboardDown.d3dtx',
+      'ui_action_promptShowKeyboardUp_with_underscores.chore',
+      'ui_dialog_timer.chore',
+    ];
+    expect(
+      luaFamilyFiles([
+        'ui_action_promptShowKeyboard',
+        'ui_action_promptKeyboard',
+        'ui_dialog', // too short: no family
+      ], files),
+      {
+        'ui_action_promptShowKeyboardUp.chore',
+        'ui_action_promptShowKeyboardQ.chore',
+        'ui_action_promptKeyboardDown.d3dmesh',
+      },
+    );
+  });
 }

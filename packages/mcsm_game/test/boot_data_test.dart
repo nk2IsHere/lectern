@@ -18,9 +18,12 @@ void main() {
       for (var i = 0; i < 200; i++) {
         s.tick();
       }
+      // ui_action: QTE_UI_Init's SceneAdd at agent setup (qte_montage;
+      // REPORT-sp4f-montage Q2), in the slice since 4f.
       expect(s.scenes.active.map((x) => x.name), {
         'adv_forestTreehouse.scene',
         'logic.scene',
+        'ui_action.scene',
         'ui_overlay.scene',
         'ui_dialog.scene',
         'ui_inventory.scene',

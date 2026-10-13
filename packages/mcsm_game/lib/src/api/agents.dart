@@ -198,11 +198,10 @@ void bindAgentApi(LuaContext ctx) {
     L.push(ctx.toAgent(L.arg(1))?.hidden);
     return 1;
   });
-  b('AgentRestore', (L) {
-    final a = ctx.toAgent(L.arg(1));
-    final n = L.getTop() >= 2 ? (L.toNumber(2) ?? 0).truncate() : null;
-    final mask = n == null ? 0x0fffffff : (n <= 1 ? 1 : 2);
-    if (a == null) return 0;
+
+  /// `Scene::RestoreAgent` (0x49ca00): mask bit 1 the scene's Location Info
+  /// and transform, bit 2 its start visibility.
+  void restore(GameAgent a, int mask) {
     final rt = s.runtime.agentRuntimeSet(a.name);
     if (mask & 1 != 0) {
       final info = s.slice.agentValue(a.name, 'Scene: Location Info');
@@ -214,6 +213,24 @@ void bindAgentApi(LuaContext ctx) {
     }
     if (mask & 2 != 0) {
       rt.setLocal(_visible, 'bool', a.data.json['startVisible'] != false);
+    }
+  }
+
+  b('AgentRestore', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final n = L.getTop() >= 2 ? (L.toNumber(2) ?? 0).truncate() : null;
+    final mask = n == null ? 0x0fffffff : (n <= 1 ? 1 : 2);
+    if (a != null) restore(a, mask);
+    return 0;
+  });
+  // `Scene::RestoreAllAgents(0x0fffffff)` (0x73b000 → 0x49ccd0): every agent
+  // of the scene, as AgentRestore with no mask (REPORT-sp4f-montage Q3).
+  b('SceneRestoreAllAgents', (L) {
+    final sc = ctx.toScene(L.arg(1));
+    L.setTop(0);
+    if (sc == null) return 0;
+    for (final a in [...sc.agents]) {
+      if (a.alive) restore(a, 0x0fffffff);
     }
     return 0;
   });
