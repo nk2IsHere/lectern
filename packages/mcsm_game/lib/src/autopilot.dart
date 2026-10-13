@@ -17,13 +17,22 @@ const _vkD = 0x44;
 const _lmb = 0x1080;
 
 class Autopilot {
-  Autopilot(this.session, {this.mashInterval = 0.1, this.qteInterval = 0.25});
+  Autopilot(
+    this.session, {
+    this.mashInterval = 0.1,
+    this.qteInterval = 0.25,
+    this.reaction = 0.3,
+  });
 
   final GameSession session;
 
   /// Seconds between distinct mash presses (auto-repeat doesn't count) and
-  /// between QTE attempts.
-  final double mashInterval, qteInterval;
+  /// between QTE attempts; [reaction]: the delay after a prompt first shows
+  /// (its UI plays meanwhile, as for a player).
+  final double mashInterval, qteInterval, reaction;
+
+  /// When each QTE agent's current prompt was first seen showing.
+  final _seen = <String, (String, double)>{};
 
   /// Presses posted so far (diagnostics, tests).
   int mashes = 0, qtePresses = 0, finishes = 0;
@@ -94,7 +103,10 @@ class Autopilot {
     }
     if (t - _lastQte < qteInterval) return;
     for (final a in _agents) {
-      if (_value(a, _showing) != true) continue;
+      if (_value(a, _showing) != true) {
+        _seen.remove(a.name);
+        continue;
+      }
       final i = switch (_value(a, _index)) {
         final num n when n >= 1 => n.toInt(),
         _ => 1,
@@ -104,11 +116,18 @@ class Autopilot {
         _ => null,
       };
       if (prompt == null) continue;
+      final first = _seen[a.name];
+      if (first == null || first.$1 != '$i:$prompt') {
+        _seen[a.name] = ('$i:$prompt', t);
+        continue;
+      }
+      if (t - first.$2 < reaction) continue;
       final alt = _value(a, _alt) == true;
       // Prompts can list alternatives ("a|b" style); the first one is taken.
       final action = prompt.split(RegExp(r'[|,;]')).first.trim();
       final key = _keyFor(action.toLowerCase(), alt);
       _lastQte = t;
+      _seen.remove(a.name);
       qtePresses++;
       if (key != null) {
         _press(key);

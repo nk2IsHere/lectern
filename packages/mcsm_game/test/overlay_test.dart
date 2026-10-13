@@ -6,6 +6,48 @@ import 'support/session_fixture.dart';
 /// The overlay model: the shown UI scenes' visible text agents, placed
 /// through their scene's camera.
 void main() {
+  test('prompt labels (REPORT-sp4f-montage Q4): keyboard meshes name their '
+      'key, arrows their direction; facebutton meshes and bare parts none', () {
+    expect(
+      promptLabel(
+        'ui_struggle_buttonMash',
+        'ui_action_promptKeyboardQ.d3dmesh',
+      ),
+      'Q',
+    );
+    expect(
+      promptLabel(
+        'ui_struggle_buttonFinishX',
+        'ui_action_promptKeyboardE.d3dmesh',
+      ),
+      'E',
+    );
+    expect(
+      promptLabel('ui_action_promptUp', 'ui_action_promptKeyboardUp.d3dmesh'),
+      '↑',
+    );
+    expect(promptLabel('ui_action_arrowLeft', null), '←');
+    expect(promptLabel('ui_actionInWorld_down_arrow', null), '↓');
+    expect(
+      promptLabel(
+        'ui_actionInWorld_x_icon',
+        'ui_action_promptKeyboardq.d3dmesh',
+      ),
+      'Q',
+    );
+    expect(
+      promptLabel(
+        'ui_struggle_buttonMash',
+        'ui_action_promptFacebuttonDown.d3dmesh',
+      ),
+      isNull,
+    );
+    expect(
+      promptLabel('ui_struggle_pointer', 'ui_struggle_pointer.d3dmesh'),
+      isNull,
+    );
+  });
+
   late SessionFixture f;
   setUp(() => f = SessionFixture());
   tearDown(() => f.close());

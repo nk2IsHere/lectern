@@ -59,6 +59,18 @@ void main() {
     expect(f.out, ['1 2 4', '1', '90 0', '0 0']);
   });
 
+  test('a skeletal agent lists itself as its bone nodes\' owner (they hang '
+      'under its node; REPORT-sp4f-montage: QuickTimeEvent_UI ipairs it)', () {
+    f.run('''
+      local kids = AgentGetChildren("Runner")
+      rec(type(kids), #kids >= 1, AgentGetName(kids[1]))
+      AgentAttach("Other", "Runner")
+      kids = AgentGetChildren("Runner")
+      rec(AgentGetName(kids[1]), AgentGetName(kids[#kids]))
+    ''');
+    expect(f.out, ['table true Runner', 'Other Runner']);
+  });
+
   test(
     'attach and detach go through the runtime Location Info; children are newest-first',
     () {

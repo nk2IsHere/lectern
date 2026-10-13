@@ -326,12 +326,23 @@ void bindTransformApi(LuaContext ctx) {
     );
     return 1;
   });
+  int rootJoints(GameAgent a) {
+    final stem = a.data.skeleton;
+    final sk = stem == null ? null : s.slice.skeleton(stem);
+    return sk == null ? 0 : sk.joints.where((j) => j.parent < 0).length;
+  }
+
   b('AgentGetChildren', (L) {
     final a = agent(L);
     L.setTop(0);
     final kids = [
       for (final c in a?.children ?? const <GameAgent>[])
         if (c.alive) c,
+      // A skeletal agent's root bone nodes hang under its node, owned by the
+      // agent, attached at creation (so last, the list being newest-first).
+      // INFERRED (REPORT-api-rest open 6): the shipped QuickTimeEvent_UI
+      // does ipairs(AgentGetChildren(<skinned arrow>)) with no nil check.
+      if (a != null) ...List.filled(rootJoints(a), a),
     ];
     if (kids.isEmpty) {
       L.push(null);

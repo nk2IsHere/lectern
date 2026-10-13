@@ -32,11 +32,26 @@ void main() {
         )
         .map((l) => (l['t'] as num).toDouble())
         .firstOrNull;
+    // The overlay's prompts along the way (REPORT-sp4f-montage Q4).
+    final labels = <String>{};
+    var progress = 0.0, emphasis = false;
     while (s.sliceEnded == null && s.runtime.time < 640) {
       script.beforeTick();
       pilot.beforeTick();
       s.tick(1 / 30);
+      if (s.runtime.time > 360) {
+        for (final p in overlayOf(s).prompts) {
+          labels.add(p.label);
+          if ((p.progress ?? 0) > progress) progress = p.progress!;
+          emphasis = emphasis || p.emphasis;
+        }
+      }
     }
+    // Q to mash with its fill, E for the finishing move, the push-up and
+    // sit-up arrows, and the one-handed push-ups' Q/E.
+    expect(labels, containsAll(['Q', 'E', '↓', '↑']));
+    expect(progress, greaterThan(0.5));
+    expect(emphasis, isTrue);
     // Collectathon 1 (60 s timeout at 382.5) ends well before 442.6.
     expect(started('timer_jesseStrugglesWithSquid')!, lessThan(400));
     expect(started('cs_punchIt_2'), isNotNull);
