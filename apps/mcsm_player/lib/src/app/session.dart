@@ -302,6 +302,11 @@ class Session {
     // the other sections.
     s.look?.onLap = (name, ms) => s.onTiming?.call(name, ms);
     game.slice.onLoad = (kind, name, ms) => s.onTiming?.call('load.$kind', ms);
+    // The preload pool's jobs: time queued by priority, and time on a worker.
+    game.onJobStats = (st) {
+      s.onTiming?.call('job.wait.${st.priority.name}', st.waitMs);
+      s.onTiming?.call('job.run', st.runMs);
+    };
     // A frame that waited on a load the preloader didn't cover (only when
     // preloading: captures load synchronously and log nothing extra).
     if (game.slice.jobs != null) {
@@ -349,7 +354,7 @@ class Session {
   double? get audioTime => output?.clock.now();
 
   Future<void> close() async {
-    game.slice.jobs?.cancelAll();
+    game.stopPreloading();
     lockstep?.wav?.close();
     await output?.dispose();
   }

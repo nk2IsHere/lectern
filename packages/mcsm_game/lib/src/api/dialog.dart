@@ -125,11 +125,15 @@ void bindDialogApi(LuaContext ctx) {
   // Preload.lua's Preload_Dialog: the node chain's chores are parsed ahead
   // on the job pool (perf spec R4); unknown dialogs or nodes do nothing.
   b('DlgPreload', (L) {
+    final p = s.preloader;
+    if (p == null) {
+      L.setTop(0);
+      return 0;
+    }
     final d = dlgOf(L.arg(1));
     final start = startOf(L.arg(2));
     L.setTop(0);
-    final p = s.preloader;
-    if (p == null || d == null || start == null) return 0;
+    if (d == null || start == null) return 0;
     final (node, child) = m.resolve(d, start);
     p.dialog(d, node, child);
     return 0;

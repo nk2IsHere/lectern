@@ -172,8 +172,14 @@ class SliceIndex {
   void Function(String kind, String name, double ms)? onHitch;
 
   /// A prefetch stored its result: [chore] for a chore (its children are
-  /// next; the preloader chains them).
-  void Function(String kind, String name, ChoreData? chore)? onPrefetched;
+  /// next; the preloader chains them at the same [priority]).
+  void Function(
+    String kind,
+    String name,
+    ChoreData? chore,
+    JobPriority priority,
+  )?
+  onPrefetched;
 
   final _inflight = <String, Future<void>>{};
 
@@ -241,9 +247,15 @@ class SliceIndex {
         .run(_job(load, path), priority: priority, label: id)
         .then<void>(
           (r) {
-            if (cache.containsKey(key)) return;
+            // A pool replaced or closed since (the session went): drop it.
+            if (!identical(jobs, pool) || cache.containsKey(key)) return;
             cache[key] = r;
-            onPrefetched?.call(kind, key, r is ChoreData ? r : null);
+            onPrefetched?.call(
+              kind,
+              key,
+              r is ChoreData ? r : null,
+              priority,
+            );
           },
           // A bad file caches nothing: the sync getter raises its error
           // where the game asks for it, as before.

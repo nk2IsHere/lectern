@@ -111,4 +111,19 @@ void main() {
     expect(peakBg, 1);
     expect(preloadWait, lessThan(20), reason: 'not stuck behind background');
   });
+
+  // Review B-2: a closed pool (its session gone) runs nothing new.
+  test(
+    'close fails queued jobs and every later run with JobCancelled',
+    () async {
+      final pool = JobPool(workers: 1);
+      final block = pool.run(() => _sleep(20));
+      final queued = pool.run(() => 1);
+      pool.close();
+      await expectLater(queued, throwsA(isA<JobCancelled>()));
+      await expectLater(pool.run(() => 2), throwsA(isA<JobCancelled>()));
+      expect(pool.closed, isTrue);
+      await block;
+    },
+  );
 }

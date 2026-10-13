@@ -44,7 +44,8 @@ class FrameSample {
     // lazy loads inside the game phases): the profiler keeps them.
     if (phase.startsWith('look.') ||
         phase.startsWith('load.') ||
-        phase.startsWith('hitch.')) {
+        phase.startsWith('hitch.') ||
+        phase.startsWith('job.')) {
       return;
     }
     final g = groupOf(phase);

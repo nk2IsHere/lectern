@@ -293,7 +293,7 @@ void main() {
       final loads = <String>[];
       s.onLoad = (kind, name, ms) => loads.add('$kind $name');
       final done = <String>[];
-      s.onPrefetched = (kind, name, chore) => done.add('$kind $name');
+      s.onPrefetched = (kind, name, chore, _) => done.add('$kind $name');
       await s.prefetchChore('a.chore');
       await s.prefetchClip('skM1_olivia', 'walk.anm');
       await s.prefetchChore('missing.chore');

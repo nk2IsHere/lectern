@@ -263,5 +263,17 @@ void main() {
       expect(a, b, reason: 'frame $n at $at');
     }
   });
+
+  // Review B-minor-6: groups normally hold 16-hex Symbols, but a plain name
+  // must not throw in the light-state fingerprint.
+  test('beginSolve accepts a light group that is not a 16-hex Symbol', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    final frame = LookFrame(slice, slice.agentValue);
+    frame.lights.first.groups = {'groupA', 'b'};
+    frame.beginSolve();
+    frame.lights.first.groups = {'groupB', 'b'};
+    frame.beginSolve();
+  });
 }
 

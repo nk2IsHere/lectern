@@ -62,28 +62,47 @@ class Preloader {
       for (final n in doc.nodes) {
         for (final file in _choresOf(n)) {
           if (_warmBytes >= budgetBytes) return;
-          final size = _sizeOf(file);
-          if (choreFile(file, priority: JobPriority.background)) {
-            _warmBytes += size;
-          }
+          choreFile(file, priority: JobPriority.background);
         }
       }
     }
   }
 
-  /// Enqueues [file]; false when it already was.
+  /// Enqueues [file]; false when it already was (or the background budget
+  /// is spent: the warm and what it chains stop there).
   bool choreFile(String file, {JobPriority priority = JobPriority.preload}) {
+    final bg = priority == JobPriority.background;
+    if (bg && _warmBytes >= budgetBytes) return false;
     if (!_seen.add(file.toLowerCase())) return false;
     requested++;
-    slice.prefetchChore(file, priority: priority);
+    if (bg) _warmBytes += _sizeOf(file);
+    _safely(() => slice.prefetchChore(file, priority: priority));
     return true;
+  }
+
+  /// Preloading is best-effort: a failure here never reaches the game.
+  static void _safely(Future<void> Function() f) {
+    try {
+      f().catchError((Object _) {});
+    } catch (_) {}
   }
 
   /// A chore's contents: its nested chores and its agents' clips (the
   /// engine's resolution: the agent's skeleton stem, 0x7e04f6 area).
   void chore(ChoreData c, {JobPriority priority = JobPriority.preload}) {
+    try {
+      _chore(c, priority);
+    } catch (_) {
+      // Best-effort (see [_safely]).
+    }
+  }
+
+  void _chore(ChoreData c, JobPriority priority) {
+    if (priority == JobPriority.background && _warmBytes >= budgetBytes) {
+      return;
+    }
     for (final r in c.resources) {
-      if (r.embeddedChore case final e?) chore(e, priority: priority);
+      if (r.embeddedChore case final e?) _chore(e, priority);
       final file = r.file;
       if (file == null) continue;
       if (r.kind == ResourceKind.chore) choreFile(file, priority: priority);
@@ -95,7 +114,7 @@ class Preloader {
         if (i < 0 || i >= c.resources.length) continue;
         final r = c.resources[i];
         if (r.kind == ResourceKind.animation && r.file != null) {
-          slice.prefetchClip(stem, r.file!, priority: priority);
+          _safely(() => slice.prefetchClip(stem, r.file!, priority: priority));
         }
       }
     }

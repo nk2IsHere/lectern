@@ -116,10 +116,23 @@ class JobPool {
     String label = '',
     JobToken? token,
   }) {
+    if (_closed) return Future.error(JobCancelled(label));
     final j = _Job<T>(job, priority, label, token, _seq++);
     _queue.add(j);
     _pump();
     return j.completer.future;
+  }
+
+  bool _closed = false;
+
+  /// Whether [close] was called.
+  bool get closed => _closed;
+
+  /// Cancels the queue and refuses every later job (its owner is gone);
+  /// running jobs finish.
+  void close() {
+    _closed = true;
+    cancelAll();
   }
 
   /// Fails every queued job with [JobCancelled]; running jobs finish.

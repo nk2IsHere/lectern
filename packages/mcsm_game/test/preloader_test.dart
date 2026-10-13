@@ -1,5 +1,7 @@
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:mcsm_game/mcsm_game.dart' show Preloader;
 import 'package:test/test.dart';
 
 import 'api_dialog_test.dart' show testFlow;
@@ -68,4 +70,57 @@ void main() {
     expect(plain.session.preloader, isNull);
     plain.close();
   });
+
+  // Review B-1: what a background warm chains stays background (the one
+  // background worker, the budget), so DlgPreload isn't queued behind it.
+  test('a warmed chore chains its children at background priority', () async {
+    final stats = <JobStats>[];
+    f.session.onJobStats = stats.add;
+    f.session.preloader!.choreFile(
+      'nested.chore',
+      priority: JobPriority.background,
+    );
+    await f.session.slice.jobs!.idle();
+    final short = stats.where((s) => s.label.contains('short.chore'));
+    expect(short, isNotEmpty);
+    expect(short.map((s) => s.priority).toSet(), {JobPriority.background});
+  });
+
+  // Review B-2: closing the session stops preloading for good.
+  test('stopPreloading closes the pool and detaches the slice', () async {
+    final s = f.session;
+    final pool = s.slice.jobs!;
+    s.stopPreloading();
+    expect(pool.closed, isTrue);
+    expect(s.slice.jobs, isNull);
+    expect(s.slice.onPrefetched, isNull);
+    // A prefetch afterwards is a no-op (no pool).
+    await s.slice.prefetchChore('long.chore');
+  });
+
+  // Review B-4: preloading is best-effort; it never breaks the game.
+  test('a preloader whose prefetch throws does not throw', () {
+    final p = Preloader(_ThrowingSlice(f.session.slice.root), () => const []);
+    p.chore(f.session.slice.chore('nested.chore')!);
+  });
+
+  // Review B-minor-1: without a preloader DlgPreload touches nothing (a
+  // malformed dialog isn't even parsed).
+  test('DlgPreload without preloading does not load the dialog', () {
+    final plain = SessionFixture(
+      prepare: (fx) => fx.json('flows/bad.flow.json', {'nope': 1}),
+    );
+    plain.run('DlgPreload("bad", "go"); rec("ok")');
+    expect(plain.out, ['ok']);
+    plain.close();
+  });
+}
+
+class _ThrowingSlice extends SliceIndex {
+  _ThrowingSlice(super.root);
+  @override
+  Future<void> prefetchChore(
+    String file, {
+    JobPriority priority = JobPriority.preload,
+  }) => throw StateError('io');
 }

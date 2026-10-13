@@ -131,10 +131,7 @@ class LookFrame {
         l.keyLight ? 1 : 0,
         // The groups themselves: Lua can swap a light's groups (review I1).
         l.groups.length.toDouble(),
-        for (final g in l.groups.toList()..sort())
-          int.parse(g.substring(0, 8), radix: 16).toDouble(),
-        for (final g in l.groups.toList()..sort())
-          int.parse(g.substring(8), radix: 16).toDouble(),
+        ..._groupKeys(l.groups),
       ],
       ...scene.ambient.storage,
       scene.lightEnvEnabled ? 1 : 0,
@@ -147,6 +144,31 @@ class LookFrame {
       _lightsVersion++;
     }
     _solveReady = true;
+  }
+
+  /// A light's groups as numbers for the fingerprint: each Symbol's two
+  /// 32-bit halves (exact as doubles), in sorted order; a name that isn't 16
+  /// hex digits goes through its Symbol.
+  static Iterable<double> _groupKeys(Set<String> groups) sync* {
+    for (final g in groups.toList()..sort()) {
+      final k = _isHex16(g)
+          ? (int.parse(g.substring(0, 8), radix: 16) << 32) |
+                int.parse(g.substring(8), radix: 16)
+          : symbolKey(g);
+      yield (k >>> 32).toDouble();
+      yield (k & 0xFFFFFFFF).toDouble();
+    }
+  }
+
+  static bool _isHex16(String s) {
+    if (s.length != 16) return false;
+    for (var i = 0; i < 16; i++) {
+      final c = s.codeUnitAt(i) | 0x20;
+      if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static bool _sameList(List<double> a, List<double> b) {

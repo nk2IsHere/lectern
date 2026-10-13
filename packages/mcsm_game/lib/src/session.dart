@@ -405,12 +405,16 @@ class GameSession implements SceneHooks {
     // ahead of use, fed by DlgPreload, played chores' contents and a warm
     // of the slice's dialogs. Opt-in: headless runs load as before.
     if (preload) {
-      slice.jobs = JobPool(workers: 4, backgroundWorkers: 1);
+      slice.jobs = JobPool(
+        workers: 4,
+        backgroundWorkers: 1,
+        onStats: (st) => onJobStats?.call(st),
+      );
       final p = preloader = Preloader(slice, () => dialogs.all);
-      slice.onPrefetched = (kind, name, chore) {
-        if (chore != null) p.chore(chore);
+      // Children keep their parent's priority: a warm stays background.
+      slice.onPrefetched = (kind, name, chore, priority) {
+        if (chore != null) p.chore(chore, priority: priority);
       };
-      runtime.chorePlayed.add((_, inst) => p.chore(inst.data));
     }
     dlg = DlgManager(SessionFlowHost(this));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
@@ -480,6 +484,10 @@ class GameSession implements SceneHooks {
         return;
       }
     });
+    // Last, and best-effort: a played chore's contents are preloaded.
+    if (preloader case final p?) {
+      runtime.chorePlayed.add((_, inst) => p.chore(inst.data));
+    }
     runtime.engine.events.listen(subtitles.onEvent);
     // A chore's attachment writes the agent's Location Info, whose engine
     // callback (0x4ebfa0) re-parents the node and sets its local transform.
@@ -721,6 +729,20 @@ class GameSession implements SceneHooks {
 
   /// The preloader (null unless the session preloads).
   Preloader? preloader;
+
+  /// Each finished job of the preload pool (the player's profiler).
+  void Function(JobStats stats)? onJobStats;
+
+  /// The session is going: the pool closes (queued jobs fail, running ones
+  /// are dropped when they finish) and the slice stops preloading.
+  void stopPreloading() {
+    slice.jobs?.close();
+    slice
+      ..jobs = null
+      ..onPrefetched = null;
+    preloader = null;
+  }
+
   double dt;
 
   /// Σ dt (`GetTotalTime`, Time conditions).
