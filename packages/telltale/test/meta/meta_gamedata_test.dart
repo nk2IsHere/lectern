@@ -50,6 +50,9 @@ void main() {
     ('d3dtx', 20, 0),
     ('d3dmesh', 20, 0),
     ('anm', 10, 0),
+    // REPORT-particles §1: the ParticleProperties tail codec.
+    ('particle', 1, 0),
+    ('sprite', 1, 0),
   ]) {
     test('$ext: block-exact parse and byte round-trip', () {
       final (n, failures) = sweep(ext, every: every);

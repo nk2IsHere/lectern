@@ -375,6 +375,46 @@ void registerCoreCodecs() {
     ('palettes', 'ActingPalette'),
     ('groups', 'ActingPaletteGroup'),
   ]);
+  // ParticleProperties' SerializeAsync tail (0x9e63a0; research/2026-10-13/
+  // REPORT-particles.md §1.2): per animation an embedded Animation (data
+  // flag 1) and ParticlePropertySamples (flag 2: i32 n, n × 48 bytes of 12
+  // floats), then the T3Texture of each set texture-flag bit.
+  postCodecs['ParticleProperties'] = PostCodec(
+    (r, o) {
+      final anims = [];
+      for (final a in (o['mAnimations'] as List).cast<MetaObject>()) {
+        final fl = _flagsOf(a['mDataFlags']);
+        final e = <String, Object?>{};
+        if (fl & 1 != 0) e['animation'] = r.readClass('Animation');
+        if (fl & 2 != 0) {
+          final n = r.i32();
+          e['sampleCount'] = n;
+          e['samples'] = r.rawBytes(48 * n);
+        }
+        anims.add(e);
+      }
+      o.extra['anim'] = anims;
+      final flags = _flagsOf(o['mTextureFlags']);
+      final n = o['mTextureCount'] as int;
+      o.extra['textures'] = [
+        for (var i = 0; i < n; i++)
+          if (flags & (1 << i) != 0) r.readClass('T3Texture') else null,
+      ];
+    },
+    (w, o) {
+      for (final e in (o.extra['anim'] as List).cast<Map>()) {
+        if (e['animation'] case final MetaObject a) w.writeClass(a);
+        if (e['samples'] case final Uint8List b) {
+          w
+            ..i32(e['sampleCount'] as int)
+            ..bytes(b);
+        }
+      }
+      for (final t in o.extra['textures'] as List) {
+        if (t is MetaObject) w.writeClass(t);
+      }
+    },
+  );
   postCodecs['DlgVisibilityConditions'] = PostCodec(
     (r, o) {
       if ((o['mFlags'] as int) & 1 != 0) o.extra['rule'] = r.readClass('Rule');
