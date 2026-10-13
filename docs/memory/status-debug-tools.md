@@ -13,6 +13,7 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - `InputRecorder`/`InputReplay` (mcsm_game) record per frame the dt, gate, host cursor, keys and posted events.
   - Real-time `os.time` = seed + floor(game clock); the seed is in the route header.
   - Every run writes `runs/<stamp>/route.jsonl`. An app run replays headless to the identical frame and time.
+  - A recording is exact only on the build and slice that made it: game-logic fixes or a re-slice (more files for the Lua to find) shift timing, and a free walk then diverges. Checked 2026-10-13: run 20261013-171851 stalled in free walk after the 4f fixes. To revisit beats on a new build, use the golden route with `--autopilot=on` (or `--start-at=chore:…`).
 - **Fast-forward:**
   - `fastForwardGame` takes `chore:`, `line:` and `t:` targets, with a route or script and a 1,200 s limit. It runs about 8× real time: the forest walk at 211 s is reached in 27 s.
   - Launch flags: `--start-at` and `--route`. `tool/routes/adv_forestTreehouse.json (the golden route; --start-at uses it by default)` is the free-walk route.
