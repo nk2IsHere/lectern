@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+import 'package:flutter_scene/scene.dart' show Node, Skin;
 import 'package:scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -60,4 +61,20 @@ void main() {
     });
   });
 
+
+  // flutter_scene culls a skinned mesh by its baked bind-pose box; the exe
+  // follows the pose (REPORT-montage-bugs S2: the squid's legs, lying
+  // Jesse's head, Reuben's body).
+  test('unculledSkinned clears frustum culling on skinned nodes only', () {
+    final root = Node();
+    final skinned = Node()..skin = Skin();
+    final rigid = Node();
+    root
+      ..add(Node()..add(skinned))
+      ..add(rigid);
+    expect(unculledSkinned(root), 1);
+    expect(skinned.frustumCulled, isFalse);
+    expect(rigid.frustumCulled, isTrue);
+  });
 }
+

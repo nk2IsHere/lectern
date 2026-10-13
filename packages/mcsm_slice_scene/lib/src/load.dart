@@ -150,12 +150,13 @@ Future<Node> loadSlice(
   }
   final realizeMs = sw.elapsedMilliseconds - composeMs;
   final sampled = nearest ? forceNearestSampling(root) : 0;
+  final unculled = unculledSkinned(root);
   final c = _counts(root);
   log(
     'loaded $fscenePath: $prefabs prefab GLBs; compose $composeMs ms, '
     'realize $realizeMs ms; ${c.nodes} nodes, ${c.meshes} mesh nodes, '
-    '${c.skinned} skinned, ${c.foreign} telltale components; '
-    'nearest sampling on $sampled primitives',
+    '${c.skinned} skinned ($unculled unculled), ${c.foreign} telltale '
+    'components; nearest sampling on $sampled primitives',
   );
   return root;
 }
@@ -172,6 +173,29 @@ Future<Node> loadSlice(
 
   walk(root);
   return (nodes: nodes, meshes: meshes, skinned: skinned, foreign: foreign);
+}
+
+/// Turns frustum culling off on every skinned node under [root]; returns how
+/// many. flutter_scene bounds a skinned primitive by the pose union of its
+/// GLB's own clips, and our rigs carry none, so the box is the bind pose and
+/// posed meshes vanish (a lying Jesse's head, the squid's legs). The exe
+/// bounds a skinned agent by its bone-palette spheres under the current pose
+/// [EXE 0x6a8910 → 0x69dac0]; drawing the mesh is the faithful result
+/// (research/2026-10-13/REPORT-montage-bugs.md S2). The flag covers the
+/// main, shadow and outline passes; [Node.clone] doesn't copy it, so a
+/// runtime clone of a rig must call this again.
+int unculledSkinned(Node root) {
+  var count = 0;
+  void walk(Node n) {
+    if (n.skin != null) {
+      n.frustumCulled = false;
+      count++;
+    }
+    n.children.forEach(walk);
+  }
+
+  walk(root);
+  return count;
 }
 
 /// The document path drops glTF samplers, so textures come back trilinear; our
