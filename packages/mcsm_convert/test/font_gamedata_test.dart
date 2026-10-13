@@ -17,6 +17,7 @@ void main() {
     expect(f.json['height'], 74);
     expect(f.json['base'], 65);
     expect(f.pages, hasLength(72));
+    expect((f.json['pageWidth'], f.json['pageHeight']), (512, 512));
     final glyphs = (f.json['glyphs'] as List).cast<List>();
     expect(glyphs, hasLength(3980));
     // 'A': page 7, (0.6445, 0.7012, 0.9023, 0.9961), 29 × 48 [LOCAL].

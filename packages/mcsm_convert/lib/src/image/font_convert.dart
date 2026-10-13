@@ -10,6 +10,7 @@ class ConvertedFont {
   ConvertedFont(this.json, this.pages);
 
   /// `{name, unicode, height, base, fontScale, distanceField, pages,
+  /// pageWidth, pageHeight,
   /// glyphs: [[codepoint, page, channel, left, right, top, bottom, xOffset,
   /// yOffset, width, height, xAdvance], …]}` — the rect in UV, the rest in
   /// font pixels (`Font::GlyphInfo`).
@@ -54,6 +55,10 @@ ConvertedFont convertFont(MetaFile f) {
       'fontScale': root['mFontScale'],
       'distanceField': root['mIsDistanceField'],
       'pages': pages.length,
+      // The half-texel UV offset divides by the page size
+      // (REPORT-text2-render §4).
+      'pageWidth': pages.isEmpty ? 0 : pages.first['mWidth'],
+      'pageHeight': pages.isEmpty ? 0 : pages.first['mHeight'],
       'glyphs': glyphs,
     },
     [
