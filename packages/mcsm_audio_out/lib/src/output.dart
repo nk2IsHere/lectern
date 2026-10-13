@@ -85,7 +85,11 @@ class AudioOutput implements AudioSink {
   /// render head when null or already rendered).
   @override
   void command(AudioCommand c, {double? at}) =>
-      _renderer.command(c, at: at == null ? null : commandFrame(at));
+      _renderer.command(c, at: at == null ? null : commandFrame(at + skew));
+
+  /// Audio time − runtime time: the lag the player dropped (an unfocused or
+  /// stalled window) instead of catching up; commands shift by it.
+  double skew = 0;
 
   /// Stops the isolate's fill loop first, so nothing is pushed after the
   /// stream stops.

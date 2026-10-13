@@ -103,3 +103,18 @@ int? wheelCode(double dy) => dy < 0
 
 /// The exe's frame dt (0x5ab110): 0 for a gap above 5 s, at most 0.1.
 double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);
+
+/// The real-time step with audio: toward the audible time less [skew] (audio
+/// time − game time), at most the exe's 0.1 s; a lag beyond that is dropped
+/// into the skew as the exe drops it (0x5ab110), never caught up by running
+/// fast. Returns (dt, the new skew).
+(double, double) audioPace({
+  required double audible,
+  required double runtime,
+  required double skew,
+}) {
+  final lag = audible - skew - runtime;
+  if (lag <= 0) return (0, skew);
+  if (lag <= 0.1) return (lag, skew);
+  return (0.1, skew + lag - 0.1);
+}

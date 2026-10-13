@@ -168,9 +168,17 @@ class _PlayerAppState extends State<PlayerApp>
     _last = now;
     // With audio the runtime follows the audible time; it never runs back.
     final audible = s.audioTime;
-    final dt = audible == null
-        ? wall
-        : (audible - s.runtime.time).clamp(0.0, 0.1).toDouble();
+    var dt = wall;
+    if (audible != null) {
+      final out = s.output!;
+      final (step, skew) = audioPace(
+        audible: audible,
+        runtime: s.runtime.time,
+        skew: out.skew,
+      );
+      dt = step;
+      out.skew = skew;
+    }
     final until = widget.until;
     if (s.finished || (until != null && s.runtime.time >= until)) {
       if (!_reported) {

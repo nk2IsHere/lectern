@@ -69,6 +69,25 @@ void main() {
     expect(frameDt(6), 0.0);
   });
 
+  test('audio pacing: the game steps toward the audible time by at most the '
+      'exe dt; a lag beyond it is dropped into the skew, never caught up', () {
+    // In step: the whole lag.
+    final inStep = audioPace(audible: 10.02, runtime: 10, skew: 0);
+    expect(inStep.$1, closeTo(0.02, 1e-9));
+    expect(inStep.$2, 0.0);
+    // Ahead of the audio: no step.
+    expect(audioPace(audible: 9.9, runtime: 10, skew: 0).$1, 0.0);
+    // 3 s behind (an unfocused window): 0.1 now, 2.9 s dropped.
+    final (dt, skew) = audioPace(audible: 13, runtime: 10, skew: 0);
+    expect(dt, closeTo(0.1, 1e-9));
+    expect(skew, closeTo(2.9, 1e-9));
+    // The next frame is in step again.
+    expect(
+      audioPace(audible: 13.02, runtime: 10.1, skew: skew).$1,
+      closeTo(0.02, 1e-9),
+    );
+  });
+
   test(
     'the button state follows every event, inside the render area or not',
     () {
