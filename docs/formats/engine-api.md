@@ -190,5 +190,21 @@ Each scene has a Lua camera layer (front = top). `CameraPush` pushes a camera th
 - Apply plays the class's group idle as a **looping chore at −600**, remapping `default` to the agent; the same class and group keeps playing; a change crossfades over "Style Idle Transition Time" (0.2 s; the group's override when ≥ 0; 0 for an `mInstantChange` class) and kills the old one at the fade's end. With a live previous: index 1 plays at the previous priority + 1; index 2 demotes the previous to −601.
 - Wire format: `StyleGuide` → counted `ActingPaletteClass` (`mName`, `mAlternateNames`, `mDefaultPaletteGroupID`, `mInstantChange`, counted groups with `mIdle`, `mIdleTransitionTimeOverride`, transitions); `ActingOverridablePropOwner` flags 0xBEEFF00D are followed by a u32, and a PropertySet when it is 0.
 
+## Struggles, QTEs and the end of a slice [EXE; research/2026-10-13/REPORT-sp4f-montage.md]
+
+- **`ChoreGetPropertyKeysAsStrings(chore, agent, property)`** (0x76ced0):
+  - It finds the chore agent by name; its property resource is the resource named like the agent. It takes the first control whose name is the property.
+  - For each key it returns `time, tangent mode, ToString(value)` at 3i+1…3i+3.
+  - It returns nil when there are no keys, or no such agent, resource or control.
+  - Bools stringify as `True`/`False` [INFERRED from the shipped Lua].
+  - The Lua passes the master cut.
+- **`SceneRestoreAllAgents(scene)`** (0x73b000 → 0x49ccd0) is `AgentRestore(agent, 0x0fffffff)` (`Scene::RestoreAgent` 0x49ca00) for every agent of the scene.
+- **`ControllerSetTimePercent(c, p)`** sets the time to length × p in float32 (0x74cd60 → 0x5fca50).
+- **`AgentGetChildren`** (0x77f4e0) lists a skeletal agent itself once per root joint, after its attached children. The root bone nodes hang under the agent's node and are owned by it. [INFERRED: `QuickTimeEvent_UI` calls `ipairs(AgentGetChildren(<skinned arrow>))` with no nil check.]
+- **The montage cannot fail:**
+  - The long waits with no input are the exchange chores' master-cut lengths (60, 60, 30 and 45.6 s).
+  - Mashing finishes a struggle early, through `Struggle - Dialog End`. This needs `ui_struggle.scene`, because `Struggle.lua` waits for `ui_struggle_mashProgressFill`.
+- **End of a slice:** a `SceneOpen` of a scene the slice lacks ends the slice, after the exe's close-all (`slice_end` event, `GameSession.sliceEnded`). In the treehouse this is `LoadScript("ForestStage.lua")` → `SceneOpen("adv_forestStage")`. A `SceneAdd` of a missing scene logs a warning.
+
 ## Boot-time and platform calls (PC retail)
 `IsToolBuild`/`IsRunningFromMaya` → false; `GetUserSystemLanguage` → `"english"`; `RandomSeed(0)` seeds the engine RNG from `time()`; the idle-slot setters write the preferences' IdleSlotDefaults in place; `TextGetExtents` → two zero `{x, y}` tables (after resolving the agent's pending dialog text); render, telemetry and platform-report calls do nothing the logic sees.

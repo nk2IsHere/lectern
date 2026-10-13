@@ -152,7 +152,8 @@ void bindChoreApi(LuaContext ctx) {
   setter('ControllerSetTime', (L, c) => c.setTime(L.toNumber(2) ?? 0));
   setter(
     'ControllerSetTimePercent',
-    (L, c) => c.setTime((L.toNumber(2) ?? 0) * c.length),
+    // length × p in float32 (0x74cd60 → 0x5fca50: mulss).
+    (L, c) => c.setTime(f32(f32(L.toNumber(2) ?? 0) * f32(c.length))),
   );
   setter('ControllerSetTimeScale', (L, c) {
     c.timeScale = f32(L.toNumber(2) ?? 0);
