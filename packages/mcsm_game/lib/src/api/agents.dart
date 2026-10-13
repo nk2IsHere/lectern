@@ -71,7 +71,9 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
     L.push(
-      a == null ? null : ctx.propSetTable(s.runtime.agentSceneSet(a.name)),
+      a == null
+          ? null
+          : ctx.propSetTable(s.runtime.agentSceneSet(a.name, entry: a.data)),
     );
     return 1;
   });
@@ -79,7 +81,7 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     if (a != null) {
       ctx.writeProp(
-        s.runtime.agentSceneSet(a.name),
+        s.runtime.agentSceneSet(a.name, entry: a.data),
         ctx.objects.symbols.luaToSymbol(L.arg(2)),
         L.arg(3),
       );
@@ -95,7 +97,7 @@ void bindAgentApi(LuaContext ctx) {
       return 1;
     }
     final classes = [
-      for (final p in s.runtime.agentSceneSet(a.name).parents)
+      for (final p in s.runtime.agentSceneSet(a.name, entry: a.data).parents)
         if (p.flags & 0x10000 == 0) p,
     ];
     for (final p in classes) {
@@ -107,7 +109,11 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
     L.push(
-      a == null ? null : ctx.propSetTable(s.runtime.agentTransientSet(a.name)),
+      a == null
+          ? null
+          : ctx.propSetTable(
+              s.runtime.agentTransientSet(a.name, entry: a.data),
+            ),
     );
     return 1;
   });
@@ -115,7 +121,7 @@ void bindAgentApi(LuaContext ctx) {
     final a = ctx.toAgent(L.arg(1));
     final v = a == null
         ? null
-        : s.agentProps(a.name).get(ctx.objects.symbols.luaToSymbol(L.arg(2)));
+        : s.propsOf(a).get(ctx.objects.symbols.luaToSymbol(L.arg(2)));
     L.push(v == null ? null : ctx.objects.pushTyped(v.type, v.value));
     return 1;
   });
@@ -133,8 +139,7 @@ void bindAgentApi(LuaContext ctx) {
   b('AgentHasProperty', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.push(
-      a != null &&
-          s.agentProps(a.name).has(ctx.objects.symbols.luaToSymbol(L.arg(2))),
+      a != null && s.propsOf(a).has(ctx.objects.symbols.luaToSymbol(L.arg(2))),
     );
     return 1;
   });
@@ -155,7 +160,7 @@ void bindAgentApi(LuaContext ctx) {
         return p.parents.any(walk);
       }
 
-      found = walk(s.agentProps(a.name));
+      found = walk(s.propsOf(a));
     }
     L.push(found);
     return 1;
@@ -178,7 +183,9 @@ void bindAgentApi(LuaContext ctx) {
       if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
         a.scene.hidden = h;
       }
-      s.runtime.agentRuntimeSet(a.name).setLocal(_visible, 'bool', !h);
+      s.runtime
+          .agentRuntimeSet(a.name, entry: a.data)
+          .setLocal(_visible, 'bool', !h);
     }
     if (recursive) {
       for (final c in s.scenes.attachedTo(a)) {
@@ -202,7 +209,7 @@ void bindAgentApi(LuaContext ctx) {
   /// `Scene::RestoreAgent` (0x49ca00): mask bit 1 the scene's Location Info
   /// and transform, bit 2 its start visibility.
   void restore(GameAgent a, int mask) {
-    final rt = s.runtime.agentRuntimeSet(a.name);
+    final rt = s.runtime.agentRuntimeSet(a.name, entry: a.data);
     if (mask & 1 != 0) {
       final info = s.slice.agentValue(a.name, 'Scene: Location Info');
       if (info != null) rt.setLocal(_location, 'LocationInfo', info);

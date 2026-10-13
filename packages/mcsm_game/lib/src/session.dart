@@ -640,7 +640,7 @@ class GameSession implements SceneHooks {
   /// Boxes" if that loads, else its scene's.
   String? walkBoxesNameOf(GameAgent a) {
     final own = _handleFile(
-      agentProps(a.name).get(symbolOfLua('Walk Animator - Walk Boxes'))?.value,
+      propsOf(a).get(symbolOfLua('Walk Animator - Walk Boxes'))?.value,
     );
     if (own != null && walkBoxesNamed(own) != null) return own;
     final scene = _handleFile(
@@ -683,7 +683,7 @@ class GameSession implements SceneHooks {
   /// The string [a] shows: its dialog text, else "Text String".
   String textOf(GameAgent a) =>
       texts[a]?.text ??
-      switch (agentProps(a.name).get(symbolOfLua('Text String'))?.value) {
+      switch (propsOf(a).get(symbolOfLua('Text String'))?.value) {
         final String t => t,
         _ => '',
       };
@@ -851,6 +851,10 @@ class GameSession implements SceneHooks {
   /// kept for the session (INFERRED: the props resource outlives the agent).
   PropSet agentProps(String name) => runtime.agentSet(name);
 
+  /// [a]'s props X, from its own entry (two live agents can share a name;
+  /// an agent being set up isn't found by name yet).
+  PropSet propsOf(GameAgent a) => runtime.agentSet(a.name, entry: a.data);
+
   /// The chore file each Lua-played controller plays (`ControllerGetChore`).
   final choreOf = Expando<String>('chore');
 
@@ -926,7 +930,7 @@ class GameSession implements SceneHooks {
         .firstOrNull;
     if (sceneAgent == null) return null;
     final key = symbolOfLua('Active Camera');
-    final name = cameraAgentName(agentProps(sceneAgent.name).get(key)?.value);
+    final name = cameraAgentName(propsOf(sceneAgent).get(key)?.value);
     if (name == null) return null;
     final lower = name.toLowerCase();
     return s.agents
@@ -1376,17 +1380,17 @@ class GameSession implements SceneHooks {
 
   @override
   void initAgent(GameAgent a) {
-    agentProps(a.name);
+    propsOf(a);
     // "Runtime: Visible" from "Scene: Start Visibility" (0x4ec500).
     runtime
-        .agentRuntimeSet(a.name)
+        .agentRuntimeSet(a.name, entry: a.data)
         .put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
     // The WalkAnimator's idle/face/eyes layers: SetAgent (0x6dfca0) runs
     // each key's callback with the current value, and again whenever it
     // changes (Idle 0x6dd2d0, Idle Face 0x6dd780, Eyes 0x6de120; the
     // push-ups set Jesse's idle: REPORT-montage-bugs bug 2).
     if (a.data.kind == 'character') {
-      final props = agentProps(a.name);
+      final props = propsOf(a);
       for (final k in Runtime.baseLayerKeys) {
         final crc = symbolOfLua(k);
         void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
@@ -1454,7 +1458,7 @@ class GameSession implements SceneHooks {
   /// REPORT-api-engine): a change to true pushes it, to false pops it.
   void _cameraPush(GameAgent cam) {
     if (!cam.alive) return;
-    final on = agentProps(cam.name).get(_cameraPushKey)?.value == true;
+    final on = propsOf(cam).get(_cameraPushKey)?.value == true;
     if ((_cameraPushed[cam] ?? false) == on) return;
     _cameraPushed[cam] = on;
     on ? pushCamera(cam) : popCamera(cam);
@@ -1468,7 +1472,7 @@ class GameSession implements SceneHooks {
   /// "Idle Scale Range", a random time scale in it and a random start;
   /// otherwise scale 1 from max(force start, 0).
   void _randomiseIdle(GameAgent a, Controller c) {
-    final p = agentProps(a.name);
+    final p = propsOf(a);
     final force = switch (p.get(symbolOfLua('Idle Force Start'))?.value) {
       final num v => v.toDouble(),
       _ => -1.0,
@@ -1500,7 +1504,7 @@ class GameSession implements SceneHooks {
     // Agent setup registers SetVisible as the "Runtime: Visible" key
     // callback (0x4ee612–0x4ee683).
     final visibleKey = symbolOfLua('Runtime: Visible');
-    agentProps(a.name).addKeyCallback(visibleKey, (PropSet set, int key) {
+    propsOf(a).addKeyCallback(visibleKey, (PropSet set, int key) {
       if (a.alive) setVisible(a, set.get(key)?.value != false);
     });
     // ... and the Location Info callback (0x4ebfa0): a write (a clip's or a
@@ -1508,7 +1512,7 @@ class GameSession implements SceneHooks {
     // re-parents the node and sets its local transform. An attachment agent
     // not in the scene keeps the node where it is (INFERRED).
     final locationKey = symbolOfLua('Scene: Location Info');
-    agentProps(a.name).addKeyCallback(locationKey, (PropSet set, int key) {
+    propsOf(a).addKeyCallback(locationKey, (PropSet set, int key) {
       if (!a.alive) return;
       final v = set.get(key)?.value;
       if (v is! Map) return;
@@ -1534,24 +1538,24 @@ class GameSession implements SceneHooks {
     // AgentModules_Setup (0x56e950): the module components, before the Lua
     // setup callbacks.
     final wam = runtime.props.resource('module_walk_animator.prop');
-    if (wam != null && agentProps(a.name).isOrInherits(wam)) {
+    if (wam != null && propsOf(a).isOrInherits(wam)) {
       walkAnimators[a] ??= WalkAnimator(this, a);
     }
     final trig = runtime.props.resource('module_trigger.prop');
-    if (trig != null && agentProps(a.name).isOrInherits(trig)) {
+    if (trig != null && propsOf(a).isOrInherits(trig)) {
       triggers.add(Trigger(this, a));
     }
     final nav = runtime.props.resource('module_nav_cam.prop');
     final cam = runtime.props.resource('module_camera.prop');
     if (nav != null &&
         cam != null &&
-        agentProps(a.name).isOrInherits(nav) &&
-        agentProps(a.name).isOrInherits(cam)) {
+        propsOf(a).isOrInherits(nav) &&
+        propsOf(a).isOrInherits(cam)) {
       navCams[a] ??= NavCam(this, a);
     }
     style.setUpAgent(a);
     final text2 = runtime.props.resource('module_text2.prop');
-    if (text2 != null && agentProps(a.name).isOrInherits(text2)) {
+    if (text2 != null && propsOf(a).isOrInherits(text2)) {
       texts[a] ??= AgentText(this, a);
     }
     // A scene agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches
@@ -1560,13 +1564,13 @@ class GameSession implements SceneHooks {
       final key = symbolOfLua('Scene Time Scale');
       final scene = a.scene;
       void apply() {
-        if (agentProps(a.name).get(key)?.value case final num v) {
+        if (propsOf(a).get(key)?.value case final num v) {
           scene.timeScale = f32(v.toDouble());
         }
       }
 
       apply();
-      agentProps(a.name).addKeyCallback(key, (PropSet _, int _) => apply());
+      propsOf(a).addKeyCallback(key, (PropSet _, int _) => apply());
     }
     if (a.isCamera) {
       _cameraPush(a);

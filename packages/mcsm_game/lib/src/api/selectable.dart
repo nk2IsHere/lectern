@@ -16,7 +16,7 @@ import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
 /// module_selectable, whose keys "Extents Min" / "Extents Max" feed it; an
 /// agent whose chain has neither key has no Selectable.
 (Vec, Vec)? selectableBox(GameSession s, GameAgent a) {
-  final p = s.agentProps(a.name);
+  final p = s.propsOf(a);
   Vec? key(String k) {
     final v = p.get(symbolOfLua(k))?.value;
     if (v is! List || v.length < 3) return null;
@@ -228,7 +228,7 @@ void bindSelectableApi(LuaContext ctx) {
       return 1;
     }
     final z = _toCamera(cam, a.world.$1).z;
-    final ar = s.agentProps(cam.name).get(symbolOfLua('Aspect Ratio'))?.value;
+    final ar = s.propsOf(cam).get(symbolOfLua('Aspect Ratio'))?.value;
     final aspect = ar is num && ar > 0
         ? ar.toDouble()
         : s.renderWidth / s.renderHeight;
@@ -350,7 +350,7 @@ void bindSelectableApi(LuaContext ctx) {
   // visible and in the frustum, none without a camera.
   bool selectable(GameAgent a) =>
       selectableBox(s, a) != null &&
-      s.agentProps(a.name).get(symbolOfLua('Game Selectable'))?.value == true;
+      s.propsOf(a).get(symbolOfLua('Game Selectable'))?.value == true;
   List<GameAgent> selectables(GameScene sc) => [
     for (final a in sc.agents.reversed)
       if (a.alive && selectable(a)) a,
@@ -447,8 +447,7 @@ GameAgent? pickAt(
       final box = selectableBox(s, a);
       if (box == null) continue;
       if (selectableOnly &&
-          s.agentProps(a.name).get(symbolOfLua('Game Selectable'))?.value !=
-              true) {
+          s.propsOf(a).get(symbolOfLua('Game Selectable'))?.value != true) {
         continue;
       }
       final t = rayBox(a, box, cp, dir);

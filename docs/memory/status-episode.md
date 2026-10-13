@@ -22,6 +22,7 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-episod
   - `SliceIndex.agent(name, scene:)` resolves through `liveAgent` (the game's live agents) before first-wins.
   - Runtime property sets key `<agent>:<scene>` [EXE 0x4985e0, 0x55d910].
   - `AgentCreate` agents take their creating scene.
+  - With the resolver set, a 3D agent whose scene isn't open is **nothing** by name (`Agent::Find` sees live agents only). Code that holds a `GameAgent` uses `session.propsOf(a)` / `entry:`, so two live agents of one name keep their own sets.
   - Single-scene slices are unchanged: the treehouse capture is byte-identical to `captures/perfA-old`.
 - **SkeletonPoseValue** (chore bone poses: chest lids, levers, tentacles): `mcsm_chore` `SkeletonPoseControl`, an absolute kind-8 pose at the resource priority. Traced in `research/2026-10-13/REPORT-skeleton-pose-value.md`.
 - **`CameraGetScreenPosFromWorldPos`** (0x7724d0) is bound; ForestStage's reticle occlusion test calls it.
@@ -37,4 +38,12 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-episod
 - Open in the data:
   - 19 chores with `CompressedPathBlockingValue` still fail to load (the next blocker of this kind);
   - the `Usher` chores in the hall dialog name an agent that exists only in `adv_townFair` (reported, not bound across scenes).
+  - Crowd idles the Lua remaps onto agents at run time (the announcer, generic fans) have no clips for those skeletons. They are pinned as known problems in the acceptance test.
+  - The final review's deferred minors are listed below.
+- **Deferred minors:**
+  - name-keyed `AgentWorld`/`ChoreEngine` location and pose state is never forgotten;
+  - each revisit adds key callbacks;
+  - the `_qualified` key isn't cached;
+  - `AgentCreate` tags the main scene in single-scene slices;
+  - walk `bind()` treats menu scenes as always live.
 - **Next: M0b** (player scene host per 3D scene, `ScenePreload` on the job pool, music drift), then **M0c** (base-layer remap, prologue start, boundary snapshots). See the spec's Plans section.

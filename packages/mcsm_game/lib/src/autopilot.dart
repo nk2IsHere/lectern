@@ -47,8 +47,7 @@ class Autopilot {
   late final _alt = symbolOfLua('QTE - UI Enable Alt Keyboard Keys');
   late final _visible = symbolOfLua('Runtime: Visible');
 
-  Object? _value(GameAgent a, int key) =>
-      session.agentProps(a.name).get(key)?.value;
+  Object? _value(GameAgent a, int key) => session.propsOf(a).get(key)?.value;
 
   Iterable<GameAgent> get _agents sync* {
     for (final sc in session.scenes.active) {

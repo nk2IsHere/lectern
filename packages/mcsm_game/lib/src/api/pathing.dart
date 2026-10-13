@@ -150,7 +150,7 @@ void bindPathingApi(LuaContext ctx) {
     final v = L.toNumber(2) ?? 0;
     L.setTop(0);
     if (a != null) {
-      s.agentProps(a.name).set(symbolOfLua('Max Path Length'), f32(v));
+      s.propsOf(a).set(symbolOfLua('Max Path Length'), f32(v));
     }
     return 0;
   });
@@ -172,14 +172,11 @@ void bindPathingApi(LuaContext ctx) {
     L.setTop(0);
     if (a == null || t == null) return pushVec(L, Vec.zero);
     double radius(GameAgent x) =>
-        switch (s.agentProps(x.name).get(symbolOfLua('Walk Radius'))?.value) {
+        switch (s.propsOf(x).get(symbolOfLua('Walk Radius'))?.value) {
           final num r => r.toDouble(),
           _ => 0,
         };
-    final dir = switch (s
-        .agentProps(t.name)
-        .get(symbolOfLua('Use Direction'))
-        ?.value) {
+    final dir = switch (s.propsOf(t).get(symbolOfLua('Use Direction'))?.value) {
       [final num x, final num y, final num z, ...] => Vec(
         x.toDouble(),
         y.toDouble(),

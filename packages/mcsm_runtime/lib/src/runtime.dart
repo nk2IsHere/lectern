@@ -90,25 +90,28 @@ class Runtime {
 
   /// The property-set key of [agent]: its name, qualified by its scene when
   /// the slice tags one (`<agent>:<scene>` as the exe's "Runtime
-  /// Properties" [EXE 0x4985e0, 0x55d910]); the live scene's entry decides
-  /// (SliceIndex.liveAgent). Single-scene slices keep plain names.
-  String _qualified(String agent) {
-    final a = slice.agent(agent);
+  /// Properties" [EXE 0x4985e0, 0x55d910]); [entry] when the caller holds
+  /// the agent, else the live scene's entry decides (SliceIndex.liveAgent).
+  /// Single-scene slices keep plain names.
+  String _qualified(String agent, SliceAgent? entry) {
+    final a = entry ?? slice.agent(agent);
     final name = a?.name ?? agent;
     final scene = a?.scene;
     return scene == null ? name : '$name:${lowerName(scene)}';
   }
 
-  /// [agent]'s properties (case-insensitive name).
-  PropertyView properties(String agent) {
-    final name = slice.agent(agent)?.name ?? agent;
+  /// [agent]'s properties (case-insensitive name); [entry] names the very
+  /// agent (two live agents can share a name).
+  PropertyView properties(String agent, {SliceAgent? entry}) {
+    final a = entry ?? slice.agent(agent);
+    final name = a?.name ?? agent;
     return _views.putIfAbsent(
-      lowerName(_qualified(agent)),
+      lowerName(_qualified(agent, a)),
       () => PropertyView(
         name,
-        agentSet(name),
+        agentSet(name, entry: a),
         _onProperty,
-        transient: agentTransientSet(name),
+        transient: agentTransientSet(name, entry: a),
       ),
     );
   }
@@ -119,17 +122,17 @@ class Runtime {
   /// own — writes (Lua, chores, rules) go to its write target, the runtime
   /// set R. Reads go X → E (transient) → R (runtime, survives LoadScript) →
   /// S (the scene file's AgentInfo keys) → the class `.prop` files.
-  PropSet agentSet(String agent) {
-    final a = slice.agent(agent);
-    final key = _qualified(agent);
+  PropSet agentSet(String agent, {SliceAgent? entry}) {
+    final a = entry ?? slice.agent(agent);
+    final key = _qualified(agent, a);
     final x = props.agent(key);
     if (_layered.add(lowerName(key))) {
-      final r = agentRuntimeSet(agent);
-      final sceneProps = agentSceneSet(agent);
+      final r = agentRuntimeSet(agent, entry: a);
+      final sceneProps = agentSceneSet(agent, entry: a);
       if (a != null) fillAgentSet(sceneProps, a.json);
       r.addParent(sceneProps);
       x
-        ..addParent(agentTransientSet(agent)..addParent(r))
+        ..addParent(agentTransientSet(agent, entry: a)..addParent(r))
         ..writeTarget = r;
     }
     return x;
@@ -137,16 +140,16 @@ class Runtime {
 
   /// [agent]'s runtime properties R (`AgentGetRuntimeProperties`, +0xac,
   /// `"<agent>:<scene>" Runtime Properties`).
-  PropSet agentRuntimeSet(String agent) =>
-      props.named('agent-runtime:${_qualified(agent)}');
+  PropSet agentRuntimeSet(String agent, {SliceAgent? entry}) =>
+      props.named('agent-runtime:${_qualified(agent, entry)}');
 
   /// [agent]'s scene props S (`AgentGetSceneProperties`, AgentInfo +0x40).
-  PropSet agentSceneSet(String agent) =>
-      props.named('agent-scene:${_qualified(agent)}');
+  PropSet agentSceneSet(String agent, {SliceAgent? entry}) =>
+      props.named('agent-scene:${_qualified(agent, entry)}');
 
   /// [agent]'s transient props E (`AgentGetTransientProperties`, +0x5c).
-  PropSet agentTransientSet(String agent) =>
-      props.named('agent-transient:${_qualified(agent)}');
+  PropSet agentTransientSet(String agent, {SliceAgent? entry}) =>
+      props.named('agent-transient:${_qualified(agent, entry)}');
 
   /// [s] from a manifest agent entry: its typed `localKeys` and direct
   /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and

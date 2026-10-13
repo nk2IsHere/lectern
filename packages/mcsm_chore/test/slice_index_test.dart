@@ -391,5 +391,18 @@ void main() {
         ('logic.scene', 'logic', null),
       ]);
     });
+
+    // Agent::Find sees live agents only: with the game's resolver set, a 3D
+    // scene's agent that isn't live resolves to nothing by name (its scene's
+    // sets are never written from another scene); the logic and UI agents
+    // and an explicit scene still resolve.
+    test('with a live resolver, a non-live 3D agent is not found by name', () {
+      twoScenes();
+      final s = SliceIndex(dir.path)..liveAgent = (_) => null;
+      expect(s.agent('A'), isNull);
+      expect(s.agentValue('A', 'k'), isNull);
+      expect(s.agent('A', scene: 's2.scene')!.scene, 's2.scene');
+      expect(s.agent('logic_game')!.scene, 'logic.scene');
+    });
   });
 }

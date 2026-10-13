@@ -18,7 +18,7 @@ final _node = symbolOfLua('Text Dialog 2.0 Node Name');
 /// dirty +0xd8).
 class AgentText {
   AgentText(this.s, this.agent) {
-    final props = s.agentProps(agent.name);
+    final props = s.propsOf(agent);
     // 0x6d2550 / 0x6d2b40: a changed value marks the dialog text dirty.
     props.addKeyCallback(_file, (PropSet _, int _) => _changed());
     props.addKeyCallback(_node, (PropSet _, int _) => _changed());
@@ -36,7 +36,7 @@ class AgentText {
   String resolved = '';
 
   void _changed() {
-    final p = s.agentProps(agent.name);
+    final p = s.propsOf(agent);
     final dlg = switch (p.get(_file)?.value) {
       {'file': final String f} when f.isNotEmpty => f,
       final String f when f.isNotEmpty => f,
@@ -81,7 +81,7 @@ class AgentText {
   /// "Text String".
   String get text {
     if (resolved.isNotEmpty) return resolved;
-    return switch (s.agentProps(agent.name).get(_string)?.value) {
+    return switch (s.propsOf(agent).get(_string)?.value) {
       final String t => t,
       _ => '',
     };

@@ -24,7 +24,7 @@ const _track = 4, _time = 5;
 
 class NavCam {
   NavCam(this.s, this.agent) : pos = agent.localPos, quat = agent.localQuat {
-    final props = s.agentProps(agent.name);
+    final props = s.propsOf(agent);
     // The key callbacks SetAgent binds; the setters also run once now.
     for (final k in ['NavCam - Target Agent', 'NavCam - Target Agent Node']) {
       props.addKeyCallback(symbolOfLua(k), (_, _) => resolved = false);
@@ -64,7 +64,7 @@ class NavCam {
   Vec pos;
   Quat quat;
 
-  Object? _key(String k) => s.agentProps(agent.name).get(symbolOfLua(k))?.value;
+  Object? _key(String k) => s.propsOf(agent).get(symbolOfLua(k))?.value;
   double _num(String k, double d) => switch (_key(k)) {
     final num v => v.toDouble(),
     _ => d,
@@ -185,9 +185,7 @@ class NavCam {
     if (t != null) {
       c.play();
       d = _poseAt(t);
-      s
-          .agentProps(agent.name)
-          .set(symbolOfLua('NavCam - Animation Time'), f32(t));
+      s.propsOf(agent).set(symbolOfLua('NavCam - Animation Time'), f32(t));
     } else {
       d = _poseAt(c.time);
     }

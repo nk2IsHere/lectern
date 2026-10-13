@@ -38,7 +38,7 @@ class StyleSystem {
   /// `Style::SetupAgent` 0x803640.
   void setUpAgent(GameAgent a) {
     final style = s.runtime.props.resource('module_style.prop');
-    if (style == null || !s.agentProps(a.name).isOrInherits(style)) return;
+    if (style == null || !s.propsOf(a).isOrInherits(style)) return;
     agents[a] ??= AgentStyle(this, a);
   }
 
@@ -126,7 +126,7 @@ class AgentStyle {
     }
 
     final crc = symbolOfLua(key);
-    s.agentProps(agent.name).addKeyCallback(crc, fn);
+    s.propsOf(agent).addKeyCallback(crc, fn);
     _callbacks.add((crc, fn));
   }
 
@@ -140,7 +140,7 @@ class AgentStyle {
       remove(c);
     }
     _disposed = true;
-    final props = s.agentProps(agent.name);
+    final props = s.propsOf(agent);
     for (final (crc, fn) in _callbacks) {
       props.removeKeyCallback(crc, fn);
     }
@@ -156,8 +156,7 @@ class AgentStyle {
   final _guideOwner = List<Controller?>.filled(5, null);
   final _slots = List<_Status?>.filled(5, null);
 
-  Object? _value(String key) =>
-      s.agentProps(agent.name).get(symbolOfLua(key))?.value;
+  Object? _value(String key) => s.propsOf(agent).get(symbolOfLua(key))?.value;
   String _str(String key) => switch (_value(key)) {
     final String v => v,
     _ => '',
@@ -168,7 +167,7 @@ class AgentStyle {
   void _setIdlesOn(bool on) {
     if (sys.manual) return;
     s.runtime
-        .agentRuntimeSet(agent.name)
+        .agentRuntimeSet(agent.name, entry: agent.data)
         .setLocal(symbolOfLua(_idlesOnKey), 'bool', on);
   }
 

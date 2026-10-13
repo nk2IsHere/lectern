@@ -35,7 +35,7 @@ class PathMover {
   bool get isPathing => controller?.playing ?? false;
 
   double _num(String key, double fallback) {
-    final v = s.agentProps(agent.name).get(symbolOfLua(key))?.value;
+    final v = s.propsOf(agent).get(symbolOfLua(key))?.value;
     return v is num ? v.toDouble() : fallback;
   }
 
@@ -45,7 +45,7 @@ class PathMover {
     final c = controller;
     controller = null;
     if (path != null) {
-      final set = s.agentProps(agent.name);
+      final set = s.propsOf(agent);
       final k = symbolOfLua('Distance Traveled');
       if (set.get(k)?.value case final num d) set.set(k, f32(d + dist));
     }
@@ -57,8 +57,7 @@ class PathMover {
   Controller? pathTo(Vec target) {
     stop();
     max = _num('Max Path Length', 1000);
-    if (s.agentProps(agent.name).get(symbolOfLua('Enable Pathing'))?.value ==
-        false) {
+    if (s.propsOf(agent).get(symbolOfLua('Enable Pathing'))?.value == false) {
       return null;
     }
     final wb = s.walkBoxesOf(agent);

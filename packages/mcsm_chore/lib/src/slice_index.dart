@@ -313,15 +313,29 @@ class SliceIndex {
 
   /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED): [scene]
   /// given, that scene's entry; else the live agent's ([liveAgent]); else the
-  /// first entry.
+  /// first entry — except, with a resolver set, an entry of a 3D scene of
+  /// an episode slice: `Agent::Find` sees live agents only, so a 3D agent
+  /// whose scene isn't open is nothing by name.
   SliceAgent? agent(String name, {String? scene}) {
     final n = lowerName(name);
     if (scene != null) {
       final s = _byScene[lowerName(scene)]?[n];
       if (s != null) return s;
     }
-    return liveAgent?.call(n) ?? _agents[n];
+    final resolver = liveAgent;
+    if (resolver == null) return _agents[n];
+    final live = resolver(n);
+    if (live != null) return live;
+    final first = _agents[n];
+    return first != null && _isThreeD(first.scene) ? null : first;
   }
+
+  late final Set<String> _threeD = {
+    for (final s in sceneList)
+      if (s.kind == '3d') lowerName(s.name),
+  };
+  bool _isThreeD(String? scene) =>
+      scene != null && _threeD.contains(lowerName(scene));
 
   final _runtime = <String>{};
 

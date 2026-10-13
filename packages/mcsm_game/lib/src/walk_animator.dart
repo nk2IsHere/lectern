@@ -30,7 +30,7 @@ class WalkAnimator {
   /// Set when a chore drove the agent's absoluteNode this frame.
   bool choreMoved = false;
 
-  Object? _key(String k) => s.agentProps(agent.name).get(symbolOfLua(k))?.value;
+  Object? _key(String k) => s.propsOf(agent).get(symbolOfLua(k))?.value;
   double _num(String k, double d) => switch (_key(k)) {
     final num v => v.toDouble(),
     _ => d,

@@ -304,4 +304,50 @@ void main() {
     expect(out2, ['1', '2', '5']);
     g.close();
   });
+
+  // Final review (M0a, item 2): two live agents of one name (two active
+  // scenes) are two agents — each its own props, its own visibility.
+  test('two live agents of one name keep their own props and visibility', () {
+    final g = SliceFixture();
+    g.json('manifest.json', {
+      'scene': 'a.scene',
+      'scenes': [
+        {'name': 'a.scene', 'renderPriority': 0, 'kind': '3d'},
+        {'name': 'b.scene', 'renderPriority': 0, 'kind': '3d'},
+      ],
+      'agents': [
+        for (final (sc, k) in [('a.scene', 1.0), ('b.scene', 2.0)]) ...[
+          {'name': sc, 'kind': 'scene', 'skeleton': null, 'scene': sc},
+          {
+            'name': 'Twin',
+            'kind': 'other',
+            'skeleton': null,
+            'scene': sc,
+            'keys': {'k': k},
+          },
+        ],
+      ],
+    });
+    for (final n in ['_engine.lua', '_system.lua']) {
+      File('${g.path}/scripts/$n')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('X = 1');
+    }
+    final s2 = GameSession(g.path);
+    s2.runMain('SceneOpen("a"); SceneAdd("b")');
+    s2.scenes.process(s2.dt);
+    s2.scenes.process(s2.dt);
+    final twins = [
+      for (final sc in s2.scenes.active)
+        for (final a in sc.agents)
+          if (a.name == 'Twin') a,
+    ];
+    expect(twins.map((a) => a.data.scene), ['a.scene', 'b.scene']);
+    final k = symbolOfLua('k');
+    expect([for (final a in twins) s2.propsOf(a).get(k)?.value], [1.0, 2.0]);
+    s2.propsOf(twins[1]).set(symbolOfLua('Runtime: Visible'), false);
+    s2.flush();
+    expect([for (final a in twins) a.hidden], [false, true]);
+    g.close();
+  });
 }

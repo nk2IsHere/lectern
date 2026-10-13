@@ -137,7 +137,7 @@ final _align = symbolOfLua('Text Alignment Horizontal');
 final _mesh = symbolOfLua('D3D Mesh');
 
 String? _meshOf(GameSession s, GameAgent a) {
-  final v = s.agentProps(a.name).get(_mesh)?.value;
+  final v = s.propsOf(a).get(_mesh)?.value;
   return switch (v) {
     {'file': final String f} when f.isNotEmpty => f,
     final String f when f.isNotEmpty => f,
@@ -158,7 +158,7 @@ int _alignOf(Object? v) => switch (v) {
 /// The overlay as of now.
 OverlayModel overlayOf(GameSession s) {
   bool shown(GameAgent a) =>
-      a.alive && s.agentProps(a.name).get(_visible)?.value != false;
+      a.alive && s.propsOf(a).get(_visible)?.value != false;
   final texts = <OverlayText>[];
   final marks = <OverlayMark>[];
   for (final sc in s.scenes.active) {
@@ -184,7 +184,7 @@ OverlayModel overlayOf(GameSession s) {
 
     for (final a in sc.agents) {
       if (!shown(a) || a.hidden) continue;
-      final props = s.agentProps(a.name);
+      final props = s.propsOf(a);
       final raw = s.textOf(a);
       final p = worldToScreen(s, cam, a.world.$1);
       if (p == null || p.z <= 0) continue;

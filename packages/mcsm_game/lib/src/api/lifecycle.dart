@@ -122,7 +122,7 @@ void bindLifecycleApi(LuaContext ctx) {
         });
     if (info == null) {
       scene.agentData.add(data);
-      final sceneProps = s.runtime.agentSceneSet(name);
+      final sceneProps = s.runtime.agentSceneSet(name, entry: data);
       sceneProps
         ..setLocal(symbolOfLua('Scene: Transient'), 'bool', transient)
         ..setLocal(symbolOfLua('Scene: Start Visibility'), 'bool', !hidden);
@@ -222,8 +222,8 @@ GameAgent? _duplicate(
   }
   // The class props: src's scene-prop parents minus flag 0x10000, by
   // unsigned Symbol (0x430fc0); the first, else all with b6.
-  s.agentProps(src.name);
-  final sceneSet = s.runtime.agentSceneSet(src.name);
+  s.propsOf(src);
+  final sceneSet = s.runtime.agentSceneSet(src.name, entry: src.data);
   int unsigned(int x) => x ^ (1 << 63);
   final classes =
       [

@@ -20,14 +20,13 @@ class Trigger {
   final inside = <GameAgent>[];
 
   String _str(String k) =>
-      switch (s.agentProps(agent.name).get(symbolOfLua(k))?.value) {
+      switch (s.propsOf(agent).get(symbolOfLua(k))?.value) {
         final String v => v,
         _ => '',
       };
 
   bool get enabled =>
-      s.agentProps(agent.name).get(symbolOfLua('Trigger Enabled'))?.value !=
-      false;
+      s.propsOf(agent).get(symbolOfLua('Trigger Enabled'))?.value != false;
 
   /// One update (0x6d83a0's body).
   void update() {

@@ -215,7 +215,7 @@ void bindTransformApi(LuaContext ctx) {
   b('AgentGetLookAtPosition', (L) {
     final a = agent(L);
     if (a == null) return pushV(L, null);
-    final v = s.agentProps(a.name).get(symbolOfLua('Look-at Target Node Name'));
+    final v = s.propsOf(a).get(symbolOfLua('Look-at Target Node Name'));
     final name = v?.value;
     if (name is! String || name.isEmpty || a.data.skeleton == null) {
       return pushV(L, null);
@@ -243,8 +243,8 @@ void bindTransformApi(LuaContext ctx) {
   // --- Attachments (0x4ed470): through the runtime Location Info ---------
 
   void attach(GameAgent child, GameAgent? parent, int node, bool keepWorld) {
-    final rt = s.runtime.agentRuntimeSet(child.name);
-    final cur = s.agentProps(child.name).get(_location)?.value;
+    final rt = s.runtime.agentRuntimeSet(child.name, entry: child.data);
+    final cur = s.propsOf(child).get(_location)?.value;
     final stored = cur is Map ? cur['mInitialLocalTransform'] : null;
     var (pos, quat) = (child.localPos, child.localQuat);
     if (keepWorld) {
@@ -278,11 +278,7 @@ void bindTransformApi(LuaContext ctx) {
       ..localPos = pos
       ..localQuat = quat;
     s.runtime.props.flushSet(rt, s.runKeyCallback);
-    s.runtime.props.flushKey(
-      s.agentProps(child.name),
-      _location,
-      s.runKeyCallback,
-    );
+    s.runtime.props.flushKey(s.propsOf(child), _location, s.runKeyCallback);
   }
 
   bool keep(LuaThread L, int i) =>
@@ -386,10 +382,10 @@ void bindTransformApi(LuaContext ctx) {
     final n = L.getTop() >= 3 ? (L.toNumber(3) ?? 0).truncate() : 0;
     final mask = n == 1 || n == 2 ? n : 0x0fffffff;
     if (a != null) {
-      final sp = s.runtime.agentSceneSet(a.name);
+      final sp = s.runtime.agentSceneSet(a.name, entry: a.data);
       if (mask & 1 != 0) {
         final p = a.localPos, q = a.localQuat;
-        final cur = s.agentProps(a.name).get(_location)?.value;
+        final cur = s.propsOf(a).get(_location)?.value;
         sp.forceLocal(_location, 'LocationInfo', {
           r'$type': 'LocationInfo',
           'mAttachmentAgent': cur is Map ? cur['mAttachmentAgent'] ?? '' : '',
@@ -421,11 +417,11 @@ void bindTransformApi(LuaContext ctx) {
       f32(L.toNumber(4) ?? 0),
       f32(L.toNumber(5) ?? 0),
     );
-    final known =
-        scene != null &&
-        scene.agentData.any((d) => d.name.toLowerCase() == name.toLowerCase());
-    if (known) {
-      final sp = s.runtime.agentSceneSet(name);
+    final entry = scene?.agentData
+        .where((d) => d.name.toLowerCase() == name.toLowerCase())
+        .firstOrNull;
+    if (entry != null) {
+      final sp = s.runtime.agentSceneSet(name, entry: entry);
       final cur = sp.get(_location)?.value;
       final m = cur is Map
           ? Map<String, Object?>.from(cur)

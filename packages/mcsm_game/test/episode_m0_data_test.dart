@@ -108,6 +108,33 @@ void main() {
         log.where((l) => l.startsWith('ScriptError') && l.contains('.chore')),
         isEmpty,
       );
+      // The chore engine's data problems: only these known ones.
+      // - the UI clips and the mirrored SPV: open since SP4;
+      // - the crowd idles the Lua remaps onto agents at run time (the
+      //   announcer, generic fans), which the slicer can't bind:
+      //   ForestStage polish (REPORT-episode).
+      final known = {
+        'mirrored resource skM1_action_petraOpensChest.anm played unmirrored',
+        'no clip jesse_face_moodHappyA.anm for skM1_genericMale',
+        for (final c in [
+          'jesse_face_moodSarcasticA',
+          'jesse_face_moodSternA',
+          'jesse_face_moodSurpriseA',
+          'skM1_idle_jesseSitA',
+          'skM1_idle_minecraftGMHandsOnHips',
+          'skM1_idle_minecraftGMHandsUp',
+          'skM1_idle_minecraftGMLeftHandHip',
+          'skM1_idle_minecraftGMRHandUp',
+        ])
+          'no clip $c.anm for skM1_announcerB',
+        'no clip skM1_minecraftGM_handPointRight.anm for skM1_olivia',
+        'no clip ui_action_arrowMoveForward.anm for ui_action_arrowCurved',
+        'no clip ui_inventory_backgroundScale.anm for ui_inventory_background',
+        'no clip ui_notification_backgroundWidth.anm for '
+            'ui_notification_background',
+        'no lipsync 367345745 for skM5_reuben',
+      };
+      expect(s.runtime.engine.problems.difference(known), isEmpty);
       expect(headDragonVisible, isTrue);
       expect(skyFill, closeTo(0.70, 1e-6));
     },

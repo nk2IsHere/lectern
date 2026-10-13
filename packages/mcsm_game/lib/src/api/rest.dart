@@ -642,7 +642,7 @@ void bindRestApi(LuaContext ctx) {
     if (a == null || cam == null || !cam.isCamera) return;
     final (cp, cq) = cam.world;
     if (depth < 0.001) depth = cq.conj.rotate(a.world.$1 - cp).z;
-    final near = s.agentProps(cam.name).get(symbolOfLua('Clip Plane - Near'));
+    final near = s.propsOf(cam).get(symbolOfLua('Clip Plane - Near'));
     if (near?.value case final num v when depth < v) depth = v.toDouble();
     final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
     final f = screenFocal(s, cam);
@@ -714,7 +714,7 @@ String _typeOfExt(String ext) => switch (ext) {
 /// A camera's FOV × FOV scale (`CameraGetFOV`, the fields the "Field of
 /// View" and "Field of View Scale" keys feed).
 double cameraFov(GameSession s, GameAgent cam) {
-  final p = s.agentProps(cam.name);
+  final p = s.propsOf(cam);
   double value(String k, double d) {
     final v = p.get(symbolOfLua(k))?.value;
     return v is num ? v.toDouble() : d;
