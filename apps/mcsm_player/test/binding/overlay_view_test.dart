@@ -70,4 +70,23 @@ void main() {
     expect(b.bottom, 666);
     expect((b.left, b.right), (100, 1180));
   });
+
+  test(
+    'a box-less text anchors its left, centre or right edge on the agent',
+    () {
+      OverlayText at(int align) => OverlayText(
+        agent: 'n',
+        scene: 'ui_notification.scene',
+        text: 'x',
+        sx: .1,
+        sy: .5,
+        align: align,
+      );
+      const vp = Rect.fromLTWH(0, 0, 1000, 500);
+      const size = Size(200, 20);
+      expect(overlayTextOrigin(at(1), vp, size), const Offset(100, 240));
+      expect(overlayTextOrigin(at(2), vp, size), const Offset(0, 240));
+      expect(overlayTextOrigin(at(3), vp, size), const Offset(-100, 240));
+    },
+  );
 }

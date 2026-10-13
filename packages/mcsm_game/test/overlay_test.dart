@@ -34,6 +34,28 @@ void main() {
     expect(b.left < .5 && .5 < b.right && b.top < .5 && .5 < b.bottom, isTrue);
   });
 
+  test(
+    '"Text Alignment Horizontal": 1 Left, 2 Centered (default), 3 Right',
+    () {
+      ui();
+      expect(texts().single.align, 2);
+      f.session.runtime.agentRuntimeSet('ui_label').setLocal(
+        symbolOfLua('Text Alignment Horizontal'),
+        'EnumHTextAlignmentType',
+        {r'\$type': 'EnumHTextAlignmentType', 'mVal': 1},
+      );
+      expect(texts().single.align, 1);
+      f.session.runtime
+          .agentRuntimeSet('ui_label')
+          .setLocal(
+            symbolOfLua('Text Alignment Horizontal'),
+            'EnumHTextAlignmentType',
+            'Right Justified',
+          );
+      expect(texts().single.align, 3);
+    },
+  );
+
   test('hidden agents, hidden scenes and empty texts are left out', () {
     ui();
     f.run('AgentHide("ui_label", true)');

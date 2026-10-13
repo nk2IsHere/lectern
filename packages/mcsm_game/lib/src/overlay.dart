@@ -23,8 +23,14 @@ class OverlayText {
     this.box,
     this.color,
     this.selected = false,
+    this.align = 2,
   });
   final String agent, scene, text;
+
+  /// "Text Alignment Horizontal": 1 left, 2 centred, 3 right on the agent's
+  /// position (EnumHTextAlignmentType; the order None, Left Justified,
+  /// Centered, Right Justified of the exe's name table, INFERRED).
+  final int align;
   final double sx, sy;
 
   /// The projected Selectable box's bounds, if the agent has one.
@@ -81,6 +87,15 @@ final _background = symbolOfLua('Text Background Color');
 List<double>? _colorOf(Object? v) => v is List && v.length >= 4
     ? [for (final c in v.take(4)) (c as num).toDouble()]
     : null;
+
+final _align = symbolOfLua('Text Alignment Horizontal');
+
+int _alignOf(Object? v) => switch (v) {
+  {'mVal': final int n} when n >= 1 && n <= 3 => n,
+  final String s when s.toLowerCase().startsWith('left') => 1,
+  final String s when s.toLowerCase().startsWith('right') => 3,
+  _ => 2,
+};
 
 /// The overlay as of now.
 OverlayModel overlayOf(GameSession s) {
@@ -144,6 +159,7 @@ OverlayModel overlayOf(GameSession s) {
           box: box,
           color: _colorOf(props.get(_color)?.value),
           selected: identical(a, s.rollover),
+          align: _alignOf(props.get(_align)?.value),
         ),
       );
     }

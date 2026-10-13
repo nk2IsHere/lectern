@@ -14,6 +14,20 @@ Rect overlayTextRect(OverlayText t, Rect vp) {
   return Rect.fromPoints(at(b.left, b.top), at(b.right, b.bottom));
 }
 
+/// Where a text of [size] paints (its top-left) in [vp]: centred on its box,
+/// else its left edge, centre or right edge on its position by
+/// [OverlayText.align], vertically centred.
+Offset overlayTextOrigin(OverlayText t, Rect vp, Size size) {
+  final r = overlayTextRect(t, vp);
+  final y = r.center.dy - size.height / 2;
+  if (t.box != null) return Offset(r.center.dx - size.width / 2, y);
+  return switch (t.align) {
+    1 => Offset(r.center.dx, y),
+    3 => Offset(r.center.dx - size.width, y),
+    _ => Offset(r.center.dx - size.width / 2, y),
+  };
+}
+
 /// A text's backing: its box grown to cover the laid-out [text] with a
 /// margin (a wrapped subtitle is taller than its agent's box).
 Rect overlayBacking(Rect box, Rect text, double scale) =>
@@ -58,10 +72,14 @@ void paintOverlay(
           shadows: const [Shadow(blurRadius: 3, color: Color(0xFF000000))],
         ),
       ),
-      textAlign: TextAlign.center,
+      textAlign: switch (t.align) {
+        1 => TextAlign.left,
+        3 => TextAlign.right,
+        _ => TextAlign.center,
+      },
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: vp.width * 0.8);
-    final at = r.center - Offset(tp.width / 2, tp.height / 2);
+    final at = overlayTextOrigin(t, vp, tp.size);
     if (t.box != null) {
       final back = overlayBacking(r, at & Size(tp.width, tp.height), scale);
       // The dialog's choice buttons carry the timer bar above them.
