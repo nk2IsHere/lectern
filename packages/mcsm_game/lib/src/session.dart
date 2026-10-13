@@ -829,6 +829,16 @@ class GameSession implements SceneHooks {
     return p;
   }();
 
+  /// Scenes `ScenePreload` asked for (episode M0 R5), in request order: the
+  /// player drains them to build each scene's host ahead of its open.
+  final preloadRequests = <String>[];
+
+  /// Scenes whose music drifts across the scene change
+  /// (`SoundStartMusicDriftForSceneChange`, the music track's +0x3c,
+  /// REPORT-pause-audio §1): a non-bottom track keeps playing instead of
+  /// pausing. Cleared when the scene closes.
+  final musicDrift = <String>{};
+
   /// The user store's save bundles: bundle → resource name → set.
   final bundles = <String, Map<String, PropSet>>{};
 
@@ -1643,6 +1653,7 @@ class GameSession implements SceneHooks {
   @override
   void sceneClosed(GameScene s) {
     runtime.log.add(runtime.time, 'scene_close', {'scene': s.name});
+    musicDrift.removeWhere((d) => d.toLowerCase() == s.name.toLowerCase());
     flush();
   }
 

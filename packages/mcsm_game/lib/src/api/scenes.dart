@@ -30,6 +30,42 @@ void bindSceneApi(LuaContext ctx) {
     return (name, code);
   }
 
+  // ScenePreload(scene, timeNeeded, sceneNeeded, block) (Preload.lua
+  // Preload_Scene; episode M0 R5): the scene is queued for the player's
+  // host to load ahead of its open, and its entry dialog's chores
+  // (`Scene - Dialog` / `Scene - Dialog Node`) go to the preloader.
+  b('ScenePreload', (L) {
+    final name = str(L, 1);
+    L.setTop(0);
+    if (name == null) return 0;
+    final scene = s.scenes.scene(name);
+    if (scene == null) return 0;
+    if (!s.preloadRequests.any(
+      (r) => r.toLowerCase() == scene.name.toLowerCase(),
+    )) {
+      s.preloadRequests.add(scene.name);
+    }
+    final p = s.preloader;
+    final entry = s.slice.agent(scene.name, scene: scene.name);
+    if (p == null || entry == null) return 0;
+    final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');
+    final node = s.slice.agentValueOf(entry, 'Scene - Dialog Node');
+    final d = ctx.dlgOf(dlg is Map ? dlg['file'] : dlg);
+    final start = node is String ? ctx.dlgStartOf(node) : null;
+    if (d == null || start == null) return 0;
+    final (n, child) = s.dlg.resolve(d, start);
+    p.dialog(d, n, child);
+    return 0;
+  });
+  // SoundStartMusicDriftForSceneChange(scene) (0x773a80 → 0x7935f0): the
+  // scene's music track drifts (+0x3c) until the scene is gone.
+  b('SoundStartMusicDriftForSceneChange', (L) {
+    final name = str(L, 1);
+    L.setTop(0);
+    final scene = name == null ? null : s.scenes.scene(name);
+    if (scene != null) s.musicDrift.add(scene.name);
+    return 0;
+  });
   b('SceneOpen', (L) {
     final (name, code) = queued(L, open: true);
     final pre = ctx.vm.globals.get('EngineOnScenePreOpen');

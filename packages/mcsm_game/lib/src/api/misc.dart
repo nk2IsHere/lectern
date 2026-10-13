@@ -65,7 +65,6 @@ void bindMiscApi(LuaContext ctx) {
     'CreateEventLogEvent',
     'PlatformReportIncrementChoiceMade',
     'TextAdvancePage',
-    'ScenePreload',
     'ShaderOverrideAllTextures',
     'ShaderOverrideTexture',
     'ShaderRestoreAllTextures',

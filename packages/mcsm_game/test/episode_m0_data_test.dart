@@ -92,6 +92,9 @@ void main() {
         'adv_wilderness.scene',
       ]);
       expect(signpost, isNotNull);
+      // ForestStage asks for Wilderness ahead of its open (R5; the
+      // treehouse preloads no next scene).
+      expect(s.preloadRequests, contains('adv_wilderness.scene'));
       final unbound = [
         for (final MapEntry(:key, :value) in s.lua.api.coverage().entries)
           if (!value.$2 && value.$1 > 0) key,

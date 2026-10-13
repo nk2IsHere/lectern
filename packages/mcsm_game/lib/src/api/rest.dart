@@ -692,7 +692,6 @@ void bindRestApi(LuaContext ctx) {
     'PlatformStartVideoRecording',
     'RegisterSuspendCallback',
     'ResourceAdvancePreloadBatch',
-    'SoundStartMusicDriftForSceneChange',
     'ResetEngine',
   ]) {
     noop(n);

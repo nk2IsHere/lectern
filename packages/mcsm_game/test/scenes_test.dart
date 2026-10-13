@@ -216,6 +216,29 @@ void main() {
     },
   );
 
+  // Episode M0 R5: ScenePreload (Preload.lua Preload_Scene) queues the
+  // scene for the host to load ahead of its open.
+  test('ScenePreload queues a slice scene once; an unknown one is ignored', () {
+    s.runMain('''
+      ScenePreload("b", 5, 1, false)
+      ScenePreload("b.scene", 2, 1, false)
+      ScenePreload("nope", 1, 1, false)
+    ''');
+    expect(s.preloadRequests, ['b.scene']);
+  });
+
+  // R6: SoundStartMusicDriftForSceneChange (0x773a80 → 0x7935f0) flags the
+  // scene's music to drift; the flag goes with the scene.
+  test('SoundStartMusicDriftForSceneChange flags the scene until it closes', () {
+    s.runMain('SceneOpen("a")');
+    process();
+    s.runMain('SoundStartMusicDriftForSceneChange("a")');
+    expect(s.musicDrift, {'a.scene'});
+    s.runMain('SceneOpen("b")');
+    process();
+    expect(s.musicDrift, isEmpty);
+  });
+
   test('SceneFind gives a scene handle, active or not, or nil', () {
     s.runMain('''
       local h = SceneFind("b")
