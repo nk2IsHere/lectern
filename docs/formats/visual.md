@@ -223,6 +223,11 @@ Everything is in the default section; the debug and async sections are empty.
 - **Toon outline** [EXE, footage; `research/2026-10-11/sp3g/REPORT-outline.txt`]: an inverted hull per triangle set with bits 20+21 (SceneToonOutline2, effect 11), drawn when `Render Color Write` and `Render Toon Outline` hold. COLOR1.x = 1.0: the engine binds a default COLOR1 stream of 1.0f to every mesh without slot 6 (0x475527) — the earlier "zero width" reading was wrong — and the CPU uploads mToonOutlineSize × 0.5 (0x6a2b08). VS 4002 pushes each vertex in NDC along the projected toon normal by (k/(0.606693·aspect·dc), k/(0.606693·dc)), k = size·0.5·0.05, dc = clamp(view depth, MinZ 2, MaxZ 5), and back by |P22·n.z|·0.001: at 1080p a size-0.8 band is 8.90 px at d ≤ 2 and 3.56 px beyond 5 (footage 3.32–3.38). Colour = `Toon Outline Color` when `Override Toon Outline Color`, else mToonOutlineColor; VAR_SHADOW lerps toward the invert colour, then fog, × exposure. Single-sided sets cull front faces, 0x10 sets nothing; alpha-blend sets draw translucent without depth write. The converter (3g-r2) emits the hull primitive (the set's indices/positions/skin, NORMAL = the unit toon normal); `tt_outline*.fmat` move the vertex in the hook. D1 draws none: the creepers inherit `Render Toon Outline` = false from skM0_creeper.prop.
 - **Not drawn:** the 2 water normal maps (maths untraced).
 
+### Per-texture animated keys [EXE 0x697a60, 0x6a5920; LOCAL fx_blockBreak]
+- Every texture instance registers `<texture stem> - Alpha` (1), `- Move U` / `- Move V` (0), `- Scale U` / `- Scale V` (1), `- Scale Origin U/V`, `- Shear U/V`, `- Shear Origin U/V` (0x697b0c–0x697da1) as agent properties. Move U/V's change callbacks (0x69e4e0, 0x69e510) store the instance's +0x6c/+0x70 and mark dirty 4 (0x6bc120).
+- Chores key them: `fx_blockBreak_breakGeneric.chore` steps `fx_mcBlockBreak - Move V` 0 → 0.5625 by 0.0625 every 0.1 s; `fx_blockBreak.d3dmesh`'s UVs span V ∈ [0, 0.0625], one cell of the 16×256 crack atlas (10 stages, 6 empty).
+- Port (`AgentLook.textureTransform`, TtMesh `uv_xform`): diffuse uv·scale + move. The consumer of +0x6c/+0x70 (order, V sign, whether lightmap/emissive slots move too) is untraced (INFERRED); Shear/Origin/Alpha are not applied.
+
 ## Skeleton (S1 faa1dab0, S2 5d2bab5b; same layout) [LOCAL: every file]
 
 `[b]DCArray<Entry>`, where each Entry is:
@@ -383,7 +388,8 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - Streak: the long axis is the velocity D, the side is normalize(D × toCamera), and Geometry Rotation 90° puts texture up along D. Sprite: view-plane aligned.
 - UV: `((col + (1+cx)/2)/nx, (row + (1−cy)/2)/ny)`. Frame = start + fmod(rate·age, count), where rate = count × Cycles / life when Cycles > 0.
 - Near fade hides particles closer than Fade Near End (0.5 m by default).
-- Port rulings (`mcsm_particles`): one bucket per emitter; the pool caps the live count; buckets draw after the scene's blended meshes, sprite buckets before streaks (smoke behind flame).
+- No live-count cap [EXE]: the spawn loop 0x7f23e0–0x7f3165 never compares the bucket with Max (its one compare with +0x184 wraps the counter, 0x7f3142); AddParticles 0x9a9050 grows the array (size + max(4, size)). Pulsed bursts (fx_blockBreakEmitter: Max 2, Burst 0.02 s, Enabled 0.025 s of every 0.1 s) spawn Max per pulse while earlier chunks live.
+- Port rulings (`mcsm_particles`): one bucket per emitter; buckets draw after the scene's blended meshes, sprite buckets before streaks (smoke behind flame).
 - Not modelled yet: the quad/rotation-3D geometry, sphere/cylinder spawn, affectors, smooth frame blending, camera-angle alpha.
 
 ## Font and world Text2 (S1) [EXE: research/2026-10-13/REPORT-text2-render.md (RT); LOCAL: `convertFont`, `layoutText` tests]

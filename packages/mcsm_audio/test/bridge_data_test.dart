@@ -142,4 +142,35 @@ void main() {
       reason: '${bridge.problems}',
     );
   }, skip: skip);
+
+  // The montage's dig sounds are the scrubber chores' own Event Name keys on
+  // audio_event_emitter_Punch (no material parameter, no Lua): S1 plays
+  // gravel for the stone beat and stone for the sand beat
+  // (research/2026-10-13/REPORT-montage-bugs.md, bug 5).
+  for (final (beat, event) in const [
+    ('collectaton1_1', 'DIG_source_multi_stone'),
+    ('collectaton2-2_1', 'DIG_source_multi_gravel'),
+    ('punchThatTree_2', 'DIG_source_multi_wood'),
+  ]) {
+    test('montage scrubber $beat digs with $event (the shipped key)', () async {
+      final rt = Runtime(SliceIndex(slicePath));
+      final audio = SliceAudio.load(slicePath);
+      final rec = Recorder();
+      final bridge = AudioBridge(rt, audio.banks, rec, symbols: audio.symbols);
+      final h = rt.playChore('env_forestTreehouse_choreScrubber_$beat.chore');
+      // S1's Lua holds the scrubber paused and sets its time.
+      h.controller.pause();
+      for (var t = 0.0; t <= h.length; t += 1 / 60) {
+        h.controller.setTime(t);
+        await rt.tick(1 / 60);
+        bridge.update();
+      }
+      final digs = {
+        for (final c in rec.log.map((e) => e.$2).whereType<StartEvent>())
+          if (c.path.contains('/dig/')) c.path.split('/').last,
+      };
+      expect(digs, {event});
+    }, skip: skip);
+  }
 }
+
