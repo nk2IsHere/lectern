@@ -168,6 +168,22 @@ void main() {
     },
   );
 
+  test('idles going off mid-crossfade stop the whole slot: the idle being '
+      'faded out goes too (Jesse kept HappyA after use_reuben)', () {
+    f.run('ChorePlay("mood.chore")');
+    f.tick(10);
+    // Happy crossfades in over 0.2 s; mood.chore (the owner) ends at 0.5 s,
+    // inside the fade, and turns the idles off.
+    f.run('ChorePlay("mood2.chore")');
+    f.tick(2);
+    expect(
+      idles().map((i) => i.$1),
+      containsAll(['idle_sad.chore', 'idle_happy.chore']),
+    );
+    f.tick(30);
+    expect(idles(), isEmpty);
+  });
+
   test(
     'a destroyed agent\'s idles stop; re-created, it plays one idle per slot',
     () {

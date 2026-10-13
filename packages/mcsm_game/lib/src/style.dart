@@ -77,12 +77,27 @@ class StyleSystem {
       });
 }
 
-/// One slot's playing idle (`PaletteClassStatus`).
+/// One slot's playing idle (`PaletteClassStatus`), with the stack under it:
+/// the previous idles still fading out (+0x34), which go when its fade
+/// completes or the slot stops (Idles On false kills the slot now and the
+/// base layers show, REPORT-style §2).
 class _Status {
-  _Status(this.className, this.group, this.handle);
+  _Status(this.className, this.group, this.handle, [this.below = const []]);
   final String? className, group;
   final ChoreHandle handle;
+  final List<Controller> below;
   Controller get controller => handle.controller;
+
+  void killAll() {
+    controller.kill();
+    killBelow();
+  }
+
+  void killBelow() {
+    for (final c in below) {
+      c.kill();
+    }
+  }
 }
 
 /// One agent's Style.
@@ -210,7 +225,7 @@ class AgentStyle {
   void _stop(int i) {
     final st = _slots[i - 1];
     _slots[i - 1] = null;
-    st?.controller.kill();
+    st?.killAll();
   }
 
   /// `Style::ApplyIdle(i)` 0x7feff0 → 0x61a2d0.
@@ -268,8 +283,12 @@ class AgentStyle {
         'DEFAULT': agent.name,
       },
     );
-    _slots[i - 1] = _Status(className, groupName, h);
-    if (!live) return;
+    if (!live) {
+      // A finished top leaves nothing to fade out.
+      prev?.killBelow();
+      _slots[i - 1] = _Status(className, groupName, h);
+      return;
+    }
     // A change crossfades (0x619b60): the group's override, else the
     // transition time; an instant class changes at once.
     final override = switch (group?['mIdleTransitionTimeOverride']) {
@@ -278,11 +297,16 @@ class AgentStyle {
     };
     final fade = cls?['mInstantChange'] == true ? 0.0 : override;
     if (fade <= 0) {
-      prev.controller.kill();
+      prev.killAll();
+      _slots[i - 1] = _Status(className, groupName, h);
       return;
     }
+    final st = _slots[i - 1] = _Status(className, groupName, h, [
+      ...prev.below,
+      prev.controller,
+    ]);
     h.controller.fadeIn(fade);
-    h.controller.onFadeDone.add(prev.controller.kill);
+    h.controller.onFadeDone.add(st.killBelow);
   }
 
   static Map<String, Object?>? _class(
