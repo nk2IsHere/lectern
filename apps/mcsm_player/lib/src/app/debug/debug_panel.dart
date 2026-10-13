@@ -39,7 +39,13 @@ class DebugPanel extends StatefulWidget {
     required this.onSkip,
     required this.onRestart,
     this.routes = const ['this run', 'none'],
+    this.autopilot = false,
+    this.onAutopilot,
   });
+
+  /// The struggle/QTE autopilot in real time.
+  final bool autopilot;
+  final void Function(bool on)? onAutopilot;
 
   final DebugState state;
   final DebugStatus status;
@@ -130,8 +136,8 @@ class _DebugPanelState extends State<DebugPanel> {
       color: const Color(0xF0181A1F),
       child: Padding(
         padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Scrolls as a whole, so it fits any window height.
+        child: ListView(
           children: [
             Text(
               't ${st.time.toStringAsFixed(2)} s · frame ${st.frame} · '
@@ -185,6 +191,14 @@ class _DebugPanelState extends State<DebugPanel> {
                 ),
               ],
             ),
+            Row(
+              children: [
+                Switch(value: widget.autopilot, onChanged: widget.onAutopilot),
+                Expanded(
+                  child: Text('autopilot: QTEs and struggles', style: small),
+                ),
+              ],
+            ),
             if (st.lastDump case final p?)
               SelectableText('dump: $p', style: small),
             const Divider(),
@@ -199,7 +213,7 @@ class _DebugPanelState extends State<DebugPanel> {
               onChanged: (_) => setState(() {}),
             ),
             SizedBox(
-              height: 150,
+              height: 120,
               child: ListView.builder(
                 itemCount: chores.length,
                 itemExtent: 18,
@@ -290,7 +304,7 @@ class _DebugPanelState extends State<DebugPanel> {
               ],
             ),
             const Divider(),
-            SizedBox(height: 120, child: FrameGraph(d)),
+            SizedBox(height: 90, child: FrameGraph(d)),
             const SizedBox(height: 4),
             Wrap(
               spacing: 8,
@@ -323,7 +337,8 @@ class _DebugPanelState extends State<DebugPanel> {
               ),
               onChanged: (_) => setState(() {}),
             ),
-            Expanded(
+            SizedBox(
+              height: 300,
               child: ListView.builder(
                 reverse: true,
                 itemCount: lines.length,

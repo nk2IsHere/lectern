@@ -37,6 +37,11 @@ class Session {
   InputReplay? route;
   InputRecorder? recorder;
 
+  /// Answers struggles and QTEs (fast-forward always; real time when the
+  /// panel's toggle is on).
+  late final autopilot = Autopilot(game);
+  bool autopilotLive = false;
+
   /// Host step timings (ms) for the frame graph: bridge, particles,
   /// binding, look.
   void Function(String section, double ms)? onTiming;
@@ -56,6 +61,7 @@ class Session {
       target,
       route: route,
       script: script,
+      autopilot: autopilot,
       onProgress: onProgress,
     );
   }
@@ -240,6 +246,7 @@ class Session {
       };
     s
       ..seed = seed
+      ..autopilotLive = a.autopilot
       ..route = replay
       ..recorder = a.capture == null
           ? InputRecorder(game, seed: seed, slice: a.slice)
@@ -294,8 +301,9 @@ class Session {
   final Runtime runtime;
   final SceneBinding binding;
 
-  /// A game session runs until `--until` (or the window closes).
-  bool get finished => false;
+  /// A game session runs until `--until`, the window closes, or the game
+  /// opens a scene the slice lacks (its end; REPORT-sp4f-montage Q6).
+  bool get finished => game.sliceEnded != null;
 
   /// `--camera`'s debug view, rendered instead of the runtime's camera.
   Camera? debugCamera;
@@ -305,6 +313,7 @@ class Session {
   Future<void> step(double dt) async {
     _dt = dt;
     script?.beforeTick();
+    if (autopilotLive) autopilot.beforeTick();
     game.tick(dt);
     final sw = Stopwatch()..start();
     // On the raw frame dt, paused or not (REPORT-particles §4).

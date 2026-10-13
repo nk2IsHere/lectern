@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:mcsm_game/mcsm_game.dart'
-    show OverlayMark, OverlayModel, OverlayText;
+    show OverlayMark, OverlayModel, OverlayPrompt, OverlayText;
 
 /// Where an overlay text sits in the viewport [vp]: its Selectable box when
 /// it has one, else a point at its position.
@@ -58,6 +58,7 @@ void paintOverlay(
   }
   final scale = vp.height / 720;
   _paintReticle(canvas, vp, m.marks, scale);
+  _paintPrompts(canvas, vp, m.prompts, scale);
   Rect? buttons;
   for (final t in m.texts) {
     final r = overlayTextRect(t, vp);
@@ -181,5 +182,61 @@ void _paintReticle(
     canvas
       ..drawCircle(c, ring * scale, shade)
       ..drawCircle(c, ring * scale, stroke);
+  }
+}
+
+/// Struggle and QTE prompts (REPORT-sp4f-montage Q4; placeholder art): a key
+/// cap with the key, the mash fill under it, the finishing move in amber.
+void _paintPrompts(
+  Canvas canvas,
+  Rect vp,
+  List<OverlayPrompt> prompts,
+  double scale,
+) {
+  for (final p in prompts) {
+    final c = Offset(vp.left + p.sx * vp.width, vp.top + p.sy * vp.height);
+    final side = 44 * scale;
+    final cap = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: c, width: side, height: side),
+      Radius.circular(8 * scale),
+    );
+    final accent = p.emphasis
+        ? const Color(0xFFFFC040)
+        : const Color(0xFFFFFFFF);
+    canvas
+      ..drawRRect(cap, Paint()..color = const Color(0xC0101010))
+      ..drawRRect(
+        cap,
+        Paint()
+          ..color = accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (p.emphasis ? 4 : 2) * scale,
+      );
+    final tp = TextPainter(
+      text: TextSpan(
+        text: p.label,
+        style: TextStyle(
+          color: accent,
+          fontSize: 26 * scale,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    final progress = p.progress;
+    if (progress != null) {
+      final bar = Rect.fromCenter(
+        center: c + Offset(0, side * 0.9),
+        width: 140 * scale,
+        height: 10 * scale,
+      );
+      canvas
+        ..drawRect(bar, Paint()..color = const Color(0xA0000000))
+        ..drawRect(
+          Rect.fromLTWH(bar.left, bar.top, bar.width * progress, bar.height),
+          Paint()..color = const Color(0xFF60D060),
+        );
+    }
   }
 }

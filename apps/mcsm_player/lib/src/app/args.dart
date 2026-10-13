@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -27,6 +27,7 @@ class PlayerArgs {
     this.startAt,
     this.route,
     this.routes,
+    this.autopilot,
   );
 
   final String slice, scene;
@@ -78,6 +79,10 @@ class PlayerArgs {
   /// through its free walks); play.sh passes the repo's tool/routes.
   final String? routes;
 
+  /// The struggle/QTE autopilot in normal play (`--autopilot=on`; it always
+  /// runs in fast-forward).
+  final bool autopilot;
+
   /// This slice's golden route, when there is one.
   String? get goldenRoute {
     final dir = routes;
@@ -107,6 +112,7 @@ class PlayerArgs {
         'start-at',
         'route',
         'routes',
+        'autopilot',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -184,6 +190,11 @@ class PlayerArgs {
       opts['start-at'],
       opts['route'],
       opts['routes'],
+      switch (opts['autopilot'] ?? 'off') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--autopilot wants on or off, got "$v"'),
+      },
     );
   }
 }

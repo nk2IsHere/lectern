@@ -476,6 +476,20 @@ class _PlayerAppState extends State<PlayerApp>
               ),
             ),
           ),
+          if (s.game.sliceEnded case final scene?)
+            Positioned.fill(
+              child: Center(
+                child: Text(
+                  'End of slice\nThe game opens $scene next, '
+                  'which isn\'t in this slice.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFFFFFFF),
+                    fontSize: 22,
+                  ),
+                ),
+              ),
+            ),
           if (_showLog)
             Positioned(
               left: 8,
@@ -546,6 +560,8 @@ class _PlayerAppState extends State<PlayerApp>
                   'this run',
                   'none',
                 ],
+                autopilot: s2.autopilotLive,
+                onAutopilot: (on) => setState(() => s2.autopilotLive = on),
                 onRestart: _restart,
               ),
             ),

@@ -47,7 +47,8 @@ class FastForwardResult {
   final bool reached;
   final int frames;
 
-  /// Why it stopped: `target`, `limit` or `stalled` (no story progress —
+  /// Why it stopped: `target`, `limit`, `slice end` (the game opened a scene
+  /// the slice lacks) or `stalled` (no story progress —
   /// a voice line, a choice, a scene change or a cutscene chore — for
   /// [stall] game seconds: the game is waiting for input).
   final String why;
@@ -55,13 +56,15 @@ class FastForwardResult {
 
 /// Ticks [game] until [target] (or [limit] game seconds from now). Input
 /// comes from [route] (a recording: its frames and their dt; after it ends,
-/// 1/30 s frames without input) or [script] (an input script at 1/30 s).
+/// 1/30 s frames without input) or [script] (an input script at 1/30 s);
+/// [autopilot] answers the struggles and QTEs on top.
 /// [onProgress] is called every 300 frames; the loop yields there.
 Future<FastForwardResult> fastForwardGame(
   GameSession game,
   FastForwardTarget target, {
   InputReplay? route,
   InputScriptRunner? script,
+  Autopilot? autopilot,
   double limit = 1200,
   double stall = 90,
   void Function(double time)? onProgress,
@@ -108,9 +111,13 @@ Future<FastForwardResult> fastForwardGame(
       script?.beforeTick();
       dt = 1 / 30;
     }
+    autopilot?.beforeTick();
     game.tick(dt);
     frames++;
     if (reached()) return FastForwardResult(true, frames, 'target');
+    if (game.sliceEnded != null) {
+      return FastForwardResult(false, frames, 'slice end');
+    }
     if (rt.time - progress > stall) {
       return FastForwardResult(false, frames, 'stalled');
     }
