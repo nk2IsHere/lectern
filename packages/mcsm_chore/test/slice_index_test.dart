@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:test/test.dart';
 
 import 'package:mcsm_chore/testing.dart';
@@ -281,6 +282,59 @@ void main() {
       expect(s.agentValue('cam_A', 'Field of View'), 35.0);
       expect(s.agentValue('cam_a', 'Z'), 9.0);
       expect(s.agentValue('cam_A', 'Nope'), isNull);
+    });
+  });
+
+  group('prefetch (perf spec R4 B-b)', () {
+    test('a prefetched chore and clip are cached; the sync getter returns '
+        'the same instance without a load', () async {
+      slice();
+      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 2);
+      final loads = <String>[];
+      s.onLoad = (kind, name, ms) => loads.add('$kind $name');
+      final done = <String>[];
+      s.onPrefetched = (kind, name, chore) => done.add('$kind $name');
+      await s.prefetchChore('a.chore');
+      await s.prefetchClip('skM1_olivia', 'walk.anm');
+      await s.prefetchChore('missing.chore');
+      expect(loads, isEmpty);
+      expect(done, ['chore a.chore', 'clip skM1_olivia/walk.anm']);
+      final c = s.chore('a.chore');
+      expect(c!.name, 'a.chore');
+      expect(identical(s.chore('a.chore'), c), isTrue);
+      expect(s.clip('skM1_olivia', 'walk.anm')!.joints, ['r', 'h']);
+      expect(loads, isEmpty, reason: 'served from the prefetched cache');
+      expect(s.chore('missing.chore'), isNull);
+      expect(loads, ['chore missing.chore'], reason: 'absent: loaded in place');
+    });
+
+    test(
+      'a sync request while in flight loads in place (a hitch once warm) '
+      'and the late worker result does not replace it (Review Focus 1)',
+      () async {
+        slice();
+        final s = SliceIndex(dir.path)
+          ..jobs = JobPool(workers: 1)
+          ..warm = true;
+        final hitches = <String>[];
+        s.onHitch = (kind, name, ms) => hitches.add('$kind $name');
+        final f = s.prefetchChore('a.chore');
+        final sync = s.chore('a.chore');
+        await f;
+        expect(identical(s.chore('a.chore'), sync), isTrue);
+        expect(hitches, ['chore a.chore']);
+      },
+    );
+
+    test('a malformed file: the prefetch completes without caching; the sync '
+        'getter still throws its FormatException (Review Focus 2)', () async {
+      slice();
+      File('${dir.path}/json/chore/bad.chore.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{');
+      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 1);
+      await s.prefetchChore('bad.chore');
+      expect(() => s.chore('bad.chore'), throwsFormatException);
     });
   });
 }

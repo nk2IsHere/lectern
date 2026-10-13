@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 
+import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'clip.dart';
@@ -159,6 +160,104 @@ class SliceIndex {
   final _skeletons = <String, SkeletonData?>{};
   final _chores = <String, ChoreData?>{};
   final _clips = <String, Clip?>{};
+
+  // --- Prefetch (perf spec R4 B-b) -------------------------------------------
+
+  /// The worker pool prefetches parse on; null: no prefetching.
+  JobPool? jobs;
+
+  /// Set once the slice's first scene is up: a synchronous load after it is a
+  /// hitch (a frame waited on a file) and is reported to [onHitch].
+  bool warm = false;
+  void Function(String kind, String name, double ms)? onHitch;
+
+  /// A prefetch stored its result: [chore] for a chore (its children are
+  /// next; the preloader chains them).
+  void Function(String kind, String name, ChoreData? chore)? onPrefetched;
+
+  final _inflight = <String, Future<void>>{};
+
+  /// Parses [file] on a worker into the chore cache; the synchronous
+  /// [chore] then finds it. A sync load that wins the race stays cached.
+  Future<void> prefetchChore(
+    String file, {
+    JobPriority priority = JobPriority.preload,
+  }) {
+    final key = file.toLowerCase();
+    if (_chores.containsKey(key)) return Future.value();
+    return _prefetch(
+      'chore',
+      key,
+      _chores,
+      () => _find('json/chore', '$file.json')?.path,
+      _loadChore,
+      priority,
+    );
+  }
+
+  /// [anm]'s clip for the skeleton [stem], parsed on a worker.
+  Future<void> prefetchClip(
+    String stem,
+    String anm, {
+    JobPriority priority = JobPriority.preload,
+  }) {
+    final key = '$stem/${anm.toLowerCase()}';
+    if (_clips.containsKey(key)) return Future.value();
+    return _prefetch(
+      'clip',
+      key,
+      _clips,
+      () => _find('animations/$stem', '${_stem(anm)}.glb')?.path,
+      _loadClip,
+      priority,
+    );
+  }
+
+  /// The worker's closure, built outside any instance method: a closure
+  /// made in one captures the method's context, and with it this index,
+  /// which would be sent to the worker (and hangs).
+  static T? Function() _job<T>(T? Function(String path) load, String path) =>
+      () => load(path);
+
+  static ChoreData? _loadChore(String path) => ChoreData.load(path);
+  static Clip? _loadClip(String path) => Clip.load(path);
+
+  Future<void> _prefetch<T>(
+    String kind,
+    String key,
+    Map<String, T?> cache,
+    String? Function() resolve,
+    T? Function(String path) load,
+    JobPriority priority,
+  ) {
+    final pool = jobs;
+    final id = '$kind $key';
+    if (pool == null) return Future.value();
+    final running = _inflight[id];
+    if (running != null) return running;
+    final path = resolve();
+    if (path == null) return Future.value();
+    final f = pool
+        .run(_job(load, path), priority: priority, label: id)
+        .then<void>(
+          (r) {
+            if (cache.containsKey(key)) return;
+            cache[key] = r;
+            onPrefetched?.call(kind, key, r is ChoreData ? r : null);
+          },
+          // A bad file caches nothing: the sync getter raises its error
+          // where the game asks for it, as before.
+          onError: (Object _) {},
+        )
+        .whenComplete(() {
+          // (A block body: remove() returns this very future, and
+          // whenComplete would wait on it.)
+          _inflight.remove(id);
+        });
+    _inflight[id] = f;
+    return f;
+  }
+
   Map<String, VoiceLine>? _lines;
 
   Iterable<SliceAgent> get agents => _agents.values;
@@ -235,11 +334,13 @@ class SliceIndex {
   void Function(String kind, String name, double ms)? onLoad;
 
   T _timed<T>(String kind, String name, T Function() load) {
-    final f = onLoad;
-    if (f == null) return load();
+    final f = onLoad, h = warm ? onHitch : null;
+    if (f == null && h == null) return load();
     final sw = Stopwatch()..start();
     final r = load();
-    f(kind, name, sw.elapsedMicroseconds / 1000);
+    final ms = sw.elapsedMicroseconds / 1000;
+    f?.call(kind, name, ms);
+    h?.call(kind, name, ms);
     return r;
   }
 
