@@ -1,0 +1,29 @@
+#!/bin/zsh
+# profile.sh <outDir> <mcsm_player args…>: builds the profile app, runs it
+# unattended (--background=on) with --profile=<outDir>, and attaches the
+# VM-service profiler (tools/profiler) for each window in PROFILE_WINDOWS
+# ("name:t0:t1 …", game seconds): CPU samples, GC pauses and allocation by
+# class land in <outDir>/<name>.json (perf plan C1). Extra VM flags for the
+# run: MCSM_DART_FLAGS (passed as the engine's dart-flags switch).
+set -e
+out=$1; shift
+export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache
+app=$(${0:A:h}/sync.sh)
+(cd $app && flutter build macos --profile > /dev/null)
+mkdir -p $out
+bin=$app/build/macos/Build/Products/Profile/mcsm_player.app/Contents/MacOS/mcsm_player
+if [[ -n "$MCSM_DART_FLAGS" ]]; then
+  export FLUTTER_ENGINE_SWITCHES=1 FLUTTER_ENGINE_SWITCH_1="dart-flags=$MCSM_DART_FLAGS"
+fi
+$bin --background=on --profile=$out "$@" > $out/stdout.txt 2>&1 & pid=$!
+for i in $(seq 1 120); do
+  uri=$(grep -m1 -o 'http://127.0.0.1:[0-9]*/[^ ]*/' $out/stdout.txt 2>/dev/null || true)
+  [[ -n "$uri" ]] && break
+  sleep 1
+done
+if [[ -z "$uri" ]]; then echo "profile.sh: no VM service URI"; kill $pid; exit 1; fi
+ws="ws://${uri#http://}ws"
+repo=${0:A:h:h:h:h}
+(cd $repo/tools/profiler && dart run bin/profile.dart $ws $out/frames.jsonl $out ${=PROFILE_WINDOWS}) || true
+kill $pid 2>/dev/null; sleep 1; kill -9 $pid 2>/dev/null || true
+grep -E 'gaps|^tick.total' $out/summary.txt 2>/dev/null | head -4 || true

@@ -17,3 +17,4 @@ workspace:
   - packages/mcsm_particles
   - packages/mcsm_jobs
   - tools/mcsm
+  - tools/profiler
