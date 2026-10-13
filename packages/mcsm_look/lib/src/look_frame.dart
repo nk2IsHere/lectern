@@ -78,9 +78,20 @@ class _SolveKey {
 /// agents (keys re-read each frame), the scene look, the agents' looks and
 /// the LightEnv probes.
 class LookFrame {
-  LookFrame(this.slice, this.valueOf, {this.probes, this.versionOf})
-    : lights = readLights(slice, valueOf),
-      scene = SceneLook.read(slice, valueOf);
+  LookFrame(
+    this.slice,
+    this.valueOf, {
+    this.probes,
+    this.versionOf,
+    this.sceneName,
+  }) : lights = readLights(slice, valueOf, scene: sceneName),
+       scene = SceneLook.read(slice, valueOf, scene: sceneName);
+
+  /// The 3D scene this frame lights (episode slices); null: the main scene.
+  final String? sceneName;
+
+  /// [name]'s manifest entry in this frame's scene.
+  SliceAgent? entry(String name) => slice.agent(name, scene: sceneName);
 
   /// An agent's property version (its sets' latest change, perf spec R3):
   /// a look is re-read only when it moved. Null: every agent's look is

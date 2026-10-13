@@ -146,23 +146,32 @@ class LookBinding {
   int get draws => _objects.fold(0, (n, o) => n + o.draws.length);
 
   /// [scene], when given, gets the glow pass (REPORT-glow §5.4).
+  /// [glbs]: the slice-relative GLBs the root instances (one scene of an
+  /// episode slice); null: every GLB in `meshes/` and `rigs/`.
   static Future<LookBinding> attach(
     Node root,
     LookFrame frame, {
     required void Function(String) warn,
     Scene? scene,
+    Iterable<String>? glbs,
   }) async {
     final slice = frame.slice.root;
     final mats = <String, TtMaterial>{};
     final bounds = <String, MeshBounds>{};
-    for (final d in ['meshes', 'rigs']) {
-      final dir = Directory('$slice/$d');
-      if (!dir.existsSync()) continue;
-      for (final f in dir.listSync()) {
-        if (!f.path.endsWith('.glb')) continue;
-        mats.addAll(TtMaterial.readGlb(f.path));
-        bounds.addAll(MeshBounds.readGlb(f.path));
-      }
+    final files = glbs != null
+        ? [
+            for (final g in glbs)
+              if (File('$slice/$g').existsSync()) '$slice/$g',
+          ]
+        : [
+            for (final d in ['meshes', 'rigs'])
+              if (Directory('$slice/$d').existsSync())
+                for (final f in Directory('$slice/$d').listSync())
+                  if (f.path.endsWith('.glb')) f.path,
+          ];
+    for (final f in files) {
+      mats.addAll(TtMaterial.readGlb(f));
+      bounds.addAll(MeshBounds.readGlb(f));
     }
     final nodes = <String, Node>{};
     final objects = <String, _Object>{};
@@ -374,7 +383,7 @@ class LookBinding {
       // Each caster's meshes (the manifest's list: hidden ones count).
       List<MeshBounds> meshesOf(String agent) => [
         for (final m
-            in (frame.slice.agent(agent)?.json['meshes'] as List?) ?? const [])
+            in (frame.entry(agent)?.json['meshes'] as List?) ?? const [])
           if (m case {'mesh': final String name}) ?bounds[name],
       ];
       final s = shadows = TtShadows(

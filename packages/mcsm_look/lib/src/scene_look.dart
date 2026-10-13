@@ -72,9 +72,12 @@ class SceneLook {
     required this.bloomIntensity,
   });
 
-  static SceneLook read(SliceIndex slice, ValueOf v) {
-    final scene = slice.agents.firstWhere((a) => a.kind == 'scene').name;
-    Object? k(String key) => v(scene, key);
+  /// [scene]: the scene agent of that scene (an episode slice has one per
+  /// 3D scene); default the slice's first.
+  static SceneLook read(SliceIndex slice, ValueOf v, {String? scene}) {
+    final name =
+        scene ?? slice.agents.firstWhere((a) => a.kind == 'scene').name;
+    Object? k(String key) => v(name, key);
     final probe = k('LightEnv Probe Data');
     return SceneLook._(
       fogEnabled: _bool(k('Fog Enabled'), false),
@@ -270,11 +273,17 @@ class AgentLook {
 }
 
 /// The scene's light agents with their keys (positions are set per frame).
-List<TtLight> readLights(SliceIndex slice, ValueOf v) => [
-  for (final a in slice.agents)
+/// [scene]: that 3D scene's lights (an episode slice tags each agent with
+/// its scene); default the untagged main scene's.
+List<TtLight> readLights(SliceIndex slice, ValueOf v, {String? scene}) => [
+  for (final a in scene == null ? slice.agents : slice.allAgents)
     // The game scene's lights only: an added scene's agents carry `scene`
     // (ui_menuPause's lights light its own UI, not the treehouse).
-    if (a.kind == 'light' && a.json['scene'] == null)
+    if (a.kind == 'light' &&
+        (scene == null
+            ? a.json['scene'] == null
+            : (a.scene ?? slice.sceneName ?? '').toLowerCase() ==
+                  scene.toLowerCase()))
       lightFromKeys(a.name, (k) => v(a.name, k)),
 ];
 
