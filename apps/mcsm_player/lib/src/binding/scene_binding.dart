@@ -49,9 +49,11 @@ class SceneBinding {
     Map<String, List<String>> meshes = const {},
     PropertyLookup? sceneValues,
     JointValue Function(String agent)? localOf,
+    JointValue? Function(String agent)? anchorOf,
     bool Function(String agent)? runtimeOnly,
   }) : _sceneValues = sceneValues,
        _localOf = localOf,
+       _anchorOf = anchorOf,
        _runtimeOnly = runtimeOnly,
        _agentNames = {for (final a in agents) a.toLowerCase()},
        _meshes = {
@@ -83,6 +85,10 @@ class SceneBinding {
   /// anchor, 0x7daf10), in the Telltale frame.
   final JointValue Function(String agent)? _localOf;
 
+  /// The placement the game holds for an agent (null: never placed, so the
+  /// scene's grafted transform stands).
+  final JointValue? Function(String agent)? _anchorOf;
+
   final PropertyLookup? _sceneValues;
 
   /// Agents the runtime created (look-at targets): no node, nothing to log.
@@ -91,6 +97,9 @@ class SceneBinding {
   /// Each agent's `Scene: Location Info` as last applied (the scene's own to
   /// begin with: the `.fscene` grafted it).
   final _applied = <String, LocationInfo?>{};
+
+  /// Each agent's placement as last written to its node.
+  final _placed = <String, JointValue>{};
 
   static final _mouth = RegExp(r'_mouth([A-Za-z]+)$');
 
@@ -167,18 +176,38 @@ class SceneBinding {
           n.localTransform = m;
         }
       }
-      if (state.mover != null || state.moverAdditive != null) {
-        // The Mover (0x7daf10) runs in the runtime's world model; the node
-        // takes its anchor as its local transform (scale kept).
-        final localOf = _localOf;
-        if (localOf == null) {
-          _once('$agent: mover without a world model');
-        } else {
-          final t = Vector3.zero(), q = Quaternion.identity();
-          final s = Vector3.zero();
-          a.node.localTransform.decompose(t, q, s);
-          a.node.localTransform = _mirrored(localOf(agent), s);
+    }
+    // Every agent's node takes its placement from the world model each
+    // frame (one node per agent: chore movers, AgentSetPos, the path mover,
+    // NavCams all write it; 0x7daf10 for the Mover), scale kept; unchanged
+    // placements are skipped.
+    if (_localOf case final localOf?) {
+      final moved = {
+        for (final MapEntry(key: agent, value: st) in states.entries)
+          if (st.mover != null || st.moverAdditive != null) agent.toLowerCase(),
+      };
+      for (final MapEntry(key: name, value: node) in _nodes.entries) {
+        final v =
+            _anchorOf?.call(name) ??
+            (moved.contains(name) ? localOf(name) : null);
+        if (v == null) continue;
+        final last = _placed[name];
+        if (last != null &&
+            last.translation == v.translation &&
+            last.rotation.x == v.rotation.x &&
+            last.rotation.y == v.rotation.y &&
+            last.rotation.z == v.rotation.z &&
+            last.rotation.w == v.rotation.w) {
+          continue;
         }
+        _placed[name] = JointValue(
+          Quaternion.copy(v.rotation),
+          Vector3.copy(v.translation),
+        );
+        final t = Vector3.zero(), q = Quaternion.identity();
+        final sc = Vector3.zero();
+        node.localTransform.decompose(t, q, sc);
+        node.localTransform = _mirrored(v, sc);
       }
     }
     final touched = {...states.keys, ...propertyAgents};

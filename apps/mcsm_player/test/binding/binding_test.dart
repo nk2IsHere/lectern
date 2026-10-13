@@ -105,6 +105,7 @@ void main() {
     SceneBinding binding(List<String> logs) => SceneBinding(
       root,
       localOf: world.local,
+      anchorOf: world.anchor,
       agents: {'Jesse', 'cam_x', 'Reuben'},
       log: logs.add,
     );
@@ -113,6 +114,22 @@ void main() {
       Map<String, JointValue> pose = const {},
       JointValue? mover,
     }) => AgentState(pose, const {}, mover);
+
+    test('a placement the game writes itself (AgentSetPos, the path mover) '
+        'moves the node with no chore mover', () {
+      final s = binding([]);
+      Object? props(String agent, String key) => null;
+      world.nodes.setAnchor(
+        'Jesse',
+        JointValue(Quaternion.identity(), Vector3(2, 0, 3)),
+      );
+      step(s, {}, props);
+      final t = jesse.localTransform.getTranslation();
+      expect(
+        [t.x, t.y, t.z],
+        [closeTo(2, 1e-6), closeTo(0, 1e-6), closeTo(-3, 1e-6)],
+      );
+    });
 
     test('Render Axis × Global Scale scale the agent\'s own nodes about its '
         'origin (0x674320), not attached agents; re-applying never '
