@@ -147,56 +147,53 @@ void main() {
 
     // use_chestA_1's flint and steel (REPORT-montage-bugs bug 3): the clip's
     // persistent hide equals the transient one, and still reaches R.
-    test(
-      'a persistent value under an equal transient one still lands in R '
-      '(0x95ed30 compares against the destination)',
-      () async {
-        fx.chore(
+    test('a persistent value under an equal transient one still lands in R '
+        '(0x95ed30 compares against the destination)', () async {
+      fx.chore(
+        'flint.chore',
+        chore(
           'flint.chore',
-          chore(
-            'flint.chore',
-            1,
-            [
-              resource(
-                resName: '3333333333333333',
-                agentResource: true,
-                flags: 0x8,
-                values: [
-                  kv('bool', 'Runtime: Visible', [
-                    sample(0, false, 1),
-                  ], flags: 0x05100000),
-                ],
-              ),
-              resource(
-                resName: '4444444444444444',
-                agentResource: true,
-                flags: 0x8,
-                values: [
-                  kv('bool', 'Runtime: Visible', [
-                    sample(0, true, 1),
-                    sample(0.5, false, 1),
-                  ], flags: 0x05080000),
-                ],
-              ),
-            ],
-            [
-              ('Reuben', [0, 1]),
-            ],
-          ),
-        );
-        final rt = runtime();
-        rt.properties('Reuben')['Runtime: Visible'] = false;
-        final h = rt.playChore('flint.chore');
-        await run(rt, 0.75);
-        expect(
-          rt.agentRuntimeSet('Reuben').get(keyOf('Runtime: Visible'))?.value,
-          false,
-        );
-        await run(rt, 1);
-        expect(h.isPlaying, isFalse);
-        expect(rt.properties('Reuben')['Runtime: Visible'], false);
-      },
-    );
+          1,
+          [
+            resource(
+              resName: '3333333333333333',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('bool', 'Runtime: Visible', [
+                  sample(0, false, 1),
+                ], flags: 0x05100000),
+              ],
+            ),
+            resource(
+              resName: '4444444444444444',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('bool', 'Runtime: Visible', [
+                  sample(0, true, 1),
+                  sample(0.5, false, 1),
+                ], flags: 0x05080000),
+              ],
+            ),
+          ],
+          [
+            ('Reuben', [0, 1]),
+          ],
+        ),
+      );
+      final rt = runtime();
+      rt.properties('Reuben')['Runtime: Visible'] = false;
+      final h = rt.playChore('flint.chore');
+      await run(rt, 0.75);
+      expect(
+        rt.agentRuntimeSet('Reuben').get(keyOf('Runtime: Visible'))?.value,
+        false,
+      );
+      await run(rt, 1);
+      expect(h.isPlaying, isFalse);
+      expect(rt.properties('Reuben')['Runtime: Visible'], false);
+    });
 
     test(
       'a direct write under a transient value is hidden until the chore ends, then shows',

@@ -79,32 +79,35 @@ void main() {
   // A master cut's chore references name the original by file, or a sibling
   // cut of the same owner by its name CRC (mFlags 0x2000, no file, no
   // embedded chore; REPORT-montage-bugs S1): every one resolves.
-  test('every master cut\'s chore reference resolves (file or sibling cut)', () {
-    final unresolved = <String>[];
-    var siblings = 0;
-    for (final f in dir.listSync().whereType<File>()) {
-      if (!f.path.endsWith('.chore.json')) continue;
-      final ChoreData c;
-      try {
-        c = ChoreData.load(f.path);
-      } on FormatException {
-        continue;
-      }
-      final (master, _) = c.masterCut;
-      if (identical(master, c)) continue;
-      for (final r in master.resources) {
-        if (r.kind != ResourceKind.chore) continue;
-        if (r.embeddedChore != null) continue;
-        if (r.file != null) continue; // by file (absent ones are reported)
-        if (master.cutNamed(r.handleCrc) == null) {
-          unresolved.add('${c.name}: ${r.handleCrc}');
-        } else {
-          siblings++;
+  test(
+    'every master cut\'s chore reference resolves (file or sibling cut)',
+    () {
+      final unresolved = <String>[];
+      var siblings = 0;
+      for (final f in dir.listSync().whereType<File>()) {
+        if (!f.path.endsWith('.chore.json')) continue;
+        final ChoreData c;
+        try {
+          c = ChoreData.load(f.path);
+        } on FormatException {
+          continue;
+        }
+        final (master, _) = c.masterCut;
+        if (identical(master, c)) continue;
+        for (final r in master.resources) {
+          if (r.kind != ResourceKind.chore) continue;
+          if (r.embeddedChore != null) continue;
+          if (r.file != null) continue; // by file (absent ones are reported)
+          if (master.cutNamed(r.handleCrc) == null) {
+            unresolved.add('${c.name}: ${r.handleCrc}');
+          } else {
+            siblings++;
+          }
         }
       }
-    }
-    expect(unresolved, isEmpty);
-    expect(siblings, greaterThanOrEqualTo(2)); // the sheep and punchIt cuts
-  }, skip: skip);
+      expect(unresolved, isEmpty);
+      expect(siblings, greaterThanOrEqualTo(2)); // the sheep and punchIt cuts
+    },
+    skip: skip,
+  );
 }
-

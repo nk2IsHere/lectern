@@ -96,7 +96,12 @@ void materialParamsTests() {
           materialAmbient: Vector4.zero(),
           agent: agent,
           diffuseTexture: texture,
-          sceneFog: (enabled: false, near: 0.0, far: 1.0, color: Vector4.zero()),
+          sceneFog: (
+            enabled: false,
+            near: 0.0,
+            far: 1.0,
+            color: Vector4.zero(),
+          ),
           emissiveIntensity: 0,
           exposure: 1,
         );

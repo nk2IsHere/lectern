@@ -288,9 +288,7 @@ class ChoreInst {
     // owner by name CRC (REPORT-montage-bugs S1).
     final d =
         r.embeddedChore ??
-        (r.file != null
-            ? _loader?.call(r.file!)
-            : data.cutNamed(r.handleCrc));
+        (r.file != null ? _loader?.call(r.file!) : data.cutNamed(r.handleCrc));
     if (d == null) {
       if (r.file == null) {
         problems.add(

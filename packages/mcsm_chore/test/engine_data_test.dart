@@ -212,10 +212,7 @@ void main() {
     final m = out['cam_cutsceneChore']!.mover!;
     // Near (−13.7, 1.2, −14.2), the nod's two-shot (before the fix the
     // camera held the scrubber's last pose at the pig).
-    expect(
-      (m.translation - Vector3(-13.7, 1.2, -14.2)).length,
-      lessThan(0.5),
-    );
+    expect((m.translation - Vector3(-13.7, 1.2, -14.2)).length, lessThan(0.5));
     expect(e.problems.where((p) => p.contains('resolves to nothing')), isEmpty);
   }, skip: skip);
 

@@ -186,15 +186,17 @@ class AgentLook {
     if (texture == null) return Vector4(1, 1, 0, 0);
     final dot = texture.lastIndexOf('.');
     final stem = dot < 0 ? texture : texture.substring(0, dot);
-    return _uv.putIfAbsent(
-      stem,
-      () => Vector4(
-        _num(_v(agent, '$stem - Scale U'), 1),
-        _num(_v(agent, '$stem - Scale V'), 1),
-        _num(_v(agent, '$stem - Move U'), 0),
-        _num(_v(agent, '$stem - Move V'), 0),
-      ),
-    ).clone();
+    return _uv
+        .putIfAbsent(
+          stem,
+          () => Vector4(
+            _num(_v(agent, '$stem - Scale U'), 1),
+            _num(_v(agent, '$stem - Scale V'), 1),
+            _num(_v(agent, '$stem - Move U'), 0),
+            _num(_v(agent, '$stem - Move V'), 0),
+          ),
+        )
+        .clone();
   }
 
   /// Diffuse-texture Symbol → light group Symbol (hex).
