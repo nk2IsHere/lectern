@@ -242,6 +242,8 @@ void main() {
       ),
     );
     final (rt, b, r) = setup();
+    // PlayerChoice.lua OnLogicReady: male Jesse (Player Choice 4) → 1.
+    rt.properties('logic_game')['logic_genderSFX'] = 1.0;
     rt.playChore('c.chore');
     await run(rt, b, 4);
     final starts = r.log.where((e) => e.$2 is StartEvent).toList();
@@ -252,7 +254,7 @@ void main() {
     expect((s.resync, s.seek < 0.05), (0.5, true));
     expect(r.of<SetVolume>().first.volume, closeTo(0.5, 1e-9));
     final params = {for (final p in r.of<SetParameter>()) p.name: p.value};
-    expect(params, {'Pan': 0.25, 'logic_genderSFX': 0.0});
+    expect(params, {'Pan': 0.25, 'logic_genderSFX': 1.0});
     expect(r.of<StopChannel>(), hasLength(1));
     expect(r.of<StopEvent>(), isEmpty);
   });

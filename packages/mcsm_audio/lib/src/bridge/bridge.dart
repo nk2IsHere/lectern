@@ -28,7 +28,7 @@ class AudioBridge {
     List<EventBank> banks,
     this.sink, {
     Map<String, String> symbols = const {},
-    this.logic = const {'logic_genderSFX': 0.0},
+    this.logic = const {},
     this.agentLive,
     this.scenes,
     int seed = 0,
@@ -60,8 +60,12 @@ class AudioBridge {
   final Runtime rt;
   final AudioSink sink;
 
-  /// The `logic_game` agent's floats (`Audio Logic Properties`): male Jesse
-  /// is `logic_genderSFX` 0 (PlayerChoice.lua; REPORT-bridge unknown 2).
+  /// Overrides for `Audio Logic Properties` (tests). The values are the
+  /// `logic_game` agent's live floats (REPORT-bridge: found by Symbol
+  /// through 0x4ec9d0), which S1's Lua writes: PlayerChoice.lua
+  /// `OnLogicReady` sets `logic_genderSFX` 1 for male Jesse (`Player
+  /// Choice` > 3), 0 for female; the NV_Jesse events play NV_Jesse_* at 1
+  /// and NV_JesseF_* at 0.
   final Map<String, double> logic;
   final void Function(String message)? log;
 
@@ -362,7 +366,7 @@ class AudioBridge {
         final p = _param(ch.def, name);
         if (p == null) continue;
         final v = from == null
-            ? (logic[name] ?? logic[p.name])
+            ? (logic[name] ?? logic[p.name] ?? _float('logic_game', p.name))
             : _float(from, name);
         if (v != null) _send(ch, p.name, v, now);
       }

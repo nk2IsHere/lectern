@@ -138,7 +138,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
     - otherwise `stop(ALLOWFADEOUT)`.
 - **Volume** is linear: contribution × `LangRes Volume` × 10^(`Sound Data: Volume dB`/20), and 0 below 0.01. "Lang Respect Volume Contribution" is dead code.
 - **Parameters:** every resource curve except Time, contribution, LangRes Volume, Stop Trigger and LangRes Trigger is a parameter of the same Symbol, at chore time. An empty curve sends 1.0.
-  - `Audio Logic Properties` read `logic_game` floats (`logic_genderSFX` is 0 for male Jesse); `Audio Agent Properties` read the chore agent's floats.
+  - `Audio Logic Properties` read `logic_game` floats (`logic_genderSFX` is **1 for male Jesse**: PlayerChoice.lua `OnLogicReady` sets 1 when `Player Choice` > 3, 0 for female; the NV_Jesse events play their NV_Jesse_* group at 1 and NV_JesseF_* at 0 [LOCAL]. Corrected 2026-10-13: SP3d had it backwards and shipped female grunts); `Audio Agent Properties` read the chore agent's floats.
 - **Voice:** the speaker's `Voice Speaker - Dialog Event` plays, with the line as its programmer sound.
 - **Modules (agent properties):**
   - `Sound Event Emitter -` and `Sound Snapshot -` are edge-triggered; Volume or Intensity is the gain, and other floats become parameters.

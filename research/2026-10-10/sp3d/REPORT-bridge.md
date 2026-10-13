@@ -362,7 +362,7 @@ else:                         stop(ALLOWFADEOUT)
 | 0.000 | cs_1 0.0 | **snapshot jesseTreehouse** on (keys at 3.681 / 3.752, held) | Intensity 30 |
 | 0.000 → 8.259 | cs_1 | **SFX Mix EQ High** on (Active key at 2.254 held; off at 8.259) | Intensity 100 |
 | ≈0.045 | cs_1 0.045 | **ambience forestStage** (Play False at 0.0 → True at 0.045); AMB_ForestWindLeaves starts on the first tick | Gain = Ambience Volume: 0 → 0.2578 at 0.309, held, then 0.0878 (8.344 → 9.061), held after. Context is 0 dB with chance 100, so it never goes silent. Timers are U(10, 15) s; the running instance is kept, or a new one starts. |
-| 2.344 … 11.722 | cs_1 | 25 SFX one-shots at block starts, offset 0 | Gain = contribution (e.g. 0.2, 0.1316, 0.6). `pAN` / `LowPass CutOff` = 0. NV grunts take `Langs EQ *` at chore time (EQ High 0.8 at 4.625, 0.212 at 8.522). **logic_genderSFX = logic_game value: must be 0.0 for male Jesse; the FMOD default 1.0 is the female track.** |
+| 2.344 … 11.722 | cs_1 | 25 SFX one-shots at block starts, offset 0 | Gain = contribution (e.g. 0.2, 0.1316, 0.6). `pAN` / `LowPass CutOff` = 0. NV grunts take `Langs EQ *` at chore time (EQ High 0.8 at 4.625, 0.212 at 8.522). **logic_genderSFX = logic_game value: must be 0.0 for male Jesse [WRONG, corrected 2026-10-13: 1.0 is male, 0.0 female; see docs/formats/audio.md]; the FMOD default 1.0 is the female track.** |
 | 6.030 | cs_1 | Olivia **367345665** (Character 2D) | gain 1.4 (LangRes Volume); Langs EQ, Low Pass and Reverb = 0 |
 | 8.682 | cs_1 | **AMB_IntJesseTreehouse** (Amb emitter Play edge; looping; event name held from frame 0) | gain ≈ 0.049, rising linearly to 0.5 at 9.061, then 0.5 |
 | 13.483 | cs_1 end | Every cs_1 sound still playing gets `StopChannel`; the voice rings out | — |
@@ -377,7 +377,7 @@ else:                         stop(ALLOWFADEOUT)
 ## 7. Unknowns
 
 1. **Studio-mode flag (INFERRED).** Nothing found writes scheduler byte +0x1c8. If it were 0, the legacy `ChangeReverb` path and the Scene Audio floats would apply instead. All the data points to Studio mode.
-2. **logic_genderSFX value (INFERRED).** It comes from the `logic_game` agent. PlayerChoice.lua `OnLogicReady` sets 0 or 1 from save slot `Player Choice` (≤ 3 gives 0). Our runtime must supply 0.0 for JesseMale.
+2. **logic_genderSFX value (INFERRED).** It comes from the `logic_game` agent. PlayerChoice.lua `OnLogicReady` sets 0 or 1 from save slot `Player Choice` (≤ 3 gives 0). Our runtime must supply 0.0 for JesseMale. [Corrected 2026-10-13: choices 1–3 are female, 4–6 male, so JesseMale is 1.0; the bridge reads logic_game's live value.]
 3. **Time-scale object (INFERRED).** The object behind root controller +0x7c (→ +0x20) was not identified. It is 1 in normal play.
 4. **Ambience sub-channel initial volume (INFERRED).** It is copied from the ambience channel's state (`0x792a00`), which was not traced field by field.
 5. **Tolerance in the PlaySoundEventData payload (INFERRED).** I assume state +0x20 (0.5) arrives at audio-side +0x40.

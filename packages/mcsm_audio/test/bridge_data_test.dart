@@ -31,6 +31,9 @@ void main() {
     final audio = SliceAudio.load(slicePath);
     final rec = Recorder();
     final bridge = AudioBridge(rt, audio.banks, rec, symbols: audio.symbols);
+    // No Lua here: PlayerChoice.lua OnLogicReady's write for the slice's
+    // male Jesse (Player Choice 4).
+    rt.properties('logic_game')['logic_genderSFX'] = 1.0;
     final task = rt.scheduler.start(() => runD1(rt));
     while (!task.isDone && rt.time < 90) {
       await rt.tick(1 / 60);
@@ -119,7 +122,7 @@ void main() {
     expect(intensity(eqStarts[1].$2), closeTo(56.7, 0.1));
     expect(stopOf(eqStarts[1].$2), closeTo(41.693, 3 * frame));
 
-    // NV grunts take the male track (logic_genderSFX 0).
+    // NV grunts take the male track: logic_game's logic_genderSFX 1.
     expect(
       rec.log
           .map((e) => e.$2)
@@ -127,7 +130,7 @@ void main() {
           .where((p) => p.name == 'logic_genderSFX')
           .map((p) => p.value)
           .toSet(),
-      {0.0},
+      {1.0},
     );
     final starts = rec.log.map((e) => e.$2).whereType<StartEvent>().length;
     print(
@@ -173,4 +176,3 @@ void main() {
     }, skip: skip);
   }
 }
-
