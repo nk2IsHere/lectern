@@ -90,6 +90,12 @@ class AudioOutput implements AudioSink {
   void command(AudioCommand c, {double? at}) =>
       _renderer.command(c, at: commandFrame(consumed()));
 
+  /// Pauses or resumes the stream (the debug pause; the fill loop idles
+  /// while nothing is consumed).
+  void setPaused(bool paused) {
+    if (_handle case final h?) _so.setPause(h, paused);
+  }
+
   /// Stops the isolate's fill loop first, so nothing is pushed after the
   /// stream stops.
   Future<void> dispose() async {

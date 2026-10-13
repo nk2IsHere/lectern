@@ -36,7 +36,7 @@ class InputRecorder {
   final String? slice;
   final double t0;
   final int frame0;
-  final IOSink? _sink;
+  IOSink? _sink;
   final _posted = <InputEvent>[];
   final _lines = <String>[];
 
@@ -68,6 +68,14 @@ class InputRecorder {
     _posted.clear();
     _lines.add(line);
     _sink?.writeln(line);
+  }
+
+  /// Streams the recording to [sink] from now on, after the lines so far.
+  void sinkTo(IOSink sink) {
+    for (final l in _lines) {
+      sink.writeln(l);
+    }
+    _sink = sink;
   }
 
   /// The recording so far: a header line, then one line per frame.

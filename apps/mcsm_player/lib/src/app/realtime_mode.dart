@@ -1,10 +1,18 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
-import 'package:mcsm_game/mcsm_game.dart' show InputEvent;
+import 'package:mcsm_game/mcsm_game.dart' show InputEvent, InputReplay;
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 
+import 'debug/debug_panel.dart';
+import 'debug/debug_state.dart';
+import 'debug/dump.dart';
+import 'debug/fast_forward.dart';
 import 'input_map.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -13,10 +21,23 @@ import 'viewport.dart';
 /// Real-time mode: the game session at wall-clock time in a window, with
 /// player input, the overlay and the latest events as a debug strip.
 class PlayerApp extends StatefulWidget {
-  const PlayerApp(this.session, {super.key, this.until, this.log});
+  const PlayerApp(
+    this.session, {
+    super.key,
+    this.until,
+    this.log,
+    required this.debug,
+    this.onRestart,
+  });
   final Session session;
   final double? until;
   final void Function(String)? log;
+
+  /// The F1 panel's state (shared across restarts).
+  final DebugState debug;
+
+  /// "Restart at": a new session along [route] to [target] (PlayerHost).
+  final void Function(String target, InputReplay route)? onRestart;
 
   @override
   State<PlayerApp> createState() => _PlayerAppState();
@@ -28,6 +49,7 @@ const _cursorChannel = MethodChannel('mcsm/cursor');
 class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
+
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
   /// frame timestamps, which fall behind real time when frames are slow.
   final _clock = Stopwatch()..start();
@@ -42,12 +64,155 @@ class _PlayerAppState extends State<PlayerApp>
   /// The debug event list (F3).
   bool _showLog = false;
 
+  // --- The F1 debug panel (debug tools spec) ---------------------------------
+  bool _panel = false;
+  String? _lastDump, _busyStatus;
+  int _logSeen = 0;
+  FrameSample? _sample;
+  String? _phase;
+  final _phaseClock = Stopwatch()..start();
+  double _raster = 0;
+  late final List<String> _chores = () {
+    final d = Directory('${widget.session.game.slice.root}/json/chore');
+    if (!d.existsSync()) return <String>[];
+    return [
+      for (final f in d.listSync())
+        if (f.path.endsWith('.chore.json'))
+          f.uri.pathSegments.last.replaceAll('.chore.json', ''),
+    ]..sort();
+  }();
+  final _gameFocus = FocusNode();
+
+  void _timings(List<FrameTiming> ts) {
+    if (ts.isNotEmpty) _raster = ts.last.rasterDuration.inMicroseconds / 1000;
+  }
+
+  void _closePhase() {
+    final p = _phase;
+    if (p != null) {
+      _sample?.add('game:$p', _phaseClock.elapsedMicroseconds / 1000);
+    }
+    _phase = null;
+  }
+
+  void _setPaused(bool paused) {
+    widget.debug.paused = paused;
+    widget.session.output?.setPaused(paused);
+    setState(() {});
+  }
+
+  Future<void> _dump() async {
+    final s = widget.session;
+    final cam = _camera;
+    final dir = _trace?.dir;
+    if (dir == null) return;
+    List<int>? png;
+    if (cam != null) {
+      final image = await renderOffscreen(
+        s.scene,
+        cam,
+        1280,
+        720,
+        2,
+        beforeRender: s.beforeRender,
+        afterRender: s.drawOverlay,
+      );
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      png = bytes?.buffer.asUint8List();
+    }
+    final out = writeDump(
+      dir,
+      s.game,
+      screenshot: png,
+      route: s.recorder?.toJsonLines(),
+      slice: s.game.slice.root,
+      notes: [
+        if (widget.debug.speed != 1)
+          'debug speed ${widget.debug.speed}× (audio plays at 1×)',
+        if (widget.debug.paused) 'debug-paused',
+      ],
+    );
+    widget.log?.call('dump: ${out.path}');
+    setState(() => _lastDump = out.path);
+  }
+
+  Future<void> _skip(String target) async {
+    final FastForwardTarget t;
+    try {
+      t = FastForwardTarget.parse(target);
+    } on FormatException catch (e) {
+      widget.log?.call('skip: ${e.message}');
+      return;
+    }
+    _busy = true;
+    setState(() => _busyStatus = 'fast-forwarding to $t…');
+    final sw = Stopwatch()..start();
+    final r = await widget.session.fastForward(
+      t,
+      onProgress: (time) {
+        if (mounted) {
+          setState(
+            () => _busyStatus =
+                'fast-forwarding to $t… ${time.toStringAsFixed(1)} s',
+          );
+        }
+      },
+    );
+    widget.log?.call(
+      'skip to $t: ${r.reached ? 'reached' : 'stopped (${r.why})'} at '
+      '${widget.session.runtime.time.toStringAsFixed(2)} s in '
+      '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
+    );
+    _lastUs = null;
+    _busy = false;
+    if (mounted) setState(() => _busyStatus = null);
+  }
+
+  void _restart(String target) {
+    final rec = widget.session.recorder;
+    final cb = widget.onRestart;
+    if (rec == null || cb == null) return;
+    setState(() => _busyStatus = 'restarting…');
+    cb(target, InputReplay.parse(rec.toJsonLines()));
+  }
+
+  /// F1 (panel) and F12 (dump) belong to the player (debug tools spec R10).
+  bool _debugKey(KeyEvent e) {
+    if (e is! KeyDownEvent) {
+      return e.logicalKey == LogicalKeyboardKey.f1 ||
+          e.logicalKey == LogicalKeyboardKey.f12;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.f1) {
+      setState(() => _panel = !_panel);
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.f12) {
+      _dump();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
     WidgetsBinding.instance.addObserver(this);
+    SchedulerBinding.instance.addTimingsCallback(_timings);
     final g = widget.session.game;
+    // The frame graph's game phases, and the run's own recording.
+    g.onPhase = (p) {
+      _closePhase();
+      _phase = p;
+      _phaseClock.reset();
+    };
+    widget.session.onTiming = (section, ms) => _sample?.add(section, ms);
+    if (_trace case final t?) {
+      widget.session.recorder?.sinkTo(
+        File('${t.dir.path}/route.jsonl').openWrite(),
+      );
+    }
+    widget.session.output?.setPaused(widget.debug.paused);
     {
       widget.session.showCursor = true;
       final state = WidgetsBinding.instance.lifecycleState;
@@ -137,6 +302,7 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (_debugKey(e)) return KeyEventResult.handled;
     final g = widget.session.game;
     if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f3) {
       setState(() => _showLog = !_showLog);
@@ -210,7 +376,11 @@ class _PlayerAppState extends State<PlayerApp>
       return;
     }
     _busy = true;
-    await s.step(dt);
+    final sample = _sample = widget.debug.beginFrame();
+    final gameDt = widget.debug.dt(dt);
+    // A debug pause skips the frame (nothing recorded); the picture stays.
+    if (gameDt > 0) await s.step(gameDt);
+    _closePhase();
     _trace?.tick(
       g: s.game,
       wall: wall,
@@ -220,6 +390,20 @@ class _PlayerAppState extends State<PlayerApp>
       window: (_size.width, _size.height),
     );
     final camera = s.apply();
+    _sample = null;
+    widget.debug.endFrame(sample, raster: _raster);
+    final lines = s.runtime.log.lines;
+    for (var i = _logSeen; i < lines.length; i++) {
+      final l = lines[i];
+      final kind = '${l['type']}';
+      if (kind == 'sound') continue;
+      widget.debug.trace(
+        (l['t'] as num?)?.toDouble() ?? 0,
+        kind,
+        '${l['text'] ?? l['file'] ?? l['name'] ?? l['what'] ?? ''}',
+      );
+    }
+    _logSeen = lines.length;
     _busy = false;
     // A held frame (RenderDelay) is not presented: no repaint, so the
     // previous frame stays on screen as in the exe.
@@ -231,6 +415,10 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   void dispose() {
     _trace?.close(widget.session.game);
+    SchedulerBinding.instance.removeTimingsCallback(_timings);
+    widget.session.game.onPhase = null;
+    widget.session.onTiming = null;
+    _gameFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     super.dispose();
@@ -275,14 +463,19 @@ class _PlayerAppState extends State<PlayerApp>
         ],
       ),
     );
-    return Focus(
+    final game = Focus(
+      focusNode: _gameFocus,
       autofocus: true,
       onKeyEvent: _key,
       child: MouseRegion(
         cursor: SystemMouseCursors.none,
         onExit: (_) => s.game.post(InputEvent(0x310, 1)),
         child: Listener(
-          onPointerDown: _pointer,
+          onPointerDown: (e) {
+            // A click on the game takes the keyboard back from the panel.
+            if (!_gameFocus.hasFocus) _gameFocus.requestFocus();
+            _pointer(e);
+          },
           onPointerUp: _pointer,
           onPointerMove: _pointer,
           onPointerHover: _pointer,
@@ -294,6 +487,39 @@ class _PlayerAppState extends State<PlayerApp>
             },
           ),
         ),
+      ),
+    );
+    final s2 = widget.session;
+    return Focus(
+      // F1/F12 also while a panel field has the keyboard.
+      onKeyEvent: (_, e) =>
+          _debugKey(e) ? KeyEventResult.handled : KeyEventResult.ignored,
+      child: Row(
+        children: [
+          Expanded(child: game),
+          if (_panel)
+            SizedBox(
+              width: 380,
+              child: DebugPanel(
+                state: widget.debug,
+                status: DebugStatus(
+                  time: s2.runtime.time,
+                  frame: s2.game.frame,
+                  camera: s2.runtime.camera.current?.agent,
+                  bottomScene: s2.game.scenes.bottomScene?.name,
+                  busy: _busyStatus,
+                  lastDump: _lastDump,
+                ),
+                chores: _chores,
+                onPause: _setPaused,
+                onStep: () => setState(widget.debug.step),
+                onSpeed: (v) => setState(() => widget.debug.speed = v),
+                onDump: _dump,
+                onSkip: _skip,
+                onRestart: _restart,
+              ),
+            ),
+        ],
       ),
     );
   }

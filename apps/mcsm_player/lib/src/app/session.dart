@@ -18,6 +18,7 @@ import '../binding/particles.dart';
 import '../binding/world_text.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
+import 'debug/fast_forward.dart';
 
 /// A loaded slice, the game session running S1's Lua on it, and the binding
 /// between them. Both modes step it.
@@ -29,6 +30,35 @@ class Session {
 
   /// `--input`'s script, fed before each game tick.
   InputScriptRunner? script;
+
+  /// The run's os.time seed; the route a fast-forward replays; the run's
+  /// own recording (real time).
+  int seed = 0;
+  InputReplay? route;
+  InputRecorder? recorder;
+
+  /// Host step timings (ms) for the frame graph: bridge, particles,
+  /// binding, look.
+  void Function(String section, double ms)? onTiming;
+
+  /// Fast-forwards the game's logic to [target] along [route] or the
+  /// script (debug tools spec R6); the audio bridge and particles resume
+  /// from the state it reaches.
+  Future<FastForwardResult> fastForward(
+    FastForwardTarget target, {
+    void Function(double time)? onProgress,
+  }) {
+    // A script passes the input gate as in a scripted run (a recording sets
+    // the gate itself, frame by frame).
+    if (route == null && script != null) game.focused = true;
+    return fastForwardGame(
+      game,
+      target,
+      route: route,
+      script: script,
+      onProgress: onProgress,
+    );
+  }
 
   /// The audio: a bridge from the runtime into lockstep rendering (capture,
   /// `audio.wav`) or the real-time output, whose clock then paces the runtime.
@@ -63,7 +93,13 @@ class Session {
   bool presenting = true;
   double _dt = 1 / 60;
 
-  static Future<Session> open(PlayerArgs a, {required Log log}) async {
+  /// [route] replaces `--route` (a restart along the current run's own
+  /// recording).
+  static Future<Session> open(
+    PlayerArgs a, {
+    required Log log,
+    InputReplay? route,
+  }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
     final scene = Scene();
@@ -71,14 +107,39 @@ class Session {
     // Distinct dev-log lines once each (a free-walk ScriptError repeats
     // every frame).
     final seen = <String>{};
-    final game = GameSession(
+    // The route: a recording (.jsonl) replays frame by frame; an input
+    // script (.json) runs as --input does.
+    var replay = route;
+    // A given replay drives the input itself (a restart along a recording).
+    var scriptPath = route == null ? a.input : null;
+    if (replay == null && a.route != null) {
+      if (a.route!.endsWith('.jsonl')) {
+        replay = InputReplay.file(a.route!);
+      } else {
+        scriptPath = a.route;
+      }
+    }
+    // os.time: fixed in capture runs; in real time the run's seed (a route's,
+    // --seed, else the start epoch) plus the game clock, so a recording
+    // replays the same random numbers (debug tools spec R4).
+    final seed = a.capture != null
+        ? a.seed
+        : (replay?.seed ??
+              (a.seedGiven
+                  ? a.seed
+                  : DateTime.now().millisecondsSinceEpoch ~/ 1000));
+    late final GameSession game;
+    game = GameSession(
       a.slice,
       log: (m) {
         if (seen.add(m)) log('dev: $m');
       },
-      time: a.capture == null ? null : () => a.seed,
+      time: a.capture == null ? () => seed + game.clock.floor() : () => a.seed,
       dt: 1 / 60,
-    )..boot();
+    );
+    // Boot after the assignment: RandomSeed reads os.time (the closure
+    // above) during boot.
+    game.boot();
     // Capture runs have no window focus to wait for.
     if (a.capture != null) game.focused = true;
     final runtime = game.runtime;
@@ -174,7 +235,13 @@ class Session {
           fovFar: cameraFar,
         ),
       };
-    if (a.input case final path?) {
+    s
+      ..seed = seed
+      ..route = replay
+      ..recorder = a.capture == null
+          ? InputRecorder(game, seed: seed, slice: a.slice)
+          : null;
+    if (scriptPath case final path?) {
       s.script = InputScriptRunner(
         game,
         InputScript.parse(File(path).readAsStringSync()),
@@ -236,9 +303,13 @@ class Session {
     _dt = dt;
     script?.beforeTick();
     game.tick(dt);
+    final sw = Stopwatch()..start();
     // On the raw frame dt, paused or not (REPORT-particles §4).
     particles?.step(dt);
+    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+    sw.reset();
     bridge?.update();
+    onTiming?.call('bridge', sw.elapsedMicroseconds / 1000);
     lockstep?.advanceTo(runtime.time);
   }
 
@@ -277,11 +348,14 @@ class Session {
   /// render with (null before any camera is active).
   Camera? apply() {
     final rt = runtime;
+    final sw = Stopwatch()..start();
     binding.apply(
       rt.states,
       (agent, key) => rt.properties(agent)[key],
       propertyAgents: rt.propertyAgents,
     );
+    onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
+    sw.reset();
     final view = _gameView(game);
     final camera =
         debugCamera ?? (view == null ? null : sceneCamera(binding, view));
@@ -297,7 +371,10 @@ class Session {
       }
       shown = shown && composed;
     }
+    onTiming?.call('look', sw.elapsedMicroseconds / 1000);
+    sw.reset();
     particles?.apply(camera is PerspectiveCamera ? camera : null);
+    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     worldText?.apply();
     presenting = shown;
     return camera;

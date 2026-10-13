@@ -95,7 +95,9 @@ class WorldTextBinding {
       return;
     }
     if (orientation != 2) {
-      _report('${a.name}: orientation $orientation is not drawn (only WorldXYZ)');
+      _report(
+        '${a.name}: orientation $orientation is not drawn (only WorldXYZ)',
+      );
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
       return;
     }
@@ -146,9 +148,19 @@ class WorldTextBinding {
       ..translateByVector3(off)
       ..scaleByVector3(Vector3(np.x * s, np.y * s, np.z * s));
     final key = [
-      text, fontFile, hAlign, vAlign, width, style.kerning, style.leading,
-      style.skew, style.shadowHeight, style.glyphScale, color.storage.join(','),
-      style.shadowColor.storage.join(','), model.storage.join(','),
+      text,
+      fontFile,
+      hAlign,
+      vAlign,
+      width,
+      style.kerning,
+      style.leading,
+      style.skew,
+      style.shadowHeight,
+      style.glyphScale,
+      color.storage.join(','),
+      style.shadowColor.storage.join(','),
+      model.storage.join(','),
     ].join('|');
     if (key != w.key) {
       w.key = key;

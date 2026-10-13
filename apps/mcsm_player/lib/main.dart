@@ -5,8 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
-import 'src/app/realtime_mode.dart';
-import 'src/app/session.dart';
+import 'src/app/player_host.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().
 // ignore: avoid_print
@@ -28,8 +27,7 @@ Future<void> main(List<String> argv) async {
           await runCapture(args, log: log);
           exit(0);
         }
-        final session = await Session.open(args, log: log);
-        runApp(PlayerApp(session, until: args.until, log: log));
+        runApp(PlayerHost(args, log: log));
       } catch (e) {
         log('error: $e');
         exit(1);

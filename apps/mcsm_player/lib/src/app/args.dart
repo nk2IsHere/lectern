@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -23,6 +23,9 @@ class PlayerArgs {
     this.glow,
     this.input,
     this.seed,
+    this.seedGiven,
+    this.startAt,
+    this.route,
   );
 
   final String slice, scene;
@@ -56,15 +59,26 @@ class PlayerArgs {
   /// An input script (mcsm_game's InputScript) fed to the session.
   final String? input;
 
-  /// The session's time source in capture runs (`os.time`, `RandomSeed(0)`).
+  /// The session's time source (`os.time`, `RandomSeed(0)`): capture runs
+  /// use it; real time uses it when given ([seedGiven]), else a route's or
+  /// the start epoch.
   final int seed;
+  final bool seedGiven;
+
+  /// Fast-forward to this target before playing (`chore:<name>`,
+  /// `line:<text>`, `t:<seconds>`; debug tools spec R6–R7).
+  final String? startAt;
+
+  /// The input that reaches [startAt]: a recording (`.jsonl`, a run's
+  /// `route.jsonl`) or an input script (`.json`).
+  final String? route;
 
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
     final opts = <String, String>{};
     for (final a in argv) {
-      final m = RegExp(r'^--([a-z]+)=(.*)$').firstMatch(a);
+      final m = RegExp(r'^--([a-z-]+)=(.*)$').firstMatch(a);
       if (m == null) throw UsageError('bad argument "$a"');
       if (!const {
         'slice',
@@ -79,6 +93,8 @@ class PlayerArgs {
         'glow',
         'input',
         'seed',
+        'start-at',
+        'route',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -152,6 +168,9 @@ class PlayerArgs {
       opts['input'],
       int.tryParse(opts['seed'] ?? '0') ??
           (throw UsageError('--seed wants an integer')),
+      opts.containsKey('seed'),
+      opts['start-at'],
+      opts['route'],
     );
   }
 }
