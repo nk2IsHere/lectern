@@ -32,6 +32,16 @@ class MainFlutterWindow: NSWindow {
       result(nil)
     }
 
+    // Capture runs render offscreen: the window stays on screen (so frames
+    // keep being scheduled) but is fully transparent, passes the mouse
+    // through and never activates (no Dock icon, no focus taken).
+    if CommandLine.arguments.contains(where: { $0.hasPrefix("--capture=") }) {
+      NSApp.setActivationPolicy(.accessory)
+      self.alphaValue = 0
+      self.ignoresMouseEvents = true
+      self.hasShadow = false
+    }
+
     super.awakeFromNib()
   }
 }

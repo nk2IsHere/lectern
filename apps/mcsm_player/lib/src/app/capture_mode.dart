@@ -79,7 +79,8 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
 
 /// The capture loop. The binding is applied after every step, as in real-time
 /// mode, because the Mover anchor (0x7daf10) moves frame by frame; frames are
-/// rendered only at the [at] times.
+/// rendered only at the [at] times. Without an [end] (`--until`) the run
+/// stops at its last frame.
 Future<void> captureLoop({
   required List<double> at,
   required double end,
@@ -91,6 +92,7 @@ Future<void> captureLoop({
 }) async {
   var next = 0;
   while (!finished() && time() < end) {
+    if (end.isInfinite && at.isNotEmpty && next >= at.length) return;
     await step();
     apply();
     while (next < at.length && time() >= at[next] - 1e-9) {
