@@ -1046,7 +1046,7 @@ class GameSession implements SceneHooks {
     // PathMovers (Periodics, step 19), ahead of the DlgManager.
     for (final pm in [...pathMovers.values]) {
       if (!pm.agent.alive) {
-        pathMovers.remove(pm.agent);
+        pathMovers.remove(pm.agent)?.stop();
         continue;
       }
       pm.update(dt);
@@ -1476,7 +1476,11 @@ class GameSession implements SceneHooks {
     // 0x6d74c0: out of every trigger's list, with no Exit; its own trigger
     // goes.
     triggers.removeWhere((t) => t.agent == a);
-    style.agents.remove(a);
+    // Agent destruction kills its controllers (0x95f260): the path's waiter
+    // resumes; the Style's idles and callbacks go with it.
+    pathMovers.remove(a)?.stop();
+    style.agents.remove(a)?.dispose();
+    runtime.engine.forgetAgent(a.name);
     texts.remove(a);
     for (final t in triggers) {
       t.inside.remove(a);

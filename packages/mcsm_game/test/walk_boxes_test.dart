@@ -60,4 +60,54 @@ void main() {
       expect(wb.path(const Vec(0.2, 0, 0.8), const Vec(1.8, 0, 0.2)), isNull);
     },
   );
+
+  test(
+    'an end beyond a disabled tri: the search falls back once to the closest '
+    'reachable point (RF Q1 step 6)',
+    () {
+      // Two squares along x (tris 0–1, 2–3); the far tri 3 disabled.
+      Map<String, Object?> tri(List<int> v, List<int> dest) => {
+        'mFlags': 0,
+        'mNormal': 0,
+        'mVerts': v,
+        'mEdgeInfo': [
+          for (var j = 0; j < 3; j++) {'mEdgeDest': dest[j]},
+        ],
+        'mVertOffsets': [0, 0, 0],
+        'mVertScales': [1, 1, 1],
+      };
+      final strip = WalkBoxes.load({
+        'mName': 's.wbox',
+        'mVerts': [
+          for (final p in [
+            [0, 0, 0],
+            [2, 0, 0],
+            [2, 0, 1],
+            [0, 0, 1],
+            [4, 0, 0],
+            [4, 0, 1],
+          ])
+            {'mFlags': 0, 'mPos': p},
+        ],
+        'mNormals': [
+          [0, 1, 0],
+        ],
+        'mTris': [
+          tri([0, 3, 2], [-1, -1, 1]),
+          tri([0, 2, 1], [0, 2, -1]),
+          tri([1, 2, 5], [1, -1, 3]),
+          tri([1, 5, 4], [2, -1, -1]),
+        ],
+        'mQuads': [],
+      })!;
+      const from = Vec(0.2, 0, 0.8), to = Vec(3.8, 0, 0.2);
+      expect(strip.findTri(to), 3);
+      expect(strip.path(from, to), isNotNull);
+      strip.disableTri(3);
+      expect(strip.path(from, to, noFallback: true), isNull);
+      final p = strip.path(from, to)!;
+      expect(strip.findTri(p.end), 2);
+      expect(strip.validate(p.end), isTrue);
+    },
+  );
 }

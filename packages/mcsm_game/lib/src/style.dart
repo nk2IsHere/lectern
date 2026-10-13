@@ -88,24 +88,49 @@ class _Status {
 /// One agent's Style.
 class AgentStyle {
   AgentStyle(this.sys, this.agent) {
-    final props = s.agentProps(agent.name);
     // Persistent behaviour registers the callbacks at agent setup
     // (0x8037cf–0x803e37).
-    props.addKeyCallback(
-      symbolOfLua(_idlesOnKey),
-      (PropSet _, int _) => _idlesChanged(),
-    );
+    _listen(_idlesOnKey, _idlesChanged);
     for (var i = 1; i <= 5; i++) {
-      props.addKeyCallback(symbolOfLua(_idleKey(i)), (PropSet _, int _) {
+      _listen(_idleKey(i), () {
         if (sys.persistent[i - 1]) _apply(i);
       });
-      props.addKeyCallback(symbolOfLua(_guideKey(i)), (PropSet _, int _) {
+      _listen(_guideKey(i), () {
         if (sys.persistent[i - 1]) _reapplyAll();
       });
-      props.addKeyCallback(
-        symbolOfLua('User Idle $i'),
-        (PropSet _, int _) => _reapplyAll(),
-      );
+      _listen('User Idle $i', _reapplyAll);
+    }
+  }
+
+  final _callbacks = <(int, Object)>[];
+  bool _disposed = false;
+
+  void _listen(String key, void Function() f) {
+    void fn(PropSet _, int _) {
+      if (!_disposed) f();
+    }
+
+    final crc = symbolOfLua(key);
+    s.agentProps(agent.name).addKeyCallback(crc, fn);
+    _callbacks.add((crc, fn));
+  }
+
+  /// The agent's destruction: its idles stop and its callbacks go (the
+  /// props set outlives the agent).
+  void dispose() {
+    // The destruction removes the agent's controllers (0x95f260): each
+    // owner's removal runs first, so an owned idle turns "Style Idles On"
+    // off in the runtime props, which outlive the agent.
+    for (final c in {..._idleOwner, ..._guideOwner}.nonNulls) {
+      remove(c);
+    }
+    _disposed = true;
+    final props = s.agentProps(agent.name);
+    for (final (crc, fn) in _callbacks) {
+      props.removeKeyCallback(crc, fn);
+    }
+    for (var i = 1; i <= 5; i++) {
+      _stop(i);
     }
   }
 
@@ -153,6 +178,7 @@ class AgentStyle {
   /// `Style::RemoveController` 0x800ab0: an owned idle slot turns the idles
   /// off (its status id is −1 in S1, INFERRED); the owners clear.
   void remove(Controller c) {
+    if (_disposed) return;
     for (var i = 0; i < 5; i++) {
       if (identical(_idleOwner[i], c)) {
         _idleOwner[i] = null;

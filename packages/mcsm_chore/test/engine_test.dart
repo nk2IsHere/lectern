@@ -168,6 +168,29 @@ void main() {
     expect(held.absolutePose['head']!.translation.x, 3);
   });
 
+  test('a forgotten agent (destroyed) starts again from rest', () {
+    fx
+      ..clip('a', x: 3)
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          1,
+          [anm('a', 50)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine();
+    playTo(e, 'c.chore', 0.5);
+    e
+      ..advance(1)
+      ..advance(1 / 30)
+      ..forgetAgent('JESSE');
+    expect(e.evaluate()['Jesse']!.pose['head']!.translation.x, 0);
+  });
+
   test('a partly covered joint blends from its last value, not the rest', () {
     fx
       ..clip('a', x: 3)

@@ -59,6 +59,26 @@ void main() {
     expect(f.out, ['released', 'after stop false']);
   });
 
+  test(
+    'destroying a pathing agent kills its path controller: the waiter resumes (0x95f260)',
+    () {
+      f.run('''
+      ThreadStart(function() PathAgentToAndWait("Hero", Vector(1.8, 0, 0.2)); rec("released") end)
+      AgentDestroy("Hero")
+    ''');
+      f.tick(3);
+      expect(f.out, ['released']);
+    },
+  );
+
+  test('PathAgentToAndWait with no path returns at once', () {
+    f.run('''
+      PropertyCreate(AgentGetProperties("Hero"), "Enable Pathing", "bool", false)
+      ThreadStart(function() PathAgentToAndWait("Hero", Vector(1.8, 0, 0.2)); rec("back") end)
+    ''');
+    expect(f.out, ['back']);
+  });
+
   test('speed scale: get-or-create 1.0; 0 is ignored; 2 doubles the speed', () {
     f.run('''
       rec(PathAgentGetSpeedScale("Hero")); PathAgentSetSpeedScale("Hero", 0); rec(PathAgentGetSpeedScale("Hero"))

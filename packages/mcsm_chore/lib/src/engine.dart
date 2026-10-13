@@ -541,6 +541,9 @@ class ChoreEngine {
   /// agent name.
   final _current = <String, Map<String, JointValue>>{};
 
+  /// The agent was destroyed: a new agent of that name starts at rest.
+  void forgetAgent(String agent) => _current.remove(agent.toLowerCase());
+
   AgentState _finish(String agent, _Layer? layer) {
     final sk = _skeleton(agent);
     final parts = layer?.parts(sk, this);

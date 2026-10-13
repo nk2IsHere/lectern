@@ -167,4 +167,18 @@ void main() {
       expect(idles().map((i) => i.$1), ['idle_happy.chore']);
     },
   );
+
+  test(
+    'a destroyed agent\'s idles stop; re-created, it plays one idle per slot',
+    () {
+      f.run('ChorePlay("mood.chore")');
+      f.tick(2);
+      f.run('AgentDestroy("Pig")');
+      f.tick(2);
+      expect(idles(), isEmpty);
+      f.run('AgentCreate("Pig", "module_style.prop"); ChorePlay("mood.chore")');
+      f.tick(2);
+      expect(idles(), [('idle_sad.chore', -600, true)]);
+    },
+  );
 }
