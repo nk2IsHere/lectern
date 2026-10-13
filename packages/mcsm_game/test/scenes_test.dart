@@ -81,6 +81,31 @@ void main() {
     },
   );
 
+  test('a SceneOpen of a scene the slice lacks ends the slice (after the '
+      'close-all); a SceneAdd of one warns', () {
+    s.runMain('SceneOpen("a", "Fa")');
+    process();
+    s.runMain('SceneAdd("ui_missing")');
+    process();
+    expect(s.sliceEnded, isNull);
+    expect(
+      s.runtime.log.lines
+          .where((l) => l['type'] == 'warning')
+          .map((l) => l['what']),
+      contains(contains('ui_missing.scene')),
+    );
+    s.runMain('SceneOpen("adv_forestStage", "ForestStage")');
+    process();
+    expect(s.sliceEnded, 'adv_forestStage.scene');
+    expect(s.scenes.active, isEmpty);
+    expect(
+      s.runtime.log.lines
+          .where((l) => l['type'] == 'slice_end')
+          .single['scene'],
+      'adv_forestStage.scene',
+    );
+  });
+
   test("a SceneOpen issued in the open's first segment is dropped", () {
     s.runMain('''
       function Fa() SceneOpen("b", "Fb"); rec("Fa") end

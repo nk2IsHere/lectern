@@ -1547,6 +1547,24 @@ class GameSession implements SceneHooks {
     _hook('EngineOnSceneOpenFinished', s);
   }
 
+  /// The scene a SceneOpen named that the slice lacks: the slice's end
+  /// (REPORT-sp4f-montage Q6; the exe would load it). Null while playing.
+  String? sliceEnded;
+
+  @override
+  void sceneMissing(String name, {required bool open}) {
+    final file = sceneFileName(name);
+    if (open) {
+      sliceEnded ??= file;
+      runtime.log.add(runtime.time, 'slice_end', {'scene': file});
+      log('end of slice: SceneOpen($file) — not in the slice');
+    } else {
+      runtime.log.add(runtime.time, 'warning', {
+        'what': 'SceneAdd($file): not in the slice',
+      });
+    }
+  }
+
   @override
   void sceneAddFinished(GameScene s) {
     runtime.log.add(runtime.time, 'scene_open', {'scene': s.name, 'add': true});

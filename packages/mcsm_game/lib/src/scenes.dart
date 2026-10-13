@@ -131,6 +131,9 @@ class GameScene {
 
 /// What the scene processor calls into (the session).
 abstract interface class SceneHooks {
+  /// A SceneOpen ([open]) or SceneAdd of a scene the slice doesn't have.
+  void sceneMissing(String name, {required bool open});
+
   /// `DlgExecutor_StopAll` (0x7c9d00): every dialog, no finish callbacks.
   void stopAllDialogs();
 
@@ -326,13 +329,18 @@ class SceneManager {
         _activate(s);
         hooks.runSceneCode(open.$2);
         hooks.sceneOpenFinished(s);
+      } else {
+        hooks.sceneMissing(open.$1, open: true);
       }
       _open = null;
     }
     for (var i = 0; i < _adds.length; i++) {
       final (name, code) = _adds[i];
       final s = scene(name);
-      if (s == null) continue;
+      if (s == null) {
+        hooks.sceneMissing(name, open: false);
+        continue;
+      }
       if (!s.active) _activate(s);
       hooks.runSceneCode(code);
       hooks.sceneAddFinished(s);
