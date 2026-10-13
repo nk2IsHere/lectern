@@ -256,6 +256,11 @@ class SceneManager {
         if (x.attachedTo?.toLowerCase() == a.name.toLowerCase()) x,
   ];
 
+  /// Whether [entry] is a live agent's own manifest entry (its scene open):
+  /// same-named entries of other scenes are not.
+  bool isLive(SliceAgent entry) => (_agents[lowerName(entry.name)] ?? const [])
+      .any((a) => a.alive && identical(a.data, entry));
+
   GameAgent? findAgent(String name) {
     final l = _agents[lowerName(name)];
     return l == null || l.isEmpty ? null : l.first;

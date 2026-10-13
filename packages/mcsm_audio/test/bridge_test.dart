@@ -53,6 +53,9 @@ class FakeScenes implements AudioScenes {
   String? sceneOf(String agent) => of[agent];
   @override
   double timeScale(String scene) => scale[scene] ?? 1;
+  final drift = <String>{};
+  @override
+  bool drifting(String scene) => drift.contains(scene);
 }
 
 class Recorder implements AudioSink {
@@ -655,6 +658,58 @@ void main() {
       await run(rt, b, 0.2);
       expect(r.of<StartEvent>(), hasLength(2));
       expect(paused(r).last, (menu, false));
+    });
+
+    // Episode M0 (Task 3): an episode slice's scenes share agent names; a
+    // module is its scene's entry, live while that scene is open.
+    test('same-named music of two scenes: the next scene adopts the same '
+        'event, and a different event stops the orphan', () async {
+      Map<String, Object?> tagged(String scene, String sym) => {
+        ...music('music', sym),
+        'scene': scene,
+      };
+      manifest([
+        tagged('a.scene', 'dddd000000000002'),
+        tagged('b.scene', 'dddd000000000002'),
+        tagged('c.scene', 'dddd000000000003'),
+      ]);
+      final rt = Runtime(SliceIndex(fx.path));
+      final r = Recorder();
+      var open = 'a.scene';
+      final b = AudioBridge(
+        rt,
+        banks(),
+        r,
+        symbols: symbols,
+        entryLive: (e) => e.scene == open,
+      );
+      await run(rt, b, 0.2);
+      expect(r.of<StartEvent>().single.path, 'event:/music/a');
+      open = 'b.scene';
+      await run(rt, b, 0.2);
+      // Adopted: no new channel, nothing stopped.
+      expect(r.of<StartEvent>(), hasLength(1));
+      expect(r.of<StopChannel>(), isEmpty);
+      open = 'c.scene';
+      await run(rt, b, 0.2);
+      expect(r.of<StartEvent>().last.path, 'event:/music/b');
+      expect(r.of<StopChannel>(), hasLength(1));
+    });
+
+    // R6: a drifting scene's track keeps playing when its scene isn't the
+    // bottom one (REPORT-pause-audio §1, +0x3c).
+    test('a drifting scene\'s music keeps playing off the bottom', () async {
+      manifest([music('audio_music_interface_x', 'dddd000000000002')]);
+      final (rt, b, r, sc, _) = pauseSetup();
+      sc
+        ..of['audio_music_interface_x'] = 'adv_x.scene'
+        ..bottom = 'adv_x.scene';
+      await run(rt, b, 0.2);
+      sc
+        ..drift.add('adv_x.scene')
+        ..bottom = 'adv_y.scene';
+      await run(rt, b, 0.2);
+      expect(paused(r), isEmpty);
     });
 
     test('a new music channel stops the orphans', () async {

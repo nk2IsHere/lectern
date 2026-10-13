@@ -295,6 +295,8 @@ class Session {
         // Only agents of open scenes (the pause menu's music agent exists
         // only while its scene is open).
         agentLive: (n) => game.scenes.findAgent(n)?.alive ?? false,
+        // Each module is its scene's entry (episode slices share names).
+        entryLive: game.scenes.isLive,
         scenes: GameAudioScenes(game),
       );
     }
@@ -433,6 +435,10 @@ class GameAudioScenes implements AudioScenes {
 
   @override
   String? get bottom => game.scenes.bottomScene?.name;
+
+  @override
+  bool drifting(String scene) =>
+      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
 }
 
 /// An agent's property version: the latest change in its property sets and

@@ -15,6 +15,11 @@ abstract interface class AudioScenes {
   String? sceneOf(String agent);
   double timeScale(String scene);
   String? get bottom;
+
+  /// Whether [scene]'s music drifts across the scene change
+  /// (`SoundStartMusicDriftForSceneChange`, track +0x3c): its track keeps
+  /// playing off the bottom instead of pausing.
+  bool drifting(String scene);
 }
 
 /// Telltale's sound system over the runtime (research/2026-10-10/sp3d/
@@ -30,6 +35,7 @@ class AudioBridge {
     Map<String, String> symbols = const {},
     this.logic = const {},
     this.agentLive,
+    this.entryLive,
     this.scenes,
     int seed = 0,
     this.log,
@@ -38,24 +44,37 @@ class AudioBridge {
     for (final b in banks) {
       _events.addAll(b.byPath);
     }
-    for (final a in rt.slice.agents) {
+    // A module is a manifest entry: an episode slice's scenes share names
+    // (each scene's music agent), so a repeated name is `<name>@<scene>`.
+    final count = <String, int>{};
+    for (final a in rt.slice.allAgents) {
+      count[a.name.toLowerCase()] = (count[a.name.toLowerCase()] ?? 0) + 1;
+    }
+    for (final a in rt.slice.allAgents) {
+      final id = (count[a.name.toLowerCase()] ?? 0) > 1 && a.scene != null
+          ? '${a.name}@${a.scene}'
+          : a.name;
+      _ids[id] = (a.name, a);
       final props = [
         for (final p in (a.json['props'] as List? ?? const []))
           '$p'.toLowerCase(),
       ];
       if (props.contains('module_soundevent_emitter.prop')) {
-        _emitters.add(_Emitter(a.name, snapshot: false));
+        _emitters.add(_Emitter(id, snapshot: false));
       } else if (props.contains('module_soundsnapshot.prop')) {
-        _emitters.add(_Emitter(a.name, snapshot: true));
+        _emitters.add(_Emitter(id, snapshot: true));
       } else if (props.contains('module_sound_music_interface.prop')) {
-        _music.add(_Music(a.name));
+        _music.add(_Music(id));
       } else if (props.contains('module_sound_ambience_interface.prop')) {
-        _ambience.add(_Ambience(a.name));
+        _ambience.add(_Ambience(id));
       } else if (props.contains('module_sound_reverb_interface.prop')) {
-        _reverb ??= _Reverb(a.name);
+        _reverb ??= _Reverb(id);
       }
     }
   }
+
+  /// Module id → (agent name, its manifest entry).
+  final _ids = <String, (String, SliceAgent)>{};
 
   final Runtime rt;
   final AudioSink sink;
@@ -72,7 +91,22 @@ class AudioBridge {
   /// Whether a module agent exists now (its scene is open): the modules of
   /// agents that don't play nothing. Null: every slice agent exists.
   final bool Function(String agent)? agentLive;
-  bool _live(String agent) => agentLive?.call(agent) ?? true;
+
+  /// Whether a module's own entry is live (its scene open): an episode
+  /// slice's same-named agents of other scenes are not. Null: [agentLive]
+  /// by name.
+  final bool Function(SliceAgent entry)? entryLive;
+  bool _live(String agent) {
+    final reg = _ids[agent];
+    if (reg != null && entryLive != null) return entryLive!(reg.$2);
+    return agentLive?.call(reg?.$1 ?? agent) ?? true;
+  }
+
+  /// [agent]'s scene: a tagged module entry's own, else the host's.
+  String? _sceneOf(String agent) {
+    final reg = _ids[agent];
+    return reg?.$2.scene ?? scenes?.sceneOf(reg?.$1 ?? agent);
+  }
 
   /// Null: every module plays (no scene pausing).
   final AudioScenes? scenes;
@@ -80,7 +114,7 @@ class AudioBridge {
   /// The time scale of [agent]'s scene (1 when unknown).
   double _sceneScale(String agent) {
     final sc = scenes;
-    final s = sc?.sceneOf(agent);
+    final s = _sceneOf(agent);
     return s == null ? 1 : sc!.timeScale(s);
   }
 
@@ -89,7 +123,7 @@ class AudioBridge {
   /// the bottom scene, and resumes in place otherwise.
   bool _trackPaused(String agent) {
     final sc = scenes;
-    final s = sc?.sceneOf(agent);
+    final s = _sceneOf(agent);
     if (sc == null || s == null) return false;
     return sc.timeScale(s) == 0 || sc.bottom?.toLowerCase() != s.toLowerCase();
   }
@@ -147,11 +181,16 @@ class AudioBridge {
   /// [agent]'s property [name]: a chore or direct write, else the scene's
   /// value, else its props' defaults (by name or Symbol).
   Object? _value(String agent, String name) {
-    final v = rt.properties(agent);
+    final reg = _ids[agent];
+    final v = reg == null
+        ? rt.properties(agent)
+        : rt.properties(reg.$1, entry: reg.$2);
     if (v.has(name)) return v[name];
     final sym = symbolOf(name);
     if (v.has(sym)) return v[sym];
-    return rt.slice.agentValue(agent, name);
+    return reg == null
+        ? rt.slice.agentValue(agent, name)
+        : rt.slice.agentValueOf(reg.$2, name);
   }
 
   double? _float(String agent, String name) => switch (_value(agent, name)) {
@@ -568,7 +607,10 @@ class AudioBridge {
     }
     final ch = m.channel;
     if (ch == null) return;
-    final paused = _trackPaused(m.agent);
+    // A drifting scene's track plays on off the bottom (+0x3c).
+    final scene = _sceneOf(m.agent);
+    final drifting = scene != null && (scenes?.drifting(scene) ?? false);
+    final paused = _trackPaused(m.agent) && !drifting;
     if (paused != m.paused) {
       m.paused = paused;
       _setPaused(ch, paused, now);

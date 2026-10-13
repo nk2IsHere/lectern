@@ -229,15 +229,18 @@ void main() {
 
   // R6: SoundStartMusicDriftForSceneChange (0x773a80 → 0x7935f0) flags the
   // scene's music to drift; the flag goes with the scene.
-  test('SoundStartMusicDriftForSceneChange flags the scene until it closes', () {
-    s.runMain('SceneOpen("a")');
-    process();
-    s.runMain('SoundStartMusicDriftForSceneChange("a")');
-    expect(s.musicDrift, {'a.scene'});
-    s.runMain('SceneOpen("b")');
-    process();
-    expect(s.musicDrift, isEmpty);
-  });
+  test(
+    'SoundStartMusicDriftForSceneChange flags the scene until it closes',
+    () {
+      s.runMain('SceneOpen("a")');
+      process();
+      s.runMain('SoundStartMusicDriftForSceneChange("a")');
+      expect(s.musicDrift, {'a.scene'});
+      s.runMain('SceneOpen("b")');
+      process();
+      expect(s.musicDrift, isEmpty);
+    },
+  );
 
   test('SceneFind gives a scene handle, active or not, or nil', () {
     s.runMain('''
@@ -320,6 +323,9 @@ void main() {
     s2.scenes.process(s2.dt);
     s2.runMain('rec(AgentGetProperty("Shared", "k"))');
     expect(s2.scenes.findAgent('Shared')!.data.scene, 'b.scene');
+    final aEntry = s2.slice.agent('Shared', scene: 'a.scene')!;
+    expect(s2.scenes.isLive(aEntry), isFalse);
+    expect(s2.scenes.isLive(s2.scenes.findAgent('Shared')!.data), isTrue);
     expect(s2.scenes.findAgent('Shared')!.hidden, isTrue);
     s2.runMain('SceneOpen("a")');
     s2.scenes.process(s2.dt);
@@ -371,6 +377,7 @@ void main() {
     s2.propsOf(twins[1]).set(symbolOfLua('Runtime: Visible'), false);
     s2.flush();
     expect([for (final a in twins) a.hidden], [false, true]);
+    expect(twins.every((a) => s2.scenes.isLive(a.data)), isTrue);
     g.close();
   });
 }
