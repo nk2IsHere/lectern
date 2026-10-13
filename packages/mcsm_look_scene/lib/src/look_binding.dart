@@ -9,6 +9,7 @@ import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 import 'package:vector_math/vector_math.dart';
 
 import 'glow.dart';
+import 'glow_mask.dart';
 import 'materials.dart';
 import 'outline.dart';
 import 'shadows.dart';
@@ -26,6 +27,9 @@ class _Draw {
   /// VAR_SPECULAR_LIGHT variant is on (it depends on the frame's slots).
   SpecParams spec;
   bool specOn = false;
+
+  /// The emissive and diffuse maps (the glow mask's emissive variants).
+  gpu.Texture? emissiveMap, diffuseMap;
 }
 
 /// A triangle set's outline hull (converter 3g-r2) and its material.
@@ -234,6 +238,7 @@ class LookBinding {
                   ..agentNode = agentNode,
           );
           final m = await loadTtMaterial(blend: tt.blend);
+          gpu.Texture? emissiveMap, diffuseMap;
           final spec = _spec(tt, look);
           final p = _constants(tt, look, frame.scene, 1, spec, false);
           for (final MapEntry(:key, :value) in p.entries) {
@@ -243,6 +248,7 @@ class LookBinding {
             final src = old.baseColorTexture;
             final t = src?.sampledTexture;
             if (src != null && t != null) {
+              diffuseMap = t;
               m.parameters.setTexture(
                 'diffuse_map',
                 t,
@@ -269,9 +275,10 @@ class LookBinding {
             );
           }
           if (tt.emissive case final em?) {
+            emissiveMap = await file(em);
             m.parameters.setTexture(
               'emissive_map',
-              await file(em),
+              emissiveMap,
               sampler: gpu.SamplerOptions(
                 minFilter: gpu.MinMagFilter.nearest,
                 magFilter: gpu.MinMagFilter.nearest,
@@ -280,7 +287,11 @@ class LookBinding {
           }
           m.doubleSided = old.doubleSided;
           prim.material = m;
-          o.draws.add(_Draw(n, m, tt, p, spec));
+          o.draws.add(
+            _Draw(n, m, tt, p, spec)
+              ..emissiveMap = emissiveMap
+              ..diffuseMap = diffuseMap,
+          );
           if (!tt.blend) receiving.add((agent, m, tt, look, group));
         }
       }
@@ -383,7 +394,10 @@ class LookBinding {
     final glowDraws = [
       for (final o in objects.values)
         for (final d in o.draws)
-          if (d.tt.glowIntensity > 0) (o.look.agent, d),
+          // SceneGlow draws glow materials and, through its emissive
+          // variants, emissive-mapped ones (the torch heads; ps 3949).
+          if (d.tt.glowIntensity > 0 || (d.emissiveMap != null && !d.tt.blend))
+            (o.look.agent, d),
     ];
     TtGlow? glow;
     if (scene != null && glowDraws.isNotEmpty) {
@@ -608,6 +622,18 @@ class LookBinding {
           : 0.0;
       g.glow[d.material] = v;
       visible.add(v);
+      // ps 3949–3951: + emissive.r · I/2 (vertex alpha scales only the
+      // constant term), × the alpha-test factor.
+      if (d.emissiveMap case final em? when !d.tt.blend) {
+        g.emissive[d.material] = GlowMaskEmissive(
+          emissive: em,
+          diffuse: d.diffuseMap,
+          constant: v,
+          emissiveScale: shown ? emissiveIntensity / 2 : 0,
+          alphaTest: d.tt.alphaTest,
+        );
+        if (shown) visible.add(1);
+      }
     }
     g
       ..bloomThreshold = sc.bloomThreshold

@@ -13,13 +13,12 @@ import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions, uniformTransients;
 // ignore: implementation_imports
-import 'package:flutter_scene/src/render/object_filter.dart'
-    show renderObjectMask;
-// ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 import 'package:vector_math/vector_math.dart';
+
+import 'glow_mask.dart';
 
 /// The chain's targets at one viewport size (REPORT-glow §5.1).
 class _Targets {
@@ -69,7 +68,8 @@ class TtGlow extends CustomRenderPass {
     : _rgbm = lib['TtGlowRgbmFragment']!,
       _prepare = lib['TtGlowPrepareFragment']!,
       _blur = lib['TtGlowBlurFragment']!,
-      _composite = lib['TtGlowCompositeFragment']!;
+      _composite = lib['TtGlowCompositeFragment']!,
+      _emissiveMask = lib['TtGlowEmissiveMaskFragment']!;
 
   /// Loads the chain's shaders (this package's `tt_glow` bundle) for
   /// [scene]'s render items.
@@ -85,7 +85,11 @@ class TtGlow extends CustomRenderPass {
   }
 
   final Scene _scene;
-  final gpu.Shader _rgbm, _prepare, _blur, _composite;
+  final gpu.Shader _rgbm, _prepare, _blur, _composite, _emissiveMask;
+
+  /// Materials drawn through SceneGlow's emissive variants this frame (an
+  /// emissive map: g = constant + emissive.r · I/2), by identity.
+  final emissive = Map<Object, GlowMaskEmissive>.identity();
 
   /// Each glow material's g this frame (material glow × vertex alpha, §2.1);
   /// other materials draw 0. By identity.
@@ -167,20 +171,18 @@ class TtGlow extends CustomRenderPass {
     }
     // S0: every opaque and alpha-tested surface writes its g (0 off glow
     // materials) over its own depth, cut to its coverage; the nearest wins.
-    renderObjectMask(
+    renderGlowMask(
       target: t.mask,
       depth: t.depth,
-      clearColor: Vector4.zero(),
       cameraTransform: ctx.camera.getViewTransform(ctx.dimensions),
       cameraPosition: ctx.camera.position,
       renderScene: _scene.renderScene,
       transientsBuffer: uniformTransients,
-      layerMask: 0xFFFFFFFF,
-      filter: const NodeFilter.all(),
-      colorOf: (item) => Vector4.all(glow[item.material] ?? 0),
+      glowOf: (item) => glow[item.material] ?? 0,
+      emissiveOf: (item) => emissive[item.material],
       include: (item) => !blended.contains(item.material),
-      materialCulling: true,
-      fullVertex: true,
+      emissiveShader: _emissiveMask,
+      white: Material.whitePlaceholder(null),
     );
     // S1: T2 = E(√C·0.25).
     _draw(t.t2, _rgbm, textures: {'scene_color': ctx.currentColor});

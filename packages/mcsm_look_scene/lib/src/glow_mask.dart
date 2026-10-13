@@ -1,0 +1,320 @@
+// The glow pass's mask (REPORT-glow §5.1 S0) with S1's emissive term: an
+// adaptation of flutter_scene 0.24.3's `renderObjectMask` /
+// `_ObjectMaskEncoder` (lib/src/render/object_filter.dart, MIT, © 2023
+// Brandon DeRosier), trimmed to what TtGlow uses (every layer, no filter) and
+// with a per-item fragment: an item [GlowMaskEmissive] describes draws
+// SceneGlow's emissive variants (ps 3949–3951), g = constant +
+// emissive.r · I/2 (× the alpha factor); the rest draw their flat g.
+// The encoder reproduces flutter_scene's own mask encoder, so it uses the
+// engine members that one does (0.24.3 is pinned).
+// ignore_for_file: invalid_use_of_internal_member
+import 'dart:typed_data';
+
+import 'package:flutter_scene/scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/geometry/geometry.dart'
+    show bindUnskinnedFrameInfo;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/material/vertex_attributes.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/depth_raster.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/frame_transients.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/instance_packing.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/render_scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/uniform_slots.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/viewport_camera.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
+import 'package:vector_math/vector_math.dart';
+
+/// A material's SceneGlow emissive variant: g = [constant] + emissive.r ·
+/// [emissiveScale], × ⌈sat(diffuse.a − 0.5)⌉ ([alphaTest]) or × diffuse.a
+/// ([variableAlpha]); [diffuse] is needed for those two.
+class GlowMaskEmissive {
+  GlowMaskEmissive({
+    required this.emissive,
+    required this.constant,
+    required this.emissiveScale,
+    this.diffuse,
+    this.alphaTest = false,
+    this.variableAlpha = false,
+  });
+  final gpu.Texture emissive;
+  final gpu.Texture? diffuse;
+  final double constant, emissiveScale;
+  final bool alphaTest, variableAlpha;
+}
+
+/// The mask over [renderScene]: every included item writes its g over its own
+/// depth, cut to its coverage; the nearest wins.
+void renderGlowMask({
+  required gpu.Texture target,
+  required gpu.Texture depth,
+  required Matrix4 cameraTransform,
+  required Vector3 cameraPosition,
+  required RenderScene renderScene,
+  required TransientWriter transientsBuffer,
+  required double Function(RenderItem item) glowOf,
+  required GlowMaskEmissive? Function(RenderItem item) emissiveOf,
+  required bool Function(RenderItem item) include,
+  required gpu.Shader emissiveShader,
+  required gpu.Texture white,
+}) {
+  const raster = DepthRaster.standard;
+  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final renderPass = commandBuffer.createRenderPass(
+    gpu.RenderTarget.singleColor(
+      gpu.ColorAttachment(texture: target, clearValue: Vector4.zero()),
+      depthStencilAttachment: gpu.DepthStencilAttachment(
+        texture: depth,
+        depthClearValue: raster.clearDepth,
+      ),
+    ),
+  );
+  final encoder = _GlowMaskEncoder(
+    renderPass,
+    transientsBuffer,
+    cameraTransform,
+    cameraPosition,
+    glowOf,
+    emissiveOf,
+    include,
+    emissiveShader,
+    white,
+    cullingFrustum(cameraTransform),
+  );
+  renderScene.cull(encoder.frustum, encoder.submit);
+  rendererSubmissions.submit(commandBuffer);
+}
+
+class _GlowMaskEncoder {
+  _GlowMaskEncoder(
+    this._renderPass,
+    this._transientsBuffer,
+    this._cameraTransform,
+    this._cameraPosition,
+    this._glowOf,
+    this._emissiveOf,
+    this._include,
+    this._emissiveShader,
+    this._white,
+    this.frustum,
+  ) {
+    _renderPass.setDepthWriteEnable(true);
+    _renderPass.setColorBlendEnable(false);
+    _renderPass.setDepthCompareOperation(DepthRaster.standard.nearerOrEqual);
+    _renderPass.setCullMode(gpu.CullMode.backFace);
+    _renderPass.setWindingOrder(gpu.WindingOrder.clockwise);
+  }
+
+  final gpu.RenderPass _renderPass;
+  final TransientWriter _transientsBuffer;
+  final Matrix4 _cameraTransform;
+  final Vector3 _cameraPosition;
+  final double Function(RenderItem item) _glowOf;
+  final GlowMaskEmissive? Function(RenderItem item) _emissiveOf;
+  final bool Function(RenderItem item) _include;
+  final gpu.Shader _emissiveShader;
+  final gpu.Texture _white;
+  final Frustum frustum;
+
+  static final gpu.Shader _maskShader = baseShaderLibrary['MaskFragment']!;
+  static final gpu.Shader _maskedMaskShader =
+      baseShaderLibrary['MaskMaskedFragment']!;
+  static final Vector4 _whiteColor = Vector4(1, 1, 1, 1);
+  static final _nearest = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+  );
+
+  gpu.RenderPipeline? _boundPipeline;
+
+  void submit(RenderItem item) {
+    if (!item.drawsColor) return;
+    if (!_include(item)) return;
+    _renderPass.clearBindings();
+    final geometry = item.geometry;
+    item.applyJointsTexture(geometry);
+    item.applyMorphWeights(geometry);
+    // The full vertex stage throughout, as TtGlow's mask always drew
+    // (`fullVertex`): the colour pass's depth, and the varyings the masked
+    // and emissive fragments read.
+    final materialVertex = item.material.materialVertexShader(
+      geometry.materialVertexVariant,
+    );
+    final activeVertex = materialVertex ?? geometry.vertexShader;
+    final attributes = item.material.vertexAttributesFor(materialVertex);
+    geometry.useVertexAttributes(attributes);
+    final emissive = _emissiveOf(item);
+    final masked = emissive == null && item.material.depthAlphaMasked;
+    final fragmentShader = emissive != null
+        ? _emissiveShader
+        : masked
+        ? _maskedMaskShader
+        : _maskShader;
+    final pipeline = resolvePipeline(
+      activeVertex,
+      fragmentShader,
+      vertexLayout: geometry.instancedVertexLayoutFor(null, attributes),
+    );
+    if (!identical(_boundPipeline, pipeline)) {
+      _renderPass.bindPipeline(pipeline);
+      _boundPipeline = pipeline;
+    }
+    _renderPass.setPrimitiveType(geometry.primitiveType);
+    _renderPass.setCullMode(
+      geometry.isDoubleSided ? gpu.CullMode.none : item.material.renderCullMode,
+    );
+    if (emissive != null) {
+      final info = Float32List(4)
+        ..[0] = emissive.constant
+        ..[1] = emissive.emissiveScale
+        ..[2] = emissive.alphaTest
+            ? 1
+            : emissive.variableAlpha
+            ? 2
+            : 0;
+      _renderPass.bindUniform(
+        fragmentShader.cachedUniformSlot('GlowEmissiveInfo'),
+        _transientsBuffer.emplace(ByteData.sublistView(info)),
+      );
+      _renderPass.bindTexture(
+        fragmentShader.cachedUniformSlot('emissive_map'),
+        emissive.emissive,
+        sampler: _nearest,
+      );
+      _renderPass.bindTexture(
+        fragmentShader.cachedUniformSlot('diffuse_map'),
+        emissive.diffuse ?? _white,
+        sampler: _nearest,
+      );
+    } else {
+      final g = _glowOf(item);
+      final color = Float32List(4)
+        ..[0] = g
+        ..[1] = g
+        ..[2] = g
+        ..[3] = g == 0 ? 1.0 : g;
+      _renderPass.bindUniform(
+        fragmentShader.cachedUniformSlot(masked ? 'MaskColor' : 'MaskInfo'),
+        _transientsBuffer.emplace(ByteData.sublistView(color)),
+      );
+      if (masked) {
+        item.material.bindDepthAlphaMask(
+          _renderPass,
+          fragmentShader,
+          _transientsBuffer,
+        );
+      }
+    }
+    setCurrentDrawDepthOffset(
+      DepthRaster.standard,
+      item.material.depthLayer,
+      item.material.tieBreakRank,
+    );
+
+    void bindDraw(Matrix4 worldTransform) {
+      geometry.bind(
+        _renderPass,
+        _transientsBuffer,
+        worldTransform,
+        _cameraTransform,
+        _cameraPosition,
+        shaderOverride: materialVertex,
+        depthBias: item.material.depthBias,
+      );
+      if (materialVertex != null) {
+        item.material.bindVertexStage(
+          _renderPass,
+          materialVertex,
+          _transientsBuffer,
+        );
+      }
+    }
+
+    final dataSlot =
+        geometry.instancedVertexLayout != null &&
+            geometry.bindsModelTransformInstance
+        ? geometry.vertexStreamCount
+        : null;
+    final instances = item.instanceTransforms;
+    if (instances != null) {
+      if (dataSlot != null) {
+        bindDraw(item.worldTransform);
+        final packed = packInstanceData(
+          item.worldTransform,
+          instances,
+          item.instanceColors ??
+              List.filled(instances.length, _whiteColor, growable: false),
+          nodeWindingFlipped: item.windingFlipped,
+          scratch: transientInstancePackingScratch,
+        );
+        transientInstancePackingScratch.releaseSingleBatch();
+        if (packed.ccwCount > 0) {
+          bindInstanceData(_renderPass, packed.ccw, slot: dataSlot);
+          _renderPass.setWindingOrder(gpu.WindingOrder.clockwise);
+          geometry.draw(_renderPass, instanceCount: packed.ccwCount);
+        }
+        if (packed.cwCount > 0) {
+          bindInstanceData(_renderPass, packed.cw, slot: dataSlot);
+          _renderPass.setWindingOrder(gpu.WindingOrder.counterClockwise);
+          geometry.draw(_renderPass, instanceCount: packed.cwCount);
+        }
+        return;
+      }
+      if (geometry.instancedVertexLayout == null) {
+        for (final instanceTransform in instances) {
+          bindDraw(item.worldTransform * instanceTransform);
+          final flip =
+              item.windingFlipped != (instanceTransform.determinant() < 0);
+          _renderPass.setWindingOrder(
+            flip
+                ? gpu.WindingOrder.counterClockwise
+                : gpu.WindingOrder.clockwise,
+          );
+          geometry.draw(_renderPass);
+        }
+        return;
+      }
+      bindDraw(item.worldTransform);
+      final packed = packInstanceTransforms(
+        item.worldTransform,
+        instances,
+        nodeWindingFlipped: item.windingFlipped,
+        scratch: transientInstancePackingScratch,
+      );
+      if (packed.ccwCount > 0) {
+        bindInstanceTransforms(_renderPass, packed.ccw);
+        _renderPass.setWindingOrder(gpu.WindingOrder.clockwise);
+        geometry.draw(_renderPass, instanceCount: packed.ccwCount);
+      }
+      if (packed.cwCount > 0) {
+        bindInstanceTransforms(_renderPass, packed.cw);
+        _renderPass.setWindingOrder(gpu.WindingOrder.counterClockwise);
+        geometry.draw(_renderPass, instanceCount: packed.cwCount);
+      }
+      return;
+    }
+
+    bindDraw(item.worldTransform);
+    if (dataSlot != null) {
+      bindSingleInstanceData(_renderPass, item.worldTransform, slot: dataSlot);
+    } else if (geometry.instancedVertexLayout != null &&
+        geometry.bindsModelTransformInstance) {
+      bindSingleInstanceTransform(_renderPass, item.worldTransform);
+    }
+    _renderPass.setWindingOrder(
+      item.windingFlipped
+          ? gpu.WindingOrder.counterClockwise
+          : gpu.WindingOrder.clockwise,
+    );
+    geometry.draw(_renderPass);
+  }
+}
