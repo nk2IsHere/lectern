@@ -122,6 +122,41 @@ void main() {
     },
   );
 
+  test('alternate meshes (a Lua-built family) are hidden children marked '
+      'with their mesh', () {
+    final m = manifest();
+    (m['agents'] as List).add(
+      agent(
+        'icon',
+        'mesh',
+        meshes: [('ui_action_promptFacebuttonDown.d3dmesh', true)],
+        outputs: {
+          'meshes': ['meshes/ui_action_promptFacebuttonDown.glb'],
+          'altMeshes': ['meshes/ui_action_promptKeyboardQ.glb'],
+        },
+      ),
+    );
+    (m['assets'] as List).add({
+      'source': 'x.d3dmesh',
+      'kind': 'mesh',
+      'status': 'converted',
+      'outputs': [
+        'meshes/ui_action_promptFacebuttonDown.glb',
+        'meshes/ui_action_promptKeyboardQ.glb',
+      ],
+    });
+    final d = buildSliceScene(m, rigNodes: const {}, skeletonJoints: const {});
+    final base = named(d, 'icon/ui_action_promptFacebuttonDown');
+    final alt = named(d, 'icon/ui_action_promptKeyboardQ');
+    expect(base.visible, isTrue);
+    expect(alt.visible, isFalse);
+    expect(
+      (comp(alt, 'telltale.altMesh').properties['mesh'] as StringValue).value,
+      'ui_action_promptKeyboardQ.d3dmesh',
+    );
+    expect(named(d, 'icon').children, containsAll([base.id, alt.id]));
+  });
+
   test('rig instances carry explicit per-mesh visibility', () {
     final d = build();
     Map<LocalId, bool> vis(String agent) => {

@@ -176,6 +176,26 @@ SceneDocument buildSliceScene(
         doc.addNode(child);
         node.children.add(child.id);
       }
+      // Meshes its "D3D Mesh" can switch to at run time (a Lua-built family,
+      // SP4f): hidden; the player shows the one the property names.
+      for (final p
+          in (outputs['altMeshes'] as List? ?? const []).cast<String>()) {
+        if (!converted.contains(p)) continue;
+        final child = NodeSpec(
+          id: doc.newId(),
+          name: '${a['name']}/${_stem(p)}',
+          visible: false,
+          instance: PrefabInstanceSpec(source: AssetRef('../$p')),
+          components: [
+            ComponentSpec(
+              'telltale.altMesh',
+              properties: {'mesh': StringValue('${_stem(p)}.d3dmesh')},
+            ),
+          ],
+        );
+        doc.addNode(child);
+        node.children.add(child.id);
+      }
     }
     if (missing.isNotEmpty) {
       node.components

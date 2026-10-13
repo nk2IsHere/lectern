@@ -1,3 +1,4 @@
+import 'package:flutter_scene/fscene.dart' show ForeignComponent;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart' show renderScale;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -18,6 +19,12 @@ class _AgentNodes {
 
   /// Mesh nodes with their visibility key: (node, name, hash).
   final meshKeys = <(Node, String, String)>[];
+
+  /// The agent's mesh nodes by lower-cased mesh stem (`<agent>/<stem>`), and
+  /// whether it has alternates its "D3D Mesh" switches between (SP4f).
+  final meshByStem = <String, Node>{};
+  bool hasAltMeshes = false;
+  String? shownMesh;
 
   /// The render scale and the unscaled local transforms of the agent's own
   /// direct child nodes it applies to.
@@ -123,6 +130,15 @@ class SceneBinding {
             });
             if (_mouth.firstMatch(c.name) case final m?) {
               a.mouths[m.group(1)!] = c;
+            }
+            final prefix = '${node.name}/';
+            if (c.name.startsWith(prefix)) {
+              a.meshByStem[c.name.substring(prefix.length).toLowerCase()] = c;
+              if (c.getComponents<ForeignComponent>().any(
+                (f) => f.spec.type == 'telltale.altMesh',
+              )) {
+                a.hasAltMeshes = true;
+              }
             }
             walk(c);
           }
@@ -236,6 +252,29 @@ class SceneBinding {
       for (final (node, name, hash) in a.meshKeys) {
         if (props(agent, hash) ?? props(agent, name) case final bool v) {
           node.visible = v;
+        }
+      }
+      // "D3D Mesh" set at run time (a prompt icon's key mesh): the mesh node
+      // it names shows, the agent's other mesh nodes hide.
+      if (a.hasAltMeshes) {
+        final stem = switch (props(agent, 'D3D Mesh')) {
+          {'file': final String f} => f,
+          final String f => f,
+          _ => null,
+        };
+        final want = stem == null
+            ? null
+            : (stem.contains('.')
+                      ? stem.substring(0, stem.lastIndexOf('.'))
+                      : stem)
+                  .toLowerCase();
+        if (want != null &&
+            want != a.shownMesh &&
+            a.meshByStem.containsKey(want)) {
+          a.shownMesh = want;
+          for (final MapEntry(:key, :value) in a.meshByStem.entries) {
+            value.visible = key == want;
+          }
         }
       }
       final mouth = mouthVisibility(

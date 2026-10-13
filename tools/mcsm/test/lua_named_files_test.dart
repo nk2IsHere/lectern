@@ -61,4 +61,23 @@ void main() {
       },
     );
   });
+
+  test('Lua-built families by prefix (the alternate meshes of a prompt '
+      'icon)', () {
+    final f = luaFamilies(
+      ['ui_action_promptShowKeyboard', 'ui_action_promptKeyboard'],
+      [
+        'ui_action_promptKeyboardQ.d3dmesh',
+        'ui_action_promptKeyboardE.d3dmesh',
+        'ui_action_promptShowKeyboardUp.chore',
+      ],
+    );
+    expect(f['ui_action_promptkeyboard'], {
+      'ui_action_promptKeyboardQ.d3dmesh',
+      'ui_action_promptKeyboardE.d3dmesh',
+    });
+    expect(f['ui_action_promptshowkeyboard'], {
+      'ui_action_promptShowKeyboardUp.chore',
+    });
+  });
 }

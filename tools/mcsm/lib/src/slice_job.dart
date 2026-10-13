@@ -55,6 +55,19 @@ class SliceResult {
   final int converted, failed, unresolved;
 }
 
+/// The members of [families] that hold one of [meshes], less those.
+List<String> _altMeshes(Iterable<String> meshes, List<Set<String>> families) {
+  final own = {for (final m in meshes) m.toLowerCase()};
+  final out = <String>{};
+  for (final f in families) {
+    if (!f.any((n) => own.contains(n.toLowerCase()))) continue;
+    for (final n in f) {
+      if (!own.contains(n.toLowerCase())) out.add(n);
+    }
+  }
+  return out.toList()..sort();
+}
+
 String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
@@ -84,11 +97,20 @@ Set<String> luaNamedFiles(
 /// meshes, animations and props named the constant plus an alphanumeric
 /// suffix (at most 24 characters), at most 64 per constant — every QTE
 /// prompt variant (keyboard, facebutton, timed, touch).
-Set<String> luaFamilyFiles(Iterable<String> constants, Iterable<String> files) {
+Set<String> luaFamilyFiles(
+  Iterable<String> constants,
+  Iterable<String> files,
+) => {for (final f in luaFamilies(constants, files).values) ...f};
+
+/// [luaFamilyFiles] by family: the lower-cased constant → its files.
+Map<String, Set<String>> luaFamilies(
+  Iterable<String> constants,
+  Iterable<String> files,
+) {
   const exts = ['.chore', '.d3dmesh', '.anm', '.prop'];
   final byLower = <String, String>{for (final f in files) f.toLowerCase(): f};
   final suffix = RegExp(r'^[A-Za-z0-9]{1,24}$');
-  final out = <String>{};
+  final out = <String, Set<String>>{};
   for (final c in constants) {
     if (c.length < 16 ||
         !c.contains('_') ||
@@ -97,7 +119,7 @@ Set<String> luaFamilyFiles(Iterable<String> constants, Iterable<String> files) {
       continue;
     }
     final prefix = c.toLowerCase();
-    final family = <String>[];
+    final family = <String>{};
     for (final MapEntry(key: low, value: f) in byLower.entries) {
       if (!low.startsWith(prefix)) continue;
       final ext = exts.where(low.endsWith).firstOrNull;
@@ -105,7 +127,9 @@ Set<String> luaFamilyFiles(Iterable<String> constants, Iterable<String> files) {
       final mid = low.substring(prefix.length, low.length - ext.length);
       if (suffix.hasMatch(mid)) family.add(f);
     }
-    if (family.length <= 64) out.addAll(family);
+    if (family.isNotEmpty && family.length <= 64) {
+      (out[prefix] ??= {}).addAll(family);
+    }
   }
   return out;
 }
@@ -167,6 +191,17 @@ SliceResult runSlice({
   final recordNames = MapSymbolNames([...allNames, ...exeNames]);
   final input = VfsSliceInput(vfs, syms);
   final luaConstants = luaStringConstants(vfs, inst.cipher).toSet();
+  // Mesh families Lua swaps between by name (a prompt icon's "D3D Mesh":
+  // ui_action_promptKeyboard<Key>): each member mesh gets the others as
+  // alternates in the scene (SP4f).
+  final meshFamilies = [
+    for (final f in luaFamilies(luaConstants, fileNames).values)
+      if (f.any((n) => n.toLowerCase().endsWith('.d3dmesh')))
+        {
+          for (final n in f)
+            if (n.toLowerCase().endsWith('.d3dmesh')) n,
+        },
+  ];
   // Files each mounted set maps, by set name (every copy, not only winners).
   final setFiles = <String, Set<String>>{};
   for (final copies in vfs.allCopies()) {
@@ -865,6 +900,14 @@ SliceResult runSlice({
                       for (final (m, _) in a.meshes)
                         'meshes/${safeFileName(_stem(m))}.glb',
                     ],
+                    // The other members of a mesh's Lua-built family (its
+                    // "D3D Mesh" can be set to them at run time).
+                    if (_altMeshes(a.meshes.map((m) => m.$1), meshFamilies)
+                        case final alt when alt.isNotEmpty)
+                      'altMeshes': [
+                        for (final m in alt)
+                          'meshes/${safeFileName(_stem(m))}.glb',
+                      ],
                   },
           },
       ],
