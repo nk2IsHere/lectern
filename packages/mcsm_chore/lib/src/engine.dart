@@ -825,6 +825,72 @@ class ChoreEngine {
           default:
         }
       }
+      // Kind-8 SkeletonPoseValues (the chore editor's bone poses on blocking
+      // resources): evaluated at the resource time (0x83c6a0), each bone
+      // into the skeleton pose mixer like a clip's pose value, at this
+      // resource's priority and contribution × group mask (0x7df970 kind 8
+      // → 0x690db0 → 0x68e030). Bones the skeleton lacks are skipped
+      // (index −1, 0x83c37c).
+      if (sk != null && !gm.drop) {
+        for (final p in r.poses) {
+          if (p.disabled) continue;
+          if (r.flags & 0x10000 != 0) {
+            problems.add(
+              'mirrored SkeletonPose ${r.nameCrc} played unmirrored',
+            );
+          }
+          final vals = p.sample(b.time);
+          if (vals == null) continue;
+          for (final (i, bone) in p.bones.indexed) {
+            final j = sk.indexOfSymbol(bone.crc);
+            if (j == null) continue;
+            final mw = gm.weights?[j] ?? 1;
+            if (mw <= 0) continue;
+            final v = vals[i];
+            final q = Quaternion(
+              v.rotation[0],
+              v.rotation[1],
+              v.rotation[2],
+              v.rotation[3],
+            );
+            final ts = Vector3(
+              v.translation[0],
+              v.translation[1],
+              v.translation[2],
+            );
+            final JointValue jv;
+            if (p.additive) {
+              // Stored-space delta: JointOps scales and applies it
+              // (0x83c310 additive branch, 0x68c960).
+              jv = JointValue(q, ts);
+            } else if (bone.homogeneous) {
+              // localT = R·(S·Ts), localQ = Qs (0x68cf70; visual.md).
+              final ops = sk.jointOps[j];
+              final t = ts * ops.scale;
+              jv = JointValue(
+                q,
+                ops.adjust == null ? t : JointOps.rotate(ops.adjust!, t),
+              );
+            } else {
+              // Non-homogeneous: T = A ⊙ Ts (0x68c790 h = false); no S1
+              // chore bone (337/337 carry 0x200).
+              final a = sk.joints[j].animTranslationScale;
+              jv = JointValue(q, Vector3(ts.x * a.x, ts.y * a.y, ts.z * a.z));
+            }
+            layer
+                .joint(j)
+                .add(
+                  MixEntry(
+                    jv,
+                    priority: rc.priority,
+                    weight: w * mw,
+                    additiveMix: b.additiveMix,
+                    additive: p.additive,
+                  ),
+                );
+          }
+        }
+      }
     }
     return layer;
   }

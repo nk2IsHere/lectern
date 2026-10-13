@@ -53,16 +53,16 @@ void main() {
     }
     printOnFailure('$kinds');
     // SoundData (.wav) handles in later scenes' chores (not modelled).
-    expect(kinds[ResourceKind.other], 9, reason: '$kinds');
+    expect(kinds[ResourceKind.other], 10, reason: '$kinds');
     expect(
       {for (final e in unmodelled.entries) e.key: e.value.length},
-      {'SkeletonPoseValue': 45, 'CompressedPathBlockingValue': 19},
+      {'CompressedPathBlockingValue': 19},
     );
     expect(
       unmodelled.values.expand((l) => l).where((f) => f.contains('treeHouse')),
       isEmpty,
     );
-    expect(embedded, 173);
+    expect(embedded, 184);
   }, skip: skip);
 
   test('cs_treeHouse_1: 139 resources, 25 agents, 3 lines, 9 sounds', () {

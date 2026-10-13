@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'curve.dart';
 import 'quat.dart';
+import 'skeleton_pose.dart';
 
 /// Handle type CRCs of chore resources (docs/formats/narrative.md "Chore").
 abstract final class TypeCrc {
@@ -190,6 +191,7 @@ class ResourceData {
     this.targetedBlocking,
     this.targetingNames,
     this.propertyParents = const [],
+    this.poses = const [],
   });
 
   final String nameCrc;
@@ -204,6 +206,12 @@ class ResourceData {
   final ChoreData? embeddedChore;
   final Map<String, double> groupInclude;
   final Map<String, Control> controls;
+
+  /// The control animation's `SkeletonPoseValue`s (kind 8): per-bone poses
+  /// that enter the agent's skeleton pose mixer at this resource's priority
+  /// (0x7df970 → 0x690db0). Kept apart from [controls] (not keyframed; every
+  /// S1 one is named `SkeletonPose`).
+  final List<SkeletonPoseControl> poses;
 
   /// The resource PropertySet's own keys (name, or 16-hex when unresolved).
   final Map<String, Object?> properties;
@@ -440,7 +448,12 @@ ResourceData _resource(Map<String, Object?> r) {
   final anim = r['mControlAnimation'] as Map?;
   final values = ((anim?[r'$extra'] as Map?)?['values'] as List?) ?? const [];
   Control? targeted;
+  final poses = <SkeletonPoseControl>[];
   for (final v in values.cast<Map<String, Object?>>()) {
+    if (v[r'$type'] == 'SkeletonPoseValue') {
+      poses.add(SkeletonPoseControl.fromJson(v));
+      continue;
+    }
     final c = Control.fromKeyframed(v);
     if (c.kind == 7 && c.name == 'absoluteNode') {
       targeted = c;
@@ -489,6 +502,7 @@ ResourceData _resource(Map<String, Object?> r) {
       for (final g in groups.cast<List>()) '${g[0]}': (g[1] as num).toDouble(),
     },
     controls: controls,
+    poses: poses,
     properties: props,
     targetedBlocking: targeted,
     propertyParents: [

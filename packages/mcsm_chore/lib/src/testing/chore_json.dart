@@ -49,14 +49,56 @@ Map<String, Object?> kv(
   'mSamples': samples,
 };
 
+/// A `SkeletonPoseValue` (kind 8, as every S1 chore's: flags 0x8000200,
+/// named `SkeletonPose`) on [bones] (names; hashed to Symbols) with
+/// [samples]: (time, per-bone (rot xyzw, trans xyz), per-bone tangent).
+/// `mRecipTimeToNextSample` is filled as 0x83c280 computes it.
+Map<String, Object?> skeletonPose(
+  List<String> bones,
+  List<(double, List<(List<double>, List<double>)>, List<int>)> samples, {
+  int flags = 0x8000200,
+  int boneFlags = 0x200,
+}) => {
+  r'$type': 'SkeletonPoseValue',
+  'Baseclass_AnimationValueInterfaceBase': {
+    r'$type': 'AnimationValueInterfaceBase',
+    'mName': sym(symbolOf('SkeletonPose'), 'SkeletonPose'),
+    'mFlags': flags,
+  },
+  'mBones': [
+    for (final b in bones)
+      {
+        r'$type': 'SkeletonPoseValue::BoneEntry',
+        'mName': sym(symbolOf(b)),
+        'mFlags': boneFlags,
+      },
+  ],
+  'mSamples': [
+    for (final (i, (t, values, tangents)) in samples.indexed)
+      {
+        r'$type': 'SkeletonPoseValue::Sample',
+        'mTime': t,
+        'mRecipTimeToNextSample': i + 1 < samples.length
+            ? (samples[i + 1].$1 - t > 1e-4 ? 1 / (samples[i + 1].$1 - t) : 0.0)
+            : 1.0,
+        'mValues': [
+          for (final (q, tr) in values)
+            {r'$type': 'Transform', 'mRot': q, 'mTrans': tr},
+        ],
+        'mTangents': tangents,
+      },
+  ],
+};
+
 Map<String, Object?> control(List<Map<String, Object?>> values) => {
   r'$type': 'Animation',
   r'$extra': {
     'values': values,
     'valueNames': [
       for (final v in values)
-        ((v['Baseclass_AnimatedValueInterface<T>']
-                as Map)['Baseclass_AnimationValueInterfaceBase']
+        ((v['Baseclass_AnimationValueInterfaceBase'] ??
+                (v['Baseclass_AnimatedValueInterface<T>']
+                    as Map)['Baseclass_AnimationValueInterfaceBase'])
             as Map)['mName'],
     ],
   },

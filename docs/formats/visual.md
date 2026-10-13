@@ -466,8 +466,8 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - Whether S1's 18 non-homogeneous kind-3 values ever take effect (depends on the order values are added).
 - **Interpolation:**
   - S1 skeletal data uses only tangent modes 2 and 1. SPV bone-samples: mode 2 ×10,032,023, mode 1 ×7,362 (6,087 of them on the last key). Kind-9/3 keys: mode 2 ×289,381, mode 1 ×187.
-  - The spline modes 3/4 (0x83c6a0) don't occur.
-  - Mode 1 ("stepped" in TTL's enum, untraced in the EXE) appears mid-clip on 1,275 SPV samples and 27 keys. Clips play these LINEAR. [LOCAL, 2c review]
+  - The spline modes 3/4 (0x83c6a0) don't occur in `.anm` clips. Chore `SkeletonPoseValue`s use all four (`narrative.md` "Chore").
+  - Mode 1 appears mid-clip on 1,275 SPV samples and 27 keys. Clips play these LINEAR. [LOCAL, 2c review] **Now traced (0x83c6a0):** a mode-1 lo sample **holds** until the next sample, and a lo-2/hi-1 segment (the 6,087 last-key cases) is a reflected-end spline (T identical to linear, Q slightly off the slerp). Our clip converter diverges on both; the effect is single-frame holds at 30 fps. Open: bake STEP or spline segments in SP2c. [EXE; research/2026-10-13/REPORT-skeleton-pose-value.md §6]
 - ~~Root mixer (0x693a10) vs pose update order on node 0.~~ **Resolved: the pose layer drives joint 0.** The full skeleton update (`SkeletonInstance` 0x692470) calls only the pose mixer (0x68e030). The root mixer (0x693a10) runs only on a root-only path (0x6939c0, when +0x54 is 0). On 223 character clips, the `#root` and pose root channels are identical at their keys. So the runtime evaluates joint 0 from the pose layer and keeps `#root` for root-only uses. `apps/render_proof` skips `#root`. [EXE; research/2026-10-10/sp3/REPORT-chores.md §10]
 - Triangle-set and texture flag bits.
 - ~~No render test of a posed character yet.~~ Jesse renders posed in `apps/render_proof` (`docs/reports/2026-10-10-sp2f-render-proof.md`).

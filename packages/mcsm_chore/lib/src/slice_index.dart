@@ -83,6 +83,16 @@ class SkeletonData {
     for (final (i, j) in joints.indexed) j.name: i,
   };
   int? indexOf(String joint) => _index[joint];
+
+  late final Map<String, int> _bySymbol = {
+    for (final (i, j) in joints.indexed)
+      RegExp(r'^[0-9a-f]{16}$').hasMatch(j.name) ? j.name : symbolOf(j.name): i,
+  };
+
+  /// The joint whose name hashes to [crc] (16 hex): SkeletonPoseValue bone
+  /// entries name bones by Symbol (0x83c200 → 0x68d8d0); slice joints are
+  /// named or, when unresolved, 16-hex.
+  int? indexOfSymbol(String crc) => _bySymbol[crc];
 }
 
 /// A voice line from the slice's language DBs.
