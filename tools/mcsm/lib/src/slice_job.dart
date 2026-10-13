@@ -134,11 +134,77 @@ Map<String, Set<String>> luaFamilies(
   return out;
 }
 
+/// An episode's scenes (plan episode-m0a Task 1), from its data: the 3D
+/// scenes of `logic_game_locations.prop` "Script to Scene Map" in map
+/// order, the dialog → scene map, and the main scene (the scene of the
+/// set config's "Episode - First Script").
+class EpisodeScenes {
+  EpisodeScenes(this.main, this.scenes, this.dialogs);
+  final String main;
+  final List<String> scenes;
+  final Map<String, String> dialogs;
+}
+
+/// [EpisodeScenes] of [set], or null when the mount lacks the location map.
+EpisodeScenes? episodeScenes(
+  Object? Function(String name) root,
+  String? Function(int crc) nameOf,
+  String set,
+) {
+  MetaPropertySet? load(int crc) {
+    final n = nameOf(crc);
+    final r = n == null ? null : root(n);
+    return r is MetaPropertySet ? r : null;
+  }
+
+  final chain = PropChain(load);
+  final locations = root('logic_game_locations.prop');
+  if (locations is! MetaPropertySet) return null;
+  Map<String, String> mapOf(String key) => {
+    if (chain.lookup(locations, key)?.value case final MetaMap m)
+      for (final (k, v) in m.entries)
+        if (k is String && v is String) k: v,
+  };
+  final scripts = mapOf('Script to Scene Map');
+  final scenes = <String>[];
+  for (final s in scripts.values) {
+    if (!scenes.any((x) => x.toLowerCase() == s.toLowerCase())) scenes.add(s);
+  }
+  if (scenes.isEmpty) return null;
+  final config = root('$set.prop');
+  final first = config is MetaPropertySet
+      ? chain.lookup(config, 'Episode - First Script')?.value
+      : null;
+  final main = first is String
+      ? scripts.entries
+            .where((e) => e.key.toLowerCase() == first.toLowerCase())
+            .map((e) => e.value)
+            .firstOrNull
+      : null;
+  return EpisodeScenes(
+    main ?? scenes.first,
+    scenes,
+    mapOf('Dialog to Scene Map'),
+  );
+}
+
+/// An episode slice's directory name: `ep<number>` from the set's trailing
+/// digits (Minecraft101 → ep101), else the set's name.
+String episodeSliceName(String set) {
+  final m = RegExp(r'(\d+)$').firstMatch(set);
+  return m == null ? set : 'ep${m[1]}';
+}
+
 /// Converts [scene]'s reference closure into `<outRoot>/slices/<scene stem>/` with a
 /// manifest (plan 2d-1). Files are converted one at a time; nothing is mass-exported.
+///
+/// A null [scene] slices [episodeSet]'s whole episode ([EpisodeScenes]):
+/// every 3D scene walked like the main one, its agents tagged with their
+/// scene, one `.fscene` per 3D scene, and every `ui_*`/`logic*` scene of the
+/// boot added, into `slices/<[episodeSliceName]>/`.
 SliceResult runSlice({
   required String installDir,
-  required String scene,
+  String? scene,
   required String outRoot,
   String language = 'english',
   String? episodeSet,
@@ -147,9 +213,12 @@ SliceResult runSlice({
   String? unluacJar,
 }) {
   final inst = GameInstall.open(installDir);
+  if (scene == null && episodeSet == null) {
+    throw UsageException('a whole-episode slice needs --episode', '');
+  }
   // Mount what the game loads for this scene's episode (plan 2h); scenes held by
   // no episode set (menus) keep the global view.
-  final episode = episodeSet ?? inferEpisodeSet(inst, scene);
+  final episode = episodeSet ?? inferEpisodeSet(inst, scene!);
   final profile = episode == null
       ? null
       : episodeProfile(
@@ -159,12 +228,46 @@ SliceResult runSlice({
           registry: MetaTypeRegistry.s1,
         );
   final vfs = profile?.mount(inst) ?? GameVfs.mount(inst, tolerant: true);
-  if (profile != null && vfs.resolve(scene) == null) {
-    vfs.close();
-    throw UsageException('$scene is not in the ${profile.episodeSet} boot', '');
-  }
   final fileNames = [for (final c in vfs.allCopies()) c.first.name];
   final syms = MapSymbolNames(fileNames);
+  EpisodeScenes? ep;
+  if (scene == null) {
+    ep = episodeScenes(
+      (n) => VfsSliceInput(vfs, syms).root(n),
+      syms.nameOf,
+      episode!,
+    );
+    if (ep == null) {
+      vfs.close();
+      throw UsageException(
+        'the $episode boot has no logic_game_locations.prop "Script to Scene Map"',
+        '',
+      );
+    }
+    final missing = ep.scenes.where((s) => vfs.resolve(s) == null).toList();
+    if (missing.isNotEmpty) {
+      vfs.close();
+      throw UsageException(
+        '${missing.join(', ')} not in the $episode boot',
+        '',
+      );
+    }
+    // The UI and logic scenes the episode's Lua adds: every one the boot holds.
+    addedScenes = [
+      ...addedScenes,
+      for (final f in [...fileNames]..sort())
+        if (f.toLowerCase().endsWith('.scene') &&
+            (f.toLowerCase().startsWith('ui_') ||
+                f.toLowerCase().startsWith('logic')) &&
+            !addedScenes.any((a) => a.toLowerCase() == f.toLowerCase()))
+          f,
+    ];
+  }
+  final main = scene ?? ep!.main;
+  if (profile != null && vfs.resolve(main) == null) {
+    vfs.close();
+    throw UsageException('$main is not in the ${profile.episodeSet} boot', '');
+  }
   // Names of every archive entry, for reporting and for the records' symbol names;
   // resolution itself stays within the boot ([syms]).
   final List<String> allNames;
@@ -178,7 +281,7 @@ SliceResult runSlice({
   final allSyms = MapSymbolNames(allNames);
   final early = <String>[
     if (profile == null)
-      'no episode set holds $scene: the global mount is used and --jesse is not applied',
+      'no episode set holds $main: the global mount is used and --jesse is not applied',
   ];
   List<String> exeNames;
   Uint8List? exeBytes;
@@ -234,7 +337,8 @@ SliceResult runSlice({
     for (final f in fileNames)
       if (f.toLowerCase().endsWith('.imap')) f,
   }.toList()..sort();
-  final dir = '$outRoot/slices/${safeFileName(_stem(scene))}';
+  final sliceName = ep == null ? _stem(main) : episodeSliceName(episode!);
+  final dir = '$outRoot/slices/${safeFileName(sliceName)}';
   try {
     final g =
         SliceWalk(
@@ -244,7 +348,9 @@ SliceResult runSlice({
               ? null
               : (crc) => syms.nameOf(crc) == null ? allSyms.nameOf(crc) : null,
         ).walk(
-          scene,
+          main,
+          sceneSet: ep?.scenes ?? const [],
+          dialogScenes: ep?.dialogs ?? const {},
           // UI.lua's init adds ui_overlay.scene over every scene (the fades,
           // REPORT-opening §7.4).
           overlayScenes: [
@@ -428,7 +534,11 @@ SliceResult runSlice({
       final r = n == null ? null : input.root(n);
       return r is MetaPropertySet ? r : null;
     });
-    final rigOf = <String, String>{}; // agent name → rig output
+    // An agent's identity: its name, `@<scene>` when tagged (an episode's
+    // scenes can share names with different rigs).
+    String agentKey(SliceAgent a) =>
+        a.scene == null ? a.name : '${a.name}@${a.scene}';
+    final rigOf = <String, String>{}; // agentKey → rig output
     final rigMeshes = <String>{};
     final rigs = <String, SliceAgent>{};
     for (final a in g.agents) {
@@ -440,7 +550,7 @@ SliceResult runSlice({
         key = '${key}__${safeFileName(_stem(a.skeleton!))}';
       }
       rigs.putIfAbsent(key, () => a);
-      rigOf[a.name] = 'rigs/$key.glb';
+      rigOf[agentKey(a)] = 'rigs/$key.glb';
       rigMeshes.addAll(a.meshes.map((m) => m.$1.toLowerCase()));
     }
     for (final MapEntry(key: key, value: a) in rigs.entries) {
@@ -479,7 +589,7 @@ SliceResult runSlice({
     // Rigid meshes: every closure mesh not only used by rigs.
     final rigidUse = {
       for (final a in g.agents)
-        if (!rigOf.containsKey(a.name))
+        if (!rigOf.containsKey(agentKey(a)))
           for (final (m, _) in a.meshes) m.toLowerCase(),
     };
     for (final m in (g.files['d3dmesh'] ?? const <String>{}).toList()..sort()) {
@@ -841,9 +951,9 @@ SliceResult runSlice({
     });
 
     final manifest = <String, Object?>{
-      'slice': _stem(scene),
+      'slice': sliceName,
       'season': inst.profile.season,
-      'scene': scene,
+      'scene': main,
       'converter': '3g-r2',
       'profile': profile?.toJson(),
       'warnings': warnings,
@@ -893,8 +1003,8 @@ SliceResult runSlice({
                   names: recordNames,
                 ),
             },
-            'outputs': rigOf.containsKey(a.name)
-                ? {'rig': rigOf[a.name]}
+            'outputs': rigOf.containsKey(agentKey(a))
+                ? {'rig': rigOf[agentKey(a)]}
                 : {
                     'meshes': [
                       for (final (m, _) in a.meshes)
@@ -912,9 +1022,21 @@ SliceResult runSlice({
           },
       ],
       'scenes': [
-        for (final sc in [
-          scene,
-          ...addedScenes.where((a) => input.vfs.resolve(a) != null),
+        for (final (sc, kind) in [
+          if (ep == null)
+            (main, null)
+          else
+            for (final s in ep.scenes) (s, '3d'),
+          for (final a in addedScenes)
+            if (input.vfs.resolve(a) != null)
+              (
+                a,
+                ep == null
+                    ? null
+                    : a.toLowerCase().startsWith('logic')
+                    ? 'logic'
+                    : 'ui',
+              ),
         ])
           {
             'name': sc,
@@ -929,6 +1051,8 @@ SliceResult runSlice({
               }
               return null;
             }(),
+            'kind': ?kind,
+            if (kind == '3d') 'fscene': _fscenePath(sc),
           },
       ],
       'files': {
@@ -969,16 +1093,21 @@ SliceResult runSlice({
       for (final MapEntry(key: k, value: s) in skeletons.entries)
         k: {for (final (i, j) in s.joints.indexed) j.name: i},
     };
-    asset(scene, 'scene', () {
-      final doc = buildSliceScene(
-        jsonDecode(json(manifest)) as Map<String, Object?>,
-        rigNodes: rigNodes,
-        skeletonJoints: skeletonJoints,
-      );
-      final rel = 'scenes/${safeFileName(_stem(scene))}.fscene';
-      write(rel, utf8.encode(writeFscene(doc)));
-      return [rel];
-    });
+    // One per 3D scene of an episode, each from its own agents.
+    final decoded = jsonDecode(json(manifest)) as Map<String, Object?>;
+    for (final sc in ep?.scenes ?? [main]) {
+      asset(sc, 'scene', () {
+        final doc = buildSliceScene(
+          decoded,
+          scene: sc,
+          rigNodes: rigNodes,
+          skeletonJoints: skeletonJoints,
+        );
+        final rel = _fscenePath(sc);
+        write(rel, utf8.encode(writeFscene(doc)));
+        return [rel];
+      });
+    }
 
     final failed = assets.where((a) => a['status'] != 'converted').length;
     write('manifest.json', utf8.encode(json(manifest)));
@@ -992,6 +1121,9 @@ SliceResult runSlice({
     vfs.close();
   }
 }
+
+String _fscenePath(String scene) =>
+    'scenes/${safeFileName(_stem(scene))}.fscene';
 
 int _hexToInt(String h) =>
     (int.parse(h.substring(0, 8), radix: 16) << 32) |

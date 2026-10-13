@@ -18,7 +18,8 @@ class SliceCommand extends Command<int> {
       ..addOption(
         'episode',
         help:
-            'Episode resource set to mount (e.g. Minecraft101). Default: the episode holding the scene; none for menu scenes.',
+            'Episode resource set to mount (e.g. Minecraft101). Default: the episode holding the scene; none for menu scenes. '
+            'Without <scene>: the whole episode (every 3D scene of its "Script to Scene Map", its UI and logic scenes) into slices/ep<number>/.',
       )
       ..addOption(
         'add-scenes',
@@ -44,13 +45,17 @@ class SliceCommand extends Command<int> {
   final description =
       'Convert everything a scene references (rigs, meshes, textures, clips, records) into a self-contained slice with a manifest.';
   @override
-  String get invocation => 'mcsm slice <install-dir> <scene>';
+  String get invocation =>
+      'mcsm slice <install-dir> <scene> | mcsm slice <install-dir> --episode=<set>';
 
   @override
   Future<int> run() async {
     final dir = installArg(this);
     final rest = argResults!.rest;
-    if (rest.length < 2) throw UsageException('missing <scene>', usage);
+    final episode = argResults!['episode'] as String?;
+    if (rest.length < 2 && episode == null) {
+      throw UsageException('missing <scene> (or --episode=<set>)', usage);
+    }
     final inst = GameInstall.open(dir);
     final root =
         argResults!['out'] as String? ??
@@ -65,10 +70,10 @@ class SliceCommand extends Command<int> {
     }
     final r = runSlice(
       installDir: dir,
-      scene: rest[1],
+      scene: rest.length < 2 ? null : rest[1],
       outRoot: root,
       language: argResults!['language'] as String,
-      episodeSet: argResults!['episode'] as String?,
+      episodeSet: episode,
       jesse: JesseVoice.values.byName(argResults!['jesse'] as String),
       addedScenes: [
         for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(
