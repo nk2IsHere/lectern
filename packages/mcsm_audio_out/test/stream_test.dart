@@ -1,0 +1,54 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+
+const slice =
+    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+
+/// Streamed waveforms (REPORT-audio-loading §4): open decodes only a head;
+/// the feeder decodes ahead; reads match the whole-file decode.
+void main() {
+  final skip = Directory(slice).existsSync() ? false : 'no slice';
+  final file =
+      '$slice/audio/banks/101 Music/noMoreCreepersLinear126_01 {93b1ba5b-a2f8-44af-becb-3046b3c860eb}.ogg';
+
+  test('the 12 MB music file opens fast and streams sample-exactly, '
+      'including a loop back to its start', () async {
+    final whole = decodeAudioFile(file);
+    final sw = Stopwatch()..start();
+    final s = StreamingPcmSource.open(file);
+    final openMs = sw.elapsedMilliseconds;
+    expect(openMs, lessThan(100), reason: 'open took $openMs ms');
+    expect(
+      (s.channels, s.sampleRate, s.frames),
+      (whole.channels, whole.sampleRate, whole.frames),
+    );
+    const block = 960;
+    final out = Float32List(block * s.channels);
+    // 30 s of blocks, giving the feeder real time between them, then a
+    // loop back to frame 0.
+    final frames = [
+      for (var f = 0; f < s.sampleRate * 30; f += block) f,
+      for (var f = 0; f < s.sampleRate; f += block) f,
+    ];
+    var mismatched = 0;
+    for (final f in frames) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      final n = s.read(out, f, block);
+      for (var i = 0; i < n * s.channels; i++) {
+        if (out[i] != whole.samples[f * s.channels + i]) {
+          mismatched++;
+          break;
+        }
+      }
+    }
+    expect(s.takeMissing(), 0);
+    expect(mismatched, 0);
+    s.close();
+  }, skip: skip);
+}

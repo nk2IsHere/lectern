@@ -69,7 +69,7 @@ class EventPlayer {
 
   /// [w]'s samples, loaded once.
   PcmSource? sample(EventBank bank, WaveformDef w) {
-    final key = '${bank.name}/${w.file ?? w.name}';
+    final key = '${bank.name}/${w.file ?? w.name}${w.streamed ? '#stream' : ''}';
     return _samples.putIfAbsent(key, () {
       final s = loadSample(bank, w);
       if (s == null) problem('no sample ${w.file ?? w.name} (${bank.name})');

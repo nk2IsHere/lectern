@@ -1,6 +1,7 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
 
 import 'decode/decode.dart';
+import 'decode/stream.dart';
 
 /// A slice's decoded audio, cached: bank waveforms (`<bank dir>/<file>`) and
 /// voice lines (`<slice>/audio/voice/<file>`). A file that won't decode is
@@ -13,14 +14,57 @@ class SliceSamples {
   PcmSource? waveform(EventBank bank, WaveformDef w) {
     final f = w.file;
     if (f == null || bank.dir == null) return null;
-    return _load('${bank.dir}/$f');
+    final path = '${bank.dir}/$f';
+    // FMOD streams it: decoded incrementally off the render thread.
+    if (w.streamed && streaming && f.toLowerCase().endsWith('.ogg')) {
+      return _cache.putIfAbsent('$path#stream', () {
+        try {
+          final sw = Stopwatch()..start();
+          final src = streams[path] = StreamingPcmSource.open(path);
+          _timed('stream open', path, sw);
+          return src;
+        } on FormatException {
+          return null;
+        }
+      });
+    }
+    return _load(path);
+  }
+
+  /// Stream streamed waveforms (real time); capture decodes them whole so
+  /// its output stays exact.
+  bool streaming = false;
+
+  /// The streamed sources opened, by path.
+  final streams = <String, StreamingPcmSource>{};
+
+  /// Frames streams read as silence since the last call (the feeder fell
+  /// behind).
+  int takeMissing() {
+    var m = 0;
+    for (final s in streams.values) {
+      m += s.takeMissing();
+    }
+    return m;
   }
 
   PcmSource? voice(String file) => _load('$slice/audio/voice/$file');
 
+  /// Loads slower than 5 ms on the render thread (path, ms), for the
+  /// render isolate to report.
+  final slowLoads = <(String, String, double)>[];
+
+  void _timed(String what, String path, Stopwatch sw) {
+    final ms = sw.elapsedMicroseconds / 1000;
+    if (ms > 5) slowLoads.add((what, path.split('/').last, ms));
+  }
+
   PcmSource? _load(String path) => _cache.putIfAbsent(path, () {
     try {
-      return decodeAudioFile(path);
+      final sw = Stopwatch()..start();
+      final src = decodeAudioFile(path);
+      _timed('decode', path, sw);
+      return src;
     } on FormatException {
       return null;
     }

@@ -179,7 +179,7 @@ class ModulatorDef {
 }
 
 class WaveformDef {
-  WaveformDef.fromJson(Json j)
+  WaveformDef.fromJson(Json j, {this.streamed = false})
     : file = j['file'] as String?,
       name = j['name'] as String?,
       frames = _i(j['frames']),
@@ -187,6 +187,10 @@ class WaveformDef {
       channels = _i(j['channels'], 1);
   final String? file, name;
   final int frames, rate, channels;
+
+  /// Its instrument's WAIB loading mode is 2: FMOD streams it rather than
+  /// loading its data (research/2026-10-13/REPORT-audio-loading.md §1).
+  final bool streamed;
 }
 
 class InstrumentDef {
@@ -202,7 +206,10 @@ class InstrumentDef {
         for (final p in _list(j['properties'])) PropertyDef.fromJson(p),
       ],
       waveform = j['waveform'] is Map
-          ? WaveformDef.fromJson((j['waveform'] as Map).cast())
+          ? WaveformDef.fromJson(
+              (j['waveform'] as Map).cast(),
+              streamed: j['legacyLoadingMode'] == 2,
+            )
           : null,
       playMode = _i((j['playlist'] as Map?)?['playMode']),
       entries = [

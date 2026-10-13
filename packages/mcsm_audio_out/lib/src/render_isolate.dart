@@ -97,7 +97,9 @@ class RenderIsolate {
   static void _main((String, int, SendPort, int?, double, int) args) {
     final (slice, seed, reply, stream, lead, block) = args;
     final audio = SliceAudio.load(slice);
-    final samples = SliceSamples(slice);
+    // Real time (self-filling) streams FMOD's streamed waveforms; requested
+    // blocks (tests, offline) decode them whole.
+    final samples = SliceSamples(slice)..streaming = stream != null;
     final seen = <String>{};
     final engine = AudioEngine(
       audio.banks,
@@ -137,6 +139,20 @@ class RenderIsolate {
             ));
           }
           problems();
+          for (final (what, file, ms) in samples.slowLoads) {
+            reply.send((
+              'problem',
+              'audio $what: $file took ${ms.toStringAsFixed(1)} ms',
+            ));
+          }
+          samples.slowLoads.clear();
+          final lost = samples.takeMissing();
+          if (lost > 0) {
+            reply.send((
+              'problem',
+              'audio stream underrun: $lost frames not decoded in time',
+            ));
+          }
           return b;
         },
         push: (b) => bindings.addAudioDataStream(
