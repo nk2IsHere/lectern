@@ -381,19 +381,15 @@ void registerCoreCodecs() {
   // floats), then the T3Texture of each set texture-flag bit.
   postCodecs['ParticleProperties'] = PostCodec(
     (r, o) {
-      final anims = [];
+      final anims = <MetaObject?>[], samples = <Uint8List?>[];
       for (final a in (o['mAnimations'] as List).cast<MetaObject>()) {
         final fl = _flagsOf(a['mDataFlags']);
-        final e = <String, Object?>{};
-        if (fl & 1 != 0) e['animation'] = r.readClass('Animation');
-        if (fl & 2 != 0) {
-          final n = r.i32();
-          e['sampleCount'] = n;
-          e['samples'] = r.rawBytes(48 * n);
-        }
-        anims.add(e);
+        anims.add(fl & 1 != 0 ? r.readClass('Animation') : null);
+        // ParticlePropertySamples: i32 count, then count × 12 floats.
+        samples.add(fl & 2 != 0 ? r.rawBytes(48 * r.i32()) : null);
       }
-      o.extra['anim'] = anims;
+      o.extra['animations'] = anims;
+      o.extra['samples'] = samples;
       final flags = _flagsOf(o['mTextureFlags']);
       final n = o['mTextureCount'] as int;
       o.extra['textures'] = [
@@ -402,11 +398,13 @@ void registerCoreCodecs() {
       ];
     },
     (w, o) {
-      for (final e in (o.extra['anim'] as List).cast<Map>()) {
-        if (e['animation'] case final MetaObject a) w.writeClass(a);
-        if (e['samples'] case final Uint8List b) {
+      final anims = o.extra['animations'] as List;
+      final samples = o.extra['samples'] as List;
+      for (var i = 0; i < anims.length; i++) {
+        if (anims[i] case final MetaObject a) w.writeClass(a);
+        if (samples[i] case final Uint8List b) {
           w
-            ..i32(e['sampleCount'] as int)
+            ..i32(b.length ~/ 48)
             ..bytes(b);
         }
       }

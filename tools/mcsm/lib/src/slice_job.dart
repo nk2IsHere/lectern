@@ -589,10 +589,51 @@ SliceResult runSlice({
       'amap',
       'imap',
       'style',
+      // Particle emitters' properties and sprites (REPORT-particles §1).
+      'particle',
+      'sprite',
     ]) {
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);
       }
+    }
+
+    // Particle properties for the runtime (REPORT-particles §1.3): each
+    // animation's name and its 1024 × 12 baked float samples (offset xyz,
+    // unused, a 2×2 corner matrix, colour RGBA over normalised life).
+    for (final n
+        in (g.files['particle'] ?? const <String>{}).toList()..sort()) {
+      asset(n, 'particle', () {
+        final f = need(n);
+        final root = f.root as MetaObject;
+        final anims = (root['mAnimations'] as List).cast<MetaObject>();
+        final samples = root.extra['samples'] as List;
+        final rel = 'particles/${safeFileName(n)}.json';
+        write(
+          rel,
+          utf8.encode(
+            json({
+              'name': root['mName'],
+              'animations': [
+                for (var i = 0; i < anims.length; i++)
+                  {
+                    'name': hex64((anims[i]['mName'] as MetaSymbol).crc),
+                    'samples': switch (samples[i]) {
+                      final Uint8List b => [
+                        for (var k = 0; k < b.length ~/ 4; k++)
+                          ByteData.sublistView(
+                            b,
+                          ).getFloat32(k * 4, Endian.little),
+                      ],
+                      _ => null,
+                    },
+                  },
+              ],
+            }),
+          ),
+        );
+        return [rel];
+      });
     }
 
     // Flows (plan 4c): each dlog in our flow format, its Symbols named from
