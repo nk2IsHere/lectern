@@ -178,11 +178,9 @@ class ParticleEmitter {
     final accBefore = _acc;
     for (var i = 0; i < n; i++) {
       _acc -= 1;
-      final age0 = t - (i + 1) * t / accBefore;
-      // Ruling: the pool caps the live count (INFERRED; it bites only when
-      // particles outlive the rate's window).
-      if (particles.length >= pool) continue;
-      _spawn(age0, world);
+      // No live-count cap: the spawn loop never compares the bucket with
+      // Max; AddParticles grows it [EXE 0x7f23e0–0x7f3165, 0x9a9050].
+      _spawn(t - (i + 1) * t / accBefore, world);
     }
   }
 

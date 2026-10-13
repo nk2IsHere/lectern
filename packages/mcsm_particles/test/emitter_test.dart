@@ -206,6 +206,30 @@ void main() {
     expect(e.particles.length, lessThanOrEqualTo(4));
   });
 
+  test('no live-count cap: pulsed bursts spawn every pulse (0x7f23e0)', () {
+    // fx_blockBreakEmitter's shape: Max 2 over a 0.02 s burst, Enabled one
+    // frame in three (REPORT-montage-bugs: the exe's spawn loop never
+    // compares the live count with Max).
+    final e = _emitter({
+      ..._fire,
+      'Emitter - Max Particles': 2,
+      'Emitter - Spawn Burst Duration': 0.02,
+      'Emitter - PP Lifespan Min': 1.0,
+      'Emitter - PP Lifespan Max': 1.0,
+    }, _flame);
+    const dt = 1 / 30;
+    var pulses = 0, most = 0;
+    for (var i = 0; i < 30; i++) {
+      final on = i % 3 == 0;
+      if (on) pulses++;
+      e.update(dt, _torchWorld(), enabled: on);
+      e.simulate(dt);
+      most = math.max(most, e.particles.length);
+    }
+    expect(e.spawned, 2 * pulses);
+    expect(most, greaterThan(2));
+  });
+
   test('random-lerp colour stays between the set and is stored as is', () {
     final e = _emitter(_smoke, _smokeSprite);
     _run(e, 2);
