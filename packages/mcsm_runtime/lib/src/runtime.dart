@@ -246,40 +246,64 @@ class Runtime {
     final startedHandles = <ChoreHandle>[];
     if (a.kind != 'character') return startedHandles;
     for (final k in baseLayerKeys) {
-      switch (slice.agentValue(a.name, k)) {
-        case {'mhChore': {'file': final String f}} when f.isNotEmpty:
-          if (slice.chore(f) == null) {
-            log.add(time, 'warning', {
-              'what': '${a.name}: $k $f not in the slice',
-            });
-            continue;
-          }
-          // Prop chores address their owner as `default`.
-          final h = playChore(
-            f,
-            priority:
-                priorities[k] ??
-                (k == 'Walk Animation - Eyes'
-                    ? eyesPriority
-                    : baseLayerPriority),
-            loop: true,
-            remap: {'default': a.name},
-          );
-          startedHandles.add(h);
-          started?.call(k, h);
-          if (engine.playing.last.agents.isEmpty) {
-            log.add(time, 'warning', {
-              'what': '${a.name}: $k $f drives no agent',
-            });
-          }
-        case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
-          log.add(time, 'warning', {
-            'what': '${a.name}: $k is an animation ($f), not played',
-          });
-        default:
-      }
+      final h = startBaseLayer(
+        a.name,
+        k,
+        slice.agentValue(a.name, k),
+        priority: priorities[k],
+      );
+      if (h == null) continue;
+      startedHandles.add(h);
+      started?.call(k, h);
     }
     return startedHandles;
+  }
+
+  /// The chore file an AnimOrChore value names (null when empty or an
+  /// animation).
+  static String? baseLayerChore(Object? animOrChore) => switch (animOrChore) {
+    {'mhChore': {'file': final String f}} when f.isNotEmpty => f,
+    _ => null,
+  };
+
+  /// One WalkAnimator base layer of [agent] for [key] (`Walk Animation -
+  /// Idle`, `- Idle Face` or `- Eyes`) from its AnimOrChore [value]: the
+  /// chore looping at the key's priority (prop chores address their owner as
+  /// `default`), or null.
+  ChoreHandle? startBaseLayer(
+    String agent,
+    String key,
+    Object? value, {
+    int? priority,
+  }) {
+    switch (value) {
+      case {'mhChore': {'file': final String f}} when f.isNotEmpty:
+        if (slice.chore(f) == null) {
+          log.add(time, 'warning', {
+            'what': '$agent: $key $f not in the slice',
+          });
+          return null;
+        }
+        final h = playChore(
+          f,
+          priority:
+              priority ??
+              (key == 'Walk Animation - Eyes'
+                  ? eyesPriority
+                  : baseLayerPriority),
+          loop: true,
+          remap: {'default': agent},
+        );
+        if (engine.playing.last.agents.isEmpty) {
+          log.add(time, 'warning', {'what': '$agent: $key $f drives no agent'});
+        }
+        return h;
+      case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
+        log.add(time, 'warning', {
+          'what': '$agent: $key is an animation ($f), not played',
+        });
+    }
+    return null;
   }
 
   /// The D1 driver's frame: controllers and idles, the driver's tasks, then

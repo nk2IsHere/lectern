@@ -63,6 +63,16 @@ class SessionFixture {
               },
           },
           'localKeys': {
+            // Typed slices read localKeys, not keys (fillAgentSet).
+            for (final k in ['Walk Animation - Idle', 'Walk Animation - Eyes'])
+              ..._key(k, 'AnimOrChore', {
+                r'$type': 'AnimOrChore',
+                'mhAnim': {r'$handle': '0000000000000000'},
+                'mhChore': {
+                  r'$handle': 'aaaa000000000001',
+                  'file': 'walker_idle.chore',
+                },
+              }),
             ..._key('Idle Force Start', 'float', -1.0),
             ..._key('Idle Scale Range', 'TRange<float>', {
               'min': 0.85,

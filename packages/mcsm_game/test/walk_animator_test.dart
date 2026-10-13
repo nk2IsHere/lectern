@@ -1,4 +1,5 @@
 import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'support/floor.dart';
@@ -125,10 +126,42 @@ void main() {
     f.run('function a() end SceneOpen("a")');
     f.tick();
     final w = f.session.scenes.findAgent('Walker')!;
-    final idle = w.baseLayers.first.controller,
-        eyes = w.baseLayers.last.controller;
+    final idle = w.baseLayers['Walk Animation - Idle']!.controller,
+        eyes = w.baseLayers['Walk Animation - Eyes']!.controller;
     expect((idle.priority, eyes.priority), (-1000, -548));
     expect(idle.timeScale, inInclusiveRange(0.85, 1.15));
     expect(idle.timeScale, isNot(1.0));
+  });
+  // The WalkAnimator's key callbacks (0x6dd2d0 Idle, 0x6dd780 Idle Face,
+  // 0x6de120 Eyes; REPORT-montage-bugs bug 2): a new value kills the old
+  // layer and plays the new one at the key's priority, with no fade; the
+  // same value is left alone. The push-ups set Jesse's idle this way.
+  test('a new Walk Animation - Idle replaces the idle layer; the same one '
+      'is kept', () {
+    f.run('function a() end SceneOpen("a")');
+    f.tick();
+    final w = f.session.scenes.findAgent('Walker')!;
+    const key = 'Walk Animation - Idle';
+    final old = w.baseLayers[key]!;
+    Map<String, Object?> aoc(String file) => {
+      r'$type': 'AnimOrChore',
+      'mhAnim': {r'$handle': '0000000000000000'},
+      'mhChore': {r'$handle': 'aaaa000000000009', 'file': file},
+    };
+    f.session.agentProps('Walker').set(symbolOfLua(key), aoc('long.chore'));
+    f.tick();
+    final now = w.baseLayers[key]!;
+    expect(now.file, 'long.chore');
+    expect(now.priority, -1000);
+    expect(old.isPlaying, isFalse);
+    expect(w.baseLayers['Walk Animation - Eyes']!.isPlaying, isTrue);
+    f.run('''
+      local c = AgentGetWalkAnimatorIdleController("Walker")
+      rec(ControllerGetPriority(c), ControllerGetLength(c))
+    ''');
+    expect(f.out.last, '-1000 10');
+    f.session.agentProps('Walker').set(symbolOfLua(key), aoc('long.chore'));
+    f.tick();
+    expect(identical(w.baseLayers[key], now), isTrue);
   });
 }

@@ -35,10 +35,17 @@ void main() {
     // The overlay's prompts along the way (REPORT-sp4f-montage Q4).
     final labels = <String>{};
     var progress = 0.0, emphasis = false;
+    // Jesse's WalkAnimator idles during the beats (the push-ups pose him
+    // through `Walk Animation - Idle`: REPORT-montage-bugs bug 2).
+    final idles = <String>{};
     while (s.sliceEnded == null && s.runtime.time < 640) {
       script.beforeTick();
       pilot.beforeTick();
       s.tick(1 / 30);
+      final jesse = s.scenes.findAgent('Jesse');
+      if (jesse?.baseLayers['Walk Animation - Idle'] case final h?) {
+        idles.add(h.file);
+      }
       if (s.runtime.time > 360) {
         for (final p in overlayOf(s).prompts) {
           labels.add(p.label);
@@ -69,5 +76,12 @@ void main() {
       expect(started(action), isNotNull, reason: action);
     }
     expect(pilot.finishes, greaterThan(0));
+    expect(
+      idles,
+      containsAll([
+        'skM1_idle_jesseReubenOneArmPushUpRightReady.chore',
+        'skM1_idle_jesseReubenOneArmPushUpLeftReady.chore',
+      ]),
+    );
   }, skip: sliceSkip);
 }

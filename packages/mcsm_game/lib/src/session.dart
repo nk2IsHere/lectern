@@ -1332,24 +1332,49 @@ class GameSession implements SceneHooks {
     runtime
         .agentRuntimeSet(a.name)
         .put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
-    // The WalkAnimator's idle/face/eyes layers (SP3 ruling S3; started at
-    // the agent's creation, INFERRED).
-    a.baseLayers.addAll(
-      runtime.startBaseLayersFor(
-        a.data,
-        priorities: walkPrioritiesVer2
-            ? const {
-                'Walk Animation - Idle': -1000,
-                'Walk Animation - Idle Face': -1001,
-                'Walk Animation - Eyes': -548,
-              }
-            : const {},
-        started: (k, h) {
-          if (k == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
-        },
-      ),
-    );
+    // The WalkAnimator's idle/face/eyes layers: SetAgent (0x6dfca0) runs
+    // each key's callback with the current value, and again whenever it
+    // changes (Idle 0x6dd2d0, Idle Face 0x6dd780, Eyes 0x6de120; the
+    // push-ups set Jesse's idle: REPORT-montage-bugs bug 2).
+    if (a.data.kind == 'character') {
+      final props = agentProps(a.name);
+      for (final k in Runtime.baseLayerKeys) {
+        final crc = symbolOfLua(k);
+        void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
+        sync();
+        props.addKeyCallback(crc, (PropSet _, int _) => sync());
+      }
+    }
   }
+
+  /// A base-layer key's callback: the same chore is left alone; otherwise
+  /// the old controller is killed and the new chore plays at the key's
+  /// priority with no fade (the idle with its random scale and start).
+  void _syncBaseLayer(GameAgent a, String key, Object? value) {
+    if (!a.alive) return;
+    final file = Runtime.baseLayerChore(value);
+    final old = a.baseLayers[key];
+    if (old != null && file != null && old.file == file) {
+      return;
+    }
+    old?.kill();
+    a.baseLayers.remove(key);
+    final h = runtime.startBaseLayer(
+      a.name,
+      key,
+      value,
+      priority: walkPrioritiesVer2 ? _ver2Priorities[key] : null,
+    );
+    if (h == null) return;
+    a.baseLayers[key] = h;
+    if (key == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
+  }
+
+  static const _ver2Priorities = {
+    'Walk Animation - Idle': -1000,
+    'Walk Animation - Idle Face': -1001,
+    'Walk Animation - Eyes': -548,
+  };
 
   @override
   void setupFlush() => flush();
@@ -1523,7 +1548,7 @@ class GameSession implements SceneHooks {
     for (final fn in [...a.destroyCallbacks]) {
       lua.sm.start(fn, [lua.agentTable(a)]);
     }
-    for (final h in a.baseLayers) {
+    for (final h in a.baseLayers.values) {
       h.kill();
     }
     a.baseLayers.clear();

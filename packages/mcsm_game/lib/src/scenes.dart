@@ -68,8 +68,9 @@ class GameAgent {
   /// Has a Camera component.
   bool get isCamera => data.kind == 'camera';
 
-  /// The WalkAnimator's base-layer chores (a character's).
-  final baseLayers = <ChoreHandle>[];
+  /// The WalkAnimator's base-layer chores (a character's), by key
+  /// (`Walk Animation - Idle`, `- Idle Face`, `- Eyes`).
+  final baseLayers = <String, ChoreHandle>{};
 
   /// The agent it is attached to in the scene data, if any.
   String? get attachedTo => data.json['attachAgent'] as String?;
