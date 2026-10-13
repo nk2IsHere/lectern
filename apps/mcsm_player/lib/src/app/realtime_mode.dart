@@ -416,8 +416,10 @@ class _PlayerAppState extends State<PlayerApp>
         if (until != null) {
           _trace?.close(s.game);
           final p = widget.debug.profiler;
-          Future.wait([s.close(), if (p != null) p.close()])
-              .whenComplete(() => exit(0));
+          Future.wait([
+            s.close(),
+            if (p != null) p.close(),
+          ]).whenComplete(() => exit(0));
         }
       }
       return;

@@ -148,6 +148,7 @@ class SliceIndex {
       _all.add(agent);
     }
     sceneName = m['scene'] as String?;
+    episodeSet = (m['profile'] as Map?)?['episodeSet'] as String?;
     scenes = [
       for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
         (sc['name'] as String, (sc['renderPriority'] as num?)?.toInt()),
@@ -173,6 +174,13 @@ class SliceIndex {
 
   /// The main scene (`<name>.scene`), when the manifest names it.
   late final String? sceneName;
+
+  /// The episode resource set the slice mounts (`profile.episodeSet`).
+  late final String? episodeSet;
+
+  /// Whether this is an episode slice (its scenes have kinds, one `.fscene`
+  /// per 3D scene; plan episode-m0a).
+  bool get isEpisode => sceneList.any((s) => s.kind == '3d');
 
   /// The main scene and the added ones, with their `Scene Render Priority`
   /// (null when unset): the manifest's `scenes`.

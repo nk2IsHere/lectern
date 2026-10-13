@@ -5,7 +5,6 @@ import 'dart:ui' show Canvas, Rect;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
-import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -19,11 +18,86 @@ import '../binding/world_text.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
 import 'debug/fast_forward.dart';
+import 'scene_host.dart';
+import 'scene_hosts.dart';
 
 /// A loaded slice, the game session running S1's Lua on it, and the binding
 /// between them. Both modes step it.
 class Session {
-  Session._(this.scene, this.game, this.binding) : runtime = game.runtime;
+  Session._(this.game, this._args, this._blank, this._log)
+    : runtime = game.runtime;
+  final PlayerArgs _args;
+  final void Function(String) _log;
+
+  /// Drawn while no 3D scene is shown (nothing: there is no camera).
+  final Scene _blank;
+
+  /// Whether the slice is an episode's (a host per 3D scene).
+  bool get episode => game.slice.isEpisode;
+
+  /// The 3D scenes' hosts (episode M0 R4): the current one is rendered.
+  late final hosts = SceneHosts<SceneHost>(
+    load: _loadHost,
+    dispose: (h) => h.dispose(),
+  );
+
+  Future<SceneHost> _loadHost(String sceneFile) async {
+    final h = await SceneHost.load(
+      game,
+      _args,
+      sceneFile,
+      episode: episode,
+      log: _log,
+    );
+    h.look?.onLap = (name, ms) => onTiming?.call(name, ms);
+    if (_screen case (final w, final hh)) h.look?.setScreen(w, hh);
+    return h;
+  }
+
+  /// Whether [sceneFile] is a 3D scene the player hosts.
+  bool _is3d(String sceneFile) {
+    final lower = sceneFile.toLowerCase();
+    if (!episode) return lower == game.slice.sceneName?.toLowerCase();
+    return game.slice.sceneList.any(
+      (s) => s.kind == '3d' && s.name.toLowerCase() == lower,
+    );
+  }
+
+  /// The 3D scene to show: the first active one (a single-scene slice
+  /// always shows its main scene).
+  String? _target() {
+    if (!episode) return game.slice.sceneName;
+    for (final s in game.scenes.active) {
+      if (_is3d(s.name)) return s.name;
+    }
+    return null;
+  }
+
+  /// After a game tick: preloads the scenes the game asked for, shows the
+  /// current one (loading it now when no preload covered it: the game's
+  /// own black-out hides the wait), and drops the hosts of closed scenes.
+  Future<void> syncHosts() async {
+    for (final r in game.preloadRequests) {
+      if (_is3d(r)) hosts.preload(r);
+    }
+    game.preloadRequests.clear();
+    final target = _target();
+    final shown = hosts.current;
+    final h = await hosts.show(target);
+    if (episode && h != null && !identical(h, shown)) {
+      runtime.log.add(runtime.time, 'host', {'scene': h.sceneFile});
+    }
+    hosts.retain({
+      for (final s in game.scenes.active)
+        if (_is3d(s.name)) s.name,
+    });
+  }
+
+  /// The current host's scene (rendered), else an empty one.
+  Scene get scene => hosts.current?.scene ?? _blank;
+
+  /// The current host's binding.
+  SceneBinding? get binding => hosts.current?.binding;
 
   /// The game's own Lua: S1's scripts on the slice (GameSession.boot).
   final GameSession game;
@@ -72,14 +146,14 @@ class Session {
   LockstepAudio? lockstep;
   AudioOutput? output;
 
-  /// S1's look (null with `--look=pbr`).
-  LookBinding? look;
+  /// S1's look (null with `--look=pbr`): the current host's.
+  LookBinding? get look => hosts.current?.look;
 
-  /// The particle emitters.
-  ParticleBinding? particles;
+  /// The particle emitters (the current host's).
+  ParticleBinding? get particles => hosts.current?.particles;
 
-  /// World-space Text2 agents (the signpost).
-  WorldTextBinding? worldText;
+  /// World-space Text2 agents (the signpost; the current host's).
+  WorldTextBinding? get worldText => hosts.current?.worldText;
 
   /// After the scene's tick, before its render: the look's shadow maps.
   void beforeRender() => look?.shadows?.render(scene);
@@ -88,7 +162,9 @@ class Session {
   void setScreen(double width, double height) {
     if (_screen == (width, height)) return;
     _screen = (width, height);
-    look?.setScreen(width, height);
+    for (final h in hosts.all) {
+      h.look?.setScreen(width, height);
+    }
   }
 
   (double, double)? _screen;
@@ -110,8 +186,6 @@ class Session {
   }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
-    final scene = Scene();
-    final root = await loadSlice(a.scenePath, nearest: true, log: log);
     // Distinct dev-log lines once each (a free-walk ScriptError repeats
     // every frame).
     final seen = <String>{};
@@ -150,104 +224,33 @@ class Session {
       preload: a.capture == null,
     );
     // Boot after the assignment: RandomSeed reads os.time (the closure
-    // above) during boot.
-    game.boot();
+    // above) during boot. An episode slice starts a new game (the
+    // prologue, episode M0 R8) unless --start says otherwise.
+    final start = a.start ?? (game.slice.isEpisode ? 'episode' : 'treehouse');
+    if (start == 'episode') {
+      game.bootEpisode(game.slice.episodeSet ?? 'Minecraft101');
+    } else {
+      game.boot();
+    }
     // Capture runs have no window focus to wait for.
     if (a.capture != null) game.focused = true;
     final runtime = game.runtime;
-    LookBinding? look;
-    if (a.telltaleLook) {
-      // The overlay (chores, driver), then the slice's keys and prop chain.
-      // The slice never changes, so its answers (and the key Symbols) are
-      // memoized; the overlay is read live every frame.
-      final symbols = <String, String>{};
-      final fromSlice = <(String, String), Object?>{};
-      Object? valueOf(String agent, String key) {
-        final v = runtime.properties(agent);
-        if (v.has(key)) return v[key];
-        final sym = symbols[key] ??= symbolOf(key);
-        if (v.has(sym)) return v[sym];
-        final k = (agent, key);
-        if (fromSlice.containsKey(k)) return fromSlice[k];
-        return fromSlice[k] = runtime.slice.agentValue(agent, key);
-      }
-
-      final scenePeek = SceneLook.read(runtime.slice, valueOf);
-      // An agent's look is re-read only when its property sets changed
-      // (valueOf reads them, then the slice's static values).
-      final frame = LookFrame(
-        runtime.slice,
-        valueOf,
-        versionOf: (agent) => propertyVersion(runtime, agent),
-        probes: scenePeek.probeFile == null
-            ? null
-            : ProbeSet.load(a.slice, scenePeek.probeFile!),
-      );
-      // Before mount: flutter_scene picks up no material swap after it.
-      look = await LookBinding.attach(
-        root,
-        frame,
-        scene: a.glow ? scene : null,
-        warn: (m) {
-          runtime.log.add(runtime.time, 'warning', {'what': m});
-          log(m);
-        },
-      );
-      // S1 blends in display space; the decode runs before tone mapping.
-      await installTtLook(scene);
-      log('look: ${look.draws} draws in ${look.objects} objects');
-    }
-    scene.add(root);
-    final binding =
-        SceneBinding(
-          root,
-          agents: {for (final ag in runtime.slice.agents) ag.name},
-          meshes: {
-            for (final ag in runtime.slice.agents)
-              ag.name: [
-                for (final m in (ag.json['meshes'] as List?) ?? const [])
-                  if (m case {'mesh': final String f})
-                    f.endsWith('.d3dmesh') ? f.substring(0, f.length - 8) : f,
-              ],
-          },
-          log: (m) => runtime.log.add(runtime.time, 'warning', {'what': m}),
-          sceneValues: runtime.slice.agentValue,
-          localOf: runtime.world.local,
-          anchorOf: runtime.world.anchor,
-          runtimeOnly: runtime.slice.isRuntimeAgent,
-        )..applyRenderScales(
-          runtime.slice.agents.map((ag) => ag.name),
-          runtime.slice.agentValue,
-        );
-    final particles = await ParticleBinding.create(
-      game,
-      scene,
-      slice: a.slice,
-      look: look,
-      log: log,
-    );
-    final s = Session._(scene, game, binding)
-      ..look = look
-      ..particles = particles
-      ..worldText = WorldTextBinding(
-        game,
-        scene,
-        a.slice,
-        look: look,
-        log: (m) => log(m),
-      )
-      ..debugCamera = switch (a.camera) {
-        null => null,
-        final c => PerspectiveCamera(
-          // The Telltale frame mirrored into flutter_scene's (z → −z).
-          position: Vector3(c.eye[0], c.eye[1], -c.eye[2]),
-          target: Vector3(c.target[0], c.target[1], -c.target[2]),
-          up: Vector3(0, 1, 0),
-          fovRadiansY: c.fovDegrees * math.pi / 180,
-          fovNear: cameraNear,
-          fovFar: cameraFar,
-        ),
-      };
+    final s = Session._(game, a, Scene(), log);
+    // A single-scene slice's host is built now, before the first tick, as
+    // the scene always was; an episode's hosts follow the game's scenes.
+    if (!s.episode) await s.syncHosts();
+    s.debugCamera = switch (a.camera) {
+      null => null,
+      final c => PerspectiveCamera(
+        // The Telltale frame mirrored into flutter_scene's (z → −z).
+        position: Vector3(c.eye[0], c.eye[1], -c.eye[2]),
+        target: Vector3(c.target[0], c.target[1], -c.target[2]),
+        up: Vector3(0, 1, 0),
+        fovRadiansY: c.fovDegrees * math.pi / 180,
+        fovNear: cameraNear,
+        fovFar: cameraFar,
+      ),
+    };
     s
       ..seed = seed
       ..autopilotLive = a.autopilot
@@ -302,7 +305,6 @@ class Session {
     }
     // The look's sub-laps and the slice's lazy loads reach the profiler with
     // the other sections.
-    s.look?.onLap = (name, ms) => s.onTiming?.call(name, ms);
     game.slice.onLoad = (kind, name, ms) => s.onTiming?.call('load.$kind', ms);
     // The preload pool's jobs: time queued by priority, and time on a worker.
     game.onJobStats = (st) {
@@ -323,9 +325,7 @@ class Session {
     return s;
   }
 
-  final Scene scene;
   final Runtime runtime;
-  final SceneBinding binding;
 
   /// A game session runs until `--until`, the window closes, or the game
   /// opens a scene the slice lacks (its end; REPORT-sp4f-montage Q6).
@@ -341,6 +341,8 @@ class Session {
     script?.beforeTick();
     if (autopilotLive) autopilot.beforeTick();
     game.tick(dt);
+    // The game's scene changes reach the hosts before anything draws.
+    if (episode) await syncHosts();
     final sw = Stopwatch()..start();
     // On the raw frame dt, paused or not (REPORT-particles §4).
     particles?.step(dt);
@@ -378,8 +380,8 @@ class Session {
   /// The game scene's camera (a chore's Active Camera, else the Lua layer
   /// top) with its FOV × FOV scale, which CameraLens.lua keeps current.
   CameraView? _gameView(GameSession g) {
-    final main = g.slice.sceneName;
-    final cam = main == null ? null : g.scenes.scene(main)?.camera;
+    final shown = hosts.current?.sceneFile;
+    final cam = shown == null ? null : g.scenes.scene(shown)?.camera;
     return cam == null ? null : CameraView(cam.name, cameraFov(g, cam));
   }
 
@@ -387,6 +389,12 @@ class Session {
   /// render with (null before any camera is active).
   Camera? apply() {
     final rt = runtime;
+    final host = hosts.current;
+    if (host == null) {
+      presenting = false;
+      return null;
+    }
+    final binding = host.binding;
     final sw = Stopwatch()..start();
     binding.apply(
       rt.states,
@@ -400,8 +408,14 @@ class Session {
     final camera =
         debugCamera ?? (view == null ? null : sceneCamera(binding, view));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
-    // layer: REPORT-property-restore Q7) and the light composer's hold.
-    var shown = game.rendered;
+    // layer: REPORT-property-restore Q7) and the light composer's hold; a
+    // hidden scene (SceneHide, EndScene's black-out) draws nothing, and a
+    // host is shown only once applied.
+    var shown =
+        game.rendered &&
+        !(episode && (game.scenes.scene(host.sceneFile)?.hidden ?? false)) &&
+        (!episode || host.applied);
+    host.applied = true;
     if (look case final l?) {
       l.update(activeCamera: view?.agent, dt: _dt, camera: camera);
       final c = l.composer;
@@ -439,14 +453,4 @@ class GameAudioScenes implements AudioScenes {
   @override
   bool drifting(String scene) =>
       game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
-}
-
-/// An agent's property version: the latest change in its property sets and
-/// their parents (the runtime props X and the transient props E, which
-/// `Runtime.properties` reads). The look and the binding re-read an agent
-/// only when it moved (perf spec R3).
-int propertyVersion(Runtime rt, String agent) {
-  final x = rt.agentSet(agent).deepVersion;
-  final e = rt.agentTransientSet(agent).deepVersion;
-  return x > e ? x : e;
 }

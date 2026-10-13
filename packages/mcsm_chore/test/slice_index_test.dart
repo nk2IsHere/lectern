@@ -404,5 +404,12 @@ void main() {
       expect(s.agent('A', scene: 's2.scene')!.scene, 's2.scene');
       expect(s.agent('logic_game')!.scene, 'logic.scene');
     });
+
+    test('an episode slice: its set and kind', () {
+      twoScenes();
+      final s = SliceIndex(dir.path);
+      expect(s.isEpisode, isTrue);
+      expect(s.episodeSet, isNull);
+    });
   });
 }

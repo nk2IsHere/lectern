@@ -117,4 +117,22 @@ void main() {
       }
     },
   );
+
+  // Episode M0 R8: where a run starts — the prologue (a new game) or the
+  // treehouse seed; unset, the session decides from the slice.
+  test('start: episode or treehouse; unset is null; others are errors', () {
+    expect(PlayerArgs.parse(['--slice=/s']).start, isNull);
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--start=episode']).start,
+      'episode',
+    );
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--start=treehouse']).start,
+      'treehouse',
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--start=menu']),
+      throwsA(isA<UsageError>()),
+    );
+  });
 }

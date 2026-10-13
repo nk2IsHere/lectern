@@ -49,9 +49,7 @@ class RunTrace {
   }) {
     final t = g.runtime.time;
     final jesse = g.scenes.findAgent('Jesse');
-    final cam = g.slice.sceneName == null
-        ? null
-        : g.scenes.scene(g.slice.sceneName!)?.camera;
+    final cam = g.slice.sceneName == null ? null : _shownScene(g)?.camera;
     _sink.writeln(
       jsonEncode({
         't': double.parse(t.toStringAsFixed(4)),
@@ -93,4 +91,18 @@ class RunTrace {
     await _sink.flush();
     await _sink.close();
   }
+}
+
+/// The 3D scene the player shows: an episode's first active 3D scene, else
+/// the main scene.
+GameScene? _shownScene(GameSession g) {
+  if (!g.slice.isEpisode) return g.scenes.scene(g.slice.sceneName!);
+  for (final s in g.scenes.active) {
+    if (g.slice.sceneList.any(
+      (x) => x.kind == '3d' && x.name.toLowerCase() == s.name.toLowerCase(),
+    )) {
+      return s;
+    }
+  }
+  return null;
 }

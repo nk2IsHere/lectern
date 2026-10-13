@@ -99,9 +99,7 @@ class FrameProfiler {
     _closed = true;
     _lagTimer?.cancel();
     await Future.wait([_frames.close(), _timings.close(), _audio.close()]);
-    File(
-      '$dir/summary.txt',
-    ).writeAsStringSync(summarize(_all, profileWindows));
+    File('$dir/summary.txt').writeAsStringSync(summarize(_all, profileWindows));
   }
 }
 
@@ -139,8 +137,7 @@ String summarize(
           if (value is num && key != 't' && key != 'rss') key,
     }.toList()..sort();
     for (final k in keys) {
-      final v = [for (final f in sel) ((f[k] as num?) ?? 0).toDouble()]
-        ..sort();
+      final v = [for (final f in sel) ((f[k] as num?) ?? 0).toDouble()]..sort();
       out.writeln(
         '${k.padRight(24)} p50 ${_pct(v, .5).toStringAsFixed(2).padLeft(7)}'
         '  p95 ${_pct(v, .95).toStringAsFixed(2).padLeft(7)}'

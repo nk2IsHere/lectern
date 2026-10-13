@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|treehouse]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -30,7 +30,13 @@ class PlayerArgs {
     this.autopilot, {
     this.profile,
     this.background = false,
+    this.start,
   });
+
+  /// Where the game starts (`--start`): `episode` (a new game: the
+  /// prologue, episode M0 R8) or `treehouse` (the slice seed); null: an
+  /// episode slice starts the episode, others the treehouse.
+  final String? start;
 
   final String slice, scene;
 
@@ -125,6 +131,7 @@ class PlayerArgs {
         'autopilot',
         'profile',
         'background',
+        'start',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -208,6 +215,13 @@ class PlayerArgs {
         final v => throw UsageError('--autopilot wants on or off, got "$v"'),
       },
       profile: opts['profile'],
+      start: switch (opts['start']) {
+        null => null,
+        final v when v == 'episode' || v == 'treehouse' => v,
+        final v => throw UsageError(
+          '--start wants episode or treehouse, got "$v"',
+        ),
+      },
       background: switch (opts['background'] ?? 'off') {
         'on' => true,
         'off' => false,

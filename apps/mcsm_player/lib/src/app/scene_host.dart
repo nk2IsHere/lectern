@@ -1,0 +1,199 @@
+import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+
+import '../binding/particles.dart';
+import '../binding/scene_binding.dart';
+import '../binding/world_text.dart';
+import 'args.dart';
+
+/// One 3D scene in the player (episode M0 R4): its own flutter_scene
+/// [Scene], the `.fscene` root, and the look, binding, particles and world
+/// text built from that scene's agents. An episode slice has one per 3D
+/// scene; a single-scene slice has one for its main scene, built from every
+/// agent as before.
+class SceneHost {
+  SceneHost._(
+    this.sceneFile,
+    this.scene,
+    this.binding, {
+    required this.look,
+    required this.particles,
+    required this.worldText,
+  });
+
+  /// The scene's file (`adv_forestStage.scene`).
+  final String sceneFile;
+  final Scene scene;
+  final SceneBinding binding;
+  final LookBinding? look;
+  final ParticleBinding particles;
+  final WorldTextBinding worldText;
+
+  /// Whether the host has been applied once (a host is shown only then:
+  /// no frame of a half-mounted scene).
+  bool applied = false;
+
+  /// [sceneFile]'s host. [episode]: the slice tags every 3D agent with its
+  /// scene, and the host takes that scene's entries; otherwise every agent
+  /// and the main `.fscene` ([PlayerArgs.scenePath]).
+  static Future<SceneHost> load(
+    GameSession game,
+    PlayerArgs a,
+    String sceneFile, {
+    required bool episode,
+    required void Function(String) log,
+  }) async {
+    final runtime = game.runtime;
+    final slice = runtime.slice;
+    final scene = Scene();
+    final stem = sceneFile.toLowerCase().endsWith('.scene')
+        ? sceneFile.substring(0, sceneFile.length - 6)
+        : sceneFile;
+    final path = episode ? '${a.slice}/scenes/$stem.fscene' : a.scenePath;
+    final root = await loadSlice(path, nearest: true, log: log);
+    final lower = sceneFile.toLowerCase();
+    final entries = episode
+        ? [
+            for (final e in slice.allAgents)
+              if ((e.scene ?? slice.sceneName ?? '').toLowerCase() == lower) e,
+          ]
+        : slice.agents.toList();
+    SliceAgent? entryOf(String agent) =>
+        episode ? slice.agent(agent, scene: sceneFile) : null;
+
+    LookBinding? look;
+    if (a.telltaleLook) {
+      // The overlay (chores, driver), then the slice's keys and prop chain.
+      // The slice never changes, so its answers (and the key Symbols) are
+      // memoized; the overlay is read live every frame. An episode host
+      // reads its own scene's entries, live or not (a preload).
+      final symbols = <String, String>{};
+      final fromSlice = <(String, String), Object?>{};
+      Object? valueOf(String agent, String key) {
+        final e = entryOf(agent);
+        final v = runtime.properties(agent, entry: e);
+        if (v.has(key)) return v[key];
+        final sym = symbols[key] ??= symbolOf(key);
+        if (v.has(sym)) return v[sym];
+        final k = (agent, key);
+        if (fromSlice.containsKey(k)) return fromSlice[k];
+        return fromSlice[k] = e == null
+            ? slice.agentValue(agent, key)
+            : slice.agentValueOf(e, key);
+      }
+
+      final sceneName = episode ? sceneFile : null;
+      final scenePeek = SceneLook.read(slice, valueOf, scene: sceneName);
+      // An agent's look is re-read only when its property sets changed
+      // (valueOf reads them, then the slice's static values).
+      final frame = LookFrame(
+        slice,
+        valueOf,
+        versionOf: (agent) => propertyVersion(runtime, agent, entryOf(agent)),
+        probes: scenePeek.probeFile == null
+            ? null
+            : ProbeSet.load(a.slice, scenePeek.probeFile!),
+        sceneName: sceneName,
+      );
+      // Before mount: flutter_scene picks up no material swap after it.
+      look = await LookBinding.attach(
+        root,
+        frame,
+        scene: a.glow ? scene : null,
+        glbs: episode ? _glbsOf(entries) : null,
+        warn: (m) {
+          runtime.log.add(runtime.time, 'warning', {'what': m});
+          log(m);
+        },
+      );
+      // S1 blends in display space; the decode runs before tone mapping.
+      await installTtLook(scene);
+      log('look $sceneFile: ${look.draws} draws in ${look.objects} objects');
+    }
+    scene.add(root);
+    final binding =
+        SceneBinding(
+          root,
+          agents: {for (final ag in entries) ag.name},
+          meshes: {
+            for (final ag in entries)
+              ag.name: [
+                for (final m in (ag.json['meshes'] as List?) ?? const [])
+                  if (m case {'mesh': final String f})
+                    f.endsWith('.d3dmesh') ? f.substring(0, f.length - 8) : f,
+              ],
+          },
+          log: (m) => runtime.log.add(runtime.time, 'warning', {'what': m}),
+          sceneValues: episode
+              ? (agent, key) => switch (entryOf(agent)) {
+                  final e? => slice.agentValueOf(e, key),
+                  null => null,
+                }
+              : slice.agentValue,
+          localOf: runtime.world.local,
+          anchorOf: runtime.world.anchor,
+          runtimeOnly: slice.isRuntimeAgent,
+        )..applyRenderScales(
+          entries.map((ag) => ag.name),
+          episode
+              ? (agent, key) => switch (entryOf(agent)) {
+                  final e? => slice.agentValueOf(e, key),
+                  null => null,
+                }
+              : slice.agentValue,
+        );
+    final particles = await ParticleBinding.create(
+      game,
+      scene,
+      slice: a.slice,
+      look: look,
+      log: log,
+      agents: episode ? entries : null,
+    );
+    return SceneHost._(
+      sceneFile,
+      scene,
+      binding,
+      look: look,
+      particles: particles,
+      worldText: WorldTextBinding(
+        game,
+        scene,
+        a.slice,
+        look: look,
+        log: log,
+        agents: episode ? entries : null,
+      ),
+    );
+  }
+
+  /// The slice GLBs the scene's agents instance (rigs, meshes and their
+  /// alternates).
+  static Set<String> _glbsOf(Iterable<SliceAgent> entries) => {
+    for (final e in entries)
+      if (e.json['outputs'] case final Map o) ...[
+        if (o['rig'] case final String r) r,
+        for (final m in (o['meshes'] as List?) ?? const []) '$m',
+        for (final m in (o['altMeshes'] as List?) ?? const []) '$m',
+      ],
+  };
+
+  /// Drops the host: its scene and GPU resources go with it.
+  void dispose() {
+    scene.removeAll();
+  }
+}
+
+/// An agent's property version: the latest change in its property sets and
+/// their parents (the runtime props X and the transient props E, which
+/// `Runtime.properties` reads). The look and the binding re-read an agent
+/// only when it moved (perf spec R3). [entry]: the agent's own (episode).
+int propertyVersion(Runtime rt, String agent, [SliceAgent? entry]) {
+  final x = rt.agentSet(agent, entry: entry).deepVersion;
+  final e = rt.agentTransientSet(agent, entry: entry).deepVersion;
+  return x > e ? x : e;
+}

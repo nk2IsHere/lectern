@@ -14,7 +14,17 @@ import 'package:vector_math/vector_math.dart';
 /// placement rebuilds its glyph meshes. The UI scenes' texts stay with the
 /// overlay.
 class WorldTextBinding {
-  WorldTextBinding(this._game, this._scene, this._slice, {this.look, this.log});
+  WorldTextBinding(
+    this._game,
+    this._scene,
+    this._slice, {
+    this.look,
+    this.log,
+    Iterable<SliceAgent>? agents,
+  }) : _agents = agents;
+
+  /// One scene's entries (a scene host); null: every agent.
+  final Iterable<SliceAgent>? _agents;
 
   final GameSession _game;
   final Scene _scene;
@@ -26,11 +36,11 @@ class WorldTextBinding {
   final _fonts = <String, TextFont?>{};
   final _reported = <String>{};
   late final _candidates = [
-    for (final a in _game.runtime.slice.agents)
+    for (final a in _agents ?? _game.runtime.slice.agents)
       if ((a.json['props'] as List? ?? const []).any(
         (p) => '$p'.toLowerCase() == 'module_text2.prop',
       ))
-        a.name,
+        a,
   ];
 
   void _report(String m) {
@@ -52,8 +62,12 @@ class WorldTextBinding {
   }
 
   Future<void> _apply() async {
-    for (final name in _candidates) {
-      final a = _game.scenes.findAgent(name);
+    for (final entry in _candidates) {
+      final name = entry.name;
+      // A tagged entry (an episode scene's) shows only as itself.
+      final a = entry.scene == null
+          ? _game.scenes.findAgent(name)
+          : _game.scenes.agentOf(entry);
       final t = _texts[name];
       if (a == null ||
           !a.alive ||
@@ -62,7 +76,7 @@ class WorldTextBinding {
         continue;
       }
       final w = _texts[name] ??= _WorldText(
-        _AgentValues(_game.runtime, name),
+        _AgentValues(_game.runtime, name, entry),
         WorldTextDraw(
           'text:$name',
           pagePath: (_) => '',
@@ -198,16 +212,17 @@ class _WorldText {
 /// An agent's property: a chore or direct write, else the scene's value,
 /// else its props' (by name or Symbol).
 class _AgentValues {
-  _AgentValues(this._rt, this._agent);
+  _AgentValues(this._rt, this._agent, this._entry);
   final Runtime _rt;
   final String _agent;
+  final SliceAgent _entry;
 
   Object? call(String key) {
-    final v = _rt.properties(_agent);
+    final v = _rt.properties(_agent, entry: _entry);
     if (v.has(key)) return v[key];
     final sym = symbolOf(key);
     if (v.has(sym)) return v[sym];
-    return _rt.slice.agentValue(_agent, key);
+    return _rt.slice.agentValueOf(_entry, key);
   }
 
   double number(String k, double d) => switch (this(k)) {

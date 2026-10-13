@@ -114,45 +114,44 @@ class SceneBinding {
     if (_logged.add(message)) log(message);
   }
 
-  _AgentNodes? _agent(String name) =>
-      _agents.putIfAbsent(lowerName(name), () {
-        final node = _nodes[lowerName(name)];
-        if (node == null) return null;
-        final a = _AgentNodes(node);
-        void walk(Node n) {
-          for (final c in n.children) {
-            if (_agentNames.contains(lowerName(c.name))) continue;
-            a.joints.putIfAbsent(c.name, () {
-              final t = Vector3.zero(), s = Vector3.zero();
-              c.localTransform.decompose(t, Quaternion.identity(), s);
-              a.scales[c.name] = s;
-              return c;
-            });
-            if (_mouth.firstMatch(c.name) case final m?) {
-              a.mouths[m.group(1)!] = c;
-            }
-            final prefix = '${node.name}/';
-            if (c.name.startsWith(prefix)) {
-              a.meshByStem[c.name.substring(prefix.length).toLowerCase()] = c;
-              if (c.getComponents<ForeignComponent>().any(
-                (f) => f.spec.type == 'telltale.altMesh',
-              )) {
-                a.hasAltMeshes = true;
-              }
-            }
-            walk(c);
+  _AgentNodes? _agent(String name) => _agents.putIfAbsent(lowerName(name), () {
+    final node = _nodes[lowerName(name)];
+    if (node == null) return null;
+    final a = _AgentNodes(node);
+    void walk(Node n) {
+      for (final c in n.children) {
+        if (_agentNames.contains(lowerName(c.name))) continue;
+        a.joints.putIfAbsent(c.name, () {
+          final t = Vector3.zero(), s = Vector3.zero();
+          c.localTransform.decompose(t, Quaternion.identity(), s);
+          a.scales[c.name] = s;
+          return c;
+        });
+        if (_mouth.firstMatch(c.name) case final m?) {
+          a.mouths[m.group(1)!] = c;
+        }
+        final prefix = '${node.name}/';
+        if (c.name.startsWith(prefix)) {
+          a.meshByStem[c.name.substring(prefix.length).toLowerCase()] = c;
+          if (c.getComponents<ForeignComponent>().any(
+            (f) => f.spec.type == 'telltale.altMesh',
+          )) {
+            a.hasAltMeshes = true;
           }
         }
+        walk(c);
+      }
+    }
 
-        walk(node);
-        for (final stem in _meshes[lowerName(name)] ?? const <String>[]) {
-          final n = a.joints['${node.name}/$stem'] ?? a.joints[stem];
-          if (n == null) continue;
-          final key = 'Mesh $stem - Visible';
-          a.meshKeys.add((n, key, symbolOf(key)));
-        }
-        return a;
-      });
+    walk(node);
+    for (final stem in _meshes[lowerName(name)] ?? const <String>[]) {
+      final n = a.joints['${node.name}/$stem'] ?? a.joints[stem];
+      if (n == null) continue;
+      final key = 'Mesh $stem - Visible';
+      a.meshKeys.add((n, key, symbolOf(key)));
+    }
+    return a;
+  });
 
   /// [agent]'s node in the composed scene (case-insensitive).
   Node? agentNode(String agent) => _agent(agent)?.node;

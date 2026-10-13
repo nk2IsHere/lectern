@@ -23,16 +23,18 @@ class ParticleBinding {
     required String slice,
     LookBinding? look,
     void Function(String message)? log,
+    Iterable<SliceAgent>? agents,
   }) async {
     final rt = game.runtime;
     final emitters = <_Emitter>[];
-    for (final a in rt.slice.agents) {
+    // [agents]: one scene's entries (a scene host); default every agent.
+    for (final a in agents ?? rt.slice.agents) {
       final props = [
         for (final p in (a.json['props'] as List? ?? const []))
           '$p'.toLowerCase(),
       ];
       if (!props.contains('module_particleemitter.prop')) continue;
-      final values = _Values(rt, a.name);
+      final values = _Values(rt, a.name, a);
       final params = EmitterParams.read(values.call);
       ParticleCurves? curves;
       if (params.properties case final f?) {
@@ -78,7 +80,7 @@ class ParticleBinding {
       scene.add(draw.node);
       // Not in the glow mask (REPORT-particles §3.1).
       look?.glow?.blended.add(draw.material);
-      emitters.add(_Emitter(a.name, values, emitter, draw));
+      emitters.add(_Emitter(a.name, a, values, emitter, draw));
     }
     log?.call('particles: ${emitters.length} emitters');
     return ParticleBinding._(game, look, emitters)..log = log;
@@ -91,13 +93,16 @@ class ParticleBinding {
   final _reported = <String>{};
   final _quads = ParticleQuads();
 
-  bool _alive(String agent) => _game.scenes.findAgent(agent)?.alive ?? false;
+  /// A tagged entry (an episode scene's) is alive only as itself.
+  bool _alive(_Emitter e) => e.entry.scene == null
+      ? _game.scenes.findAgent(e.agent)?.alive ?? false
+      : _game.scenes.isLive(e.entry);
 
   /// The emitter updates and bucket simulations for [dt] seconds.
   void step(double dt) {
     final world = _game.runtime.world;
     for (final e in _emitters) {
-      if (!_alive(e.agent)) continue;
+      if (!_alive(e)) continue;
       e.emitter.params = EmitterParams.read(e.values.call);
       e.emitter
         ..update(dt, world.worldOf(e.agent))
@@ -120,9 +125,7 @@ class ParticleBinding {
     final cam = camera == null ? null : _telltaleCamera(camera);
     for (final e in _emitters) {
       final visible =
-          cam != null &&
-          _alive(e.agent) &&
-          e.values('Runtime: Visible') != false;
+          cam != null && _alive(e) && e.values('Runtime: Visible') != false;
       if (!visible) {
         e.draw.apply(
           _quads..count = 0,
@@ -157,8 +160,9 @@ class ParticleBinding {
 }
 
 class _Emitter {
-  _Emitter(this.agent, this.values, this.emitter, this.draw);
+  _Emitter(this.agent, this.entry, this.values, this.emitter, this.draw);
   final String agent;
+  final SliceAgent entry;
   final _Values values;
   final ParticleEmitter emitter;
   final ParticleDraw draw;
@@ -168,18 +172,19 @@ class _Emitter {
 /// else its props' (by name or Symbol). Slice answers never change and are
 /// memoized.
 class _Values {
-  _Values(this._rt, this._agent);
+  _Values(this._rt, this._agent, this._entry);
   final Runtime _rt;
   final String _agent;
+  final SliceAgent _entry;
   static final _symbols = <String, String>{};
   final _slice = <String, Object?>{};
 
   Object? call(String key) {
-    final v = _rt.properties(_agent);
+    final v = _rt.properties(_agent, entry: _entry);
     if (v.has(key)) return v[key];
     final sym = _symbols[key] ??= symbolOf(key);
     if (v.has(sym)) return v[sym];
     if (_slice.containsKey(key)) return _slice[key];
-    return _slice[key] = _rt.slice.agentValue(_agent, key);
+    return _slice[key] = _rt.slice.agentValueOf(_entry, key);
   }
 }
