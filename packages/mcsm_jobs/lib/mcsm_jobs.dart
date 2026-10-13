@@ -1,0 +1,4 @@
+/// The job system: worker isolates for loads and decodes (perf spec R4).
+library;
+
+export 'src/job_pool.dart';

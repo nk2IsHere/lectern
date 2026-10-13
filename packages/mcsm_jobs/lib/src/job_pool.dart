@@ -1,0 +1,160 @@
+// The job system (docs/superpowers/specs/2026-10-13-performance-design.md
+// R4 B-a): a bounded pool of one-shot worker isolates. Each job runs in its
+// own Isolate.run, whose result returns through Isolate.exit, so a parsed
+// object graph (a chore, a clip) reaches the caller without a copy. Queued
+// jobs start by priority, then in order.
+import 'dart:async';
+import 'dart:collection';
+import 'dart:isolate';
+
+/// Who waits on a job: a frame needs it now, a preload soon, a background
+/// warm-up eventually.
+enum JobPriority { frame, preload, background }
+
+/// A queued job that was cancelled (its token, or [JobPool.cancelAll]).
+class JobCancelled implements Exception {
+  const JobCancelled(this.label);
+  final String label;
+
+  @override
+  String toString() => 'JobCancelled($label)';
+}
+
+/// Cancels a job that hasn't started yet.
+class JobToken {
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+  void cancel() => _cancelled = true;
+}
+
+/// One finished job: its time in the queue and on its worker.
+class JobStats {
+  const JobStats(
+    this.label,
+    this.priority,
+    this.waitMs,
+    this.runMs, {
+    required this.ok,
+  });
+  final String label;
+  final JobPriority priority;
+  final double waitMs, runMs;
+  final bool ok;
+}
+
+abstract class _Queued {
+  _Queued(this.priority, this.label, this.token, this.seq);
+  final JobPriority priority;
+  final String label;
+  final JobToken? token;
+  final int seq;
+  final wait = Stopwatch()..start();
+
+  Future<void> start(void Function(JobStats) stats);
+  void fail(Object error);
+}
+
+class _Job<T> extends _Queued {
+  _Job(this.fn, super.priority, super.label, super.token, super.seq);
+  final FutureOr<T> Function() fn;
+  final completer = Completer<T>();
+
+  @override
+  Future<void> start(void Function(JobStats) stats) async {
+    wait.stop();
+    final sw = Stopwatch()..start();
+    var ok = true;
+    try {
+      completer.complete(await Isolate.run(fn, debugName: label));
+    } catch (e, st) {
+      ok = false;
+      completer.completeError(e, st);
+    }
+    stats(
+      JobStats(
+        label,
+        priority,
+        wait.elapsedMicroseconds / 1000,
+        sw.elapsedMicroseconds / 1000,
+        ok: ok,
+      ),
+    );
+  }
+
+  @override
+  void fail(Object error) => completer.completeError(error);
+}
+
+class JobPool {
+  JobPool({this.workers = 6, this.onStats});
+
+  /// Jobs running at once (the default: the M2 Pro's performance cores − 2).
+  final int workers;
+  final void Function(JobStats)? onStats;
+
+  final _queue = SplayTreeSet<_Queued>((a, b) {
+    final p = a.priority.index.compareTo(b.priority.index);
+    return p != 0 ? p : a.seq.compareTo(b.seq);
+  });
+  int _seq = 0, _running = 0;
+  Completer<void>? _idle;
+
+  int get queued => _queue.length;
+  int get running => _running;
+
+  /// Runs [job] on a worker isolate. [job] and what it captures must be
+  /// sendable (strings, numbers, lists; no open files or ports).
+  Future<T> run<T>(
+    FutureOr<T> Function() job, {
+    JobPriority priority = JobPriority.background,
+    String label = '',
+    JobToken? token,
+  }) {
+    final j = _Job<T>(job, priority, label, token, _seq++);
+    _queue.add(j);
+    _pump();
+    return j.completer.future;
+  }
+
+  /// Fails every queued job with [JobCancelled]; running jobs finish.
+  void cancelAll() {
+    final q = [..._queue];
+    _queue.clear();
+    for (final j in q) {
+      j.fail(JobCancelled(j.label));
+    }
+    _checkIdle();
+  }
+
+  /// Completes when nothing is queued or running.
+  Future<void> idle() {
+    if (_queue.isEmpty && _running == 0) return Future.value();
+    return (_idle ??= Completer<void>()).future;
+  }
+
+  void _pump() {
+    while (_running < workers && _queue.isNotEmpty) {
+      final j = _queue.first;
+      _queue.remove(j);
+      if (j.token?.cancelled ?? false) {
+        j.fail(JobCancelled(j.label));
+        continue;
+      }
+      _running++;
+      j.start(onStats ?? (_) {}).whenComplete(() {
+        _running--;
+        _pump();
+        _checkIdle();
+      });
+    }
+    _checkIdle();
+  }
+
+  void _checkIdle() {
+    if (_queue.isEmpty && _running == 0) {
+      final c = _idle;
+      _idle = null;
+      c?.complete();
+    }
+  }
+}

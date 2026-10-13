@@ -15,4 +15,5 @@ workspace:
   - packages/mcsm_flow
   - packages/mcsm_game
   - packages/mcsm_particles
+  - packages/mcsm_jobs
   - tools/mcsm
