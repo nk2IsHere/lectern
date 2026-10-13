@@ -223,7 +223,7 @@ class ChoreEngine {
         if (ai.attach != null) ai,
     ];
     for (final ai in attached) {
-      _locations[ai.sceneAgent.toLowerCase()] = ai.attach!;
+      _locations[lowerName(ai.sceneAgent)] = ai.attach!;
       _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
     }
     c.onStopped.add(() {
@@ -398,7 +398,7 @@ class ChoreEngine {
   String parentSymbol(String agent) {
     var li =
         locationOf?.call(agent) ??
-        _locations[agent.toLowerCase()] ??
+        _locations[lowerName(agent)] ??
         LocationInfo.parse(slice.agentValue(agent, 'Scene: Location Info')) ??
         _manifestLocation(agent);
     if (li == null || !li.attached) return LocationInfo.rootNode;
@@ -542,7 +542,7 @@ class ChoreEngine {
   final _current = <String, Map<String, JointValue>>{};
 
   /// The agent was destroyed: a new agent of that name starts at rest.
-  void forgetAgent(String agent) => _current.remove(agent.toLowerCase());
+  void forgetAgent(String agent) => _current.remove(lowerName(agent));
 
   AgentState _finish(String agent, _Layer? layer) {
     final sk = _skeleton(agent);
@@ -553,7 +553,7 @@ class ChoreEngine {
       // SklNode::Update (0x68cf70): T += (v.T − T)·w from the current value,
       // so a joint no layer covers holds and a partly covered one blends
       // from where it was (REPORT-property-restore Q6b).
-      final current = _current.putIfAbsent(agent.toLowerCase(), () => {});
+      final current = _current.putIfAbsent(lowerName(agent), () => {});
       for (final (j, joint) in sk.joints.indexed) {
         final p = parts?.joints[j];
         final base = current[joint.name] ?? joint.rest;

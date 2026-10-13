@@ -35,3 +35,10 @@ String symbolOf(String name) => _hexCache[name] ??= () {
   return (crc >>> 32).toRadixString(16).padLeft(8, '0') +
       (crc & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
 }();
+
+final _lowerCache = <String, String>{};
+
+/// [s] lowercased, memoised: agent and file names are lowercased for every
+/// lookup, thousands of times a frame, and each `toLowerCase` allocates
+/// (perf C1). Names come from the data, so the cache stays bounded.
+String lowerName(String s) => _lowerCache[s] ??= s.toLowerCase();

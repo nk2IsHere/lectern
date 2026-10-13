@@ -86,18 +86,26 @@ class PropSet {
   /// sets, so a write to one changes every set that inherits it (perf spec
   /// R3, the look's and the binding's change-only caches).
   int get deepVersion {
+    if (parents.isEmpty) return version;
+    _epoch++;
+    return _deepVersion(_epoch);
+  }
+
+  int _deepVersion(int epoch) {
+    if (_visit == epoch) return 0;
+    _visit = epoch;
     var v = version;
-    if (parents.isEmpty) return v;
-    final seen = <PropSet>{this};
-    final stack = [...parents];
-    while (stack.isNotEmpty) {
-      final p = stack.removeLast();
-      if (!seen.add(p)) continue;
-      if (p.version > v) v = p.version;
-      stack.addAll(p.parents);
+    for (final p in parents) {
+      final pv = p._deepVersion(epoch);
+      if (pv > v) v = pv;
     }
     return v;
   }
+
+  // Parent walks mark sets with the walk's epoch instead of collecting them
+  // in a Set: lookups run thousands of times a frame (perf C1).
+  static int _epoch = 0;
+  int _visit = 0;
 
   /// Where writes go when this set doesn't hold the key itself (+0x4c): an
   /// agent's props write into its runtime props (REPORT-api-rest A).
@@ -199,14 +207,20 @@ class PropSet {
   PropValue? own(int crc) => _keys[crc];
 
   /// The value: own keys, then the parents depth first in list order.
-  PropValue? get(int crc) => _get(crc, {});
+  PropValue? get(int crc) {
+    final v = _keys[crc];
+    if (v != null || parents.isEmpty) return v;
+    _epoch++;
+    return _get(crc, _epoch);
+  }
 
-  PropValue? _get(int crc, Set<PropSet> seen) {
-    if (!seen.add(this)) return null;
+  PropValue? _get(int crc, int epoch) {
+    if (_visit == epoch) return null;
+    _visit = epoch;
     final v = _keys[crc];
     if (v != null) return v;
     for (final p in parents) {
-      final pv = p._get(crc, seen);
+      final pv = p._get(crc, epoch);
       if (pv != null) return pv;
     }
     return null;

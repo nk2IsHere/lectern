@@ -92,7 +92,7 @@ class Runtime {
   PropertyView properties(String agent) {
     final name = slice.agent(agent)?.name ?? agent;
     return _views.putIfAbsent(
-      name.toLowerCase(),
+      lowerName(name),
       () => PropertyView(
         name,
         agentSet(name),
@@ -112,7 +112,7 @@ class Runtime {
     final a = slice.agent(agent);
     final name = a?.name ?? agent;
     final x = props.agent(name);
-    if (_layered.add(name.toLowerCase())) {
+    if (_layered.add(lowerName(name))) {
       final r = agentRuntimeSet(name);
       final sceneProps = agentSceneSet(name);
       if (a != null) fillAgentSet(sceneProps, a.json);

@@ -47,4 +47,13 @@ void main() {
       expect(identical(symbolOf(n), symbolOf(n)), isTrue, reason: 'memoised');
     }
   });
+
+  // perf C1: names are lowercased once, not per lookup.
+  test('lowerName equals toLowerCase and returns the same instance', () {
+    for (final n in ['Jesse', 'OBJ_FlintSteel', 'ünï', '']) {
+      expect(lowerName(n), n.toLowerCase());
+      expect(identical(lowerName(n), lowerName(n)), isTrue);
+    }
+  });
 }
+

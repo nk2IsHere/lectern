@@ -245,4 +245,27 @@ void main() {
       expect(child.deepVersion, greaterThan(v5));
     });
   });
+
+  // perf C1: lookups and versions walk the parents without allocating; a
+  // parent cycle still terminates and finds keys anywhere on it.
+  test('a parent cycle: get finds keys on it and misses terminate', () {
+    final s = PropertyStore();
+    final a = s.named('a'), b = s.named('b'), c = s.named('c');
+    a.addParent(b);
+    b.addParent(c);
+    c.addParent(a);
+    c.create(kA, 'int32', 7);
+    expect(a.get(kA)?.value, 7);
+    expect(b.get(kB), isNull);
+    expect(a.deepVersion, greaterThan(0));
+    // A diamond: the first parent in list order wins.
+    final d = s.named('d'), l = s.named('l'), r = s.named('r');
+    d
+      ..addParent(l)
+      ..addParent(r);
+    l.create(kC, 'int32', 1);
+    r.create(kC, 'int32', 2);
+    expect(d.get(kC)?.value, 1);
+  });
 }
+

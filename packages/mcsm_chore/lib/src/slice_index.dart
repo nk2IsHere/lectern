@@ -126,7 +126,7 @@ class SliceIndex {
       );
       // Names are unique per scene only: the first entry answers lookups,
       // every entry stays in [allAgents].
-      _agents.putIfAbsent(agent.name.toLowerCase(), () => agent);
+      _agents.putIfAbsent(lowerName(agent.name), () => agent);
       _all.add(agent);
     }
     sceneName = m['scene'] as String?;
@@ -135,7 +135,7 @@ class SliceIndex {
         (sc['name'] as String, (sc['renderPriority'] as num?)?.toInt()),
     ];
     for (final u in (m['unresolved'] as List? ?? const []).cast<Map>()) {
-      if (u['ref'] case final String ref) _unresolved.add(ref.toLowerCase());
+      if (u['ref'] case final String ref) _unresolved.add(lowerName(ref));
     }
     for (final r in (m['references'] as List? ?? const []).cast<Map>()) {
       if (r['event'] case final String e) _events[r['ref'] as String] = e;
@@ -155,7 +155,7 @@ class SliceIndex {
   final _unresolved = <String>{};
 
   /// Whether the manifest lists [ref] (a file name) as unresolved.
-  bool isUnresolved(String ref) => _unresolved.contains(ref.toLowerCase());
+  bool isUnresolved(String ref) => _unresolved.contains(lowerName(ref));
   final _events = <String, String>{};
   final _skeletons = <String, SkeletonData?>{};
   final _chores = <String, ChoreData?>{};
@@ -189,7 +189,7 @@ class SliceIndex {
     String file, {
     JobPriority priority = JobPriority.preload,
   }) {
-    final key = file.toLowerCase();
+    final key = lowerName(file);
     if (_chores.containsKey(key)) return Future.value();
     return _prefetch(
       'chore',
@@ -207,7 +207,7 @@ class SliceIndex {
     String anm, {
     JobPriority priority = JobPriority.preload,
   }) {
-    final key = '$stem/${anm.toLowerCase()}';
+    final key = '$stem/${lowerName(anm)}';
     if (_clips.containsKey(key)) return Future.value();
     return _prefetch(
       'clip',
@@ -280,7 +280,7 @@ class SliceIndex {
   final _all = <SliceAgent>[];
 
   /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED).
-  SliceAgent? agent(String name) => _agents[name.toLowerCase()];
+  SliceAgent? agent(String name) => _agents[lowerName(name)];
 
   final _runtime = <String>{};
 
@@ -293,14 +293,14 @@ class SliceIndex {
       ...json,
       'name': name,
     });
-    _agents[name.toLowerCase()] = a;
+    _agents[lowerName(name)] = a;
     _all.add(a);
-    _runtime.add(name.toLowerCase());
+    _runtime.add(lowerName(name));
     return a;
   }
 
   /// Whether [name] was added by [addRuntimeAgent] (no scene node).
-  bool isRuntimeAgent(String name) => _runtime.contains(name.toLowerCase());
+  bool isRuntimeAgent(String name) => _runtime.contains(lowerName(name));
 
   SkeletonData? skeleton(String stem) => _skeletons.putIfAbsent(
     stem,
@@ -359,8 +359,8 @@ class SliceIndex {
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
   /// doesn't hold it (outside the boot, unresolved).
   ChoreData? chore(String file) => _chores.putIfAbsent(
-    file.toLowerCase(),
-    () => _timed('chore', file.toLowerCase(), () {
+    lowerName(file),
+    () => _timed('chore', lowerName(file), () {
       final f = _find('json/chore', '$file.json');
       return f == null ? null : ChoreData.load(f.path);
     }),
@@ -368,8 +368,8 @@ class SliceIndex {
 
   /// [anm]'s clip for the skeleton [stem] (`animations/<stem>/<clip>.glb`).
   Clip? clip(String stem, String anm) => _clips.putIfAbsent(
-    '$stem/${anm.toLowerCase()}',
-    () => _timed('clip', '$stem/${anm.toLowerCase()}', () {
+    '$stem/${lowerName(anm)}',
+    () => _timed('clip', '$stem/${lowerName(anm)}', () {
       final f = _find('animations/$stem', '${_stem(anm)}.glb');
       return f == null ? null : Clip.load(f.path);
     }),
@@ -378,8 +378,8 @@ class SliceIndex {
   /// [anm]'s prop clip (`animations/_props/<clip>.json`, sidecar only): the
   /// clip of a skeleton-less agent.
   Clip? propClip(String anm) => _clips.putIfAbsent(
-    '_props/${anm.toLowerCase()}',
-    () => _timed('clip', '_props/${anm.toLowerCase()}', () => _propClip(anm)),
+    '_props/${lowerName(anm)}',
+    () => _timed('clip', '_props/${lowerName(anm)}', () => _propClip(anm)),
   );
 
   Clip? _propClip(String anm) {
@@ -434,7 +434,7 @@ class SliceIndex {
   /// The typed record (the PropertySet root: version, flags, parents,
   /// typed props) of `.prop` [file], or null when the slice doesn't have it.
   Map<String, Object?>? propRecord(String file) =>
-      _timed('prop', file.toLowerCase(), () => _propRecord(file));
+      _timed('prop', lowerName(file), () => _propRecord(file));
 
   Map<String, Object?>? _propRecord(String file) {
     final f = _find('json/prop', '$file.json');
@@ -447,10 +447,10 @@ class SliceIndex {
   /// own keys; null when the slice doesn't have it. Values are the slice's
   /// JSON (a handle is `{$handle, file}`, a range `{min, max}`).
   Map<String, Object?>? prop(String file) =>
-      _props.putIfAbsent(file.toLowerCase(), () => _prop(file, {}));
+      _props.putIfAbsent(lowerName(file), () => _prop(file, {}));
 
   Map<String, Object?>? _prop(String file, Set<String> seen) {
-    if (!seen.add(file.toLowerCase())) return null;
+    if (!seen.add(lowerName(file))) return null;
     final f = _find('json/prop', '$file.json');
     if (f == null) return null;
     final set = _json(f.path.substring(root.length + 1))!['root'] as Map;
@@ -514,10 +514,10 @@ class SliceIndex {
       if (!d.existsSync()) return const <String, String>{};
       return {
         for (final f in d.listSync().whereType<File>())
-          f.uri.pathSegments.last.toLowerCase(): f.path,
+          lowerName(f.uri.pathSegments.last): f.path,
       };
     }();
-    final path = index[name.toLowerCase()];
+    final path = index[lowerName(name)];
     return path == null ? null : File(path);
   }
 

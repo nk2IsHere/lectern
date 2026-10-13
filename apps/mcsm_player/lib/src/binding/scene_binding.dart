@@ -62,13 +62,13 @@ class SceneBinding {
        _localOf = localOf,
        _anchorOf = anchorOf,
        _runtimeOnly = runtimeOnly,
-       _agentNames = {for (final a in agents) a.toLowerCase()},
+       _agentNames = {for (final a in agents) lowerName(a)},
        _meshes = {
          for (final MapEntry(:key, :value) in meshes.entries)
-           key.toLowerCase(): value,
+           lowerName(key): value,
        } {
     void walk(Node n) {
-      final lower = n.name.toLowerCase();
+      final lower = lowerName(n.name);
       if (_agentNames.contains(lower) && !_nodes.containsKey(lower)) {
         _nodes[lower] = n;
       }
@@ -115,13 +115,13 @@ class SceneBinding {
   }
 
   _AgentNodes? _agent(String name) =>
-      _agents.putIfAbsent(name.toLowerCase(), () {
-        final node = _nodes[name.toLowerCase()];
+      _agents.putIfAbsent(lowerName(name), () {
+        final node = _nodes[lowerName(name)];
         if (node == null) return null;
         final a = _AgentNodes(node);
         void walk(Node n) {
           for (final c in n.children) {
-            if (_agentNames.contains(c.name.toLowerCase())) continue;
+            if (_agentNames.contains(lowerName(c.name))) continue;
             a.joints.putIfAbsent(c.name, () {
               final t = Vector3.zero(), s = Vector3.zero();
               c.localTransform.decompose(t, Quaternion.identity(), s);
@@ -145,7 +145,7 @@ class SceneBinding {
         }
 
         walk(node);
-        for (final stem in _meshes[name.toLowerCase()] ?? const <String>[]) {
+        for (final stem in _meshes[lowerName(name)] ?? const <String>[]) {
           final n = a.joints['${node.name}/$stem'] ?? a.joints[stem];
           if (n == null) continue;
           final key = 'Mesh $stem - Visible';
@@ -177,7 +177,7 @@ class SceneBinding {
   /// Whether [agent]'s property version moved since it was last applied.
   bool _changed(String agent, int Function(String agent) versionOf) {
     final v = versionOf(agent);
-    final key = agent.toLowerCase();
+    final key = lowerName(agent);
     if (_seenVersion[key] == v) return false;
     _seenVersion[key] = v;
     return true;
@@ -238,7 +238,7 @@ class SceneBinding {
     if (_localOf case final localOf?) {
       final moved = {
         for (final MapEntry(key: agent, value: st) in states.entries)
-          if (st.mover != null || st.moverAdditive != null) agent.toLowerCase(),
+          if (st.mover != null || st.moverAdditive != null) lowerName(agent),
       };
       for (final MapEntry(key: name, value: node) in _nodes.entries) {
         final v =
@@ -273,7 +273,7 @@ class SceneBinding {
     for (final agent in touched) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) continue;
-      final key = agent.toLowerCase();
+      final key = lowerName(agent);
       final was = _applied.putIfAbsent(
         key,
         () => LocationInfo.parse(
@@ -342,7 +342,7 @@ class SceneBinding {
       if (s == a.renderScale) continue;
       a.renderScale = s;
       for (final c in a.node.children) {
-        if (_agentNames.contains(c.name.toLowerCase())) continue;
+        if (_agentNames.contains(lowerName(c.name))) continue;
         final m = a.base.putIfAbsent(c, () => c.localTransform.clone());
         c.localTransform = a.scaled(m);
       }

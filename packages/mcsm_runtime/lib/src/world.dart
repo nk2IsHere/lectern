@@ -14,10 +14,10 @@ abstract interface class AgentNodes {
 class MapAgentNodes implements AgentNodes {
   final _anchors = <String, JointValue>{};
   @override
-  JointValue? anchor(String agent) => _anchors[agent.toLowerCase()];
+  JointValue? anchor(String agent) => _anchors[lowerName(agent)];
   @override
   void setAnchor(String agent, JointValue value) =>
-      _anchors[agent.toLowerCase()] = value;
+      _anchors[lowerName(agent)] = value;
 }
 
 /// A property read: the runtime's overlay, then the slice.
@@ -47,7 +47,7 @@ class AgentWorld {
   /// The agent's last pose, or its last absolute pose (without additive
   /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).
   Map<String, JointValue>? pose(String agent, {bool absolute = false}) =>
-      (absolute ? _absolutePoses : _poses)[agent.toLowerCase()];
+      (absolute ? _absolutePoses : _poses)[lowerName(agent)];
 
   /// The anchor after the last mover (null: never driven).
   JointValue? anchor(String agent) => nodes.anchor(agent);
@@ -74,7 +74,7 @@ class AgentWorld {
 
   /// The agent's current attachment (runtime, else the scene's).
   LocationInfo? parentOf(String agent) {
-    final key = agent.toLowerCase();
+    final key = lowerName(agent);
     if (_location.containsKey(key)) return _location[key];
     return _sceneLocation(agent);
   }
@@ -104,8 +104,8 @@ class AgentWorld {
     Iterable<String> propertyAgents = const [],
   }) {
     for (final MapEntry(key: agent, value: s) in states.entries) {
-      _poses[agent.toLowerCase()] = s.pose;
-      _absolutePoses[agent.toLowerCase()] = s.absolutePose;
+      _poses[lowerName(agent)] = s.pose;
+      _absolutePoses[lowerName(agent)] = s.absolutePose;
       final add = s.moverAdditive;
       if (s.mover == null && add == null) continue;
       var next = local(agent);
@@ -122,7 +122,7 @@ class AgentWorld {
       // An attachment agent that doesn't exist (a clip's authoring name)
       // leaves the node where it is (INFERRED, as the binding does).
       if (li.attached && !agentExists(li.agent)) continue;
-      final key = agent.toLowerCase();
+      final key = lowerName(agent);
       final was = _location.containsKey(key)
           ? _location[key]
           : _sceneLocation(agent);
@@ -165,7 +165,7 @@ class AgentWorld {
     final stem = slice.agent(agent)?.skeleton;
     final sk = stem == null ? null : slice.skeleton(stem);
     if (sk == null) return m;
-    final p = pose ?? _poses[agent.toLowerCase()] ?? const {};
+    final p = pose ?? _poses[lowerName(agent)] ?? const {};
     int? find(String j) {
       for (final (i, x) in sk.joints.indexed) {
         if (x.name == j || symbolOf(x.name) == j || x.name == symbolOf(j)) {
