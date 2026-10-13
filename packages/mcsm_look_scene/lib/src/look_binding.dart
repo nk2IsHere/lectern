@@ -105,6 +105,20 @@ class LookBinding {
   final Node? _rig;
   double _exposure = 1;
 
+  /// The active camera's 2^Exposure as of the last [update].
+  double get exposure => _exposure;
+
+  /// The scene's fog (what particles fog with; they have no mesh override).
+  ({bool enabled, double near, double far, Vector4 color}) get sceneFog {
+    final s = frame.scene;
+    return (
+      enabled: s.fogEnabled,
+      near: s.fogNear,
+      far: s.fogFar,
+      color: s.fogColor,
+    );
+  }
+
   int get objects => _objects.length;
 
   /// The light/SH parameters last packed for [agent]'s group [group] (tests).

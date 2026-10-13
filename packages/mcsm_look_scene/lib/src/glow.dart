@@ -16,7 +16,6 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
-import 'package:vector_math/vector_math.dart';
 
 import 'glow_mask.dart';
 

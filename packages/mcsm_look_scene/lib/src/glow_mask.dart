@@ -12,12 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
-import 'package:flutter_scene/src/geometry/geometry.dart'
-    show bindUnskinnedFrameInfo;
-// ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/material/vertex_attributes.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/depth_raster.dart';
 // ignore: implementation_imports

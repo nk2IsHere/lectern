@@ -1,0 +1,185 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// The slice's particle emitters (agents with `module_particleemitter.prop`)
+/// driven from the game: each frame's values (runtime, scene keys, props),
+/// the agent's world transform, the emitter update and bucket simulation on
+/// the raw frame dt ([step], REPORT-particles §4), then the fill toward the
+/// rendered camera ([apply]). An emitter whose agent isn't alive (its scene
+/// closed) neither spawns nor draws.
+class ParticleBinding {
+  ParticleBinding._(this._game, this._look, this._emitters);
+
+  static Future<ParticleBinding> create(
+    GameSession game,
+    Scene scene, {
+    required String slice,
+    LookBinding? look,
+    void Function(String message)? log,
+  }) async {
+    final rt = game.runtime;
+    final emitters = <_Emitter>[];
+    for (final a in rt.slice.agents) {
+      final props = [
+        for (final p in (a.json['props'] as List? ?? const []))
+          '$p'.toLowerCase(),
+      ];
+      if (!props.contains('module_particleemitter.prop')) continue;
+      final values = _Values(rt, a.name);
+      final params = EmitterParams.read(values.call);
+      ParticleCurves? curves;
+      if (params.properties case final f?) {
+        final file = File('$slice/particles/$f.json');
+        if (file.existsSync()) {
+          curves = ParticleCurves.fromJson(
+            jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
+          );
+        } else {
+          log?.call('particles: ${a.name}: no $f in the slice');
+        }
+      }
+      SpriteDef? sprite;
+      if (params.sprite case final f?) {
+        final file = File('$slice/json/sprite/$f.json');
+        if (file.existsSync()) {
+          sprite = SpriteDef.fromJson(
+            jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
+          );
+        } else {
+          log?.call('particles: ${a.name}: no $f in the slice');
+        }
+      }
+      final emitter = ParticleEmitter(
+        params,
+        curves,
+        sprite,
+        // Stable across runs (captures stay deterministic).
+        seed: int.parse(symbolOf(a.name).substring(8), radix: 16),
+      );
+      final texture = sprite?.texture;
+      final draw = await ParticleDraw.create(
+        name: 'particles:${a.name}',
+        texture: texture == null ? null : '$slice/textures/$texture',
+        blendMode: emitter.blendMode,
+      );
+      // Ruling (REPORT-particles §5 target 8, cross-bucket order not
+      // traced): particles draw after the scene's blended meshes, sprite
+      // buckets (the smoke) before streaks (the flame), as the footage.
+      draw.node.renderOrder = params.geometry == ParticleGeometry.streak
+          ? 2
+          : 1;
+      scene.add(draw.node);
+      // Not in the glow mask (REPORT-particles §3.1).
+      look?.glow?.blended.add(draw.material);
+      emitters.add(_Emitter(a.name, values, emitter, draw));
+    }
+    log?.call('particles: ${emitters.length} emitters');
+    return ParticleBinding._(game, look, emitters)..log = log;
+  }
+
+  final GameSession _game;
+  final LookBinding? _look;
+  final List<_Emitter> _emitters;
+  void Function(String message)? log;
+  final _reported = <String>{};
+  final _quads = ParticleQuads();
+
+  bool _alive(String agent) => _game.scenes.findAgent(agent)?.alive ?? false;
+
+  /// The emitter updates and bucket simulations for [dt] seconds.
+  void step(double dt) {
+    final world = _game.runtime.world;
+    for (final e in _emitters) {
+      if (!_alive(e.agent)) continue;
+      e.emitter.params = EmitterParams.read(e.values.call);
+      e.emitter
+        ..update(dt, world.worldOf(e.agent))
+        ..simulate(dt);
+      for (final u in e.emitter.unsupported) {
+        if (_reported.add('${e.agent}: $u')) {
+          log?.call('particles: ${e.agent}: $u not modelled');
+        }
+      }
+    }
+  }
+
+  /// Fills and uploads every bucket toward [camera] (null: nothing drawn).
+  void apply(PerspectiveCamera? camera) {
+    final look = _look;
+    final exposure = look?.exposure ?? 1;
+    final fog =
+        look?.sceneFog ??
+        (enabled: false, near: 0.0, far: 0.0, color: Vector4.zero());
+    final cam = camera == null ? null : _telltaleCamera(camera);
+    for (final e in _emitters) {
+      final visible =
+          cam != null &&
+          _alive(e.agent) &&
+          e.values('Runtime: Visible') != false;
+      if (!visible) {
+        e.draw.apply(
+          _quads..count = 0,
+          visible: false,
+          exposure: exposure,
+          fog: fog,
+        );
+        continue;
+      }
+      e.draw.apply(
+        e.emitter.fill(cam, _quads),
+        visible: true,
+        exposure: exposure,
+        fog: fog,
+      );
+    }
+  }
+
+  /// flutter_scene's camera in the Telltale frame (z mirrored).
+  static ParticleCamera _telltaleCamera(PerspectiveCamera c) {
+    Vector3 m(Vector3 v) => Vector3(v.x, v.y, -v.z);
+    final forward = (c.target - c.position)..normalize();
+    final right = forward.cross(c.up)..normalize();
+    final up = right.cross(forward)..normalize();
+    return ParticleCamera(
+      position: m(c.position),
+      forward: m(forward),
+      right: m(right),
+      up: m(up),
+    );
+  }
+}
+
+class _Emitter {
+  _Emitter(this.agent, this.values, this.emitter, this.draw);
+  final String agent;
+  final _Values values;
+  final ParticleEmitter emitter;
+  final ParticleDraw draw;
+}
+
+/// An agent's property: a chore or direct write, else the scene's value,
+/// else its props' (by name or Symbol). Slice answers never change and are
+/// memoized.
+class _Values {
+  _Values(this._rt, this._agent);
+  final Runtime _rt;
+  final String _agent;
+  static final _symbols = <String, String>{};
+  final _slice = <String, Object?>{};
+
+  Object? call(String key) {
+    final v = _rt.properties(_agent);
+    if (v.has(key)) return v[key];
+    final sym = _symbols[key] ??= symbolOf(key);
+    if (v.has(sym)) return v[sym];
+    if (_slice.containsKey(key)) return _slice[key];
+    return _slice[key] = _rt.slice.agentValue(_agent, key);
+  }
+}

@@ -14,6 +14,7 @@ import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../binding/camera.dart';
 import '../binding/overlay_view.dart';
+import '../binding/particles.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
 
@@ -36,6 +37,9 @@ class Session {
 
   /// S1's look (null with `--look=pbr`).
   LookBinding? look;
+
+  /// The particle emitters.
+  ParticleBinding? particles;
 
   /// After the scene's tick, before its render: the look's shadow maps.
   void beforeRender() => look?.shadows?.render(scene);
@@ -137,8 +141,16 @@ class Session {
           runtime.slice.agents.map((ag) => ag.name),
           runtime.slice.agentValue,
         );
+    final particles = await ParticleBinding.create(
+      game,
+      scene,
+      slice: a.slice,
+      look: look,
+      log: log,
+    );
     final s = Session._(scene, game, binding)
       ..look = look
+      ..particles = particles
       ..debugCamera = switch (a.camera) {
         null => null,
         final c => PerspectiveCamera(
@@ -212,6 +224,8 @@ class Session {
     _dt = dt;
     script?.beforeTick();
     game.tick(dt);
+    // On the raw frame dt, paused or not (REPORT-particles §4).
+    particles?.step(dt);
     bridge?.update();
     lockstep?.advanceTo(runtime.time);
   }
@@ -271,6 +285,7 @@ class Session {
       }
       shown = shown && composed;
     }
+    particles?.apply(camera is PerspectiveCamera ? camera : null);
     presenting = shown;
     return camera;
   }
