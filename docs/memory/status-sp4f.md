@@ -25,8 +25,16 @@ As of 2026-10-13 (branch `sp4`). Research: `research/2026-10-13/REPORT-sp4f-mont
   - the marker QTE jumps;
   - the slice ends at 433 s, against 620 s with no input;
   - prompts Q, E, ↓ and ↑ are seen.
+- **Play-test fixes** (2026-10-13, `research/2026-10-13/REPORT-montage-bugs.md`; checked in capture `captures/montage2`):
+  - master cuts that name a sibling cut by CRC now resolve (`ChoreData.cutNamed`): the sheep shearing animates, and punchIt_2's camera moves on;
+  - skinned nodes are never frustum-culled (flutter_scene bounded them by the bind pose): the squid's legs, lying Jesse's head, Reuben intact;
+  - the WalkAnimator's Idle/Idle Face/Eyes key callbacks: the push-ups pose Jesse;
+  - persistent chore values compare against the destination set (0x95ed30): the flint and steel stays hidden;
+  - D3D Mesh swaps (`telltale.altMesh`): in-world QTE icons show keyboard keys;
+  - per-texture Move/Scale U/V (`uv_xform`) and no particle live cap: the block crack steps and chunks fly. The overlay still reads too faint; its blend for mAlphaMode 1 / mFlags 0x1C0 is being traced;
+  - stone mining playing gravel is S1's own data (pinned in `bridge_data_test`).
 - **Open:**
-  - timed-button QTEs and agent-prompt QTEs are untested: none occur in the treehouse, so they wait for ForestStage and combat;
+  - the pig search is `adv_wilderness` (`research/2026-10-13/REPORT-sp4g-pigsearch.md`). It has combat, Sequence nodes, death/LoadGame, a QTE with a failure dialog and a losable struggle. Timed presses are Ep102-only; agent prompts are in TownFair/WildernessTile;
   - prompt art is a placeholder (SP5);
   - bool/float `ToString` text from the exe is unverified.
 
