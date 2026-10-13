@@ -35,4 +35,7 @@ class DialogLibrary {
 
   /// The dialog named [file] (`<name>.dlog`), or null.
   FlowDoc? byName(String file) => byCrc(symbolOfLua(file));
+
+  /// Every dialog in the slice (loaded on first use).
+  Iterable<FlowDoc> get all => [for (final crc in _index.keys) ?byCrc(crc)];
 }

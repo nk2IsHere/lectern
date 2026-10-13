@@ -13,7 +13,11 @@ Map<String, Object?> _key(String name, String type, Object? value) => {
 
 class SessionFixture {
   /// [prepare] adds files to the slice before the session opens it.
-  SessionFixture({bool openA = true, void Function(SliceFixture)? prepare}) {
+  SessionFixture({
+    bool openA = true,
+    bool preload = false,
+    void Function(SliceFixture)? prepare,
+  }) {
     fx.json('manifest.json', {
       'scene': 'a.scene',
       'scenes': [
@@ -271,6 +275,7 @@ class SessionFixture {
     session = GameSession(
       fx.path,
       log: log.add,
+      preload: preload,
       onNewLua: (lua) {
         lua.vm.globals
           ..set(

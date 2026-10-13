@@ -9,6 +9,8 @@ dependencies:
     path: ../mcsm_chore
   mcsm_flow:
     path: ../mcsm_flow
+  mcsm_jobs:
+    path: ../mcsm_jobs
   mcsm_lua:
     path: ../mcsm_lua
   mcsm_lua_native:

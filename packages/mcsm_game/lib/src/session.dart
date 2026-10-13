@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
+import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -14,6 +15,7 @@ import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import 'api/agents.dart';
 import 'api/boot.dart';
+import 'preloader.dart';
 import 'api/chores.dart';
 import 'api/dialog.dart';
 import 'api/frame.dart';
@@ -380,6 +382,7 @@ class GameSession implements SceneHooks {
     void Function(String)? log,
     this.dt = 1 / 30,
     int Function()? time,
+    bool preload = false,
   }) : slice = _SessionSlice(slicePath, log ?? ((_) {})),
        log = log ?? ((_) {}),
        time = time ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
@@ -398,6 +401,17 @@ class GameSession implements SceneHooks {
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
     dialogs = DialogLibrary(slicePath);
+    // Preloading (perf spec R4): chores and clips parse on worker isolates
+    // ahead of use, fed by DlgPreload, played chores' contents and a warm
+    // of the slice's dialogs. Opt-in: headless runs load as before.
+    if (preload) {
+      slice.jobs = JobPool();
+      final p = preloader = Preloader(slice, () => dialogs.all);
+      slice.onPrefetched = (kind, name, chore) {
+        if (chore != null) p.chore(chore);
+      };
+      runtime.chorePlayed.add((_, inst) => p.chore(inst.data));
+    }
     dlg = DlgManager(SessionFlowHost(this));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
     // input choice; the default is the one keyed "Choice - Default".
@@ -704,6 +718,9 @@ class GameSession implements SceneHooks {
 
   /// The frame number and the frame's dt.
   int frame = 0;
+
+  /// The preloader (null unless the session preloads).
+  Preloader? preloader;
   double dt;
 
   /// Σ dt (`GetTotalTime`, Time conditions).
@@ -1029,6 +1046,8 @@ class GameSession implements SceneHooks {
     if (step != null) dt = step;
     onTick?.call(dt);
     frame++;
+    // Past the boot frames, a synchronous load is a hitch (a frame waited).
+    if (frame == 3) slice.warm = true;
     clock = f32(clock + dt);
     if (dt > 0) {
       _frameTimes.add(dt);
@@ -1173,6 +1192,7 @@ class GameSession implements SceneHooks {
   void boot({String script = 'ForestTreehouse.lua'}) {
     initEngine();
     seedSliceEntry(script: script);
+    preloader?.warm();
   }
 
   /// `ScriptManager_Shutdown` (0x518130): input maps off, the engine's Lua

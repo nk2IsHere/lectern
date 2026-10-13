@@ -126,10 +126,15 @@ class JobPool {
     _checkIdle();
   }
 
-  /// Completes when nothing is queued or running.
-  Future<void> idle() {
-    if (_queue.isEmpty && _running == 0) return Future.value();
-    return (_idle ??= Completer<void>()).future;
+  /// Completes when nothing is queued or running, and stays so for one turn
+  /// of the event loop (a finished job's callbacks may enqueue more).
+  Future<void> idle() async {
+    do {
+      if (_queue.isNotEmpty || _running > 0) {
+        await (_idle ??= Completer<void>()).future;
+      }
+      await Future<void>.delayed(Duration.zero);
+    } while (_queue.isNotEmpty || _running > 0);
   }
 
   void _pump() {
