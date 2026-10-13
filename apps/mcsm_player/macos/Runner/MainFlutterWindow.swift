@@ -40,8 +40,38 @@ class MainFlutterWindow: NSWindow {
       self.alphaValue = 0
       self.ignoresMouseEvents = true
       self.hasShadow = false
+    } else if CommandLine.arguments.contains("--background=on") {
+      // Unattended real-time runs (tool/run.sh: profiles, checks) must not
+      // need or disturb the user: the app never activates or takes keyboard
+      // focus (so the game's pointer warps never fire), the window is fully
+      // transparent and passes clicks through, and it floats (an occluded
+      // window goes "hidden" and Flutter stops scheduling its frames).
+      NSApp.setActivationPolicy(.accessory)
+      background = true
+      self.isRestorable = false
+      self.alphaValue = 0
+      self.hasShadow = false
+      self.ignoresMouseEvents = true
+      self.level = .floating
+      self.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     }
 
     super.awakeFromNib()
+    if background {
+      // Small, in a corner, after setup (restoration and the nib's own
+      // frame would otherwise win).
+      let place = { [weak self] in
+        guard let self = self, let screen = NSScreen.main else { return }
+        let v = screen.visibleFrame
+        self.setFrame(NSRect(x: v.maxX - 492, y: v.minY + 12, width: 480, height: 270), display: true)
+      }
+      place()
+      DispatchQueue.main.async(execute: place)
+    }
   }
+
+  /// Unattended runs never become the key window (no keyboard focus).
+  private var background = false
+  override var canBecomeKey: Bool { background ? false : super.canBecomeKey }
+  override var canBecomeMain: Bool { background ? false : super.canBecomeMain }
 }

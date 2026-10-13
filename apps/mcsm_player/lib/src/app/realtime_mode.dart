@@ -412,6 +412,8 @@ class _PlayerAppState extends State<PlayerApp>
     final prof = widget.debug.profiler;
     final tickStart = _clock.elapsedMicroseconds;
     prof?.beginFrame(t: s.runtime.time, dt: wall);
+    // The raw wall gap since the last tick (dt is clamped at 0.1 s).
+    if (last != null) prof?.set('gap', (us - last) / 1000);
     final sample = _sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     // A debug pause skips the frame (nothing recorded); the picture stays.

@@ -102,6 +102,18 @@ String summarize(
     ];
     if (sel.isEmpty) continue;
     out.writeln('== $name: ${sel.length} frames');
+    final gaps = [
+      for (final f in sel)
+        if (f['gap'] case final num g) g.toDouble(),
+    ];
+    if (gaps.isNotEmpty) {
+      out.writeln(
+        'gaps > 20 ms: ${gaps.where((g) => g > 20).length}, '
+        '> 33 ms: ${gaps.where((g) => g > 33).length}, '
+        '> 50 ms: ${gaps.where((g) => g > 50).length}, '
+        '> 100 ms: ${gaps.where((g) => g > 100).length}',
+      );
+    }
     final keys = {
       for (final f in sel)
         for (final MapEntry(:key, :value) in f.entries)
