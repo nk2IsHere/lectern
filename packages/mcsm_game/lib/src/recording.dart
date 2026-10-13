@@ -1,0 +1,149 @@
+// Per-frame input recordings and their exact replay (docs/superpowers/specs/
+// 2026-10-13-player-debug-tools-design.md R4–R5): every frame's dt, the
+// input gate, the host cursor, the held keys and the events the host posted
+// before it. Given the same slice and time seed, replaying them drives the
+// game's own logic to the same state.
+import 'dart:convert';
+import 'dart:io';
+
+import 'input.dart';
+import 'session.dart';
+
+/// Records [session]'s frames from now on (its `onPost`/`onTick` hooks).
+class InputRecorder {
+  InputRecorder(this.session, {required this.seed, this.slice, IOSink? sink})
+    : _sink = sink,
+      t0 = session.runtime.time,
+      frame0 = session.frame {
+    session
+      ..onPost = _posted.add
+      ..onTick = _frame;
+    final header = jsonEncode({
+      'mcsmRoute': 1,
+      'slice': ?slice,
+      'seed': seed,
+      't0': t0,
+      'frame0': frame0,
+    });
+    _lines.add(header);
+    _sink?.writeln(header);
+  }
+
+  final GameSession session;
+
+  /// The run's `os.time` value (the game's RNG seed source).
+  final int seed;
+  final String? slice;
+  final double t0;
+  final int frame0;
+  final IOSink? _sink;
+  final _posted = <InputEvent>[];
+  final _lines = <String>[];
+
+  /// Frames recorded so far.
+  int get frames => _lines.length - 1;
+
+  void _frame(double dt) {
+    final s = session;
+    final c = s.hostCursor;
+    final line = jsonEncode({
+      'dt': dt,
+      if (s.focused) 'focus': true,
+      if (c != null) 'cursor': [c.x, c.y],
+      if (s.keysDown.isNotEmpty) 'keys': (s.keysDown.toList()..sort()),
+      if (_posted.isNotEmpty)
+        'events': [
+          for (final e in _posted)
+            {
+              'code': e.code,
+              'type': e.type,
+              if (e.x != 0) 'x': e.x,
+              if (e.y != 0) 'y': e.y,
+              if (e.controller != -1) 'controller': e.controller,
+              if (e.agent case final a?) 'agent': a.name,
+              if (e.targets case final t?) 'targets': t.toList(),
+            },
+        ],
+    });
+    _posted.clear();
+    _lines.add(line);
+    _sink?.writeln(line);
+  }
+
+  /// The recording so far: a header line, then one line per frame.
+  String toJsonLines() => '${_lines.join('\n')}\n';
+
+  /// Stops recording.
+  void detach() {
+    if (identical(session.onTick, _frame)) session.onTick = null;
+    session.onPost = null;
+  }
+}
+
+/// A recording played back frame by frame.
+class InputReplay {
+  InputReplay._(this.seed, this.t0, this.frame0, this._frames);
+
+  factory InputReplay.parse(String jsonLines) {
+    final lines = const LineSplitter()
+        .convert(jsonLines)
+        .where((l) => l.trim().isNotEmpty)
+        .map((l) => jsonDecode(l) as Map<String, Object?>)
+        .toList();
+    if (lines.isEmpty || lines.first['mcsmRoute'] == null) {
+      throw const FormatException('not an mcsm route (no header line)');
+    }
+    final h = lines.first;
+    return InputReplay._(
+      (h['seed'] as num).toInt(),
+      (h['t0'] as num? ?? 0).toDouble(),
+      (h['frame0'] as num? ?? 0).toInt(),
+      lines.sublist(1),
+    );
+  }
+
+  factory InputReplay.file(String path) =>
+      InputReplay.parse(File(path).readAsStringSync());
+
+  final int seed;
+  final double t0;
+  final int frame0;
+  final List<Map<String, Object?>> _frames;
+  int _next = 0;
+
+  /// Frames left.
+  int get remaining => _frames.length - _next;
+
+  /// Applies the next frame's host state and posts its events into
+  /// [session]; returns its dt, or null when the recording is exhausted.
+  double? beforeTick(GameSession session) {
+    if (_next >= _frames.length) return null;
+    final f = _frames[_next++];
+    session.focused = f['focus'] == true;
+    session.hostCursor = switch (f['cursor']) {
+      [final num x, final num y] => (x: x.toDouble(), y: y.toDouble()),
+      _ => null,
+    };
+    session.keysDown
+      ..clear()
+      ..addAll([for (final k in (f['keys'] as List? ?? const [])) k as int]);
+    for (final e in (f['events'] as List? ?? const []).cast<Map>()) {
+      final agent = e['agent'] as String?;
+      session.post(
+        InputEvent(
+          e['code'] as int,
+          e['type'] as int,
+          x: (e['x'] as num? ?? 0).toDouble(),
+          y: (e['y'] as num? ?? 0).toDouble(),
+          controller: e['controller'] as int? ?? -1,
+          agent: agent == null ? null : session.scenes.findAgent(agent),
+          targets: switch (e['targets']) {
+            final List t => {for (final x in t) x as String},
+            _ => null,
+          },
+        ),
+      );
+    }
+    return (f['dt'] as num).toDouble();
+  }
+}

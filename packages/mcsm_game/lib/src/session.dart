@@ -535,12 +535,23 @@ class GameSession implements SceneHooks {
   /// Called when Lua moves the cursor (`CursorSetPos`, …): the host warps.
   void Function(double x, double y)? onCursorSet;
 
+  /// Every host post, before the remap (the input recorder).
+  void Function(InputEvent e)? onPost;
+
+  /// Each frame's dt as [tick] starts it (the input recorder).
+  void Function(double dt)? onTick;
+
   /// Enqueue (0x56f820): platform codes fan out through the remap; nothing
   /// is queued while the gate is closed.
   void post(InputEvent e) {
+    onPost?.call(e);
+    _post(e);
+  }
+
+  void _post(InputEvent e) {
     if (e.code & 0x1000 != 0) {
       for (final c in platformRemap[e.code] ?? const <int>[]) {
-        post(e.withCode(c));
+        _post(e.withCode(c));
       }
       return;
     }
@@ -1015,8 +1026,9 @@ class GameSession implements SceneHooks {
   /// One frame (0x655f90; REPORT-engine Q1). [step] replaces the frame's
   /// dt.
   void tick([double? step]) {
-    frame++;
     if (step != null) dt = step;
+    onTick?.call(dt);
+    frame++;
     clock = f32(clock + dt);
     if (dt > 0) {
       _frameTimes.add(dt);
