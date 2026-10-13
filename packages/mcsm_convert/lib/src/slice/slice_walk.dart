@@ -127,6 +127,48 @@ const _parsed = {
   'style',
 };
 
+/// Extensions a Lua string names a file by, given or appended (as the
+/// slicer's Lua-named roots).
+const _luaNamedExts = ['.prop', '.chore', '.dlog', '.anm', '.imap'];
+
+/// Every quoted string literal in a dialog's script and visibility texts
+/// (`mScriptText`, `mScriptVisCond`), anywhere in its tree.
+Iterable<String> dlogScriptLiterals(Object? root) sync* {
+  final literal = RegExp(
+    '"([^"\\\\]*)"'
+    r"|'([^'\\]*)'",
+  );
+  final texts = <String>[];
+  void visit(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        for (final MapEntry(:key, :value) in o.fields.entries) {
+          if ((key == 'mScriptText' || key == 'mScriptVisCond') &&
+              value is String) {
+            texts.add(value);
+          } else {
+            visit(value);
+          }
+        }
+        o.extra.values.forEach(visit);
+      case List l:
+        l.forEach(visit);
+      case MetaMap m:
+        for (final (k, val) in m.entries) {
+          visit(k);
+          visit(val);
+        }
+    }
+  }
+
+  visit(root);
+  for (final t in texts) {
+    for (final m in literal.allMatches(t)) {
+      yield m[1] ?? m[2]!;
+    }
+  }
+}
+
 /// The Style component's guide keys (REPORT-style Q1).
 final _styleGuideKeys = {
   crc64OfName('Style Guide'),
@@ -291,6 +333,18 @@ class SliceWalk {
         }
       }
       if (ext == 'dlog') {
+        // Files its script and visibility texts name by string (ChorePlay
+        // "x" → x.chore; sp4g gap 5): the Lua resolves them by name.
+        for (final lit in dlogScriptLiterals(r)) {
+          for (final cand in [
+            if (_luaNamedExts.any(lit.toLowerCase().endsWith)) lit,
+            if (!lit.contains('.'))
+              for (final e in _luaNamedExts) '$lit$e',
+          ]) {
+            final n = input.nameOf(crc64OfName(cand));
+            if (n != null) add(n, name);
+          }
+        }
         // The dialog holds no landb handle; the language DB follows the naming convention.
         final landb = input.nameOf(
           crc64OfName('${_stem(name).toLowerCase()}_$language.landb'),

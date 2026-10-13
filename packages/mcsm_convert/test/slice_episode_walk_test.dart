@@ -176,4 +176,52 @@ void main() {
     expect(g.agents.map((a) => a.scene).toSet(), {null});
     expect([for (final b in g.animations) b.via], ['chore:x.chore#0@A']);
   });
+
+  // sp4g gap 5 (the wilderness lightswitch): a chore a dialog's script or
+  // visibility text names by string is in the closure, played in the
+  // dialog's scene.
+  test("a dialog script literal's chore is a root, bound in the dialog's "
+      'scene', () {
+    final g =
+        SliceWalk(
+          MemSource(
+            twoScenes(
+              files: {
+                'a.dlog': dlog([]),
+                'b.dlog': MetaObject(
+                  'Dlg',
+                  extra: {
+                    'nodes': [
+                      MetaObject(
+                        'DlgNodeScript',
+                        fields: {
+                          'mScriptText': 'ChorePlay("x"); local n = "nothing"',
+                          'mScriptVisCond': "AgentHide('lit2.chore')",
+                        },
+                      ),
+                    ],
+                  },
+                ),
+                'x.chore': chore(
+                  agents: [
+                    ('A', [0]),
+                  ],
+                  resources: [('x.anm', null)],
+                ),
+                'lit2.chore': chore(agents: const [], resources: const []),
+              },
+            ),
+            extraNames: extra,
+          ),
+        ).walk(
+          'a.scene',
+          sceneSet: ['a.scene', 'b.scene'],
+          dialogScenes: {'b.dlog': 'b.scene'},
+        );
+    expect(g.files['chore'], {'x.chore', 'lit2.chore'});
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)],
+      [('b.skl', 'chore:x.chore#0@A@b.scene')],
+    );
+  });
 }
