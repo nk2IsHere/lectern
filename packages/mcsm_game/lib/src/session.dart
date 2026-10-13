@@ -44,6 +44,7 @@ import 'path_mover.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
 import 'style.dart';
+import 'text2.dart';
 import 'session_flow_host.dart';
 import 'subtitles.dart';
 import 'triggers.dart';
@@ -613,6 +614,17 @@ class GameSession implements SceneHooks {
   /// module_nav_cam and module_camera; in creation order.
   final navCams = <GameAgent, NavCam>{};
 
+  /// Text agents' dialog text (module_text2.prop; REPORT-text2).
+  final texts = <GameAgent, AgentText>{};
+
+  /// The string [a] shows: its dialog text, else "Text String".
+  String textOf(GameAgent a) =>
+      texts[a]?.text ??
+      switch (agentProps(a.name).get(symbolOfLua('Text String'))?.value) {
+        final String t => t,
+        _ => '',
+      };
+
   /// The Style component of each styled agent (REPORT-style).
   late final style = StyleSystem(this);
 
@@ -1059,6 +1071,18 @@ class GameSession implements SceneHooks {
     flush();
     _step('render');
     runtime.updateWorld();
+    // The layout of drawn texts resolves pending dialog text (0x9bc0e0;
+    // the per-frame caller is INFERRED): shown agents of shown UI scenes.
+    for (final t in [...texts.values]) {
+      final a = t.agent;
+      if (t.dirty &&
+          a.alive &&
+          !a.hidden &&
+          !a.scene.hidden &&
+          a.scene.active) {
+        t.resolve();
+      }
+    }
     rendered = renderDelay <= 0;
     if (renderDelay > 0) renderDelay--;
     phase = '';
@@ -1418,6 +1442,10 @@ class GameSession implements SceneHooks {
       navCams[a] ??= NavCam(this, a);
     }
     style.setUpAgent(a);
+    final text2 = runtime.props.resource('module_text2.prop');
+    if (text2 != null && agentProps(a.name).isOrInherits(text2)) {
+      texts[a] ??= AgentText(this, a);
+    }
     // A scene agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches
     // its scene at the property flush (0x494be0).
     if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
@@ -1449,6 +1477,7 @@ class GameSession implements SceneHooks {
     // goes.
     triggers.removeWhere((t) => t.agent == a);
     style.agents.remove(a);
+    texts.remove(a);
     for (final t in triggers) {
       t.inside.remove(a);
     }

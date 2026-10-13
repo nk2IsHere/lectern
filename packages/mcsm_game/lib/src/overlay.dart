@@ -75,7 +75,6 @@ class OverlayModel {
 }
 
 final _visible = symbolOfLua('Runtime: Visible');
-final _text = symbolOfLua('Text String');
 final _color = symbolOfLua('Text Color');
 final _background = symbolOfLua('Text Background Color');
 
@@ -113,10 +112,10 @@ OverlayModel overlayOf(GameSession s) {
     for (final a in sc.agents) {
       if (!shown(a) || a.hidden) continue;
       final props = s.agentProps(a.name);
-      final raw = props.get(_text)?.value;
+      final raw = s.textOf(a);
       final p = worldToScreen(s, cam, a.world.$1);
       if (p == null || p.z <= 0) continue;
-      if (raw is! String || raw.isEmpty) {
+      if (raw.isEmpty) {
         final meshes = a.data.json['meshes'];
         if (meshes is List &&
             meshes.any((m) => m is Map && m['visible'] != false)) {

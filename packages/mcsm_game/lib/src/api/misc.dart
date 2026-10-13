@@ -113,6 +113,9 @@ void bindMiscApi(LuaContext ctx) {
 
   // Text metrics (Q8): the exe's own fallbacks.
   b('TextGetExtents', (L) {
+    // The layout resolves a pending dialog text synchronously (0x6d2670).
+    final a = ctx.toAgent(L.arg(1));
+    if (a != null) s.texts[a]?.resolve();
     L.setTop(0);
     L.push(
       LuaTable()
