@@ -405,7 +405,7 @@ class GameSession implements SceneHooks {
     // ahead of use, fed by DlgPreload, played chores' contents and a warm
     // of the slice's dialogs. Opt-in: headless runs load as before.
     if (preload) {
-      slice.jobs = JobPool();
+      slice.jobs = JobPool(workers: 4, backgroundWorkers: 1);
       final p = preloader = Preloader(slice, () => dialogs.all);
       slice.onPrefetched = (kind, name, chore) {
         if (chore != null) p.chore(chore);

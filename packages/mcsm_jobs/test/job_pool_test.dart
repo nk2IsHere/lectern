@@ -91,4 +91,24 @@ void main() {
     expect(stats.single.ok, isTrue);
     expect(stats.single.runMs, greaterThanOrEqualTo(0));
   });
+
+  test('background jobs share at most backgroundWorkers workers, so preload '
+      'and frame jobs keep the rest', () async {
+    final pool = JobPool(workers: 3, backgroundWorkers: 1);
+    var peakBg = 0;
+    final t = Timer.periodic(const Duration(milliseconds: 2), (_) {
+      if (pool.runningBackground > peakBg) peakBg = pool.runningBackground;
+    });
+    final bg = <Future<int>>[
+      for (var i = 0; i < 4; i++)
+        pool.run(() => _sleep(20), priority: JobPriority.background),
+    ];
+    final sw = Stopwatch()..start();
+    await pool.run(() => _sleep(1), priority: JobPriority.preload);
+    final preloadWait = sw.elapsedMilliseconds;
+    await Future.wait(bg);
+    t.cancel();
+    expect(peakBg, 1);
+    expect(preloadWait, lessThan(20), reason: 'not stuck behind background');
+  });
 }

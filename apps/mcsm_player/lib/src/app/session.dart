@@ -145,6 +145,9 @@ class Session {
       },
       time: a.capture == null ? () => seed + game.clock.floor() : () => a.seed,
       dt: 1 / 60,
+      // Real time preloads on worker isolates (perf spec R4); captures keep
+      // the synchronous loads.
+      preload: a.capture == null,
     );
     // Boot after the assignment: RandomSeed reads os.time (the closure
     // above) during boot.
@@ -299,6 +302,17 @@ class Session {
     // the other sections.
     s.look?.onLap = (name, ms) => s.onTiming?.call(name, ms);
     game.slice.onLoad = (kind, name, ms) => s.onTiming?.call('load.$kind', ms);
+    // A frame that waited on a load the preloader didn't cover (only when
+    // preloading: captures load synchronously and log nothing extra).
+    if (game.slice.jobs != null) {
+      game.slice.onHitch = (kind, name, ms) {
+        s.onTiming?.call('hitch.$kind', ms);
+        runtime.log.add(runtime.time, 'hitch', {
+          'what': '$kind $name',
+          'ms': (ms * 100).round() / 100,
+        });
+      };
+    }
     return s;
   }
 
@@ -335,6 +349,7 @@ class Session {
   double? get audioTime => output?.clock.now();
 
   Future<void> close() async {
+    game.slice.jobs?.cancelAll();
     lockstep?.wav?.close();
     await output?.dispose();
   }

@@ -28,6 +28,8 @@ dependencies:
     path: ../../packages/mcsm_look_scene
   mcsm_particles:
     path: ../../packages/mcsm_particles
+  mcsm_jobs:
+    path: ../../packages/mcsm_jobs
   mcsm_runtime:
     path: ../../packages/mcsm_runtime
   mcsm_slice_scene:

@@ -86,21 +86,27 @@ class _Job<T> extends _Queued {
 }
 
 class JobPool {
-  JobPool({this.workers = 6, this.onStats});
+  JobPool({this.workers = 6, int? backgroundWorkers, this.onStats})
+    : backgroundWorkers = backgroundWorkers ?? workers;
 
   /// Jobs running at once (the default: the M2 Pro's performance cores − 2).
   final int workers;
+
+  /// At most this many of them background jobs: a warm-up's garbage stops
+  /// every isolate of the group at its collections, the UI's included.
+  final int backgroundWorkers;
   final void Function(JobStats)? onStats;
 
   final _queue = SplayTreeSet<_Queued>((a, b) {
     final p = a.priority.index.compareTo(b.priority.index);
     return p != 0 ? p : a.seq.compareTo(b.seq);
   });
-  int _seq = 0, _running = 0;
+  int _seq = 0, _running = 0, _runningBackground = 0;
   Completer<void>? _idle;
 
   int get queued => _queue.length;
   int get running => _running;
+  int get runningBackground => _runningBackground;
 
   /// Runs [job] on a worker isolate. [job] and what it captures must be
   /// sendable (strings, numbers, lists; no open files or ports).
@@ -140,14 +146,20 @@ class JobPool {
   void _pump() {
     while (_running < workers && _queue.isNotEmpty) {
       final j = _queue.first;
+      final bg = j.priority == JobPriority.background;
+      // Background jobs queue last: when they are at their limit, so is
+      // everything left.
+      if (bg && _runningBackground >= backgroundWorkers) break;
       _queue.remove(j);
       if (j.token?.cancelled ?? false) {
         j.fail(JobCancelled(j.label));
         continue;
       }
       _running++;
+      if (bg) _runningBackground++;
       j.start(onStats ?? (_) {}).whenComplete(() {
         _running--;
+        if (bg) _runningBackground--;
         _pump();
         _checkIdle();
       });
