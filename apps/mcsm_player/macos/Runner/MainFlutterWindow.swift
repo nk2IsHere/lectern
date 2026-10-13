@@ -43,13 +43,19 @@ class MainFlutterWindow: NSWindow {
     } else if CommandLine.arguments.contains("--background=on") {
       // Unattended real-time runs (tool/run.sh: profiles, checks) must not
       // need or disturb the user: the app never activates or takes keyboard
-      // focus (so the game's pointer warps never fire), the window is fully
-      // transparent and passes clicks through, and it floats (an occluded
-      // window goes "hidden" and Flutter stops scheduling its frames).
+      // focus (so the game's pointer warps never fire), the window is
+      // practically transparent and passes clicks through, and it floats (an
+      // occluded window goes "hidden" and Flutter stops scheduling frames).
       NSApp.setActivationPolicy(.accessory)
       background = true
+      // No App Nap or timer throttling for a window nobody looks at (fully
+      // transparent windows saw 0.5–1.7 s frame stalls).
+      activity = ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiated, .latencyCritical], reason: "unattended mcsm run")
       self.isRestorable = false
-      self.alphaValue = 0
+      // Nearly, not fully, transparent: a 0-alpha window can count as
+      // not visible, and an invisible window's frames get throttled.
+      self.alphaValue = 0.01
       self.hasShadow = false
       self.ignoresMouseEvents = true
       self.level = .floating
@@ -72,6 +78,7 @@ class MainFlutterWindow: NSWindow {
 
   /// Unattended runs never become the key window (no keyboard focus).
   private var background = false
+  private var activity: NSObjectProtocol?
   override var canBecomeKey: Bool { background ? false : super.canBecomeKey }
   override var canBecomeMain: Bool { background ? false : super.canBecomeMain }
 }

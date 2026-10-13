@@ -295,8 +295,10 @@ class Session {
         scenes: GameAudioScenes(game),
       );
     }
-    // The look's sub-laps reach the profiler with the other sections.
+    // The look's sub-laps and the slice's lazy loads reach the profiler with
+    // the other sections.
     s.look?.onLap = (name, ms) => s.onTiming?.call(name, ms);
+    game.slice.onLoad = (kind, name, ms) => s.onTiming?.call('load.$kind', ms);
     return s;
   }
 

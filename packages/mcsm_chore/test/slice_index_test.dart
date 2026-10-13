@@ -119,6 +119,31 @@ void main() {
     expect(s.lineById(99), isNull);
   });
 
+  // perf: a lazy load reports its cost (the profiler's load.* sections and
+  // the preloader's hitches); names resolve case-insensitively through one
+  // directory listing per folder, not one per lookup.
+  test('loads are reported once each; case-insensitive names resolve; a '
+      'file added later still resolves', () {
+    slice();
+    final s = SliceIndex(dir.path);
+    final loads = <(String, String)>[];
+    s.onLoad = (kind, name, ms) {
+      expect(ms, greaterThanOrEqualTo(0));
+      loads.add((kind, name));
+    };
+    expect(s.chore('A.CHORE')!.name, 'a.chore');
+    s.chore('a.chore');
+    expect(s.clip('skM1_olivia', 'WALK.anm'), isNotNull);
+    expect(s.chore('missing.chore'), isNull);
+    expect(loads, [
+      ('chore', 'a.chore'),
+      ('clip', 'skM1_olivia/walk.anm'),
+      ('chore', 'missing.chore'),
+    ]);
+    write('json/chore/late.chore.json', file(chore('late.chore', 1, [], [])));
+    expect(s.chore('late.chore'), isNotNull, reason: 'exact names still stat');
+  });
+
   test('a runtime agent (AgentCreate) resolves by name, case-insensitively, '
       'and is marked runtime-only', () {
     slice();

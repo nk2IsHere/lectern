@@ -191,7 +191,12 @@ class SliceIndex {
   /// Whether [name] was added by [addRuntimeAgent] (no scene node).
   bool isRuntimeAgent(String name) => _runtime.contains(name.toLowerCase());
 
-  SkeletonData? skeleton(String stem) => _skeletons.putIfAbsent(stem, () {
+  SkeletonData? skeleton(String stem) => _skeletons.putIfAbsent(
+    stem,
+    () => _timed('skeleton', stem, () => _skeleton(stem)),
+  );
+
+  SkeletonData? _skeleton(String stem) {
     final j = _json('skeletons/$stem.json');
     if (j == null) return null;
     List<double> d(Object? v) => [
@@ -222,37 +227,60 @@ class SliceIndex {
                 }(),
         ),
     ]);
-  });
+  }
+
+  /// Every lazy load's cost: kind (`chore`, `clip`, `skeleton`, `prop`),
+  /// name and ms. The player's profiler records them; loads during play are
+  /// what preloading removes (perf spec R4).
+  void Function(String kind, String name, double ms)? onLoad;
+
+  T _timed<T>(String kind, String name, T Function() load) {
+    final f = onLoad;
+    if (f == null) return load();
+    final sw = Stopwatch()..start();
+    final r = load();
+    f(kind, name, sw.elapsedMicroseconds / 1000);
+    return r;
+  }
 
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
   /// doesn't hold it (outside the boot, unresolved).
-  ChoreData? chore(String file) => _chores.putIfAbsent(file.toLowerCase(), () {
-    final f = _find('json/chore', '$file.json');
-    return f == null ? null : ChoreData.load(f.path);
-  });
+  ChoreData? chore(String file) => _chores.putIfAbsent(
+    file.toLowerCase(),
+    () => _timed('chore', file.toLowerCase(), () {
+      final f = _find('json/chore', '$file.json');
+      return f == null ? null : ChoreData.load(f.path);
+    }),
+  );
 
   /// [anm]'s clip for the skeleton [stem] (`animations/<stem>/<clip>.glb`).
-  Clip? clip(String stem, String anm) =>
-      _clips.putIfAbsent('$stem/${anm.toLowerCase()}', () {
-        final f = _find('animations/$stem', '${_stem(anm)}.glb');
-        return f == null ? null : Clip.load(f.path);
-      });
+  Clip? clip(String stem, String anm) => _clips.putIfAbsent(
+    '$stem/${anm.toLowerCase()}',
+    () => _timed('clip', '$stem/${anm.toLowerCase()}', () {
+      final f = _find('animations/$stem', '${_stem(anm)}.glb');
+      return f == null ? null : Clip.load(f.path);
+    }),
+  );
 
   /// [anm]'s prop clip (`animations/_props/<clip>.json`, sidecar only): the
   /// clip of a skeleton-less agent.
-  Clip? propClip(String anm) =>
-      _clips.putIfAbsent('_props/${anm.toLowerCase()}', () {
-        final f = _find('animations/_props', '${_stem(anm)}.json');
-        if (f == null) return null;
-        try {
-          return Clip.sidecarOnly(
-            _stem(anm),
-            jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
-          );
-        } on Object catch (e) {
-          throw FormatException('${f.path}: bad prop clip ($e)');
-        }
-      });
+  Clip? propClip(String anm) => _clips.putIfAbsent(
+    '_props/${anm.toLowerCase()}',
+    () => _timed('clip', '_props/${anm.toLowerCase()}', () => _propClip(anm)),
+  );
+
+  Clip? _propClip(String anm) {
+    final f = _find('animations/_props', '${_stem(anm)}.json');
+    if (f == null) return null;
+    try {
+      return Clip.sidecarOnly(
+        _stem(anm),
+        jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+      );
+    } on Object catch (e) {
+      throw FormatException('${f.path}: bad prop clip ($e)');
+    }
+  }
 
   /// The voice line whose `mResName` is [nameCrc] (16-hex).
   VoiceLine? line(String nameCrc) => _allLines()[nameCrc];
@@ -292,7 +320,10 @@ class SliceIndex {
 
   /// The typed record (the PropertySet root: version, flags, parents,
   /// typed props) of `.prop` [file], or null when the slice doesn't have it.
-  Map<String, Object?>? propRecord(String file) {
+  Map<String, Object?>? propRecord(String file) =>
+      _timed('prop', file.toLowerCase(), () => _propRecord(file));
+
+  Map<String, Object?>? _propRecord(String file) {
     final f = _find('json/prop', '$file.json');
     if (f == null) return null;
     return (_json(f.path.substring(root.length + 1))!['root'] as Map)
@@ -360,17 +391,24 @@ class SliceIndex {
   }
 
   /// [name] in [dir], exact or case-insensitive (Telltale names ignore case).
+  /// A miss consults the folder's listing, read once per folder (a chore or
+  /// animation folder holds thousands of files on the data drive).
   File? _find(String dir, String name) {
     final exact = File('$root/$dir/$name');
     if (exact.existsSync()) return exact;
-    final d = Directory('$root/$dir');
-    if (!d.existsSync()) return null;
-    final lower = name.toLowerCase();
-    for (final f in d.listSync().whereType<File>()) {
-      if (f.uri.pathSegments.last.toLowerCase() == lower) return f;
-    }
-    return null;
+    final index = _dirIndex[dir] ??= () {
+      final d = Directory('$root/$dir');
+      if (!d.existsSync()) return const <String, String>{};
+      return {
+        for (final f in d.listSync().whereType<File>())
+          f.uri.pathSegments.last.toLowerCase(): f.path,
+      };
+    }();
+    final path = index[name.toLowerCase()];
+    return path == null ? null : File(path);
   }
+
+  final _dirIndex = <String, Map<String, String>>{};
 
   static String _stem(String file) {
     final dot = file.lastIndexOf('.');
