@@ -372,11 +372,16 @@ class _PlayerAppState extends State<PlayerApp>
             '${[for (final t in l.timing) (t / l.timedFrames / 1000).toStringAsFixed(2)].join(' / ')} ms',
           );
         }
+        // A bounded run (--until) closes its window when done.
+        if (until != null) {
+          _trace?.close(s.game);
+          s.close().whenComplete(() => exit(0));
+        }
       }
       return;
     }
     _busy = true;
-    final sample = _sample = widget.debug.beginFrame();
+    final sample = _sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     // A debug pause skips the frame (nothing recorded); the picture stays.
     if (gameDt > 0) await s.step(gameDt);

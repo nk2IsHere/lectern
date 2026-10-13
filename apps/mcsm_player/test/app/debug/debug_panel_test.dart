@@ -13,6 +13,7 @@ void main() {
     for (var i = 0; i < 300; i++) {
       d.endFrame(
         d.beginFrame()
+          ..dt = 1 / 40
           ..add('game:scripts', 3)
           ..add('look', 8)
           ..add('bridge', 1),
@@ -46,13 +47,19 @@ void main() {
     expect(paused, isTrue);
     await tester.tap(find.text('Dump (F12)'));
     expect(dumped, 1);
-    await tester.enterText(find.byType(TextField).first, 'chore:forestWalk');
+    // Chores are picked from the list (filtered by plain words).
+    await tester.enterText(find.byKey(const Key('choreFilter')), 'walk_7');
     await tester.pump();
-    expect(find.text('env_forestTreehouse_cs_forestWalk_7'), findsOneWidget);
+    expect(find.text('env_forestTreehouse_cs_forestWalk_1'), findsNothing);
     await tester.tap(find.text('env_forestTreehouse_cs_forestWalk_7'));
     await tester.pump();
-    await tester.tap(find.text('Skip forward'));
+    await tester.tap(find.text('Skip to chore'));
     expect(skipped, 'chore:env_forestTreehouse_cs_forestWalk_7');
+    // Other targets: line:/t: typed.
+    await tester.enterText(find.byKey(const Key('otherTarget')), 't:42');
+    await tester.tap(find.text('Skip'));
+    expect(skipped, 't:42');
+    expect(find.textContaining('fps'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

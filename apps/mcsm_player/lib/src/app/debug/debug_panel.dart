@@ -43,7 +43,7 @@ class DebugPanel extends StatefulWidget {
   final DebugState state;
   final DebugStatus status;
 
-  /// Chore names for the target suggestions.
+  /// Chore names for the chore list.
   final List<String> chores;
   final void Function(bool paused) onPause;
   final VoidCallback onStep;
@@ -62,23 +62,51 @@ class DebugPanel extends StatefulWidget {
 
 class _DebugPanelState extends State<DebugPanel> {
   final _target = TextEditingController();
+  final _choreFilter = TextEditingController();
   final _filter = TextEditingController();
-  String? _error;
+  String? _error, _chore;
 
   @override
   void dispose() {
     _target.dispose();
+    _choreFilter.dispose();
     _filter.dispose();
     super.dispose();
   }
 
+  /// A typed line:/t: (or chore:) target.
   String? _checked() {
     final t = _target.text.trim();
     final ok = RegExp(r'^(chore|line|t):.+').hasMatch(t);
-    setState(
-      () => _error = ok ? null : 'chore:<name>, line:<text> or t:<seconds>',
-    );
+    setState(() => _error = ok ? null : 'line:<text> or t:<seconds>');
     return ok ? t : null;
+  }
+
+  /// Cutscene and environment chores first, then the rest; each group by
+  /// name.
+  List<String> _chores() {
+    final words = _choreFilter.text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    int rank(String c) => c.startsWith('env_') || c.contains('_cs_') ? 0 : 1;
+    return [
+      for (final c in widget.chores)
+        if (words.every(c.toLowerCase().contains)) c,
+    ]..sort((a, b) {
+      final r = rank(a) - rank(b);
+      return r != 0 ? r : a.compareTo(b);
+    });
+  }
+
+  /// Frames per second over the last 60 frames' wall time.
+  static double _fps(DebugState d) {
+    final f = d.frames.toList();
+    final last = f.skip(math.max(0, f.length - 60)).where((s) => s.dt > 0);
+    if (last.isEmpty) return 0;
+    final mean = last.map((s) => s.dt).reduce((a, b) => a + b) / last.length;
+    return mean > 0 ? 1 / mean : 0;
   }
 
   @override
@@ -87,14 +115,8 @@ class _DebugPanelState extends State<DebugPanel> {
     final st = widget.status;
     final text = Theme.of(context).textTheme;
     final small = text.bodySmall!.copyWith(fontSize: 11);
-    final q = _target.text.trim();
-    final query = q.startsWith('chore:') ? q.substring(6).toLowerCase() : null;
-    final suggestions = query == null || query.isEmpty
-        ? const <String>[]
-        : widget.chores
-              .where((c) => c.toLowerCase().contains(query))
-              .take(8)
-              .toList();
+    final chores = _chores();
+    final busy = st.busy != null;
     final lines = d.filtered(_filter.text);
     return Material(
       color: const Color(0xF0181A1F),
@@ -104,7 +126,8 @@ class _DebugPanelState extends State<DebugPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              't ${st.time.toStringAsFixed(2)} s · frame ${st.frame}',
+              't ${st.time.toStringAsFixed(2)} s · frame ${st.frame} · '
+              '${_fps(d).toStringAsFixed(0)} fps',
               style: text.titleSmall,
             ),
             Text(
@@ -158,51 +181,91 @@ class _DebugPanelState extends State<DebugPanel> {
               SelectableText('dump: $p', style: small),
             const Divider(),
             TextField(
-              controller: _target,
+              key: const Key('choreFilter'),
+              controller: _choreFilter,
               style: small,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 isDense: true,
-                hintText: 'chore:<name> · line:<text> · t:<seconds>',
-                errorText: _error,
+                hintText: 'find a chore (words, any case)',
               ),
               onChanged: (_) => setState(() {}),
-              onSubmitted: (_) {
-                if (_checked() case final t?) widget.onSkip(t);
-              },
             ),
-            for (final c in suggestions)
-              InkWell(
-                onTap: () => setState(() {
-                  _target.text = 'chore:$c';
-                  _error = null;
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(
-                    c,
-                    style: small.copyWith(color: Colors.lightBlue),
-                  ),
-                ),
+            SizedBox(
+              height: 150,
+              child: ListView.builder(
+                itemCount: chores.length,
+                itemExtent: 18,
+                itemBuilder: (_, i) {
+                  final c = chores[i];
+                  final on = c == _chore;
+                  return InkWell(
+                    onTap: () => setState(() => _chore = c),
+                    child: Container(
+                      color: on ? const Color(0x402196F3) : null,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        c,
+                        style: small.copyWith(
+                          color: on ? Colors.lightBlueAccent : null,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  );
+                },
               ),
+            ),
             Wrap(
               spacing: 6,
               runSpacing: 4,
               children: [
                 FilledButton.tonal(
-                  onPressed: st.busy != null
+                  onPressed: busy || _chore == null
+                      ? null
+                      : () => widget.onSkip('chore:$_chore'),
+                  child: const Text('Skip to chore'),
+                ),
+                OutlinedButton(
+                  onPressed: busy || _chore == null
+                      ? null
+                      : () => widget.onRestart('chore:$_chore'),
+                  child: const Text('Restart at chore'),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('otherTarget'),
+                    controller: _target,
+                    style: small,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'or line:<text> · t:<seconds>',
+                      errorText: _error,
+                    ),
+                    onSubmitted: (_) {
+                      if (_checked() case final t?) widget.onSkip(t);
+                    },
+                  ),
+                ),
+                TextButton(
+                  onPressed: busy
                       ? null
                       : () {
                           if (_checked() case final t?) widget.onSkip(t);
                         },
-                  child: const Text('Skip forward'),
+                  child: const Text('Skip'),
                 ),
-                OutlinedButton(
-                  onPressed: st.busy != null
+                TextButton(
+                  onPressed: busy
                       ? null
                       : () {
                           if (_checked() case final t?) widget.onRestart(t);
                         },
-                  child: const Text('Restart at'),
+                  child: const Text('Restart'),
                 ),
               ],
             ),
