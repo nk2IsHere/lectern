@@ -170,5 +170,9 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 
 - The collectathon scrubber chores key `audio_event_emitter_Punch`'s `Sound Event Emitter - Event Name` / `- Play` / `- Volume` directly (CRC64 `1f371fd7af0a33e4`, `f557bb62ada9d56c`, `50ba87b892893148`). No Lua and no material parameter is involved; the dig events expose only `LowPass CutOff` and `Pan`.
 - Per beat: `collectaton1_1` (sand blocks) → `DIG_source_multi_stone`; `collectaton2-2_1` (stone, with the pickaxe) → **`DIG_source_multi_gravel`** (`744eab47d7fa0851` = crc64 of GUID `{415d68d4-…}`, waveforms `source_dig_gravel1–4`); `collectaton2-3_1` (sugar cane) → `DIG_source_multi_grass`; `punchThatTree_2` → `DIG_source_multi_wood`; `pickingUpFlowers_1` → `101 SFX/02_env_forestStage/PunchingBushes`.
-- So S1 itself plays gravel on stone. This is not a port bug.
+- So S1 itself plays gravel on stone (and stone on sand). This is not a port bug. It was re-verified on 2026-10-13 after a second play-test report:
+  - [EXE] The emitter's Event Name callback (0x7ec3d0) and Play callback (0x7ed0c0) only store values. The event is resolved later in the sound update (0x797e60 → 0x7ec6c0), so their order within a frame can't swap events.
+  - [LOCAL] Each scrubber has exactly one step-valued Event Name key.
+  - [ORACLE] The game's own FMOD 1.06 (CrossOver bottle) resolves both GUIDs to the same paths, and every hit it renders matches our `source_dig_gravel1–4` / `source_dig_stone1–4` samples.
+  - Context: gravel is what Minecraft uses for dirt, so the stone beat sounds like dirt. `DIG_source_multi_stone` is Telltale's general block-building sound (28 S1 chores), and `_sand` is used only for real sand (6 chores).
 - Open: whether the exe fires a keyed `Play` pulse that a scrubber time jump crosses. We evaluate the value at the current time, so a jump past a pulse is silent.

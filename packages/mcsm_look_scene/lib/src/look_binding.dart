@@ -17,6 +17,10 @@ import 'shadows.dart';
 class _Draw {
   _Draw(this.node, this.material, this.tt, this.statics, this.spec);
   final Node node;
+
+  /// The primitive drawn: hidden while its diffuse texture's `- Visible`
+  /// key is false (AgentLook.textureVisible).
+  MeshPrimitive? prim;
   final PreprocessedMaterial material;
   final TtMaterial tt;
 
@@ -304,7 +308,8 @@ class LookBinding {
           o.draws.add(
             _Draw(n, m, tt, p, spec)
               ..emissiveMap = emissiveMap
-              ..diffuseMap = diffuseMap,
+              ..diffuseMap = diffuseMap
+              ..prim = prim,
           );
           if (!tt.blend) receiving.add((agent, m, tt, look, group));
         }
@@ -579,6 +584,8 @@ class LookBinding {
           d.material.parameters.setVec4(k, packed[k]!);
         }
         if (rebuild) d.spec = _spec(d.tt, look);
+        // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
+        d.prim?.visible = look.textureVisible(d.tt.diffuseTexture);
         // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
         final specOn = specularOn(d.spec, lighting);
         if (!rebuild && specOn == d.specOn) continue;
@@ -654,7 +661,9 @@ class LookBinding {
     final sc = frame.scene;
     final visible = <double>[];
     for (final (agent, d) in _glowDraws) {
-      var shown = true;
+      // A set hidden by its texture's Visible key doesn't glow either
+      // (INFERRED: the glow pass's handling of +0x24 is untraced).
+      var shown = d.prim?.visible ?? true;
       for (Node? n = d.node; n != null; n = n.parent) {
         if (!n.visible) shown = false;
       }

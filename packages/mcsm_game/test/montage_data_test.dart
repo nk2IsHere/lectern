@@ -49,6 +49,11 @@ void main() {
       if (s.runtime.time > 360) {
         for (final p in overlayOf(s).prompts) {
           labels.add(p.label);
+          // In-world icons draw their own key mesh: no host cap.
+          expect(
+            p.inWorld,
+            p.agent.toLowerCase().startsWith('ui_actioninworld_'),
+          );
           if ((p.progress ?? 0) > progress) progress = p.progress!;
           emphasis = emphasis || p.emphasis;
         }

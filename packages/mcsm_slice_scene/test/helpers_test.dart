@@ -76,5 +76,22 @@ void main() {
     expect(skinned.frustumCulled, isFalse);
     expect(rigid.frustumCulled, isTrue);
   });
+
+  // Every telltale.* component the slicer writes survives loading; the
+  // alternate-mesh marker was dropped ("no codec"), so D3D Mesh swaps never
+  // ran (the QTE icons stayed gamepad face buttons).
+  test('the registry knows every telltale component the slicer writes', () {
+    for (final t in [
+      'telltale.agent',
+      'telltale.light',
+      'telltale.camera',
+      'telltale.scene',
+      'telltale.clips',
+      'telltale.altMesh',
+      'telltale.keys',
+    ]) {
+      expect(telltaleComponentTypes, contains(t));
+    }
+  });
 }
 

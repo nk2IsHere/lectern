@@ -228,6 +228,15 @@ Everything is in the default section; the debug and async sections are empty.
 - Chores key them: `fx_blockBreak_breakGeneric.chore` steps `fx_mcBlockBreak - Move V` 0 → 0.5625 by 0.0625 every 0.1 s; `fx_blockBreak.d3dmesh`'s UVs span V ∈ [0, 0.0625], one cell of the 16×256 crack atlas (10 stages, 6 empty).
 - The texture-matrix builder 0x67c620 takes Move U/V (+0x6c/+0x70) and Scale U/V (+0x74/+0x78) [0x6a2e1b–0x6a2e47] and adds Move with a positive sign after scale, rotation and shear [0x67c94d–0x67c966]. Port (`AgentLook.textureTransform`, TtMesh `uv_xform`): diffuse uv·scale + move. Shear/Origin/Alpha are not applied; whether lightmap/emissive slots move too is untraced.
 
+- **`<diffuse stem> - Visible`** (bool, default true) is also registered per slot-0 texture instance [EXE 0x697a60, 0x698121–0x698151].
+  - Its callback sets the instance's hidden byte +0x24 [0x6a6549 → 0x6ad110]. The mesh pass skips a triangle set whose diffuse instance is hidden [0x6a1ed4–0x6a1f10]; shadow, glow and outline handling of a hidden set is untraced.
+  - The QTE prompt meshes (`ui_action_promptKeyboard*`) are layered this way: FillX, ProgressX, Text, Arrow and pointer are one disc. The `ui_action_promptFacebutton*` props pre-hide the Progress and pointer layers, and the show chores key the rest.
+  - Port: `AgentLook.textureVisible` → `MeshPrimitive.visible` (and no glow) per draw.
+- **`ShaderOverrideTexture`** (0x7386d0), **`ShaderOverrideAllTextures`** (0x73a7c0), **`ShaderRestoreAllTextures`** (0x73a950) and **`ShaderHideTexture`** (0x7383c0) work on one agent's slot-0 texture instances:
+  - an override swaps the instance's texture via 0x6a4790 (also the `<stem> - Texture` key's callback); restore passes an empty handle;
+  - hide sets +0x24 like `- Visible`;
+  - not modelled yet: the QTE doesn't use them; the reticle, drag, inventory and menus do. Textures named only in these calls are missing from slices (`luaNamedFiles` doesn't try `.d3dtx`).
+
 ### Blending in display space and alpha modes [EXE: research/2026-10-13/REPORT-crack-alpha.md]
 - **S1 blends in display (gamma) space:** "Gamma Correct" is false, the back buffer (RGBA16F) holds gamma values, and every blend mixes them. Port: the Tt materials write gamma-space colour (`max(col, 0)`), and `installTtLook` adds a decode pass (`tt_display_decode.frag`, before tone mapping), so the resolve's sRGB encode gives the gamma bytes back. Opaque pixels round-trip exactly; a dark overlay at alpha 0.7 over grey 0.5 gives byte 50 (linear blending gave 74).
 - **Alpha mode:** the instance override (+0x68) when ≥ 0, else the set's mAlphaMode (+0x13c); 0x4f6360 maps −1/0 to 1 when alpha is forced (eFlagSoftDepthTest, or Render Constant Alpha in [0, 1)) and 5 to 8 [0x6a1fa0–0x6a1ff7].

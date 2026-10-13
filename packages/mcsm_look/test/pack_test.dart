@@ -121,4 +121,25 @@ void materialParamsTests() {
     expect(params(keyed, 'other.d3dtx')['uv_xform'], Vector4(1, 1, 0, 0));
     expect(params(keyed, null)['uv_xform'], Vector4(1, 1, 0, 0));
   });
+
+  // `<diffuse stem> - Visible` (bool, default true) hides one triangle set
+  // [EXE 0x697a60 registration, 0x6a1ed4 draw skip]: the QTE key icons'
+  // layers (Progress atlas, pointer) are hidden this way.
+  test('textureVisible: the diffuse texture\'s Visible key, default true', () {
+    final look = AgentLook.read(
+      'ui_actionInWorld_x_icon',
+      (a, k) => switch (k) {
+        'ui_action_PromptKeyboardProgressQ - Visible' => false,
+        'ui_action_PromptKeyboardText - Visible' => true,
+        _ => null,
+      },
+    );
+    expect(
+      look.textureVisible('ui_action_PromptKeyboardProgressQ.d3dtx'),
+      isFalse,
+    );
+    expect(look.textureVisible('ui_action_PromptKeyboardText.d3dtx'), isTrue);
+    expect(look.textureVisible('ui_action_PromptKeyboardFillQ.d3dtx'), isTrue);
+    expect(look.textureVisible(null), isTrue);
+  });
 }

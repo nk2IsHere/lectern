@@ -194,6 +194,8 @@ void _paintPrompts(
   double scale,
 ) {
   for (final p in prompts) {
+    // In-world icons render their own key mesh in the scene.
+    if (p.inWorld) continue;
     final c = Offset(vp.left + p.sx * vp.width, vp.top + p.sy * vp.height);
     final side = 44 * scale;
     final cap = RRect.fromRectAndRadius(

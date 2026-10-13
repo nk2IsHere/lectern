@@ -199,6 +199,21 @@ class AgentLook {
         .clone();
   }
 
+  final _visible = <String, bool>{};
+
+  /// A diffuse texture's `<stem> - Visible` key on this agent (bool, default
+  /// true): false hides the triangle sets drawn with it. The exe registers
+  /// it for slot-0 (diffuse) texture instances [EXE 0x697a60, 0x698121],
+  /// its callback sets the instance's hidden byte +0x24 [EXE 0x6a6549 →
+  /// 0x6ad110], and the mesh pass skips such a set [EXE 0x6a1ed4–0x6a1f10].
+  /// The QTE key icons show one layer at a time this way.
+  bool textureVisible(String? texture) {
+    if (texture == null) return true;
+    final dot = texture.lastIndexOf('.');
+    final stem = dot < 0 ? texture : texture.substring(0, dot);
+    return _visible[stem] ??= _v(agent, '$stem - Visible') != false;
+  }
+
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;
   final bool fogOverride, fogMeshEnabled, lightEnv, toonOutline;

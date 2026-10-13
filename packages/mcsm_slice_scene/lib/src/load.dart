@@ -41,6 +41,10 @@ const telltaleComponentTypes = [
   'telltale.camera',
   'telltale.scene',
   'telltale.clips',
+  // A hidden alternate mesh a runtime `D3D Mesh` shows (the binding's swap).
+  'telltale.altMesh',
+  // An agent's own scene keys (data only today).
+  'telltale.keys',
 ];
 
 FsceneComponentRegistry telltaleRegistry() {

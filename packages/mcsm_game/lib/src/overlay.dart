@@ -71,11 +71,16 @@ class OverlayPrompt {
     required this.sy,
     this.progress,
     this.emphasis = false,
+    this.inWorld = false,
   });
   final String agent, label;
   final double sx, sy;
   final double? progress;
   final bool emphasis;
+
+  /// An in-world icon (`ui_actionInWorld_*`): the scene draws its own key
+  /// mesh, so a host draws no cap over it.
+  final bool inWorld;
 }
 
 /// The key a prompt mesh shows: `ui_action_promptKeyboard<Key>` meshes name
@@ -252,6 +257,7 @@ OverlayModel overlayOf(GameSession s) {
           sy: p.y,
           progress: an == 'ui_struggle_buttonmash' ? fill : null,
           emphasis: an.startsWith('ui_struggle_buttonfinish'),
+          inWorld: !ui,
         ),
       );
     }
