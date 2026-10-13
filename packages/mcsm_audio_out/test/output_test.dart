@@ -3,7 +3,8 @@ import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 
 void main() {
   group('real-time latency (3d review I3)', () {
-    test('a command is heard FMOD 1.06\'s DSP ring after its runtime time: '
+    test('a command is heard FMOD 1.06\'s DSP ring after the audio position '
+        'it was issued at: '
         '1024 × 4 frames (O: GameApp.exe never sets the buffer size)', () {
       expect(AudioOutput.ring, 4096);
       expect(AudioOutput.commandFrame(1.0), 48000 + 4096);

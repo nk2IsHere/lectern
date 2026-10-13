@@ -28,7 +28,10 @@ const _cursorChannel = MethodChannel('mcsm/cursor');
 class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
-  Duration _last = Duration.zero;
+  /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
+  /// frame timestamps, which fall behind real time when frames are slow.
+  final _clock = Stopwatch()..start();
+  int? _lastUs;
   Camera? _camera;
   bool _busy = false;
   bool _reported = false;
@@ -163,22 +166,15 @@ class _PlayerAppState extends State<PlayerApp>
   Future<void> _tick(Duration now) async {
     if (_busy) return;
     final s = widget.session;
-    if (_last != Duration.zero) _gaps.add((now - _last).inMicroseconds / 1000);
-    final wall = frameDt((now - _last).inMicroseconds / 1e6);
-    _last = now;
-    // With audio the runtime follows the audible time; it never runs back.
+    final us = _clock.elapsedMicroseconds;
+    final last = _lastUs;
+    _lastUs = us;
+    if (last != null) _gaps.add((us - last) / 1000);
+    final wall = frameDt(last == null ? 0 : (us - last) / 1e6);
+    // The exe's frame dt from the wall clock (0x5ab110); the audio follows
+    // the game, never the other way round (REPORT-engine).
     final audible = s.audioTime;
-    var dt = wall;
-    if (audible != null) {
-      final out = s.output!;
-      final (step, skew) = audioPace(
-        audible: audible,
-        runtime: s.runtime.time,
-        skew: out.skew,
-      );
-      dt = step;
-      out.skew = skew;
-    }
+    final dt = wall;
     final until = widget.until;
     if (s.finished || (until != null && s.runtime.time >= until)) {
       if (!_reported) {

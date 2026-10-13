@@ -7,12 +7,15 @@ import 'render_isolate.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
 /// flutter_soloud buffer stream (f32 48 kHz stereo; P0 spike: ~7 ms start,
-/// recovers from stalls). The clock is the audible time.
+/// recovers from stalls).
 ///
-/// A command is heard [ring] frames after its runtime time, as in the
-/// original: GameApp.exe never sets FMOD's DSP buffer, so 1.06's default
-/// ring of 4 × 1024 frames at 48 kHz sits between a command and the ear (O).
-/// The render-ahead stays inside that ring, so commands land sample-exact.
+/// The game doesn't follow the audio: GameApp.exe steps its frames on the
+/// wall clock (0x5ab110) and FMOD plays on its own thread
+/// (REPORT-engine). A command is heard [ring] frames after the audio
+/// position it was issued at: the exe never sets FMOD's DSP buffer, so
+/// 1.06's default ring of 4 × 1024 frames at 48 kHz sits between a command
+/// and the ear (O). The render-ahead stays inside that ring, so commands land
+/// sample-exact.
 class AudioOutput implements AudioSink {
   AudioOutput._(this._so, this._src, this._renderer, this.lead, this.block);
 
@@ -23,7 +26,7 @@ class AudioOutput implements AudioSink {
   static const defaultBlock = 960;
   static const defaultLead = (ring - 1024 - defaultBlock) / 48000;
 
-  /// The frame a command at runtime time [at] (seconds) applies at.
+  /// The frame a command issued at audio position [at] (seconds) applies at.
   static int commandFrame(double at) => (at * 48000).round() + ring;
 
   static Future<AudioOutput> start(
@@ -81,15 +84,11 @@ class AudioOutput implements AudioSink {
 
   double consumed() => _so.getStreamTimeConsumed(_src).inMicroseconds / 1e6;
 
-  /// Applies [c] [ring] frames after runtime time [at] (seconds; at the
-  /// render head when null or already rendered).
+  /// Applies [c] [ring] frames after the audio position now: the runtime
+  /// time [at] only orders commands (FMOD queues them for its next update).
   @override
   void command(AudioCommand c, {double? at}) =>
-      _renderer.command(c, at: at == null ? null : commandFrame(at + skew));
-
-  /// Audio time − runtime time: the lag the player dropped (an unfocused or
-  /// stalled window) instead of catching up; commands shift by it.
-  double skew = 0;
+      _renderer.command(c, at: commandFrame(consumed()));
 
   /// Stops the isolate's fill loop first, so nothing is pushed after the
   /// stream stops.
