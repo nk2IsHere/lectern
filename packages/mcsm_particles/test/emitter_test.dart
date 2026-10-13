@@ -1,0 +1,281 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_particles/mcsm_particles.dart';
+import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
+
+// The treehouse torches' values (REPORT-particles §2.3), over the module
+// defaults.
+const _fire = <String, Object?>{
+  'Emitter - Enabled': true,
+  'Emitter - Max Particles': 4,
+  'Emitter - Geometry Rotation': 90.0,
+  'Emitter - Global Speed Weight': 0.0,
+  'Emitter - PP Lifespan Max': 2.0,
+  'Emitter - PP Lifespan Min': 0.8,
+  'Emitter - PP Scale Max': 0.17,
+  'Emitter - PP Scale Min': 0.15,
+  'Emitter - PP Speed Max': 1.0,
+  'Emitter - PP Speed Min': 1.0,
+  'Emitter - Spawn Volume Offset': [0.0, 0.0, -0.05],
+  'Emitter - Spawn Volume Size': [0.0, 0.01, 0.0],
+  'Emitter - Sort Mode': {'mVal': 3},
+  'Emitter - Geometry Type': {'mVal': 3},
+};
+
+const _smoke = <String, Object?>{
+  'Emitter - Enabled': true,
+  'Emitter - Max Particles': 3,
+  'Emitter - Global Drag': -0.1,
+  'Emitter - PP Lifespan Max': 1.5,
+  'Emitter - PP Lifespan Min': 0.2,
+  'Emitter - PP Scale Max': 0.17,
+  'Emitter - PP Scale Min': 0.1,
+  'Emitter - PP Speed Max': 0.8,
+  'Emitter - PP Speed Min': 0.2,
+  'Emitter - Spawn Rate': 5.0,
+  'Emitter - Sprite Animation Cycles': 1.0,
+  'Emitter - Sprite Animation Rate': 1.0,
+  'Emitter - Spawn Extent Max': [0.075, 0.075, 0.075],
+  'Emitter - Spawn Extent Min': [-0.075, -0.075, -0.075],
+  'Emitter - Alpha Mode': {'mVal': 1},
+  'Emitter - Sort Mode': {'mVal': 4},
+  'Emitter - PP Color Type': {'mVal': 2},
+  'Emitter - PP Color': [
+    [0.137, 0.137, 0.137, 1.0],
+    [0.431, 0.431, 0.431, 1.0],
+  ],
+};
+
+EmitterParams _params(Map<String, Object?> m) =>
+    EmitterParams.read((k) => m[k]);
+
+/// One animation of [n] rows: offset 0, corner (s,0,0,s), colour 1, with
+/// the scale falling linearly from 1 to [end].
+ParticleCurves _curves({int n = 1, double end = 1}) => ParticleCurves([
+  for (var a = 0; a < n; a++)
+    CurveAnimation('a$a', () {
+      final f = Float32List(1024 * 12);
+      for (var k = 0; k < 1024; k++) {
+        final s = 1 + (end - 1) * k / 1023;
+        f
+          ..[k * 12 + 4] = s
+          ..[k * 12 + 7] = s
+          ..[k * 12 + 8] = 1
+          ..[k * 12 + 9] = 1
+          ..[k * 12 + 10] = 1
+          ..[k * 12 + 11] = 1;
+      }
+      return f;
+    }()),
+]);
+
+const _flame = SpriteDef(
+  texture: 'fx_mcFlameTorch.png',
+  columns: 1,
+  rows: 1,
+  size: (1, 1),
+  blendMode: 1,
+  animations: [SpriteAnimation('4da51cb93be70ba1', 0, 1)],
+);
+
+const _smokeSprite = SpriteDef(
+  texture: 'fx_mcSmoke.png',
+  columns: 8,
+  rows: 1,
+  size: (1, 1),
+  blendMode: 1,
+  animations: [SpriteAnimation('4da51cb93be70ba1', 0, 8)],
+);
+
+/// The fire emitter's world: rotation (−0.7071,0,0,0.7071) turns local +Z
+/// to world up.
+Matrix4 _torchWorld() => Matrix4.compose(
+  Vector3(1, 18, 2),
+  Quaternion(-math.sqrt1_2, 0, 0, math.sqrt1_2),
+  Vector3.all(1),
+);
+
+ParticleEmitter _emitter(Map<String, Object?> m, SpriteDef sprite) =>
+    ParticleEmitter(_params(m), _curves(n: 2), sprite, seed: 7);
+
+void _run(ParticleEmitter e, double seconds, {double dt = 1 / 60}) {
+  final n = (seconds / dt).round();
+  for (var i = 0; i < n; i++) {
+    e.update(dt, _torchWorld());
+    e.simulate(dt);
+  }
+}
+
+void main() {
+  group('rate and pool (0x7f2156)', () {
+    test('automatic: Max/LifeMax per second, pool Max', () {
+      final p = _params(_fire);
+      expect(p.spawnRate, closeTo(2, 1e-9));
+      expect(p.pool, 4);
+    });
+
+    test('explicit rate ignores Max: pool trunc(LifeMax·rate)', () {
+      final p = _params(_smoke);
+      expect(p.spawnRate, closeTo(5, 1e-9));
+      expect(p.pool, 7);
+    });
+
+    test('no rate and no Max: no spawning', () {
+      final p = _params({..._fire, 'Emitter - Max Particles': 0});
+      expect(p.spawnRate, 0);
+    });
+  });
+
+  test('fire births every 0.5 s once the phase is in (footage shot A)', () {
+    final e = _emitter(_fire, _flame);
+    final births = <double>[];
+    var seen = 0;
+    const dt = 1 / 60;
+    for (var i = 0; i < 6 * 60; i++) {
+      e.update(dt, _torchWorld());
+      e.simulate(dt);
+      if (e.spawned > seen) {
+        seen = e.spawned;
+        births.add((i + 1) * dt);
+      }
+    }
+    expect(births.length, greaterThanOrEqualTo(11));
+    for (var k = 1; k < births.length; k++) {
+      expect(births[k] - births[k - 1], closeTo(0.5, dt + 1e-9));
+    }
+  });
+
+  test('Speed Weight 0: flames stay put after the pre-advance', () {
+    final e = _emitter(_fire, _flame);
+    _run(e, 1);
+    final p = e.particles.first;
+    final y0 = p.position.y;
+    _run(e, 0.2);
+    expect(p.position.y, y0);
+    // Spawned 5 cm below the emitter (local −Z is world down) plus the
+    // AddParticles vel·age0 term (≤ one frame at 1 m/s).
+    expect(y0, inInclusiveRange(18 - 0.05, 18 - 0.05 + 1 / 60 + 1e-6));
+    // Velocity along local +Z = world up, used for the streak axis only.
+    expect(p.velocity.x, closeTo(0, 1e-6));
+    expect(p.velocity.y, closeTo(1, 1e-6));
+  });
+
+  test('negative drag accelerates the smoke: v·exp(0.1·t/size)', () {
+    final e = _emitter(_smoke, _smokeSprite);
+    _run(e, 0.1, dt: 1 / 600);
+    final p = e.particles.first;
+    final v0 = p.velocity.length;
+    final size = p.maxSize;
+    _run(e, 0.05, dt: 1 / 600);
+    final expected = v0 * math.exp(0.1 * 0.05 / size);
+    expect(p.velocity.length, closeTo(expected, expected * 1e-3));
+  });
+
+  test('a disabled emitter stops spawning; its particles live on', () {
+    final e = _emitter(_fire, _flame);
+    _run(e, 1);
+    final n = e.spawned;
+    final live = e.particles.length;
+    expect(live, greaterThan(0));
+    e.update(1 / 60, _torchWorld(), enabled: false);
+    e.simulate(1 / 60);
+    expect(e.spawned, n);
+    expect(e.particles.length, live);
+  });
+
+  test('Kill Particles on disable empties the bucket next step', () {
+    final e = _emitter({
+      ..._fire,
+      'Emitter - Kill Particles on disable': true,
+    }, _flame);
+    _run(e, 1);
+    e.update(1 / 60, _torchWorld(), enabled: false);
+    e.simulate(1 / 60);
+    expect(e.particles, isEmpty);
+  });
+
+  test('particles die at their life (swap-remove)', () {
+    final e = _emitter(_fire, _flame);
+    _run(e, 10);
+    for (final p in e.particles) {
+      expect(p.age, lessThan(p.life));
+      expect(p.life, inInclusiveRange(0.8, 2.0));
+    }
+    expect(e.particles.length, lessThanOrEqualTo(4));
+  });
+
+  test('random-lerp colour stays between the set and is stored as is', () {
+    final e = _emitter(_smoke, _smokeSprite);
+    _run(e, 2);
+    for (final p in e.particles) {
+      expect(p.color.x, inInclusiveRange(0.137, 0.431));
+      expect(p.color.x, p.color.y);
+    }
+  });
+
+  group('fill (0x9a78a0 / 0x9a3420)', () {
+    // Camera 3 m in front of the torch along world −Z, looking at it.
+    final cam = ParticleCamera(
+      position: Vector3(1, 18, -1),
+      forward: Vector3(0, 0, 1),
+      right: Vector3(1, 0, 0),
+      up: Vector3(0, 1, 0),
+    );
+
+    test('YoungestFirst draws the oldest last (on top)', () {
+      final e = _emitter(_fire, _flame);
+      _run(e, 3);
+      final q = e.fill(cam);
+      expect(q.count, greaterThan(1));
+      for (var i = 1; i < q.count; i++) {
+        expect(q.ages[i], greaterThanOrEqualTo(q.ages[i - 1]));
+      }
+    });
+
+    test('a streak along world up is an upright quad, side 2·scale', () {
+      final e = _emitter(_fire, _flame);
+      _run(e, 0.6);
+      // Quad 0 is the youngest (drawn first).
+      final p = e.particles.reduce((a, b) => a.age <= b.age ? a : b);
+      final q = e.fill(cam);
+      final v = q.positions;
+      // Six vertices per quad: (−,−) (+,−) (+,+), (−,−) (+,+) (−,+) in
+      // (cx, cy); cy runs along the velocity (rotation 90°), cx across it.
+      double x(int i) => v[i * 3];
+      double y(int i) => v[i * 3 + 1];
+      final height = y(2) - y(0);
+      final width = (x(1) - x(0)).abs();
+      // _curves(end: 1): the corner matrix is (1,0,0,1) throughout.
+      expect(height, closeTo(2 * p.size.x, 1e-5));
+      expect(width, closeTo(2 * p.size.y, 1e-5));
+      // Texture top (v = 0) at the velocity end.
+      expect(q.uvs[2 * 2 + 1], closeTo(0, 1e-9));
+      expect(q.uvs[0 * 2 + 1], closeTo(1, 1e-9));
+    });
+
+    test('the smoke strip steps through its 8 frames once per life', () {
+      final e = _emitter(_smoke, _smokeSprite);
+      _run(e, 1);
+      final q = e.fill(cam);
+      for (var i = 0; i < q.count; i++) {
+        final f = q.frames[i];
+        final p = q.ages[i] / q.lives[i];
+        expect(f, (p * 8).floor().clamp(0, 7));
+      }
+    });
+
+    test('near fade hides particles under Fade Near End', () {
+      final e = _emitter(_fire, _flame);
+      _run(e, 2);
+      final close = ParticleCamera(
+        position: Vector3(1, 17.95, 1.7),
+        forward: Vector3(0, 0, 1),
+        right: Vector3(1, 0, 0),
+        up: Vector3(0, 1, 0),
+      );
+      expect(e.fill(close).count, 0);
+    });
+  });
+}

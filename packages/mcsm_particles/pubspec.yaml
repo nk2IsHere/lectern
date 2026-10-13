@@ -1,0 +1,11 @@
+name: mcsm_particles
+description: S1's particle emitters as GameApp.exe runs them — emitter spawn (0x7f1bd0), bucket simulation (0x9a85b0) and the streak/sprite vertex fill (0x9a78a0, 0x9a3420) — over the slice's particle and sprite records (pure Dart).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  vector_math: ^2.1.4
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
