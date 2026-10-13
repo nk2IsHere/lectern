@@ -239,16 +239,20 @@ class PropSet {
   }
 
   /// AnimationManager's apply (0x95ed30): the chore's mixed [value] is
-  /// written when it differs from the current one, creating the key (typed
-  /// by the value) if nothing defines it.
+  /// written into the destination set (R for an agent's props) when it
+  /// differs from the destination's own value — not the resolved one, so a
+  /// persistent value equal to a transient E key still lands
+  /// [EXE 0x95eee0–0x95ef3c]. A key nothing defines is created, typed by the
+  /// value.
   void applyChoreValue(int crc, Object? value) {
-    final cur = get(crc);
+    final dst = _target(crc);
+    final cur = dst.get(crc);
     if (cur == null) {
-      _target(crc)._writeLocal(crc, inferPropType(value), value);
+      dst._writeLocal(crc, get(crc)?.type ?? inferPropType(value), value);
       return;
     }
     if (propEquals(cur.type, cur.value, value)) return;
-    _target(crc)._writeLocal(crc, cur.type, value);
+    dst._writeLocal(crc, cur.type, value);
   }
 
   /// 0x42ca00: this set's record goes dirty and the set is queued; children
