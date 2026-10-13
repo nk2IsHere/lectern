@@ -560,6 +560,8 @@ class LookBinding {
         look.specularColor,
         look.specularIntensity,
         _exposure,
+        // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack).
+        for (final d in o.draws) look.textureTransform(d.tt.diffuseTexture),
       ];
       final rebuild = !_sameInputs(o.inputs, inputs);
       o.inputs = inputs;
@@ -703,6 +705,7 @@ class LookBinding {
     materialDiffuse: tt.diffuseColor,
     materialAmbient: tt.ambientColor,
     agent: look,
+    diffuseTexture: tt.diffuseTexture,
     sceneFog: (
       enabled: scene.fogEnabled,
       near: scene.fogNear,

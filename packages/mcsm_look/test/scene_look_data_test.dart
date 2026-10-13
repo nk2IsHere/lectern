@@ -59,13 +59,15 @@ void main() {
     // (the counts below include them; the UI's blended quads, for one).
     // 4e re-slices: + the pause-menu widget templates, ui_notification and
     // the style idles (10 blended UI quads, 1 skinned).
-    expect(mats, hasLength(1526));
+    // 4f re-slices: + ui_struggle/ui_action and the Lua-built mesh families
+    // (QTE prompt keys, montage block sets: 43 materials).
+    expect(mats, hasLength(1569));
     expect(mats.keys.where((k) => k.endsWith('#hull')), hasLength(5));
-    expect(count((m) => m.family == Family.lightmapped), 189);
+    expect(count((m) => m.family == Family.lightmapped), 197);
     expect(count((m) => m.family == Family.skinned), 153);
-    expect(count((m) => m.alphaTest), 474);
-    expect(count((m) => m.blend), 114);
-    expect(count((m) => m.vertexColor), 8);
+    expect(count((m) => m.alphaTest), 479);
+    expect(count((m) => m.blend), 132);
+    expect(count((m) => m.vertexColor), 9);
     // Only the sun glows (§3.6).
     expect(
       {

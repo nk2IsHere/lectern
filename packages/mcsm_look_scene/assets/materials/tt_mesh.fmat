@@ -21,6 +21,8 @@ material {
     { type: vec4, name: fog_color, default: [0, 0, 0, 0] },
     // x: near, y: 1/max(far − near, 1e-6)
     { type: vec4, name: fog_params, default: [0, 1, 0, 0] },
+    // the diffuse texture's animated keys: xy Scale U/V, zw Move U/V (uv·scale + move)
+    { type: vec4, name: uv_xform, default: [1, 1, 0, 0] },
     { type: vec4, name: sh0, default: [0, 0, 0, 0] },
     { type: vec4, name: sh1, default: [0, 0, 0, 0] },
     { type: vec4, name: sh2, default: [0, 0, 0, 0] },
@@ -280,7 +282,7 @@ fragment {
   }
 
   void Surface(inout MaterialInputs material) {
-    vec4 d = texture(diffuse_map, GetUV0());
+    vec4 d = texture(diffuse_map, GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw);
     vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
     float a = d.a * vc.a * material_params.lm.z;
     if (material_params.mode.z > 0.5 && a <= material_params.lm.y) {

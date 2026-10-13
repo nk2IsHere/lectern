@@ -82,4 +82,38 @@ void materialParamsTests() {
     expect(p['fog_params']!.y, closeTo(1 / 4, 1e-9));
     expect(p['fog_color']!.x, closeTo(0.7, 1e-6));
   });
+
+  test('uv_xform: the diffuse texture\'s Move U/V and Scale U/V keys '
+      '(0x697a60; fx_blockBreak\'s crack stage)', () {
+    Map<String, Vector4> params(AgentLook agent, String? texture) =>
+        materialParams(
+          family: Family.vertexLit,
+          alphaTest: false,
+          vertexColor: false,
+          lightmapScale: 1,
+          lightmapOnUv1: false,
+          materialDiffuse: Vector4.all(1),
+          materialAmbient: Vector4.zero(),
+          agent: agent,
+          diffuseTexture: texture,
+          sceneFog: (enabled: false, near: 0.0, far: 1.0, color: Vector4.zero()),
+          emissiveIntensity: 0,
+          exposure: 1,
+        );
+    final keyed = AgentLook.read(
+      'fx_blockBreak',
+      (a, k) => switch (k) {
+        'fx_mcBlockBreak - Move V' => 0.3125,
+        'fx_mcBlockBreak - Scale U' => 2.0,
+        _ => null,
+      },
+    );
+    expect(
+      params(keyed, 'fx_mcBlockBreak.d3dtx')['uv_xform'],
+      Vector4(2, 1, 0, 0.3125),
+    );
+    // Unkeyed (or no diffuse texture): the exe's defaults, Scale 1, Move 0.
+    expect(params(keyed, 'other.d3dtx')['uv_xform'], Vector4(1, 1, 0, 0));
+    expect(params(keyed, null)['uv_xform'], Vector4(1, 1, 0, 0));
+  });
 }

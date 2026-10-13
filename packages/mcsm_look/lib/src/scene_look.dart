@@ -111,7 +111,8 @@ class SceneLook {
 /// `module_renderable.prop`'s.
 class AgentLook {
   AgentLook._(this.agent, this.lightingGroups, ValueOf v)
-    : fogOverride = _bool(v(agent, 'Fog Override settings'), false),
+    : _v = v,
+      fogOverride = _bool(v(agent, 'Fog Override settings'), false),
       fogMeshEnabled = _bool(v(agent, 'Fog Mesh Enabled'), false),
       fogMeshNear = _num(v(agent, 'Fog Mesh Near Plane'), 1),
       fogMeshFar = _num(v(agent, 'Fog Mesh Far Plane'), 20),
@@ -172,6 +173,29 @@ class AgentLook {
   }
 
   final String agent;
+  final ValueOf _v;
+  final _uv = <String, Vector4>{};
+
+  /// A texture's animated UV keys on this agent: (Scale U, Scale V, Move U,
+  /// Move V). The exe registers `<texture> - Move U/V` (default 0) and
+  /// `- Scale U/V` (default 1) per texture instance [EXE 0x697a60]; chores key
+  /// them (fx_blockBreak's crack steps `fx_mcBlockBreak - Move V` down its
+  /// atlas). Applied as uv·scale + move (INFERRED: the texture-matrix
+  /// consumer of +0x6c/+0x70 is untraced; Shear/Origin keys are unsupported).
+  Vector4 textureTransform(String? texture) {
+    if (texture == null) return Vector4(1, 1, 0, 0);
+    final dot = texture.lastIndexOf('.');
+    final stem = dot < 0 ? texture : texture.substring(0, dot);
+    return _uv.putIfAbsent(
+      stem,
+      () => Vector4(
+        _num(_v(agent, '$stem - Scale U'), 1),
+        _num(_v(agent, '$stem - Scale V'), 1),
+        _num(_v(agent, '$stem - Move U'), 0),
+        _num(_v(agent, '$stem - Move V'), 0),
+      ),
+    ).clone();
+  }
 
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;

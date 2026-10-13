@@ -71,7 +71,8 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
 /// scene's keys (BufferMaterial/BufferScene, REPORT-look-re §2.2–2.3):
 /// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
 /// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (UV1
-/// lightmap, exposure, fog on), the diffuse and ambient colours and the fog.
+/// lightmap, exposure, fog on), the diffuse and ambient colours, the fog and
+/// `uv_xform` (the [diffuseTexture]'s animated Scale/Move keys on the agent).
 Map<String, Vector4> materialParams({
   required Family family,
   required bool alphaTest,
@@ -81,6 +82,7 @@ Map<String, Vector4> materialParams({
   required Vector4 materialDiffuse,
   required Vector4 materialAmbient,
   required AgentLook agent,
+  String? diffuseTexture,
   required ({bool enabled, double near, double far, Vector4 color}) sceneFog,
   required double emissiveIntensity,
   required double exposure,
@@ -120,5 +122,6 @@ Map<String, Vector4> materialParams({
     ),
     'fog_color': sceneFog.color.clone(),
     'fog_params': Vector4(near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
+    'uv_xform': agent.textureTransform(diffuseTexture),
   };
 }
