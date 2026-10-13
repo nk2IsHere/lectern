@@ -203,6 +203,7 @@ class Session {
         // Only agents of open scenes (the pause menu's music agent exists
         // only while its scene is open).
         agentLive: (n) => game.scenes.findAgent(n)?.alive ?? false,
+        scenes: GameAudioScenes(game),
       );
     }
     return s;
@@ -289,4 +290,20 @@ class Session {
     presenting = shown;
     return camera;
   }
+}
+
+/// The game's scenes for the audio bridge's pause rules (REPORT-pause-audio).
+class GameAudioScenes implements AudioScenes {
+  GameAudioScenes(this.game);
+  final GameSession game;
+
+  @override
+  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
+
+  @override
+  double timeScale(String scene) =>
+      game.scenes.sceneExact(scene)?.timeScale ?? 1;
+
+  @override
+  String? get bottom => game.scenes.bottomScene?.name;
 }

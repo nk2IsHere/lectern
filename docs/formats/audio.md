@@ -149,3 +149,19 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 - **Scene-set agent props count:** a snapshot emitter's `Sound Snapshot - Snapshot Event` may be set only in the scene's agent props (the treehouse's `SFX Mix EQ High`), so the slice manifest carries every agent's scene-local props as `keys` (converter 3d-r1).
 - **Latency:** GameApp.exe never calls `System::setDSPBufferSize`, so FMOD 1.06's default DSP ring (1024 × 4 frames at 48 kHz, read from the game's `fmod.dll`: `research/2026-10-10/sp3d/oracle/dspbuf.py`) sits between a command and the ear: about 85 ms. `mcsm_audio_out` reproduces it in real time by scheduling each command 4096 frames after its runtime time; capture mode stays exact. [O]
 
+
+### Pause [EXE: `research/2026-10-13/REPORT-pause-audio.md`]
+
+- The game pause has no audio code of its own: `Pause(true)` sets the paused scenes' time scale to 0, and the pause menu hides them.
+- **Music and ambience** (managers 0x799610 / 0x799180, each sound frame):
+  - A track pauses while its scene's time scale is exactly 0, or while its scene is not the bottom scene (`SceneGetBottomScene` 0x4949e0, the first visible active scene).
+  - Otherwise it resumes in place. Nothing is stopped, restarted or faded.
+  - Volume and parameters keep updating while paused.
+  - Ambience timers freeze while paused.
+- **Pause-menu music:** under the menu, `ui_bgMusic_menuPause` (render priority −1) is the bottom scene, so its music plays.
+- **When a music track's scene goes:**
+  - with "Sound Music - Don't Drift Across Scene Loads" set, the channel fades or stops;
+  - without it, the channel becomes an orphan that a later track with the same event adopts. The next new music channel stops all orphans.
+- **Event emitters, chore sounds and voices** pause when their bound scene's time scale is below 0.01.
+- **Snapshots** never pause (`EventSnapshotChannel` pause slot 0x43e100 is a no-op). This includes the reverb snapshot.
+- This corrects REPORT-pause (sp4e), which had inferred that music ignores pause.

@@ -7,6 +7,16 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import '../engine.dart';
 import '../events/model.dart';
 
+/// The host's scenes, for the pause rules (research/2026-10-13/
+/// REPORT-pause-audio.md): an agent's scene, a scene's time scale and the
+/// bottom scene (`SceneGetBottomScene` 0x4949e0: the first visible active
+/// scene).
+abstract interface class AudioScenes {
+  String? sceneOf(String agent);
+  double timeScale(String scene);
+  String? get bottom;
+}
+
 /// Telltale's sound system over the runtime (research/2026-10-10/sp3d/
 /// REPORT-bridge.md): chore voice/sound/snapshot resources by their blocks,
 /// and the scene's audio modules (event and snapshot emitters, music,
@@ -20,6 +30,7 @@ class AudioBridge {
     Map<String, String> symbols = const {},
     this.logic = const {'logic_genderSFX': 0.0},
     this.agentLive,
+    this.scenes,
     int seed = 0,
     this.log,
   }) : _symbols = symbols,
@@ -58,6 +69,33 @@ class AudioBridge {
   /// agents that don't play nothing. Null: every slice agent exists.
   final bool Function(String agent)? agentLive;
   bool _live(String agent) => agentLive?.call(agent) ?? true;
+
+  /// Null: every module plays (no scene pausing).
+  final AudioScenes? scenes;
+
+  /// The time scale of [agent]'s scene (1 when unknown).
+  double _sceneScale(String agent) {
+    final sc = scenes;
+    final s = sc?.sceneOf(agent);
+    return s == null ? 1 : sc!.timeScale(s);
+  }
+
+  /// The music and ambience managers' rule (0x799610 / 0x799180): a track
+  /// pauses while its scene's time scale is exactly 0 or its scene isn't
+  /// the bottom scene, and resumes in place otherwise.
+  bool _trackPaused(String agent) {
+    final sc = scenes;
+    final s = sc?.sceneOf(agent);
+    if (sc == null || s == null) return false;
+    return sc.timeScale(s) == 0 || sc.bottom?.toLowerCase() != s.toLowerCase();
+  }
+
+  void _setPaused(_Channel ch, bool paused, double now) =>
+      sink.command(SetPaused(ch.id, paused), at: now);
+
+  /// Music channels whose scene went without Don't Drift (track +0x3d):
+  /// they keep their state until adopted or stopped by a new channel.
+  final _orphans = <_Orphan>[];
   final Map<String, String> _symbols;
   final _events = <String, EventDef>{};
   final problems = <String>{};
@@ -399,7 +437,18 @@ class AudioBridge {
             at: now,
           );
           e.instances.add(ch);
+          if (e.paused && !ch.snapshot) _setPaused(ch, true, now);
         }
+      }
+    }
+    // The instance controller is bound to the agent's scene: its channels
+    // pause below time scale 0.01 (0x9d7110); snapshots never pause
+    // (0x43e100).
+    final paused = _sceneScale(e.agent) < 0.01;
+    if (paused != e.paused) {
+      e.paused = paused;
+      for (final ch in e.instances) {
+        if (!ch.snapshot) _setPaused(ch, paused, now);
       }
     }
     var vol = volume;
@@ -445,7 +494,28 @@ class AudioBridge {
 
   void _updateMusic(_Music m, double now) {
     const pre = 'Sound Music - ';
-    final play = _live(m.agent) && _bool(m.agent, '${pre}Play');
+    if (!_live(m.agent)) {
+      // The track's scene is gone (0x7998cb–0x799955): with Don't Drift
+      // the channel fades or stops; without it the channel lives on as an
+      // orphan in its pause state.
+      if (m.channel case final ch?) {
+        if (_bool(m.agent, "${pre}Don't Drift Across Scene Loads")) {
+          if ((_float(m.agent, '${pre}Fade Time') ?? 0) > 0) {
+            problem('music fade-out is not modelled (StopChannel instead)');
+          }
+          _stop(ch, now);
+        } else {
+          _orphans.add(_Orphan(m.path!, ch, m.paused));
+        }
+      }
+      m
+        ..path = null
+        ..channel = null
+        ..paused = false
+        ..adopted = false;
+      return;
+    }
+    final play = _bool(m.agent, '${pre}Play');
     final desired = play
         ? _eventPath(_value(m.agent, '${pre}Event Name'))
         : null;
@@ -458,16 +528,48 @@ class AudioBridge {
       }
       m
         ..path = desired
-        ..channel = null;
+        ..channel = null
+        ..paused = false
+        ..adopted = false;
       final def = desired == null ? null : _events[desired];
       if (desired != null && def == null) problem('no event $desired');
       if (def != null) {
-        m.channel = _Channel(_id(), def, snapshot: false);
-        sink.command(StartEvent(m.channel!.id, desired!), at: now);
+        final i = _orphans.indexWhere((o) => o.path == desired);
+        if (i >= 0) {
+          // Adoption (0x7936e0): the orphan's channel and pause state; its
+          // orphan flag comes along (an exe quirk: the next new channel
+          // stops it).
+          final o = _orphans.removeAt(i);
+          m
+            ..channel = o.channel
+            ..paused = o.paused
+            ..adopted = true;
+        } else {
+          // A new channel stops every orphan (0x799085–0x7990d8).
+          for (final o in _orphans) {
+            _stop(o.channel, now);
+          }
+          _orphans.clear();
+          for (final other in _music) {
+            if (!other.adopted || other.channel == null) continue;
+            _stop(other.channel, now);
+            other
+              ..channel = null
+              ..adopted = false;
+          }
+          m.channel = _Channel(_id(), def, snapshot: false);
+          sink.command(StartEvent(m.channel!.id, desired!), at: now);
+        }
       }
     }
     final ch = m.channel;
     if (ch == null) return;
+    final paused = _trackPaused(m.agent);
+    if (paused != m.paused) {
+      m.paused = paused;
+      _setPaused(ch, paused, now);
+    }
+    // Volume and parameters keep updating while paused (0x78f820).
     var vol = _float(m.agent, '${pre}Volume') ?? 1;
     if (vol < 0.01) vol = 0;
     if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
@@ -493,9 +595,19 @@ class AudioBridge {
         ..slots = file == null ? [] : _ambienceSlots(file);
     }
     final gain = _float(a.agent, '${pre}Volume') ?? 1;
+    // Paused (0x799180, the music rule without drift): the slot channels
+    // pause and the scheduler (0x9dea00) holds its timers; volume still
+    // applies.
+    final paused = file != null && _trackPaused(a.agent);
+    if (paused != a.paused) {
+      a.paused = paused;
+      for (final s in a.slots) {
+        if (s.channel case final ch?) _setPaused(ch, paused, now);
+      }
+    }
     for (final s in a.slots) {
-      s.timer -= dt;
-      if (s.timer <= 0) {
+      if (!paused) s.timer -= dt;
+      if (!paused && s.timer <= 0) {
         if (s.chance >= _rng.next() * 100) {
           s.db = _rng.range(s.volumeDb);
           if (s.channel == null) {
@@ -625,6 +737,9 @@ class _Emitter {
   final String agent;
   final bool snapshot;
   bool first = true, play = false, looping = false;
+
+  /// Its scene's time scale is below 0.01: event channels paused.
+  bool paused = false;
   String? name;
   final instances = <_Channel>[];
 }
@@ -634,11 +749,24 @@ class _Music {
   final String agent;
   String? path;
   _Channel? channel;
+
+  /// The channel is paused (the manager's rule); [adopted]: taken over from
+  /// an orphan.
+  bool paused = false, adopted = false;
+}
+
+/// A music channel left behind by its scene (track +0x3d).
+class _Orphan {
+  _Orphan(this.path, this.channel, this.paused);
+  final String path;
+  final _Channel channel;
+  final bool paused;
 }
 
 class _Ambience {
   _Ambience(this.agent);
   final String agent;
+  bool paused = false;
   String? file;
   List<_Slot> slots = [];
 }

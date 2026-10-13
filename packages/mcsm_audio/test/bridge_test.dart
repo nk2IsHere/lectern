@@ -42,6 +42,19 @@ Map<String, Object?> snapshotDef(String path) => {
   'parameters': [parameter('Intensity', maximum: 100, defaultValue: 100)],
 };
 
+/// The host's scenes for the pause rules (REPORT-pause-audio): agent →
+/// scene, time scales, the bottom scene.
+class FakeScenes implements AudioScenes {
+  final of = <String, String>{};
+  final scale = <String, double>{};
+  @override
+  String? bottom;
+  @override
+  String? sceneOf(String agent) => of[agent];
+  @override
+  double timeScale(String scene) => scale[scene] ?? 1;
+}
+
 class Recorder implements AudioSink {
   final log = <(double?, AudioCommand)>[];
   @override
@@ -369,7 +382,8 @@ void main() {
   });
 
   test('modules of agents not in an open scene play nothing; the scene '
-      'opening starts them, closing stops them', () async {
+      'opening starts them; closing leaves music an orphan (Don\'t Drift '
+      'false, REPORT-pause-audio)', () async {
     manifest([
       {
         'name': 'audio_music_interface_menu',
@@ -399,7 +413,7 @@ void main() {
     expect(r.of<StartEvent>().single.path, 'event:/music/a');
     live = false;
     await run(rt, b, 0.5);
-    expect(r.of<StopChannel>(), hasLength(1));
+    expect(r.of<StopChannel>(), isEmpty);
   });
 
   test('music: Play + Event Name start from 0 with the music Volume and the '
@@ -545,6 +559,194 @@ void main() {
       b.problems.where((p) => p.contains('audio_snapshot_Empty')),
       hasLength(1),
     );
+  });
+
+  group('pause (REPORT-pause-audio)', () {
+    Map<String, Object?> music(String name, String sym) => {
+      'name': name,
+      'kind': 'other',
+      'skeleton': null,
+      'keys': {
+        'Sound Music - Event Name': eventName(sym),
+        'Sound Music - Play': true,
+      },
+      'props': ['module_sound_music_interface.prop'],
+    };
+
+    (Runtime, AudioBridge, Recorder, FakeScenes, Map<String, bool>)
+    pauseSetup() {
+      final rt = Runtime(SliceIndex(fx.path));
+      final r = Recorder();
+      final sc = FakeScenes();
+      final live = <String, bool>{};
+      final b = AudioBridge(
+        rt,
+        banks(),
+        r,
+        symbols: symbols,
+        scenes: sc,
+        agentLive: (a) => live[a] ?? true,
+      );
+      return (rt, b, r, sc, live);
+    }
+
+    List<(int, bool)> paused(Recorder r) => [
+      for (final p in r.of<SetPaused>()) (p.id, p.paused),
+    ];
+
+    test('the bottom scene\'s music pauses at time scale 0 and resumes in '
+        'place (no stop, no restart)', () async {
+      manifest([music('audio_music_interface_x', 'dddd000000000002')]);
+      final (rt, b, r, sc, _) = pauseSetup();
+      sc
+        ..of['audio_music_interface_x'] = 'adv_x.scene'
+        ..bottom = 'adv_x.scene';
+      await run(rt, b, 0.2);
+      final id = r.of<StartEvent>().single.id;
+      sc.scale['adv_x.scene'] = 0;
+      await run(rt, b, 0.2);
+      sc.scale['adv_x.scene'] = 1;
+      await run(rt, b, 0.2);
+      expect(paused(r), [(id, true), (id, false)]);
+      expect(r.of<StartEvent>(), hasLength(1));
+      expect(r.of<StopChannel>(), isEmpty);
+    });
+
+    test('music of a scene that is not the bottom scene pauses; the bottom '
+        'scene\'s plays', () async {
+      manifest([
+        music('audio_music_interface_x', 'dddd000000000002'),
+        music('audio_music_interface_menu', 'dddd000000000003'),
+      ]);
+      final (rt, b, r, sc, live) = pauseSetup();
+      sc
+        ..of['audio_music_interface_x'] = 'adv_x.scene'
+        ..of['audio_music_interface_menu'] = 'ui_bg.scene'
+        ..bottom = 'adv_x.scene';
+      live['audio_music_interface_menu'] = false;
+      await run(rt, b, 0.2);
+      final x = r.of<StartEvent>().single.id;
+      // The menu: the treehouse paused and hidden, the music scene bottom.
+      sc
+        ..scale['adv_x.scene'] = 0
+        ..bottom = 'ui_bg.scene';
+      live['audio_music_interface_menu'] = true;
+      await run(rt, b, 0.2);
+      final menu = r.of<StartEvent>().last.id;
+      expect(r.of<StartEvent>().last.path, 'event:/music/b');
+      expect(paused(r), [(x, true)]);
+      // Closed: the menu music's scene goes; the treehouse resumes.
+      sc
+        ..scale['adv_x.scene'] = 1
+        ..bottom = 'adv_x.scene';
+      await run(rt, b, 0.2);
+      expect(paused(r), unorderedEquals([(x, true), (menu, true), (x, false)]));
+      live['audio_music_interface_menu'] = false;
+      await run(rt, b, 0.2);
+      // Don't Drift false: an orphan, not stopped.
+      expect(r.of<StopChannel>(), isEmpty);
+      // Reopened: the same event adopts the orphan and resumes it.
+      sc
+        ..scale['adv_x.scene'] = 0
+        ..bottom = 'ui_bg.scene';
+      live['audio_music_interface_menu'] = true;
+      await run(rt, b, 0.2);
+      expect(r.of<StartEvent>(), hasLength(2));
+      expect(paused(r).last, (menu, false));
+    });
+
+    test('a new music channel stops the orphans', () async {
+      manifest([
+        music('audio_music_interface_menu', 'dddd000000000003'),
+        music('audio_music_interface_y', 'dddd000000000002'),
+      ]);
+      final (rt, b, r, sc, live) = pauseSetup();
+      live['audio_music_interface_y'] = false;
+      await run(rt, b, 0.2);
+      final menu = r.of<StartEvent>().single.id;
+      live['audio_music_interface_menu'] = false;
+      await run(rt, b, 0.2);
+      expect(r.of<StopChannel>(), isEmpty);
+      live['audio_music_interface_y'] = true;
+      await run(rt, b, 0.2);
+      expect(r.of<StopChannel>().single.id, menu);
+    });
+
+    test('ambience pauses with its scene; its timers freeze', () async {
+      fx.json('json/ambience/x.ambience.json', {
+        'root': {
+          'mEvents': [
+            {
+              'mEventname': eventName('dddd000000000001'),
+              'mPlayChance': 100.0,
+              'mSilentTimeRange': {'min': 0.3, 'max': 0.3},
+              'mPlayTimeRange': {'min': 0.3, 'max': 0.3},
+              'mVolumeRangedB': {'min': 0.0, 'max': 0.0},
+              'mVolumeFadeTimeRange': {'min': 0.0, 'max': 0.0},
+            },
+          ],
+        },
+      });
+      manifest([
+        {
+          'name': 'audio_ambience_interface_x',
+          'kind': 'other',
+          'skeleton': null,
+          'keys': {
+            'Sound Ambience - Play': true,
+            'Sound Ambience - Definition': {
+              r'$handle': '1',
+              'file': 'x.ambience',
+            },
+          },
+          'props': ['module_sound_ambience_interface.prop'],
+        },
+      ]);
+      final (rt, b, r, sc, _) = pauseSetup();
+      sc
+        ..of['audio_ambience_interface_x'] = 'adv_x.scene'
+        ..bottom = 'adv_x.scene';
+      await run(rt, b, 0.1);
+      final id = r.of<StartEvent>().single.id;
+      sc.scale['adv_x.scene'] = 0;
+      await run(rt, b, 2);
+      // Frozen: the 0.3 s play time hasn't run out (no stop, no restart).
+      expect(r.of<StopChannel>(), isEmpty);
+      expect(paused(r), [(id, true)]);
+      sc.scale['adv_x.scene'] = 1;
+      await run(rt, b, 0.1);
+      expect(paused(r), [(id, true), (id, false)]);
+      expect(r.of<StopChannel>(), isEmpty);
+    });
+
+    test('an event emitter pauses below scene time scale 0.01, whatever the '
+        'bottom scene', () async {
+      manifest([
+        {
+          'name': 'audio_event_emitter_Amb',
+          'kind': 'other',
+          'skeleton': null,
+          'keys': {
+            'Sound Event Emitter - Event Name': eventName('dddd000000000001'),
+            'Sound Event Emitter - Play': true,
+            'Sound Event Emitter - Event is Looping': true,
+          },
+          'props': ['module_soundevent_emitter.prop'],
+        },
+      ]);
+      final (rt, b, r, sc, _) = pauseSetup();
+      sc
+        ..of['audio_event_emitter_Amb'] = 'adv_x.scene'
+        ..bottom = 'ui_bg.scene';
+      await run(rt, b, 0.1);
+      final id = r.of<StartEvent>().single.id;
+      expect(paused(r), isEmpty);
+      sc.scale['adv_x.scene'] = 0;
+      await run(rt, b, 0.1);
+      sc.scale['adv_x.scene'] = 1;
+      await run(rt, b, 0.1);
+      expect(paused(r), [(id, true), (id, false)]);
+    });
   });
 
   test('an unresolved event is a problem named once, never an error', () async {
