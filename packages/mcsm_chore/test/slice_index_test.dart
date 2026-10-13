@@ -337,4 +337,59 @@ void main() {
       expect(() => s.chore('bad.chore'), throwsFormatException);
     });
   });
+
+  // Episode M0 (R2): agents are (name, scene); lookups follow the live scene.
+  group('per-scene agents', () {
+    void twoScenes() {
+      write('manifest.json', {
+        'scene': 's1.scene',
+        'scenes': [
+          {'name': 's1.scene', 'kind': '3d', 'fscene': 'scenes/s1.fscene'},
+          {'name': 's2.scene', 'kind': '3d', 'fscene': 'scenes/s2.fscene'},
+          {'name': 'logic.scene', 'kind': 'logic'},
+        ],
+        'agents': [
+          {
+            'name': 'A',
+            'kind': 'mesh',
+            'skeleton': null,
+            'scene': 's1.scene',
+            'keys': {'k': 1},
+          },
+          {
+            'name': 'A',
+            'kind': 'mesh',
+            'skeleton': null,
+            'scene': 's2.scene',
+            'keys': {'k': 2},
+          },
+          {
+            'name': 'logic_game',
+            'kind': 'other',
+            'skeleton': null,
+            'scene': 'logic.scene',
+            'keys': {},
+          },
+        ],
+      });
+    }
+
+    test('an explicit scene, then the live resolver, then the first entry', () {
+      twoScenes();
+      final s = SliceIndex(dir.path);
+      expect(s.agent('a')!.scene, 's1.scene');
+      expect(s.agent('A', scene: 's2.scene')!.scene, 's2.scene');
+      expect(s.agentValue('A', 'k'), 1);
+      final s2 = s.allAgents.firstWhere((a) => a.scene == 's2.scene');
+      s.liveAgent = (n) => n == 'a' ? s2 : null;
+      expect(s.agent('A'), same(s2));
+      expect(s.agentValue('A', 'k'), 2);
+      expect(s.agentValueOf(s.agent('A', scene: 's1.scene')!, 'k'), 1);
+      expect(s.sceneList.map((c) => (c.name, c.kind, c.fscene)), [
+        ('s1.scene', '3d', 'scenes/s1.fscene'),
+        ('s2.scene', '3d', 'scenes/s2.fscene'),
+        ('logic.scene', 'logic', null),
+      ]);
+    });
+  });
 }

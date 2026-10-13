@@ -15,6 +15,11 @@ class SliceAgent {
   SliceAgent(this.name, this.kind, this.skeleton, this.json);
   final String name, kind;
 
+  /// The scene this entry belongs to (`json['scene']`); null for the main
+  /// scene of a single-scene slice. Agents are (name, scene) as in the exe
+  /// (runtime props keyed `<agent>:<scene>`, 0x4985e0/0x55d910).
+  String? get scene => json['scene'] as String?;
+
   /// The skeleton's stem (`skM1_olivia`), or null for agents without one.
   final String? skeleton;
 
@@ -124,15 +129,27 @@ class SliceIndex {
         skl == null ? null : _stem(skl),
         a,
       );
-      // Names are unique per scene only: the first entry answers lookups,
-      // every entry stays in [allAgents].
+      // Names are unique per scene only: the first entry answers name-only
+      // lookups; per scene, each answers its own; every entry stays in
+      // [allAgents].
       _agents.putIfAbsent(lowerName(agent.name), () => agent);
+      (_byScene[lowerName(agent.scene ?? '')] ??= {})[lowerName(agent.name)] =
+          agent;
       _all.add(agent);
     }
     sceneName = m['scene'] as String?;
     scenes = [
       for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
         (sc['name'] as String, (sc['renderPriority'] as num?)?.toInt()),
+    ];
+    sceneList = [
+      for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
+        SliceScene(
+          sc['name'] as String,
+          sc['kind'] as String?,
+          sc['fscene'] as String?,
+          (sc['renderPriority'] as num?)?.toInt(),
+        ),
     ];
     for (final u in (m['unresolved'] as List? ?? const []).cast<Map>()) {
       if (u['ref'] case final String ref) _unresolved.add(lowerName(ref));
@@ -150,6 +167,16 @@ class SliceIndex {
   /// The main scene and the added ones, with their `Scene Render Priority`
   /// (null when unset): the manifest's `scenes`.
   late final List<(String, int?)> scenes;
+
+  /// The manifest's scenes with their kind (`3d`, `ui`, `logic`; null in
+  /// older slices) and `.fscene`.
+  late final List<SliceScene> sceneList;
+
+  final _byScene = <String, Map<String, SliceAgent>>{};
+
+  /// The game's live agent for a (lower-case) name, when one is active: a
+  /// name lookup then answers that agent's own entry (its scene's).
+  SliceAgent? Function(String lowerName)? liveAgent;
 
   final _agents = <String, SliceAgent>{};
   final _unresolved = <String>{};
@@ -250,12 +277,7 @@ class SliceIndex {
             // A pool replaced or closed since (the session went): drop it.
             if (!identical(jobs, pool) || cache.containsKey(key)) return;
             cache[key] = r;
-            onPrefetched?.call(
-              kind,
-              key,
-              r is ChoreData ? r : null,
-              priority,
-            );
+            onPrefetched?.call(kind, key, r is ChoreData ? r : null, priority);
           },
           // A bad file caches nothing: the sync getter raises its error
           // where the game asks for it, as before.
@@ -279,8 +301,17 @@ class SliceIndex {
   Iterable<SliceAgent> get allAgents => _all;
   final _all = <SliceAgent>[];
 
-  /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED).
-  SliceAgent? agent(String name) => _agents[lowerName(name)];
+  /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED): [scene]
+  /// given, that scene's entry; else the live agent's ([liveAgent]); else the
+  /// first entry.
+  SliceAgent? agent(String name, {String? scene}) {
+    final n = lowerName(name);
+    if (scene != null) {
+      final s = _byScene[lowerName(scene)]?[n];
+      if (s != null) return s;
+    }
+    return liveAgent?.call(n) ?? _agents[n];
+  }
 
   final _runtime = <String>{};
 
@@ -294,6 +325,7 @@ class SliceIndex {
       'name': name,
     });
     _agents[lowerName(name)] = a;
+    (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
     _all.add(a);
     _runtime.add(lowerName(name));
     return a;
@@ -470,7 +502,11 @@ class SliceIndex {
   /// its props in order (each with its parents).
   Object? agentValue(String agent, String key) {
     final a = this.agent(agent);
-    if (a == null) return null;
+    return a == null ? null : agentValueOf(a, key);
+  }
+
+  /// The value of [key] from the entry [a] itself (no name lookup).
+  Object? agentValueOf(SliceAgent a, String key) {
     final keys = (a.json['keys'] as Map?) ?? const {};
     final sym = symbolOf(key);
     if (keys.containsKey(key)) return keys[key];
@@ -527,4 +563,17 @@ class SliceIndex {
     final dot = file.lastIndexOf('.');
     return dot < 0 ? file : file.substring(0, dot);
   }
+}
+
+/// A manifest scene entry.
+class SliceScene {
+  const SliceScene(this.name, this.kind, this.fscene, this.renderPriority);
+  final String name;
+
+  /// `3d`, `ui` or `logic` (null in single-scene slices before M0).
+  final String? kind;
+
+  /// `scenes/<stem>.fscene` for a 3D scene.
+  final String? fscene;
+  final int? renderPriority;
 }
