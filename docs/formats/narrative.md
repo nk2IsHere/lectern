@@ -113,7 +113,7 @@ AgentInfo: String mAgentName[b]; PropertySet mAgentSceneProps[b]
 
 **Other reference-bearing files** [LOCAL, byte-exact `--check`]
 - `.sprite` (`ParticleSprite`) parses losslessly (101/101).
-- `.particle` (95/102 fail) and `.probe` (73/73 fail) need custom codecs. Until then, particle textures are only reached through sprites.
+- `.particle` round-trips with its tail codec (102/102; `visual.md` "Particles"). `.probe` has its own codec (`visual.md` LightProbeData).
 
 ## PropertySet (`.prop` and embedded)
 

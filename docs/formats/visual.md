@@ -364,6 +364,28 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 
 **Playback:** keep previous and next keys per bone and channel. Maps directly to glTF LINEAR samplers with separate time arrays per channel. Apply the translation scaling rule above.
 
+## Particles (S1) [EXE GameApp.exe: research/2026-10-13/REPORT-particles.md (RP); LOCAL: `telltale` codec, `mcsm_particles` tests]
+
+**`.particle` (`ParticleProperties`)** [LOCAL 102/102 byte-exact]
+- After its 4 members a custom tail (SerializeAsync 0x9e63a0): per animation an optional embedded `Animation` (unused in S1) and optional `ParticlePropertySamples` (`i32 n`, `n × 48` bytes), then up to 4 embedded `T3Texture` headers (pixels in the async section).
+- Samples: 1024 × 12 f32 per animation over normalised life (sample k at t = k/1023): floats 0–2 position offset (added before the world matrix), 3 unused, 4–7 a 2×2 corner matrix (o0,o1 | o2,o3; scale s = (s,0,0,s)), 8–11 an RGBA multiplier. The textures are GPU copies of them (≤ 0.002) [LOCAL]. The slice writes them to `particles/<name>.json`.
+- `.sprite` (`ParticleSprite`): atlas `mTextureX × mTextureY`, `mSpriteSize` (× the quad size), `mBlendMode` (what Alpha Mode −1 uses), `mAnimations` (start, count) [LOCAL 101/101].
+
+**Emitter** (`module_particleemitter.prop`, 79 keys; update 0x7f1bd0) [EXE; RP §2]
+- Rate: Max > 0 and Rate < 0 → Max/LifeMax × Life Update per second, pool Max; Rate > 0 → Rate × Life Update, pool trunc(LifeMax × rate) (**Max ignored**). An accumulator gets rate × dt; enabling adds rand × 0.99 (Spawn Randomize Initial). Particle i of a frame starts aged `t − (i+1)·t/acc`.
+- AddParticles pre-advances `pos += vel·age0 + ½·G·age0²·SpeedWeight` (the `vel·age0` term ignores Speed Weight).
+- Simulation 0x9a85b0: `pos += vel·dt·SpeedWeight`, `vel += G·dt`, `vel += vel·(−Drag/maxSize·dt)` (negative drag accelerates), swap-remove at life. It runs on the raw frame dt (not scene-time scaled; through a pause). `Runtime: Visible` false hides but keeps simulating; `Emitter - Enabled` false stops spawning.
+- Enums: geometry 1 Sprite, 2 Quad, 3 Streak; sort 1 None, 2 ByDistance, 3 YoungestFirst, 4 OldestFirst (sorted descending); colour 1 Constant, 2 Random_Lerp, 3 Random_Discrete, 4 BurstLife_Lerp.
+
+**Drawing** [EXE; RP §3]
+- Blended particles draw in pass 5 `Main_Alpha`: z-test on, z-write off, RGB writes. They are unlit and fogged, and are not in the glow mask.
+- Colour = 2 × (spawn colour × 0.5, clamped as a byte) × the colour curve × the texture. The quad half-extent is scale × sprite size, so a side is 2 × scale.
+- Streak: the long axis is the velocity D, the side is normalize(D × toCamera), and Geometry Rotation 90° puts texture up along D. Sprite: view-plane aligned.
+- UV: `((col + (1+cx)/2)/nx, (row + (1−cy)/2)/ny)`. Frame = start + fmod(rate·age, count), where rate = count × Cycles / life when Cycles > 0.
+- Near fade hides particles closer than Fade Near End (0.5 m by default).
+- Port rulings (`mcsm_particles`): one bucket per emitter; the pool caps the live count; buckets draw after the scene's blended meshes, sprite buckets before streaks (smoke behind flame).
+- Not modelled yet: the quad/rotation-3D geometry, sphere/cylinder spawn, affectors, smooth frame blending, camera-angle alpha.
+
 ## Formerly unresolved type hashes (resolved 2026-10-10)
 
 `ScriptEnum:<Name>` types contain a colon, which the exe-derived symbol table can't produce. They should be harvested from script and prop strings instead.
