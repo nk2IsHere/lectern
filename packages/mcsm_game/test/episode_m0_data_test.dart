@@ -18,36 +18,34 @@ final episodePath =
 /// through ForestStage to SceneOpen(adv_wilderness), on unpatched data,
 /// with each scene reading its own agents.
 void main() {
+  // The episode's golden route (scene-relative steps): the treehouse's,
+  // then signpost 5 by the reticle in ForestStage.
   final route = File(
-    '${Directory.current.path}/../../apps/mcsm_player/tool/routes/adv_forestTreehouse.json',
+    '${Directory.current.path}/../../apps/mcsm_player/tool/routes/ep101.json',
   );
 
   test(
-    'treehouse → ForestStage → SceneOpen(adv_wilderness), each scene with '
-    'its own data',
+    'a new game: TheEnd → treehouse → ForestStage → SceneOpen(adv_wilderness), '
+    'each scene with its own data',
     () {
       final log = <String>[];
       final s = GameSession(episodePath, log: log.add, time: () => 0)
-        ..boot()
+        ..bootEpisode('Minecraft101')
         ..focused = true;
       final script = InputScriptRunner(
         s,
         InputScript.parse(route.readAsStringSync()),
       );
       final pilot = Autopilot(s);
-      InputScriptRunner? signpost;
       bool? headDragonVisible;
       Object? skyFill;
-      var lastTry = -1e9;
       // The episode slice holds adv_wilderness, so the game opens it and
       // plays on: M0 ends at that SceneOpen.
       bool wilderness() => s.scenes.scene('adv_wilderness')?.active ?? false;
-      while (!wilderness() && s.runtime.time < 1000) {
+      while (!wilderness() && s.runtime.time < 1100) {
         script.beforeTick();
-        signpost?.beforeTick();
         pilot.beforeTick();
         s.tick(1 / 30);
-        final t = s.runtime.time;
         final stage = s.scenes.scene('adv_forestStage');
         if (stage == null || !stage.active) continue;
         // ForestStage's own scene keys, read once it is open.
@@ -59,25 +57,6 @@ void main() {
               .get(symbolOfLua('Light Intensity'))
               ?.value;
         }
-        // The free walk: use signpost 5 through the reticle, once the game
-        // is in play mode with no dialog (REPORT-episode Q2).
-        if (signpost == null && t - lastTry > 3) {
-          lastTry = t;
-          final r = s.lua.sm.doString(
-            'return tostring(Game_IsPlayMode()) .. "|" .. '
-            'tostring(Dialog_GetCurrentID())',
-          );
-          if (r.isNotEmpty && r.first.startsWith('true|nil')) {
-            signpost = InputScriptRunner(
-              s,
-              InputScript.parse(
-                '[{"at": ${t + 0.5}, "aim": "obj_signPostTeam5"}, '
-                '{"at": ${t + 1.5}, "aim": "ui_reticle_icon1"}, '
-                '{"at": ${t + 1.8}, "key": "0x1080"}]',
-              ),
-            );
-          }
-        }
       }
       expect(wilderness(), isTrue);
       expect(s.sliceEnded, isNull);
@@ -87,11 +66,11 @@ void main() {
             l['scene'],
       ];
       expect(opened, [
+        'adv_theEnd.scene',
         'adv_forestTreehouse.scene',
         'adv_forestStage.scene',
         'adv_wilderness.scene',
       ]);
-      expect(signpost, isNotNull);
       // ForestStage asks for Wilderness ahead of its open (R5; the
       // treehouse preloads no next scene).
       expect(s.preloadRequests, contains('adv_wilderness.scene'));
@@ -118,6 +97,8 @@ void main() {
       //   ForestStage polish (REPORT-episode).
       final known = {
         'mirrored resource skM1_action_petraOpensChest.anm played unmirrored',
+        'mirrored resource skM1_idle_gabrielStandOnDragonSwordInAir.anm '
+            'played unmirrored',
         'no clip jesse_face_moodHappyA.anm for skM1_genericMale',
         for (final c in [
           'jesse_face_moodSarcasticA',

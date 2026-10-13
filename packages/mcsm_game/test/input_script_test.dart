@@ -96,6 +96,27 @@ void main() {
     expect(t, greaterThan(0.1));
   });
 
+  // Episode routes (M0c): a step's time counts from its scene's first
+  // open, so a scene's route plays wherever the episode reaches it.
+  test('a scene-relative step fires that long after the scene opens', () {
+    final r = InputScriptRunner(
+      f.session,
+      InputScript.parse('[{"scene": "b", "at": 0.05, "key": "0x41"}]'),
+    );
+    for (var i = 0; i < 6; i++) {
+      r.beforeTick();
+      f.session.tick();
+    }
+    bool press(String l) => RegExp(r'^A \d').hasMatch(l);
+    expect(f.out.where(press), isEmpty);
+    f.run('function b() end SceneOpen("b")');
+    for (var i = 0; i < 6; i++) {
+      r.beforeTick();
+      f.session.tick();
+    }
+    expect(f.out.where(press), hasLength(1));
+  });
+
   test('a hold: the key down now, up after the given seconds', () {
     run(InputScript.parse('[{"at": 0, "hold": ["0x41", 0.2]}]'), 12);
     final down = f.out.firstWhere((l) => l.startsWith('A ')).split(' ');

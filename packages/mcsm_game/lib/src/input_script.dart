@@ -8,10 +8,12 @@ import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
 import 'api/rest.dart' show worldToScreen;
 import 'api/selectable.dart' show boxCentre, selectableBox;
 import 'input.dart';
+import 'scenes.dart' show sceneFileName;
 import 'session.dart';
 
 /// One step: a trigger ([at] seconds of runtime time, or [after] seconds
-/// after the [onChoices]-th `choices` event) and an action ([click] an agent,
+/// after the [onChoices]-th `choices` event; with [scene], counted from that
+/// scene's first open and its choices only) and an action ([click] an agent,
 /// press the key [vk] — held for [hold] seconds when set — [move] the
 /// cursor by a relative offset, or [aim] at an agent).
 class InputStep {
@@ -24,8 +26,13 @@ class InputStep {
     this.hold,
     this.move,
     this.aim,
+    this.scene,
   });
   final double? at;
+
+  /// The scene (`adv_forestStage`, `.scene` optional) the step's time and
+  /// choices count from (episode routes).
+  final String? scene;
   final int? onChoices;
   final double after;
   final String? click;
@@ -102,6 +109,7 @@ class InputScript {
                 ? ((move[0] as num).toDouble(), (move[1] as num).toDouble())
                 : null,
             aim: aim,
+            scene: e['scene'] as String?,
           );
         }(),
     ]);
@@ -121,6 +129,21 @@ class InputScriptRunner {
 
   /// Held keys' releases, by runtime time.
   final _held = <(double, int)>[];
+
+  /// The runtime time [scene] first opened (its `scene_open`), else null.
+  double? _openedAt(String scene) {
+    final file = sceneFileName(scene).toLowerCase();
+    if (_opened[file] case final t?) return t;
+    for (final l in session.runtime.log.lines) {
+      if (l['type'] == 'scene_open' &&
+          '${l['scene']}'.toLowerCase() == file) {
+        return _opened[file] = (l['t'] as num).toDouble();
+      }
+    }
+    return null;
+  }
+
+  final _opened = <String, double>{};
 
   void beforeTick() {
     final s = session;
@@ -145,10 +168,21 @@ class InputScriptRunner {
     ];
     for (final step in script.steps) {
       if (_done.contains(step)) continue;
+      // A scene's step waits for the scene and counts from its open.
+      var base = 0.0;
+      if (step.scene case final sc?) {
+        final opened = _openedAt(sc);
+        if (opened == null) continue;
+        base = opened;
+      }
       final n = step.onChoices;
+      final mine = [
+        for (final c in choices)
+          if (c + 1e-9 >= base) c,
+      ];
       final when = n == null
-          ? step.at!
-          : (choices.length >= n ? choices[n - 1] + step.after : null);
+          ? base + step.at!
+          : (mine.length >= n ? mine[n - 1] + step.after : null);
       if (when == null || t + 1e-9 < when) continue;
       _done.add(step);
       if (step.move case (final dx, final dy)) {

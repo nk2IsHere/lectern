@@ -1,0 +1,18 @@
+[
+  {"scene": "adv_forestTreehouse", "at": 163.4667, "aim": "obj_chestForestStageTreehouseB"},
+  {"scene": "adv_forestTreehouse", "at": 163.9667, "aim": "ui_reticle_icon1"},
+  {"scene": "adv_forestTreehouse", "at": 164.2667, "key": "0x1080"},
+  {"scene": "adv_forestTreehouse", "at": 172.4667, "hold": ["0x41", 1.2]},
+  {"scene": "adv_forestTreehouse", "at": 174.4667, "aim": "obj_chestForestStageTreehouseA"},
+  {"scene": "adv_forestTreehouse", "at": 174.9667, "aim": "ui_reticle_icon1"},
+  {"scene": "adv_forestTreehouse", "at": 175.2667, "key": "0x1080"},
+  {"scene": "adv_forestTreehouse", "at": 182.4667, "hold": ["0x44", 0.9]},
+  {"scene": "adv_forestTreehouse", "at": 183.4667, "hold": ["0x53", 1.4]},
+  {"scene": "adv_forestTreehouse", "at": 184.9667, "aim": "obj_logicalTrapDoor"},
+  {"scene": "adv_forestTreehouse", "at": 185.9667, "aim": "obj_logicalTrapDoor"},
+  {"scene": "adv_forestTreehouse", "at": 186.4667, "aim": "ui_reticle_icon1"},
+  {"scene": "adv_forestTreehouse", "at": 186.7667, "key": "0x1080"},
+  {"scene": "adv_forestStage", "at": 81.5, "aim": "obj_signPostTeam5"},
+  {"scene": "adv_forestStage", "at": 82.5, "aim": "ui_reticle_icon1"},
+  {"scene": "adv_forestStage", "at": 82.8, "key": "0x1080"}
+]
