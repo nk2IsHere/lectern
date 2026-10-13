@@ -608,6 +608,24 @@ void bindRestApi(LuaContext ctx) {
     );
   });
 
+  // CameraGetScreenPosFromWorldPos(cam, worldPos) (0x7724d0): the same
+  // projection (0x5f87a0), but no Camera → a silent error and nil
+  // (ReticleSelection's occlusion test, AutoFocuser, ClickText).
+  b('CameraGetScreenPosFromWorldPos', (L) {
+    final cam = ctx.toAgent(L.arg(1));
+    final v = o.vectors.of(L.arg(2));
+    L.setTop(0);
+    if (cam == null || !cam.isCamera) {
+      L.push(null);
+      return 1;
+    }
+    return pushScreen(
+      L,
+      true,
+      v == null ? null : worldToScreen(s, cam, Vec(v[0], v[1], v[2])),
+    );
+  });
+
   // AgentSetWorldPosFromLogicalScreenPos(a, pos [, depth [, camAgent]])
   // (0x77fc40 → 0x5f8b20) and AgentSetWorldPosFromScreenPos(a, pos [, depth])
   // (0x781b50, the scene camera): the world point at the screen position and

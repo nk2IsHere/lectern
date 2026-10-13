@@ -1,0 +1,119 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+/// The Ep101 episode slice (`mcsm slice s1 --episode=Minecraft101`):
+/// `$MCSM_EP101_SLICE`, or its place on the drive.
+final episodePath =
+    Platform.environment['MCSM_EP101_SLICE'] ??
+    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+
+/// Episode M0a acceptance (docs/superpowers/plans/2026-10-13-episode-m0a-
+/// data-identity.md Task 8): from the treehouse seed, the golden route, the
+/// ForestStage route (signpost 5 by the reticle) and the autopilot play on
+/// through ForestStage to SceneOpen(adv_wilderness), on unpatched data,
+/// with each scene reading its own agents.
+void main() {
+  final route = File(
+    '${Directory.current.path}/../../apps/mcsm_player/tool/routes/adv_forestTreehouse.json',
+  );
+
+  test(
+    'treehouse → ForestStage → SceneOpen(adv_wilderness), each scene with '
+    'its own data',
+    () {
+      final log = <String>[];
+      final s = GameSession(episodePath, log: log.add, time: () => 0)
+        ..boot()
+        ..focused = true;
+      final script = InputScriptRunner(
+        s,
+        InputScript.parse(route.readAsStringSync()),
+      );
+      final pilot = Autopilot(s);
+      InputScriptRunner? signpost;
+      bool? headDragonVisible;
+      Object? skyFill;
+      var lastTry = -1e9;
+      // The episode slice holds adv_wilderness, so the game opens it and
+      // plays on: M0 ends at that SceneOpen.
+      bool wilderness() => s.scenes.scene('adv_wilderness')?.active ?? false;
+      while (!wilderness() && s.runtime.time < 1000) {
+        script.beforeTick();
+        signpost?.beforeTick();
+        pilot.beforeTick();
+        s.tick(1 / 30);
+        final t = s.runtime.time;
+        final stage = s.scenes.scene('adv_forestStage');
+        if (stage == null || !stage.active) continue;
+        // ForestStage's own scene keys, read once it is open.
+        if (headDragonVisible == null) {
+          final head = s.scenes.findAgent('obj_headDragon');
+          headDragonVisible = head == null ? null : !head.hidden;
+          skyFill = s
+              .agentProps('light_char_skyFill')
+              .get(symbolOfLua('Light Intensity'))
+              ?.value;
+        }
+        // The free walk: use signpost 5 through the reticle, once the game
+        // is in play mode with no dialog (REPORT-episode Q2).
+        if (signpost == null && t - lastTry > 3) {
+          lastTry = t;
+          final r = s.lua.sm.doString(
+            'return tostring(Game_IsPlayMode()) .. "|" .. '
+            'tostring(Dialog_GetCurrentID())',
+          );
+          if (r.isNotEmpty && r.first.startsWith('true|nil')) {
+            signpost = InputScriptRunner(
+              s,
+              InputScript.parse(
+                '[{"at": ${t + 0.5}, "aim": "obj_signPostTeam5"}, '
+                '{"at": ${t + 1.5}, "aim": "ui_reticle_icon1"}, '
+                '{"at": ${t + 1.8}, "key": "0x1080"}]',
+              ),
+            );
+          }
+        }
+      }
+      expect(wilderness(), isTrue);
+      expect(s.sliceEnded, isNull);
+      final opened = [
+        for (final l in s.runtime.log.lines)
+          if (l['type'] == 'scene_open' && '${l['scene']}'.startsWith('adv_'))
+            l['scene'],
+      ];
+      expect(opened, [
+        'adv_forestTreehouse.scene',
+        'adv_forestStage.scene',
+        'adv_wilderness.scene',
+      ]);
+      expect(signpost, isNotNull);
+      final unbound = [
+        for (final MapEntry(:key, :value) in s.lua.api.coverage().entries)
+          if (!value.$2 && value.$1 > 0) key,
+      ];
+      expect(unbound, isEmpty);
+      expect(log.where((l) => l.contains('not implemented')), isEmpty);
+      expect(
+        log.where((l) => l.toLowerCase().contains('unsupported')),
+        isEmpty,
+      );
+      // No chore failed to load (a chore load error reaches the log as a
+      // ScriptError naming the chore file).
+      expect(
+        log.where((l) => l.startsWith('ScriptError') && l.contains('.chore')),
+        isEmpty,
+      );
+      expect(headDragonVisible, isTrue);
+      expect(skyFill, closeTo(0.70, 1e-6));
+    },
+    timeout: const Timeout(Duration(minutes: 20)),
+    skip: File('$episodePath/manifest.json').existsSync()
+        ? false
+        : 'no episode slice at $episodePath',
+  );
+}

@@ -109,6 +109,20 @@ void main() {
     },
   );
 
+  // CameraGetScreenPosFromWorldPos (0x7724d0, REPORT-api-rest): the same
+  // projection as CameraGetLogicalScreenPos, but nil without a Camera.
+  test('CameraGetScreenPosFromWorldPos projects like the logical one, nil '
+      'without a camera', () {
+    run('''
+      CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)
+      local w = Vector(0.3, -0.2, 4.5)
+      local a, b = CameraGetScreenPosFromWorldPos("cam1", w), CameraGetLogicalScreenPos("cam1", w)
+      rec(a.x == b.x and a.y == b.y and a.z == b.z, CameraGetScreenPosFromWorldPos("Hero", w),
+          CameraGetScreenPosFromWorldPos("Nope", w))
+    ''');
+    expect(f.out, ['true nil nil']);
+  });
+
   test(
     'collide is an oriented-box test; containing needs the whole box inside',
     () {
