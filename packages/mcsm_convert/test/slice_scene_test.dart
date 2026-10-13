@@ -390,4 +390,59 @@ void main() {
       returnsNormally,
     );
   });
+
+  // Episode M0 (R1): one .fscene per 3D scene of an episode slice, from that
+  // scene's own agents (every one tagged) and their own clips.
+  test('an episode scene holds only its own agents, with their own clips', () {
+    Map<String, Object?> tag(Map<String, Object?> a, String sc) => {
+      ...a,
+      'scene': sc,
+    };
+    final m = {
+      'slice': 'ep',
+      'scene': 'a.scene',
+      'agents': [
+        tag(agent('a.scene', 'scene'), 'a.scene'),
+        tag(agent('Hero', 'other', t: [1, 0, 0]), 'a.scene'),
+        tag(agent('b.scene', 'scene'), 'b.scene'),
+        tag(agent('Hero', 'other', t: [2, 0, 0]), 'b.scene'),
+        tag(agent('ui_x', 'other'), 'ui_x.scene'),
+      ],
+      'assets': [
+        for (final (anm, sc) in [('wa', 'a.scene'), ('wb', 'b.scene')])
+          {
+            'source': '$anm.anm',
+            'kind': 'animation',
+            'skeleton': 'rig.skl',
+            'status': 'converted',
+            'outputs': ['animations/rig/$anm.glb'],
+            'via': ['chore:c.chore#0@Hero@$sc'],
+          },
+      ],
+    };
+    SceneDocument of(String sc) => buildSliceScene(
+      m,
+      scene: sc,
+      rigNodes: const {},
+      skeletonJoints: const {},
+    );
+    final b = of('b.scene');
+    expect(b.nodes.values.map((n) => n.name).toSet(), {'b.scene', 'Hero'});
+    final hero = named(b, 'Hero');
+    expect((hero.transform as TrsTransform).translation.x, closeTo(2, 1e-6));
+    expect(
+      (comp(hero, 'telltale.clips').properties['clips'] as ListValue).values
+          .map((v) => (v as StringValue).value),
+      ['../animations/rig/wb.glb'],
+    );
+    expect(b.documentId, isNot(of('a.scene').documentId));
+    // The default is the manifest's main scene (tagged or untagged agents).
+    expect(
+      buildSliceScene(m, rigNodes: const {}, skeletonJoints: const {})
+          .nodes
+          .values
+          .map((n) => (n.name, (n.transform as TrsTransform).translation.x)),
+      [('a.scene', 0), ('Hero', 1)],
+    );
+  });
 }

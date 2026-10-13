@@ -19,12 +19,17 @@ String _stem(String n) {
 ///
 /// [rigNodes]: rig output path → node name → glTF node index (joints, then mesh nodes).
 /// [skeletonJoints]: lowercased skeleton file name → joint name CRC → joint index.
+/// [scene]: the 3D scene to build (an episode slice has one per scene,
+/// plan episode-m0a); default the manifest's main scene, whose agents may be
+/// untagged.
 SceneDocument buildSliceScene(
   Map<String, Object?> manifest, {
   required Map<String, Map<String, int>> rigNodes,
   required Map<String, Map<int, int>> skeletonJoints,
+  String? scene,
 }) {
-  final sceneName = manifest['scene'] as String;
+  final main = manifest['scene'] as String;
+  final sceneName = scene ?? main;
   final idBytes = Uint8List(16);
   idBytes.buffer.asByteData()
     ..setUint64(0, crc64OfName(sceneName), Endian.little)
@@ -34,11 +39,13 @@ SceneDocument buildSliceScene(
     allocator: IdAllocator(session: _session),
   )..generator = 'mcsm slice (2d-2)';
 
-  // Overlay-scene agents (manifest `scene`, e.g. ui_overlay) are 2D, not
-  // placed in the 3D scene.
+  // This scene's agents only: other 3D scenes have their own document, and
+  // overlay and UI agents (tagged with their scene) are 2D.
   final agents = [
     for (final a in (manifest['agents'] as List).cast<Map<String, Object?>>())
-      if (a['scene'] == null) a,
+      if (((a['scene'] as String?) ?? main).toLowerCase() ==
+          sceneName.toLowerCase())
+        a,
   ];
   final names = {for (final a in agents) (a['name'] as String).toLowerCase()};
   final clips = _clipsByAgent(manifest);
@@ -117,7 +124,8 @@ SceneDocument buildSliceScene(
             },
             properties: {'keys': _value(keys)!},
           ),
-        if (clips[name.toLowerCase()] case final List<String> list)
+        if (clips[_clipKey(name, a['scene'] as String?)]
+            case final List<String> list)
           ComponentSpec(
             'telltale.clips',
             properties: {
@@ -248,7 +256,12 @@ TrsTransform _trs(Map<String, Object?> a) {
   );
 }
 
-/// Agent (lowercased) → sorted clip paths, from converted animation assets' `via`.
+/// [_clipsByAgent]'s key: the lowercased agent, `@<scene>` when tagged.
+String _clipKey(String agent, String? scene) =>
+    scene == null ? agent.toLowerCase() : '$agent@$scene'.toLowerCase();
+
+/// Agent key ([_clipKey]) → sorted clip paths, from converted animation
+/// assets' `via` (`…@<agent>`, or `…@<agent>@<scene>` in an episode slice).
 Map<String, List<String>> _clipsByAgent(Map<String, Object?> manifest) {
   final out = <String, Set<String>>{};
   for (final a in (manifest['assets'] as List? ?? const []).cast<Map>()) {
@@ -260,8 +273,12 @@ Map<String, List<String>> _clipsByAgent(Map<String, Object?> manifest) {
         .firstOrNull;
     if (glb == null) continue;
     for (final v in (a['via'] as List? ?? const []).cast<String>()) {
-      final agent = v.substring(v.lastIndexOf('@') + 1).toLowerCase();
-      (out[agent] ??= {}).add('../$glb');
+      final parts = v.split('@');
+      final scoped = parts.length > 2 && parts.last.endsWith('.scene');
+      final key = scoped
+          ? _clipKey(parts[parts.length - 2], parts.last)
+          : _clipKey(parts.last, null);
+      (out[key] ??= {}).add('../$glb');
     }
   }
   return {for (final e in out.entries) e.key: e.value.toList()..sort()};

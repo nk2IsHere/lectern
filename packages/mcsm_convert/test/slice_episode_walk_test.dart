@@ -1,0 +1,179 @@
+import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:telltale/telltale.dart';
+import 'package:test/test.dart';
+
+import 'slice_walk_test.dart'
+    show MemSource, agent, character, chore, dlog, h, ps;
+
+/// A 3D scene file named [name] holding [agents] (its own agent first).
+MetaObject sceneOf(String name, List<MetaObject> agents) =>
+    MetaObject('Scene', fields: {'mName': name}, extra: {'agents': agents});
+
+/// Two 3D scenes, each with its own dialog and an agent `A` with a
+/// different skeleton (episode M0 R1/R2).
+Map<String, Object?> twoScenes({Map<String, Object?> files = const {}}) => {
+  'a.scene': sceneOf('a.scene', [
+    agent('a.scene', ps([], {'Scene - Dialog': ('Handle<Dlg>', h('a.dlog'))})),
+    agent('A', ps(['a_rig.prop'], {'k': ('float', 1.0)})),
+  ]),
+  'b.scene': sceneOf('b.scene', [
+    agent('b.scene', ps([], {'Scene - Dialog': ('Handle<Dlg>', h('b.dlog'))})),
+    agent('A', ps(['b_rig.prop'], {'k': ('float', 2.0)})),
+  ]),
+  'a_rig.prop': character('a.skl', ['a.d3dmesh']),
+  'b_rig.prop': character('b.skl', ['b.d3dmesh']),
+  ...files,
+};
+
+const extra = ['a.skl', 'b.skl', 'a.d3dmesh', 'b.d3dmesh', 'x.anm', 'p.anm'];
+
+void main() {
+  test('every scene of the set is walked like the main scene, each agent '
+      'tagged with its scene', () {
+    final g = SliceWalk(
+      MemSource(
+        twoScenes(files: {'a.dlog': dlog([]), 'b.dlog': dlog([])}),
+        extraNames: extra,
+      ),
+    ).walk('a.scene', sceneSet: ['a.scene', 'b.scene']);
+    final as = g.agents.where((a) => a.name == 'A').toList();
+    expect(
+      [for (final a in as) (a.scene, a.skeleton)],
+      [('a.scene', 'a.skl'), ('b.scene', 'b.skl')],
+    );
+    final scenes = g.agents.where((a) => a.kind == AgentKind.scene);
+    expect(
+      [for (final s in scenes) (s.name, s.scene)],
+      [('a.scene', 'a.scene'), ('b.scene', 'b.scene')],
+    );
+    expect(g.files['dlog'], containsAll(['a.dlog', 'b.dlog']));
+  });
+
+  test("a chore of b's dialog binds A within b (its skeleton, via @b)", () {
+    final g =
+        SliceWalk(
+          MemSource(
+            twoScenes(
+              files: {
+                'a.dlog': dlog([]),
+                'b.dlog': dlog(['x.chore']),
+                'x.chore': chore(
+                  agents: [
+                    ('A', [0]),
+                  ],
+                  resources: [('x.anm', null)],
+                ),
+              },
+            ),
+            extraNames: extra,
+          ),
+        ).walk(
+          'a.scene',
+          sceneSet: ['a.scene', 'b.scene'],
+          dialogScenes: {'b.dlog': 'b.scene'},
+        );
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)],
+      [('b.skl', 'chore:x.chore#0@A@b.scene')],
+    );
+  });
+
+  test('a prop-named animation on a non-main scene agent binds there', () {
+    final files = twoScenes(
+      files: {
+        'b_rig.prop': ps([], {
+          'Skeleton File': ('Handle<Skeleton>', h('b.skl')),
+          'D3D Mesh List': ('DCArray<Handle<D3DMesh>>', [h('b.d3dmesh')]),
+          'Idle': ('Handle<Animation>', h('p.anm')),
+        }),
+      },
+    );
+    final g = SliceWalk(
+      MemSource(files, extraNames: extra),
+    ).walk('a.scene', sceneSet: ['a.scene', 'b.scene']);
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)],
+      [('b.skl', 'prop:b_rig.prop@A@b.scene')],
+    );
+  });
+
+  test('a chore whose scene is unknown binds every scene\'s agent of the '
+      'name, and reports the ambiguity', () {
+    final g = SliceWalk(
+      MemSource(
+        twoScenes(
+          files: {
+            'u.dlog': dlog(['x.chore']),
+            'x.chore': chore(
+              agents: [
+                ('A', [0]),
+              ],
+              resources: [('x.anm', null)],
+            ),
+          },
+        ),
+        extraNames: extra,
+      ),
+    ).walk('a.scene', sceneSet: ['a.scene', 'b.scene'], extraRoots: ['u.dlog']);
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)],
+      [
+        ('a.skl', 'chore:x.chore#0@A@a.scene'),
+        ('b.skl', 'chore:x.chore#0@A@b.scene'),
+      ],
+    );
+    expect(g.unresolved.where((u) => u.kind == 'agent').map((u) => u.reason), [
+      'scene unknown: A in a.scene, b.scene',
+    ]);
+  });
+
+  test("a chore of a's dialog naming b's only agent is unresolved, not "
+      'bound across scenes', () {
+    final files = twoScenes(
+      files: {
+        'a.dlog': dlog(['x.chore']),
+        'b.dlog': dlog([]),
+        'x.chore': chore(
+          agents: [
+            ('OnlyB', [0]),
+          ],
+          resources: [('x.anm', null)],
+        ),
+      },
+    );
+    files['b.scene'] = sceneOf('b.scene', [
+      agent('b.scene', ps([], {})),
+      agent('OnlyB', ps(['b_rig.prop'], {})),
+    ]);
+    final g = SliceWalk(MemSource(files, extraNames: extra)).walk(
+      'a.scene',
+      sceneSet: ['a.scene', 'b.scene'],
+      dialogScenes: {'a.dlog': 'a.scene'},
+    );
+    expect(g.animations, isEmpty);
+    expect(g.unresolved.where((u) => u.kind == 'agent').map((u) => u.reason), [
+      'not in scene a.scene',
+    ]);
+  });
+
+  test('a single-scene walk keeps untagged agents and plain vias', () {
+    final g = SliceWalk(
+      MemSource(
+        twoScenes(
+          files: {
+            'a.dlog': dlog(['x.chore']),
+            'x.chore': chore(
+              agents: [
+                ('A', [0]),
+              ],
+              resources: [('x.anm', null)],
+            ),
+          },
+        ),
+        extraNames: extra,
+      ),
+    ).walk('a.scene');
+    expect(g.agents.map((a) => a.scene).toSet(), {null});
+    expect([for (final b in g.animations) b.via], ['chore:x.chore#0@A']);
+  });
+}

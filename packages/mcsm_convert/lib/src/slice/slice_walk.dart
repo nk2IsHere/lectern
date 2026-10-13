@@ -207,12 +207,33 @@ class SliceWalk {
   ///
   /// [extraRoots] are other files the game's Lua names (the boot's project
   /// props): walked with their closure, adding no agents.
+  ///
+  /// [sceneSet] (episode mode, plan episode-m0a): the 3D scenes walked like
+  /// [sceneName] (which is one of them), every agent tagged with its scene;
+  /// chores bind within their scene, from [dialogScenes] (lowercased dialog
+  /// → scene, "Dialog to Scene Map"), else the chore's `mChoreSceneFile`
+  /// when it names a scene of the set, else the agent's own scene for what
+  /// its props name. Empty: one untagged main scene, as before.
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
     List<String> addedScenes = const [],
     List<String> extraRoots = const [],
+    List<String> sceneSet = const [],
+    Map<String, String> dialogScenes = const {},
   }) {
+    final tagged = sceneSet.isNotEmpty;
+    final threeD = [
+      if (tagged &&
+          !sceneSet.any((s) => s.toLowerCase() == sceneName.toLowerCase()))
+        sceneName,
+      if (tagged) ...sceneSet else sceneName,
+    ];
+    final threeDKeys = {for (final s in threeD) s.toLowerCase()};
+    final dialogScene = {
+      for (final MapEntry(:key, :value) in dialogScenes.entries)
+        key.toLowerCase(): value,
+    };
     final files = <String, Set<String>>{};
     final canonical = <String, String>{}; // lowercased → name as found
     final referrers = <String, Set<String>>{};
@@ -232,8 +253,12 @@ class SliceWalk {
       queue.add(name);
     }
 
-    add(sceneName, null);
-    for (final o in [...overlayScenes, ...addedScenes, ...extraRoots]) {
+    for (final o in [
+      ...threeD,
+      ...overlayScenes,
+      ...addedScenes,
+      ...extraRoots,
+    ]) {
       add(o, null);
     }
     for (var i = 0; i < queue.length; i++) {
@@ -321,12 +346,17 @@ class SliceWalk {
     }
 
     final chain = PropChain(loadProp);
-    final scene = roots[sceneName.toLowerCase()];
-    final rawAgents = scene is MetaObject
-        ? (scene.extra['agents'] as List? ?? const []).cast<MetaObject>()
-        : const <MetaObject>[];
+    // The 3D scenes' agents with their scene data (the prop bindings below).
+    final placed = <(MetaObject, SliceAgent)>[
+      for (final sc in threeD)
+        if (roots[sc.toLowerCase()] case final MetaObject scene)
+          for (final a
+              in (scene.extra['agents'] as List? ?? const [])
+                  .cast<MetaObject>())
+            (a, _agent(a, chain, sc, unresolved, overlay: tagged ? sc : null)),
+    ];
     final agents = [
-      for (final a in rawAgents) _agent(a, chain, sceneName, unresolved),
+      for (final (_, a) in placed) a,
       for (final o in overlayScenes)
         if (roots[o.toLowerCase()] case final MetaObject os)
           for (final a
@@ -341,18 +371,78 @@ class SliceWalk {
     ];
 
     final byName = {for (final a in agents) a.name.toLowerCase(): a};
+    final byScene = <String, Map<String, SliceAgent>>{};
+    for (final a in agents) {
+      (byScene[(a.scene ?? sceneName).toLowerCase()] ??= {})[a.name
+              .toLowerCase()] =
+          a;
+    }
     final bindings = <AnimBinding>[];
     final attempted = <String>{}; // every animation something tried to play
-    void bind(String anm, String agentName, String via) {
+    // A skeleton-less agent (a prop) gets a sidecar-only prop clip. In
+    // episode mode the via names the agent's scene (`…@<agent>@<scene>`).
+    void bindTo(String anm, SliceAgent a, String via) => bindings.add(
+      AnimBinding(
+        anm,
+        a.skeleton,
+        a.name,
+        tagged && a.scene != null ? '$via@${a.scene}' : via,
+      ),
+    );
+    void bind(String anm, String agentName, String via, String? scene) {
       attempted.add(anm.toLowerCase());
-      final a = byName[agentName.toLowerCase()];
-      if (a == null) {
+      final low = agentName.toLowerCase();
+      if (!tagged) {
+        final a = byName[low];
+        if (a == null) {
+          unresolved.add(
+            Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
+          );
+        } else {
+          bindTo(anm, a, via);
+        }
+        return;
+      }
+      if (scene != null) {
+        if (byScene[scene.toLowerCase()]?[low] case final a?) {
+          return bindTo(anm, a, via);
+        }
+      }
+      // The UI, logic and overlay scenes are live beside every 3D scene.
+      final global = [
+        for (final MapEntry(:key, :value) in byScene.entries)
+          if (!threeDKeys.contains(key)) ?value[low],
+      ];
+      if (global.isNotEmpty) return bindTo(anm, global.last, via);
+      if (scene != null) {
+        unresolved.add(
+          Unresolved(agentName, 'agent', via, 'not in scene $scene'),
+        );
+        return;
+      }
+      final candidates = [
+        for (final sc in threeD) ?byScene[sc.toLowerCase()]?[low],
+      ];
+      if (candidates.isEmpty) {
         unresolved.add(
           Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
         );
-      } else {
-        // A skeleton-less agent (a prop) gets a sidecar-only prop clip.
-        bindings.add(AnimBinding(anm, a.skeleton, a.name, via));
+        return;
+      }
+      // The chore's scene is unknown: it may play in any of them.
+      for (final a in candidates) {
+        bindTo(anm, a, via);
+      }
+      if (candidates.map((a) => a.skeleton).toSet().length > 1) {
+        unresolved.add(
+          Unresolved(
+            agentName,
+            'agent',
+            via,
+            'scene unknown: $agentName in '
+                '${candidates.map((a) => a.scene).join(', ')}',
+          ),
+        );
       }
     }
 
@@ -363,7 +453,7 @@ class SliceWalk {
 
     // A voice line's lipsync clip and recording: the LanguageRes's own handles first
     // (lines can reuse another line's recording), else the <id>.anm/.wav convention.
-    void voice(int crc, String agentName, String from) {
+    void voice(int crc, String agentName, String from, String? scene) {
       final (id, res) = lines[crc]!;
       final anm =
           fileOf(res['mhAnimation']) ?? input.nameOf(crc64OfName('$id.anm'));
@@ -372,7 +462,7 @@ class SliceWalk {
       if (wav != null) add(wav, from);
       if (anm != null) {
         add(anm, from);
-        bind(anm, agentName, 'lipsync:$id@$agentName');
+        bind(anm, agentName, 'lipsync:$id@$agentName', scene);
       } else if (((res['mFlags'] as int?) ?? 0) & 32 == 0) {
         // Flag 32: the line has no lipsync animation.
         unresolved.add(
@@ -392,9 +482,10 @@ class SliceWalk {
       String choreName,
       Map<String, String> remap,
       Map<int, (MetaObject, MetaObject)> scope,
+      String? scene,
     ) {
       final sig =
-          '${choreName.toLowerCase()}|${(remap.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}';
+          '${choreName.toLowerCase()}|${(remap.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}|${scene?.toLowerCase()}';
       if (!visited.add(sig)) return;
       final resources = (chore.extra['resources'] as List? ?? const [])
           .cast<MetaObject>();
@@ -440,11 +531,16 @@ class SliceWalk {
                   if (n == null) continue;
                   switch (_ext(n)) {
                     case 'anm':
-                      bind(n, agentName, 'lookat:$choreName#$idx@$agentName');
+                      bind(
+                        n,
+                        agentName,
+                        'lookat:$choreName#$idx@$agentName',
+                        scene,
+                      );
                     case 'chore':
                       final c = roots[n.toLowerCase()];
                       if (c is MetaObject) {
-                        process(c, n, {'default': agentName}, const {});
+                        process(c, n, {'default': agentName}, const {}, scene);
                       }
                   }
                 }
@@ -454,30 +550,30 @@ class SliceWalk {
           }
           final own = local[crc];
           if (own != null && identical(own.$1, res)) {
-            process(own.$2, embeddedName(crc), child, inScope);
+            process(own.$2, embeddedName(crc), child, inScope, scene);
             walked.add(crc);
             continue;
           }
           if (crc == 0) continue;
           if (lines.containsKey(crc)) {
-            voice(crc, agentName, choreName);
+            voice(crc, agentName, choreName, scene);
             continue;
           }
           final n = input.nameOf(crc);
           if (n == null) {
             final sibling = inScope[crc];
             if (sibling != null) {
-              process(sibling.$2, embeddedName(crc), child, inScope);
+              process(sibling.$2, embeddedName(crc), child, inScope, scene);
               walked.add(crc);
             }
             continue; // otherwise listed as an unnamed handle
           }
           switch (_ext(n)) {
             case 'anm':
-              bind(n, agentName, via);
+              bind(n, agentName, via, scene);
             case 'chore':
               final c = roots[n.toLowerCase()];
-              if (c is MetaObject) process(c, n, child, const {});
+              if (c is MetaObject) process(c, n, child, const {}, scene);
           }
         }
       }
@@ -490,8 +586,28 @@ class SliceWalk {
       };
       for (final MapEntry(key: crc, value: (res, e)) in local.entries) {
         if (walked.contains(crc) || played.contains(crc)) continue;
-        process(e, embeddedName(crc), _childRemap(res, remap, chain), inScope);
+        process(
+          e,
+          embeddedName(crc),
+          _childRemap(res, remap, chain),
+          inScope,
+          scene,
+        );
       }
+    }
+
+    // A root chore's scenes: its dialogs' ("Dialog to Scene Map"), else its
+    // mChoreSceneFile when that is a scene of the set, else unknown (null).
+    List<String?> choreScenes(MetaObject chore, Set<String> from) {
+      final byDialog = {
+        for (final r in from.toList()..sort()) ?dialogScene[r.toLowerCase()],
+      };
+      if (byDialog.isNotEmpty) return byDialog.toList();
+      final own = chore['mChoreSceneFile'];
+      if (own is String && threeDKeys.contains(own.toLowerCase())) {
+        return [threeD.firstWhere((s) => s.toLowerCase() == own.toLowerCase())];
+      }
+      return const [null];
     }
 
     // Chore roots: referenced by a file that isn't a chore, prop or scene (the dialog).
@@ -504,13 +620,16 @@ class SliceWalk {
         continue;
       }
       final r = roots[c.toLowerCase()];
-      if (r is MetaObject) process(r, c, const {}, const {});
+      if (r is! MetaObject) continue;
+      for (final sc in tagged ? choreScenes(r, from) : const [null]) {
+        process(r, c, const {}, const {}, sc);
+      }
     }
 
     // Animations and chores an agent's props name play on that agent; such chores
     // address it as "default" (inferred from the data; research REPORT-slice-2d).
-    for (final (i, raw) in rawAgents.indexed) {
-      final agentName = agents[i].name;
+    for (final (raw, agent) in placed) {
+      final agentName = agent.name;
       final local = raw['mAgentSceneProps'] as MetaPropertySet;
       final sets = <(String, MetaPropertySet)>[
         ('scene', local),
@@ -526,11 +645,17 @@ class SliceWalk {
               if (n == null) continue;
               switch (_ext(n)) {
                 case 'anm':
-                  bind(n, agentName, 'prop:$propName@$agentName');
+                  bind(n, agentName, 'prop:$propName@$agentName', agent.scene);
                 case 'chore':
                   final c = roots[n.toLowerCase()];
                   if (c is MetaObject) {
-                    process(c, n, {'default': agentName}, const {});
+                    process(
+                      c,
+                      n,
+                      {'default': agentName},
+                      const {},
+                      agent.scene,
+                    );
                   }
               }
             }
