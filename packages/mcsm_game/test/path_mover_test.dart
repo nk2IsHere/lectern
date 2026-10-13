@@ -79,6 +79,23 @@ void main() {
     expect(f.out, ['back']);
   });
 
+  test('facing turns toward the path by slerp(min(dt · Turn Dampen, 1)) '
+      '(0x9c7410: the 0.01 guard is on the normalised direction)', () {
+    // Hero faces −x; the path runs +x.
+    f.run('''
+      AgentSetRot("Hero", Vector(0, -90, 0))
+      PathAgentTo("Hero", Vector(1.8, 0, 0.8))
+    ''');
+    f.tick(10);
+    f.run('''
+      local v = AgentGetForwardVec("Hero", true)
+      rec(math.floor(v.x * 100 + 0.5), math.floor(v.z * 100 + 0.5))
+    ''');
+    final xz = f.out.single.split(' ').map(int.parse).toList();
+    expect(xz[0], greaterThanOrEqualTo(99));
+    expect(xz[1].abs(), lessThanOrEqualTo(2));
+  });
+
   test('speed scale: get-or-create 1.0; 0 is ignored; 2 doubles the speed', () {
     f.run('''
       rec(PathAgentGetSpeedScale("Hero")); PathAgentSetSpeedScale("Hero", 0); rec(PathAgentGetSpeedScale("Hero"))

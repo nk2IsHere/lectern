@@ -98,9 +98,11 @@ class PathMover {
     final ahead = p.sample(dist + 0.01);
     var dir = Vec(ahead.x - at.x, 0, ahead.z - at.z);
     var rot = agent.world.$2;
+    // Normalised first; the 0.01 guard only rejects a zero direction (the
+    // path's end).
     final l = dir.length;
-    if (l > 0.01) {
-      dir = dir.scale(1 / l);
+    if (l > 1e-6) dir = dir.scale(1 / l);
+    if (dir.length > 0.01) {
       final target = yawQuat(math.atan2(dir.x, dir.z));
       final damp = _num('Turn Dampen', 12.5);
       rot = slerp(rot, target, math.min(dt * damp, 1));
