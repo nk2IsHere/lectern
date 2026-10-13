@@ -93,12 +93,15 @@ class _PlayerAppState extends State<PlayerApp>
 
   void _timings(List<FrameTiming> ts) {
     if (ts.isNotEmpty) _raster = ts.last.rasterDuration.inMicroseconds / 1000;
+    widget.debug.profiler?.timings(ts);
   }
 
   void _closePhase() {
     final p = _phase;
     if (p != null) {
-      _sample?.add('game:$p', _phaseClock.elapsedMicroseconds / 1000);
+      final ms = _phaseClock.elapsedMicroseconds / 1000;
+      _sample?.add('game:$p', ms);
+      widget.debug.profiler?.add('g.$p', ms);
     }
     _phase = null;
   }
@@ -226,7 +229,10 @@ class _PlayerAppState extends State<PlayerApp>
       _phase = p;
       _phaseClock.reset();
     };
-    widget.session.onTiming = (section, ms) => _sample?.add(section, ms);
+    widget.session.onTiming = (section, ms) {
+      _sample?.add(section, ms);
+      widget.debug.profiler?.add(section, ms);
+    };
     if (_trace case final t?) {
       widget.session.recorder?.sinkTo(
         File('${t.dir.path}/route.jsonl').openWrite(),
@@ -395,12 +401,17 @@ class _PlayerAppState extends State<PlayerApp>
         // A bounded run (--until) closes its window when done.
         if (until != null) {
           _trace?.close(s.game);
-          s.close().whenComplete(() => exit(0));
+          final p = widget.debug.profiler;
+          Future.wait([s.close(), if (p != null) p.close()])
+              .whenComplete(() => exit(0));
         }
       }
       return;
     }
     _busy = true;
+    final prof = widget.debug.profiler;
+    final tickStart = _clock.elapsedMicroseconds;
+    prof?.beginFrame(t: s.runtime.time, dt: wall);
     final sample = _sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     // A debug pause skips the frame (nothing recorded); the picture stays.
@@ -415,6 +426,7 @@ class _PlayerAppState extends State<PlayerApp>
       window: (_size.width, _size.height),
     );
     final camera = s.apply();
+    prof?.add('tick.total', (_clock.elapsedMicroseconds - tickStart) / 1000);
     _sample = null;
     widget.debug.endFrame(sample, raster: _raster);
     final lines = s.runtime.log.lines;
@@ -440,6 +452,7 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   void dispose() {
     _trace?.close(widget.session.game);
+    widget.debug.profiler?.close();
     SchedulerBinding.instance.removeTimingsCallback(_timings);
     widget.session.game.onPhase = null;
     widget.session.onTiming = null;
@@ -473,6 +486,7 @@ class _PlayerAppState extends State<PlayerApp>
                 beforeRender: s.beforeRender,
                 onSize: s.setScreen,
                 afterRender: s.drawOverlay,
+                onTiming: widget.debug.profiler?.add,
               ),
             ),
           ),
@@ -578,8 +592,12 @@ class _ScenePainter extends CustomPainter {
     this.beforeRender,
     this.onSize,
     this.afterRender,
+    this.onTiming,
   });
   final Scene scene;
+
+  /// `--profile`'s paint sections.
+  final void Function(String section, double ms)? onTiming;
   final Camera? camera;
 
   /// Runs after this frame's scene tick and before its render (the look's
@@ -596,9 +614,16 @@ class _ScenePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = camera;
     if (c == null) return;
+    final sw = Stopwatch()..start();
+    void lap(String section) {
+      onTiming?.call(section, sw.elapsedMicroseconds / 1000);
+      sw.reset();
+    }
+
     // Tick first so the shadow maps see this frame's transforms and joints;
     // render then skips its own tick.
     scene.update(1 / 60);
+    lap('paint.sceneUpdate');
     final ratio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
     // S1's forced 16:9 viewport, with black bars around it.
@@ -608,9 +633,13 @@ class _ScenePainter extends CustomPainter {
       Paint()..color = const Color(0xFF000000),
     );
     onSize?.call(vp.width * ratio, vp.height * ratio);
+    sw.reset();
     beforeRender?.call();
+    lap('paint.shadows');
     scene.render(c, canvas, viewport: vp);
+    lap('paint.sceneRender');
     afterRender?.call(canvas, vp);
+    lap('paint.overlay');
   }
 
   @override

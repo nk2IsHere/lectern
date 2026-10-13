@@ -13,6 +13,7 @@
 #                             (runs/<stamp>/route.jsonl, or a dump's) or an
 #                             input script; without one, --start-at uses the
 #                             slice's golden route (tool/routes/<scene>.json)
+#   --profile=<dir>           per-frame phase timings + summary.txt (perf spec R2)
 # Keys: F1 the debug panel (pause/step/speed, dump, skip forward, restart at,
 # frame graph, tracer), F12 dump (state.json + screenshot + route under
 # runs/<stamp>/dumps/<n>/), F3 the event strip. Every run records its input

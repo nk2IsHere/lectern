@@ -1,0 +1,121 @@
+// The player's per-frame profiler (docs/superpowers/specs/2026-10-13-
+// performance-design.md R2): `--profile=<dir>` writes frames.jsonl (one
+// object per frame: t, dt, rss every 30 frames, each timed section in ms),
+// timings.jsonl (Flutter FrameTiming), audio.jsonl and, on close,
+// summary.txt (p50/p95/max per section over the acceptance stretches).
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' show FrameTiming;
+
+/// The acceptance stretches (spec "Budgets").
+const profileWindows = [
+  ('D1 0-60', 0.0, 60.0),
+  ('free walk 170-260', 170.0, 260.0),
+  ('montage 380-430', 380.0, 430.0),
+  ('all', 0.0, 1e9),
+];
+
+class FrameProfiler {
+  FrameProfiler(this.dir)
+    : _frames = File('${_made(dir)}/frames.jsonl').openWrite(),
+      _timings = File('$dir/timings.jsonl').openWrite(),
+      _audio = File('$dir/audio.jsonl').openWrite();
+
+  static String _made(String dir) {
+    Directory(dir).createSync(recursive: true);
+    return dir;
+  }
+
+  final String dir;
+  final IOSink _frames, _timings, _audio;
+  final _all = <Map<String, Object?>>[];
+  Map<String, Object?>? _cur;
+  int _n = 0;
+  bool _closed = false;
+
+  /// Starts a frame (the previous one is written).
+  void beginFrame({required double t, required double dt}) {
+    _flush();
+    _cur = {'t': t, 'dt': dt};
+    if (_n++ % 30 == 0) _cur!['rss'] = ProcessInfo.currentRss;
+  }
+
+  /// Adds [ms] to this frame's [section] (sections repeat within a frame).
+  void add(String section, double ms) {
+    final c = _cur;
+    if (c == null) return;
+    c[section] = ((c[section] as num?) ?? 0) + ms;
+  }
+
+  void set(String key, Object? value) => _cur?[key] = value;
+
+  void timings(List<FrameTiming> ts) {
+    if (_closed) return;
+    for (final t in ts) {
+      _timings.writeln(
+        jsonEncode({
+          'n': t.frameNumber,
+          'build': t.buildDuration.inMicroseconds / 1000,
+          'raster': t.rasterDuration.inMicroseconds / 1000,
+          'total': t.totalSpan.inMicroseconds / 1000,
+        }),
+      );
+    }
+  }
+
+  void audioBlock(double ms) {
+    if (!_closed) _audio.writeln(jsonEncode({'ms': ms}));
+  }
+
+  void _flush() {
+    final c = _cur;
+    if (c == null || _closed) return;
+    _frames.writeln(jsonEncode(c));
+    _all.add(c);
+    _cur = null;
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _flush();
+    _closed = true;
+    await Future.wait([_frames.close(), _timings.close(), _audio.close()]);
+    File(
+      '$dir/summary.txt',
+    ).writeAsStringSync(summarize(_all, profileWindows));
+  }
+}
+
+double _pct(List<double> v, double p) =>
+    v.isEmpty ? 0 : v[((v.length - 1) * p).round().clamp(0, v.length - 1)];
+
+/// Per window: the frame count, then each numeric section's p50/p95/max.
+String summarize(
+  List<Map<String, Object?>> frames,
+  List<(String, double, double)> windows,
+) {
+  final out = StringBuffer();
+  for (final (name, a, b) in windows) {
+    final sel = [
+      for (final f in frames)
+        if ((f['t'] as num) >= a && (f['t'] as num) < b) f,
+    ];
+    if (sel.isEmpty) continue;
+    out.writeln('== $name: ${sel.length} frames');
+    final keys = {
+      for (final f in sel)
+        for (final MapEntry(:key, :value) in f.entries)
+          if (value is num && key != 't' && key != 'rss') key,
+    }.toList()..sort();
+    for (final k in keys) {
+      final v = [for (final f in sel) ((f[k] as num?) ?? 0).toDouble()]
+        ..sort();
+      out.writeln(
+        '${k.padRight(24)} p50 ${_pct(v, .5).toStringAsFixed(2).padLeft(7)}'
+        '  p95 ${_pct(v, .95).toStringAsFixed(2).padLeft(7)}'
+        '  max ${v.last.toStringAsFixed(2).padLeft(8)}',
+      );
+    }
+  }
+  return out.toString();
+}

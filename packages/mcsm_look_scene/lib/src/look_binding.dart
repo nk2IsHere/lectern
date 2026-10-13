@@ -466,9 +466,11 @@ class LookBinding {
   }) {
     final sw = Stopwatch()..start();
     var mark = 0;
+    final laps = List<int>.filled(4, 0);
     void lap(int i) {
       final now = sw.elapsedMicroseconds;
       timing[i] += now - mark;
+      laps[i] += now - mark;
       mark = now;
     }
 
@@ -586,7 +588,23 @@ class LookBinding {
     }
     _updateGlow();
     _updateOutlines(camera);
+    if (onLap case final f?) {
+      for (var i = 0; i < 4; i++) {
+        f(_lapNames[i], laps[i] / 1000);
+      }
+    }
   }
+
+  static const _lapNames = [
+    'look.refresh',
+    'look.lights',
+    'look.solve',
+    'look.apply',
+  ];
+
+  /// Each frame's sub-laps (`look.refresh`, `look.lights`, `look.solve`,
+  /// `look.apply`) in ms, for the player's profiler.
+  void Function(String name, double ms)? onLap;
 
   /// Each hull's draw condition, BufferOutline, fog/exposure/alpha-test
   /// constants and the render camera for this frame (REPORT-outline §2.2–2.4).

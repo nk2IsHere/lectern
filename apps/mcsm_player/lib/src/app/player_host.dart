@@ -10,6 +10,7 @@ import 'package:mcsm_game/mcsm_game.dart' show InputReplay;
 import 'args.dart';
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
+import 'debug/profiler.dart';
 import 'realtime_mode.dart';
 import 'session.dart';
 
@@ -44,6 +45,7 @@ class _PlayerHostState extends State<PlayerHost> {
   void initState() {
     super.initState();
     final a = widget.args;
+    if (a.profile case final dir?) debug.profiler = FrameProfiler(dir);
     // --start-at without a route plays the golden route through the free
     // walks.
     final golden = a.startAt != null && a.route == null && a.input == null

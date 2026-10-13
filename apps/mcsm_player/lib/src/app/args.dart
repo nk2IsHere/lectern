@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -27,8 +27,9 @@ class PlayerArgs {
     this.startAt,
     this.route,
     this.routes,
-    this.autopilot,
-  );
+    this.autopilot, {
+    this.profile,
+  });
 
   final String slice, scene;
 
@@ -75,6 +76,10 @@ class PlayerArgs {
   /// `route.jsonl`) or an input script (`.json`).
   final String? route;
 
+  /// `--profile=<dir>`: per-frame phase timings and a summary
+  /// (debug/profiler.dart; perf spec R2).
+  final String? profile;
+
   /// The golden routes (`<scene>.json`: input scripts that play a slice
   /// through its free walks); play.sh passes the repo's tool/routes.
   final String? routes;
@@ -113,6 +118,7 @@ class PlayerArgs {
         'route',
         'routes',
         'autopilot',
+        'profile',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -195,6 +201,7 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--autopilot wants on or off, got "$v"'),
       },
+      profile: opts['profile'],
     );
   }
 }

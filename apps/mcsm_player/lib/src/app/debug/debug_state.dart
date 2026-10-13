@@ -3,6 +3,7 @@
 // over the exe's frame dt, per-frame timings folded into graph groups, and
 // the tracer's ring of log lines.
 import 'dart:collection';
+import 'profiler.dart';
 
 /// The frame graph's stacked groups.
 enum FrameGroup {
@@ -53,6 +54,9 @@ class TraceLine {
 }
 
 class DebugState {
+  /// `--profile`'s recorder (null without it).
+  FrameProfiler? profiler;
+
   bool paused = false;
   bool _step = false;
   double _speed = 1;

@@ -292,6 +292,8 @@ class Session {
         scenes: GameAudioScenes(game),
       );
     }
+    // The look's sub-laps reach the profiler with the other sections.
+    s.look?.onLap = (name, ms) => s.onTiming?.call(name, ms);
     return s;
   }
 
