@@ -21,9 +21,18 @@ void main() {
       'including a loop back to its start', () async {
     final whole = decodeAudioFile(file);
     final sw = Stopwatch()..start();
-    final s = StreamingPcmSource.open(file);
-    final openMs = sw.elapsedMilliseconds;
-    expect(openMs, lessThan(100), reason: 'open took $openMs ms');
+    final s = StreamingPcmSource.open(
+      file,
+      channels: whole.channels,
+      sampleRate: whole.sampleRate,
+      frames: whole.frames,
+    );
+    // Opening is the feeder's work: the caller doesn't wait.
+    expect(sw.elapsedMilliseconds, lessThan(5));
+    while (!s.ready) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(s.failed, isFalse);
     expect(
       (s.channels, s.sampleRate, s.frames),
       (whole.channels, whole.sampleRate, whole.frames),
@@ -50,5 +59,26 @@ void main() {
     expect(s.takeMissing(), 0);
     expect(mismatched, 0);
     s.close();
+  }, skip: skip);
+
+  test('an in-memory waveform decodes on the worker: silence until ready, '
+      'then the whole-file decode', () async {
+    final f =
+        '$slice/audio/banks/Common/'
+        '${Directory('$slice/audio/banks/Common').listSync().map((e) => e.uri.pathSegments.last).firstWhere((n) => n.endsWith('.ogg'))}';
+    final whole = decodeAudioFile(f);
+    final s = AsyncPcmSource.start(
+      f,
+      channels: whole.channels,
+      sampleRate: whole.sampleRate,
+      frames: whole.frames,
+    );
+    while (!s.ready) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(s.failed, isFalse);
+    final out = Float32List(whole.frames * whole.channels);
+    s.read(out, 0, whole.frames);
+    expect(out, whole.samples);
   }, skip: skip);
 }

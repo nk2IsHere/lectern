@@ -38,6 +38,9 @@ typedef struct mcsm_stream {
   int64_t seek_req;  // −1: none
   int64_t missing;   // frames read as silence (not decoded yet)
   int closed;
+  int state;  // 0 opening (on the feeder), 1 open, −1 failed
+  char *path;
+  double head_seconds;
   // Feeder-owned.
   stb_vorbis *v;
   int64_t dec_pos;
@@ -59,7 +62,10 @@ static void ring_put(mcsm_stream *s, const float *src, int64_t n) {
   s->filled += n;
 }
 
+static int stream_init(mcsm_stream *s);
+
 static void stream_free(mcsm_stream *s) {
+  free(s->path);
   if (s->v) stb_vorbis_close(s->v);
   if (s->map) munmap(s->map, s->map_len);
   free(s->head);
@@ -72,6 +78,14 @@ static void stream_free(mcsm_stream *s) {
 // has room. Returns 1 if it decoded anything.
 static int feed(mcsm_stream *s, float *tmp, int64_t tmp_frames) {
   int worked = 0;
+  if (s->state == 0) {
+    const int ok = stream_init(s);
+    pthread_mutex_lock(&s->lock);
+    s->state = ok ? 1 : -1;
+    pthread_mutex_unlock(&s->lock);
+    return 1;
+  }
+  if (s->state < 0) return 0;
   pthread_mutex_lock(&s->lock);
   int64_t seek = s->seek_req;
   s->seek_req = -1;
@@ -149,51 +163,68 @@ static void *feeder(void *arg) {
   return NULL;
 }
 
-// Opens [path] (Ogg Vorbis) with a [head_seconds] head decoded now; NULL on
-// failure.
-MCSM_EXPORT mcsm_stream *mcsm_stream_open(const char *path, double head_seconds) {
-  const int fd = open(path, O_RDONLY);
-  if (fd < 0) return NULL;
+// Maps and opens the file and decodes the head (on the feeder thread).
+static int stream_init(mcsm_stream *s) {
+  const int fd = open(s->path, O_RDONLY);
+  if (fd < 0) return 0;
   struct stat st;
   if (fstat(fd, &st) != 0 || st.st_size <= 0) {
     close(fd);
-    return NULL;
+    return 0;
   }
   void *map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
   close(fd);
-  if (map == MAP_FAILED) return NULL;
+  if (map == MAP_FAILED) return 0;
   int err = 0;
   stb_vorbis *v = stb_vorbis_open_memory((const unsigned char *)map, (int)st.st_size, &err, NULL);
   if (v == NULL) {
     munmap(map, (size_t)st.st_size);
-    return NULL;
+    return 0;
   }
-  mcsm_stream *s = (mcsm_stream *)calloc(1, sizeof(mcsm_stream));
-  pthread_mutex_init(&s->lock, NULL);
   const stb_vorbis_info info = stb_vorbis_get_info(v);
-  s->channels = info.channels;
-  s->rate = (int32_t)info.sample_rate;
-  s->total = stb_vorbis_stream_length_in_samples(v);
-  s->v = v;
-  s->map = map;
-  s->map_len = (size_t)st.st_size;
-  int64_t want = (int64_t)(head_seconds * s->rate);
-  if (want > s->total) want = s->total;
-  s->head = (float *)malloc(sizeof(float) * (size_t)(want + 1) * (size_t)s->channels);
+  const int ch = info.channels;
+  const int32_t rate = (int32_t)info.sample_rate;
+  const int64_t total = stb_vorbis_stream_length_in_samples(v);
+  int64_t want = (int64_t)(s->head_seconds * rate);
+  if (want > total) want = total;
+  float *head = (float *)malloc(sizeof(float) * (size_t)(want + 1) * (size_t)ch);
   int64_t got = 0;
   int n;
   while (got < want &&
-         (n = stb_vorbis_get_samples_float_interleaved(
-              v, s->channels, s->head + got * s->channels, (int)((want - got) * s->channels))) > 0) {
+         (n = stb_vorbis_get_samples_float_interleaved(v, ch, head + got * ch,
+                                                       (int)((want - got) * ch))) > 0) {
     got += n;
   }
+  const int64_t cap = (int64_t)rate * 2;
+  float *ring = (float *)malloc(sizeof(float) * (size_t)cap * (size_t)ch);
+  pthread_mutex_lock(&s->lock);
+  s->v = v;
+  s->map = map;
+  s->map_len = (size_t)st.st_size;
+  s->channels = ch;
+  s->rate = rate;
+  s->total = total;
+  s->head = head;
   s->head_frames = got;
   s->dec_pos = got;
-  s->cap = (int64_t)s->rate * 2;
-  s->ring = (float *)malloc(sizeof(float) * (size_t)s->cap * (size_t)s->channels);
+  s->cap = cap;
+  s->ring = ring;
   s->base = got;
   s->consumed = got;
+  pthread_mutex_unlock(&s->lock);
+  return 1;
+}
+
+// Queues [path] (Ogg Vorbis) for the feeder, which opens it and decodes a
+// [head_seconds] head; until then reads are silence and
+// mcsm_stream_ready is 0.
+MCSM_EXPORT mcsm_stream *mcsm_stream_open(const char *path, double head_seconds) {
+  mcsm_stream *s = (mcsm_stream *)calloc(1, sizeof(mcsm_stream));
+  pthread_mutex_init(&s->lock, NULL);
+  s->path = strdup(path);
+  s->head_seconds = head_seconds;
   s->seek_req = -1;
+  s->state = 0;
   pthread_mutex_lock(&g_lock);
   s->next = g_streams;
   g_streams = s;
@@ -208,6 +239,14 @@ MCSM_EXPORT mcsm_stream *mcsm_stream_open(const char *path, double head_seconds)
   return s;
 }
 
+// 1 open, 0 still opening, −1 failed.
+MCSM_EXPORT int32_t mcsm_stream_ready(mcsm_stream *s) {
+  pthread_mutex_lock(&s->lock);
+  const int r = s->state;
+  pthread_mutex_unlock(&s->lock);
+  return r;
+}
+
 MCSM_EXPORT void mcsm_stream_info(mcsm_stream *s, int32_t *channels, int32_t *rate,
                                   int64_t *frames) {
   *channels = s->channels;
@@ -219,9 +258,13 @@ MCSM_EXPORT void mcsm_stream_info(mcsm_stream *s, int32_t *channels, int32_t *ra
 // ring, or silence where neither has them yet. Asks the feeder to move when
 // the ring isn't where the reader needs it. Returns the frames that had data.
 MCSM_EXPORT int64_t mcsm_stream_read(mcsm_stream *s, float *out, int64_t frame, int64_t count) {
+  pthread_mutex_lock(&s->lock);
+  if (s->state != 1) {
+    pthread_mutex_unlock(&s->lock);
+    return 0;
+  }
   const int ch = s->channels;
   int64_t served = 0;
-  pthread_mutex_lock(&s->lock);
   for (int64_t i = 0; i < count; i++) {
     const int64_t f = frame + i;
     float *dst = out + i * ch;

@@ -12,27 +12,45 @@ import 'native.dart';
 /// opening decodes only a head, and reads copy decoded frames (silence where
 /// the feeder hasn't reached yet). Each concurrent reader position gets its
 /// own native stream, as FMOD opens one per playing instrument.
-class StreamingPcmSource implements PcmSource {
-  StreamingPcmSource._(this.path, ffi.Pointer<NativeStream> first) {
+class StreamingPcmSource implements LoadingPcmSource {
+  StreamingPcmSource._(
+    this.path,
+    ffi.Pointer<NativeStream> first, {
+    required this.channels,
+    required this.sampleRate,
+    required this.frames,
+  }) {
     _streams.add(_Tap(first));
-    using((a) {
-      final c = a<ffi.Int32>(), r = a<ffi.Int32>(), f = a<ffi.Int64>();
-      streamInfo(first, c, r, f);
-      channels = c.value;
-      sampleRate = r.value;
-      frames = f.value;
-    });
   }
 
-  /// Opens [path] (an `.ogg`); a [FormatException] when it won't open.
-  factory StreamingPcmSource.open(String path) {
+  /// Opens [path] (an `.ogg`) on the feeder thread; [channels],
+  /// [sampleRate] and [frames] are the bank's (the file agrees). A
+  /// [FormatException] when the file is missing.
+  factory StreamingPcmSource.open(
+    String path, {
+    required int channels,
+    required int sampleRate,
+    required int frames,
+  }) {
     if (!File(path).existsSync()) {
       throw FormatException('$path: missing audio file');
     }
-    final s = _open(path);
-    if (s == ffi.nullptr) throw FormatException('$path: cannot stream');
-    return StreamingPcmSource._(path, s);
+    return StreamingPcmSource._(
+      path,
+      _open(path),
+      channels: channels,
+      sampleRate: sampleRate,
+      frames: frames,
+    );
   }
+
+  /// The first stream is open (or failed: it plays silence rather than
+  /// holding its event forever).
+  @override
+  bool get ready => streamReady(_streams.first.stream) != 0;
+
+  /// The file failed to open or decode.
+  bool get failed => streamReady(_streams.first.stream) < 0;
 
   static ffi.Pointer<NativeStream> _open(String path) => using(
     (a) => streamOpen(path.toNativeUtf8(allocator: a).cast(), headSeconds),
@@ -47,7 +65,7 @@ class StreamingPcmSource implements PcmSource {
 
   final String path;
   @override
-  late final int channels, sampleRate, frames;
+  final int channels, sampleRate, frames;
   final _streams = <_Tap>[];
   ffi.Pointer<ffi.Float> _buf = ffi.nullptr;
   int _bufFrames = 0;
@@ -62,16 +80,22 @@ class StreamingPcmSource implements PcmSource {
   }
 
   _Tap _tapFor(int frame) {
+    // The head is in every stream: a read there (a start, a loop back to
+    // the beginning) takes the latest reader's, which then seeks past it.
+    if (frame < headSeconds * sampleRate) {
+      var best = _streams.first;
+      for (final t in _streams) {
+        if (t.used > best.used) best = t;
+      }
+      if (frame >= best.end || frame < best.start - 2) return best;
+    }
     for (final t in _streams) {
       if (frame >= t.start - 2 && frame <= t.end + 4096) return t;
     }
     if (_streams.length < maxTaps) {
-      final s = _open(path);
-      if (s != ffi.nullptr) {
-        final t = _Tap(s);
-        _streams.add(t);
-        return t;
-      }
+      final t = _Tap(_open(path));
+      _streams.add(t);
+      return t;
     }
     _streams.sort((a, b) => a.used.compareTo(b.used));
     return _streams.first;
@@ -92,6 +116,10 @@ class StreamingPcmSource implements PcmSource {
       ..start = frame
       ..end = frame + n
       ..used = ++_clock;
+    if (streamReady(t.stream) != 1) {
+      out.fillRange(0, n * channels, 0);
+      return n;
+    }
     streamRead(t.stream, _buf, frame, n);
     out.setRange(0, n * channels, _buf.asTypedList(n * channels));
     return n;

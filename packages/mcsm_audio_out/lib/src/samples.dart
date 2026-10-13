@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:mcsm_audio/mcsm_audio.dart';
 
+import 'decode/async.dart';
 import 'decode/decode.dart';
 import 'decode/stream.dart';
 
@@ -20,12 +23,30 @@ class SliceSamples {
       return _cache.putIfAbsent('$path#stream', () {
         try {
           final sw = Stopwatch()..start();
-          final src = streams[path] = StreamingPcmSource.open(path);
+          final src = streams[path] = StreamingPcmSource.open(
+            path,
+            channels: w.channels,
+            sampleRate: w.rate,
+            frames: w.frames,
+          );
           _timed('stream open', path, sw);
           return src;
         } on FormatException {
           return null;
         }
+      });
+    }
+    // In real time the decode runs on the worker thread; the instrument
+    // starts once its data is there.
+    if (streaming) {
+      return _cache.putIfAbsent(path, () {
+        if (!File(path).existsSync()) return null;
+        return AsyncPcmSource.start(
+          path,
+          channels: w.channels,
+          sampleRate: w.rate,
+          frames: w.frames,
+        );
       });
     }
     return _load(path);

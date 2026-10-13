@@ -381,6 +381,13 @@ class EventInstance implements StripSink {
   /// from its position; async ones start when it enters them.
   void _timeline(int frames) {
     final tl = def.timeline;
+    // A timelocked instrument at the cursor whose data is still loading
+    // holds the timeline (as FMOD 1.06 holds a stream's).
+    for (final (k, p) in tl.placements.indexed) {
+      if (!p.timelocked || cursor < p.start || cursor >= p.end) continue;
+      final s = _locked[k] ??= _lock(p);
+      if (s != null && !pcmReady(s.reader.source)) return;
+    }
     _evaluateRegions();
     var f = 0;
     var jumps = 0;
@@ -619,6 +626,11 @@ class _Voice {
   /// False once finished.
   bool render(EventInstance i, int frames) {
     if (ended) return false;
+    // Its data is still loading: it starts late, from its first sample.
+    if (!pcmReady(reader.source)) {
+      delay = math.max(0, delay - frames);
+      return true;
+    }
     final at = delay;
     delay = 0;
     if (at >= frames) {

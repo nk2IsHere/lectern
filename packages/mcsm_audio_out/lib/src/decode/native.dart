@@ -84,3 +84,43 @@ external int streamTakeMissing(ffi.Pointer<NativeStream> s);
   symbol: 'mcsm_stream_close',
 )
 external void streamClose(ffi.Pointer<NativeStream> s);
+
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<NativeStream>)>(
+  symbol: 'mcsm_stream_ready',
+  isLeaf: true,
+)
+external int streamReady(ffi.Pointer<NativeStream> s);
+
+// Background whole-file decodes (src/mcsm_jobs.c).
+final class NativeJob extends ffi.Opaque {}
+
+@ffi.Native<ffi.Pointer<NativeJob> Function(ffi.Pointer<ffi.Char>)>(
+  symbol: 'mcsm_decode_async',
+)
+external ffi.Pointer<NativeJob> decodeAsync(ffi.Pointer<ffi.Char> path);
+
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<NativeJob>)>(
+  symbol: 'mcsm_job_state',
+  isLeaf: true,
+)
+external int jobState(ffi.Pointer<NativeJob> j);
+
+@ffi.Native<
+  ffi.Pointer<ffi.Float> Function(
+    ffi.Pointer<NativeJob>,
+    ffi.Pointer<ffi.Int64>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+  )
+>(symbol: 'mcsm_job_result')
+external ffi.Pointer<ffi.Float> jobResult(
+  ffi.Pointer<NativeJob> j,
+  ffi.Pointer<ffi.Int64> frames,
+  ffi.Pointer<ffi.Int32> channels,
+  ffi.Pointer<ffi.Int32> rate,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<NativeJob>)>(
+  symbol: 'mcsm_job_release',
+)
+external void jobRelease(ffi.Pointer<NativeJob> j);

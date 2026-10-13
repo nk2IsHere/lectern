@@ -554,4 +554,62 @@ void main() {
       );
     });
   });
+
+  group('data still loading (REPORT-audio-loading §2)', () {
+    test('a timelocked instrument holds the timeline until its data is '
+        'there, then plays from its first sample', () {
+      final src = _Loading(ramp(48000));
+      final p = player(
+        [
+          event(
+            'event:/hold',
+            placements: [placed(single('r'), start: 0, length: 48000)],
+          ),
+        ],
+        {'r': src},
+      );
+      final i = p.start('event:/hold')!;
+      expect(renderLeft(i, 2048).every((v) => v == 0), isTrue);
+      src.ready = true;
+      expect(renderLeft(i, 1024).first, 0);
+      expect(renderLeft(i, 1024).first, closeTo(1024 / 48000, 1e-6));
+    });
+
+    test('an async instrument starts late, from its first sample', () {
+      final src = _Loading(ramp(48000));
+      final p = player(
+        [
+          event(
+            'event:/late',
+            placements: [
+              placed(single('r'), start: 0, length: 48000, timelocked: false),
+            ],
+          ),
+        ],
+        {'r': src},
+      );
+      final i = p.start('event:/late')!;
+      expect(renderLeft(i, 2048).every((v) => v == 0), isTrue);
+      src.ready = true;
+      final l = renderLeft(i, 1024);
+      expect(l.first, 0);
+      expect(l[100], closeTo(100 / 48000, 1e-6));
+    });
+  });
+}
+
+class _Loading implements LoadingPcmSource {
+  _Loading(this.inner);
+  final PcmSource inner;
+  @override
+  bool ready = false;
+  @override
+  int get channels => inner.channels;
+  @override
+  int get sampleRate => inner.sampleRate;
+  @override
+  int get frames => inner.frames;
+  @override
+  int read(Float32List out, int frame, int count) =>
+      ready ? inner.read(out, frame, count) : 0;
 }
