@@ -36,6 +36,18 @@ void main() {
     expect(s.total, 11);
   });
 
+  // Review minor 2: look.* laps and load.* times are inside sections the
+  // graph already counts ("look", the game phases): the profiler keeps them,
+  // the graph must not add them again.
+  test('look.* and load.* sub-sections do not add to the frame total', () {
+    final f = FrameSample()
+      ..add('look', 5)
+      ..add('look.solve', 3)
+      ..add('game:chores', 4)
+      ..add('load.clip', 2);
+    expect(f.total, 9);
+  });
+
   test('the frame ring keeps the last 240', () {
     final d = DebugState();
     for (var i = 0; i < 300; i++) {

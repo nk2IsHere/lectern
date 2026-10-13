@@ -38,8 +38,19 @@ class LookObject {
 /// bounds, its LightEnv constants and its agent look (a re-read look is a
 /// new instance).
 class _SolveKey {
-  _SolveKey(this.lights, this.center, this.radius, this.env, this.look);
+  _SolveKey(
+    this.lights,
+    this.center,
+    this.radius,
+    this.env,
+    this.look,
+    this.previousSlot0,
+  );
   final int lights;
+
+  /// Last frame's slot 0 (×10 hysteresis, lighting.dart): a switch changes
+  /// the next frame's slots even when nothing else moved (review C1).
+  final TtLight? previousSlot0;
   final Vector3 center;
   final double radius;
   final List<Vector3>? env;
@@ -49,7 +60,8 @@ class _SolveKey {
     if (lights != o.lights ||
         radius != o.radius ||
         center != o.center ||
-        !identical(look, o.look)) {
+        !identical(look, o.look) ||
+        !identical(previousSlot0, o.previousSlot0)) {
       return false;
     }
     final a = env, b = o.env;
@@ -117,7 +129,12 @@ class LookFrame {
         ...l.direction.storage,
         l.dynamicOnLightmap ? 1 : 0,
         l.keyLight ? 1 : 0,
+        // The groups themselves: Lua can swap a light's groups (review I1).
         l.groups.length.toDouble(),
+        for (final g in l.groups.toList()..sort())
+          int.parse(g.substring(0, 8), radix: 16).toDouble(),
+        for (final g in l.groups.toList()..sort())
+          int.parse(g.substring(8), radix: 16).toDouble(),
       ],
       ...scene.ambient.storage,
       scene.lightEnvEnabled ? 1 : 0,
@@ -188,7 +205,14 @@ class LookFrame {
         agentIntensity: a.lightEnvIntensity,
       );
     }
-    final key = _SolveKey(_lightsVersion, o.center.clone(), o.radius, env, a);
+    final key = _SolveKey(
+      _lightsVersion,
+      o.center.clone(),
+      o.radius,
+      env,
+      a,
+      o.previousSlot0,
+    );
     if (_solveReady && o._cached != null && o._key!.same(key)) {
       o.reused = true;
       return o._cached!;

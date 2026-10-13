@@ -162,6 +162,11 @@ void main() {
     final o = LookObject('A', 'aaaaaaaaaaaaaaaa', lightmapped: false)
       ..center = Vector3(0, 0, 0);
     frame.beginSolve();
+    frame.solve(o);
+    expect(o.reused, isFalse);
+    // Slot 0 went from none to `key`: the hysteresis input changed, so the
+    // next frame recomputes once (review C1), then reuse holds.
+    frame.beginSolve();
     final first = frame.solve(o);
     expect(o.reused, isFalse);
     frame.beginSolve();
@@ -185,4 +190,78 @@ void main() {
     frame.solve(o);
     expect(o.reused, isFalse);
   });
+
+  // Review C1/I1: reuse must equal a fresh solve every frame — slot-0
+  // hysteresis (×10 for last frame's slot 0) and light groups included.
+  test('cached lighting equals a fresh solve each frame while the object '
+      'moves among lights and then stands still; a light changing groups '
+      'is seen', () {
+    fx.json('manifest.json', {
+      'agents': [
+        {
+          'name': 's.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'keys': {
+            'Ambient Color': [0.0, 0.0, 0.0, 1.0],
+          },
+        },
+        for (var i = 0; i < 6; i++)
+          {
+            'name': 'p$i',
+            'kind': 'light',
+            'skeleton': null,
+            'keys': {
+              'Light Type': {'mLightType': 1},
+              'Light Groups': [
+                {r'$sym': 'aaaaaaaaaaaaaaaa'},
+              ],
+              'Light Max Distance': 30.0,
+              'Light Min Distance': 0.0,
+              'Light Intensity': 0.6 + 0.15 * i,
+            },
+          },
+        {
+          'name': 'A',
+          'kind': 'mesh',
+          'skeleton': null,
+          'keys': <String, Object?>{},
+        },
+      ],
+    });
+    final slice = SliceIndex(fx.path);
+    // The agent's keys never change (a constant version), as in the player.
+    final cached = LookFrame(slice, slice.agentValue, versionOf: (_) => 1);
+    final fresh = LookFrame(slice, slice.agentValue);
+    void place(LookFrame f) {
+      for (var i = 0; i < 6; i++) {
+        f.lights[i].position = Vector3(i * 2.0 - 5, 1, (i % 2) * 3.0);
+      }
+    }
+
+    final oc = LookObject('A', 'aaaaaaaaaaaaaaaa', lightmapped: false);
+    final of = LookObject('A', 'aaaaaaaaaaaaaaaa', lightmapped: false);
+    final path = [
+      for (var k = 0; k < 6; k++) ...[
+        Vector3(k * 1.7 - 4, 0, 0.5 * k),
+        for (var r = 0; r < 3; r++) Vector3(k * 1.7 - 4, 0, 0.5 * k),
+      ],
+    ];
+    for (final (n, at) in path.indexed) {
+      for (final (f, o) in [(cached, oc), (fresh, of)]) {
+        f.refresh();
+        place(f);
+        o.center = at.clone();
+        if (n == 14) {
+          // Lua swaps a light's group for another (same count).
+          f.lights[2].groups = {'bbbbbbbbbbbbbbbb'};
+        }
+      }
+      cached.beginSolve();
+      final a = packLighting(cached.solve(oc));
+      final b = packLighting(fresh.solve(of));
+      expect(a, b, reason: 'frame $n at $at');
+    }
+  });
 }
+

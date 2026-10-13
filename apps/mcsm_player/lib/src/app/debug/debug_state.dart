@@ -40,6 +40,9 @@ class FrameSample {
   double dt = 0;
 
   void add(String phase, double ms) {
+    // Sub-sections of time already counted (the look's laps inside "look",
+    // lazy loads inside the game phases): the profiler keeps them.
+    if (phase.startsWith('look.') || phase.startsWith('load.')) return;
     final g = groupOf(phase);
     this.ms[g] = (this.ms[g] ?? 0) + ms;
   }
