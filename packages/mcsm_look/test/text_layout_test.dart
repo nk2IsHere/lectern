@@ -1,0 +1,168 @@
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// A Unifont_74-like font: every glyph 29 × 48 at offset (4, 18), advance
+/// 37, on a 512² page; 'X' missing (falls back to glyph 0).
+TextFont _font() {
+  final glyphs = <int, FontGlyph>{};
+  for (final cp in [0, ...' !.ABDEGKLOSTUabeilnorty'.runes]) {
+    glyphs[cp] = FontGlyph(
+      page: cp == 0x4f ? 1 : 0,
+      left: 0.25,
+      right: 0.3,
+      top: 0.5,
+      bottom: 0.6,
+      xOffset: 4,
+      yOffset: 18,
+      width: 29,
+      height: 48,
+      advance: 37,
+    );
+  }
+  return TextFont(
+    height: 74,
+    base: 65,
+    pageWidth: 512,
+    pageHeight: 512,
+    glyphs: glyphs,
+  );
+}
+
+final _white = Vector4(1, 1, 1, 1);
+final _shadow = Vector4(0, 0, 0, 0.6);
+
+TextLayoutStyle _style({double shadow = 0}) =>
+    TextLayoutStyle(color: _white, shadowColor: _shadow, shadowHeight: shadow);
+
+/// research/2026-10-13/REPORT-text2-render.md (§3–4, the sign in §7).
+void main() {
+  const sign =
+      '^glyphScale:0.7^Gabriel Keynote!\n^glyphScale:1^^color:red^SOLD OUT';
+
+  group('the signpost (centred, middle, shadow 7)', () {
+    late TextLayout l;
+    setUp(() {
+      l = layoutText(
+        sign,
+        _font(),
+        _style(shadow: 7),
+        width: 600,
+        hAlign: 2,
+        vAlign: 2,
+      );
+    });
+
+    test('two lines centred on the anchor: widths 414.4 and 296', () {
+      expect(l.lines.map((w) => w.width), [
+        closeTo(414.4, 1e-4),
+        closeTo(296, 1e-4),
+      ]);
+      expect(l.lines.map((w) => w.height), [
+        closeTo(51.8, 1e-4),
+        closeTo(74, 1e-4),
+      ]);
+    });
+
+    test('the first glyph of each line (§7)', () {
+      final main = l.quads.where((q) => !q.shadow).toList();
+      final g = main.first, s = main[15];
+      // Line 1: x [−204.4, −184.1], y [16.7, 50.3].
+      expect(g.left, closeTo(-204.4, 1e-4));
+      expect(g.right, closeTo(-184.1, 1e-4));
+      expect(g.bottomY, closeTo(16.7, 1e-4));
+      expect(g.topY, closeTo(50.3, 1e-4));
+      expect(g.color, _white);
+      // Line 2 ("S"): x [−144, −115], y [−54.9, −6.9], red.
+      expect(s.left, closeTo(-144, 1e-4));
+      expect(s.right, closeTo(-115, 1e-4));
+      expect(s.bottomY, closeTo(-54.9, 1e-4));
+      expect(s.topY, closeTo(-6.9, 1e-4));
+      expect(s.color, Vector4(1, 0, 0, 1));
+    });
+
+    test('spaces advance without a quad; every glyph has a shadow at '
+        '(+7, −7), all shadows before the glyphs', () {
+      final main = l.quads.where((q) => !q.shadow).toList();
+      final shadows = l.quads.where((q) => q.shadow).toList();
+      // "Gabriel Keynote!" (15 inked) + "SOLD OUT" (7 inked).
+      expect(main, hasLength(22));
+      expect(shadows, hasLength(22));
+      expect(l.quads.take(22).every((q) => q.shadow), isTrue);
+      expect(shadows.first.left - main.first.left, closeTo(7, 1e-9));
+      expect(shadows.first.topY - main.first.topY, closeTo(-7, 1e-9));
+      expect(shadows.first.color, _shadow);
+    });
+
+    test('UVs carry half a texel; pages come from the glyph', () {
+      final g = l.quads.firstWhere((q) => !q.shadow);
+      expect(g.u0, closeTo(0.25 + 0.5 / 512, 1e-12));
+      expect(g.v0, closeTo(0.5 + 0.5 / 512, 1e-12));
+      expect(g.u1, closeTo(0.3 + 0.5 / 512, 1e-12));
+      expect(g.v1, closeTo(0.6 + 0.5 / 512, 1e-12));
+      expect(
+        l.quads.where((q) => !q.shadow && q.page == 1),
+        hasLength(2), // the two 'O's of SOLD OUT
+      );
+    });
+  });
+
+  test('left/top: the block hangs below the anchor from x = 0', () {
+    final l = layoutText('AB', _font(), _style(), hAlign: 1, vAlign: 1);
+    final q = l.quads.first;
+    expect(q.left, closeTo(4, 1e-9));
+    expect(q.topY, closeTo(-18, 1e-9)); // line top at 0, cell 74 tall
+    expect(l.quads[1].left, closeTo(41, 1e-9));
+  });
+
+  test('right/bottom: the line ends at the anchor, the block sits above', () {
+    final l = layoutText('AB', _font(), _style(), hAlign: 3, vAlign: 3);
+    expect(l.lines.single.width, 74);
+    expect(l.quads.first.left, closeTo(-74 + 4, 1e-9));
+    expect(l.quads.first.topY, closeTo(74 - 18, 1e-9));
+  });
+
+  test('wrap: a word that would reach the width starts a new line; the '
+      'leading space is skipped', () {
+    // "AB AB" = 185 px; W = 150 (Text Width 1.5).
+    final l = layoutText('AB AB', _font(), _style(), width: 150, hAlign: 1);
+    expect(l.lines.map((w) => w.width), [111, 74]);
+  });
+
+  test('centred lines trim trailing whitespace', () {
+    final l = layoutText('AB ', _font(), _style(), hAlign: 2);
+    expect(l.lines.single.width, 74);
+    final left = layoutText('AB ', _font(), _style(), hAlign: 1);
+    expect(left.lines.single.width, 111);
+  });
+
+  test(
+    'markup: ^^ resets the style, \\ escapes, a missing glyph is glyph 0',
+    () {
+      final l = layoutText(
+        r'^color:#ff0000^A^^B\^X',
+        _font(),
+        _style(),
+        hAlign: 1,
+      );
+      expect(l.quads.map((q) => q.color), [
+        Vector4(1, 0, 0, 1),
+        _white,
+        _white, // '^' (missing → glyph 0)
+        _white, // 'X' (missing → glyph 0)
+      ]);
+    },
+  );
+
+  test('skew leans the top edge right and the bottom edge left', () {
+    final l = layoutText(
+      'A',
+      _font(),
+      TextLayoutStyle(color: _white, shadowColor: _shadow, skew: 2),
+      hAlign: 1,
+    );
+    final q = l.quads.single;
+    expect(q.corners[0], closeTo(4 + 2, 1e-9)); // top-left x
+    expect(q.corners[2], closeTo(4 - 2, 1e-9)); // bottom-left x
+  });
+}

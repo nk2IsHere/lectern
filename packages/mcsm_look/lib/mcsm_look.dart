@@ -15,4 +15,5 @@ export 'src/specular.dart';
 export 'src/shadows.dart';
 export 'src/glow.dart';
 export 'src/outline.dart';
+export 'src/text_layout.dart';
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
