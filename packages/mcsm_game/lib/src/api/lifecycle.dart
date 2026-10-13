@@ -108,6 +108,8 @@ void bindLifecycleApi(LuaContext ctx) {
           // AgentModules_Setup gives props inheriting module_camera a Camera.
           'kind': isCamera ? 'camera' : 'other',
           'skeleton': null,
+          // Its creating scene keys its property sets (`<agent>:<scene>`).
+          'scene': scene.name,
           'attachAgent': null,
           'translation': [pos.x, pos.y, pos.z],
           'rotation': [rot.x, rot.y, rot.z, rot.w],

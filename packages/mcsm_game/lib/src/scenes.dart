@@ -231,8 +231,9 @@ class SceneManager {
     return [
       ...self,
       for (final a in list)
+        // This scene's own entry, never another scene's of the same name.
         if (!self.contains(a) &&
-            slice.agentValue(a.name, 'Scene: Transient') != true)
+            slice.agentValueOf(a, 'Scene: Transient') != true)
           a,
     ];
   }
@@ -256,7 +257,7 @@ class SceneManager {
   ];
 
   GameAgent? findAgent(String name) {
-    final l = _agents[name.toLowerCase()];
+    final l = _agents[lowerName(name)];
     return l == null || l.isEmpty ? null : l.first;
   }
 

@@ -512,6 +512,9 @@ class GameSession implements SceneHooks {
         ..rotation = [...info.rotation];
     });
     scenes = SceneManager(slice, this);
+    // Agents are (name, scene) (episode M0 R2): a name resolves to the live
+    // agent's own entry first.
+    slice.liveAgent = (n) => scenes.findAgent(n)?.data;
     lua = _newLua();
   }
 

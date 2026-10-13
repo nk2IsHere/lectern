@@ -224,4 +224,84 @@ void main() {
     ''');
     expect(out, ['b.scene false true 1']);
   });
+
+  // Episode M0 (R2): an agent named in two scenes is two agents; after a
+  // SceneOpen the new scene's agent reads its own scene keys, and each
+  // keeps its runtime properties across scene changes.
+  test('agents are (name, scene): SceneOpen of b reads b\'s Shared', () {
+    final g = SliceFixture();
+    g.json('manifest.json', {
+      'scene': 'a.scene',
+      'scenes': [
+        {'name': 'a.scene', 'renderPriority': 0, 'kind': '3d'},
+        {'name': 'b.scene', 'renderPriority': 0, 'kind': '3d'},
+      ],
+      'agents': [
+        {
+          'name': 'a.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'a.scene',
+        },
+        {
+          'name': 'Shared',
+          'kind': 'other',
+          'skeleton': null,
+          'scene': 'a.scene',
+          'keys': {'k': 1.0},
+        },
+        {
+          'name': 'b.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'b.scene',
+        },
+        {
+          'name': 'Shared',
+          'kind': 'other',
+          'skeleton': null,
+          'scene': 'b.scene',
+          'startVisible': false,
+          'keys': {'k': 2.0},
+        },
+      ],
+    });
+    for (final (n, src) in [
+      ('_engine.lua', 'ENGINE = 1'),
+      ('_system.lua', 'SYSTEM = 1'),
+    ]) {
+      File('${g.path}/scripts/$n')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(src);
+    }
+    final out2 = <String>[];
+    final s2 = GameSession(
+      g.path,
+      onNewLua: (lua) => lua.vm.globals.set(
+        'rec',
+        LuaNative((L) {
+          final n = L.getTop();
+          out2.add(
+            [for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '),
+          );
+          return 0;
+        }, 'rec'),
+      ),
+    );
+    s2.runMain('SceneOpen("a")');
+    s2.scenes.process(s2.dt);
+    s2.runMain(
+      'rec(AgentGetProperty("Shared", "k")); AgentSetProperty("Shared", "k", 5)',
+    );
+    s2.runMain('SceneOpen("b")');
+    s2.scenes.process(s2.dt);
+    s2.runMain('rec(AgentGetProperty("Shared", "k"))');
+    expect(s2.scenes.findAgent('Shared')!.data.scene, 'b.scene');
+    expect(s2.scenes.findAgent('Shared')!.hidden, isTrue);
+    s2.runMain('SceneOpen("a")');
+    s2.scenes.process(s2.dt);
+    s2.runMain('rec(AgentGetProperty("Shared", "k"))');
+    expect(out2, ['1', '2', '5']);
+    g.close();
+  });
 }

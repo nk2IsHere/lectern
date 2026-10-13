@@ -91,6 +91,25 @@ void main() {
     },
   );
 
+  // Episode M0 (Review Focus 2): a created agent is (name, creating scene),
+  // so its runtime props key `<agent>:<scene>` like a scene agent's.
+  test('created agents of one name in two scenes keep their own props', () {
+    f.run('''
+      AgentCreate("Twin", "module_x", Vector(), Vector(), nil, false, false)
+      AgentSetProperty("Twin", "Speed", 5)
+      function b() end SceneOpen("b")
+    ''');
+    f.tick();
+    f.run('''
+      AgentCreate("Twin", "module_x", Vector(), Vector(), nil, false, false)
+      rec(AgentGetProperty("Twin", "Speed"))
+      function a() end SceneOpen("a")
+    ''');
+    f.tick();
+    f.run('rec(AgentGetProperty("Twin", "Speed"))');
+    expect(f.out, ['2.5', '5']);
+  });
+
   test(
     'a reset drops the closed state\'s destroy callbacks (lua_close frees them)',
     () {
