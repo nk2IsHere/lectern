@@ -1,0 +1,15 @@
+[
+  {"at": 163.5, "aim": "obj_chestForestStageTreehouseB"},
+  {"at": 164.0, "aim": "ui_reticle_icon1"},
+  {"at": 164.3, "key": "0x1080"},
+  {"at": 172.5, "hold": ["0x41", 1.2]},
+  {"at": 174.5, "aim": "obj_chestForestStageTreehouseA"},
+  {"at": 175.0, "aim": "ui_reticle_icon1"},
+  {"at": 175.3, "key": "0x1080"},
+  {"at": 182.5, "hold": ["0x44", 0.9]},
+  {"at": 183.5, "hold": ["0x53", 1.4]},
+  {"at": 185.0, "aim": "obj_logicalTrapDoor"},
+  {"at": 186.0, "aim": "obj_logicalTrapDoor"},
+  {"at": 186.5, "aim": "ui_reticle_icon1"},
+  {"at": 186.8, "key": "0x1080"}
+]
