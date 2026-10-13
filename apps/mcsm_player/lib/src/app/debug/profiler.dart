@@ -3,6 +3,7 @@
 // object per frame: t, dt, rss every 30 frames, each timed section in ms),
 // timings.jsonl (Flutter FrameTiming), audio.jsonl and, on close,
 // summary.txt (p50/p95/max per section over the acceptance stretches).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show FrameTiming;
@@ -19,7 +20,23 @@ class FrameProfiler {
   FrameProfiler(this.dir)
     : _frames = File('${_made(dir)}/frames.jsonl').openWrite(),
       _timings = File('$dir/timings.jsonl').openWrite(),
-      _audio = File('$dir/audio.jsonl').openWrite();
+      _audio = File('$dir/audio.jsonl').openWrite() {
+    // The event loop's lag: a 5 ms timer's lateness, the worst per frame. A
+    // long frame gap with lag means the isolate was busy (CPU, GC); without
+    // lag, frames weren't scheduled (vsync, the engine).
+    _lagClock.start();
+    _lagTimer = Timer.periodic(const Duration(milliseconds: 5), (_) {
+      final now = _lagClock.elapsedMicroseconds;
+      final late = (now - _lagLast - 5000) / 1000;
+      _lagLast = now;
+      if (late > _lagMax) _lagMax = late;
+    });
+  }
+
+  final _lagClock = Stopwatch();
+  int _lagLast = 0;
+  double _lagMax = 0;
+  Timer? _lagTimer;
 
   static String _made(String dir) {
     Directory(dir).createSync(recursive: true);
@@ -36,7 +53,8 @@ class FrameProfiler {
   /// Starts a frame (the previous one is written).
   void beginFrame({required double t, required double dt}) {
     _flush();
-    _cur = {'t': t, 'dt': dt};
+    _cur = {'t': t, 'dt': dt, 'loop.lag': _lagMax};
+    _lagMax = 0;
     if (_n++ % 30 == 0) _cur!['rss'] = ProcessInfo.currentRss;
   }
 
@@ -79,6 +97,7 @@ class FrameProfiler {
     if (_closed) return;
     _flush();
     _closed = true;
+    _lagTimer?.cancel();
     await Future.wait([_frames.close(), _timings.close(), _audio.close()]);
     File(
       '$dir/summary.txt',

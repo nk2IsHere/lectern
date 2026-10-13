@@ -29,6 +29,7 @@ class PlayerArgs {
     this.routes,
     this.autopilot, {
     this.profile,
+    this.background = false,
   });
 
   final String slice, scene;
@@ -79,6 +80,10 @@ class PlayerArgs {
   /// `--profile=<dir>`: per-frame phase timings and a summary
   /// (debug/profiler.dart; perf spec R2).
   final String? profile;
+
+  /// `--background=on` (tool/run.sh): an unattended run; the window never
+  /// takes focus, and frames are kept coming when the OS stops sending them.
+  final bool background;
 
   /// The golden routes (`<scene>.json`: input scripts that play a slice
   /// through its free walks); play.sh passes the repo's tool/routes.
@@ -203,6 +208,11 @@ class PlayerArgs {
         final v => throw UsageError('--autopilot wants on or off, got "$v"'),
       },
       profile: opts['profile'],
+      background: switch (opts['background'] ?? 'off') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--background wants on or off, got "$v"'),
+      },
     );
   }
 }

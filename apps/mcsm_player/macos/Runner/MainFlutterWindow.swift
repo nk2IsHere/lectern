@@ -59,7 +59,7 @@ class MainFlutterWindow: NSWindow {
       self.hasShadow = false
       self.ignoresMouseEvents = true
       self.level = .floating
-      self.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+      self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
     super.awakeFromNib()

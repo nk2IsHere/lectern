@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -29,8 +30,13 @@ class PlayerApp extends StatefulWidget {
     required this.debug,
     this.onRestart,
     this.golden,
+    this.keepTicking = false,
   });
   final Session session;
+
+  /// An unattended run (`--background=on`): when the OS stops sending frames
+  /// (an occluded or off-Space window), frames are forced so the run goes on.
+  final bool keepTicking;
   final double? until;
   final void Function(String)? log;
 
@@ -220,6 +226,14 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    if (widget.keepTicking) {
+      _watchdog = Timer.periodic(const Duration(milliseconds: 16), (_) {
+        final last = _lastUs;
+        if (last != null && _clock.elapsedMicroseconds - last > 50000) {
+          SchedulerBinding.instance.scheduleForcedFrame();
+        }
+      });
+    }
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(_timings);
     final g = widget.session.game;
@@ -451,8 +465,11 @@ class _PlayerAppState extends State<PlayerApp>
     if (mounted) setState(() {});
   }
 
+  Timer? _watchdog;
+
   @override
   void dispose() {
+    _watchdog?.cancel();
     _trace?.close(widget.session.game);
     widget.debug.profiler?.close();
     SchedulerBinding.instance.removeTimingsCallback(_timings);
