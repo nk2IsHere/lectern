@@ -535,4 +535,39 @@ void main() {
       expect(log.toJsonLines(), '{"t":1.5,"type":"camera","name":"cam_A"}\n');
     });
   });
+
+  // Episode M0 (R2): runtime properties are per (agent, scene), as the exe's
+  // "<agent>:<scene>" Runtime Properties; they persist across scene changes.
+  test('properties follow the live scene\'s agent and persist per scene', () {
+    fx.json('manifest.json', {
+      'scene': 's1.scene',
+      'agents': [
+        {
+          'name': 'A',
+          'kind': 'mesh',
+          'skeleton': null,
+          'scene': 's1.scene',
+          'keys': {'k': 1.0},
+        },
+        {
+          'name': 'A',
+          'kind': 'mesh',
+          'skeleton': null,
+          'scene': 's2.scene',
+          'keys': {'k': 2.0},
+        },
+      ],
+    });
+    final rt = runtime();
+    final s1 = rt.slice.agent('A', scene: 's1.scene')!;
+    final s2 = rt.slice.agent('A', scene: 's2.scene')!;
+    var live = s1;
+    rt.slice.liveAgent = (n) => n == 'a' ? live : null;
+    expect(rt.properties('A')['k'], 1.0);
+    rt.properties('A')['k'] = 5.0;
+    live = s2;
+    expect(rt.properties('A')['k'], 2.0);
+    live = s1;
+    expect(rt.properties('A')['k'], 5.0);
+  });
 }
