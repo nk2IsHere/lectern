@@ -117,4 +117,37 @@ void main() {
     frame.refresh();
     expect(frame.agent('A').vertexAlpha, 0.5);
   });
+
+  // perf spec R3 A2: with versionOf, refresh keeps the looks of agents whose
+  // property sets didn't change.
+  test('with versionOf, refresh re-reads only agents whose version moved', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    var reads = 0;
+    double? alpha;
+    Object? v(String agent, String key) {
+      if (agent == 'A' || agent == 'B') reads++;
+      return agent == 'A' && key == 'Render Constant Alpha'
+          ? alpha
+          : slice.agentValue(agent, key);
+    }
+
+    final versions = <String, int>{'A': 1, 'B': 1};
+    final frame = LookFrame(slice, v, versionOf: (a) => versions[a] ?? 0);
+    frame.agent('A');
+    frame.agent('B');
+    frame.refresh();
+    reads = 0;
+    frame.agent('A');
+    frame.agent('B');
+    expect(reads, 0, reason: 'unchanged agents keep their looks');
+    versions['A'] = 2;
+    alpha = 0.5;
+    frame.refresh();
+    expect(frame.agent('A').vertexAlpha, 0.5);
+    expect(reads, greaterThan(0));
+    final r = reads;
+    frame.agent('B');
+    expect(reads, r, reason: 'B is still cached');
+  });
 }

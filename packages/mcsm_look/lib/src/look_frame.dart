@@ -32,9 +32,15 @@ class LookObject {
 /// agents (keys re-read each frame), the scene look, the agents' looks and
 /// the LightEnv probes.
 class LookFrame {
-  LookFrame(this.slice, this.valueOf, {this.probes})
+  LookFrame(this.slice, this.valueOf, {this.probes, this.versionOf})
     : lights = readLights(slice, valueOf),
       scene = SceneLook.read(slice, valueOf);
+
+  /// An agent's property version (its sets' latest change, perf spec R3):
+  /// a look is re-read only when it moved. Null: every agent's look is
+  /// re-read each frame.
+  final int Function(String agent)? versionOf;
+  final _versions = <String, int>{};
 
   final SliceIndex slice;
   final ValueOf valueOf;
@@ -43,8 +49,10 @@ class LookFrame {
   SceneLook scene;
   final _agents = <String, AgentLook>{};
 
-  AgentLook agent(String name) =>
-      _agents.putIfAbsent(name, () => AgentLook.read(name, valueOf));
+  AgentLook agent(String name) => _agents.putIfAbsent(name, () {
+    if (versionOf case final v?) _versions[name] = v(name);
+    return AgentLook.read(name, valueOf);
+  });
 
   /// Re-reads every light's keys, the scene look and the agents' looks (once
   /// per frame, before [solve]): chores key them (`Light Dimmer` in
@@ -55,8 +63,14 @@ class LookFrame {
     }
     scene = SceneLook.read(slice, valueOf);
     // Agents' render keys too (fog override, colours, constant alpha, alpha
-    // ref, LightEnv): chores key them.
-    _agents.clear();
+    // ref, LightEnv): chores key them. With versions, only the agents whose
+    // properties changed are re-read.
+    final v = versionOf;
+    if (v == null) {
+      _agents.clear();
+    } else {
+      _agents.removeWhere((name, _) => v(name) != _versions[name]);
+    }
   }
 
   /// [o]'s BufferLights this frame; [lightEnvPoint] is its `Render LightEnv

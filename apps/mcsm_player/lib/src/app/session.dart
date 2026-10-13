@@ -170,9 +170,18 @@ class Session {
       }
 
       final scenePeek = SceneLook.read(runtime.slice, valueOf);
+      // An agent's look is re-read only when its property sets changed
+      // (valueOf reads them, then the slice's static values).
+      int versionOf(String agent) {
+        final x = runtime.agentSet(agent).deepVersion;
+        final e = runtime.agentTransientSet(agent).deepVersion;
+        return x > e ? x : e;
+      }
+
       final frame = LookFrame(
         runtime.slice,
         valueOf,
+        versionOf: versionOf,
         probes: scenePeek.probeFile == null
             ? null
             : ProbeSet.load(a.slice, scenePeek.probeFile!),
