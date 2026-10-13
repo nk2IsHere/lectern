@@ -143,4 +143,41 @@ void main() {
         ? false
         : 'no episode slice at $episodePath',
   );
+
+  // Episode M0 R8: the shipped start — a new game runs TheEnd (the 114 s
+  // cs_orderOfTheStone exchange over ui_fryingPan), whose exit opens the
+  // treehouse.
+  test(
+    'a new game plays the prologue (adv_theEnd) into the treehouse',
+    () {
+      final log = <String>[];
+      final s = GameSession(episodePath, log: log.add, time: () => 0)
+        ..bootEpisode('Minecraft101')
+        ..focused = true;
+      final pilot = Autopilot(s);
+      bool treehouse() =>
+          s.scenes.scene('adv_forestTreehouse')?.active ?? false;
+      while (!treehouse() && s.runtime.time < 200) {
+        pilot.beforeTick();
+        s.tick(1 / 30);
+      }
+      expect(treehouse(), isTrue);
+      final opened = [
+        for (final l in s.runtime.log.lines)
+          if (l['type'] == 'scene_open') l['scene'],
+      ];
+      expect(opened.first, 'adv_theEnd.scene');
+      expect(opened, contains('ui_fryingPan.scene'));
+      expect(s.runtime.time, closeTo(114.4, 1));
+      expect([
+        for (final MapEntry(:key, :value) in s.lua.api.coverage().entries)
+          if (!value.$2 && value.$1 > 0) key,
+      ], isEmpty);
+      expect(log.where((l) => l.contains('not implemented')), isEmpty);
+    },
+    timeout: const Timeout(Duration(minutes: 10)),
+    skip: File('$episodePath/manifest.json').existsSync()
+        ? false
+        : 'no episode slice at $episodePath',
+  );
 }

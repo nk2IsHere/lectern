@@ -284,4 +284,28 @@ void main() {
     ''');
     expect(out.skip(out.length - 2), ['Minecraft101', '4']);
   });
+
+  // Episode M0 R8: a new game as the menu starts it (Menu_StartEpisode →
+  // SubProject_StartEpisode → SubProject_Switch(set, "Episode - First
+  // Script") → ResetGame): the menu's state only, then the set's first
+  // script; nothing of the prologue's own state is seeded.
+  test('bootEpisode: the menu\'s state, then ResetGame(first script)', () {
+    fx.json(
+      'json/prop/Minecraft101.prop.json',
+      _set([], [_prop('Episode - First Script', 'String', 'next')]),
+    );
+    s.bootEpisode('Minecraft101');
+    s.tick();
+    expect(out.last, startsWith('next'));
+    expect(
+      s.agentProps('logic_game').get(symbolOfLua('bEnteredTheEnd'))?.value,
+      isNot(true),
+    );
+    s.runMain('''
+      rec(GetPreferences()["Current SubProject"])
+      local meta = BundleGetResource("saveslot1.bundle", "metadata_slot.prop")
+      rec(PropertyGet(meta, "Player Choice"))
+    ''');
+    expect(out.skip(out.length - 2), ['Minecraft101', '4']);
+  });
 }

@@ -1346,12 +1346,7 @@ class GameSession implements SceneHooks {
       }
     }
 
-    write(prefs, 'Current SubProject', 'Minecraft101');
-    write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
-    final meta = runtime.props.detached(
-      'bundle:saveslot1.bundle/metadata_slot.prop',
-    )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
-    bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
+    _seedMenuState('Minecraft101');
     for (final (agent, key, value) in const [
       ('logic_script', 'Script - Current', 'TheEnd'),
       ('logic_script', 'Script - Previous', 'TheEnd'),
@@ -1364,6 +1359,43 @@ class GameSession implements SceneHooks {
       write(agentProps(agent), key, value);
     }
     loadScript(script, loaded: false);
+  }
+
+  /// What the menu leaves before an episode starts: the current subproject
+  /// (SetupSubProject) and save slot 1 with Player Choice 4 (male Jesse 1,
+  /// PlayerChoice_Set; the slice mounts the male sets).
+  void _seedMenuState(String episodeSet) {
+    void write(PropSet set, String key, Object? value) {
+      final crc = symbolOfLua(key);
+      if (set.has(crc)) {
+        lua.writeProp(set, crc, value);
+      } else {
+        set.setLocal(crc, inferPropType(value), value);
+      }
+    }
+
+    write(prefs, 'Current SubProject', episodeSet);
+    write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
+    final meta = runtime.props.detached(
+      'bundle:saveslot1.bundle/metadata_slot.prop',
+    )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
+    bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
+  }
+
+  /// A new game of [episodeSet] as the menu starts it (episode M0 R8):
+  /// `Menu_StartEpisode` → `SubProject_StartEpisode` → `SubProject_Switch`
+  /// with the set's "Episode - First Script" → `ResetGame` of that script.
+  /// Only the menu's state is seeded; the episode's own Lua makes the rest.
+  void bootEpisode(String episodeSet) {
+    initEngine();
+    _seedMenuState(episodeSet);
+    final config = runtime.props.resource('$episodeSet.prop');
+    final first = config?.get(symbolOfLua('Episode - First Script'))?.value;
+    if (first is! String || first.isEmpty) {
+      throw StateError('$episodeSet.prop has no "Episode - First Script"');
+    }
+    loadScript('$first.lua', loaded: false);
+    preloader?.warm();
   }
 
   /// `ScriptManager_Init(1,1)` then `RunScriptFile(script)` on the main
