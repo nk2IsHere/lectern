@@ -39,6 +39,7 @@ void main() {
 
   setUpAll(() async {
     await Scene.initializeStaticResources();
+    await loadTtLook();
   });
 
   const w = 1920, h = 1080;
@@ -63,11 +64,8 @@ void main() {
   UnlitMaterial white() => UnlitMaterial()..baseColorFactor = Vector4.all(1);
 
   Scene sceneOf(List<Node> nodes) {
-    final s = Scene()
-      ..toneMapping = ToneMappingMode.linear
-      ..exposure = 1
-      ..environment = EnvironmentMap.empty()
-      ..antiAliasingMode = AntiAliasingMode.none;
+    final s = Scene()..antiAliasingMode = AntiAliasingMode.none;
+    applyTtLook(s);
     // A white backdrop far behind.
     s.add(
       Node(

@@ -18,17 +18,13 @@ material {
 }
 
 fragment {
-  vec3 TtSrgbToLinear(vec3 c) {
-    c = clamp(c, 0.0, 1.0);
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-  }
 
   void Surface(inout MaterialInputs material) {
     vec4 t = texture(diffuse_map, GetUV0());
     vec4 vc = GetVertexColor();
     vec4 c = material_params.misc.z > 0.5 ? vec4(vc.rgb, t.a * vc.a) : t * vc;
     vec3 col = max(c.rgb * material_params.misc.x, vec3(0.0));
-    material.base_color = vec4(TtSrgbToLinear(col), clamp(c.a * material_params.misc.y, 0.0, 1.0));
+    material.base_color = vec4(max(col, vec3(0.0)), clamp(c.a * material_params.misc.y, 0.0, 1.0));
     PrepareMaterial(material);
   }
 }

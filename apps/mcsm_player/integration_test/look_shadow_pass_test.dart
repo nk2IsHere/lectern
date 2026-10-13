@@ -36,6 +36,7 @@ void main() {
 
   setUpAll(() async {
     await Scene.initializeStaticResources();
+    await loadTtLook();
   });
 
   TtLight downLight() => TtLight(
@@ -138,12 +139,10 @@ void main() {
       ('B', b, [bounds(Vector3(0.6, 0.2, 0.2))]),
     ]);
     final scene = Scene()
-      ..toneMapping = ToneMappingMode.linear
-      ..exposure = 1
-      ..environment = EnvironmentMap.empty()
       ..add(await floor(tester, shadows))
       ..add(a)
       ..add(b);
+    applyTtLook(scene);
     // Under A (and not B): 0.5 × (1 − 0.6).
     expect(await floorAt(tester, scene, shadows, -0.2), closeTo(byte(0.2), 1));
     expect(shadows.count, 2);
@@ -210,11 +209,9 @@ void main() {
       ('A', a, [bounds(Vector3(1, 0.5, 1))]),
     ]);
     final scene = Scene()
-      ..toneMapping = ToneMappingMode.linear
-      ..exposure = 1
-      ..environment = EnvironmentMap.empty()
       ..add(await floor(tester, shadows))
       ..add(a);
+    applyTtLook(scene);
     // 0.5 × (1 − 0.6 × N·L 0.8) = 0.26.
     expect(await floorAt(tester, scene, shadows, 0.55), closeTo(byte(0.26), 1));
     expect(await floorAt(tester, scene, shadows, 0.75), closeTo(byte(0.26), 1));

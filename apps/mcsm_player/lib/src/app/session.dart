@@ -187,10 +187,8 @@ class Session {
           log(m);
         },
       );
-      scene
-        ..toneMapping = ToneMappingMode.linear
-        ..exposure = 1
-        ..environment = EnvironmentMap.empty();
+      // S1 blends in display space; the decode runs before tone mapping.
+      await installTtLook(scene);
       log('look: ${look.draws} draws in ${look.objects} objects');
     }
     scene.add(root);

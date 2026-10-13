@@ -85,10 +85,6 @@ fragment {
   // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
   vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
 
-  vec3 TtSrgbToLinear(vec3 c) {
-    c = clamp(c, 0.0, 1.0);
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-  }
 
   // One texel of a caster's map (clamped to the tile, as the exe's own
   // texture clamps).
@@ -162,7 +158,7 @@ fragment {
                  1.0 - TtShadowOcc() * material_params.shadow_light.w);
     c = mix(c, material_params.fog_color.rgb, v_tt_fog);
     c = max(c * material_params.misc.y, vec3(0.0));
-    material.base_color = vec4(TtSrgbToLinear(c), 1.0);
+    material.base_color = vec4(max(c, vec3(0.0)), 1.0);
     PrepareMaterial(material);
   }
 }

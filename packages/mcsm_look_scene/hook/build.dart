@@ -18,5 +18,11 @@ void main(List<String> args) async {
       manifestFileName: 'tt_glow.shaderbundle.json',
       includeDirectories: [input.packageRoot.resolve('shaders/')],
     );
+    // The display-space decode (lib/src/display_space.dart).
+    await buildTargetShaderBundleJson(
+      buildInput: input,
+      buildOutput: output,
+      manifestFileName: 'tt_display.shaderbundle.json',
+    );
   });
 }

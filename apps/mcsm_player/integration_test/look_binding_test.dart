@@ -113,13 +113,14 @@ void main() {
     expect(warnings.where((w) => w.contains('glow')), isEmpty);
     final glow = binding.glow!;
     expect(glow.enabled, isTrue);
-    expect(glow.glow.values.toList(), [0.25]);
+    // Emissive-mapped materials are tracked too (their constant g is 0).
+    expect(glow.glow.values.where((g) => g != 0).toList(), [0.25]);
     expect((glow.bloomThreshold, glow.bloomIntensity), (1.0, 0.0));
     overlay['obj_sunForestStage|Render Constant Alpha'] = 0.5;
     await tester.runAsync(() async {
       binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);
     });
-    expect(glow.glow.values.toList(), [0.125]);
+    expect(glow.glow.values.where((g) => g != 0).toList(), [0.125]);
     overlay['adv_forestTreehouse.scene|After Effects Enabled'] = false;
     await tester.runAsync(() async {
       binding.update(activeCamera: 'cam_nav_treeHouse', dt: 1 / 30);

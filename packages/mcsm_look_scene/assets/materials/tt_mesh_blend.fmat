@@ -195,14 +195,11 @@ fragment {
   }
   // --- shared end ---
 
-  vec3 TtSrgbToLinear(vec3 c) {
-    c = clamp(c, 0.0, 1.0);
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-  }
 
   // ps 908 (lightmap), 1306 (emissive), 143 (per pixel), 50 (alpha test);
-  // fog after lighting, then exposure; gamma-space result encoded so the
-  // resolve's sRGB encode gives back the original byte.
+  // fog after lighting, then exposure; the gamma-space result goes into the
+  // scene buffer as is (S1 blends in display space; installTtLook decodes it
+  // before tone mapping).
   void Surface(inout MaterialInputs material) {
     vec4 d = texture(diffuse_map, GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw);
     vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
@@ -235,7 +232,7 @@ fragment {
               material_params.fog_color.a * material_params.misc.z;
     col = mix(col, material_params.fog_color.rgb, f);
     col = max(col * material_params.misc.y, vec3(0.0));
-    material.base_color = vec4(TtSrgbToLinear(col), a);
+    material.base_color = vec4(max(col, vec3(0.0)), a);
     PrepareMaterial(material);
   }
 }

@@ -39,6 +39,7 @@ void main() {
 
   setUpAll(() async {
     await Scene.initializeStaticResources();
+    await loadTtLook();
   });
 
   gpuTexture(List<int> rgba) => Texture2D.fromPixels(
@@ -55,15 +56,25 @@ void main() {
     WidgetTester tester,
     void Function(PreprocessedMaterial m) setup, {
     bool empty = false,
+    void Function(PreprocessedMaterial m)? over,
   }) async {
     final m = await tester.runAsync(() => loadTtMaterial(blend: false));
     setup(m!);
-    final scene = Scene()
-      ..toneMapping = ToneMappingMode.linear
-      ..exposure = 1
-      ..environment = EnvironmentMap.empty();
+    final scene = Scene();
+    applyTtLook(scene);
     if (!empty) {
       scene.add(Node(mesh: Mesh(PlaneGeometry(width: 2, depth: 2), m)));
+    }
+    // A TtMeshBlend plane 0.5 above the first one.
+    if (over != null) {
+      final b = await tester.runAsync(() => loadTtMaterial(blend: true));
+      over(b!);
+      scene.add(
+        Node(
+          mesh: Mesh(PlaneGeometry(width: 2, depth: 2), b),
+          localTransform: Matrix4.translation(Vector3(0, 0.5, 0)),
+        ),
+      );
     }
     final cam = PerspectiveCamera(
       position: Vector3(0, 4, 0),
@@ -281,6 +292,24 @@ void main() {
       byte(0.5),
       byte(0.5),
     ]);
+  });
+
+  // GameApp.exe blends in display (gamma) space: Gamma Correct is false and
+  // the back buffer holds gamma values (SrcAlpha/InvSrcAlpha, 0x4f67a0). The
+  // block-break crack (alpha 0.7, dark) over a mid-grey block.
+  testWidgets('alpha blending happens in display space (the crack overlay)', (
+    tester,
+  ) async {
+    final px = await centre(
+      tester,
+      (m) => m.parameters.setVec4('sh0', Vector4(0.5, 0.5, 0.5, 0)),
+      over: (b) => b.parameters
+        ..setTexture('diffuse_map', gpuTexture([255, 255, 255, 179]))
+        ..setVec4('sh0', Vector4(0.065, 0.065, 0.065, 0)),
+    );
+    final a = 179 / 255;
+    final v = a * 0.065 + (1 - a) * 0.5;
+    expectRgb(px, [byte(v), byte(v), byte(v)]);
   });
 
   testWidgets('the blend material loads', (tester) async {

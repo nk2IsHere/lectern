@@ -20,13 +20,9 @@ material {
 }
 
 fragment {
-  vec3 TtSrgbToLinear(vec3 c) {
-    c = clamp(c, 0.0, 1.0);
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-  }
 
   // ps 3456: c = tex · o0; rgb = lerp(c.rgb, fog, f) · sExposure; a = c.a. The
-  // result is gamma-space, encoded so the resolve's sRGB encode gives it back.
+  // result is gamma-space, written as is (S1 blends in display space).
   void Surface(inout MaterialInputs material) {
     vec4 c = texture(diffuse_map, GetUV0()) * GetVertexColor();
     float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
@@ -34,7 +30,7 @@ fragment {
               material_params.fog_color.a * material_params.misc.y;
     vec3 col = mix(c.rgb, material_params.fog_color.rgb, f);
     col = max(col * material_params.misc.x, vec3(0.0));
-    material.base_color = vec4(TtSrgbToLinear(col), clamp(c.a, 0.0, 1.0));
+    material.base_color = vec4(max(col, vec3(0.0)), clamp(c.a, 0.0, 1.0));
     PrepareMaterial(material);
   }
 }

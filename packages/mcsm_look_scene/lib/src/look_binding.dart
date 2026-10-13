@@ -55,9 +55,9 @@ class _Object {
 /// for a TtMesh material before the root is mounted (flutter_scene picks up
 /// no swap after mount); [update] feeds them GameApp.exe's per-frame
 /// constants (lights, SH, composer, exposure) after the scene binding has
-/// applied the frame. The caller sets `toneMapping = linear`, `exposure = 1`
-/// and `environment = EnvironmentMap.empty()` on the scene (gamma-space
-/// output, research/2026-10-10/sp3e/REPORT-look-re.md §1).
+/// applied the frame. The caller sets the scene up with [installTtLook]
+/// (linear tone mapping, exposure 1, no environment, and the display-space
+/// decode: S1 blends gamma values, research/2026-10-13/REPORT-crack-alpha.md).
 class LookBinding {
   LookBinding._(
     this.frame,

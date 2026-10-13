@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -35,12 +34,8 @@ void main() {
 
   setUpAll(() async {
     await Scene.initializeStaticResources();
+    await loadTtLook();
   });
-
-  double toLinear(int byte) {
-    final c = byte / 255;
-    return c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4) * 1;
-  }
 
   /// A quad over pixels [x, x + w) × [y, y + h) of the 64×32 view, showing
   /// display bytes [rgb]; [layer] lifts it toward the camera.
@@ -52,13 +47,10 @@ void main() {
     List<int> rgb, {
     double layer = 1,
   }) {
+    // The scene buffer holds display-space values (applyTtLook), as the Tt
+    // materials write them.
     final m = UnlitMaterial()
-      ..baseColorFactor = Vector4(
-        toLinear(rgb[0]),
-        toLinear(rgb[1]),
-        toLinear(rgb[2]),
-        1,
-      );
+      ..baseColorFactor = Vector4(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 1);
     // Seen from +Y with up −Z: screen right is −X, screen down is +Z.
     final node = Node(
       name: 'q$x.$y',
@@ -83,11 +75,8 @@ void main() {
   );
 
   Scene sceneOf(List<Node> nodes) {
-    final s = Scene()
-      ..toneMapping = ToneMappingMode.linear
-      ..exposure = 1
-      ..environment = EnvironmentMap.empty()
-      ..antiAliasingMode = AntiAliasingMode.none;
+    final s = Scene()..antiAliasingMode = AntiAliasingMode.none;
+    applyTtLook(s);
     for (final n in nodes) {
       s.add(n);
     }
