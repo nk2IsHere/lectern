@@ -47,7 +47,9 @@ class FastForwardResult {
   final bool reached;
   final int frames;
 
-  /// Why it stopped: `target`, `limit` or `route end`.
+  /// Why it stopped: `target`, `limit` or `stalled` (no story progress —
+  /// a voice line, a choice, a scene change or a cutscene chore — for
+  /// [stall] game seconds: the game is waiting for input).
   final String why;
 }
 
@@ -61,17 +63,29 @@ Future<FastForwardResult> fastForwardGame(
   InputReplay? route,
   InputScriptRunner? script,
   double limit = 1200,
+  double stall = 90,
   void Function(double time)? onProgress,
 }) async {
   final rt = game.runtime;
   final start = rt.time;
   var seen = rt.log.lines.length;
   var frames = 0;
+  var progress = rt.time;
   bool reached() {
-    if (target.time case final t?) return rt.time + 1e-9 >= t;
+    if (target.time case final t?) {
+      if (rt.time + 1e-9 >= t) return true;
+    }
     final lines = rt.log.lines;
     for (var i = seen; i < lines.length; i++) {
       final l = lines[i];
+      final type = l['type'];
+      if (type == 'line_start' ||
+          type == 'choices' ||
+          type == 'scene_open' ||
+          (type == 'chore_start' && '${l['file']}'.contains('cs_'))) {
+        progress = rt.time;
+      }
+      if (target.time != null) continue;
       if (target.chore != null &&
           l['type'] == 'chore_start' &&
           target._choreMatches('${l['file']}')) {
@@ -97,6 +111,9 @@ Future<FastForwardResult> fastForwardGame(
     game.tick(dt);
     frames++;
     if (reached()) return FastForwardResult(true, frames, 'target');
+    if (rt.time - progress > stall) {
+      return FastForwardResult(false, frames, 'stalled');
+    }
     if (frames % 300 == 0) {
       onProgress?.call(rt.time);
       await Future<void>.delayed(Duration.zero);

@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -26,6 +26,7 @@ class PlayerArgs {
     this.seedGiven,
     this.startAt,
     this.route,
+    this.routes,
   );
 
   final String slice, scene;
@@ -73,6 +74,16 @@ class PlayerArgs {
   /// `route.jsonl`) or an input script (`.json`).
   final String? route;
 
+  /// The golden routes (`<scene>.json`: input scripts that play a slice
+  /// through its free walks); play.sh passes the repo's tool/routes.
+  final String? routes;
+
+  /// This slice's golden route, when there is one.
+  String? get goldenRoute {
+    final dir = routes;
+    return dir == null ? null : '$dir/$scene.json';
+  }
+
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   static PlayerArgs parse(List<String> argv) {
@@ -95,6 +106,7 @@ class PlayerArgs {
         'seed',
         'start-at',
         'route',
+        'routes',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -171,6 +183,7 @@ class PlayerArgs {
       opts.containsKey('seed'),
       opts['start-at'],
       opts['route'],
+      opts['routes'],
     );
   }
 }

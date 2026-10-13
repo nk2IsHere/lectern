@@ -38,6 +38,7 @@ class DebugPanel extends StatefulWidget {
     required this.onDump,
     required this.onSkip,
     required this.onRestart,
+    this.routes = const ['this run', 'none'],
   });
 
   final DebugState state;
@@ -53,8 +54,14 @@ class DebugPanel extends StatefulWidget {
   /// Fast-forward from now to the target (`chore:`, `line:`, `t:`).
   final void Function(String target) onSkip;
 
-  /// Rebuild the session and fast-forward along this run's recording.
-  final void Function(String target) onRestart;
+  /// Rebuild the session and fast-forward to the target along a route
+  /// (one of [routes]).
+  final void Function(String target, String route) onRestart;
+
+  /// The routes "Restart at" can take: `golden` (the slice's scripted
+  /// route through its free walks), `this run` (this run's recording),
+  /// `none`.
+  final List<String> routes;
 
   @override
   State<DebugPanel> createState() => _DebugPanelState();
@@ -65,6 +72,7 @@ class _DebugPanelState extends State<DebugPanel> {
   final _choreFilter = TextEditingController();
   final _filter = TextEditingController();
   String? _error, _chore;
+  late String _route = widget.routes.first;
 
   @override
   void dispose() {
@@ -229,8 +237,18 @@ class _DebugPanelState extends State<DebugPanel> {
                 OutlinedButton(
                   onPressed: busy || _chore == null
                       ? null
-                      : () => widget.onRestart('chore:$_chore'),
+                      : () => widget.onRestart('chore:$_chore', _route),
                   child: const Text('Restart at chore'),
+                ),
+                DropdownButton<String>(
+                  value: _route,
+                  isDense: true,
+                  style: small,
+                  items: [
+                    for (final r in widget.routes)
+                      DropdownMenuItem(value: r, child: Text('route: $r')),
+                  ],
+                  onChanged: (v) => setState(() => _route = v ?? _route),
                 ),
               ],
             ),
@@ -263,7 +281,9 @@ class _DebugPanelState extends State<DebugPanel> {
                   onPressed: busy
                       ? null
                       : () {
-                          if (_checked() case final t?) widget.onRestart(t);
+                          if (_checked() case final t?) {
+                            widget.onRestart(t, _route);
+                          }
                         },
                   child: const Text('Restart'),
                 ),

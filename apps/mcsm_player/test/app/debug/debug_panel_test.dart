@@ -38,7 +38,7 @@ void main() {
           onSpeed: (_) {},
           onDump: () => dumped++,
           onSkip: (t) => skipped = t,
-          onRestart: (_) {},
+          onRestart: (_, _) {},
         ),
       ),
     );

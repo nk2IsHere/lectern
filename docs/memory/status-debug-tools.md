@@ -15,7 +15,7 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - Every run writes `runs/<stamp>/route.jsonl`. An app run replays headless to the identical frame and time.
 - **Fast-forward:**
   - `fastForwardGame` takes `chore:`, `line:` and `t:` targets, with a route or script and a 1,200 s limit. It runs about 8× real time: the forest walk at 211 s is reached in 27 s.
-  - Launch flags: `--start-at` and `--route`. `tool/routes/forestwalk.json` is the free-walk route.
+  - Launch flags: `--start-at` and `--route`. `tool/routes/adv_forestTreehouse.json (the golden route; --start-at uses it by default)` is the free-walk route.
 - **Panel** (F1): pause/step/speed (audio pauses with the game; at speed ≠ 1 audio plays at 1×), dump (F12), skip forward, restart at (along this run's recording), the frame graph and the tracer.
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.
 - **Open:**

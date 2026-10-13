@@ -2,6 +2,8 @@
 // tools-design.md R7): opens the session, fast-forwards to --start-at, and
 // rebuilds it for "Restart at" — the debug state (speed, tracer) outlives
 // the sessions.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:mcsm_game/mcsm_game.dart' show InputReplay;
 
@@ -32,21 +34,46 @@ class _PlayerHostState extends State<PlayerHost> {
     debug.trace(t, m.startsWith('dev:') ? 'dev' : 'player', m);
   }
 
+  /// The slice's golden route, when it exists.
+  String? get _golden {
+    final g = widget.args.goldenRoute;
+    return g != null && File(g).existsSync() ? g : null;
+  }
+
   @override
   void initState() {
     super.initState();
-    _open(widget.args.startAt, null);
+    final a = widget.args;
+    // --start-at without a route plays the golden route through the free
+    // walks.
+    final golden = a.startAt != null && a.route == null && a.input == null
+        ? _golden
+        : null;
+    _open(a.startAt, script: golden);
   }
 
-  /// A new session (along [route] when given), fast-forwarded to [startAt].
-  Future<void> _open(String? startAt, InputReplay? route) async {
+  /// A new session along the chosen route ([route] a recording, [script]
+  /// an input script, [none] neither; default the command line's),
+  /// fast-forwarded to [startAt].
+  Future<void> _open(
+    String? startAt, {
+    InputReplay? route,
+    String? script,
+    bool none = false,
+  }) async {
     final old = _session;
     setState(() {
       _session = null;
       _status = 'loading…';
     });
     await old?.close();
-    final s = await Session.open(widget.args, log: _log, route: route);
+    final s = await Session.open(
+      widget.args,
+      log: _log,
+      route: route,
+      script: script,
+      noRoute: none,
+    );
     if (startAt != null) {
       final target = FastForwardTarget.parse(startAt);
       setState(() => _status = 'fast-forwarding to $target…');
@@ -63,7 +90,11 @@ class _PlayerHostState extends State<PlayerHost> {
         },
       );
       _log(
-        'fast-forward to $target: ${r.reached ? 'reached' : 'stopped (${r.why})'} '
+        'fast-forward to $target: ${r.reached
+            ? 'reached'
+            : r.why == 'stalled'
+            ? 'stalled — waiting for input (a free walk or a QTE without a route?)'
+            : 'stopped (${r.why})'} '
         'at ${s.runtime.time.toStringAsFixed(2)} s, ${r.frames} frames in '
         '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
       );
@@ -97,7 +128,13 @@ class _PlayerHostState extends State<PlayerHost> {
               until: widget.args.until,
               log: _log,
               debug: debug,
-              onRestart: (target, route) => _open(target, route),
+              golden: _golden,
+              onRestart: (target, route) => _open(
+                target,
+                route: route.replay,
+                script: route.script,
+                none: route.replay == null && route.script == null,
+              ),
             ),
     );
   }

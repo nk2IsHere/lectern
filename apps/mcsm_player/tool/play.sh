@@ -11,7 +11,8 @@
 #   --start-at=chore:<name>|line:<text>|t:<s>  fast-forward there first
 #   --route=<file>            the input that gets there: a run's route.jsonl
 #                             (runs/<stamp>/route.jsonl, or a dump's) or an
-#                             input script, e.g. tool/routes/forestwalk.json
+#                             input script; without one, --start-at uses the
+#                             slice's golden route (tool/routes/<scene>.json)
 # Keys: F1 the debug panel (pause/step/speed, dump, skip forward, restart at,
 # frame graph, tracer), F12 dump (state.json + screenshot + route under
 # runs/<stamp>/dumps/<n>/), F3 the event strip. Every run records its input
@@ -21,4 +22,5 @@ export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-to
 app=$(${0:A:h}/sync.sh)
 (cd $app && flutter build macos --release > /dev/null)
 exec $app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player \
-  --slice=/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse "$@"
+  --slice=/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse \
+  --routes=${0:A:h}/routes "$@"

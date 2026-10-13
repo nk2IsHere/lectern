@@ -93,12 +93,14 @@ class Session {
   bool presenting = true;
   double _dt = 1 / 60;
 
-  /// [route] replaces `--route` (a restart along the current run's own
-  /// recording).
+  /// [route] (a recording) or [script] (an input script file) replace
+  /// `--route`/`--input` (a restart along a chosen route); [noRoute]: none.
   static Future<Session> open(
     PlayerArgs a, {
     required Log log,
     InputReplay? route,
+    String? script,
+    bool noRoute = false,
   }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
@@ -110,9 +112,10 @@ class Session {
     // The route: a recording (.jsonl) replays frame by frame; an input
     // script (.json) runs as --input does.
     var replay = route;
-    // A given replay drives the input itself (a restart along a recording).
-    var scriptPath = route == null ? a.input : null;
-    if (replay == null && a.route != null) {
+    // A chosen route replaces the command line's.
+    final chosen = route != null || script != null || noRoute;
+    var scriptPath = chosen ? script : a.input;
+    if (!chosen && a.route != null) {
       if (a.route!.endsWith('.jsonl')) {
         replay = InputReplay.file(a.route!);
       } else {

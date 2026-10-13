@@ -28,6 +28,7 @@ class PlayerApp extends StatefulWidget {
     this.log,
     required this.debug,
     this.onRestart,
+    this.golden,
   });
   final Session session;
   final double? until;
@@ -36,8 +37,15 @@ class PlayerApp extends StatefulWidget {
   /// The F1 panel's state (shared across restarts).
   final DebugState debug;
 
-  /// "Restart at": a new session along [route] to [target] (PlayerHost).
-  final void Function(String target, InputReplay route)? onRestart;
+  /// "Restart at": a new session along a route to [target] (PlayerHost).
+  final void Function(
+    String target,
+    ({InputReplay? replay, String? script}) route,
+  )?
+  onRestart;
+
+  /// The slice's golden route (an input script), when it exists.
+  final String? golden;
 
   @override
   State<PlayerApp> createState() => _PlayerAppState();
@@ -159,7 +167,11 @@ class _PlayerAppState extends State<PlayerApp>
       },
     );
     widget.log?.call(
-      'skip to $t: ${r.reached ? 'reached' : 'stopped (${r.why})'} at '
+      'skip to $t: ${r.reached
+          ? 'reached'
+          : r.why == 'stalled'
+          ? 'stalled — the game is waiting for input (a free walk or a QTE): use Restart at with the golden route'
+          : 'stopped (${r.why})'} at '
       '${widget.session.runtime.time.toStringAsFixed(2)} s in '
       '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
     );
@@ -168,12 +180,20 @@ class _PlayerAppState extends State<PlayerApp>
     if (mounted) setState(() => _busyStatus = null);
   }
 
-  void _restart(String target) {
+  /// [route]: `golden`, `this run` or `none`.
+  void _restart(String target, String route) {
     final rec = widget.session.recorder;
     final cb = widget.onRestart;
-    if (rec == null || cb == null) return;
+    if (cb == null) return;
     setState(() => _busyStatus = 'restarting…');
-    cb(target, InputReplay.parse(rec.toJsonLines()));
+    cb(target, switch (route) {
+      'golden' => (replay: null, script: widget.golden),
+      'this run' when rec != null => (
+        replay: InputReplay.parse(rec.toJsonLines()),
+        script: null,
+      ),
+      _ => (replay: null, script: null),
+    });
   }
 
   /// F1 (panel) and F12 (dump) belong to the player (debug tools spec R10).
@@ -521,6 +541,11 @@ class _PlayerAppState extends State<PlayerApp>
                 onSpeed: (v) => setState(() => widget.debug.speed = v),
                 onDump: _dump,
                 onSkip: _skip,
+                routes: [
+                  if (widget.golden != null) 'golden',
+                  'this run',
+                  'none',
+                ],
                 onRestart: _restart,
               ),
             ),

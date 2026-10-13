@@ -77,4 +77,17 @@ void main() {
     expect(r.reached, isFalse);
     expect(g.runtime.time, closeTo(5, 1 / 30 + 1e-9));
   }, skip: skip);
+
+  test('in free walk without input it stops as stalled (no chore, line or '
+      'choice for 90 game seconds), not at the limit', () async {
+    final g = boot();
+    final r = await fastForwardGame(
+      g,
+      FastForwardTarget.parse('chore:env_forestTreehouse_cs_forestWalk_1'),
+    );
+    expect(r.reached, isFalse);
+    expect(r.why, 'stalled');
+    // Free walk starts at ~163 s.
+    expect(g.runtime.time, lessThan(163 + 120));
+  }, skip: skip);
 }
