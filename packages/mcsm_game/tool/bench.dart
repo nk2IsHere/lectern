@@ -12,7 +12,7 @@ const _windows = [
   ('montage 380-430', 380.0, 430.0),
 ];
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   final until = double.parse(
     args
         .firstWhere(
@@ -36,6 +36,12 @@ void main(List<String> args) {
   );
   final pilot = Autopilot(s);
   final frames = <(double, Map<String, double>)>[];
+  // BENCH_FRAMES=<path>: one {"t": …} line per frame, so tools/profiler can
+  // attach (dart --observe) and window on game time.
+  final sink = switch (Platform.environment['BENCH_FRAMES']) {
+    final String p => File(p).openWrite(),
+    _ => null,
+  };
   final sw = Stopwatch()..start();
   var cur = <String, double>{};
   String? phase;
@@ -65,7 +71,10 @@ void main(List<String> args) {
     close();
     cur['game.total'] = (sw.elapsedMicroseconds - t0) / 1000;
     frames.add((s.runtime.time, cur));
+    sink?.writeln('{"t": ${s.runtime.time}}');
+    if (sink != null && frames.length % 30 == 0) await sink.flush();
   }
+  await sink?.close();
   for (final (name, a, b) in _windows) {
     final sel = [
       for (final (t, f) in frames)

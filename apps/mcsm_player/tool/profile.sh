@@ -4,14 +4,18 @@
 # VM-service profiler (tools/profiler) for each window in PROFILE_WINDOWS
 # ("name:t0:t1 …", game seconds): CPU samples, GC pauses and allocation by
 # class land in <outDir>/<name>.json (perf plan C1). Extra VM flags for the
-# run: MCSM_DART_FLAGS (passed as the engine's dart-flags switch).
+# run: MCSM_DART_FLAGS (passed as the engine's dart-flags switch; release and
+# profile builds reject most). PROFILE_MODE=debug builds JIT instead, where
+# PROFILE_TRACE (class names) works with MCSM_DART_FLAGS=--no-inline-alloc:
+# per-allocation call sites (timings are then not representative).
 set -e
 out=$1; shift
 export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache
 app=$(${0:A:h}/sync.sh)
-(cd $app && flutter build macos --profile > /dev/null)
+mode=${PROFILE_MODE:-profile}
+(cd $app && flutter build macos --$mode > /dev/null)
 mkdir -p $out
-bin=$app/build/macos/Build/Products/Profile/mcsm_player.app/Contents/MacOS/mcsm_player
+bin=$app/build/macos/Build/Products/${(C)mode}/mcsm_player.app/Contents/MacOS/mcsm_player
 if [[ -n "$MCSM_DART_FLAGS" ]]; then
   export FLUTTER_ENGINE_SWITCHES=1 FLUTTER_ENGINE_SWITCH_1="dart-flags=$MCSM_DART_FLAGS"
 fi
@@ -24,6 +28,6 @@ done
 if [[ -z "$uri" ]]; then echo "profile.sh: no VM service URI"; kill $pid; exit 1; fi
 ws="ws://${uri#http://}ws"
 repo=${0:A:h:h:h:h}
-(cd $repo/tools/profiler && dart run bin/profile.dart $ws $out/frames.jsonl $out ${=PROFILE_WINDOWS}) || true
+(cd $repo/tools/profiler && PROFILE_TRACE="$PROFILE_TRACE" dart run bin/profile.dart $ws $out/frames.jsonl $out ${=PROFILE_WINDOWS}) || true
 kill $pid 2>/dev/null; sleep 1; kill -9 $pid 2>/dev/null || true
 grep -E 'gaps|^tick.total' $out/summary.txt 2>/dev/null | head -4 || true

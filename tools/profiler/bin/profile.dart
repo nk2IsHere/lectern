@@ -35,6 +35,12 @@ double? lastT(String path) {
 
 Future<void> main(List<String> args) async {
   final vm = await vmServiceConnectUri(args[0]);
+  // PROFILE_TRACE=ClassA,ClassB: per-allocation stacks for those classes on
+  // the main isolate (counts per class and the code that allocated them).
+  final traced = (Platform.environment['PROFILE_TRACE'] ?? '')
+      .split(',')
+      .where((c) => c.isNotEmpty)
+      .toSet();
   final frames = args[1];
   final out = Directory(args[2])..createSync(recursive: true);
   await vm.setFlag('profiler', 'true');
@@ -54,6 +60,20 @@ Future<void> main(List<String> args) async {
         // A worker isolate that has exited.
       }
     }
+    final main = isolates.firstWhere(
+      (i) => i.name == 'main',
+      orElse: () => isolates.first,
+    );
+    final classIds = <String, String>{};
+    if (traced.isNotEmpty) {
+      final classes = await vm.getClassList(main.id!);
+      for (final c in classes.classes ?? const <ClassRef>[]) {
+        if (traced.contains(c.name)) classIds[c.name!] = c.id!;
+      }
+      for (final id in classIds.values) {
+        await vm.setTraceClassAllocation(main.id!, id, true);
+      }
+    }
     await vm.clearVMTimeline();
     final origin = (await vm.getVMTimelineMicros()).timestamp!;
     stderr.writeln('$name: from t=${lastT(frames)}');
@@ -69,6 +89,18 @@ Future<void> main(List<String> args) async {
         result[iso.name!] = await _isolate(vm, iso, origin, end - origin);
       } on Object catch (e) {
         result[iso.name!] = {'error': '$e'};
+      }
+    }
+    if (classIds.isNotEmpty) {
+      result['traces'] = await _traces(
+        vm,
+        main,
+        classIds,
+        origin,
+        end - origin,
+      );
+      for (final id in classIds.values) {
+        await vm.setTraceClassAllocation(main.id!, id, false);
       }
     }
     final tl = await vm.getVMTimeline(
@@ -147,4 +179,55 @@ Future<Map<String, Object?>> _isolate(
           (m.classRef?.name ?? '?', m.accumulatedSize!),
     ], extent / 1e6),
   };
+}
+
+/// Per traced class: allocations in the window and the top call sites (the
+/// first frame of our code: mcsm packages, the player, flutter_scene).
+Future<Map<String, Object?>> _traces(
+  VmService vm,
+  IsolateRef iso,
+  Map<String, String> classIds,
+  int origin,
+  int extent,
+) async {
+  final out = <String, Object?>{};
+  for (final MapEntry(key: name, value: id) in classIds.entries) {
+    final t = await vm.getAllocationTraces(
+      iso.id!,
+      timeOriginMicros: origin,
+      timeExtentMicros: extent,
+      classId: id,
+    );
+    final fns = t.functions ?? const <ProfileFunction>[];
+    final sites = <String, int>{};
+    final samples = t.samples ?? const <CpuSample>[];
+    for (final s in samples) {
+      String? site;
+      for (final i in s.stack ?? const <int>[]) {
+        final url = fns[i].resolvedUrl ?? '';
+        if (url.contains('mcsm') || url.contains('flutter_scene')) {
+          final f = fns[i].function;
+          final fn = f is FuncRef
+              ? '${(f.owner is ClassRef) ? '${(f.owner as ClassRef).name}.' : ''}${f.name}'
+              : '$f';
+          site = '$fn  ${url.split('/').last}';
+          break;
+        }
+      }
+      site ??= '(core)';
+      sites[site] = (sites[site] ?? 0) + 1;
+    }
+    out[name] = {
+      'count': samples.length,
+      'perSecond': extent > 0 ? samples.length / (extent / 1e6) : 0,
+      'sites': [
+        for (final e
+            in (sites.entries.toList()..sort((a, b) => b.value - a.value)).take(
+              12,
+            ))
+          {'site': e.key, 'n': e.value},
+      ],
+    };
+  }
+  return out;
 }
