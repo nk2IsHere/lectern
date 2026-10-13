@@ -22,7 +22,8 @@ void main() {
     // The 4d re-slice adds the chores the game's Lua names by string
     // (dialog UI timers, and chores of later scenes the scripts mention);
     // 4e adds the pause menu's widget template scenes.
-    expect(files, hasLength(2733)); // with the style guides' idles (sp4e)
+    // 4f: + ui_struggle/ui_action and the Lua-built families (montage).
+    expect(files, hasLength(2807)); // with the style guides' idles (sp4e)
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
     // Control value types not modelled yet (pose blocks, compressed path
@@ -74,4 +75,36 @@ void main() {
     expect(count(ResourceKind.languageRes), 3);
     expect(count(ResourceKind.soundEvent), 9);
   }, skip: skip);
+
+  // A master cut's chore references name the original by file, or a sibling
+  // cut of the same owner by its name CRC (mFlags 0x2000, no file, no
+  // embedded chore; REPORT-montage-bugs S1): every one resolves.
+  test('every master cut\'s chore reference resolves (file or sibling cut)', () {
+    final unresolved = <String>[];
+    var siblings = 0;
+    for (final f in dir.listSync().whereType<File>()) {
+      if (!f.path.endsWith('.chore.json')) continue;
+      final ChoreData c;
+      try {
+        c = ChoreData.load(f.path);
+      } on FormatException {
+        continue;
+      }
+      final (master, _) = c.masterCut;
+      if (identical(master, c)) continue;
+      for (final r in master.resources) {
+        if (r.kind != ResourceKind.chore) continue;
+        if (r.embeddedChore != null) continue;
+        if (r.file != null) continue; // by file (absent ones are reported)
+        if (master.cutNamed(r.handleCrc) == null) {
+          unresolved.add('${c.name}: ${r.handleCrc}');
+        } else {
+          siblings++;
+        }
+      }
+    }
+    expect(unresolved, isEmpty);
+    expect(siblings, greaterThanOrEqualTo(2)); // the sheep and punchIt cuts
+  }, skip: skip);
 }
+

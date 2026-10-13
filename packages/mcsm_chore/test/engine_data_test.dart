@@ -200,6 +200,45 @@ void main() {
     expect(seen[9.5] ?? 0, closeTo(0, 1e-6));
     expect(seen[14.1], greaterThan(0.9));
   }, skip: skip);
+
+  // Master cuts that name a sibling cut by CRC (REPORT-montage-bugs S1).
+  test('cs_punchIt_2 at 1.76 s: the (Reuben Nod Suite) cut\'s camera', () {
+    final e = ChoreEngine(SliceIndex(slicePath));
+    e.play('env_forestTreehouse_cs_punchIt_2.chore', priority: 9900);
+    for (var t = 0.0; t < 1.76; t += 1 / 30) {
+      e.advance(1 / 30);
+    }
+    final out = e.evaluate();
+    final m = out['cam_cutsceneChore']!.mover!;
+    // Near (−13.7, 1.2, −14.2), the nod's two-shot (before the fix the
+    // camera held the scrubber's last pose at the pig).
+    expect(
+      (m.translation - Vector3(-13.7, 1.2, -14.2)).length,
+      lessThan(0.5),
+    );
+    expect(e.problems.where((p) => p.contains('resolves to nothing')), isEmpty);
+  }, skip: skip);
+
+  test('the sheep scrubber (collectaton2-4_1) walks Jesse and swaps wool', () {
+    final e = ChoreEngine(SliceIndex(slicePath));
+    final c = e.play(
+      'env_forestTreehouse_choreScrubber_collectaton2-4_1.chore',
+      priority: 100,
+    )..pause();
+    c.setTime(0.3);
+    e.advance(1 / 30);
+    final a = e.evaluate()['Jesse']!.mover;
+    c.setTime(1.7);
+    e.advance(1 / 30);
+    final out = e.evaluate();
+    final b = out['Jesse']!.mover;
+    expect(a, isNotNull);
+    expect(b, isNotNull);
+    expect((a!.translation - b!.translation).length, greaterThan(0.1));
+    // The (Sheep Shearing) cut's wool → sheared mesh visibility keys
+    // (`Mesh … - Visible`, names unresolved here).
+    expect(out['Sheep01']!.transientProperties, hasLength(4));
+  }, skip: skip);
 }
 
 /// Every binding in [inst]'s tree (the master cut nests the original).

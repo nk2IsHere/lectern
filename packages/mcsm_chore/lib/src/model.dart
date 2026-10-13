@@ -282,7 +282,38 @@ List<double> _doubles(Object? v) =>
 
 /// A chore from the slice's typed JSON (SP2a mirror).
 class ChoreData {
-  ChoreData._(this.name, this.flags, this.length, this.resources, this.agents);
+  ChoreData._(this.name, this.flags, this.length, this.resources, this.agents) {
+    for (final r in resources) {
+      r.embeddedChore?.owner = this;
+    }
+  }
+
+  /// The chore whose resource embeds this one (null for a file's root).
+  ChoreData? owner;
+
+  /// The embedded cut named [crc] among the root owner's resources: an owner
+  /// resource with mFlags & 0x1000 whose mResName is [crc]. Master cuts
+  /// reference sibling cuts this way (mFlags 0x2000, no file, no embedded
+  /// chore). The exe registers named embedded chores in the object cache by
+  /// mResName at load [EXE 0x854f57–0x854fea]; that the master cut's handle
+  /// resolves through it is INFERRED (REPORT-montage-bugs S1).
+  ChoreData? cutNamed(String crc) {
+    var root = this;
+    for (var o = owner; o != null; o = o.owner) {
+      root = o;
+    }
+    ChoreData? search(ChoreData c) {
+      for (final r in c.resources) {
+        final e = r.embeddedChore;
+        if (e == null) continue;
+        if (r.flags & 0x1000 != 0 && r.nameCrc == crc) return e;
+        if (search(e) case final hit?) return hit;
+      }
+      return null;
+    }
+
+    return search(root);
+  }
 
   /// Chore `mFlags & 8`: hold the last frame at the end (REPORT-chores §1).
   bool get endPause => flags & 8 != 0;
@@ -290,8 +321,8 @@ class ChoreData {
   /// `Chore::GetMasterCut` (0x6ec000), which `Chore::Play` runs: the first
   /// resource with mFlags & 0x4000 (master cut; mbEnabled is not tested) —
   /// its embedded chore — else this chore. A cut chore (mFlags & 0x40) would
-  /// redirect to its owner; the slice holds no owner links, so it plays as
-  /// itself (research/2026-10-11/sp3f/REPORT-opening.md §3). The String is a
+  /// redirect to its owner; a file's root chore plays as itself
+  /// (research/2026-10-11/sp3f/REPORT-opening.md §3). The String is a
   /// problem when a 0x4000 resource has no embedded chore.
   (ChoreData, String?) get masterCut {
     for (final r in resources) {

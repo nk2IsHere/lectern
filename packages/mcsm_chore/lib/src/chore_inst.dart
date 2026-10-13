@@ -284,10 +284,19 @@ class ChoreInst {
   /// resource) with exactly one agent, the parent chore agent's name through
   /// the resource's remap, else `default`, bound to the parent's scene agent.
   ChoreInst? _nest(ChoreAgentInst pai, ResourceData r, Controller rc) {
+    // A master cut names its original by file, or a sibling cut of the same
+    // owner by name CRC (REPORT-montage-bugs S1).
     final d =
-        r.embeddedChore ?? (r.file == null ? null : _loader?.call(r.file!));
+        r.embeddedChore ??
+        (r.file != null
+            ? _loader?.call(r.file!)
+            : data.cutNamed(r.handleCrc));
     if (d == null) {
-      if (r.file != null && _loader != null && !_missingIsKnown(r.file!)) {
+      if (r.file == null) {
+        problems.add(
+          '${data.name}: chore resource ${r.handleCrc} resolves to nothing',
+        );
+      } else if (_loader != null && !_missingIsKnown(r.file!)) {
         problems.add(
           '${data.name}: nested chore ${r.file} is not in the slice',
         );
