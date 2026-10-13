@@ -172,16 +172,10 @@ class Session {
       final scenePeek = SceneLook.read(runtime.slice, valueOf);
       // An agent's look is re-read only when its property sets changed
       // (valueOf reads them, then the slice's static values).
-      int versionOf(String agent) {
-        final x = runtime.agentSet(agent).deepVersion;
-        final e = runtime.agentTransientSet(agent).deepVersion;
-        return x > e ? x : e;
-      }
-
       final frame = LookFrame(
         runtime.slice,
         valueOf,
-        versionOf: versionOf,
+        versionOf: (agent) => propertyVersion(runtime, agent),
         probes: scenePeek.probeFile == null
             ? null
             : ProbeSet.load(a.slice, scenePeek.probeFile!),
@@ -374,6 +368,7 @@ class Session {
       rt.states,
       (agent, key) => rt.properties(agent)[key],
       propertyAgents: rt.propertyAgents,
+      versionOf: (agent) => propertyVersion(rt, agent),
     );
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
     sw.reset();
@@ -416,4 +411,14 @@ class GameAudioScenes implements AudioScenes {
 
   @override
   String? get bottom => game.scenes.bottomScene?.name;
+}
+
+/// An agent's property version: the latest change in its property sets and
+/// their parents (the runtime props X and the transient props E, which
+/// `Runtime.properties` reads). The look and the binding re-read an agent
+/// only when it moved (perf spec R3).
+int propertyVersion(Runtime rt, String agent) {
+  final x = rt.agentSet(agent).deepVersion;
+  final e = rt.agentTransientSet(agent).deepVersion;
+  return x > e ? x : e;
 }

@@ -165,10 +165,29 @@ class SceneBinding {
 
   /// Writes [states]; visibility and mouths come from [props] for those agents
   /// and any in [propertyAgents].
+  /// Joint values last written per node, and the matrix written.
+  final _lastJoint = Expando<JointValue>('last joint');
+  final _lastWritten = Expando<Matrix4>('last joint matrix');
+
+  /// Joint transforms written so far (diagnostics, tests).
+  int jointWrites = 0;
+
+  final _seenVersion = <String, int>{};
+
+  /// Whether [agent]'s property version moved since it was last applied.
+  bool _changed(String agent, int Function(String agent) versionOf) {
+    final v = versionOf(agent);
+    final key = agent.toLowerCase();
+    if (_seenVersion[key] == v) return false;
+    _seenVersion[key] = v;
+    return true;
+  }
+
   void apply(
     Map<String, AgentState> states,
     PropertyLookup props, {
     Iterable<String> propertyAgents = const [],
+    int Function(String agent)? versionOf,
   }) {
     for (final MapEntry(key: agent, value: state) in states.entries) {
       final a = _agent(agent);
@@ -184,6 +203,19 @@ class SceneBinding {
           _once('$agent: no joint node $joint');
           continue;
         }
+        // An unchanged value on a node still holding the last write is
+        // skipped (perf spec R3 A3).
+        final lastV = _lastJoint[n], lastW = _lastWritten[n];
+        if (lastV != null &&
+            lastW != null &&
+            lastV.translation == v.translation &&
+            lastV.rotation.x == v.rotation.x &&
+            lastV.rotation.y == v.rotation.y &&
+            lastV.rotation.z == v.rotation.z &&
+            lastV.rotation.w == v.rotation.w &&
+            n.localTransform == lastW) {
+          continue;
+        }
         final m = _mirrored(v, a.scales[joint]!);
         if (identical(n.parent, a.node)) {
           a.base[n] = m;
@@ -191,6 +223,12 @@ class SceneBinding {
         } else {
           n.localTransform = m;
         }
+        _lastJoint[n] = JointValue(
+          Quaternion.copy(v.rotation),
+          Vector3.copy(v.translation),
+        );
+        _lastWritten[n] = n.localTransform.clone();
+        jointWrites++;
       }
     }
     // Every agent's node takes its placement from the world model each
@@ -226,7 +264,11 @@ class SceneBinding {
         node.localTransform = _mirrored(v, sc);
       }
     }
-    final touched = {...states.keys, ...propertyAgents};
+    // With versions, only agents whose properties changed are re-read.
+    final touched = {
+      for (final agent in {...states.keys, ...propertyAgents})
+        if (versionOf == null || _changed(agent, versionOf)) agent,
+    };
     applyRenderScales(touched, props);
     for (final agent in touched) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));

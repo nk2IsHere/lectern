@@ -131,6 +131,43 @@ void main() {
       );
     });
 
+    // perf spec R3 A3: unchanged joints aren't rewritten, but a node changed
+    // elsewhere since the last write gets the value again (Review Focus 5).
+    test('an unchanged joint value is not rewritten; a node changed '
+        'elsewhere is restored', () {
+      final s = binding([]);
+      Object? props(String agent, String key) => null;
+      final st = state(
+        pose: {'a': JointValue(Quaternion.identity(), Vector3(1, 0, 0))},
+      );
+      step(s, {'Jesse': st}, props);
+      final written = a.localTransform.clone();
+      expect(s.jointWrites, greaterThan(0));
+      final before = s.jointWrites;
+      step(s, {'Jesse': st}, props);
+      expect(s.jointWrites, before, reason: 'same value, same node state');
+      a.localTransform = Matrix4.identity();
+      step(s, {'Jesse': st}, props);
+      expect(a.localTransform, written);
+    });
+
+    test('property reads are skipped for agents whose version did not move', () {
+      final s = binding([]);
+      var reads = 0;
+      Object? props(String agent, String key) {
+        reads++;
+        return null;
+      }
+
+      s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 1);
+      final first = reads;
+      expect(first, greaterThan(0));
+      s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 1);
+      expect(reads, first, reason: 'nothing changed: nothing read');
+      s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 2);
+      expect(reads, greaterThan(first));
+    });
+
     test('Render Axis × Global Scale scale the agent\'s own nodes about its '
         'origin (0x674320), not attached agents; re-applying never '
         'compounds', () {
