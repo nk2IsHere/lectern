@@ -1,0 +1,163 @@
+import 'dart:typed_data';
+
+import 'package:flutter_scene/scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// A world-space Text2 (WorldXYZ) on the GPU (research/2026-10-13/
+/// REPORT-text2-render.md §4–5): per font page a shadow mesh and a glyph
+/// mesh, rebuilt from the layout's quads through the text's model matrix
+/// (layout pixels → the Telltale world) and mirrored into flutter_scene's
+/// frame. All shadows draw before all glyphs.
+///
+/// Ruling (draw order against other Main_Alpha items not traced): text draws
+/// after the scene's depth-sorted blended meshes (render order 0.5 / 0.6),
+/// before particles (1, 2).
+class WorldTextDraw {
+  WorldTextDraw(this.name, {required this.pagePath, this.onMaterial});
+
+  final String name;
+
+  /// The PNG of font page i (the text's font).
+  String Function(int page) pagePath;
+
+  /// Each new material (the caller keeps it out of the glow mask).
+  final void Function(Material m)? onMaterial;
+
+  late final node = Node(name: name);
+  final _meshes = <(int, bool), _PageMesh>{};
+
+  /// Rebuilds the meshes from [layout] placed by [model].
+  Future<void> set(TextLayout layout, Matrix4 model) async {
+    final groups = <(int, bool), List<TextQuad>>{};
+    for (final q in layout.quads) {
+      (groups[(q.page, q.shadow)] ??= []).add(q);
+    }
+    for (final m in _meshes.values) {
+      m.node.visible = false;
+    }
+    for (final MapEntry(key: k, value: quads) in groups.entries) {
+      final m = _meshes[k] ??= await _PageMesh.create(
+        '$name:${k.$1}${k.$2 ? ':shadow' : ''}',
+        pagePath(k.$1),
+        shadow: k.$2,
+        onMaterial: onMaterial,
+      );
+      if (m.node.parent == null) node.add(m.node);
+      m.rebuild(quads, model);
+      m.node.visible = true;
+    }
+  }
+
+  /// This frame's visibility, exposure and Alpha Multiply.
+  void update({
+    required bool visible,
+    required double exposure,
+    required double alphaMultiply,
+  }) {
+    node.visible = visible;
+    if (!visible) return;
+    for (final m in _meshes.values) {
+      m.material.parameters.setVec4(
+        'misc',
+        Vector4(exposure, alphaMultiply, m.shadow ? 1 : 0, 0),
+      );
+    }
+  }
+}
+
+class _PageMesh {
+  _PageMesh(this.node, this.geometry, this.material, this.shadow);
+
+  static Future<_PageMesh> create(
+    String name,
+    String png, {
+    required bool shadow,
+    void Function(Material m)? onMaterial,
+  }) async {
+    final material = await loadFmatMaterial(
+      'assets/materials/tt_text.fmat',
+      package: 'mcsm_look_scene',
+    );
+    final t = (await Texture2D.fromAsset(
+      png,
+      content: TextureContent.data,
+      sampling: const TextureSampling(mipmaps: false),
+      bundle: FileAssetBundle(),
+    )).sampledTexture!;
+    // Sampler word 0x11: wrap, point-sampled (the noFilter font).
+    material.parameters.setTexture(
+      'diffuse_map',
+      t,
+      sampler: gpu.SamplerOptions(
+        minFilter: gpu.MinMagFilter.nearest,
+        magFilter: gpu.MinMagFilter.nearest,
+        widthAddressMode: gpu.SamplerAddressMode.repeat,
+        heightAddressMode: gpu.SamplerAddressMode.repeat,
+      ),
+    );
+    onMaterial?.call(material);
+    final geometry = MeshGeometry.fromArrays(
+      positions: Float32List(0),
+      normals: Float32List(0),
+      texCoords: Float32List(0),
+      colors: Float32List(0),
+      storage: GeometryStorage.updatable,
+    );
+    final node = Node(name: name, mesh: Mesh(geometry, material))
+      ..renderOrder = shadow ? 0.5 : 0.6;
+    return _PageMesh(node, geometry, material, shadow);
+  }
+
+  final Node node;
+  final MeshGeometry geometry;
+  final PreprocessedMaterial material;
+  final bool shadow;
+
+  /// Two triangles per quad, (v0,v1,v2), (v2,v3,v0) over top-left,
+  /// bottom-left, bottom-right, top-right.
+  void rebuild(List<TextQuad> quads, Matrix4 model) {
+    final n = quads.length * 6;
+    final positions = Float32List(n * 3);
+    final normals = Float32List(n * 3);
+    final uvs = Float32List(n * 2);
+    final colors = Float32List(n * 4);
+    const order = [0, 1, 2, 2, 3, 0];
+    var k = 0;
+    for (final q in quads) {
+      final us = [q.u0, q.u0, q.u1, q.u1];
+      final vs = [q.v0, q.v1, q.v1, q.v0];
+      final c = q.color;
+      for (final i in order) {
+        final p = model.transformed3(
+          Vector3(q.corners[i * 2], q.corners[i * 2 + 1], 0),
+        );
+        // Telltale → flutter_scene: z mirrored.
+        positions
+          ..[k * 3] = p.x
+          ..[k * 3 + 1] = p.y
+          ..[k * 3 + 2] = -p.z;
+        normals[k * 3 + 2] = 1;
+        uvs
+          ..[k * 2] = us[i]
+          ..[k * 2 + 1] = vs[i];
+        // U8N RGBA, saturated.
+        colors
+          ..[k * 4] = c.x.clamp(0.0, 1.0)
+          ..[k * 4 + 1] = c.y.clamp(0.0, 1.0)
+          ..[k * 4 + 2] = c.z.clamp(0.0, 1.0)
+          ..[k * 4 + 3] = c.w.clamp(0.0, 1.0);
+        k++;
+      }
+    }
+    geometry.rebuild(
+      positions: positions,
+      normals: normals,
+      texCoords: uvs,
+      colors: colors,
+    );
+  }
+}

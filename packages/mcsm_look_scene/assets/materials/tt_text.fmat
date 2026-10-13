@@ -1,0 +1,34 @@
+// mcsm world text: a RenderObject_Text2 in WorldXYZ orientation drawn in Main_Alpha
+// (research/2026-10-13/REPORT-text2-render.md §5). Glyphs are effect 4
+// SceneSimple_Texture (ps 3910): c = tex · vertex colour, rgb · sExposure, a = c.a ·
+// Alpha Multiply; shadows are effect 46 (ps 5606): rgb = colour · sExposure,
+// a = tex.a · colour.a. Unlit, not fogged; alpha blend, depth test (Depth Test) with
+// no depth write, double-sided, point-sampled pages. Quads are laid out on the CPU.
+material {
+  name: "TtText",
+  shading_model: unlit,
+  blending: alpha,
+  culling: none,
+  depth_write: false,
+  parameters: [
+    // x: exposure 2^Exposure, y: Alpha Multiply, z: 1 = shadow (alpha only)
+    { type: vec4, name: misc, default: [1, 1, 0, 0] },
+    { type: sampler2d, name: diffuse_map, hint: default_white },
+  ],
+}
+
+fragment {
+  vec3 TtSrgbToLinear(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+  }
+
+  void Surface(inout MaterialInputs material) {
+    vec4 t = texture(diffuse_map, GetUV0());
+    vec4 vc = GetVertexColor();
+    vec4 c = material_params.misc.z > 0.5 ? vec4(vc.rgb, t.a * vc.a) : t * vc;
+    vec3 col = max(c.rgb * material_params.misc.x, vec3(0.0));
+    material.base_color = vec4(TtSrgbToLinear(col), clamp(c.a * material_params.misc.y, 0.0, 1.0));
+    PrepareMaterial(material);
+  }
+}

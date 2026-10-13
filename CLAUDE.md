@@ -51,3 +51,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: SP4d-2 done](docs/memory/status-sp4d2.md): the player runs the treehouse on S1's own Lua — the exe's input path (mouse/keyboard), overlay from the UI scenes, input scripts; picked D1 matches SP3f
 - [Status: SP4e done](docs/memory/status-sp4e.md): free walk on S1's Lua (walk boxes, pathing, walk animator, NavCams, triggers, reticle use) + play-test fixes (transient props, chore camera layer, pause, style idles, attaches, skeleton hold, Text2 hints); UI art still SP5
 - [Status: particles done](docs/memory/status-particles.md): .particle codec + slice samples, pure-Dart mcsm_particles (spawn/sim/fill as the exe), TtParticle draws; treehouse torch flame + smoke match footage
+- [Status: world text done](docs/memory/status-world-text.md): S1 fonts in the slice, Text2 layout as the exe, WorldXYZ text drawn (the forest signpost); UI text still placeholder (SP5)

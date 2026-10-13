@@ -15,6 +15,7 @@ import 'package:vector_math/vector_math.dart' show Vector3;
 import '../binding/camera.dart';
 import '../binding/overlay_view.dart';
 import '../binding/particles.dart';
+import '../binding/world_text.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
 
@@ -40,6 +41,9 @@ class Session {
 
   /// The particle emitters.
   ParticleBinding? particles;
+
+  /// World-space Text2 agents (the signpost).
+  WorldTextBinding? worldText;
 
   /// After the scene's tick, before its render: the look's shadow maps.
   void beforeRender() => look?.shadows?.render(scene);
@@ -151,6 +155,13 @@ class Session {
     final s = Session._(scene, game, binding)
       ..look = look
       ..particles = particles
+      ..worldText = WorldTextBinding(
+        game,
+        scene,
+        a.slice,
+        look: look,
+        log: (m) => log(m),
+      )
       ..debugCamera = switch (a.camera) {
         null => null,
         final c => PerspectiveCamera(
@@ -287,6 +298,7 @@ class Session {
       shown = shown && composed;
     }
     particles?.apply(camera is PerspectiveCamera ? camera : null);
+    worldText?.apply();
     presenting = shown;
     return camera;
   }

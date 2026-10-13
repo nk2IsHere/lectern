@@ -386,6 +386,32 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - Port rulings (`mcsm_particles`): one bucket per emitter; the pool caps the live count; buckets draw after the scene's blended meshes, sprite buckets before streaks (smoke behind flame).
 - Not modelled yet: the quad/rotation-3D geometry, sphere/cylinder spawn, affectors, smooth frame blending, camera-angle alpha.
 
+## Font and world Text2 (S1) [EXE: research/2026-10-13/REPORT-text2-render.md (RT); LOCAL: `convertFont`, `layoutText` tests]
+
+**`.font` (`Font`)** [LOCAL, 10/10 S1 fonts round-trip byte-exact]
+- Members: `mName`, `mbUnicode`, `mHeight`, `mBase`, `mWiiScale`, `mFontScale`, `mGlyphInfo` (Map<u32 codepoint, GlyphInfo{mTexturePage, mChannel, mGlyph TRect (UV), mWidth, mHeight, mXOffset, mYOffset, mXAdvance}>), `mTexturePages` (embedded T3Textures, pixels consecutive in the async section), `mIsDistanceField`.
+- Pages are T3Texture surface format 4 = A4R4G4B4: little-endian words, alpha in the top nibble.
+- Different copies of a font name differ. The slice's winning `mojangBitmap_noFilter.font` is "Mojang Bitmap_72" (height 72, base 66, 2 pages, proportional advances); another archive holds a 72-page Unifont_74.
+- The slice writes `fonts/<name>.json` (metrics, page size, glyph rows) and `fonts/<name>/<page>.png`.
+- `mFontScale`, `mWiiScale` and `mChannel` are not read by Text2 [EXE RT §2.1].
+
+**Text2 layout** (RT §3–4) is in layout pixels, y up:
+- **Metrics:** glyph metrics × glyph scale (Text Glyph Scale or `^glyphScale^`); advance = mXAdvance × gs × Kerning.
+- **Wrap and lines:**
+  - Text Width × 100 is the wrap width (0 = none); the wrap is greedy at whitespace and fires at ≥.
+  - Line height = (above − below) × Leading, with descents aligned to the smallest truncated descent; the page applies Leading again.
+  - Horizontal 1/2/3 puts a line at x0 = 0 / −w/2 / −w; vertical 1/2/3 puts the block at y0 = 0 / H/2 / H.
+- **Quads:**
+  - top = y + H·gs − yo·gs; UVs are offset by half a texel.
+  - The shadow is a copy at (+h, −h) px in Shadow Color, using texture alpha only. All shadows are drawn before all glyphs.
+- **Markup:** `^tag:value^`, `^tag^`, `^^`, `\x`, `<image:dy>`.
+
+**WorldXYZ (orientation 2)** (RT §2.3, §5):
+- **Placement:** the mesh lies in the agent's local XY plane at `pos + rot·(Text Offset + the Selectable Extents snap)`, scaled by NonProp × Text Scale / Pixels Per World Unit. Any vertical alignment snaps the anchor to the middle, top or bottom of the Extents box.
+- **Draw state:** Main_Alpha, alpha blend, z-test only with Depth Test, no z-write. Unlit, not fogged, × sExposure; Alpha Multiply in a constant.
+- **Visibility:** `Runtime: Visible` and alpha × Alpha Multiply ≥ 1e-6 gate the draw.
+- The vertex colour is UBYTE4N in RGBA order.
+
 ## Formerly unresolved type hashes (resolved 2026-10-10)
 
 `ScriptEnum:<Name>` types contain a colon, which the exe-derived symbol table can't produce. They should be harvested from script and prop strings instead.

@@ -57,12 +57,14 @@ void main() {
     // 3g-r2: + the creeper's 5 outline hull materials (skinned).
     // 4d re-slice: + the logic and UI scenes' meshes and the Lua-named props'
     // (the counts below include them; the UI's blended quads, for one).
-    expect(mats, hasLength(1516));
+    // 4e re-slices: + the pause-menu widget templates, ui_notification and
+    // the style idles (10 blended UI quads, 1 skinned).
+    expect(mats, hasLength(1526));
     expect(mats.keys.where((k) => k.endsWith('#hull')), hasLength(5));
     expect(count((m) => m.family == Family.lightmapped), 189);
-    expect(count((m) => m.family == Family.skinned), 152);
+    expect(count((m) => m.family == Family.skinned), 153);
     expect(count((m) => m.alphaTest), 474);
-    expect(count((m) => m.blend), 104);
+    expect(count((m) => m.blend), 114);
     expect(count((m) => m.vertexColor), 8);
     // Only the sun glows (§3.6).
     expect(

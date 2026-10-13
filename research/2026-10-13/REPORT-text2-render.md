@@ -321,6 +321,8 @@ The VS (3916) is shared: `pos = ViewProj·World·v0`; `colour = BufferSimple.c9 
 
 ## 7. The sign, worked through [LOCAL data + the formulas above; `sign_layout.py`]
 
+> **Correction (2026-10-13):** these numbers use the Unifont_74 copy of `mojangBitmap_noFilter.font` (72 pages, every advance 37). The copy the game loads, which is the winning copy in resource-set order and the one in the slice, is "Mojang Bitmap_72": height 72, base 66, 2 pages, proportional advances (G 41, i 15, space 21). With it, line 1 is 385.7 px and line 2 is 308 px, and the first glyphs start at x −191.45 and −152 (`packages/mcsm_look/test/text_layout_data_test.dart`).
+
 - **Text:** dlog node `signGabriel` → Start → Text, landb 367346035 in env_foresttreehouse_english.landb. The markup is `^glyphScale:0.7^` + 16 characters + LF + `^glyphScale:1^^color:red^` + 8 characters.
 - **Style:**
   - colour: line 1 white (Text Color), line 2 red (1,0,0,1);

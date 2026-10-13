@@ -7,3 +7,4 @@ export 'src/shadows.dart';
 export 'src/glow.dart';
 export 'src/outline.dart';
 export 'src/particles.dart';
+export 'src/world_text.dart';
