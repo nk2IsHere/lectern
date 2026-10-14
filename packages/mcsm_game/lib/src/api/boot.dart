@@ -102,6 +102,9 @@ void bindBootApi(LuaContext ctx) {
         if (set.location.toLowerCase() == loc)
           for (final f in set.fileNames)
             if (mask.hasMatch(f)) f,
+      // The user store's files (bundles, logs) at their location.
+      for (final f in s.storeNames(loc))
+        if (mask.hasMatch(f)) f,
     }.toList()..sort();
     final t = LuaTable();
     for (var i = 0; i < names.length; i++) {

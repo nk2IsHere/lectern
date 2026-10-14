@@ -1,4 +1,6 @@
-# I bound 22 of the 23 functions in a new `bindEngineMiscApi`. AgentSetName is left unbound (open item 1). All tests in the two packages I touched pass: mcsm_chore 249/249 and mcsm_game 306/306, including 4 new chore tests and 11 new game tests.
+# Engine misc API (2026-10-14)
+
+I bound 22 of the 23 functions in a new `bindEngineMiscApi`. AgentSetName is left unbound (open item 1). All tests in the two packages I touched pass: mcsm_chore 249/249 and mcsm_game 306/306, including 4 new chore tests and 11 new game tests.
 
 The patch is `/Volumes/external/mcsm-data/research/2026-10-14/misc/misc.patch`, built against f93b076. The worktree has been removed.
 - **Apply conflict:** the patch no longer applies cleanly to the current HEAD (a88c3b3). That commit added `bindCombatApi` / `import 'api/combat.dart'` on the same lines of `session.dart` where my one import and one registration call go. `scenes.dart` applies cleanly; resolve by keeping both lines. None of my names are bound in a88c3b3.

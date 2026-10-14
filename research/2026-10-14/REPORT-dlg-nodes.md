@@ -1,4 +1,6 @@
-# Summary
+# Dialog Sequence, Exit and Chore nodes (2026-10-14)
+
+## Summary
 I traced DlgNodeSequence, DlgNodeExit and DlgNodeChore in GameApp.exe and implemented all three in `packages/mcsm_flow`. The converter needed no changes: the flow JSON already carries every field the runtime uses.
 
 The patch is `/Volumes/external/mcsm-data/research/2026-10-14/dlgnodes/dlgnodes.patch`. It covers 15 files, +1143/−29, with no mode-bit noise. `git apply --check` passes on HEAD, and the worktree has been removed.

@@ -1,0 +1,285 @@
+// Save and load (api/saveload.dart): SaveGameToBundle's default.save and
+// runtime-set copies, LoadGame's restart of the saved script with the logic,
+// agent locations and resource sets restored (a death retry), NewGame, and
+// the user-store calls of SaveLoad.lua / SaveBundles.lua.
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_game/src/resource_sets.dart';
+import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:test/test.dart';
+
+import 'support/session_fixture.dart';
+
+void main() {
+  late SessionFixture f;
+
+  void script(String path, String name, String src) =>
+      File('$path/scripts/$name')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(src);
+
+  setUp(() {
+    f = SessionFixture(
+      prepare: (fx) {
+        // The scene script: what Game.lua does with the restored logic —
+        // "loaded" when the logic's current script is this one.
+        script(fx.path, 'level.lua', '''
+          rec("level", tostring(loaded), ScriptManagerGetCurrentScriptName())
+          function a() rec("open a", AgentGetProperty("Hero", "Count")) end
+          SceneOpen("a")
+        ''');
+        fx.json('resource_sets.json', [
+          for (final (name, enabled) in [('Ep1', true), ('Ep2', false)])
+            {
+              'name': name,
+              'priority': 100,
+              'mode': 'bootable',
+              'location': '<$name>',
+              'enabled': enabled,
+              'files': <String>[],
+            },
+        ]);
+      },
+    );
+  });
+  tearDown(() => f.close());
+
+  GameAgent agent(String name) => f.session.scenes.findAgent(name)!;
+  ResourceSet set(String name) =>
+      f.session.resourceSets.bySymbol(symbolOfLua(name))!;
+
+  test('death retry: save, change, LoadGame → the checkpoint state and '
+      'script again, loaded', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    expect(f.out, ['level false ', 'open a 1']);
+    expect(s.currentScript, 'level.lua');
+    // The checkpoint's state: logic, a moved agent, a hidden one.
+    f.run('''
+      AgentSetProperty("Hero", "Count", 5)
+      AgentSetPos("Hero", Vector(4, 5, 6))
+      AgentSetProperty("Other", "Runtime: Visible", false)
+    ''');
+    f.tick();
+    expect(agent('Other').hidden, isTrue);
+    // SaveBundle_Save's path: the bundle at the user location, saved into.
+    f.run('''
+      local name = "logical:<User>/_saveslot1_checkpoint1.bundle"
+      rec(ResourceExists(name), Create(name, true), ResourceExists(name))
+      local b = Load(name)
+      rec(SaveGameToBundle(b), Save(b))
+    ''');
+    expect(f.out.skip(2), ['false true true', 'true true']);
+    // Play on: other values, the agent elsewhere and shown, Ep2 mounted.
+    f.run('''
+      AgentSetProperty("Hero", "Count", 9)
+      AgentSetPos("Hero", Vector(-1, -1, -1))
+      AgentSetProperty("Other", "Runtime: Visible", true)
+      ResourceSetEnable("Ep2")
+    ''');
+    f.tick();
+    expect(agent('Other').hidden, isFalse);
+    // Death → SaveLoad_AutoLoad → SaveBundle_Load → LoadGame.
+    f.out.clear();
+    f.run('''
+      LoadGame(Load("logical:<User>/_saveslot1_checkpoint1.bundle"))
+      rec("requested", RenderIsRendering())
+    ''');
+    expect(f.out, ['requested false']);
+    expect(s.scenes.active, isNotEmpty, reason: 'processed at step 10');
+    f.tick();
+    // Step 10 tore the game down; step 11 ran the saved script, loaded.
+    expect(f.out.skip(1), ['level true level.lua']);
+    expect(s.lua.vm.globals.get('loaded'), true);
+    expect(set('Ep2').enabled, isFalse);
+    expect(set('Ep1').enabled, isTrue);
+    f.tick();
+    expect(f.out.last, 'open a 5');
+    // Agent setup put the moved agent back and kept the hidden one hidden.
+    expect(agent('Hero').position, [4.0, 5.0, 6.0]);
+    expect(agent('Other').hidden, isTrue);
+    expect(s.pendingLocations, isEmpty);
+  });
+
+  test("default.save: the agents that moved, the runtime sets that aren't "
+      'just their start visibility, the enabled bootable sets', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    f.run('''
+      AgentSetPos("Hero", Vector(1, 2, 3.5))
+      AgentSetProperty("Hero", "Count", 7)
+      Create("logical:<User>/s.bundle")
+      rec(SaveGameToBundle("s"), SaveGameToBundle("missing"))
+    ''');
+    expect(f.out.last, 'true false');
+    final save = s.saveGames['s.bundle']!;
+    expect(save.script, 'level.lua');
+    expect(save.resourceSets, ['Ep1']);
+    expect([for (final l in save.locations) l.name], ['Hero']);
+    expect(save.locations.single.position, [1.0, 2.0, 3.5]);
+    expect(save.locations.single.attached, isFalse);
+    // Hero's set has Count; Lamp (hidden at start) and the others only
+    // their "Runtime: Visible", with no start visibility to match — kept.
+    expect(
+      save.runtimeSets.keys,
+      contains('"Hero:a.scene" Runtime Properties'),
+    );
+    // The bundle copy is a property set Lua reads (SaveLoad_Checkpoint).
+    f.run('''
+      local p = BundleGetResource("s.bundle", '"Hero:a.scene" Runtime Properties')
+      rec(PropertyGet(p, "Count"), PropertyGet(p, "Speed"))
+      AgentSetProperty("Hero", "Count", 8)
+      rec(PropertyGet(p, "Count"))
+    ''');
+    expect(f.out.skip(f.out.length - 2), ['7 2.5', '7']);
+  });
+
+  test('a scene "Exclude From Save Games" and "Scene: Transient" agents '
+      'are not saved', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    f.run('''
+      PropertyCreate(AgentGetProperties("a.scene"), "Exclude From Save Games", "bool", true)
+      AgentSetProperty("Hero", "Count", 3)
+      AgentSetPos("Hero", Vector(9, 9, 9))
+      Create("logical:<User>/s.bundle")
+      SaveGameToBundle("s")
+    ''');
+    final save = s.saveGames['s.bundle']!;
+    expect(save.locations, isEmpty);
+    expect(save.runtimeSets.keys.where((k) => k.contains('Hero')), isEmpty);
+  });
+
+  test('LoadGame of a bundle that is not there drops the request; one '
+      'without a default.save unmounts the bootable sets and runs nothing', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    f.run('LoadGame("nope")');
+    f.tick();
+    expect(s.scenes.active, isNotEmpty);
+    f.run('Create("logical:<User>/empty.bundle"); LoadGame("empty")');
+    f.tick();
+    expect(s.scenes.active, isEmpty);
+    expect(set('Ep1').enabled, isFalse);
+    expect(
+      f.log,
+      contains('ScriptError: LoadGame: empty.bundle has no default.save'),
+    );
+  });
+
+  test('ResetGame and LoadGame share the request: the last wins', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    f.run('''
+      Create("logical:<User>/s.bundle"); SaveGameToBundle("s")
+      LoadGame("s"); ResetGame("other.lua")
+    ''');
+    f.out.clear();
+    f.tick();
+    expect(f.out, isEmpty, reason: 'other.lua is not there');
+    expect(f.log.last, contains('other.lua'));
+    f.run('ResetGame("other.lua"); LoadGame("s")');
+    f.tick();
+    expect(f.out, ['level true level.lua']);
+  });
+
+  test('NewGame resets to the script with the enabled bootable sets', () {
+    f.run('ResourceSetEnable("Ep2"); NewGame("level.lua")');
+    f.tick();
+    expect(f.out.last, 'level false ');
+    expect(set('Ep2').enabled, isTrue);
+    expect(set('Ep1').enabled, isTrue);
+  });
+
+  test('the user store: names, listing, copy, delete, symbols', () {
+    f.run('''
+      Create("logical:<User>/saveslot1.bundle")
+      Create("logical:<User>/_saveslot1_autosave.bundle")
+      Create("logical:<User>/_saveslot1_checkpoint1.bundle")
+      Create("logical:<Temp>/save.bundle")
+      local function list(t) local r = {} for i, v in ipairs(t) do r[i] = v end return table.concat(r, ",") end
+      rec(list(ResourceLocationGetNames("<User>", "_saveslot1_*.bundle")))
+      rec(list(ResourceGetNames("saveSlot*.bundle")))
+      BundleCreateResource("_saveslot1_autosave", "metadata_save.prop")
+      SaveGameToBundle("_saveslot1_autosave")
+      local names = BundleGetResources("_saveslot1_autosave")
+      local m = 0 for _, v in ipairs(names) do if v == StringToSymbol("metadata_save.prop") then m = m + 1 end end
+      rec(#names > 1, m, #BundleGetResources("_saveslot1_autosave", "resourcebundle"),
+          #BundleGetResources("nope"))
+      rec(ResourceCopy("_saveslot1_autosave.bundle", "logical:<User>/_saveslot2_autosave.bundle"),
+          ResourceExists("_saveslot2_autosave.bundle"),
+          BundleGetResource("_saveslot2_autosave.bundle", "metadata_save.prop") ~= nil,
+          ResourceCopy("nope.bundle", "logical:<User>/x.bundle"))
+      Unload("_saveslot2_autosave.bundle")
+      rec(ResourceDelete("_saveslot2_autosave.bundle"), ResourceExists("_saveslot2_autosave.bundle"),
+          ResourceDelete("_saveslot2_autosave.bundle"))
+      rec(BundleRemoveResource("_saveslot1_autosave", "metadata_save.prop"),
+          BundleGetResource("_saveslot1_autosave", "metadata_save.prop"),
+          BundleRemoveResource("_saveslot1_autosave", "metadata_save.prop"))
+      rec("[" .. SymbolToString(StringToSymbol("abc")) .. "]", SymbolToCRC(CRCToSymbol("18446744073709551615")),
+          SymbolToCRC(CRCToSymbol("255")))
+    ''');
+    expect(f.out, [
+      '_saveslot1_autosave.bundle,_saveslot1_checkpoint1.bundle',
+      'saveslot1.bundle',
+      'true 1 0 0',
+      'true true true false',
+      'true false false',
+      'true nil false',
+      '[] 18446744073709551615 255',
+    ]);
+    expect(
+      f.session.saveGames.containsKey('_saveslot2_autosave.bundle'),
+      isFalse,
+    );
+  });
+
+  test('the current script is the last one that ran to the end', () {
+    // (`error` doesn't raise in the exe; a runtime error does.)
+    script(f.fx.path, 'bad.lua', 'local t; t.x = 1');
+    f.session.loadScript('level.lua');
+    f.tick();
+    f.session.loadScript('bad.lua');
+    f.tick();
+    f.run('rec(ScriptManagerGetCurrentScriptName())');
+    expect(f.out.last, 'level.lua');
+  });
+
+  test('a revisited agent keeps its runtime visibility (0x4ec54c)', () {
+    final s = f.session;
+    f.run('AgentSetProperty("Hero", "Runtime: Visible", false)');
+    f.tick();
+    expect(agent('Hero').hidden, isTrue);
+    f.run('SceneRemove("a")');
+    f.tick();
+    f.run('SceneOpen("a")');
+    f.tick();
+    expect(agent('Hero').hidden, isTrue);
+    expect(s.scenes.active, isNotEmpty);
+  });
+
+  test('the bound names are engine API', () {
+    for (final n in [
+      'LoadGame',
+      'NewGame',
+      'SaveGameToBundle',
+      'BundleGetResources',
+      'BundleRemoveResource',
+      'ResourceCopy',
+      'ResourceDelete',
+      'ResourceGetNames',
+      'Unload',
+      'SymbolToString',
+      'SymbolToCRC',
+    ]) {
+      expect(f.session.lua.api.isBound(n), isTrue, reason: n);
+      expect(f.session.lua.vm.globals.get(n), isA<LuaFunction>());
+    }
+  });
+}

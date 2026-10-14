@@ -1,0 +1,499 @@
+// Saving and loading as S1 does it (SaveLoadManager.cpp): SaveGameToBundle
+// → SaveGame (0x55c660) and its per-set job (0x55bd20); LoadGame (0x718a90
+// → 0x55b800), processed by SaveLoadManager::Update (0x55e260, session
+// _processResetGame); the loaded agents' locations (0x55c170); NewGame; and
+// the user-store calls the SaveLoad, SaveBundles, Death and EventLog scripts
+// make. The user store is in memory (session.bundles, saveGames): `Save`
+// writes nothing, as for the prefs.
+import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+
+import '../lua/objects.dart';
+import '../scenes.dart';
+import '../session.dart';
+import 'boot.dart' show fileMask;
+
+/// One agent's location in a save (the 0x38-byte record, default.save
+/// +0x1c): its name (+0x0), its node's local translation (+0x8) and
+/// rotation (+0x14), whether its Location Info attaches it to a live agent
+/// (+0x24), that agent (+0x28) and the node, when not the agent's root
+/// (+0x30).
+class SavedLocation {
+  SavedLocation(
+    this.name,
+    this.position,
+    this.rotation, {
+    this.parent,
+    this.node,
+  });
+
+  final String name;
+  final List<double> position, rotation;
+  final String? parent, node;
+  bool get attached => parent != null;
+}
+
+/// A bundle's `default.save` (SaveGame +0x0…+0x4c): the current script, the
+/// moved agents' locations, the runtime property sets saved into the bundle
+/// (their bundle names, with the live set each restores into) and the
+/// enabled bootable resource sets.
+class SaveGame {
+  String script = '';
+  final locations = <SavedLocation>[];
+  final runtimeSets = <String, String>{};
+  final resourceSets = <String>[];
+}
+
+final _locationKey = symbolOfLua('Scene: Location Info');
+final _visibleKey = symbolOfLua('Runtime: Visible');
+final _startVisibleKey = symbolOfLua('Scene: Start Visibility');
+final _transientKey = symbolOfLua('Scene: Transient');
+final _excludeKey = symbolOfLua('Exclude From Save Games');
+const _identity = LocationInfo(
+  '',
+  LocationInfo.rootNode,
+  [0, 0, 0, 1],
+  [0, 0, 0],
+);
+
+/// A typed value copied so the saved and live sets share nothing.
+Object? _copy(Object? v) => switch (v) {
+  final Map m => {for (final e in m.entries) e.key: _copy(e.value)},
+  final List l => [for (final e in l) _copy(e)],
+  _ => v,
+};
+
+/// Copies [from]'s own keys into [to] (no callbacks).
+void _copyKeys(PropSet from, PropSet to) {
+  for (final k in from.ownKeys) {
+    final v = from.own(k)!;
+    to.put(k, PropValue(v.type, _copy(v.value)));
+  }
+}
+
+/// A detached copy of [set] named [name]: its parents and own keys.
+PropSet _clone(GameSession s, String name, PropSet set) {
+  final c = s.runtime.props.detached(name);
+  for (final p in set.parents) {
+    c.addParent(p);
+  }
+  _copyKeys(set, c);
+  return c;
+}
+
+/// The runtime set's resource name, `"<agent>:<scene>" Runtime Properties`
+/// [EXE 0x4985e0], from the store's `agent-runtime:<agent>[:<scene>]`.
+String runtimeSetName(GameSession s, PropSet set) {
+  final q = set.name.substring('agent-runtime:'.length);
+  final at = q.indexOf(':');
+  final key = at < 0 ? q : q.substring(0, at);
+  // The store keys sets lower-case; the slice has the agent's own case.
+  final agent = s.slice.agent(key)?.name ?? key;
+  final scene = at < 0
+      ? (s.slice.agent(key)?.scene ?? s.slice.sceneName ?? '')
+      : q.substring(at + 1);
+  return '"$agent:$scene" Runtime Properties';
+}
+
+/// [bundle]'s entry named [name] (by Symbol), or null.
+MapEntry<String, PropSet>? _entry(Map<String, PropSet> bundle, String name) {
+  final crc = symbolOfLua(name);
+  return bundle.entries.where((e) => symbolOfLua(e.key) == crc).firstOrNull;
+}
+
+/// The live agent a Location Info attaches to and the node, or null when it
+/// attaches to nothing live (0x6d8de0).
+(GameAgent, String)? _resolve(GameSession s, LocationInfo? li) {
+  if (li == null || !li.attached) return null;
+  final a = s.scenes.findAgent(li.agent);
+  return a == null || !a.alive ? null : (a, li.node);
+}
+
+/// The scene's scene agent has "Exclude From Save Games" (Scene +0x94 bit
+/// 0, the scene member registered under that name at 0x4a012b; INFERRED:
+/// set from the scene agent's props, which `ui_scene.prop` gives).
+bool _excluded(GameSession s, GameScene scene) {
+  final lower = scene.name.toLowerCase();
+  final agent = scene.agents
+      .where((a) => a.alive && a.name.toLowerCase() == lower)
+      .firstOrNull;
+  return agent != null && s.propsOf(agent).get(_excludeKey)?.value == true;
+}
+
+/// `SaveGame` (0x55c660) into [bundle] (lower-case, in the store): a save
+/// (PreSave inline … PostSave 0x55bb40) that fills the bundle's
+/// `default.save` and copies the runtime sets into the bundle.
+void saveGameToBundle(LuaContext ctx, String bundle) {
+  final s = ctx.session;
+  s.saveDepth++;
+  final entries = s.bundles[bundle]!;
+  final save = s.saveGames.putIfAbsent(bundle, SaveGame.new)
+    ..script = s.currentScript
+    ..locations.clear()
+    ..runtimeSets.clear()
+    ..resourceSets.clear();
+  // The enabled bootable sets but the Writeback Cache (0x55c8c0).
+  for (final set in s.resourceSets.all) {
+    if (set.enabled && set.bootable && set.name != 'Writeback Cache') {
+      save.resourceSets.add(set.name);
+    }
+  }
+  // The agents (0x55ca5c–0x55d751): those of an excluded scene or
+  // "Scene: Transient" mark their runtime set unsaveable; the others with
+  // an AgentInfo whose node moved off their Location Info get a record.
+  for (final scene in s.scenes.active) {
+    final excluded = _excluded(s, scene);
+    for (final a in scene.agents) {
+      if (!a.alive || !scene.agentData.contains(a.data)) continue;
+      final r = s.runtime.agentRuntimeSet(a.name, entry: a.data);
+      if (excluded || s.propsOf(a).get(_transientKey)?.value == true) {
+        s.noSaveSets.add(r.name);
+        continue;
+      }
+      final li =
+          LocationInfo.parse(s.propsOf(a).get(_locationKey)?.value) ??
+          _identity;
+      var moved = false;
+      for (var i = 0; i < 4; i++) {
+        if ((a.rotation[i] - li.rotation[i]).abs() > 0.001) moved = true;
+      }
+      var d2 = 0.0;
+      for (var i = 0; i < 3; i++) {
+        final d = a.position[i] - li.translation[i];
+        d2 += d * d;
+      }
+      if (!moved && d2 < 1e-12) continue;
+      s.noSaveSets.remove(r.name);
+      final rli = LocationInfo.parse(r.get(_locationKey)?.value);
+      final at = _resolve(s, rli);
+      var position = [...a.position], rotation = [...a.rotation];
+      // A Location Info local to the scene file's AgentInfo that now
+      // attaches elsewhere: the runtime Location Info's transform
+      // (0x55d5f5–0x55d70a).
+      final sli = LocationInfo.parse(
+        s.runtime.agentSceneSet(a.name, entry: a.data).own(_locationKey)?.value,
+      );
+      if (sli != null && rli != null) {
+        final other = _resolve(s, sli);
+        if (at?.$1 != other?.$1 || at?.$2 != other?.$2) {
+          position = [...rli.translation];
+          rotation = [...rli.rotation];
+        }
+      }
+      save.locations.add(
+        SavedLocation(
+          a.name,
+          position,
+          rotation,
+          parent: at?.$1.name,
+          node: at == null || at.$2 == LocationInfo.rootNode ? null : at.$2,
+        ),
+      );
+    }
+  }
+  // The job over every runtime-created set (0x55bd20): saveable, with own
+  // keys, and not just a "Runtime: Visible" equal to the start visibility;
+  // copied into the bundle and listed in default.save.
+  for (final set in [...s.runtime.props.sets]) {
+    if (!set.name.startsWith('agent-runtime:')) continue;
+    if (s.noSaveSets.contains(set.name) || set.ownKeys.isEmpty) continue;
+    if (set.ownKeys.length == 1) {
+      final v = set.get(_visibleKey), start = set.get(_startVisibleKey);
+      if (v != null &&
+          start != null &&
+          (v.value == true) == (start.value == true)) {
+        continue;
+      }
+    }
+    final name = runtimeSetName(s, set);
+    final old = _entry(entries, name);
+    if (old != null) entries.remove(old.key);
+    entries[name] = _clone(s, 'bundle:$bundle/$name', set);
+    save.runtimeSets[name] = set.name;
+  }
+  // PostSave (0x55bb40).
+  if (s.saveDepth > 0 && --s.saveDepth == 0 && s.saveFinished.isNotEmpty) {
+    ctx.sm.doString(s.saveFinished);
+  }
+}
+
+/// The load path's restore (0x55ee1e–0x55f1b8): the save's agent locations
+/// replace the pending ones; each saved runtime set still in the bundle
+/// replaces its live set's own keys (0x55d910, 0x42e8e0, the meta copy).
+void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
+  s.pendingLocations
+    ..clear()
+    ..addAll(save.locations);
+  final entries = s.bundles[bundle] ?? const {};
+  for (final MapEntry(key: name, value: setName) in save.runtimeSets.entries) {
+    final src = _entry(entries, name)?.value;
+    if (src == null) {
+      s.log('ScriptError: LoadGame: $bundle has no $name');
+      continue;
+    }
+    final live = s.runtime.props.named(setName)..clearLocal();
+    _copyKeys(src, live);
+  }
+}
+
+/// 0x55c170, at the end of agent setup: each pending location (last
+/// first) whose agent lives is written as the agent's runtime "Scene:
+/// Location Info" (the flush then moves the node) and dropped.
+void applySavedLocations(GameSession s) {
+  final pending = s.pendingLocations;
+  for (var i = pending.length - 1; i >= 0; i--) {
+    final rec = pending[i];
+    final a = s.scenes.findAgent(rec.name);
+    if (a == null || !a.alive) continue;
+    final info = rec.attached
+        ? LocationInfo(
+            s.scenes.findAgent(rec.parent!)?.name ?? rec.parent!,
+            rec.node ?? LocationInfo.rootNode,
+            rec.rotation,
+            rec.position,
+          )
+        : LocationInfo('', LocationInfo.rootNode, rec.rotation, rec.position);
+    s.runtime
+        .agentRuntimeSet(a.name, entry: a.data)
+        .setLocal(_locationKey, 'LocationInfo', info.toJson());
+    pending.removeAt(i);
+  }
+}
+
+void bindSaveLoadApi(LuaContext ctx) {
+  final s = ctx.session;
+  final o = ctx.objects;
+  final b = ctx.api.bind;
+
+  /// A `.bundle` argument (0x7171e0): a handle's file or a name, the
+  /// extension added when missing; lower-case.
+  String bundleArg(Object? v) {
+    final h = o.handleOf(v);
+    final n = resourceFileOf(h?.file ?? (v is String ? v : ''));
+    return (n.toLowerCase().endsWith('.bundle') ? n : '$n.bundle')
+        .toLowerCase();
+  }
+
+  /// A resource argument's file name (a handle's, a name), lower-case.
+  String? fileArg(Object? v) {
+    final h = o.handleOf(v);
+    final f = h?.file ?? (h != null ? s.fileOfCrc(h.crc) : null);
+    if (f != null) return resourceFileOf(f).toLowerCase();
+    if (v is String) return resourceFileOf(v).toLowerCase();
+    return null;
+  }
+
+  // --- SaveGameToBundle (0x718960): false when the bundle won't load -------
+  b('SaveGameToBundle', (L) {
+    final bundle = bundleArg(L.arg(1));
+    L.setTop(0);
+    final ok = s.bundles.containsKey(bundle);
+    if (ok) saveGameToBundle(ctx, bundle);
+    L.push(ok);
+    return 1;
+  });
+
+  // --- LoadGame (0x718a90): the render-skip counter to 3 and the request
+  // (0x55b800); nothing returned -------------------------------------------
+  b('LoadGame', (L) {
+    final v = L.arg(1);
+    final empty = v == null || (v is String && v.isEmpty);
+    final bundle = empty ? null : bundleArg(v);
+    L.setTop(0);
+    if (bundle != null) {
+      if (s.renderDelay < 3) s.renderDelay = 3;
+      s.requestLoadGame(bundle);
+    }
+    return 0;
+  });
+
+  // --- NewGame (0x718b60): ResetGame with the enabled bootable sets ------
+  b('NewGame', (L) {
+    final script = L.arg(1) is String ? L.arg(1) as String : '';
+    L.setTop(0);
+    s.requestResetGame(script, [
+      for (final set in s.resourceSets.all)
+        if (set.enabled && set.bootable) symbolOfLua(set.name),
+    ]);
+    return 0;
+  });
+
+  // --- Bundles ------------------------------------------------------------
+  // BundleGetResources(bundle [, type]) (0x717b50): a table of the
+  // resources' Symbols in Symbol order (std::set), filtered by type; empty
+  // when the bundle won't load.
+  b('BundleGetResources', (L) {
+    final bundle = bundleArg(L.arg(1));
+    final type = L.getTop() >= 2 && L.arg(2) is String
+        ? (L.arg(2) as String).toLowerCase()
+        : null;
+    L.setTop(0);
+    final t = LuaTable();
+    final entries = s.bundles[bundle];
+    if (entries != null) {
+      bool wanted(String name) {
+        final ext = name.toLowerCase().split('.').last;
+        return switch (type) {
+          null => true,
+          'resourcebundle' || 'bundle' => ext == 'bundle',
+          'propertyset' || 'prop' => ext == 'prop',
+          _ => ext == type,
+        };
+      }
+
+      final names = <String>[
+        ...entries.keys,
+        ...?s.bundleChildren[bundle],
+        if (s.saveGames.containsKey(bundle)) 'default.save',
+      ].where(wanted);
+      final crcs = {for (final n in names) symbolOfLua(n)}.toList()
+        ..sort(
+          (x, y) => BigInt.from(
+            x,
+          ).toUnsigned(64).compareTo(BigInt.from(y).toUnsigned(64)),
+        );
+      for (var i = 0; i < crcs.length; i++) {
+        t.setInt(i + 1, o.symbols.push(crcs[i]));
+      }
+    }
+    L.push(t);
+    return 1;
+  });
+  // BundleRemoveResource(bundle, name) (0x7178e0): a boolean.
+  b('BundleRemoveResource', (L) {
+    final bundle = bundleArg(L.arg(1));
+    final crc = o.symbols.luaToSymbol(L.arg(2));
+    L.setTop(0);
+    final entries = s.bundles[bundle];
+    var removed = false;
+    if (entries != null) {
+      final keys = [
+        for (final k in entries.keys)
+          if (symbolOfLua(k) == crc) k,
+      ];
+      for (final k in keys) {
+        entries.remove(k);
+        removed = true;
+      }
+      final kids = s.bundleChildren[bundle];
+      if (kids != null && kids.any((k) => symbolOfLua(k) == crc)) {
+        kids.removeWhere((k) => symbolOfLua(k) == crc);
+        removed = true;
+      }
+      if (crc == symbolOfLua('default.save') &&
+          s.saveGames.remove(bundle) != null) {
+        removed = true;
+      }
+    }
+    L.push(removed);
+    return 1;
+  });
+
+  // --- Resources ----------------------------------------------------------
+  // ResourceCopy(src, dst) (0x745570): the resource's data at the address;
+  // a boolean.
+  b('ResourceCopy', (L) {
+    final src = fileArg(L.arg(1));
+    final dstAddress = L.toStr(2) ?? '';
+    L.setTop(0);
+    final dst = resourceFileOf(dstAddress);
+    if (src == null || dst.isEmpty || s.resourceName(src) == null) {
+      L.push(false);
+      return 1;
+    }
+    final lower = dst.toLowerCase();
+    final from = s.bundles[src];
+    if (from != null) {
+      s.bundles[lower] = {
+        for (final MapEntry(:key, :value) in from.entries)
+          key: _clone(s, 'bundle:$lower/$key', value),
+      };
+      final save = s.saveGames[src];
+      if (save != null) {
+        s.saveGames[lower] = SaveGame()
+          ..script = save.script
+          ..locations.addAll(save.locations)
+          ..runtimeSets.addAll(save.runtimeSets)
+          ..resourceSets.addAll(save.resourceSets);
+      }
+    } else if (s.resourceName(lower) == null) {
+      s.createdResources.add(lower);
+    }
+    s.registerResource(dst, dstAddress);
+    L.push(true);
+    return 1;
+  });
+  // ResourceDelete(res) (0x743ff0): a boolean; a resource that isn't there
+  // is a ScriptError and false.
+  b('ResourceDelete', (L) {
+    final f = fileArg(L.arg(1));
+    L.setTop(0);
+    if (f == null || s.resourceName(f) == null) {
+      s.log('ScriptError: ResourceDelete: no resource ${f ?? ''}');
+      L.push(false);
+      return 1;
+    }
+    // A store resource goes; the slice's own are read-only (false).
+    final bundle = s.bundles.remove(f) != null;
+    final created = s.createdResources.remove(f);
+    final known = bundle || created;
+    s.saveGames.remove(f);
+    s.bundleChildren.remove(f);
+    s.resourceLocations.remove(f);
+    L.push(known);
+    return 1;
+  });
+  // Unload(res) (0x743dc0): drops the loaded copy; the store is the copy,
+  // so only a missing resource matters (a ScriptError). Nothing returned.
+  b('Unload', (L) {
+    final f = fileArg(L.arg(1));
+    L.setTop(0);
+    if (f == null || s.resourceName(f) == null) {
+      s.log('ScriptError: Unload: no resource ${f ?? ''}');
+    }
+    return 0;
+  });
+  // ResourceGetNames(mask) (0x746720): every location's names matching the
+  // mask (a std::set, byte order).
+  b('ResourceGetNames', (L) {
+    final mask = fileMask(L.toStr(1) ?? '*');
+    L.setTop(0);
+    final names = <String>{
+      for (final set in s.resourceSets.all)
+        if (set.enabled)
+          for (final f in set.fileNames)
+            if (mask.hasMatch(f)) f,
+      for (final f in s.storeNames())
+        if (mask.hasMatch(f)) f,
+    }.toList()..sort();
+    final t = LuaTable();
+    for (var i = 0; i < names.length; i++) {
+      t.setInt(i + 1, names[i]);
+    }
+    L.push(t);
+    return 1;
+  });
+
+  // --- Symbols ------------------------------------------------------------
+  // SymbolToString (0x750100): the retail build keeps no names — an empty
+  // string, always.
+  b('SymbolToString', (L) {
+    L.setTop(0);
+    L.push('');
+    return 1;
+  });
+  // SymbolToCRC (0x750180): the CRC64 as an unsigned decimal string.
+  b('SymbolToCRC', (L) {
+    final crc = o.symbols.luaToSymbol(L.arg(1));
+    L.setTop(0);
+    L.push(BigInt.from(crc).toUnsigned(64).toString());
+    return 1;
+  });
+
+  // --- ScriptManagerGetCurrentScriptName (0x74ffb0): `[0xd89518]` pushed
+  // over the arguments (they stay) -------------------------------------------
+  b('ScriptManagerGetCurrentScriptName', (L) {
+    L.push(s.currentScript);
+    return L.getTop();
+  });
+}

@@ -72,14 +72,10 @@ void bindRestApi(LuaContext ctx) {
         .toLowerCase();
   }
 
-  b('SaveGameToBundle', (L) {
-    final bundle = bundleName(L.arg(1));
-    L.setTop(0);
-    L.push(s.bundles.containsKey(bundle));
-    return 1;
-  });
+  // SaveGameToBundle, LoadGame and the bundle listing: saveload.dart.
   b('BundleCreateResource', (L) {
-    final bundle = s.bundles[bundleName(L.arg(1))];
+    final parent = bundleName(L.arg(1));
+    final bundle = s.bundles[parent];
     final name = L.toStr(2) ?? '';
     L.setTop(0);
     final lower = name.toLowerCase();
@@ -89,6 +85,7 @@ void bindRestApi(LuaContext ctx) {
     }
     if (lower.endsWith('.bundle')) {
       s.bundles.putIfAbsent(lower, () => {});
+      s.bundleChildren.putIfAbsent(parent, () => {}).add(lower);
       L.push(o.handleTable(o.handleRef(symbolOfLua(name), name)));
       return 1;
     }

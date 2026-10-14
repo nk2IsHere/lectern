@@ -29,6 +29,7 @@ import 'api/properties.dart';
 import 'api/resources.dart';
 import 'api/pathing.dart';
 import 'api/rest.dart';
+import 'api/saveload.dart';
 import 'api/selectable.dart';
 import 'api/registry.dart';
 import 'api/scenes.dart';
@@ -65,6 +66,13 @@ const _initChunks = [
   'function ttDoSystemFile(file) _ttbCollectGlobals = true; dofile(file); end',
   'function math.log10(x) return math.log(x,10) end',
 ];
+
+/// A resource address's file name: the text after the last '/', then
+/// after any scheme ':' (`logical:<User>/x.bundle`, `ttcache:prefs.prop`).
+String resourceFileOf(String address) {
+  final last = address.split('/').last;
+  return last.substring(last.lastIndexOf(':') + 1);
+}
 
 /// One Lua state with its engine side: rebuilt by every LoadScript reset.
 class LuaContext {
@@ -115,6 +123,7 @@ class LuaContext {
     bindPathingApi(this);
     bindCombatApi(this);
     bindEngineMiscApi(this);
+    bindSaveLoadApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(
@@ -339,7 +348,16 @@ class LuaContext {
       session.log('ScriptError: $e');
       return false;
     }
-    sm.pcallMain(fn, const []);
+    var ok = true;
+    try {
+      vm.call(fn, const []);
+    } on LuaError catch (e) {
+      session.log('ScriptError: ${e.message}');
+      ok = false;
+    }
+    // A script that ran to the end is the current one ([0xd89518],
+    // 0x5149aa): SaveGame stores it, LoadGame runs it again.
+    if (ok) session.currentScript = name;
     final setup = vm.globals.get('OnSetupAgent');
     if (setup is LuaFunction) agentSetupCallbacks.add(setup);
     final strict = vm.globals.get('ttSetErrorOnGlobalCreation');
@@ -851,6 +869,52 @@ class GameSession implements SceneHooks {
   /// The user store's save bundles: bundle → resource name → set.
   final bundles = <String, Map<String, PropSet>>{};
 
+  /// Each bundle's `default.save` (SaveGame, 0x55c660), by bundle.
+  final saveGames = <String, SaveGame>{};
+
+  /// The location `Create` put a resource in (`logical:<User>/x` →
+  /// `<user>`), by lower-case name; a bundle with none is a `<User>` file.
+  final resourceLocations = <String, String>{};
+
+  /// Sub-bundles `BundleCreateResource` made, by parent bundle.
+  final bundleChildren = <String, Set<String>>{};
+
+  /// The store's own resources (bundles, created files) in [location]
+  /// (lower-case, e.g. `<user>`), else all; a bundle with no location is a
+  /// `<User>` file, a sub-bundle lives in its parent.
+  Iterable<String> storeNames([String? location]) sync* {
+    final nested = {for (final k in bundleChildren.values) ...k};
+    for (final n in {...bundles.keys, ...createdResources}) {
+      if (nested.contains(n)) continue;
+      final loc =
+          resourceLocations[n] ?? (n.endsWith('.bundle') ? '<user>' : null);
+      if (location != null && loc != location) continue;
+      yield fileOfCrc(symbolOfLua(n)) ?? n;
+    }
+  }
+
+  /// Makes [file], put at [address], findable by Symbol, with its location.
+  void registerResource(String file, String address) {
+    _files[symbolOfLua(file)] = file;
+    final loc = RegExp(r'^logical:(<[^>]*>)').firstMatch(address)?[1];
+    if (loc != null) resourceLocations[file.toLowerCase()] = loc.toLowerCase();
+  }
+
+  /// The script RunScriptFile last ran to the end (`[0xd89518]`).
+  String currentScript = '';
+
+  /// A pending `LoadGame` (0x55b800): the bundle (request +0x1c); it and
+  /// `ResetGame` share the request, last wins.
+  String? _loadRequest;
+
+  /// The loaded save's agent locations not yet applied (request +0x28):
+  /// agent setup applies and drops them (0x55c170).
+  final pendingLocations = <SavedLocation>[];
+
+  /// Runtime sets SaveGame marked unsaveable (PropertySet +0x4 bit 9):
+  /// agents of an "Exclude From Save Games" scene, "Scene: Transient" ones.
+  final noSaveSets = <String>{};
+
   /// A pending `ResetGame` (last wins): the script and the set Symbols.
   (String, List<int>)? _resetRequest;
   bool _pendingLoaded = false;
@@ -1048,7 +1112,7 @@ class GameSession implements SceneHooks {
   /// `Create(path)`: a new empty resource at the path's file name; false
   /// when it exists.
   bool createResource(String path) {
-    final file = path.split('/').last;
+    final file = resourceFileOf(path);
     if (resourceName(file) != null) return false;
     final lower = file.toLowerCase();
     if (lower.endsWith('.prop')) {
@@ -1058,13 +1122,16 @@ class GameSession implements SceneHooks {
     } else {
       createdResources.add(lower);
     }
-    _files[symbolOfLua(file)] = file;
+    registerResource(file, path);
     return true;
   }
 
   /// A loadable resource's stored file name (with extension), or null:
   /// scenes, `.prop` sets, chores and scripts the slice has.
-  String? resourceName(String name) {
+  String? resourceName(String address) {
+    // An address names its file last (`logical:<User>/x.bundle`,
+    // `ttcache://x.prop`).
+    final name = resourceFileOf(address);
     final lower = name.toLowerCase();
     if (createdResources.contains(lower) || bundles.containsKey(lower)) {
       return name;
@@ -1311,17 +1378,70 @@ class GameSession implements SceneHooks {
   }
 
   /// `ResetGame` (0x55ba10): a request, processed at frame step 10.
-  void requestResetGame(String script, List<int> sets) =>
-      _resetRequest = (script, sets);
+  void requestResetGame(String script, List<int> sets) {
+    _resetRequest = (script, sets);
+    _loadRequest = null;
+  }
+
+  /// `LoadGame` (0x55b800): a request on the same slot, processed at frame
+  /// step 10.
+  void requestLoadGame(String bundle) {
+    _loadRequest = bundle.toLowerCase();
+    _resetRequest = null;
+  }
 
   /// SaveLoadManager::Update (0x55e260): dialogs stopped (and their runtime
   /// state reset), scenes removed, Lua shut down, the runtime property sets
   /// cleared, every controller killed, the bootable sets switched, then the
-  /// script pending (`loaded` false) for step 11 of this frame.
+  /// script pending (`loaded` false) for step 11 of this frame. A LoadGame
+  /// request switches to the save's sets, restores its runtime sets and
+  /// pends its script with `loaded` true (0x55e815–0x55f1c1).
   void _processResetGame() {
+    final load = _loadRequest;
+    if (load != null) {
+      _loadRequest = null;
+      // 0x55e29a: a bundle that won't load drops the request, nothing else.
+      if (!bundles.containsKey(load)) return;
+      _teardown();
+      // The load path (0x55e815): the bundle's default.save, else every
+      // enabled bootable set goes and nothing runs (0x55e89d).
+      final save = saveGames[load];
+      if (save == null) {
+        log('ScriptError: LoadGame: $load has no default.save');
+        _switchSets(const {});
+        return;
+      }
+      // "Load Game PatchSet" (0x55ec50): the saved sets that exist.
+      final requested = <ResourceSet>{};
+      for (final name in save.resourceSets) {
+        final set = resourceSets.bySymbol(symbolOfLua(name));
+        if (set == null) {
+          log('ScriptError: LoadGame: no resource set $name');
+        } else {
+          requested.add(set);
+        }
+      }
+      _switchSets(requested);
+      restoreSaveGame(this, load, save);
+      loadScript(save.script, loaded: true);
+      return;
+    }
     final r = _resetRequest;
     if (r == null) return;
     _resetRequest = null;
+    _teardown();
+    _switchSets(
+      {
+        for (final c in r.$2) resourceSets.bySymbol(c),
+      }.whereType<ResourceSet>().toSet(),
+    );
+    if (r.$1.toLowerCase().endsWith('.lua')) loadScript(r.$1, loaded: false);
+  }
+
+  /// SaveLoadManager::Update's common part (0x55e2f2–0x55e354): dialogs
+  /// stopped (and their runtime state reset), scenes removed, Lua shut
+  /// down, the runtime property sets cleared, every controller killed.
+  void _teardown() {
     dlg.stopAll();
     dlg.state.clear();
     scenes.removeAll();
@@ -1335,12 +1455,12 @@ class GameSession implements SceneHooks {
     for (final inst in [...runtime.engine.playing]) {
       inst.controller.kill();
     }
-    // A: enabled bootable sets not requested (disabled); C: requested sets
-    // not enabled (enabled). The exe's std::set address order is replaced
-    // by name order.
-    final requested = {
-      for (final c in r.$2) resourceSets.bySymbol(c),
-    }.whereType<ResourceSet>().toSet();
+  }
+
+  /// The set diff (0x55e382–0x55e5c1, 0x55e090): A, the enabled bootable
+  /// sets not [requested], disabled; C, the requested sets not enabled,
+  /// enabled. The exe's std::set address order is replaced by name order.
+  void _switchSets(Set<ResourceSet> requested) {
     final a = [
       for (final set in resourceSets.all)
         if (set.enabled && set.bootable && !requested.contains(set)) set,
@@ -1355,7 +1475,6 @@ class GameSession implements SceneHooks {
     for (final set in c) {
       set.enabled = true;
     }
-    if (r.$1.toLowerCase().endsWith('.lua')) loadScript(r.$1, loaded: false);
   }
 
   /// The slice entry (REPORT-boot Q7.4): the prologue's exit state — prefs,
@@ -1407,6 +1526,7 @@ class GameSession implements SceneHooks {
       'bundle:saveslot1.bundle/metadata_slot.prop',
     )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
     bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
+    resourceLocations['saveslot1.bundle'] = '<user>';
   }
 
   /// A new game of [episodeSet] as the menu starts it (episode M0 R8):
@@ -1440,10 +1560,16 @@ class GameSession implements SceneHooks {
   @override
   void initAgent(GameAgent a) {
     propsOf(a);
-    // "Runtime: Visible" from "Scene: Start Visibility" (0x4ec500).
-    runtime
-        .agentRuntimeSet(a.name, entry: a.data)
-        .put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
+    // "Runtime: Visible" from "Scene: Start Visibility" (0x4ec500), only
+    // when the runtime set lacks it (0x4ec54c): a revisited or loaded
+    // agent keeps its value, and its node follows it (INFERRED).
+    final r = runtime.agentRuntimeSet(a.name, entry: a.data);
+    final visible = r.get(symbolOfLua('Runtime: Visible'));
+    if (visible == null) {
+      r.put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
+    } else {
+      setVisible(a, visible.value != false);
+    }
     // The WalkAnimator's idle/face/eyes layers: SetAgent (0x6dfca0) runs
     // each key's callback with the current value, and again whenever it
     // changes (Idle 0x6dd2d0, Idle Face 0x6dd780, Eyes 0x6de120; the
@@ -1501,8 +1627,12 @@ class GameSession implements SceneHooks {
     'Walk Animation - Eyes': -548,
   };
 
+  /// The loaded save's locations go in first (0x4eed25 → 0x55c170).
   @override
-  void setupFlush() => flush();
+  void setupFlush() {
+    applySavedLocations(this);
+    flush();
+  }
 
   /// `Scene::PushCamera` (0x49b8c0): onto the front of its scene's layer if
   /// it isn't the top, then the change callbacks.
