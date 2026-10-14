@@ -274,4 +274,21 @@ void main() {
       );
     },
   );
+
+  // The player's real-time clock reads the session itself: construction must
+  // not call time() (the session id is taken on first use).
+  test('constructing a session does not read its clock', () {
+    final fx = SliceFixture();
+    fx.json('manifest.json', {'agents': <Object?>[]});
+    var ready = false;
+    expect(
+      () => GameSession(
+        fx.path,
+        time: () => ready ? 0 : throw StateError('clock read too early'),
+      ),
+      returnsNormally,
+    );
+    ready = true;
+    fx.close();
+  });
 }

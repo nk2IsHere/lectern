@@ -51,7 +51,6 @@ void bindEngineMiscApi(LuaContext ctx) {
   bool truthy(Object? v) => v != null && v != false;
   int toInt(LuaThread L, int i) =>
       numberToInt(L.toNumber(i) ?? 0, ctx.vm.profile);
-  _sessionIds[s] ??= s.time();
 
   // --- Random (the engine RNG [0xdd58e8], shared with math.random) ---------
   // RandomFloat(lo, hi) (0x74e900): lo + (hi − lo) · u32 · 2⁻³², the u32
@@ -379,7 +378,9 @@ void bindEngineMiscApi(LuaContext ctx) {
   b('GetSessionEventLogName', (L) {
     final name = L.toStr(1) ?? '';
     L.setTop(0);
-    L.push('${name}_${_sessionIds[s]}');
+    // Taken on first use (the player's clock reads the session, which is
+    // still being built at engine init); only its first use is observable.
+    L.push('${name}_${_sessionIds[s] ??= s.time()}');
     return 1;
   });
   // ForceEventLogFlushPage(name) (0x776250): the log by name (0x578220)
