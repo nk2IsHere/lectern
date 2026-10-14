@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui show Image, instantiateImageCodec;
 import 'dart:ui' show Canvas, Rect;
+
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
@@ -461,14 +464,58 @@ class Session {
       scene.update(_dt);
       scene.render(camera, canvas, viewport: rect);
     }
+    final drawn = showCursor && !game.cursorHidden;
+    // With the UI's assets the cursor is S1's own texture (REPORT-ui-traces
+    // (d)); the placeholder ring otherwise.
+    final look = uiAssets ? game.cursorLook : null;
     paintOverlay(
       canvas,
       rect,
       game.overlay(),
-      cursor: showCursor && !game.cursorHidden ? game.cursor : null,
+      cursor: drawn && look == null ? game.cursor : null,
       meshes: uiAssets,
       texts: !uiAssets,
     );
+    if (drawn && look != null) {
+      if (_cursorImage(look.texture) case final image?) {
+        paintCursor(
+          canvas,
+          rect,
+          game.cursor,
+          look,
+          image,
+          WidgetsBinding
+              .instance
+              .platformDispatcher
+              .views
+              .first
+              .devicePixelRatio,
+        );
+      }
+    }
+  }
+
+  /// The cursor textures by stem, decoded from the slice's PNGs on first
+  /// use (null: missing).
+  final _cursorImages = <String, ui.Image?>{};
+  final _cursorLoading = <String>{};
+
+  ui.Image? _cursorImage(String stem) {
+    if (_cursorImages.containsKey(stem)) return _cursorImages[stem];
+    if (_cursorLoading.add(stem)) {
+      () async {
+        ui.Image? image;
+        final f = File('${_args.slice}/textures/$stem.png');
+        if (f.existsSync()) {
+          final codec = await ui.instantiateImageCodec(await f.readAsBytes());
+          image = (await codec.getNextFrame()).image;
+        } else {
+          _uiNote('cursor texture $stem: not in the slice');
+        }
+        _cursorImages[stem] = image;
+      }();
+    }
+    return null;
   }
 
   /// Draw the session cursor (real time; the OS pointer is hidden).

@@ -1,7 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_game/mcsm_game.dart' show OverlayModel, OverlayText;
+import 'package:mcsm_game/mcsm_game.dart'
+    show CursorLook, OverlayModel, OverlayText;
 import 'package:mcsm_player/src/binding/overlay_view.dart';
 
 void main() {
@@ -89,4 +90,25 @@ void main() {
       expect(overlayTextOrigin(at(3), vp, size), const Offset(-100, 240));
     },
   );
+
+  // REPORT-ui-traces (d): a Size² quad in window (device) pixels, top-left
+  // at (mouse x + Offset X, mouse y − Offset Y); not scaled by the viewport.
+  test('the cursor quad: device pixels, offset from the mouse', () {
+    const look = CursorLook(
+      texture: 'ui_cursor_default',
+      size: 32,
+      offsetX: -16,
+      offsetY: 16,
+      color: [1, 1, 1, 1],
+    );
+    const vp = Rect.fromLTWH(0, 60, 1280, 720);
+    expect(
+      cursorRect(vp, (x: .5, y: .5), look, 1),
+      const Rect.fromLTWH(640 - 16, 420 - 16, 32, 32),
+    );
+    expect(
+      cursorRect(vp, (x: .5, y: .5), look, 2),
+      const Rect.fromLTWH(640 - 8, 420 - 8, 16, 16),
+    );
+  });
 }

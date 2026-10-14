@@ -577,6 +577,38 @@ class GameSession implements SceneHooks {
   /// `CursorHide`: the cursor isn't drawn (it still moves and picks).
   bool cursorHidden = false;
 
+  /// Cursor 0's prop, as `CursorSet` named it (null: none set yet).
+  PropSet? cursorProps;
+
+  /// How cursor 0 draws (REPORT-ui-traces (d)): its prop's "Cursor
+  /// Texture" (51c25e409538692a, the texture's stem), Size, Offset X/Y and
+  /// Color, read live (the parents are cursor.prop and module_cursor.prop).
+  /// Null without a prop or texture.
+  CursorLook? get cursorLook {
+    final p = cursorProps;
+    if (p == null) return null;
+    final tex = p.get(0x51c25e409538692a)?.value;
+    final file = tex is Map ? tex['file'] : null;
+    if (file is! String || file.isEmpty) return null;
+    double value(String key, double d) =>
+        switch (p.get(symbolOfLua(key))?.value) {
+          final num n => n.toDouble(),
+          _ => d,
+        };
+    final color = p.get(symbolOfLua('Cursor Color'))?.value;
+    return CursorLook(
+      texture: file.toLowerCase().endsWith('.d3dtx')
+          ? file.substring(0, file.length - 6)
+          : file,
+      size: value('Cursor Size', 32),
+      offsetX: value('Cursor Offset X', 0),
+      offsetY: value('Cursor Offset Y', 0),
+      color: color is List
+          ? [for (final c in color) (c as num).toDouble()]
+          : const [1.0, 1.0, 1.0, 1.0],
+    );
+  }
+
   /// The rollover agent `[0xdd8ca8]`.
   GameAgent? rollover;
 
@@ -1967,4 +1999,23 @@ class _SessionNodes implements AgentNodes {
     a.localPos = Vec(f32(t.x), f32(t.y), f32(t.z));
     a.localQuat = Quat(f32(r.x), f32(r.y), f32(r.z), f32(r.w));
   }
+}
+
+/// How the PC cursor draws (REPORT-ui-traces (d)): a [size]² window-pixel
+/// quad whose top-left is (mouse x + [offsetX], mouse y − [offsetY]),
+/// tinted by [color] (RGBA), no depth, after every scene.
+class CursorLook {
+  const CursorLook({
+    required this.texture,
+    required this.size,
+    required this.offsetX,
+    required this.offsetY,
+    required this.color,
+  });
+
+  /// The texture's stem (`ui_cursor_default`; the slice's
+  /// `textures/<stem>.png`).
+  final String texture;
+  final double size, offsetX, offsetY;
+  final List<double> color;
 }

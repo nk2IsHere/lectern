@@ -1,6 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/painting.dart';
 import 'package:mcsm_game/mcsm_game.dart'
-    show OverlayMark, OverlayModel, OverlayPrompt, OverlayText;
+    show CursorLook, OverlayMark, OverlayModel, OverlayPrompt, OverlayText;
 
 /// Where an overlay text sits in the viewport [vp]: its Selectable box when
 /// it has one, else a point at its position.
@@ -249,4 +251,52 @@ void _paintPrompts(
         );
     }
   }
+}
+
+/// The PC cursor's quad in [vp] (REPORT-ui-traces (d)): [CursorLook.size]²
+/// window pixels with its top-left at (mouse x + Offset X, mouse y −
+/// Offset Y). Window pixels are device pixels, so the logical rect divides
+/// by [devicePixelRatio]; the viewport's scale (the 16:9 letterbox) doesn't
+/// apply.
+Rect cursorRect(
+  Rect vp,
+  ({double x, double y}) cursor,
+  CursorLook look,
+  double devicePixelRatio,
+) {
+  final mx = vp.left + cursor.x * vp.width;
+  final my = vp.top + cursor.y * vp.height;
+  return Rect.fromLTWH(
+    mx + look.offsetX / devicePixelRatio,
+    my - look.offsetY / devicePixelRatio,
+    look.size / devicePixelRatio,
+    look.size / devicePixelRatio,
+  );
+}
+
+/// Draws [image] as the cursor ([cursorRect]), tinted by Cursor Color
+/// (blend mode 1: alpha blend, no depth), after every scene.
+void paintCursor(
+  Canvas canvas,
+  Rect vp,
+  ({double x, double y}) cursor,
+  CursorLook look,
+  ui.Image image,
+  double devicePixelRatio,
+) {
+  final c = look.color;
+  final tint = Color.from(
+    alpha: c.length > 3 ? c[3].clamp(0.0, 1.0) : 1,
+    red: c[0].clamp(0.0, 1.0),
+    green: c[1].clamp(0.0, 1.0),
+    blue: c[2].clamp(0.0, 1.0),
+  );
+  canvas.drawImageRect(
+    image,
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+    cursorRect(vp, cursor, look, devicePixelRatio),
+    Paint()
+      ..filterQuality = FilterQuality.low
+      ..colorFilter = ColorFilter.mode(tint, BlendMode.modulate),
+  );
 }

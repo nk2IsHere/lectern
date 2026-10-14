@@ -75,7 +75,6 @@ void bindBootApi(LuaContext ctx) {
     'RenderAfterEffectsOnOff',
     'RenderSetFXShadowsRenderingQuality',
     'RenderSetAspectRatio',
-    'CursorSet',
     'Revert',
     'ResourceArchiveSetCacheMode',
     'ResourceSetDefaultLocation',
@@ -85,6 +84,18 @@ void bindBootApi(LuaContext ctx) {
       return 0;
     });
   }
+
+  // CursorSet(name): cursor 0 draws from the prop `<name>.prop`
+  // (REPORT-ui-traces (d); Cursor_Highlight swaps cursor_default /
+  // cursor_highlight on button hover). An unknown prop leaves it as is.
+  b('CursorSet', (L) {
+    final name = L.toStr(1);
+    L.setTop(0);
+    if (name == null || name.isEmpty) return 0;
+    final file = name.toLowerCase().endsWith('.prop') ? name : '$name.prop';
+    if (s.runtime.props.resource(file) case final p?) s.cursorProps = p;
+    return 0;
+  });
 
   // --- The resource cache (Q3): no logic effect --------------------------
   b('ResourceAchiveFind', (L) {
