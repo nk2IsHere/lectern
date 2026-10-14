@@ -125,6 +125,7 @@ void main() {
       String parent,
       int pi, [
       Map<String, double> groups = const {},
+      int mirror = -1,
     ]) => MetaObject(
       'Skeleton::Entry',
       fields: {
@@ -132,7 +133,7 @@ void main() {
         'mParentName': MetaSymbol(crc64OfName(parent)),
         'mParentIndex': pi,
         'mMirrorBoneName': const MetaSymbol(0),
-        'mMirrorBoneIndex': -1,
+        'mMirrorBoneIndex': mirror,
         'mLocalPos': [0.0, 1.0, 0.0],
         'mLocalQuat': [0.0, 0.0, 0.0, 1.0],
         'mRestXform': MetaObject(
@@ -167,7 +168,7 @@ void main() {
         'Skeleton',
         fields: {
           'mEntries': [
-            entry('root', '', -1),
+            entry('root', '', -1, const {}, 0),
             entry('head', 'root', 0, {'AG_Face': 1.0, 'AG_Neck': 0.5}),
           ],
         },
@@ -179,5 +180,7 @@ void main() {
     expect(s.joints[1].localPos, [0.0, 1.0, 0.0]);
     expect(s.joints[0].resourceGroups, isEmpty);
     expect(s.joints[1].resourceGroups, {'AG_Face': 1.0, 'AG_Neck': 0.5});
+    expect(s.joints[0].mirrorBoneIndex, 0);
+    expect(s.joints[1].mirrorBoneIndex, -1);
   });
 }

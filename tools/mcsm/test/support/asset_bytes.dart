@@ -220,13 +220,14 @@ Uint8List triangleMeshBytes(String texture, {int primitives = 1}) {
   );
 }
 
-/// A Skeleton with (name, parentIndex) joints, each 1 unit up its parent.
+/// A Skeleton with (name, parentIndex) joints, each 1 unit up its parent
+/// and its own mirror bone (a centre bone).
 Uint8List skeletonBytes(List<(String, int)> joints) => metaBytes(
   MetaObject(
     'Skeleton',
     fields: {
       'mEntries': [
-        for (final (name, parent) in joints)
+        for (final (i, (name, parent)) in joints.indexed)
           MetaObject(
             'Skeleton::Entry',
             fields: {
@@ -235,8 +236,8 @@ Uint8List skeletonBytes(List<(String, int)> joints) => metaBytes(
                 parent < 0 ? 0 : crc64OfName(joints[parent].$1),
               ),
               'mParentIndex': parent,
-              'mMirrorBoneName': const MetaSymbol(0),
-              'mMirrorBoneIndex': -1,
+              'mMirrorBoneName': MetaSymbol(crc64OfName(name)),
+              'mMirrorBoneIndex': i,
               'mLocalPos': [0.0, 1.0, 0.0],
               'mLocalQuat': [0.0, 0.0, 0.0, 1.0],
               'mRestXform': MetaObject(

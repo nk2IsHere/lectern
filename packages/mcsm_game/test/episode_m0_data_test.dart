@@ -91,7 +91,8 @@ void main() {
         isEmpty,
       );
       // The chore engine's data problems: only these known ones.
-      // - the UI clips and the mirrored SPV: open since SP4;
+      // - the UI clips: open since SP4; the two mirrored clips only until
+      //   the slice is resliced with skeleton mirror indices;
       // - the crowd idles the Lua remaps onto agents at run time (the
       //   announcer, generic fans), which the slicer can't bind:
       //   ForestStage polish (REPORT-episode).

@@ -163,6 +163,11 @@ void main() {
         ),
         isTrue,
       );
+      // Each joint's mirror bone index (here every joint is its own).
+      expect(
+        [for (final j in (skl['joints'] as List).cast<Map>()) j['mirror']],
+        [for (var i = 0; i < (skl['joints'] as List).length; i++) i],
+      );
       expect(m['references'], isA<List>());
       final doc = readFscene(File('$s/scenes/a.fscene').readAsStringSync());
       final heroNode = doc.nodes.values.firstWhere((n) => n.name == 'Hero');

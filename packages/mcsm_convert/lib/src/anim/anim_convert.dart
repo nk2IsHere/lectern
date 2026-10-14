@@ -29,6 +29,11 @@ class _Layer {
   final bool additive;
   final tracks = <int, _Track>{};
   final nonHomogeneous = <String>{}, conflicts = <String>{};
+
+  /// Joints driven by a kind-3 single-bone `KeyframedValue<Transform>`: its
+  /// evaluation (0x5bdde0) never reads the controller's mirror bit, unlike
+  /// SPV / CSPK (0x83c6a0, 0x843910), so a mirrored resource leaves them be.
+  final boneValues = <String>{};
 }
 
 /// S1 Animation → glTF clip animating [skeleton]'s joints (docs/formats/visual.md
@@ -87,12 +92,14 @@ ConvertedAnimation convertAnimationS1(
     int n,
     double Function(int) time,
     List<double> Function(int) ts,
-    List<double> Function(int) qs,
-  ) {
+    List<double> Function(int) qs, {
+    bool boneValue = false,
+  }) {
     final tr = track(l, j, interpolation);
     if (tr == null) return;
     // Flagged in every layer: the harness composes these with A, not S and R.
     if (!homogeneous) l.nonHomogeneous.add(jointName(joints[j].name, names));
+    if (boneValue) l.boneValues.add(jointName(joints[j].name, names));
     for (var k = 0; k < n; k++) {
       final t = ts(k);
       tr.times.add(time(k));
@@ -147,6 +154,7 @@ ConvertedAnimation convertAnimationS1(
         (i) => k.times[i],
         (i) => k.translations.sublist(i * 3, i * 3 + 3),
         (i) => k.rotations.sublist(i * 4, i * 4 + 4),
+        boneValue: v.kind == AnimValueKind.bone,
       );
     } else {
       sidecar.add(_sidecarEntry(v, names));
@@ -194,6 +202,8 @@ ConvertedAnimation convertAnimationS1(
         if (l.nonHomogeneous.isNotEmpty)
           'nonHomogeneous': l.nonHomogeneous.toList()..sort(),
         if (l.conflicts.isNotEmpty) 'conflicts': l.conflicts.toList()..sort(),
+        if (l.boneValues.isNotEmpty)
+          'boneValues': l.boneValues.toList()..sort(),
       },
     });
   }

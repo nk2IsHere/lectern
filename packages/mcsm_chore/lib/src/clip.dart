@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
+import 'mirror.dart';
 import 'mixer.dart';
 import 'model.dart';
 
@@ -86,8 +87,12 @@ class Clip {
     this.properties,
     this.movers,
     this.boneScale,
-    this.boneRotationAdjust,
-  ) : _index = {for (final (i, j) in joints.indexed) j: i};
+    this.boneRotationAdjust, {
+    this.boneAnimScale = const [],
+    this.nonHomogeneous = const {},
+    this.boneValues = const {},
+    this.additiveBoneValues = const {},
+  }) : _index = {for (final (i, j) in joints.indexed) j: i};
 
   final String name;
   final double length;
@@ -110,6 +115,19 @@ class Clip {
   final List<double> boneScale;
   final List<Quaternion> boneRotationAdjust;
 
+  /// Per joint, `mAnimTranslationScale` (A: a non-homogeneous bone's T scale).
+  final List<Vector3> boneAnimScale;
+
+  /// Pose-layer joints the converter composed with A, not S and R (a value
+  /// without flag 0x200): `nonHomogeneous` in the layer's extras.
+  final Set<String> nonHomogeneous;
+
+  /// Joints a kind-3 single-bone `KeyframedValue<Transform>` drives in the
+  /// pose / additive layer (`boneValues` in the layer's extras): its
+  /// evaluation (0x5bdde0) never reads the mirror bit. Empty in clips
+  /// converted before the converter named them.
+  final Set<String> boneValues, additiveBoneValues;
+
   int? jointIndex(String joint) => _index[joint];
 
   /// The ops that carry this clip's stored-space additive deltas onto a local
@@ -118,6 +136,39 @@ class Clip {
     scale: j < boneScale.length ? boneScale[j] : 1,
     adjust: j < boneRotationAdjust.length ? boneRotationAdjust[j] : null,
   );
+
+  /// Whether a mirrored resource mirrors [joint]'s value in the pose (or
+  /// [additive]) layer: skeletal (SPV/CSPK) values do, kind-3 ones don't.
+  bool mirrors(String joint, {bool additive = false}) =>
+      !(additive ? additiveBoneValues : boneValues).contains(joint);
+
+  /// [joint]'s value at [t] played by a mirrored resource, as the value of
+  /// joint [to] (its skeleton entry's mMirrorBoneIndex): the stored value
+  /// (the bone rule undone with [joint]'s S, R or A), reflected
+  /// ([mirrorStored]), then [to]'s bone rule (0x843910 → 0x843050 / 0x83c6a0
+  /// → 0x83c310, then 0x68cf70). Additive layers are stored space already.
+  /// Null when the layer doesn't animate [joint] or [to] is not a joint.
+  JointValue? sampleMirrored(
+    String joint,
+    String to,
+    double t, {
+    bool additive = false,
+  }) {
+    final v = sample(joint, t, additive: additive);
+    if (v == null) return null;
+    if (additive) return mirrorStored(v);
+    final i = _index[joint]!, k = _index[to];
+    if (k == null) return null;
+    Vector3? a(String name, int j) => nonHomogeneous.contains(name)
+        ? (j < boneAnimScale.length ? boneAnimScale[j] : Vector3(1, 1, 1))
+        : null;
+    final stored = localToStored(v, jointOps(i), nonHomogeneous: a(joint, i));
+    return storedToLocal(
+      mirrorStored(stored),
+      jointOps(k),
+      nonHomogeneous: a(to, k),
+    );
+  }
 
   /// [joint]'s value at [t] in the pose (or [additive]) layer; null when the
   /// layer doesn't animate it. A missing path falls back to the rest node.
@@ -244,10 +295,20 @@ class Clip {
         }(),
     ];
     final pose = <String, JointTrack>{}, additive = <String, JointTrack>{};
+    final nonHomogeneous = <String>{};
+    final boneValues = <String>{}, additiveBoneValues = <String>{};
     for (final a in (json['animations'] as List? ?? const []).cast<Map>()) {
       final ex = (a['extras'] as Map?) ?? const {};
       if (ex['layer'] != 'pose') continue;
       final into = ex['additive'] == true ? additive : pose;
+      if (ex['additive'] != true) {
+        nonHomogeneous.addAll(
+          (ex['nonHomogeneous'] as List? ?? const []).cast(),
+        );
+      }
+      (ex['additive'] == true ? additiveBoneValues : boneValues).addAll(
+        (ex['boneValues'] as List? ?? const []).cast(),
+      );
       final samplers = (a['samplers'] as List).cast<Map>();
       final t = <int, _Sampler>{}, r = <int, _Sampler>{};
       for (final c in (a['channels'] as List).cast<Map>()) {
@@ -299,6 +360,16 @@ class Clip {
             return Quaternion(v[0], v[1], v[2], v[3]);
           }(),
       ],
+      boneAnimScale: [
+        for (final x in ex['boneAnimScale'] as List? ?? const [])
+          () {
+            final v = nums(x, const [1, 1, 1]);
+            return Vector3(v[0], v[1], v[2]);
+          }(),
+      ],
+      nonHomogeneous: nonHomogeneous,
+      boneValues: boneValues,
+      additiveBoneValues: additiveBoneValues,
     );
   }
 }

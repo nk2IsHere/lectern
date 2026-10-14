@@ -34,6 +34,7 @@ class SkeletonJoint {
     this.rest,
     this.resourceGroups, [
     Vector3? animTranslationScale,
+    this.mirror,
   ]) : animTranslationScale = animTranslationScale ?? Vector3(1, 1, 1);
   final String name;
   final int parent;
@@ -46,6 +47,11 @@ class SkeletonJoint {
 
   /// `mAnimTranslationScale` (A in visual.md).
   final Vector3 animTranslationScale;
+
+  /// `mMirrorBoneIndex`: the joint a mirrored resource writes this joint's
+  /// value to (−1: none, the value is dropped; 0x83c200, 0x843600). Null in
+  /// skeletons sliced before it was written.
+  final int? mirror;
 }
 
 /// The joint's bone S and R (visual.md "Animation → bone transforms"):
@@ -83,6 +89,12 @@ class SkeletonData {
     for (final (i, j) in joints.indexed) j.name: i,
   };
   int? indexOf(String joint) => _index[joint];
+
+  /// Per joint, its mirror joint (−1: none), or null when the slice predates
+  /// mirror indices (reslice) — mirrored resources then play unmirrored.
+  late final List<int>? mirror = joints.every((j) => j.mirror != null)
+      ? [for (final j in joints) j.mirror!]
+      : null;
 
   late final Map<String, int> _bySymbol = {
     for (final (i, j) in joints.indexed)
@@ -400,6 +412,7 @@ class SliceIndex {
                   final a = d(x['animTranslationScale']);
                   return Vector3(a[0], a[1], a[2]);
                 }(),
+          x['mirror'] as int?,
         ),
     ]);
   }

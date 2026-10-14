@@ -263,7 +263,7 @@ Everything is in the default section; the debug and async sections are empty.
 
 `[b]DCArray<Entry>`, where each Entry is:
 - u64 joint name; u64 parent name; i32 parent index (−1 = root; always < own index).
-- u64 mirror bone name; i32 mirror bone index.
+- u64 mirror bone name; i32 mirror bone index: an index into the same skeleton, always the named joint's; centre bones name themselves and pairs are symmetric; −1 only where the mirror bone isn't in the skeleton (19 S1 entries, the witherstorm halves) [LOCAL, all 314]. Mirrored playback reads it at Entry +0x20 (entries 0xe8 bytes) [EXE 0x83c200, 0x843600]; the slice writes it as `mirror` in `skeletons/*.json`.
 - Vector3 local position; Quaternion local rotation (rest pose relative to the parent).
 - [b]Transform rest transform.
 - 3 × Vector3 translation scales: global, local, anim; anim = global ⊙ local on every bone. **Not always 1:** 30 S1 skeletons have a non-unit `mAnimTranslationScale`, 26 of them non-uniform (Axel (1.1, 0.911, 1.1), Petra (1, 1.17, 1), horses, cow, …). Jesse's are all 1. [LOCAL, all 314]
@@ -328,7 +328,11 @@ Skeletal values (SPV, CSPK, root `KeyframedValue<Transform>` kind 9) store each 
 - **Non-homogeneous** (0x200 clear; only 18 kind-3 values in S1): T = A ⊙ Ts, R = identity. A bone keeps the mode of its first value; a conflicting value is refused.
 - **Additive values** (flag 0x10000, `*_add.anm`) compose in the stored space before scaling: `T' = T + Q·Ta`, `Q' = Q ⊗ Qa`, then the scale. With weight w: `Qa ← slerp(identity, Qa, w)`, `Ta ← w·Ta`.
 - **Blending** (weight w, in stored space): `T = lerp(cur, Ts, w)`; `Q = Qs` if w > 0.999999, else nlerp. S and R are linear, so they apply after. `cur` is the node's value from the previous frame, stored before the additive layer (0x68cd07): a layer that ends drops at once, and bones under total weight 1 blend from where they were.
-- **Mirroring:** swap each bone with `mMirrorBoneIndex`, and negate T.x, Q.y and Q.z before scaling.
+- **Mirroring** (a chore resource with `mFlags & 0x10000` → controller bit 0x8000000, 0x6ed34e) [EXE; research/2026-10-14/REPORT-mirror.md]:
+  - only the skeletal pose values read the bit: SPV (0x83c6a0), CSPK (0x843910) and `SkeletonPoseCompoundValue` (0x7e4750; built at run time, not a serialized S1 type). `KeyframedValue<Transform>` (kind 3 bone, kind 4 mover, kind 9 root; 0x5bdde0) and properties ignore it;
+  - each bone's value goes to its skeleton entry's `mMirrorBoneIndex` (0x83c200, 0x843600; −1 drops it), with **T.x, Q.y and Q.z negated in stored space** after evaluation and normalisation (SPV sign −1.0 at 0xc2d028 in 0x83c310; CSPK sign vector 0xc5a910 at 0x844425); additive deltas likewise;
+  - the bone written then applies its **own** S and R (`localT = R_m·(S_m·T')`); its homogeneous mode comes from the value's per-name list (0x690db0), so it is the written bone's [INFERRED: the list is by name and not remapped; every mirrored S1 bone is homogeneous];
+  - the per-bone weights (resource-group mask, contribution) are the written bone's (0x843600 tests `w[mirror index] > 0`; 0x83c385 / 0x83c538 read `w[mirror index]`).
 - **Value kinds:**
   - kind 4 (mover) never reaches the skeleton; its translations are agent-space world units;
   - kind 9 (root) drives skeleton node 0 through the same rule.

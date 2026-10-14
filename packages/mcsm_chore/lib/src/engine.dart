@@ -9,6 +9,7 @@ import 'curve.dart';
 import 'groups.dart';
 import 'location_info.dart';
 import 'lookat.dart';
+import 'mirror.dart';
 import 'mixer.dart';
 import 'model.dart';
 import 'path_blocking.dart';
@@ -824,7 +825,12 @@ class ChoreEngine {
         default:
       }
       if (clip != null) {
-        if (r.flags & 0x10000 != 0) {
+        // Resource mFlags & 0x10000 mirrors the clip's skeletal values
+        // (controller bit 27, 0x6ed34e; read by 0x843910 / 0x83c6a0): each
+        // joint's value goes to its mMirrorBoneIndex joint, reflected in
+        // stored space; the bone mask applies at that joint (0x843600).
+        final mirror = r.flags & 0x10000 != 0 ? sk?.mirror : null;
+        if (r.flags & 0x10000 != 0 && sk != null && mirror == null) {
           problems.add(
             'mirrored resource ${r.file ?? r.nameCrc} played unmirrored',
           );
@@ -832,15 +838,30 @@ class ChoreEngine {
         if (!gm.drop && sk != null) {
           for (final additive in [false, true]) {
             for (final joint in (additive ? clip.additive : clip.pose).keys) {
-              final j = sk.indexOf(joint);
+              var j = sk.indexOf(joint);
               if (j == null) continue;
+              final JointValue? v;
+              if (mirror != null && clip.mirrors(joint, additive: additive)) {
+                j = mirror[j];
+                // −1: no mirror bone in this skeleton, the value is dropped.
+                if (j < 0 || j >= sk.joints.length) continue;
+                v = clip.sampleMirrored(
+                  joint,
+                  sk.joints[j].name,
+                  b.time,
+                  additive: additive,
+                );
+              } else {
+                v = clip.sample(joint, b.time, additive: additive);
+              }
+              if (v == null) continue;
               final mw = gm.weights?[j] ?? 1;
               if (mw <= 0) continue;
               layer
                   .joint(j)
                   .add(
                     MixEntry(
-                      clip.sample(joint, b.time, additive: additive)!,
+                      v,
                       priority: rc.priority,
                       weight: w * mw,
                       additiveMix: b.additiveMix,
@@ -944,11 +965,14 @@ class ChoreEngine {
       // into the skeleton pose mixer like a clip's pose value, at this
       // resource's priority and contribution × group mask (0x7df970 kind 8
       // → 0x690db0 → 0x68e030). Bones the skeleton lacks are skipped
-      // (index −1, 0x83c37c).
+      // (index −1, 0x83c37c). A mirrored resource (mFlags & 0x10000; none
+      // in S1) maps each bone to its mMirrorBoneIndex joint and reflects
+      // the stored value (0x83c200, 0x83c310).
       if (sk != null && !gm.drop) {
         for (final p in r.poses) {
           if (p.disabled) continue;
-          if (r.flags & 0x10000 != 0) {
+          final mirror = r.flags & 0x10000 != 0 ? sk.mirror : null;
+          if (r.flags & 0x10000 != 0 && mirror == null) {
             problems.add(
               'mirrored SkeletonPose ${r.nameCrc} played unmirrored',
             );
@@ -956,28 +980,44 @@ class ChoreEngine {
           final vals = p.sample(b.time);
           if (vals == null) continue;
           for (final (i, bone) in p.bones.indexed) {
-            final j = sk.indexOfSymbol(bone.crc);
+            var j = sk.indexOfSymbol(bone.crc);
             if (j == null) continue;
+            var homogeneous = bone.homogeneous;
+            if (mirror != null) {
+              j = mirror[j];
+              if (j < 0 || j >= sk.joints.length) continue;
+              // SetHomogeneous goes by bone name (0x690db0), so the joint
+              // written takes the flag of the entry naming it, if any.
+              final to = j;
+              homogeneous = p.bones.every(
+                (o) => o.homogeneous || sk.indexOfSymbol(o.crc) != to,
+              );
+            }
             final mw = gm.weights?[j] ?? 1;
             if (mw <= 0) continue;
             final v = vals[i];
-            final q = Quaternion(
+            var q = Quaternion(
               v.rotation[0],
               v.rotation[1],
               v.rotation[2],
               v.rotation[3],
             );
-            final ts = Vector3(
+            var ts = Vector3(
               v.translation[0],
               v.translation[1],
               v.translation[2],
             );
+            if (mirror != null) {
+              final m = mirrorStored(JointValue(q, ts));
+              q = m.rotation;
+              ts = m.translation;
+            }
             final JointValue jv;
             if (p.additive) {
               // Stored-space delta: JointOps scales and applies it
               // (0x83c310 additive branch, 0x68c960).
               jv = JointValue(q, ts);
-            } else if (bone.homogeneous) {
+            } else if (homogeneous) {
               // localT = R·(S·Ts), localQ = Qs (0x68cf70; visual.md).
               final ops = sk.jointOps[j];
               final t = ts * ops.scale;

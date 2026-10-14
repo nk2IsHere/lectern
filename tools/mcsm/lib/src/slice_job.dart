@@ -519,6 +519,9 @@ SliceResult runSlice({
                     'localQuat': j.localQuat,
                     'animTranslationScale': j.animTranslationScale,
                     'resourceGroups': j.resourceGroups,
+                    // Where a mirrored resource writes this joint's value
+                    // (Skeleton::Entry mMirrorBoneIndex; −1: none).
+                    'mirror': j.mirrorBoneIndex,
                   },
               ],
             }),

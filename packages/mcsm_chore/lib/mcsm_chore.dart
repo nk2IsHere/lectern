@@ -9,6 +9,7 @@ export 'src/curve.dart';
 export 'src/engine.dart';
 export 'src/groups.dart';
 export 'src/lookat.dart';
+export 'src/mirror.dart';
 export 'src/location_info.dart';
 export 'src/mixer.dart';
 export 'src/model.dart';

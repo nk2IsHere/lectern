@@ -11,6 +11,7 @@ class Joint {
     this.localQuat,
     this.animTranslationScale, {
     this.resourceGroups = const {},
+    this.mirrorBoneIndex = -1,
   });
   final int name, parentName, parentIndex;
   final List<double> localPos, localQuat;
@@ -21,6 +22,13 @@ class Joint {
   /// `mResourceGroupMembership`: resource group (e.g. `AG_Face`) → weight; chore
   /// resources mask bones by group (research/2026-10-10/sp3/REPORT-chores.md §7).
   final Map<String, double> resourceGroups;
+
+  /// `mMirrorBoneIndex`: the joint a mirrored animation writes this joint's
+  /// value to (−1: none in this skeleton). Mirrored chore resources map each
+  /// animated bone through it (GameApp.exe 0x83c200, 0x843600: Entry +0x20,
+  /// stride 0xe8). Every S1 index names `mMirrorBoneName`'s joint, centre
+  /// bones map to themselves, and pairs are symmetric [LOCAL: 314 skeletons].
+  final int mirrorBoneIndex;
 }
 
 /// Skeleton (S1 faa1dab0 / S2 5d2bab5b) — rest pose local T·R per joint.
@@ -50,6 +58,7 @@ class SkeletonInfo {
                 in (e['mResourceGroupMembership'] as MetaMap).entries)
               k as String: (v as num).toDouble(),
           },
+          mirrorBoneIndex: e['mMirrorBoneIndex'] as int,
         ),
     ]);
   }

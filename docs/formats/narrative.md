@@ -150,6 +150,7 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 
 **Resource kinds** [LOCAL]
 - **Animation** (`.anm`): body, face and additive layers on timed blocks. Control curves are `time`, `contribution` and `additive`.
+  - **Mirrored** (`mFlags & 0x10000`; 1,835 S1 resources in 1,155 chores, 104 in Ep101's 73; every one an `.anm`): AddResources sets the resource controller's bit 0x8000000 (0x6ed34e; `mFlags & 0x20000` sets 0x10000000 beside it), and the clip's skeletal values play mirrored (visual.md "Animation → bone transforms"). The control animation's own values (`absoluteNode` included), the clip's movers and properties play as authored. [EXE; LOCAL; research/2026-10-14/REPORT-mirror.md]
 - **Chore:** nested chores (blinks, mood transitions, idles); sometimes embedded.
   - The resource's `mResourceProperties` key `d3f307f7bc0feea8` (`Map<String,String>`) renames parent agents to the nested chore's agents, e.g. `{"Jesse":"MinecraftGM"}`. [LOCAL]
   - `ChoreResource.mhObject` type CRCs: Animation `774cfa08ca715d06`, Chore `72b05ee52ab65857`, LanguageRes `3be17704e64cebda`, SoundEventData `809da55341ab9e70`, Procedural_LookAt `bc6b9f28cc33a947`, SoundEventSnapshotData `f9f4a9c47b852d14`.

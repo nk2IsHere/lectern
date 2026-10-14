@@ -362,6 +362,9 @@ void main() {
               as Map;
       expect(ex('clip')['nonHomogeneous'], [hex64(arm)]);
       expect(ex('clip#additive')['nonHomogeneous'], [hex64(arm)]);
+      // Kind-3 single-bone values are named: mirroring leaves them be.
+      expect(ex('clip')['boneValues'], [hex64(arm)]);
+      expect(ex('clip#additive')['boneValues'], [hex64(arm)]);
       // Non-homogeneous, absolute: T = A ⊙ Ts.
       expect(channel(p, 'clip', 1, 'translation'), [0, closeTo(1.17, 1e-6), 0]);
       expect(((p.json['extras'] as Map)['boneAnimScale'] as List)[1], [
@@ -402,6 +405,7 @@ void main() {
         ((p.json['animations'] as List).cast<Map>().single)['extras'] as Map;
     expect(ex['conflicts'], [hex64(arm)]);
     expect(ex.containsKey('nonHomogeneous'), isFalse);
+    expect(ex.containsKey('boneValues'), isFalse);
   });
 
   test('prop clips (skeleton-less agents): the sidecar alone, the same values '
