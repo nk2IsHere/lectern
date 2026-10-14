@@ -17,9 +17,18 @@ import 'package:vector_math/vector_math.dart';
 /// after the scene's depth-sorted blended meshes (render order 0.5 / 0.6),
 /// before particles (1, 2).
 class WorldTextDraw {
-  WorldTextDraw(this.name, {required this.pagePath, this.onMaterial});
+  WorldTextDraw(
+    this.name, {
+    required this.pagePath,
+    this.onMaterial,
+    this.screen = false,
+  });
 
   final String name;
+
+  /// Screen orientation (0): drawn with no z-test (REPORT-text2-render
+  /// §2.4), on a plane the caller keeps parallel to the image plane.
+  final bool screen;
 
   /// The PNG of font page i (the text's font).
   String Function(int page) pagePath;
@@ -29,6 +38,30 @@ class WorldTextDraw {
 
   late final node = Node(name: name);
   final _meshes = <(int, bool), _PageMesh>{};
+  _BoxMesh? _box;
+
+  /// The Text Background box ([textBackgroundBox] in layout pixels through
+  /// [model]); null hides it. It draws before the shadows and glyphs.
+  Future<void> setBox(
+    ({List<double> vertices, List<int> indices})? box,
+    Matrix4 model,
+  ) async {
+    if (box == null) {
+      _box?.node.visible = false;
+      return;
+    }
+    final b = _box ??= await _BoxMesh.create('$name:box', onMaterial);
+    if (b.node.parent == null) node.add(b.node);
+    b.rebuild(box, model);
+    b.node.visible = true;
+  }
+
+  /// The box colour (alpha already × Background Alpha Multiply).
+  void setBoxColor(Vector4 color, double exposure) {
+    _box?.material.parameters
+      ?..setVec4('box_color', color)
+      ..setVec4('misc', Vector4(exposure, 1, 0, 0));
+  }
 
   /// Rebuilds the meshes from [layout] placed by [model].
   Future<void> set(TextLayout layout, Matrix4 model) async {
@@ -45,6 +78,7 @@ class WorldTextDraw {
         pagePath(k.$1),
         shadow: k.$2,
         onMaterial: onMaterial,
+        screen: screen,
       );
       if (m.node.parent == null) node.add(m.node);
       m.rebuild(quads, model);
@@ -77,9 +111,12 @@ class _PageMesh {
     String png, {
     required bool shadow,
     void Function(Material m)? onMaterial,
+    bool screen = false,
   }) async {
     final material = await loadFmatMaterial(
-      'assets/materials/tt_text.fmat',
+      screen
+          ? 'assets/materials/tt_text_screen.fmat'
+          : 'assets/materials/tt_text.fmat',
       package: 'mcsm_look_scene',
     );
     final t = (await Texture2D.fromAsset(
@@ -152,6 +189,67 @@ class _PageMesh {
           ..[k * 4 + 3] = c.w.clamp(0.0, 1.0);
         k++;
       }
+    }
+    geometry.rebuild(
+      positions: positions,
+      normals: normals,
+      texCoords: uvs,
+      colors: colors,
+    );
+  }
+}
+
+/// The Text Background box mesh (0x9be8e0): 12 vertices, 14 triangles,
+/// drawn before the text's shadows and glyphs (sub-order 0, REPORT-ui-traces
+/// (a)).
+class _BoxMesh {
+  _BoxMesh(this.node, this.geometry, this.material);
+
+  static Future<_BoxMesh> create(
+    String name,
+    void Function(Material m)? onMaterial,
+  ) async {
+    final material = await loadFmatMaterial(
+      'assets/materials/tt_text_box.fmat',
+      package: 'mcsm_look_scene',
+    );
+    onMaterial?.call(material);
+    final geometry = MeshGeometry.fromArrays(
+      positions: Float32List(0),
+      normals: Float32List(0),
+      texCoords: Float32List(0),
+      colors: Float32List(0),
+      storage: GeometryStorage.updatable,
+    );
+    final node = Node(name: name, mesh: Mesh(geometry, material))
+      ..renderOrder = 0.45;
+    return _BoxMesh(node, geometry, material);
+  }
+
+  final Node node;
+  final MeshGeometry geometry;
+  final PreprocessedMaterial material;
+
+  void rebuild(
+    ({List<double> vertices, List<int> indices}) box,
+    Matrix4 model,
+  ) {
+    final n = box.indices.length;
+    final positions = Float32List(n * 3);
+    final normals = Float32List(n * 3);
+    final uvs = Float32List(n * 2);
+    final colors = Float32List(n * 4);
+    for (var k = 0; k < n; k++) {
+      final i = box.indices[k];
+      final p = model.transformed3(
+        Vector3(box.vertices[i * 2], box.vertices[i * 2 + 1], 0),
+      );
+      positions
+        ..[k * 3] = p.x
+        ..[k * 3 + 1] = p.y
+        ..[k * 3 + 2] = -p.z;
+      normals[k * 3 + 2] = 1;
+      colors.fillRange(k * 4, k * 4 + 4, 1);
     }
     geometry.rebuild(
       positions: positions,

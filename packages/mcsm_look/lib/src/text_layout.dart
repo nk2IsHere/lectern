@@ -131,8 +131,20 @@ class TextLine {
 }
 
 class TextLayout {
-  TextLayout(this.lines, this.quads);
+  TextLayout(
+    this.lines,
+    this.quads, {
+    this.boxMinX = 0,
+    this.boxMinY = 0,
+    this.boxMaxX = 0,
+    this.boxMaxY = 0,
+  });
   final List<TextLine> lines;
+
+  /// The Text Background box's extents in layout pixels (0x6d1ff0): from
+  /// (0,0,0,0) — it always contains the anchor — each line's top before and
+  /// bottom after its drop, each element's advance span.
+  final double boxMinX, boxMinY, boxMaxX, boxMaxY;
 
   /// Shadows first, then the glyphs, each in text order.
   final List<TextQuad> quads;
@@ -169,6 +181,7 @@ TextLayout layoutText(
   double width = 0,
   int hAlign = 1,
   int vAlign = 2,
+  int maxLines = 0,
 }) {
   final units = _markup(text, style);
   double adv(_Unit u) {
@@ -244,6 +257,11 @@ TextLayout layoutText(
     lw += w.width;
   }
   if (lines.length > 1 && lines.last.isEmpty) lines.removeLast();
+  // Max Lines To Display: the first page (later pages: INFERRED, not
+  // modelled — TextAdvancePage).
+  if (maxLines > 0 && lines.length > maxLines) {
+    lines.removeRange(maxLines, lines.length);
+  }
 
   // Line metrics (0x9bb020) and the page (0x9bbe40).
   final trim = hAlign == 2 || hAlign == 3;
@@ -294,15 +312,20 @@ TextLayout layoutText(
       : vAlign == 3
       ? pageH
       : 0.0;
+  var minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
   for (var li = 0; li < lines.length; li++) {
     final m = metrics[li];
+    maxY = math.max(maxY, y);
     y -= m.h;
+    minY = math.min(minY, y);
     var x = hAlign == 2
         ? -0.5 * m.width
         : hAlign == 3
         ? -m.width
         : 0.0;
     for (final e in lines[li]) {
+      minX = math.min(minX, x);
+      maxX = math.max(maxX, x + e.width);
       final s0 = e.units.first.style;
       final v = math.max((font.height - font.base) * s0.glyphScale - m.d, 0.0);
       final by = y + m.base - v;
@@ -350,6 +373,63 @@ TextLayout layoutText(
   return TextLayout(
     [for (final m in metrics) TextLine(m.width, m.h)],
     [...shadows, ...main],
+    boxMinX: minX,
+    boxMinY: minY,
+    boxMaxX: maxX,
+    boxMaxY: maxY,
+  );
+}
+
+/// The Text Background mesh (0x9be8e0; REPORT-ui-traces (a)) in layout
+/// pixels: the extents grown to Min Width/Height (×100 already applied by
+/// the caller) by alignment, then a rectangle extruded by (e, f) with
+/// chamfered corners — 12 vertices (x, y) and 14 triangles from the shared
+/// index buffer (0x4755cb).
+({List<double> vertices, List<int> indices}) textBackgroundBox(
+  TextLayout l, {
+  required double minWidth,
+  required double minHeight,
+  required double extrudeX,
+  required double extrudeY,
+  required int hAlign,
+  required int vAlign,
+}) {
+  var (minX, maxX, minY, maxY) = (l.boxMinX, l.boxMaxX, l.boxMinY, l.boxMaxY);
+  if (minWidth > maxX - minX) {
+    switch (hAlign) {
+      case 1:
+        maxX = minWidth;
+      case 2:
+        minX = -minWidth / 2;
+        maxX = minWidth / 2;
+      default:
+        minX = maxX - minWidth;
+    }
+  }
+  if (minHeight > maxY - minY) {
+    switch (vAlign) {
+      case 1:
+        minY = maxY - minHeight;
+      case 3:
+        maxY = minHeight;
+      default:
+        final grow = (minHeight - (maxY - minY)) / 2;
+        minY -= grow;
+        maxY += grow;
+    }
+  }
+  final e = extrudeX, f = extrudeY;
+  return (
+    vertices: [
+      minX - e, maxY, minX - e, minY, //
+      minX, maxY + f, minX, maxY, minX, minY, minX, minY - f,
+      maxX, maxY + f, maxX, maxY, maxX, minY, maxX, minY - f,
+      maxX + e, maxY, maxX + e, minY,
+    ],
+    indices: const [
+      0, 1, 3, 3, 1, 4, 2, 3, 6, 6, 3, 7, 7, 3, 4, 7, 4, 8, 8, 4, 5, //
+      8, 5, 9, 7, 8, 10, 10, 8, 11, 2, 0, 3, 4, 1, 5, 6, 7, 10, 11, 8, 9,
+    ],
   );
 }
 

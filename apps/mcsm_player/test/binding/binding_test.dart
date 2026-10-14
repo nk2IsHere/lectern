@@ -393,6 +393,22 @@ void main() {
       expect(b.visible, isTrue);
     });
 
+    test('a mesh node named like its agent is the agent\'s own drawable', () {
+      final mesh = Node(name: 'Reuben');
+      final reuben = Node(name: 'Reuben')..add(mesh);
+      root.add(reuben);
+      final s = binding([]);
+      step(
+        s,
+        {},
+        (agent, key) => agent == 'Reuben' && key == 'Runtime: Visible'
+            ? false
+            : null,
+        propertyAgents: const ['Reuben'],
+      );
+      expect((reuben.visible, mesh.visible), (true, false));
+    });
+
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {

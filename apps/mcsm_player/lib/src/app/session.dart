@@ -157,8 +157,22 @@ class Session {
       }
 
       walk(h.binding.root, true, '');
+      for (final c in h.scene.root.children) {
+        if (!c.name.startsWith('text:')) continue;
+        b.writeln(
+          '  text ${c.name} visible=${c.visible} parts=${[for (final m in c.children) '${m.name}:${m.visible}:${m.renderOrder}']}',
+        );
+      }
     }
     File(path).writeAsStringSync(b.toString(), mode: FileMode.append);
+  }
+
+  /// Capture frames: every text pass finished for this frame's state.
+  Future<void> settleTexts() async {
+    await worldText?.settle();
+    for (final h in _ui.values) {
+      await h.worldText.settle();
+    }
   }
 
   /// This frame's UI draws, in scene order (set by [apply]).
@@ -439,6 +453,9 @@ class Session {
   void drawOverlay(Canvas canvas, Rect rect) {
     // The UI scenes over the 3D frame, each with its own camera.
     for (final (scene, camera) in _uiDraws) {
+      // As the 3D painter does: update right before the render, so meshes
+      // the text passes built since apply() are drawn.
+      scene.update(_dt);
       scene.render(camera, canvas, viewport: rect);
     }
     paintOverlay(
@@ -447,6 +464,7 @@ class Session {
       game.overlay(),
       cursor: showCursor && !game.cursorHidden ? game.cursor : null,
       meshes: uiAssets,
+      texts: !uiAssets,
     );
   }
 
@@ -466,9 +484,14 @@ class Session {
       h.binding.apply(
         rt.states,
         (agent, key) => rt.properties(agent)[key],
-        propertyAgents: rt.propertyAgents,
+        propertyAgents: [
+          ...rt.propertyAgents,
+          ...game.visibilityChanged,
+          if (!h.applied) ...h.binding.agentNames,
+        ],
         versionOf: (agent) => propertyVersion(rt, agent),
       );
+      h.applied = true;
       final cam = sc.camera;
       if (cam == null) {
         _uiNote('${sc.name}: no camera');
@@ -481,7 +504,7 @@ class Session {
         continue;
       }
       h.look?.update(activeCamera: view.agent, dt: _dt, camera: camera);
-      h.scene.update(_dt);
+      h.worldText.apply(camera: camera);
       final layer = switch (game.slice.agentValue(
         sc.name,
         'Scene Render Layer',
@@ -519,10 +542,17 @@ class Session {
     }
     final binding = host.binding;
     final sw = Stopwatch()..start();
+    // Agents whose visibility the game changed (AgentHide reaches no runtime
+    // property view) are re-applied too.
+    final changed = [
+      ...rt.propertyAgents,
+      ...game.visibilityChanged,
+      if (episode && !host.applied) ...binding.agentNames,
+    ];
     binding.apply(
       rt.states,
       (agent, key) => rt.properties(agent)[key],
-      propertyAgents: rt.propertyAgents,
+      propertyAgents: changed,
       versionOf: (agent) => propertyVersion(rt, agent),
     );
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
@@ -551,9 +581,10 @@ class Session {
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets) _applyUi();
+    game.visibilityChanged.clear();
     particles?.apply(camera is PerspectiveCamera ? camera : null);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    worldText?.apply();
+    worldText?.apply(camera: camera is PerspectiveCamera ? camera : null);
     presenting = shown;
     return camera;
   }

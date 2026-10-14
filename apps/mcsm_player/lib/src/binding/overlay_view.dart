@@ -54,9 +54,11 @@ void paintOverlay(
   OverlayModel m, {
   ({double x, double y})? cursor,
   bool meshes = false,
+  bool texts = true,
 }) {
   final fade = m.fade;
-  if (fade != null) {
+  // With the UI's own Text2, ui_overlay's background box is the fade.
+  if (fade != null && texts) {
     canvas.drawRect(vp, Paint()..color = _color(fade, const Color(0x00000000)));
   }
   final scale = vp.height / 720;
@@ -65,7 +67,8 @@ void paintOverlay(
     _paintPrompts(canvas, vp, m.prompts, scale);
   }
   Rect? buttons;
-  for (final t in m.texts) {
+  // [texts] false: the UI scenes draw their own Text2 (P2).
+  for (final t in texts ? m.texts : const <OverlayText>[]) {
     final r = overlayTextRect(t, vp);
     final tp = TextPainter(
       text: TextSpan(

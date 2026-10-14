@@ -89,6 +89,11 @@ class SceneBinding {
   final Node root;
   final Log log;
   final Set<String> _agentNames;
+
+  /// The scene's agent names (lower-cased): a host's first apply covers them
+  /// all, so the game's start visibility (resolved through the prop chain)
+  /// wins over the .fscene's.
+  Iterable<String> get agentNames => _agentNames;
   final Map<String, List<String>> _meshes;
   final _nodes = <String, Node>{};
   final _agents = <String, _AgentNodes?>{};
@@ -126,7 +131,9 @@ class SceneBinding {
     final a = _AgentNodes(node);
     void walk(Node n) {
       for (final c in n.children) {
-        if (_agentNames.contains(lowerName(c.name))) continue;
+        // Another agent's node ends the walk; a mesh node that merely
+        // shares its agent's name (a rigid mesh agent) is the agent's own.
+        if (identical(_nodes[lowerName(c.name)], c)) continue;
         if (c.mesh != null || c.children.isEmpty) a.drawables.add(c);
         a.joints.putIfAbsent(c.name, () {
           final t = Vector3.zero(), s = Vector3.zero();

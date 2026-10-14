@@ -180,6 +180,7 @@ void bindAgentApi(LuaContext ctx) {
   void hide(GameAgent a, bool h, bool recursive) {
     if (a.hidden != h) {
       a.hidden = h;
+      s.visibilityChanged.add(a.name);
       if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
         a.scene.hidden = h;
       }

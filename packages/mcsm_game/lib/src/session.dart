@@ -856,6 +856,10 @@ class GameSession implements SceneHooks {
     return p;
   }();
 
+  /// Agents whose visibility changed since the player last drained this
+  /// (it re-applies their `Runtime: Visible`).
+  final visibilityChanged = <String>{};
+
   /// Scenes `ScenePreload` asked for (episode M0 R5), in request order: the
   /// player drains them to build each scene's host ahead of its open.
   final preloadRequests = <String>[];
@@ -1724,6 +1728,7 @@ class GameSession implements SceneHooks {
   /// `Agent::SetVisible` (0x4edb90): the hidden flag (and, for a scene
   /// agent, its scene's).
   void setVisible(GameAgent a, bool visible) {
+    if (a.hidden == visible) visibilityChanged.add(a.name);
     a.hidden = !visible;
     if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
       a.scene.hidden = !visible;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart';
@@ -21,7 +22,15 @@ class WorldTextBinding {
     this.look,
     this.log,
     Iterable<SliceAgent>? agents,
+    this.ui = false,
   }) : _agents = agents;
+
+  /// A UI scene's texts (REPORT-ui-from-assets P2): Screen orientation (0)
+  /// drawn through the UI scene's camera.
+  final bool ui;
+
+  /// This frame's camera (screen texts need it).
+  PerspectiveCamera? _camera;
 
   /// One scene's entries (a scene host); null: every agent.
   final Iterable<SliceAgent>? _agents;
@@ -51,14 +60,29 @@ class WorldTextBinding {
 
   /// Lays out and places every world text for this frame. Page materials
   /// load asynchronously; a frame arriving meanwhile is skipped.
-  Future<void> apply() async {
-    if (_busy) return;
+  Future<void> apply({PerspectiveCamera? camera}) {
+    _camera = camera;
+    if (_busy) return _inflight ?? Future.value();
     _busy = true;
-    try {
-      await _apply();
-    } finally {
-      _busy = false;
-    }
+    return _inflight = () async {
+      try {
+        await _apply();
+      } catch (e, st) {
+        // A failed frame is reported once and retried on the next.
+        _report('failed: $e ${st.toString().split('\n').take(4).join(' | ')}');
+      } finally {
+        _busy = false;
+      }
+    }();
+  }
+
+  Future<void>? _inflight;
+
+  /// Finishes any pass in flight, then runs a complete one (capture frames:
+  /// the page loads finish before the frame renders).
+  Future<void> settle({PerspectiveCamera? camera}) async {
+    await _inflight;
+    await apply(camera: camera ?? _camera);
   }
 
   Future<void> _apply() async {
@@ -71,16 +95,20 @@ class WorldTextBinding {
       final t = _texts[name];
       if (a == null ||
           !a.alive ||
-          a.scene.name.toLowerCase().startsWith('ui_')) {
+          a.scene.name.toLowerCase().startsWith('ui_') != ui) {
         t?.draw.node.visible = false;
         continue;
       }
+      final values = _AgentValues(_game.runtime, name, entry);
       final w = _texts[name] ??= _WorldText(
-        _AgentValues(_game.runtime, name, entry),
+        values,
         WorldTextDraw(
           'text:$name',
           pagePath: (_) => '',
           onMaterial: (m) => look?.glow?.blended.add(m),
+          screen:
+              values.enumOf('Text Orientation', 0) == 0 &&
+              Platform.environment['MCSM_TEXT_ZTEST'] == null,
         ),
       );
       if (w.draw.node.parent == null) _scene.add(w.draw.node);
@@ -98,24 +126,38 @@ class WorldTextBinding {
     final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
     final color = v.vec4('Text Color', Vector4(1, 1, 1, 1));
     final alphaMul = v.number('Text Alpha Multiply', 1);
+    // The background box draws on empty text when it has a minimum size, and
+    // whatever the text alpha (0x6d444a–0x6d44ef).
+    final background = v('Text Background') == true;
+    final minW = v.number('Text Min Width', 0) * 100;
+    final minH = v.number('Text Min Height', 0) * 100;
+    final boxOnly = background && text.isEmpty && (minW >= 1e-6 || minH >= 1e-6);
     final visible =
         !a.scene.hidden &&
         v('Runtime: Visible') != false &&
-        text.isNotEmpty &&
         fontFile != null &&
-        color.w * alphaMul >= 1e-6;
+        (boxOnly ||
+            (text.isNotEmpty && (background || color.w * alphaMul >= 1e-6)));
     if (!visible) {
+      if (ui && text.isNotEmpty) {
+        _report(
+          '${a.name}: hidden (scene hidden ${a.scene.hidden}, visible '
+          '${v('Runtime: Visible')}, font $fontFile, alpha ${color.w * alphaMul})',
+        );
+      }
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
       return;
     }
-    if (orientation != 2) {
+    final screen = orientation == 0 && ui;
+    if (orientation != 2 && !screen) {
       _report(
-        '${a.name}: orientation $orientation is not drawn (only WorldXYZ)',
+        '${a.name}: orientation $orientation is not drawn (WorldXYZ; Screen '
+        'in UI scenes)',
       );
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
       return;
     }
-    if (v('Text Depth Test') == false) {
+    if (!screen && v('Text Depth Test') == false) {
       _report('${a.name}: Depth Test false is drawn depth-tested');
     }
     final font = _fonts.putIfAbsent(fontFile, () {
@@ -157,10 +199,63 @@ class WorldTextBinding {
     }
     final ppwu = v.number('Text Pixels Per World Unit', 100);
     final np = v.vec3('Text Scale Non-Proportional', Vector3(1, 1, 1));
-    final s = v.number('Text Scale', 1) / (ppwu == 0 ? 100 : ppwu);
-    final model = _game.runtime.world.worldOf(a.name)
-      ..translateByVector3(off)
-      ..scaleByVector3(Vector3(np.x * s, np.y * s, np.z * s));
+    final Matrix4 model;
+    if (screen) {
+      // Screen (0x6d3f1d–0x6d4416): the anchor projected through the scene
+      // camera, the text drawn by an ortho camera over the reference screen
+      // (scaled by Text Scale · Non-Proportional, no z-test). A plane parallel
+      // to the image plane at the anchor's view depth d, at 2·d·tan(fov/2) /
+      // refH world units per reference pixel, projects the same.
+      final cam = _camera;
+      final anchor = _game.runtime.world.worldOf(a.name).transformed3(off);
+      if (cam == null) {
+        _report('${a.name}: no camera');
+        w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
+        return;
+      }
+      Vector3 mirror(Vector3 x) => Vector3(x.x, x.y, -x.z);
+      final fwd = (cam.target - cam.position)..normalize();
+      // flutter_scene's screen right for a camera looking along fwd.
+      final right = cam.up.cross(fwd)..normalize();
+      final up = fwd.cross(right)..normalize();
+      final d = (mirror(anchor) - cam.position).dot(fwd);
+      if (d <= 1e-6) {
+        _report('${a.name}: behind the camera (d $d)');
+        w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
+        return;
+      }
+      _report(
+        '${a.name}: screen text at depth ${d.toStringAsFixed(2)}, anchor '
+        '${mirror(anchor).storage.map((x) => x.toStringAsFixed(2)).toList()}, '
+        'eye ${cam.position.storage.map((x) => x.toStringAsFixed(2)).toList()}, '
+        'fwd ${fwd.storage.map((x) => x.toStringAsFixed(2)).toList()}, '
+        'up ${up.storage.map((x) => x.toStringAsFixed(2)).toList()}, '
+        'fov ${(cam.fovRadiansY * 57.2958).toStringAsFixed(1)}',
+      );
+      final refH = v.vec2('Text Reference Screen Size', (800, 600)).$2;
+      final k =
+          2 * d * math.tan(cam.fovRadiansY / 2) / (refH == 0 ? 600 : refH) *
+          v.number('Text Scale', 1);
+      final r = mirror(right)..scale(k * np.x);
+      final u = mirror(up)..scale(k * np.y);
+      final f = mirror(fwd)..scale(k * np.z);
+      model = Matrix4.columns(
+        Vector4(r.x, r.y, r.z, 0),
+        Vector4(u.x, u.y, u.z, 0),
+        Vector4(f.x, f.y, f.z, 0),
+        Vector4(anchor.x, anchor.y, anchor.z, 1),
+      );
+    } else {
+      final s = v.number('Text Scale', 1) / (ppwu == 0 ? 100 : ppwu);
+      model = _game.runtime.world.worldOf(a.name)
+        ..translateByVector3(off)
+        ..scaleByVector3(Vector3(np.x * s, np.y * s, np.z * s));
+    }
+    final maxLines = v.number('Text Max Lines To Display', 0).toInt();
+    final extrude = (
+      math.max(v.number('Text Extrude X', 2), 0.0),
+      math.max(v.number('Text Extrude Y', 2), 0.0),
+    );
     final key = [
       text,
       fontFile,
@@ -175,6 +270,11 @@ class WorldTextBinding {
       color.storage.join(','),
       style.shadowColor.storage.join(','),
       model.storage.join(','),
+      maxLines,
+      background,
+      minW,
+      minH,
+      extrude,
     ].join('|');
     if (key != w.key) {
       w.key = key;
@@ -185,9 +285,32 @@ class WorldTextBinding {
         width: width,
         hAlign: hAlign,
         vAlign: vAlign,
+        maxLines: maxLines,
       );
       w.draw.pagePath = (i) => '$_slice/fonts/${_stem(fontFile)}/$i.png';
       await w.draw.set(layout, model);
+      await w.draw.setBox(
+        background
+            ? textBackgroundBox(
+                layout,
+                minWidth: minW,
+                minHeight: minH,
+                extrudeX: extrude.$1,
+                extrudeY: extrude.$2,
+                hAlign: hAlign,
+                vAlign: vAlign,
+              )
+            : null,
+        model,
+      );
+    }
+    if (background) {
+      // Background Color with alpha × Background Alpha Multiply (0x9bee79).
+      final bg = v.vec4('Text Background Color', Vector4(0, 0, 0, 1));
+      w.draw.setBoxColor(
+        Vector4(bg.x, bg.y, bg.z, bg.w * v.number('Text Background Alpha Multiply', 1)),
+        look?.exposure ?? 1,
+      );
     }
     w.draw.update(
       visible: true,
@@ -249,6 +372,12 @@ class _AgentValues {
       for (final e in l) (e as num).toDouble(),
     ],
     _ => null,
+  };
+
+  /// A Vector2 key as (x, y).
+  (double, double) vec2(String k, (double, double) d) => switch (_floats(k)) {
+    final f? when f.length >= 2 => (f[0], f[1]),
+    _ => d,
   };
 
   Vector3 vec3(String k, Vector3 d) => switch (_floats(k)) {

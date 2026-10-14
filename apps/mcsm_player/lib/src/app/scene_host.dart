@@ -169,6 +169,7 @@ class SceneHost {
         look: look,
         log: log,
         agents: episode ? entries : null,
+        ui: sceneFile.toLowerCase().startsWith('ui_'),
       ),
     );
   }

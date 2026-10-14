@@ -110,9 +110,9 @@ void bindLifecycleApi(LuaContext ctx) {
           'skeleton': null,
           // Its creating scene keys its property sets (`<agent>:<scene>`);
           // a single-scene slice's main scene leaves agents untagged.
-          'scene': s.slice.isEpisode ||
-                  scene.name.toLowerCase() !=
-                      s.slice.sceneName?.toLowerCase()
+          'scene':
+              s.slice.isEpisode ||
+                  scene.name.toLowerCase() != s.slice.sceneName?.toLowerCase()
               ? scene.name
               : null,
           'attachAgent': null,
@@ -302,7 +302,8 @@ GameAgent? _duplicate(
         'props',
       }.contains(key))
         key: value,
-    'scene': s.slice.isEpisode ||
+    'scene':
+        s.slice.isEpisode ||
             scene.name.toLowerCase() != s.slice.sceneName?.toLowerCase()
         ? scene.name
         : null,

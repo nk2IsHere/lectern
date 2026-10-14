@@ -165,4 +165,48 @@ void main() {
     expect(q.corners[0], closeTo(4 + 2, 1e-9)); // top-left x
     expect(q.corners[2], closeTo(4 - 2, 1e-9)); // bottom-left x
   });
+
+  // research/2026-10-14/REPORT-ui-traces.md (a): the box extents (0x6d1ff0:
+  // start at the anchor; per line maxY before, minY after the line's drop;
+  // per element its x span) and the chamfered box (0x9be8e0, 12 vertices,
+  // 14 triangles).
+  group('the Text Background box', () {
+    test('extents: advance-based, containing the anchor', () {
+      // 'AB' centred, bottom-aligned: two advances of 37, one line of 74.
+      final l = layoutText('AB', _font(), _style(), hAlign: 2, vAlign: 3);
+      expect((l.boxMinX, l.boxMaxX), (-37.0, 37.0));
+      expect((l.boxMinY, l.boxMaxY), (0.0, 74.0));
+    });
+
+    test('Min Width / Height grow by alignment; extrude chamfers', () {
+      final l = layoutText('AB', _font(), _style(), hAlign: 2, vAlign: 3);
+      final b = textBackgroundBox(
+        l,
+        minWidth: 200,
+        minHeight: 0,
+        extrudeX: 5,
+        extrudeY: 3,
+        hAlign: 2,
+        vAlign: 3,
+      );
+      // Centred: ±100; y unchanged [0, 74].
+      expect(b.vertices.sublist(0, 4), [-105.0, 74.0, -105.0, 0.0]);
+      expect(b.vertices.sublist(4, 8), [-100.0, 77.0, -100.0, 74.0]);
+      expect(b.vertices.sublist(20, 24), [105.0, 74.0, 105.0, 0.0]);
+      expect(b.indices, hasLength(42));
+      expect(b.indices.take(6), [0, 1, 3, 3, 1, 4]);
+    });
+
+    test('Max Lines keeps the first lines', () {
+      final l = layoutText(
+        'AB\nAB\nAB',
+        _font(),
+        _style(),
+        hAlign: 2,
+        vAlign: 3,
+        maxLines: 2,
+      );
+      expect(l.lines, hasLength(2));
+    });
+  });
 }

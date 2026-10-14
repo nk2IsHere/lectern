@@ -242,6 +242,17 @@ void main() {
     },
   );
 
+  // The player re-applies visibility for these (a Lua AgentHide reaches the
+  // agent's set without a runtime property view).
+  test('a visibility change is recorded for the player', () {
+    s.runMain('SceneOpen("a")');
+    process();
+    s.visibilityChanged.clear();
+    s.runMain('AgentHide("Hero", true)');
+    s.flush();
+    expect(s.visibilityChanged, contains('Hero'));
+  });
+
   test('SceneFind gives a scene handle, active or not, or nil', () {
     s.runMain('''
       local h = SceneFind("b")
@@ -328,13 +339,10 @@ void main() {
     expect(s2.scenes.findAgent('Shared')!.data.scene, 'b.scene');
     // A destroyed agent's key callbacks leave its (persistent) sets.
     expect(firstShared.keyCallbacks, isEmpty);
-    expect(
-      [
-        for (final (crc, fn) in firstCallbacks)
-          if (s2.propsOf(firstShared).hasKeyCallback(crc, fn)) crc,
-      ],
-      isEmpty,
-    );
+    expect([
+      for (final (crc, fn) in firstCallbacks)
+        if (s2.propsOf(firstShared).hasKeyCallback(crc, fn)) crc,
+    ], isEmpty);
     final aEntry = s2.slice.agent('Shared', scene: 'a.scene')!;
     expect(s2.scenes.isLive(aEntry), isFalse);
     expect(s2.scenes.isLive(s2.scenes.findAgent('Shared')!.data), isTrue);
