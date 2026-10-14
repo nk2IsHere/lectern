@@ -1,0 +1,170 @@
+// A Text2 agent's layout keys as its key setters store them, and the
+// extents `TextGetExtents` returns (research/2026-10-13/REPORT-text2-render
+// §1; research/2026-10-14/REPORT-ui-traces (a)). Shared by the game (Lua's
+// metrics) and the player (drawing).
+import 'dart:math' as math;
+
+import 'package:vector_math/vector_math.dart';
+
+import 'text_layout.dart';
+
+/// A key's value: a chore or direct write, else the props', by name.
+typedef Text2Value = Object? Function(String key);
+
+class Text2Params {
+  Text2Params._({
+    required this.fontFile,
+    required this.style,
+    required this.hAlign,
+    required this.vAlign,
+    required this.width,
+    required this.maxLines,
+    required this.orientation,
+    required this.background,
+    required this.minWidth,
+    required this.minHeight,
+    required this.extrudeX,
+    required this.extrudeY,
+    required this.textScale,
+    required this.nonProportional,
+    required this.pixelsPerWorldUnit,
+  });
+
+  factory Text2Params.read(Text2Value v) {
+    double number(String k, double d) => switch (v(k)) {
+      final num n => n.toDouble(),
+      _ => d,
+    };
+    int enumOf(String k, int d) => switch (v(k)) {
+      {'mVal': final num n} => n.toInt(),
+      final num n => n.toInt(),
+      _ => d,
+    };
+    List<double>? floats(String k) => switch (v(k)) {
+      final Vector4 x => [x.x, x.y, x.z, x.w],
+      final Vector3 x => [x.x, x.y, x.z],
+      final List<Object?> l when l.every((e) => e is num) => [
+        for (final e in l) (e as num).toDouble(),
+      ],
+      {'x': final num x, 'y': final num y, 'z': final num z} => [
+        x.toDouble(),
+        y.toDouble(),
+        z.toDouble(),
+      ],
+      _ => null,
+    };
+    Vector4 vec4(String k, Vector4 d) {
+      final f = floats(k);
+      return f == null || f.length < 4 ? d : Vector4(f[0], f[1], f[2], f[3]);
+    }
+
+    Vector3 vec3(String k, Vector3 d) {
+      final f = floats(k);
+      return f == null || f.length < 3 ? d : Vector3(f[0], f[1], f[2]);
+    }
+
+    // Text Shadow Height < 0.1 is stored as 0 (0x6d19a0).
+    var shadowHeight = number('Text Shadow Height', 0);
+    if (shadowHeight < 0.1) shadowHeight = 0;
+    return Text2Params._(
+      fontFile: switch (v('Text Font')) {
+        {'file': final String f} when f.isNotEmpty => f,
+        final String f when f.isNotEmpty => f,
+        _ => null,
+      },
+      style: TextLayoutStyle(
+        color: vec4('Text Color', Vector4(1, 1, 1, 1)),
+        shadowColor: vec4('Text Shadow Color', Vector4(0, 0, 0, 1)),
+        kerning: number('Text Kerning', 1),
+        leading: number('Text Leading', 1),
+        skew: number('Text Skew', 0),
+        shadowHeight: shadowHeight,
+        glyphScale: number('Text Glyph Scale', 1),
+      ),
+      hAlign: enumOf('Text Alignment Horizontal', 1),
+      vAlign: enumOf('Text Alignment Vertical', 2),
+      // Width and Min Width/Height are stored × 100 (0x6d17c0, 0x6d1cf0).
+      width: number('Text Width', 0) * 100,
+      maxLines: number('Text Max Lines To Display', 0).toInt(),
+      orientation: enumOf('Text Orientation', 0),
+      background: v('Text Background') == true,
+      minWidth: number('Text Min Width', 0) * 100,
+      minHeight: number('Text Min Height', 0) * 100,
+      // Clamped ≥ 0 (0x6d1d30 / 0x6d1d70).
+      extrudeX: math.max(number('Text Extrude X', 2), 0.0),
+      extrudeY: math.max(number('Text Extrude Y', 2), 0.0),
+      textScale: number('Text Scale', 1),
+      nonProportional: vec3('Text Scale Non-Proportional', Vector3(1, 1, 1)),
+      pixelsPerWorldUnit: number('Text Pixels Per World Unit', 100),
+    );
+  }
+
+  /// "Text Font"'s file, null when unset.
+  final String? fontFile;
+  final TextLayoutStyle style;
+
+  /// Horizontal 1 Left, 2 Centered, 3 Right; vertical 1 Top, 2 Middle,
+  /// 3 Bottom.
+  final int hAlign, vAlign;
+
+  /// Layout pixels (× 100 applied).
+  final double width, minWidth, minHeight, extrudeX, extrudeY;
+  final int maxLines;
+
+  /// 0 Screen, 1 WorldZ, 2 WorldXYZ.
+  final int orientation;
+  final bool background;
+  final double textScale, pixelsPerWorldUnit;
+  final Vector3 nonProportional;
+
+  /// [text] laid out in [font] with these keys.
+  TextLayout layout(String text, TextFont font) => layoutText(
+    text,
+    font,
+    style,
+    width: width,
+    hAlign: hAlign,
+    vAlign: vAlign,
+    maxLines: maxLines,
+  );
+
+  /// `TextGetExtents` (0x732f00 → 0x6d2670): the laid-out box R+0xc4..0xd0
+  /// — with a background, the box grown to Min Width/Height and extruded
+  /// (the cull box 0x9be8e0 stores), else the layout's extents (INFERRED for
+  /// that case) — times Non-Proportional · Text Scale, and over Pixels Per
+  /// World Unit for WorldXYZ (R+0xa0 bit 0x1000).
+  ({double minX, double minY, double maxX, double maxY}) extents(
+    TextLayout l,
+  ) {
+    var (minX, minY, maxX, maxY) = (
+      l.boxMinX,
+      l.boxMinY,
+      l.boxMaxX,
+      l.boxMaxY,
+    );
+    if (background) {
+      final v = textBackgroundBox(
+        l,
+        minWidth: minWidth,
+        minHeight: minHeight,
+        extrudeX: extrudeX,
+        extrudeY: extrudeY,
+        hAlign: hAlign,
+        vAlign: vAlign,
+      ).vertices;
+      // v0 = (minX − e, maxY), v1 = (minX − e, minY), v2 = (minX, maxY + f),
+      // v5 = (minX, minY − f), v10 = (maxX + e, maxY).
+      minX = v[0];
+      maxY = v[5];
+      minY = v[11];
+      maxX = v[20];
+    }
+    var sx = nonProportional.x * textScale;
+    var sy = nonProportional.y * textScale;
+    if (orientation == 2) {
+      sx /= pixelsPerWorldUnit;
+      sy /= pixelsPerWorldUnit;
+    }
+    return (minX: minX * sx, minY: minY * sy, maxX: maxX * sx, maxY: maxY * sy);
+  }
+}

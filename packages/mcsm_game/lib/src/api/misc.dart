@@ -1,8 +1,12 @@
 // Platform, render, text, sound, input and boot-time calls whose PC retail
 // effect on the logic is fixed or nil (REPORT-api-engine §D, §F;
 // REPORT-engine Q8; REPORT-api-dialog §D).
+import 'dart:convert';
+
+import 'package:mcsm_look/mcsm_look.dart' show Text2Params;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
+import '../lua/objects.dart' show symbolOfLua;
 import '../session.dart';
 
 void bindMiscApi(LuaContext ctx) {
@@ -115,21 +119,38 @@ void bindMiscApi(LuaContext ctx) {
     return 1;
   });
 
-  // Text metrics (Q8): the exe's own fallbacks.
+  // TextGetExtents (0x732f00 → 0x6d2670): (min, max) of the agent's laid-out
+  // text, × Non-Proportional · Text Scale (/ PPWU for WorldXYZ); the layout
+  // resolves a pending dialog text synchronously. Zeros without a text
+  // object or font (the exe's fallback).
   b('TextGetExtents', (L) {
-    // The layout resolves a pending dialog text synchronously (0x6d2670).
     final a = ctx.toAgent(L.arg(1));
-    if (a != null) s.texts[a]?.resolve();
+    var e = (minX: 0.0, minY: 0.0, maxX: 0.0, maxY: 0.0);
+    if (a != null) {
+      s.texts[a]?.resolve();
+      final p = Text2Params.read(
+        (k) => s.propsOf(a).get(symbolOfLua(k))?.value,
+      );
+      final font = p.fontFile == null ? null : s.fontOf(p.fontFile!);
+      if (font != null) {
+        // Lua strings are bytes: the text is UTF-8.
+        final text = utf8.decode(
+          latin1.encode(s.textOf(a)),
+          allowMalformed: true,
+        );
+        e = p.extents(p.layout(text, font));
+      }
+    }
     L.setTop(0);
     L.push(
       LuaTable()
-        ..set('x', 0.0)
-        ..set('y', 0.0),
+        ..set('x', f32(e.minX))
+        ..set('y', f32(e.minY)),
     );
     L.push(
       LuaTable()
-        ..set('x', 0.0)
-        ..set('y', 0.0),
+        ..set('x', f32(e.maxX))
+        ..set('y', f32(e.maxY)),
     );
     return 2;
   });

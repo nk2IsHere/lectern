@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_look/mcsm_look.dart' show TextFont;
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
@@ -747,6 +748,18 @@ class GameSession implements SceneHooks {
         final String t => t,
         _ => '',
       };
+
+  /// The slice's fonts by file (`fonts/<stem>.json`), null when missing.
+  TextFont? fontOf(String file) => _fonts.putIfAbsent(file.toLowerCase(), () {
+    final dot = file.lastIndexOf('.');
+    final stem = dot < 0 ? file : file.substring(0, dot);
+    final f = File('${slice.root}/fonts/$stem.json');
+    if (!f.existsSync()) return null;
+    return TextFont.fromJson(
+      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    );
+  });
+  final _fonts = <String, TextFont?>{};
 
   /// The Style component of each styled agent (REPORT-style).
   late final style = StyleSystem(this);

@@ -17,4 +17,5 @@ export 'src/glow.dart';
 export 'src/post_color.dart';
 export 'src/outline.dart';
 export 'src/text_layout.dart';
+export 'src/text2_params.dart';
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;

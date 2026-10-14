@@ -1,9 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart' show Text2Params, TextFont;
 import 'package:test/test.dart';
 
 import 'api_dialog_test.dart' show testFlow;
 import 'support/session_fixture.dart';
+
+/// [v] as Lua prints a float32 (%.14g).
+String f32s(double v) {
+  final f = (Float32List(1)..[0] = v)[0];
+  return f == f.truncateToDouble() ? f.toInt().toString() : f.toString();
+}
 
 Map<String, Object?> _key(String k, String t, Object? v) => {
   'key': {r'$sym': hex64(symbolOfLua(k))},
@@ -93,5 +102,58 @@ void main() {
     f.session.flush();
     f.run('TextGetExtents("T")');
     expect(text(), 'Use WASD');
+  });
+
+  // TextGetExtents (0x732f00 → 0x6d2670) measures the agent's text in its
+  // font: Notification.lua widens its background by right.x / 1000.
+  test('TextGetExtents: the laid-out box in the agent\'s font', () {
+    final g = SessionFixture(
+      prepare: (fx) {
+        _textSlice(fx);
+        fx.json('json/prop/module_font.prop.json', {
+          'root': {
+            'flags': 0,
+            'parents': <Object?>[],
+            'props': [
+              _key('Text Font', 'Handle<Font>', {
+                r'$handle': hex64(symbolOfLua('f.font')),
+                'file': 'f.font',
+              }),
+              _key('Text Scale', 'float', 2.0),
+              _key('Text String', 'String', 'ab'),
+            ],
+          },
+        });
+        fx.json('fonts/f.json', {
+          'height': 74,
+          'base': 65,
+          'glyphs': [
+            for (final cp in [0, ...'ab'.runes])
+              [cp, 0, 0, 0, 0.1, 0, 0.1, 4, 18, 29, 48, 37],
+          ],
+        });
+      },
+    );
+    g.run('''
+      AgentCreate("F", "module_font.prop")
+      local a, b = TextGetExtents(AgentFind("F")); rec(a.x, b.x)
+    ''');
+    final font = TextFont.fromJson({
+      'height': 74,
+      'base': 65,
+      'glyphs': [
+        for (final cp in [0, ...'ab'.runes])
+          [cp, 0, 0, 0, 0.1, 0, 0.1, 4, 18, 29, 48, 37],
+      ],
+    });
+    final p = Text2Params.read(
+      (k) => switch (k) {
+        'Text Scale' => 2.0,
+        _ => null,
+      },
+    );
+    final e = p.extents(p.layout('ab', font));
+    expect(e.maxX, greaterThan(0));
+    expect(g.out, ['${f32s(e.minX)} ${f32s(e.maxX)}']);
   });
 }
