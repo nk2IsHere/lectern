@@ -74,6 +74,9 @@ class SceneHost {
     if (fresh.isEmpty) return;
     _realizing = () async {
       try {
+        // Realized first, added together: a menu's clones appear at once,
+        // not one by one as each loads.
+        final ready = <(GameAgent, Node)>[];
         for (final a in fresh) {
           _runtimeAgents.add(a.data);
           final json = a.data.json;
@@ -88,15 +91,22 @@ class SceneHost {
             for (final m in (outputs['meshes'] as List? ?? const []))
               '$slice/$m',
           ]);
-          binding.root.add(node);
-          _realized[a.data] = (a.name, node);
+          ready.add((a, node));
           _log(
             'runtime agent ${a.name} realized in $sceneFile '
             '(${outputs['rig'] ?? outputs['meshes'] ?? 'no meshes'})',
           );
-          // Its sets take the overrides already made (a cloned button's PC
-          // texture).
-          _textureVersion = -1;
+        }
+        for (final (a, node) in ready) {
+          // Destroyed while the others loaded (a menu closed at once).
+          if (!a.alive) {
+            look?.detachAgent(node);
+            _runtimeAgents.remove(a.data);
+            continue;
+          }
+          binding.root.add(node);
+          _realized[a.data] = (a.name, node);
+          final json = a.data.json;
           binding.addAgent(
             a.name,
             node,
@@ -107,6 +117,9 @@ class SceneHost {
             ],
           );
         }
+        // Their sets take the overrides already made (a cloned button's PC
+        // texture).
+        if (ready.isNotEmpty) _textureVersion = -1;
       } finally {
         _realizing = null;
       }
