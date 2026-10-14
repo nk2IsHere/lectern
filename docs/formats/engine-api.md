@@ -75,6 +75,11 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 - `PropertyHasGlobal(set, parent[, recursive])` [EXE 0x748ac0 → IsMyParent 0x428c30] searches the parents **recursively** unless a third argument is given and false (nil counts as false), and is true when the set is the parent itself. This corrects REPORT-boot's "direct parents only"; Button.lua's agent setup (dialog buttons inheriting `ui_button.prop` two levels up) depends on it.
 
 ## Agents [EXE 0x77b740, 0x77cc10, 0x788360, 0x74f560]
+- **A released transient attach keeps the world transform** [INFERRED; LOCAL Wilderness `env_wilderness_cs_firstHit_1`, footage ep101-gamezard ~1619–1630 s].
+  - The trigger: a chore's transient "Scene: Location Info" that attached an agent elsewhere (Jesse and Zombie01 onto `obj_Zombie01_combatAnchor`) leaves E at the chore's end, and the fallback (the scene file's) attaches elsewhere.
+  - The port re-parents the node but keeps its world transform, rather than applying the fallback's `mInitialLocalTransform`.
+  - The evidence: the footage and the data need it. Combat resumes with the zombie in front of Jesse; `cs_firstHit`'s push is relative to the zombie's current transform; `ChoredMovement_Start` projects Jesse's current position.
+  - The open question: the literal chain [EXE 0x95f5f0 → RemoveKey 0x42c200 → flush 0x42c7f0 → 0x4ebfa0] reads as a snap to the scene placement, so one link (the callback's view of an erased key, or the flush timing) is mis-modelled. A CrossOver break on 0x4ebfa0 at the cut's end would settle it.
 - **`AgentCreate(name, prop [, pos [, rotDeg [, scene [, hidden [, transient]]]]])`** sets the agent up **synchronously**: init, the agent-setup callbacks (main pcalls), the Location Info attach, then a full property flush, so key callbacks run as nested threads before it returns.
   - The optionals count only with 3–7 arguments; pos and rot only from Vector3 userdata (rot in degrees); the scene defaults to `SceneGetBottomScene()` (also for an explicit nil); "Scene: Transient" defaults to true.
   - A name already live in that scene returns the existing agent. With the prop's flag 0x2 the agent gets the prop's parents instead of the prop.

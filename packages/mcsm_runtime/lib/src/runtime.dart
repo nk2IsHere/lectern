@@ -117,6 +117,7 @@ class Runtime {
         agentSet(name, entry: a),
         _onProperty,
         transient: agentTransientSet(name, entry: a),
+        onLocationReleased: (agent) => world.keepWorld.add(lowerName(agent)),
       ),
     );
     if (a != null) {

@@ -88,6 +88,11 @@ class AgentWorld {
   /// A host applied [info] to [agent]'s node itself (its Location Info key
   /// callback, 0x4ebfa0, ran): recorded as the current attachment so
   /// [update] doesn't apply the same info again over later moves.
+  /// Agents (lower-case) whose transient Location Info attach was released
+  /// and whose node keeps its world transform; the game's Location Info
+  /// callback takes them out.
+  final keepWorld = <String>{};
+
   void noteLocation(String agent, LocationInfo info) =>
       _location[lowerName(agent)] = info;
 
@@ -162,6 +167,8 @@ class AgentWorld {
           : _sceneLocation(agent);
       if (li == was) continue;
       _location[key] = li;
+      // A released transient attach: the game keeps the world transform.
+      if (keepWorld.contains(key)) continue;
       nodes.setAnchor(
         agent,
         JointValue(
