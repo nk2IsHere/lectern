@@ -1,3 +1,4 @@
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -39,6 +40,12 @@ void main() {
       // b5: the scene file's placement (1, 2, 3), not the current (5, 0, 0);
       // Lamp has no class props: that child fails silently.
       expect(f.out, ['H2 1 1 H2 false']);
+      // The copy's Location Info is rewritten to its new parent (step 7,
+      // 0x4a53e3): S1's menus place cloned buttons through it, not through
+      // the template's parent.
+      final o = f.session.scenes.findAgent('H2_Other')!;
+      final li = f.session.propsOf(o).get(symbolOfLua('Scene: Location Info'));
+      expect((li?.value as Map?)?['mAttachmentAgent'], 'H2');
     },
   );
 

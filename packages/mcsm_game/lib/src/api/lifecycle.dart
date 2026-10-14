@@ -285,6 +285,32 @@ GameAgent? _duplicate(
     'type': 'bool',
     'value': startVisible,
   };
+  // Step 7 (0x4a53e3–0x4a54ed): the Location Info is read back and its
+  // attachment rewritten — with a parent node, its owner (the new parent)
+  // and the node's Symbol (a root's: the agent name's, INFERRED); without,
+  // unattached — the transform kept. A copied child of S1's menu clones
+  // hangs under the copy, not under the template's parent.
+  keys[hex64(symbolOfLua('Scene: Location Info'))] = {
+    'type': 'LocationInfo',
+    'value': {
+      r'$type': 'LocationInfo',
+      'mAttachmentAgent': parent?.name ?? '',
+      'mAttachmentNode': {
+        r'$sym': hex64(
+          parent == null
+              ? 0
+              : parentNode != 0
+              ? parentNode
+              : symbolOfLua(parent.name),
+        ),
+      },
+      'mInitialLocalTransform': {
+        r'$type': 'Transform',
+        'mRot': [quat.x, quat.y, quat.z, quat.w],
+        'mTrans': [pos.x, pos.y, pos.z],
+      },
+    },
+  };
   final data = s.slice.addRuntimeAgent(newName, {
     for (final MapEntry(:key, :value) in src.data.json.entries)
       if (!const {
