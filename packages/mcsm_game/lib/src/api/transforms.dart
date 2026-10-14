@@ -1,6 +1,7 @@
 // Agent transforms and attachments (REPORT-api-rest B). Setters write the
 // node at once and no property; getters read the world through the parents.
-// A bone-node parent counts as its agent's root (bones aren't posed here).
+// A bone-node parent places the child at that bone as posed now
+// (GameAgent.world); a node argument (FindNode) reads the bones' rest pose.
 import 'dart:math' as math;
 
 import 'package:mcsm_lua/mcsm_lua.dart';

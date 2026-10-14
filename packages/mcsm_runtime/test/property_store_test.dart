@@ -94,6 +94,26 @@ void main() {
     },
   );
 
+  // GetKeyInfo(flags 2) (0x42b150) finds the key in the set's own keys
+  // along the write targets, else creates it fresh in the last target
+  // (0x42af50); KeyInfo::SetValue (0x42d160) guards only an existing value.
+  test('a write equal to an inherited value creates the local key and calls '
+      'back; a second equal write is silent', () {
+    final agent = store.agent('Reuben')
+      ..addParent(store.resource('mid.prop')!);
+    final inherited = agent.get(kA)!.value;
+    agent.addKeyCallback(kA, 'f');
+    flush();
+    calls.clear();
+    expect(agent.set(kA, inherited), isTrue);
+    expect(agent.own(kA)?.value, inherited);
+    flush();
+    expect(calls, ['f agent:reuben 1000=$inherited']);
+    agent.set(kA, inherited);
+    flush();
+    expect(calls, hasLength(1));
+  });
+
   test(
     'a parent write reaches a child that inherits the key, not one that overrides it',
     () {

@@ -389,6 +389,14 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.setTop(0);
     return 0;
   });
+  // DeleteAllEventsAfterEvent(store, event, value[, bool]) (0x7788b0):
+  // truncates the named on-disk event store after the matching event, then
+  // lua_settop 0. The port keeps no event store (QueryEventLog is empty),
+  // so there is nothing to cut.
+  b('DeleteAllEventsAfterEvent', (L) {
+    L.setTop(0);
+    return 0;
+  });
   // ProcessLogsForUpload(b) (0x775a00 → 0x57b940): true when an enabled
   // manager with the upload service up queued a log; the port has no
   // upload service, so false.

@@ -5,13 +5,15 @@
 // unimplemented calls and engine problems.
 //
 // dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
-//     [--scene=<Script> [--logic=<key>=<value>,...]]
+//     [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
+//     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
 //
 // --scene: Episode.lua's debug-menu entry (DebugMenu_OnPressButton: the
 // button's LogicSet command, OnDebugMenuLoadScript's `Script - Previous` =
 // "DebugMenu", then LoadScript(<Script>.lua)); --logic values are the
 // button's LogicSet pairs (numbers, true/false, else strings), e.g.
 // --scene=TownFair --logic=Act=2.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -57,11 +59,23 @@ void main(List<String> args) {
   var seen = 0;
   var stalled = false;
   final sw = Stopwatch()..start();
+  // --watch=<Lua chunk returning a value>: sampled every --watch-every
+  // seconds (default 0.5) from --watch-from (default 0) into watch.txt.
+  final watch = opt('watch');
+  final watchFrom = double.parse(opt('watch-from') ?? '0');
+  final watchEvery = double.parse(opt('watch-every') ?? '0.5');
+  final watched = <String>[];
+  var nextWatch = watchFrom;
   while (s.runtime.time < limit && s.sliceEnded == null) {
     script.beforeTick();
     pilot.beforeTick();
     s.tick(1 / 30);
     final t = s.runtime.time;
+    if (watch != null && t >= nextWatch) {
+      nextWatch = t + watchEvery;
+      final r = s.lua.sm.doString(watch);
+      watched.add('${t.toStringAsFixed(2)} ${r.isEmpty ? '' : r.first}');
+    }
     final lines = s.runtime.log.lines;
     for (var i = seen; i < lines.length; i++) {
       final l = lines[i];
@@ -130,6 +144,15 @@ void main(List<String> args) {
               '${l['scene'] ?? l['file'] ?? l['what'] ?? l['node'] ?? ''}',
     ].join('\n'),
   );
+  if (watch != null) {
+    File('$out/watch.txt').writeAsStringSync(watched.join('\n'));
+  }
+  if (args.contains('--lines')) {
+    // Every runtime log line as JSON (debugging a route).
+    File('$out/lines.jsonl').writeAsStringSync(
+      [for (final l in s.runtime.log.lines) jsonEncode(l)].join('\n'),
+    );
+  }
   print(marks.join('\n'));
   print('unbound: ${unbound.length}');
   exit(0);

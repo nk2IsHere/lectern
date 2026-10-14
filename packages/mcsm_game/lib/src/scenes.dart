@@ -54,11 +54,19 @@ class GameAgent {
   set localQuat(Quat q) => rotation = [q.x, q.y, q.z, q.w];
 
   /// The world transform: `P.pos + rotate(P.quat, local)`, `P.quat ⊗
-  /// local` (0x4866c0); a node of the parent (a bone) counts as its root.
+  /// local` (0x4866c0). Under a node of the parent (a bone) P is that node:
+  /// the attachment re-parents the node under the bone (0x6d8de0 →
+  /// 0x68c380), so it follows the bone's current pose (the scene's
+  /// [GameScene.nodeOf]; the parent's root without one).
   (Vec, Quat) get world {
     final p = parent;
     if (p == null || !p.alive) return (localPos, localQuat);
-    final (pp, pq) = p.world;
+    var (pp, pq) = p.world;
+    if (parentNode != 0) {
+      if (p.scene.nodeOf?.call(p, parentNode) case (final np, final nq)) {
+        (pp, pq) = (pp + pq.rotate(np), pq * nq);
+      }
+    }
     return (pp + pq.rotate(localPos), pq * localQuat);
   }
 
@@ -80,6 +88,18 @@ class GameAgent {
 
   /// The agent it is attached to in the scene data, if any.
   String? get attachedTo => data.json['attachAgent'] as String?;
+
+  /// The scene data's attachment node (a Symbol): 0 for the target's root
+  /// (`mAttachmentNode` = the target's own Symbol, or none), else a bone.
+  int get attachedNode {
+    final to = attachedTo;
+    final n = data.json['attachNode'];
+    if (to == null || n is! String || n.length != 16) return 0;
+    final v =
+        (int.parse(n.substring(0, 8), radix: 16) << 32) |
+        int.parse(n.substring(8), radix: 16);
+    return v == symbolKey(to) ? 0 : v;
+  }
 
   static List<double> _vec(Object? v, List<double> d) =>
       v is List ? [for (final x in v) (x as num).toDouble()] : [...d];
@@ -118,6 +138,10 @@ class GameScene {
   /// outranks the Lua camera layer (the session resolves it).
   GameAgent? Function(GameScene)? choreCameraOf;
 
+  /// Skeleton node [node] (a Symbol) of [agent] in its root space, as
+  /// posed now, or null (no skeleton or no such node): the session's.
+  (Vec, Quat)? Function(GameAgent agent, int node)? nodeOf;
+
   GameAgent? get camera {
     final chore = choreCameraOf?.call(this);
     if (chore != null) return chore;
@@ -152,6 +176,10 @@ abstract interface class SceneHooks {
 
   /// The live camera agent [s]'s runtime "Active Camera" names, or null.
   GameAgent? choreCamera(GameScene s);
+
+  /// [a]'s skeleton node [node] (a Symbol) in its root space as posed now
+  /// (the chore engine's last pose), or null.
+  (Vec, Quat)? posedNode(GameAgent a, int node);
 
   /// The full property flush that ends agent setup (0x4ee940 → 0x42d460).
   void setupFlush();
@@ -210,9 +238,10 @@ class SceneManager {
       if (slice.scenes.isEmpty && main != null) (main, null),
     ];
     for (final (name, prio) in listed) {
-      _scenes[name.toLowerCase()] = GameScene(name, prio ?? 0, [
-        for (final a in _agentsOf(name, main)) a,
-      ])..choreCameraOf = hooks.choreCamera;
+      _scenes[name.toLowerCase()] =
+          GameScene(name, prio ?? 0, [for (final a in _agentsOf(name, main)) a])
+            ..choreCameraOf = hooks.choreCamera
+            ..nodeOf = hooks.posedNode;
     }
   }
 
@@ -422,7 +451,7 @@ class SceneManager {
       final to = a.attachedTo;
       if (a.alive && to != null && to.isNotEmpty) {
         final p = findAgent(to);
-        if (p != null && !identical(p, a)) a.attachTo(p);
+        if (p != null && !identical(p, a)) a.attachTo(p, node: a.attachedNode);
       }
     }
     hooks.setupFlush();

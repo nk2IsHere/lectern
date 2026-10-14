@@ -94,6 +94,67 @@ void main() {
     expect(w.parentOf('sword'), isNull);
   });
 
+  // An agent attached to a bone follows the posed bone (the attachment
+  // re-parents the node under the bone, 0x6d8de0 → 0x68c380).
+  test('jointLocal: the posed joint chain in the agent\'s root space; rest '
+      'for unposed joints; null for an unknown joint or no skeleton', () {
+    final w = AgentWorld(SliceIndex(fx.path));
+    // Rest: root (0, 1, 0), head (0, 0.5, 0) under it.
+    expect(w.jointLocal('Jesse', 'head')!.getTranslation().storage, [
+      0.0,
+      1.5,
+      0.0,
+    ]);
+    // Posed by name or by Symbol: the root turned 90° about z.
+    w.update({
+      'Jesse': AgentState(
+        {
+          'root': JointValue(
+            Quaternion.axisAngle(Vector3(0, 0, 1), math.pi / 2),
+            Vector3(0, 2, 0),
+          ),
+        },
+        const {},
+        null,
+        0,
+      ),
+    }, noProps);
+    final t = w.jointLocal('Jesse', symbolOf('head'))!.getTranslation();
+    expect(t.x, closeTo(-0.5, 1e-6));
+    expect(t.y, closeTo(2.0, 1e-6));
+    expect(w.jointLocal('Jesse', 'nope'), isNull);
+    expect(w.jointLocal('sword', 'head'), isNull);
+    // worldOf composes the root with it.
+    expect(
+      w.worldOf('Jesse', joint: 'head').getTranslation().x,
+      closeTo(0.5, 1e-6),
+    );
+  });
+
+  test('noteLocation: an attachment the host applied itself isn\'t applied '
+      'again over a later move', () {
+    final w = AgentWorld(SliceIndex(fx.path));
+    final li = LocationInfo(
+      'Jesse',
+      LocationInfo.rootNode,
+      const [0, 0, 0, 1],
+      const [1, 2, 3],
+    );
+    w.noteLocation('sword', li);
+    w.nodes.setAnchor(
+      'sword',
+      JointValue(Quaternion.identity(), Vector3(0, 1, 0)),
+    );
+    w.update(
+      {},
+      (a, k) =>
+          a == 'sword' && k == 'Scene: Location Info' ? li.toJson() : null,
+      propertyAgents: ['sword'],
+    );
+    expect(w.local('sword').translation.storage, [0.0, 1.0, 0.0]);
+    expect(w.parentOf('sword')?.agent, 'Jesse');
+  });
+
   test('an undriven agent is at its scene transform', () {
     final w = AgentWorld(SliceIndex(fx.path));
     expect(w.anchor('sword'), isNull);

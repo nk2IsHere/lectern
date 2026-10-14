@@ -248,13 +248,18 @@ class PropSet {
 
   /// `KeyInfo::SetValue` through `GetKeyInfo(flags 2)`: a key that exists
   /// here or in a parent gets [value] (in its existing type) as a local
-  /// override; an Equivalent value changes nothing; a missing key is a no-op
-  /// (false).
+  /// override; a missing key is a no-op (false). GetKeyInfo (0x42b150)
+  /// looks in the own keys along the write targets and creates the key
+  /// fresh in the last one when none has it (0x42af50); SetValue (0x42d160)
+  /// skips only a value Equivalent to an existing local one, so a write
+  /// equal to an inherited value still lands and calls back.
   bool set(int crc, Object? value) {
     final cur = get(crc);
     if (cur == null) return false;
-    if (propEquals(cur.type, cur.value, value)) return true;
-    _target(crc)._writeLocal(crc, cur.type, value);
+    final t = _target(crc);
+    final own = t._keys[crc];
+    if (own != null && propEquals(own.type, own.value, value)) return true;
+    t._writeLocal(crc, (own ?? cur).type, value);
     return true;
   }
 

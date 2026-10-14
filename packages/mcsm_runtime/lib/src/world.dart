@@ -81,6 +81,12 @@ class AgentWorld {
     _absolutePoses.remove(key);
   }
 
+  /// A host applied [info] to [agent]'s node itself (its Location Info key
+  /// callback, 0x4ebfa0, ran): recorded as the current attachment so
+  /// [update] doesn't apply the same info again over later moves.
+  void noteLocation(String agent, LocationInfo info) =>
+      _location[lowerName(agent)] = info;
+
   /// The agent's current attachment (runtime, else the scene's).
   LocationInfo? parentOf(String agent) {
     final key = lowerName(agent);
@@ -171,9 +177,22 @@ class AgentWorld {
       m = worldOf(li.agent, joint: bone, depth: depth + 1) * m;
     }
     if (joint == null) return m;
+    final j = jointLocal(agent, joint, pose: pose);
+    return j == null ? m : m * j;
+  }
+
+  /// [agent]'s skeleton joint [joint] (a name or its Symbol) in the agent's
+  /// root space under [pose] (default: the last pose; joints it lacks are
+  /// at rest): the chain from the root joint composed. Null without a
+  /// skeleton or such a joint.
+  Matrix4? jointLocal(
+    String agent,
+    String joint, {
+    Map<String, JointValue>? pose,
+  }) {
     final stem = slice.agent(agent)?.skeleton;
     final sk = stem == null ? null : slice.skeleton(stem);
-    if (sk == null) return m;
+    if (sk == null) return null;
     final p = pose ?? _poses[lowerName(agent)] ?? const {};
     int? find(String j) {
       for (final (i, x) in sk.joints.indexed) {
@@ -185,11 +204,12 @@ class AgentWorld {
     }
 
     final i = find(joint);
-    if (i == null) return m;
+    if (i == null) return null;
     final chain = <int>[];
     for (var k = i; k >= 0; k = sk.joints[k].parent) {
       chain.add(k);
     }
+    var m = Matrix4.identity();
     for (final k in chain.reversed) {
       final j = sk.joints[k];
       m = m * _matrix(p[j.name] ?? j.rest);

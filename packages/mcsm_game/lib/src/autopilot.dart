@@ -4,7 +4,10 @@
 // properties) and posts the presses a player would — mashing, the finishing
 // move, each prompted QTE key or agent. A debugging aid for fast-forward and
 // tests; the game logic it drives is the shipped Lua.
+import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
+
 import 'input.dart';
+import 'input_script.dart' show aimCursorAt;
 import 'lua/objects.dart' show symbolOfLua;
 import 'scenes.dart';
 import 'session.dart';
@@ -57,11 +60,25 @@ class Autopilot {
     }
   }
 
-  void _press(int code, {GameAgent? agent}) {
+  void _press(int code, {GameAgent? agent, double x = 0, double y = 0}) {
     final s = session;
     if (code != _lmb) s.keysDown.add(code);
-    s.post(InputEvent(code, 0, agent: agent));
-    _release.add(InputEvent(code, 1, agent: agent));
+    s.post(InputEvent(code, 0, x: x, y: y, agent: agent));
+    _release.add(InputEvent(code, 1, x: x, y: y, agent: agent));
+  }
+
+  /// The host cursor the autopilot last placed (held for one dispatch, as
+  /// the input script's aim).
+  ({double x, double y})? _placed;
+
+  /// The agent the game's reticle has selected (Reticle.lua's
+  /// `Reticle_GetSelectedAgent`, which QTE_Trigger reads).
+  GameAgent? _reticleSelected() {
+    final lua = session.lua;
+    final fn = lua.vm.globals.get('Reticle_GetSelectedAgent');
+    if (fn is! LuaFunction) return null;
+    final r = lua.sm.pcallMain(fn, const []);
+    return r.isEmpty ? null : lua.toAgent(r.first);
   }
 
   /// Before each tick: last frame's releases, then this frame's presses.
@@ -72,6 +89,8 @@ class Autopilot {
       s.post(e);
     }
     _release.clear();
+    if (_placed != null && s.hostCursor == _placed) s.hostCursor = null;
+    _placed = null;
     final t = s.runtime.time;
     var struggling = false;
     for (final a in _agents) {
@@ -125,14 +144,24 @@ class Autopilot {
       // Prompts can list alternatives ("a|b" style); the first one is taken.
       final action = prompt.split(RegExp(r'[|,;]')).first.trim();
       final key = _keyFor(action.toLowerCase(), alt);
+      final target = key == null ? s.scenes.findAgent(action) : null;
+      if (target != null && !identical(_reticleSelected(), target)) {
+        // An agent prompt (QTE_Trigger acts on the reticle's selection):
+        // the mouse onto the agent first, as a player aims, until the
+        // game's reticle selects it.
+        if (aimCursorAt(s, target.name) case final p?) {
+          s.hostCursor = _placed = p;
+        }
+        return;
+      }
       _lastQte = t;
       _seen.remove(a.name);
       qtePresses++;
       if (key != null) {
         _press(key);
-      } else if (s.scenes.findAgent(action) case final target?) {
-        // An agent prompt: a click on it (QTE_Trigger).
-        _press(_lmb, agent: target);
+      } else if (target != null) {
+        // Selected: the click (QTE_LeftMouse → QTE_Trigger).
+        _press(_lmb, agent: target, x: s.cursor.x, y: s.cursor.y);
       }
       return;
     }

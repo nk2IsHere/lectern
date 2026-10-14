@@ -532,6 +532,7 @@ class GameSession implements SceneHooks {
         )
         ..position = [...info.translation]
         ..rotation = [...info.rotation];
+      runtime.world.noteLocation(a.name, info);
     });
     scenes = SceneManager(slice, this);
     // Agents are (name, scene) (episode M0 R2): a name resolves to the live
@@ -1046,6 +1047,15 @@ class GameSession implements SceneHooks {
   /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
   /// layer exists; an empty value or an unknown camera clears it, and the
   /// Lua layer shows.
+  @override
+  (Vec, Quat)? posedNode(GameAgent a, int node) {
+    final m = runtime.world.jointLocal(a.name, hex64(node));
+    if (m == null) return null;
+    final t = m.getTranslation();
+    final q = Quaternion.fromRotation(m.getRotation())..normalize();
+    return (Vec(t.x, t.y, t.z), Quat(q.x, q.y, q.z, q.w));
+  }
+
   @override
   GameAgent? choreCamera(GameScene s) {
     if (!choreLayer(s)) return null;
@@ -1809,6 +1819,10 @@ class GameSession implements SceneHooks {
       a.attachTo(p, node: node);
       if (tr.length == 3) a.position = tr;
       if (r.length == 4) a.rotation = r;
+      // Applied once, here: the runtime world mustn't re-apply it later.
+      if (LocationInfo.parse(v) case final li?) {
+        runtime.world.noteLocation(a.name, li);
+      }
     });
     // AgentModules_Setup (0x56e950): the module components, before the Lua
     // setup callbacks.

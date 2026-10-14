@@ -189,16 +189,12 @@ class InputScriptRunner {
         continue;
       }
       if (step.aim case final name?) {
-        final p = _screenOf(name);
+        final p = aimCursorAt(s, name);
         if (p == null) {
           s.log('input script: no agent $name on screen');
           continue;
         }
-        final (ax, ay) = _aimPoint();
-        s.hostCursor = _placed = (
-          x: s.cursor.x + p.$1 - ax,
-          y: s.cursor.y + p.$2 - ay,
-        );
+        s.hostCursor = _placed = p;
         continue;
       }
       if (step.vk case final vk?) {
@@ -219,7 +215,7 @@ class InputScriptRunner {
         _release.add(InputEvent(vk, 1));
         continue;
       }
-      final p = _screenOf(step.click!);
+      final p = agentScreenPos(s, step.click!);
       if (p == null) {
         s.log('input script: no agent ${step.click} on screen');
         continue;
@@ -230,28 +226,38 @@ class InputScriptRunner {
       _release.add(InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at));
     }
   }
+}
 
-  /// The game's reticle position, else the cursor.
-  (double, double) _aimPoint() {
-    final s = session;
-    final fn = s.lua.vm.globals.get('ReticleController_GetScreenPos');
-    if (fn is LuaFunction) {
-      final r = s.lua.sm.pcallMain(fn, const []);
-      final v = r.isEmpty ? null : s.lua.objects.vectors.of(r.first);
-      if (v != null) return (v[0].toDouble(), v[1].toDouble());
-    }
-    return (s.cursor.x, s.cursor.y);
-  }
+/// The host cursor that puts the game's aim on agent [name]: the cursor moved
+/// by the agent's screen position minus the game's reticle position
+/// (`ReticleController_GetScreenPos`), or minus the cursor when the game has
+/// no reticle; null when the agent isn't live.
+({double x, double y})? aimCursorAt(GameSession s, String name) {
+  final p = agentScreenPos(s, name);
+  if (p == null) return null;
+  final (ax, ay) = _aimPoint(s);
+  return (x: s.cursor.x + p.$1 - ax, y: s.cursor.y + p.$2 - ay);
+}
 
-  /// The agent's Selectable box centre (else its origin) through its
-  /// scene's camera.
-  (double, double)? _screenOf(String name) {
-    final a = session.scenes.findAgent(name);
-    if (a == null || !a.alive) return null;
-    final (p, q) = a.world;
-    final box = selectableBox(session, a);
-    final at = box == null ? p : p + q.rotate(boxCentre(box));
-    final v = worldToScreen(session, a.scene.camera, at);
-    return v == null ? null : (v.x, v.y);
+/// The game's reticle position, else the cursor.
+(double, double) _aimPoint(GameSession s) {
+  final fn = s.lua.vm.globals.get('ReticleController_GetScreenPos');
+  if (fn is LuaFunction) {
+    final r = s.lua.sm.pcallMain(fn, const []);
+    final v = r.isEmpty ? null : s.lua.objects.vectors.of(r.first);
+    if (v != null) return (v[0].toDouble(), v[1].toDouble());
   }
+  return (s.cursor.x, s.cursor.y);
+}
+
+/// Agent [name]'s Selectable box centre (else its origin) through its
+/// scene's camera.
+(double, double)? agentScreenPos(GameSession s, String name) {
+  final a = s.scenes.findAgent(name);
+  if (a == null || !a.alive) return null;
+  final (p, q) = a.world;
+  final box = selectableBox(s, a);
+  final at = box == null ? p : p + q.rotate(boxCentre(box));
+  final v = worldToScreen(s, a.scene.camera, at);
+  return v == null ? null : (v.x, v.y);
 }
