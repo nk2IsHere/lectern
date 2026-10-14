@@ -456,6 +456,12 @@ class GameSession implements SceneHooks {
       };
     }
     dlg = DlgManager(SessionFlowHost(this));
+    // Chores' enabled rules (`Chore Resource- Enabled Rule`,
+    // `mAgentEnabledRule`) test as the dialog rules do (Rule::TestConditions
+    // 0x845c40, from AddResources 0x6ed262 / CreateAgents 0x7dd646).
+    final enabledRules = Expando<FlowRule>('chore enabled rule');
+    runtime.engine.ruleTest = (m) =>
+        dlg.rules.test(enabledRules[m] ??= FlowRule.fromMirror(m));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
     // input choice; the default is the one keyed "Choice - Default".
     dlg.onChoicesRegistered.add((id, reg) {

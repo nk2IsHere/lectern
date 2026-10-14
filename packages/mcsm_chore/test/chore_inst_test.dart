@@ -150,6 +150,93 @@ void main() {
       expect(i.bindings.map((b) => b.index), [1]);
     });
 
+    // AddResources (0x6ed1a0 at 0x6ed262 → 0x853bb0/0x854b60): a resource
+    // whose `Chore Resource- Enabled Rule` isn't empty (0x8459b0) and tests
+    // false (Rule::TestConditions 0x845c40) is skipped (0x6ed7bf);
+    // CreateAgents (0x7dd560, 0x7dd646–0x7dd665) does the same for an
+    // agent's mAgentEnabledRule. Nested instances use their root's test.
+    group('enabled rules', () {
+      final told = rule([
+        ('logic_game', 'aa1d549e1dba68cc', 'bool', false),
+      ]);
+      Map<String, Object?> gated(Map<String, Object?> r) => resource(
+        file: 'g.anm',
+        typeCrc: TypeCrc.animation,
+        props: [enabledRuleProp(r)],
+      );
+
+      test('a resource whose rule tests false gets no binding; true binds; '
+          'an empty rule is never tested', () {
+        final d = data([anim(), gated(told), gated(rule())]);
+        expect(d.resources[0].enabledRule, isNull);
+        expect(d.resources[1].enabledRule, isNotNull);
+        expect(d.resources[2].enabledRule, isNull);
+        final seen = <Map<String, Object?>>[];
+        var answer = false;
+        bool test(Map<String, Object?> r) {
+          seen.add(r);
+          return answer;
+        }
+
+        expect(ChoreInst(d, ruleTest: test).bindings.map((b) => b.index), [
+          0,
+          2,
+        ]);
+        expect(seen, [same(d.resources[1].enabledRule)]);
+        answer = true;
+        expect(ChoreInst(d, ruleTest: test).bindings.map((b) => b.index), [
+          0,
+          1,
+          2,
+        ]);
+        // No test: every resource binds (as before rules).
+        expect(ChoreInst(d).bindings.length, 3);
+      });
+
+      test('an agent whose rule tests false is not instanced', () {
+        final d = ChoreData.fromJson(
+          chore(
+            'c.chore',
+            4,
+            [anim()],
+            [
+              ('Jesse', [0]),
+              ('Reuben', [0]),
+              ('Petra', [0]),
+            ],
+            agentRules: {'Reuben': told, 'Petra': rule()},
+          ),
+        );
+        expect(d.agents[1].enabledRule, isNotNull);
+        expect(d.agents[2].enabledRule, isNull);
+        final i = ChoreInst(d, ruleTest: (_) => false);
+        expect(i.agents.map((a) => a.sceneAgent), ['Jesse', 'Petra']);
+      });
+
+      test('a nested chore\'s gated resource uses the root\'s test', () {
+        final inner = chore(
+          'inner.chore',
+          2,
+          [anim(), gated(told)],
+          [
+            ('default', [0, 1]),
+          ],
+        );
+        final d = data([
+          resource(
+            resName: '2222222222222222',
+            typeCrc: TypeCrc.chore,
+            resLength: 2,
+            embedded: true,
+            embeddedChore: inner,
+          ),
+        ]);
+        final i = ChoreInst(d, ruleTest: (_) => false);
+        final nested = i.bindings.single.nested!;
+        expect(nested.bindings.map((b) => b.index), [0]);
+      });
+    });
+
     test('a resource listed by two agents gets a controller per agent', () {
       final i = ChoreInst(
         data(

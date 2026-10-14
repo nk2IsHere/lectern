@@ -32,6 +32,23 @@ final class FlowRule {
     );
   }
 
+  /// From the typed mirror's `Rule` (as the dlog converter reads it,
+  /// mcsm_convert dlog_flow.dart): e.g. a chore resource's `Chore Resource-
+  /// Enabled Rule` or a ChoreAgent's `mAgentEnabledRule`. Symbols keep their
+  /// mirror name when it has one.
+  factory FlowRule.fromMirror(Map<String, Object?> m) {
+    _expect(m, 'Rule');
+    return FlowRule(
+      name: m['mName'] as String,
+      runtimePropName: m['mRuntimePropName'] as String,
+      flags: m['mFlags'] as int,
+      conditions: LogicGroup.fromMirror(m['mConditions']),
+      actions: LogicGroup.fromMirror(m['mActions']),
+      elseActions: LogicGroup.fromMirror(m['mElse']),
+      agentCategory: m['mAgentCategory'] as String,
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'name': name,
     'runtimePropName': runtimePropName,
@@ -68,6 +85,24 @@ final class LogicGroup {
       groupOperator: m['groupOperator'] as int,
       type: m['type'] as int,
       name: m['name'] as String,
+    );
+  }
+
+  /// From the typed mirror's `LogicGroup`.
+  factory LogicGroup.fromMirror(Object? j) {
+    final m = _expect(j, 'LogicGroup');
+    return LogicGroup(
+      operator: m['mOperator'] as int,
+      items: [
+        for (final p in _pairs(m['mItems']))
+          LogicItem.fromMirror(p[0] as String, p[1]),
+      ],
+      groups: [
+        for (final g in m['mLogicGroups'] as List) LogicGroup.fromMirror(g),
+      ],
+      groupOperator: m['mGroupOperator'] as int,
+      type: m['mType'] as int,
+      name: m['mName'] as String,
     );
   }
 
@@ -118,6 +153,40 @@ final class LogicItem {
     );
   }
 
+  /// From the typed mirror's `LogicGroup::LogicItem` under `mItems` key
+  /// [agent].
+  factory LogicItem.fromMirror(String agent, Object? j) {
+    final m = _expect(j, 'LogicGroup::LogicItem');
+    List<(FlowSym, T)> pairs<T>(String k) => [
+      for (final p in _pairs(m[k])) (FlowSym.fromJson(p[0]), p[1] as T),
+    ];
+    final ps = _expect(m['Baseclass_PropertySet'], 'PropertySet');
+    return LogicItem(
+      agent: agent,
+      name: m['mName'] as String,
+      props: FlowPropertySet(
+        version: ps['version'] as int,
+        flags: ps['flags'] as int,
+        parents: [
+          for (final p in ps['parents'] as List? ?? const [])
+            FlowHandle.fromJson(p),
+        ],
+        props: [
+          for (final p in (ps['props'] as List? ?? const []).cast<Map>())
+            FlowProp(
+              FlowSym.fromJson(p['key']),
+              p['type'] as String,
+              p['value'],
+            ),
+        ],
+        embedded: ps['embedded'],
+      ),
+      negate: pairs<bool>('mKeyNegateList'),
+      comparison: pairs<int>('mKeyComparisonList'),
+      action: pairs<int>('mKeyActionList'),
+    );
+  }
+
   Map<String, Object?> toJson() {
     List<Object?> pairs<T>(List<(FlowSym, T)> l) => [
       for (final (k, v) in l) [k.toJson(), v],
@@ -132,3 +201,15 @@ final class LogicItem {
     };
   }
 }
+
+Map<String, Object?> _expect(Object? v, String type) {
+  if (v is! Map<String, Object?> || v[r'$type'] != type) {
+    throw FormatException('expected a mirror $type', v);
+  }
+  return v;
+}
+
+/// A mirror map's `[key, value]` pairs (`{"$map": [...]}`).
+List<List<Object?>> _pairs(Object? v) => [
+  for (final p in ((v as Map)[r'$map'] as List)) (p as List).cast<Object?>(),
+];

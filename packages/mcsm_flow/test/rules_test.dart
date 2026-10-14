@@ -55,6 +55,29 @@ void main() {
   bool test1(List<LogicItem> items, {int op = 1}) =>
       rules.test(rule(conditions: grp(1, items, op: op)));
 
+  // The dialog converter's mirror reading (dlog_flow.dart), for Rules the
+  // chore engine hands over (enabled rules, 0x845c40).
+  test('FlowRule.fromMirror reads a typed-mirror Rule', () {
+    final r = FlowRule.fromMirror(_mirrorRule('Reuben', kC.crc, 'bool', true));
+    expect((r.name, r.runtimePropName, r.flags, r.agentCategory), (
+      'r',
+      'rp',
+      67,
+      'c',
+    ));
+    final i = r.conditions.items.single;
+    expect((i.agent, i.name), ('Reuben', 'Reuben'));
+    expect(i.props[kC.crc]!.value, true);
+    expect(i.negate, [(kC, true)]);
+    expect(i.comparison, [(kC, 0)]);
+    expect(r.actions.items, isEmpty);
+    expect(r.conditions.type, 1);
+    // Reuben's C is false: "C != true" holds.
+    expect(rules.test(r), isTrue);
+    p.seed('Reuben', kC, 'bool', true);
+    expect(rules.test(r), isFalse);
+  });
+
   group('test', () {
     test('an empty rule is true; nothing is true without game logic', () {
       expect(rules.test(rule()), isTrue);
@@ -403,4 +426,57 @@ void main() {
       },
     );
   });
+}
+
+/// A Rule as the typed mirror holds it (a chore resource's `Chore Resource-
+/// Enabled Rule`, a ChoreAgent's `mAgentEnabledRule`).
+Map<String, Object?> _mirrorRule(String agent, int key, String type, Object? v) {
+  Map<String, Object?> group(int type, List<Object?> items) => {
+    r'$type': 'LogicGroup',
+    'mOperator': 1,
+    'mItems': {r'$map': items},
+    'mLogicGroups': [],
+    'mGroupOperator': 1,
+    'mType': type,
+    'mName': '0',
+  };
+  final k = {r'$sym': hex64(key)};
+  return {
+    r'$type': 'Rule',
+    'mName': 'r',
+    'mRuntimePropName': 'rp',
+    'mFlags': 67,
+    'mConditions': group(1, [
+      [
+        agent,
+        {
+          r'$type': 'LogicGroup::LogicItem',
+          'Baseclass_PropertySet': {
+            r'$type': 'PropertySet',
+            'version': 2,
+            'flags': 0,
+            'parents': [],
+            'props': [
+              {'type': type, 'key': k, 'value': v},
+            ],
+          },
+          'mName': agent,
+          'mKeyNegateList': {
+            r'$map': [
+              [k, true],
+            ],
+          },
+          'mKeyComparisonList': {
+            r'$map': [
+              [k, 0],
+            ],
+          },
+          'mKeyActionList': {r'$map': []},
+        },
+      ],
+    ]),
+    'mActions': group(2, []),
+    'mElse': group(2, []),
+    'mAgentCategory': 'c',
+  };
 }

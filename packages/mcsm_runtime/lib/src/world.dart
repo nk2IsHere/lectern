@@ -80,6 +80,7 @@ class AgentWorld {
   /// same-named agent (another scene's) starts from its own scene data.
   void forget(String agent) {
     final key = lowerName(agent);
+    _movers.remove(key);
     _location.remove(key);
     _poses.remove(key);
     _absolutePoses.remove(key);
@@ -119,10 +120,18 @@ class AgentWorld {
     );
   }
 
-  /// This frame's movers (the relativeNode velocity integrated over [dt],
-  /// then lerp/slerp toward the absolute mix by its weight, then the
-  /// additive part; weight 0 keeps the anchor), then attachments: a
-  /// changed `Scene: Location Info` restarts the anchor at its transform.
+  /// The Mover's own state for agents whose node shows a transient mix
+  /// (by lower-cased name): its anchor (Mover+0x50) and the transform it
+  /// last wrote (Mover+0x10). Absent while the node is the anchor.
+  final _movers = <String, _MoverState>{};
+
+  /// This frame's Movers (0x7daf10): the relativeNode velocity integrated
+  /// over [dt]; a re-base when something else moved the node since the
+  /// Mover last wrote it (step 2); lerp/slerp toward the absolute mix by
+  /// its weight, then its additive part, kept as the anchor (step 3); then
+  /// the transient mix (values flagged 0x100000) on top for this frame only
+  /// (step 4), written as the node's local transform. Then attachments: a
+  /// changed `Scene: Location Info` restarts the node at its transform.
   void update(
     Map<String, AgentState> states,
     PropertyRead props, {
@@ -132,28 +141,11 @@ class AgentWorld {
     for (final MapEntry(key: agent, value: s) in states.entries) {
       _poses[lowerName(agent)] = s.pose;
       _absolutePoses[lowerName(agent)] = s.absolutePose;
-      final add = s.moverAdditive;
-      final rel = s.relative;
-      if (s.mover == null && add == null && rel == null) continue;
-      var next = local(agent);
-      // 0x7daf10 step 1: anchor.t += node.q · lerp(0, rel.t, w) · dtS, the
-      // velocity's rotation dropped; dtS = frame dt × scene time scale.
-      if (rel != null && dt > 0) {
-        final dtS = dt * timeScaleOf(agent);
-        if (dtS != 0 && s.relativeWeight > 0) {
-          final d = JointOps.rotate(
-            next.rotation,
-            rel.translation * (s.relativeWeight * dtS),
-          );
-          next = JointValue(next.rotation, next.translation + d);
-        }
-      }
-      if (s.mover case final m?) {
-        final w = s.moverWeight;
-        next = w >= 0.99999 ? m : blend(next, m, w);
-      }
-      if (add != null) next = const JointOps().applyAdditive(next, add);
-      nodes.setAnchor(agent, next);
+      _move(agent, s, dt);
+    }
+    // A Mover whose agent left the states still drops its transient mix.
+    for (final m in [..._movers.values]) {
+      if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
     }
     for (final agent in {...states.keys, ...propertyAgents}) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
@@ -182,6 +174,67 @@ class AgentWorld {
         ),
       );
     }
+  }
+
+  void _move(String agent, AgentState? s, double dt) {
+    final key = lowerName(agent);
+    final add = s?.moverAdditive;
+    final rel = s?.relative;
+    final tr = s?.moverTransient;
+    final trAdd = s?.moverTransientAdditive;
+    final held = _movers[key];
+    if (s?.mover == null &&
+        add == null &&
+        rel == null &&
+        tr == null &&
+        trAdd == null &&
+        held == null) {
+      return;
+    }
+    final node = local(agent);
+    // Step 2: the anchor is re-based on the node when something else moved
+    // it since the Mover last wrote it (exact rotation, |Δt|² ≥ 1e-8).
+    var next = held != null && _same(node, held.written) ? held.anchor : node;
+    // Step 1: anchor.t += node.q · lerp(0, rel.t, w) · dtS, the velocity's
+    // rotation dropped; dtS = frame dt × scene time scale.
+    if (rel != null && dt > 0) {
+      final dtS = dt * timeScaleOf(agent);
+      if (dtS != 0 && s!.relativeWeight > 0) {
+        final d = JointOps.rotate(
+          node.rotation,
+          rel.translation * (s.relativeWeight * dtS),
+        );
+        next = JointValue(next.rotation, next.translation + d);
+      }
+    }
+    // Step 3: the absolute mix (+0x70) and its additive part, persisted.
+    if (s?.mover case final m?) {
+      final w = s!.moverWeight;
+      next = w >= 0.99999 ? m : blend(next, m, w);
+    }
+    if (add != null) next = const JointOps().applyAdditive(next, add);
+    // Step 4: the transient mix (+0x74) on top, this frame only.
+    var out = next;
+    if (tr != null) {
+      final w = s!.moverTransientWeight;
+      out = w >= 0.99999 ? tr : blend(next, tr, w);
+    }
+    if (trAdd != null) out = const JointOps().applyAdditive(out, trAdd);
+    nodes.setAnchor(agent, out);
+    if (identical(out, next)) {
+      _movers.remove(key);
+    } else {
+      // As the node holds it (the session's nodes round to f32).
+      _movers[key] = _MoverState(agent, next, nodes.anchor(agent) ?? out);
+    }
+  }
+
+  /// Mover+0x10 against the node (0x7daf10 step 2): rotations exactly,
+  /// translations within |Δt|² < 1e-8.
+  static bool _same(JointValue a, JointValue b) {
+    final p = a.rotation, q = b.rotation;
+    if (p.x != q.x || p.y != q.y || p.z != q.z || p.w != q.w) return false;
+    return (a.translation - b.translation).length2 < 1e-8;
   }
 
   /// The world transform of [agent]'s root, or of its [joint] (a name or its
@@ -272,4 +325,11 @@ class AgentWorld {
       a.translation + (b.translation - a.translation) * w,
     );
   }
+}
+
+/// A Mover's anchor (Mover+0x50) and last written transform (Mover+0x10).
+class _MoverState {
+  _MoverState(this.agent, this.anchor, this.written);
+  final String agent;
+  final JointValue anchor, written;
 }

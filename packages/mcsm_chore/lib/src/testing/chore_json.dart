@@ -209,6 +209,7 @@ Map<String, Object?> chore(
   int flags = 4,
   Map<String, Map<String, Object?>> attachments = const {},
   Map<String, int> agentFlags = const {},
+  Map<String, Map<String, Object?>> agentRules = const {},
 }) => {
   r'$type': 'Chore',
   'mName': name,
@@ -226,9 +227,78 @@ Map<String, Object?> chore(
           'mFlags': agentFlags[n] ?? 0,
           'mResources': rs,
           'mAttachment': ?attachments[n],
+          'mAgentEnabledRule': ?agentRules[n],
         },
     ],
   },
+};
+
+/// A `LogicGroup` (`mType` [type]: 1 conditions, 2 actions) whose items
+/// are [items]: (agent, key Symbol, type, value).
+Map<String, Object?> logicGroup(
+  List<(String, String, String, Object?)> items, {
+  int type = 1,
+}) => {
+  r'$type': 'LogicGroup',
+  'mOperator': 1,
+  'mItems': {
+    r'$map': [
+      for (final (agent, key, t, v) in items)
+        [
+          agent,
+          {
+            r'$type': 'LogicGroup::LogicItem',
+            'Baseclass_PropertySet': {
+              r'$type': 'PropertySet',
+              'version': 2,
+              'flags': 0,
+              'parents': [],
+              'props': [
+                {'type': t, 'key': sym(key), 'value': v},
+              ],
+            },
+            'mName': agent,
+            'mKeyNegateList': {
+              r'$map': [
+                [sym(key), false],
+              ],
+            },
+            'mKeyComparisonList': {
+              r'$map': [
+                [sym(key), 0],
+              ],
+            },
+            'mKeyActionList': {r'$map': []},
+          },
+        ],
+    ],
+  },
+  'mLogicGroups': [],
+  'mGroupOperator': 1,
+  'mType': type,
+  'mName': '0',
+};
+
+/// A `Rule` whose conditions are [conditions] (agent, key Symbol, type,
+/// value), each compared for equality; no actions.
+Map<String, Object?> rule([
+  List<(String, String, String, Object?)> conditions = const [],
+]) => {
+  r'$type': 'Rule',
+  'mName': '',
+  'mRuntimePropName': '',
+  'mFlags': 67,
+  'mConditions': logicGroup(conditions),
+  'mActions': logicGroup(const [], type: 2),
+  'mElse': logicGroup(const [], type: 2),
+  'mAgentCategory': '',
+};
+
+/// The `Chore Resource- Enabled Rule` resource property holding [r].
+Map<String, Object?> enabledRuleProp(Map<String, Object?> r) => {
+  'type': 'Rule',
+  'key': sym(symbolOf('Chore Resource- Enabled Rule')),
+  'value': r,
 };
 
 /// A `ChoreAgent::Attachment`.

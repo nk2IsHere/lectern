@@ -385,6 +385,62 @@ void main() {
     expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover!.translation.z, 3);
   });
 
+  // Mover::AddController (0x7da840, 0x7da99a–0x7da9b4): an absoluteNode
+  // value with flag 0x100000 (transient) goes to the Mover's mixer +0x74,
+  // mixed on top of the anchor for the frame only (0x7daf10 step 4); others
+  // to +0x70 (the persistent anchor).
+  test('a transient absoluteNode (flag 0x100000) is the transient mover, '
+      'mixed apart from the persistent one', () {
+    Map<String, Object?> t(List<double> at) => {
+      r'$type': 'Transform',
+      'mRot': [0.0, 0.0, 0.0, 1.0],
+      'mTrans': at,
+    };
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        4,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x10,
+            priority: 100000,
+            values: [
+              kv('Transform', 'absoluteNode', [
+                sample(0, t([1.0, 2.0, 3.0])),
+              ], flags: 0x4100100),
+            ],
+          ),
+          resource(
+            resName: '5555555555555555',
+            agentResource: true,
+            flags: 0x10,
+            priority: 100000,
+            values: [
+              kv('Transform', 'absoluteNode', [
+                sample(0, t([7.0, 0.0, 0.0])),
+              ], flags: 0x4080100),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+          ('Reuben', [0, 1]),
+        ],
+      ),
+    );
+    final s = playTo(engine(), 'c.chore', 0.5);
+    final j = s['Jesse']!;
+    expect(j.mover, isNull);
+    expect(j.moverTransient!.translation.storage, [1.0, 2.0, 3.0]);
+    expect(j.moverTransientWeight, 1);
+    final r = s['Reuben']!;
+    expect(r.mover!.translation.storage, [7.0, 0.0, 0.0]);
+    expect(r.moverTransient!.translation.storage, [1.0, 2.0, 3.0]);
+  });
+
   // REPORT-compressed-path-blocking §6.1: resource mFlags & 1 drops the
   // control animation's kind-4 values too (0x569bc7), as it does clips'.
   test('a blocking track on a resource with mFlags & 1 moves nothing', () {

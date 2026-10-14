@@ -308,6 +308,16 @@ class ResourceData {
     controls[c.name] = c;
   }
 
+  /// `Chore Resource- Enabled Rule` (`eb5c378a30aab3cc`), the `Rule`'s typed
+  /// mirror, when it isn't empty: AddResources (0x6ed1a0 at 0x6ed262 →
+  /// 0x853bb0/0x854b60) skips the resource at instancing when
+  /// `Rule::TestConditions` (0x845c40) is false (0x6ed7bf). Null for an
+  /// empty rule (0x8459b0: conditions and actions deep-empty), never tested.
+  late final Map<String, Object?>? enabledRule = nonEmptyRule(
+    properties['Chore Resource- Enabled Rule'] ??
+        properties['eb5c378a30aab3cc'],
+  );
+
   /// `Chore- Agent Name Remap` (`d3f307f7bc0feea8`): parent agent → nested agent.
   Map<String, String> get remap {
     final v =
@@ -317,9 +327,20 @@ class ResourceData {
 }
 
 class AgentData {
-  AgentData(this.name, this.resources, this.attachment, {this.flags = 0});
+  AgentData(
+    this.name,
+    this.resources,
+    this.attachment, {
+    this.flags = 0,
+    this.enabledRule,
+  });
   final String name;
   final List<int> resources;
+
+  /// `mAgentEnabledRule` (the `Rule`'s typed mirror) when it isn't empty
+  /// (0x8459b0): CreateAgents (0x7dd560, 0x7dd646–0x7dd665) instances the
+  /// agent only when `Rule::TestConditions` (0x845c40) is true.
+  final Map<String, Object?>? enabledRule;
 
   /// `mFlags`: 4 keeps the agent without a scene match (0x7de0fe); 2 exempts
   /// its non-skeletal values from resource-group includes (0x7e04fe).
@@ -517,10 +538,28 @@ class ChoreData {
             (a['mResources'] as List).cast<int>(),
             Attachment.fromJson(a['mAttachment']),
             flags: a['mFlags'] as int? ?? 0,
+            enabledRule: nonEmptyRule(a['mAgentEnabledRule']),
           ),
       ],
     );
   }
+}
+
+/// [rule] (a `Rule`'s typed mirror) unless it is empty as 0x8459b0 tests
+/// it: its conditions and actions both deep-empty (no items in the group or
+/// any nested group). Null for an empty rule or a non-Rule value.
+Map<String, Object?>? nonEmptyRule(Object? rule) {
+  if (rule is! Map<String, Object?> || rule[r'$type'] != 'Rule') return null;
+  bool deepEmpty(Object? g) {
+    if (g is! Map) return true;
+    final items = (g['mItems'] as Map?)?[r'$map'] as List? ?? const [];
+    if (items.isNotEmpty) return false;
+    return (g['mLogicGroups'] as List? ?? const []).every(deepEmpty);
+  }
+
+  return deepEmpty(rule['mConditions']) && deepEmpty(rule['mActions'])
+      ? null
+      : rule;
 }
 
 String _symName(Object? s) {

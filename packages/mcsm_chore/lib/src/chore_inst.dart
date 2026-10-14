@@ -13,6 +13,10 @@ typedef ChoreLoader = ChoreData? Function(String file);
 /// null when the scene has no such agent.
 typedef SceneAgentLookup = String? Function(String name);
 
+/// `Rule::TestConditions` (0x845c40) on a non-empty `Rule` (its typed
+/// mirror): a chore resource's or agent's enabled rule.
+typedef RuleTest = bool Function(Map<String, Object?> rule);
+
 /// A resource bound to one agent of its chore: a manual child controller
 /// driven by the resource's `Time` / `contribution` / `additive` curves
 /// (research/2026-10-10/sp3/REPORT-chores.md §2–5, REPORT-chore-nesting.md).
@@ -99,17 +103,22 @@ class ChoreInst {
     SceneAgentLookup? sceneAgent,
     ChoreLoader? loader,
     bool Function(String file)? knownMissing,
+    RuleTest? ruleTest,
   }) : controller =
            controller ??
            Controller(length: data.length, endPause: data.endPause),
        parent = null,
        _sceneAgent = sceneAgent,
        _knownMissing = knownMissing,
+       _ruleTest = ruleTest,
        _loader = loader,
        _depth = 0,
        problems = [] {
     _remap.addAll(remap);
     for (final ca in data.agents) {
+      // CreateAgents (0x7dd646–0x7dd665): an agent whose enabled rule tests
+      // false is not instanced.
+      if (!_enabled(ca.enabledRule)) continue;
       final name = remap[ca.name] ?? ca.name;
       if (name.isEmpty || name == '__skip') continue;
       final scene = sceneAgent == null ? name : sceneAgent(name);
@@ -128,7 +137,8 @@ class ChoreInst {
     this._depth,
   ) : problems = parent.problems,
       _sceneAgent = null,
-      _knownMissing = null;
+      _knownMissing = null,
+      _ruleTest = null;
 
   /// Nested chores deeper than this are not instanced (bad data guard).
   static const maxDepth = 16;
@@ -148,6 +158,18 @@ class ChoreInst {
       (parent?._missingIsKnown(file) ?? false) ||
       (_knownMissing?.call(file) ?? false);
   SceneAgentLookup? get _lookup => parent?._lookup ?? _sceneAgent;
+
+  /// The root's enabled-rule test (nested instances use their root's); null
+  /// enables every resource and agent.
+  final RuleTest? _ruleTest;
+  RuleTest? get _test => parent?._test ?? _ruleTest;
+
+  /// A non-empty enabled rule (null: empty, never tested) passes the test.
+  bool _enabled(Map<String, Object?>? rule) {
+    if (rule == null) return true;
+    final t = _test;
+    return t == null || t(rule);
+  }
   final int _depth;
 
   /// {chore agent name → outer name}, case-sensitive (0x7dd140).
@@ -194,6 +216,9 @@ class ChoreInst {
       }
       final r = data.resources[idx];
       if (!r.enabled) continue;
+      // AddResources (0x6ed262 → 0x853bb0/0x854b60, 0x8459b0, 0x845c40):
+      // a resource whose enabled rule tests false is skipped (0x6ed7bf).
+      if (!_enabled(r.enabledRule)) continue;
       final rc = Controller(
         length: r.resLength,
         priority: r.priority,

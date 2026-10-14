@@ -30,6 +30,9 @@ class AgentState {
     this.transientProperties = const {},
     this.relative,
     this.relativeWeight = 0,
+    this.moverTransient,
+    this.moverTransientWeight = 0,
+    this.moverTransientAdditive,
   ]) : absolutePose = absolutePose ?? pose;
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
@@ -73,6 +76,21 @@ class AgentState {
 
   /// How much of [relative] applies (its translation weight).
   final double relativeWeight;
+
+  /// The Mover's transient mixer +0x74 (`absoluteNode`/`pathDistanceNode`
+  /// values with flag 0x100000, Mover::AddController 0x7da840 at
+  /// 0x7da99a–0x7da9b4): mixed on top of the anchor for this frame only
+  /// (0x7daf10 step 4), never persisted; when the chore ends (0x7daad0
+  /// empties the mixer) the node returns to the anchor. Null when nothing
+  /// drives it.
+  final JointValue? moverTransient;
+
+  /// How much of [moverTransient] applies over the anchor.
+  final double moverTransientWeight;
+
+  /// The transient mixer's additive part (composed onto this frame's
+  /// result, not persisted).
+  final JointValue? moverTransientAdditive;
 }
 
 /// A voice, sound or snapshot resource starting or ending.
@@ -184,6 +202,13 @@ class ChoreEngine {
   /// chore attachments, then the scene data.
   LocationInfo? Function(String agent)? locationOf;
 
+  /// `Rule::TestConditions` (0x845c40) for chores' enabled rules: a resource
+  /// (`Chore Resource- Enabled Rule`) or agent (`mAgentEnabledRule`) whose
+  /// non-empty rule tests false isn't instanced when its chore plays
+  /// (AddResources 0x6ed1a0, CreateAgents 0x7dd560). Null enables all. The
+  /// game session answers with the dialog rules' test.
+  RuleTest? ruleTest;
+
   /// The last [advance] step (the look-at rate limit's dt).
   double _dt = 0;
 
@@ -245,6 +270,7 @@ class ChoreEngine {
       sceneAgent: (n) => slice.agent(n)?.name,
       loader: slice.chore,
       knownMissing: slice.isUnresolved,
+      ruleTest: ruleTest,
     );
     problems.addAll(inst.problems);
     // Every agent instance in the tree is controlled once the root plays, so
@@ -355,7 +381,12 @@ class ChoreEngine {
         for (final mc in clip.movers) {
           if (mc.disabled || mc.kind != _kindMover) continue;
           if (mc.transformAt(c.time) case final v?) {
-            (_isRelativeNode(mc) ? layer.relative : layer.mover).add(
+            (_isRelativeNode(mc)
+                    ? layer.relative
+                    : _isTransient(mc)
+                    ? layer.transient
+                    : layer.mover)
+                .add(
               MixEntry(
                 _joint(v),
                 priority: c.priority,
@@ -662,6 +693,10 @@ class ChoreEngine {
   static bool _isRelativeNode(Control c) =>
       c.name == 'relativeNode' || c.crc == _relativeNodeCrc;
 
+  /// A kind-4 value flagged 0x100000 (transient): the Mover's mixer +0x74,
+  /// else +0x70 (Mover::AddController 0x7da840, 0x7da99a–0x7da9b4).
+  static bool _isTransient(Control c) => c.flags & 0x100000 != 0;
+
   /// A chore-valued WalkAnimator forward's velocity (0x6ddbb0 → 0x6db7c0):
   /// the `relativeNode` mixer of [inst]'s agent instance whose chore agent
   /// is named [agent] (Symbol compare, so case-insensitive; the chore
@@ -795,6 +830,7 @@ class ChoreEngine {
     }
     final m = parts?.mover;
     final rel = parts?.relative;
+    final tr = parts?.transient;
     final driven = m != null && m.hasMain;
     if (driven) {
       final q = m.main!.rotation;
@@ -815,6 +851,9 @@ class ChoreEngine {
       transient,
       rel != null && rel.hasMain ? rel.main : null,
       rel != null && rel.hasMain ? rel.coverage : 0,
+      tr != null && tr.hasMain ? tr.main : null,
+      tr != null && tr.hasMain ? tr.coverage : 0,
+      tr != null && tr.hasAdditive ? tr.additive : null,
     );
   }
 
@@ -1044,16 +1083,17 @@ class ChoreEngine {
               }
               continue;
             }
+            final to = _isTransient(c) ? layer.transient : layer.mover;
             if (!c.additive) {
               if (c.transformAt(b.time) case final v?) {
-                layer.mover.add(
+                to.add(
                   MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
                 );
               }
               continue;
             }
             if (c.transformAt(b.time) case final v?) {
-              layer.mover.add(
+              to.add(
                 MixEntry(
                   _joint(v),
                   priority: rc.priority,
@@ -1095,8 +1135,9 @@ class ChoreEngine {
               }
               break;
             }
+            // Flag 0x100000: the transient mixer +0x74 (0x7da99a).
             if (c.transformAt(b.time) case final v?) {
-              layer.mover.add(
+              (_isTransient(c) ? layer.transient : layer.mover).add(
                 MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
               );
             }
@@ -1116,7 +1157,11 @@ class ChoreEngine {
           if (p.disabled || p.isEmpty) continue;
           final v = _path(ai, b, p);
           if (v == null) continue;
-          layer.path.add(MixEntry(v, priority: rc.priority, weight: w));
+          // Flag 0x100000 routes it to the transient mixer (0x7da99a; no
+          // S1 walk path has it).
+          (p.flags & 0x100000 != 0 ? layer.transient : layer.path).add(
+            MixEntry(v, priority: rc.priority, weight: w),
+          );
         }
       }
       // Kind-8 SkeletonPoseValues (the chore editor's bone poses on blocking
@@ -1289,6 +1334,9 @@ class _Layer {
   /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
   final relative = <MixEntry<JointValue>>[];
 
+  /// Transient kind-4 entries (flag 0x100000; the Mover's mixer +0x74).
+  final transient = <MixEntry<JointValue>>[];
+
   /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
   /// [mover] through nesting, merged into the agent's mover at the top.
   final path = <MixEntry<JointValue>>[];
@@ -1349,6 +1397,7 @@ class _Layer {
     mover.isEmpty ? null : mixParts(mover, const JointOps()),
     path.isEmpty ? null : mixParts(path, const JointOps()),
     relative.isEmpty ? null : mixParts(relative, const JointOps()),
+    transient.isEmpty ? null : mixParts(transient, const JointOps()),
   );
 
   /// A nested (or chore-level) mixer's output entering this layer at
@@ -1398,6 +1447,11 @@ class _Layer {
         p.relative!.entries(priority: priority, additiveMix: additiveMix),
       );
     }
+    if (!dropMover && p.transient != null) {
+      transient.addAll(
+        p.transient!.entries(priority: priority, additiveMix: additiveMix),
+      );
+    }
   }
 }
 
@@ -1409,11 +1463,12 @@ class _Parts {
     this.mover,
     this.path, [
     this.relative,
+    this.transient,
   ]);
   final Map<int, MixParts<JointValue>> joints;
   final Map<String, MixParts<Object?>> props;
   final Map<String, MixOps<Object?>> propOps;
-  final MixParts<JointValue>? mover, path, relative;
+  final MixParts<JointValue>? mover, path, relative, transient;
 }
 
 /// Float properties through [FloatOps], as Object? values.
