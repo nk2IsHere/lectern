@@ -24,7 +24,11 @@ class SceneHost {
     required this.particles,
     required this.worldText,
     required SliceAgent? Function(String agent) entryOf,
-  }) : _entryOf = entryOf;
+    required void Function(String) log,
+  }) : _entryOf = entryOf,
+       _log = log;
+
+  final void Function(String) _log;
 
   final SliceAgent? Function(String agent) _entryOf;
 
@@ -32,6 +36,19 @@ class SceneHost {
   /// flight.
   final _runtimeAgents = Set<SliceAgent>.identity();
   Future<void>? _realizing;
+
+  /// Realizes every pending runtime agent now (capture frames: the shot
+  /// shows what real time shows a few frames later).
+  /// True when any was realized.
+  Future<bool> settleRuntimeAgents(GameSession game, String slice) async {
+    final before = _runtimeAgents.length;
+    for (var i = 0; i < 64; i++) {
+      await _realizing;
+      syncRuntimeAgents(game, slice);
+      if (_realizing == null) break;
+    }
+    return _runtimeAgents.length != before;
+  }
 
   /// Agents the game created in this host's scene at run time (S1's menus
   /// clone their list buttons from a template scene: `AgentDuplicate`, and
@@ -68,6 +85,10 @@ class SceneHost {
               '$slice/$m',
           ]);
           binding.root.add(node);
+          _log(
+            'runtime agent ${a.name} realized in $sceneFile '
+            '(${outputs['rig'] ?? outputs['meshes'] ?? 'no meshes'})',
+          );
           // Its sets take the overrides already made (a cloned button's PC
           // texture).
           _textureVersion = -1;
@@ -269,6 +290,7 @@ class SceneHost {
         ui: sceneFile.toLowerCase().startsWith('ui_'),
       ),
       entryOf: entryOf,
+      log: log,
     );
   }
 

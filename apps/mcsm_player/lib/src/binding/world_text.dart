@@ -99,7 +99,8 @@ class WorldTextBinding {
   }
 
   Future<void> _apply() async {
-    for (final entry in _candidates) {
+    // A copy: agents created at run time join while a pass is in flight.
+    for (final entry in [..._candidates]) {
       final name = entry.name;
       // A tagged entry (an episode scene's) shows only as itself.
       final a = entry.scene == null

@@ -132,6 +132,16 @@ class Session {
     if (_uiNoted.add(m)) _log('ui: $m');
   }
 
+  /// Realizes every pending runtime-created agent of the shown hosts
+  /// (capture frames).
+  Future<bool> settleRuntimeAgents() async {
+    var any = false;
+    for (final h in [?hosts.current, ..._ui.values]) {
+      if (await h.settleRuntimeAgents(game, _args.slice)) any = true;
+    }
+    return any;
+  }
+
   /// Diagnostics (`MCSM_UI_DUMP=<file>`): each UI host's mesh nodes with
   /// their effective visibility and world position, appended per call.
   void dumpUi(String tag) {

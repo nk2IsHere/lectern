@@ -33,6 +33,8 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         // renders this frame's state and flags it.
         log('frame at $t s is held unrendered in the exe (RenderDelay)');
       }
+      // Agents the game created this frame are realized, then bound.
+      if (await s.settleRuntimeAgents()) camera = s.apply() ?? cam;
       await s.settleTexts();
       s.dumpUi('t=$t');
       final image = await renderOffscreen(
