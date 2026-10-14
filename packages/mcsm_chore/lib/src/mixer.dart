@@ -253,10 +253,12 @@ class MixParts<T> {
 /// other types):
 /// - entries under 1e-5 weight are dropped; the rest group by priority, highest
 ///   first, ties in insertion order (0x6b3680);
-/// - a group is Σ(wᵢ/Σw)·vᵢ with weight W = min(1, max wᵢ); groups combine
-///   top-down, each covering W of what the groups above left, until less than
-///   1e-5 is left. That equals the exe's bottom-up lerp chain with its early
-///   out;
+/// - a group is Σ(wᵢ/Σw)·vᵢ with weight W = min(1, max wᵢ); groups are taken
+///   highest first until the running maximum weight exceeds 0.99999, then
+///   combined bottom-up: the lowest group is the base and each higher group
+///   lerps in by W / maxW; the output weight (coverage) is maxW (combine
+///   0x9ed2d0, REPORT-transform-values §3). A chore faded to w scales its
+///   output, not its groups' relative weights;
 /// - additive entries add aᵢ·wᵢ·remA, where each group scales remA for the
 ///   groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ).
 MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
@@ -315,8 +317,11 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
       groups.last.add(e);
     }
   }
+  // The groups, highest first, until the running maximum weight is full
+  // (AnimationMixer 0x9ed610's stop test); each a normalised weighted sum
+  // at its largest weight (blendGroup 0x9ecb30).
   final shown = <(T, double)>[];
-  var remaining = 1.0;
+  var maxW = 0.0;
   for (final g in groups) {
     final main = [
       for (final e in g)
@@ -327,12 +332,23 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     final w = math.min(1.0, main.fold(0.0, (m, e) => math.max(m, e.weight)));
     shown.add((
       ops.weightedSum([for (final e in main) (e.value, e.weight / sum)]),
-      remaining * w,
+      w,
     ));
-    remaining *= 1 - w;
-    if (remaining < 1e-5) break;
+    maxW = math.max(maxW, w);
+    if (maxW > 0.99999) break;
   }
-  final coverage = shown.fold(0.0, (s, x) => s + x.$2);
+  // combine (0x9ed2d0): the lowest group is the base; each higher group
+  // lerps in by its weight / the maximum; the output weight is the maximum.
+  T? mixed;
+  if (shown.isNotEmpty) {
+    var out = ops.weightedSum([(shown.last.$1, 1.0)]);
+    for (var k = shown.length - 2; k >= 0; k--) {
+      final a = shown[k].$2 / math.max(maxW, 1e-6);
+      out = ops.weightedSum([(out, 1 - a), (shown[k].$1, a)]);
+    }
+    mixed = out;
+  }
+  final coverage = maxW;
   var acc = ops.additiveIdentity;
   var any = false;
   var remA = 1.0;
@@ -352,9 +368,7 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   }
   return MixParts._(
     shown.isNotEmpty,
-    shown.isEmpty
-        ? null
-        : ops.weightedSum([for (final (g, w) in shown) (g, w / coverage)]),
+    mixed,
     coverage,
     any,
     any ? acc : null,

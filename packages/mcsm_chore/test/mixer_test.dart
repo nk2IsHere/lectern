@@ -135,7 +135,11 @@ void main() {
   });
 
   group('parts: a mixer that enters another mixer', () {
-    test('main is the covered part, normalised; coverage is 1 − remaining', () {
+    // combine (0x9ed2d0; the float mixer 0x926aa0 alike): the lowest group
+    // is the base, each higher group lerps in by its weight / the maximum
+    // weight, and the output weight is that maximum (REPORT-transform-
+    // values §3).
+    test('main lerps the groups bottom-up by w / maxW; coverage is maxW', () {
       final p = mixParts([e(2, weight: 0.5)], const FloatOps());
       expect((p.main, p.coverage), (2.0, 0.5));
       expect(finishMix(p, 10.0, const FloatOps()), 6);
@@ -143,8 +147,22 @@ void main() {
         e(4, priority: 9, weight: 0.5),
         e(2, weight: 0.5),
       ], const FloatOps());
-      expect(two.coverage, 0.75);
-      expect(two.main, closeTo((0.5 * 4 + 0.25 * 2) / 0.75, 1e-9));
+      expect(two.coverage, 0.5);
+      expect(two.main, closeTo(4, 1e-9));
+    });
+
+    // A chore faded to w: its high-priority blocking (w) and a low clip
+    // mover (w·c) inside it — the chore's contribution cancels within, and
+    // only scales the output (Zombie06 in cs_reubenChoice_6's crossfade was
+    // dragged towards the clip mover's origin).
+    test('a faded chore\'s groups keep their relative order: the top group '
+        'at the maximum weight wins outright', () {
+      final p = mixParts([
+        e(211, priority: 100000, weight: 0.5),
+        e(0, priority: 1, weight: 0.35),
+      ], const FloatOps());
+      expect(p.main, closeTo(211, 1e-9));
+      expect(p.coverage, 0.5);
     });
 
     test('a nested result is one entry at the outer priority', () {
