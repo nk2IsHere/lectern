@@ -68,6 +68,7 @@ class SessionFixture {
           'name': 'Walker',
           'kind': 'character',
           'skeleton': null,
+          'parents': ['module_walk_animator.prop'],
           'keys': {
             for (final k in ['Walk Animation - Idle', 'Walk Animation - Eyes'])
               k: {
@@ -99,6 +100,40 @@ class SessionFixture {
         },
         {'name': 'cam1', 'kind': 'camera', 'skeleton': null},
         {'name': 'cam2', 'kind': 'camera', 'skeleton': null},
+        // Not skeletal, with a WalkAnimator (the burning tree's fire, a
+        // torch light): its idle plays too.
+        {
+          'name': 'Torch',
+          'kind': 'mesh',
+          'skeleton': null,
+          'parents': ['module_walk_animator.prop'],
+          'localKeys': {
+            ..._key('Walk Animation - Idle', 'AnimOrChore', {
+              r'$type': 'AnimOrChore',
+              'mhAnim': {r'$handle': '0000000000000000'},
+              'mhChore': {
+                r'$handle': 'aaaa000000000001',
+                'file': 'walker_idle.chore',
+              },
+            }),
+          },
+        },
+        // Idle keys but no WalkAnimator: nothing plays them.
+        {
+          'name': 'Statue',
+          'kind': 'character',
+          'skeleton': null,
+          'localKeys': {
+            ..._key('Walk Animation - Idle', 'AnimOrChore', {
+              r'$type': 'AnimOrChore',
+              'mhAnim': {r'$handle': '0000000000000000'},
+              'mhChore': {
+                r'$handle': 'aaaa000000000001',
+                'file': 'walker_idle.chore',
+              },
+            }),
+          },
+        },
         {
           'name': 'b.scene',
           'kind': 'scene',

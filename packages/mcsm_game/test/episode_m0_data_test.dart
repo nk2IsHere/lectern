@@ -109,6 +109,24 @@ void main() {
           'skM1_idle_minecraftGMRHandUp',
         ])
           'no clip $c.anm for skM1_announcerB',
+        // The crowd idle managers' mood chores on the generic fans (idles
+        // of non-character agents with a WalkAnimator play since 0x6e0bd0
+        // was followed).
+        for (final c in [
+          'jesse_face_moodConfusedA',
+          'jesse_face_moodSternA',
+          'jesse_face_moodSarcasticA',
+          'jesse_face_moodSadA',
+        ])
+          'no clip $c.anm for skM1_genericMale',
+        for (final c in [
+          'jesse_face_moodSurpriseA',
+          'jesse_face_moodSadA',
+          'ivor_face_moodNormalA',
+        ]) ...[
+          'no clip $c.anm for skM1_genericMale',
+          'no clip $c.anm for skM1_genericFemale',
+        ],
         'no clip skM1_minecraftGM_handPointRight.anm for skM1_olivia',
         'no clip ui_action_arrowMoveForward.anm for ui_action_arrowCurved',
         'no clip ui_inventory_backgroundScale.anm for ui_inventory_background',
@@ -132,7 +150,12 @@ void main() {
               (l['t']! as double) >= fsOpen &&
               '${l['what']}'.contains('drives no agent'))
             l['what'],
-      ], isEmpty);
+      ], [
+        // S1's own data: the fire shear's obj_burningTreeFire* agents are
+        // in no scene, so the exe's idle drives nothing either.
+        'group_burningTree: Walk Animation - Idle '
+            'adv_wilderness_burningTree_fireShear.chore drives no agent',
+      ]);
       expect(headDragonVisible, isTrue);
       expect(skyFill, closeTo(0.70, 1e-6));
     },

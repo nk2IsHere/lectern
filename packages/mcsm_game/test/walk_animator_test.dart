@@ -416,4 +416,19 @@ void main() {
       isEmpty,
     );
   });
+
+  // AgentModules_Setup (0x56e950) → 0x6e0bd0: a WalkAnimator for any agent
+  // whose props inherit module_walk_animator.prop — no kind or skeleton
+  // test — and SetAgent (0x6dfca0) registers the idle/face/eyes keys.
+  test('base layers follow the WalkAnimator, not the agent kind: a mesh '
+      'agent plays its idle; a character without the module does not', () {
+    f.tick();
+    final torch = f.session.scenes.findAgent('Torch')!;
+    final statue = f.session.scenes.findAgent('Statue')!;
+    expect(
+      torch.baseLayers['Walk Animation - Idle']?.file,
+      'walker_idle.chore',
+    );
+    expect(statue.baseLayers, isEmpty);
+  });
 }

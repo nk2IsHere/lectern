@@ -1782,27 +1782,6 @@ class GameSession implements SceneHooks {
     } else {
       setVisible(a, visible.value != false);
     }
-    // The WalkAnimator's idle/face/eyes layers: SetAgent (0x6dfca0) runs
-    // each key's callback with the current value, and again whenever it
-    // changes (Idle 0x6dd2d0, Idle Face 0x6dd780, Eyes 0x6de120; the
-    // push-ups set Jesse's idle: REPORT-montage-bugs bug 2).
-    if (a.data.kind == 'character') {
-      final props = propsOf(a);
-      // `Idle Agent Remap` (0x6dcde0) is registered before the base-layer
-      // keys: a change re-fires them (0x6dcf5a); running layers stay
-      // (0x6dd390), later plays take the new map.
-      onKey(a, symbolOfLua('Idle Agent Remap'), (PropSet _, int _) {
-        for (final k in Runtime.baseLayerKeys) {
-          _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
-        }
-      });
-      for (final k in Runtime.baseLayerKeys) {
-        final crc = symbolOfLua(k);
-        void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
-        sync();
-        onKey(a, crc, (PropSet _, int _) => sync());
-      }
-    }
   }
 
   /// A base-layer key's callback: the same animation or chore is left
@@ -1966,6 +1945,29 @@ class GameSession implements SceneHooks {
     final wam = runtime.props.resource('module_walk_animator.prop');
     if (wam != null && propsOf(a).isOrInherits(wam)) {
       walkAnimators[a] ??= WalkAnimator(this, a);
+      // SetAgent (0x6dfca0, right after the ctor at 0x6e0ca4): the idle/
+      // face/eyes layers — each key's callback runs with the current
+      // value, and again whenever it changes (Idle 0x6dd2d0, Idle Face
+      // 0x6dd780, Eyes 0x6de120; the push-ups set Jesse's idle:
+      // REPORT-montage-bugs bug 2). Every agent with a WalkAnimator has
+      // them (0x6e0bd0 tests only that the props inherit the module: fire
+      // and water flipbooks, torch flicker, the pig herd's group idle), in
+      // the setup pass, so an idle chore finds the scene's later agents.
+      final props = propsOf(a);
+      // `Idle Agent Remap` (0x6dcde0) is registered before the base-layer
+      // keys: a change re-fires them (0x6dcf5a); running layers stay
+      // (0x6dd390), later plays take the new map.
+      onKey(a, symbolOfLua('Idle Agent Remap'), (PropSet _, int _) {
+        for (final k in Runtime.baseLayerKeys) {
+          _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
+        }
+      });
+      for (final k in Runtime.baseLayerKeys) {
+        final crc = symbolOfLua(k);
+        void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
+        sync();
+        onKey(a, crc, (PropSet _, int _) => sync());
+      }
     }
     final trig = runtime.props.resource('module_trigger.prop');
     if (trig != null && propsOf(a).isOrInherits(trig)) {
