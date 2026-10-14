@@ -27,6 +27,8 @@ class AgentState {
     this.moverAdditive,
     Map<String, JointValue>? absolutePose,
     this.transientProperties = const {},
+    this.relative,
+    this.relativeWeight = 0,
   ]) : absolutePose = absolutePose ?? pose;
 
   /// Every joint of the agent's skeleton by name, in local space; joints no
@@ -60,6 +62,16 @@ class AgentState {
   /// in priority order): the Mover composes it onto its anchor after the
   /// absolute lerp, and keeps it there (anchor ∘ additive, 0x7daf10 step 3).
   final JointValue? moverAdditive;
+
+  /// The Mover's velocity mixer +0x78 (`relativeNode` values, and every
+  /// kind-4 value under a relative resource, mFlags & 0x20000; AddAnimation
+  /// 0x95fae0 → 0x7da840): a translation velocity (m/s) the Mover
+  /// integrates in the node's frame before the absolute mix (0x7daf10
+  /// step 1), its rotation dropped. Null when nothing drives it.
+  final JointValue? relative;
+
+  /// How much of [relative] applies (its translation weight).
+  final double relativeWeight;
 }
 
 /// A voice, sound or snapshot resource starting or ending.
@@ -342,7 +354,7 @@ class ChoreEngine {
         for (final mc in clip.movers) {
           if (mc.disabled || mc.kind != _kindMover) continue;
           if (mc.transformAt(c.time) case final v?) {
-            layer.mover.add(
+            (_isRelativeNode(mc) ? layer.relative : layer.mover).add(
               MixEntry(
                 _joint(v),
                 priority: c.priority,
@@ -645,6 +657,89 @@ class ChoreEngine {
     return null;
   }
 
+  static final _relativeNodeCrc = symbolOf('relativeNode');
+  static bool _isRelativeNode(Control c) =>
+      c.name == 'relativeNode' || c.crc == _relativeNodeCrc;
+
+  /// A chore-valued WalkAnimator forward's velocity (0x6ddbb0 → 0x6db7c0):
+  /// the `relativeNode` mixer of [inst]'s agent instance whose chore agent
+  /// is named [agent] (Symbol compare, so case-insensitive; the chore
+  /// agent's own name, not the remapped one: 0x7dcd30), evaluated at the
+  /// root controller's time with the root's contribution forced to 1
+  /// (0x6db7f8, restored after). Null when no chore agent has that name or
+  /// nothing drives its relativeNode. The translation only (the mixer
+  /// output's additive part is not composed: S1's forward chores have none).
+  Vector3? relativeVelocity(ChoreInst inst, String agent) {
+    final key = agent.toLowerCase();
+    for (final ai in inst.agents) {
+      if (ai.agent.name.toLowerCase() != key) continue;
+      inst.update();
+      final rel = _relativeMix(ai, inst.controller);
+      if (rel == null || !rel.hasMain) return null;
+      final t = rel.main!.translation;
+      return Vector3(t.x, t.y, t.z);
+    }
+    return null;
+  }
+
+  /// [ai]'s relativeNode mixer (0x7df970), weights taken under [root] as if
+  /// its contribution were 1; nested chores enter under their resource.
+  MixParts<JointValue>? _relativeMix(ChoreAgentInst ai, Controller root) {
+    double weight(Controller c) {
+      var w = 1.0;
+      for (Controller? k = c; k != null && !identical(k, root); k = k.parent) {
+        w *= k.ownContribution;
+      }
+      return w;
+    }
+
+    final out = <MixEntry<JointValue>>[];
+    final agentDrops = ai.agent.flags & 1 != 0;
+    final stem = slice.agent(ai.sceneAgent)?.skeleton;
+    for (final b in ai.bindings) {
+      final r = b.resource;
+      if (agentDrops || r.flags & 1 != 0) continue;
+      final w = weight(b.controller);
+      if (w < 1e-5) continue;
+      void add(Control c) {
+        if (c.disabled || c.kind != _kindMover) return;
+        if (!_isRelativeNode(c) && r.flags & 0x20000 == 0) return;
+        final v = c.transformAt(b.time);
+        if (v == null) return;
+        out.add(
+          MixEntry(
+            _joint(v),
+            priority: b.controller.priority,
+            weight: w,
+            additiveMix: b.additiveMix,
+            additive: c.additive,
+          ),
+        );
+      }
+
+      if (r.kind == ResourceKind.animation && r.file != null) {
+        final clip = stem != null
+            ? slice.clip(stem, r.file!)
+            : slice.propClip(r.file!);
+        clip?.movers.forEach(add);
+      }
+      r.controls.values.forEach(add);
+      if (b.nested case final n?) {
+        for (final nai in n.agents) {
+          final p = _relativeMix(nai, root);
+          if (p == null) continue;
+          out.addAll(
+            p.entries(
+              priority: b.controller.priority,
+              additiveMix: b.additiveMix,
+            ),
+          );
+        }
+      }
+    }
+    return out.isEmpty ? null : mixParts(out, const JointOps());
+  }
+
   SkeletonData? _skeleton(String agent) {
     final stem = slice.agent(agent)?.skeleton;
     return stem == null ? null : slice.skeleton(stem);
@@ -698,6 +793,7 @@ class ChoreEngine {
       }
     }
     final m = parts?.mover;
+    final rel = parts?.relative;
     final driven = m != null && m.hasMain;
     if (driven) {
       final q = m.main!.rotation;
@@ -716,6 +812,8 @@ class ChoreEngine {
       m != null && m.hasAdditive ? m.additive : null,
       absolute,
       transient,
+      rel != null && rel.hasMain ? rel.main : null,
+      rel != null && rel.hasMain ? rel.coverage : 0,
     );
   }
 
@@ -929,6 +1027,22 @@ class ChoreEngine {
         if (r.flags & 1 == 0 && !agentDrops) {
           for (final c in clip.movers) {
             if (c.disabled || c.kind != _kindMover) continue;
+            // relativeNode (or any kind-4 value of a relative resource) is
+            // the Mover's velocity, never absolute (0x7da840).
+            if (_isRelativeNode(c) || r.flags & 0x20000 != 0) {
+              if (c.transformAt(b.time) case final v?) {
+                layer.relative.add(
+                  MixEntry(
+                    _joint(v),
+                    priority: rc.priority,
+                    weight: w,
+                    additiveMix: b.additiveMix,
+                    additive: c.additive,
+                  ),
+                );
+              }
+              continue;
+            }
             if (!c.additive) {
               if (c.transformAt(b.time) case final v?) {
                 layer.mover.add(
@@ -960,14 +1074,26 @@ class ChoreEngine {
         if (c.disabled || c.values.isEmpty) continue;
         switch (c.kind) {
           case _kindMover:
-            if (r.flags & 0x20000 != 0) {
-              problems.add(
-                'relativeNode track played as absolute (${r.nameCrc})',
-              );
-            }
             // Resource or chore-agent mFlags & 1 drops kind 4 (0x569bc7,
             // 0x7df9b1).
             if (agentDrops || r.flags & 1 != 0) break;
+            // A relative resource's kind-4 values (controller 0x10000000,
+            // from mFlags & 0x20000) and relativeNode go to the Mover's
+            // velocity mixer +0x78 (0x7da840).
+            if (_isRelativeNode(c) || r.flags & 0x20000 != 0) {
+              if (c.transformAt(b.time) case final v?) {
+                layer.relative.add(
+                  MixEntry(
+                    _joint(v),
+                    priority: rc.priority,
+                    weight: w,
+                    additiveMix: b.additiveMix,
+                    additive: c.additive,
+                  ),
+                );
+              }
+              break;
+            }
             if (c.transformAt(b.time) case final v?) {
               layer.mover.add(
                 MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
@@ -1159,6 +1285,9 @@ class _Layer {
   final propOps = <String, MixOps<Object?>>{};
   final mover = <MixEntry<JointValue>>[];
 
+  /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
+  final relative = <MixEntry<JointValue>>[];
+
   /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
   /// [mover] through nesting, merged into the agent's mover at the top.
   final path = <MixEntry<JointValue>>[];
@@ -1218,6 +1347,7 @@ class _Layer {
     propOps,
     mover.isEmpty ? null : mixParts(mover, const JointOps()),
     path.isEmpty ? null : mixParts(path, const JointOps()),
+    relative.isEmpty ? null : mixParts(relative, const JointOps()),
   );
 
   /// A nested (or chore-level) mixer's output entering this layer at
@@ -1262,15 +1392,27 @@ class _Layer {
         p.path!.entries(priority: priority, additiveMix: additiveMix),
       );
     }
+    if (!dropMover && p.relative != null) {
+      relative.addAll(
+        p.relative!.entries(priority: priority, additiveMix: additiveMix),
+      );
+    }
   }
 }
 
 class _Parts {
-  _Parts(this.joints, this.props, this.propOps, this.mover, this.path);
+  _Parts(
+    this.joints,
+    this.props,
+    this.propOps,
+    this.mover,
+    this.path, [
+    this.relative,
+  ]);
   final Map<int, MixParts<JointValue>> joints;
   final Map<String, MixParts<Object?>> props;
   final Map<String, MixOps<Object?>> propOps;
-  final MixParts<JointValue>? mover, path;
+  final MixParts<JointValue>? mover, path, relative;
 }
 
 /// Float properties through [FloatOps], as Object? values.

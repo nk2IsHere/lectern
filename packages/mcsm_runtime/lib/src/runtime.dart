@@ -453,7 +453,7 @@ class Runtime {
     await Future<void>(() {});
     updateChores();
     applyChoreProperties();
-    updateWorld();
+    updateWorld(dt: dt);
   }
 
   void _stepHandles(double dt) {
@@ -484,11 +484,14 @@ class Runtime {
   }
 
   /// Agent placement and the camera (render side).
-  void updateWorld() {
+  /// The world after the chores: movers (their relativeNode velocities
+  /// integrated over [dt]), attachments, then the camera.
+  void updateWorld({double dt = 0}) {
     world.update(
       states,
       (a, k) => properties(a)[k],
       propertyAgents: propertyAgents,
+      dt: dt,
     );
     camera.update();
   }

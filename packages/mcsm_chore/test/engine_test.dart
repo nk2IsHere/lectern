@@ -1779,6 +1779,59 @@ void main() {
     },
   );
 
+  // Kind-4 values go into per-name mixers (0x7df970); AddAnimation routes
+  // `relativeNode` to the Mover's velocity mixer +0x78, never the absolute
+  // one (0x7da840; REPORT-transform-values §4). The WalkAnimator reads a
+  // chore's relativeNode mixer for its agent at the root controller's time
+  // with the root's contribution forced to 1 (0x6db7c0, 0x6dbcc7).
+  test('a chore clip\'s relativeNode is a velocity, not an absolute mover; '
+      'the agent\'s relativeNode mixer reads at contribution 1', () {
+    fx
+      ..clip(
+        'walk',
+        keys: [(0, 0), (4, 4)],
+        sidecar: {
+          'source': 'walk',
+          'length': 4.0,
+          'values': [
+            {
+              'name': 'relativeNode',
+              'kind': 'mover',
+              'type': 'KeyframedValue<Transform>',
+              'flags': 0x04000000,
+              'value': kv('Transform', 'relativeNode', [
+                sample(0, {
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [0.0, 0.0, 2.5],
+                }, 1),
+              ], flags: 0x04000000),
+            },
+          ],
+        },
+      )
+      ..chore(
+        'c.chore',
+        chore(
+          'c.chore',
+          4,
+          [anm('walk', 52)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine();
+    final s = playTo(e, 'c.chore', 1)['Jesse']!;
+    expect(s.mover, isNull);
+    expect(s.relative!.translation.z, closeTo(2.5, 1e-6));
+    expect(s.relativeWeight, closeTo(1, 1e-6));
+    final inst = e.playing.single;
+    inst.controller.ownContribution = 0;
+    expect(e.relativeVelocity(inst, 'jesse')!.z, closeTo(2.5, 1e-6));
+    expect(inst.controller.ownContribution, 0);
+    expect(e.relativeVelocity(inst, 'Reuben'), isNull);
+  });
+
   // The WalkAnimator's animation-valued base layers (Idle 0x6dd6a3, Idle
   // Face 0x6ddabd, Eyes 0x6de46e): AddAnimation (0x95fae0) with flags −1,
   // which keep the Mover-routing bit 0x2 (the forward clip's −3 clears it,

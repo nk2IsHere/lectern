@@ -1,3 +1,4 @@
+import 'package:mcsm_chore/mcsm_chore.dart' show TypeCrc;
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Runtime;
@@ -90,6 +91,115 @@ void main() {
     f.tick(10);
     f.run('rec(ControllerGetContribution(fwd) > 0.5)');
     expect(f.out, ['true']);
+  });
+
+  // A chore-valued forward (0x6ddbb0 chore branch; Petra's
+  // skM1_move_petraWalkHoldPickAxe.chore in env_forestStage_cs_competition_21):
+  // the new controller (looping, the chore's length, priority [0xd892dc])
+  // plays the chore by Chore::Play with the WalkAnimator's remap; the
+  // velocity is the relativeNode mixer of the chore agent named as the
+  // owner (0x7dcd30 → +0x60 → Symbol relativeNode 0xdf8c98); contribution
+  // 0 until the owner moves, then the chore cycles with the measured speed.
+  test('a chore-valued forward plays the chore as the forward controller and '
+      'cycles it while the agent moves', () {
+    f.fx
+      ..clip(
+        'walkc',
+        length: 0.8,
+        sidecar: {
+          'source': 'walkc',
+          'length': 0.8,
+          'values': [
+            {
+              'name': 'relativeNode',
+              'kind': 'mover',
+              'type': 'KeyframedValue<Transform>',
+              'flags': 0x04000000,
+              'value': kv('Transform', 'relativeNode', [
+                sample(0, {
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [0.0, 0.0, 1.5],
+                }, 1),
+              ], flags: 0x04000000),
+            },
+          ],
+        },
+      )
+      ..chore(
+        'walkfwd.chore',
+        chore(
+          'walkfwd.chore',
+          0.8,
+          [
+            resource(
+              file: 'walkc.anm',
+              typeCrc: TypeCrc.animation,
+              resLength: 0.8,
+              priority: 1,
+            ),
+          ],
+          [
+            ('Runner', [0]),
+          ],
+        ),
+      );
+    f.session.agentProps('Runner').set(
+      symbolOfLua('Walk Animation - Forward'),
+      {
+        r'$type': 'AnimOrChore',
+        'mhAnim': {r'$handle': '0000000000000000'},
+        'mhChore': {r'$handle': 'aaaa00000000000b', 'file': 'walkfwd.chore'},
+      },
+    );
+    f.tick();
+    f.run('''
+      fwd = AgentGetWalkAnimatorForwardController("Runner")
+      rec(ControllerGetPriority(fwd), ${r('ControllerGetLength(fwd)')},
+        ControllerGetContribution(fwd), ${r('AgentGetForwardAnimVelocity("Runner")')})
+    ''');
+    expect(f.out, ['-549 800 0 1500']);
+    final inst = f.session.runtime.engine.playing.singleWhere(
+      (c) => c.data.name == 'walkfwd.chore',
+    );
+    expect(inst.agents.single.sceneAgent, 'Runner');
+    expect(inst.controller.priority, -549);
+    for (var i = 1; i <= 3; i++) {
+      // 1.5 m/s along +z: the chore's relativeNode speed, scale 1.
+      f.run('AgentSetPos("Runner", Vector(0, 0, ${1.5 * i / 30}))');
+      f.tick();
+    }
+    f.run(
+      'rec(${r('ControllerGetContribution(fwd)')}, ${r('ControllerGetTime(fwd)')})',
+    );
+    expect(f.out.last, '1000 100');
+    // The chore's resource follows the forward controller's time (the
+    // chores evaluate ahead of WalkAnimator::UpdateAll, so the frame's
+    // evaluation saw the previous frame's time, as a clip layer does).
+    expect(inst.bindings.single.time, closeTo(2 / 30, 1e-6));
+    expect(inst.bindings.single.contribution, greaterThan(0.5));
+    // An animation-valued forward again replaces the chore.
+    f.session.agentProps('Runner').set(
+      symbolOfLua('Walk Animation - Forward'),
+      {
+        r'$type': 'AnimOrChore',
+        'mhAnim': {
+          r'$handle': hex64(symbolOfLua('run.anm')),
+          'file': 'run.anm',
+        },
+        'mhChore': {r'$handle': '0000000000000000'},
+      },
+    );
+    f.tick();
+    expect(
+      f.session.runtime.engine.playing.where(
+        (c) => c.data.name == 'walkfwd.chore',
+      ),
+      isEmpty,
+    );
+    expect(
+      f.session.walkAnimators.values.any((w) => w.forwardAnm == 'run.anm'),
+      isTrue,
+    );
   });
 
   test('the PathMover moves at the walk clip\'s speed', () {

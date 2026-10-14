@@ -65,6 +65,41 @@ void main() {
     expect(w.local('sword').translation.storage, [1.0, 0.0, 2.0]);
   });
 
+  // The Mover's velocity mixer +0x78 (0x7daf10 step 1): the relativeNode
+  // translation × its weight × dtS, in the node's frame, added to the
+  // anchor before the absolute mix; its rotation dropped. dtS is the frame
+  // dt × the agent's scene time scale.
+  test('a relativeNode velocity moves the anchor along the node\'s facing '
+      'by dt × scene time scale; an absolute mix at weight 1 still wins', () {
+    final w = AgentWorld(SliceIndex(fx.path))
+      ..timeScaleOf = (a) => a == 'sword' ? 0.5 : 1;
+    final yaw90 = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi / 2);
+    w.nodes.setAnchor('sword', JointValue(yaw90, Vector3(0, 0, 5)));
+    AgentState rel(double weight, [JointValue? abs]) => AgentState(
+      const {},
+      const {},
+      abs,
+      abs == null ? 0 : 1,
+      null,
+      null,
+      const {},
+      JointValue(Quaternion.axisAngle(Vector3(0, 1, 0), 1), Vector3(0, 0, 2)),
+      weight,
+    );
+    w.update({'sword': rel(0.5)}, noProps, dt: 0.4);
+    // 2 m/s × 0.5 weight × 0.4 s × 0.5 scale = 0.2 along +z turned 90° (+x).
+    final t = w.local('sword').translation;
+    expect(t.x, closeTo(0.2, 1e-6));
+    expect(t.z, closeTo(5, 1e-6));
+    expect(w.local('sword').rotation.w, closeTo(yaw90.w, 1e-6));
+    w.update(
+      {'sword': rel(1, JointValue(Quaternion.identity(), Vector3(7, 0, 7)))},
+      noProps,
+      dt: 0.4,
+    );
+    expect(w.local('sword').translation.storage, [7.0, 0.0, 7.0]);
+  });
+
   // Episode M0 (review): an agent's world state goes with it; a same-named
   // agent of the next scene starts from its own scene data.
   test('forget drops an agent\'s pose and runtime attachment', () {

@@ -5,8 +5,9 @@
 // node (0x6dfa80).
 import 'dart:math' as math;
 
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
+import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, Runtime;
 
 import 'lua/objects.dart' show symbolOfLua;
 import 'math3d.dart';
@@ -23,8 +24,15 @@ class WalkAnimator {
   final GameSession s;
   final GameAgent agent;
 
+  /// The forward's animation (an animation-valued AnimOrChore), else null.
   String? forwardAnm;
+
+  /// The forward's chore (a chore-valued AnimOrChore, played by Chore::Play
+  /// on [forward]), else null.
+  String? forwardChore;
   Controller? forward;
+  ChoreHandle? _forwardHandle;
+  ChoreInst? _forwardInst;
   Vec prevPos;
 
   /// Set when a chore drove the agent's absoluteNode this frame.
@@ -53,43 +61,84 @@ class WalkAnimator {
     agent.additionalNodes[name.toLowerCase()] = Vec(c(0), c(1), c(2));
   }
 
-  /// "Walk Animation - Forward" changed (0x6ddbb0): the old controller
-  /// killed; a new looping one at contribution 0, linked without the Mover.
+  /// "Walk Animation - Forward" changed (0x6ddbb0): an equal value with a
+  /// controller returns; otherwise the old controller is killed and, for a
+  /// non-empty value, a new one made: looping (0x40), at [walkPriority]
+  /// ([0xd892dc]), the AnimOrChore's length (0x6e1750). The animation is
+  /// tried first: linked on the owner without the Mover (flags −3); else
+  /// the chore plays by `Chore::Play` (0x6eda60) on that controller with
+  /// the WalkAnimator's remap (this+0xc0). Contribution 0 once the
+  /// velocity source is found (0x6de0dd). The controller is never played
+  /// here: [update] sets its time (we play it at once, contribution 0).
   void _syncForward() {
-    final anm = switch (_key('Walk Animation - Forward')) {
-      {'mhAnim': {'file': final String f}} when f.isNotEmpty => f,
-      _ => null,
-    };
-    if (anm == forwardAnm) return;
+    final value = _key('Walk Animation - Forward');
+    final anm = Runtime.baseLayerAnim(value);
+    final chore = anm == null ? Runtime.baseLayerChore(value) : null;
+    if (anm == forwardAnm && chore == forwardChore) return;
+    _killForward();
+    forwardAnm = anm;
+    forwardChore = chore;
+    if (anm != null) {
+      final stem = agent.data.skeleton;
+      final clip = stem == null
+          ? s.slice.propClip(anm)
+          : s.slice.clip(stem.replaceAll(RegExp(r'\.[^.]*$'), ''), anm);
+      if (clip == null) return;
+      final c =
+          Controller(length: clip.length, priority: walkPriority, looping: true)
+            ..play()
+            ..ownContribution = 0;
+      // Out of the fresh state at once: the animator sets its time itself.
+      c.advance(1e-9);
+      c.time = 0;
+      forward = c;
+      s.runtime.engine.playClip(agent.name, anm, c);
+      return;
+    }
+    if (chore == null || s.slice.chore(chore) == null) return;
+    final h = s.runtime.playChore(
+      chore,
+      priority: walkPriority,
+      loop: true,
+      remap: Runtime.walkAnimatorRemap(agent.name, _key('Idle Agent Remap')),
+    );
+    final c = h.controller
+      ..ownContribution = 0
+      // Paused (as Update's 0x5fc2f0 leaves it): UpdateAll never advances
+      // it; the animator sets its time.
+      ..paused = true;
+    c.time = 0;
+    _forwardHandle = h;
+    _forwardInst = s.runtime.engine.playing.lastWhere(
+      (i) => identical(i.controller, c),
+    );
+    forward = c;
+  }
+
+  void _killForward() {
     final old = forward;
     if (old != null) {
       s.runtime.engine.stopClip(old);
       old.kill();
     }
-    forwardAnm = anm;
+    _forwardHandle?.kill();
+    _forwardHandle = null;
+    _forwardInst = null;
     forward = null;
-    if (anm == null) return;
-    final stem = agent.data.skeleton;
-    final clip = stem == null
-        ? s.slice.propClip(anm)
-        : s.slice.clip(stem.replaceAll(RegExp(r'\.[^.]*$'), ''), anm);
-    if (clip == null) return;
-    final c =
-        Controller(length: clip.length, priority: walkPriority, looping: true)
-          ..play()
-          ..ownContribution = 0;
-    // Out of the fresh state at once: the animator sets its time itself.
-    c.advance(1e-9);
-    c.time = 0;
-    forward = c;
-    s.runtime.engine.playClip(agent.name, anm, c);
   }
 
-  /// The forward clip's `relativeNode` at its current time.
+  /// The forward's `relativeNode` at its current time: the clip's, or the
+  /// chore's mixer for the chore agent named as the owner (0x7dcd30;
+  /// 0x6db7c0 forces the controller's contribution to 1 while reading).
   Vec? _clipVelocity() {
-    final anm = forwardAnm, f = forward;
-    if (anm == null || f == null) return null;
-    final v = s.runtime.engine.clipVelocity(agent.name, anm, f.time);
+    final f = forward;
+    if (f == null) return null;
+    final inst = _forwardInst;
+    final v = inst != null
+        ? s.runtime.engine.relativeVelocity(inst, agent.name)
+        : forwardAnm == null
+        ? null
+        : s.runtime.engine.clipVelocity(agent.name, forwardAnm!, f.time);
     return v == null ? null : Vec(v.x, v.y, v.z);
   }
 
@@ -161,12 +210,5 @@ class WalkAnimator {
     prevPos = p;
   }
 
-  void dispose() {
-    final f = forward;
-    if (f != null) {
-      s.runtime.engine.stopClip(f);
-      f.kill();
-    }
-    forward = null;
-  }
+  void dispose() => _killForward();
 }

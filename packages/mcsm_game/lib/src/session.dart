@@ -428,6 +428,9 @@ class GameSession implements SceneHooks {
       ..camera.logChanges = false;
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
+    // The Mover's dtS: the frame dt × the agent's scene time scale (0x7daf10).
+    runtime.world.timeScaleOf = (a) =>
+        scenes.findAgent(a)?.scene.timeScale ?? 1;
     dialogs = DialogLibrary(slicePath);
     // Preloading (perf spec R4): chores and clips parse on worker isolates
     // ahead of use, fed by DlgPreload, played chores' contents and a warm
@@ -1325,7 +1328,7 @@ class GameSession implements SceneHooks {
     _step('flush6');
     flush();
     _step('render');
-    runtime.updateWorld();
+    runtime.updateWorld(dt: dt);
     // The layout of drawn texts resolves pending dialog text (0x9bc0e0;
     // the per-frame caller is INFERRED): shown agents of shown UI scenes.
     for (final t in [...texts.values]) {

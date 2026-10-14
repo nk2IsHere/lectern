@@ -44,6 +44,10 @@ class AgentWorld {
   /// game session answers from its live scenes).
   late bool Function(String agent) agentExists = (a) => slice.agent(a) != null;
 
+  /// The agent's scene time scale (the Mover's dtS factor `[agent+0x54]+0x20`,
+  /// 0x7daf10; default 1; the game session answers from its scenes).
+  double Function(String agent) timeScaleOf = (_) => 1;
+
   /// The agent's last pose, or its last absolute pose (without additive
   /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).
   Map<String, JointValue>? pose(String agent, {bool absolute = false}) =>
@@ -110,20 +114,35 @@ class AgentWorld {
     );
   }
 
-  /// This frame's movers (lerp/slerp toward the absolute mix by its weight,
-  /// then the additive part; weight 0 keeps the anchor), then attachments: a
+  /// This frame's movers (the relativeNode velocity integrated over [dt],
+  /// then lerp/slerp toward the absolute mix by its weight, then the
+  /// additive part; weight 0 keeps the anchor), then attachments: a
   /// changed `Scene: Location Info` restarts the anchor at its transform.
   void update(
     Map<String, AgentState> states,
     PropertyRead props, {
     Iterable<String> propertyAgents = const [],
+    double dt = 0,
   }) {
     for (final MapEntry(key: agent, value: s) in states.entries) {
       _poses[lowerName(agent)] = s.pose;
       _absolutePoses[lowerName(agent)] = s.absolutePose;
       final add = s.moverAdditive;
-      if (s.mover == null && add == null) continue;
+      final rel = s.relative;
+      if (s.mover == null && add == null && rel == null) continue;
       var next = local(agent);
+      // 0x7daf10 step 1: anchor.t += node.q · lerp(0, rel.t, w) · dtS, the
+      // velocity's rotation dropped; dtS = frame dt × scene time scale.
+      if (rel != null && dt > 0) {
+        final dtS = dt * timeScaleOf(agent);
+        if (dtS != 0 && s.relativeWeight > 0) {
+          final d = JointOps.rotate(
+            next.rotation,
+            rel.translation * (s.relativeWeight * dtS),
+          );
+          next = JointValue(next.rotation, next.translation + d);
+        }
+      }
       if (s.mover case final m?) {
         final w = s.moverWeight;
         next = w >= 0.99999 ? m : blend(next, m, w);
