@@ -200,6 +200,21 @@ class SceneBinding {
     _added.add(agent);
   }
 
+  /// A runtime agent destroyed: its name stops resolving to [node] (not to a
+  /// newer agent of the name already added), so writes before a re-created
+  /// one is realized can't land on the dead node.
+  void removeAgent(String agent, Node node) {
+    final lower = lowerName(agent);
+    if (!identical(_nodes[lower], node)) return;
+    _nodes.remove(lower);
+    _meshes.remove(lower);
+    _agents.remove(lower);
+    _seenVersion.remove(lower);
+    _applied.remove(lower);
+    _placed.remove(lower);
+    _added.remove(agent);
+  }
+
   /// Agents added since the last apply: read once whatever their versions.
   final _added = <String>[];
 

@@ -57,8 +57,9 @@ class SceneHost {
   /// and is bound like the scene's own; Text2 ones are laid out too. Runs
   /// asynchronously; a frame arriving meanwhile skips it.
   void syncRuntimeAgents(GameSession game, String slice) {
-    if (_realizing != null) return;
     final scene = game.scenes.scene(sceneFile);
+    _tearDownDead(game, scene);
+    if (_realizing != null) return;
     if (scene == null || !scene.active) return;
     final fresh = [
       for (final a in scene.agents)
@@ -85,6 +86,7 @@ class SceneHost {
               '$slice/$m',
           ]);
           binding.root.add(node);
+          _realized[a.data] = (a.name, node);
           _log(
             'runtime agent ${a.name} realized in $sceneFile '
             '(${outputs['rig'] ?? outputs['meshes'] ?? 'no meshes'})',
@@ -106,6 +108,31 @@ class SceneHost {
         _realizing = null;
       }
     }();
+  }
+
+  /// Realized runtime agents: entry → (name, node).
+  final _realized = Map<SliceAgent, (String, Node)>.identity();
+
+  /// Runtime agents the game destroyed (a closed menu's clones, its scene
+  /// closed): their nodes leave the scene, the look and the binding, so a
+  /// re-opened menu's clones neither join their look objects (drawn unlit,
+  /// black) nor have writes land on them, and nothing leaks.
+  void _tearDownDead(GameSession game, GameScene? scene) {
+    if (_realized.isEmpty) return;
+    final live = <SliceAgent>{
+      if (scene != null && scene.active)
+        for (final a in scene.agents)
+          if (a.alive) a.data,
+    };
+    for (final e in [..._realized.entries]) {
+      if (live.contains(e.key)) continue;
+      final (name, node) = e.value;
+      node.parent?.remove(node);
+      look?.detachAgent(node);
+      binding.removeAgent(name, node);
+      _realized.remove(e.key);
+      _runtimeAgents.remove(e.key);
+    }
   }
 
   /// The game's texture-override version this host last applied.

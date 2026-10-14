@@ -70,6 +70,11 @@ class _Object {
   /// The material constants' inputs last frame (fog, colours, alpha,
   /// exposure).
   List<Object?>? inputs;
+
+  /// This object's lighting constants last packed (reused while its
+  /// lighting is unchanged; per object — a re-created runtime agent of the
+  /// same name has its own materials to fill).
+  Map<String, Vector4>? packed;
 }
 
 /// S1's look on a loaded slice: [attach] swaps every Telltale mesh material
@@ -109,6 +114,25 @@ class LookBinding {
     final more = _attachMore;
     if (more == null) return;
     _objects.addAll(await more(sub, glbFiles));
+  }
+
+  /// A runtime agent destroyed ([sub], as [attachAgent] took it): its
+  /// objects, render-order nodes, glow draws and named nodes leave the look.
+  void detachAgent(Node sub) {
+    bool under(Node? n) {
+      for (Node? c = n; c != null; c = c.parent) {
+        if (identical(c, sub)) return true;
+      }
+      return false;
+    }
+
+    _objects.removeWhere((o) => under(o.agentNode));
+    for (final nodes in _layered.values) {
+      nodes.removeWhere(under);
+    }
+    _layered.removeWhere((_, nodes) => nodes.isEmpty);
+    _glowDraws.removeWhere((e) => under(e.$2.node));
+    _nodes.removeWhere((_, n) => under(n));
   }
 
   /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
@@ -355,8 +379,10 @@ class LookBinding {
           // lightmapped and vertex-lit batches is solved per family (the
           // exe's lightmapped test is per batch, INFERRED; 3e review I2).
           final lightmapped = tt.family == Family.lightmapped;
+          // Per agent node: a runtime agent re-created under the same name
+          // (a menu's clones on reopening) gets its own object.
           final o = objects.putIfAbsent(
-            '$agent|$group|$lightmapped',
+            '$agent|$group|$lightmapped|${identityHashCode(agentNode)}',
             () =>
                 _Object(LookObject(agent!, group, lightmapped: lightmapped))
                   ..agentNode = agentNode,
@@ -816,10 +842,11 @@ class LookBinding {
           : telltaleTransform(env.globalTransform).position;
       final lighting = frame.solve(o.look, lightEnvPoint: p);
       final id = '${o.look.agent}|${o.look.group}|${o.look.lightmapped}';
-      final last = _packed[id];
+      final last = o.packed;
       // Reused lighting packs to the same constants: nothing to write.
       final reuse = o.look.reused && last != null;
       final packed = reuse ? last : packLighting(lighting);
+      o.packed = packed;
       _packed[id] = packed;
       lap(2);
       // Only what changed reaches the materials (most objects are static

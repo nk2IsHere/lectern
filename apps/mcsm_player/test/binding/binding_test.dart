@@ -458,6 +458,26 @@ void main() {
       expect(s.agentNode('Clone'), same(clone));
     });
 
+    // A closed menu's clone is torn down; a re-opened menu's clone of the
+    // same name binds anew, and the dead node takes no more writes.
+    test('a removed runtime agent stops resolving; a newer one of the name '
+        'is kept', () {
+      final s = binding([]);
+      final old = Node(name: 'Clone')..add(Node(name: 'Clone/btn'));
+      final fresh = Node(name: 'Clone')..add(Node(name: 'Clone/btn'));
+      root
+        ..add(old)
+        ..add(fresh);
+      s.addAgent('Clone', old, meshes: const ['btn']);
+      s.removeAgent('Clone', old);
+      expect(s.agentNode('Clone'), isNull);
+      s.addAgent('Clone', old, meshes: const ['btn']);
+      s.addAgent('Clone', fresh, meshes: const ['btn']);
+      // The old clone's teardown comes after the new one was added.
+      s.removeAgent('Clone', old);
+      expect(s.agentNode('Clone'), same(fresh));
+    });
+
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {
