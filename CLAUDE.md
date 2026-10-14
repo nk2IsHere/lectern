@@ -25,6 +25,7 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Feedback: own the tooling](docs/memory/feedback-own-the-tooling.md): research/patches/derived tools live in-repo; merge locally and push to origin (GitHub), no PRs; prefer our own tools over third-party runtimes
 - [Feedback: autonomy](docs/memory/feedback-autonomy.md): run spec→plan→execute without check-ins; ask only for real product decisions, money/accounts, irreversible or outward actions
 - [Feedback: no pkill](docs/memory/feedback-no-pkill.md): never kill mcsm_player by name — the user plays at the same time; stop only your own PID
+- [Feedback: commit own paths](docs/memory/feedback-commit-own-paths.md): `git commit -- <paths>` only; the user stages their own edits in this tree
 - [Decision: SP2 converters](docs/memory/decision-sp2-converters.md): approved D1–D7 (glTF+PNG, .fscene per scene, typed-JSON mirror, glTF clips, own FMOD tooling, pure-Dart converters + render proof)
 - [Status: SP2a done](docs/memory/status-sp2a.md): lossless S1 narrative reader (25,424/25,425 byte-exact), mcsm json, slice JSON exported
 - [Status: SP2b done](docs/memory/status-sp2b.md): every S1 texture/mesh/skeleton converts (PNG, glb, JSON) and validates; bulk meshes are unskinned until the 2d slice driver binds skeletons
