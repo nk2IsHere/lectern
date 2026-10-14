@@ -224,4 +224,40 @@ void main() {
       [('b.skl', 'chore:x.chore#0@A@b.scene')],
     );
   });
+
+  // ui_notification_backgroundWidth.chore: Notification.lua plays it by
+  // name (an extra root, no file referrer); its mChoreSceneFile is
+  // logic.scene; it animates ui_notification_background, a skinned agent of
+  // an added UI scene. The clip must bind to that agent's skeleton.
+  test("a chore the Lua names binds its clip to an added scene's agent", () {
+    final g = SliceWalk(
+      MemSource(
+        twoScenes(
+          files: {
+            'ui_n.scene': sceneOf('ui_n.scene', [
+              agent('ui_n.scene', ps([], {})),
+              agent('bg', ps(['bg_rig.prop'], {})),
+            ]),
+            'bg_rig.prop': character('bg.skl', ['bg.d3dmesh']),
+            'w.chore': chore(
+              agents: [
+                ('bg', [0]),
+              ],
+              resources: [('x.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [...extra, 'bg.skl', 'bg.d3dmesh'],
+      ),
+    ).walk(
+      'a.scene',
+      sceneSet: ['a.scene', 'b.scene'],
+      addedScenes: ['ui_n.scene'],
+      extraRoots: ['w.chore'],
+    );
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)],
+      [('bg.skl', 'chore:w.chore#0@bg@ui_n.scene')],
+    );
+  });
 }

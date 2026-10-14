@@ -664,13 +664,17 @@ class SliceWalk {
       return const [null];
     }
 
-    // Chore roots: referenced by a file that isn't a chore, prop or scene (the dialog).
+    // Chore roots: referenced by a file that isn't a chore, prop or scene (the
+    // dialog), or named by the game's Lua (an extra root: Notification.lua's
+    // ui_notification_backgroundWidth.chore, whose clip animates a UI agent).
+    final luaNamed = {for (final r in extraRoots) r.toLowerCase()};
     final chores = (files['chore'] ?? const <String>{}).toList()..sort();
     for (final c in chores) {
       final from = referrers[c.toLowerCase()] ?? const <String>{};
-      if (!from.any(
-        (r) => !const {'chore', 'prop', 'scene'}.contains(_ext(r)),
-      )) {
+      if (!luaNamed.contains(c.toLowerCase()) &&
+          !from.any(
+            (r) => !const {'chore', 'prop', 'scene'}.contains(_ext(r)),
+          )) {
         continue;
       }
       final r = roots[c.toLowerCase()];
