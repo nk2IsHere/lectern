@@ -40,6 +40,20 @@ class WorldTextDraw {
   final _meshes = <(int, bool), _PageMesh>{};
   _BoxMesh? _box;
 
+  /// The text's Render Layer: Text2 sorts after the alpha meshes of its
+  /// layer (key kind 2 · layer · n = 0xfff, REPORT-ui-traces (c)); the box,
+  /// the shadow and the glyphs keep their order within it.
+  int get layer => _layer;
+  int _layer = 0;
+  set layer(int v) {
+    if (v == _layer) return;
+    _layer = v;
+    _box?.node.renderOrder = v + _BoxMesh.order;
+    for (final m in _meshes.values) {
+      m.node.renderOrder = v + m.order;
+    }
+  }
+
   /// The Text Background box ([textBackgroundBox] in layout pixels through
   /// [model]); null hides it. It draws before the shadows and glyphs.
   Future<void> setBox(
@@ -50,7 +64,8 @@ class WorldTextDraw {
       _box?.node.visible = false;
       return;
     }
-    final b = _box ??= await _BoxMesh.create('$name:box', onMaterial);
+    final b = _box ??= await _BoxMesh.create('$name:box', onMaterial)
+      ..node.renderOrder = _layer + _BoxMesh.order;
     if (b.node.parent == null) node.add(b.node);
     b.rebuild(box, model);
     b.node.visible = true;
@@ -80,6 +95,7 @@ class WorldTextDraw {
         onMaterial: onMaterial,
         screen: screen,
       );
+      m.node.renderOrder = _layer + m.order;
       if (m.node.parent == null) node.add(m.node);
       m.rebuild(quads, model);
       m.node.visible = true;
@@ -144,10 +160,12 @@ class _PageMesh {
       colors: Float32List(0),
       storage: GeometryStorage.updatable,
     );
-    final node = Node(name: name, mesh: Mesh(geometry, material))
-      ..renderOrder = shadow ? 0.5 : 0.6;
+    final node = Node(name: name, mesh: Mesh(geometry, material));
     return _PageMesh(node, geometry, material, shadow);
   }
+
+  /// The mesh's place within its layer: shadows under glyphs.
+  double get order => shadow ? 0.5 : 0.6;
 
   final Node node;
   final MeshGeometry geometry;
@@ -228,9 +246,12 @@ class _BoxMesh {
       storage: GeometryStorage.updatable,
     );
     final node = Node(name: name, mesh: Mesh(geometry, material))
-      ..renderOrder = 0.45;
+      ..renderOrder = order;
     return _BoxMesh(node, geometry, material);
   }
+
+  /// The box's place within its layer: under the shadows and glyphs.
+  static const order = 0.45;
 
   final Node node;
   final MeshGeometry geometry;

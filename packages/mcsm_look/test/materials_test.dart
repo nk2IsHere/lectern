@@ -259,4 +259,48 @@ void main() {
     expect(empty.alphaRef, 0.5);
     expect(empty.lightEnvNode, 'head');
   });
+
+  // REPORT-ui-traces (c): the mesh draw builder 0x6a1ba0's ZWRITE on the
+  // alpha path, and the Render Layer sort key.
+  test('Render Layer and the alpha path\'s depth write (effDWA)', () {
+    AgentLook look(Map<String, Object?> keys) =>
+        AgentLook.read('a', (_, k) => keys[k]);
+    final plain = look({});
+    expect(plain.renderLayer, 0);
+    expect(plain.blendDepthWrite, isFalse);
+    // ui_mask: Constant Alpha set to 0, 3D Alpha false, Depth Write Alpha.
+    final mask = look({
+      'Render Constant Alpha': 0.0,
+      'Render Depth Write Alpha': true,
+      'Render Layer': 2,
+    });
+    expect(mask.renderLayer, 2);
+    expect(mask.blendDepthWrite, isTrue);
+    // set && 3D Alpha && Depth Write && a ∈ {0, 1}: writes.
+    expect(
+      look({
+        'Render Constant Alpha': 1.0,
+        'Render 3D Alpha': true,
+      }).blendDepthWrite,
+      isTrue,
+    );
+    // ... but not at a partial alpha (Depth Write Alpha decides).
+    expect(
+      look({
+        'Render Constant Alpha': 0.5,
+        'Render 3D Alpha': true,
+      }).blendDepthWrite,
+      isFalse,
+    );
+    // Force As Alpha: Depth Write decides.
+    expect(look({'Render Force As Alpha': true}).blendDepthWrite, isTrue);
+    expect(
+      look({
+        'Render Force As Alpha': true,
+        'Render Depth Write': false,
+        'Render Depth Write Alpha': true,
+      }).blendDepthWrite,
+      isFalse,
+    );
+  });
 }

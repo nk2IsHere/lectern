@@ -321,6 +321,13 @@ class AgentLook {
       ),
       renderColorWrite = _bool(v(agent, 'Render Color Write'), true),
       renderDepthWrite = _bool(v(agent, 'Render Depth Write'), true),
+      renderDepthWriteAlpha = _bool(
+        v(agent, 'Render Depth Write Alpha'),
+        false,
+      ),
+      render3DAlpha = _bool(v(agent, 'Render 3D Alpha'), false),
+      renderForceAsAlpha = _bool(v(agent, 'Render Force As Alpha'), false),
+      renderLayer = _num(v(agent, 'Render Layer'), 0).toInt(),
       renderFxColorEnabled = _bool(v(agent, 'Render FX Color Enabled'), true),
       renderColorCorrection = _num(v(agent, 'Render Color Correction'), 0);
 
@@ -406,6 +413,30 @@ class AgentLook {
   /// Color` / `Toon Outline Color`, and the render object's `Render Color
   /// Write` / `Render Depth Write` (module_renderable.prop defaults).
   final bool overrideToonOutlineColor, renderColorWrite, renderDepthWrite;
+
+  /// `Render Depth Write Alpha` (+0x33e), `Render 3D Alpha` (+0x33f) and
+  /// `Render Force As Alpha` (+0x346): the alpha path's depth write
+  /// ([blendDepthWrite]; REPORT-ui-traces (c)).
+  final bool renderDepthWriteAlpha, render3DAlpha, renderForceAsAlpha;
+
+  /// `Render Layer` (RO+0x20, setter 0x6bc170): the render list's sort key
+  /// above the depth (opaque and alpha draws alike; Text2 after the alpha
+  /// meshes of its layer).
+  final int renderLayer;
+
+  /// Whether a draw on the alpha path writes depth (effDWA, mesh draw
+  /// builder 0x6a1ba0 at 0x6a1d1c–0x6a1d6a): with Constant Alpha set,
+  /// 3D Alpha and Depth Write and an alpha of exactly 0 or 1, yes; else
+  /// Force As Alpha takes Depth Write, otherwise Depth Write Alpha.
+  bool get blendDepthWrite {
+    final set = constantAlpha >= 0;
+    final a = constantAlpha * constantAlphaMultiply;
+    if (set && render3DAlpha && renderDepthWrite && (a == 0 || a == 1)) {
+      return true;
+    }
+    return renderForceAsAlpha ? renderDepthWrite : renderDepthWriteAlpha;
+  }
+
   final Vector4 toonOutlineColor;
 
   /// `Render FX Color Enabled` (+0x430, setter 0x69b3e0; default true): false

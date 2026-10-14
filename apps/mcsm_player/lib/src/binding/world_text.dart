@@ -137,7 +137,8 @@ class WorldTextBinding {
     final background = v('Text Background') == true;
     final minW = v.number('Text Min Width', 0) * 100;
     final minH = v.number('Text Min Height', 0) * 100;
-    final boxOnly = background && text.isEmpty && (minW >= 1e-6 || minH >= 1e-6);
+    final boxOnly =
+        background && text.isEmpty && (minW >= 1e-6 || minH >= 1e-6);
     final visible =
         !a.scene.hidden &&
         v('Runtime: Visible') != false &&
@@ -240,7 +241,10 @@ class WorldTextBinding {
       );
       final refH = v.vec2('Text Reference Screen Size', (800, 600)).$2;
       final k =
-          2 * d * math.tan(cam.fovRadiansY / 2) / (refH == 0 ? 600 : refH) *
+          2 *
+          d *
+          math.tan(cam.fovRadiansY / 2) /
+          (refH == 0 ? 600 : refH) *
           v.number('Text Scale', 1);
       final r = mirror(right)..scale(k * np.x);
       final u = mirror(up)..scale(k * np.y);
@@ -314,15 +318,22 @@ class WorldTextBinding {
       // Background Color with alpha × Background Alpha Multiply (0x9bee79).
       final bg = v.vec4('Text Background Color', Vector4(0, 0, 0, 1));
       w.draw.setBoxColor(
-        Vector4(bg.x, bg.y, bg.z, bg.w * v.number('Text Background Alpha Multiply', 1)),
+        Vector4(
+          bg.x,
+          bg.y,
+          bg.z,
+          bg.w * v.number('Text Background Alpha Multiply', 1),
+        ),
         look?.exposure ?? 1,
       );
     }
-    w.draw.update(
-      visible: true,
-      exposure: look?.exposure ?? 1,
-      alphaMultiply: alphaMul,
-    );
+    w.draw
+      ..layer = v.number('Render Layer', 0).toInt()
+      ..update(
+        visible: true,
+        exposure: look?.exposure ?? 1,
+        alphaMultiply: alphaMul,
+      );
   }
 
   static String _stem(String file) {

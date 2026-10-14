@@ -49,7 +49,10 @@ class SceneHost {
   }) async {
     final runtime = game.runtime;
     final slice = runtime.slice;
-    final scene = Scene();
+    // A capture renders every shot: no GPU pacing, which would re-present a
+    // view's previous image (a UI scene drawn only at shots showed the first
+    // shot's state in every later one).
+    final scene = Scene()..maxGpuFramesInFlight = a.capture != null ? 0 : 1;
     final stem = sceneFile.toLowerCase().endsWith('.scene')
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;

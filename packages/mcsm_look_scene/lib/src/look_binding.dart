@@ -76,7 +76,11 @@ class LookBinding {
     this._glowDraws,
     this._outlines,
     this._postScene,
+    this._layered,
   );
+
+  /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
+  final Map<String, List<Node>> _layered;
 
   /// The scene whose FX_PostColor pass ([applyTtLook] adds it, before or
   /// after [attach]) this binding drives each [update].
@@ -207,6 +211,7 @@ class LookBinding {
     final agentNodes = <String, Node>{};
     final unsupported = <String, Set<String>>{};
     final outlines = <_Outline>[];
+    final layered = <String, List<Node>>{};
     var kept = 0;
     final bundle = FileAssetBundle();
     final textures = <String, gpu.Texture>{};
@@ -228,6 +233,10 @@ class LookBinding {
       }
       final mesh = n.mesh;
       if (mesh != null && agent != null) {
+        // Render Layer sorts the node's draws ahead of depth (REPORT-ui-
+        // traces (c)); kept current in update.
+        (layered[agent!] ??= []).add(n);
+        n.renderOrder = frame.agent(agent!).renderLayer.toDouble();
         for (final prim in mesh.primitives) {
           final old = prim.material;
           final tt = mats[old.name];
@@ -290,7 +299,12 @@ class LookBinding {
                 _Object(LookObject(agent!, group, lightmapped: lightmapped))
                   ..agentNode = agentNode,
           );
-          final m = await loadTtMaterial(blend: tt.blend);
+          // The alpha path writes depth when the agent's effDWA says so
+          // (ui_mask; REPORT-ui-traces (c)), fixed at attach.
+          final m = await loadTtMaterial(
+            blend: tt.blend,
+            depthWrite: tt.blend && look.blendDepthWrite,
+          );
           gpu.Texture? emissiveMap, diffuseMap;
           final spec = _spec(tt, look);
           final p = _constants(tt, look, frame.scene, 1, spec, false);
@@ -474,6 +488,7 @@ class LookBinding {
       glowDraws,
       outlines,
       postScene ?? scene,
+      layered,
     );
   }
 
@@ -517,6 +532,13 @@ class LookBinding {
 
     timedFrames++;
     frame.refresh();
+    for (final MapEntry(key: agent, value: nodes) in _layered.entries) {
+      final layer = frame.agent(agent).renderLayer.toDouble();
+      if (nodes.first.renderOrder == layer) continue;
+      for (final n in nodes) {
+        n.renderOrder = layer;
+      }
+    }
     lap(0);
     final cam = activeCamera == null
         ? null
