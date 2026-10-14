@@ -109,7 +109,9 @@ void main() {
     return played.sublist(before);
   }
 
-  test('townFair crowd: the five freeWalk chores in order, each on two visits, '
+  // eOne plays once: the ElemInstance ctor stores repeat − 1 (dec eax at
+  // 0x9712e2) and a visit plays while it is above 0 (0x971d1e).
+  test('townFair crowd: the five freeWalk chores in order, one visit each, '
       'the last repeating (Sequential, repeat-final, Chore nodes)', () {
     final (m, host) = setUpRun();
     final d = flows!['env_townFair']!;
@@ -119,13 +121,13 @@ void main() {
     ];
     String w(int i) => 'bg_townFair_choreplay_freeWalk0$i.chore';
     expect(played, [
-      w(1), w(1), w(2), w(2), w(3), w(3), w(4), w(4), //
-      w(5), w(5), w(5), w(5),
+      w(1), w(2), w(3), w(4), //
+      for (var i = 0; i < 8; i++) w(5),
     ]);
     expect(host.lines('chore').first, 'chore ${w(1)} @100');
   }, skip: skip);
 
-  test('bg_zombieMoans: a single sequence plays each moan twice, then '
+  test('bg_zombieMoans: a single sequence plays each moan once, then '
       'nothing', () {
     final (m, host) = setUpRun();
     final d = flows!['env_wilderness']!;
@@ -134,11 +136,11 @@ void main() {
         ...visit(m, host, d, _hex('1ce6c4ee5ac9cad8')),
     ];
     String z(int i) => 'env_wilderness_bg_zombieMoans_$i.chore';
-    expect(played, [z(1), z(1), z(2), z(2)]);
+    expect(played, [z(1), z(2)]);
     expect(m.state.sequences[_hex('1ce6c4ee5ac9cad8')]!.finished, isTrue);
   }, skip: skip);
 
-  test('amb_callReuben: a looping Shuffle plays every element twice per '
+  test('amb_callReuben: a looping Shuffle plays every element once per '
       'cycle and never starts a cycle with the last one', () {
     final (m, host) = setUpRun();
     // The Sequence shows when logic_game's call counter (#47e825f8d889bb0b)
@@ -155,17 +157,29 @@ void main() {
         ...visit(m, host, d, _hex('6e502ad035ac8a5b')),
     ];
     expect(played, hasLength(24));
-    for (var c = 0; c < 3; c++) {
-      final cycle = played.sublist(c * 8, c * 8 + 8);
-      for (var i = 0; i < 8; i += 2) {
-        expect(cycle[i], cycle[i + 1]);
-      }
+    for (var c = 0; c < 6; c++) {
+      final cycle = played.sublist(c * 4, c * 4 + 4);
       expect(
         {...cycle},
         {for (var i = 6; i <= 9; i++) 'env_wilderness_amb_callReuben_$i.chore'},
       );
-      if (c > 0) expect(cycle.first, isNot(played[c * 8 - 1]));
+      if (c > 0) expect(cycle.first, isNot(played[c * 4 - 1]));
     }
+  }, skip: skip);
+
+  // The Wilderness second wave (run 20261014-190051): bg_backgroundZombies
+  // plays bgZombieIdle_1 for the first wave and bgZombieIdle_2 (the far
+  // Zombie04/05/06) for the second; replaying _1 dragged the fighting
+  // Zombie02/03 along the background track and hid them.
+  test('bg_backgroundZombies: _1 once, then _2 for every later visit', () {
+    final (m, host) = setUpRun();
+    final d = flows!['env_wilderness']!;
+    final played = [
+      for (var i = 0; i < 4; i++)
+        ...visit(m, host, d, _hex('83381eb69b384f6e')),
+    ];
+    String b(int i) => 'adv_wilderness_bgZombieIdle_$i.chore';
+    expect(played, [b(1), b(2), b(2), b(2)]);
   }, skip: skip);
 
   test('cs_veerLeft/Right and combat_secondWaveTo*SideAlt end at their Exit: '

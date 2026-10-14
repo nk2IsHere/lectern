@@ -593,10 +593,11 @@ class _Sequence extends NodeInstance {
   void _rebuild() {
     final first = <_Elem>[], last = <_Elem>[], other = <_Elem>[];
     for (final c in _n.elements) {
-      // ElemInstance ctor 0x9711c0: eIndefinitely (1) → −1, eOne..eSix
-      // (2..7) → the enum value itself.
+      // ElemInstance ctor 0x9711c0 (0x9712c8–0x9712e3): eIndefinitely (1)
+      // → −1; eOne..eSix (2..7) → value − 1 (dec eax), so eOne plays once;
+      // others leave +0x60 at 0 (INFERRED).
       final r = c.repeat ?? 0;
-      final e = _Elem(c.id, r == 1 ? -1 : (r >= 2 && r < 8 ? r : 0));
+      final e = _Elem(c.id, r == 1 ? -1 : (r >= 2 && r < 8 ? r - 1 : 0));
       switch (c.playPosition) {
         case 2:
           first.add(e);

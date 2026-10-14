@@ -10,7 +10,9 @@ The patch is `/Volumes/external/mcsm-data/research/2026-10-14/dlgnodes/dlgnodes.
 - `mcsm_game`: 295 pass, all of them, in 3m43s.
 - `dart analyze` is clean in both packages.
 
-**Headline finding:** an element set to repeat "eOne" plays on **two** visits. The serialized value of eOne is 2, and the runtime uses that value directly as the play count. S1 uses eOne for 436 of its 453 elements and eTwo for 13. I implemented what the exe does. This should be checked against footage: at the TownFair chicken machine, the first line should play on the first two uses.
+**Correction (2026-10-14, later):** eOne plays **once**. The ctor decrements the enum value (`dec eax` at 0x9712e2, between the range check and the store to +0x60), which this report missed. The second-wave zombies in the Wilderness exposed it. The original headline is kept below for the record.
+
+**Headline finding (superseded):** an element set to repeat "eOne" plays on **two** visits. The serialized value of eOne is 2, and the runtime uses that value directly as the play count. S1 uses eOne for 436 of its 453 elements and eTwo for 13. I implemented what the exe does. This should be checked against footage: at the TownFair chicken machine, the first line should play on the first two uses.
 
 ## Instance vtables (RTTI)
 - `DlgNodeInstanceSequence` 0xc62234. Its update 0x9716e0 has the same shape as the Conditional's: visibility prologue, node-finder check 0x7bdb60, then the organizer 0x9f1700.
@@ -49,7 +51,7 @@ So the state is global by node id, and `DlgClearRuntimeState` resets it.
 - It then runs a mode-2 `GetTarget` (which never plays) and saves (0x973520).
 
 **Rebuild** (0x9723e0):
-- `remaining` comes from the ElemInstance ctor 0x9711c0: eIndefinitely gives −1; eOne..eSix give **the enum value itself** (so eOne = 2 plays).
+- `remaining` comes from the ElemInstance ctor 0x9711c0: eIndefinitely gives −1; eOne..eSix give **the enum value − 1** (`dec eax` at 0x9712e2, so eOne = 1 play; corrected).
 - Order is eFirst elements, then the unspecified ones, then eLast ones. Unspecified elements keep child order when Sequential. When Shuffled they are drawn with `random() % n` from the global xorshift128 at 0xda3f94 (step 0x640aa0; default state in .data; no seeding call found). A draw that would put the previous "final shuffle" element first is redrawn. Any other playback value drops the unspecified elements.
 - In a RepeatFinal sequence the last element gets −1 (plays forever). The index resets to 0.
 

@@ -84,10 +84,10 @@ void main() {
   ];
 
   group('Sequence', () {
-    test('eOne plays an element on two visits (remaining = the enum value '
-        '2, 0x9711c0); repeat-final repeats the last forever', () {
+    test('eOne plays an element once (remaining = the enum value − 1, dec '
+        'eax at 0x9712e2); repeat-final repeats the last forever', () {
       final d = seqDoc(lifetime: 3, [elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
-      expect(visits(d, 6), ['10', '10', '20', '20', '20', '20']);
+      expect(visits(d, 6), ['10', '20', '20', '20', '20', '20']);
       final s = m.state.sequences[2]!;
       expect((s.index, s.finished, s.usesInCycle), (1, false, 6));
       expect([for (final e in s.elems) e.remaining], [0, -1]);
@@ -95,7 +95,7 @@ void main() {
 
     test('a single sequence runs out: later visits pass straight on', () {
       final d = seqDoc(lifetime: 2, [elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
-      expect(visits(d, 6), ['10', '10', '20', '20']);
+      expect(visits(d, 6), ['10', '20']);
       final s = m.state.sequences[2]!;
       expect((s.finished, s.completeCycles, s.index), (true, 1, 0));
       // The Sequence and the Marker after it still begin and count.
@@ -106,12 +106,12 @@ void main() {
     test('looping rebuilds at the end; complete cycles count', () {
       final d = seqDoc(lifetime: 1, [elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
       expect(visits(d, 9), [
-        '10', '10', '20', '20', '10', '10', '20', '20', '10', //
+        '10', '20', '10', '20', '10', '20', '10', '20', '10', //
       ]);
-      expect(m.state.sequences[2]!.completeCycles, 2);
+      expect(m.state.sequences[2]!.completeCycles, 4);
     });
 
-    test('eIndefinitely holds its element; eTwo plays three times', () {
+    test('eIndefinitely holds its element; eTwo plays twice', () {
       final a = seqDoc([elemC(0x51, 10, 2, repeat: 1), elemC(0x52, 20, 2)]);
       expect(visits(a, 4), ['10', '10', '10', '10']);
       m.state.clear();
@@ -119,7 +119,7 @@ void main() {
         elemC(0x51, 10, 2, repeat: 3),
         elemC(0x52, 20, 2),
       ]);
-      expect(visits(b, 6), ['10', '10', '10', '20', '20']);
+      expect(visits(b, 6), ['10', '10', '20']);
     });
 
     test('play positions: First, then the rest in order, then Last', () {
@@ -129,7 +129,7 @@ void main() {
         elemC(0x53, 30, 2, position: 2),
       ]);
       // Rebuild order 30, 20, 10; the Last element was eIndefinitely.
-      expect(visits(d, 6), ['30', '30', '20', '20', '10', '10']);
+      expect(visits(d, 6), ['30', '20', '10', '10', '10', '10']);
     });
 
     test('an element finished with its plays dies off (NoteExecuted); a '
@@ -138,7 +138,7 @@ void main() {
         elemC(0x51, 10, 2, vis: const FlowVisibility(diesOff: true)),
         elemC(0x52, 20, 2),
       ]);
-      expect(visits(d, 2), ['10', '10']);
+      expect(visits(d, 1), ['10']);
       expect(m.state.died(0x51), isTrue);
       expect(visits(d, 4), ['20', '20', '20', '20']);
     });
@@ -163,16 +163,16 @@ void main() {
       draws = [1, 0, 0, 1, 0, 1, 7];
       final d = seqDoc(playback: 2, [elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
       // Cycle 1 (drawn when the first instance is made): 20, 10. Cycle 2
-      // (drawn in visit 4, after 10's last play): the draw of 10, the final
-      // shuffle, is redrawn → 20, 10. Visit 8 draws cycle 3.
-      expect(visits(d, 8), ['20', '20', '10', '10', '20', '20', '10', '10']);
+      // (drawn in visit 2, after 10's only play): the draw of 10, the final
+      // shuffle, is redrawn → 20, 10. Visit 4 draws cycle 3.
+      expect(visits(d, 4), ['20', '10', '20', '10']);
       expect(drawn, 7);
     });
 
     test('the state is global by node id and DlgClearRuntimeState resets '
         'it', () {
       final d = seqDoc(lifetime: 2, [elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
-      expect(visits(d, 3), ['10', '10', '20']);
+      expect(visits(d, 1), ['10']);
       // Another manager over the same state continues where it left off.
       final m2 = DlgManager(host, state: m.state);
       m2.run(d, DlgStart.parse('cs_test')!);
@@ -185,9 +185,9 @@ void main() {
 
     test('a changed element list rebuilds the saved state', () {
       final d = seqDoc([elemC(0x51, 10, 2), elemC(0x52, 20, 2)]);
-      expect(visits(d, 3), ['10', '10', '20']);
+      expect(visits(d, 3), ['10', '20', '10']);
       final d2 = seqDoc([elemC(0x53, 30, 2), elemC(0x52, 20, 2)]);
-      expect(visits(d2, 2), ['30', '30']);
+      expect(visits(d2, 2), ['30', '20']);
     });
 
     test('evaluations: mode 2 plays nothing and keeps the element; mode 3 '
@@ -200,7 +200,7 @@ void main() {
         update: false,
       );
       expect(e?.nodeId, 10);
-      expect(m.state.sequences[2]!.elems.first.remaining, 2);
+      expect(m.state.sequences[2]!.elems.first.remaining, 1);
       final e3 = m.evaluate(
         d,
         DlgStart.parse('cs_test')!,
@@ -208,8 +208,9 @@ void main() {
         update: true,
       );
       expect(e3?.nodeId, 10);
-      expect(m.state.sequences[2]!.elems.first.remaining, 1);
-      expect(visits(d, 2), ['10', '20']);
+      expect(m.state.sequences[2]!.elems.first.remaining, 0);
+      // The evaluation used the element's only play.
+      expect(visits(d, 2), ['20']);
     });
 
     test('an element chain runs nested: the leaf is its node and its '

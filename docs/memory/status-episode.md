@@ -68,4 +68,9 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-episod
   - **Faithful, by trace:** Axel inside the creeper statue after a "Stay here" pick during reubenFlees_9's overhead shot (the cut's restore key never plays).
   - **God mode toggle** (panel).
   - **Reticle verbs:** DlgNodeGetChildNodes and DlgChoicesGetDisplayProps are bound (REPORT-dlgnodes Q2/Q3). The Wilderness `use_*` Choices give their verbs: the chicken bush "Search", the costume wing "Lift Wing", a progression gate. Still open: episode_chase's TownFairDestroyed route reopens WildernessTile (a death/reload on a route authored before the idle/RNG changes).
+- **Combat round (2026-10-14 evening):**
+  - **Released transient attach** keeps the world transform (first zombie, ad6171c; INFERRED, open trace in engine-api.md).
+  - **Sequence eOne plays once** (the ElemInstance ctor's `dec eax`, 0x9712e2). The second wave's bg_backgroundZombies now plays bgZombieIdle_2, so Zombie02/03 fight instead of sliding along the far track and hiding. Saves made before this keep a Sequence `remaining` one too high.
+  - **Hearts:** blended sets are drawn in set order, and Light Color Diffuse is applied.
+  - **QTE arrow:** the `- Texture` swap is applied.
 
