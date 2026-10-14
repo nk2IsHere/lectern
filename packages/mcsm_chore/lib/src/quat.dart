@@ -59,3 +59,16 @@ List<double> qcatmullRom(
     qnlerp(qnlerp(a1, a2, (u + 1) / 2), qnlerp(a2, a3, u / 2), u),
   );
 }
+
+/// v rotated by q (q·v·q⁻¹, 0x675a00).
+List<double> qrotate(List<double> q, List<double> v) {
+  final ux = q[0], uy = q[1], uz = q[2], w = q[3];
+  final tx = 2 * (uy * v[2] - uz * v[1]);
+  final ty = 2 * (uz * v[0] - ux * v[2]);
+  final tz = 2 * (ux * v[1] - uy * v[0]);
+  return [
+    v[0] + w * tx + (uy * tz - uz * ty),
+    v[1] + w * ty + (uz * tx - ux * tz),
+    v[2] + w * tz + (ux * ty - uy * tx),
+  ];
+}

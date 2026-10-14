@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'curve.dart';
+import 'path_blocking.dart';
 import 'quat.dart';
 import 'skeleton_pose.dart';
 
@@ -28,6 +29,10 @@ enum ResourceKind {
 
   /// `mbIsAgentResource` with flags 0x10: the `absoluteNode` mover track.
   blocking,
+
+  /// `mbIsAgentResource` with flags 0x800 (`<agent> path blocking`, built
+  /// at 0x6f5160): a walk path ([ResourceData.paths]) at priority 90000.
+  pathBlocking,
   other,
 }
 
@@ -192,6 +197,7 @@ class ResourceData {
     this.targetingNames,
     this.propertyParents = const [],
     this.poses = const [],
+    this.paths = const [],
   });
 
   final String nameCrc;
@@ -212,6 +218,16 @@ class ResourceData {
   /// (0x7df970 → 0x690db0). Kept apart from [controls] (not keyframed; every
   /// S1 one is named `SkeletonPose`).
   final List<SkeletonPoseControl> poses;
+
+  /// The control animation's `CompressedPathBlockingValue`s (kind 4,
+  /// `pathDistanceNode`): the chore editor's walk paths. They sit on path
+  /// blocking agent resources (mFlags 0x800, named `<agent> path blocking`)
+  /// and on chore resources embedding an empty `<chore>_<agent>_Loco.chore`
+  /// (mFlags 0, an empty `Time` track). They reach the agent's Mover
+  /// through their own per-name mixer (0x7df970 → 0x7da840; REPORT-
+  /// compressed-path-blocking §3). Kept apart from [controls] (not plain
+  /// keyframed values).
+  final List<PathBlockingControl> paths;
 
   /// The resource PropertySet's own keys (name, or 16-hex when unresolved).
   final Map<String, Object?> properties;
@@ -425,6 +441,8 @@ ResourceKind _kind(String? typeCrc, bool agentResource, int flags) {
   if (agentResource) {
     return flags & 0x10 != 0
         ? ResourceKind.blocking
+        : flags & 0x800 != 0
+        ? ResourceKind.pathBlocking
         : ResourceKind.agentProperties;
   }
   return switch (typeCrc) {
@@ -449,9 +467,14 @@ ResourceData _resource(Map<String, Object?> r) {
   final values = ((anim?[r'$extra'] as Map?)?['values'] as List?) ?? const [];
   Control? targeted;
   final poses = <SkeletonPoseControl>[];
+  final paths = <PathBlockingControl>[];
   for (final v in values.cast<Map<String, Object?>>()) {
     if (v[r'$type'] == 'SkeletonPoseValue') {
       poses.add(SkeletonPoseControl.fromJson(v));
+      continue;
+    }
+    if (v[r'$type'] == 'CompressedPathBlockingValue') {
+      paths.add(PathBlockingControl.fromJson(v));
       continue;
     }
     final c = Control.fromKeyframed(v);
@@ -503,6 +526,7 @@ ResourceData _resource(Map<String, Object?> r) {
     },
     controls: controls,
     poses: poses,
+    paths: paths,
     properties: props,
     targetedBlocking: targeted,
     propertyParents: [

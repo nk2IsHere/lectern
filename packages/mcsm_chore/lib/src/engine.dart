@@ -11,6 +11,8 @@ import 'location_info.dart';
 import 'lookat.dart';
 import 'mixer.dart';
 import 'model.dart';
+import 'path_blocking.dart';
+import 'quat.dart';
 import 'slice_index.dart';
 import 'symbol.dart';
 
@@ -171,6 +173,22 @@ class ChoreEngine {
   /// The last [advance] step (the look-at rate limit's dt).
   double _dt = 0;
 
+  /// The frame's dt as walk paths damp with it (0xdd3cec): the last
+  /// [advance] step, 0 on a paused (dt ≤ 0) step.
+  double _pathDt = 0;
+
+  /// What walk paths (`CompressedPathBlockingValue`, 0x84f9b0) read of the
+  /// world: the agent's node, its Mover's rotation and focus agents. Null:
+  /// agents count as unparented (no parent correction), the Mover's
+  /// rotation is the one this engine's mover mixes last left (else the
+  /// scene's), and no focus agent resolves.
+  PathWorld? pathWorld;
+
+  /// Per agent (lower-cased), the rotation the Mover holds after its last
+  /// absolute mix (Mover+0x30) as this engine's mover output implies it:
+  /// slerped toward each frame's mix by its weight (0x7daf10 step 3).
+  final _moverRotation = <String, List<double>>{};
+
   /// Each look-at's latest solution, by scene agent and Compute Stage (for
   /// inspection; the axis times hold the effect).
   final lookAtSolutions = <String, Map<int, LookAtSolution>>{};
@@ -254,6 +272,7 @@ class ChoreEngine {
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
     // UpdateAll does nothing when dt ≤ 0 (0x5fdc00).
+    _pathDt = dt > 0 ? dt : 0;
     if (dt <= 0) return;
     _dt = dt;
     for (final r in [..._roots]) {
@@ -273,9 +292,12 @@ class ChoreEngine {
       for (final ai in r.agents) {
         final sk = _skeleton(ai.sceneAgent);
         final parts = _gather(ai, sk).parts(sk, this);
+        // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
+        // the agent's Mover mixer +0x70 under the chore controller
+        // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
         perAgent
             .putIfAbsent(ai.sceneAgent, _Layer.new)
-            .addParts(parts, priority: r.controller.priority);
+            .addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
     // Clips played on agents by their own controllers (PlayAnimation, the
@@ -385,6 +407,64 @@ class ChoreEngine {
     }
     final t = k7.transformAt(b.choreTime);
     return t == null ? null : _joint(t);
+  }
+
+  /// A walk path's value this frame (0x84f9b0), or null when it writes
+  /// nothing. It reads the agent its `mAgentName` names in the scene — the
+  /// chore agent's own name, not the remapped one (0x84fa02 → 0x498990).
+  /// A path blocking resource (mFlags 0x800) is evaluated at its
+  /// controller's time; any other at its parent controller's, the owning
+  /// chore's (0x7e089b → 0x84edd0 → [CPBV+0xe8]+0x18).
+  JointValue? _path(
+    ChoreAgentInst ai,
+    ResourceBinding b,
+    PathBlockingControl p,
+  ) {
+    final own = ai.agent.name;
+    final name = p.agent == own || p.agent == symbolOf(own) ? own : p.agent;
+    final agent = slice.agent(name)?.name;
+    if (agent == null) {
+      problems.add('walk path of ${p.agent}: no such agent, no output');
+      return null;
+    }
+    final world = pathWorld;
+    final scene = slice.agent(agent)!.json;
+    final List<double>? sceneQ = (scene['rotation'] as List?)
+        ?.cast<num>()
+        .map((x) => x.toDouble())
+        .toList();
+    const id = (rotation: [0.0, 0.0, 0.0, 1.0], translation: [0.0, 0.0, 0.0]);
+    final (PathTransform, PathTransform)? node;
+    if (world != null) {
+      node = world.node(agent);
+    } else {
+      node = (id, id);
+      if (parentSymbol(agent) != LocationInfo.rootNode) {
+        problems.add(
+          'walk path on attached $agent: no parent correction without '
+          'pathWorld',
+        );
+      }
+      if (p.keys.any((k) => k.focusAgent != null)) {
+        problems.add('walk path focus agents of $agent need pathWorld');
+      }
+    }
+    final v = p.evaluate(
+      b.resource.flags & 0x800 != 0 ? b.time : b.choreTime,
+      node: node,
+      previous:
+          world?.moverRotation(agent) ??
+          _moverRotation[lowerName(agent)] ??
+          sceneQ,
+      dt: _pathDt,
+      focus: world?.focus,
+    );
+    if (v == null) return null;
+    final (:rotation, :translation) = v;
+    return JointValue(
+      Quaternion(rotation[0], rotation[1], rotation[2], rotation[3]),
+      Vector3(translation[0], translation[1], translation[2]),
+    );
   }
 
   /// Each agent's attachment as this engine last wrote it (its chores'
@@ -542,7 +622,10 @@ class ChoreEngine {
   final _current = <String, Map<String, JointValue>>{};
 
   /// The agent was destroyed: a new agent of that name starts at rest.
-  void forgetAgent(String agent) => _current.remove(lowerName(agent));
+  void forgetAgent(String agent) {
+    _current.remove(lowerName(agent));
+    _moverRotation.remove(lowerName(agent));
+  }
 
   AgentState _finish(String agent, _Layer? layer) {
     final sk = _skeleton(agent);
@@ -577,6 +660,15 @@ class ChoreEngine {
     }
     final m = parts?.mover;
     final driven = m != null && m.hasMain;
+    if (driven) {
+      final q = m.main!.rotation;
+      final mix = [q.x, q.y, q.z, q.w];
+      final key = lowerName(agent);
+      final prev = _moverRotation[key];
+      _moverRotation[key] = prev == null || m.coverage >= 0.99999
+          ? mix
+          : qslerp(prev, mix, m.coverage);
+    }
     return AgentState(
       pose,
       props,
@@ -814,7 +906,9 @@ class ChoreEngine {
                 'relativeNode track played as absolute (${r.nameCrc})',
               );
             }
-            if (agentDrops) break;
+            // Resource or chore-agent mFlags & 1 drops kind 4 (0x569bc7,
+            // 0x7df9b1).
+            if (agentDrops || r.flags & 1 != 0) break;
             if (c.transformAt(b.time) case final v?) {
               layer.mover.add(
                 MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
@@ -823,6 +917,20 @@ class ChoreEngine {
           case _kindProperty when !dropProps:
             layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
           default:
+        }
+      }
+      // CompressedPathBlockingValues (kind 4 `pathDistanceNode`, the
+      // editor's walk paths): their own per-name mixer, which meets the
+      // absoluteNode mixer in the Mover at the chore's priority (0x7da8a6).
+      // Dropped with the other kind-4 values on resource or chore-agent
+      // mFlags & 1 (0x569bc7, 0x7df9b1); never wrapped by targeted blocking
+      // (0x7e07b2 wraps absoluteNode only). Parked when disabled (0x6b3710).
+      if (r.flags & 1 == 0 && !agentDrops) {
+        for (final p in r.paths) {
+          if (p.disabled || p.isEmpty) continue;
+          final v = _path(ai, b, p);
+          if (v == null) continue;
+          layer.path.add(MixEntry(v, priority: rc.priority, weight: w));
         }
       }
       // Kind-8 SkeletonPoseValues (the chore editor's bone poses on blocking
@@ -973,6 +1081,10 @@ class _Layer {
   final propOps = <String, MixOps<Object?>>{};
   final mover = <MixEntry<JointValue>>[];
 
+  /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
+  /// [mover] through nesting, merged into the agent's mover at the top.
+  final path = <MixEntry<JointValue>>[];
+
   List<MixEntry<JointValue>> joint(int j) => joints.putIfAbsent(j, () => []);
 
   void prop(
@@ -1027,11 +1139,13 @@ class _Layer {
     },
     propOps,
     mover.isEmpty ? null : mixParts(mover, const JointOps()),
+    path.isEmpty ? null : mixParts(path, const JointOps()),
   );
 
   /// A nested (or chore-level) mixer's output entering this layer at
   /// [priority], masked by the outer resource's groups; [additiveMix] is the
-  /// outer resource's (its controller's 1 − additive(t)).
+  /// outer resource's (its controller's 1 − additive(t)). [mergePath]: the
+  /// path mixer joins the mover's entries (the agent's Mover level).
   void addParts(
     _Parts p, {
     required int priority,
@@ -1039,6 +1153,7 @@ class _Layer {
     bool dropMover = false,
     bool dropProps = false,
     double additiveMix = 1,
+    bool mergePath = false,
   }) {
     if (!mask.drop) {
       for (final MapEntry(:key, :value) in p.joints.entries) {
@@ -1064,15 +1179,20 @@ class _Layer {
         p.mover!.entries(priority: priority, additiveMix: additiveMix),
       );
     }
+    if (!dropMover && p.path != null) {
+      (mergePath ? mover : path).addAll(
+        p.path!.entries(priority: priority, additiveMix: additiveMix),
+      );
+    }
   }
 }
 
 class _Parts {
-  _Parts(this.joints, this.props, this.propOps, this.mover);
+  _Parts(this.joints, this.props, this.propOps, this.mover, this.path);
   final Map<int, MixParts<JointValue>> joints;
   final Map<String, MixParts<Object?>> props;
   final Map<String, MixOps<Object?>> propOps;
-  final MixParts<JointValue>? mover;
+  final MixParts<JointValue>? mover, path;
 }
 
 /// Float properties through [FloatOps], as Object? values.

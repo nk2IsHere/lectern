@@ -26,8 +26,9 @@ void main() {
     expect(files, hasLength(2807)); // with the style guides' idles (sp4e)
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
-    // Control value types not modelled yet (pose blocks, compressed path
-    // blocking); the chores that carry them belong to later scenes.
+    // Control value types not modelled (none since SkeletonPoseValue and
+    // CompressedPathBlockingValue, research/2026-10-14 REPORT-compressed-
+    // path-blocking).
     final unmodelled = <String, List<String>>{};
     for (final f in files) {
       final raw = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
@@ -54,15 +55,11 @@ void main() {
     printOnFailure('$kinds');
     // SoundData (.wav) handles in later scenes' chores (not modelled).
     expect(kinds[ResourceKind.other], 10, reason: '$kinds');
-    expect(
-      {for (final e in unmodelled.entries) e.key: e.value.length},
-      {'CompressedPathBlockingValue': 19},
-    );
-    expect(
-      unmodelled.values.expand((l) => l).where((f) => f.contains('treeHouse')),
-      isEmpty,
-    );
-    expect(embedded, 184);
+    expect({for (final e in unmodelled.entries) e.key: e.value.length}, {});
+    // The 19 chores with walk paths: 13 path blocking agent resources.
+    expect(kinds[ResourceKind.pathBlocking], 13);
+    // + 20 in the 19 walk-path chores (14 of them their empty Loco chores).
+    expect(embedded, 204);
   }, skip: skip);
 
   test('cs_treeHouse_1: 139 resources, 25 agents, 3 lines, 9 sounds', () {

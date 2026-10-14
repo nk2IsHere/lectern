@@ -385,6 +385,39 @@ void main() {
     expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.mover!.translation.z, 3);
   });
 
+  // REPORT-compressed-path-blocking §6.1: resource mFlags & 1 drops the
+  // control animation's kind-4 values too (0x569bc7), as it does clips'.
+  test('a blocking track on a resource with mFlags & 1 moves nothing', () {
+    fx.chore(
+      'c.chore',
+      chore(
+        'c.chore',
+        4,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x11,
+            priority: 100000,
+            values: [
+              kv('Transform', 'absoluteNode', [
+                sample(0, {
+                  r'$type': 'Transform',
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [1.0, 2.0, 3.0],
+                }),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    expect(playTo(engine(), 'c.chore', 0.5)['Jesse']?.mover, isNull);
+  });
+
   test('voice and sound resources start and end as events', () {
     fx
       ..clip(

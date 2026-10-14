@@ -90,6 +90,46 @@ Map<String, Object?> skeletonPose(
   ],
 };
 
+/// A `CompressedPathBlockingValue` (a chore editor walk path: kind 4,
+/// flags 0x4080100, named `pathDistanceNode`) for [agent] along [samples]
+/// (time, rot xyzw, trans xyz, tangent), with info [keys] (time, focus
+/// agent or null, damping, tangent).
+Map<String, Object?> pathBlocking(
+  String agent,
+  List<(double, List<double>, List<double>, int)> samples, {
+  List<(double, String?, double, int)> keys = const [(-1, null, 12.5, 1)],
+  int flags = 0x4080100,
+}) {
+  Map<String, Object?> info(String? focus, double damping) => {
+    r'$type': 'CompressedPathBlockingValue::CompressedPathInfoKey',
+    'mFocusAgentName': focus == null
+        ? sym('0000000000000000')
+        : sym(symbolOf(focus), focus),
+    'mFocusAgentBoneName': sym('0000000000000000'),
+    'mFocusAgentOffset': [0.0, 0.0, 0.0],
+    'mfDampingFactor': damping,
+  };
+  final transform = kv('Transform', 'pathDistanceNode', [
+    for (final (t, q, tr, tangent) in samples)
+      sample(t, {r'$type': 'Transform', 'mRot': q, 'mTrans': tr}, tangent),
+  ], flags: flags);
+  return {
+    r'$type': 'CompressedPathBlockingValue',
+    'Baseclass_KeyframedValue<Transform>': transform,
+    'mCompressedPathInfoKeys': {
+      r'$type':
+          'KeyframedValue<CompressedPathBlockingValue::CompressedPathInfoKey>',
+      'mMinVal': info(null, 12.5),
+      'mMaxVal': info(null, 12.5),
+      'mSamples': [
+        for (final (t, focus, damping, tangent) in keys)
+          sample(t, info(focus, damping), tangent),
+      ],
+    },
+    'mAgentName': sym(symbolOf(agent), agent),
+  };
+}
+
 Map<String, Object?> control(List<Map<String, Object?>> values) => {
   r'$type': 'Animation',
   r'$extra': {
@@ -97,7 +137,9 @@ Map<String, Object?> control(List<Map<String, Object?>> values) => {
     'valueNames': [
       for (final v in values)
         ((v['Baseclass_AnimationValueInterfaceBase'] ??
-                (v['Baseclass_AnimatedValueInterface<T>']
+                ((v['Baseclass_AnimatedValueInterface<T>'] ??
+                        (v['Baseclass_KeyframedValue<Transform>']
+                            as Map)['Baseclass_AnimatedValueInterface<T>'])
                     as Map)['Baseclass_AnimationValueInterfaceBase'])
             as Map)['mName'],
     ],
