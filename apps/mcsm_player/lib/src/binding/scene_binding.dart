@@ -24,7 +24,12 @@ class _AgentNodes {
   /// whether it has alternates its "D3D Mesh" switches between (SP4f).
   final meshByStem = <String, Node>{};
   bool hasAltMeshes = false;
+
+  /// The "D3D Mesh" stem shown instead of the meshes as loaded ("" none).
   String? shownMesh;
+
+  /// Each drawable's visibility as the .fscene loaded it.
+  final loaded = <Node, bool>{};
 
   /// The agent's own drawables (mesh nodes and leaves of its subtree, not
   /// attached agents'): `Runtime: Visible` hides these, never the node (the
@@ -162,6 +167,7 @@ class SceneBinding {
     // agent's own drawables, so attached agents draw on.
     for (final d in a.drawables) {
       _own[d] = d.visible;
+      a.loaded[d] = d.visible;
     }
     if (!node.visible) {
       node.visible = true;
@@ -333,24 +339,24 @@ class SceneBinding {
       }
       // "D3D Mesh" set at run time (a prompt icon's key mesh): the mesh node
       // it names shows, the agent's other mesh nodes hide.
-      if (a.hasAltMeshes) {
-        final stem = switch (props(agent, 'D3D Mesh')) {
-          {'file': final String f} => f,
-          final String f => f,
-          _ => null,
-        };
-        final want = stem == null
-            ? null
-            : (stem.contains('.')
-                      ? stem.substring(0, stem.lastIndexOf('.'))
-                      : stem)
-                  .toLowerCase();
-        if (want != null &&
-            want != a.shownMesh &&
-            a.meshByStem.containsKey(want)) {
+      // "D3D Mesh" (the render object's mesh) against the scene's own
+      // value: unchanged (or the key removed) → the meshes as loaded; a stem
+      // the agent has → that mesh alone (a prompt icon's key mesh, SP4f);
+      // empty → none of them (Reticle.lua's cursor mode blanks the
+      // face-button icons with AgentSetProperty(agent, "D3D Mesh", "")).
+      if (a.meshByStem.isNotEmpty) {
+        final cur = _meshStem(props(agent, 'D3D Mesh'));
+        final scene = _meshStem(_sceneValues?.call(agent, 'D3D Mesh'));
+        final want = cur == null || cur == scene ? null : cur;
+        if (want != a.shownMesh &&
+            (want == null || want.isEmpty || a.meshByStem.containsKey(want))) {
           a.shownMesh = want;
           for (final MapEntry(:key, :value) in a.meshByStem.entries) {
-            _setOwn(a, value, key == want);
+            _setOwn(
+              a,
+              value,
+              want == null ? a.loaded[value] ?? true : key == want,
+            );
           }
         }
       }
@@ -369,6 +375,22 @@ class SceneBinding {
   /// A node's own visibility (a mesh key, the alt mesh, the mouth rule),
   /// combined with its agent's when the node is one of its drawables.
   final _own = Expando<bool>('own visibility');
+
+  /// A "D3D Mesh" value's lower-cased stem: null without a value, "" for an
+  /// empty handle.
+  static String? _meshStem(Object? v) {
+    final f = switch (v) {
+      null => null,
+      {'file': final String f} => f,
+      Map() => '',
+      final String f => f,
+      _ => '',
+    };
+    if (f == null) return null;
+    final dot = f.lastIndexOf('.');
+    return (dot < 0 ? f : f.substring(0, dot)).toLowerCase();
+  }
+
   void _setOwn(_AgentNodes a, Node n, bool v) {
     _own[n] = v;
     n.visible = v && (!a.drawables.contains(n) || a.visible);

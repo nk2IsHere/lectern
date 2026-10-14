@@ -401,12 +401,43 @@ void main() {
       step(
         s,
         {},
-        (agent, key) => agent == 'Reuben' && key == 'Runtime: Visible'
-            ? false
-            : null,
+        (agent, key) =>
+            agent == 'Reuben' && key == 'Runtime: Visible' ? false : null,
         propertyAgents: const ['Reuben'],
       );
       expect((reuben.visible, mesh.visible), (true, false));
+    });
+
+    // Reticle.lua's cursor mode: AgentSetProperty(button, "D3D Mesh", "")
+    // draws none of the face-button icon; PropertyRemove brings the
+    // inherited mesh back (the controller mode).
+    test('an empty D3D Mesh hides the agent\'s mesh; its scene value shows '
+        'it again', () {
+      final mesh = Node(name: 'Btn/btn_icon');
+      final btn = Node(name: 'Btn')..add(mesh);
+      root.add(btn);
+      final s = SceneBinding(
+        root,
+        agents: {'Btn'},
+        log: (_) {},
+        meshes: {
+          'Btn': ['btn_icon'],
+        },
+        sceneValues: (agent, key) =>
+            key == 'D3D Mesh' ? {'file': 'btn_icon.d3dmesh'} : null,
+      );
+      Object? value;
+      Object? props(String agent, String key) =>
+          key == 'D3D Mesh' ? value : null;
+      value = {'file': 'btn_icon.d3dmesh'};
+      s.apply({}, props, propertyAgents: const ['Btn']);
+      expect(mesh.visible, isTrue);
+      value = '';
+      s.apply({}, props, propertyAgents: const ['Btn']);
+      expect(mesh.visible, isFalse);
+      value = {'file': 'btn_icon.d3dmesh'};
+      s.apply({}, props, propertyAgents: const ['Btn']);
+      expect(mesh.visible, isTrue);
     });
 
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
