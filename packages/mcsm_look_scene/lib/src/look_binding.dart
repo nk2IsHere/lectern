@@ -520,15 +520,31 @@ class LookBinding {
       for (final d in o.draws) {
         final own = d.tt.diffuseTexture;
         if (own == null) continue;
-        final dot = own.lastIndexOf('.');
-        final stem = dot < 0 ? own : own.substring(0, dot);
-        final hide = hidden(agent, stem);
+        String stemOf(String t) {
+          final dot = t.lastIndexOf('.');
+          return dot < 0 ? t : t.substring(0, dot);
+        }
+
+        // The instance is named by the mesh's texture handle, which the
+        // slice doesn't record: its stored name or its file's (Inventory.lua
+        // names ui_inventory_icon, whose file stores ui_useIcon).
+        final names = {
+          stemOf(own),
+          if (d.tt.diffuseFile case final f?) stemOf(f),
+        };
+        final hide = names.any((n) => hidden(agent, n));
         if (hide != d.textureHidden) {
           d.textureHidden = hide;
           d.prim?.visible = !hide && frame.agent(agent).textureVisible(own);
         }
-        final want = textureOf(agent, stem);
-        final key = want.toLowerCase() == stem.toLowerCase() ? null : want;
+        String? key;
+        for (final n in names) {
+          final want = textureOf(agent, n);
+          if (want.toLowerCase() != n.toLowerCase()) {
+            key = want;
+            break;
+          }
+        }
         if (key == d.shownTexture) continue;
         d.shownTexture = key;
         if (key == null) {

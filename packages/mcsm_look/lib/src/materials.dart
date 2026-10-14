@@ -28,6 +28,7 @@ class TtMaterial {
     required this.alphaMode,
     required this.flags,
     required this.diffuseTexture,
+    this.diffuseFile,
     required this.lightmap,
     required this.lightmapScale,
     required this.lightmapUvSet,
@@ -72,6 +73,11 @@ class TtMaterial {
 
   /// The diffuse texture's `.d3dtx` name (the light-group key).
   final String? diffuseTexture;
+
+  /// The diffuse texture's file as the slice converted it: [diffuseTexture]
+  /// is the texture's stored name, which can differ (ui_inventory_icon.d3dtx
+  /// stores ui_useIcon; a gender set's skM1_jesseMale stores skM1_jesse).
+  final String? diffuseFile;
 
   /// Absolute PNG paths.
   final String? lightmap, emissive;
@@ -149,16 +155,15 @@ class TtMaterial {
     // A lightmap texture without lightmap UVs can't be sampled (never from
     // another UV set blindly): light it unlightmapped and name it.
     final lightmap = lightmapUvSet == null ? null : lightmapTexture;
-    String? diffuse;
+    String? diffuse, diffuseFile;
     final bct =
         (m['pbrMetallicRoughness'] as Map?)?['baseColorTexture'] as Map?;
     if (bct != null) {
       final src = (textures[bct['index'] as int] as Map)['source'] as int;
       final png = abs((images[src] as Map)['uri']);
       final side = sidecar(png);
-      diffuse =
-          side?['name'] as String? ??
-          (png == null ? null : '${_stem(png)}.d3dtx');
+      diffuseFile = png == null ? null : '${_stem(png)}.d3dtx';
+      diffuse = side?['name'] as String? ?? diffuseFile;
     }
     final alphaMode = (tt['mAlphaMode'] as num?)?.toInt() ?? 0;
     final flags = (tt['mFlags'] as num?)?.toInt() ?? 0;
@@ -182,6 +187,7 @@ class TtMaterial {
       alphaMode: alphaMode,
       flags: flags,
       diffuseTexture: diffuse,
+      diffuseFile: diffuseFile,
       lightmap: lightmap,
       lightmapScale:
           (sidecar(lightmap)?['hdrLightmapScale'] as num?)?.toDouble() ?? 1,

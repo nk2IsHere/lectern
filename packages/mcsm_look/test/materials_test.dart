@@ -114,6 +114,9 @@ void main() {
     expect(lm.lightmapUvSet, 1);
     expect(lm.lightmap, endsWith('textures/lm.png'));
     expect(lm.diffuseTexture, 'Wall_A.d3dtx');
+    // The file the slice converted (ui_inventory_icon.d3dtx stores the
+    // internal name ui_useIcon; Inventory.lua overrides it by the file's).
+    expect(lm.diffuseFile, 'wall.d3dtx');
     expect(lm.sphereRadius, 4);
     expect(m['m.d3dmesh#1']!.alphaTest, isTrue);
     expect(m['m.d3dmesh#1']!.vertexColor, isTrue);
