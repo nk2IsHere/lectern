@@ -20,6 +20,16 @@ class Controller {
   /// This controller's own weight; [contribution] multiplies in the parents'.
   double ownContribution = 1;
 
+  /// `ControllerSetSoundVolume`'s own value (+0x50, 0x5fc8e0); default 1.
+  double ownSoundVolume = 1;
+
+  /// The effective sound volume (+0x24): own × the parent's. The exe keeps
+  /// it pushed down the tree on every set (0x5fc8e0 → 0x5fc5c0) and on
+  /// parenting (0x5fe162: own × parent +0x24), so it always equals this
+  /// product. Chore sound/voice channels scale by their resource
+  /// controller's value (0x9d7110).
+  double get soundVolume => ownSoundVolume * (parent?.soundVolume ?? 1);
+
   /// 1 − `additive(t)` (0x5fc500).
   double additiveMix = 1;
 

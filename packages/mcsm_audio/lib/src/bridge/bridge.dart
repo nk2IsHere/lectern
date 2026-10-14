@@ -376,7 +376,13 @@ class AudioBridge {
       final a2 = b.contributionCurve!.evalFloat(t + 1 / 15);
       if ((a - a2).abs() <= 1e-6) c = a * inst.controller.contribution;
     }
-    var vol = c * curve('volume', 1) * curve('LangRes Volume', 1);
+    // rc +0x24, the effective `ControllerSetSoundVolume` (0x9d7240):
+    // GameDialog's cross-fade clone sets 0 and is silent.
+    var vol =
+        b.controller.soundVolume *
+        c *
+        curve('volume', 1) *
+        curve('LangRes Volume', 1);
     if (r.properties['Sound Data: Volume dB'] case final num db) {
       vol *= math.pow(10, db / 20);
     }

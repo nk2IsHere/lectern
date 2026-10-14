@@ -256,7 +256,7 @@ void bindRestApi(LuaContext ctx) {
   });
   b('ControllerSetSoundVolume', (L) {
     final c = ctx.toController(L.arg(1));
-    if (c != null) s.soundVolume[c] = L.toNumber(2) ?? 0;
+    if (c != null) c.ownSoundVolume = L.toNumber(2) ?? 0;
     L.setTop(0);
     return 0;
   });

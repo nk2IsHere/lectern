@@ -301,6 +301,44 @@ void main() {
     expect(p.value, closeTo(0.8, 1e-6));
   });
 
+  test('a chore sound\'s volume takes its controller\'s sound volume '
+      '(ControllerSetSoundVolume, rc +0x24 in 0x9d7110): GameDialog\'s '
+      'cross-fade clone at 0 is silent', () async {
+    manifest(const []);
+    for (final f in ['m.chore', 'h.chore']) {
+      fx.chore(
+        f,
+        chore(
+          f,
+          2,
+          [
+            resource(
+              resName: 'aaaa000000000001',
+              typeCrc: TypeCrc.soundEvent,
+              resLength: 1,
+              blocks: [(0.5, 1.5)],
+              values: const [],
+            ),
+          ],
+          [
+            ('sfx', [0]),
+          ],
+        ),
+      );
+    }
+    final (rt, b, r) = setup();
+    // Dialog_TransitionToTime (GameDialog.lua): ChorePlay the dialog's chore,
+    // then ControllerSetSoundVolume(clone, 0).
+    rt.playChore('m.chore').controller.ownSoundVolume = 0;
+    rt.playChore('h.chore').controller.ownSoundVolume = 0.5;
+    await run(rt, b, 1);
+    final starts = r.of<StartEvent>().toList();
+    expect(starts, hasLength(2));
+    final vol = {for (final v in r.of<SetVolume>()) v.id: v.volume};
+    expect(vol[starts[0].id], 0);
+    expect(vol[starts[1].id], closeTo(0.5, 1e-9));
+  });
+
   test('a SoundEventSnapshotData resource: Intensity = 100 × contribution, '
       'stopped past its block end', () async {
     manifest(const []);

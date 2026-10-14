@@ -958,9 +958,6 @@ class GameSession implements SceneHooks {
   /// Event logs by name (`EventLogCreate`).
   final eventLogs = <String>{};
 
-  /// `ControllerSetSoundVolume` (controller +0x50), for the audio bridge.
-  final soundVolume = Expando<double>('sound volume');
-
   /// The render target (a 16:9 window equal to it, REPORT-api-rest D0 1).
   int renderWidth = 1920, renderHeight = 1080;
 

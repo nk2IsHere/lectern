@@ -99,6 +99,17 @@ void main() {
     expect(f.out, ['10 0', '3', 'long.chore long.chore']);
   });
 
+  test('ControllerSetSoundVolume sets the controller\'s own volume '
+      '(+0x50); its tree takes own × parent (0x5fc8e0)', () {
+    f.run('local c = ChorePlay("long"); ControllerSetSoundVolume(c, 0.25)');
+    final root = f.session.runtime.engine.playing.last.controller;
+    expect(root.ownSoundVolume, 0.25);
+    expect(root.children, isNotEmpty);
+    expect(root.children.map((c) => c.soundVolume), everyElement(0.25));
+    f.run('ControllerSetSoundVolume(ChorePlay("long"))');
+    expect(f.session.runtime.engine.playing.last.controller.soundVolume, 0);
+  });
+
   test('pathing without walk boxes; the platform answers', () {
     f.run('''
       rec(PathAgentTo("Hero", Vector(1, 0, 0)), PathAgentIsPathing("Hero"))

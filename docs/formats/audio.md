@@ -136,7 +136,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
     - a one-shot with less than 0.5 s left rings out. A dialog channel (a voice) measures its length and position on its sound, not the event's timeline (EventDialogChannel overrides them: vtable 0xc6412c slots 2/3 = 0x9da210/0x9da200, length = `Sound::getLength(ms)` × 0.001); `Character 2D`'s timeline length is 0;
     - otherwise `Stop Trigger` = 1 if the event has it;
     - otherwise `stop(ALLOWFADEOUT)`.
-- **Volume** is linear: contribution × `LangRes Volume` × 10^(`Sound Data: Volume dB`/20), and 0 below 0.01. "Lang Respect Volume Contribution" is dead code.
+- **Volume** is linear: the resource controller's sound volume (+0x24, read at 0x9d7240) × contribution × `LangRes Volume` × 10^(`Sound Data: Volume dB`/20), and 0 below 0.01. "Lang Respect Volume Contribution" is dead code. The sound volume is `ControllerSetSoundVolume`'s value × every parent's (see engine-api.md "Controllers"); a muted chore still starts its channels, at volume 0. [EXE]
 - **Parameters:** every resource curve except Time, contribution, LangRes Volume, Stop Trigger and LangRes Trigger is a parameter of the same Symbol, at chore time. An empty curve sends 1.0.
   - `Audio Logic Properties` read `logic_game` floats (`logic_genderSFX` is **1 for male Jesse**: PlayerChoice.lua `OnLogicReady` sets 1 when `Player Choice` > 3, 0 for female; the NV_Jesse events play their NV_Jesse_* group at 1 and NV_JesseF_* at 0 [LOCAL]. Corrected 2026-10-13: SP3d had it backwards and shipped female grunts); `Audio Agent Properties` read the chore agent's floats.
 - **Voice:** the speaker's `Voice Speaker - Dialog Event` plays, with the line as its programmer sound.

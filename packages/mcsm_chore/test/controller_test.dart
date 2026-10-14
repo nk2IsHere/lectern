@@ -380,4 +380,17 @@ void main() {
       expect(child.sceneScale, 0);
     });
   });
+
+  test('sound volume: own × the parent\'s, through the whole tree, also for '
+      'a child added later (0x5fc8e0, 0x5fc5c0, 0x5fe162)', () {
+    final root = Controller(length: 2)..play();
+    final rc = Controller(length: 1, manualTime: true, parent: root)..play();
+    expect((root.soundVolume, rc.soundVolume), (1.0, 1.0));
+    root.ownSoundVolume = 0;
+    expect((root.soundVolume, rc.soundVolume), (0.0, 0.0));
+    root.ownSoundVolume = 0.5;
+    rc.ownSoundVolume = 0.5;
+    final late = Controller(length: 1, manualTime: true, parent: rc)..play();
+    expect((rc.soundVolume, late.soundVolume), (0.25, 0.25));
+  });
 }
