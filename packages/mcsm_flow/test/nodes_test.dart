@@ -210,17 +210,17 @@ void main() {
     );
   });
 
-  test('Sequence is unsupported: a named warning and the instance ends', () {
+  test('Parallel is unsupported: a named warning and the instance ends', () {
     m
       ..addDialogEndCallback('end')
       ..setNodeCallback(begin: true, type: 'all', function: 'a');
     final id = start(
-      doc([startN(1, 'cs_test', 2), sequenceN(2, 3), markerN(3, 0)]),
+      doc([startN(1, 'cs_test', 2), parallelN(2, 3), markerN(3, 0)]),
     );
     frame();
     expect(
       host.lines('warn').single,
-      contains('unsupported node kind sequence'),
+      contains('unsupported node kind parallel'),
     );
     expect(m.isRunning(id), isFalse);
     expect(host.lines('call'), ['call end(1)']);
@@ -242,13 +242,13 @@ void main() {
           startN(1, 'cs_test', 2),
           condN(2, [caseC(0x50, 20, 2)], 3),
           markerN(3, 0),
-          sequenceN(20, 0),
+          parallelN(20, 0),
         ]),
       );
       frame();
       expect(
         host.lines('warn').single,
-        contains('unsupported node kind sequence'),
+        contains('unsupported node kind parallel'),
       );
       expect(m.isRunning(id), isFalse);
       expect(host.lines('call'), ['call end(1)']);
@@ -271,4 +271,7 @@ void main() {
 class _NoChoreHost extends FakeHost {
   @override
   FlowController? playExchange(ExchangeNode node, int priority) => null;
+
+  @override
+  FlowController? playChore(ChoreNode node, int priority) => null;
 }

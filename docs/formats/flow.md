@@ -48,7 +48,7 @@ Node      {id, kind, name:Sym, prev, next, flags, chainContext, visibility:Vis, 
 | `preChoice` | `DlgChoicesChildPre` |
 | `postChoice` | `DlgChoicesChildPost` |
 | `case` | `DlgConditionalCase` |
-| `sequenceElement` | `DlgNodeSequence::Element` (has `repeat` and `playPosition`) |
+| `sequenceElement` | `DlgNodeSequence::Element` (has `repeat`: eIndefinitely 1, eOne 2 … eSix 7, eMaxPlusOne 8; and `playPosition`: eUnspecified 1, eFirst 2, eLast 3) |
 | `parallelElement` | `DlgNodeParallel::PElement` |
 
 **Node kinds:** the 16 classes S1's meta registry serializes. CancelChoices, StoryBoard and ChorePlayer have RTTI in the exe but no S1 meta class. A later season adds them as new kinds.

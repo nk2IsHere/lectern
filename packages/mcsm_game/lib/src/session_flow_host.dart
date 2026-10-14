@@ -70,6 +70,21 @@ class SessionFlowHost implements FlowHost {
     return c == null ? null : ExchangeController(c);
   }
 
+  /// A Chore node (0x969730): looping per `mLooping` (controller flag
+  /// 0x40); a chore with `mFlags & 2` fades in over 0.25 s (0x6eb480),
+  /// otherwise it plays at once.
+  @override
+  FlowController? playChore(ChoreNode node, int priority) {
+    final file = node.chore.file;
+    if (node.chore.isNull || file == null || file.isEmpty) return null;
+    final data = session.slice.chore(file);
+    final c = session.playChore(file, priority: priority);
+    if (c == null) return null;
+    c.looping = node.looping;
+    if (data != null && data.flags & 2 != 0) c.fadeIn(0.25);
+    return ExchangeController(c);
+  }
+
   @override
   void setIdle(
     String group,

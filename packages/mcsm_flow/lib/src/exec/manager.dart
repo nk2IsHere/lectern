@@ -12,6 +12,7 @@ import 'conditions.dart';
 import 'host.dart';
 import 'instance.dart';
 import 'node_instances.dart';
+import 'random.dart';
 import 'rules.dart';
 import 'state.dart';
 import 'symbol.dart';
@@ -50,9 +51,15 @@ final class DlgStartId extends DlgStart {
 
 /// GameApp.exe's `DlgManager` (0x55aec0) over a [FlowHost].
 class DlgManager {
-  DlgManager(this.host, {DlgState? state}) : state = state ?? DlgState() {
+  DlgManager(this.host, {DlgState? state, int Function()? random})
+    : state = state ?? DlgState(),
+      random = random ?? XorShift128().next {
     rules = RuleEngine(host.properties, warn: host.warn);
   }
+
+  /// The engine's global generator (0xda3f94, step 0x640aa0): a uint32 per
+  /// call. A Shuffle Sequence draws its order from it.
+  final int Function() random;
 
   final FlowHost host;
   final DlgState state;
@@ -380,10 +387,11 @@ class DlgManager {
   FlowNode? currentNode(int id) => _instances[id]?.current?.leaf.node;
   FlowDoc? currentDialog(int id) => _instances[id]?.current?.leaf.dlg;
 
-  /// `DlgGetCurPlaybackController` (0x70b740): the leaf Exchange's
-  /// controller, once it has played.
+  /// `DlgGetCurPlaybackController` (0x70b740): the leaf Chore's controller
+  /// (cast at 0x70b824), else the leaf Exchange's (0x70b883), once played.
   FlowController? currentPlaybackController(int id) =>
       switch (_instances[id]?.current?.leaf) {
+        ChoreInstance(:final controller) => controller,
         ExchangeInstance(:final controller) => controller,
         _ => null,
       };

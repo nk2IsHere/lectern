@@ -8,6 +8,7 @@ import 'conditions.dart';
 import 'host.dart';
 import 'instance.dart';
 import 'manager.dart';
+import 'state.dart';
 
 /// A reached node kind the executor doesn't run yet.
 class UnsupportedNode implements Exception {
@@ -68,6 +69,8 @@ NodeInstance createNodeInstance(DlgInstance inst, FlowDoc dlg, FlowNode node) =>
       JumpNode() => _Jump(inst, dlg, node),
       ConditionalNode() => _Conditional(inst, dlg, node),
       ChoicesNode() => _Choices(inst, dlg, node),
+      SequenceNode() => _Sequence(inst, dlg, node),
+      ChoreNode() => ChoreInstance(inst, dlg, node),
       _ => _Unsupported(inst, dlg, node),
     };
 
@@ -90,8 +93,15 @@ class _Simple extends NodeInstance {
   }
 }
 
-/// Exit: in mode 2 the walk halts here; mode 3 walks past it. A dialog run
-/// reaching one isn't supported yet (not in S1's treehouse).
+/// Exit (0x96e840; no visibility prologue). Run mode: counts, posts a
+/// stop-after command (type 3, priority 1000 [0xc626c8], 0x7d03c0) and
+/// stays at status 2, so it gets no end callback and no `NoteExecuted`. The
+/// top-level executor (flags 1|2) takes the command in the same step loop
+/// and releases its current node (0x7cdd80); the next `Update` finds none
+/// and the instance ends (dialog-end callbacks, retire scripts). Nested runs
+/// can't take a type 3, so an Exit in a case, element or jump-and-return
+/// chain ends the whole top-level instance too. Mode 2 halts the walk
+/// (status 2, no count); mode 3 counts and walks past it.
 class _Exit extends NodeInstance {
   _Exit(super.inst, super.dlg, super.node);
   @override
@@ -105,7 +115,11 @@ class _Exit extends NodeInstance {
         if (status == 1) count();
         return 3;
       default:
-        throw UnsupportedNode(dlg, node);
+        if (status == 1) {
+          count();
+          inst.ctx.queue.post(DlgCommand(DlgCommandType.stopAfter));
+        }
+        return 2;
     }
   }
 }
@@ -408,4 +422,327 @@ class _Choices extends NodeInstance {
     }
     return 3;
   }
+}
+
+/// Chore (0x969730): plays `mChore` like an Exchange plays its own, with
+/// the ChorePlayer slots (tick 0x7d3fc0, Stop 0x7d4010, pause/resume
+/// 0x7d3f90/0x7d3fa0). Mode 2: done at once, uncounted; mode 3: counted,
+/// done. Run mode, status 1: count; a chore that doesn't load is done (status
+/// 3 is set first, 0x96985e); otherwise `DlgManager+0x40` = the instance id
+/// for the play and −1 after it [0x96991c, 0x9699d2], `Chore::Play` at
+/// `mPriority` (an int, +0xe4), looping per `mLooping` (+0xe8), the
+/// controller registered as current (0x7d4220), status 2. Done once the
+/// controller's finished flag (0x1000) is set, as an Exchange: a looping
+/// chore never finishes, so its node holds the chain until a jump, stop or
+/// `DlgStop` retires it (Stop + Kill, no fade).
+class ChoreInstance extends NodeInstance {
+  ChoreInstance(super.inst, super.dlg, ChoreNode super.node);
+  FlowController? controller;
+
+  @override
+  int step() {
+    if (mode == 2) return 3;
+    if (mode == 3) {
+      if (status == 1) count();
+      return 3;
+    }
+    if (status == 1) {
+      count();
+      final n = node as ChoreNode;
+      if (n.chore.isNull) return 3;
+      m.lastExchangeInstance = inst.ctx.id;
+      controller = host.playChore(n, n.priority);
+      m.lastExchangeInstance = -1;
+      if (controller == null) {
+        host.warn('chore node ${u64Decimal(n.id)} played nothing (${n.chore})');
+        return 3;
+      }
+      inst.ctx.controller = controller;
+      return 2;
+    }
+    return controller!.finished ? 3 : 2;
+  }
+
+  @override
+  void stop() {
+    final c = controller;
+    if (c != null && !c.finished) c.stopAndKill();
+  }
+
+  @override
+  void pause() => controller?.pause();
+
+  @override
+  void resume() => controller?.resume();
+}
+
+/// A Sequence element's instance (`ElemInstance`, ctor 0x9711c0): its
+/// child id and remaining plays.
+class _Elem {
+  _Elem(this.id, this.remaining);
+  final int id;
+  int remaining;
+}
+
+/// Sequence (`DlgNodeInstanceSequence`; update 0x9716e0 is the
+/// Conditional's: visibility prologue, then the organizer 0x9f1700, whose
+/// `GetTarget` is 0x973900). Each visit plays at most one element: the
+/// organizer counts (modes 1, 3), takes the target element's chain and runs
+/// it nested (flags 0, like a Conditional's), and the node is done when that
+/// run ends; no target → done at once. The element choice and its bookkeeping
+/// persist per node id in the dialog state ([SequenceState]): an instance
+/// loads it when created (Init 0x9738b0 → 0x973520) and saves it after each
+/// change.
+class _Sequence extends NodeInstance {
+  _Sequence(super.inst, super.dlg, SequenceNode super.node) {
+    _init();
+  }
+  SequenceNode get _n => node as SequenceNode;
+  Organizer? _nested;
+
+  // The working copy (+0x88..+0xac).
+  int _cycles = 0, _index = 0, _uses = 0;
+  bool _finished = false;
+  int? _finalShuffle;
+  final _elems = <_Elem>[];
+
+  /// 0x9738b0 → 0x973520: a fresh state is rebuilt and saved, a saved one
+  /// loaded; then a mode-2 `GetTarget` (no play) settles the current element,
+  /// and the state is saved.
+  void _init() {
+    if (!m.state.sequences.containsKey(node.id)) {
+      _reset();
+    } else {
+      _load();
+    }
+    _getTarget(2);
+    _save();
+  }
+
+  /// vfunc 16 (0x973a90).
+  void _save() {
+    final s = SequenceState()
+      ..completeCycles = _cycles
+      ..index = _index
+      ..finished = _finished
+      ..finalShuffle = _finalShuffle
+      ..usesInCycle = _uses;
+    s.elems.addAll([
+      for (final e in _elems) SequenceElemState(e.id, e.remaining),
+    ]);
+    m.state.sequences[node.id] = s;
+  }
+
+  /// vfunc 15 (0x973d40): the saved fields and elements; a stale element
+  /// list (0x971e10) or one that no longer matches the node's elements
+  /// (0x971ee0) is rebuilt.
+  void _load() {
+    final s = m.state.sequences[node.id]!;
+    _cycles = s.completeCycles;
+    _index = s.index;
+    _finished = s.finished;
+    _finalShuffle = s.finalShuffle;
+    _uses = s.usesInCycle;
+    _elems
+      ..clear()
+      ..addAll([for (final e in s.elems) _Elem(e.childId, e.remaining)]);
+    if (_stale() || !_matches()) _reset();
+  }
+
+  /// 0x971e10: an element left the node, or a −1 (indefinitely) on a
+  /// non-indefinite element that isn't the final one of a
+  /// repeat-final sequence.
+  bool _stale() {
+    for (var i = 0; i < _elems.length; i++) {
+      final c = _element(_elems[i]);
+      if (c == null) return true;
+      if (c.repeat == 1) continue;
+      if (_elems[i].remaining != -1) continue;
+      if (i != _elems.length - 1 || _n.lifetimeMode != 3) return true;
+    }
+    return false;
+  }
+
+  /// 0x971ee0: the same count, every id still one of the node's elements.
+  bool _matches() {
+    if (_n.elements.length != _elems.length) return false;
+    return _elems.every((e) => _n.elements.any((c) => c.id == e.id));
+  }
+
+  /// The element child (0x971060, a cast of the instance's child).
+  FlowChild? _element(_Elem e) {
+    for (final c in _n.elements) {
+      if (c.id == e.id) return c;
+    }
+    return null;
+  }
+
+  /// Snapshot (0x970f10, write-only), clear (0x972090), rebuild (0x9723e0),
+  /// uses = 0, save.
+  void _reset() {
+    _elems.clear();
+    _rebuild();
+    _uses = 0;
+    _save();
+  }
+
+  /// 0x9723e0: First-position elements in order, then the unspecified ones
+  /// (Sequential: in order; Shuffle: drawn at random, the first draw never
+  /// the last cycle's final shuffled element), then Last-position ones. A
+  /// repeat-final sequence's last element repeats indefinitely. Index 0.
+  void _rebuild() {
+    final first = <_Elem>[], last = <_Elem>[], other = <_Elem>[];
+    for (final c in _n.elements) {
+      // ElemInstance ctor 0x9711c0: eIndefinitely (1) → −1, eOne..eSix
+      // (2..7) → the enum value itself.
+      final r = c.repeat ?? 0;
+      final e = _Elem(c.id, r == 1 ? -1 : (r >= 2 && r < 8 ? r : 0));
+      switch (c.playPosition) {
+        case 2:
+          first.add(e);
+        case 3:
+          last.add(e);
+        default:
+          other.add(e);
+      }
+    }
+    _elems.addAll(first);
+    switch (_n.playbackMode) {
+      case 1:
+        _elems.addAll(other);
+      case 2:
+        if (other.isNotEmpty) {
+          var avoid = other.length > 1 && _finalShuffle != null;
+          while (other.isNotEmpty) {
+            final r = m.random() % other.length;
+            if (avoid && other[r].id == _finalShuffle) continue;
+            avoid = false;
+            _elems.add(other.removeAt(r));
+          }
+          _finalShuffle = _elems.last.id;
+        }
+    }
+    _elems.addAll(last);
+    if (_n.lifetimeMode == 3 && _elems.isNotEmpty) _elems.last.remaining = -1;
+    _index = 0;
+  }
+
+  /// 0x971af0: none once finished or off the end.
+  _Elem? _current() => _finished || _index < 0 || _index >= _elems.length
+      ? null
+      : _elems[_index];
+
+  /// 0x971520: the element is visible and has plays left (or is
+  /// indefinite).
+  bool _playable(_Elem e) {
+    final c = _element(e);
+    if (c == null) return false;
+    if (!m.isVisible(c.visibility, c.id)) return false;
+    return e.remaining > 0 || e.remaining == -1;
+  }
+
+  /// 0x971c20.
+  bool _curPlayable() {
+    final e = _current();
+    return e != null && _playable(e);
+  }
+
+  /// 0x9735a0: moves to the next playable element; at the end of the list
+  /// a single sequence finishes, the others rebuild (at most twice per
+  /// call).
+  bool _pickNext() {
+    if (_n.elements.isEmpty) return false;
+    final cur = _current();
+    if (cur == null) {
+      _reset();
+      final e = _current();
+      if (e == null) return false;
+      if (_playable(e)) return true;
+    } else {
+      _playable(cur); // evaluated, unused (0x973739)
+    }
+    _index++;
+    var resets = 0;
+    while (resets <= 1) {
+      if (_index >= _elems.length) {
+        if (_uses > 0) _cycles++;
+        if (_n.lifetimeMode == 2) {
+          _finished = true;
+          _index = 0;
+          return false;
+        }
+        _reset();
+        resets++;
+        continue;
+      }
+      if (_playable(_elems[_index])) return true;
+      _index++;
+    }
+    return false;
+  }
+
+  /// 0x971cc0: one play of the current element; the element dies off
+  /// (`NoteExecuted`) when its plays run out.
+  bool _consume({required bool note}) {
+    final e = _current();
+    if (e == null) return false;
+    final c = _element(e);
+    if (c == null) return false;
+    var stay = false;
+    if (e.remaining > 0) {
+      e.remaining--;
+      stay = e.remaining > 0;
+    } else if (e.remaining == -1) {
+      stay = true;
+    } else {
+      return false;
+    }
+    if (!stay && note) m.noteExecuted(c.visibility, c.id);
+    _uses++;
+    return true;
+  }
+
+  /// `GetTarget` (0x973900): the current playable element (else the next
+  /// one); in modes 1 and 3 it is played (consumed) and the next one
+  /// settled.
+  FlowChild? _getTarget(int mode) {
+    if (_finished) return null;
+    var ok = _curPlayable();
+    if (!ok) {
+      ok = _pickNext();
+      _save();
+    }
+    FlowChild? target;
+    if (ok) {
+      final e = _current();
+      target = e == null ? null : _element(e);
+    }
+    if (mode == 1 || mode == 3) {
+      if (ok) {
+        _consume(note: true);
+        if (!_curPlayable()) _pickNext();
+      }
+      _save();
+    }
+    return target;
+  }
+
+  @override
+  int step() {
+    if (status == 1) {
+      if (mode != 2) count();
+      final t = _getTarget(mode);
+      final first = t == null ? null : dlg.node(t.link.id);
+      if (first == null) return 3;
+      _nested = Organizer(inst.ctx, 0, dlg, first);
+      return _nested!.step() ? 3 : 2;
+    }
+    return (_nested?.step() ?? true) ? 3 : 2;
+  }
+
+  @override
+  void stop() => _nested?.stop();
+
+  @override
+  NodeInstance get leaf => _nested?.inst.current?.leaf ?? this;
 }

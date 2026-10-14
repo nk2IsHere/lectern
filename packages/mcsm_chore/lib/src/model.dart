@@ -5,6 +5,7 @@ import 'curve.dart';
 import 'path_blocking.dart';
 import 'quat.dart';
 import 'skeleton_pose.dart';
+import 'symbol.dart';
 
 /// Handle type CRCs of chore resources (docs/formats/narrative.md "Chore").
 abstract final class TypeCrc {
@@ -252,6 +253,61 @@ class ResourceData {
   /// triggers (REPORT-bridge.md §2).
   final List<(double, double)> blocks;
 
+  /// Each control value's `GetMaxTime` (vtable slot 3): a keyframed value's
+  /// last sample time, 0 without samples (0x5bcf30, 0x5bee80 — also a
+  /// CompressedPathBlockingValue's base samples); a SkeletonPoseValue 0
+  /// (0xa05cd0). (Values the mirror keys by name collapse to one.)
+  Iterable<double> get valueMaxTimes sync* {
+    double last(Control c) => c.values.isEmpty ? 0 : c.values.keys.last.time;
+    for (final c in controls.values) {
+      yield last(c);
+    }
+    if (targetedBlocking case final t?) yield last(t);
+    for (final p in paths) {
+      yield last(p.path);
+    }
+    for (final _ in poses) {
+      yield 0;
+    }
+  }
+
+  /// `KeyframedValue<T>::AddSample` (0x769fb0) on the control value named
+  /// [name] (found by Symbol, any type; 0x568c80), created as a [type]
+  /// value with [newFlags] when missing (`ChoreAddAttachmentKey`). The key
+  /// goes in time order; tangent 0 becomes 2. Equal times keep insertion
+  /// order (the exe's insertion sort below 33 samples; above, std::sort).
+  void addSample(
+    String name,
+    String type,
+    double time,
+    Object? value, {
+    required int tangent,
+    required int newFlags,
+  }) {
+    final crc = symbolOf(name);
+    final cur = controls.values.where((c) => c.crc == crc).firstOrNull;
+    final keys = [
+      ...?cur?.values.keys,
+      Key<Object?>(time, value, tangent == 0 ? 2 : tangent),
+    ];
+    // A stable insertion: the new key after every key at or before [time].
+    final k = keys.removeLast();
+    var at = keys.length;
+    while (at > 0 && keys[at - 1].time > time) {
+      at--;
+    }
+    keys.insert(at, k);
+    if (cur != null) controls.remove(cur.name);
+    final c = Control(
+      cur?.name ?? name,
+      cur?.type ?? type,
+      Curve(keys),
+      crc: crc,
+      flags: cur?.flags ?? newFlags,
+    );
+    controls[c.name] = c;
+  }
+
   /// `Chore- Agent Name Remap` (`d3f307f7bc0feea8`): parent agent → nested agent.
   Map<String, String> get remap {
     final v =
@@ -361,9 +417,65 @@ class ChoreData {
 
   final String name;
   final int flags;
-  final double length;
+
+  /// `mLength` (+0x20). Lua changes it ([setLength]); a controller takes
+  /// it when the chore plays (existing controllers keep theirs).
+  double length;
   final List<ResourceData> resources;
   final List<AgentData> agents;
+
+  /// `Chore::GetComputedLength` (0x6eba10): the latest of every enabled
+  /// resource's last block end (`mBlocks` +0x94, only the last block) and
+  /// its control values' max times ([ResourceData.valueMaxTimes]), from 0.
+  double get computedLength {
+    var len = 0.0;
+    for (final r in resources) {
+      if (!r.enabled) continue;
+      if (r.blocks.isNotEmpty && len - r.blocks.last.$2 < 0) {
+        len = r.blocks.last.$2;
+      }
+      for (final t in r.valueMaxTimes) {
+        if (len - t < 0) len = t;
+      }
+    }
+    return len;
+  }
+
+  /// `Chore::SetLength` (0x6ebb00, `ChoreSetLength`): [len] > 0 is the
+  /// length; −2 the computed length; any other value (≤ 0, NaN) the larger
+  /// of the old and the computed length.
+  void setLength(double len) {
+    if (len > 0) {
+      length = len;
+      return;
+    }
+    final old = length;
+    final computed = computedLength;
+    length = computed;
+    if (len == -2 || len.isNaN) return;
+    if (old > computed) length = old;
+  }
+
+  /// `Chore::FindAgent` (0x6eb6c0): the index of the agent whose name
+  /// Symbol is [name]'s (case-insensitive), or −1.
+  int findAgent(String name) {
+    final crc = symbolKey(name);
+    for (var i = 0; i < agents.length; i++) {
+      if (symbolKey(agents[i].name) == crc) return i;
+    }
+    return -1;
+  }
+
+  /// The first resource whose `mResName` is [name]'s Symbol (0x6eb8b0): an
+  /// agent's properties resource is named after the agent
+  /// (`ChoreAgent` 0x6f4b60).
+  ResourceData? resourceNamed(String name) {
+    final crc = symbolOf(name);
+    for (final r in resources) {
+      if (r.nameCrc == crc) return r;
+    }
+    return null;
+  }
 
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
   /// naming it.

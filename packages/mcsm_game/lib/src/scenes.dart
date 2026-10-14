@@ -313,6 +313,19 @@ class SceneManager {
     return a;
   }
 
+  /// `SceneDeleteAgent` (0x73b3f0): the deferred-delete flush's steps
+  /// (0x49a041–0x49a082) at once — [info]'s live agent destroyed, the info
+  /// removed from [s].
+  void deleteNow(GameScene s, SliceAgent info) {
+    final live = s.agents.where((a) => identical(a.data, info)).firstOrNull;
+    if (live == null) {
+      s.agentData.remove(info);
+      return;
+    }
+    s.destroyQueue.remove(live);
+    _destroy(live, removeInfo: true);
+  }
+
   void _destroy(GameAgent a, {required bool removeInfo}) {
     if (!a.alive) return;
     hooks.destroyAgent(a);

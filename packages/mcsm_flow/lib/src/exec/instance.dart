@@ -276,7 +276,11 @@ bool processCommands(DlgInstance inst, int flags) {
     case DlgCommandType.ret:
       inst.retire();
     case DlgCommandType.stopAfter:
+      // 0x7cdd80: the current node is released, with no Stop and no end
+      // callback; the next Update finds no node and the instance finishes.
       inst.stopAfter = true;
+      inst.current?.release();
+      inst.current = null;
     case DlgCommandType.found:
       break;
   }

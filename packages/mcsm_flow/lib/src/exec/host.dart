@@ -57,6 +57,13 @@ abstract interface class FlowHost {
   /// null when nothing could play.
   FlowController? playExchange(ExchangeNode node, int priority);
 
+  /// A Chore node's play (0x969730): [node]'s chore through a new
+  /// PlaybackController at [priority] (`mPriority`, an int), bound to the
+  /// active scene's time scale; looping (controller flag 0x40) when
+  /// `node.looping`; faded in over 0.25 s (0x6eb480) when the chore's
+  /// `mFlags & 2`, else played at once. Null when the chore doesn't load.
+  FlowController? playChore(ChoreNode node, int priority);
+
   /// `IdleSlot::Set` in [group]; a null [chore] clears the slot. [style] and
   /// [time] are the node's (1 / −1 = the slot defaults).
   void setIdle(

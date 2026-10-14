@@ -18,6 +18,7 @@ export 'src/exec/choices.dart'
         kChoiceIcon;
 export 'src/exec/host.dart';
 export 'src/exec/manager.dart';
+export 'src/exec/random.dart';
 export 'src/exec/state.dart';
 export 'src/exec/strip.dart';
 export 'src/exec/rules.dart';

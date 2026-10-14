@@ -19,6 +19,7 @@ import 'preloader.dart';
 import 'api/chores.dart';
 import 'api/combat.dart';
 import 'api/dialog.dart';
+import 'api/engine_misc.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
 import 'api/lifecycle.dart';
@@ -113,6 +114,7 @@ class LuaContext {
     bindSelectableApi(this);
     bindPathingApi(this);
     bindCombatApi(this);
+    bindEngineMiscApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(

@@ -424,19 +424,72 @@ WaitNode waitN(int id, List<FlowCondition> conditions, int next) =>
     WaitNode(hdr(id, next: _n(next)), conditions: conditions);
 LogicNode logicN(int id, FlowRule r, int next) =>
     LogicNode(hdr(id, next: _n(next)), rule: r);
-SequenceNode sequenceN(int id, int next) => SequenceNode(
+const _noCriteria = FlowCriteria(
+  testType: 1,
+  flagsThreshold: 1,
+  criteriaThreshold: 1,
+  defaultResult: 2,
+  classFlags: 0,
+  classIds: [],
+);
+
+/// A Sequence: playback 1 Sequential / 2 Shuffle; lifetime 1 Looping /
+/// 2 SingleSequence / 3 SingleSequenceRepeatFinal.
+SequenceNode sequenceN(
+  int id,
+  int next, {
+  List<FlowChild> elements = const [],
+  int playback = 1,
+  int lifetime = 1,
+  FlowVisibility vis = FlowVisibility.always,
+}) => SequenceNode(
+  hdr(id, next: _n(next), visibility: vis),
+  elements: elements,
+  playbackMode: playback,
+  lifetimeMode: lifetime,
+  criteria: _noCriteria,
+);
+
+/// A Sequence element child [id] of [parent] whose chain starts at [first]:
+/// repeat 2 = eOne (1 = eIndefinitely), position 1 unspecified / 2 first /
+/// 3 last.
+FlowChild elemC(
+  int id,
+  int first,
+  int parent, {
+  int repeat = 2,
+  int position = 1,
+  FlowVisibility vis = FlowVisibility.always,
+}) => child(
+  ChildKind.sequenceElement,
+  id,
+  first,
+  parent,
+  visibility: vis,
+  repeat: repeat,
+  playPosition: position,
+);
+
+ParallelNode parallelN(int id, int next) => ParallelNode(
   hdr(id, next: _n(next)),
   elements: const [],
-  playbackMode: 1,
-  lifetimeMode: 1,
-  criteria: const FlowCriteria(
-    testType: 1,
-    flagsThreshold: 1,
-    criteriaThreshold: 1,
-    defaultResult: 2,
-    classFlags: 0,
-    classIds: [],
-  ),
+  criteria: _noCriteria,
+);
+
+ExitNode exitN(int id, {FlowVisibility vis = FlowVisibility.always}) =>
+    ExitNode(hdr(id, visibility: vis));
+
+ChoreNode choreN(
+  int id,
+  String chore,
+  int next, {
+  int priority = 100,
+  bool looping = false,
+}) => ChoreNode(
+  hdr(id, next: _n(next)),
+  chore: FlowHandle(symbolOf(chore), chore),
+  priority: priority,
+  looping: looping,
 );
 
 FlowVisibility visScript(String s, {bool diesOff = false}) =>

@@ -37,12 +37,12 @@ The 25th step logs a warning and terminates the instance [`push 0x19` at 0x7cb66
 |---|---|---|---|
 | 1 | jump `{"jump to node id", "jump to node dlg", "pending nodes post jump"}` | 500 | executors with flag 1 |
 | 2 | return | 500 | executors with flag 4 |
-| 3 | stop after the current node | 1000 | executors with flag 2 |
+| 3 | stop after the current node: the executor releases its current node, with no Stop and no end callback (0x7cdd80), and the next `Update` finds none, so the instance ends | 1000 | executors with flag 2 |
 | 4 | stop request (posted only by an evaluation run's node finder, REPORT-api-dialog B5) | 2000 | — |
 
 - The top-level `DlgManager` has flags 1|2 [0x55a93d].
 - A jump-and-return organizer has flags 1|4 [0x96f5bb].
-- A Conditional's organizer has no flags.
+- A Conditional's and a Sequence's organizer have no flags.
 - A command an executor can't run stays queued.
 
 ## The instance [EXE]
@@ -86,9 +86,32 @@ The step loop then calls `Update()` again in the same frame.
 | Wait (0x976e50) | Status 2; tests its conditions in the same call. | Done when all are satisfied, tested once per `Update`. |
 | Jump (0x96f880) | `NoteExecuted` itself. Then: behaviour 1 posts a jump; behaviour 2 runs the target in a nested run; behaviour 3 posts a return. | Below. |
 | Conditional (0x9674f0) | The first visible case in child order runs in a nested run (flags 0): type-23 callback, `NoteExecuted` the case. With no case it is done. | Done when the nested run ends. |
-| Sequence, Parallel, Chore, Exit | Not traced. `mcsm_flow` raises a named "unsupported node kind" error and terminates the instance. | — |
+| Sequence (0x9716e0) | Below: one element per visit, run nested (flags 0). | Done when the nested run ends. |
+| Chore (0x969730) | Below: plays `mChore` at `mPriority`. | Done on the controller's finished flag, as an Exchange. |
+| Exit (0x96e840) | Below: posts a stop-after; status 2 for good. | The instance ends in the same step loop. |
+| Parallel | Not traced. `mcsm_flow` raises a named "unsupported node kind" error and terminates the instance. | — |
 
 **`self`** is the context's user-table ref (`DlgGetUserTable`), which no S1 code sets, so `self` is nil [0x443120, INF].
+
+## Sequence [EXE `DlgNodeInstanceSequence`, vtable 0xc62234; research 2026-10-14 dlgnodes]
+**Fields.** Node: `mPlaybackMode` +0xe0 (eSequential 1, eShuffle 2), `mLifetimeMode` +0xe4 (eLooping 1, eSingleSequence 2, eSingleSequenceRepeatFinal 3), `mElements` +0xe8, `mElemUseCriteria` +0x118 [member descs 0x5e2370–0x5e24fb]. Element: `mRepeat` +0xb0 (eIndefinitely 1, eOne 2 … eSix 7, eMaxPlusOne 8), `mPlayPosition` +0xb4 (eUnspecified 1, eFirst 2, eLast 3) [0x5def6b–0x5df158].
+
+**A visit.** The update (0x9716e0) is the Conditional's: visibility prologue, finder, then the organizer (0x9f1700). It counts (modes 1, 3), asks `GetTarget` (0x973900) for one element, and runs that element's chain nested (`runNow`, flags 0). No element → done at once, and the chain goes on along `mNext`. There is no child callback for elements.
+
+**State.** Kept in the context's runtime PropertySet (`all_dlg_state` for a top-level run) under `crc64(nodeId, key)` (0x7c58f0, keys registered by 0x9719f0): "complete cycles" (+0x8c), "cur elem index" (+0x88), "finished" (+0x90), "final shuffle" (+0x98, the last shuffled element's id), "elem data" (+0xa0, `{id, remaining}` per element in play order), "elem uses in cycle" (+0x94). So it is global by node id and `DlgClearRuntimeState` resets it.
+- **Init** (vfunc 4 = 0x9738b0, called by `CreateInstance` 0x636ab5, so for every instance, look-aheads and probes included): no saved state → rebuild and save; else load (0x973d40), rebuilding when the saved list is stale (0x971e10: an element gone, or a −1 on a non-indefinite element other than a repeat-final sequence's last) or no longer matches the node's elements (0x971ee0). Then a mode-2 `GetTarget` settles the current element, and the state is saved (0x973520).
+- **Rebuild** (0x9723e0): every element gets `remaining` = −1 for eIndefinitely, the enum value itself for eOne..eSix (0x9711c0), so **eOne plays on two visits**. Order: eFirst elements, then the unspecified ones (Sequential: child order; Shuffle: drawn with `random() % n` from the engine's global xorshift128 0xda3f94 (0x640aa0), redrawing when the first draw is the last cycle's final shuffle; "final shuffle" = the last drawn; any other playback mode drops them), then eLast ones. A repeat-final sequence's last element gets −1. Index 0, uses 0.
+- **Playable** (0x971520): the element is visible (its own visibility, evaluated each time) and `remaining > 0` or −1.
+- **`GetTarget(mode)`**: finished → none. If the current element isn't playable, pick the next (0x9735a0) and save. The target is the current element's link. In modes 1 and 3, **consume** it (0x971cc0: `remaining−1` unless −1; when it reaches 0 the element is `NoteExecuted`; uses+1), pick the next if it is no longer playable, and save.
+- **Pick next** (0x9735a0): no current element → rebuild; take it if playable. Otherwise index+1 and scan for a playable element. Off the end: complete cycles+1 if uses > 0; a single sequence sets finished (index 0, no target from then on); the others rebuild and rescan, at most twice per call.
+
+**Consequences.** Sequential repeat-final with eOne elements: e0, e0, e1, e1, …, last, last, last … Single: the same then nothing. Looping: the cycle restarts. Evaluations (modes 2/3) run Init and `GetTarget` too: mode 2 never consumes but may rebuild (and draw); mode 3 consumes.
+
+## Exit [EXE 0x96e840]
+No visibility prologue. Mode 1: count, post a stop-after command (type 3, priority 1000 [0xc626c8], 0x7d03c0), status 2 (and 2 on every later update). The top-level executor takes it in the same step loop and releases its current node (0x7cdd80); the next `Update` finds no node, so the instance ends: finished callbacks, then removal (choice registrations, idle group, dialog-end callbacks, retire scripts). The Exit gets no end callback and no `NoteExecuted`; the pending deque is never popped. Nested executors can't take a type 3 (flags 0 or 1|4), so an Exit inside a case, element or jump-and-return chain holds there and ends the whole top-level instance. Mode 2: status 2 (the walk halts, uncounted). Mode 3: counted, done.
+
+## Chore [EXE 0x969730]
+Fields: `mChore` +0xe0, `mPriority` +0xe4 (int), `mLooping` +0xe8 [0x5e88ac–0x5e8995]. Visibility prologue as the other kinds. Mode 2: done, uncounted; mode 3: counted, done. Mode 1, status 1: count; status 3 is set first, so a chore that doesn't load is done. Otherwise `DlgManager+0x40` = the instance id, a new PlaybackController bound to the active scene's time scale, `Chore::Play(prio = mPriority)` (the third argument 0, where an Exchange passes 0xdd824c), `DlgManager+0x40` = −1 (0x52f6e0), controller flag 0x40 = `mLooping`, then a 0.25 s fade-in (0x6eb480 → 0x5fd080) when the chore's `mFlags & 2`, else Play (0x5fc2d0); registered as the current playback controller (0x7d4220); status 2. Later: the ChorePlayer tick (0x7d3fc0) and, once the controller's finished flag (0x1000) is set, Stop (0x7d4010: Stop + Kill if not finished) and done. A looping chore never finishes, so its node holds the chain until it is retired. `DlgGetCurPlaybackController` takes the leaf Chore's controller before an Exchange's (casts at 0x70b824, 0x70b883). The five Ep101 Chore nodes (townFair `bg_townFair_choreplay_freeWalk01–05`, chore `mFlags` 4) play at once at priority 100.
 
 ## Jumps [EXE 0x96f880, `GetTarget` 0x635440]
 
@@ -278,11 +301,13 @@ So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
 
 ## Not reproduced yet
 **Warned by name:**
-- Sequence, Parallel, Chore and Exit nodes: the top-level instance terminates, even when the node is in a nested run.
+- Parallel nodes (only in Template.dlog in Ep101): the top-level instance terminates, even when the node is in a nested run.
 - Downstream visibility (counted visible).
 
 **Silent differences:**
 - CancelChoices (no S1 meta class).
 - The ease curve of idle fades (linear for now).
 - `0x7d41f0` in instance removal.
-- Sequence, Parallel, Chore and CancelChoices in evaluation runs (untraced).
+- Parallel and CancelChoices in evaluation runs (untraced).
+- The Shuffle draws come from a generator of the executor's own (default xorshift128 state) unless the host passes the engine's shared one; the exe's 0xda3f94 is drawn by other systems too.
+- The Chore node's handle lock (vfunc 19, 0x7be2c0) and the global counters reset by a Sequence's first rebuild ([0xdeb7d4]+0x107c/0x1080).

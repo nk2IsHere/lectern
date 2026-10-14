@@ -5,10 +5,18 @@
 import 'package:mcsm_flow/mcsm_flow.dart';
 
 class FakeController implements FlowController {
-  FakeController(this.chore, this.priority, this.length);
+  FakeController(
+    this.chore,
+    this.priority,
+    this.length, {
+    this.looping = false,
+  });
   final String chore;
   final int priority;
   final double length;
+
+  /// A looping chore wraps at its end and never finishes by itself.
+  final bool looping;
   double time = 0;
   bool _ended = false, _finished = false, killed = false;
 
@@ -24,6 +32,10 @@ class FakeController implements FlowController {
       return;
     }
     time += dt;
+    if (looping) {
+      if (length > 0) time %= length;
+      return;
+    }
     if (time >= length) {
       time = length;
       _ended = true;
@@ -136,6 +148,20 @@ class FakeHost implements FlowHost {
     final file = node.chore.file ?? node.chore.toString();
     log.add('play $file @$priority');
     final c = FakeController(file, priority, lengths[file] ?? 1);
+    controllers.add(c);
+    return c;
+  }
+
+  @override
+  FlowController? playChore(ChoreNode node, int priority) {
+    final file = node.chore.file ?? node.chore.toString();
+    log.add('chore $file @$priority${node.looping ? ' loop' : ''}');
+    final c = FakeController(
+      file,
+      priority,
+      lengths[file] ?? 1,
+      looping: node.looping,
+    );
     controllers.add(c);
     return c;
   }

@@ -8,6 +8,10 @@ class DlgState {
   final _executions = <int, int>{};
   final _died = <int>{};
 
+  /// Sequence nodes' saved state by node id (the seven
+  /// `crc64(nodeId, "<key>")` entries of 0x9719f0; [SequenceState]).
+  final sequences = <int, SequenceState>{};
+
   /// The next input-condition id (starts at 1; wraps to 1 at INT_MAX).
   int nextInputId = 1;
 
@@ -40,5 +44,37 @@ class DlgState {
   void clear() {
     _executions.clear();
     _died.clear();
+    sequences.clear();
   }
+}
+
+/// A Sequence node's saved state (`DlgNodeInstanceSequence` save 0x973a90 /
+/// load 0x973d40), kept in the context's runtime PropertySet under keys
+/// derived from the node id, so global across instances and dialogs.
+class SequenceState {
+  /// "complete cycles" (+0x8c): ends of a cycle in which an element played.
+  int completeCycles = 0;
+
+  /// "cur elem index" (+0x88) into [elems].
+  int index = 0;
+
+  /// "finished" (+0x90): a single sequence ran out.
+  bool finished = false;
+
+  /// "final shuffle" (+0x98): the last shuffled element's child id, which
+  /// the next shuffle doesn't put first; null = none.
+  int? finalShuffle;
+
+  /// "elem uses in cycle" (+0x94).
+  int usesInCycle = 0;
+
+  /// "elem data" (ElemInstanceData {id, remaining}): the cycle's element
+  /// order and each one's remaining plays (−1 = indefinitely).
+  final elems = <SequenceElemState>[];
+}
+
+class SequenceElemState {
+  SequenceElemState(this.childId, this.remaining);
+  final int childId;
+  int remaining;
 }
