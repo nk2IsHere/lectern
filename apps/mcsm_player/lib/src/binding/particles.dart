@@ -103,7 +103,13 @@ class ParticleBinding {
     final world = _game.runtime.world;
     for (final e in _emitters) {
       if (!_alive(e)) continue;
-      e.emitter.params = EmitterParams.read(e.values.call);
+      // The params are re-read only when the agent's properties moved (the
+      // slice's answers never change).
+      final v = _game.runtime.agentSet(e.agent, entry: e.entry).deepVersion;
+      if (v != e.paramsVersion) {
+        e.paramsVersion = v;
+        e.emitter.params = EmitterParams.read(e.values.call);
+      }
       e.emitter
         ..update(dt, world.worldOf(e.agent))
         ..simulate(dt);
@@ -166,6 +172,9 @@ class _Emitter {
   final _Values values;
   final ParticleEmitter emitter;
   final ParticleDraw draw;
+
+  /// The agent's property version its [emitter]'s params were read at.
+  int? paramsVersion;
 }
 
 /// An agent's property: a chore or direct write, else the scene's value,

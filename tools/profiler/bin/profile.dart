@@ -136,12 +136,20 @@ Future<Map<String, Object?>> _isolate(
   final fns = cpu.functions ?? const <ProfileFunction>[];
   final samples = cpu.samples ?? const <CpuSample>[];
   final self = <int, int>{}, incl = <int, int>{};
+  // Caller → callee edges (inclusive, once per sample): enough of the call
+  // tree to tell which caller a hot helper's time belongs to.
+  final edges = <(int, int), int>{};
   for (final s in samples) {
     final st = s.stack ?? const <int>[];
     if (st.isEmpty) continue;
     self[st.first] = (self[st.first] ?? 0) + 1;
     for (final i in st.toSet()) {
       incl[i] = (incl[i] ?? 0) + 1;
+    }
+    for (final e in {
+      for (var i = 0; i + 1 < st.length; i++) (st[i + 1], st[i]),
+    }) {
+      edges[e] = (edges[e] ?? 0) + 1;
     }
   }
   Map<String, Object?> describe(int i, int n) {
@@ -172,7 +180,17 @@ Future<Map<String, Object?>> _isolate(
   return {
     'samples': samples.length,
     'self': top(self, 40),
-    'inclusive': top(incl, 60),
+    'inclusive': top(incl, 300),
+    'edges': [
+      for (final e
+          in (edges.entries.toList()..sort((a, b) => b.value - a.value)).take(
+            400,
+          ))
+        {
+          'caller': describe(e.key.$1, e.value)['fn'],
+          ...describe(e.key.$2, e.value),
+        },
+    ],
     'alloc': allocTop([
       for (final m in alloc.members ?? const <ClassHeapStats>[])
         if ((m.accumulatedSize ?? 0) > 0)

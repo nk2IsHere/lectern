@@ -445,7 +445,10 @@ class AudioBridge {
       e.agent,
       e.snapshot ? '${pre}Snapshot Event' : '${pre}Event Name',
     );
-    final sym = '$name';
+    // The same value object stringifies the same (a Symbol map, once per
+    // change rather than per frame).
+    final sym = identical(name, e.nameValue) ? e.name! : '$name';
+    e.nameValue = name;
     final play =
         _live(e.agent) &&
         _bool(e.agent, e.snapshot ? '${pre}Active' : '${pre}Play');
@@ -787,6 +790,7 @@ class _Emitter {
   /// Its scene's time scale is below 0.01: event channels paused.
   bool paused = false;
   String? name;
+  Object? nameValue = const Object();
   final instances = <_Channel>[];
 }
 

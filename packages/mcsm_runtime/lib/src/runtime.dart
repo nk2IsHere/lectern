@@ -104,8 +104,13 @@ class Runtime {
   /// agent (two live agents can share a name).
   PropertyView properties(String agent, {SliceAgent? entry}) {
     final a = entry ?? slice.agent(agent);
+    if (a != null) {
+      if (_viewOf[a] case final v?) return v;
+    } else if (_viewByName[lowerName(agent)] case final v?) {
+      return v;
+    }
     final name = a?.name ?? agent;
-    return _views.putIfAbsent(
+    final view = _views.putIfAbsent(
       lowerName(_qualified(agent, a)),
       () => PropertyView(
         name,
@@ -114,7 +119,17 @@ class Runtime {
         transient: agentTransientSet(name, entry: a),
       ),
     );
+    if (a != null) {
+      _viewOf[a] = view;
+    } else {
+      _viewByName[lowerName(agent)] = view;
+    }
+    return view;
   }
+
+  // Views are never dropped: found once per entry or plain name (perf).
+  final _viewOf = Expando<PropertyView>('agent property view');
+  final _viewByName = <String, PropertyView>{};
 
   final _layered = <String>{};
 
