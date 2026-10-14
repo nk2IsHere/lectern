@@ -124,6 +124,13 @@ class Runtime {
   /// S (the scene file's AgentInfo keys) → the class `.prop` files.
   PropSet agentSet(String agent, {SliceAgent? entry}) {
     final a = entry ?? slice.agent(agent);
+    // Sets are never dropped, so an agent's is found once (perf, episode:
+    // no key strings per frame).
+    if (a != null) {
+      if (_xOf[a] case final x?) return x;
+    } else if (_xByName[lowerName(agent)] case final x?) {
+      return x;
+    }
     final key = _qualified(agent, a);
     final x = props.agent(key);
     if (_layered.add(lowerName(key))) {
@@ -135,8 +142,18 @@ class Runtime {
         ..addParent(agentTransientSet(agent, entry: a)..addParent(r))
         ..writeTarget = r;
     }
+    if (a != null) {
+      _xOf[a] = x;
+    } else {
+      _xByName[lowerName(agent)] = x;
+    }
     return x;
   }
+
+  final _xOf = Expando<PropSet>('agent props X');
+  final _xByName = <String, PropSet>{};
+  final _eOf = Expando<PropSet>('agent transient props E');
+  final _eByName = <String, PropSet>{};
 
   /// [agent]'s runtime properties R (`AgentGetRuntimeProperties`, +0xac,
   /// `"<agent>:<scene>" Runtime Properties`).
@@ -148,8 +165,15 @@ class Runtime {
       props.named('agent-scene:${_qualified(agent, entry)}');
 
   /// [agent]'s transient props E (`AgentGetTransientProperties`, +0x5c).
-  PropSet agentTransientSet(String agent, {SliceAgent? entry}) =>
-      props.named('agent-transient:${_qualified(agent, entry)}');
+  PropSet agentTransientSet(String agent, {SliceAgent? entry}) {
+    final a = entry ?? slice.agent(agent);
+    if (a != null) {
+      return _eOf[a] ??= props.named('agent-transient:${_qualified(agent, a)}');
+    }
+    return _eByName[lowerName(agent)] ??= props.named(
+      'agent-transient:${_qualified(agent, null)}',
+    );
+  }
 
   /// [s] from a manifest agent entry: its typed `localKeys` and direct
   /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and

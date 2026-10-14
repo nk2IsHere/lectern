@@ -196,11 +196,9 @@ class SceneHost {
 }
 
 /// An agent's property version: the latest change in its property sets and
-/// their parents (the runtime props X and the transient props E, which
-/// `Runtime.properties` reads). The look and the binding re-read an agent
-/// only when it moved (perf spec R3). [entry]: the agent's own (episode).
-int propertyVersion(Runtime rt, String agent, [SliceAgent? entry]) {
-  final x = rt.agentSet(agent, entry: entry).deepVersion;
-  final e = rt.agentTransientSet(agent, entry: entry).deepVersion;
-  return x > e ? x : e;
-}
+/// their parents (the props X, whose parents hold the transient props E and
+/// everything below, as `Runtime.properties` reads them). The look and the
+/// binding re-read an agent only when it moved (perf spec R3). [entry]: the
+/// agent's own (episode).
+int propertyVersion(Runtime rt, String agent, [SliceAgent? entry]) =>
+    rt.agentSet(agent, entry: entry).deepVersion;

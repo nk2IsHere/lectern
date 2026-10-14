@@ -244,6 +244,36 @@ void main() {
       child.clearLocal();
       expect(child.deepVersion, greaterThan(v5));
     });
+
+    // perf (episode): walks are memoized per store clock; a shared parent
+    // read through one child and then another stays right, and a cycle
+    // memoizes nothing it cut short.
+    test('memoized walks: shared parents, diamonds and cycles', () {
+      final s = PropertyStore();
+      final shared = s.named('shared'), x = s.named('x'), y = s.named('y');
+      x.addParent(shared);
+      y.addParent(shared);
+      shared.create(kA, 'int32', 1);
+      final w = shared.version;
+      expect(x.deepVersion, w);
+      expect(y.deepVersion, w);
+      y.create(kB, 'int32', 2);
+      expect(x.deepVersion, w);
+      expect(y.deepVersion, y.version);
+      final a = s.named('a'), b = s.named('b'), c = s.named('c');
+      a.addParent(b);
+      b.addParent(c);
+      c.addParent(a);
+      a.create(kA, 'int32', 3);
+      final top = a.version;
+      // a's walk cuts the cycle at a: b and c must still see a's write.
+      expect(a.deepVersion, top);
+      expect(b.deepVersion, top);
+      expect(c.deepVersion, top);
+      c.create(kB, 'int32', 4);
+      expect(a.deepVersion, c.version);
+      expect(b.deepVersion, c.version);
+    });
   });
 
   // perf C1: lookups and versions walk the parents without allocating; a

@@ -87,20 +87,38 @@ class PropSet {
   /// R3, the look's and the binding's change-only caches).
   int get deepVersion {
     if (parents.isEmpty) return version;
+    if (_deepAt == store.clock) return _deepMemo;
     _epoch++;
-    return _deepVersion(_epoch);
+    return _deepVersion(_epoch, store.clock);
   }
 
-  int _deepVersion(int epoch) {
-    if (_visit == epoch) return 0;
+  // A walk's answer holds until the store's clock moves (every write and
+  // every addParent bumps it), so the shared class props are walked once a
+  // frame, not once per agent (perf, episode). A set whose walk was cut
+  // short by a cycle memoizes nothing.
+  int _deepVersion(int epoch, int clock) {
+    if (_deepAt == clock) return _deepMemo;
+    if (_visit == epoch) {
+      _cuts++;
+      return 0;
+    }
     _visit = epoch;
+    final cuts = _cuts;
     var v = version;
     for (final p in parents) {
-      final pv = p._deepVersion(epoch);
+      final pv = p._deepVersion(epoch, clock);
       if (pv > v) v = pv;
+    }
+    if (_cuts == cuts) {
+      _deepAt = clock;
+      _deepMemo = v;
     }
     return v;
   }
+
+  int _deepAt = -1;
+  int _deepMemo = 0;
+  static int _cuts = 0;
 
   // Parent walks mark sets with the walk's epoch instead of collecting them
   // in a Set: lookups run thousands of times a frame (perf C1).

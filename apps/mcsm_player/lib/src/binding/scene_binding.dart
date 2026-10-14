@@ -289,11 +289,17 @@ class SceneBinding {
         node.localTransform = _mirrored(v, sc);
       }
     }
-    // With versions, only agents whose properties changed are re-read.
-    final touched = {
-      for (final agent in {...states.keys, ...propertyAgents})
-        if (versionOf == null || _changed(agent, versionOf)) agent,
-    };
+    // With versions, only agents whose properties changed are re-read; only
+    // this scene's agents have nodes to write (a UI host sees every agent
+    // the game holds properties for).
+    final touched = <String>{};
+    void consider(String agent) {
+      if (!_nodes.containsKey(lowerName(agent))) return;
+      if (versionOf == null || _changed(agent, versionOf)) touched.add(agent);
+    }
+
+    states.keys.forEach(consider);
+    propertyAgents.forEach(consider);
     applyRenderScales(touched, props);
     for (final agent in touched) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
