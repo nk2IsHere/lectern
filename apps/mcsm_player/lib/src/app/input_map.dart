@@ -62,6 +62,17 @@ Offset viewPoint(double x, double y, Rect area) =>
 bool warpsPointer({required bool windowFocused, required bool panelOpen}) =>
     windowFocused && !panelOpen;
 
+/// The drawn cursor's offset from the pointer this event. Without warps
+/// (the panel open, the window unfocused) the game's re-centring is kept as
+/// an offset only while it hides its cursor (mouse-look: the reticle); a
+/// visible cursor (menus, choices) sits under the pointer, as the exe's
+/// warped pointer would be.
+(double, double) cursorOffset(
+  (double, double) offset, {
+  required bool warping,
+  required bool cursorHidden,
+}) => warping || cursorHidden ? offset : (0.0, 0.0);
+
 /// The button presses and releases between two button states, as the
 /// WndProc posts them: left 0x1080, right 0x1081 (platform codes the engine
 /// remaps), middle 0x302; type 0 press, 1 release.

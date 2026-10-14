@@ -100,4 +100,22 @@ void main() {
     expect(warpsPointer(windowFocused: true, panelOpen: true), isFalse);
     expect(warpsPointer(windowFocused: false, panelOpen: false), isFalse);
   });
+
+  test('without pointer warps (panel open, unfocused) the drawn cursor '
+      'keeps its offset only while the game hides it (mouse-look); a '
+      'visible cursor sits under the pointer', () {
+    expect(
+      cursorOffset((0.2, -0.1), warping: false, cursorHidden: true),
+      (0.2, -0.1),
+    );
+    expect(
+      cursorOffset((0.2, -0.1), warping: false, cursorHidden: false),
+      (0.0, 0.0),
+    );
+    // Warping, the offset is whatever the last warp left (normally 0).
+    expect(
+      cursorOffset((0.2, -0.1), warping: true, cursorHidden: false),
+      (0.2, -0.1),
+    );
+  });
 }

@@ -422,6 +422,11 @@ class _PlayerAppState extends State<PlayerApp>
     final q = renderAreaPoint(p, viewport169(_size));
     if (q == null) return null;
     _point = q;
+    _offset = cursorOffset(
+      _offset,
+      warping: warpsPointer(windowFocused: _windowFocused, panelOpen: _panel),
+      cursorHidden: widget.session.game.cursorHidden,
+    );
     final x = (q.$1 + _offset.$1).clamp(0.0, 1.0);
     final y = (q.$2 + _offset.$2).clamp(0.0, 1.0);
     widget.session.game.hostCursor = (x: x, y: y);
@@ -672,6 +677,9 @@ class _PlayerAppState extends State<PlayerApp>
       child: MouseRegion(
         cursor: SystemMouseCursors.none,
         onExit: (_) => s.game.post(InputEvent(0x310, 1)),
+        // Back from the panel or another window: the drawn cursor starts
+        // under the pointer again.
+        onEnter: (_) => _offset = (0, 0),
         child: Listener(
           onPointerDown: (e) {
             // A click on the game takes the keyboard back from the panel.
