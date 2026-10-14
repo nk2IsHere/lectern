@@ -6,6 +6,7 @@ import '../model/conditions.dart';
 import '../model/flow.dart';
 import '../model/ids.dart';
 import '../model/nodes.dart';
+import '../model/props.dart';
 import 'callbacks.dart';
 import 'choices.dart';
 import 'conditions.dart';
@@ -178,6 +179,103 @@ class DlgManager {
     final finder = NodeFinder({type}, stopOnFirst: false);
     if (!_find(dlg, start, finder, update: update)) return null;
     return finder.matches.isEmpty ? null : finder.matches;
+  }
+
+  /// `DlgNodeGetChildNodes` (0x70df80, REPORT-dlgnodes Q2): [start]'s node's
+  /// children (choices, pre, post; cases; elements), keyed `PreChoice` /
+  /// `PostChoice` or 1, 2, … over those included; with [visibleOnly] each
+  /// child's visibility from its own instance (one context id, a choice's
+  /// input ids). Null for a child start, no node, or nothing included.
+  List<(Object, FlowChild)>? childNodes(
+    FlowDoc dlg,
+    DlgStart start, {
+    bool visibleOnly = false,
+  }) {
+    final (node, _) = resolve(dlg, start);
+    if (node == null) return null;
+    final out = <(Object, FlowChild)>[];
+    var k = 0;
+    for (final c in nodeChildren(node)) {
+      if (visibleOnly && !_childVisible(c)) continue;
+      out.add((
+        switch (c.kind) {
+          ChildKind.preChoice => 'PreChoice',
+          ChildKind.postChoice => 'PostChoice',
+          _ => ++k,
+        },
+        c,
+      ));
+    }
+    return out.isEmpty ? null : out;
+  }
+
+  /// `DlgChoicesGetDisplayProps` (0x7119a0, REPORT-dlgnodes Q3): per linked,
+  /// visible choice of [start]'s node whose link reaches a node with
+  /// class-flag bit 0 (Exchange, Logic, Choices; evaluation A), the [keys]
+  /// of the choice's and every visited node's own user props up to a Jump
+  /// with choiceTransparency 0 (evaluation B; later wins), by child id.
+  /// Null for a child start, no node, or nothing included.
+  Map<int, Map<int, FlowProp>>? choiceDisplayProps(
+    FlowDoc dlg,
+    DlgStart start,
+    Set<int> keys,
+  ) {
+    final (node, _) = resolve(dlg, start);
+    if (node == null) return null;
+    final out = <int, Map<int, FlowProp>>{};
+    for (final c in nodeChildren(node)) {
+      if (c.kind == ChildKind.preChoice || c.kind == ChildKind.postChoice) {
+        continue;
+      }
+      if (c.link.id == nullDlgObjId) continue;
+      if (!_childVisible(c)) continue;
+      final a = NodeFinder.where(
+        (d, id) => _classFlag0.contains(d.node(id)?.kind),
+      );
+      _find(dlg, DlgStartId(c.link.id), a, update: false);
+      if (a.found == null) continue;
+      final props = <int, FlowProp>{};
+      void take(FlowObjectProps p) {
+        for (final fp in p.user?.props ?? const <FlowProp>[]) {
+          if (keys.contains(fp.key.crc)) props[fp.key.crc] = fp;
+        }
+      }
+
+      take(c.props);
+      final b = NodeFinder.where(
+        (d, id) => switch (d.node(id)) {
+          final JumpNode j => j.choiceTransparency == 0,
+          _ => false,
+        },
+        onVisit: (d, id) {
+          if (d.node(id) case final n?) take(n.props);
+        },
+      );
+      _find(dlg, DlgStartId(c.id), b, update: false);
+      out[c.id] = props;
+    }
+    return out.isEmpty ? null : out;
+  }
+
+  /// The kinds whose class-flag word (vfunc[3]) has bit 0 [EXE 0x6339c0,
+  /// 0x635810, 0x53b160; Start, Jump, Text clear]; the other kinds' words
+  /// are untraced and taken as clear.
+  static const _classFlag0 = {
+    NodeKind.exchange,
+    NodeKind.logic,
+    NodeKind.choices,
+  };
+
+  /// A child's visibility from its own instance: one context id, a
+  /// choice's input ids (DlgChild.vfunc[6]), then IsVisible.
+  bool _childVisible(FlowChild c) {
+    newContextId();
+    final conds = c.kind == ChildKind.choice
+        ? ConditionSetInstance(this, c.conditions)
+        : null;
+    final v = isVisible(c.visibility, c.id);
+    conds?.release();
+    return v;
   }
 
   /// The evaluation runner (0x7cb010): a context (one id) in mode 2, or 3

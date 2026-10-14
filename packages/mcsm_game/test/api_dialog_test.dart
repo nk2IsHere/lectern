@@ -238,6 +238,38 @@ void main() {
     },
   );
 
+  // REPORT-dlgnodes Q2 (0x70df80): a node's children as node tables, keyed
+  // 1..n (PreChoice/PostChoice by name), visible ones only on request; nil
+  // for a child start or no children.
+  test('DlgNodeGetChildNodes: the children as node tables, else nil', () {
+    f.run('''
+      local t = DlgNodeGetChildNodes("t", "dlg_id: 21", true)
+      rec(#t, t[1]["Node ID"], t[2].NodeID, t[1].Type == "Choice",
+          ResourceGetName(t[1].Dlog))
+      rec(#DlgNodeGetChildNodes("t", "dlg_id: 21"),
+          DlgNodeGetChildNodes("t", "go", true),
+          DlgNodeGetChildNodes("t", "dlg_id: 80", true),
+          DlgNodeGetChildNodes("t", "nope"))
+    ''');
+    expect(f.log, isEmpty);
+    expect(f.out, ['2 dlg_id: 80 dlg_id: 81 true t.dlog', '2 nil nil nil']);
+  });
+
+  // Q3 (0x7119a0): per linked, visible choice whose chain reaches an
+  // Exchange, Logic or Choices node (class-flag bit 0), the presentation
+  // keys of the choice and the nodes it passes, typed; nil when none.
+  test('DlgChoicesGetDisplayProps: the choices\' presentation props by id', () {
+    f.run('''
+      local p = DlgChoicesGetDisplayProps("t", "dlg_id: 21")
+      rec(p["dlg_id: 80"]["Choice Display Text"], p["dlg_id: 81"])
+      rec(DlgChoicesGetDisplayProps("t", "go"),
+          DlgChoicesGetDisplayProps("t", "dlg_id: 80"),
+          DlgChoicesGetDisplayProps("t", "nope"))
+    ''');
+    expect(f.log, isEmpty);
+    expect(f.out, ['Pick {Sad}me nil', 'nil nil nil']);
+  });
+
   test(
     'DlgGetChoices: ids, object ids, stripped First Line, raw Display Text',
     () {

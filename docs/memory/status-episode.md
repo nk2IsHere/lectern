@@ -67,5 +67,5 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-episod
   - **Pause menu:** a second pause no longer goes black. A chore binds to its remapped agent's scene (the menu clones), not the template scene the pause froze.
   - **Faithful, by trace:** Axel inside the creeper statue after a "Stay here" pick during reubenFlees_9's overhead shot (the cut's restore key never plays).
   - **God mode toggle** (panel).
-  - **Next:** DlgNodeGetChildNodes / DlgChoicesGetDisplayProps (reticle verbs for the Wilderness use_* Choices: the chicken bush, the costume wing, a progression gate; traced in research/2026-10-12/sp4e/REPORT-dlgnodes.md Q2/Q3).
+  - **Reticle verbs:** DlgNodeGetChildNodes and DlgChoicesGetDisplayProps are bound (REPORT-dlgnodes Q2/Q3). The Wilderness `use_*` Choices give their verbs: the chicken bush "Search", the costume wing "Lift Wing", a progression gate. Still open: episode_chase's TownFairDestroyed route reopens WildernessTile (a death/reload on a route authored before the idle/RNG changes).
 

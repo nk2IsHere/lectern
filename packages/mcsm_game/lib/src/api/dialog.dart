@@ -266,6 +266,64 @@ void bindDialogApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
+  // DlgNodeGetChildNodes(dlg, node [, visibleOnly]) (0x70df80): the node's
+  // children as node tables (1..n, PreChoice, PostChoice), or nil
+  // (REPORT-dlgnodes Q2). ToolDialog's VisibleChildren / reticle verbs.
+  b('DlgNodeGetChildNodes', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    final visibleOnly = L.getTop() == 3 && truthy(L.arg(3));
+    L.setTop(0);
+    final r = d == null || start == null
+        ? null
+        : m.childNodes(d, start, visibleOnly: visibleOnly);
+    if (r == null) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    for (final (k, c) in r) {
+      final v = nodeTable(d!, c.id);
+      switch (k) {
+        case final int i:
+          t.setInt(i, v);
+        case final String name:
+          t.set(name, v);
+      }
+    }
+    L.push(t);
+    return 1;
+  });
+  // DlgChoicesGetDisplayProps(dlg, choicesNode) (0x7119a0): per included
+  // choice, "dlg_id: <id>" → its presentation keys (module_dlg_choice_
+  // presentation.prop), typed; nil when none (REPORT-dlgnodes Q3).
+  b('DlgChoicesGetDisplayProps', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    L.setTop(0);
+    final r = d == null || start == null
+        ? null
+        : m.choiceDisplayProps(d, start, {kChoiceDisplayText, kChoiceIcon});
+    if (r == null) {
+      L.push(null);
+      return 1;
+    }
+    final t = LuaTable();
+    for (final MapEntry(key: id, value: props) in r.entries) {
+      final c = LuaTable();
+      for (final p in props.values) {
+        c.set(
+          p.key.crc == kChoiceDisplayText
+              ? 'Choice Display Text'
+              : 'Choice Icon',
+          ctx.objects.pushTyped(p.type, p.value),
+        );
+      }
+      t.set(nodeIdText(id), c);
+    }
+    L.push(t);
+    return 1;
+  });
   b('DlgSetCallbackNodeBegin', (L) {
     m.setNodeCallback(
       begin: true,

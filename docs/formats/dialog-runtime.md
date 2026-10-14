@@ -293,6 +293,20 @@ So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
 - Modes 2 and 3 fire no node or dialog callbacks, no NoteExecuted in `advance`, no idle-group clear and no retire scripts; visibility evaluates exactly as in mode 1.
 - The result is the found node's table (`Dlog`, `Type` as a Symbol, …) or nil. On the treehouse every "exit" check returns nil, and a 4-choice round consumes 8 instance ids and 8 input ids after registration.
 
+## Child nodes and choice display props [EXE 0x70df80, 0x7119a0; REPORT-dlgnodes Q2–Q3]
+
+- **`DlgNodeGetChildNodes(dlg, node [, visibleOnly])`:**
+  - Returns a node's children (choices, pre-choice, post-choice; cases; elements) as node tables.
+  - Keys are `PreChoice` / `PostChoice`, else 1..n over the children included.
+  - `visibleOnly` is read only with exactly 3 arguments. Each child's visibility comes from its own instance: one context id, plus a choice's input ids.
+  - Returns nil for a child start, no node, or nothing included.
+- **`DlgChoicesGetDisplayProps(dlg, choicesNode)`:** pre/post children are skipped. For each linked, visible choice:
+  - **Evaluation A** (mode 2, stop on first) runs from the link target to the first node whose class-flag word has bit 0. Exchange 0x51, Logic 0x01 and Choices 0x61 have it; Start, Jump and Text don't. The other kinds are untraced and taken as clear. A choice with no match is left out.
+  - **Evaluation B** runs from the child start up to a Jump with `mChoiceTransparency` 0. It collects the presentation keys ("Choice Display Text", "Choice Icon") from the choice's own user props and from every visited node's; later ones win.
+  - The result is keyed `"dlg_id: <child>"` with typed values, or nil when empty.
+  - Ids: per linked child, 1 plus the input ids; +1 if visible (A); +1 if A matched (B), plus the input ids again.
+- ReticleVerb.lua builds the reticle's verbs from these (the Wilderness `use_*` Choices with "Choices - Reticle"). Without them the reticle falls back to the agent's "Look At", whose missing Node ID makes `Reticle_OnChoicesAvailable` stop the dialog.
+
 ## Child starts and pausing [EXE; REPORT-api-dialog A]
 - **`DlgRun` with a child** (a choice or case) starts the child's chain; the child's input conditions take input ids like a registration.
 - **`DlgPause(id)`** skips the instance in the update and pauses its current Exchange's controller and its Time conditions (their elapsed time freezes); `DlgResume` undoes it.

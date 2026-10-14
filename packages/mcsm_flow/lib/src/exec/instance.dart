@@ -39,9 +39,21 @@ class DlgContext {
 /// clears it (0x7cbe19) and every match is only recorded, in visit order.
 /// Children are never visited: its child slot is the base no-op (0x978010).
 class NodeFinder {
-  NodeFinder(this.classIds, {this.stopOnFirst = true});
+  NodeFinder(this.classIds, {this.stopOnFirst = true, this.test, this.onVisit});
+
+  /// Criteria other than a class set (DlgChoicesGetDisplayProps' class-flag
+  /// bit 0 and its Jump-transparency test, REPORT-dlgnodes Q3).
+  NodeFinder.where(bool Function(FlowDoc dlg, int id) this.test, {this.onVisit})
+    : classIds = const {},
+      stopOnFirst = true;
+
   final Set<int> classIds;
   final bool stopOnFirst;
+  final bool Function(FlowDoc dlg, int id)? test;
+
+  /// Every visited node, before the criteria (a DlgVisitorPropCollector's
+  /// node visit, 0x6421d0).
+  final void Function(FlowDoc dlg, int id)? onVisit;
   (FlowDoc, int)? found;
 
   /// Every match, in visit order (no dedupe).
@@ -50,7 +62,12 @@ class NodeFinder {
   /// 0x641330: records a match; with stop-on-first, posts a type-4 command
   /// and returns true.
   bool visit(DlgContext ctx, FlowDoc dlg, int id, int classId) {
-    if (!classIds.contains(classId) && !classIds.contains(21)) return false;
+    onVisit?.call(dlg, id);
+    final match = switch (test) {
+      final t? => t(dlg, id),
+      null => classIds.contains(classId) || classIds.contains(21),
+    };
+    if (!match) return false;
     if (!stopOnFirst) {
       matches.add((dlg, id));
       return false;
