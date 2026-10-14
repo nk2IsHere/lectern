@@ -1545,6 +1545,35 @@ class GameSession implements SceneHooks {
     preloader?.warm();
   }
 
+  /// A scene entered as the shipped debug menu enters it (Episode.lua's
+  /// buttons, DebugMenu_OnPressButton): the menu's state, the button's
+  /// LogicSet values on `logic_game`, `Script - Previous` = "DebugMenu"
+  /// (GameOverrides.lua OnDebugMenuLoadScript), then `LoadScript` of the
+  /// scene's script. For tests and route authoring of later scenes.
+  void bootDebugScene(
+    String episodeSet,
+    String script, {
+    Map<String, Object> logic = const {},
+  }) {
+    initEngine();
+    _seedMenuState(episodeSet);
+    void write(PropSet set, String key, Object value) {
+      final crc = symbolOfLua(key);
+      if (set.has(crc)) {
+        lua.writeProp(set, crc, value);
+      } else {
+        set.setLocal(crc, inferPropType(value), value);
+      }
+    }
+
+    for (final MapEntry(:key, :value) in logic.entries) {
+      write(agentProps('logic_game'), key, value);
+    }
+    write(agentProps('logic_script'), 'Script - Previous', 'DebugMenu');
+    loadScript(script.endsWith('.lua') ? script : '$script.lua', loaded: false);
+    preloader?.warm();
+  }
+
   /// `ScriptManager_Init(1,1)` then `RunScriptFile(script)` on the main
   /// state. A LoadScript issued in here waits for the next update.
   void _reset(String script, bool loaded) {
