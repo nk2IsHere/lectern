@@ -30,5 +30,11 @@ void main(List<String> args) async {
       buildOutput: output,
       manifestFileName: 'tt_post.shaderbundle.json',
     );
+    // S1's caster pass with its slope-scaled bias (lib/src/materials.dart).
+    await buildTargetShaderBundleJson(
+      buildInput: input,
+      buildOutput: output,
+      manifestFileName: 'tt_shadow.shaderbundle.json',
+    );
   });
 }

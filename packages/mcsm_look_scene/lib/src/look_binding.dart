@@ -380,6 +380,13 @@ class LookBinding {
               }
             }
             prim.material = m;
+            // The hull is our converter's primitive for effect 11; the exe's
+            // caster pass draws the triangle set itself (SceneShadowMap), so
+            // the hull casts nothing. In the caster pass its vertex hook
+            // (built for the render camera) pushed it off the mesh: a
+            // targeted (outlined) zombie took a dark band along its arm and
+            // body from its own hull, popping as the target changed.
+            prim.castsShadow = false;
             outlines.add(_Outline(agent, m, tt));
             final look = frame.agent(agent);
             if (!tt.blend) {

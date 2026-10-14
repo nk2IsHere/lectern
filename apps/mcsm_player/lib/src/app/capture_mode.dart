@@ -43,7 +43,11 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         a.width,
         a.height,
         2,
-        beforeRender: s.beforeRender,
+        // Casters out of the camera's view are skipped, as in real time.
+        beforeRender: () => s.beforeRender(
+          camera: cam,
+          viewport: ui.Size(a.width.toDouble(), a.height.toDouble()),
+        ),
         afterRender: s.drawOverlay,
       );
       final png = await image.toByteData(format: ui.ImageByteFormat.png);

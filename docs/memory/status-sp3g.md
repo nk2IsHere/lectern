@@ -14,7 +14,7 @@ As of 2026-10-12 (branch `sp3g`):
 **Why:** the user saw no head/eye tracking, no glow or creeper outline, and a broken pig-chin shadow; all four are now traced and drawn as the exe does.
 
 **How to apply:**
-- Open: a residual glow mismatch at ~0.05% of D1 pixels (deterministic, in T2), look-at stage 1 (0x825ed0), outline colour correction / keyed depth write, shadow slope bias.
+- Open: a residual glow mismatch at ~0.05% of D1 pixels (deterministic, in T2), look-at stage 1 (0x825ed0), outline colour correction / keyed depth write. The shadow slope bias is done: TtMesh casters write z + max(|dFdx z|, |dFdy z|) (shaders/tt_shadow_caster.frag; visual.md "Caster pass").
 - GPU work needs the display awake (`caffeinate -dimsu`); after shader-only edits, delete the mirror's compiled `tt_glow` bundle before debug test builds.
 
 Related: [[status-sp3f]], [[status-sp3e]], [[decision-sp3-runtime]].

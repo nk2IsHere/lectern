@@ -1,0 +1,6 @@
+{
+  "TtShadowCasterFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_caster.frag"
+  }
+}
