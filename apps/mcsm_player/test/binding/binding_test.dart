@@ -502,6 +502,23 @@ void main() {
       expect(mesh.visible, isTrue);
     });
 
+    // The crafting cubes are scaled down (Render Global Scale): an item mesh
+    // added later takes the agent's current render scale.
+    test('a mesh added at run time takes the agent\'s render scale', () {
+      final s = binding([]);
+      final cube = Node(name: 'Cube');
+      root.add(cube);
+      s.addAgent('Cube', cube);
+      s.applyRenderScales(
+        const ['Cube'],
+        (agent, key) => key == 'Render Global Scale' ? 0.25 : null,
+      );
+      final mesh = Node(name: 'Cube/obj_blockCobblestoneA');
+      cube.add(mesh);
+      s.addMesh('Cube', 'obj_blockcobblestonea', mesh);
+      expect(mesh.localTransform.getMaxScaleOnAxis(), closeTo(0.25, 1e-9));
+    });
+
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {

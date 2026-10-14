@@ -213,6 +213,12 @@ class SceneBinding {
     if (a == null) return;
     a.meshByStem[stem.toLowerCase()] = node;
     a.drawables.add(node);
+    // The agent's render scale (applyRenderScales scaled its children when
+    // it last changed).
+    if (identical(node.parent, a.node)) {
+      final m = a.base.putIfAbsent(node, () => node.localTransform.clone());
+      node.localTransform = a.scaled(m);
+    }
     a.loaded[node] = false;
     a.shownMesh = '\u0000';
     _seenVersion.remove(lowerName(agent));
