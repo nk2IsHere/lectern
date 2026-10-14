@@ -1052,7 +1052,9 @@ SliceResult runSlice({
               return null;
             }(),
             'kind': ?kind,
-            if (kind == '3d') 'fscene': _fscenePath(sc),
+            // UI scenes are drawn from their own assets too
+            // (REPORT-ui-from-assets): each gets its .fscene.
+            if (kind == '3d' || kind == 'ui') 'fscene': _fscenePath(sc),
           },
       ],
       'files': {
@@ -1095,7 +1097,15 @@ SliceResult runSlice({
     };
     // One per 3D scene of an episode, each from its own agents.
     final decoded = jsonDecode(json(manifest)) as Map<String, Object?>;
-    for (final sc in ep?.scenes ?? [main]) {
+    for (final sc in [
+      ...?ep?.scenes,
+      if (ep == null) main,
+      if (ep != null)
+        for (final a in addedScenes)
+          if (input.vfs.resolve(a) != null &&
+              !a.toLowerCase().startsWith('logic'))
+            a,
+    ]) {
       asset(sc, 'scene', () {
         final doc = buildSliceScene(
           decoded,

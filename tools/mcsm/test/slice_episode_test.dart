@@ -92,7 +92,13 @@ void main() {
           'fscene': 'scenes/a.fscene',
         },
         {'name': 'logic.scene', 'renderPriority': null, 'kind': 'logic'},
-        {'name': 'ui_x.scene', 'renderPriority': null, 'kind': 'ui'},
+        // UI scenes are scenes too (REPORT-ui-from-assets): own .fscene.
+        {
+          'name': 'ui_x.scene',
+          'renderPriority': null,
+          'kind': 'ui',
+          'fscene': 'scenes/ui_x.fscene',
+        },
       ]);
       final agents = (m['agents'] as List).cast<Map>();
       expect(
@@ -109,6 +115,8 @@ void main() {
         expect(f.readAsStringSync(), contains('"$sc.scene"'));
         expect(f.readAsStringSync(), isNot(contains('ui_widget')));
       }
+      final ui = File('$sliceDir/scenes/ui_x.fscene');
+      expect(ui.readAsStringSync(), contains('ui_widget'));
     },
   );
 }
