@@ -36,9 +36,10 @@ ConvertedTexture convertTexture(TextureInfo t) {
       }
       return o;
     }(),
+    // A8: D3D9 samples it as (0, 0, 0, a).
     0x10 => Uint8List.fromList([
-      for (final a in top) ...[255, 255, 255, a],
-    ]), // A8
+      for (final a in top) ...[0, 0, 0, a],
+    ]),
     0x11 => Uint8List.fromList([
       for (final l in top) ...[l, l, l, 255],
     ]), // L8

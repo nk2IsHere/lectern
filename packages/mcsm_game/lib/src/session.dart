@@ -749,6 +749,17 @@ class GameSession implements SceneHooks {
         _ => '',
       };
 
+  /// [a]'s ShaderOverride*/ShaderHideTexture state (created on first use).
+  TextureOverrides textureOverrides(GameAgent a) =>
+      _textureOverrides[a] ??= TextureOverrides();
+
+  /// [a]'s state if any call touched it.
+  TextureOverrides? textureOverridesOf(GameAgent a) => _textureOverrides[a];
+  final _textureOverrides = <GameAgent, TextureOverrides>{};
+
+  /// Bumped by every texture override or hide (the player re-applies then).
+  int textureOverrideVersion = 0;
+
   /// The slice's fonts by file (`fonts/<stem>.json`), null when missing.
   TextFont? fontOf(String file) => _fonts.putIfAbsent(file.toLowerCase(), () {
     final dot = file.lastIndexOf('.');
@@ -2045,4 +2056,47 @@ class CursorLook {
   final String texture;
   final double size, offsetX, offsetY;
   final List<double> color;
+}
+
+/// One agent's slot-0 texture instances as the Shader* calls left them
+/// (docs/formats/visual.md: 0x7386d0, 0x73a7c0, 0x73a950, 0x7383c0): an
+/// instance is known by its own (original) texture stem.
+class TextureOverrides {
+  final _by = <String, String>{};
+  String? _all;
+  final _hidden = <String>{};
+
+  static String stemOf(String texture) {
+    final dot = texture.lastIndexOf('.');
+    return dot < 0 ? texture : texture.substring(0, dot);
+  }
+
+  /// The texture the instance of [stem] draws with (a stem).
+  String textureFor(String stem) =>
+      _by[stemOf(stem).toLowerCase()] ?? _all ?? stem;
+
+  /// Whether the sets drawn with [stem]'s instance are hidden.
+  bool hidden(String stem) => _hidden.contains(stemOf(stem).toLowerCase());
+
+  /// `ShaderOverrideTexture(a, old, new)`.
+  void override(String old, String texture) =>
+      _by[stemOf(old).toLowerCase()] = stemOf(texture);
+
+  /// `ShaderOverrideAllTextures(a, new)`: every instance.
+  void overrideAll(String texture) {
+    _by.clear();
+    _all = stemOf(texture);
+  }
+
+  /// `ShaderRestoreAllTextures(a)`: every instance back to its own.
+  void restoreAll() {
+    _by.clear();
+    _all = null;
+  }
+
+  /// `ShaderHideTexture(a, tex, hide)`.
+  void hide(String texture, bool hide) {
+    final k = stemOf(texture).toLowerCase();
+    hide ? _hidden.add(k) : _hidden.remove(k);
+  }
 }

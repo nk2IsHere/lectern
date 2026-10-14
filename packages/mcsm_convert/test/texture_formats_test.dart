@@ -22,7 +22,10 @@ Uint8List pngPixels(Uint8List png, int w, int h) {
 }
 
 void main() {
-  test('A8 (0x10): white with alpha', () {
+  // D3D9 samples D3DFMT_A8 as (0, 0, 0, a): ui_dialog_mouse (the PC choice
+  // buttons, dark gray at half alpha in the game) and
+  // tile_trackMinecartBlack are A8.
+  test('A8 (0x10): black with alpha (D3D9 sampling)', () {
     final t = TextureInfo.fromMeta(
       textureFile(
         width: 2,
@@ -31,16 +34,7 @@ void main() {
         pixels: Uint8List.fromList([0, 200]),
       ),
     );
-    expect(pngPixels(convertTexture(t).png, 2, 1), [
-      255,
-      255,
-      255,
-      0,
-      255,
-      255,
-      255,
-      200,
-    ]);
+    expect(pngPixels(convertTexture(t).png, 2, 1), [0, 0, 0, 0, 0, 0, 0, 200]);
   });
   test('A4R4G4B4 (0x04, font pages): nibbles × 17, alpha the top', () {
     final t = TextureInfo.fromMeta(

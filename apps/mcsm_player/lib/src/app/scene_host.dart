@@ -23,7 +23,34 @@ class SceneHost {
     required this.look,
     required this.particles,
     required this.worldText,
-  });
+    required SliceAgent? Function(String agent) entryOf,
+  }) : _entryOf = entryOf;
+
+  final SliceAgent? Function(String agent) _entryOf;
+
+  /// The game's texture-override version this host last applied.
+  int _textureVersion = -1;
+
+  /// The Shader* texture calls' state onto this host's look (Button.lua's
+  /// per-platform button textures, Inventory.lua's item icons), when it
+  /// changed since this host last applied it.
+  void applyTextures(GameSession game) {
+    final l = look;
+    if (l == null || _textureVersion == game.textureOverrideVersion) return;
+    _textureVersion = game.textureOverrideVersion;
+    TextureOverrides? of(String agent) {
+      final e = _entryOf(agent);
+      final a = e == null
+          ? game.scenes.findAgent(agent)
+          : game.scenes.agentOf(e);
+      return a == null ? null : game.textureOverridesOf(a);
+    }
+
+    l.applyTextures(
+      (agent, stem) => of(agent)?.textureFor(stem) ?? stem,
+      (agent, stem) => of(agent)?.hidden(stem) ?? false,
+    );
+  }
 
   /// The scene's file (`adv_forestStage.scene`).
   final String sceneFile;
@@ -182,6 +209,7 @@ class SceneHost {
         agents: episode ? entries : null,
         ui: sceneFile.toLowerCase().startsWith('ui_'),
       ),
+      entryOf: entryOf,
     );
   }
 

@@ -181,7 +181,7 @@ Everything is in the default section; the debug and async sections are empty.
 - Added: u32 depth and u32 array size after height; i32 multisample after gamma; a [b]4-byte swizzle (identity) after type; [b]DCArray<Symbol> array frame names before toon regions.
 - Region headers gain a 6th field, slice pitch.
 
-**Surface formats seen:** 0x00 ARGB8 (stored **B,G,R,A**), 0x0A RGBA8 (R,G,B,A), 0x10 A8 (alpha only; 5 UI and alpha-tile masks; convert as white + alpha), 0x11 L8 (luminance, 1 file; grey, opaque), 0x40 DXT1/BC1, 0x42 DXT5/BC3. [LOCAL: all 6,185 S1 textures]
+**Surface formats seen:** 0x00 ARGB8 (stored **B,G,R,A**), 0x0A RGBA8 (R,G,B,A), 0x10 A8 (alpha only; 5 UI and alpha-tile masks; D3D9 samples D3DFMT_A8 as (0, 0, 0, a), so convert as **black** + alpha: ui_dialog_mouse, the PC choice buttons, is half-alpha black = dark gray in the game; tile_trackMinecartBlack), 0x11 L8 (luminance, 1 file; grey, opaque), 0x40 DXT1/BC1, 0x42 DXT5/BC3. [LOCAL: all 6,185 S1 textures]
 
 **Row pitch:** an uncompressed region's `pitch` can exceed width × bytes per pixel. `smaa_search_lookup` (L8, 66 × 33) has 68-byte rows, so `dataSize = pitch × height`. Drop the padding per row. [LOCAL]
 
@@ -249,7 +249,7 @@ Everything is in the default section; the debug and async sections are empty.
 - **`ShaderOverrideTexture`** (0x7386d0), **`ShaderOverrideAllTextures`** (0x73a7c0), **`ShaderRestoreAllTextures`** (0x73a950) and **`ShaderHideTexture`** (0x7383c0) work on one agent's slot-0 texture instances:
   - an override swaps the instance's texture via 0x6a4790 (also the `<stem> - Texture` key's callback); restore passes an empty handle;
   - hide sets +0x24 like `- Visible`;
-  - not modelled yet: the QTE doesn't use them; the reticle, drag, inventory and menus do. Textures named only in these calls are missing from slices (`luaNamedFiles` doesn't try `.d3dtx`).
+  - port: `GameSession.textureOverrides` (per agent, keyed by each instance's own texture stem — Button.lua always passes the mesh's original as `old`; INFERRED) → `LookBinding.applyTextures` swaps the draw's diffuse map (slice `textures/<stem>.png`) and hides sets; `luaNamedFiles` slices Lua-named `.d3dtx` (Reticle.lua's actionTriggerRight_keyboard, Inventory.lua's hintInputMouse and item icons).
 
 ### Blending in display space and alpha modes [EXE: research/2026-10-13/REPORT-crack-alpha.md]
 - **S1 blends in display (gamma) space:** "Gamma Correct" is false, the back buffer (RGBA16F) holds gamma values, and every blend mixes them. Port: the Tt materials write gamma-space colour (`max(col, 0)`), and `installTtLook` adds a decode pass (`tt_display_decode.frag`, before tone mapping), so the resolve's sRGB encode gives the gamma bytes back. Opaque pixels round-trip exactly; a dark overlay at alpha 0.7 over grey 0.5 gives byte 50 (linear blending gave 74).

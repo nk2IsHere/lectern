@@ -69,10 +69,6 @@ void bindMiscApi(LuaContext ctx) {
     'CreateEventLogEvent',
     'PlatformReportIncrementChoiceMade',
     'TextAdvancePage',
-    'ShaderOverrideAllTextures',
-    'ShaderOverrideTexture',
-    'ShaderRestoreAllTextures',
-    'ShaderHideTexture',
     'ShaderSetLightGroup',
     'LightAddGroup',
     'LightRemoveGroup',
@@ -117,6 +113,34 @@ void bindMiscApi(LuaContext ctx) {
     L.setTop(0);
     L.push(t);
     return 1;
+  });
+
+  // The Shader* texture calls (docs/formats/visual.md): one agent's slot-0
+  // texture instances; a texture argument is a name or a handle table.
+  String? texture(LuaThread L, int i) =>
+      ctx.objects.handleOf(L.arg(i))?.file ?? L.toStr(i);
+  void shader(String name, void Function(TextureOverrides t, LuaThread L) f) =>
+      b(name, (L) {
+        final a = ctx.toAgent(L.arg(1));
+        if (a != null) {
+          f(s.textureOverrides(a), L);
+          s.textureOverrideVersion++;
+        }
+        L.setTop(0);
+        return 0;
+      });
+  shader('ShaderOverrideTexture', (t, L) {
+    final old = texture(L, 2), tex = texture(L, 3);
+    if (old != null && tex != null) t.override(old, tex);
+  });
+  shader('ShaderOverrideAllTextures', (t, L) {
+    if (texture(L, 2) case final tex?) t.overrideAll(tex);
+  });
+  shader('ShaderRestoreAllTextures', (t, L) => t.restoreAll());
+  shader('ShaderHideTexture', (t, L) {
+    if (texture(L, 2) case final tex?) {
+      t.hide(tex, L.arg(3) != null && L.arg(3) != false);
+    }
   });
 
   // TextGetExtents (0x732f00 → 0x6d2670): (min, max) of the agent's laid-out

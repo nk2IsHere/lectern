@@ -38,6 +38,23 @@ void main() {
     },
   );
 
+  // The Shader* texture calls name textures in Lua: Reticle.lua's
+  // ui_reticle_actionTriggerRight_keyboard, Inventory.lua's
+  // ui_inventory_hintInputMouse.d3dtx and the item icon default ui_X.d3dtx.
+  test('Lua-named textures, bare or with their extension', () {
+    final files = {
+      'ui_reticle_actionTriggerRight_keyboard.d3dtx',
+      'ui_inventory_hintInputMouse.d3dtx',
+    };
+    expect(
+      luaNamedFiles([
+        'ui_reticle_actionTriggerRight_keyboard',
+        'ui_inventory_hintInputMouse.d3dtx',
+      ], files.contains),
+      files,
+    );
+  });
+
   test('Lua-built families: a long constant plus a short suffix (SP4f: '
       '"ui_action_promptShowKeyboard" .. dir)', () {
     final files = [

@@ -544,6 +544,7 @@ class Session {
         versionOf: (agent) => propertyVersion(rt, agent),
       );
       h.applied = true;
+      h.applyTextures(game);
       final cam = sc.camera;
       if (cam == null) {
         _uiNote('${sc.name}: no camera');
@@ -607,6 +608,7 @@ class Session {
       propertyAgents: changed,
       versionOf: (agent) => propertyVersion(rt, agent),
     );
+    host.applyTextures(game);
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
     sw.reset();
     final view = _gameView(game);

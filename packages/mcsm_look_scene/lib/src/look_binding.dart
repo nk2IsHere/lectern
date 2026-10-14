@@ -36,6 +36,14 @@ class _Draw {
 
   /// The emissive and diffuse maps (the glow mask's emissive variants).
   gpu.Texture? emissiveMap, diffuseMap;
+
+  /// The diffuse sampler, and the texture stem the Shader* calls put on
+  /// this set's instance (null: its own).
+  gpu.SamplerOptions? diffuseSampler;
+  String? shownTexture;
+
+  /// ShaderHideTexture hid this set's instance.
+  bool textureHidden = false;
 }
 
 /// A triangle set's outline hull (converter 3g-r2) and its material.
@@ -78,6 +86,9 @@ class LookBinding {
     this._postScene,
     this._layered,
   );
+
+  /// Problems worth a log line (attach's `warn`).
+  void Function(String)? warn;
 
   /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
   final Map<String, List<Node>> _layered;
@@ -235,8 +246,8 @@ class LookBinding {
       if (mesh != null && agent != null) {
         // Render Layer sorts the node's draws ahead of depth (REPORT-ui-
         // traces (c)); kept current in update.
-        (layered[agent!] ??= []).add(n);
-        n.renderOrder = frame.agent(agent!).renderLayer.toDouble();
+        (layered[agent] ??= []).add(n);
+        n.renderOrder = frame.agent(agent).renderLayer.toDouble();
         for (final prim in mesh.primitives) {
           final old = prim.material;
           final tt = mats[old.name];
@@ -306,6 +317,7 @@ class LookBinding {
             depthWrite: tt.blend && look.blendDepthWrite,
           );
           gpu.Texture? emissiveMap, diffuseMap;
+          gpu.SamplerOptions? diffuseSampler;
           final spec = _spec(tt, look);
           final p = _constants(tt, look, frame.scene, 1, spec, false);
           for (final MapEntry(:key, :value) in p.entries) {
@@ -316,16 +328,17 @@ class LookBinding {
             final t = src?.sampledTexture;
             if (src != null && t != null) {
               diffuseMap = t;
+              diffuseSampler = gpu.SamplerOptions(
+                minFilter: gpu.MinMagFilter.nearest,
+                magFilter: gpu.MinMagFilter.nearest,
+                mipFilter: gpu.MipFilter.nearest,
+                widthAddressMode: src.sampledSampler.widthAddressMode,
+                heightAddressMode: src.sampledSampler.heightAddressMode,
+              );
               m.parameters.setTexture(
                 'diffuse_map',
                 t,
-                sampler: gpu.SamplerOptions(
-                  minFilter: gpu.MinMagFilter.nearest,
-                  magFilter: gpu.MinMagFilter.nearest,
-                  mipFilter: gpu.MipFilter.nearest,
-                  widthAddressMode: src.sampledSampler.widthAddressMode,
-                  heightAddressMode: src.sampledSampler.heightAddressMode,
-                ),
+                sampler: diffuseSampler,
               );
             }
           }
@@ -358,6 +371,7 @@ class LookBinding {
             _Draw(n, m, tt, p, spec)
               ..emissiveMap = emissiveMap
               ..diffuseMap = diffuseMap
+              ..diffuseSampler = diffuseSampler
               ..prim = prim,
           );
           if (!tt.blend) receiving.add((agent, m, tt, look, group));
@@ -489,7 +503,77 @@ class LookBinding {
       outlines,
       postScene ?? scene,
       layered,
-    );
+    )..warn = warn;
+  }
+
+  /// The Shader* texture calls (docs/formats/visual.md): each set's slot-0
+  /// instance draws [textureOf] its agent and own texture stem, and is
+  /// hidden while [hidden]. Swapped textures load from the slice's
+  /// `textures/<stem>.png` (a missing one is warned once and the set keeps
+  /// its texture). Call when the game's overrides changed.
+  void applyTextures(
+    String Function(String agent, String stem) textureOf,
+    bool Function(String agent, String stem) hidden,
+  ) {
+    for (final o in _objects) {
+      final agent = o.look.agent;
+      for (final d in o.draws) {
+        final own = d.tt.diffuseTexture;
+        if (own == null) continue;
+        final dot = own.lastIndexOf('.');
+        final stem = dot < 0 ? own : own.substring(0, dot);
+        final hide = hidden(agent, stem);
+        if (hide != d.textureHidden) {
+          d.textureHidden = hide;
+          d.prim?.visible = !hide && frame.agent(agent).textureVisible(own);
+        }
+        final want = textureOf(agent, stem);
+        final key = want.toLowerCase() == stem.toLowerCase() ? null : want;
+        if (key == d.shownTexture) continue;
+        d.shownTexture = key;
+        if (key == null) {
+          if (d.diffuseMap case final t?) {
+            d.material.parameters.setTexture(
+              'diffuse_map',
+              t,
+              sampler: d.diffuseSampler,
+            );
+          }
+          continue;
+        }
+        _swapTexture(d, key);
+      }
+    }
+  }
+
+  final _swapped = <String, Future<gpu.Texture?>>{};
+  final _missing = <String>{};
+
+  void _swapTexture(_Draw d, String stem) {
+    final path = '${frame.slice.root}/textures/$stem.png';
+    (_swapped[stem.toLowerCase()] ??= () async {
+      if (!File(path).existsSync()) return null;
+      return (await Texture2D.fromAsset(
+        path,
+        content: TextureContent.data,
+        sampling: const TextureSampling(mipmaps: false),
+        bundle: FileAssetBundle(),
+      )).sampledTexture;
+    }()).then((t) {
+      // A later call may have moved the set on meanwhile.
+      if (d.shownTexture != stem) return;
+      if (t == null) {
+        if (_missing.add(stem)) {
+          warn?.call('look: no texture $stem in the slice');
+        }
+        return;
+      }
+      d.material.parameters.setTexture(
+        'diffuse_map',
+        t,
+        sampler: d.diffuseSampler,
+      );
+    });
   }
 
   static Node? _find(Node? n, String name) {
@@ -653,7 +737,8 @@ class LookBinding {
         }
         if (rebuild) d.spec = _spec(d.tt, look);
         // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
-        d.prim?.visible = look.textureVisible(d.tt.diffuseTexture);
+        d.prim?.visible =
+            !d.textureHidden && look.textureVisible(d.tt.diffuseTexture);
         // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
         final specOn = specularOn(d.spec, lighting);
         if (!rebuild && specOn == d.specOn) continue;

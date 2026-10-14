@@ -79,7 +79,7 @@ Set<String> luaNamedFiles(
   Iterable<String> constants,
   bool Function(String) exists,
 ) {
-  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap'];
+  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap', '.d3dtx'];
   return {
     for (final c in constants)
       for (final n in [
