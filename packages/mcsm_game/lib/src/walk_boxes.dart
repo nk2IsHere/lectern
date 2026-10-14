@@ -262,6 +262,57 @@ class WalkBoxes {
     return (false, best);
   }
 
+  /// 0x6c4bd0 in general: a ray from [o] along [dir] (radius [r]). Each tri's
+  /// plane hit `o − dir·(n·(o − v0))/(n·dir)` ((0,0,0) when n·dir is 0) is
+  /// clamped into the tri; with [height] −1 the 3D distance clamp→hit ranks
+  /// them, else the xz one, skipping tris with `height < |o.y − height −
+  /// hit.y|`. Under 1e-5 returns at once (exact); tri 0 seeds the best
+  /// without the disabled check. Null without tris (out untouched).
+  (bool, Vec)? ray(
+    Vec o,
+    Vec dir, {
+    double r = 0,
+    double height = -1,
+    bool includeDisabled = false,
+  }) {
+    if (_t.isEmpty) return null;
+    Vec hitOf(int i) {
+      final t = _t[i], n = t.n, v0 = _v[t.v[0]];
+      final den = _dot(n, dir);
+      if (den == 0) return Vec.zero;
+      final k = (_dot(n, o) - _dot(n, v0)) / den;
+      return Vec(o.x - dir.x * k, o.y - dir.y * k, o.z - dir.z * k);
+    }
+
+    const max = 3.4028234663852886e38;
+    double dist(Vec c, Vec hit) {
+      if (height == -1) return _len(_sub(c, hit));
+      if (height < (o.y - height - hit.y).abs()) return max;
+      return math.sqrt(
+        (c.z - hit.z) * (c.z - hit.z) + (c.x - hit.x) * (c.x - hit.x),
+      );
+    }
+
+    var hit = hitOf(0);
+    final (ok0, c0) = closestInTri(0, hit, r);
+    var best = ok0 ? c0! : Vec.zero;
+    var bd = dist(best, hit);
+    for (var i = 1; i < _t.length; i++) {
+      if (!includeDisabled && !_usable(i)) continue;
+      hit = hitOf(i);
+      final (ok, c) = closestInTri(i, hit, r);
+      final cc = ok ? c! : Vec.zero;
+      final d = dist(cc, hit);
+      if (d == max) continue;
+      if (d < _epsIn) return (true, cc);
+      if (bd > d) {
+        bd = d;
+        best = cc;
+      }
+    }
+    return (false, best);
+  }
+
   /// The position query 0x6c50b0: the down-ray with [height] ≠ −1, else the
   /// nearest point; null without tris.
   Vec? position(Vec p, double r, {double height = -1}) {

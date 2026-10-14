@@ -1,0 +1,553 @@
+// The Ep101 combat and movement bindings (research/2026-10-14/combat):
+// facing and turning, the physics movers (Physics*), ControllerFadeIn, the
+// cursor hit test, blocking keys, an agent's controllers, the walk-box click
+// ray and the camera's screen → world point. Addresses are S1 GOG
+// GameApp.exe; each binding returns `lua_gettop` after `settop(0)` and its
+// pushes.
+import 'dart:math' as math;
+
+import 'package:mcsm_chore/mcsm_chore.dart'
+    show ChoreInst, Control, Controller, ResourceKind, Trs;
+import 'package:mcsm_lua/mcsm_lua.dart';
+
+import '../lua/objects.dart';
+import '../math3d.dart';
+import '../scenes.dart';
+import '../session.dart';
+import 'chores.dart' show choreFileOf;
+import 'math.dart' show luaToVec;
+import 'rest.dart' show screenFocal;
+import 'selectable.dart' show rayBox, selectableBox;
+
+bool _truthy(Object? v) => v != null && v != false;
+
+// --- Node::FacePoint (0x6b1c80) and Quaternion::SetDirection (0x677d10) ---
+
+/// SetDirection (0x677d10) on an identity quaternion: |dir| (x² + y², + z²)
+/// must lie in [0.99999899, 1.00000095] (the float constants 0xc43f98,
+/// 0xc46db0), else the identity stays; then SetEuler(−asinf(y),
+/// (float)atan2(x, z), 0).
+Quat setDirection(Vec d) {
+  final len = f32(
+    math.sqrt(f32(f32(f32(d.x * d.x) + f32(d.y * d.y)) + f32(d.z * d.z))),
+  );
+  if (!(len >= 0.9999989867210388 && 1.0000009536743164 >= len)) {
+    return Quat.identity;
+  }
+  final yaw = f32(math.atan2(d.x, d.z));
+  final pitch = -f32(math.asin(d.y.clamp(-1.0, 1.0)));
+  return Quat.fromEuler(pitch, yaw, 0);
+}
+
+/// Node::FacePoint (0x6b1c80): [target] (world) into the parent's frame
+/// (`conj(parentQ)·(target − parentPos)`), minus the local position,
+/// normalised with the eps rule (a zero vector stays zero, so the result is
+/// the identity), becomes the **local** rotation through SetDirection — a
+/// full look (pitch included, roll 0). Written now.
+void facePoint(GameAgent a, Vec target) {
+  final p = a.parent;
+  var local = target;
+  if (p != null && p.alive) {
+    final (pp, pq) = p.world;
+    local = pq.conj.rotate(target - pp);
+  }
+  final d = local - a.localPos;
+  final inv = f32(1 / d.guardedLength);
+  a.localQuat = setDirection(
+    Vec(f32(inv * d.x), f32(d.y * inv), f32(d.z * inv)),
+  );
+}
+
+// --- The physics movers (0x642730 ctor, 0x6431f0 MoveTo, 0x642fd0 Update) ---
+
+/// One agent's physics object: an ObjData on its node (type 0x644640, the
+/// name Symbol at 0xdd47e8 that other ObjData lookups use too) and a
+/// Periodic. Field offsets are the exe's.
+class PhysicsMover {
+  PhysicsMover._(this.agent);
+  final GameAgent agent;
+
+  /// +0x10 start, +0x1c current, +0x28 velocity, +0x34 acceleration.
+  Vec start = Vec.zero, pos = Vec.zero, vel = Vec.zero, acc = Vec.zero;
+
+  /// +0x68 the duration; +0x70 the total time at the last update; +0x74 the
+  /// elapsed time; +0x78 a ground timer (−1; its branch needs +0x81, never
+  /// set); +0x7c the evaluation time.
+  double duration = 0, last = 0, elapsed = 0, ground = -1, t = 0;
+
+  /// +0x80: write the node (`PhysicsMoveAgentTo*` arg 4); +0x82: done.
+  bool applyToNode = true, done = false;
+
+  /// +0x40: 0 for the To* moves (the Through* modes are 1; unbound).
+  int mode = 0;
+  bool _dead = false;
+
+  /// Update (0x642fd0), a Periodic: the elapsed time is `(GetTotalTime −
+  /// last) × S` (S the agent's scene time scale, agent+0x54 → +0x20). A To*
+  /// move whose elapsed time reaches the duration is done **without** a last
+  /// position write (it stops one step short of the target); otherwise the
+  /// position `start + (v·t + ½·a·t·t)` is written to the node's **local**
+  /// position (when +0x80). A done mover stays (and would fire the
+  /// done-moving callbacks every update) until stopped or replaced.
+  bool update(GameSession s) {
+    if (_dead) return false;
+    if (!agent.alive) {
+      _dead = true;
+      _worlds[s]?.movers.remove(agent);
+      return false;
+    }
+    final now = s.clock;
+    final dt = f32(f32(now - last) * agent.scene.timeScale);
+    t = f32(t + dt);
+    elapsed = f32(elapsed + dt);
+    ground = f32(ground - dt);
+    if (mode == 0 && elapsed >= duration) {
+      elapsed = duration;
+      t = duration;
+      done = true;
+    }
+    if (!done) {
+      double axis(double s0, double v, double a) =>
+          f32(s0 + f32(f32(v * t) + f32(f32(f32(a * 0.5) * t) * t)));
+      pos = Vec(
+        axis(start.x, vel.x, acc.x),
+        axis(start.y, vel.y, acc.y),
+        axis(start.z, vel.z, acc.z),
+      );
+      if (applyToNode) agent.localPos = pos;
+    }
+    last = now;
+    return true;
+  }
+}
+
+/// The global moving list (`DCArray<Ptr<Agent>>` 0xdd8cc0) and each agent's
+/// mover, per session (it survives LoadScript, like the exe's globals).
+class PhysicsWorld {
+  PhysicsWorld._(this.s);
+  final GameSession s;
+  final movers = <GameAgent, PhysicsMover>{};
+
+  /// StopMovingAgent (0x642cd0): an agent in the moving list loses its
+  /// mover (its done-moving callbacks first when [fireDone]; none are bound
+  /// in S1) and leaves the list.
+  void stop(GameAgent a, {bool fireDone = false}) {
+    final m = movers.remove(a);
+    if (m == null) return;
+    m._dead = true;
+  }
+
+  /// MoveTo (0x6431f0): always stops the agent first; at the target (its
+  /// local position within 1e-8²) nothing more. Else a new mover: start at
+  /// the node's **local** position (the target is taken in the same frame),
+  /// `v = Δ·((1/T)·|Δ|/|Δ|)`; with [gravity] `a.y = −9.8` and `v.y = Δy/T −
+  /// T·(−4.9)` (a ballistic arc that lands on the target).
+  PhysicsMover? moveTo(
+    GameAgent a,
+    Vec target,
+    double time,
+    bool applyToNode,
+    bool gravity,
+  ) {
+    final p = a.localPos;
+    final dx = f32(p.x - target.x),
+        dy = f32(p.y - target.y),
+        dz = f32(p.z - target.z);
+    final d2 = f32(f32(f32(dy * dy) + f32(dx * dx)) + f32(dz * dz));
+    stop(a);
+    if (9.99999993922529e-09 > d2) return null; // f32(1e-8), 0xc3cf30
+    final m = PhysicsMover._(a)
+      ..start = p
+      ..pos = p
+      ..duration = time
+      ..applyToNode = applyToNode
+      ..last = s.clock
+      ..acc = Vec(0, gravity ? f32(-9.8) : 0, 0);
+    final ex = f32(target.x - p.x),
+        ey = f32(target.y - p.y),
+        ez = f32(target.z - p.z);
+    final len = f32(
+      math.sqrt(f32(f32(f32(ey * ey) + f32(ex * ex)) + f32(ez * ez))),
+    );
+    final inv = f32(1 / time);
+    final k = f32(f32(inv * len) / len);
+    var vy = f32(ey * k);
+    if (gravity) vy = f32(f32(ey * inv) - f32(time * f32(-4.9)));
+    m.vel = Vec(f32(ex * k), vy, f32(ez * k));
+    movers[a] = m;
+    // A Periodic: prepended to the list (newest first).
+    s.periodics.insert(0, () => m.update(s));
+    return m;
+  }
+
+  /// MoveToBySpeed (0x643760): `T = |pos − target| / speed`; a zero distance
+  /// does nothing at all (no stop).
+  void moveToBySpeed(
+    GameAgent a,
+    Vec target,
+    double speed,
+    bool applyToNode,
+    bool gravity,
+  ) {
+    final p = a.localPos;
+    final dx = f32(p.x - target.x),
+        dy = f32(p.y - target.y),
+        dz = f32(p.z - target.z);
+    final len = f32(
+      math.sqrt(f32(f32(f32(dy * dy) + f32(dx * dx)) + f32(dz * dz))),
+    );
+    if (!(len > 0)) return;
+    moveTo(a, target, f32(len / speed), applyToNode, gravity);
+  }
+}
+
+final _worlds = Expando<PhysicsWorld>('physics');
+
+/// The session's physics movers.
+PhysicsWorld physicsOf(GameSession s) => _worlds[s] ??= PhysicsWorld._(s);
+
+void bindCombatApi(LuaContext ctx) {
+  final s = ctx.session;
+  final o = ctx.objects;
+  final b = ctx.api.bind;
+
+  int pushVec(LuaThread L, Vec v) {
+    L.push(o.vectors.push(v.x, v.y, v.z));
+    return 1;
+  }
+
+  /// LuaToVector2 (0x517fd0): a Vector's x, y; a table's x, y fields.
+  (double, double) vector2(Object? v) {
+    final u = o.vectors.of(v);
+    if (u != null) return (u[0].toDouble(), u[1].toDouble());
+    if (v is LuaTable) {
+      double g(String k) => switch (v.get(k)) {
+        final double d => d,
+        final String str => stringToNumber(str) ?? 0,
+        _ => 0,
+      };
+      return (g('x'), g('y'));
+    }
+    return (0, 0);
+  }
+
+  // AgentFacePos(agent, pos) (0x783af0 → Node::FacePoint 0x6b1c80): the
+  // full look at pos, written now; nothing without an agent.
+  b('AgentFacePos', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    L.setTop(0);
+    if (a != null) facePoint(a, pos);
+    return 0;
+  });
+
+  // PathAgentFaceAgent(a, target) (0x726130): target's world position in
+  // a's frame, its local y zeroed, back to world, then FacePoint — a level
+  // look in a's own plane. Nothing unless both agents exist.
+  b('PathAgentFaceAgent', (L) {
+    final a = ctx.toAgent(L.arg(1)), t = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    if (a == null || t == null) return 0;
+    final (ap, aq) = a.world;
+    final l = aq.conj.rotate(t.world.$1 - ap);
+    facePoint(a, aq.rotate(Vec(l.x, 0, l.z)) + ap);
+    return 0;
+  });
+
+  // AgentTurnTowards(agent, degPerSec, pos) (0x787e90) → done: one frame's
+  // turn about the agent's local up. The step is `deg·0.0174532924 ×
+  // frame dt` (unscaled); the angle is atan2(x, z) of pos in the agent's
+  // frame. Within one step it turns the whole angle and returns true; else
+  // ±step (0 for a zero angle) and false. The yaw post-multiplies the local
+  // rotation (local ⊗ yaw), unnormalised. No agent → false.
+  b('AgentTurnTowards', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final pos = luaToVec(o, L.arg(3)) ?? Vec.zero;
+    final step = f32(f32((L.toNumber(2) ?? 0) * degToRad) * f32(s.dt));
+    L.setTop(0);
+    var done = false;
+    if (a != null) {
+      final (ap, aq) = a.world;
+      final l = aq.conj.rotate(pos - ap);
+      final angle = f32(math.atan2(l.x, l.z));
+      final double turn;
+      if (step > angle.abs()) {
+        done = true;
+        turn = angle;
+      } else {
+        turn = angle == 0
+            ? 0
+            : angle > 0
+            ? step
+            : f32(-step);
+      }
+      a.localQuat = a.localQuat * Quat.fromEuler(0, turn, 0);
+    }
+    L.push(done);
+    return 1;
+  });
+
+  final physics = physicsOf(s);
+
+  // PhysicsMoveAgentToByTime(agent, pos, time, applyToNode, gravity)
+  // (0x71e490 → 0x6431f0) and ...BySpeed(agent, pos, speed, …) (0x71e5c0
+  // → 0x643760): numbers as float, flags by lua_toboolean; nothing returned.
+  for (final bySpeed in [false, true]) {
+    b(bySpeed ? 'PhysicsMoveAgentToBySpeed' : 'PhysicsMoveAgentToByTime', (L) {
+      final a = ctx.toAgent(L.arg(1));
+      final pos = luaToVec(o, L.arg(2)) ?? Vec.zero;
+      final x = f32(L.toNumber(3) ?? 0);
+      final node = _truthy(L.arg(4)), gravity = _truthy(L.arg(5));
+      L.setTop(0);
+      if (a == null) return 0;
+      if (bySpeed) {
+        physics.moveToBySpeed(a, pos, x, node, gravity);
+      } else {
+        physics.moveTo(a, pos, x, node, gravity);
+      }
+      return 0;
+    });
+  }
+
+  // PhysicsStopMovingAgent(agent [, fireDone]) (0x71f940 → 0x642cd0):
+  // arg 2 only with 2+ arguments.
+  b('PhysicsStopMovingAgent', (L) {
+    final n = L.getTop();
+    final a = ctx.toAgent(L.arg(1));
+    final fire = n > 1 && _truthy(L.arg(2));
+    L.setTop(0);
+    if (a != null) physics.stop(a, fireDone: fire);
+    return 0;
+  });
+
+  // ControllerFadeIn(c, t [, eased]) (0x74b9d0 → 0x5fd080): with t > 0 and
+  // a non-zero effective contribution (+0x1c, own × the parents'), the
+  // contribution restarts at 0 and fades back to it over t; at 0 it is set
+  // to 0 and any fade cancelled. Then, whatever t, the controller is
+  // activated, fresh and unpaused (ControllerIsPlaying true).
+  b('ControllerFadeIn', (L) {
+    final c = ctx.toController(L.arg(1));
+    final t = f32(L.toNumber(2) ?? 0);
+    // Arg 3 (eased, +0x6c; read with 3+ arguments) isn't modelled: the
+    // shipped Lua never passes it, and Controller.fadeTo has no eased mode.
+    L.setTop(0);
+    if (c == null) return 0;
+    if (t > 0) {
+      var target = c.ownContribution;
+      for (var p = c.parent; p != null; p = p.parent) {
+        target = f32(target * p.ownContribution);
+      }
+      if (target != 0) {
+        c.ownContribution = 0;
+        c.fadeTo(target, t);
+      } else {
+        c.fadeTo(0, 0);
+      }
+    }
+    c.play();
+    return 0;
+  });
+
+  // AgentIsUnderCursor(agent) (0x77ce00 → 0x655430 → 0x6551f0): the
+  // agent's Selectable (from the global list) hit-tested at cursor 0's
+  // pixel through its scene's camera (0x81af90). No hidden, scene or
+  // occlusion test. No agent, Selectable or camera → false.
+  b('AgentIsUnderCursor', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final cam = a?.scene.camera;
+    final box = a == null ? null : selectableBox(s, a);
+    if (a == null || cam == null || box == null) {
+      L.push(false);
+      return 1;
+    }
+    final w = s.renderWidth, h = s.renderHeight;
+    final px = (s.cursor.x * w).truncate(), py = (s.cursor.y * h).truncate();
+    final f = screenFocal(s, cam);
+    final (cp, cq) = cam.world;
+    final dir = cq.rotate(Vec((w / 2 - px) / f, (h / 2 - py) / f, 1));
+    L.push(rayBox(a, box, cp, dir) != null);
+    return 1;
+  });
+
+  // ChoreGetBlockingKeysTable(chore, agentName) (0x76d640): the chore's
+  // agent (none → nil), its resource "<agent> blocking" (0x6f4e50, by
+  // Symbol among all the chore's resources; the exe creates an empty one
+  // when missing, which yields nil here too), and for each value of kind 4
+  // that is a KeyframedValue<Transform> one table of 9 numbers per key —
+  // time, tangent mode, translation xyz, rotation xyzw — at 1-based
+  // indices that continue across tables. The tables are all returned; nil
+  // when no number was pushed.
+  b('ChoreGetBlockingKeysTable', (L) {
+    final file = choreFileOf(ctx, L.arg(1));
+    final agent = L.toStr(2) ?? '';
+    L.setTop(0);
+    final d = file == null ? null : s.slice.chore(file);
+    final ca = d?.agents
+        .where((x) => x.name.toLowerCase() == agent.toLowerCase())
+        .firstOrNull;
+    if (d == null || ca == null) {
+      L.push(null);
+      return 1;
+    }
+    final want = '${ca.name} blocking'.toLowerCase();
+    final crc = hex64(symbolOfLua(want));
+    final res = d.resources
+        .where(
+          (r) =>
+              r.name?.toLowerCase() == want || r.nameCrc.toLowerCase() == crc,
+        )
+        .firstOrNull;
+    var index = 1;
+    var pushed = 0;
+    if (res != null) {
+      // Plain controls in their order, then the walk paths (their order
+      // among the controls isn't kept) [INFERRED].
+      final values = <Control>[
+        for (final c in res.controls.values)
+          if (c.kind == 4 && c.type == 'Transform') c,
+        for (final p in res.paths)
+          if (p.path.kind == 4) p.path,
+      ];
+      for (final c in values) {
+        final t = LuaTable();
+        for (final k in c.values.keys) {
+          final v = k.value;
+          if (v is! Trs) continue;
+          List<double> pad(List<double> l, int n) => [
+            for (var i = 0; i < n; i++) i < l.length ? l[i] : 0.0,
+          ];
+          for (final x in [
+            f32(k.time),
+            k.tangent.toDouble(),
+            ...pad(v.translation, 3).map(f32),
+            ...pad(v.rotation, 4).map(f32),
+          ]) {
+            t.setInt(index++, x);
+          }
+        }
+        L.push(t);
+        pushed++;
+      }
+    }
+    if (index <= 1) {
+      L.push(null);
+      pushed++;
+    }
+    return pushed;
+  });
+
+  // AgentGetControllers(agent) (0x7888f0): the controllers in the agent's
+  // AnimationManager (a std::set, so pointer order) as a 1-based table; {}
+  // without an agent or manager. Ours: the resource controllers of every
+  // playing chore's (non-chore) resources bound to the agent, in play order
+  // [INFERRED order]. Only reached under IsToolBuild() in S1.
+  b('AgentGetControllers', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    L.setTop(0);
+    final t = LuaTable();
+    if (a != null) {
+      final name = a.name.toLowerCase();
+      final out = <Controller>[];
+      void visit(ChoreInst i) {
+        for (final ai in i.agents) {
+          for (final rb in ai.bindings) {
+            if (rb.nested case final n?) {
+              visit(n);
+            } else if (ai.sceneAgent.toLowerCase() == name &&
+                rb.resource.kind != ResourceKind.chore) {
+              out.add(rb.controller);
+            }
+          }
+        }
+      }
+
+      for (final i in s.runtime.engine.playing) {
+        visit(i);
+      }
+      var k = 1;
+      for (final c in out) {
+        t.setInt(k++, ctx.controllerTable(c));
+      }
+    }
+    L.push(t);
+    return 1;
+  });
+
+  // WalkBoxesGetClickPos([wbox | _, scene]) (0x72e500): one argument → that
+  // walk box and the bottom scene; two → arg 1 ignored, the scene's own
+  // walk boxes; else the bottom scene's. A ray from the scene camera's
+  // world position through cursor 0's pixel (0x5f9d10 → 0x5f9040,
+  // normalised) onto the boxes (0x6c4bd0, radius 0, height −1); (0, 0, 0)
+  // when they hold no tris. No walk boxes or scene → nil.
+  b('WalkBoxesGetClickPos', (L) {
+    final n = L.getTop();
+    final GameScene? scene;
+    String? wbName;
+    if (n == 2) {
+      scene = L.arg(2) is String
+          ? s.scenes.scene(L.arg(2) as String)
+          : ctx.toScene(L.arg(2));
+      wbName = scene == null ? null : _sceneBoxes(s, scene);
+    } else {
+      scene = s.scenes.bottomScene;
+      wbName = n == 1
+          ? (o.handleOf(L.arg(1))?.file ?? L.toStr(1))
+          : scene == null
+          ? null
+          : _sceneBoxes(s, scene);
+    }
+    L.setTop(0);
+    final wb = wbName == null ? null : s.walkBoxesNamed(wbName);
+    if (wb == null || scene == null) {
+      L.push(null);
+      return 1;
+    }
+    final cam = scene.camera;
+    if (cam == null) return pushVec(L, Vec.zero);
+    final w = s.renderWidth, h = s.renderHeight;
+    final px = (s.cursor.x * w).truncate().clamp(0, w);
+    final py = (s.cursor.y * h).truncate().clamp(0, h);
+    final (cp, cq) = cam.world;
+    final dir = cq
+        .rotate(Vec(w / 2 - px, h / 2 - py, screenFocal(s, cam)))
+        .normalized();
+    return pushVec(L, wb.ray(cp, dir)?.$2 ?? Vec.zero);
+  });
+
+  // CameraGetWorldPosFromLogicalScreenPos(cam, pos, depth) (0x7738d0 →
+  // 0x5f8b20): depth (arg 3) raised to the near clip when below it, then
+  // the camera-space point `(depth/f)·(W/2 − W·x, H/2 − H·y)`, depth placed
+  // in the world. No agent or no Camera → (0, 0, 0).
+  b('CameraGetWorldPosFromLogicalScreenPos', (L) {
+    final cam = ctx.toAgent(L.arg(1));
+    final (x, y) = vector2(L.arg(2));
+    var depth = f32(L.toNumber(3) ?? 0);
+    L.setTop(0);
+    if (cam == null || !cam.isCamera) return pushVec(L, Vec.zero);
+    final near = s.propsOf(cam).get(symbolOfLua('Clip Plane - Near'))?.value;
+    if (near is num && !(f32(depth - near.toDouble()) >= 0)) {
+      depth = f32(near.toDouble());
+    }
+    final w = s.renderWidth.toDouble(), h = s.renderHeight.toDouble();
+    final k = f32(depth / f32(screenFocal(s, cam)));
+    final v = Vec(
+      f32(k * f32(f32(-w * f32(x)) + w / 2)),
+      f32(k * f32(f32(-h * f32(y)) + h / 2)),
+      depth,
+    );
+    final (cp, cq) = cam.world;
+    return pushVec(L, cp + cq.rotate(v));
+  });
+}
+
+/// The scene's walk boxes (its scene agent's "Walk Boxes", 0x724ae0).
+String? _sceneBoxes(GameSession s, GameScene scene) {
+  final v = s.agentProps(scene.name).get(symbolOfLua('Walk Boxes'))?.value;
+  final name = switch (v) {
+    {'file': final String f} => f,
+    final String f => f,
+    _ => null,
+  };
+  return name;
+}

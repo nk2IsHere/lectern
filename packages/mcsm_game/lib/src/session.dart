@@ -17,6 +17,7 @@ import 'api/agents.dart';
 import 'api/boot.dart';
 import 'preloader.dart';
 import 'api/chores.dart';
+import 'api/combat.dart';
 import 'api/dialog.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
@@ -111,6 +112,7 @@ class LuaContext {
     bindRestApi(this);
     bindSelectableApi(this);
     bindPathingApi(this);
+    bindCombatApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
       sm.pcallMain(
@@ -652,6 +654,11 @@ class GameSession implements SceneHooks {
   /// Each agent's PathMover, made by the first PathAgent* call that needs
   /// one (get-or-create 0x7256e0); updated in the Periodic step.
   final pathMovers = <GameAgent, PathMover>{};
+
+  /// Periodics made at run time by bindings (the physics movers of
+  /// api/combat.dart), newest first: the Periodic list prepends (0x642730).
+  /// Each returns false to leave the list.
+  final periodics = <bool Function()>[];
   PathMover pathMover(GameAgent a) =>
       pathMovers.putIfAbsent(a, () => PathMover(this, a));
 
@@ -1144,6 +1151,9 @@ class GameSession implements SceneHooks {
     updateNavCams();
     updateTriggers();
     _step('periodics');
+    for (final p in [...periodics]) {
+      if (!p()) periodics.remove(p);
+    }
     subtitles.update();
     // PathMovers (Periodics, step 19), ahead of the DlgManager.
     for (final pm in [...pathMovers.values]) {
