@@ -657,8 +657,12 @@ class _ScenePainter extends CustomPainter {
     sw.reset();
     beforeRender?.call();
     lap('paint.shadows');
+    // GPU pacing (flutter_scene re-presents the previous image while a frame
+    // is still in flight): logged per frame, a held 3D frame repeats.
+    final paced = scene.pacedFrameCount;
     scene.render(c, canvas, viewport: vp);
     lap('paint.sceneRender');
+    if (scene.pacedFrameCount != paced) onTiming?.call('paced.3d', 1);
     afterRender?.call(canvas, vp);
     lap('paint.overlay');
   }

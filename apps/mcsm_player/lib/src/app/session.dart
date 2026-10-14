@@ -462,7 +462,9 @@ class Session {
       // As the 3D painter does: update right before the render, so meshes
       // the text passes built since apply() are drawn.
       scene.update(_dt);
+      final paced = scene.pacedFrameCount;
       scene.render(camera, canvas, viewport: rect);
+      if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
     }
     final drawn = showCursor && !game.cursorHidden;
     // With the UI's assets the cursor is S1's own texture (REPORT-ui-traces

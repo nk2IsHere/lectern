@@ -49,10 +49,14 @@ class SceneHost {
   }) async {
     final runtime = game.runtime;
     final slice = runtime.slice;
-    // A capture renders every shot: no GPU pacing, which would re-present a
-    // view's previous image (a UI scene drawn only at shots showed the first
-    // shot's state in every later one).
-    final scene = Scene()..maxGpuFramesInFlight = a.capture != null ? 0 : 1;
+    // GPU pacing re-presents a view's previous image while earlier frames are
+    // in flight. A capture renders every shot (0: a UI scene drawn only at
+    // shots showed the first shot's state in every later one). In real time
+    // the 3D host and every UI scene share one in-flight count; at 1 the 3D
+    // view repeated its last image on 54 % of frames (animation and camera
+    // visibly stepping at a fraction of the frame rate).
+    final scene = Scene()
+      ..maxGpuFramesInFlight = a.capture != null ? 0 : _framesInFlight;
     final stem = sceneFile.toLowerCase().endsWith('.scene')
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;
@@ -197,6 +201,9 @@ class SceneHost {
     scene.removeAll();
   }
 }
+
+/// Real-time GPU frames in flight before a view re-presents its last image.
+const _framesInFlight = 2;
 
 /// An agent's property version: the latest change in its property sets and
 /// their parents (the props X, whose parents hold the transient props E and
