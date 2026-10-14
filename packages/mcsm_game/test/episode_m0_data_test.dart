@@ -91,15 +91,11 @@ void main() {
         isEmpty,
       );
       // The chore engine's data problems: only these known ones.
-      // - the UI clips: open since SP4; the two mirrored clips only until
-      //   the slice is resliced with skeleton mirror indices;
+      // - the UI clips: open since SP4;
       // - the crowd idles the Lua remaps onto agents at run time (the
       //   announcer, generic fans), which the slicer can't bind:
       //   ForestStage polish (REPORT-episode).
       final known = {
-        'mirrored resource skM1_action_petraOpensChest.anm played unmirrored',
-        'mirrored resource skM1_idle_gabrielStandOnDragonSwordInAir.anm '
-            'played unmirrored',
         'no clip jesse_face_moodHappyA.anm for skM1_genericMale',
         for (final c in [
           'jesse_face_moodSarcasticA',
