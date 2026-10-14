@@ -2,6 +2,7 @@
 // tools-design.md R7): opens the session, fast-forwards to --start-at, and
 // rebuilds it for "Restart at" — the debug state (speed, tracer) outlives
 // the sessions.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'args.dart';
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/profiler.dart';
+import 'debug/saves.dart';
 import 'realtime_mode.dart';
 import 'session.dart';
 
@@ -48,6 +50,17 @@ class _PlayerHostState extends State<PlayerHost> {
     if (a.profile case final dir?) debug.profiler = FrameProfiler(dir);
     // --start-at without a route plays the golden route through the free
     // walks.
+    // --load: a debug save — its run's start, replayed to its time (save/
+    // load spec R4).
+    if (a.load case final dir?) {
+      final save = DebugSave(
+        dir,
+        jsonDecode(File('$dir/save.json').readAsStringSync())
+            as Map<String, Object?>,
+      );
+      _open('t:${save.t}', route: InputReplay.file(save.route));
+      return;
+    }
     final golden = a.startAt != null && a.route == null && a.input == null
         ? _golden
         : null;
@@ -62,6 +75,7 @@ class _PlayerHostState extends State<PlayerHost> {
     InputReplay? route,
     String? script,
     bool none = false,
+    Map<String, Object?>? start,
   }) async {
     final old = _session;
     setState(() {
@@ -75,6 +89,7 @@ class _PlayerHostState extends State<PlayerHost> {
       route: route,
       script: script,
       noRoute: none,
+      start: start,
     );
     if (startAt != null) {
       final target = FastForwardTarget.parse(startAt);
@@ -137,6 +152,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 route: route.replay,
                 script: route.script,
                 none: route.replay == null && route.script == null,
+                start: route.start,
               ),
             ),
     );

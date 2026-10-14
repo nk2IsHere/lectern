@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'debug_state.dart';
 import 'game_info.dart';
+import 'saves.dart';
 
 /// What the panel shows of the running game.
 class DebugStatus {
@@ -43,7 +44,25 @@ class DebugPanel extends StatefulWidget {
     this.autopilot = false,
     this.onAutopilot,
     this.info = const [],
+    this.debugSaves = const [],
+    this.gameSaves = const [],
+    this.lastSave,
+    this.onSaveHere,
+    this.onLoadDebug,
+    this.onContinue,
   });
+
+  /// Debug saves of recent runs, newest first (save/load spec R4–R5).
+  final List<DebugSave> debugSaves;
+
+  /// The store's game saves: (bundle, its script and checkpoint).
+  final List<(String, String)> gameSaves;
+  final String? lastSave;
+  final VoidCallback? onSaveHere;
+  final void Function(DebugSave save)? onLoadDebug;
+
+  /// Continue from the latest checkpoint (null) or a game save.
+  final void Function(String? save)? onContinue;
 
   /// The game's live state (scenes, chores, agents, scripts, …).
   final List<InfoSection> info;
@@ -397,12 +416,73 @@ class _DebugPanelState extends State<DebugPanel> {
                   SelectableText('dump: $p', style: small),
               ],
             ),
+            _saves(small, busy),
             if (widget.info.isNotEmpty) _gameState(small),
           ],
         ),
       ),
     );
   }
+
+  /// Saves (save/load spec R5): save here, continue, the debug saves of
+  /// recent runs and the store's game saves.
+  Widget _saves(TextStyle small, bool busy) => _Section(
+    'Saves',
+    open: _open,
+    children: [
+      Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          FilledButton.tonal(
+            onPressed: busy ? null : widget.onSaveHere,
+            child: const Text('Save here (F5)'),
+          ),
+          OutlinedButton(
+            onPressed: busy || widget.onContinue == null
+                ? null
+                : () => widget.onContinue!(null),
+            child: const Text('Continue (latest checkpoint)'),
+          ),
+        ],
+      ),
+      if (widget.lastSave case final p?)
+        SelectableText('saved: $p', style: small),
+      _Section(
+        'Debug saves (${widget.debugSaves.length})',
+        id: 'saves:debug',
+        open: _open,
+        children: [
+          for (final d in widget.debugSaves.take(20))
+            _SaveRow(
+              label: d.label,
+              detail: 'frame ${d.frame}',
+              style: small,
+              onLoad: busy || widget.onLoadDebug == null
+                  ? null
+                  : () => widget.onLoadDebug!(d),
+            ),
+        ],
+      ),
+      _Section(
+        'Game saves (${widget.gameSaves.length})',
+        id: 'saves:game',
+        open: _open,
+        initiallyExpanded: false,
+        children: [
+          for (final (name, detail) in widget.gameSaves)
+            _SaveRow(
+              label: name,
+              detail: detail,
+              style: small,
+              onLoad: busy || widget.onContinue == null
+                  ? null
+                  : () => widget.onContinue!(name),
+            ),
+        ],
+      ),
+    ],
+  );
 
   /// The game state: its filter, then one collapsible section per
   /// [InfoSection], filtered by plain words; long lines wrap.
@@ -578,5 +658,34 @@ class _Section extends StatelessWidget {
     shape: const Border(),
     collapsedShape: const Border(),
     children: children,
+  );
+}
+
+/// One save: its label and detail, and Load.
+class _SaveRow extends StatelessWidget {
+  const _SaveRow({
+    required this.label,
+    required this.detail,
+    required this.style,
+    this.onLoad,
+  });
+  final String label, detail;
+  final TextStyle style;
+  final VoidCallback? onLoad;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: style),
+            Text(detail, style: style.copyWith(color: Colors.white54)),
+          ],
+        ),
+      ),
+      TextButton(onPressed: onLoad, child: const Text('Load')),
+    ],
   );
 }

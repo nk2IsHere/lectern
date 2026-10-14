@@ -21,6 +21,7 @@ import '../binding/world_text.dart';
 import '../binding/scene_binding.dart';
 import 'args.dart';
 import 'debug/fast_forward.dart';
+import 'debug/saves.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
 
@@ -288,12 +289,14 @@ class Session {
 
   /// [route] (a recording) or [script] (an input script file) replace
   /// `--route`/`--input` (a restart along a chosen route); [noRoute]: none.
+  /// [start] replaces `--start` (the panel's Continue: `kind`, `save`).
   static Future<Session> open(
     PlayerArgs a, {
     required Log log,
     InputReplay? route,
     String? script,
     bool noRoute = false,
+    Map<String, Object?>? start,
   }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
@@ -322,9 +325,34 @@ class Session {
               (a.seedGiven
                   ? a.seed
                   : DateTime.now().millisecondsSinceEpoch ~/ 1000));
+    // How the run starts (save/load spec R3). A replayed route's start
+    // reopens its store snapshot read-only; a live start plays on the user
+    // store (--saves) and records a snapshot of it for its replays; a route
+    // from before starts were recorded keeps the store in memory.
+    var runStart = start ?? replay?.start;
+    final replayed = runStart?['store'] != null;
+    final UserStore? store;
+    if (replayed) {
+      store = UserStore(runStart!['store']! as String, writable: false);
+    } else if (replay != null && start == null) {
+      store = null;
+    } else {
+      final live = a.saves;
+      store = live == null ? null : UserStore(live);
+      runStart = {
+        'kind': ?runStart?['kind'] ?? a.start,
+        'save': ?runStart?['save'],
+        if (live != null)
+          'store': snapshotStore(
+            live,
+            root: '${Directory(live).absolute.parent.path}/snapshots',
+          ),
+      };
+    }
     late final GameSession game;
     game = GameSession(
       a.slice,
+      store: store,
       log: (m) {
         if (seen.add(m)) log('dev: $m');
       },
@@ -337,12 +365,11 @@ class Session {
     // Boot after the assignment: RandomSeed reads os.time (the closure
     // above) during boot. An episode slice starts a new game (the
     // prologue, episode M0 R8) unless --start says otherwise.
-    final start = a.start ?? (game.slice.isEpisode ? 'episode' : 'treehouse');
-    if (start == 'episode') {
-      game.bootEpisode(game.slice.episodeSet ?? 'Minecraft101');
-    } else {
-      game.boot();
-    }
+    final kind =
+        runStart?['kind'] as String? ??
+        (game.slice.isEpisode ? 'episode' : 'treehouse');
+    runStart = {...?runStart, 'kind': kind};
+    bootRun(game, runStart);
     // Capture runs have no window focus to wait for.
     if (a.capture != null) game.focused = true;
     final runtime = game.runtime;
@@ -367,7 +394,7 @@ class Session {
       ..autopilotLive = a.autopilot
       ..route = replay
       ..recorder = a.capture == null
-          ? InputRecorder(game, seed: seed, slice: a.slice)
+          ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
           : null;
     if (scriptPath case final path?) {
       s.script = InputScriptRunner(

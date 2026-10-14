@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/debug/debug_panel.dart';
 import 'package:mcsm_player/src/app/debug/debug_state.dart';
 import 'package:mcsm_player/src/app/debug/game_info.dart';
+import 'package:mcsm_player/src/app/debug/saves.dart';
 
 void main() {
   testWidgets('the panel lays out with frames, tracer lines and '
@@ -170,6 +171,67 @@ void main() {
       await tester.drag(outer, const Offset(0, 600));
       await tester.pumpAndSettle();
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saves: Save here, Continue, a debug save and a game save '
+      'reach their callbacks (save/load spec R5)', (tester) async {
+    tester.view.physicalSize = const Size(380, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var saved = 0;
+    DebugSave? loaded;
+    final continued = <String?>[];
+    final save = DebugSave('/runs/r/saves/1', const {
+      'label': 'adv_forestStage 20.0 s (r #1)',
+      't': 20.0,
+      'frame': 1200,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: DebugPanel(
+          state: DebugState(),
+          status: const DebugStatus(time: 1, frame: 30),
+          chores: const [],
+          onPause: (_) {},
+          onStep: () {},
+          onSpeed: (_) {},
+          onDump: () {},
+          onSkip: (_) {},
+          onRestart: (_, _) {},
+          debugSaves: [save],
+          gameSaves: const [
+            (
+              '_saveslot1_checkpoint1.bundle',
+              'ForestTreehouse.lua · cs_treeHouse',
+            ),
+          ],
+          onSaveHere: () => saved++,
+          onLoadDebug: (d) => loaded = d,
+          onContinue: continued.add,
+        ),
+      ),
+    );
+    Future<void> tap(Finder f) async {
+      await tester.scrollUntilVisible(
+        f,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Save here (F5)'));
+    expect(saved, 1);
+    await tap(find.text('Continue (latest checkpoint)'));
+    expect(continued, [null]);
+    await tap(find.text('Load').first);
+    expect(loaded, same(save));
+    await tap(find.text('Game saves (1)'));
+    await tap(find.text('Load').last);
+    expect(continued.last, '_saveslot1_checkpoint1.bundle');
     expect(tester.takeException(), isNull);
   });
 }

@@ -6,6 +6,11 @@
 # through (a later one wins), e.g.
 #   --slice=<dir>             another slice (…/slices/adv_forestTreehouse)
 #   --start=treehouse         the episode from the treehouse instead of TheEnd
+#   --start=continue          the latest checkpoint in the save store, as the
+#                             main menu's Continue
+#   --saves=<dir>|off         the save store (default $MCSM_DATA/saves/default;
+#                             the game's own checkpoints persist there)
+#   --load=<runs/…/saves/n>   a debug save (F5): its run replayed to that moment
 #   --start-at=scene:<adv_x>  fast-forward to a scene's open along the route
 #   --autopilot=on            QTEs and struggles play themselves
 #   --ui=overlay              the placeholder overlay instead of the UI assets
@@ -22,8 +27,9 @@
 #                             slice's golden route (tool/routes/<scene>.json)
 #   --profile=<dir>           per-frame phase timings + summary.txt (perf spec R2)
 # Keys: F1 the debug panel (pause/step/speed, dump, skip forward, restart at,
-# frame graph, tracer), F12 dump (state.json + screenshot + route under
-# runs/<stamp>/dumps/<n>/), F3 the event strip. Every run records its input
+# saves, game state, frame graph, tracer), F12 dump (state.json + screenshot +
+# route under runs/<stamp>/dumps/<n>/), F5 debug save (runs/<stamp>/saves/<n>/),
+# P pause, [ step, 1–8 speed, F3 the event strip. Every run records its input
 # to runs/<stamp>/route.jsonl; replaying it reproduces the run exactly.
 set -e
 source ${0:A:h:h:h:h}/tools/toolchain/env.sh

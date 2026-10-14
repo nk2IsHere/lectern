@@ -7,7 +7,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
-import 'package:mcsm_game/mcsm_game.dart' show InputEvent, InputReplay;
+import 'package:mcsm_game/mcsm_game.dart'
+    show InputEvent, InputReplay, symbolOfLua;
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 
 import 'debug/debug_panel.dart';
@@ -15,6 +18,7 @@ import 'debug/debug_state.dart';
 import 'debug/dump.dart';
 import 'debug/fast_forward.dart';
 import 'debug/game_info.dart';
+import 'debug/saves.dart';
 import 'input_map.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -44,10 +48,12 @@ class PlayerApp extends StatefulWidget {
   /// The F1 panel's state (shared across restarts).
   final DebugState debug;
 
-  /// "Restart at": a new session along a route to [target] (PlayerHost).
+  /// "Restart at": a new session along a route to [target] (PlayerHost);
+  /// with a `start`, a new session that starts so (the panel's Continue,
+  /// save/load spec R5) and no target.
   final void Function(
-    String target,
-    ({InputReplay? replay, String? script}) route,
+    String? target,
+    ({InputReplay? replay, String? script, Map<String, Object?>? start}) route,
   )?
   onRestart;
 
@@ -218,19 +224,98 @@ class _PlayerAppState extends State<PlayerApp>
     if (cb == null) return;
     setState(() => _busyStatus = 'restarting…');
     cb(target, switch (route) {
-      'golden' => (replay: null, script: widget.golden),
+      'golden' => (replay: null, script: widget.golden, start: null),
       'this run' when rec != null => (
         replay: InputReplay.parse(rec.toJsonLines()),
         script: null,
+        start: null,
       ),
-      _ => (replay: null, script: null),
+      _ => (replay: null, script: null, start: null),
     });
+  }
+
+  // --- Saves (save/load spec R4–R5) ------------------------------------------
+  String? _lastSave;
+
+  /// F5 / "Save here": this run's route to now, under the run.
+  void _saveHere() {
+    final dir = _trace?.dir;
+    final rec = widget.session.recorder;
+    if (dir == null || rec == null) return;
+    final g = widget.session.game;
+    final out = writeDebugSave(
+      dir,
+      route: rec.toJsonLines(),
+      t: g.runtime.time,
+      frame: g.frame,
+      scene: g.scenes.bottomScene?.name ?? '',
+      slice: g.slice.root,
+    );
+    widget.log?.call('debug save: ${out.path}');
+    _savesAt = null;
+    setState(() => _lastSave = out.path);
+  }
+
+  /// Opens a debug save: its run's start, replayed to its time.
+  void _loadDebug(DebugSave d) {
+    final cb = widget.onRestart;
+    if (cb == null) return;
+    setState(() => _busyStatus = 'loading ${d.label}…');
+    cb('t:${d.t}', (
+      replay: InputReplay.file(d.route),
+      script: null,
+      start: null,
+    ));
+  }
+
+  /// Continue from the store's latest checkpoint, or its [save].
+  void _continue(String? save) {
+    final cb = widget.onRestart;
+    if (cb == null) return;
+    setState(() => _busyStatus = 'continuing…');
+    cb(null, (
+      replay: null,
+      script: null,
+      start: {'kind': 'continue', 'save': ?save},
+    ));
+  }
+
+  /// The panel's save lists, rescanned at most every 2 s.
+  List<DebugSave> _debugSaves = const [];
+  Stopwatch? _savesAt;
+  List<DebugSave> _recentSaves() {
+    if (_savesAt == null || _savesAt!.elapsedMilliseconds > 2000) {
+      _debugSaves = debugSaves(mcsmPath('runs'));
+      _savesAt = Stopwatch()..start();
+    }
+    return _debugSaves;
+  }
+
+  /// The store's game saves: bundle → its script and checkpoint node.
+  List<(String, String)> _gameSaves() {
+    final g = widget.session.game;
+    final node = symbolOfLua('SaveLoad - Checkpoint Dialog Node');
+    return [
+      for (final MapEntry(key: name, value: save) in g.saveGames.entries)
+        (
+          name,
+          [
+            save.script,
+            for (final e
+                in g.bundles[name]?.entries ??
+                    const <MapEntry<String, PropSet>>[])
+              if (e.key.startsWith('"logic_saveload:'))
+                if (e.value.get(node)?.value case final String n) n,
+          ].join(' · '),
+        ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
   }
 
   /// F1 (panel) and F12 (dump) belong to the player (debug tools spec R10).
   bool _debugKey(KeyEvent e) {
     if (e is! KeyDownEvent) {
       return e.logicalKey == LogicalKeyboardKey.f1 ||
+          e.logicalKey == LogicalKeyboardKey.f5 ||
           e.logicalKey == LogicalKeyboardKey.f12;
     }
     if (e.logicalKey == LogicalKeyboardKey.f1) {
@@ -239,6 +324,10 @@ class _PlayerAppState extends State<PlayerApp>
     }
     if (e.logicalKey == LogicalKeyboardKey.f12) {
       _dump();
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.f5) {
+      _saveHere();
       return true;
     }
     return false;
@@ -649,6 +738,12 @@ class _PlayerAppState extends State<PlayerApp>
                 onAutopilot: (on) => setState(() => s2.autopilotLive = on),
                 onRestart: _restart,
                 info: _gameInfo(),
+                debugSaves: _recentSaves(),
+                gameSaves: _gameSaves(),
+                lastSave: _lastSave,
+                onSaveHere: _saveHere,
+                onLoadDebug: _loadDebug,
+                onContinue: _continue,
               ),
             ),
         ],
