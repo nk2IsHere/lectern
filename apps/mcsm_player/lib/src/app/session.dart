@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image, instantiateImageCodec;
-import 'dart:ui' show Canvas, Rect;
+import 'dart:ui' show Canvas, Rect, Size;
 
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 
@@ -257,9 +257,16 @@ class Session {
   /// World-space Text2 agents (the signpost; the current host's).
   WorldTextBinding? get worldText => hosts.current?.worldText;
 
-  /// After the scene's tick, before its render: the look's shadow maps.
-  void beforeRender() {
-    if (drawScene) look?.shadows?.render(scene);
+  /// After the scene's tick, before its render: the look's shadow maps
+  /// (casters out of [camera]'s view over [viewport] are skipped).
+  void beforeRender({Camera? camera, Size? viewport}) {
+    if (!drawScene) return;
+    look?.shadows?.render(
+      scene,
+      viewProjection: camera == null || viewport == null
+          ? null
+          : camera.getViewTransform(viewport),
+    );
   }
 
   /// The render size (the shadow receivers read sRandomLookup per pixel).

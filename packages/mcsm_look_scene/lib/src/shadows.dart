@@ -179,17 +179,19 @@ class TtShadows {
   /// CPU microseconds spent in [render] and the frames counted.
   int timedUs = 0, timedFrames = 0;
 
-  void render(Scene scene) {
+  /// [viewProjection]: the camera's (flutter_scene frame), to skip casters
+  /// out of view; null draws every visible caster.
+  void render(Scene scene, {Matrix4? viewProjection}) {
     final sw = Stopwatch()..start();
     try {
-      _render(scene);
+      _render(scene, viewProjection);
     } finally {
       timedUs += sw.elapsedMicroseconds;
       timedFrames++;
     }
   }
 
-  void _render(Scene scene) {
+  void _render(Scene scene, Matrix4? viewProjection) {
     if (!_collected) {
       _collected = true;
       final items = scene.renderScene.items;
@@ -230,11 +232,27 @@ class TtShadows {
     );
     // The light's travel direction (its rotation·(0,0,1), S2 §1a step 2).
     final travel = light.direction;
-    final visible = [
-      for (final c in _casters)
-        if (_visible(c.node) && c.items.isNotEmpty) c,
-    ];
-    for (final c in visible) {
+    // The exe takes casters from the frame's render list (0x680450): Cast
+    // Shadow set and visible (flag 0x10000 at 0x68049b; INFERRED: the
+    // agent's visibility, the camera-culled list). `Runtime: Visible` hides
+    // an agent's drawables, not its node, so a caster is its visible items;
+    // hidden agents (Petra, Reuben off stage) took atlas slots and
+    // self-shadowed the others, flickering with their idles' boxes.
+    final visible = <(_Caster, List<RenderItem>)>[];
+    for (final c in _casters) {
+      if (!_visible(c.node)) continue;
+      final items = [
+        for (final it in c.items)
+          if (it.sourceNode case final Node n when !_visible(n))
+            ...const <RenderItem>[]
+          else
+            it,
+      ];
+      if (items.isEmpty) continue;
+      if (viewProjection != null && _outOfView(c, viewProjection)) continue;
+      visible.add((c, items));
+    }
+    for (final (c, _) in visible) {
       if (count == tiles * tiles) {
         if (!_warnedOverflow) {
           _warnedOverflow = true;
@@ -291,8 +309,8 @@ class TtShadows {
       );
       // Every Cast-Shadow object inside this caster's box goes into its map
       // (sp3e3 Q2; the encoder culls to the light frustum).
-      for (final other in visible) {
-        for (final it in other.items) {
+      for (final (_, items) in visible) {
+        for (final it in items) {
           enc.submit(it);
         }
       }
@@ -396,6 +414,28 @@ class TtShadows {
     debugBoxes[c.agent] = box;
     // The agent's world transform in the Telltale frame (F·M·F).
     return exeCorners(box.$1, box.$2, f * agent * f);
+  }
+
+  /// Whether [c]'s box is wholly outside one side of the camera's view
+  /// (or behind it).
+  bool _outOfView(_Caster c, Matrix4 vp) {
+    final corners = _corners(c);
+    if (corners == null) return false;
+    var left = 0, right = 0, below = 0, above = 0, behind = 0;
+    for (final t in corners) {
+      // Telltale frame → flutter_scene's (z mirrored).
+      final p = vp.transform(Vector4(t.x, t.y, -t.z, 1));
+      if (p.w <= 0) {
+        behind++;
+        continue;
+      }
+      if (p.x < -p.w) left++;
+      if (p.x > p.w) right++;
+      if (p.y < -p.w) below++;
+      if (p.y > p.w) above++;
+    }
+    final n = corners.length;
+    return behind == n || left == n || right == n || below == n || above == n;
   }
 
   static bool _visible(Node n) {

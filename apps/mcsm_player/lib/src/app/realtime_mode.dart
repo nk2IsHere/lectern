@@ -806,7 +806,7 @@ class _ScenePainter extends CustomPainter {
 
   /// Runs after this frame's scene tick and before its render (the look's
   /// per-caster shadow maps).
-  final void Function()? beforeRender;
+  final void Function({Camera? camera, Size? viewport})? beforeRender;
 
   /// The paint size in pixels, each frame (the receivers' sRandomLookup scale).
   final void Function(double width, double height)? onSize;
@@ -838,7 +838,7 @@ class _ScenePainter extends CustomPainter {
     );
     onSize?.call(vp.width * ratio, vp.height * ratio);
     sw.reset();
-    beforeRender?.call();
+    beforeRender?.call(camera: c, viewport: vp.size);
     lap('paint.shadows');
     // GPU pacing (flutter_scene re-presents the previous image while a frame
     // is still in flight): logged per frame, a held 3D frame repeats.
