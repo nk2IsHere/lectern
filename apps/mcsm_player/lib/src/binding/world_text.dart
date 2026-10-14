@@ -44,6 +44,13 @@ class WorldTextBinding {
   final _texts = <String, _WorldText>{};
   final _fonts = <String, TextFont?>{};
   final _reported = <String>{};
+
+  /// A Text2 agent the game created at run time (a cloned menu label, a
+  /// menu header): laid out like the scene's own from now on.
+  void addAgent(SliceAgent entry) {
+    if (!_candidates.contains(entry)) _candidates.add(entry);
+  }
+
   late final _candidates = [
     for (final a in _agents ?? _game.runtime.slice.agents)
       if ((a.json['props'] as List? ?? const []).any(

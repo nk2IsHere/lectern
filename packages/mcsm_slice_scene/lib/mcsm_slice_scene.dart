@@ -6,3 +6,4 @@ export 'src/camera_params.dart';
 export 'src/capture.dart';
 export 'src/load.dart';
 export 'src/paths.dart';
+export 'src/runtime_agent.dart';

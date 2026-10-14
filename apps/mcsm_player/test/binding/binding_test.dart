@@ -440,6 +440,24 @@ void main() {
       expect(mesh.visible, isTrue);
     });
 
+    // S1's menus clone their buttons at run time: the host realizes the
+    // clone and adds it; the next apply binds it like the scene's own.
+    test('an agent added at run time is bound on the next apply', () {
+      final s = binding([]);
+      final mesh = Node(name: 'Clone/btn');
+      final clone = Node(name: 'Clone')..add(mesh);
+      root.add(clone);
+      s.addAgent('Clone', clone, meshes: const ['btn']);
+      s.apply(
+        {},
+        (agent, key) =>
+            agent == 'Clone' && key == 'Runtime: Visible' ? false : null,
+        versionOf: (_) => 1,
+      );
+      expect(mesh.visible, isFalse);
+      expect(s.agentNode('Clone'), same(clone));
+    });
+
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {

@@ -28,6 +28,65 @@ class SceneHost {
 
   final SliceAgent? Function(String agent) _entryOf;
 
+  /// The runtime-created agents realized so far (by entry), and the pass in
+  /// flight.
+  final _runtimeAgents = Set<SliceAgent>.identity();
+  Future<void>? _realizing;
+
+  /// Agents the game created in this host's scene at run time (S1's menus
+  /// clone their list buttons from a template scene: `AgentDuplicate`, and
+  /// `AgentCreate` their roots and headers): each is realized from its GLBs
+  /// as the slice's scene documents realize agents, takes S1's materials,
+  /// and is bound like the scene's own; Text2 ones are laid out too. Runs
+  /// asynchronously; a frame arriving meanwhile skips it.
+  void syncRuntimeAgents(GameSession game, String slice) {
+    if (_realizing != null) return;
+    final scene = game.scenes.scene(sceneFile);
+    if (scene == null || !scene.active) return;
+    final fresh = [
+      for (final a in scene.agents)
+        if (a.alive &&
+            game.slice.isRuntimeAgent(a.name) &&
+            !_runtimeAgents.contains(a.data))
+          a,
+    ];
+    if (fresh.isEmpty) return;
+    _realizing = () async {
+      try {
+        for (final a in fresh) {
+          _runtimeAgents.add(a.data);
+          final json = a.data.json;
+          if (game.propsOf(a).get(symbolOfLua('Text String')) != null) {
+            worldText.addAgent(a.data);
+          }
+          final node = await loadRuntimeAgent(slice, a.name, json);
+          if (node == null) continue;
+          final outputs = json['outputs'] as Map? ?? const {};
+          await look?.attachAgent(node, [
+            if (outputs['rig'] case final String r) '$slice/$r',
+            for (final m in (outputs['meshes'] as List? ?? const []))
+              '$slice/$m',
+          ]);
+          binding.root.add(node);
+          // Its sets take the overrides already made (a cloned button's PC
+          // texture).
+          _textureVersion = -1;
+          binding.addAgent(
+            a.name,
+            node,
+            meshes: [
+              for (final m in (json['meshes'] as List? ?? const []))
+                if (m case {'mesh': final String f})
+                  f.endsWith('.d3dmesh') ? f.substring(0, f.length - 8) : f,
+            ],
+          );
+        }
+      } finally {
+        _realizing = null;
+      }
+    }();
+  }
+
   /// The game's texture-override version this host last applied.
   int _textureVersion = -1;
 

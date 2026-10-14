@@ -126,7 +126,8 @@ void paintOverlay(
         )!,
     );
   }
-  if (m.paused) {
+  // With the UI's own Text2, ui_overlay_textPaused draws "Paused" itself.
+  if (m.paused && texts) {
     final tp = TextPainter(
       text: TextSpan(
         text: 'Paused',

@@ -185,6 +185,24 @@ class SceneBinding {
     return a;
   });
 
+  /// An agent the game created at run time, realized as [node] under
+  /// [root] (S1's menus clone their buttons): bound like the scene's own
+  /// from now on. [meshes] are its mesh stems.
+  void addAgent(String agent, Node node, {List<String> meshes = const []}) {
+    final lower = lowerName(agent);
+    _agentNames.add(lower);
+    _nodes[lower] = node;
+    _meshes[lower] = meshes;
+    _agents.remove(lower);
+    _seenVersion.remove(lower);
+    _applied.remove(lower);
+    _placed.remove(lower);
+    _added.add(agent);
+  }
+
+  /// Agents added since the last apply: read once whatever their versions.
+  final _added = <String>[];
+
   /// [agent]'s node in the composed scene (case-insensitive).
   Node? agentNode(String agent) => _agent(agent)?.node;
 
@@ -308,6 +326,9 @@ class SceneBinding {
 
     states.keys.forEach(consider);
     propertyAgents.forEach(consider);
+    _added
+      ..forEach(consider)
+      ..clear();
     applyRenderScales(touched, props);
     for (final agent in touched) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));

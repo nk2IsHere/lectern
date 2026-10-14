@@ -554,6 +554,7 @@ class Session {
         versionOf: (agent) => propertyVersion(rt, agent),
       );
       h.applied = true;
+      h.syncRuntimeAgents(game, _args.slice);
       h.applyTextures(game);
       final cam = sc.camera;
       if (cam == null) {
@@ -618,6 +619,7 @@ class Session {
       propertyAgents: changed,
       versionOf: (agent) => propertyVersion(rt, agent),
     );
+    host.syncRuntimeAgents(game, _args.slice);
     host.applyTextures(game);
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
     sw.reset();

@@ -90,6 +90,20 @@ class LookBinding {
   /// Problems worth a log line (attach's `warn`).
   void Function(String)? warn;
 
+  Future<List<_Object>> Function(Node sub, Iterable<String> glbFiles)?
+  _attachMore;
+
+  /// An agent the game created at run time ([sub], realized the way the
+  /// slice's scene documents realize theirs, under its `telltale.agent`
+  /// node): its meshes take S1's materials, read from [glbFiles] (absolute
+  /// paths), and its look is updated with the others. Call before [sub] is
+  /// added to the mounted scene.
+  Future<void> attachAgent(Node sub, Iterable<String> glbFiles) async {
+    final more = _attachMore;
+    if (more == null) return;
+    _objects.addAll(await more(sub, glbFiles));
+  }
+
   /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
   final Map<String, List<Node>> _layered;
 
@@ -387,6 +401,32 @@ class LookBinding {
       final name = frame.agent(o.look.agent).lightEnvNode.toLowerCase();
       o.lightEnvNode = _find(o.agentNode, name);
     }
+    // Agents the game creates later (S1's menus clone their buttons): the same
+    // material pass over their subtree; their objects join the update. No
+    // shadow casters, receivers, glow or outlines are added (UI scenes have
+    // none of them).
+    Future<List<_Object>> attachMore(
+      Node sub,
+      Iterable<String> glbFiles,
+    ) async {
+      for (final f in glbFiles) {
+        if (!File(f).existsSync()) continue;
+        mats.addAll(TtMaterial.readGlb(f));
+        bounds.addAll(MeshBounds.readGlb(f));
+      }
+      final before = {...objects.keys};
+      await walk(sub, null, null);
+      final added = [
+        for (final MapEntry(:key, :value) in objects.entries)
+          if (!before.contains(key)) value,
+      ];
+      for (final o in added) {
+        final name = frame.agent(o.look.agent).lightEnvNode.toLowerCase();
+        o.lightEnvNode = _find(o.agentNode, name);
+      }
+      return added;
+    }
+
     for (final MapEntry(:key, :value) in unsupported.entries) {
       final why = switch (key) {
         'normal map' => 'not drawn: the normal-map maths is untraced (S2 §5)',
@@ -492,18 +532,20 @@ class LookBinding {
       scene.addRenderPass(glow);
     }
     return LookBinding._(
-      frame,
-      objects.values.toList(),
-      nodes,
-      composer,
-      rig,
-      shadows,
-      glow,
-      glowDraws,
-      outlines,
-      postScene ?? scene,
-      layered,
-    )..warn = warn;
+        frame,
+        objects.values.toList(),
+        nodes,
+        composer,
+        rig,
+        shadows,
+        glow,
+        glowDraws,
+        outlines,
+        postScene ?? scene,
+        layered,
+      )
+      ..warn = warn
+      .._attachMore = attachMore;
   }
 
   /// The Shader* texture calls (docs/formats/visual.md): each set's slot-0
