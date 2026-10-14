@@ -91,7 +91,78 @@ class Session {
       for (final s in game.scenes.active)
         if (_is3d(s.name)) s.name,
     });
+    if (uiAssets) await _syncUi();
   }
+
+  /// Whether the UI scenes draw from their own assets (REPORT-ui-from-assets
+  /// P1): `--ui=assets`, by default when the slice has UI .fscene files.
+  late final bool uiAssets =
+      _args.ui != 'overlay' &&
+      game.slice.sceneList.any((s) => s.kind == 'ui' && s.fscene != null);
+
+  /// The UI scenes' hosts (one per active UI scene with a .fscene), by
+  /// lower-cased scene file; each draws over the 3D frame in the exe's
+  /// scene order (layer, render priority, activation).
+  final _ui = <String, SceneHost>{};
+  final _uiLoading = <String, Future<SceneHost>>{};
+
+  Future<void> _syncUi() async {
+    final want = <String, String>{};
+    for (final sc in game.scenes.active) {
+      final info = game.slice.sceneList
+          .where((x) => x.name.toLowerCase() == sc.name.toLowerCase())
+          .firstOrNull;
+      if (info == null || info.kind != 'ui' || info.fscene == null) continue;
+      want[sc.name.toLowerCase()] = sc.name;
+    }
+    for (final MapEntry(:key, value: name) in want.entries) {
+      if (_ui.containsKey(key)) continue;
+      _ui[key] = await (_uiLoading[key] ??= _loadHost(name));
+      _uiLoading.remove(key);
+    }
+    // UI hosts stay loaded: UI scenes come and go every struggle or popup
+    // and are small; only active ones draw.
+  }
+
+  final _uiNoted = <String>{};
+  void _uiNote(String m) {
+    if (_uiNoted.add(m)) _log('ui: $m');
+  }
+
+  /// Diagnostics (`MCSM_UI_DUMP=<file>`): each UI host's mesh nodes with
+  /// their effective visibility and world position, appended per call.
+  void dumpUi(String tag) {
+    final path = Platform.environment['MCSM_UI_DUMP'];
+    if (path == null) return;
+    final b = StringBuffer('== $tag\n');
+    for (final MapEntry(:key, value: h) in _ui.entries) {
+      final active = game.scenes.active.any(
+        (s) => s.name.toLowerCase() == key && !s.hidden,
+      );
+      b.writeln('-- $key active=$active');
+      void walk(Node n, bool vis, String path) {
+        final v = vis && n.visible;
+        if (n.mesh != null) {
+          final t = n.globalTransform.getTranslation();
+          final sc = n.globalTransform.getMaxScaleOnAxis();
+          b.writeln(
+            '  ${v ? 'V' : '-'} $path/${n.name} '
+            '(${t.x.toStringAsFixed(2)}, ${t.y.toStringAsFixed(2)}, '
+            '${t.z.toStringAsFixed(2)}) s=${sc.toStringAsFixed(2)}',
+          );
+        }
+        for (final c in n.children) {
+          walk(c, v, n.name);
+        }
+      }
+
+      walk(h.binding.root, true, '');
+    }
+    File(path).writeAsStringSync(b.toString(), mode: FileMode.append);
+  }
+
+  /// This frame's UI draws, in scene order (set by [apply]).
+  var _uiDraws = <(Scene, Camera)>[];
 
   /// The current host's scene (rendered), else an empty one.
   Scene get scene => hosts.current?.scene ?? _blank;
@@ -366,16 +437,68 @@ class Session {
   /// Draws the UI overlay over the scene in [rect]: with a game session its
   /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   void drawOverlay(Canvas canvas, Rect rect) {
+    // The UI scenes over the 3D frame, each with its own camera.
+    for (final (scene, camera) in _uiDraws) {
+      scene.render(camera, canvas, viewport: rect);
+    }
     paintOverlay(
       canvas,
       rect,
       game.overlay(),
       cursor: showCursor && !game.cursorHidden ? game.cursor : null,
+      meshes: uiAssets,
     );
   }
 
   /// Draw the session cursor (real time; the OS pointer is hidden).
   bool showCursor = false;
+
+  /// Applies each active UI host (its binding and look, its own camera) and
+  /// orders the draws as the exe's frame loop does (0x482ba0: by Scene
+  /// Render Layer, then render priority, then activation; hidden scenes are
+  /// skipped).
+  void _applyUi() {
+    final rt = runtime;
+    final draws = <(int, int, int, Scene, Camera)>[];
+    for (final (i, sc) in game.scenes.active.indexed) {
+      final h = _ui[sc.name.toLowerCase()];
+      if (h == null || sc.hidden) continue;
+      h.binding.apply(
+        rt.states,
+        (agent, key) => rt.properties(agent)[key],
+        propertyAgents: rt.propertyAgents,
+        versionOf: (agent) => propertyVersion(rt, agent),
+      );
+      final cam = sc.camera;
+      if (cam == null) {
+        _uiNote('${sc.name}: no camera');
+        continue;
+      }
+      final view = CameraView(cam.name, cameraFov(game, cam));
+      final camera = sceneCamera(h.binding, view);
+      if (camera == null) {
+        _uiNote('${sc.name}: camera ${cam.name} has no node');
+        continue;
+      }
+      h.look?.update(activeCamera: view.agent, dt: _dt, camera: camera);
+      h.scene.update(_dt);
+      final layer = switch (game.slice.agentValue(
+        sc.name,
+        'Scene Render Layer',
+      )) {
+        final num n => n.toInt(),
+        _ => 0,
+      };
+      draws.add((layer, sc.renderPriority, i, h.scene, camera));
+    }
+    draws.sort((a, b) {
+      final l = a.$1.compareTo(b.$1);
+      if (l != 0) return l;
+      final p = a.$2.compareTo(b.$2);
+      return p != 0 ? p : a.$3.compareTo(b.$3);
+    });
+    _uiDraws = [for (final d in draws) (d.$4, d.$5)];
+  }
 
   /// The game scene's camera (a chore's Active Camera, else the Lua layer
   /// top) with its FOV × FOV scale, which CameraLens.lua keeps current.
@@ -427,6 +550,7 @@ class Session {
     }
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
+    if (uiAssets) _applyUi();
     particles?.apply(camera is PerspectiveCamera ? camera : null);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     worldText?.apply();

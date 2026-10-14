@@ -104,6 +104,8 @@ class SceneHost {
         root,
         frame,
         scene: a.glow ? scene : null,
+        // FX_PostColor runs with or without the glow (installTtLook adds it).
+        postScene: scene,
         glbs: episode ? _glbsOf(entries) : null,
         warn: (m) {
           runtime.log.add(runtime.time, 'warning', {'what': m});

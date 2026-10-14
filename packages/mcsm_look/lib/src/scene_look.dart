@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -70,6 +72,10 @@ class SceneLook {
     required this.afterEffectsEnabled,
     required this.bloomThreshold,
     required this.bloomIntensity,
+    required this.fxColorEnabled,
+    required this.fxColorTint,
+    required this.fxColorOpacity,
+    required this.post,
   });
 
   /// [scene]: the scene agent of that scene (an episode slice has one per
@@ -94,6 +100,10 @@ class SceneLook {
       afterEffectsEnabled: _bool(k('After Effects Enabled'), false),
       bloomThreshold: _num(k('FX Bloom Threshold'), 1),
       bloomIntensity: _num(k('FX Bloom Intensity'), 0),
+      fxColorEnabled: _bool(k('FX Color Enabled'), false),
+      fxColorTint: _color(k('FX Color Tint'), Vector4(1, 0, 0, 1)),
+      fxColorOpacity: _num(k('FX Color Opacity'), 0.5),
+      post: PostKeys.read(k),
     );
   }
 
@@ -107,6 +117,155 @@ class SceneLook {
   /// GlowPrepare bloom term's keys (§3.4).
   final bool afterEffectsEnabled;
   final double bloomThreshold, bloomIntensity;
+
+  /// FX Color (scene +0x17d, +0x180, +0x190; setters 0x4961c0, 0x496210,
+  /// 0x4962b0; module_scene.prop defaults false, (1, 0, 0, 1), 0.5): the
+  /// colour plane the meshes' VAR_COLOR_CORRECTION pulls toward
+  /// ([colorPlane]).
+  final bool fxColorEnabled;
+  final Vector4 fxColorTint;
+  final double fxColorOpacity;
+
+  /// The FX_PostColor keys (levels, tonemap, RGB tonemap, vignette).
+  final PostKeys post;
+}
+
+/// The active camera's FX Color keys (module_camera.prop: false, (1, 0, 0,
+/// 1), 0.5). A camera becoming the scene's camera pushes them into the
+/// scene's override slot (+0x194 enabled, +0x198 tint, +0x1a8 opacity) [EXE
+/// 0x5f3990 → 0x496310 / 0x496360 / 0x496400].
+class CameraFxColor {
+  const CameraFxColor(this.enabled, this.tint, this.opacity);
+
+  static CameraFxColor read(ValueOf v, String camera) => CameraFxColor(
+    _bool(v(camera, 'FX Color Enabled'), false),
+    _color(v(camera, 'FX Color Tint'), Vector4(1, 0, 0, 1)),
+    _num(v(camera, 'FX Color Opacity'), 0.5),
+  );
+
+  final bool enabled;
+  final Vector4 tint;
+  final double opacity;
+}
+
+/// sColorPlaneColor (BufferScene[0], 0x97ece0 from the render view's +0x30):
+/// (tint.rgb, opacity) while FX Color is on, else 0. On = the scene's FX
+/// Color Enabled or the camera override's (0x493be0); the override, when on,
+/// supplies tint and opacity (0x493c00, 0x493c20). The render view copies it
+/// at 0x65ab82–0x65abba ("Gamma Correct" off: no conversion, 0x65ac98).
+Vector4 colorPlane(SceneLook scene, {CameraFxColor? camera}) {
+  final over = camera != null && camera.enabled;
+  if (!over && !scene.fxColorEnabled) return Vector4.zero();
+  final t = over ? camera.tint : scene.fxColorTint;
+  return Vector4(t.x, t.y, t.z, over ? camera.opacity : scene.fxColorOpacity);
+}
+
+/// FX Color on one colour (ps 22/30/918, mesh effect, VAR_COLOR_CORRECTION):
+/// `c + (1 − w)·plane.a·(lum(c)·plane.rgb − c)`, lum = (0.3, 0.59, 0.11),
+/// after fog and before exposure. [w] is the light term's alpha: the slot
+/// lights' and folded lights' `Light Color Correction` plus the agent's
+/// `Render Color Correction`; it isn't clamped (w > 1 pushes away from the
+/// tint).
+Vector3 colorCorrect(Vector3 c, double w, Vector4 plane) {
+  final k = (1 - w) * plane.w;
+  final l = 0.3 * c.x + 0.59 * c.y + 0.11 * c.z;
+  return Vector3(
+    c.x + k * (l * plane.x - c.x),
+    c.y + k * (l * plane.y - c.y),
+    c.z + k * (l * plane.z - c.z),
+  );
+}
+
+Vector3 _v3(Object? v, Vector3 fallback) => v is List && v.length >= 3
+    ? Vector3(
+        (v[0] as num).toDouble(),
+        (v[1] as num).toDouble(),
+        (v[2] as num).toDouble(),
+      )
+    : fallback;
+
+/// The scene keys FX_PostColor reads, as their setters store them (scene
+/// +0x1ad..+0x27a, +0x308..+0x324; research/2026-10-14/postfx): Levels
+/// (0x493610/20/40, 0x5f3240, plain stores), Tonemap (Intensity ≥ 0
+/// 0x493c70, White ≥ 1e-6 0x493ca0, Black ≥ 0 0x493ce0), the RGB tonemap
+/// (Signs stored as `x < 0` 0x493ea0) and the vignette (plain stores).
+/// Defaults are the module props' (module_scene.prop,
+/// module_scene_tonemap*.prop, module_scene_vignette.prop).
+class PostKeys {
+  PostKeys({
+    this.levelsEnabled = false,
+    this.levelsBlack = 0,
+    this.levelsWhite = 1,
+    this.levelsIntensity = 1,
+    this.tonemapEnabled = false,
+    this.tonemapType = 1,
+    this.tonemapIntensity = 0,
+    this.tonemapBlack = 0,
+    this.tonemapWhite = 1,
+    this.rgbEnabled = false,
+    Vector3? rgbBlack,
+    Vector3? rgbWhite,
+    Vector3? rgbPivot,
+    Vector3? rgbShoulder,
+    Vector3? rgbToe,
+    List<bool>? rgbNegative,
+    this.vignetteEnabled = false,
+    Vector4? vignetteTint,
+    this.vignetteFalloff = 1,
+    this.vignetteCenter = 0,
+    this.vignetteCorners = 1,
+  }) : rgbBlack = rgbBlack ?? Vector3.zero(),
+       rgbWhite = rgbWhite ?? Vector3.all(1),
+       rgbPivot = rgbPivot ?? Vector3.all(0.1),
+       rgbShoulder = rgbShoulder ?? Vector3.zero(),
+       rgbToe = rgbToe ?? Vector3.all(1),
+       rgbNegative = rgbNegative ?? const [false, true, false],
+       vignetteTint = vignetteTint ?? Vector4(0, 0, 0, 1);
+
+  static PostKeys read(Object? Function(String key) k) {
+    final type = switch (k('FX Tonemap Type')) {
+      {'mVal': final num t} => t.toInt(),
+      final num t => t.toInt(),
+      _ => 1,
+    };
+    final signs = _v3(k('FX Tonemap RGB Signs'), Vector3(1, -1, 1));
+    final white = _num(k('FX Tonemap White Point'), 1);
+    return PostKeys(
+      levelsEnabled: _bool(k('FX Levels Enabled'), false),
+      levelsBlack: _num(k('FX Levels Black Point'), 0),
+      levelsWhite: _num(k('FX Levels White Point'), 1),
+      levelsIntensity: _num(k('FX Levels Intensity'), 1),
+      tonemapEnabled: _bool(k('FX Tonemap Enabled'), false),
+      tonemapType: type,
+      tonemapIntensity: math.max(_num(k('FX Tonemap Intensity'), 0), 0),
+      tonemapBlack: math.max(_num(k('FX Tonemap Black Point'), 0), 0),
+      tonemapWhite: white - 1e-6 >= 0 ? white : 1e-6,
+      rgbEnabled: _bool(k('FX Tonemap RGB Enabled'), false),
+      rgbBlack: _v3(k('FX Tonemap RGB Black Points'), Vector3.zero()),
+      rgbWhite: _v3(k('FX Tonemap RGB White Points'), Vector3.all(1)),
+      rgbPivot: _v3(k('FX Tonemap RGB Pivots'), Vector3.all(0.1)),
+      rgbShoulder: _v3(
+        k('FX Tonemap RGB Shoulder Intensities'),
+        Vector3.zero(),
+      ),
+      rgbToe: _v3(k('FX Tonemap RGB Toe Intensities'), Vector3.all(1)),
+      rgbNegative: [signs.x < 0, signs.y < 0, signs.z < 0],
+      vignetteEnabled: _bool(k('FX Vignette Tint Enabled'), false),
+      vignetteTint: _color(k('FX Vignette Tint'), Vector4(0, 0, 0, 1)),
+      vignetteFalloff: _num(k('FX Vignette Falloff'), 1),
+      vignetteCenter: _num(k('FX Vignette Center'), 0),
+      vignetteCorners: _num(k('FX Vignette Corners'), 1),
+    );
+  }
+
+  final bool levelsEnabled, tonemapEnabled, rgbEnabled, vignetteEnabled;
+  final double levelsBlack, levelsWhite, levelsIntensity;
+  final int tonemapType;
+  final double tonemapIntensity, tonemapBlack, tonemapWhite;
+  final Vector3 rgbBlack, rgbWhite, rgbPivot, rgbShoulder, rgbToe;
+  final List<bool> rgbNegative;
+  final Vector4 vignetteTint;
+  final double vignetteFalloff, vignetteCenter, vignetteCorners;
 }
 
 /// A render object's look keys (REPORT-look-re §2.2 fog override, §2.3
@@ -161,7 +320,9 @@ class AgentLook {
         Vector4(0, 0, 0, 1),
       ),
       renderColorWrite = _bool(v(agent, 'Render Color Write'), true),
-      renderDepthWrite = _bool(v(agent, 'Render Depth Write'), true);
+      renderDepthWrite = _bool(v(agent, 'Render Depth Write'), true),
+      renderFxColorEnabled = _bool(v(agent, 'Render FX Color Enabled'), true),
+      renderColorCorrection = _num(v(agent, 'Render Color Correction'), 0);
 
   static AgentLook read(String agent, ValueOf v) {
     final groups = <String, String>{};
@@ -246,6 +407,14 @@ class AgentLook {
   /// Write` / `Render Depth Write` (module_renderable.prop defaults).
   final bool overrideToonOutlineColor, renderColorWrite, renderDepthWrite;
   final Vector4 toonOutlineColor;
+
+  /// `Render FX Color Enabled` (+0x430, setter 0x69b3e0; default true): false
+  /// drops VAR_COLOR_CORRECTION from the agent's draws (variant mask 0x80 at
+  /// 0x6abf40, applied 0x6ac01f). `Render Color Correction` (+0x388, setter
+  /// 0x69b720; default 0) is sMaterialAmbientColor.w (0x6a2281, 0x6a25fd):
+  /// it adds to the light term's alpha, the FX Color exemption.
+  final bool renderFxColorEnabled;
+  final double renderColorCorrection;
 
   /// sVertexAlpha's agent part: Constant Alpha × Multiply when ≥ 0, else 1.
   double get vertexAlpha =>

@@ -9,3 +9,4 @@ export 'src/outline.dart';
 export 'src/particles.dart';
 export 'src/world_text.dart';
 export 'src/display_space.dart';
+export 'src/post_color.dart';

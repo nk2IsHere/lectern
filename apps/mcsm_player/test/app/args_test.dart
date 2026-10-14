@@ -135,4 +135,13 @@ void main() {
       throwsA(isA<UsageError>()),
     );
   });
+
+  test('ui: assets or overlay; unset is null', () {
+    expect(PlayerArgs.parse(['--slice=/s']).ui, isNull);
+    expect(PlayerArgs.parse(['--slice=/s', '--ui=overlay']).ui, 'overlay');
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--ui=flat']),
+      throwsA(isA<UsageError>()),
+    );
+  });
 }

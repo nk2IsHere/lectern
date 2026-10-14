@@ -151,22 +151,25 @@ void main() {
       expect(a.localTransform, written);
     });
 
-    test('property reads are skipped for agents whose version did not move', () {
-      final s = binding([]);
-      var reads = 0;
-      Object? props(String agent, String key) {
-        reads++;
-        return null;
-      }
+    test(
+      'property reads are skipped for agents whose version did not move',
+      () {
+        final s = binding([]);
+        var reads = 0;
+        Object? props(String agent, String key) {
+          reads++;
+          return null;
+        }
 
-      s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 1);
-      final first = reads;
-      expect(first, greaterThan(0));
-      s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 1);
-      expect(reads, first, reason: 'nothing changed: nothing read');
-      s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 2);
-      expect(reads, greaterThan(first));
-    });
+        s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 1);
+        final first = reads;
+        expect(first, greaterThan(0));
+        s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 1);
+        expect(reads, first, reason: 'nothing changed: nothing read');
+        s.apply({}, props, propertyAgents: ['Jesse'], versionOf: (_) => 2);
+        expect(reads, greaterThan(first));
+      },
+    );
 
     test('Render Axis × Global Scale scale the agent\'s own nodes about its '
         'origin (0x674320), not attached agents; re-applying never '
@@ -347,10 +350,48 @@ void main() {
           },
         );
         expect(jesse.localTransform.getTranslation().storage, [4.0, 5.0, -6.0]);
-        expect(jesse.visible, isFalse);
-        expect((mouthAA.visible, mouthDefault.visible), (true, false));
+        // Hidden: its own drawables, not its node — an agent attached under
+        // it (the camera) draws on (visibility is per agent in the exe; the
+        // UI's buttons hang under hidden parents).
+        expect(jesse.visible, isTrue);
+        expect(
+          (b.visible, mouthAA.visible, mouthDefault.visible),
+          (false, false, false),
+        );
+        expect(camB.visible, isTrue);
+        // Shown again: the mouth rule's pick stands.
+        step(
+          s,
+          {},
+          (agent, key) => switch ((agent, key)) {
+            ('Jesse', 'Runtime: Visible') => true,
+            ('Jesse', 'Speaker - Mouth Shape') => 'AA',
+            _ => null,
+          },
+          propertyAgents: const ['Jesse'],
+        );
+        expect(
+          (b.visible, mouthAA.visible, mouthDefault.visible),
+          (true, true, false),
+        );
       },
     );
+
+    test('a start-hidden agent (the .fscene\'s node flag) hides its own '
+        'drawables only, and shows them when made visible', () {
+      jesse.visible = false;
+      final s = binding([]);
+      step(s, {}, (_, _) => null, propertyAgents: const ['Jesse']);
+      expect((jesse.visible, b.visible, camB.visible), (true, false, true));
+      step(
+        s,
+        {},
+        (agent, key) =>
+            agent == 'Jesse' && key == 'Runtime: Visible' ? true : null,
+        propertyAgents: const ['Jesse'],
+      );
+      expect(b.visible, isTrue);
+    });
 
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);

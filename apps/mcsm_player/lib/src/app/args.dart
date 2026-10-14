@@ -7,7 +7,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|treehouse]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|treehouse] [--ui=assets|overlay]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -31,7 +31,13 @@ class PlayerArgs {
     this.profile,
     this.background = false,
     this.start,
+    this.ui,
   });
+
+  /// How the UI draws (`--ui`): `assets` (the UI scenes' own meshes,
+  /// REPORT-ui-from-assets) or `overlay` (the placeholder 2D overlay);
+  /// null: assets when the slice has UI scenes' .fscene files.
+  final String? ui;
 
   /// Where the game starts (`--start`): `episode` (a new game: the
   /// prologue, episode M0 R8) or `treehouse` (the slice seed); null: an
@@ -132,6 +138,7 @@ class PlayerArgs {
         'profile',
         'background',
         'start',
+        'ui',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -215,6 +222,11 @@ class PlayerArgs {
         final v => throw UsageError('--autopilot wants on or off, got "$v"'),
       },
       profile: opts['profile'],
+      ui: switch (opts['ui']) {
+        null => null,
+        final v when v == 'assets' || v == 'overlay' => v,
+        final v => throw UsageError('--ui wants assets or overlay, got "$v"'),
+      },
       start: switch (opts['start']) {
         null => null,
         final v when v == 'episode' || v == 'treehouse' => v,

@@ -198,7 +198,9 @@ class LookFrame {
     for (final l in lights) {
       refreshLight(l, (k) => valueOf(l.name, k));
     }
-    scene = SceneLook.read(slice, valueOf);
+    // This frame's own scene agent: an episode slice holds several, and the
+    // first one isn't this frame's.
+    scene = SceneLook.read(slice, valueOf, scene: sceneName);
     // Agents' render keys too (fog override, colours, constant alpha, alpha
     // ref, LightEnv): chores key them. With versions, only the agents whose
     // properties changed are re-read.

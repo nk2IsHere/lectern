@@ -26,6 +26,12 @@ class _AgentNodes {
   bool hasAltMeshes = false;
   String? shownMesh;
 
+  /// The agent's own drawables (mesh nodes and leaves of its subtree, not
+  /// attached agents'): `Runtime: Visible` hides these, never the node (the
+  /// exe's visibility is per agent; attached agents draw on).
+  final drawables = <Node>[];
+  bool visible = true;
+
   /// The render scale and the unscaled local transforms of the agent's own
   /// direct child nodes it applies to.
   Vector3 renderScale = Vector3(1, 1, 1);
@@ -121,6 +127,7 @@ class SceneBinding {
     void walk(Node n) {
       for (final c in n.children) {
         if (_agentNames.contains(lowerName(c.name))) continue;
+        if (c.mesh != null || c.children.isEmpty) a.drawables.add(c);
         a.joints.putIfAbsent(c.name, () {
           final t = Vector3.zero(), s = Vector3.zero();
           c.localTransform.decompose(t, Quaternion.identity(), s);
@@ -144,6 +151,18 @@ class SceneBinding {
     }
 
     walk(node);
+    // The .fscene's start visibility sits on the agent node: it moves to the
+    // agent's own drawables, so attached agents draw on.
+    for (final d in a.drawables) {
+      _own[d] = d.visible;
+    }
+    if (!node.visible) {
+      node.visible = true;
+      a.visible = false;
+      for (final d in a.drawables) {
+        d.visible = false;
+      }
+    }
     for (final stem in _meshes[lowerName(name)] ?? const <String>[]) {
       final n = a.joints['${node.name}/$stem'] ?? a.joints[stem];
       if (n == null) continue;
@@ -286,13 +305,17 @@ class SceneBinding {
     for (final agent in touched) {
       final a = _agent(agent);
       if (a == null) continue;
-      if (props(agent, 'Runtime: Visible') case final bool v) {
-        a.node.visible = v;
+      if (props(agent, 'Runtime: Visible') case final bool v
+          when v != a.visible) {
+        a.visible = v;
+        for (final n in a.drawables) {
+          n.visible = v && (_own[n] ?? true);
+        }
       }
       // A chore key may lack its name (the hash); the scene's props have it.
       for (final (node, name, hash) in a.meshKeys) {
         if (props(agent, hash) ?? props(agent, name) case final bool v) {
-          node.visible = v;
+          _setOwn(a, node, v);
         }
       }
       // "D3D Mesh" set at run time (a prompt icon's key mesh): the mesh node
@@ -314,7 +337,7 @@ class SceneBinding {
             a.meshByStem.containsKey(want)) {
           a.shownMesh = want;
           for (final MapEntry(:key, :value) in a.meshByStem.entries) {
-            value.visible = key == want;
+            _setOwn(a, value, key == want);
           }
         }
       }
@@ -324,10 +347,18 @@ class SceneBinding {
       );
       if (mouth != null) {
         for (final MapEntry(:key, :value) in mouth.entries) {
-          a.mouths[key]!.visible = value;
+          _setOwn(a, a.mouths[key]!, value);
         }
       }
     }
+  }
+
+  /// A node's own visibility (a mesh key, the alt mesh, the mouth rule),
+  /// combined with its agent's when the node is one of its drawables.
+  final _own = Expando<bool>('own visibility');
+  void _setOwn(_AgentNodes a, Node n, bool v) {
+    _own[n] = v;
+    n.visible = v && (!a.drawables.contains(n) || a.visible);
   }
 
   /// Render Axis × Global Scale (0x674320: world = T + R·(scale ⊙ c)): the

@@ -34,6 +34,8 @@ material {
     { type: vec4, name: shadow_light, default: [0, 1, 0, 1] },
     { type: vec4, name: shadow_screen, default: [0.015625, 0.027778, 1024, 0] },
     { type: vec4, name: shadow_color, default: [0, 0, 0, 0] },
+    // FX Color (VAR_COLOR_CORRECTION, PS 4005/4007): sColorPlaneColor, 0 = off
+    { type: vec4, name: color_plane, default: [0, 0, 0, 0] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: tt_shadow_atlas, hint: default_white },
     { type: sampler2d, name: tt_shadow_info, hint: default_black },
@@ -147,7 +149,8 @@ fragment {
   }
 
   // PS 4000/4001/4003/4004: the silhouette colour, VAR_SHADOW's lerp toward the invert
-  // colour, VAR_FOG (per-vertex amount), × exposure, max 0; alpha 1; ALPHA_TEST kills
+  // colour, VAR_FOG (per-vertex amount), VAR_COLOR_CORRECTION, × exposure, max 0; alpha 1;
+  // ALPHA_TEST kills
   // where diffuse.a × vertex alpha ≤ the alpha ref.
   void Surface(inout MaterialInputs material) {
     if (material_params.outline_on.y > 0.5 &&
@@ -157,6 +160,9 @@ fragment {
     vec3 c = mix(material_params.sil_invert.rgb, material_params.sil_color.rgb,
                  1.0 - TtShadowOcc() * material_params.shadow_light.w);
     c = mix(c, material_params.fog_color.rgb, v_tt_fog);
+    // VAR_COLOR_CORRECTION (PS 4007): after fog, no light-alpha exemption.
+    vec4 plane = material_params.color_plane;
+    c += plane.a * (dot(c, vec3(0.3, 0.59, 0.11)) * plane.rgb - c);
     c = max(c * material_params.misc.y, vec3(0.0));
     material.base_color = vec4(max(c, vec3(0.0)), 1.0);
     PrepareMaterial(material);

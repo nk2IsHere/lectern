@@ -8,10 +8,12 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 import 'package:vector_math/vector_math.dart';
 
+import 'display_space.dart';
 import 'glow.dart';
 import 'glow_mask.dart';
 import 'materials.dart';
 import 'outline.dart';
+import 'post_color.dart';
 import 'shadows.dart';
 
 class _Draw {
@@ -73,7 +75,24 @@ class LookBinding {
     this.glow,
     this._glowDraws,
     this._outlines,
+    this._postScene,
   );
+
+  /// The scene whose FX_PostColor pass ([applyTtLook] adds it, before or
+  /// after [attach]) this binding drives each [update].
+  final Scene? _postScene;
+  TtPostColor? _post;
+
+  /// The FX_PostColor pass this binding drives (null until [applyTtLook]
+  /// ran on the post scene, or without one).
+  TtPostColor? get postColor {
+    final s = _postScene;
+    return _post ??= s == null ? null : ttPostColorOf(s);
+  }
+
+  /// FX Color's plane (sColorPlaneColor) as of the last [update]: the
+  /// scene's, or the active camera's override.
+  Vector4 colorPlaneNow = Vector4.zero();
 
   final List<_Outline> _outlines;
 
@@ -112,6 +131,10 @@ class LookBinding {
   /// The active camera's 2^Exposure as of the last [update].
   double get exposure => _exposure;
 
+  /// The active camera's FX Color keys as of the last [update] (null before
+  /// a camera).
+  CameraFxColor? cameraFx;
+
   /// The scene's fog (what particles fog with; they have no mesh override).
   ({bool enabled, double near, double far, Vector4 color}) get sceneFog {
     final s = frame.scene;
@@ -146,6 +169,8 @@ class LookBinding {
   int get draws => _objects.fold(0, (n, o) => n + o.draws.length);
 
   /// [scene], when given, gets the glow pass (REPORT-glow §5.4).
+  /// [postScene] (default [scene]): the scene whose FX_PostColor pass
+  /// (research/2026-10-14/postfx) follows this look's scene keys.
   /// [glbs]: the slice-relative GLBs the root instances (one scene of an
   /// episode slice); null: every GLB in `meshes/` and `rigs/`.
   static Future<LookBinding> attach(
@@ -153,6 +178,7 @@ class LookBinding {
     LookFrame frame, {
     required void Function(String) warn,
     Scene? scene,
+    Scene? postScene,
     Iterable<String>? glbs,
   }) async {
     final slice = frame.slice.root;
@@ -447,6 +473,7 @@ class LookBinding {
       glow,
       glowDraws,
       outlines,
+      postScene ?? scene,
     );
   }
 
@@ -501,12 +528,15 @@ class LookBinding {
             _ => d,
           };
       _exposure = math.pow(2, readNum('Exposure', 0)).toDouble();
+      // The active camera pushes its FX Color into the scene's override
+      // slot (0x5f3990).
+      cameraFx = CameraFxColor.read(frame.valueOf, activeCamera!);
       final c = composer;
       final rig = _rig;
       if (c != null && rig != null) {
         final t = telltaleTransform(cam.globalTransform);
         final on = frame.valueOf(
-          activeCamera!,
+          activeCamera,
           'CamLightComposer - Light Compose On',
         );
         c.update(
@@ -536,6 +566,10 @@ class LookBinding {
         ..position = t.position
         ..direction = exeRotate(t.rotation, Vector3(0, 0, 1));
     }
+    // FX Color's plane (scene keys or the camera's override) and the post
+    // pass follow the frame's keys (chores fade them: duskToNight).
+    final plane = colorPlaneNow = colorPlane(frame.scene, camera: cameraFx);
+    postColor?.set(postColorFor(frame.scene));
     // The frame's light state is final: unchanged objects reuse their
     // lighting (perf spec R3 A2).
     frame.beginSolve();
@@ -583,6 +617,9 @@ class LookBinding {
         look.specularColor,
         look.specularIntensity,
         _exposure,
+        plane,
+        look.renderFxColorEnabled,
+        look.renderColorCorrection,
         // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack).
         for (final d in o.draws) look.textureTransform(d.tt.diffuseTexture),
       ];
@@ -599,7 +636,7 @@ class LookBinding {
         final specOn = specularOn(d.spec, lighting);
         if (!rebuild && specOn == d.specOn) continue;
         d.specOn = specOn;
-        final c = _constants(d.tt, look, sc, _exposure, d.spec, specOn);
+        final c = _constants(d.tt, look, sc, _exposure, d.spec, specOn, plane);
         for (final MapEntry(:key, :value) in c.entries) {
           if (d.statics[key] != value) {
             d.material.parameters.setVec4(key, value);
@@ -654,8 +691,22 @@ class LookBinding {
       );
       if (!shown) continue;
       setOutlineCamera(o.material, camera, _aspect);
-      final c = _materialConstants(o.tt, look, frame.scene, _exposure);
-      for (final k in const ['lm', 'misc', 'fog_color', 'fog_params']) {
+      final c = _materialConstants(
+        o.tt,
+        look,
+        frame.scene,
+        _exposure,
+        colorPlaneNow,
+      );
+      // The hull takes the mesh draw's variant mask (REPORT-outline §2.2),
+      // VAR_COLOR_CORRECTION included.
+      for (final k in const [
+        'lm',
+        'misc',
+        'fog_color',
+        'fog_params',
+        'color_plane',
+      ]) {
         o.material.parameters.setVec4(k, c[k]!);
       }
     }
@@ -723,9 +774,10 @@ class LookBinding {
     SceneLook scene,
     double exposure,
     SpecParams spec,
-    bool specOn,
-  ) {
-    final m = _materialConstants(tt, look, scene, exposure);
+    bool specOn, [
+    Vector4? colorPlane,
+  ]) {
+    final m = _materialConstants(tt, look, scene, exposure, colorPlane);
     final c = spec.color;
     // A specular variant lights per pixel, skinned or not (S2 §2).
     if (specOn) m['mode']!.y = 1;
@@ -738,8 +790,9 @@ class LookBinding {
     TtMaterial tt,
     AgentLook look,
     SceneLook scene,
-    double exposure,
-  ) => materialParams(
+    double exposure, [
+    Vector4? colorPlane,
+  ]) => materialParams(
     family: tt.family,
     alphaTest: tt.alphaTest,
     vertexColor: tt.vertexColor,
@@ -757,6 +810,7 @@ class LookBinding {
     ),
     emissiveIntensity: tt.emissive == null ? 0 : emissiveIntensity,
     exposure: exposure,
+    colorPlane: colorPlane,
   );
 
   /// The object's bounding sphere this frame (Telltale frame): one sphere

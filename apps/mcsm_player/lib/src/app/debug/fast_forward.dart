@@ -103,7 +103,8 @@ Future<FastForwardResult> fastForwardGame(
       }
       if (target.scene case final sc?
           when l['type'] == 'scene_open' &&
-              '${l['scene']}'.toLowerCase() == sceneFileName(sc).toLowerCase()) {
+              '${l['scene']}'.toLowerCase() ==
+                  sceneFileName(sc).toLowerCase()) {
         return true;
       }
       if (target.line case final text?

@@ -12,10 +12,16 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 
-gpu.Shader? _decode;
+import 'post_color.dart';
 
-/// Loads the decode shader (once); [applyTtLook] needs it.
-Future<void> loadTtLook() async => _decode ??= await _load();
+gpu.Shader? _decode, _post;
+
+/// Loads the decode and post-colour shaders (once); [applyTtLook] needs
+/// them.
+Future<void> loadTtLook() async {
+  _decode ??= await _load('tt_display', 'TtDisplayDecodeFragment');
+  _post ??= await _load('tt_post', 'TtPostColorFragment');
+}
 
 /// [loadTtLook], then [applyTtLook].
 Future<void> installTtLook(Scene scene) async {
@@ -24,29 +30,39 @@ Future<void> installTtLook(Scene scene) async {
 }
 
 /// Sets [scene] up for S1's look: linear tone mapping at exposure 1, no
-/// environment, and the display-space decode before tone mapping. Every
+/// environment, the display-space decode before tone mapping and the
+/// (disabled) FX_PostColor pass after it, which `LookBinding` drives. Every
 /// scene drawn with the Tt materials needs it.
 void applyTtLook(Scene scene) {
-  final shader = _decode;
-  if (shader == null) throw StateError('applyTtLook before loadTtLook');
+  final shader = _decode, post = _post;
+  if (shader == null || post == null) {
+    throw StateError('applyTtLook before loadTtLook');
+  }
   scene
     ..toneMapping = ToneMappingMode.linear
     ..exposure = 1
     ..environment = EnvironmentMap.empty();
   final effects = scene.postProcess.customEffects;
-  if (effects.any((e) => e is TtDisplayDecode)) return;
-  effects.insert(0, TtDisplayDecode._(shader));
+  if (!effects.any((e) => e is TtDisplayDecode)) {
+    effects.insert(0, TtDisplayDecode._(shader));
+  }
+  if (!effects.any((e) => e is TtPostColor)) effects.add(TtPostColor(post));
 }
 
-Future<gpu.Shader> _load() async {
+/// The scene's FX_PostColor pass ([applyTtLook] adds it).
+TtPostColor? ttPostColorOf(Scene scene) {
+  for (final e in scene.postProcess.customEffects) {
+    if (e is TtPostColor) return e;
+  }
+  return null;
+}
+
+Future<gpu.Shader> _load(String bundle, String name) async {
   final lib = await gpu.loadShaderLibraryAsync(
-    await bundles.resolveShaderBundleKey(
-      'tt_display',
-      package: 'mcsm_look_scene',
-    ),
+    await bundles.resolveShaderBundleKey(bundle, package: 'mcsm_look_scene'),
   );
-  final s = lib?['TtDisplayDecodeFragment'];
-  if (s == null) throw StateError('installTtLook: no tt_display shader bundle');
+  final s = lib?[name];
+  if (s == null) throw StateError('installTtLook: no $bundle shader bundle');
   return s;
 }
 

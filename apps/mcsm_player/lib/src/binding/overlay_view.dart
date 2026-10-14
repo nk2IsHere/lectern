@@ -45,20 +45,25 @@ Color _color(List<double>? c, Color fallback) => c == null
 /// Paints the overlay model over the rendered scene in [vp] as plain
 /// widgets-in-canvas (spec "Overlay model"): the fade, the reticle's marks,
 /// each text (buttons on a backing, the rollover highlighted), the dialog
-/// timer bar, "Paused" and the session cursor.
+/// timer bar, "Paused" and the session cursor. [meshes]: the UI scenes'
+/// own meshes are drawn (REPORT-ui-from-assets P1), so the stand-ins for
+/// them (reticle marks, prompts, text backings, the timer bar) are not.
 void paintOverlay(
   Canvas canvas,
   Rect vp,
   OverlayModel m, {
   ({double x, double y})? cursor,
+  bool meshes = false,
 }) {
   final fade = m.fade;
   if (fade != null) {
     canvas.drawRect(vp, Paint()..color = _color(fade, const Color(0x00000000)));
   }
   final scale = vp.height / 720;
-  _paintReticle(canvas, vp, m.marks, scale);
-  _paintPrompts(canvas, vp, m.prompts, scale);
+  if (!meshes) {
+    _paintReticle(canvas, vp, m.marks, scale);
+    _paintPrompts(canvas, vp, m.prompts, scale);
+  }
   Rect? buttons;
   for (final t in m.texts) {
     final r = overlayTextRect(t, vp);
@@ -81,7 +86,7 @@ void paintOverlay(
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: vp.width * 0.8);
     final at = overlayTextOrigin(t, vp, tp.size);
-    if (t.box != null) {
+    if (t.box != null && !meshes) {
       final back = overlayBacking(r, at & Size(tp.width, tp.height), scale);
       // The dialog's choice buttons carry the timer bar above them.
       if (t.scene.toLowerCase().startsWith('ui_dialog')) {
@@ -98,7 +103,7 @@ void paintOverlay(
     tp.paint(canvas, at);
   }
   final timer = m.timer;
-  if (timer != null && buttons != null) {
+  if (timer != null && buttons != null && !meshes) {
     final bar = Rect.fromLTWH(
       buttons.left,
       buttons.top - 14 * scale,

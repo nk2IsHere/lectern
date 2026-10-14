@@ -33,6 +33,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         // renders this frame's state and flags it.
         log('frame at $t s is held unrendered in the exe (RenderDelay)');
       }
+      s.dumpUi('t=$t');
       final image = await renderOffscreen(
         s.scene,
         cam,

@@ -25,11 +25,23 @@ class ObjectLighting {
     this.sh,
     this.shMin,
     this.shadowLight,
-    this.folded,
-  );
+    this.folded, {
+    List<double>? shCc,
+    this.shMinCc = 0,
+  }) : shCc = shCc ?? List<double>.filled(9, 0);
   final List<LightSlot> slots;
   final List<Vector3> sh;
   final Vector3 shMin;
+
+  /// The SH's alpha channel (the accumulator is 9 × RGBA, REPORT-look-re
+  /// §3.3): each folded light's `Light Color Correction` (final.a) with the
+  /// same factors as its colour, plus the nearest local ambient's; the scene
+  /// Ambient Color adds none (its alpha is zeroed, 0x69d4c2). It and the slot
+  /// lanes' alpha make the light term's alpha, which exempts a pixel from FX
+  /// Color (`colorCorrect`). [shMinCc] is sSHMin.w (the running minimum of 0
+  /// and every folded alpha).
+  final List<double> shCc;
+  final double shMinCc;
   final TtLight? shadowLight;
   final bool folded;
 
@@ -159,18 +171,24 @@ ObjectLighting lightObject({
 
   // SH (0x980f10 + 0x9f3070).
   final acc = [for (var k = 0; k < 9; k++) Vector3.zero()];
+  // The accumulator's alpha (Light Color Correction), projected alike.
+  final accA = List<double>.filled(9, 0);
   final min = Vector3.zero();
+  var minA = 0.0;
   var folded = false;
-  void track(Vector3 c) {
+  void track(Vector3 c, double a) {
     min.x = math.min(min.x, c.x);
     min.y = math.min(min.y, c.y);
     min.z = math.min(min.z, c.z);
+    minA = math.min(minA, a);
   }
 
-  void fold(Vector3 dir, Vector3 c, double w) {
+  void fold(Vector3 dir, Vector3 c, double w, double a) {
     folded = true;
-    track(c);
-    acc[0].addScaled(c, 4 / 17 * (1 + w / 2));
+    track(c, a);
+    final k0 = 4 / 17 * (1 + w / 2);
+    acc[0].addScaled(c, k0);
+    accA[0] += a * k0;
     final len = dir.length;
     if (len < 1e-12) return; // a light at the centre: DC only
     final d = dir / len;
@@ -178,40 +196,59 @@ ObjectLighting lightObject({
     acc[1].addScaled(c, k1 * d.y);
     acc[2].addScaled(c, k1 * d.z);
     acc[3].addScaled(c, k1 * d.x);
+    accA[1] += a * k1 * d.y;
+    accA[2] += a * k1 * d.z;
+    accA[3] += a * k1 * d.x;
     final k = (1 - w) / 4;
-    acc[4].addScaled(c, 60 / 17 * k * d.x * d.y);
-    acc[5].addScaled(c, 60 / 17 * k * d.y * d.z);
-    acc[7].addScaled(c, 60 / 17 * k * d.x * d.z);
+    final f4 = 60 / 17 * k * d.x * d.y, f5 = 60 / 17 * k * d.y * d.z;
+    final f7 = 60 / 17 * k * d.x * d.z;
     // The CPU projects 3z² − 1; the shader multiplies c11 by z² only.
-    acc[6].addScaled(c, 5 / 17 * k * (3 * d.z * d.z - 1));
-    acc[8].addScaled(c, 15 / 17 * k * (d.x * d.x - d.y * d.y));
+    final f6 = 5 / 17 * k * (3 * d.z * d.z - 1);
+    final f8 = 15 / 17 * k * (d.x * d.x - d.y * d.y);
+    acc[4].addScaled(c, f4);
+    acc[5].addScaled(c, f5);
+    acc[7].addScaled(c, f7);
+    acc[6].addScaled(c, f6);
+    acc[8].addScaled(c, f8);
+    accA[4] += a * f4;
+    accA[5] += a * f5;
+    accA[7] += a * f7;
+    accA[6] += a * f6;
+    accA[8] += a * f8;
   }
 
   bool foldable(TtLight l) => counts(l) && l.diffuseIntensity > 1e-6;
 
   for (final (c, f) in slots) {
     if (f < 1 && foldable(c.light)) {
-      fold(
-        c.light.position - center,
-        c.light.finalColor.xyz * ((1 - f) * c.light.diffuseIntensity * c.att),
-        c.light.wrap,
-      );
+      final s = (1 - f) * c.light.diffuseIntensity * c.att;
+      final fc = c.light.finalColor;
+      fold(c.light.position - center, fc.xyz * s, c.light.wrap, fc.w * s);
     }
   }
   for (final c in rest) {
     if (!foldable(c.light)) continue;
-    final col = c.light.finalColor.xyz * (c.att * c.light.diffuseIntensity);
+    final s = c.att * c.light.diffuseIntensity;
+    final fc = c.light.finalColor;
+    final col = fc.xyz * s;
     if (c.light.type == 1 || c.light.type == 7) {
-      fold(c.light.position - center, col, c.light.wrap);
+      fold(c.light.position - center, col, c.light.wrap, fc.w * s);
     } else {
       folded = true;
-      track(col);
+      track(col, fc.w * s);
       acc[0].add(col);
+      accA[0] += fc.w * s;
     }
   }
   for (final l in dirs) {
     if (!foldable(l)) continue;
-    fold(l.direction, l.finalColor.xyz * l.diffuseIntensity, l.wrap);
+    final fc = l.finalColor;
+    fold(
+      l.direction,
+      fc.xyz * l.diffuseIntensity,
+      l.wrap,
+      fc.w * l.diffuseIntensity,
+    );
   }
   if (lightEnvSh != null) {
     folded = true;
@@ -219,14 +256,17 @@ ObjectLighting lightObject({
       acc[k].add(lightEnvSh[k]);
     }
   }
+  // The scene Ambient Color reaches the DC term with its alpha zeroed
+  // (0x69d4c2); the local ambient light's final colour keeps its alpha.
   if (sceneAmbient != null) {
-    track(sceneAmbient);
+    track(sceneAmbient, 0);
     acc[0].add(sceneAmbient);
   }
   if (ambient != null && counts(ambient)) {
-    final a = ambient.finalColor.xyz;
-    track(a);
-    acc[0].add(a);
+    final a = ambient.finalColor;
+    track(a.xyz, a.w);
+    acc[0].add(a.xyz);
+    accA[0] += a.w;
   }
 
   return ObjectLighting(
@@ -245,5 +285,7 @@ ObjectLighting lightObject({
     min,
     shadow,
     folded,
+    shCc: accA,
+    shMinCc: minA,
   );
 }

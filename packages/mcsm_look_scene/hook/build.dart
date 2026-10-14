@@ -24,5 +24,11 @@ void main(List<String> args) async {
       buildOutput: output,
       manifestFileName: 'tt_display.shaderbundle.json',
     );
+    // S1's FX_PostColor (lib/src/post_color.dart).
+    await buildTargetShaderBundleJson(
+      buildInput: input,
+      buildOutput: output,
+      manifestFileName: 'tt_post.shaderbundle.json',
+    );
   });
 }

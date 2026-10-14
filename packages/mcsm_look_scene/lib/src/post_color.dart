@@ -1,0 +1,46 @@
+// S1's FX_PostColor (research/2026-10-14/postfx): GameApp.exe's final post
+// pass (effect 22) after the glow composite and before AA, on the
+// display-space back buffer, while the scene has After Effects Enabled
+// [EXE 0x66e040 features, 0x97dac0 BufferPost, 0x66e3fd]. mcsm_look's
+// PostColor holds the traced maths and constants; this is its GPU pass.
+import 'dart:typed_data';
+
+import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_look/mcsm_look.dart' show PostColor;
+// The shader library loader (0.24.3 is pinned).
+// ignore: implementation_imports
+import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+
+/// The post pass (`shaders/tt_post_color.frag`), after tone mapping so it
+/// runs on the display image the glow pass composited (flutter_scene runs
+/// afterTonemap effects after the afterToneMapping render passes; with FXAA
+/// or SMAA on it lands after them, S1 runs AA last). Disabled until [set]
+/// gets a pass.
+class TtPostColor extends PostEffect {
+  TtPostColor(gpu.Shader shader)
+    : super(
+        fragmentShader: shader,
+        insertion: PostInsertion.afterTonemap,
+        enabled: false,
+      );
+
+  /// This frame's pass for the scene ([postColorFor]); null disables it.
+  void set(PostColor? p) {
+    enabled = p != null;
+    if (p == null) return;
+    final u = p.uniforms();
+    if (_last != null && _same(_last!, u)) return;
+    _last = u;
+    setUniformBlock('PostColorInfo', ByteData.sublistView(u));
+  }
+
+  Float32List? _last;
+
+  static bool _same(Float32List a, Float32List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}

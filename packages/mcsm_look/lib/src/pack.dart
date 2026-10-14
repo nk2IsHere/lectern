@@ -9,9 +9,15 @@ import 'scene_look.dart';
 /// 3 − i; colour = final × fade × Light Intensity Diffuse (black when the slot
 /// isn't lit); unused lanes contribute nothing (falloff 0). `sh_min.w` = 1
 /// when VAR_SH (something was folded), else the shader takes the DC term.
+/// The light term's alpha (FX Color's exemption): `light_cc` per lane =
+/// final.a × fade × Light Intensity Diffuse, zero with the colour
+/// (sLightColorCorrection, the 4th component of the slot's colour vector,
+/// 0x98125f–0x9812ba → 0x981572); `sh<k>.w` = the SH's alpha; `cc_params.x`
+/// = sSHMin.w.
 Map<String, Vector4> packLighting(ObjectLighting o) {
   final px = Vector4.zero(), py = Vector4.zero(), pz = Vector4.zero();
   final r = Vector4.zero(), g = Vector4.zero(), b = Vector4.zero();
+  final cc = Vector4.zero();
   final sr = Vector4.zero(), sg = Vector4.zero(), sb = Vector4.zero();
   final mn = Vector4.zero(), inv = Vector4.zero();
   final wa = Vector4.all(1), wb = Vector4.zero();
@@ -28,6 +34,7 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
       r[lane] = c.x;
       g[lane] = c.y;
       b[lane] = c.z;
+      cc[lane] = l.finalColor.w * (s.fade * l.diffuseIntensity);
     }
     // Specular: final × fade × Light Intensity Specular (not zeroed with
     // the diffuse colour, LRE §2.5).
@@ -49,6 +56,7 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
     'light_r': r,
     'light_g': g,
     'light_b': b,
+    'light_cc': cc,
     'light_sr': sr,
     'light_sg': sg,
     'light_sb': sb,
@@ -57,13 +65,14 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
     'light_wa': wa,
     'light_wb': wb,
     for (var k = 0; k < 9; k++)
-      'sh$k': Vector4(o.sh[k].x, o.sh[k].y, o.sh[k].z, 0),
+      'sh$k': Vector4(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]),
     'sh_min': Vector4(
       o.shMin.x,
       o.shMin.y,
       o.shMin.z,
       o.features & 4 != 0 ? 1 : 0,
     ),
+    'cc_params': Vector4(o.shMinCc, 0, 0, 0),
   };
 }
 
@@ -72,7 +81,9 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
 /// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
 /// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (UV1
 /// lightmap, exposure, fog on), the diffuse and ambient colours, the fog and
-/// `uv_xform` (the [diffuseTexture]'s animated Scale/Move keys on the agent).
+/// `uv_xform` (the [diffuseTexture]'s animated Scale/Move keys on the agent)
+/// and `color_plane` (the scene's FX Color plane, [colorPlane], unless the
+/// agent opts out).
 Map<String, Vector4> materialParams({
   required Family family,
   required bool alphaTest,
@@ -86,6 +97,7 @@ Map<String, Vector4> materialParams({
   required ({bool enabled, double near, double far, Vector4 color}) sceneFog,
   required double emissiveIntensity,
   required double exposure,
+  Vector4? colorPlane,
 }) {
   // Fog Override settings swaps in the mesh's own enabled/near/far (0x6abee7);
   // Fog Mesh Color is not used on this path.
@@ -114,12 +126,20 @@ Map<String, Vector4> materialParams({
       d.z * materialDiffuse.z,
       d.w * materialDiffuse.w,
     ),
+    // w: Render Color Correction (+0x388) + the material ambient's 0
+    // (0x6a2281–0x6a2300, 0x6a25fd).
     'ambient_color': Vector4(
       agent.emissionColor.x + materialAmbient.x,
       agent.emissionColor.y + materialAmbient.y,
       agent.emissionColor.z + materialAmbient.z,
-      0,
+      agent.renderColorCorrection,
     ),
+    // sColorPlaneColor (scene_look.dart colorPlane) while the draw has
+    // VAR_COLOR_CORRECTION: the agent's Render FX Color Enabled masks it
+    // (0x6abf40); zero is the variant's absence.
+    'color_plane': agent.renderFxColorEnabled && colorPlane != null
+        ? colorPlane.clone()
+        : Vector4.zero(),
     'fog_color': sceneFog.color.clone(),
     'fog_params': Vector4(near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
     'uv_xform': agent.textureTransform(diffuseTexture),
