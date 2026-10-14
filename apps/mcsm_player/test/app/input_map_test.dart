@@ -93,4 +93,11 @@ void main() {
       );
     },
   );
+
+  test('Lua cursor warps move the OS pointer only while the game holds it: '
+      'the window has focus and the F1 panel is closed', () {
+    expect(warpsPointer(windowFocused: true, panelOpen: false), isTrue);
+    expect(warpsPointer(windowFocused: true, panelOpen: true), isFalse);
+    expect(warpsPointer(windowFocused: false, panelOpen: false), isFalse);
+  });
 }

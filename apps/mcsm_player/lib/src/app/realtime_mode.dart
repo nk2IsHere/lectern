@@ -262,11 +262,12 @@ class _PlayerAppState extends State<PlayerApp>
       g.focused = _windowFocused || widget.session.script != null;
       // Lua moved the cursor (CursorSetPos, the reticle's re-centring every
       // frame): as the exe's SetCursorPos, the OS pointer is warped there
-      // while the window has focus, so it never pins at the window edge.
-      // Unfocused, the drawn cursor jumps and follows the pointer from
-      // there.
+      // while the game holds it, so it never pins at the window edge.
+      // Unfocused or with the F1 panel open, the drawn cursor jumps and
+      // follows the pointer from there.
       g.onCursorSet = (x, y) {
-        if (_windowFocused && _size != Size.zero) {
+        if (warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) &&
+            _size != Size.zero) {
           final at = viewPoint(x, y, viewport169(_size));
           _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
           _trace?.note({

@@ -55,6 +55,13 @@ int? vkOf(LogicalKeyboardKey k) {
 Offset viewPoint(double x, double y, Rect area) =>
     Offset(area.left + x * area.width, area.top + y * area.height);
 
+/// Whether a Lua cursor warp moves the OS pointer: only while the game holds
+/// it. With the window unfocused or the F1 panel open the pointer stays free
+/// (the drawn cursor follows it with an offset instead), so it can reach the
+/// panel and other windows.
+bool warpsPointer({required bool windowFocused, required bool panelOpen}) =>
+    windowFocused && !panelOpen;
+
 /// The button presses and releases between two button states, as the
 /// WndProc posts them: left 0x1080, right 0x1081 (platform codes the engine
 /// remaps), middle 0x302; type 0 press, 1 release.
