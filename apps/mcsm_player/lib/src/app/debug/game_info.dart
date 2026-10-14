@@ -140,23 +140,45 @@ String _where(LuaThread co, Map<Object, String> names) {
   return frames.join(' ← ');
 }
 
-/// The player's picks this run, from the event log: each `choice` line
-/// against the `choices` offer of its dialog instance before it.
+/// The player's picks this run, from the event log: the line said before
+/// the offer (the question), then the pick (or the timer's silence), how
+/// long it took, and what else was offered.
 List<String> _choices(GameSession g) {
-  final offers = <Object?, List<Object?>>{};
+  final offers = <Object?, (double, String?, List<Object?>)>{};
+  String? said;
   final out = <String>[];
   for (final l in g.runtime.log.lines) {
     switch (l['type']) {
+      case 'line_start':
+        if (l['text'] case final String text when text.isNotEmpty) {
+          said = '${l['speaker'] ?? l['agent'] ?? '?'}: “$text”';
+        }
       case 'choices':
-        offers[l['instance']] = l['choices'] as List<Object?>;
+        offers[l['instance']] = (
+          (l['t'] as num).toDouble(),
+          said,
+          l['choices'] as List<Object?>,
+        );
       case 'choice':
-        final offer = offers[l['instance']] ?? const [];
+        final (at, question, offer) =
+            offers[l['instance']] ?? (0.0, null, const <Object?>[]);
         final i = l['index'] as int;
-        final c = i < offer.length ? offer[i] as Map : const {};
+        final picked = i < offer.length ? offer[i] as Map : const {};
+        final timer = l['default'] == true;
+        final text = picked['text'] as String?;
+        final others = [
+          for (final c in offer.cast<Map>())
+            if (c['index'] != i)
+              if (c['text'] case final String t) t,
+        ];
+        final t = (l['t'] as num).toDouble();
         out.add(
-          '${(l['t'] as num).toStringAsFixed(1)} s · '
-          '${c['text'] ?? 'choice $i'}'
-          '${l['default'] == true ? ' (timed out)' : ''}',
+          [
+            '${t.toStringAsFixed(1)} s · ${question ?? '(no line before)'}',
+            '→ ${text ?? 'silence'}${timer ? ' (timer)' : ''} · '
+                'after ${(t - at).toStringAsFixed(1)} s',
+            if (others.isNotEmpty) '  offered: ${others.join(' | ')}',
+          ].join('\n'),
         );
     }
   }

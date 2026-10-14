@@ -83,6 +83,10 @@ class _DebugPanelState extends State<DebugPanel> {
   final _choreFilter = TextEditingController();
   final _filter = TextEditingController();
   final _infoFilter = TextEditingController();
+
+  /// Sections' open state by id (kept here: a PageStorage entry would share
+  /// its id with the text fields' scroll offsets inside the section).
+  final _open = <String, bool>{};
   String? _error, _chore;
   late String _route = widget.routes.first;
 
@@ -161,70 +165,69 @@ class _DebugPanelState extends State<DebugPanel> {
                 child: Text(b, style: small.copyWith(color: Colors.amber)),
               ),
             _Section(
-              'Controls',
+              'Frame graph',
+              open: _open,
               children: [
-                Text(
-                  'P pause · [ step · 1–8 speed n× · F12 dump · F1 panel',
-                  style: small,
-                ),
+                SizedBox(height: 90, child: FrameGraph(d)),
                 const SizedBox(height: 4),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
+                  spacing: 8,
                   children: [
-                    FilledButton.tonal(
-                      onPressed: () => widget.onPause(!d.paused),
-                      child: Text(d.paused ? 'Resume' : 'Pause'),
-                    ),
-                    OutlinedButton(
-                      onPressed: d.paused ? widget.onStep : null,
-                      child: const Text('Step'),
-                    ),
-                    OutlinedButton(
-                      onPressed: widget.onDump,
-                      child: const Text('Dump (F12)'),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Text('speed ${d.speed.toStringAsFixed(2)}×', style: small),
-                    Expanded(
-                      child: Slider(
-                        // Log scale 0.1–8×.
-                        value: math.log(d.speed) / math.ln10,
-                        min: -1,
-                        max: math.log(8) / math.ln10,
-                        onChanged: (v) =>
-                            widget.onSpeed(math.pow(10, v).toDouble()),
+                    for (final g in FrameGroup.values)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(width: 8, height: 8, color: groupColor(g)),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${g.name} ${_avg(d, g).toStringAsFixed(1)}',
+                            style: small,
+                          ),
+                        ],
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () => widget.onSpeed(1),
-                      child: const Text('1×'),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Switch(
-                      value: widget.autopilot,
-                      onChanged: widget.onAutopilot,
-                    ),
-                    Expanded(
-                      child: Text(
-                        'autopilot: QTEs and struggles',
-                        style: small,
-                      ),
+                    Text(
+                      'raster ${_avgRaster(d).toStringAsFixed(1)} ms',
+                      style: small,
                     ),
                   ],
                 ),
-                if (st.lastDump case final p?)
-                  SelectableText('dump: $p', style: small),
+              ],
+            ),
+            _Section(
+              'Tracer',
+              open: _open,
+              children: [
+                TextField(
+                  controller: _filter,
+                  style: small,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'filter the tracer (words, any case)',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                SizedBox(
+                  height: 300,
+                  child: ListView.builder(
+                    key: const PageStorageKey('tracerList'),
+                    reverse: true,
+                    itemCount: lines.length,
+                    itemBuilder: (_, i) {
+                      final l = lines[lines.length - 1 - i];
+                      return Text(
+                        '${l.t.toStringAsFixed(2)} ${l.kind} ${l.text}',
+                        style: small.copyWith(color: _kindColor(l.kind)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
             _Section(
               'Skip / restart',
+              open: _open,
               children: [
                 TextField(
                   key: const Key('choreFilter'),
@@ -330,119 +333,128 @@ class _DebugPanelState extends State<DebugPanel> {
                 ),
               ],
             ),
-            if (widget.info.isNotEmpty) ..._info(small),
             _Section(
-              'Frame graph',
+              'Controls',
+              open: _open,
               children: [
-                SizedBox(height: 90, child: FrameGraph(d)),
+                Text(
+                  'P pause · [ step · 1–8 speed n× · F12 dump · F1 panel',
+                  style: small,
+                ),
                 const SizedBox(height: 4),
                 Wrap(
-                  spacing: 8,
+                  spacing: 6,
+                  runSpacing: 4,
                   children: [
-                    for (final g in FrameGroup.values)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(width: 8, height: 8, color: groupColor(g)),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${g.name} ${_avg(d, g).toStringAsFixed(1)}',
-                            style: small,
-                          ),
-                        ],
-                      ),
-                    Text(
-                      'raster ${_avgRaster(d).toStringAsFixed(1)} ms',
-                      style: small,
+                    FilledButton.tonal(
+                      onPressed: () => widget.onPause(!d.paused),
+                      child: Text(d.paused ? 'Resume' : 'Pause'),
+                    ),
+                    OutlinedButton(
+                      onPressed: d.paused ? widget.onStep : null,
+                      child: const Text('Step'),
+                    ),
+                    OutlinedButton(
+                      onPressed: widget.onDump,
+                      child: const Text('Dump (F12)'),
                     ),
                   ],
                 ),
+                Row(
+                  children: [
+                    Text('speed ${d.speed.toStringAsFixed(2)}×', style: small),
+                    Expanded(
+                      child: Slider(
+                        // Log scale 0.1–8×.
+                        value: math.log(d.speed) / math.ln10,
+                        min: -1,
+                        max: math.log(8) / math.ln10,
+                        onChanged: (v) =>
+                            widget.onSpeed(math.pow(10, v).toDouble()),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => widget.onSpeed(1),
+                      child: const Text('1×'),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Switch(
+                      value: widget.autopilot,
+                      onChanged: widget.onAutopilot,
+                    ),
+                    Expanded(
+                      child: Text(
+                        'autopilot: QTEs and struggles',
+                        style: small,
+                      ),
+                    ),
+                  ],
+                ),
+                if (st.lastDump case final p?)
+                  SelectableText('dump: $p', style: small),
               ],
             ),
-            _Section(
-              'Tracer',
-              children: [
-                TextField(
-                  controller: _filter,
-                  style: small,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'filter the tracer (words, any case)',
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                SizedBox(
-                  height: 300,
-                  child: ListView.builder(
-                    key: const PageStorageKey('tracerList'),
-                    reverse: true,
-                    itemCount: lines.length,
-                    itemBuilder: (_, i) {
-                      final l = lines[lines.length - 1 - i];
-                      return Text(
-                        '${l.t.toStringAsFixed(2)} ${l.kind} ${l.text}',
-                        style: small.copyWith(color: _kindColor(l.kind)),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+            if (widget.info.isNotEmpty) _gameState(small),
           ],
         ),
       ),
     );
   }
 
-  /// The game state: one collapsible section per [InfoSection], filtered
-  /// by plain words.
-  List<Widget> _info(TextStyle small) {
+  /// The game state: its filter, then one collapsible section per
+  /// [InfoSection], filtered by plain words; long lines wrap.
+  Widget _gameState(TextStyle small) {
     final words = _infoFilter.text
         .toLowerCase()
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .toList();
-    return [
-      TextField(
-        key: const Key('infoFilter'),
-        controller: _infoFilter,
-        style: small,
-        decoration: const InputDecoration(
-          isDense: true,
-          hintText: 'filter the game state (words, any case)',
+    return _Section(
+      'Game state',
+      open: _open,
+      children: [
+        TextField(
+          key: const Key('infoFilter'),
+          controller: _infoFilter,
+          style: small,
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'filter the game state (words, any case)',
+          ),
+          onChanged: (_) => setState(() {}),
         ),
-        onChanged: (_) => setState(() {}),
-      ),
-      for (final sec in widget.info)
-        () {
-          final lines = [
-            for (final l in sec.lines)
-              if (words.every(l.toLowerCase().contains)) l,
-          ];
-          return _Section(
-            '${sec.title} (${lines.length})',
-            storageKey: 'info:${sec.title}',
-            initiallyExpanded: false,
-            children: [
-              SizedBox(
-                height: math.min(lines.length * 16.0, 260),
-                child: ListView.builder(
-                  key: PageStorageKey('info:${sec.title}:list'),
-                  itemCount: lines.length,
-                  itemExtent: 16,
-                  itemBuilder: (_, i) => Tooltip(
-                    message: lines[i],
-                    waitDuration: const Duration(milliseconds: 600),
-                    child: SelectableText(lines[i], style: small, maxLines: 1),
+        for (final sec in widget.info)
+          () {
+            final lines = [
+              for (final l in sec.lines)
+                if (words.every(l.toLowerCase().contains)) l,
+            ];
+            return _Section(
+              '${sec.title} (${lines.length})',
+              id: 'info:${sec.title}',
+              open: _open,
+              initiallyExpanded: false,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 300),
+                  child: ListView.builder(
+                    key: PageStorageKey('info:${sec.title}:list'),
+                    shrinkWrap: true,
+                    itemCount: lines.length,
+                    itemBuilder: (_, i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: SelectableText(lines[i], style: small),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          );
-        }(),
-    ];
+              ],
+            );
+          }(),
+      ],
+    );
   }
 
   static double _avg(DebugState d, FrameGroup g) {
@@ -537,27 +549,27 @@ class _GraphPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter old) => true;
 }
 
-/// A collapsible panel section; it keeps its open state while the panel is
-/// rebuilt every frame.
+/// A collapsible panel section; its open state lives in [open] (by [id],
+/// default the title), so it survives rebuilds, collapses and scrolling.
 class _Section extends StatelessWidget {
-  const _Section(
+  _Section(
     this.title, {
+    required this.open,
     required this.children,
     this.initiallyExpanded = true,
-    this.storageKey,
-  });
-  final String title;
+    String? id,
+  }) : id = id ?? title,
+       super(key: ValueKey(id ?? title));
+  final String title, id;
+  final Map<String, bool> open;
   final List<Widget> children;
   final bool initiallyExpanded;
 
-  /// Defaults to [title] (a title that changes needs a stable key).
-  final String? storageKey;
-
   @override
   Widget build(BuildContext context) => ExpansionTile(
-    key: PageStorageKey(storageKey ?? title),
     title: Text(title, style: Theme.of(context).textTheme.labelLarge),
-    initiallyExpanded: initiallyExpanded,
+    initiallyExpanded: open[id] ?? initiallyExpanded,
+    onExpansionChanged: (v) => open[id] = v,
     dense: true,
     visualDensity: VisualDensity.compact,
     tilePadding: EdgeInsets.zero,

@@ -47,6 +47,15 @@ void main() {
     expect(info['Scripts'], contains(contains('.lua:')));
     expect(info['Dialogs'], contains(startsWith('env_forestTreehouse.dlog')));
     expect(info['Input'], isNotEmpty);
+    // The first timed choice (~25 s), by the line before it.
+    for (var i = 90; i < 30 * 30; i++) {
+      g.tick(1 / 30);
+    }
+    final later = {for (final s in gameInfo(g)) s.title: s.lines};
+    expect(
+      later['Choices'],
+      contains(allOf(contains('→ silence (timer)'), contains('offered: '))),
+    );
     // The new game's own LogicSet values, by name (symbols.json).
     expect(info['Facts'], contains('logic_game · logic_genderSFX = 1'));
   }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');

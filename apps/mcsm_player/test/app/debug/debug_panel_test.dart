@@ -7,7 +7,7 @@ import 'package:mcsm_player/src/app/debug/game_info.dart';
 void main() {
   testWidgets('the panel lays out with frames, tracer lines and '
       'suggestions; its buttons reach the callbacks', (tester) async {
-    tester.view.physicalSize = const Size(380, 900);
+    tester.view.physicalSize = const Size(380, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final d = DebugState();
@@ -66,7 +66,7 @@ void main() {
 
   testWidgets('sections collapse; the game state shows per section, '
       'collapsed until opened, filtered by words', (tester) async {
-    tester.view.physicalSize = const Size(380, 1400);
+    tester.view.physicalSize = const Size(380, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -107,6 +107,69 @@ void main() {
     await tester.tap(find.text('Controls'));
     await tester.pumpAndSettle();
     expect(find.text('Pause'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a section scrolled away and back after its text fields '
+      'scrolled still builds (expansion state is not PageStorage)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(380, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final d = DebugState();
+    for (var i = 0; i < 200; i++) {
+      d.trace(i / 30, 'line_start', 'item $i');
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: DebugPanel(
+          state: d,
+          status: const DebugStatus(time: 1, frame: 30),
+          chores: [for (var i = 0; i < 50; i++) 'chore_$i'],
+          onPause: (_) {},
+          onStep: () {},
+          onSpeed: (_) {},
+          onDump: () {},
+          onSkip: (_) {},
+          onRestart: (_, _) {},
+          info: [
+            for (final t in ['Scenes', 'Chores', 'Agents', 'Scripts'])
+              InfoSection(t, [for (var i = 0; i < 40; i++) '$t line $i']),
+          ],
+        ),
+      ),
+    );
+    // Collapse and re-open a section: its text fields are built anew.
+    await tester.scrollUntilVisible(
+      find.text('Skip / restart'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip / restart'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip / restart'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final target = find.byKey(const Key('otherTarget'));
+    await tester.scrollUntilVisible(
+      target,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(target, 'line:${'a very long line of text ' * 8}');
+    await tester.pumpAndSettle();
+    final outer = find.byType(Scrollable).first;
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(outer, const Offset(0, -600));
+      await tester.pumpAndSettle();
+    }
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(outer, const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
     expect(tester.takeException(), isNull);
   });
 }
