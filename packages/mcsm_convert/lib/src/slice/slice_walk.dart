@@ -181,7 +181,12 @@ Set<int> _animOrChoreKeys(Object? animation) {
             final value = s is MetaObject ? s['mValue'] : null;
             if (value is! MetaObject) continue;
             for (final h in [value['mhAnim'], value['mhChore']]) {
-              if (h is MetaHandleBase && h.crc != 0) out.add(h.crc);
+              final crc = switch (h) {
+                MetaHandleBase b => b.crc,
+                MetaHandle b => b.crc,
+                _ => 0,
+              };
+              if (crc != 0) out.add(crc);
             }
           }
           return;

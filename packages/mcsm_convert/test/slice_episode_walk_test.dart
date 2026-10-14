@@ -289,7 +289,8 @@ void main() {
                       'AnimOrChore',
                       fields: {
                         'mhAnim': MetaHandleBase(0, 1),
-                        'mhChore': MetaHandleBase(crc64OfName('w.chore'), 1),
+                        // Typed, as the shipped chores store it.
+                        'mhChore': MetaHandle(crc64OfName('w.chore')),
                       },
                     ),
                   },
