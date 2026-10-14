@@ -161,6 +161,7 @@ class SceneHost {
           await look?.attachUnder(mesh, agent, agentNode, ['$slice/$path']);
           agentNode.add(mesh);
           binding.addMesh(agent, stem, mesh);
+          _log('D3D Mesh $stem realized under $agent in $sceneFile');
           _textureVersion = -1;
         }
       } finally {
