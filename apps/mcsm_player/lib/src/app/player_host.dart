@@ -130,7 +130,9 @@ class _PlayerHostState extends State<PlayerHost> {
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true),
       home: s == null
-          ? ColoredBox(
+          // Material: text without it draws Flutter's yellow "missing
+          // Material" underline.
+          ? Material(
               color: Colors.black,
               child: Center(
                 child: Text(

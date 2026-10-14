@@ -43,6 +43,8 @@ class DebugPanel extends StatefulWidget {
     this.routes = const ['this run', 'none'],
     this.autopilot = false,
     this.onAutopilot,
+    this.godMode = false,
+    this.onGodMode,
     this.info = const [],
     this.debugSaves = const [],
     this.gameSaves = const [],
@@ -70,6 +72,10 @@ class DebugPanel extends StatefulWidget {
   /// The struggle/QTE autopilot in real time.
   final bool autopilot;
   final void Function(bool on)? onAutopilot;
+
+  /// God mode (GameSession.godMode): no combat damage, struggles mashed.
+  final bool godMode;
+  final void Function(bool on)? onGodMode;
 
   final DebugState state;
   final DebugStatus status;
@@ -407,6 +413,22 @@ class _DebugPanelState extends State<DebugPanel> {
                     Expanded(
                       child: Text(
                         'autopilot: QTEs and struggles',
+                        style: small,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Switch(
+                      key: const Key('godMode'),
+                      value: widget.godMode,
+                      onChanged: widget.onGodMode,
+                    ),
+                    Expanded(
+                      child: Text(
+                        'god mode: no combat damage, struggles mashed, '
+                        'QTEs by the autopilot',
                         style: small,
                       ),
                     ),

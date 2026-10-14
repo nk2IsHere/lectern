@@ -48,4 +48,27 @@ void main() {
     f.tick(10);
     expect(int.parse(t()), greaterThan(int.parse(at)));
   });
+
+  // The pause menu's list buttons: their chores play remapped onto clones in
+  // ui_menuPause while the template scene (ui_listButton) stays open, hidden,
+  // and is paused with the game; AddAnimation binds the root to the found
+  // (remapped) agent's scene.
+  test('a chore remapped onto another scene\'s agent follows that scene', () {
+    f.run('''
+      function b() end SceneAdd("b")
+    ''');
+    f.tick();
+    f.run('''
+      PropertyCreate(AgentGetRuntimeProperties("a.scene"), "Scene Time Scale", "float", 1)
+    ''');
+    f.tick();
+    f.run('''
+      AgentSetProperty("a.scene", "Scene Time Scale", 0)
+      c = ChorePlay("long.chore", 100, "Hero", "Widget")
+    ''');
+    f.tick(3);
+    final at = t();
+    f.tick(10);
+    expect(int.parse(t()), greaterThan(int.parse(at)));
+  });
 }

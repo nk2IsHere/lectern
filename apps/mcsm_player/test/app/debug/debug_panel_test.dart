@@ -234,4 +234,36 @@ void main() {
     expect(continued.last, '_saveslot1_checkpoint1.bundle');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the god mode switch reaches its callback', (tester) async {
+    tester.view.physicalSize = const Size(380, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    bool? god;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: DebugPanel(
+          state: DebugState(),
+          status: const DebugStatus(time: 1, frame: 30),
+          chores: const [],
+          onPause: (_) {},
+          onStep: () {},
+          onSpeed: (_) {},
+          onDump: () {},
+          onSkip: (_) {},
+          onRestart: (_, _) {},
+          onGodMode: (on) => god = on,
+        ),
+      ),
+    );
+    final sw = find.byKey(const Key('godMode'));
+    await tester.scrollUntilVisible(
+      sw,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(sw);
+    expect(god, isTrue);
+  });
 }

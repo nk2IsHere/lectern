@@ -736,6 +736,12 @@ class _PlayerAppState extends State<PlayerApp>
                 ],
                 autopilot: s2.autopilotLive,
                 onAutopilot: (on) => setState(() => s2.autopilotLive = on),
+                godMode: s2.game.godMode,
+                onGodMode: (on) => setState(() {
+                  s2.game.godMode = on;
+                  // A failed QTE kills too: the autopilot takes them.
+                  if (on) s2.autopilotLive = true;
+                }),
                 onRestart: _restart,
                 info: _gameInfo(),
                 debugSaves: _recentSaves(),

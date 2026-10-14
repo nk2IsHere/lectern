@@ -511,12 +511,14 @@ class GameSession implements SceneHooks {
       }
     });
     // AddAnimation (0x95fae0) per found chore agent in chore order: the
-    // first one binds an unbound root to its scene (REPORT-pause Q2).
+    // first one binds an unbound root to its scene (REPORT-pause Q2). Found
+    // after the remap: a menu's clone chore follows the clone's scene, not
+    // the template scene's (the pause menu's list buttons).
     runtime.chorePlayed.add((_, inst) {
       final root = inst.controller.root;
       if (root.sceneTimeScale != null) return;
-      for (final ad in inst.data.agents) {
-        final a = scenes.findAgent(ad.name);
+      for (final ai in inst.agents) {
+        final a = scenes.findAgent(ai.sceneAgent);
         if (a == null || !a.alive) continue;
         final scene = a.scene;
         root.sceneTimeScale = () => scene.timeScale;
@@ -560,6 +562,56 @@ class GameSession implements SceneHooks {
   /// The user store on disk; null keeps it in memory only (captures, tests,
   /// replays).
   final UserStore? store;
+
+  /// A debug god mode (the player's toggle, not the exe's): S1's own
+  /// switches, set each frame before the scripts run — the "Enable God
+  /// Mode" pref (Struggle.lua mashes for the player) and every combat
+  /// player's post-hit invincibility window held open (Combat.lua skips
+  /// hits on an agent with `bCombatPostHitInvincibility` until "Post Hit
+  /// Invincibility Time" after its `combatHitTime`). Recorded per frame.
+  bool godMode = false;
+  bool _godWasOn = false;
+  LuaContext? _godLua;
+  Object? _godFn;
+
+  void _applyGodMode() {
+    final crc = symbolOfLua('Enable God Mode');
+    if (prefs.has(crc)) {
+      lua.writeProp(prefs, crc, godMode);
+    } else {
+      prefs.setLocal(crc, 'bool', godMode);
+    }
+    _godWasOn = godMode;
+    if (!godMode) return;
+    if (!identical(_godLua, lua)) {
+      _godLua = lua;
+      _godFn = lua.sm
+          .pcallMain(
+            lua.vm.load(
+              utf8.encode('''
+                return function(name)
+                  local a = AgentFind(name)
+                  if a then
+                    a.bCombatPostHitInvincibility = true
+                    a.combatHitTime = GetTotalTime()
+                  end
+                end
+              '''),
+              '=godmode',
+            ),
+            const [],
+          )
+          .firstOrNull;
+    }
+    final player = symbolOfLua('Combat Player - Hurt Box Agent');
+    for (final scene in scenes.active) {
+      for (final a in scene.agents) {
+        if (a.alive && propsOf(a).has(player)) {
+          lua.sm.pcallMain(_godFn, [a.name]);
+        }
+      }
+    }
+  }
 
   /// `time(NULL)` (`RandomSeed(0)`); capture runs fix it.
   final int Function() time;
@@ -1278,6 +1330,7 @@ class GameSession implements SceneHooks {
     }
     _step('flush1');
     flush();
+    if (godMode || _godWasOn) _applyGodMode();
     _step('input');
     dispatchInput(this);
     _step('flush2');

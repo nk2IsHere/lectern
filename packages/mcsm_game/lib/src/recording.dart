@@ -60,6 +60,7 @@ class InputRecorder {
     final line = jsonEncode({
       'dt': dt,
       if (s.focused) 'focus': true,
+      if (s.godMode) 'god': true,
       if (c != null) 'cursor': [c.x, c.y],
       if (s.keysDown.isNotEmpty) 'keys': (s.keysDown.toList()..sort()),
       if (_posted.isNotEmpty)
@@ -143,6 +144,7 @@ class InputReplay {
     if (_next >= _frames.length) return null;
     final f = _frames[_next++];
     session.focused = f['focus'] == true;
+    session.godMode = f['god'] == true;
     session.hostCursor = switch (f['cursor']) {
       [final num x, final num y] => (x: x.toDouble(), y: y.toDouble()),
       _ => null,
