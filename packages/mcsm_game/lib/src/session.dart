@@ -2026,36 +2026,39 @@ class GameSession implements SceneHooks {
       if (!a.alive) return;
       final v = set.get(key)?.value;
       if (v is! Map) return;
+      // A chore's transient attach released (the cut ended): taken first, so
+      // an early return doesn't leave it set for a later write.
+      final keepWorld = runtime.world.keepWorld.remove(a.name.toLowerCase());
       final to = v['mAttachmentAgent'] as String? ?? '';
       final p = to.isEmpty ? null : scenes.findAgent(to);
       if (to.isNotEmpty && p == null) return;
-      // A chore's transient attach released (the cut ended): re-parent but
-      // keep the world transform, not the fallback's placement (INFERRED:
-      // matches footage and data; the exe's flush of the erased key is
-      // untraced — research note in docs/formats/engine-api.md).
-      if (runtime.world.keepWorld.remove(a.name.toLowerCase())) {
-        final (wp, wq) = a.world;
-        a.attachTo(p);
-        if (p == null) {
-          a.localPos = wp;
-          a.localQuat = wq;
-        } else {
-          final (pp, pq) = p.world;
-          final inv = Quat(-pq.x, -pq.y, -pq.z, pq.w);
-          a.localPos = inv.rotate(wp - pp);
-          a.localQuat = inv * wq;
-        }
-        if (LocationInfo.parse(v) case final li?) {
-          runtime.world.noteLocation(a.name, li);
-        }
-        return;
-      }
       final node = switch (v['mAttachmentNode']) {
         {r'$sym': final String h} when h.length == 16 =>
           int.parse(h.substring(0, 8), radix: 16) << 32 |
               int.parse(h.substring(8), radix: 16),
         _ => 0,
       };
+      // Re-parent (to the fallback's agent and node) but keep the world
+      // transform, not the fallback's placement (INFERRED: matches footage
+      // and data; the exe's flush of the erased key is untraced — research
+      // note in docs/formats/engine-api.md).
+      if (keepWorld) {
+        final (wp, wq) = a.world;
+        a
+          ..attachTo(p, node: node)
+          ..localPos = Vec(0, 0, 0)
+          ..localQuat = Quat(0, 0, 0, 1);
+        // The parent frame (its bone included) is the world at identity.
+        final (fp, fq) = a.world;
+        final inv = Quat(-fq.x, -fq.y, -fq.z, fq.w);
+        a
+          ..localPos = inv.rotate(wp - fp)
+          ..localQuat = inv * wq;
+        if (LocationInfo.parse(v) case final li?) {
+          runtime.world.noteLocation(a.name, li);
+        }
+        return;
+      }
       final t = v['mInitialLocalTransform'];
       List<double> l(Object? x) => [
         for (final e in (x as List? ?? const [])) (e as num).toDouble(),

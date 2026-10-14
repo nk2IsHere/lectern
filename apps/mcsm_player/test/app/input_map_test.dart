@@ -104,18 +104,39 @@ void main() {
   test('without pointer warps (panel open, unfocused) the drawn cursor '
       'keeps its offset only while the game hides it (mouse-look); a '
       'visible cursor sits under the pointer', () {
-    expect(
-      cursorOffset((0.2, -0.1), warping: false, cursorHidden: true),
-      (0.2, -0.1),
-    );
-    expect(
-      cursorOffset((0.2, -0.1), warping: false, cursorHidden: false),
-      (0.0, 0.0),
-    );
+    expect(cursorOffset((0.2, -0.1), warping: false, cursorHidden: true), (
+      0.2,
+      -0.1,
+    ));
+    expect(cursorOffset((0.2, -0.1), warping: false, cursorHidden: false), (
+      0.0,
+      0.0,
+    ));
     // Warping, the offset is whatever the last warp left (normally 0).
+    expect(cursorOffset((0.2, -0.1), warping: true, cursorHidden: false), (
+      0.2,
+      -0.1,
+    ));
+  });
+
+  test('re-entry (from the panel, another window, the bars): a hidden '
+      'cursor (mouse-look) keeps its place — no travel arrives as look; a '
+      'visible one goes under the pointer', () {
+    final (dx, dy) = reentryOffset(
+      gameCursor: (0.5, 0.5),
+      entry: (0.97, 0.6),
+      cursorHidden: true,
+    );
+    // The first event after re-entry puts the cursor where the game had it.
+    expect(0.97 + dx, closeTo(0.5, 1e-9));
+    expect(0.6 + dy, closeTo(0.5, 1e-9));
     expect(
-      cursorOffset((0.2, -0.1), warping: true, cursorHidden: false),
-      (0.2, -0.1),
+      reentryOffset(
+        gameCursor: (0.5, 0.5),
+        entry: (0.97, 0.6),
+        cursorHidden: false,
+      ),
+      (0.0, 0.0),
     );
   });
 }

@@ -418,9 +418,25 @@ class _PlayerAppState extends State<PlayerApp>
   (double, double)? _point;
   (double, double) _offset = (0, 0);
 
+  /// The pointer left the render area since its last event there.
+  bool _outside = true;
+
   (double, double)? _cursorAt(Offset p) {
     final q = renderAreaPoint(p, viewport169(_size));
-    if (q == null) return null;
+    if (q == null) {
+      _outside = true;
+      return null;
+    }
+    if (_outside) {
+      // Back in the render area: no jump, no look input.
+      final g = widget.session.game;
+      _offset = reentryOffset(
+        gameCursor: (g.cursor.x, g.cursor.y),
+        entry: q,
+        cursorHidden: g.cursorHidden,
+      );
+      _outside = false;
+    }
     _point = q;
     _offset = cursorOffset(
       _offset,
@@ -676,10 +692,13 @@ class _PlayerAppState extends State<PlayerApp>
       onKeyEvent: _key,
       child: MouseRegion(
         cursor: SystemMouseCursors.none,
-        onExit: (_) => s.game.post(InputEvent(0x310, 1)),
-        // Back from the panel or another window: the drawn cursor starts
-        // under the pointer again.
-        onEnter: (_) => _offset = (0, 0),
+        onExit: (_) {
+          _outside = true;
+          s.game.post(InputEvent(0x310, 1));
+        },
+        // Out of the game area: the next in-area event re-bases the drawn
+        // cursor (reentryOffset).
+        onEnter: (_) => _outside = true,
         child: Listener(
           onPointerDown: (e) {
             // A click on the game takes the keyboard back from the panel.

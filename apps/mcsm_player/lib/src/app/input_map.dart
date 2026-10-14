@@ -73,6 +73,19 @@ bool warpsPointer({required bool windowFocused, required bool panelOpen}) =>
   required bool cursorHidden,
 }) => warping || cursorHidden ? offset : (0.0, 0.0);
 
+/// The drawn cursor's offset when the pointer comes back into the render
+/// area (from the panel, another window, the letterbox bars). Hidden
+/// (mouse-look) the game's cursor keeps its place — the way back is not
+/// look input, as the exe's captured pointer never travels; visible it goes
+/// under the pointer.
+(double, double) reentryOffset({
+  required (double, double) gameCursor,
+  required (double, double) entry,
+  required bool cursorHidden,
+}) => cursorHidden
+    ? (gameCursor.$1 - entry.$1, gameCursor.$2 - entry.$2)
+    : (0.0, 0.0);
+
 /// The button presses and releases between two button states, as the
 /// WndProc posts them: left 0x1080, right 0x1081 (platform codes the engine
 /// remaps), middle 0x302; type 0 press, 1 release.
