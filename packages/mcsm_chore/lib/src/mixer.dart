@@ -260,6 +260,43 @@ class MixParts<T> {
 /// - additive entries add aᵢ·wᵢ·remA, where each group scales remA for the
 ///   groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ).
 MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
+  // One live entry (most joints and keys): the general path's arithmetic
+  // without its lists, sort and groups (perf, episode).
+  if (entries.length == 1 && entries[0].weight >= 1e-5) {
+    final e = entries[0];
+    if (ops.stepped) return _stepParts(entries);
+    final mask = math.min(1.0, 1 - (1 - e.additiveMix) * e.maskWeight);
+    if (e.additive) {
+      return MixParts._(
+        false,
+        null,
+        0.0,
+        true,
+        ops.combineAdditive(
+          ops.additiveIdentity,
+          ops.scaleAdditive(e.value, e.weight * 1.0),
+        ),
+        1.0 * mask,
+      );
+    }
+    final sum = 0.0 + e.weight;
+    final w = math.min(1.0, math.max(0.0, e.weight));
+    final g = ops.weightedSum([(e.value, e.weight / sum)]);
+    final coverage = 0.0 + 1.0 * w;
+    return MixParts._(
+      true,
+      ops.weightedSum([(g, (1.0 * w) / coverage)]),
+      coverage,
+      false,
+      null,
+      1.0 * mask,
+    );
+  }
+  return mixPartsGeneral(entries, ops);
+}
+
+/// [mixParts] for any entries (the reference its fast path matches).
+MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   final live =
       [
         for (final (i, e) in entries.indexed)

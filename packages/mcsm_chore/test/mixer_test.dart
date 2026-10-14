@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
 void main() {
+  _singleEntryFastPath();
   MixEntry<double> e(
     double v, {
     int priority = 0,
@@ -286,5 +287,85 @@ void main() {
       expect((p.main, p.coverage), ('a', 0.3));
       expect(pick([MixEntry('x', weight: 0)]), 'base');
     });
+  });
+}
+
+// perf (episode): one live entry takes a fast path; it must give exactly
+// what the general mix gives (the same float operations, bit for bit).
+void _singleEntryFastPath() {
+  test('a single entry mixes exactly as the general path', () {
+    final rnd = math.Random(7);
+    List<double> bits(Object? v) => switch (v) {
+      final JointValue j => [...j.translation.storage, ...j.rotation.storage],
+      final double d => [d],
+      null => const [],
+      _ => throw StateError('$v'),
+    };
+    void same<T>(MixEntry<T> entry, MixOps<T> ops) {
+      final fast = mixParts([entry], ops);
+      final general = mixPartsGeneral([entry], ops);
+      expect(fast.hasMain, general.hasMain);
+      expect(fast.hasAdditive, general.hasAdditive);
+      expect(fast.coverage, general.coverage);
+      expect(fast.additiveMix, general.additiveMix);
+      if (fast.main is String || general.main is String) {
+        expect(fast.main, general.main);
+      } else {
+        expect(bits(fast.main), bits(general.main));
+        expect(bits(fast.additive), bits(general.additive));
+      }
+    }
+
+    for (var i = 0; i < 2000; i++) {
+      final weight = switch (i % 4) {
+        0 => rnd.nextDouble() * 2,
+        1 => 1.0,
+        2 => rnd.nextDouble() * 1e-4,
+        _ => rnd.nextDouble(),
+      };
+      final additive = rnd.nextBool();
+      final additiveMix = rnd.nextDouble();
+      final mask = rnd.nextDouble();
+      final q = Quaternion(
+        rnd.nextDouble() - 0.5,
+        rnd.nextDouble() - 0.5,
+        rnd.nextDouble() - 0.5,
+        rnd.nextDouble() - 0.5,
+      )..normalize();
+      final t = Vector3(rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble());
+      same(
+        MixEntry(
+          JointValue(q, t),
+          priority: rnd.nextInt(5),
+          weight: weight,
+          additiveMix: additiveMix,
+          maskWeight: mask,
+          additive: additive,
+        ),
+        const JointOps(),
+      );
+      same(
+        MixEntry(
+          rnd.nextDouble() * 10,
+          priority: rnd.nextInt(5),
+          weight: weight,
+          additiveMix: additiveMix,
+          maskWeight: mask,
+          additive: additive,
+        ),
+        const FloatOps(),
+      );
+      same(
+        MixEntry(
+          'v$i',
+          priority: rnd.nextInt(5),
+          weight: weight,
+          additiveMix: additiveMix,
+          maskWeight: mask,
+          additive: additive,
+        ),
+        const StepOps<String>(),
+      );
+    }
   });
 }
