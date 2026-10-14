@@ -6,26 +6,31 @@ import 'package:mcsm_game/mcsm_game.dart';
 /// `chore:<name>` (its next start), `line:<text>` (a voice line containing
 /// it) or `t:<seconds>` (runtime time).
 class FastForwardTarget {
-  FastForwardTarget._({this.chore, this.line, this.time});
+  FastForwardTarget._({this.chore, this.line, this.time, this.scene});
 
   factory FastForwardTarget.parse(String s) {
     final i = s.indexOf(':');
     final kind = i < 0 ? '' : s.substring(0, i);
     final v = i < 0 ? '' : s.substring(i + 1).trim();
-    if (v.isEmpty) throw FormatException('a target is chore:, line: or t:', s);
+    if (v.isEmpty) {
+      throw FormatException('a target is chore:, line:, scene: or t:', s);
+    }
     return switch (kind) {
       'chore' => FastForwardTarget._(chore: v),
       'line' => FastForwardTarget._(line: v),
+      // A scene's entry (episode M0 R8): its SceneOpen as the run reaches
+      // it, deterministic along the route.
+      'scene' => FastForwardTarget._(scene: v),
       't' => FastForwardTarget._(
         time:
             double.tryParse(v) ??
             (throw FormatException('t: wants seconds', s)),
       ),
-      _ => throw FormatException('a target is chore:, line: or t:', s),
+      _ => throw FormatException('a target is chore:, line:, scene: or t:', s),
     };
   }
 
-  final String? chore, line;
+  final String? chore, line, scene;
   final double? time;
 
   bool _choreMatches(String file) {
@@ -39,6 +44,8 @@ class FastForwardTarget {
       ? 'chore:$chore'
       : line != null
       ? 'line:$line'
+      : scene != null
+      ? 'scene:$scene'
       : 't:$time';
 }
 
@@ -92,6 +99,11 @@ Future<FastForwardResult> fastForwardGame(
       if (target.chore != null &&
           l['type'] == 'chore_start' &&
           target._choreMatches('${l['file']}')) {
+        return true;
+      }
+      if (target.scene case final sc?
+          when l['type'] == 'scene_open' &&
+              '${l['scene']}'.toLowerCase() == sceneFileName(sc).toLowerCase()) {
         return true;
       }
       if (target.line case final text?

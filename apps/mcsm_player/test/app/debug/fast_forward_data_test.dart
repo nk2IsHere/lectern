@@ -44,6 +44,11 @@ void main() {
       'cs_forestWalk_7',
     );
     expect(FastForwardTarget.parse('line:SOLD OUT').line, 'SOLD OUT');
+    // Episode M0 R8: a scene's entry, as the episode reaches it.
+    expect(
+      FastForwardTarget.parse('scene:adv_forestStage').scene,
+      'adv_forestStage',
+    );
     expect(() => FastForwardTarget.parse('nope'), throwsFormatException);
   });
 
@@ -65,6 +70,16 @@ void main() {
     final r = await fastForwardGame(g, FastForwardTarget.parse('t:60'));
     expect(r.reached, isTrue);
     expect(g.runtime.time, closeTo(60, 1 / 30 + 1e-9));
+  }, skip: skip);
+
+  test('scene: stops at the scene\'s open', () async {
+    final g = boot();
+    final r = await fastForwardGame(
+      g,
+      FastForwardTarget.parse('scene:adv_forestTreehouse'),
+    );
+    expect(r.reached, isTrue);
+    expect(g.scenes.scene('adv_forestTreehouse')!.active, isTrue);
   }, skip: skip);
 
   test('a target never reached stops at the limit', () async {
