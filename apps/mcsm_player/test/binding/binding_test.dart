@@ -478,6 +478,30 @@ void main() {
       expect(s.agentNode('Clone'), same(fresh));
     });
 
+    // Crafting.lua puts item meshes on the crafting cubes, which load with
+    // none: the binding asks for the mesh once, and shows it once the host
+    // added it.
+    test('"D3D Mesh" naming a mesh the agent lacks is requested, then shown',
+        () {
+      final s = binding([]);
+      final cube = Node(name: 'Cube');
+      root.add(cube);
+      s.addAgent('Cube', cube);
+      Object? props(String agent, String key) =>
+          agent == 'Cube' && key == 'D3D Mesh'
+          ? {'file': 'obj_stickCrafting.d3dmesh'}
+          : null;
+      s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 1);
+      expect(s.missingMeshes, [('Cube', 'obj_stickcrafting')]);
+      s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 2);
+      expect(s.missingMeshes, hasLength(1), reason: 'asked once');
+      final mesh = Node(name: 'Cube/obj_stickCrafting')..visible = false;
+      cube.add(mesh);
+      s.addMesh('Cube', 'obj_stickcrafting', mesh);
+      s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 3);
+      expect(mesh.visible, isTrue);
+    });
+
     test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {

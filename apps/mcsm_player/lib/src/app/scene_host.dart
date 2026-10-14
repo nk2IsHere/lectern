@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -59,6 +61,7 @@ class SceneHost {
   void syncRuntimeAgents(GameSession game, String slice) {
     final scene = game.scenes.scene(sceneFile);
     _tearDownDead(game, scene);
+    _realizeMissingMeshes(slice);
     if (_realizing != null) return;
     if (scene == null || !scene.active) return;
     final fresh = [
@@ -106,6 +109,49 @@ class SceneHost {
         }
       } finally {
         _realizing = null;
+      }
+    }();
+  }
+
+  Future<void>? _meshing;
+
+  /// "D3D Mesh" set to a mesh its agent didn't load (Crafting.lua's item
+  /// meshes on the crafting cubes, an AgentCreate agent's prop mesh): the
+  /// slice's `meshes/<stem>.glb` realized under the agent's node with S1's
+  /// materials, then switched to by the binding. The exe loads it in the
+  /// call; here it shows a frame or so later.
+  void _realizeMissingMeshes(String slice) {
+    if (_meshing != null || binding.missingMeshes.isEmpty) return;
+    final todo = [...binding.missingMeshes];
+    binding.missingMeshes.clear();
+    _meshing = () async {
+      try {
+        for (final (agent, stem) in todo) {
+          final agentNode = binding.agentNode(agent);
+          final path = 'meshes/$stem.glb';
+          if (agentNode == null || !File('$slice/$path').existsSync()) {
+            _log('D3D Mesh $stem for $agent: not in the slice');
+            continue;
+          }
+          final holder = await loadRuntimeAgent(slice, agent, {
+            'kind': 'mesh',
+            'meshes': [
+              {'mesh': '$stem.d3dmesh'},
+            ],
+            'outputs': {
+              'meshes': [path],
+            },
+          });
+          final mesh = holder?.children.firstOrNull;
+          if (mesh == null) continue;
+          holder!.remove(mesh);
+          await look?.attachUnder(mesh, agent, agentNode, ['$slice/$path']);
+          agentNode.add(mesh);
+          binding.addMesh(agent, stem, mesh);
+          _textureVersion = -1;
+        }
+      } finally {
+        _meshing = null;
       }
     }();
   }

@@ -104,6 +104,28 @@ class LookBinding {
 
   Future<List<_Object>> Function(Node sub, Iterable<String> glbFiles)?
   _attachMore;
+  Future<List<_Object>> Function(
+    Node sub,
+    String agent,
+    Node agentNode,
+    Iterable<String> glbFiles,
+  )?
+  _attachUnder;
+
+  /// A mesh subtree [sub] the game adds under an existing [agent]'s node at
+  /// run time ("D3D Mesh" set to a mesh it didn't load): its meshes take
+  /// S1's materials as the agent's. Call before [sub] is added to the
+  /// mounted scene.
+  Future<void> attachUnder(
+    Node sub,
+    String agent,
+    Node agentNode,
+    Iterable<String> glbFiles,
+  ) async {
+    final f = _attachUnder;
+    if (f == null) return;
+    _objects.addAll(await f(sub, agent, agentNode, glbFiles));
+  }
 
   /// An agent the game created at run time ([sub], realized the way the
   /// slice's scene documents realize theirs, under its `telltale.agent`
@@ -490,6 +512,41 @@ class LookBinding {
       return added;
     }
 
+    // A mesh the game puts on an existing agent at run time ("D3D Mesh" to a
+    // mesh the agent didn't load: Crafting.lua's item meshes): the same
+    // pass with that agent; the agent's objects re-pack their lighting so
+    // the new materials get it.
+    Future<List<_Object>> attachUnder(
+      Node sub,
+      String agent,
+      Node agentNode,
+      Iterable<String> glbFiles,
+    ) async {
+      for (final f in glbFiles) {
+        if (!File(f).existsSync()) continue;
+        mats.addAll(TtMaterial.readGlb(f));
+        bounds.addAll(MeshBounds.readGlb(f));
+      }
+      final before = {...objects.keys};
+      await walk(sub, agent, agentNode);
+      for (final o in objects.values) {
+        if (identical(o.agentNode, agentNode)) {
+          o
+            ..packed = null
+            ..inputs = null;
+        }
+      }
+      final added = [
+        for (final MapEntry(:key, :value) in objects.entries)
+          if (!before.contains(key)) value,
+      ];
+      for (final o in added) {
+        final name = frame.agent(o.look.agent).lightEnvNode.toLowerCase();
+        o.lightEnvNode = _find(o.agentNode, name);
+      }
+      return added;
+    }
+
     for (final MapEntry(:key, :value) in unsupported.entries) {
       final why = switch (key) {
         'normal map' => 'not drawn: the normal-map maths is untraced (S2 §5)',
@@ -608,7 +665,8 @@ class LookBinding {
         layered,
       )
       ..warn = warn
-      .._attachMore = attachMore;
+      .._attachMore = attachMore
+      .._attachUnder = attachUnder;
   }
 
   /// The Shader* texture calls (docs/formats/visual.md): each set's slot-0

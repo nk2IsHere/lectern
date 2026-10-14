@@ -200,6 +200,25 @@ class SceneBinding {
     _added.add(agent);
   }
 
+  /// Meshes "D3D Mesh" asked for that their agent didn't load: (agent,
+  /// stem), drained by the host, which realizes each and calls [addMesh].
+  final missingMeshes = <(String, String)>[];
+  final _requestedMeshes = <String>{};
+
+  /// [node] (realized from the slice's `meshes/<stem>.glb`, under [agent]'s
+  /// node) joins the agent's meshes; the next apply shows it if "D3D Mesh"
+  /// names it.
+  void addMesh(String agent, String stem, Node node) {
+    final a = _agent(agent);
+    if (a == null) return;
+    a.meshByStem[stem.toLowerCase()] = node;
+    a.drawables.add(node);
+    a.loaded[node] = false;
+    a.shownMesh = '\u0000';
+    _seenVersion.remove(lowerName(agent));
+    _added.add(agent);
+  }
+
   /// A runtime agent destroyed: its name stops resolving to [node] (not to a
   /// newer agent of the name already added), so writes before a re-created
   /// one is realized can't land on the dead node.
@@ -382,10 +401,19 @@ class SceneBinding {
       // the agent has → that mesh alone (a prompt icon's key mesh, SP4f);
       // empty → none of them (Reticle.lua's cursor mode blanks the
       // face-button icons with AgentSetProperty(agent, "D3D Mesh", "")).
-      if (a.meshByStem.isNotEmpty) {
-        final cur = _meshStem(props(agent, 'D3D Mesh'));
+      final cur = _meshStem(props(agent, 'D3D Mesh'));
+      if (a.meshByStem.isNotEmpty || (cur != null && cur.isNotEmpty)) {
         final scene = _meshStem(_sceneValues?.call(agent, 'D3D Mesh'));
         final want = cur == null || cur == scene ? null : cur;
+        // A mesh the agent didn't load (Crafting.lua's items, an
+        // AgentCreate agent's prop mesh): the host realizes it (addMesh),
+        // then this switches to it.
+        if (want != null &&
+            want.isNotEmpty &&
+            !a.meshByStem.containsKey(want) &&
+            _requestedMeshes.add('${lowerName(agent)}|$want')) {
+          missingMeshes.add((agent, want));
+        }
         if (want != a.shownMesh &&
             (want == null || want.isEmpty || a.meshByStem.containsKey(want))) {
           a.shownMesh = want;
