@@ -538,6 +538,16 @@ void main() {
       expect(logs.where((l) => l.contains('zz')), hasLength(1));
     });
 
+    // Each scene host binds its own scene's agents; the runtime's states hold
+    // every scene's (a UI host warned for every 3D agent at each change).
+    test('another scene\'s agent is not this binding\'s: not logged', () {
+      final logs = <String>[];
+      final s = binding(logs);
+      step(s, {'Olivia': state(), 'Reuben': state()}, (_, _) => null);
+      expect(logs.where((l) => l.contains('Olivia')), isEmpty);
+      expect(logs.where((l) => l.contains('Reuben')), hasLength(1));
+    });
+
     test('a runtime-only agent (a look-at target) has no node and is not '
         'logged', () {
       final logs = <String>[];

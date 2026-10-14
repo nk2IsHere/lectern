@@ -126,7 +126,7 @@ class _PlayerAppState extends State<PlayerApp>
     List<int>? png;
     if (cam != null) {
       final image = await renderOffscreen(
-        s.scene,
+        s.shownScene,
         cam,
         1280,
         720,
@@ -502,7 +502,7 @@ class _PlayerAppState extends State<PlayerApp>
           Positioned.fill(
             child: CustomPaint(
               painter: _ScenePainter(
-                s.scene,
+                s.shownScene,
                 _camera,
                 beforeRender: s.beforeRender,
                 onSize: s.setScreen,

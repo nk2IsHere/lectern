@@ -223,7 +223,9 @@ class SceneBinding {
     for (final MapEntry(key: agent, value: state) in states.entries) {
       final a = _agent(agent);
       if (a == null) {
-        if (!(_runtimeOnly?.call(agent) ?? false)) {
+        // Only this scene's agents are this binding's to find.
+        if (_agentNames.contains(lowerName(agent)) &&
+            !(_runtimeOnly?.call(agent) ?? false)) {
           _once('no node for agent $agent');
         }
         continue;

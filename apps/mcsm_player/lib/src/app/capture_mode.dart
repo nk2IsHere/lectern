@@ -36,7 +36,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       await s.settleTexts();
       s.dumpUi('t=$t');
       final image = await renderOffscreen(
-        s.scene,
+        s.shownScene,
         cam,
         a.width,
         a.height,

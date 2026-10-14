@@ -247,7 +247,9 @@ class Session {
   WorldTextBinding? get worldText => hosts.current?.worldText;
 
   /// After the scene's tick, before its render: the look's shadow maps.
-  void beforeRender() => look?.shadows?.render(scene);
+  void beforeRender() {
+    if (drawScene) look?.shadows?.render(scene);
+  }
 
   /// The render size (the shadow receivers read sRandomLookup per pixel).
   void setScreen(double width, double height) {
@@ -264,6 +266,14 @@ class Session {
   /// RenderDelay holds frames unrendered after a camera switch (the exe
   /// draws nothing, so the previous frame stays on screen).
   bool presenting = true;
+
+  /// Whether the current 3D host is drawn this frame (its scene isn't
+  /// hidden); the UI scenes draw either way.
+  bool drawScene = true;
+
+  /// The scene to render: the current host's, or an empty one while its
+  /// scene is hidden.
+  Scene get shownScene => drawScene ? scene : _blank;
   double _dt = 1 / 60;
 
   /// [route] (a recording) or [script] (an input script file) replace
@@ -615,13 +625,13 @@ class Session {
     final camera =
         debugCamera ?? (view == null ? null : sceneCamera(binding, view));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
-    // layer: REPORT-property-restore Q7) and the light composer's hold; a
-    // hidden scene (SceneHide, EndScene's black-out) draws nothing, and a
-    // host is shown only once applied.
-    var shown =
-        game.rendered &&
-        !(episode && (game.scenes.scene(host.sceneFile)?.hidden ?? false)) &&
-        (!episode || host.applied);
+    // layer: REPORT-property-restore Q7) and the light composer's hold keep
+    // the previous frame; a host is shown only once applied. A hidden scene
+    // (SceneHide: the pause menu, EndScene's black-out) only isn't drawn:
+    // the UI scenes still render over a cleared frame (REPORT-ui-traces (b)).
+    var shown = game.rendered && (!episode || host.applied);
+    drawScene =
+        !(episode && (game.scenes.scene(host.sceneFile)?.hidden ?? false));
     host.applied = true;
     if (look case final l?) {
       l.update(activeCamera: view?.agent, dt: _dt, camera: camera);
