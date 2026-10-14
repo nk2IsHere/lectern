@@ -50,6 +50,16 @@ void bindBootApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('PlatformIsUserSignedIn', true);
+  // settop(0), then Platform_PC vfunc +0x4c (age restricted) or +0xc (system
+  // and title update required), both 0xa05c40 `xor al, al` [0x719710,
+  // 0x719880, 0x719840].
+  for (final n in [
+    'PlatformIsAgeRestricted',
+    'PlatformIsSystemUpdateRequired',
+    'PlatformIsTitleUpdateRequired',
+  ]) {
+    constant(n, false);
+  }
   constant('FileGetHomeDirectory', '');
   // A string from Platform_PC slot 0 (exact text INFERRED).
   constant('PlatformGetDeviceModel', 'PC');
@@ -131,11 +141,10 @@ void bindBootApi(LuaContext ctx) {
     L.push(sets.bySymbol(sym(L, 1)) != null);
     return 1;
   });
+  // An unknown set only writes its name to the console with no channel
+  // [0x74161a] and returns false: no script error.
   b('ResourceSetEnabled', (L) {
     final set = sets.bySymbol(sym(L, 1));
-    if (set == null) {
-      s.log('ScriptError: ResourceSetEnabled: no set ${L.toStr(1)}');
-    }
     L.setTop(0);
     L.push(set?.enabled ?? false);
     return 1;

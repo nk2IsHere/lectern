@@ -32,11 +32,13 @@ void bindResourceApi(LuaContext ctx) {
     return null;
   }
 
+  // An existing or unnamed resource only sets the console channel to
+  // "ScriptError" and prints nothing [0x747221, 0x74757b]; the result is
+  // false, with no script error (Create 0x747030).
   b('Create', (L) {
     final path = L.toStr(1);
     L.setTop(0);
     final ok = path != null && s.createResource(path);
-    if (!ok) s.log('ScriptError: Create($path): the resource exists');
     L.push(ok);
     return 1;
   });

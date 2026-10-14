@@ -221,6 +221,35 @@ void main() {
     ]);
   });
 
+  // 0x719710 / 0x719880 / 0x719840: settop(0), then Platform_PC vfunc +0x4c
+  // / +0xc / +0xc, both 0xa05c40 `xor al, al` → one boolean false.
+  test('PC: not age restricted, no system or title update required', () {
+    s.initEngine();
+    s.runMain('''
+      rec(PlatformIsAgeRestricted(), PlatformIsSystemUpdateRequired(), PlatformIsTitleUpdateRequired())
+      rec(select("#", PlatformIsAgeRestricted("x", 1)), select("#", PlatformIsTitleUpdateRequired(true)))
+    ''');
+    expect(out.skip(2), ['false false false', '1 1']);
+    expect(log.where((l) => l.contains('not implemented')), isEmpty);
+  });
+
+  // Create 0x747030: an existing (or unnamed) resource sets the console
+  // channel to "ScriptError" and prints nothing [0x747221, 0x74757b];
+  // ResourceSetEnabled 0x7415b0: an unknown set writes its name to the
+  // console with no channel [0x74161a]. Neither raises; both return false.
+  test(
+    'Create of an existing resource and an unknown set are quiet falses',
+    () {
+      s.initEngine();
+      s.runMain('''
+      rec(Create("project.prop"), Create("fresh.prop"), Create("fresh.prop"), Create(nil))
+      rec(ResourceSetEnabled("Nope"), ResourceSetEnabled("CrowdPlay"))
+    ''');
+      expect(out.skip(2), ['false true false false', 'false false']);
+      expect(log.where((l) => l.startsWith('ScriptError')), isEmpty);
+    },
+  );
+
   // 0x748ac0: recursive unless a third argument is given and false (nil
   // counts as false); IsMyParent 0x428c30 is true for the set itself.
   test('PropertyHasGlobal recurses by default; a set has itself', () {
