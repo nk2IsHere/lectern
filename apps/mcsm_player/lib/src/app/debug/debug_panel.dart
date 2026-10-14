@@ -38,6 +38,8 @@ class DebugPanel extends StatefulWidget {
     required this.onStep,
     required this.onSpeed,
     required this.onDump,
+    this.onRecordFrames,
+    this.frames,
     required this.onSkip,
     required this.onRestart,
     this.routes = const ['this run', 'none'],
@@ -90,6 +92,11 @@ class DebugPanel extends StatefulWidget {
   final VoidCallback onStep;
   final void Function(double speed) onSpeed;
   final VoidCallback onDump;
+
+  /// The frame recorder (F6): the next ~2 s of frames and their look
+  /// inputs; [frames] is its state line (recording, writing, the folder).
+  final VoidCallback? onRecordFrames;
+  final String? frames;
 
   /// Fast-forward from now to the target (`chore:`, `line:`, `t:`).
   final void Function(String target) onSkip;
@@ -367,7 +374,8 @@ class _DebugPanelState extends State<DebugPanel> {
               open: _open,
               children: [
                 Text(
-                  'P pause · [ step · 1–8 speed n× · F12 dump · F1 panel',
+                  'P pause · [ step · 1–8 speed n× · F12 dump · F6 record '
+                  'frames · F1 panel',
                   style: small,
                 ),
                 const SizedBox(height: 4),
@@ -386,6 +394,10 @@ class _DebugPanelState extends State<DebugPanel> {
                     OutlinedButton(
                       onPressed: widget.onDump,
                       child: const Text('Dump (F12)'),
+                    ),
+                    OutlinedButton(
+                      onPressed: widget.onRecordFrames,
+                      child: const Text('Record frames (F6)'),
                     ),
                   ],
                 ),
@@ -440,6 +452,8 @@ class _DebugPanelState extends State<DebugPanel> {
                 ),
                 if (st.lastDump case final p?)
                   SelectableText('dump: $p', style: small),
+                if (widget.frames case final f?)
+                  SelectableText(f, style: small),
               ],
             ),
             _saves(small, busy),

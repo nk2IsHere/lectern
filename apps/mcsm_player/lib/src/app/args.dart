@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -36,7 +36,12 @@ class PlayerArgs {
     this.ui,
     this.saves,
     this.load,
+    this.recordFrames,
   });
+
+  /// `--record-frames=<t>[:<seconds>]`: the frame recorder (F6) starts by
+  /// itself once the runtime reaches t, for [seconds] (default 2).
+  final ({double at, double seconds})? recordFrames;
 
   /// The user store on disk (`--saves`, save/load spec R1): real time
   /// defaults to `<data>/saves/default`, captures to none; `off` is none
@@ -168,6 +173,7 @@ class PlayerArgs {
         'ui',
         'saves',
         'load',
+        'record-frames',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -270,6 +276,15 @@ class PlayerArgs {
         null => opts.containsKey('capture') ? null : mcsmPath('saves/default'),
       },
       load: opts['load'],
+      recordFrames: switch (opts['record-frames']?.split(':')) {
+        null => null,
+        [final t] => (at: num(t, '--record-frames'), seconds: 2.0),
+        [final t, final n] => (
+          at: num(t, '--record-frames'),
+          seconds: num(n, '--record-frames seconds'),
+        ),
+        _ => throw UsageError('--record-frames wants <t>[:<seconds>]'),
+      },
       background: switch (opts['background'] ?? 'off') {
         'on' => true,
         'off' => false,

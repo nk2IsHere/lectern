@@ -23,7 +23,7 @@ void main() {
       );
       d.trace(i / 30, i.isEven ? 'chore_start' : 'line_start', 'item $i');
     }
-    var paused = false, dumped = 0;
+    var paused = false, dumped = 0, recorded = 0;
     String? skipped;
     await tester.pumpWidget(
       MaterialApp(
@@ -39,6 +39,8 @@ void main() {
           onStep: () {},
           onSpeed: (_) {},
           onDump: () => dumped++,
+          onRecordFrames: () => recorded++,
+          frames: 'frames: 120 in runs/x/frames/0',
           onSkip: (t) => skipped = t,
           onRestart: (_, _) {},
         ),
@@ -49,6 +51,9 @@ void main() {
     expect(paused, isTrue);
     await tester.tap(find.text('Dump (F12)'));
     expect(dumped, 1);
+    await tester.tap(find.text('Record frames (F6)'));
+    expect(recorded, 1);
+    expect(find.text('frames: 120 in runs/x/frames/0'), findsOneWidget);
     // Chores are picked from the list (filtered by plain words).
     await tester.enterText(find.byKey(const Key('choreFilter')), 'walk_7');
     await tester.pump();

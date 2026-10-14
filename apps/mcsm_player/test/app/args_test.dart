@@ -191,4 +191,20 @@ void main() {
       isFalse,
     );
   });
+
+  test('--record-frames: the recorder starts by itself at t, for n s', () {
+    expect(PlayerArgs.parse(['--slice=/s']).recordFrames, isNull);
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--record-frames=36.5']).recordFrames,
+      (at: 36.5, seconds: 2.0),
+    );
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--record-frames=40:5']).recordFrames,
+      (at: 40.0, seconds: 5.0),
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--record-frames=x']),
+      throwsA(isA<UsageError>()),
+    );
+  });
 }

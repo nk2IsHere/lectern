@@ -45,6 +45,20 @@ PlayerKey? playerKeyOf(LogicalKeyboardKey key) {
   return i < 0 ? null : PlayerKey.speed(i + 1.0);
 }
 
+/// The player's function keys, handled even while a panel field has the
+/// keyboard (no S1 input map binds them: Debug.imap and UI.imap bind F1/F2,
+/// which the player takes over): F1 the panel, F5 a debug save, F6 the
+/// frame recorder, F12 a dump.
+enum DebugKey { panel, save, recordFrames, dump }
+
+DebugKey? debugKeyOf(LogicalKeyboardKey key) => switch (key) {
+  LogicalKeyboardKey.f1 => DebugKey.panel,
+  LogicalKeyboardKey.f5 => DebugKey.save,
+  LogicalKeyboardKey.f6 => DebugKey.recordFrames,
+  LogicalKeyboardKey.f12 => DebugKey.dump,
+  _ => null,
+};
+
 /// The frame graph's stacked groups.
 enum FrameGroup {
   input,

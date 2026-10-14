@@ -230,6 +230,7 @@ class _PlayerHostState extends State<PlayerHost> {
               s,
               key: ValueKey(_generation),
               until: widget.args.until,
+              recordFrames: widget.args.recordFrames,
               keepTicking: widget.args.background,
               log: _log,
               debug: debug,

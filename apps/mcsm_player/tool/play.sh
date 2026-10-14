@@ -27,11 +27,18 @@
 #                             input script; without one, --start-at uses the
 #                             slice's golden route (tool/routes/<scene>.json)
 #   --profile=<dir>           per-frame phase timings + summary.txt (perf spec R2)
+#   --record-frames=<t>[:<s>] the frame recorder (F6) starts by itself at
+#                             runtime t, for s seconds (default 2)
 # Keys: F1 the debug panel (pause/step/speed, dump, skip forward, restart at,
 # saves, game state, frame graph, tracer), F12 dump (state.json + screenshot +
 # route under runs/<stamp>/dumps/<n>/), F5 debug save (runs/<stamp>/saves/<n>/),
-# P pause, [ step, 1–8 speed, F3 the event strip. Every run records its input
-# to runs/<stamp>/route.jsonl; replaying it reproduces the run exactly.
+# F6 record frames (the next ~2 s: runs/<stamp>/frames/<n>/NNNN.png, half size
+# up to 1280 wide, written after the recording, + frames.jsonl: per frame t,
+# dt, presented, camera, composer rig, lights, shadow casters and fits, and
+# each visible object's look inputs — slots, SH, probe, packed constants,
+# solve reused, material mismatches), P pause, [ step, 1–8 speed, F3 the
+# event strip. Every run records its input to runs/<stamp>/route.jsonl;
+# replaying it reproduces the run exactly.
 set -e
 source ${0:A:h:h:h:h}/tools/toolchain/env.sh
 app=$(${0:A:h}/sync.sh)

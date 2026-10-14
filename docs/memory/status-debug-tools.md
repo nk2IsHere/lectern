@@ -1,6 +1,6 @@
 ---
 name: status-debug-tools
-description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), exact per-run input recordings, --start-at/--route fast-forward; real-time clock is the exe's wall-clock dt (audio follows)
+description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F6 frame recorder (PNGs + per-frame look inputs), exact per-run input recordings, --start-at/--route fast-forward; real-time clock is the exe's wall-clock dt (audio follows)
 type: project
 ---
 
@@ -17,12 +17,21 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
 - **Fast-forward:**
   - `fastForwardGame` takes `chore:`, `line:` and `t:` targets, with a route or script and a 1,200 s limit. It runs about 8× real time: the forest walk at 211 s is reached in 27 s.
   - Launch flags: `--start-at` and `--route`. `tool/routes/adv_forestTreehouse.json (the golden route; --start-at uses it by default)` is the free-walk route.
-- **Panel** (F1): pause/step/speed (audio pauses with the game; at speed ≠ 1 audio plays at 1×), dump (F12), skip forward, restart at (along this run's recording), the frame graph and the tracer.
+- **Panel** (F1): pause/step/speed (audio pauses with the game; at speed ≠ 1 audio plays at 1×), dump (F12), record frames (F6), skip forward, restart at (along this run's recording), the frame graph and the tracer.
   - Sections collapse; the left edge drags to resize.
   - Player keys (game area focused; no S1 imap binds them): P pause, [ step (held repeats), 1–8 speed n×.
   - While the panel is open, Lua cursor warps don't move the OS pointer, so it can leave the game.
   - Game state (`debug/game_info.dart`, every 250 ms or every step when paused): scenes, chores, agents, Lua threads (wait flags + `file:line fn` frames), dialogs, choices (from the event log), facts, input, movement.
   - Facts are the `logic_*` agents' keys owned by their runtime set. Names come from the slice's Lua string constants, flow Symbols and `symbols.json`; keys only our boot writes stay hex.
+- **Frame recorder** (2026-10-15; `debug/frame_recorder.dart`): F6, the panel's "Record frames (F6)" or `--record-frames=<t>[:<s>]` records the next ~2 s (wall clock) into `runs/<stamp>/frames/<n>/`.
+  - `NNNN.png`: each painted frame, half size and at most 1280 wide. A GPU copy of the swapchain image is made per paint; read-back and PNG encoding (two worker isolates, zlib level 1) start only after the recording, so the recorded frames keep their timing. At most 240 images are kept per recording.
+  - `frames.jsonl`: one line per game tick. It holds `t`, `frame`, `dt`/`wall`, `presented` (false while RenderDelay holds), `painted`/`png`/`paced`, the camera (eye, forward, up, fovY), the composer rig and hold, every light's keys, position and direction, and `objects`.
+    - `objects` covers each shown, non-lightmapped look object in the camera's frustum: centre and radius, `reused` (perf A2 solve reuse), `prevSlot0`, probe cell, slots (light, fade, lit), the 9 SH, sSHMin, the packed constants, `mismatch` (a packed key its material doesn't hold) and `sharedWith` (another object writing one of its materials).
+    - The paint adds `shadow`: the casters drawn (atlas tile order), the light, each drawn caster's fit, and `paintMismatch`.
+  - Not recording costs nothing: the hooks return at once.
+  - Cost while recording: a full-size GPU copy per frame. Wilderness at 1800×1039, unattended: median frame 26.7 ms (31.0 ms without recording), p95 89 ms (39 ms without). The spikes are presumably the per-frame copy texture allocations (INFERRED).
+  - The status line shows in the panel only. A rebuild of the player repaints the scene, so during a RenderDelay hold it would show the held frame.
+  - Analysis helpers are not in the repo; frames.jsonl is plain JSON.
 - **Profiling** (perf spec R2): `--profile=<dir>` (per-frame sections, `load.*`, `gap`, `loop.lag`, summary.txt); `tool/run.sh` runs are unattended (`--background=on`: no focus or pointer, near-invisible floating window, no App Nap, forced frames); `packages/mcsm_game/tool/bench.dart` headless. See [[status-perf]].
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.
 - **Open:**
@@ -30,6 +39,7 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - save states (declined for now);
   - audio render blocks of 20–44 ms (underruns);
   - Restart-at re-opens the slice, about 10–20 s.
+  - A rebuild of the player widget during a RenderDelay hold (F1, F3, pause, a panel action) repaints the scene in its held state with the last presented camera. The exe draws nothing while holding. The fix would be to re-present the last image.
 
 **How to apply:** for a play-test report, ask for the dump folder (state, screenshot and route). `--route=<dump>/route.jsonl --start-at=t:<time>` reproduces it.
 

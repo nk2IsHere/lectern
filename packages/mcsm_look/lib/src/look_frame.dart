@@ -32,6 +32,14 @@ class LookObject {
   bool reused = false;
   _SolveKey? _key;
   ObjectLighting? _cached;
+
+  /// The lighting the last [LookFrame.solve] returned (null before one).
+  ObjectLighting? get lighting => _cached;
+
+  /// The LightEnv probe sample in use: where it was taken and its cell
+  /// (null without LightEnv).
+  Vector3? get probePoint => _probePoint;
+  int get probeCell => _probeCell;
 }
 
 /// What an object's lighting depends on: the frame's light state, its

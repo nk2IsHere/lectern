@@ -16,6 +16,7 @@ import 'debug/debug_panel.dart';
 import 'debug/debug_state.dart';
 import 'debug/dump.dart';
 import 'debug/fast_forward.dart';
+import 'debug/frame_recorder.dart';
 import 'debug/game_info.dart';
 import 'debug/saves.dart';
 import 'input_map.dart';
@@ -36,8 +37,12 @@ class PlayerApp extends StatefulWidget {
     this.onLauncher,
     this.golden,
     this.keepTicking = false,
+    this.recordFrames,
   });
   final Session session;
+
+  /// `--record-frames`: the frame recorder starts by itself at this runtime.
+  final ({double at, double seconds})? recordFrames;
 
   /// An unattended run (`--background=on`): when the OS stops sending frames
   /// (an occluded or off-Space window), frames are forced so the run goes on.
@@ -314,27 +319,46 @@ class _PlayerAppState extends State<PlayerApp>
   /// The store's game saves: bundle → its script and checkpoint node.
   List<(String, String)> _gameSaves() => gameSaveRows(widget.session.game);
 
-  /// F1 (panel) and F12 (dump) belong to the player (debug tools spec R10).
+  /// F1 (panel), F5 (debug save), F6 (frame recorder) and F12 (dump)
+  /// belong to the player (debug tools spec R10).
   bool _debugKey(KeyEvent e) {
-    if (e is! KeyDownEvent) {
-      return e.logicalKey == LogicalKeyboardKey.f1 ||
-          e.logicalKey == LogicalKeyboardKey.f5 ||
-          e.logicalKey == LogicalKeyboardKey.f12;
+    final k = debugKeyOf(e.logicalKey);
+    if (k == null) return false;
+    if (e is! KeyDownEvent) return true;
+    switch (k) {
+      case DebugKey.panel:
+        setState(() => _panel = !_panel);
+      case DebugKey.dump:
+        _dump();
+      case DebugKey.save:
+        _saveHere();
+      case DebugKey.recordFrames:
+        _recordFrames();
     }
-    if (e.logicalKey == LogicalKeyboardKey.f1) {
-      setState(() => _panel = !_panel);
-      return true;
-    }
-    if (e.logicalKey == LogicalKeyboardKey.f12) {
-      _dump();
-      return true;
-    }
-    if (e.logicalKey == LogicalKeyboardKey.f5) {
-      _saveHere();
-      return true;
-    }
-    return false;
+    return true;
   }
+
+  // --- The frame recorder (F6) ----------------------------------------------
+  // Its status shows in the panel only: a rebuild repaints the scene, which
+  // during a RenderDelay hold would show the held frame.
+  late final _frames = FrameRecorder(
+    log: (m) {
+      widget.log?.call(m);
+      if (mounted && _panel) setState(() {});
+    },
+  );
+
+  /// The next ~2 s of frames (half-size PNGs) and their look inputs under
+  /// `runs/<stamp>/frames/<n>/`.
+  void _recordFrames({double? seconds}) {
+    final dir = _trace?.dir;
+    if (dir == null) return;
+    _frames.start(dir, seconds: seconds);
+    if (_panel) setState(() {});
+  }
+
+  /// `--record-frames` fired already.
+  bool _autoRecorded = false;
 
   @override
   void initState() {
@@ -568,6 +592,7 @@ class _PlayerAppState extends State<PlayerApp>
           Future.wait([
             s.close(),
             if (p != null) p.close(),
+            _frames.stop(),
           ]).whenComplete(() => exit(0));
         }
       }
@@ -593,6 +618,27 @@ class _PlayerAppState extends State<PlayerApp>
       window: (_size.width, _size.height),
     );
     final camera = s.apply();
+    if (widget.recordFrames case final r?
+        when !_autoRecorded && s.runtime.time >= r.at) {
+      _autoRecorded = true;
+      _recordFrames(seconds: r.seconds);
+    }
+    if (_frames.recording) {
+      _frames.tick(
+        () => lookFrameRecord(
+          t: s.runtime.time,
+          frame: s.game.frame,
+          dt: gameDt,
+          wall: wall,
+          presented: s.presenting,
+          cameraAgent: s.runtime.camera.current?.agent,
+          camera: camera,
+          viewProjection: camera?.getViewTransform(viewport169(_size).size),
+          look: s.look,
+        ),
+        checks: () => lookChecks(s.look),
+      );
+    }
     prof?.add('tick.total', (_clock.elapsedMicroseconds - tickStart) / 1000);
     _sample = null;
     widget.debug.endFrame(sample, raster: _raster);
@@ -657,6 +703,13 @@ class _PlayerAppState extends State<PlayerApp>
                 onSize: s.setScreen,
                 afterRender: s.drawOverlay,
                 onTiming: widget.debug.profiler?.add,
+                onRendered: _frames.recording
+                    ? (scene, paced) => _frames.painted(
+                        scene,
+                        paced: paced,
+                        shadow: () => shadowRecord(s.look),
+                      )
+                    : null,
               ),
             ),
           ),
@@ -758,6 +811,14 @@ class _PlayerAppState extends State<PlayerApp>
                 onStep: () => setState(widget.debug.step),
                 onSpeed: (v) => setState(() => widget.debug.speed = v),
                 onDump: _dump,
+                onRecordFrames: _recordFrames,
+                frames: _frames.recording
+                    ? 'recording frames…'
+                    : _frames.writing
+                    ? 'writing ${_frames.frames} frames…'
+                    : _frames.lastDir == null
+                    ? null
+                    : 'frames: ${_frames.frames} in ${_frames.lastDir}',
                 onSkip: _skip,
                 routes: [
                   if (widget.golden != null) 'golden',
@@ -797,8 +858,13 @@ class _ScenePainter extends CustomPainter {
     this.onSize,
     this.afterRender,
     this.onTiming,
+    this.onRendered,
   });
   final Scene scene;
+
+  /// The frame recorder's hook after the scene rendered (null when it isn't
+  /// recording): [paced] when flutter_scene re-presented the last image.
+  final void Function(Scene scene, bool paced)? onRendered;
 
   /// `--profile`'s paint sections.
   final void Function(String section, double ms)? onTiming;
@@ -846,6 +912,7 @@ class _ScenePainter extends CustomPainter {
     scene.render(c, canvas, viewport: vp);
     lap('paint.sceneRender');
     if (scene.pacedFrameCount != paced) onTiming?.call('paced.3d', 1);
+    onRendered?.call(scene, scene.pacedFrameCount != paced);
     afterRender?.call(canvas, vp);
     lap('paint.overlay');
   }

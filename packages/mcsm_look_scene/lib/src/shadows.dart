@@ -163,6 +163,10 @@ class TtShadows {
 
   /// Each caster's last fit (tests).
   final debugFits = <String, ShadowFit>{};
+
+  /// The casters the last [render] drew, in atlas tile order (the frame
+  /// recorder's log).
+  final drawn = <String>[];
   int get receivers => _receivers.length;
 
   /// Whether any of [agent]'s materials receive (tests).
@@ -300,6 +304,7 @@ class TtShadows {
       }
     }
     count = 0;
+    drawn.clear();
     if (!light.on) {
       _push();
       return;
@@ -414,6 +419,7 @@ class TtShadows {
         _rows.setAll((count * 4 + r) * 4, [row.x, row.y, row.z, row.w]);
       }
       _rows.setAll((count * 4 + 3) * 4, [tx.toDouble(), ty.toDouble(), 0, 0]);
+      drawn.add(c.agent);
       count++;
     }
     // A tracked submit: the transient arenas upload their staged blocks first.

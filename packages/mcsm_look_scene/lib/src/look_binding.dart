@@ -77,6 +77,25 @@ class _Object {
   Map<String, Vector4>? packed;
 }
 
+/// One look object (agent × light group × lightmapped) as the frame
+/// recorder reads it: its lighting inputs and result ([look]), the constants
+/// last packed for its materials, the materials themselves and whether any
+/// of its draws is shown.
+class LookObjectView {
+  LookObjectView(
+    this.look,
+    this.agentNode,
+    this.packed,
+    this.materials, {
+    required this.shown,
+  });
+  final LookObject look;
+  final Node? agentNode;
+  final Map<String, Vector4>? packed;
+  final List<PreprocessedMaterial> materials;
+  final bool shown;
+}
+
 /// S1's look on a loaded slice: [attach] swaps every Telltale mesh material
 /// for a TtMesh material before the root is mounted (flutter_scene picks up
 /// no swap after mount); [update] feeds them GameApp.exe's per-frame
@@ -249,6 +268,26 @@ class LookBinding {
 
   final _packed = <String, Map<String, Vector4>>{};
   int get draws => _objects.fold(0, (n, o) => n + o.draws.length);
+
+  /// Every look object as of the last [update], for the player's frame
+  /// recorder (debug only; nothing is computed until it is iterated).
+  Iterable<LookObjectView> debugObjects() sync* {
+    for (final o in _objects) {
+      yield LookObjectView(
+        o.look,
+        o.agentNode,
+        o.packed,
+        [for (final d in o.draws) d.material],
+        shown: o.draws.any((d) {
+          if (d.prim?.visible == false) return false;
+          for (Node? n = d.node; n != null; n = n.parent) {
+            if (!n.visible) return false;
+          }
+          return true;
+        }),
+      );
+    }
+  }
 
   /// [scene], when given, gets the glow pass (REPORT-glow §5.4).
   /// [postScene] (default [scene]): the scene whose FX_PostColor pass

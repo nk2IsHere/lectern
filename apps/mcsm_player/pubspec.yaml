@@ -10,6 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_scene: 0.24.3
+  # The frame recorder copies the presented image (CommandBuffer
+  # copyTextureToTexture, which flutter_scene's analyzer stub lacks).
+  flutter_gpu:
+    sdk: flutter
   mcsm_audio:
     path: ../../packages/mcsm_audio
   mcsm_audio_out:
