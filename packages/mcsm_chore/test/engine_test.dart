@@ -1653,6 +1653,23 @@ void main() {
       );
     });
 
+    // R7 (REPORT-base-layer-remap §1.4): the look-at's Target Agent goes
+    // through the chore's remap (0x826e05), as the eyes chores' generic
+    // targets become the owner's look-at target.
+    test('the look-at target resolves through the play remap', () {
+      setUpLookAt();
+      final targets = <String>[];
+      final e = engine()
+        ..lookAtInput = (_, spec) {
+          targets.add(spec.targetAgent);
+          return Vector3(1, 0, 1);
+        };
+      e.play('eyes.chore', priority: 100, remap: {'T': 'T2'});
+      e.advance(1 / 30);
+      e.evaluate();
+      expect(targets.toSet(), {'T2'});
+    });
+
     test('a missing target keeps the last axis times (Review Focus 1)', () {
       setUpLookAt();
       Vector3? input = Vector3(-1, 0, 1);

@@ -82,6 +82,20 @@ class LookAtSpec {
 
   final String hostNode, targetAgent, targetNode;
   final Vector3? _offset;
+
+  /// This spec aimed at [agent] (its Target Agent through a chore remap).
+  LookAtSpec withTarget(String agent) => LookAtSpec(
+    hostNode: hostNode,
+    targetAgent: agent,
+    targetNode: targetNode,
+    targetOffset: _offset,
+    stage: stage,
+    constraints: constraints,
+    maxPerSecond: maxPerSecond,
+    rotateHostNode: rotateHostNode,
+    xAxis: xAxis,
+    yAxis: yAxis,
+  );
   Vector3 get targetOffset => _offset ?? Vector3.zero();
 
   /// "Compute Stage": 0 Idle Look At (the absolute pose), 1 Dialog Chore Look

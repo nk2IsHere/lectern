@@ -1433,6 +1433,14 @@ class GameSession implements SceneHooks {
     // push-ups set Jesse's idle: REPORT-montage-bugs bug 2).
     if (a.data.kind == 'character') {
       final props = propsOf(a);
+      // `Idle Agent Remap` (0x6dcde0) is registered before the base-layer
+      // keys: a change re-fires them (0x6dcf5a); running layers stay
+      // (0x6dd390), later plays take the new map.
+      props.addKeyCallback(symbolOfLua('Idle Agent Remap'), (_, _) {
+        for (final k in Runtime.baseLayerKeys) {
+          _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
+        }
+      });
       for (final k in Runtime.baseLayerKeys) {
         final crc = symbolOfLua(k);
         void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
@@ -1459,6 +1467,11 @@ class GameSession implements SceneHooks {
       key,
       value,
       priority: walkPrioritiesVer2 ? _ver2Priorities[key] : null,
+      // The WalkAnimator's remap (R7, REPORT-base-layer-remap).
+      remap: Runtime.walkAnimatorRemap(
+        a.name,
+        propsOf(a).get(symbolOfLua('Idle Agent Remap'))?.value,
+      ),
     );
     if (h == null) return;
     a.baseLayers[key] = h;

@@ -164,4 +164,59 @@ void main() {
     f.tick();
     expect(identical(w.baseLayers[key], now), isTrue);
   });
+
+  // R7 (REPORT-base-layer-remap): the WalkAnimator's chores play with the
+  // owner's Idle Agent Remap (then default → owner), so a generic NPC's
+  // face chore addressing `Generic` drives the owner.
+  test('a base layer addresses its owner through Idle Agent Remap', () {
+    f.fx.chore(
+      'generic_idle.chore',
+      chore(
+        'generic_idle.chore',
+        2,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('float', 'Speed', [sample(0, 1.0, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('Generic', [0]),
+        ],
+      ),
+    );
+    f.run('function a() end SceneOpen("a")');
+    f.tick();
+    final w = f.session.scenes.findAgent('Walker')!;
+    final props = f.session.propsOf(w);
+    // The key comes from module_walk_animator.prop in the game's data.
+    props.setLocal(
+      symbolOfLua('Idle Agent Remap'),
+      'Map<String,String,less<String>>',
+      {
+        r'$map': [
+          ['Generic', 'Walker'],
+        ],
+      },
+    );
+    props.set(symbolOfLua('Walk Animation - Idle'), {
+      r'$type': 'AnimOrChore',
+      'mhAnim': {r'$handle': '0000000000000000'},
+      'mhChore': {r'$handle': 'aaaa00000000000a', 'file': 'generic_idle.chore'},
+    });
+    f.tick();
+    final layer = w.baseLayers['Walk Animation - Idle']!;
+    expect(layer.file, 'generic_idle.chore');
+    expect(
+      f.session.runtime.engine.playing
+          .where((c) => c.data.name == 'generic_idle.chore')
+          .expand((c) => c.agents)
+          .map((a) => a.sceneAgent),
+      ['Walker'],
+    );
+  });
 }

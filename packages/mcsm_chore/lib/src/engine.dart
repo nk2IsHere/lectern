@@ -362,6 +362,12 @@ class ChoreEngine {
       problems.add('look-at host ${ai.sceneAgent} has no $host node');
       return;
     }
+    // The Target Agent goes through the chore's remap (0x826e05), before
+    // the camera test (0x826e4c).
+    final target = spec.targetAgent.isEmpty
+        ? ''
+        : ai.inst.resolveAgent(spec.targetAgent);
+    if (target != spec.targetAgent) spec = spec.withTarget(target);
     final input = lookAtInput;
     final d = input?.call(ai.sceneAgent, spec);
     if (d == null) {

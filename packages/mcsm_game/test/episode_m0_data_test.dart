@@ -119,6 +119,22 @@ void main() {
         'no lipsync 367345745 for skM5_reuben',
       };
       expect(s.runtime.engine.problems.difference(known), isEmpty);
+      // R7: every ForestStage base layer drives its owner (the fair NPCs'
+      // faces and eyes, Fanboy and Fangirl: 46 warnings before).
+      final fsOpen =
+          s.runtime.log.lines.firstWhere(
+                (l) =>
+                    l['type'] == 'scene_open' &&
+                    l['scene'] == 'adv_forestStage.scene',
+              )['t']!
+              as double;
+      expect([
+        for (final l in s.runtime.log.lines)
+          if (l['type'] == 'warning' &&
+              (l['t']! as double) >= fsOpen &&
+              '${l['what']}'.contains('drives no agent'))
+            l['what'],
+      ], isEmpty);
       expect(headDragonVisible, isTrue);
       expect(skyFill, closeTo(0.70, 1e-6));
     },

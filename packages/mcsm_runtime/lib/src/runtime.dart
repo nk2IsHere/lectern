@@ -263,8 +263,12 @@ class Runtime {
       final h = startBaseLayer(
         a.name,
         k,
-        slice.agentValue(a.name, k),
+        slice.agentValueOf(a, k),
         priority: priorities[k],
+        remap: walkAnimatorRemap(
+          a.name,
+          slice.agentValueOf(a, 'Idle Agent Remap'),
+        ),
       );
       if (h == null) continue;
       startedHandles.add(h);
@@ -280,15 +284,40 @@ class Runtime {
     _ => null,
   };
 
+  /// The WalkAnimator's chore remap (this+0xc0; the `Idle Agent Remap`
+  /// callback 0x6dcde0): the agent's `Idle Agent Remap` pairs, then
+  /// `default` → [agent] written last (it wins). Every WalkAnimator chore
+  /// plays with it (Idle 0x6dd737, Idle Face 0x6ddb70, Eyes 0x6de507);
+  /// chore agent names match it case-sensitively (0x7dd6ac).
+  static Map<String, String> walkAnimatorRemap(
+    String agent,
+    Object? idleAgentRemap,
+  ) {
+    final out = <String, String>{};
+    final pairs = switch (idleAgentRemap) {
+      {r'$map': final List l} => l,
+      final Map m => [
+        for (final e in m.entries) [e.key, e.value],
+      ],
+      _ => const [],
+    };
+    for (final p in pairs) {
+      if (p case [final String from, final String to]) out[from] = to;
+    }
+    out['default'] = agent;
+    return out;
+  }
+
   /// One WalkAnimator base layer of [agent] for [key] (`Walk Animation -
   /// Idle`, `- Idle Face` or `- Eyes`) from its AnimOrChore [value]: the
-  /// chore looping at the key's priority (prop chores address their owner as
-  /// `default`), or null.
+  /// chore looping at the key's priority with the WalkAnimator's [remap]
+  /// ([walkAnimatorRemap]; default `default` → [agent] only), or null.
   ChoreHandle? startBaseLayer(
     String agent,
     String key,
     Object? value, {
     int? priority,
+    Map<String, String>? remap,
   }) {
     switch (value) {
       case {'mhChore': {'file': final String f}} when f.isNotEmpty:
@@ -306,7 +335,7 @@ class Runtime {
                   ? eyesPriority
                   : baseLayerPriority),
           loop: true,
-          remap: {'default': agent},
+          remap: remap ?? {'default': agent},
         );
         if (engine.playing.last.agents.isEmpty) {
           log.add(time, 'warning', {'what': '$agent: $key $f drives no agent'});
