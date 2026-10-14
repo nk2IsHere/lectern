@@ -74,3 +74,16 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-episod
   - **Hearts:** blended sets are drawn in set order, and Light Color Diffuse is applied.
   - **QTE arrow:** the `- Texture` swap is applied.
 
+- **Clip coverage (2026-10-14, reslice 6):** the zombies slid back in their idle pose on a hit — `CombatZombieAI.lua` plays `ChorePlay("skM1_action_zombieHitReactNoMover.chore", 70, "default", agentName)` on an agent Lua picks at run time, so the slice had the clip for Jesse's skeletons only. The slicer (`SliceWalk.walk`, `tools/mcsm` slice_job) now binds, all data-driven:
+  - **Prop callbacks:** an agent whose props hold a String naming a global Lua function (`"Combat Enemy - Hit Function" = "ZombieHit"`) gets the chores of the script defining that function (main-chunk `CLOSURE` + `SETTABUP _ENV`; `luaGlobalFunctions`, `luaCallbackChores` in `lua_names.dart`) with `default` → the agent. Those chores are walked per agent, not as roots. Ep101's props name functions of Combat{Zombie,Creeper,Ghast,Skeleton}AI, CombatJesse, Trigger and SceneDelta. Only chores that have a `default` agent bind. The zombie and pigman now have the hit react, death (`skM0_action_creeperDies`) and attack clips.
+  - **Idle Agent Remap:** base-layer chores (`Walk Animation - Idle/Idle Face/Eyes/Forward`) play with the agent's remap plus `default` (as `Runtime.walkAnimatorRemap`), e.g. the fans' `GenericMaleFair` idles.
+  - **Every scene's agents' props** (UI and overlay scenes too, not only 3D): `ui_peek_arrow.chore`, the menu clouds.
+  - **Style guides:** a chore track or prop that sets `Style Guide*` on a live agent plays the guide's idle chores and anims on it, with `default/Default/DEFAULT` → the agent (style.dart `_apply`). Chores that only a `.style` names are no longer roots with a runtime-only `default`. AnnouncerB and the generic fans now have the `GENERICJESSE` moods (the episode_m0 known problems).
+  - **Result:** reslice 5 → 6: 20,568 → 21,620 converted (+1,052 clips, ~1,040 of them style idles), 0 failed, 729 → 774 unresolved (−118 fixed; +163 honest new entries: the menu key-art/diorama agents' idles name `Ellie`/`Jesse`/… that aren't in those scenes, and Lydia/Usher style idles).
+- **Clip audit:** `mcsm slice` writes `audit.json` (`sliceClipAudit`) and prints `N clip gaps`. A gap is a play the walk derived whose agent it could not find (no skeleton, so no clip), a failed clip conversion, or a missing output. Ep101 has 255 gaps: 252 are "agent not in its scene" and 3 are runtime-only (`ui_action_arrowMoveForward`, `ui_cubeStat_barPercentage` on Lua-chosen `default`, `cam_ui_keyArt101`). The main ones:
+  - adv_townFairHall `Usher` (35), `Jerry` (25), `Mike` (22);
+  - adv_forestStage `Lydia` (30);
+  - ui_diorama/ui_keyArt/ui_characterSelect_keyArt menu agents (~85);
+  - 7 `default` in adv_forestStage and 7 `Default` in adv_townFairDestroyed;
+  - single props (`obj_mineCart*`, `obj_headDragon`, …).
+  At run time, ChoreEngine's missing-clip problems (`no clip`/`no prop clip`/`no lipsync`/`no look-at axis clip`) reach the event log once each as `warning` (`ProblemSet.onAdd` → Runtime), so they show in the F1 panel and the run log.

@@ -13,6 +13,7 @@ import 'episode_profile.dart';
 import 'glb_check.dart';
 import 'exe_reg_table.dart';
 import 'lua_names.dart';
+import 'slice_audit.dart';
 import 'slice_scripts.dart';
 import 'slice_audio.dart';
 import 'util.dart';
@@ -50,9 +51,18 @@ class VfsSliceInput implements SliceInput {
 }
 
 class SliceResult {
-  SliceResult(this.dir, this.converted, this.failed, this.unresolved);
+  SliceResult(
+    this.dir,
+    this.converted,
+    this.failed,
+    this.unresolved, {
+    this.clipGaps = 0,
+  });
   final String dir;
   final int converted, failed, unresolved;
+
+  /// `audit.json`'s count: clips the game can play that the slice lacks.
+  final int clipGaps;
 }
 
 /// The members of [families] that hold one of [meshes], less those.
@@ -293,7 +303,15 @@ SliceResult runSlice({
   }
   final recordNames = MapSymbolNames([...allNames, ...exeNames]);
   final input = VfsSliceInput(vfs, syms);
-  final luaConstants = luaStringConstants(vfs, inst.cipher).toSet();
+  final scripts = luaScripts(vfs, inst.cipher).toList();
+  final luaConstants = {for (final s in scripts) ...s.strings};
+  // Prop callbacks: the chores the script defining each global function
+  // names (CombatZombieAI.lua's ZombieHit → its hit-react chore), played on
+  // the agents whose props name the function.
+  final luaCallbacks = luaCallbackChores(
+    scripts,
+    (n) => vfs.resolve(n) != null,
+  );
   // Mesh families Lua swaps between by name (a prompt icon's "D3D Mesh":
   // ui_action_promptKeyboard<Key>): each member mesh gets the others as
   // alternates in the scene (SP4f).
@@ -369,6 +387,7 @@ SliceResult runSlice({
                 })(),
           ],
           extraRoots: luaProps,
+          luaCallbacks: luaCallbacks,
         );
     final assets = <Map<String, Object?>>[];
 
@@ -1124,11 +1143,19 @@ SliceResult runSlice({
 
     final failed = assets.where((a) => a['status'] != 'converted').length;
     write('manifest.json', utf8.encode(json(manifest)));
+    // The clip census: what the game can play that the slice lacks.
+    final audit = sliceClipAudit(
+      gaps: g.gaps,
+      assets: assets,
+      exists: (rel) => File('$dir/$rel').existsSync(),
+    );
+    write('audit.json', utf8.encode(json(audit)));
     return SliceResult(
       dir,
       assets.length - failed,
       failed,
       g.unresolved.length,
+      clipGaps: audit['count'] as int,
     );
   } finally {
     vfs.close();

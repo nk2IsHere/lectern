@@ -353,6 +353,234 @@ void main() {
     expect(swing.agent, 'obj_sword');
   });
 
+  // CombatZombieAI.lua's ZombieHit plays ChorePlay(kHitReactChore, 70,
+  // "default", agentName): the zombie's props name the function ("Combat
+  // Enemy - Hit Function" = "ZombieHit"), the script names the chore.
+  test('a prop callback\'s script chores play on the agent as default', () {
+    final g =
+        SliceWalk(
+          MemSource(
+            world(
+              more: [
+                agent('Zombie01', ps(['skM1_zombie.prop'], {})),
+                agent('Zombie02', ps(['skM1_zombie.prop'], {})),
+                // Names no callback: gets no clip.
+                agent('Bystander', ps(['skM1_olivia.prop'], {})),
+              ],
+              files: {
+                'skM1_zombie.prop': ps([], {
+                  'Skeleton File': ('Handle<Skeleton>', h('skM1_zombie.skl')),
+                  'D3D Mesh List': (
+                    'DCArray<Handle<D3DMesh>>',
+                    [h('z.d3dmesh')],
+                  ),
+                  'Combat Enemy - Hit Function': ('String', 'ZombieHit'),
+                }),
+                'hit.chore': chore(
+                  agents: [
+                    ('default', [0]),
+                    ('Jesse', [1]),
+                  ],
+                  resources: [('hitReact.anm', null), ('jesseHit.anm', null)],
+                ),
+                // No `default` agent: the callback adds nothing.
+                'other.chore': chore(
+                  agents: [
+                    ('Olivia', [0]),
+                  ],
+                  resources: [('wave.anm', null)],
+                ),
+              },
+            ),
+            extraNames: [
+              ...skls,
+              'skM1_zombie.skl',
+              'z.d3dmesh',
+              'hitReact.anm',
+              'jesseHit.anm',
+              'wave.anm',
+            ],
+          ),
+        ).walk(
+          'a.scene',
+          // The Lua names the chores (extra roots), as the slicer passes them.
+          extraRoots: ['hit.chore', 'other.chore'],
+          luaCallbacks: {
+            'ZombieHit': {'hit.chore', 'other.chore'},
+          },
+        );
+    final hit = g.animations.where((b) => b.animation == 'hitReact.anm');
+    expect(
+      {for (final b in hit) (b.agent, b.skeleton)},
+      {('Zombie01', 'skM1_zombie.skl'), ('Zombie02', 'skM1_zombie.skl')},
+    );
+    expect(hit.first.via, 'chore:hit.chore#0@Zombie01');
+    // The chore's other agents still bind by name.
+    expect(
+      {
+        for (final b in g.animations)
+          if (b.animation == 'jesseHit.anm') b.agent,
+      },
+      {'Jesse'},
+    );
+    expect(
+      {
+        for (final b in g.animations)
+          if (b.animation == 'wave.anm') b.agent,
+      },
+      {'Olivia'},
+    );
+    // The bound chore's `default` is no longer runtime-only.
+    expect(g.unresolved.where((u) => u.ref == 'default'), isEmpty);
+  });
+
+  // The WalkAnimator's base layers play with the agent's "Idle Agent Remap"
+  // plus default → the agent (Runtime.walkAnimatorRemap; the forestStage
+  // fans: GenericMaleFair → GenericMaleFair01).
+  test('base-layer chores play with the agent\'s Idle Agent Remap', () {
+    MetaObject animOrChore(String chore) => MetaObject(
+      'AnimOrChore',
+      fields: {'mhAnim': const MetaHandle(0), 'mhChore': h(chore)},
+    );
+    final g = SliceWalk(
+      MemSource(
+        world(
+          more: [
+            agent(
+              'Fan01',
+              ps(
+                ['skM1_genericMale.prop'],
+                {
+                  'Idle Agent Remap': (
+                    'Map<String,String,less<String>>',
+                    MetaMap([('GenericMaleFair', 'Fan01')]),
+                  ),
+                },
+              ),
+            ),
+          ],
+          files: {
+            'skM1_genericMale.prop': ps([], {
+              'Skeleton File': ('Handle<Skeleton>', h('skM1_genericMale.skl')),
+              'D3D Mesh List': ('DCArray<Handle<D3DMesh>>', [h('g.d3dmesh')]),
+              'Walk Animation - Idle': (
+                'AnimOrChore',
+                animOrChore('idle.chore'),
+              ),
+              // Not a base layer: default only.
+              'Other Chore': ('Handle<Chore>', h('other.chore')),
+            }),
+            'idle.chore': chore(
+              agents: [
+                ('GenericMaleFair', [0]),
+                ('default', [1]),
+              ],
+              resources: [('crowdIdle.anm', null), ('face.anm', null)],
+            ),
+            'other.chore': chore(
+              agents: [
+                ('GenericMaleFair', [0]),
+              ],
+              resources: [('wave.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [
+          ...skls,
+          'skM1_genericMale.skl',
+          'g.d3dmesh',
+          'crowdIdle.anm',
+          'face.anm',
+          'wave.anm',
+        ],
+      ),
+    ).walk('a.scene');
+    expect(
+      {
+        for (final b in g.animations)
+          if (b.agent == 'Fan01') b.animation,
+      },
+      {'crowdIdle.anm', 'face.anm'},
+    );
+    // The play that has no agent is a clip gap: wave.anm on GenericMaleFair.
+    final gap = g.gaps.singleWhere((x) => x.animation == 'wave.anm');
+    expect(gap.agent, 'GenericMaleFair');
+    expect(gap.via, 'chore:other.chore#0@GenericMaleFair');
+    expect(gap.reason, contains('runtime-only'));
+  });
+
+  // UI.lua SceneAdds the UI scenes: their agents' props play too (a
+  // ui_peek arrow's "Walk Animation - Idle" chore).
+  test('added scenes\' agents play what their props name', () {
+    final g = SliceWalk(
+      MemSource(
+        {
+          'a.scene': scene([agent('Hero', ps([], {}))]),
+          'ui_peek.scene': scene([
+            agent('ui_peek.scene', ps([], {})),
+            agent(
+              'ui_peek_arrow1',
+              ps([], {
+                'D3D Mesh': ('Handle<D3DMesh>', h('arrow.d3dmesh')),
+                'Walk Animation - Idle': (
+                  'AnimOrChore',
+                  MetaObject(
+                    'AnimOrChore',
+                    fields: {
+                      'mhAnim': const MetaHandle(0),
+                      'mhChore': h('ui_peek_arrow.chore'),
+                    },
+                  ),
+                ),
+              }),
+            ),
+          ]),
+          'ui_peek_arrow.chore': chore(
+            agents: [
+              ('default', [0]),
+            ],
+            resources: [('ui_peek_arrow.anm', null)],
+          ),
+        },
+        extraNames: ['arrow.d3dmesh', 'ui_peek_arrow.anm'],
+      ),
+    ).walk('a.scene', addedScenes: ['ui_peek.scene']);
+    final b = g.animations.singleWhere(
+      (b) => b.animation == 'ui_peek_arrow.anm',
+    );
+    expect((b.agent, b.skeleton), ('ui_peek_arrow1', null));
+    expect(g.gaps, isEmpty);
+  });
+
+  test('an unbound Lua-named chore\'s default stays runtime-only', () {
+    final g =
+        SliceWalk(
+          MemSource(
+            world(
+              files: {
+                'hit.chore': chore(
+                  agents: [
+                    ('default', [0]),
+                  ],
+                  resources: [('hitReact.anm', null)],
+                ),
+              },
+            ),
+            extraNames: [...skls, 'hitReact.anm'],
+          ),
+        ).walk(
+          'a.scene',
+          extraRoots: ['hit.chore'],
+          luaCallbacks: {
+            'ZombieHit': {'hit.chore'},
+          },
+        );
+    expect(
+      g.unresolved.singleWhere((u) => u.ref == 'default').reason,
+      contains('runtime-only'),
+    );
+  });
+
   test('closure: meshes pull their textures; files grouped by extension', () {
     final g = SliceWalk(
       MemSource(
@@ -577,6 +805,107 @@ void main() {
       expect(g.unresolved.where((u) => u.ref == 'Hero'), isEmpty);
     },
   );
+
+  // forestStage's crowd chores key "Style Guide" = GENERICJESSE on the
+  // announcer; the Style component then plays that guide's idle chores on
+  // it with default/Default/DEFAULT remapped (style.dart _apply, 0x61a2d0).
+  test('a style guide\'s idle chores play on the agent it is set on', () {
+    MetaObject guideTrack(String guide) => MetaObject(
+      'KeyframedValue<String>',
+      fields: {
+        'Baseclass_AnimatedValueInterface<T>': MetaObject(
+          'AnimatedValueInterface<String>',
+          fields: {
+            'Baseclass_AnimationValueInterfaceBase': MetaObject(
+              'AnimationValueInterfaceBase',
+              fields: {'mName': MetaSymbol(crc64OfName('Style Guide'))},
+            ),
+          },
+        ),
+        'mSamples': [
+          MetaObject(
+            'KeyframedValue<String>::Sample',
+            fields: {'mValue': guide},
+          ),
+        ],
+      },
+    );
+    final styled = MetaObject(
+      'ChoreResource',
+      fields: {
+        'mhObject': MetaHandleBase(0, crc64OfName('Animation')),
+        'mbEmbedded': false,
+        'mControlAnimation': MetaObject(
+          'Animation',
+          fields: {
+            'mValues': [guideTrack('GENERICJESSE')],
+          },
+        ),
+      },
+    );
+    final g = SliceWalk(
+      MemSource(
+        world(
+          more: [
+            agent('AnnouncerB', ps(['skM1_announcerB.prop'], {})),
+          ],
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            // Ghost isn't in the scene: no Style component, no idles (and
+            // no gaps for them).
+            'root.chore': rawChore(
+              [styled],
+              [
+                ('AnnouncerB', [0]),
+                ('Ghost', [0]),
+              ],
+            ),
+            'skM1_announcerB.prop': character('skM1_announcerB.skl', [
+              'an.d3dmesh',
+            ]),
+            'GENERICJESSE.style': MetaObject(
+              'StyleGuide',
+              fields: {
+                'mIdle': MetaObject(
+                  'AnimOrChore',
+                  fields: {
+                    'mhAnim': const MetaHandle(0),
+                    'mhChore': h('idle_angry.chore'),
+                  },
+                ),
+              },
+            ),
+            'idle_angry.chore': chore(
+              agents: [
+                ('default', [0]),
+                ('Default', [1]),
+              ],
+              resources: [('moodAngryA.anm', null), ('handsUp.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [
+          ...skls,
+          'skM1_announcerB.skl',
+          'an.d3dmesh',
+          'moodAngryA.anm',
+          'handsUp.anm',
+        ],
+      ),
+    ).walk('a.scene');
+    expect(
+      {
+        for (final b in g.animations)
+          if (b.agent == 'AnnouncerB') (b.animation, b.skeleton),
+      },
+      {
+        ('moodAngryA.anm', 'skM1_announcerB.skl'),
+        ('handsUp.anm', 'skM1_announcerB.skl'),
+      },
+    );
+    expect(g.gaps, isEmpty);
+    expect(g.unresolved.where((u) => u.kind == 'agent'), isEmpty);
+  });
 
   test(
     'voice lines use LanguageRes explicit handles before the <id> convention',

@@ -13,6 +13,7 @@ import 'mirror.dart';
 import 'mixer.dart';
 import 'model.dart';
 import 'path_blocking.dart';
+import 'problems.dart';
 import 'quat.dart';
 import 'slice_index.dart';
 import 'symbol.dart';
@@ -168,7 +169,7 @@ class ChoreEngine {
   final _active = <ResourceBinding, (ChoreInst, double)>{};
 
   /// Data problems, each reported once (missing clips, unsupported features).
-  final problems = <String>{};
+  final problems = ProblemSet();
 
   /// The master cut the last [play] substituted, by name (null: none).
   String? lastCut;

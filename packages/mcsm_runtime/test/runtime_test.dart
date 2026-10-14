@@ -570,4 +570,43 @@ void main() {
     live = s1;
     expect(rt.properties('A')['k'], 5.0);
   });
+
+  // A chore plays a clip the slice lacks for the agent's skeleton (the
+  // zombie hit react before the prop-callback rule): the game's run log
+  // warns, once.
+  test('a missing clip reaches the event log as a warning, once', () async {
+    fx.chore(
+      'hit.chore',
+      chore(
+        'hit.chore',
+        1,
+        [
+          resource(
+            file: 'gone.anm',
+            typeCrc: TypeCrc.animation,
+            resLength: 1,
+            values: [
+              kv('float', 'Time', [sample(0, 0.0), sample(1, 1.0)]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    final rt = runtime();
+    rt.playChore('hit.chore');
+    await run(rt, 0.2);
+    rt.playChore('hit.chore');
+    await run(rt, 0.2);
+    expect(rt.engine.problems, contains('no clip gone.anm for skM1_jesse'));
+    expect(
+      [
+        for (final l in rt.log.lines)
+          if (l['type'] == 'warning') l['what'],
+      ],
+      ['no clip gone.anm for skM1_jesse'],
+    );
+  });
 }

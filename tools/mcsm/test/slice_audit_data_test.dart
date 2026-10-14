@@ -1,0 +1,76 @@
+@Tags(['gamedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+/// The Ep101 episode slice: `$MCSM_EP101_SLICE`, else under MCSM_DATA.
+final episodePath =
+    Platform.environment['MCSM_EP101_SLICE'] ??
+    mcsmPath('converted/s1/slices/ep101');
+
+Map<String, Object?> _json(String rel) =>
+    jsonDecode(File('$episodePath/$rel').readAsStringSync())
+        as Map<String, Object?>;
+
+void main() {
+  final skip = File('$episodePath/audit.json').existsSync()
+      ? false
+      : 'no audited episode slice at $episodePath';
+
+  // CombatZombieAI.lua's ZombieHit/ZombieDeath play their chores on the
+  // zombie the props name them on (prop callbacks, reslice 6).
+  test('the zombies have their combat clips', () {
+    for (final skl in ['skM1_zombie', 'skM1_zombiePigman']) {
+      for (final anm in [
+        'skM1_action_jesseHitReactNoMover',
+        'skM0_action_creeperDies',
+      ]) {
+        expect(
+          File('$episodePath/animations/$skl/$anm.glb').existsSync(),
+          isTrue,
+          reason: '$anm for $skl',
+        );
+      }
+    }
+    final unresolved = (_json('manifest.json')['unresolved'] as List)
+        .cast<Map>()
+        .where(
+          (u) =>
+              u['ref'] == 'default' &&
+              const [
+                'skM1_action_zombieHitReactNoMover',
+                'skM1_action_zombieDies',
+                'skm0_action_creeperDies',
+              ].any((c) => '${u['from']}'.contains(c)),
+        );
+    expect(unresolved, isEmpty);
+  }, skip: skip);
+
+  // The clip census (audit.json): only these known gaps. A new one means a
+  // play the slicer can't bind (or a clip it lost): fix the rule or list it.
+  test('the clip audit lists only the known gaps', () {
+    final audit = _json('audit.json');
+    final gaps = (audit['gaps'] as List).cast<Map>();
+    // The Lua picks these agents at run time (no rule binds them yet).
+    expect(
+      {
+        for (final g in gaps)
+          if ('${g['reason']}'.contains('runtime-only'))
+            '${g['animation']}@${g['agent']}',
+      },
+      {
+        'cam_camCutscene_driftSlow_add.anm@cam_ui_keyArt101',
+        'ui_action_arrowMoveForward.anm@default',
+        'ui_cubeStat_barPercentage.anm@default',
+      },
+    );
+    expect(audit['byReason'], {
+      'agent not in its scene': 252,
+      'agent runtime-only': 3,
+    });
+  }, skip: skip);
+}

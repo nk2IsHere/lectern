@@ -87,7 +87,8 @@ class SliceCommand extends Command<int> {
           : null,
     );
     out.writeln(
-      '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved -> ${r.dir}',
+      '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved, '
+      '${r.clipGaps} clip gaps (audit.json) -> ${r.dir}',
     );
     return r.failed == 0 ? 0 : 1;
   }

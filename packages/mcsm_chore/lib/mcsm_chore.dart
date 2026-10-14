@@ -14,6 +14,7 @@ export 'src/location_info.dart';
 export 'src/mixer.dart';
 export 'src/model.dart';
 export 'src/path_blocking.dart';
+export 'src/problems.dart';
 export 'src/skeleton_pose.dart';
 export 'src/slice_index.dart';
 export 'src/symbol.dart';

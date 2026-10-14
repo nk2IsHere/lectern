@@ -45,4 +45,38 @@ void main() {
       });
     },
   );
+
+  test('luaScripts gives each script its global functions and strings', () {
+    final chunk = buildLua52Chunk(
+      code: [
+        iABx(37, 0, 0), // CLOSURE r0, proto 0
+        iABC(8, 0, 256 + 1, 0), // ZombieHit = r0
+        iABC(31, 0, 1, 0),
+      ],
+      constants: ['skM1_action_zombieDies.chore', 'ZombieHit'],
+      protoConstants: [
+        ['default'],
+      ],
+    );
+    final inst = buildFakeInstall(
+      '${dir.path}/game',
+      archives: {
+        'base.ttarch2': {'CombatZombieAI.lua': chunk},
+      },
+      resdescs: {
+        '_resdesc_50_Base.lua': resdescSource(
+          name: 'Base',
+          priority: 0,
+          mode: 'constant',
+          archives: ['base.ttarch2'],
+        ),
+      },
+    );
+    final vfs = GameVfs.mount(inst, tolerant: true);
+    addTearDown(vfs.close);
+    final s = luaScripts(vfs, inst.cipher).single;
+    expect(s.script, 'CombatZombieAI.lua');
+    expect(s.functions, {'ZombieHit'});
+    expect(s.strings, ['skM1_action_zombieDies.chore', 'ZombieHit', 'default']);
+  });
 }

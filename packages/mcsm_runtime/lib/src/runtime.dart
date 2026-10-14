@@ -48,6 +48,11 @@ class Runtime {
     idle = IdleManager((f, p, loop) => playChore(f, priority: p, loop: loop));
     engine.events.listen(_onChoreEvent);
     engine.attachments.listen(_onAttachment);
+    // A clip the game plays that the slice lacks: the run log warns once
+    // (the slice's audit.json lists what the slicer knew of).
+    engine.problems.onAdd = (p) {
+      if (ProblemSet.isMissingClip(p)) log.add(time, 'warning', {'what': p});
+    };
     // The targeted-blocking gate's parent (0x9e4e90) is the agent's live
     // attachment.
     engine.locationOf = (agent) => slice.agent(agent) == null

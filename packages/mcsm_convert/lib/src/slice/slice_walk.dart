@@ -86,6 +86,14 @@ class Unresolved {
   final String ref, kind, from, reason;
 }
 
+/// A clip the game can play that the slice has no binding for: [animation]
+/// on [agent] (whose skeleton is unknown: the agent isn't in the scene), by
+/// [via], and why.
+class ClipGap {
+  ClipGap(this.animation, this.agent, this.via, this.reason);
+  final String animation, agent, via, reason;
+}
+
 class SliceGraph {
   SliceGraph(
     this.scene,
@@ -93,8 +101,9 @@ class SliceGraph {
     this.files,
     this.animations,
     this.references,
-    this.unresolved,
-  );
+    this.unresolved, {
+    this.gaps = const [],
+  });
   final String scene;
   final List<SliceAgent> agents;
 
@@ -103,7 +112,24 @@ class SliceGraph {
   final List<AnimBinding> animations;
   final List<SliceReference> references;
   final List<Unresolved> unresolved;
+
+  /// The plays whose agent the walk could not find, one per (animation,
+  /// agent, via): their clips are converted for no skeleton.
+  final List<ClipGap> gaps;
 }
+
+/// The WalkAnimator's base-layer keys: their chores play with the agent's
+/// "Idle Agent Remap" (Runtime.walkAnimatorRemap, the WalkAnimator's remap
+/// at this+0xc0).
+final _baseLayerKeys = {
+  for (final k in const [
+    'Walk Animation - Idle',
+    'Walk Animation - Idle Face',
+    'Walk Animation - Eyes',
+    'Walk Animation - Forward',
+  ])
+    crc64OfName(k),
+};
 
 /// Resource classes that name something other than a file.
 const _nonFile = {
@@ -289,6 +315,14 @@ class SliceWalk {
   /// → scene, "Dialog to Scene Map"), else the chore's `mChoreSceneFile`
   /// when it names a scene of the set, else the agent's own scene for what
   /// its props name. Empty: one untagged main scene, as before.
+  ///
+  /// [luaCallbacks] (prop callbacks): a global Lua function's name → the
+  /// chores its defining script names. An agent whose props hold the
+  /// name as a String value ("Combat Enemy - Hit Function" = "ZombieHit")
+  /// is the agent that script plays those chores on as `default`
+  /// (CombatZombieAI.lua: `ChorePlay(kHitReactChore, 70, "default",
+  /// agentName)`): each such chore with a `default` agent is walked with
+  /// `default` bound to it, instead of once with `default` runtime-only.
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
@@ -296,6 +330,7 @@ class SliceWalk {
     List<String> extraRoots = const [],
     List<String> sceneSet = const [],
     Map<String, String> dialogScenes = const {},
+    Map<String, Set<String>> luaCallbacks = const {},
   }) {
     final tagged = sceneSet.isNotEmpty;
     final threeD = [
@@ -335,6 +370,9 @@ class SliceWalk {
       ...extraRoots,
     ]) {
       add(o, null);
+    }
+    for (final c in {for (final cs in luaCallbacks.values) ...cs}) {
+      if (input.nameOf(crc64OfName(c)) case final String n) add(n, null);
     }
     for (var i = 0; i < queue.length; i++) {
       final name = queue[i];
@@ -456,6 +494,7 @@ class SliceWalk {
               in (os.extra['agents'] as List? ?? const []).cast<MetaObject>())
             _agent(a, chain, o, unresolved, overlay: o),
     ];
+    final gaps = <ClipGap>[];
 
     final byName = {for (final a in agents) a.name.toLowerCase(): a};
     final byScene = <String, Map<String, SliceAgent>>{};
@@ -485,6 +524,7 @@ class SliceWalk {
           unresolved.add(
             Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
           );
+          gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
         } else {
           bindTo(anm, a, via);
         }
@@ -505,6 +545,7 @@ class SliceWalk {
         unresolved.add(
           Unresolved(agentName, 'agent', via, 'not in scene $scene'),
         );
+        gaps.add(ClipGap(anm, agentName, via, 'not in scene $scene'));
         return;
       }
       final candidates = [
@@ -514,6 +555,7 @@ class SliceWalk {
         unresolved.add(
           Unresolved(agentName, 'agent', via, 'not in scene (runtime-only)'),
         );
+        gaps.add(ClipGap(anm, agentName, via, 'not in scene (runtime-only)'));
         return;
       }
       // The chore's scene is unknown: it may play in any of them.
@@ -563,6 +605,14 @@ class SliceWalk {
       }
     }
 
+    // Style guides (REPORT-style): an agent a chore or its props set a
+    // "Style Guide" on plays the guide's idle chores and animations, the
+    // chores with default/Default/DEFAULT → the agent (style.dart _apply,
+    // 0x61a2d0). Chores a guide bound to an agent (lowercased).
+    final styleBound = <String>{};
+    final styled = <String>{};
+    late final void Function(String guide, String agent, String? scene) style;
+
     final visited = <String>{};
     void process(
       MetaObject chore,
@@ -601,6 +651,9 @@ class SliceWalk {
           final res = resources[idx];
           final via = 'chore:$choreName#$idx@$agentName';
           final child = _childRemap(res, remap, chain);
+          for (final guide in styleGuideNames(res['mControlAnimation'])) {
+            style(guide, agentName, scene);
+          }
           // AnimOrChore values the resource keys on this agent (cs_competition_21
           // sets Petra's "Walk Animation - Forward" to her pickaxe walk chore):
           // the WalkAnimator and the base layers play them on it, a chore
@@ -700,6 +753,54 @@ class SliceWalk {
       }
     }
 
+    // Whether [agentName] is an agent where a chore of [scene] plays (as
+    // [bind] finds it): only a live agent has a Style component.
+    bool live(String agentName, String? scene) {
+      final low = agentName.toLowerCase();
+      if (!tagged) return byName.containsKey(low);
+      if (scene != null) {
+        return byScene[scene.toLowerCase()]?.containsKey(low) == true ||
+            byScene.entries.any(
+              (e) => !threeDKeys.contains(e.key) && e.value.containsKey(low),
+            );
+      }
+      return byScene.values.any((m) => m.containsKey(low));
+    }
+
+    style = (guide, agentName, scene) {
+      if (!live(agentName, scene)) return;
+      final key =
+          '${guide.toLowerCase()}|${agentName.toLowerCase()}|'
+          '${scene?.toLowerCase()}';
+      if (!styled.add(key)) return;
+      final n = input.nameOf(crc64OfName('$guide.style'));
+      final r = n == null ? null : roots[n.toLowerCase()];
+      if (r == null) return;
+      for (final crc in handleRefs(r).keys) {
+        final f = input.nameOf(crc);
+        if (f == null) continue;
+        switch (_ext(f)) {
+          case 'anm':
+            bind(f, agentName, 'style:$guide@$agentName', scene);
+          case 'chore':
+            final c = roots[f.toLowerCase()];
+            if (c is! MetaObject) continue;
+            styleBound.add(f.toLowerCase());
+            process(
+              c,
+              f,
+              {
+                'default': agentName,
+                'Default': agentName,
+                'DEFAULT': agentName,
+              },
+              const {},
+              scene,
+            );
+        }
+      }
+    };
+
     // A root chore's scenes: its dialogs' ("Dialog to Scene Map"), else its
     // mChoreSceneFile when that is a scene of the set, else unknown (null).
     List<String?> choreScenes(MetaObject chore, Set<String> from) {
@@ -714,31 +815,81 @@ class SliceWalk {
       return const [null];
     }
 
+    // Prop callbacks ([luaCallbacks]): (chore, agent) pairs, each chore
+    // walked with `default` bound to the agent below, not as a root.
+    final callbackPlays = <(String, MetaObject, SliceAgent)>[];
+    if (luaCallbacks.isNotEmpty) {
+      for (final agent in agents) {
+        final local = agent.localProps;
+        final named = <String>{};
+        for (final set in [
+          local,
+          for (final p in chain.parentsInOrder(local)) ?loadProp(p),
+        ]) {
+          for (final g in set.groups) {
+            for (final (_, v) in g.entries) {
+              if (v is String) named.addAll(luaCallbacks[v] ?? const {});
+            }
+          }
+        }
+        for (final c in named.toList()..sort()) {
+          final n = input.nameOf(crc64OfName(c));
+          final r = n == null ? null : roots[n.toLowerCase()];
+          if (r is MetaObject && _hasAgent(r, 'default')) {
+            callbackPlays.add((n!, r, agent));
+          }
+        }
+      }
+    }
+    final callbackBound = {
+      for (final (c, _, _) in callbackPlays) c.toLowerCase(),
+    };
+
     // Chore roots: referenced by a file that isn't a chore, prop or scene (the
     // dialog), or named by the game's Lua (an extra root: Notification.lua's
     // ui_notification_backgroundWidth.chore, whose clip animates a UI agent).
     final luaNamed = {for (final r in extraRoots) r.toLowerCase()};
     final chores = (files['chore'] ?? const <String>{}).toList()..sort();
+    // Chores only style guides name: played on the styled agents found
+    // below, else (no agent sets the guide) walked as roots at the end.
+    final styleOnly = <String>[];
     for (final c in chores) {
       final from = referrers[c.toLowerCase()] ?? const <String>{};
-      if (!luaNamed.contains(c.toLowerCase()) &&
-          !from.any(
-            (r) => !const {'chore', 'prop', 'scene'}.contains(_ext(r)),
-          )) {
-        continue;
+      final rootFrom = from.where(
+        (r) => !const {'chore', 'prop', 'scene'}.contains(_ext(r)),
+      );
+      if (!luaNamed.contains(c.toLowerCase())) {
+        if (rootFrom.isEmpty) continue;
+        if (rootFrom.every((r) => _ext(r) == 'style')) {
+          styleOnly.add(c);
+          continue;
+        }
       }
+      // A prop callback's chore plays on the agents that name it (below).
+      if (callbackBound.contains(c.toLowerCase())) continue;
       final r = roots[c.toLowerCase()];
       if (r is! MetaObject) continue;
       for (final sc in tagged ? choreScenes(r, from) : const [null]) {
         process(r, c, const {}, const {}, sc);
       }
     }
+    for (final (n, r, agent) in callbackPlays) {
+      process(r, n, {'default': agent.name}, const {}, agent.scene);
+    }
 
     // Animations and chores an agent's props name play on that agent; such chores
-    // address it as "default" (inferred from the data; research REPORT-slice-2d).
-    for (final (raw, agent) in placed) {
+    // address it as "default" (inferred from the data; research REPORT-slice-2d),
+    // a base layer's with the agent's "Idle Agent Remap" too. Every scene's
+    // agents: the UI scenes' play their base layers as well (0x6e0bd0).
+    for (final agent in agents) {
       final agentName = agent.name;
-      final local = raw['mAgentSceneProps'] as MetaPropertySet;
+      final local = agent.localProps;
+      final idleRemap = <String, String>{
+        if (chain.lookup(local, 'Idle Agent Remap')?.value case final MetaMap m)
+          for (final (k, v) in m.entries)
+            if (k is String && v is String) k: v,
+        'default': agentName,
+      };
       final sets = <(String, MetaPropertySet)>[
         ('scene', local),
         for (final p in chain.parentsInOrder(local))
@@ -746,8 +897,11 @@ class SliceWalk {
             (input.nameOf(p) ?? hex64(p), ps),
       ];
       for (final (propName, ps) in sets) {
+        for (final guide in styleGuideNames(ps)) {
+          style(guide, agentName, agent.scene);
+        }
         for (final g in ps.groups) {
-          for (final (_, v) in g.entries) {
+          for (final (key, v) in g.entries) {
             for (final crc in handleRefs(v).keys) {
               final n = input.nameOf(crc);
               if (n == null) continue;
@@ -760,7 +914,9 @@ class SliceWalk {
                     process(
                       c,
                       n,
-                      {'default': agentName},
+                      _baseLayerKeys.contains(key)
+                          ? idleRemap
+                          : {'default': agentName},
                       const {},
                       agent.scene,
                     );
@@ -769,6 +925,16 @@ class SliceWalk {
             }
           }
         }
+      }
+    }
+
+    for (final c in styleOnly) {
+      if (styleBound.contains(c.toLowerCase())) continue;
+      final r = roots[c.toLowerCase()];
+      if (r is! MetaObject) continue;
+      final from = referrers[c.toLowerCase()] ?? const <String>{};
+      for (final sc in tagged ? choreScenes(r, from) : const [null]) {
+        process(r, c, const {}, const {}, sc);
       }
     }
 
@@ -792,8 +958,26 @@ class SliceWalk {
       for (final u in unresolved)
         if (seen.add('${u.ref}|${u.kind}|${u.from}|${u.reason}')) u,
     ];
-    return SliceGraph(sceneName, agents, files, bindings, references, unique);
+    final seenGaps = <String>{};
+    return SliceGraph(
+      sceneName,
+      agents,
+      files,
+      bindings,
+      references,
+      unique,
+      gaps: [
+        for (final x in gaps)
+          if (seenGaps.add('${x.animation}|${x.agent}|${x.via}')) x,
+      ],
+    );
   }
+
+  /// Whether [chore] has an agent named [name] (Symbol compare: any case).
+  static bool _hasAgent(MetaObject chore, String name) =>
+      (chore.extra['agents'] as List? ?? const []).cast<MetaObject>().any(
+        (a) => (a['mAgentName'] as String).toLowerCase() == name.toLowerCase(),
+      );
 
   /// CRC64("Procedural_LookAt"): a chore resource's handle type.
   static final _lookAtType = crc64OfName('Procedural_LookAt');
