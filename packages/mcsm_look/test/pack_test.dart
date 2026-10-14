@@ -166,4 +166,34 @@ void materialParamsTests() {
     expect(look.textureKey('ui_action_arrowStroke.d3dtx'), isNull);
     expect(look.textureKey(null), isNull);
   });
+
+  // `<stem> - Light Color Diffuse` (Color, rgb only, default white) tints
+  // that texture instance's sets [EXE 0x6980b1 registration, callback
+  // 0x69e0a0 → +0xc8, multiplied into the diffuse constant 0x6a24a2]: the
+  // heart outline is black (ui_heartContainer.prop) and flashes white.
+  test('the texture\'s Light Color Diffuse tints its diffuse colour', () {
+    final look = AgentLook.read(
+      'ui_health_heart1',
+      (a, k) => switch (k) {
+        'ui_heartOutline - Light Color Diffuse' => [0.0, 0.0, 0.0, 1.0],
+        _ => null,
+      },
+    );
+    Vector4 diffuse(String texture) => materialParams(
+      family: Family.vertexLit,
+      alphaTest: false,
+      vertexColor: false,
+      lightmapScale: 1,
+      lightmapOnUv1: false,
+      materialDiffuse: Vector4.all(1),
+      materialAmbient: Vector4.zero(),
+      agent: look,
+      diffuseTexture: texture,
+      sceneFog: (enabled: false, near: 0.0, far: 1.0, color: Vector4.zero()),
+      emissiveIntensity: 0,
+      exposure: 1,
+    )['diffuse_color']!;
+    expect(diffuse('ui_heartOutline.d3dtx'), Vector4(0, 0, 0, 1));
+    expect(diffuse('ui_heartFull.d3dtx'), Vector4(1, 1, 1, 1));
+  });
 }

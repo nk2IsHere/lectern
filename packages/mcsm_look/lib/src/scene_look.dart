@@ -385,9 +385,39 @@ class AgentLook {
     return _visible[stem] ??= _v(agent, '$stem - Visible') != false;
   }
 
+  final _tint = <String, Vector3>{};
+
+  /// A texture's `<stem> - Light Color Diffuse` key on this agent (Color,
+  /// rgb only, default white): it tints that texture instance's sets. The
+  /// exe registers it per texture instance [EXE 0x6980b1–0x6980de]; its
+  /// callback stores rgb at +0xc8 [EXE 0x69e0a0], and the draw builder
+  /// multiplies it into the diffuse constant with the set's colour and the
+  /// agent's Render Diffuse Color [EXE 0x6a21f9, 0x6a24a2–0x6a2558]. The
+  /// heart outline is black and flashes white this way.
+  Vector3 textureDiffuse(String? texture) {
+    if (texture == null) return Vector3.all(1);
+    final stem = _stem(texture);
+    return _tint.putIfAbsent(stem, () {
+      final v = _v(agent, '$stem - Light Color Diffuse');
+      return switch (v) {
+        [final num r, final num g, final num b, ...] => Vector3(
+          r.toDouble(),
+          g.toDouble(),
+          b.toDouble(),
+        ),
+        {'r': final num r, 'g': final num g, 'b': final num b} => Vector3(
+          r.toDouble(),
+          g.toDouble(),
+          b.toDouble(),
+        ),
+        _ => Vector3.all(1),
+      };
+    }).clone();
+  }
+
   final _swap = <String, String?>{};
 
-  /// A texture's `<stem> - Texture` key on this agent (Handle<T3Texture>,
+  /// A texture's `<stem> - Texture` key on this agent (`Handle<T3Texture>`,
   /// default the instance's own): the stem of the texture to draw instead,
   /// or null when unset or the same. The exe registers it per texture
   /// instance [EXE 0x697aa7–0x697ada]; its callback 0x6a4790 loads the

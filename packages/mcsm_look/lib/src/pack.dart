@@ -106,6 +106,8 @@ Map<String, Vector4> materialParams({
   final far = agent.fogOverride ? agent.fogMeshFar : sceneFog.far;
   final range = far - near;
   final d = agent.diffuseColor;
+  // The texture instance's Light Color Diffuse (rgb, 0x6a24a2).
+  final tint = agent.textureDiffuse(diffuseTexture);
   return {
     'mode': Vector4(
       family == Family.lightmapped ? 1 : 0,
@@ -121,9 +123,9 @@ Map<String, Vector4> materialParams({
     ),
     'misc': Vector4(lightmapOnUv1 ? 1 : 0, exposure, on ? 1 : 0, 0),
     'diffuse_color': Vector4(
-      d.x * materialDiffuse.x,
-      d.y * materialDiffuse.y,
-      d.z * materialDiffuse.z,
+      d.x * materialDiffuse.x * tint.x,
+      d.y * materialDiffuse.y * tint.y,
+      d.z * materialDiffuse.z * tint.z,
       d.w * materialDiffuse.w,
     ),
     // w: Render Color Correction (+0x388) + the material ambient's 0

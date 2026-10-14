@@ -16,6 +16,10 @@ import 'outline.dart';
 import 'post_color.dart';
 import 'shadows.dart';
 
+/// A mesh node's alpha sort data: the sub field (set index + 2), whether it
+/// draws a blended set, and whether it is a set split off its mesh.
+final _sortKey = Expando<(int, bool, bool)>('alpha sort key');
+
 class _Draw {
   _Draw(this.node, this.material, this.tt, this.statics, this.spec);
   final Node node;
@@ -252,6 +256,8 @@ class LookBinding {
         )).sampledTexture!;
 
     Future<void> walk(Node n, String? agent, Node? agentNode) async {
+      // A set split off below (already set up).
+      if (_sortKey[n] case (_, _, true)) return;
       nodes.putIfAbsent(n.name.toLowerCase(), () => n);
       for (final c in n.getComponents<ForeignComponent>()) {
         if (c.spec.type == 'telltale.agent') {
@@ -262,10 +268,38 @@ class LookBinding {
       final mesh = n.mesh;
       if (mesh != null && agent != null) {
         // Render Layer sorts the node's draws ahead of depth (REPORT-ui-
-        // traces (c)); kept current in update.
-        (layered[agent] ??= []).add(n);
-        n.renderOrder = frame.agent(agent).renderLayer.toDouble();
-        for (final prim in mesh.primitives) {
+        // traces (c)); kept current in update. The exe's alpha key orders a
+        // mesh's blended sets by set index after the object's depth (0x6a4704
+        // passes index + 2 as the key's sub field, 0x6a37bb): an unskinned
+        // mesh with a blended set gets one child node per set, so each set
+        // has its own order (the hearts' background, outline, fill).
+        final prims = [...mesh.primitives];
+        final split =
+            prims.length > 1 &&
+            n.skin == null &&
+            prims.any((p) => mats[p.material.name]?.blend ?? false);
+        final drawNode = <MeshPrimitive, Node>{};
+        if (split) {
+          n.mesh = null;
+          for (final (i, p) in prims.indexed) {
+            final c = Node(mesh: Mesh.primitives(primitives: [p]));
+            _sortKey[c] = (i + 2, mats[p.material.name]?.blend ?? false, true);
+            n.add(c);
+            drawNode[p] = c;
+            (layered[agent] ??= []).add(c);
+            c.renderOrder = frame.agent(agent).renderLayer.toDouble();
+          }
+        } else {
+          _sortKey[n] = (
+            2,
+            prims.any((p) => mats[p.material.name]?.blend ?? false),
+            false,
+          );
+          (layered[agent] ??= []).add(n);
+          n.renderOrder = frame.agent(agent).renderLayer.toDouble();
+        }
+        for (final prim in prims) {
+          final dn = drawNode[prim] ?? n;
           final old = prim.material;
           final tt = mats[old.name];
           if (tt == null) {
@@ -385,7 +419,7 @@ class LookBinding {
           m.doubleSided = old.doubleSided;
           prim.material = m;
           o.draws.add(
-            _Draw(n, m, tt, p, spec)
+            _Draw(dn, m, tt, p, spec)
               ..emissiveMap = emissiveMap
               ..diffuseMap = diffuseMap
               ..diffuseSampler = diffuseSampler
@@ -691,11 +725,30 @@ class LookBinding {
 
     timedFrames++;
     frame.refresh();
+    // The alpha sort key (0x67a990: layer, then depth quantized to 12 bits,
+    // then the set's sub field; ascending, back to front): a blended node's
+    // renderOrder is its layer plus that fraction, so flutter_scene's own
+    // depth only breaks exact ties. The depth is the camera's distance to
+    // the node's bounds centre, quantized over 0–200 units (INFERRED: the
+    // view entry +0x6c the exe reads is untraced).
+    final eye = camera?.position;
     for (final MapEntry(key: agent, value: nodes) in _layered.entries) {
       final layer = frame.agent(agent).renderLayer.toDouble();
-      if (nodes.first.renderOrder == layer) continue;
       for (final n in nodes) {
-        n.renderOrder = layer;
+        var order = layer;
+        if (_sortKey[n] case (final sub, true, _)) {
+          var d = 0.0;
+          if (eye != null) {
+            final b = n.mesh?.primitives.firstOrNull?.geometry.localBounds;
+            final c = n.globalTransform.transformed3(
+              b == null ? Vector3.zero() : b.center,
+            );
+            d = (c - eye).length.clamp(0.0, 200.0);
+          }
+          final q = ((1 - d * 0.005) * 4095).floor();
+          order = layer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
+        }
+        if (n.renderOrder != order) n.renderOrder = order;
       }
     }
     lap(0);
@@ -801,8 +854,10 @@ class LookBinding {
         plane,
         look.renderFxColorEnabled,
         look.renderColorCorrection,
-        // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack).
+        // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack)
+        // and its Light Color Diffuse (the heart outline's hit flash).
         for (final d in o.draws) look.textureTransform(d.tt.diffuseTexture),
+        for (final d in o.draws) look.textureDiffuse(d.tt.diffuseTexture),
       ];
       final rebuild = !_sameInputs(o.inputs, inputs);
       o.inputs = inputs;

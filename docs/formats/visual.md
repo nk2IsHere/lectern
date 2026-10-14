@@ -249,10 +249,19 @@ Everything is in the default section; the debug and async sections are empty.
 - **`<stem> - Texture`** (Handle<T3Texture>, default the instance's own) is registered per texture instance, every slot but 1 [EXE 0x697aa7–0x697ada]. Its callback 0x6a4790 loads the handle and 0x6a0870 swaps it in when it differs from +0xf4 [EXE 0x6a5945].
   - Chores key it (61 in Ep101). `ui_action_arrowCurvedSucceed` sets `ui_action_arrow - Texture` to `ui_action_arrowSuccess` (the yellow fill), then back. Others: the water and lava flipbooks (`fx_waterStill_idleFrames`, `fx_lavaFlow*`), the creeper's white flash, the hearts' lose/regain chores, and menu button states.
   - Port: `AgentLook.textureKey` → the binding's per-frame `_showTexture`. A set key wins over a Shader* override (both write through 0x6a4790; last writer wins in the exe, INFERRED order).
+- **`<stem> - Light Color Diffuse`** (Color, rgb only, default white) is registered per texture instance [EXE 0x6980b1–0x6980de]. Its callback stores rgb at +0xc8 [0x69e0a0], and the draw builder multiplies it into the diffuse constant along with the set's mDiffuseColor and the agent's Render Diffuse Color [0x6a21f9, 0x6a24a2–0x6a2558]. `ui_heartContainer.prop` sets the heart outline black, and `ui_health_heartHitFlash` flashes it white. Port: `AgentLook.textureDiffuse` → `materialParams` diffuse_color; also in the binding's per-object inputs.
 - **`ShaderOverrideTexture`** (0x7386d0), **`ShaderOverrideAllTextures`** (0x73a7c0), **`ShaderRestoreAllTextures`** (0x73a950) and **`ShaderHideTexture`** (0x7383c0) work on one agent's slot-0 texture instances:
   - an override swaps the instance's texture via 0x6a4790 (also the `<stem> - Texture` key's callback); restore passes an empty handle;
   - hide sets +0x24 like `- Visible`;
   - port: `GameSession.textureOverrides` (per agent, keyed by each instance's own texture stem — Button.lua always passes the mesh's original as `old`; INFERRED) → `LookBinding.applyTextures` swaps the draw's diffuse map (slice `textures/<stem>.png`) and hides sets; `luaNamedFiles` slices Lua-named `.d3dtx` (Reticle.lua's actionTriggerRight_keyboard, Inventory.lua's hintInputMouse and item icons).
+
+### Alpha draw order within a mesh [EXE 0x6a4704–0x6a4742, 0x6a37bb–0x6a37c6, 0x67a990]
+- The alpha sort key is kind · (layer + 0x8000) · n (12 bits, the object's view depth from the per-view entry +0x6c) · sub (10 bits, clamped to 0x3ff). The mesh-draw loop passes each triangle set's index + 2 as sub, so a mesh's blended sets draw in set order after the depth (ascending, back to front, INFERRED).
+- `ui_heartContainer`'s background (set 0), outline (1) and fill (2) stack this way. With no per-set order, flutter_scene drew them reversed (dark hearts).
+- Port (`LookBinding`):
+  - an unskinned mesh with a blended set gets one child node per set;
+  - each blended node's renderOrder = Render Layer + 0.4·(n·1024 + sub)/2²², where n = ⌊(1 − clamp(d, 0, 200)·0.005)·4095⌋ and d is the camera's distance to the node's bounds centre (INFERRED: +0x6c is untraced);
+  - flutter_scene's depth only breaks exact ties, and Text2's +0.45/0.5/0.6 still sorts after.
 
 ### Blending in display space and alpha modes [EXE: research/2026-10-13/REPORT-crack-alpha.md]
 - **S1 blends in display (gamma) space:** "Gamma Correct" is false, the back buffer (RGBA16F) holds gamma values, and every blend mixes them. Port: the Tt materials write gamma-space colour (`max(col, 0)`), and `installTtLook` adds a decode pass (`tt_display_decode.frag`, before tone mapping), so the resolve's sRGB encode gives the gamma bytes back. Opaque pixels round-trip exactly; a dark overlay at alpha 0.7 over grey 0.5 gives byte 50 (linear blending gave 74).
