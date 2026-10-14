@@ -16,6 +16,12 @@ class GameAgent {
   final SliceAgent data;
   final GameScene scene;
 
+  /// The key callbacks the engine bound on this agent's props (WalkAnimator,
+  /// visibility, Location Info, camera push, NavCam, Text2, Style): they go
+  /// when the agent does, so a revisited scene's agent doesn't pile them up
+  /// on its persistent sets.
+  final keyCallbacks = <(int, Object)>[];
+
   /// The name as stored (original case).
   String get name => data.name;
   bool alive = true;

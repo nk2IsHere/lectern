@@ -72,6 +72,15 @@ class AgentWorld {
     );
   }
 
+  /// The agent was destroyed: its pose and runtime attachment go, so a
+  /// same-named agent (another scene's) starts from its own scene data.
+  void forget(String agent) {
+    final key = lowerName(agent);
+    _location.remove(key);
+    _poses.remove(key);
+    _absolutePoses.remove(key);
+  }
+
   /// The agent's current attachment (runtime, else the scene's).
   LocationInfo? parentOf(String agent) {
     final key = lowerName(agent);

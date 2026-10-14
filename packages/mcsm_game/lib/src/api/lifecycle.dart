@@ -108,8 +108,13 @@ void bindLifecycleApi(LuaContext ctx) {
           // AgentModules_Setup gives props inheriting module_camera a Camera.
           'kind': isCamera ? 'camera' : 'other',
           'skeleton': null,
-          // Its creating scene keys its property sets (`<agent>:<scene>`).
-          'scene': scene.name,
+          // Its creating scene keys its property sets (`<agent>:<scene>`);
+          // a single-scene slice's main scene leaves agents untagged.
+          'scene': s.slice.isEpisode ||
+                  scene.name.toLowerCase() !=
+                      s.slice.sceneName?.toLowerCase()
+              ? scene.name
+              : null,
           'attachAgent': null,
           'translation': [pos.x, pos.y, pos.z],
           'rotation': [rot.x, rot.y, rot.z, rot.w],
@@ -297,7 +302,10 @@ GameAgent? _duplicate(
         'props',
       }.contains(key))
         key: value,
-    'scene': scene.name,
+    'scene': s.slice.isEpisode ||
+            scene.name.toLowerCase() != s.slice.sceneName?.toLowerCase()
+        ? scene.name
+        : null,
     'attachAgent': parent?.name,
     'translation': [pos.x, pos.y, pos.z],
     'rotation': [quat.x, quat.y, quat.z, quat.w],

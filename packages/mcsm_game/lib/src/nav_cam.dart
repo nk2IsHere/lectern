@@ -24,16 +24,16 @@ const _track = 4, _time = 5;
 
 class NavCam {
   NavCam(this.s, this.agent) : pos = agent.localPos, quat = agent.localQuat {
-    final props = s.propsOf(agent);
     // The key callbacks SetAgent binds; the setters also run once now.
     for (final k in ['NavCam - Target Agent', 'NavCam - Target Agent Node']) {
-      props.addKeyCallback(symbolOfLua(k), (_, _) => resolved = false);
+      s.onKey(agent, symbolOfLua(k), (_, _) => resolved = false);
     }
-    props.addKeyCallback(
+    s.onKey(
+      agent,
       symbolOfLua('NavCam - Reset on Activate'),
       (_, _) => reset = _bool('NavCam - Reset on Activate', true),
     );
-    props.addKeyCallback(symbolOfLua('NavCam - Animation'), (_, _) {
+    s.onKey(agent, symbolOfLua('NavCam - Animation'), (_, _) {
       _anim();
       unsettled = true;
     });

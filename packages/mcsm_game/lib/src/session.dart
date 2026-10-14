@@ -865,6 +865,11 @@ class GameSession implements SceneHooks {
   /// an agent being set up isn't found by name yet).
   PropSet propsOf(GameAgent a) => runtime.agentSet(a.name, entry: a.data);
 
+  /// Binds [fn] on [a]'s props for [crc], for as long as [a] lives.
+  void onKey(GameAgent a, int crc, Object fn) {
+    if (propsOf(a).addKeyCallback(crc, fn)) a.keyCallbacks.add((crc, fn));
+  }
+
   /// The chore file each Lua-played controller plays (`ControllerGetChore`).
   final choreOf = Expando<String>('chore');
 
@@ -1436,7 +1441,7 @@ class GameSession implements SceneHooks {
       // `Idle Agent Remap` (0x6dcde0) is registered before the base-layer
       // keys: a change re-fires them (0x6dcf5a); running layers stay
       // (0x6dd390), later plays take the new map.
-      props.addKeyCallback(symbolOfLua('Idle Agent Remap'), (_, _) {
+      onKey(a, symbolOfLua('Idle Agent Remap'), (PropSet _, int _) {
         for (final k in Runtime.baseLayerKeys) {
           _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
         }
@@ -1445,7 +1450,7 @@ class GameSession implements SceneHooks {
         final crc = symbolOfLua(k);
         void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
         sync();
-        props.addKeyCallback(crc, (PropSet _, int _) => sync());
+        onKey(a, crc, (PropSet _, int _) => sync());
       }
     }
   }
@@ -1559,7 +1564,7 @@ class GameSession implements SceneHooks {
     // Agent setup registers SetVisible as the "Runtime: Visible" key
     // callback (0x4ee612–0x4ee683).
     final visibleKey = symbolOfLua('Runtime: Visible');
-    propsOf(a).addKeyCallback(visibleKey, (PropSet set, int key) {
+    onKey(a, visibleKey, (PropSet set, int key) {
       if (a.alive) setVisible(a, set.get(key)?.value != false);
     });
     // ... and the Location Info callback (0x4ebfa0): a write (a clip's or a
@@ -1567,7 +1572,7 @@ class GameSession implements SceneHooks {
     // re-parents the node and sets its local transform. An attachment agent
     // not in the scene keeps the node where it is (INFERRED).
     final locationKey = symbolOfLua('Scene: Location Info');
-    propsOf(a).addKeyCallback(locationKey, (PropSet set, int key) {
+    onKey(a, locationKey, (PropSet set, int key) {
       if (!a.alive) return;
       final v = set.get(key)?.value;
       if (v is! Map) return;
@@ -1625,13 +1630,11 @@ class GameSession implements SceneHooks {
       }
 
       apply();
-      propsOf(a).addKeyCallback(key, (PropSet _, int _) => apply());
+      onKey(a, key, (PropSet _, int _) => apply());
     }
     if (a.isCamera) {
       _cameraPush(a);
-      agentProps(
-        a.name,
-      ).addKeyCallback(_cameraPushKey, (PropSet _, int _) => _cameraPush(a));
+      onKey(a, _cameraPushKey, (PropSet _, int _) => _cameraPush(a));
     }
     for (final fn in [...lua.agentSetupCallbacks]) {
       lua.sm.pcallMain(fn, [lua.agentTable(a)]);
@@ -1648,6 +1651,11 @@ class GameSession implements SceneHooks {
     pathMovers.remove(a)?.stop();
     style.agents.remove(a)?.dispose();
     runtime.engine.forgetAgent(a.name);
+    runtime.world.forget(a.name);
+    for (final (crc, fn) in a.keyCallbacks) {
+      propsOf(a).removeKeyCallback(crc, fn);
+    }
+    a.keyCallbacks.clear();
     texts.remove(a);
     for (final t in triggers) {
       t.inside.remove(a);

@@ -319,10 +319,22 @@ void main() {
     s2.runMain(
       'rec(AgentGetProperty("Shared", "k")); AgentSetProperty("Shared", "k", 5)',
     );
+    final firstShared = s2.scenes.findAgent('Shared')!;
+    final firstCallbacks = [...firstShared.keyCallbacks];
+    expect(firstCallbacks, isNotEmpty);
     s2.runMain('SceneOpen("b")');
     s2.scenes.process(s2.dt);
     s2.runMain('rec(AgentGetProperty("Shared", "k"))');
     expect(s2.scenes.findAgent('Shared')!.data.scene, 'b.scene');
+    // A destroyed agent's key callbacks leave its (persistent) sets.
+    expect(firstShared.keyCallbacks, isEmpty);
+    expect(
+      [
+        for (final (crc, fn) in firstCallbacks)
+          if (s2.propsOf(firstShared).hasKeyCallback(crc, fn)) crc,
+      ],
+      isEmpty,
+    );
     final aEntry = s2.slice.agent('Shared', scene: 'a.scene')!;
     expect(s2.scenes.isLive(aEntry), isFalse);
     expect(s2.scenes.isLive(s2.scenes.findAgent('Shared')!.data), isTrue);

@@ -18,10 +18,9 @@ final _node = symbolOfLua('Text Dialog 2.0 Node Name');
 /// dirty +0xd8).
 class AgentText {
   AgentText(this.s, this.agent) {
-    final props = s.propsOf(agent);
     // 0x6d2550 / 0x6d2b40: a changed value marks the dialog text dirty.
-    props.addKeyCallback(_file, (PropSet _, int _) => _changed());
-    props.addKeyCallback(_node, (PropSet _, int _) => _changed());
+    s.onKey(agent, _file, (PropSet _, int _) => _changed());
+    s.onKey(agent, _node, (PropSet _, int _) => _changed());
     // Registration pushes the current values in (0x42c6a0).
     _changed();
   }

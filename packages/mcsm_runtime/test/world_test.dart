@@ -65,6 +65,35 @@ void main() {
     expect(w.local('sword').translation.storage, [1.0, 0.0, 2.0]);
   });
 
+  // Episode M0 (review): an agent's world state goes with it; a same-named
+  // agent of the next scene starts from its own scene data.
+  test('forget drops an agent\'s pose and runtime attachment', () {
+    final w = AgentWorld(SliceIndex(fx.path));
+    w.update(
+      {
+        'Jesse': AgentState({'head': JointValue.identity()}, const {}, null, 0),
+      },
+      (a, k) => a == 'sword' && k == 'Scene: Location Info'
+          ? {
+              'mAttachmentAgent': 'Jesse',
+              'mAttachmentNode': {r'$sym': 'ffffffffffffffff'},
+              'mInitialLocalTransform': {
+                'mRot': [0.0, 0.0, 0.0, 1.0],
+                'mTrans': [0.0, 0.0, 0.0],
+              },
+            }
+          : null,
+      propertyAgents: const ['sword'],
+    );
+    expect(w.pose('Jesse'), isNotNull);
+    expect(w.parentOf('sword')?.agent, 'Jesse');
+    w
+      ..forget('Jesse')
+      ..forget('sword');
+    expect(w.pose('Jesse'), isNull);
+    expect(w.parentOf('sword'), isNull);
+  });
+
   test('an undriven agent is at its scene transform', () {
     final w = AgentWorld(SliceIndex(fx.path));
     expect(w.anchor('sword'), isNull);

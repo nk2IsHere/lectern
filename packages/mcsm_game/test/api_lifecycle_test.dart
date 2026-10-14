@@ -108,6 +108,15 @@ void main() {
     f.tick();
     f.run('rec(AgentGetProperty("Twin", "Speed"))');
     expect(f.out, ['2.5', '5']);
+    // A single-scene slice's main scene leaves its agents untagged (an
+    // added scene's are tagged): the look reads untagged lights as the
+    // game scene's.
+    expect(
+      f.session.slice.allAgents
+          .where((e) => e.name == 'Twin')
+          .map((e) => e.scene),
+      [null, 'b.scene'],
+    );
   });
 
   test(

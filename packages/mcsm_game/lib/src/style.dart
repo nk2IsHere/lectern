@@ -126,7 +126,7 @@ class AgentStyle {
     }
 
     final crc = symbolOfLua(key);
-    s.propsOf(agent).addKeyCallback(crc, fn);
+    s.onKey(agent, crc, fn);
     _callbacks.add((crc, fn));
   }
 

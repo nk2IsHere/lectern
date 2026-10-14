@@ -135,8 +135,7 @@ class InputScriptRunner {
     final file = sceneFileName(scene).toLowerCase();
     if (_opened[file] case final t?) return t;
     for (final l in session.runtime.log.lines) {
-      if (l['type'] == 'scene_open' &&
-          '${l['scene']}'.toLowerCase() == file) {
+      if (l['type'] == 'scene_open' && '${l['scene']}'.toLowerCase() == file) {
         return _opened[file] = (l['t'] as num).toDouble();
       }
     }
