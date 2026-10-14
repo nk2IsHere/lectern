@@ -7,7 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
-import 'package:mcsm_game/mcsm_game.dart' show InputEvent, InputReplay;
+import 'package:mcsm_game/mcsm_game.dart'
+    show InputEvent, InputReplay, UserStore;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 
@@ -52,7 +53,13 @@ class PlayerApp extends StatefulWidget {
   /// save/load spec R5) and no target.
   final void Function(
     String? target,
-    ({InputReplay? replay, String? script, Map<String, Object?>? start}) route,
+    ({
+      InputReplay? replay,
+      String? script,
+      Map<String, Object?>? start,
+      Map<String, Object?>? fallback,
+    })
+    route,
   )?
   onRestart;
 
@@ -226,13 +233,19 @@ class _PlayerAppState extends State<PlayerApp>
     if (cb == null) return;
     setState(() => _busyStatus = 'restarting…');
     cb(target, switch (route) {
-      'golden' => (replay: null, script: widget.golden, start: null),
+      'golden' => (
+        replay: null,
+        script: widget.golden,
+        start: null,
+        fallback: null,
+      ),
       'this run' when rec != null => (
         replay: InputReplay.parse(rec.toJsonLines()),
         script: null,
         start: null,
+        fallback: null,
       ),
-      _ => (replay: null, script: null, start: null),
+      _ => (replay: null, script: null, start: null, fallback: null),
     });
   }
 
@@ -253,6 +266,9 @@ class _PlayerAppState extends State<PlayerApp>
       scene: g.scenes.bottomScene?.name ?? '',
       slice: g.slice.root,
     );
+    // The game save of this moment beside the route: the load's fallback
+    // when the route no longer replays (another build).
+    g.saveMoment(UserStore('${out.path}/store'));
     widget.log?.call('debug save: ${out.path}');
     _savesAt = null;
     setState(() => _lastSave = out.path);
@@ -267,6 +283,7 @@ class _PlayerAppState extends State<PlayerApp>
       replay: InputReplay.file(d.route),
       script: null,
       start: null,
+      fallback: d.fallback,
     ));
   }
 
@@ -279,6 +296,7 @@ class _PlayerAppState extends State<PlayerApp>
       replay: null,
       script: null,
       start: {'kind': 'continue', 'save': ?save},
+      fallback: null,
     ));
   }
 

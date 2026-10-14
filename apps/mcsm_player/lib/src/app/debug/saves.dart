@@ -44,6 +44,8 @@ void bootRun(GameSession g, Map<String, Object?> start) {
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);
+    case 'load':
+      g.bootLoadGame(set, start['bundle']! as String);
     case 'debug':
       g.bootDebugEntry(
         set,
@@ -68,6 +70,14 @@ class DebugSave {
   String get scene => json['scene'] as String? ?? '';
   String get label => json['label'] as String? ?? dir;
   String get route => '$dir/route.jsonl';
+
+  /// The game save of the moment F5 took (its own store), the start to
+  /// fall back on when the route no longer replays (another build); null
+  /// for saves made before it existed.
+  Map<String, Object?>? get fallback =>
+      File('$dir/store/bundles/_mcsm_moment.bundle.json').existsSync()
+      ? {'kind': 'load', 'bundle': '_mcsm_moment.bundle', 'store': '$dir/store'}
+      : null;
 }
 
 /// Writes `saves/<n>/` under [runDir]: `save.json` and the route.

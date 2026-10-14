@@ -62,9 +62,16 @@ class _PlayerHostState extends State<PlayerHost> {
     String? startAt, {
     InputReplay? route,
     Map<String, Object?>? start,
+    Map<String, Object?>? fallback,
   }) {
     setState(() => _launcher = false);
-    _open(startAt, route: route, start: start, none: route == null);
+    _open(
+      startAt,
+      route: route,
+      start: start,
+      none: route == null,
+      fallback: fallback,
+    );
   }
 
   /// Back to the launcher from a running session (the panel).
@@ -125,6 +132,7 @@ class _PlayerHostState extends State<PlayerHost> {
     String? script,
     bool none = false,
     Map<String, Object?>? start,
+    Map<String, Object?>? fallback,
   }) async {
     final old = _session;
     setState(() {
@@ -164,6 +172,12 @@ class _PlayerHostState extends State<PlayerHost> {
         'at ${s.runtime.time.toStringAsFixed(2)} s, ${r.frames} frames in '
         '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
       );
+      // A debug save whose route no longer replays (another build): its
+      // game save of the moment instead.
+      if (!r.reached && fallback != null && mounted) {
+        _log('debug save: the route no longer replays; loading its game save');
+        return _open(null, none: true, start: fallback);
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -186,8 +200,11 @@ class _PlayerHostState extends State<PlayerHost> {
               onNewGame: () => _launch(null, start: const {'kind': 'episode'}),
               onContinue: (save) =>
                   _launch(null, start: {'kind': 'continue', 'save': ?save}),
-              onDebugSave: (d) =>
-                  _launch('t:${d.t}', route: InputReplay.file(d.route)),
+              onDebugSave: (d) => _launch(
+                't:${d.t}',
+                route: InputReplay.file(d.route),
+                fallback: d.fallback,
+              ),
               onDebugEntry: (e) => _launch(
                 null,
                 start: {
@@ -223,6 +240,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 script: route.script,
                 none: route.replay == null && route.script == null,
                 start: route.start,
+                fallback: route.fallback,
               ),
               onLauncher: _backToLauncher,
             ),

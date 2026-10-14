@@ -1718,6 +1718,43 @@ class GameSession implements SceneHooks {
     return true;
   }
 
+  /// A game save of this moment into [store] as [bundle] (the exe's
+  /// SaveGameToBundle: default.save, the moved agents, the runtime sets),
+  /// for a debug save to fall back on when its route no longer replays
+  /// (save/load spec R4). The live store is left as it was.
+  void saveMoment(UserStore store, {String bundle = '_mcsm_moment.bundle'}) {
+    bundles[bundle] = {};
+    resourceLocations[bundle] = '<user>';
+    try {
+      saveGameToBundle(lua, bundle);
+      store.save(this, bundle);
+    } finally {
+      bundles.remove(bundle);
+      saveGames.remove(bundle);
+      resourceLocations.remove(bundle);
+    }
+  }
+
+  /// Boots into the store's [bundle] as LoadGame does (0x718a90): the
+  /// menu's state, then the load request, processed next frame — the saved
+  /// script reruns loaded with its logic, locations and resource sets.
+  /// False (and a new game) when the store has no such save.
+  bool bootLoadGame(String episodeSet, String bundle) {
+    initEngine();
+    _seedMenuState(episodeSet);
+    final name = bundle.toLowerCase();
+    if (!saveGames.containsKey(name)) {
+      log('load: no save $bundle; a new game');
+      _startEpisode(episodeSet);
+      return false;
+    }
+    _init(system: true, engine: true, loaded: false);
+    if (renderDelay < 3) renderDelay = 3;
+    requestLoadGame(name);
+    preloader?.warm();
+    return true;
+  }
+
   void _startEpisode(String episodeSet) {
     final config = runtime.props.resource('$episodeSet.prop');
     final first = config?.get(symbolOfLua('Episode - First Script'))?.value;

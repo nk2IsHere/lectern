@@ -64,4 +64,26 @@ void main() {
     expect(list.first.label, contains('adv_theEnd'));
     expect(list[1].frame, 1200);
   });
+
+  test('a debug save with its moment game save falls back to loading it; '
+      'one without has no fallback', () {
+    final runs = Directory('${tmp.path}/runs/r1')..createSync(recursive: true);
+    final dir = writeDebugSave(
+      runs,
+      route: '{"mcsmRoute":1,"seed":1}\n',
+      t: 5,
+      frame: 300,
+      scene: 'adv_wilderness.scene',
+      slice: '/s',
+    );
+    expect(debugSaves('${tmp.path}/runs').single.fallback, isNull);
+    File('${dir.path}/store/bundles/_mcsm_moment.bundle.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{}');
+    expect(debugSaves('${tmp.path}/runs').single.fallback, {
+      'kind': 'load',
+      'bundle': '_mcsm_moment.bundle',
+      'store': '${dir.path}/store',
+    });
+  });
 }
