@@ -380,6 +380,11 @@ class LuaObjects {
   /// session.
   Object? Function(Map value)? embeddedSet;
 
+  /// Whether a handle's resource loads (from the session); unset, every
+  /// named handle does. PushTypedValue's AnimOrChore case pushes a handle
+  /// only when its object loads.
+  bool Function(String file)? resourceLoads;
+
   final _handles = <int, HandleRef>{};
 
   /// The handle object for [crc] (one per resource).
@@ -574,15 +579,30 @@ class LuaObjects {
 
   Object? _pushTyped(String type, Object? json) {
     if (json == null) return null;
-    // An empty AnimOrChore (neither handle set) pushes nil (REPORT-freewalk
-    // Q4: Navigate's empty "Player - Run Anim" write is then a no-op).
+    // AnimOrChore (PushTypedValue 0x519136–0x519295): the handle table of
+    // mhChore (+0x4) when its object loads, else of mhAnim (+0x0) when it
+    // loads, else nil — so an empty value is nil (REPORT-freewalk Q4:
+    // Navigate's empty "Player - Run Anim" write is then a no-op) and a
+    // widget's "Widget - Chore Show" reaches ChorePlay as the chore.
     if (type == 'AnimOrChore' && json is Map) {
-      bool set(Object? h) => switch (h) {
-        {'file': final String f} when f.isNotEmpty => true,
-        {r'$handle': final String x} => x != '0000000000000000',
-        _ => false,
-      };
-      if (!set(json['mhAnim']) && !set(json['mhChore'])) return null;
+      HandleRef? loaded(Object? h) {
+        final (crc, file) = switch (h) {
+          {r'$handle': final String x, 'file': final String f} => (
+            _parseHex64(x),
+            f.isEmpty ? null : f,
+          ),
+          {'file': final String f} when f.isNotEmpty => (symbolOfLua(f), f),
+          {r'$handle': final String x} => (_parseHex64(x), null),
+          final String f when f.isNotEmpty => (symbolOfLua(f), f),
+          _ => (0, null),
+        };
+        if (crc == 0) return null;
+        if (file != null && !(resourceLoads?.call(file) ?? true)) return null;
+        return handleRef(crc, file);
+      }
+
+      final h = loaded(json['mhChore']) ?? loaded(json['mhAnim']);
+      return h == null ? null : handleTable(h);
     }
     switch (type) {
       case 'int32' ||

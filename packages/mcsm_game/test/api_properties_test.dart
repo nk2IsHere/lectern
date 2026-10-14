@@ -10,6 +10,13 @@ Map<String, Object?> _prop(String key, String type, Object? value) => {
   'value': value,
 };
 
+Map<String, Object?> _aoc({String? anim, String? chore}) {
+  Map<String, Object?> h(String? f) => f == null
+      ? {r'$handle': '0000000000000000'}
+      : {r'$handle': hex64(symbolOfLua(f)), 'file': f};
+  return {r'$type': 'AnimOrChore', 'mhAnim': h(anim), 'mhChore': h(chore)};
+}
+
 void main() {
   late SessionFixture f;
   setUp(() {
@@ -71,6 +78,20 @@ void main() {
                 'props': [_prop('Deep', 'bool', true)],
               }),
               _prop('Label', 'String', 'hello'),
+              // AnimOrChore values (the widgets' "Widget - Chore Show").
+              _prop('Show', 'AnimOrChore', _aoc(chore: 'long.chore')),
+              _prop('Pose', 'AnimOrChore', _aoc(anim: 'pose.anm')),
+              _prop(
+                'Both',
+                'AnimOrChore',
+                _aoc(anim: 'pose.anm', chore: 'short.chore'),
+              ),
+              _prop(
+                'Unloadable',
+                'AnimOrChore',
+                _aoc(anim: 'pose.anm', chore: 'missing.chore'),
+              ),
+              _prop('Gone', 'AnimOrChore', _aoc(chore: 'missing.chore')),
             ],
           },
         });
@@ -390,6 +411,31 @@ void main() {
       rec(PropertyGet(sub, "Own"), PropertyGet(sub, "Deep"))
     ''');
       expect(f.out, ['5 true']);
+    },
+  );
+
+  // PushTypedValue (0x518af0, the AnimOrChore branch 0x519136): the value
+  // reaches Lua as the handle table of its chore (+0x4) when that loads,
+  // else of its animation (+0x0), else nil — never a generic "T3 Object".
+  // Widget.Show plays "Widget - Chore Show" through ChorePlay with it.
+  test(
+    'an AnimOrChore reads as its chore\'s handle, else its animation\'s',
+    () {
+      String obj(String f) =>
+          '"Cached Object: ${BigInt.from(symbolOfLua(f)).toUnsigned(64)}"';
+      f.run('''
+      local show = PropertyGet("set_y", "Show")
+      rec(ResourceGetName(show), ChoreGetAgents(show)[0])
+      rec(tostring(PropertyGet("set_y", "Pose")))
+      rec(ResourceGetName(PropertyGet("set_y", "Both")))
+      rec(tostring(PropertyGet("set_y", "Unloadable")), PropertyGet("set_y", "Gone"))
+    ''');
+      expect(f.out, [
+        'long.chore Hero',
+        obj('pose.anm'),
+        'short.chore',
+        '${obj('pose.anm')} nil',
+      ]);
     },
   );
 }

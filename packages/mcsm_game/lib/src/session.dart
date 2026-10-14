@@ -96,6 +96,11 @@ class LuaContext {
               session.log('ScriptError: bad typed value: $m'))
           ..copyObject = _copyObject
           ..properties = _Properties(this)
+          // A chore loads when the slice has it; animations are per
+          // skeleton, so a named one is taken to load [INF].
+          ..resourceLoads = ((file) =>
+              !file.toLowerCase().endsWith('.chore') ||
+              session.slice.chore(file) != null)
           ..embeddedSet = (value) => propSetTable(embeddedSet(value));
     api = EngineApi(
       vm,
