@@ -18,11 +18,11 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Decision: desktop first, portable later](docs/memory/decision-desktop-first.md): platform scope and what it means for formats and native libraries
 - [Decision: prior art as reference only](docs/memory/decision-prior-art-as-reference.md): learn from community RE tools and keys, write our own code
 - [Decision: roadmap + vertical slice](docs/memory/decision-vertical-slice.md): the 5 sub-projects and the build order (unpacker → Ep101 opening slice → widen)
-- [Storage: external drive](docs/memory/storage-external-drive.md): data output goes in /Volumes/external/mcsm-data (exFAT); internal disk is full; leave other files on the drive alone
+- [Storage: data location](docs/memory/storage-data-location.md): data in the repo's gitignored data/ or .env's MCSM_DATA (package:mcsm_paths, tools/toolchain/env.sh); local Flutter in data/flutter; never hard-code /Volumes paths
 - [Decision: pure-Dart telltale library](docs/memory/decision-pure-dart-telltale-lib.md): unpacker/catalog stack choice and the no-Flutter/no-FFI rule
 - [Status: unpacker done](docs/memory/status-unpacker-done.md): sub-project 1 built + verified on both seasons; outputs, open questions, next step
 - [Proposal: slice converter decisions](docs/superpowers/specs/2026-10-10-slice-converters-proposal.md): unapproved D1–D7 choices for sub-project 2 (glTF+PNG, .fscene, typed-JSON mirror, FMOD, output drive)
-- [Feedback: own the tooling](docs/memory/feedback-own-the-tooling.md): research/patches/derived tools live in-repo; merge locally, no PRs; prefer our own tools over third-party runtimes
+- [Feedback: own the tooling](docs/memory/feedback-own-the-tooling.md): research/patches/derived tools live in-repo; merge locally and push to origin (GitHub), no PRs; prefer our own tools over third-party runtimes
 - [Feedback: autonomy](docs/memory/feedback-autonomy.md): run spec→plan→execute without check-ins; ask only for real product decisions, money/accounts, irreversible or outward actions
 - [Feedback: no pkill](docs/memory/feedback-no-pkill.md): never kill mcsm_player by name — the user plays at the same time; stop only your own PID
 - [Decision: SP2 converters](docs/memory/decision-sp2-converters.md): approved D1–D7 (glTF+PNG, .fscene per scene, typed-JSON mirror, glTF clips, own FMOD tooling, pure-Dart converters + render proof)
