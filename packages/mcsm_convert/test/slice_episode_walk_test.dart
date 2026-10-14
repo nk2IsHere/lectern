@@ -260,4 +260,69 @@ void main() {
       [('bg.skl', 'chore:w.chore#0@bg@ui_n.scene')],
     );
   });
+
+  // cs_competition_21 keys Petra's "Walk Animation - Forward" to
+  // skM1_move_petraWalkHoldPickAxe.chore (a KeyframedValue<AnimOrChore> in a
+  // resource's control animation); the WalkAnimator plays it on her, so its
+  // clips must be sliced for her skeleton.
+  test('a chore an AnimOrChore key names is walked for the keyed agent', () {
+    final x = chore(
+      agents: [
+        ('A', [0]),
+      ],
+      resources: [('', null)],
+    );
+    final res = (x.extra['resources'] as List).first as MetaObject;
+    res.fields['mhObject'] = MetaHandleBase(0, 1);
+    res.fields['mControlAnimation'] = MetaObject(
+      'Animation',
+      extra: {
+        'values': [
+          MetaObject(
+            'KeyframedValue<AnimOrChore>',
+            fields: {
+              'mSamples': [
+                MetaObject(
+                  'KeyframedValue<AnimOrChore>::Sample',
+                  fields: {
+                    'mValue': MetaObject(
+                      'AnimOrChore',
+                      fields: {
+                        'mhAnim': MetaHandleBase(0, 1),
+                        'mhChore': MetaHandleBase(crc64OfName('w.chore'), 1),
+                      },
+                    ),
+                  },
+                ),
+              ],
+            },
+          ),
+        ],
+      },
+    );
+    final g = SliceWalk(
+      MemSource(
+        twoScenes(
+          files: {
+            'u.dlog': dlog(['x.chore']),
+            'x.chore': x,
+            'w.chore': chore(
+              agents: [
+                ('A', [0]),
+              ],
+              resources: [('p.anm', null)],
+            ),
+          },
+        ),
+        extraNames: extra,
+      ),
+    ).walk('a.scene', sceneSet: ['a.scene', 'b.scene'], extraRoots: ['u.dlog']);
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)],
+      containsAll([
+        ('a.skl', 'chore:w.chore#0@A@a.scene'),
+        ('b.skl', 'chore:w.chore#0@A@b.scene'),
+      ]),
+    );
+  });
 }

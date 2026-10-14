@@ -169,6 +169,34 @@ Iterable<String> dlogScriptLiterals(Object? root) sync* {
   }
 }
 
+/// The animation and chore handles (name CRCs) of the
+/// `KeyframedValue<AnimOrChore>` samples in a control animation.
+Set<int> _animOrChoreKeys(Object? animation) {
+  final out = <int>{};
+  void walk(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        if (o.type == 'KeyframedValue<AnimOrChore>') {
+          for (final s in (o['mSamples'] as List? ?? const [])) {
+            final value = s is MetaObject ? s['mValue'] : null;
+            if (value is! MetaObject) continue;
+            for (final h in [value['mhAnim'], value['mhChore']]) {
+              if (h is MetaHandleBase && h.crc != 0) out.add(h.crc);
+            }
+          }
+          return;
+        }
+        o.fields.values.forEach(walk);
+        o.extra.values.forEach(walk);
+      case List l:
+        l.forEach(walk);
+    }
+  }
+
+  walk(animation);
+  return out;
+}
+
 /// The Style component's guide keys (REPORT-style Q1).
 final _styleGuideKeys = {
   crc64OfName('Style Guide'),
@@ -568,6 +596,23 @@ class SliceWalk {
           final res = resources[idx];
           final via = 'chore:$choreName#$idx@$agentName';
           final child = _childRemap(res, remap, chain);
+          // AnimOrChore values the resource keys on this agent (cs_competition_21
+          // sets Petra's "Walk Animation - Forward" to her pickaxe walk chore):
+          // the WalkAnimator and the base layers play them on it, a chore
+          // addressing it as `default` (0x6ddbb0's remap).
+          for (final h in _animOrChoreKeys(res['mControlAnimation'])) {
+            final n = input.nameOf(h);
+            if (n == null) continue;
+            switch (_ext(n)) {
+              case 'anm':
+                bind(n, agentName, 'key:$choreName#$idx@$agentName', scene);
+              case 'chore':
+                final c = roots[n.toLowerCase()];
+                if (c is MetaObject) {
+                  process(c, n, {'default': agentName}, const {}, scene);
+                }
+            }
+          }
           final crc = _crc(res['mhObject']);
           // A Procedural_LookAt plays its X/Y Axis Chore (resource
           // properties, AnimOrChore) on this agent: an axis chore addresses
