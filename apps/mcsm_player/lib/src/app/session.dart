@@ -157,6 +157,9 @@ class Session {
       }
 
       walk(h.binding.root, true, '');
+      for (final MapEntry(key: n, value: t) in h.worldText.debugTexts.entries) {
+        if (t != null && t.isNotEmpty) b.writeln('  built $n: $t');
+      }
       for (final c in h.scene.root.children) {
         if (!c.name.startsWith('text:')) continue;
         b.writeln(

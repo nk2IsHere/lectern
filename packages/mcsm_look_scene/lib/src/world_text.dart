@@ -190,11 +190,17 @@ class _PageMesh {
         k++;
       }
     }
-    geometry.rebuild(
-      positions: positions,
-      normals: normals,
-      texCoords: uvs,
-      colors: colors,
+    // A fresh geometry per rebuild (text changes once per line): an
+    // updatable geometry's ring slots can lag a rebuild in frames rendered
+    // only now and then (capture).
+    node.mesh = Mesh(
+      MeshGeometry.fromArrays(
+        positions: positions,
+        normals: normals,
+        texCoords: uvs,
+        colors: colors,
+      ),
+      material,
     );
   }
 }
@@ -251,11 +257,14 @@ class _BoxMesh {
       normals[k * 3 + 2] = 1;
       colors.fillRange(k * 4, k * 4 + 4, 1);
     }
-    geometry.rebuild(
-      positions: positions,
-      normals: normals,
-      texCoords: uvs,
-      colors: colors,
+    node.mesh = Mesh(
+      MeshGeometry.fromArrays(
+        positions: positions,
+        normals: normals,
+        texCoords: uvs,
+        colors: colors,
+      ),
+      material,
     );
   }
 }

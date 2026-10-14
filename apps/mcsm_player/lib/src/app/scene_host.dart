@@ -103,7 +103,11 @@ class SceneHost {
       look = await LookBinding.attach(
         root,
         frame,
-        scene: a.glow ? scene : null,
+        // Only the first scene record gets the GBuffer/glow/post chain; UI
+        // scenes take the simple path (REPORT-ui-traces (b)).
+        scene: a.glow && !sceneFile.toLowerCase().startsWith('ui_')
+            ? scene
+            : null,
         // FX_PostColor runs with or without the glow (installTtLook adds it).
         postScene: scene,
         glbs: episode ? _glbsOf(entries) : null,

@@ -78,6 +78,12 @@ class WorldTextBinding {
 
   Future<void>? _inflight;
 
+  /// Diagnostics: each text's last built string.
+  Map<String, String?> get debugTexts => {
+    for (final MapEntry(:key, :value) in _texts.entries)
+      key: value.key?.split('|').first,
+  };
+
   /// Finishes any pass in flight, then runs a complete one (capture frames:
   /// the page loads finish before the frame renders).
   Future<void> settle({PerspectiveCamera? camera}) async {
