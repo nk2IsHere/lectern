@@ -19,4 +19,4 @@ Results on real data:
 - the frequent unresolved type hashes, now known to be `ScriptEnum:*` names (see `docs/formats/visual.md`), which the symbol table should harvest from script/prop strings;
 - unregistered localisation archives;
 - an actual FMOD 2.03.x load test of the 1.06/1.09 banks;
-- the slow external drive ([[storage-external-drive]]).
+- the slow external drive ([[storage-data-location]]).

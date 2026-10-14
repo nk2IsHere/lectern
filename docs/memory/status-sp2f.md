@@ -29,4 +29,4 @@ The renders confirm meshes, textures, skins, clips, prefab overrides and the han
   - (resolved) joint 0 comes from the pose layer (GameApp.exe 0x692470). `#root` is skipped in full evaluation; the render proof does that now.
 - **Poses are checked against the manifest:** the clip's skeleton must equal the agent's, and every channel must bind.
 
-Related: [[status-sp2d2]], [[target-engine-flutter-scene]], [[storage-external-drive]].
+Related: [[status-sp2d2]], [[target-engine-flutter-scene]], [[storage-data-location]].

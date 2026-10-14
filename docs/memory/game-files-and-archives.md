@@ -17,4 +17,4 @@ Headline facts (all confirmed against the files on 2026-10-09; details and sourc
 - Narrative classes (scene/prop/chore/dlog/landb/wbox) have byte-exact layouts in `docs/formats/narrative.md`. FMOD event symbol = crc64("{guid}"). Voice converts losslessly (S1 → mp3, S2 → ogg).
 - Visual classes are in `docs/formats/visual.md`. **S1 and S2 use different mesh formats** (S1 D3DMesh v18 legacy; S2 v45 T3MeshData). Both compressed skeletal-animation codecs were reverse-engineered from the exes (no public decoder existed). The reference Python decoders are in `research/2026-10-10/`.
 
-Related: [[storage-external-drive]], [[decision-prior-art-as-reference]].
+Related: [[storage-data-location]], [[decision-prior-art-as-reference]].

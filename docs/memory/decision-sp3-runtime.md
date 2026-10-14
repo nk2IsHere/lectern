@@ -16,4 +16,4 @@ The user answered the SP3 proposal (`docs/superpowers/specs/2026-10-10-sp3-runti
 **How to apply:**
 - Don't re-ask these.
 - Bottles hold Windows binaries, so they live off the internal disk where possible. Nothing from a bottle or a capture is committed.
-- Related: [[decision-sp2-converters]], [[storage-external-drive]].
+- Related: [[decision-sp2-converters]], [[storage-data-location]].
