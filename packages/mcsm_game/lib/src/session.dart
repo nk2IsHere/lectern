@@ -55,6 +55,7 @@ import 'session_flow_host.dart';
 import 'subtitles.dart';
 import 'triggers.dart';
 import 'walk_animator.dart';
+import 'user_store.dart';
 import 'walk_boxes.dart';
 
 /// The engine's five init chunks, each `luaL_loadstring` + pcall at every
@@ -411,6 +412,7 @@ class GameSession implements SceneHooks {
     this.dt = 1 / 30,
     int Function()? time,
     bool preload = false,
+    this.store,
   }) : slice = _SessionSlice(slicePath, log ?? ((_) {})),
        log = log ?? ((_) {}),
        time = time ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
@@ -432,6 +434,8 @@ class GameSession implements SceneHooks {
     runtime.world.timeScaleOf = (a) =>
         scenes.findAgent(a)?.scene.timeScale ?? 1;
     dialogs = DialogLibrary(slicePath);
+    // The user's store (save/load spec R1), before anything reads it.
+    store?.load(this);
     // Preloading (perf spec R4): chores and clips parse on worker isolates
     // ahead of use, fed by DlgPreload, played chores' contents and a warm
     // of the slice's dialogs. Opt-in: headless runs load as before.
@@ -552,6 +556,10 @@ class GameSession implements SceneHooks {
 
   final SliceIndex slice;
   final void Function(String) log;
+
+  /// The user store on disk; null keeps it in memory only (captures, tests,
+  /// replays).
+  final UserStore? store;
 
   /// `time(NULL)` (`RandomSeed(0)`); capture runs fix it.
   final int Function() time;
@@ -1599,12 +1607,17 @@ class GameSession implements SceneHooks {
     }
 
     write(prefs, 'Current SubProject', episodeSet);
-    write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
-    final meta = runtime.props.detached(
-      'bundle:saveslot1.bundle/metadata_slot.prop',
-    )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
-    bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
-    resourceLocations['saveslot1.bundle'] = '<user>';
+    // A store from disk keeps the slot it already has (save/load spec R2).
+    if (!prefs.ownKeys.contains(symbolOfLua('Saved Game Bundle'))) {
+      write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
+    }
+    if (!bundles.containsKey('saveslot1.bundle')) {
+      final meta = runtime.props.detached(
+        'bundle:saveslot1.bundle/metadata_slot.prop',
+      )..setLocal(symbolOfLua('Player Choice'), 'float', 4.0);
+      bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
+      resourceLocations['saveslot1.bundle'] = '<user>';
+    }
   }
 
   /// A new game of [episodeSet] as the menu starts it (episode M0 R8):
@@ -1614,6 +1627,45 @@ class GameSession implements SceneHooks {
   void bootEpisode(String episodeSet) {
     initEngine();
     _seedMenuState(episodeSet);
+    _startEpisode(episodeSet);
+  }
+
+  /// Continue as the main menu does (save/load spec R2): the menu's state
+  /// where the store lacks it; then, in a script state as the menu's own
+  /// (ScriptManager_Init(1,1): the system scripts), Menu_Main's require of
+  /// SaveLoad.lua and its Continue, `SaveLoad_AutoLoad()` on the current
+  /// slot, or with [save] (a save bundle) `SaveLoad_Load(save)` as the
+  /// saves menu loads one (→ LoadGame, processed next frame). True when
+  /// there was that save; else a new game of [episodeSet].
+  bool bootContinue(String episodeSet, {String? save}) {
+    initEngine();
+    _seedMenuState(episodeSet);
+    _init(system: true, engine: true, loaded: false);
+    lua.sm.doString('require("SaveLoad.lua")');
+    final bool has;
+    if (save != null) {
+      has = saveGames.containsKey(save.toLowerCase());
+    } else {
+      final r = lua.sm.doString(
+        'return tostring(SaveLoad_GetLatestSave() ~= nil)',
+      );
+      has = r.isNotEmpty && r.first == 'true';
+    }
+    if (!has) {
+      log('continue: no save ${save ?? 'in the current slot'}; a new game');
+      _startEpisode(episodeSet);
+      return false;
+    }
+    lua.sm.doString(
+      save == null
+          ? 'SaveLoad_AutoLoad()'
+          : 'SaveLoad_Load("${save.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}")',
+    );
+    preloader?.warm();
+    return true;
+  }
+
+  void _startEpisode(String episodeSet) {
     final config = runtime.props.resource('$episodeSet.prop');
     final first = config?.get(symbolOfLua('Episode - First Script'))?.value;
     if (first is! String || first.isEmpty) {

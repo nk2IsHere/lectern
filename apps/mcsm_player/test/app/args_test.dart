@@ -144,4 +144,25 @@ void main() {
       throwsA(isA<UsageError>()),
     );
   });
+
+  // Save/load spec R2–R4.
+  test('start: continue; saves: real time uses <data>/saves/default, '
+      'captures none, --saves=off none, --saves=<dir> that dir; --load', () {
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--start=continue']).start,
+      'continue',
+    );
+    expect(PlayerArgs.parse(['--slice=/s']).saves, endsWith('/saves/default'));
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--capture=/o', '--at=1']).saves,
+      isNull,
+    );
+    expect(PlayerArgs.parse(['--slice=/s', '--saves=off']).saves, isNull);
+    expect(PlayerArgs.parse(['--slice=/s', '--saves=/x/p']).saves, '/x/p');
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--load=/r/saves/2']).load,
+      '/r/saves/2',
+    );
+    expect(PlayerArgs.parse(['--slice=/s']).load, isNull);
+  });
 }

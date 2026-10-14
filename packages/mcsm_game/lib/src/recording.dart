@@ -11,10 +11,15 @@ import 'session.dart';
 
 /// Records [session]'s frames from now on (its `onPost`/`onTick` hooks).
 class InputRecorder {
-  InputRecorder(this.session, {required this.seed, this.slice, IOSink? sink})
-    : _sink = sink,
-      t0 = session.runtime.time,
-      frame0 = session.frame {
+  InputRecorder(
+    this.session, {
+    required this.seed,
+    this.slice,
+    this.start,
+    IOSink? sink,
+  }) : _sink = sink,
+       t0 = session.runtime.time,
+       frame0 = session.frame {
     session
       ..onPost = _posted.add
       ..onTick = _frame;
@@ -22,6 +27,7 @@ class InputRecorder {
       'mcsmRoute': 1,
       'slice': ?slice,
       'seed': seed,
+      'start': ?start,
       't0': t0,
       'frame0': frame0,
     });
@@ -34,6 +40,11 @@ class InputRecorder {
   /// The run's `os.time` value (the game's RNG seed source).
   final int seed;
   final String? slice;
+
+  /// How the run started (save/load spec R3): `kind` (`episode`,
+  /// `continue`, `treehouse`) and `store`, the user-store snapshot it
+  /// booted from.
+  final Map<String, Object?>? start;
   final double t0;
   final int frame0;
   IOSink? _sink;
@@ -90,7 +101,7 @@ class InputRecorder {
 
 /// A recording played back frame by frame.
 class InputReplay {
-  InputReplay._(this.seed, this.t0, this.frame0, this._frames);
+  InputReplay._(this.seed, this.t0, this.frame0, this._frames, {this.start});
 
   factory InputReplay.parse(String jsonLines) {
     final lines = const LineSplitter()
@@ -107,6 +118,7 @@ class InputReplay {
       (h['t0'] as num? ?? 0).toDouble(),
       (h['frame0'] as num? ?? 0).toInt(),
       lines.sublist(1),
+      start: (h['start'] as Map?)?.cast<String, Object?>(),
     );
   }
 
@@ -116,6 +128,9 @@ class InputReplay {
   final int seed;
   final double t0;
   final int frame0;
+
+  /// The recorded run's start (save/load spec R3); null for older routes.
+  final Map<String, Object?>? start;
   final List<Map<String, Object?>> _frames;
   int _next = 0;
 

@@ -1,3 +1,5 @@
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 /// A bad command line (exit 64).
 class UsageError implements Exception {
   UsageError(this.message);
@@ -7,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|treehouse] [--ui=assets|overlay]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -32,7 +34,18 @@ class PlayerArgs {
     this.background = false,
     this.start,
     this.ui,
+    this.saves,
+    this.load,
   });
+
+  /// The user store on disk (`--saves`, save/load spec R1): real time
+  /// defaults to `<data>/saves/default`, captures to none; `off` is none
+  /// (the store lives in memory).
+  final String? saves;
+
+  /// A debug save to open (`--load=<runs/…/saves/n>`, spec R4): its run's
+  /// start, fast-forwarded to its time along its route.
+  final String? load;
 
   /// How the UI draws (`--ui`): `assets` (the UI scenes' own meshes,
   /// REPORT-ui-from-assets) or `overlay` (the placeholder 2D overlay);
@@ -40,8 +53,10 @@ class PlayerArgs {
   final String? ui;
 
   /// Where the game starts (`--start`): `episode` (a new game: the
-  /// prologue, episode M0 R8) or `treehouse` (the slice seed); null: an
-  /// episode slice starts the episode, others the treehouse.
+  /// prologue, episode M0 R8), `continue` (the store's latest save, as the
+  /// main menu's Continue; save/load spec R2) or `treehouse` (the slice
+  /// seed); null: an episode slice starts the episode, others the
+  /// treehouse.
   final String? start;
 
   final String slice, scene;
@@ -139,6 +154,8 @@ class PlayerArgs {
         'background',
         'start',
         'ui',
+        'saves',
+        'load',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -229,11 +246,18 @@ class PlayerArgs {
       },
       start: switch (opts['start']) {
         null => null,
-        final v when v == 'episode' || v == 'treehouse' => v,
+        final v when const {'episode', 'treehouse', 'continue'}.contains(v) =>
+          v,
         final v => throw UsageError(
-          '--start wants episode or treehouse, got "$v"',
+          '--start wants episode, continue or treehouse, got "$v"',
         ),
       },
+      saves: switch (opts['saves']) {
+        'off' => null,
+        final String dir => dir,
+        null => opts.containsKey('capture') ? null : mcsmPath('saves/default'),
+      },
+      load: opts['load'],
       background: switch (opts['background'] ?? 'off') {
         'on' => true,
         'off' => false,

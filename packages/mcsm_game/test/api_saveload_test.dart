@@ -4,6 +4,7 @@
 // the user-store calls of SaveLoad.lua / SaveBundles.lua.
 import 'dart:io';
 
+import 'package:mcsm_chore/testing.dart' show SliceFixture;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_game/src/resource_sets.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -19,9 +20,7 @@ void main() {
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(src);
 
-  setUp(() {
-    f = SessionFixture(
-      prepare: (fx) {
+  void prepare(SliceFixture fx) {
         // The scene script: what Game.lua does with the restored logic —
         // "loaded" when the logic's current script is this one.
         script(fx.path, 'level.lua', '''
@@ -40,9 +39,9 @@ void main() {
               'files': <String>[],
             },
         ]);
-      },
-    );
-  });
+  }
+
+  setUp(() => f = SessionFixture(prepare: prepare));
   tearDown(() => f.close());
 
   GameAgent agent(String name) => f.session.scenes.findAgent(name)!;
@@ -281,5 +280,89 @@ void main() {
       expect(f.session.lua.api.isBound(n), isTrue, reason: n);
       expect(f.session.lua.vm.globals.get(n), isA<LuaFunction>());
     }
+  });
+
+  test('the user store on disk (save/load spec R1): a Save()d checkpoint '
+      'and prefs load in a new session, and LoadGame restores from them', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final a = SessionFixture(prepare: prepare, store: UserStore(dir.path));
+    addTearDown(a.close);
+    a.session.loadScript('level.lua');
+    a.tick(2);
+    a.run('''
+      AgentSetProperty("Hero", "Count", 5)
+      AgentSetPos("Hero", Vector(4, 5, 6))
+      AgentSetProperty("Other", "Runtime: Visible", false)
+    ''');
+    a.tick();
+    a.run('''
+      local name = "logical:<User>/_saveslot1_checkpoint1.bundle"
+      Create(name, true)
+      local b = Load(name)
+      local prefs = GetPreferences()
+      PropertyCreate(prefs, "Mcsm Test Pref", "float", 3)
+      rec(SaveGameToBundle(b), Save(b), Save(prefs))
+    ''');
+    expect(a.out.last, 'true true true');
+    // A new process on the same store.
+    final b = SessionFixture(prepare: prepare, store: UserStore(dir.path));
+    addTearDown(b.close);
+    final s = b.session;
+    expect(s.bundles.keys, contains('_saveslot1_checkpoint1.bundle'));
+    final save = s.saveGames['_saveslot1_checkpoint1.bundle']!;
+    expect(save.script, 'level.lua');
+    expect([for (final l in save.locations) l.name], ['Hero']);
+    b.out.clear();
+    b.run('''
+      rec(PropertyGet(GetPreferences(), "Mcsm Test Pref"))
+      LoadGame(Load("logical:<User>/_saveslot1_checkpoint1.bundle"))
+    ''');
+    expect(b.out, ['3']);
+    b.tick(2);
+    // Loaded; no script has run to its end in this process yet, so the
+    // current script name is still empty.
+    expect(b.out, containsAllInOrder(['level true ', 'open a 5']));
+    expect(s.scenes.findAgent('Hero')!.position, [4.0, 5.0, 6.0]);
+    expect(s.scenes.findAgent('Other')!.hidden, isTrue);
+  });
+
+  test('without Save() nothing reaches the disk; a missing store dir is '
+      'an empty store', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = UserStore('${dir.path}/profile');
+    final a = SessionFixture(prepare: prepare, store: store);
+    addTearDown(a.close);
+    a.session.loadScript('level.lua');
+    a.tick(2);
+    a.run('''
+      Create("logical:<User>/s.bundle")
+      rec(SaveGameToBundle("s"))
+    ''');
+    expect(a.out.last, 'true');
+    expect(Directory('${dir.path}/profile').existsSync(), isFalse);
+    final b = SessionFixture(prepare: prepare, store: store);
+    addTearDown(b.close);
+    expect(b.session.bundles, isEmpty);
+  });
+
+  test('a read-only store (a replay\'s snapshot) loads but never writes', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final a = SessionFixture(
+      prepare: prepare,
+      store: UserStore(dir.path, writable: false),
+    );
+    addTearDown(a.close);
+    a.session.loadScript('level.lua');
+    a.tick(2);
+    a.run('''
+      Create("logical:<User>/s.bundle")
+      local b = Load("logical:<User>/s.bundle")
+      rec(SaveGameToBundle(b), Save(b))
+    ''');
+    expect(a.out.last, 'true true');
+    expect(dir.listSync(), isEmpty);
   });
 }

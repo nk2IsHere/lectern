@@ -54,10 +54,13 @@ void bindResourceApi(LuaContext ctx) {
     return 1;
   });
   b('Save', (L) {
-    // Never writes game data: a boolean only.
+    // Writes the resource to the user store when there is one on disk
+    // (save/load spec R1); the result is whether it exists.
     final f = fileOf(L.arg(1));
     L.setTop(0);
-    L.push(f != null && s.resourceName(f) != null);
+    final name = f == null ? null : s.resourceName(f);
+    if (name != null) s.store?.save(s, name);
+    L.push(name != null);
     return 1;
   });
   b('ResourceExists', (L) {
