@@ -1,6 +1,6 @@
 ---
 name: status-episode
-description: Episode 1 M0a done — one Ep101 episode slice (17 3D scenes), agents are (name, scene) as in the exe, SkeletonPoseValue, headless treehouse → ForestStage → SceneOpen(adv_wilderness); M0b (player scene host, preload, music drift) next
+description: Episode 1 — M0 done (episode slice, (name,scene) identity, player scene hosts, preload, music drift, prologue start); a new game plays TheEnd → treehouse → ForestStage → Wilderness in the player and headless; UI drawn from the game's assets; per-scene route agents work on Wilderness onward
 type: project
 ---
 
@@ -47,3 +47,14 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-episod
   - `AgentCreate` tags the main scene in single-scene slices;
   - walk `bind()` treats menu scenes as always live.
 - **Next: M0b** (player scene host per 3D scene, `ScenePreload` on the job pool, music drift), then **M0c** (base-layer remap, prologue start, boundary snapshots). See the spec's Plans section.
+
+## M0b/M0c and the overnight run (2026-10-14)
+
+- **Player scene host (M0b):** `apps/mcsm_player/lib/src/app/scene_host.dart` (one flutter_scene Scene, look, binding, particles, world text per 3D scene, from that scene's entries) + `scene_hosts.dart` (preload on `ScenePreload`, show on the game's open, dispose closed; a preload survives one change). Capture of a new game renders TheEnd, treehouse, ForestStage and Wilderness (`captures/ep101-b`).
+- **Game signals:** `ScenePreload` queues `GameSession.preloadRequests` (+ entry-dialog chores to the preloader); `SoundStartMusicDriftForSceneChange` → `musicDrift`; the audio bridge keys modules by entry and a drifting scene's music plays off the bottom.
+- **Prologue start (R8):** `GameSession.bootEpisode(set)` = the menu's state, then ResetGame("<Episode - First Script>.lua") — TheEnd plays its 114 s exchange into the treehouse; the player starts episode slices there (`--start=episode|treehouse`). `bootDebugScene(set, script, logic:)` enters any scene as the shipped debug menu does (tools: `packages/mcsm_game/tool/episode_probe.dart --scene=`).
+- **Episode route:** `apps/mcsm_player/tool/routes/ep101.json` (scene-relative steps: `{"scene": …, "at": …}`); `--start-at=scene:<adv_x>` fast-forwards to a scene's open (ruling: no persisted boundary snapshots yet).
+- **Traced and implemented overnight** (reports in research/2026-10-14/): base-layer remap (Idle Agent Remap), animation-valued idles, CompressedPathBlockingValue walk paths, mirrored clips (slices carry skeleton mirror indices — ep101 resliced), FX Color + FX_PostColor post effects, combat/movement API, engine misc API (22 functions), save/load (death retry, checkpoints), dialog Sequence/Exit/Chore nodes, CameraGetScreenPosFromWorldPos.
+- **UI from assets** (REPORT-ui-from-assets, REPORT-ui-traces): episode slices write a `.fscene` per UI scene; the player draws each active UI scene with its own camera over the 3D frame in exe order (layer, priority, activation), Screen-orientation Text2 in the game's fonts with the Text Background box; `--ui=overlay` keeps the placeholder. Not yet: Render Layer → renderOrder, Depth Write Alpha masks, the cursor quad, Percent To Display/paging.
+- **Treehouse capture reference:** `captures/m0b6` — frames identical to perfA-old; events.jsonl = perfA-old minus the 32 "animation idle not played" warnings.
+- **Open:** routes and systems from Wilderness on (route agents per scene group: wilderness, townfair, chase, nether, temple); real-time perf on the episode (median ~18.9 ms, ForestStage shadow pass ~11.6 ms); subtitle text sometimes stale in capture frames; Idle Face/Eyes randomisation (shifts the RNG); Talking/Talking Idle base layers.
