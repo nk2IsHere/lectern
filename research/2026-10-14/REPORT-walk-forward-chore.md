@@ -32,5 +32,5 @@ CreateAgents links each agent-inst with flags −1 (0x7de3f8 → 0x95fae0), whic
 
 ## Open
 
-1. The slicer doesn't follow AnimOrChore values a chore writes into agent keys, so the walk chore's clips (`skM1_move_petraWalkHoldPickAxe.anm` for skM1_petra, the pickaxe's) are missing from ep101.
+1. ~~The slicer doesn't follow AnimOrChore values a chore writes into agent keys.~~ Resolved: the slice walk follows `KeyframedValue<AnimOrChore>` key values (commit 20492a3 and its typed-handle follow-up); ep101 reslice 5 carries `skM1_move_petraWalkHoldPickAxe` for skM1_petra.
 2. Petra jumps toward the origin at 916–918 s: **as the exe** (REPORT-unwrapped-clip-movers). `cs_competition_21`'s `skM1_minecraftGM_walk.anm` (resource 83, priority 52, flags 0, no kind-7 T) is added unwrapped and absolute [EXE 0x7e07d5..0x7e07e6, 0x6ed366, 0x7e04f6]. Petra's blocking (resource 27) is keyed off from 6.3828 to 10.7743, so the in-place walk cycle decides her Mover from the camera cut at 6.3829 to the cut at 8.9923, where resource 67 (priority 800, identity T) takes over. That shot's camera faces away from both the origin and her route, so the shipped game never shows it. Pinned by `mcsm_chore/test/unwrapped_mover_data_test.dart`; no engine change.
