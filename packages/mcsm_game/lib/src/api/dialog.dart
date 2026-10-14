@@ -202,7 +202,19 @@ void bindDialogApi(LuaContext ctx) {
     final (node, child) = m.resolve(d, start);
     final op = node?.props ?? child?.props;
     final user = op?.user;
-    if (op == null || op.flags & 1 == 0 || user == null) return 0;
+    if (op == null || op.flags & 1 == 0 || user == null) {
+      // A Choices child shipped without user props reads the Choice class
+      // defaults (module_dlgProps_Choice.prop → dialog_choice.prop), so
+      // GameDialog's "Choice - Index" is 0 and the round builds. S1 has one:
+      // env_wildernessMine b1dbcd3130cfacc1, the contextual 4th choice whose
+      // text sits on its Conditional's cases. [INFERRED from the original
+      // showing that 4-choice round (user recollection) and the footage
+      // passing it; 0x710960 as traced returns nothing here, open.]
+      if (node != null || child?.kind != ChildKind.choice) return 0;
+      final v = s.runtime.props.resource(kChoiceClassProps)?.get(key);
+      L.push(v == null ? null : ctx.objects.pushTyped(v.type, v.value));
+      return 1;
+    }
     for (final p in user.props) {
       if (p.key.crc == key) {
         L.push(ctx.objects.pushTyped(p.type, p.value));
@@ -389,3 +401,7 @@ void bindDialogApi(LuaContext ctx) {
     return 0;
   });
 }
+
+/// The Choice class's module props (GameDialog's CreateAssets parents
+/// dialog_choice.prop under it).
+const kChoiceClassProps = 'module_dlgProps_Choice.prop';

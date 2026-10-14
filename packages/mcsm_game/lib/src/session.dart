@@ -472,8 +472,8 @@ class GameSession implements SceneHooks {
           for (final (i, c) in reg.choices.indexed)
             {
               'index': i,
-              'lineId': _displayTextId(c.child),
-              'text': switch (_displayTextId(c.child)) {
+              'lineId': _displayTextId(c),
+              'text': switch (_displayTextId(c)) {
                 final int t => slice.lineById(t)?.text,
                 null => null,
               },
@@ -2262,13 +2262,11 @@ bool _isDefault(FlowChild c) {
   );
 }
 
-/// A choice's "Choice Display Text" language id, if it has one.
-int? _displayTextId(FlowChild c) {
-  for (final p in c.props.user?.props ?? const <FlowProp>[]) {
-    if (p.key.crc != kChoiceDisplayText) continue;
-    final v = p.value;
-    if (v is Map && v['mID'] is num) return (v['mID'] as num).toInt();
-  }
+/// A registered choice's "Choice Display Text" language id (its
+/// presentation set: its own, or a visited case's), if it has one.
+int? _displayTextId(ChoiceInstance c) {
+  final v = c.presentation?[kChoiceDisplayText]?.value;
+  if (v is Map && v['mID'] is num) return (v['mID'] as num).toInt();
   return null;
 }
 

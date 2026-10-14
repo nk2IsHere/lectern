@@ -118,6 +118,38 @@ void main() {
     f = SessionFixture(
       prepare: (fx) {
         fx.json('flows/t.flow.json', testFlow().toJson());
+        // The Choice class defaults (GameDialog's CreateAssets: dialog_choice
+        // under module_dlgProps_Choice).
+        fx.json('json/prop/module_dlgProps_Choice.prop.json', {
+          'root': {
+            'flags': 0,
+            'parents': [
+              {
+                r'$handle': hex64(symbolOfLua('dialog_choice.prop')),
+                'file': 'dialog_choice.prop',
+              },
+            ],
+            'props': [],
+          },
+        });
+        fx.json('json/prop/dialog_choice.prop.json', {
+          'root': {
+            'flags': 0,
+            'parents': [],
+            'props': [
+              {
+                'key': {r'$sym': hex64(symbolOfLua('Choice - Index'))},
+                'type': 'int32',
+                'value': 0,
+              },
+              {
+                'key': {r'$sym': hex64(symbolOfLua('Choice - Hidden'))},
+                'type': 'bool',
+                'value': false,
+              },
+            ],
+          },
+        });
         fx.json('json/landb/y_english.landb.json', {
           'root': {
             'mLanguageResources': {
@@ -211,6 +243,24 @@ void main() {
           select("#", DlgGetObjUserPropsValue("t", "dlg_id: 41", "Nope")))
     ''');
       expect(f.out, ['0', 'hello 2.5 1']);
+    },
+  );
+
+  // A Choices child shipped without user props (env_wildernessMine
+  // b1dbcd3130cfacc1, whose text sits on its Conditional's cases) reads the
+  // Choice class defaults, so GameDialog's InRange("Choice - Index") gets 0
+  // and builds the round [INFERRED from the original's 4-choice round and
+  // the footage; contradicts 0x710960, open]. Nodes stay at 0 values.
+  test(
+    'DlgGetObjUserPropsValue: a prop-less choice reads the Choice defaults',
+    () {
+      f.run('''
+      rec(DlgGetObjUserPropsValue("t", "dlg_id: 81", "Choice - Index"),
+          DlgGetObjUserPropsValue("t", "dlg_id: 81", "Choice - Hidden"),
+          select("#", DlgGetObjUserPropsValue("t", "dlg_id: 81", "Nope")),
+          select("#", DlgGetObjUserPropsValue("t", "dlg_id: 2", "Choice - Index")))
+    ''');
+      expect(f.out, ['0 false 1 0']);
     },
   );
 

@@ -1,6 +1,7 @@
 // Choices: registration, the choice pass, DlgSelectChoice, DlgGetChoices
 // (REPORT-executor Q1, Q10; REPORT-rules Q2).
 import '../model/flow.dart';
+import '../model/ids.dart';
 import '../model/nodes.dart';
 import '../model/props.dart';
 import 'callbacks.dart';
@@ -12,11 +13,16 @@ import 'symbol.dart';
 
 /// A `DlgChoiceInstance`: the choice child and its condition set.
 class ChoiceInstance {
-  ChoiceInstance(DlgManager m, this.dlg, this.child)
+  ChoiceInstance(DlgManager m, this.dlg, this.child, {this.presentation})
     : conditions = ConditionSetInstance(m, child.conditions);
   final FlowDoc dlg;
   final FlowChild child;
   final ConditionSetInstance conditions;
+
+  /// The registration entry's presentation set (+0x80): Evaluation B's
+  /// `Choice Display Text` / `Choice Icon`, by Symbol. Null on the
+  /// visibility pass's throw-away instances.
+  final Map<int, FlowProp>? presentation;
   void release() => conditions.release();
 }
 
@@ -81,7 +87,8 @@ int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
     if (v) visible.add(c);
   }
   final reg = ChoiceRegistration(dlg, node, [
-    for (final c in visible) ChoiceInstance(m, dlg, c),
+    for (final c in visible)
+      ChoiceInstance(m, dlg, c, presentation: presentationProps(m, dlg, c)),
   ]);
   ctx.choices[node.id] = reg;
   for (final f in m.onChoicesRegistered) {
@@ -167,11 +174,7 @@ DlgChoiceEntry _entry(
     objectId: 'dlg_id: ${u64Decimal(ci.child.id)}',
     dlg: reg.dlg,
     child: ci.child,
-    props: {
-      for (final p in ci.child.props.user?.props ?? const <FlowProp>[])
-        if (p.key.crc == kChoiceDisplayText || p.key.crc == kChoiceIcon)
-          p.key.crc: p,
-    },
+    props: ci.presentation ?? presentationProps(m, reg.dlg, ci.child),
     firstLineLangId: m.firstLineLangId(reg.dlg, ci.child),
     total: timed ? (indefinite ? -1 : t.seconds) : null,
     remaining: timed
@@ -188,3 +191,57 @@ DlgChoiceEntry _entry(
 /// `Choice Display Text` and `Choice Icon`.
 const kChoiceDisplayText = 0xbf8120cd40f4b410;
 final kChoiceIcon = symbolOf('Choice Icon');
+
+/// Registration's Evaluation B (0x7c0990 → DlgVisitorPropCollector
+/// 0x642310 / 0x6421d0, criteria class Jump): from [choice], the
+/// presentation keys of the choice and of every object the mode-2 walk
+/// visits (nodes along the chain, a Conditional's first visible case and its
+/// chain, nested), up to a Jump with `mChoiceTransparency` 0; later objects
+/// win, parents' defaults aren't copied. `DlgGetChoices` reports this set
+/// [EXE 0x70c467]. Modelled as a walk: unlike the exe's evaluation it takes
+/// no context or input ids [INFERRED; the only S1 object it changes is
+/// env_wildernessMine b1dbcd3130cfacc1, whose text sits on its cases].
+Map<int, FlowProp> presentationProps(
+  DlgManager m,
+  FlowDoc dlg,
+  FlowChild choice,
+) {
+  final out = <int, FlowProp>{};
+  void take(FlowObjectProps p) {
+    if (p.flags & 1 == 0) return;
+    for (final fp in p.user?.props ?? const <FlowProp>[]) {
+      if (fp.key.crc == kChoiceDisplayText || fp.key.crc == kChoiceIcon) {
+        out[fp.key.crc] = fp;
+      }
+    }
+  }
+
+  final seen = <int>{};
+  // True when the walk stopped at a matching Jump.
+  bool walk(int id) {
+    var cur = id;
+    while (cur != nullDlgObjId && seen.add(cur)) {
+      final n = dlg.node(cur);
+      if (n == null) return false;
+      if (m.isVisible(n.visibility, n.id)) {
+        take(n.props);
+        if (n is JumpNode && n.choiceTransparency == 0) return true;
+        if (n is ConditionalNode) {
+          for (final c in n.cases) {
+            if (!m.isVisible(c.visibility, c.id)) continue;
+            if (dlg.node(c.link.id) == null) continue;
+            take(c.props);
+            if (walk(c.link.id)) return true;
+            break;
+          }
+        }
+      }
+      cur = n.next.id;
+    }
+    return false;
+  }
+
+  take(choice.props);
+  walk(choice.link.id);
+  return out;
+}

@@ -269,4 +269,49 @@ void main() {
     expect(t.total, 2);
     expect(t.remaining, inInclusiveRange(1.5, 2));
   });
+
+  // Registration's Evaluation B (0x7c0990 → DlgVisitorPropCollector): a
+  // choice's presentation keys come from the choice and from every object
+  // the walk from it visits, a Conditional's picked case included, later
+  // winning. env_wildernessMine b1dbcd3130cfacc1 keeps its text on its
+  // Conditional's cases this way.
+  test('a choice\'s display text can come from its Conditional\'s case', () {
+    FlowObjectProps text(int id) => FlowObjectProps(
+      flags: 1,
+      user: ps([
+        FlowProp(kDisplayText, 'LanguageResProxy', {
+          r'$type': 'LanguageResProxy',
+          'mID': id,
+        }),
+      ]),
+    );
+    host.visibility['return hidden\n'] = ['false'];
+    final d = round(
+      choices: [choiceC(0x40, 40, 4, text: 367345863), choiceC(0x41, 50, 4)],
+      extra: [
+        condN(50, [
+          child(
+            ChildKind.conditionalCase,
+            0x51,
+            41,
+            50,
+            visibility: visScript('hidden'),
+            props: text(111),
+          ),
+          child(ChildKind.conditionalCase, 0x52, 42, 50, props: text(222)),
+        ], 0),
+      ],
+    );
+    final id = toChoices(d);
+    final c = m.choices(id);
+    expect(c.map((e) => e.objectId), ['dlg_id: 64', 'dlg_id: 65']);
+    expect(
+      c.first.props[kDisplayText.crc]!.value,
+      containsPair('mID', 367345863),
+    );
+    // The first visible case (0x52) supplies it; the hidden one doesn't.
+    expect(c.last.props[kDisplayText.crc]!.value, containsPair('mID', 222));
+    // The walk takes no ids: registration's ids are unchanged.
+    expect(c.map((e) => e.choiceId), [3, 4]);
+  });
 }
