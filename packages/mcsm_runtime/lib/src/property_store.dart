@@ -518,6 +518,27 @@ class PropertyStore {
     }
   }
 
+  /// `PropProcessCallbacks(set, 1)`: [flushSet] for [s] and every set that
+  /// inherits from it, so a key written into a parent runs its children's
+  /// callbacks now (Scene::RestoreAgent's Location Info at 0x49cc0a reaches
+  /// the agent props' handler 0x4ebfa0 inside the call; INFERRED reading of
+  /// flag 1).
+  void flushTree(
+    PropSet s,
+    void Function(PropSet set, int key, Object fn) run,
+  ) {
+    final seen = Set<PropSet>.identity();
+    void walk(PropSet p) {
+      if (!seen.add(p)) return;
+      flushSet(p, run);
+      for (final c in [...p._children]) {
+        walk(c);
+      }
+    }
+
+    walk(s);
+  }
+
   /// [flushSet] for one key of [s].
   void flushKey(
     PropSet s,

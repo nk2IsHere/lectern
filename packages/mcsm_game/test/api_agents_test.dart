@@ -99,6 +99,21 @@ void main() {
     expect(f.out, ['1 2 3']);
   });
 
+  // GameDialog's SetParentPosition: AgentRestore(parent, 1), then
+  // AgentSetPos(parent, pos + subtitle height). RestoreAgent processes the
+  // Location Info callbacks inside the call (PropProcessCallbacks(set, 1),
+  // 0x49cc0a), so nothing re-applies the scene position after the Lua's
+  // move (the dialog sat on the subtitle line).
+  test('AgentRestore(a, 1) then AgentSetPos: the move survives the frame', () {
+    f.run('''
+      local h = AgentFind("Panel")
+      AgentRestore(h, 1); AgentSetPos(h, "0,5,0")
+    ''');
+    f.session.tick(1 / 30);
+    f.run('local p = AgentGetPos(AgentFind("Panel")); rec(p.x, p.y, p.z)');
+    expect(f.out, ['0 5 0']);
+  });
+
   test('CameraPush fires the change callbacks inside the call', () {
     f.run('''
       function OnCam(name) rec("cam", name) end

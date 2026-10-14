@@ -27,7 +27,7 @@ void main() {
       local n = SceneGetAgentNames("a")
       rec(#n, n[1], n[2], n[#n], select("#", SceneGetAgentNames("nope")))
     ''');
-      expect(f.out, ['true nil 1', '8 Hero Lamp cam2 0']);
+      expect(f.out, ['true nil 1', '9 Hero Lamp cam2 0']);
     },
   );
 

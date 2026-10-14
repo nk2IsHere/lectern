@@ -217,7 +217,7 @@ void bindAgentApi(LuaContext ctx) {
       a
         ..position = GameAgent(a.data, a.scene).position
         ..rotation = GameAgent(a.data, a.scene).rotation;
-      s.runtime.props.flushSet(rt, s.runKeyCallback);
+      s.runtime.props.flushTree(rt, s.runKeyCallback);
     }
     if (mask & 2 != 0) {
       rt.setLocal(_visible, 'bool', a.data.json['startVisible'] != false);

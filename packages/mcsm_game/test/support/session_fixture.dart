@@ -44,6 +44,18 @@ class SessionFixture {
           'skeleton': null,
           'parents': ['module_selectable.prop'],
         },
+        // A UI-style agent with its scene Location Info (unattached), as
+        // ui_dialog_parent: AgentRestore(…, 1) writes it.
+        {
+          'name': 'Panel',
+          'kind': 'other',
+          'skeleton': null,
+          'translation': [0.0, 0.0, 0.0],
+          'keys': {'Scene: Location Info': _panelLocation},
+          'localKeys': {
+            ..._key('Scene: Location Info', 'LocationInfo', _panelLocation),
+          },
+        },
         {
           'name': 'Lamp',
           'kind': 'other',
@@ -321,3 +333,14 @@ class SessionFixture {
 
   void close() => fx.close();
 }
+
+const _panelLocation = {
+  r'$type': 'LocationInfo',
+  'mAttachmentAgent': '',
+  'mAttachmentNode': {r'$sym': '0000000000000000'},
+  'mInitialLocalTransform': {
+    r'$type': 'Transform',
+    'mRot': [0.0, 0.0, 0.0, 1.0],
+    'mTrans': [0.0, 0.0, 0.0],
+  },
+};
