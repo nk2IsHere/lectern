@@ -7,11 +7,12 @@ import 'dart:typed_data';
 
 import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The converted treehouse slice: `$MCSM_SLICE`, or its place on the drive.
 final slicePath =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 Map<String, Object?> _json(String rel) =>
     jsonDecode(File('$slicePath/$rel').readAsStringSync())

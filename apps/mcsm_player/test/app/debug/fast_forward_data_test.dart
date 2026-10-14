@@ -6,10 +6,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_player/src/app/debug/fast_forward.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 const _walk = '''[
   {"at": 163.5, "aim": "obj_chestForestStageTreehouseB"},

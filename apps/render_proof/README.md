@@ -7,7 +7,7 @@ The SP2f render proof. It renders a converted mcsm slice (`.fscene` + GLB prefab
 The internal disk is full, and exFAT breaks codesign. So builds run in a copy on the APFS toolchain image:
 
 ```sh
-export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache
+source tools/toolchain/env.sh
 cd "$(apps/render_proof/tool/sync.sh)" && flutter test && flutter build macos --release
 ```
 
@@ -15,10 +15,10 @@ cd "$(apps/render_proof/tool/sync.sh)" && flutter test && flutter build macos --
 
 ```sh
 apps/render_proof/tool/render.sh 120 \
-  --slice=/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse \
+  --slice=data/converted/s1/slices/adv_forestTreehouse \
   --scene=adv_forestTreehouse --camera=cam_cutsceneChore \
   --pose=Jesse:animations/skM1_jesse/skM1_idle_jesseHoldSword.glb:1.0 \
-  --out=/Volumes/external/mcsm-data/reports/2f/treehouse-jesse.png
+  --out=data/reports/2f/treehouse-jesse.png
 ```
 
 | Flag | Meaning |

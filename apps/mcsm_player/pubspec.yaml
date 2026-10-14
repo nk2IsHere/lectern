@@ -5,6 +5,8 @@ version: 0.1.0
 environment:
   sdk: ^3.10.0
 dependencies:
+  mcsm_paths:
+    path: ../../packages/mcsm_paths
   flutter:
     sdk: flutter
   flutter_scene: 0.24.3

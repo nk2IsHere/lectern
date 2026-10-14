@@ -5,12 +5,13 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The Ep101 episode slice (`mcsm slice s1 --episode=Minecraft101`):
 /// `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+    mcsmPath('converted/s1/slices/ep101');
 
 /// Episode M0a acceptance (docs/superpowers/plans/2026-10-13-episode-m0a-
 /// data-identity.md Task 8): from the treehouse seed, the golden route, the

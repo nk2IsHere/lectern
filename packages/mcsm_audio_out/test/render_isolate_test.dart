@@ -6,10 +6,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 void main() {
   final skip = !File('$slice/manifest.json').existsSync();

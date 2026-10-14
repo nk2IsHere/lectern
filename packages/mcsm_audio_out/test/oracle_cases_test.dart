@@ -6,13 +6,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Renders our side of the SP3d oracle cases (research/2026-10-10/sp3d/
 /// oracle/README.md "Measurements") to the drive for compare.py.
 final slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
-const out = '/Volumes/external/mcsm-data/reports/3d/ours';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+final out = mcsmPath('reports/3d/ours');
 
 void render(
   String name,

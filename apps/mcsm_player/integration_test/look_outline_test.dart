@@ -10,6 +10,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 import 'package:vector_math/vector_math.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 bool gpuAvailable() {
   try {
@@ -22,7 +23,7 @@ bool gpuAvailable() {
 
 final slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// The outline hull end to end (research/2026-10-11/sp3g/REPORT-outline.txt
 /// §2.4, §5), in the macOS app:

@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 const _windows = [
   ('D1 0-60', 0.0, 60.0),
@@ -23,7 +24,7 @@ Future<void> main(List<String> args) async {
   );
   final slice =
       Platform.environment['MCSM_SLICE'] ??
-      '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+      mcsmPath('converted/s1/slices/adv_forestTreehouse');
   final route = File(
     '${Directory.current.path}/../../apps/mcsm_player/tool/routes/adv_forestTreehouse.json',
   );

@@ -7,13 +7,14 @@ import 'dart:io';
 
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'support/fake_host.dart';
 
 /// The converted Ep101 slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final ep101Path =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+    mcsmPath('converted/s1/slices/ep101');
 
 Map<String, FlowDoc>? _flows() {
   final dir = Directory('$ep101Path/flows');

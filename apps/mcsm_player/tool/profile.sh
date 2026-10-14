@@ -10,7 +10,7 @@
 # per-allocation call sites (timings are then not representative).
 set -e
 out=$1; shift
-export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache
+source ${0:A:h:h:h:h}/tools/toolchain/env.sh
 app=$(${0:A:h}/sync.sh)
 mode=${PROFILE_MODE:-profile}
 (cd $app && flutter build macos --$mode > /dev/null)

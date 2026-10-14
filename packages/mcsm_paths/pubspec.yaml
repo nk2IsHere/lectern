@@ -1,0 +1,8 @@
+name: mcsm_paths
+description: Where mcsm's data lives (MCSM_DATA, the repo's .env, else <repo>/data).
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dev_dependencies:
+  test: ^1.25.0

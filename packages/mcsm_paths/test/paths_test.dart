@@ -1,0 +1,41 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late Directory repo;
+  setUp(() {
+    repo = Directory.systemTemp.createTempSync('mcsm_paths');
+    File(
+      '${repo.path}/pubspec.yaml',
+    ).writeAsStringSync('name: mcsm_workspace\n');
+    Directory('${repo.path}/packages/x/test').createSync(recursive: true);
+  });
+  tearDown(() => repo.deleteSync(recursive: true));
+
+  String data({Map<String, String> env = const {}}) =>
+      resolveMcsmData(from: '${repo.path}/packages/x/test', environment: env);
+
+  test('the repo\'s data/ when nothing is configured', () {
+    expect(data(), '${repo.resolveSymbolicLinksSync()}/data');
+  });
+
+  test('.env at the repo root; a relative path is the .env\'s', () {
+    File('${repo.path}/.env').writeAsStringSync(
+      '# comment\nOTHER=1\nMCSM_DATA="/Volumes/drive/mcsm-data"\n',
+    );
+    expect(data(), '/Volumes/drive/mcsm-data');
+    File('${repo.path}/.env').writeAsStringSync('MCSM_DATA=stuff\n');
+    expect(data(), '${repo.resolveSymbolicLinksSync()}/stuff');
+  });
+
+  test('the environment wins', () {
+    File('${repo.path}/.env').writeAsStringSync('MCSM_DATA=/a\n');
+    expect(data(env: {'MCSM_DATA': '/b'}), '/b');
+  });
+
+  test('mcsmPath joins under the data root', () {
+    expect(mcsmPath('converted/s1'), '${mcsmData()}/converted/s1');
+  });
+}

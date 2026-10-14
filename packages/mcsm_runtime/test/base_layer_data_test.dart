@@ -5,11 +5,12 @@ import 'dart:io';
 
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+    mcsmPath('converted/s1/slices/ep101');
 
 /// Every animation-valued WalkAnimator base layer in Ep101 (the animals'
 /// and monsters' idles and faces: pigs, chickens, chicks, sheep, squids,

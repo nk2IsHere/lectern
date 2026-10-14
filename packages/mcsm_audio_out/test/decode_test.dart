@@ -6,9 +6,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
-const slice =
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';

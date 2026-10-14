@@ -7,10 +7,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_player/src/app/debug/dump.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// docs/superpowers/specs/2026-10-13-player-debug-tools-design.md R8.
 void main() {

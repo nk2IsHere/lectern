@@ -9,6 +9,8 @@ dependencies:
     path: ../mcsm_jobs
   vector_math: ^2.1.4
 dev_dependencies:
+  mcsm_paths:
+    path: ../mcsm_paths
   lints: ^6.1.0
   telltale:
     path: ../telltale

@@ -5,11 +5,12 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+    mcsmPath('converted/s1/slices/ep101');
 
 /// The WalkAnimator's animation-valued base layers on S1's own Lua: entered
 /// as the debug menu enters TownFairDestroyed (Ep101's chickens: `Walk

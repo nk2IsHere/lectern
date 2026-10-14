@@ -7,10 +7,11 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// The treehouse's per-caster shadow maps, in the macOS app:
 /// `flutter test integration_test/look_shadows_test.dart -d macos`.

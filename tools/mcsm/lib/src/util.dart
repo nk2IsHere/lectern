@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:telltale/telltale.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 RegExp globToRegExp(String glob) {
   final b = StringBuffer('^');
@@ -34,7 +35,15 @@ Future<List<R>> runPool<T, R>(
   return results.cast<R>();
 }
 
-String? defaultOutDir() => Platform.environment['MCSM_DATA'];
+/// The data root (`MCSM_DATA`, the repo's `.env`, else `<repo>/data`:
+/// package:mcsm_paths), or null outside the repo with nothing configured.
+String? defaultOutDir() {
+  try {
+    return mcsmData();
+  } on StateError {
+    return null;
+  }
+}
 
 /// exFAT forbids these in file names.
 String safeFileName(String name) =>

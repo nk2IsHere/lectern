@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// An unwrapped clip mover (an animation resource's non-additive kind-4
 /// `absoluteNode` with no kind-7 T on the resource) is absolute in the
@@ -20,7 +21,7 @@ import 'package:vector_math/vector_math.dart';
 /// traced rule so that it isn't "fixed" into a relative mover.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+    mcsmPath('converted/s1/slices/ep101');
 
 /// [v] in the frame of the camera [q] at [c] (Telltale frame; the view looks
 /// along +Z, REPORT-blocking-movers §2): q* · (v − c) · q.

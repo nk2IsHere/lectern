@@ -7,6 +7,8 @@ resolution: workspace
 executables:
   mcsm: mcsm
 dependencies:
+  mcsm_paths:
+    path: ../../packages/mcsm_paths
   fmod_bank:
     path: ../../packages/fmod_bank
   args: ^2.7.0

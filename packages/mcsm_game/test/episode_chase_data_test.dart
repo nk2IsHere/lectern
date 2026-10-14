@@ -5,11 +5,12 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/ep101';
+    mcsmPath('converted/s1/slices/ep101');
 
 /// Episode M4 (REPORT-episode Q5): the chase scenes play on S1's own logic
 /// with the group's route (apps/mcsm_player/tool/routes/ep101_chase.json)

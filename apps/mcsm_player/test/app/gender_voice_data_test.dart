@@ -6,10 +6,11 @@ import 'dart:io';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 final _route = '${Directory.current.path}/tool/routes/adv_forestTreehouse.json';
 
 class _Recorder implements AudioSink {

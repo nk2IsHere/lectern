@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
 /// focus, keys, cursor and warps, the player agent, the camera) in
@@ -10,10 +11,9 @@ import 'package:mcsm_game/mcsm_game.dart';
 class RunTrace {
   RunTrace._(this.dir, this._sink);
 
-  static RunTrace? open({
-    String root = '/Volumes/external/mcsm-data/runs',
-    void Function(String)? log,
-  }) {
+  static RunTrace? open({String? root, void Function(String)? log}) {
+    // Default: <MCSM_DATA>/runs (package:mcsm_paths).
+    root ??= mcsmPath('runs');
     if (!Directory(root).parent.existsSync()) return null;
     final n = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');

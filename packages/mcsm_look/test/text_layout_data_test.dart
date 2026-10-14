@@ -8,10 +8,11 @@ import 'dart:math' as math;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// The signpost's text in the slice's font, "Mojang Bitmap_72" (height 72,
 /// base 66, proportional advances; REPORT-text2-render §7 worked the

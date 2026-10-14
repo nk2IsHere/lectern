@@ -2,7 +2,7 @@
 # run.sh <timeoutSeconds> <mcsm_player args…>: runs the release app built in the
 # toolchain work dir, unattended (--background=on), and kills it on timeout
 # (exit 124).
-app=/Volumes/mcsm-toolchain/work/mcsm/apps/mcsm_player/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player
+app=${0:A:h:h:h:h}/data/work/mcsm/apps/mcsm_player/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player
 t=$1; shift
 # Unattended: the window never takes focus or the pointer, and floats small
 # in a corner so it keeps rendering (MainFlutterWindow.swift).

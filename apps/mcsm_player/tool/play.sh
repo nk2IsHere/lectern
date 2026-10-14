@@ -26,9 +26,9 @@
 # runs/<stamp>/dumps/<n>/), F3 the event strip. Every run records its input
 # to runs/<stamp>/route.jsonl; replaying it reproduces the run exactly.
 set -e
-export PATH=/Volumes/mcsm-toolchain/flutter/bin:$PATH PUB_CACHE=/Volumes/mcsm-toolchain/pub-cache
+source ${0:A:h:h:h:h}/tools/toolchain/env.sh
 app=$(${0:A:h}/sync.sh)
 (cd $app && flutter build macos --release > /dev/null)
 exec $app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player \
-  --slice=/Volumes/external/mcsm-data/converted/s1/slices/ep101 \
+  --slice=$MCSM_DATA/converted/s1/slices/ep101 \
   --routes=${0:A:h}/routes "$@"

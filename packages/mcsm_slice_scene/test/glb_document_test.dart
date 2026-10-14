@@ -3,10 +3,11 @@ import 'dart:io';
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 final slice =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 void main() {
   // The two banners share their geometry byte for byte and differ only in the

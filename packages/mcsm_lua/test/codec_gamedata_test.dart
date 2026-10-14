@@ -6,17 +6,19 @@ import 'dart:io';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:telltale/telltale.dart' as tt;
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Every shipped chunk (decrypted copies on the drive, never in the repo)
 /// re-dumps byte-identically, and agrees with telltale's read-only parser.
 void main() {
-  const root = '/Volumes/external/mcsm-data/research/2026-10-10/narrative';
-  final skip = Directory(root).existsSync() ? false : 'no chunk corpus at $root';
+  final root = mcsmPath('research/2026-10-10/narrative');
+  final skip = Directory(root).existsSync()
+      ? false
+      : 'no chunk corpus at $root';
 
-  List<File> chunks(String season) => Directory('$root/lua-$season/_allcopies')
-      .listSync(recursive: true)
-      .whereType<File>()
-      .toList();
+  List<File> chunks(String season) => Directory(
+    '$root/lua-$season/_allcopies',
+  ).listSync(recursive: true).whereType<File>().toList();
 
   void sameProto(LuaProto a, tt.LuaProto b, String where) {
     expect(a.numParams, b.numParams, reason: where);

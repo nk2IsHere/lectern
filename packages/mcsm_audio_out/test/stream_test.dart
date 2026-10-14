@@ -6,9 +6,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
-const slice =
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// Streamed waveforms (REPORT-audio-loading §4): open decodes only a head;
 /// the feeder decodes ahead; reads match the whole-file decode.

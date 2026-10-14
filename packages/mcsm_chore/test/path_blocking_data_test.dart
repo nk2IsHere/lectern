@@ -5,14 +5,14 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Walk paths (`CompressedPathBlockingValue`) on the Ep101 trial slice
 /// (`$MCSM_EP101_SLICE`, as skeleton_pose_data_test). Expected values from
 /// research/2026-10-14/cpbv/ref.py, an independent Python reference.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    '/Volumes/external/mcsm-data/research/2026-10-13/episode/ep101/slices/'
-        'adv_forestTreehouse';
+    mcsmPath('research/2026-10-13/episode/ep101/slices/adv_forestTreehouse');
 
 void main() {
   final skip = File('$ep101/manifest.json').existsSync()

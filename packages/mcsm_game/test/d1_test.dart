@@ -6,13 +6,14 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'support/slice.dart';
 
 /// SP3f's accepted D1 run (the baseline event log).
 final _baseline =
     Platform.environment['MCSM_D1_BASELINE'] ??
-    '/Volumes/external/mcsm-data/reports/3g/accept/events.jsonl';
+    mcsmPath('reports/3g/accept/events.jsonl');
 
 void main() {
   final skip = sliceSkip != false

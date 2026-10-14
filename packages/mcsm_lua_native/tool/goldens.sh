@@ -5,7 +5,12 @@
 # PUC-Rio 5.2.3 float build (research/2026-10-12/sp4/build_ref_lua.sh).
 # usage: sh tool/goldens.sh [name...]   (default: every name in test/corpus/programs.txt)
 set -eu
-ORACLE=${MCSM_LUA52F:-/Volumes/external/mcsm-data/tools/lua52f}
+# MCSM_DATA: the environment, else the repo's .env, else <repo>/data.
+repo=$(cd "$(dirname "$0")/../../.." && pwd)
+if [ -z "${MCSM_DATA:-}" ] && [ -f "$repo/.env" ]; then set -a; . "$repo/.env"; set +a; fi
+MCSM_DATA=${MCSM_DATA:-$repo/data}
+case $MCSM_DATA in /*) ;; *) MCSM_DATA=$repo/$MCSM_DATA ;; esac
+ORACLE=${MCSM_LUA52F:-$MCSM_DATA/tools/lua52f}
 cd "$(dirname "$0")/../test/corpus"
 names="$*"
 [ -n "$names" ] || names=$(grep -v '^#' programs.txt)

@@ -1,5 +1,6 @@
 import 'package:args/command_runner.dart';
 import 'package:telltale/telltale.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../episode_profile.dart';
 import '../slice_job.dart';
@@ -82,7 +83,7 @@ class SliceCommand extends Command<int> {
           if (n.trim().isNotEmpty) n.trim(),
       ],
       unluacJar: argResults!['views'] as bool
-          ? '${defaultOutDir() ?? '/Volumes/external/mcsm-data'}/tools/unluac.jar'
+          ? '${defaultOutDir() ?? mcsmData()}/tools/unluac.jar'
           : null,
     );
     out.writeln(

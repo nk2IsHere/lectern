@@ -5,13 +5,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_flow/mcsm_flow.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'fake_host.dart';
 
 /// The converted treehouse slice: `$MCSM_SLICE`, or its place on the drive.
 final slicePath =
     Platform.environment['MCSM_SLICE'] ??
-    '/Volumes/external/mcsm-data/converted/s1/slices/adv_forestTreehouse';
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
 
 /// The slice's env_forestTreehouse flow, or null without the slice.
 FlowDoc? treehouseFlow() {
