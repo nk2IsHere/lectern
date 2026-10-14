@@ -41,6 +41,14 @@ abstract class MixOps<T> {
 
   /// Σ wᵢ·vᵢ for weights that sum to 1.
   T weightedSum(List<(T, double)> items);
+
+  /// `weightedSum([(v, w)])`; an override must give the same result (perf:
+  /// without the list).
+  T weighted1(T v, double w) => weightedSum([(v, w)]);
+
+  /// `weightedSum([(a, wa), (b, wb)])`, likewise.
+  T weighted2(T a, double wa, T b, double wb) =>
+      weightedSum([(a, wa), (b, wb)]);
   T lerp(T a, T b, double t);
   T get additiveIdentity;
   T scaleAdditive(T delta, double w);
@@ -56,6 +64,11 @@ class FloatOps extends MixOps<double> {
   @override
   double weightedSum(List<(double, double)> items) =>
       items.fold(0.0, (s, i) => s + i.$1 * i.$2);
+  @override
+  double weighted1(double v, double w) => 0.0 + v * w;
+  @override
+  double weighted2(double a, double wa, double b, double wb) =>
+      0.0 + a * wa + b * wb;
   @override
   double lerp(double a, double b, double t) => a + (b - a) * t;
   @override
@@ -112,12 +125,40 @@ class JointOps extends MixOps<JointValue> {
     final q = Quaternion(0, 0, 0, 0);
     final t = Vector3.zero();
     for (final (v, w) in items) {
-      // Sign-align to the first so q and −q don't cancel.
-      final r = v.rotation;
-      final s = _dot(r, first) < 0 ? -w : w;
-      q.setValues(q.x + r.x * s, q.y + r.y * s, q.z + r.z * s, q.w + r.w * s);
-      t.addScaled(v.translation, w);
+      _accumulate(q, t, first, v, w);
     }
+    return JointValue(q..normalize(), t);
+  }
+
+  /// One item of [weightedSum].
+  static void _accumulate(
+    Quaternion q,
+    Vector3 t,
+    Quaternion first,
+    JointValue v,
+    double w,
+  ) {
+    // Sign-align to the first so q and −q don't cancel.
+    final r = v.rotation;
+    final s = _dot(r, first) < 0 ? -w : w;
+    q.setValues(q.x + r.x * s, q.y + r.y * s, q.z + r.z * s, q.w + r.w * s);
+    t.addScaled(v.translation, w);
+  }
+
+  @override
+  JointValue weighted1(JointValue v, double w) {
+    final q = Quaternion(0, 0, 0, 0);
+    final t = Vector3.zero();
+    _accumulate(q, t, v.rotation, v, w);
+    return JointValue(q..normalize(), t);
+  }
+
+  @override
+  JointValue weighted2(JointValue a, double wa, JointValue b, double wb) {
+    final q = Quaternion(0, 0, 0, 0);
+    final t = Vector3.zero();
+    _accumulate(q, t, a.rotation, a, wa);
+    _accumulate(q, t, a.rotation, b, wb);
     return JointValue(q..normalize(), t);
   }
 
@@ -229,24 +270,44 @@ class MixParts<T> {
     required int priority,
     double mask = 1,
     double additiveMix = 1,
-  }) => [
-    if (hasMain && coverage * mask >= 1e-5)
-      MixEntry(
-        _main as T,
-        priority: priority,
-        weight: coverage * mask,
-        additiveMix: additiveMix * this.additiveMix,
-        maskWeight: mask,
-      ),
-    if (hasAdditive && mask >= 1e-5)
-      MixEntry(
-        _additive as T,
-        priority: priority,
-        weight: mask,
-        additiveMix: additiveMix * this.additiveMix,
-        additive: true,
-      ),
-  ];
+  }) => addEntriesTo(
+    <MixEntry<T>>[],
+    priority: priority,
+    mask: mask,
+    additiveMix: additiveMix,
+  );
+
+  /// Appends [entries] to [out] (perf: no list per call); returns [out].
+  List<MixEntry<T>> addEntriesTo(
+    List<MixEntry<T>> out, {
+    required int priority,
+    double mask = 1,
+    double additiveMix = 1,
+  }) {
+    if (hasMain && coverage * mask >= 1e-5) {
+      out.add(
+        MixEntry(
+          _main as T,
+          priority: priority,
+          weight: coverage * mask,
+          additiveMix: additiveMix * this.additiveMix,
+          maskWeight: mask,
+        ),
+      );
+    }
+    if (hasAdditive && mask >= 1e-5) {
+      out.add(
+        MixEntry(
+          _additive as T,
+          priority: priority,
+          weight: mask,
+          additiveMix: additiveMix * this.additiveMix,
+          additive: true,
+        ),
+      );
+    }
+    return out;
+  }
 }
 
 /// Mixes one value's entries (§6, PROVEN for floats at 0x926aa0; INFERRED for
@@ -283,11 +344,11 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     }
     final sum = 0.0 + e.weight;
     final w = math.min(1.0, math.max(0.0, e.weight));
-    final g = ops.weightedSum([(e.value, e.weight / sum)]);
+    final g = ops.weighted1(e.value, e.weight / sum);
     final coverage = 0.0 + 1.0 * w;
     return MixParts._(
       true,
-      ops.weightedSum([(g, (1.0 * w) / coverage)]),
+      ops.weighted1(g, (1.0 * w) / coverage),
       coverage,
       false,
       null,
@@ -297,41 +358,74 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   return mixPartsGeneral(entries, ops);
 }
 
-/// [mixParts] for any entries (the reference its fast path matches).
-MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
-  final live =
-      [
-        for (final (i, e) in entries.indexed)
-          if (e.weight >= 1e-5) (i, e),
-      ]..sort((a, b) {
-        final c = b.$2.priority.compareTo(a.$2.priority);
-        return c != 0 ? c : a.$1.compareTo(b.$1);
-      });
-  final sorted = [for (final (_, e) in live) e];
-  if (ops.stepped) return _stepParts(sorted);
-  final groups = <List<MixEntry<T>>>[];
-  for (final e in sorted) {
-    if (groups.isEmpty || groups.last.first.priority != e.priority) {
-      groups.add([e]);
-    } else {
-      groups.last.add(e);
+/// The live entries (weight ≥ 1e-5) by priority, highest first, ties in
+/// insertion order: [entries] itself when it already is that list.
+List<MixEntry<T>> _sortedLive<T>(List<MixEntry<T>> entries) {
+  var ordered = true;
+  for (var i = 0; i < entries.length; i++) {
+    final e = entries[i];
+    // (Negated so a NaN weight counts as dead, as the reference's filter.)
+    if (!(e.weight >= 1e-5) ||
+        (i > 0 && entries[i - 1].priority < e.priority)) {
+      ordered = false;
+      break;
     }
   }
+  if (ordered) return entries;
+  // A stable insertion sort (an entry moves only past lower priorities):
+  // the one order (priority, then index) the reference's sort gives.
+  final out = <MixEntry<T>>[];
+  for (final e in entries) {
+    if (!(e.weight >= 1e-5)) continue;
+    var i = out.length;
+    out.add(e);
+    while (i > 0 && out[i - 1].priority < e.priority) {
+      out[i] = out[i - 1];
+      i--;
+    }
+    out[i] = e;
+  }
+  return out;
+}
+
+/// [mixParts] for any entries (the reference its fast path matches).
+MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
+  final sorted = _sortedLive(entries);
+  if (ops.stepped) return _stepParts(sorted);
+  // The priority groups as [start, end) runs of [sorted].
+  final n = sorted.length;
   // The groups, highest first, until the running maximum weight is full
   // (AnimationMixer 0x9ed610's stop test); each a normalised weighted sum
   // at its largest weight (blendGroup 0x9ecb30).
   final shown = <(T, double)>[];
   var maxW = 0.0;
-  for (final g in groups) {
-    final main = [
-      for (final e in g)
-        if (!e.additive) e,
-    ];
-    if (main.isEmpty) continue;
-    final sum = main.fold(0.0, (s, e) => s + e.weight);
-    final w = math.min(1.0, main.fold(0.0, (m, e) => math.max(m, e.weight)));
+  for (var start = 0, end = 0; start < n; start = end) {
+    final p = sorted[start].priority;
+    end = start + 1;
+    while (end < n && sorted[end].priority == p) {
+      end++;
+    }
+    var count = 0;
+    var sum = 0.0, top = 0.0;
+    MixEntry<T>? only;
+    for (var i = start; i < end; i++) {
+      final e = sorted[i];
+      if (e.additive) continue;
+      count++;
+      only = e;
+      sum = sum + e.weight;
+      top = math.max(top, e.weight);
+    }
+    if (count == 0) continue;
+    final w = math.min(1.0, top);
     shown.add((
-      ops.weightedSum([for (final e in main) (e.value, e.weight / sum)]),
+      count == 1
+          ? ops.weighted1(only!.value, only.weight / sum)
+          : ops.weightedSum([
+              for (var i = start; i < end; i++)
+                if (!sorted[i].additive)
+                  (sorted[i].value, sorted[i].weight / sum),
+            ]),
       w,
     ));
     maxW = math.max(maxW, w);
@@ -341,10 +435,10 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   // lerps in by its weight / the maximum; the output weight is the maximum.
   T? mixed;
   if (shown.isNotEmpty) {
-    var out = ops.weightedSum([(shown.last.$1, 1.0)]);
+    var out = ops.weighted1(shown.last.$1, 1.0);
     for (var k = shown.length - 2; k >= 0; k--) {
       final a = shown[k].$2 / math.max(maxW, 1e-6);
-      out = ops.weightedSum([(out, 1 - a), (shown[k].$1, a)]);
+      out = ops.weighted2(out, 1 - a, shown[k].$1, a);
     }
     mixed = out;
   }
@@ -352,20 +446,24 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   var acc = ops.additiveIdentity;
   var any = false;
   var remA = 1.0;
-  for (final g in groups) {
-    var mask = 1.0;
-    for (final e in g) {
-      if (e.additive) {
-        acc = ops.combineAdditive(
-          acc,
-          ops.scaleAdditive(e.value, e.weight * remA),
-        );
-        any = true;
-      }
-      mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
+  var mask = 1.0;
+  for (var i = 0; i < n; i++) {
+    final e = sorted[i];
+    // A new priority group: the last group's mask scales what's left.
+    if (i > 0 && sorted[i - 1].priority != e.priority) {
+      remA *= mask;
+      mask = 1.0;
     }
-    remA *= mask;
+    if (e.additive) {
+      acc = ops.combineAdditive(
+        acc,
+        ops.scaleAdditive(e.value, e.weight * remA),
+      );
+      any = true;
+    }
+    mask = math.min(mask, 1 - (1 - e.additiveMix) * e.maskWeight);
   }
+  if (n > 0) remA *= mask;
   return MixParts._(
     shown.isNotEmpty,
     mixed,

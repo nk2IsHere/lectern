@@ -1127,16 +1127,19 @@ class GameSession implements SceneHooks {
   /// 0x7df780 → 0x49b2e0, refcounted) and popped at its end (0x7de9d0 →
   /// 0x49b5c0); it sits in front of the Lua camera layer.
   bool choreLayer(GameScene s) {
+    // Cached until a chore starts or stops (the chores' data is fixed).
+    final e = runtime.engine;
+    final hit = _choreLayers[s];
+    if (hit != null && identical(hit.$1, e) && hit.$2 == e.playingVersion) {
+      return hit.$3;
+    }
     final scene = s.name.toLowerCase();
-    bool has(ChoreData d, int depth) =>
-        depth < 8 &&
-        (d.agents.any((a) => a.name.toLowerCase() == scene) ||
-            d.resources.any(
-              (r) =>
-                  r.embeddedChore != null && has(r.embeddedChore!, depth + 1),
-            ));
-    return runtime.engine.playing.any((i) => has(i.data, 0));
+    final on = e.playing.any((i) => i.data.hasAgentNamed(scene, maxDepth: 8));
+    _choreLayers[s] = (e, e.playingVersion, on);
+    return on;
   }
+
+  final _choreLayers = <GameScene, (ChoreEngine, int, bool)>{};
 
   /// The "Chore" layer's camera: what the scene agent's "Active Camera"
   /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the

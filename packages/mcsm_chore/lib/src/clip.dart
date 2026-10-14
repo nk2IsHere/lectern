@@ -30,39 +30,51 @@ class _Sampler {
     return found;
   }
 
-  List<double> _key(int i) => [
-    for (var k = 0; k < width; k++) values[i * width + k],
-  ];
+  // The span at the last [_span] call: key a's and key b's value offsets and
+  // the fraction. Ends hold; STEP holds the earlier key. (Offsets rather
+  // than key lists: sampling allocates nothing but its result, perf.)
+  int _a = 0, _b = 0;
+  double _f = 0;
 
-  /// (key a, key b, fraction): ends hold; STEP holds the earlier key.
-  (List<double>, List<double>, double) span(double t) {
+  void _span(double t) {
     final i = _at(t);
-    if (i < 0) return (_key(0), _key(0), 0);
-    if (i >= times.length - 1 || step) return (_key(i), _key(i), 0);
-    final f = (t - times[i]) / (times[i + 1] - times[i]);
-    return (_key(i), _key(i + 1), f);
+    if (i < 0) {
+      _a = _b = 0;
+      _f = 0;
+    } else if (i >= times.length - 1 || step) {
+      _a = _b = i * width;
+      _f = 0;
+    } else {
+      _a = i * width;
+      _b = (i + 1) * width;
+      _f = (t - times[i]) / (times[i + 1] - times[i]);
+    }
   }
 
   Vector3 vec3(double t) {
-    final (a, b, f) = span(t);
+    _span(t);
+    final a = _a, b = _b, f = _f, v = values;
     return Vector3(
-      a[0] + (b[0] - a[0]) * f,
-      a[1] + (b[1] - a[1]) * f,
-      a[2] + (b[2] - a[2]) * f,
+      v[a] + (v[b] - v[a]) * f,
+      v[a + 1] + (v[b + 1] - v[a + 1]) * f,
+      v[a + 2] + (v[b + 2] - v[a + 2]) * f,
     );
   }
 
   /// nlerp with a hemisphere check: what the engine does between keys
   /// (0x843910 decodes and lerps/nlerps).
   Quaternion quat(double t) {
-    final (a, b, f) = span(t);
-    final dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    _span(t);
+    final a = _a, b = _b, f = _f, v = values;
+    final a0 = v[a], a1 = v[a + 1], a2 = v[a + 2], a3 = v[a + 3];
+    final b0 = v[b], b1 = v[b + 1], b2 = v[b + 2], b3 = v[b + 3];
+    final dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
     final g = dot < 0 ? -f : f;
     return Quaternion(
-      a[0] * (1 - f) + b[0] * g,
-      a[1] * (1 - f) + b[1] * g,
-      a[2] * (1 - f) + b[2] * g,
-      a[3] * (1 - f) + b[3] * g,
+      a0 * (1 - f) + b0 * g,
+      a1 * (1 - f) + b1 * g,
+      a2 * (1 - f) + b2 * g,
+      a3 * (1 - f) + b3 * g,
     )..normalize();
   }
 }
@@ -71,6 +83,23 @@ class _Sampler {
 class JointTrack {
   JointTrack._(this._translation, this._rotation);
   final _Sampler? _translation, _rotation;
+}
+
+/// One animated joint of a clip layer bound to a skeleton: its track, its
+/// node in the clip and its joint in the skeleton, resolved once per clip
+/// and skeleton ([Clip.bind]; perf: no name lookups per frame).
+class ClipJoint {
+  ClipJoint._(this.name, this.track, this.node, this.joint, this.mirrors);
+
+  /// The joint's name (the layer's key).
+  final String name;
+  final JointTrack track;
+
+  /// The clip node (its rest value) and the skeleton joint.
+  final int node, joint;
+
+  /// [Clip.mirrors] for this joint and layer.
+  final bool mirrors;
 }
 
 /// A converted clip (SP2c): `<clip>.glb` plus its `<clip>.json` sidecar.
@@ -175,14 +204,50 @@ class Clip {
   JointValue? sample(String joint, double t, {bool additive = false}) {
     final track = (additive ? this.additive : pose)[joint];
     if (track == null) return null;
-    final i = _index[joint]!;
-    return JointValue(
-      track._rotation?.quat(t) ??
-          (additive ? Quaternion.identity() : _rest[i].rotation.clone()),
-      track._translation?.vec3(t) ??
-          (additive ? Vector3.zero() : _rest[i].translation.clone()),
-    );
+    return _sample(track, _index[joint]!, t, additive);
   }
+
+  /// [sample] for a bound joint ([bind]): the same value, no lookups.
+  JointValue sampleJoint(ClipJoint j, double t, {bool additive = false}) =>
+      _sample(j.track, j.node, t, additive);
+
+  JointValue _sample(JointTrack track, int i, double t, bool additive) =>
+      JointValue(
+        track._rotation?.quat(t) ??
+            (additive ? Quaternion.identity() : _rest[i].rotation.clone()),
+        track._translation?.vec3(t) ??
+            (additive ? Vector3.zero() : _rest[i].translation.clone()),
+      );
+
+  final _bound = <Object, (List<ClipJoint>, List<ClipJoint>)>{};
+
+  /// The pose and additive layers' joints that [indexOf] finds, in layer
+  /// order, each with its joint index: what iterating [pose] / [additive]
+  /// and looking each name up gives, computed once per [skeleton] (the
+  /// owner of [indexOf], the cache key by identity).
+  (List<ClipJoint>, List<ClipJoint>) bind(
+    Object skeleton,
+    int? Function(String joint) indexOf,
+  ) => _bound[skeleton] ??= (
+    _bindLayer(pose, false, indexOf),
+    _bindLayer(additive, true, indexOf),
+  );
+
+  List<ClipJoint> _bindLayer(
+    Map<String, JointTrack> layer,
+    bool additive,
+    int? Function(String joint) indexOf,
+  ) => [
+    for (final MapEntry(key: name, value: track) in layer.entries)
+      if (indexOf(name) case final j?)
+        ClipJoint._(
+          name,
+          track,
+          _index[name]!,
+          j,
+          mirrors(name, additive: additive),
+        ),
+  ];
 
   /// Loads `<path>` (a `.glb`) and the `.json` sidecar beside it, if any.
   /// A missing or malformed clip is a [FormatException] naming the file.

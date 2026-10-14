@@ -1,10 +1,10 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; C (sim isolate) next for headroom; how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms (allocation-light mixer, bound clips, byte-identical); C (sim isolate) next for headroom; how to profile without disturbing the user
 type: project
 ---
 
-As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-performance-design.md`. Plan A: `docs/superpowers/plans/2026-10-13-perf-a-hot-paths.md`. User targets: the UI always responsive, ≥ 60 fps (16.7 ms), a job system with streaming and preloading.
+As of 2026-10-15 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-performance-design.md`. Plan A: `docs/superpowers/plans/2026-10-13-perf-a-hot-paths.md`. User targets: the UI always responsive, ≥ 60 fps (16.7 ms), a job system with streaming and preloading.
 
 ## Phase A (hot paths): done
 
@@ -77,10 +77,51 @@ Plan: `docs/superpowers/plans/2026-10-13-perf-c1-gc.md`. Tools: `tools/profiler`
 
 **Next:** C2, the sim isolate.
 
+## TownFair chore phase (2026-10-15): done
+
+The user's TownFair run (152 chores, a crowd of 27 fans with idle/face/eyes chores, 587 agents) spent most of the game tick in the chore phase. Profiled headless (`tool/route_bench.dart` under `dart --observe` + `tools/profiler`) and in the release player (`--profile`).
+
+**Where it went (before):** `ChoreEngine.evaluate` was 70 % of the game tick. Per-frame allocation and lookups, not maths:
+- the general mixer's stable sort (`List.sort` with a closure over `(index, entry)` records, 7.6 %) and its lists of lists, records and `weightedSum([(v, w)])` lists, also in the one-entry fast path;
+- clip sampling building two key lists and a record per sample, plus a name lookup per joint (`sk.indexOf`, the layer map, `_index`, the mirror set);
+- `_Layer` joints as `Map<int, List>`, `MixParts.entries()` lists, and `_finish` building two `Map<String, JointValue>` per agent per frame (rehashing) plus the name-keyed current map;
+- `groupMask` rebuilt per binding per frame; the look-at host check hashing every joint name per frame;
+- `SliceIndex.clip` building its `'$stem/${lowerName(anm)}'` key per call;
+- outside the chores, `GameSession.choreLayer` walked every playing chore's agents with `toLowerCase` on each call, and Lua asks it through `GameScene.camera` many times a frame (10 % of the tick).
+
+**What changed (behaviour-identical):**
+- `mixParts`: `weighted1`/`weighted2` (the same float ops as `weightedSum` on one or two items, no list); live entries already in mixing order are used as they are, else a stable insertion sort (the same unique order); groups as index runs.
+- `Clip.bind(skeleton)`: per clip and skeleton, each layer's joints in key order with their skeleton index, node and mirror flag; `sampleJoint`; the sampler reads key offsets (no lists).
+- `_Layer.joints` is a list by joint index (presized to the skeleton); `MixParts.addEntriesTo`.
+- `_finish`: the current values are a list per skeleton (names outside it kept by name, so the name → value mapping is the old map's); poses are `_JointMap` (a read-only map over the skeleton's names, joint order); an agent no layer drives reuses the state its last undriven frame made.
+- Caches of immutable data: group masks (per include map and skeleton), look-at host presence, clip lookups, `ChoreData.hasAgentNamed` (the chore-layer names); `ChoreEngine.playingVersion` lets `choreLayer` cache its answer until a chore starts or stops.
+
+**Equivalence:** `route_bench --fingerprint` hashes every agent's chore output (pose, absolute pose, properties, movers; exact bits) each frame, the runtime event log and every 5 s every live agent's world transform. Before and after are byte-identical over the user's TownFair route (60–210 s, 4,533 lines) a Wilderness route (0–369 s) and the treehouse opening (`seed`, 0–60 s). The treehouse capture (10.53 s, 40 s: frames, events, audio) is byte-identical to the same tree built with the old files. (It differs from `captures/m0b8` in the 40 s frame and one warning event before and after alike: later commits, not this change.) `test/perf_equivalence_test.dart` checks the mixer against the old code bit for bit (3,000 random entry sets, NaN weights included), bound sampling, the pose maps and the chore-layer depth bound.
+
+**Measured** (ms, p50 / p95; player = release, `--audio=off`, unattended, the same build with and without the change):
+
+| | Before | After |
+|---|---|---|
+| Player, TownFair 85–125 s (dump route): chores | 8.71 / 10.32 | 3.95 / 5.45 |
+| Player, TownFair: postUpdate (Lua camera queries) | 1.34 / 2.33 | 0.69 / 0.81 |
+| Player, TownFair: tick.total | 19.5 / 22.6 | 12.5 / 15.5 |
+| Player, TownFair: frame gap | 57.8 / 67.1 | 50.9 / 60.9 |
+| Player, Wilderness 150–190 s: chores | 2.66 / 4.60 | 1.19 / 2.58 |
+| Player, Wilderness: tick.total | 10.4 / 13.2 | 8.1 / 9.9 |
+| Headless TownFair 60–210 s: chores group | 7.43 / 10.23 | 2.44 / 3.91 |
+| Headless Wilderness 0–369 s: chores group | 2.45 / 3.63 | 0.97 / 1.65 |
+| Headless treehouse opening 0–60 s: chores group | 2.13 / 3.04 | 0.78 / 1.26 |
+| `bench.dart` treehouse D1 / free walk / montage: chores p50 | 2.06 / 2.56 / 1.84 | 0.72 / 0.88 / 0.68 |
+
+Wilderness runs in this session had bursts of ~60 ms gaps with an idle isolate (tick ≈ 9 ms, small `loop.lag`, raster < 1 ms) in both builds: frames the OS didn't deliver, not game work.
+
+**TownFair's frame is now the render:** `paint.shadows` 22 ms (49 casters) and `paint.sceneRender` 11 ms of the ~51 ms gap. (The F1 graph's "other" group holds the paint sections.)
+
 ## Tools
 
 - `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame), `timings.jsonl` and `summary.txt`.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
+- `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:
   - no focus, no Dock icon, no pointer warps;
   - a 1 %-alpha click-through floating window;

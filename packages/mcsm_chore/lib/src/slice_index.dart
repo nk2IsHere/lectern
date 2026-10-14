@@ -90,6 +90,12 @@ class SkeletonData {
   };
   int? indexOf(String joint) => _index[joint];
 
+  /// The joint names in order.
+  late final List<String> names = [for (final j in joints) j.name];
+
+  /// No two joints share a name (every S1 skeleton).
+  late final bool uniqueNames = _index.length == joints.length;
+
   /// Per joint, its mirror joint (−1: none), or null when the slice predates
   /// mirror indices (reslice) — mirrored resources then play unmirrored.
   late final List<int>? mirror = joints.every((j) => j.mirror != null)

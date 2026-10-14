@@ -419,6 +419,38 @@ class ChoreData {
   /// Chore `mFlags & 8`: hold the last frame at the end (REPORT-chores §1).
   bool get endPause => flags & 8 != 0;
 
+  /// Whether an agent of this chore, or of a chore its resources embed
+  /// (this chore at depth 0, down to depth [maxDepth] − 1), is named
+  /// [lower] (lower-cased). The names are collected once per depth (the
+  /// data is fixed; perf).
+  bool hasAgentNamed(String lower, {int maxDepth = 8}) =>
+      (_agentNames[maxDepth] ??= _collectAgentNames(
+        this,
+        0,
+        maxDepth,
+        <String>{},
+      )).contains(lower);
+
+  final _agentNames = <int, Set<String>>{};
+
+  static Set<String> _collectAgentNames(
+    ChoreData d,
+    int depth,
+    int maxDepth,
+    Set<String> out,
+  ) {
+    if (depth >= maxDepth) return out;
+    for (final a in d.agents) {
+      out.add(a.name.toLowerCase());
+    }
+    for (final r in d.resources) {
+      if (r.embeddedChore case final e?) {
+        _collectAgentNames(e, depth + 1, maxDepth, out);
+      }
+    }
+    return out;
+  }
+
   /// `Chore::GetMasterCut` (0x6ec000), which `Chore::Play` runs: the first
   /// resource with mFlags & 0x4000 (master cut; mbEnabled is not tested) —
   /// its embedded chore — else this chore. A cut chore (mFlags & 0x40) would

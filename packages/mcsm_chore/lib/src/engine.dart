@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:vector_math/vector_math.dart';
 
@@ -242,6 +243,11 @@ class ChoreEngine {
   /// The chores playing, oldest first.
   Iterable<ChoreInst> get playing => _roots;
 
+  /// Changes whenever a chore starts or stops playing (what [playing]
+  /// holds), so callers can cache what they derive from it.
+  int get playingVersion => _playingVersion;
+  int _playingVersion = 0;
+
   /// `ChorePlay` (0x76bd30): [remap] holds the agent pairs. The chore that
   /// plays is the file's master cut, when it has one ([ChoreData.masterCut]).
   Controller play(
@@ -285,7 +291,7 @@ class ChoreEngine {
       _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
     }
     c.onStopped.add(() {
-      _roots.remove(inst);
+      if (_roots.remove(inst)) _playingVersion++;
       // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
       // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
       // (every attachment leaves attached), so the local identity is written.
@@ -305,6 +311,7 @@ class ChoreEngine {
       }
     });
     _roots.add(inst);
+    _playingVersion++;
     c.play();
     return c;
   }
@@ -339,7 +346,7 @@ class ChoreEngine {
         // the agent's Mover mixer +0x70 under the chore controller
         // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
         perAgent
-            .putIfAbsent(ai.sceneAgent, _Layer.new)
+            .putIfAbsent(ai.sceneAgent, () => _Layer(sk))
             .addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
@@ -354,17 +361,17 @@ class ChoreEngine {
       final clip = _clipFor(l.agent, l.anm);
       if (clip == null) continue;
       final sk = _skeleton(l.agent);
-      final layer = _Layer();
+      final layer = _Layer(sk);
       if (sk != null) {
-        for (final additive in [false, true]) {
-          for (final joint in (additive ? clip.additive : clip.pose).keys) {
-            final j = sk.indexOf(joint);
-            if (j == null) continue;
+        final (pose, add) = clip.bind(sk, sk.indexOf);
+        for (var k = 0; k < 2; k++) {
+          final additive = k == 1;
+          for (final cj in additive ? add : pose) {
             layer
-                .joint(j)
+                .joint(cj.joint)
                 .add(
                   MixEntry(
-                    clip.sample(joint, c.time, additive: additive)!,
+                    clip.sampleJoint(cj, c.time, additive: additive),
                     priority: c.priority,
                     weight: w,
                     additive: additive,
@@ -387,22 +394,33 @@ class ChoreEngine {
                     ? layer.transient
                     : layer.mover)
                 .add(
-              MixEntry(
-                _joint(v),
-                priority: c.priority,
-                weight: w,
-                additive: mc.additive,
-              ),
-            );
+                  MixEntry(
+                    _joint(v),
+                    priority: c.priority,
+                    weight: w,
+                    additive: mc.additive,
+                  ),
+                );
           }
         }
       }
       perAgent
-          .putIfAbsent(l.agent, _Layer.new)
+          .putIfAbsent(l.agent, () => _Layer(sk))
           .addParts(layer.parts(sk, this), priority: c.priority);
     }
     _driven.addAll(perAgent.keys);
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
+  }
+
+  /// Whether each skeleton has a look-at host node, by host (perf).
+  final _hosts = <SkeletonData, Map<String, bool>>{};
+
+  /// [groupMask] per resource include and skeleton (both immutable; perf).
+  final _groupMasks = <Map<String, double>, Map<SkeletonData?, GroupMask>>{};
+
+  GroupMask _groupMask(Map<String, double> include, SkeletonData? sk) {
+    if (include.isEmpty) return const GroupMask(false, null);
+    return (_groupMasks[include] ??= {})[sk] ??= groupMask(include, sk);
   }
 
   /// 0x826c50 for [la]: the host node must exist (else named once); a
@@ -416,12 +434,12 @@ class ChoreEngine {
     final host = spec.hostNode;
     final hasHost =
         sk != null &&
-        sk.joints.any(
+        ((_hosts[sk] ??= {})[host] ??= sk.joints.any(
           (j) =>
               j.name == host ||
               j.name == symbolOf(host) ||
               symbolOf(j.name) == host,
-        );
+        ));
     if (!hasHost) {
       problems.add('look-at host ${ai.sceneAgent} has no $host node');
       return;
@@ -669,9 +687,28 @@ class ChoreEngine {
   /// skeleton-less agent; null when the slice has none.
   Clip? clipFor(String agent, String anm) => _clipFor(agent, anm);
 
+  /// [SliceIndex.clip] / [SliceIndex.propClip] results by skeleton and
+  /// name as asked (the slice keeps every answer, null included, so this
+  /// only skips its key building; perf).
+  final _clips = <String, Map<String, Clip?>>{};
+  final _propClips = <String, Clip?>{};
+
+  Clip? _clip(String stem, String anm) {
+    final m = _clips[stem] ??= {};
+    final hit = m[anm];
+    if (hit != null || m.containsKey(anm)) return hit;
+    return m[anm] = slice.clip(stem, anm);
+  }
+
+  Clip? _propClip(String anm) {
+    final hit = _propClips[anm];
+    if (hit != null || _propClips.containsKey(anm)) return hit;
+    return _propClips[anm] = slice.propClip(anm);
+  }
+
   Clip? _clipFor(String agent, String anm) {
     final stem = slice.agent(agent)?.skeleton;
-    return stem != null ? slice.clip(stem, anm) : slice.propClip(anm);
+    return stem != null ? _clip(stem, anm) : _propClip(anm);
   }
 
   /// The clip's `relativeNode` translation at [t] (its root velocity, m/s),
@@ -754,9 +791,7 @@ class ChoreEngine {
       }
 
       if (r.kind == ResourceKind.animation && r.file != null) {
-        final clip = stem != null
-            ? slice.clip(stem, r.file!)
-            : slice.propClip(r.file!);
+        final clip = stem != null ? _clip(stem, r.file!) : _propClip(r.file!);
         clip?.movers.forEach(add);
       }
       r.controls.values.forEach(add);
@@ -789,7 +824,7 @@ class ChoreEngine {
   /// Each agent's joints as SklNode::Update last stored them (the blended
   /// absolute value, before the additive layer, 0x68cd07), by lower-cased
   /// agent name.
-  final _current = <String, Map<String, JointValue>>{};
+  final _current = <String, _Current>{};
 
   /// The agent was destroyed: a new agent of that name starts at rest.
   void forgetAgent(String agent) {
@@ -800,23 +835,55 @@ class ChoreEngine {
   AgentState _finish(String agent, _Layer? layer) {
     final sk = _skeleton(agent);
     final parts = layer?.parts(sk, this);
-    final pose = <String, JointValue>{};
-    final absolute = <String, JointValue>{};
-    if (sk != null) {
+    final Map<String, JointValue> pose, absolute;
+    _Current? unique;
+    if (sk == null) {
+      pose = <String, JointValue>{};
+      absolute = <String, JointValue>{};
+    } else if (sk.uniqueNames) {
       // SklNode::Update (0x68cf70): T += (v.T − T)·w from the current value,
       // so a joint no layer covers holds and a partly covered one blends
       // from where it was (REPORT-property-restore Q6b).
-      final current = _current.putIfAbsent(lowerName(agent), () => {});
+      final current = unique = _current.putIfAbsent(
+        lowerName(agent),
+        _Current.new,
+      )..bind(sk);
+      // Undriven again: every joint holds its current value, so the state
+      // is the one the last undriven frame made (nothing wrote since).
+      if (layer == null && current.idle != null) return current.idle!;
+      final values = current.values;
+      final js = parts?.joints;
+      final n = sk.joints.length;
+      final posed = List<JointValue>.filled(n, _rest0);
+      final absolutes = List<JointValue>.filled(n, _rest0);
+      for (var j = 0; j < n; j++) {
+        final p = js != null && j < js.length ? js[j] : null;
+        final base = values[j] ?? sk.joints[j].rest;
+        posed[j] = p == null ? base : finishMix(p, base, sk.jointOps[j]);
+        final main = p == null ? base : finishMain(p, base, sk.jointOps[j]);
+        absolutes[j] = main;
+        values[j] = main;
+      }
+      pose = _JointMap(sk, posed);
+      absolute = _JointMap(sk, absolutes);
+    } else {
+      // The same by name (a skeleton with repeated joint names).
+      final current = (_current.putIfAbsent(
+        lowerName(agent),
+        _Current.new,
+      )..bind(null)).others;
+      final p0 = <String, JointValue>{}, a0 = <String, JointValue>{};
       for (final (j, joint) in sk.joints.indexed) {
-        final p = parts?.joints[j];
+        final js = parts?.joints;
+        final p = js != null && j < js.length ? js[j] : null;
         final base = current[joint.name] ?? joint.rest;
-        pose[joint.name] = p == null
-            ? base
-            : finishMix(p, base, sk.jointOps[j]);
-        absolute[joint.name] = current[joint.name] = p == null
+        p0[joint.name] = p == null ? base : finishMix(p, base, sk.jointOps[j]);
+        a0[joint.name] = current[joint.name] = p == null
             ? base
             : finishMain(p, base, sk.jointOps[j]);
       }
+      pose = p0;
+      absolute = a0;
     }
     final props = <String, Object?>{}, transient = <String, Object?>{};
     for (final MapEntry(:key, :value) in (parts?.props ?? const {}).entries) {
@@ -841,7 +908,7 @@ class ChoreEngine {
           ? mix
           : qslerp(prev, mix, m.coverage);
     }
-    return AgentState(
+    final state = AgentState(
       pose,
       props,
       driven ? m.main : null,
@@ -855,6 +922,8 @@ class ChoreEngine {
       tr != null && tr.hasMain ? tr.coverage : 0,
       tr != null && tr.hasAdditive ? tr.additive : null,
     );
+    unique?.idle = layer == null ? state : null;
+    return state;
   }
 
   /// One agent instance's values (0x6ed1a0 → meta-op 3 per resource, 0x7df970
@@ -864,7 +933,7 @@ class ChoreEngine {
   /// every non-additive mover entry of this (nested) agent (REPORT-blocking-
   /// movers §2 S5).
   _Layer _gather(ChoreAgentInst ai, SkeletonData? sk, {JointValue? frame}) {
-    final layer = _Layer();
+    final layer = _Layer(sk);
     final stem = slice.agent(ai.sceneAgent)?.skeleton;
     // Kind-4 values of the resource (and nested mixes) are dropped on
     // mFlags & 1 of the resource (0x569bc7) or the receiving chore agent
@@ -878,7 +947,7 @@ class ChoreEngine {
       final target = _target(ai, b);
       // A non-additive mover value: T (this resource's), then the outer frame.
       JointValue framed(JointValue v) => _compose(frame, _compose(target, v));
-      final gm = groupMask(r.groupInclude, sk);
+      final gm = _groupMask(r.groupInclude, sk);
       // Non-skeletal values under a non-empty include are kept when the pref
       // is on or the receiving chore agent has mFlags & 2 (0x7e04f6).
       final dropProps =
@@ -889,11 +958,11 @@ class ChoreEngine {
       switch (r.kind) {
         case ResourceKind.animation:
           if (stem != null && r.file != null) {
-            clip = slice.clip(stem, r.file!);
+            clip = _clip(stem, r.file!);
             if (clip == null) problems.add('no clip ${r.file} for $stem');
           } else if (r.file != null) {
             // A skeleton-less agent's prop clip (sidecar only).
-            clip = slice.propClip(r.file!);
+            clip = _propClip(r.file!);
             if (clip == null) {
               problems.add('no prop clip ${r.file} for ${ai.sceneAgent}');
             }
@@ -949,22 +1018,23 @@ class ChoreEngine {
           ]) {
             final anim = src?.anim;
             if (anim == null || stem == null || sk == null || gm.drop) continue;
-            final ac = slice.clip(stem, anim);
+            final ac = _clip(stem, anim);
             if (ac == null) {
               problems.add('no look-at axis clip $anim for $stem');
               continue;
             }
-            for (final additive in [false, true]) {
-              for (final joint in (additive ? ac.additive : ac.pose).keys) {
-                final j = sk.indexOf(joint);
-                if (j == null) continue;
+            final (acPose, acAdd) = ac.bind(sk, sk.indexOf);
+            for (var k = 0; k < 2; k++) {
+              final additive = k == 1;
+              for (final cj in additive ? acAdd : acPose) {
+                final j = cj.joint;
                 final mw = gm.weights?[j] ?? 1;
                 if (mw <= 0) continue;
                 layer
                     .joint(j)
                     .add(
                       MixEntry(
-                        ac.sample(joint, f * ac.length, additive: additive)!,
+                        ac.sampleJoint(cj, f * ac.length, additive: additive),
                         priority: rc.priority,
                         weight: w * mw,
                         additiveMix: b.additiveMix,
@@ -1006,23 +1076,24 @@ class ChoreEngine {
           );
         }
         if (!gm.drop && sk != null) {
-          for (final additive in [false, true]) {
-            for (final joint in (additive ? clip.additive : clip.pose).keys) {
-              var j = sk.indexOf(joint);
-              if (j == null) continue;
+          final (clipPose, clipAdd) = clip.bind(sk, sk.indexOf);
+          for (var k = 0; k < 2; k++) {
+            final additive = k == 1;
+            for (final cj in additive ? clipAdd : clipPose) {
+              var j = cj.joint;
               final JointValue? v;
-              if (mirror != null && clip.mirrors(joint, additive: additive)) {
+              if (mirror != null && cj.mirrors) {
                 j = mirror[j];
                 // −1: no mirror bone in this skeleton, the value is dropped.
                 if (j < 0 || j >= sk.joints.length) continue;
                 v = clip.sampleMirrored(
-                  joint,
+                  cj.name,
                   sk.joints[j].name,
                   b.time,
                   additive: additive,
                 );
               } else {
-                v = clip.sample(joint, b.time, additive: additive);
+                v = clip.sampleJoint(cj, b.time, additive: additive);
               }
               if (v == null) continue;
               final mw = gm.weights?[j] ?? 1;
@@ -1326,7 +1397,14 @@ const _transientMark = '#transient';
 /// Mixer inputs for one agent at one level: per joint, per property (by
 /// Symbol), and the mover.
 class _Layer {
-  final joints = <int, List<MixEntry<JointValue>>>{};
+  /// [sk]: the skeleton the joint indices are of, if known (the list's
+  /// starting size).
+  _Layer([SkeletonData? sk])
+    : joints = List.filled(sk?.joints.length ?? 0, null, growable: true);
+
+  /// Per joint index, its entries; null where nothing touched the joint
+  /// (a list by index rather than a map: perf).
+  final List<List<MixEntry<JointValue>>?> joints;
   final props = <String, List<MixEntry<Object?>>>{};
   final propOps = <String, MixOps<Object?>>{};
   final mover = <MixEntry<JointValue>>[];
@@ -1341,7 +1419,10 @@ class _Layer {
   /// [mover] through nesting, merged into the agent's mover at the top.
   final path = <MixEntry<JointValue>>[];
 
-  List<MixEntry<JointValue>> joint(int j) => joints.putIfAbsent(j, () => []);
+  List<MixEntry<JointValue>> joint(int j) {
+    if (j >= joints.length) joints.length = j + 1;
+    return joints[j] ??= [];
+  }
 
   void prop(
     String key,
@@ -1380,15 +1461,18 @@ class _Layer {
   }
 
   _Parts parts(SkeletonData? sk, ChoreEngine e) => _Parts(
-    {
-      for (final MapEntry(:key, :value) in joints.entries)
-        key: mixParts(
-          value,
-          sk != null && key < sk.jointOps.length
-              ? sk.jointOps[key]
-              : const JointOps(),
-        ),
-    },
+    [
+      for (var j = 0; j < joints.length; j++)
+        if (joints[j] case final value?)
+          mixParts(
+            value,
+            sk != null && j < sk.jointOps.length
+                ? sk.jointOps[j]
+                : const JointOps(),
+          )
+        else
+          null,
+    ],
     {
       for (final MapEntry(:key, :value) in props.entries)
         key: mixParts(value, propOps[key]!),
@@ -1414,42 +1498,56 @@ class _Layer {
     bool mergePath = false,
   }) {
     if (!mask.drop) {
-      for (final MapEntry(:key, :value) in p.joints.entries) {
-        final m = mask.weights?[key] ?? 1;
+      final pj = p.joints;
+      for (var j = 0; j < pj.length; j++) {
+        final value = pj[j];
+        if (value == null) continue;
+        final m = mask.weights?[j] ?? 1;
         if (m <= 0) continue;
-        joint(key).addAll(
-          value.entries(priority: priority, mask: m, additiveMix: additiveMix),
+        value.addEntriesTo(
+          joint(j),
+          priority: priority,
+          mask: m,
+          additiveMix: additiveMix,
         );
       }
     }
     if (!dropProps) {
       for (final MapEntry(:key, :value) in p.props.entries) {
         propOps[key] ??= p.propOps[key]!;
-        props
-            .putIfAbsent(key, () => [])
-            .addAll(
-              value.entries(priority: priority, additiveMix: additiveMix),
-            );
+        value.addEntriesTo(
+          props.putIfAbsent(key, () => []),
+          priority: priority,
+          additiveMix: additiveMix,
+        );
       }
     }
     if (!dropMover && p.mover != null) {
-      mover.addAll(
-        p.mover!.entries(priority: priority, additiveMix: additiveMix),
+      p.mover!.addEntriesTo(
+        mover,
+        priority: priority,
+        additiveMix: additiveMix,
       );
     }
     if (!dropMover && p.path != null) {
-      (mergePath ? mover : path).addAll(
-        p.path!.entries(priority: priority, additiveMix: additiveMix),
+      p.path!.addEntriesTo(
+        mergePath ? mover : path,
+        priority: priority,
+        additiveMix: additiveMix,
       );
     }
     if (!dropMover && p.relative != null) {
-      relative.addAll(
-        p.relative!.entries(priority: priority, additiveMix: additiveMix),
+      p.relative!.addEntriesTo(
+        relative,
+        priority: priority,
+        additiveMix: additiveMix,
       );
     }
     if (!dropMover && p.transient != null) {
-      transient.addAll(
-        p.transient!.entries(priority: priority, additiveMix: additiveMix),
+      p.transient!.addEntriesTo(
+        transient,
+        priority: priority,
+        additiveMix: additiveMix,
       );
     }
   }
@@ -1465,7 +1563,9 @@ class _Parts {
     this.relative,
     this.transient,
   ]);
-  final Map<int, MixParts<JointValue>> joints;
+
+  /// Per joint index, its mix; null where the layer has no entries list.
+  final List<MixParts<JointValue>?> joints;
   final Map<String, MixParts<Object?>> props;
   final Map<String, MixOps<Object?>> propOps;
   final MixParts<JointValue>? mover, path, relative, transient;
@@ -1536,6 +1636,99 @@ class _ColorValues extends MixOps<Object?> {
   Object? applyAdditive(Object? base, Object? acc) =>
       _map(base, acc, (x, y) => x + y);
 }
+
+/// An agent's current joint values (SklNode's stored values) by name, as
+/// a list over the skeleton it was last finished with plus the names that
+/// skeleton lacks (perf: no map per joint; the same name → value mapping).
+class _Current {
+  SkeletonData? _sk;
+
+  /// Per joint of the bound skeleton; null where never written.
+  List<JointValue?> values = const [];
+
+  /// The values of names outside the bound skeleton.
+  final others = <String, JointValue>{};
+
+  /// The state an undriven frame made from these values (null: none, or
+  /// values written since).
+  AgentState? idle;
+
+  /// Rebinds the list to [sk] (null: every value by name in [others]).
+  void bind(SkeletonData? sk) {
+    if (identical(sk, _sk)) return;
+    idle = null;
+    final old = _sk;
+    if (old != null) {
+      for (var j = 0; j < values.length; j++) {
+        if (values[j] case final v?) others[old.joints[j].name] = v;
+      }
+    }
+    _sk = sk;
+    values = sk == null
+        ? const []
+        : [for (final j in sk.joints) others.remove(j.name)];
+  }
+}
+
+/// A skeleton's per-joint values as a read-only map by joint name, in
+/// joint order (a skeleton with unique names): what a map built joint by
+/// joint holds, without the hashing (perf).
+class _JointMap extends MapBase<String, JointValue> {
+  _JointMap(this._sk, this._values);
+  final SkeletonData _sk;
+  final List<JointValue> _values;
+
+  @override
+  JointValue? operator [](Object? key) {
+    if (key is! String) return null;
+    final i = _sk.indexOf(key);
+    return i == null ? null : _values[i];
+  }
+
+  @override
+  bool containsKey(Object? key) => key is String && _sk.indexOf(key) != null;
+
+  @override
+  Iterable<String> get keys => _sk.names;
+
+  @override
+  Iterable<JointValue> get values => _values;
+
+  @override
+  int get length => _values.length;
+
+  @override
+  bool get isEmpty => _values.isEmpty;
+
+  @override
+  bool get isNotEmpty => _values.isNotEmpty;
+
+  @override
+  Iterable<MapEntry<String, JointValue>> get entries => [
+    for (var i = 0; i < _values.length; i++) MapEntry(_sk.names[i], _values[i]),
+  ];
+
+  @override
+  void forEach(void Function(String key, JointValue value) action) {
+    for (var i = 0; i < _values.length; i++) {
+      action(_sk.names[i], _values[i]);
+    }
+  }
+
+  @override
+  void operator []=(String key, JointValue value) =>
+      throw UnsupportedError('a chore pose is read-only');
+
+  @override
+  JointValue? remove(Object? key) =>
+      throw UnsupportedError('a chore pose is read-only');
+
+  @override
+  void clear() => throw UnsupportedError('a chore pose is read-only');
+}
+
+/// A placeholder for list slots written before they are read.
+final _rest0 = JointValue.identity();
 
 /// A clip on an agent played by its own controller.
 class ClipLayer {
