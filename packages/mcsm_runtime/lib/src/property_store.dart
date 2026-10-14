@@ -342,6 +342,10 @@ class PropSet {
     }
   }
 
+  /// Every key callback on this set (0x497100's clear of a released
+  /// runtime set).
+  void clearKeyCallbacks() => _records.clear();
+
   /// `PropertyAddKeyCallback`: false when the same [fn] is already there.
   bool addKeyCallback(int crc, Object fn) {
     final r = _records.putIfAbsent(crc, _Record.new);

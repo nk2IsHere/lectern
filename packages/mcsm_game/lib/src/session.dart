@@ -1895,6 +1895,37 @@ class GameSession implements SceneHooks {
   }
 
   @override
+  bool sceneExcluded(GameScene scene) {
+    final lower = scene.name.toLowerCase();
+    final agent = scene.agents
+        .where((a) => a.alive && a.name.toLowerCase() == lower)
+        .firstOrNull;
+    return agent != null &&
+        propsOf(agent).get(symbolOfLua('Exclude From Save Games'))?.value ==
+            true;
+  }
+
+  /// 0x497100 (research/2026-10-14/overlay-fade): a transient agent's, or an
+  /// "Exclude From Save Games" scene's agent's, runtime props R lose their
+  /// keys and key callbacks [EXE 0x49712a, 0x4971f6–0x497205, 0x49737b], so
+  /// the agent re-created later starts from its scene data (ui_overlay's
+  /// fade-out clears at a scene change). The transient props E die with the
+  /// agent [EXE 0x4eca40]. R's third clear case (one own key, "Runtime:
+  /// Visible" equal to "Scene: Start Visibility" with the parents already
+  /// gone) can't hold here and is left out.
+  @override
+  void releaseRuntimeProps(GameAgent a, {required bool excluded}) {
+    final e = runtime.agentTransientSet(a.name, entry: a.data);
+    if (e.ownKeys.isNotEmpty) e.clearLocal();
+    final transient =
+        propsOf(a).get(symbolOfLua('Scene: Transient'))?.value == true;
+    if (!excluded && !transient) return;
+    final r = runtime.agentRuntimeSet(a.name, entry: a.data);
+    r.clearKeyCallbacks();
+    if (r.ownKeys.isNotEmpty) r.clearLocal();
+  }
+
+  @override
   void destroyAgent(GameAgent a) {
     // 0x6d74c0: out of every trigger's list, with no Exit; its own trigger
     // goes.

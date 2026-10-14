@@ -188,6 +188,14 @@ abstract interface class SceneHooks {
   /// table, then the table loses `__ScriptObject` and `mProps`.
   void destroyAgent(GameAgent a);
 
+  /// Whether [s]'s scene agent has "Exclude From Save Games" (Scene +0x94
+  /// bit 0), read before its close destroys the scene agent.
+  bool sceneExcluded(GameScene s);
+
+  /// 0x497100, after [a]'s destroy: its runtime props cleared when it is
+  /// transient or its scene [excluded].
+  void releaseRuntimeProps(GameAgent a, {required bool excluded});
+
   /// A scene closed (its agents destroyed): the property flush that follows.
   void sceneClosed(GameScene s);
 
@@ -355,9 +363,11 @@ class SceneManager {
     _destroy(live, removeInfo: true);
   }
 
-  void _destroy(GameAgent a, {required bool removeInfo}) {
+  void _destroy(GameAgent a, {required bool removeInfo, bool? excluded}) {
     if (!a.alive) return;
+    final ex = excluded ?? hooks.sceneExcluded(a.scene);
     hooks.destroyAgent(a);
+    hooks.releaseRuntimeProps(a, excluded: ex);
     a.alive = false;
     _agents[a.name.toLowerCase()]?.remove(a);
     a.scene.agents.remove(a);
@@ -464,8 +474,11 @@ class SceneManager {
     s.cameraLayer.clear();
     s.clearCameraCache();
     s.destroyQueue.clear();
+    // The flag lives on the Scene (0x4a012b), so it outlives the scene agent
+    // the loop destroys first.
+    final excluded = hooks.sceneExcluded(s);
     for (final a in [...s.agents]) {
-      _destroy(a, removeInfo: false);
+      _destroy(a, removeInfo: false, excluded: excluded);
     }
     s.agentData.removeWhere((d) => d.json['transient'] == true);
     s.agents.clear();
