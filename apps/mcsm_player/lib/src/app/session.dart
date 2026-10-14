@@ -340,8 +340,10 @@ class Session {
       final live = a.saves;
       store = live == null ? null : UserStore(live);
       runStart = {
+        // The chosen start's fields (a save, a debug button's script and
+        // command), recorded for replays.
+        ...?runStart,
         'kind': ?runStart?['kind'] ?? a.start,
-        'save': ?runStart?['save'],
         if (live != null)
           'store': snapshotStore(
             live,

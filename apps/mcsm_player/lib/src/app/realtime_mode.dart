@@ -7,10 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
-import 'package:mcsm_game/mcsm_game.dart'
-    show InputEvent, InputReplay, symbolOfLua;
+import 'package:mcsm_game/mcsm_game.dart' show InputEvent, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 
 import 'debug/debug_panel.dart';
@@ -34,6 +32,7 @@ class PlayerApp extends StatefulWidget {
     this.log,
     required this.debug,
     this.onRestart,
+    this.onLauncher,
     this.golden,
     this.keepTicking = false,
   });
@@ -59,6 +58,9 @@ class PlayerApp extends StatefulWidget {
 
   /// The slice's golden route (an input script), when it exists.
   final String? golden;
+
+  /// Back to the launcher (closes this session).
+  final VoidCallback? onLauncher;
 
   @override
   State<PlayerApp> createState() => _PlayerAppState();
@@ -292,24 +294,7 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   /// The store's game saves: bundle → its script and checkpoint node.
-  List<(String, String)> _gameSaves() {
-    final g = widget.session.game;
-    final node = symbolOfLua('SaveLoad - Checkpoint Dialog Node');
-    return [
-      for (final MapEntry(key: name, value: save) in g.saveGames.entries)
-        (
-          name,
-          [
-            save.script,
-            for (final e
-                in g.bundles[name]?.entries ??
-                    const <MapEntry<String, PropSet>>[])
-              if (e.key.startsWith('"logic_saveload:'))
-                if (e.value.get(node)?.value case final String n) n,
-          ].join(' · '),
-        ),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-  }
+  List<(String, String)> _gameSaves() => gameSaveRows(widget.session.game);
 
   /// F1 (panel) and F12 (dump) belong to the player (debug tools spec R10).
   bool _debugKey(KeyEvent e) {
@@ -743,6 +728,7 @@ class _PlayerAppState extends State<PlayerApp>
                   if (on) s2.autopilotLive = true;
                 }),
                 onRestart: _restart,
+                onLauncher: widget.onLauncher,
                 info: _gameInfo(),
                 debugSaves: _recentSaves(),
                 gameSaves: _gameSaves(),

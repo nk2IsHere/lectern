@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 /// Copies the user store at [live] (when it exists) to a new directory
 /// under [root]; returns that directory.
@@ -36,13 +37,19 @@ String snapshotStore(String live, {required String root}) {
 }
 
 /// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
-/// latest checkpoint, or its `save`), `episode` (a new game) or the slice
-/// seed.
+/// latest checkpoint, or its `save`), `episode` (a new game), `debug` (a
+/// shipped debug menu button: `script`, `command`) or the slice seed.
 void bootRun(GameSession g, Map<String, Object?> start) {
   final set = g.slice.episodeSet ?? 'Minecraft101';
   switch (start['kind']) {
     case 'continue':
       g.bootContinue(set, save: start['save'] as String?);
+    case 'debug':
+      g.bootDebugEntry(
+        set,
+        start['script']! as String,
+        start['command'] as String?,
+      );
     case 'episode':
       g.bootEpisode(set);
     default:
@@ -124,4 +131,39 @@ List<DebugSave> debugSaves(String runsRoot, {int limit = 40}) {
     }
   }
   return out;
+}
+
+/// The store's game saves of [g] by bundle: (bundle, its script and
+/// checkpoint dialog node).
+List<(String, String)> gameSaveRows(GameSession g) {
+  final node = symbolOfLua('SaveLoad - Checkpoint Dialog Node');
+  return [
+    for (final MapEntry(key: name, value: save) in g.saveGames.entries)
+      (
+        name,
+        [
+          save.script,
+          for (final e
+              in g.bundles[name]?.entries ??
+                  const <MapEntry<String, PropSet>>[])
+            if (e.key.startsWith('"logic_saveload:'))
+              if (e.value.get(node)?.value case final String n) n,
+        ].join(' · '),
+      ),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+}
+
+/// What the launcher offers: the store's game saves (read-only) and the
+/// shipped debug menu's buttons, from one throw-away session of [slice].
+({List<(String, String)> saves, List<DebugMenuEntry> debugMenu}) launcherData(
+  String slice,
+  String? store,
+) {
+  final g = GameSession(
+    slice,
+    time: () => 0,
+    store: store == null ? null : UserStore(store, writable: false),
+  );
+  final saves = gameSaveRows(g);
+  return (saves: saves, debugMenu: g.debugMenuEntries());
 }

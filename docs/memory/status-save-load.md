@@ -16,6 +16,9 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-14-save-l
   - Player: `--start=continue`, or the panel's Continue.
 - **Run start:** route headers carry `start` = {kind, save?, store: snapshot}. A live run copies the store to `saves/snapshots/<stamp>` at start. Replays and debug loads reopen that snapshot read-only (`UserStore(writable: false)`). Older routes without a start replay with an in-memory store.
 - **Debug saves:** F5 / "Save here" writes `runs/<stamp>/saves/<n>/{save.json, route.jsonl}`. Load (panel, or `--load=<dir>`) replays the route from its start to `t`. The headless round trip is exact (frame, time, agents; `saves_data_test`). A run continued from a checkpoint replays only the stretch since that checkpoint.
+- **Launcher** (a plain real-time start; `PlayerArgs.launcher`; the panel's "Launcher" button goes back to it): New game, Continue, the store's game saves, recent debug saves, and the shipped debug menu.
+  - The debug menu is listed from the game's own Lua (`GameSession.debugMenuEntries`: EpisodeSystem in a system script state, collecting Episode_Init's DebugMenu_AddButton calls).
+  - Pressing a button works as DebugMenu_OnPressButton does (`bootDebugEntry`): the logic scene opens first, then the command runs via DoString, then Callback_DebugMenuLoadScript, then LoadScript. Run start kind `debug` records the script and command.
 - **Open:** the main menu's own save UI (Menu_Saves); old snapshots are never pruned; the untraced items in REPORT-saveload.
 
 Related: [[status-debug-tools]], [[status-episode]].

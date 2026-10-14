@@ -1728,6 +1728,78 @@ class GameSession implements SceneHooks {
     preloader?.warm();
   }
 
+  /// The shipped debug menu's buttons (DebugMenu.lua): Episode_Init's
+  /// `DebugMenu_AddButton(column, row, text, script, command)` calls, read
+  /// in a system script state with EpisodeSystem.lua (which requires the
+  /// episode's Episode.lua) by a collector in place of the menu's own.
+  /// Headings have no script. Uses this session (call it on a fresh one).
+  List<DebugMenuEntry> debugMenuEntries() {
+    initEngine();
+    _init(system: true, engine: true, loaded: false);
+    // Episode_Init doesn't return to the chunk (its tail yields or errors
+    // outside a thread), so the buttons are collected into a global and
+    // read back by a second chunk.
+    lua.sm.doString(r'''
+      require("EpisodeSystem.lua")
+      MCSM_DEBUG_MENU = {}
+      DebugMenu_AddButton = function(c, r, text, script, cmd)
+        local out = MCSM_DEBUG_MENU
+        out[#out+1] = table.concat({tostring(c), tostring(r), tostring(text),
+          script or "", cmd or ""}, "\1")
+      end
+      Episode_Init()
+    ''');
+    final r = lua.sm.doString(
+      r'return table.concat(MCSM_DEBUG_MENU or {}, "\2")',
+    );
+    if (r.isEmpty || r.first.isEmpty) return const [];
+    return [
+      for (final line in r.first.split('\u0002'))
+        if (line.split('\u0001') case [
+          final c,
+          final row,
+          final text,
+          final script,
+          final cmd,
+        ])
+          DebugMenuEntry(
+            int.tryParse(c) ?? 0,
+            int.tryParse(row) ?? 0,
+            text,
+            script.isEmpty ? null : script,
+            cmd.isEmpty ? null : cmd,
+          ),
+    ];
+  }
+
+  /// A debug menu button pressed as DebugMenu_OnPressButton does: the
+  /// menu's state, then in a system script state (the menu's, run until
+  /// its logic scene is open) its
+  /// [command] by DoString (ExecuteCommand), `Callback_DebugMenuLoadScript`
+  /// (GameOverrides: "Script - Previous" = DebugMenu), and LoadScript of
+  /// [script].
+  void bootDebugEntry(String episodeSet, String script, String? command) {
+    initEngine();
+    _seedMenuState(episodeSet);
+    _init(system: true, engine: true, loaded: false);
+    lua.sm.doString('require("EpisodeSystem.lua")');
+    // The menu is pressed in a running game: Logic.lua's
+    // SceneAdd("logic", "LogicInit") has opened the logic scene, so the
+    // command's LogicSet calls have the logic props.
+    for (var i = 0; i < 10; i++) {
+      final r = lua.sm.doString('return tostring(SceneIsActive("logic"))');
+      if (r.isNotEmpty && r.first == 'true') break;
+      tick();
+    }
+    if (command != null && command.isNotEmpty) lua.sm.doString(command);
+    lua.sm.doString('Callback_DebugMenuLoadScript:Run(${_luaQuote(script)})');
+    loadScript(script.endsWith('.lua') ? script : '$script.lua', loaded: false);
+    preloader?.warm();
+  }
+
+  static String _luaQuote(String s) =>
+      '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
+
   /// A scene entered as the shipped debug menu enters it (Episode.lua's
   /// buttons, DebugMenu_OnPressButton): the menu's state, the button's
   /// LogicSet values on `logic_game`, `Script - Previous` = "DebugMenu"
@@ -2266,4 +2338,19 @@ class TextureOverrides {
     final k = stemOf(texture).toLowerCase();
     hide ? _hidden.add(k) : _hidden.remove(k);
   }
+}
+
+/// A shipped debug menu button (DebugMenu_AddButton): its grid place, label,
+/// the scene script it loads (null for a heading) and the Lua it runs first.
+class DebugMenuEntry {
+  const DebugMenuEntry(
+    this.column,
+    this.row,
+    this.text,
+    this.script,
+    this.command,
+  );
+  final int column, row;
+  final String text;
+  final String? script, command;
 }

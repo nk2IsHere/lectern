@@ -1,0 +1,55 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+final _slice =
+    Platform.environment['MCSM_EP101_SLICE'] ??
+    mcsmPath('converted/s1/slices/ep101');
+
+/// The shipped debug menu (DebugMenu.lua, Episode_Init's buttons): listed
+/// from the game's own Lua, and a button pressed as DebugMenu_OnPressButton
+/// does it (its command by DoString, Callback_DebugMenuLoadScript, then
+/// LoadScript of its script).
+void main() {
+  test('the debug menu: Episode 1\'s buttons, and a press of one', () {
+    final entries = GameSession(_slice, time: () => 0).debugMenuEntries();
+    expect(entries.where((e) => e.script == null).map((e) => e.text), [
+      'Act 1',
+      'Act 2',
+      'Act 3',
+    ]);
+    final combat = entries.firstWhere((e) => e.text == 'Wilderness Combat');
+    expect(combat.script, 'Wilderness');
+    expect(combat.command, 'LogicSet( "1 - Told Reuben to Run", true );');
+    expect(entries.where((e) => e.script != null), hasLength(23));
+
+    final g = GameSession(_slice, time: () => 0)
+      ..bootDebugEntry('Minecraft101', combat.script!, combat.command)
+      ..focused = true;
+    for (var i = 0; i < 300; i++) {
+      g.tick(1 / 30);
+    }
+    expect(g.currentScript, 'Wilderness.lua');
+    String q(String e) => g.lua.sm.doString('return tostring($e)').first;
+    // Wilderness() in debug: the button's flag starts the scene at
+    // cs_combatBegins, then clears it.
+    expect(q('LogicGet("1 - Told Reuben to Run")'), 'false');
+    expect(
+      g.runtime.log.lines.where(
+        (l) =>
+            l['type'] == 'chore_start' &&
+            '${l['file']}'.contains('cs_combatBegins'),
+      ),
+      isNotEmpty,
+    );
+    expect(
+      q('AgentGetProperty("logic_script", "Script - Previous")'),
+      'DebugMenu',
+    );
+  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+}

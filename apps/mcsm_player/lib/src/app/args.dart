@@ -47,6 +47,18 @@ class PlayerArgs {
   /// start, fast-forwarded to its time along its route.
   final String? load;
 
+  /// Whether the run opens the launcher (new game, the game's saves, debug
+  /// saves, the shipped debug menu): a plain real-time start with nothing
+  /// chosen on the command line.
+  bool get launcher =>
+      capture == null &&
+      !background &&
+      start == null &&
+      load == null &&
+      startAt == null &&
+      route == null &&
+      input == null;
+
   /// How the UI draws (`--ui`): `assets` (the UI scenes' own meshes,
   /// REPORT-ui-from-assets) or `overlay` (the placeholder 2D overlay);
   /// null: assets when the slice has UI scenes' .fscene files.

@@ -52,7 +52,11 @@ class DebugPanel extends StatefulWidget {
     this.onSaveHere,
     this.onLoadDebug,
     this.onContinue,
+    this.onLauncher,
   });
+
+  /// Back to the launcher (new game, saves, the game's debug menu).
+  final VoidCallback? onLauncher;
 
   /// Debug saves of recent runs, newest first (save/load spec R4–R5).
   final List<DebugSave> debugSaves;
@@ -465,6 +469,10 @@ class _DebugPanelState extends State<DebugPanel> {
                 ? null
                 : () => widget.onContinue!(null),
             child: const Text('Continue (latest checkpoint)'),
+          ),
+          OutlinedButton(
+            onPressed: busy ? null : widget.onLauncher,
+            child: const Text('Launcher'),
           ),
         ],
       ),

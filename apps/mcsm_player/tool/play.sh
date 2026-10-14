@@ -1,9 +1,10 @@
 #!/bin/zsh
-# play.sh [mcsm_player args…]: mirrors the repo to the APFS toolchain image
-# (attaching it if needed), builds the release player there and plays
-# episode 1 (the ep101 slice: a new game from the prologue, UI from the game's
-# assets) in real time on S1's own Lua (mouse and keyboard). Extra args pass
-# through (a later one wins), e.g.
+# play.sh [mcsm_player args…]: builds the release player in data/work and plays
+# episode 1 (the ep101 slice, UI from the game's assets) in real time on S1's
+# own Lua (mouse and keyboard). With no start chosen it opens the launcher: a
+# new game, Continue and the store's game saves, recent debug saves, and the
+# game's own debug menu (Episode_Init's buttons). Extra args pass through (a
+# later one wins), e.g.
 #   --slice=<dir>             another slice (…/slices/adv_forestTreehouse)
 #   --start=treehouse         the episode from the treehouse instead of TheEnd
 #   --start=continue          the latest checkpoint in the save store, as the

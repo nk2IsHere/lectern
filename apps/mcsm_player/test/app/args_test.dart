@@ -165,4 +165,30 @@ void main() {
     );
     expect(PlayerArgs.parse(['--slice=/s']).load, isNull);
   });
+
+  // The launcher (new game, saves, the shipped debug menu) opens for a plain
+  // real-time start; any explicit start, route, capture or unattended run
+  // skips it.
+  test('launcher: only a plain real-time start opens it', () {
+    expect(PlayerArgs.parse(['--slice=/s']).launcher, isTrue);
+    for (final extra in [
+      '--start=episode',
+      '--start=continue',
+      '--load=/r/saves/1',
+      '--start-at=t:5',
+      '--route=/r/route.jsonl',
+      '--input=/x.json',
+      '--background=on',
+    ]) {
+      expect(
+        PlayerArgs.parse(['--slice=/s', extra]).launcher,
+        isFalse,
+        reason: extra,
+      );
+    }
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--capture=/o', '--at=1']).launcher,
+      isFalse,
+    );
+  });
 }

@@ -6,13 +6,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:mcsm_game/mcsm_game.dart' show InputReplay;
+import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry, InputReplay;
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'args.dart';
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/profiler.dart';
 import 'debug/saves.dart';
+import 'launcher.dart';
 import 'realtime_mode.dart';
 import 'session.dart';
 
@@ -31,6 +33,48 @@ class _PlayerHostState extends State<PlayerHost> {
   int _generation = 0;
   String _status = 'loading…';
 
+  /// The launcher shows (a plain real-time start, or the panel's way back).
+  bool _launcher = false;
+  List<(String, String)> _gameSaves = const [];
+  List<DebugSave> _debugSaves = const [];
+  List<DebugMenuEntry>? _debugMenu;
+
+  /// Shows the launcher: the recent debug saves at once; the store's game
+  /// saves and the shipped debug menu after a frame (a throw-away session).
+  void _showLauncher() {
+    setState(() {
+      _launcher = true;
+      _debugSaves = debugSaves(mcsmPath('runs'));
+    });
+    Future<void>.delayed(const Duration(milliseconds: 50), () {
+      if (!mounted || !_launcher) return;
+      final d = launcherData(widget.args.slice, widget.args.saves);
+      if (!mounted) return;
+      setState(() {
+        _gameSaves = d.saves;
+        _debugMenu = d.debugMenu;
+      });
+    });
+  }
+
+  /// Leaves the launcher for a session that starts so.
+  void _launch(
+    String? startAt, {
+    InputReplay? route,
+    Map<String, Object?>? start,
+  }) {
+    setState(() => _launcher = false);
+    _open(startAt, route: route, start: start, none: route == null);
+  }
+
+  /// Back to the launcher from a running session (the panel).
+  Future<void> _backToLauncher() async {
+    final old = _session;
+    setState(() => _session = null);
+    await old?.close();
+    _showLauncher();
+  }
+
   void _log(String m) {
     widget.log(m);
     final t = _session?.runtime.time ?? 0;
@@ -48,6 +92,11 @@ class _PlayerHostState extends State<PlayerHost> {
     super.initState();
     final a = widget.args;
     if (a.profile case final dir?) debug.profiler = FrameProfiler(dir);
+    if (a.launcher) {
+      _launcher = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showLauncher());
+      return;
+    }
     // --start-at without a route plays the golden route through the free
     // walks.
     // --load: a debug save — its run's start, replayed to its time (save/
@@ -129,7 +178,26 @@ class _PlayerHostState extends State<PlayerHost> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true),
-      home: s == null
+      home: _launcher
+          ? Launcher(
+              gameSaves: _gameSaves,
+              debugSaves: _debugSaves,
+              debugMenu: _debugMenu,
+              onNewGame: () => _launch(null, start: const {'kind': 'episode'}),
+              onContinue: (save) =>
+                  _launch(null, start: {'kind': 'continue', 'save': ?save}),
+              onDebugSave: (d) =>
+                  _launch('t:${d.t}', route: InputReplay.file(d.route)),
+              onDebugEntry: (e) => _launch(
+                null,
+                start: {
+                  'kind': 'debug',
+                  'script': e.script,
+                  'command': ?e.command,
+                },
+              ),
+            )
+          : s == null
           // Material: text without it draws Flutter's yellow "missing
           // Material" underline.
           ? Material(
@@ -156,6 +224,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 none: route.replay == null && route.script == null,
                 start: route.start,
               ),
+              onLauncher: _backToLauncher,
             ),
     );
   }
