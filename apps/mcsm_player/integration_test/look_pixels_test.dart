@@ -218,76 +218,50 @@ void main() {
     expectRgb(px, [byte(0.5), byte(0.5), byte(0.5)]);
   });
 
-  // A 3×3 atlas of one texel per tile: tile (0,0) and (2,0) at light depth
-  // 0.2, the rest cleared to 1 (lit).
-  gpu.Texture atlas() {
+  /// A 1×1 occlusion buffer (RT10 after FX_OcclusionFilter) of alpha [occ].
+  gpu.Texture occlusion(double occ) {
     final t = gpu.gpuContext.createTexture(
       gpu.StorageMode.hostVisible,
-      3,
-      3,
-      format: gpu.PixelFormat.r32Float,
+      1,
+      1,
+      format: gpu.PixelFormat.r8g8b8a8UNormInt,
     );
-    final d = Float32List(9)..fillRange(0, 9, 1);
-    d[0] = 0.2;
-    d[2] = 0.2;
-    t.overwrite(ByteData.sublistView(d));
-    return t;
-  }
-
-  /// Casters' rows: every point maps to (0.5, 0.5, 0.5) of tile (tile, 0).
-  gpu.Texture info(List<int> tiles) {
-    final t = gpu.gpuContext.createTexture(
-      gpu.StorageMode.hostVisible,
-      4,
-      16,
-      format: gpu.PixelFormat.r32g32b32a32Float,
-    );
-    final d = Float32List(4 * 16 * 4);
-    for (final (i, tx) in tiles.indexed) {
-      for (var r = 0; r < 3; r++) {
-        d[(i * 4 + r) * 4 + 3] = 0.5;
-      }
-      d[(i * 4 + 3) * 4] = tx.toDouble();
-    }
-    t.overwrite(ByteData.sublistView(d));
+    t.overwrite(ByteData.sublistView(Uint8List.fromList([0, 0, 0, byte(occ)])));
     return t;
   }
 
   Future<List<int>> shadowed(
     WidgetTester tester,
-    List<int> tiles, {
+    double occ, {
     bool receives = true,
+    int casters = 1,
   }) => centre(tester, (m) {
     final nearest = gpu.SamplerOptions(
       minFilter: gpu.MinMagFilter.nearest,
       magFilter: gpu.MinMagFilter.nearest,
     );
     m.parameters
-      ..setTexture('tt_shadow_atlas', atlas(), sampler: nearest)
-      ..setTexture('tt_shadow_info', info(tiles), sampler: nearest)
+      ..setTexture('tt_occlusion', occlusion(occ), sampler: nearest)
       ..setVec4('sh0', Vector4(0.5, 0.5, 0.5, 0))
       // casters, receives, light intensity, doublesided
-      ..setVec4(
-        'shadow',
-        Vector4(tiles.length.toDouble(), receives ? 1 : 0, 0.6, 0),
-      )
+      ..setVec4('shadow', Vector4(casters.toDouble(), receives ? 1 : 0, 0.6, 0))
       // toward the light (Telltale frame), material shadow intensity
       ..setVec4('shadow_light', Vector4(0, 1, 0, 1))
       ..setVec4('shadow_color', Vector4(0, 0, 0, 0));
   });
 
-  testWidgets('shadow receivers (effect 48 forward): a caster whose map is '
-      'nearer the light darkens by intensity × N·L; a cleared map is lit; '
-      'casters combine by MAX; a non-receiver is untouched', (tester) async {
-    expectRgb(await shadowed(tester, [0]), [byte(0.2), byte(0.2), byte(0.2)]);
-    expectRgb(await shadowed(tester, [1]), [byte(0.5), byte(0.5), byte(0.5)]);
-    // MAX, not 1 − (1 − 0.6)²: 0.5·0.4, not 0.5·0.16.
-    expectRgb(await shadowed(tester, [0, 2]), [
-      byte(0.2),
-      byte(0.2),
-      byte(0.2),
+  testWidgets('shadow receivers (program 22): lerp(shadow colour, col, 1 − '
+      'occ) with occ read from the occlusion buffer at the pixel; no casters '
+      'or a non-receiver is untouched', (tester) async {
+    // 0.6 = light intensity × N·L in the full shadow (tt_shadow_occlusion).
+    expectRgb(await shadowed(tester, 0.6), [byte(0.2), byte(0.2), byte(0.2)]);
+    expectRgb(await shadowed(tester, 0), [byte(0.5), byte(0.5), byte(0.5)]);
+    expectRgb(await shadowed(tester, 0.6, casters: 0), [
+      byte(0.5),
+      byte(0.5),
+      byte(0.5),
     ]);
-    expectRgb(await shadowed(tester, [0], receives: false), [
+    expectRgb(await shadowed(tester, 0.6, receives: false), [
       byte(0.5),
       byte(0.5),
       byte(0.5),

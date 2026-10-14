@@ -81,6 +81,8 @@ material {
     // texel (3, i).xy = its tile
     { type: sampler2d, name: tt_shadow_info, hint: default_black },
     { type: sampler2d, name: random_lookup, hint: default_black },
+    // the filtered shadow occlusion buffer (alpha), screen-sized (TtShadows)
+    { type: sampler2d, name: tt_occlusion, hint: default_black },
   ],
 }
 
@@ -242,64 +244,18 @@ fragment {
   // fog after lighting, then exposure; the gamma-space result goes into the
   // scene buffer as is (S1 blends in display space; installTtLook decodes it
   // before tone mapping).
-  // One texel of a caster's map (clamped to the tile, as the exe's own
-  // texture clamps).
-  float TtShadowDepth(vec2 tileXY, vec2 texel) {
-    float n = material_params.shadow_screen.z;
-    vec2 c = clamp(texel, vec2(0.0), vec2(n - 1.0));
-    return texture(tt_shadow_atlas, (tileXY + (c + 0.5) / n) / 3.0).r;
-  }
-
-  // D24X8 hardware PCF (VAR_PCF_SAMPLE, program 41425): a bilinear-weighted
-  // 2×2 compare at the saturated tap coordinate.
-  float TtTapLit(vec2 t, vec2 tileXY, float z) {
-    float n = material_params.shadow_screen.z;
-    vec2 tex = clamp(t, 0.0, 1.0) * n - 0.5;
-    vec2 b = floor(tex);
-    vec2 f = tex - b;
-    float s00 = TtShadowDepth(tileXY, b) >= z ? 1.0 : 0.0;
-    float s10 = TtShadowDepth(tileXY, b + vec2(1.0, 0.0)) >= z ? 1.0 : 0.0;
-    float s01 = TtShadowDepth(tileXY, b + vec2(0.0, 1.0)) >= z ? 1.0 : 0.0;
-    float s11 = TtShadowDepth(tileXY, b + vec2(1.0, 1.0)) >= z ? 1.0 : 0.0;
-    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
-  }
-
-  // One caster's occlusion: 4 taps rotated by sRandomLookup with the kernel
-  // k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1).
-  float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
-    vec3 s = vec3(dot(texelFetch(tt_shadow_info, ivec2(0, i), 0), p1),
-                  dot(texelFetch(tt_shadow_info, ivec2(1, i), 0), p1),
-                  dot(texelFetch(tt_shadow_info, ivec2(2, i), 0), p1));
-    vec2 tileXY = texelFetch(tt_shadow_info, ivec2(3, i), 0).xy;
-    float z = clamp(s.z, 0.0, 1.0);
-    float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
-                TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
-                TtTapLit(s.xy + (-1.125 / 1024.0) * rnd.zw, tileXY, z) +
-                TtTapLit(s.xy + (1.5 / 1024.0) * rnd.xy, tileXY, z);
-    return 0.25 * (4.0 - lit) * ndl * material_params.shadow.z;
-  }
-
-  // The occlusion this pixel gets: MAX over the casters (the apply passes
-  // blend alpha with BLENDOP MAX).
+  // The occlusion this pixel gets: S1's occlusion buffer after
+  // FX_OcclusionFilter (TtShadows: tt_shadow_occlusion.frag, then
+  // tt_shadow_filter.frag), read at the pixel itself (program 22, ps 19:
+  // texld at (vPos + 0.5)·sBackbufferParams, RGBA8 alpha).
   float TtShadowOcc() {
     if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) {
       return 0.0;
     }
-    // The G-buffer normal: the interpolated vertex normal, not face-flipped.
-    vec3 n = normalize(TtFrame(v_normal));
-    float ndl = clamp(dot(n, material_params.shadow_light.xyz) + material_params.shadow.w,
-                      0.0, 1.0);
-    vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) *
-                   2.0 - 1.0;
-    vec4 p1 = vec4(GetWorldPosition(), 1.0);
-    float occ = 0.0;
-    for (int i = 0; i < 9; i++) {
-      if (float(i) >= material_params.shadow.x) {
-        break;
-      }
-      occ = max(occ, TtCasterOcc(i, p1, ndl, rnd));
-    }
-    return occ;
+    // The buffer is the render size (20 / shadow_screen.xy): the texel
+    // centre under this pixel.
+    vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * material_params.shadow_screen.xy / 20.0;
+    return texture(tt_occlusion, uv).a;
   }
 
   void Surface(inout MaterialInputs material) {

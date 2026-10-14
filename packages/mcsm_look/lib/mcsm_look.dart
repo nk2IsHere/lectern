@@ -13,6 +13,7 @@ export 'src/frames.dart';
 export 'src/look_frame.dart';
 export 'src/specular.dart';
 export 'src/shadows.dart';
+export 'src/occlusion_filter.dart';
 export 'src/glow.dart';
 export 'src/post_color.dart';
 export 'src/outline.dart';

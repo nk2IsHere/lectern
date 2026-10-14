@@ -1,3 +1,6 @@
+// The occlusion pass swaps TtMesh's shadow depth surface through
+// flutter_scene's internals (0.24.3 is pinned), as materials.dart does.
+// ignore_for_file: invalid_use_of_internal_member
 import 'dart:typed_data';
 
 import 'package:flutter_scene/scene.dart';
@@ -5,7 +8,11 @@ import 'package:flutter_scene/scene.dart';
 // frame transients (0.24.3 is pinned; research/2026-10-10/sp3e2/
 // REPORT-shadow-feasibility.md §1c).
 // ignore: implementation_imports
+import 'package:flutter_scene/src/fmat/fmat_ast.dart' show DepthSurfaceKind;
+// ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions, uniformTransients;
@@ -14,8 +21,14 @@ import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/shadow_encoder.dart'
     show ShadowEncoder;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:vector_math/vector_math.dart';
+
+import 'materials.dart';
 
 /// A receiving TtMesh material and its static shadow constants.
 class _Receiver {
@@ -43,7 +56,14 @@ class _Caster {
 /// orthographic depth map per caster, fitted to that caster's box, rendered
 /// into a tile of a 3×3 r32Float atlas between `Scene.update` and
 /// `Scene.render`. [info] holds each caster's flutter_scene world → (tile u,
-/// tile v, light depth − bias′) rows plus its tile, for the receivers.
+/// tile v, light depth − bias′) rows plus its tile, and the render camera.
+///
+/// Receivers don't sample the maps themselves: as the exe does, the
+/// occlusion is computed per screen pixel into an occlusion buffer (RT10:
+/// the G-buffer and the per-caster apply passes; here one forward pass of
+/// the opaque TtMesh surfaces, `tt_shadow_occlusion.frag`), blurred by
+/// FX_OcclusionFilter (post pass 22: `tt_shadow_filter.frag`, horizontal then
+/// vertical), and read back by each receiver at its own pixel.
 class TtShadows {
   TtShadows(
     this.light,
@@ -111,6 +131,25 @@ class TtShadows {
   var _warnedOverflow = false;
   final _rows = Float32List(4 * 16 * 4);
 
+  /// tt_shadow_info's row with the render camera (the occlusion pass).
+  static const cameraRow = 15;
+
+  /// Every opaque TtMesh material: its own depth surfaces and the same with
+  /// the occlusion pass in the shadow slot.
+  final _opaque =
+      <
+        PreprocessedMaterial,
+        (Map<DepthSurfaceKind, gpu.Shader>, Map<DepthSurfaceKind, gpu.Shader>)
+      >{};
+  gpu.Shader? _casterShader, _occlusionShader, _filterShader;
+
+  /// The occlusion buffer at the render size: the pass's output (A), the
+  /// horizontal filter's (B) and the vertical one's (C, what receivers read).
+  _OcclusionTargets? _occ;
+
+  /// Whether the last [render] drew the occlusion buffer (tests).
+  bool occlusionDrawn = false;
+
   /// The casters drawn this frame.
   int count = 0;
 
@@ -160,10 +199,58 @@ class TtShadows {
         ),
       );
     _receivers.add(_Receiver(agent, m, doublesided ? 1 : 0, intensity));
+    if (_occ case final o?) {
+      m.parameters.setTexture('tt_occlusion', o.c, sampler: _nearestClamp);
+    }
+  }
+
+  static final _nearestClamp = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+    mipFilter: gpu.MipFilter.nearest,
+    widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+    heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+  );
+
+  /// Loads the occlusion and filter passes' shaders; until then (or when they
+  /// fail to load) receivers get no shadow.
+  Future<void> loadOcclusion() async {
+    _casterShader = await ttShadowCaster();
+    _occlusionShader = await ttShadowOcclusion();
+    _filterShader = await ttShadowFilter();
+  }
+
+  /// Registers an opaque material that draws into the occlusion buffer: a
+  /// TtMesh one (its shadow depth surface is [ttShadowCaster]); others are
+  /// ignored. Receivers among them get their occlusion there; the rest only
+  /// hide what is behind them (the G-buffer's depth).
+  void addOpaque(PreprocessedMaterial m) {
+    final caster = _casterShader;
+    final occlusion = _occlusionShader;
+    if (caster == null || occlusion == null) return;
+    if (!identical(m.depthSurfaceShader(DepthSurfaceKind.shadow), caster)) {
+      return;
+    }
+    final own = {
+      for (final kind in DepthSurfaceKind.values)
+        kind: ?m.depthSurfaceShader(kind),
+    };
+    _opaque[m] = (own, {...own, DepthSurfaceKind.shadow: occlusion});
   }
 
   /// The render size: sRandomLookup is read at screen pixel × 20 / size.
   void setScreen(double width, double height) {
+    final w = width.round(), h = height.round();
+    if (w > 0 && h > 0 && (_occ?.width != w || _occ?.height != h)) {
+      final o = _occ = _OcclusionTargets(w, h);
+      for (final r in _receivers) {
+        r.material.parameters.setTexture(
+          'tt_occlusion',
+          o.c,
+          sampler: _nearestClamp,
+        );
+      }
+    }
     for (final r in _receivers) {
       r.material.parameters.setVec4(
         'shadow_screen',
@@ -179,19 +266,21 @@ class TtShadows {
   /// CPU microseconds spent in [render] and the frames counted.
   int timedUs = 0, timedFrames = 0;
 
-  /// [viewProjection]: the camera's (flutter_scene frame), to skip casters
-  /// out of view; null draws every visible caster.
-  void render(Scene scene, {Matrix4? viewProjection}) {
+  /// [viewProjection]: the render camera's (flutter_scene frame), to skip
+  /// casters out of its view ([cullToView]) and to draw the occlusion buffer
+  /// the receivers read; null draws every visible caster and no shadow is
+  /// received.
+  void render(Scene scene, {Matrix4? viewProjection, bool cullToView = true}) {
     final sw = Stopwatch()..start();
     try {
-      _render(scene, viewProjection);
+      _render(scene, viewProjection, cullToView);
     } finally {
       timedUs += sw.elapsedMicroseconds;
       timedFrames++;
     }
   }
 
-  void _render(Scene scene, Matrix4? viewProjection) {
+  void _render(Scene scene, Matrix4? viewProjection, bool cullToView) {
     if (!_collected) {
       _collected = true;
       final items = scene.renderScene.items;
@@ -249,7 +338,11 @@ class TtShadows {
             it,
       ];
       if (items.isEmpty) continue;
-      if (viewProjection != null && _outOfView(c, viewProjection)) continue;
+      if (cullToView &&
+          viewProjection != null &&
+          _outOfView(c, viewProjection)) {
+        continue;
+      }
       visible.add((c, items));
     }
     for (final (c, _) in visible) {
@@ -325,15 +418,146 @@ class TtShadows {
     }
     // A tracked submit: the transient arenas upload their staged blocks first.
     rendererSubmissions.submit(cb);
+    final camera = viewProjection == null
+        ? null
+        : ScreenCamera.fromViewProjection(viewProjection);
+    if (camera != null) {
+      const r = cameraRow * 4;
+      final d = camera.depthRow;
+      _rows
+        ..setAll(r * 4, [camera.right.x, camera.right.y, camera.right.z, 0])
+        ..setAll((r + 1) * 4, [d.x, d.y, d.z, d.w])
+        ..setAll((r + 2) * 4, [1 / camera.far, 0, 0, 0]);
+    }
     _cursor = (_cursor + 1) % _ring.length;
     _ring[_cursor].overwrite(ByteData.sublistView(_rows));
     _push();
+    occlusionDrawn = false;
+    if (camera != null && count > 0) _occlusion(scene, camera);
+    // Without this frame's buffer (no render camera, no render size or no
+    // shaders), receivers take no shadow rather than a stale one.
+    if (!occlusionDrawn && count > 0) _push(casters: 0);
+  }
+
+  /// The occlusion buffer for this frame's maps, seen by [camera]: every
+  /// opaque TtMesh item's occlusion (receivers) or clear value (the rest)
+  /// over its own depth, then FX_OcclusionFilter's two passes.
+  void _occlusion(Scene scene, ScreenCamera camera) {
+    final o = _occ;
+    final filter = _filterShader;
+    if (o == null || filter == null || _opaque.isEmpty) return;
+    final cb = gpu.gpuContext.createCommandBuffer();
+    final pass = cb.createRenderPass(
+      gpu.RenderTarget.singleColor(
+        gpu.ColorAttachment(texture: o.a, clearValue: Vector4.zero()),
+        depthStencilAttachment: gpu.DepthStencilAttachment(
+          texture: o.depth,
+          depthClearValue: 1.0,
+        ),
+      ),
+    );
+    // The encoder draws each item's shadow depth surface with the camera in
+    // place of the light, culled by the camera's frustum, with the
+    // material's own culling (a depth-surface caster keeps it).
+    for (final MapEntry(key: m, value: (_, occ)) in _opaque.entries) {
+      m.setDepthSurfaceShaders(occ);
+    }
+    try {
+      final enc = ShadowEncoder(
+        pass,
+        uniformTransients,
+        camera.viewProjection,
+        camera.eye,
+        ShadowCasterFaces.front,
+      );
+      for (final it in scene.renderScene.items) {
+        if (_opaque.containsKey(it.material)) enc.submit(it);
+      }
+      enc.flush();
+    } finally {
+      for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
+        m.setDepthSurfaceShaders(own);
+      }
+    }
+    rendererSubmissions.submit(cb);
+    // Post pass 22: horizontal (ps 5556) into B, vertical (ps 5557) into C.
+    final w = o.width.toDouble(), h = o.height.toDouble();
+    _filter(
+      filter,
+      o.a,
+      o.b,
+      1,
+      0,
+      occlusionFilterScale(w, camera.p00, camera.far),
+    );
+    _filter(
+      filter,
+      o.b,
+      o.c,
+      0,
+      1,
+      occlusionFilterScale(h, camera.p11, camera.far),
+    );
+    occlusionDrawn = true;
+  }
+
+  static final gpu.Shader _fullscreen = baseShaderLibrary['FullscreenVertex']!;
+  static final gpu.BufferView _quad = gpu.BufferView(
+    gpu.gpuContext.createDeviceBufferWithCopy(
+      ByteData.sublistView(
+        Float32List.fromList([
+          -1, -1, 1, -1, -1, 1, //
+          -1, 1, 1, -1, 1, 1, //
+        ]),
+      ),
+    ),
+    offsetInBytes: 0,
+    lengthInBytes: 6 * 2 * 4,
+  );
+
+  /// One FX_OcclusionFilter pass along (ax, ay) from [source] into [target]
+  /// with that axis's [occlusionFilterScale].
+  void _filter(
+    gpu.Shader fragment,
+    gpu.Texture source,
+    gpu.Texture target,
+    double ax,
+    double ay,
+    double scale,
+  ) {
+    final cb = gpu.gpuContext.createCommandBuffer();
+    final pass = cb.createRenderPass(
+      gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: target)),
+    );
+    pass.bindPipeline(resolvePipeline(_fullscreen, fragment));
+    pass.setColorBlendEnable(false);
+    bindVertexBufferCompat(pass, _quad, 6);
+    final b = ShaderUniformBindings()
+      ..setUniformBlockFromFloats('OcclusionFilterInfo', [
+        ax,
+        ay,
+        scale,
+        0,
+        target.width.toDouble(),
+        target.height.toDouble(),
+        1 / target.width,
+        1 / target.height,
+      ])
+      ..setTexture('occlusion_in', source, sampler: _nearestClamp);
+    b.bind(pass, fragment, uniformTransients);
+    drawCompat(pass, 6);
+    rendererSubmissions.submit(cb);
   }
 
   /// This frame's values to the receivers: the info texture always, the
   /// caster count, light intensity and direction when they change.
-  void _push() {
-    final shadow = Vector4(count.toDouble(), 1, light.intensity, 0);
+  void _push({int? casters}) {
+    final shadow = Vector4(
+      (casters ?? count).toDouble(),
+      1,
+      light.intensity,
+      0,
+    );
     final toward = -light.direction;
     final shadowChanged = _lastShadow != shadow;
     final towardChanged = _lastToward != toward;
@@ -466,4 +690,34 @@ class TtShadows {
       _skins(c, root, agents, out);
     }
   }
+}
+
+/// The occlusion buffer's targets at one render size: [a] the pass's output
+/// (RGBA32F: depth, packed depth, n.x, occlusion), [b] the horizontal
+/// filter's, [c] the vertical one's (RT10 as receivers read it: RGBA8).
+class _OcclusionTargets {
+  _OcclusionTargets(this.width, this.height)
+    : a = _target(width, height, gpu.PixelFormat.r32g32b32a32Float),
+      b = _target(width, height, gpu.PixelFormat.r32g32b32a32Float),
+      c = _target(width, height, gpu.PixelFormat.r8g8b8a8UNormInt),
+      depth = gpu.gpuContext.createTexture(
+        gpu.StorageMode.deviceTransient,
+        width,
+        height,
+        format: gpu.gpuContext.defaultDepthStencilFormat,
+        enableRenderTargetUsage: true,
+        enableShaderReadUsage: false,
+      );
+  final int width, height;
+  final gpu.Texture a, b, c, depth;
+
+  static gpu.Texture _target(int w, int h, gpu.PixelFormat f) =>
+      gpu.gpuContext.createTexture(
+        gpu.StorageMode.devicePrivate,
+        w,
+        h,
+        format: f,
+        enableRenderTargetUsage: true,
+        enableShaderReadUsage: true,
+      );
 }

@@ -8,12 +8,13 @@ As of 2026-10-12 (branch `sp3g`):
 - **Look-at:** `AgentWorld` (mcsm_runtime world model), `solveLookAt` + the lookAt resource kind (mcsm_chore), `Runtime.startLookAt` (runtime agents `obj_lookAt<Name>(Eyes)`), eyes chore at −598; nested mixers carry their additive mask (`MixParts.additiveMix`).
 - **Glow:** `TtGlow` CustomRenderPass (mcsm_look_scene, `tt_glow` shader bundle); `--glow=on|off`, `--camera=<eye>:<target>:<fovY>` player options.
 - **Outline:** converter `3g-r2` hull primitives; `tt_outline*.fmat`; live outline keys; D1 draws none (creepers off by prop).
-- **Shadows:** first depth (`lightNdc = fit.viewProj · F`).
+- **Shadows:** first depth (`lightNdc = fit.viewProj · F`). Receivers read a screen-space occlusion buffer blurred by S1's FX_OcclusionFilter (effect 33, post pass 22: depth/normal-aware ±3/±6-step blur, H then V): `TtShadows` draws the opaque TtMesh items' occlusion from the camera (`tt_shadow_occlusion.frag`), filters it (`tt_shadow_filter.frag`), and `tt_mesh.fmat`/outlines read `tt_occlusion` at their pixel. This removed the Wilderness combat grain (the random-lookup PCF noise); the footage shows smooth self-shadows, and the earlier "speckle is in the shipped game" note was wrong.
 - **Report:** `docs/reports/2026-10-11-sp3g-lookat-glow-outline.md`; acceptance in `reports/3g/accept` on the drive.
 
 **Why:** the user saw no head/eye tracking, no glow or creeper outline, and a broken pig-chin shadow; all four are now traced and drawn as the exe does.
 
 **How to apply:**
+- Open: the occlusion pass skips outline hulls and non-TtMesh opaque materials (the exe's G-buffer draws them); it costs ~1.6 ms CPU per frame in the combat.
 - Open: a residual glow mismatch at ~0.05% of D1 pixels (deterministic, in T2), look-at stage 1 (0x825ed0), outline colour correction / keyed depth write. The shadow slope bias is done: TtMesh casters write z + max(|dFdx z|, |dFdy z|) (shaders/tt_shadow_caster.frag; visual.md "Caster pass").
 - GPU work needs the display awake (`caffeinate -dimsu`); after shader-only edits, delete the mirror's compiled `tt_glow` bundle before debug test builds.
 

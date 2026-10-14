@@ -619,9 +619,12 @@ class LookBinding {
         warn: warn,
       );
       final lookup = await file(noise.path);
+      await s.loadOcclusion();
       // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
       // material's group (or the receive group); opaque materials only.
+      // Every opaque TtMesh surface draws into the occlusion buffer.
       for (final (agent, m, tt, look, group) in receiving) {
+        s.addOpaque(m);
         if (!receivesFor(look, l, group)) continue;
         s.addReceiver(
           agent,

@@ -25,35 +25,50 @@ Set<String> samplers(String glsl) => {
 
 void main() {
   // TtMesh's shadow depth surface is replaced by tt_shadow_caster.frag
-  // (materials.dart), which the material binds like its own: the whole
+  // (materials.dart), and for the occlusion pass by tt_shadow_occlusion.frag
+  // (shadows.dart); the material binds either like its own: the whole
   // MaterialParams block and every sampler by name.
   const fmat = 'assets/materials/tt_mesh.fmat';
-  const caster = 'shaders/tt_shadow_caster.frag';
+  for (final surface in [
+    'shaders/tt_shadow_caster.frag',
+    'shaders/tt_shadow_occlusion.frag',
+  ]) {
+    test('$surface reads a prefix of TtMesh\'s MaterialParams block (same '
+        'members, same order, all vec4)', () {
+      final glsl = compileFmat(
+        File(fmat).readAsStringSync(),
+        fileName: fmat,
+      ).glsl;
+      final material = [
+        for (final m in blockMembers(glsl, 'MaterialParams'))
+          m.replaceFirst('highp ', ''),
+      ];
+      final ours = blockMembers(
+        File(surface).readAsStringSync(),
+        'MaterialParams',
+      );
+      expect(ours, isNotEmpty);
+      expect(ours.every((m) => m.startsWith('vec4 ')), isTrue);
+      expect(material.take(ours.length).toList(), ours);
+    });
 
-  test('the caster fragment reads a prefix of TtMesh\'s MaterialParams '
-      'block (same members, same order, all vec4)', () {
-    final glsl = compileFmat(
-      File(fmat).readAsStringSync(),
-      fileName: fmat,
-    ).glsl;
-    final material = [
-      for (final m in blockMembers(glsl, 'MaterialParams'))
-        m.replaceFirst('highp ', ''),
-    ];
+    test('$surface declares every TtMesh sampler', () {
+      final glsl = compileFmat(
+        File(fmat).readAsStringSync(),
+        fileName: fmat,
+      ).glsl;
+      expect(samplers(File(surface).readAsStringSync()), samplers(glsl));
+    });
+  }
+
+  test('the occlusion pass reads the shadow members the receivers set', () {
     final ours = blockMembers(
-      File(caster).readAsStringSync(),
+      File('shaders/tt_shadow_occlusion.frag').readAsStringSync(),
       'MaterialParams',
     );
-    expect(ours, isNotEmpty);
-    expect(ours.every((m) => m.startsWith('vec4 ')), isTrue);
-    expect(material.take(ours.length).toList(), ours);
-  });
-
-  test('the caster fragment declares every TtMesh sampler', () {
-    final glsl = compileFmat(
-      File(fmat).readAsStringSync(),
-      fileName: fmat,
-    ).glsl;
-    expect(samplers(File(caster).readAsStringSync()), samplers(glsl));
+    expect(
+      ours,
+      containsAll(['vec4 shadow', 'vec4 shadow_light', 'vec4 shadow_screen']),
+    );
   });
 }

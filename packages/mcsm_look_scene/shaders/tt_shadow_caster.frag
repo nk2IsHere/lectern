@@ -57,6 +57,7 @@ uniform sampler2D emissive_map;
 uniform sampler2D tt_shadow_atlas;
 uniform sampler2D tt_shadow_info;
 uniform sampler2D random_lookup;
+uniform sampler2D tt_occlusion;
 
 void main() {
   // The slope first: derivatives are undefined after a discard.
@@ -75,6 +76,7 @@ void main() {
     frag_color.r += fragment_keep_alive.keep_alive.x *
                     (texture(light_map, uv).r + texture(emissive_map, uv).r +
                      texture(tt_shadow_atlas, uv).r + texture(tt_shadow_info, uv).r +
-                     texture(random_lookup, uv).r + material_params.misc.x);
+                     texture(random_lookup, uv).r + texture(tt_occlusion, uv).r +
+                     material_params.misc.x);
   }
 }

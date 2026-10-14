@@ -92,7 +92,12 @@ void main() {
         64,
         64,
         4,
-        beforeRender: () => shadows.render(scene),
+        beforeRender: () => shadows.render(
+          scene,
+          viewProjection: cam.getViewTransform(const ui.Size(64, 64)),
+          // The casters sit above this camera (it looks down at the floor).
+          cullToView: false,
+        ),
       );
       return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
     });
@@ -102,6 +107,7 @@ void main() {
   /// The floor: a receiving TtMesh lit to 0.5 grey, shadow colour black.
   Future<Node> floor(WidgetTester tester, TtShadows shadows) async {
     final m = (await tester.runAsync(() => loadTtMaterial(blend: false)))!;
+    await tester.runAsync(shadows.loadOcclusion);
     m.parameters
       ..setVec4('sh0', Vector4(0.5, 0.5, 0.5, 0))
       ..setVec4('shadow_color', Vector4(0, 0, 0, 0));
@@ -113,6 +119,7 @@ void main() {
       sampling: const TextureSampling(mipmaps: false),
     ).sampledTexture!;
     shadows
+      ..addOpaque(m)
       ..addReceiver(
         'floor',
         m,

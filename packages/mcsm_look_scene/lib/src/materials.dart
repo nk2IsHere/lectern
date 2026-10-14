@@ -35,23 +35,41 @@ Future<PreprocessedMaterial> loadTtMaterial({
   return m;
 }
 
-Future<gpu.Shader>? _caster;
+Future<gpu.ShaderLibrary>? _shadowLib;
 
-/// S1's caster pass for TtMesh (`shaders/tt_shadow_caster.frag`): the light
-/// depth plus D3DRS_SLOPESCALEDEPTHBIAS 1.0 · the triangle's depth slope
-/// [EXE 0x987e1f], cut by TtMesh's alpha test. flutter_scene's shadow pass
-/// runs a material's shadow depth surface for every caster item it draws.
-Future<gpu.Shader> ttShadowCaster() => _caster ??= () async {
+Future<gpu.ShaderLibrary> _ttShadowLibrary() => _shadowLib ??= () async {
   final lib = await gpu.loadShaderLibraryAsync(
     await bundles.resolveShaderBundleKey(
       'tt_shadow',
       package: 'mcsm_look_scene',
     ),
   );
-  final s = lib?['TtShadowCasterFragment'];
-  if (s == null) {
-    _caster = null;
+  if (lib == null) {
+    _shadowLib = null;
     throw StateError('loadTtMaterial: no tt_shadow shader bundle');
   }
-  return s;
+  return lib;
 }();
+
+Future<gpu.Shader> _ttShadowShader(String name) async {
+  final s = (await _ttShadowLibrary())[name];
+  if (s == null) throw StateError('tt_shadow shader bundle: no $name');
+  return s;
+}
+
+/// S1's caster pass for TtMesh (`shaders/tt_shadow_caster.frag`): the light
+/// depth plus D3DRS_SLOPESCALEDEPTHBIAS 1.0 · the triangle's depth slope
+/// [EXE 0x987e1f], cut by TtMesh's alpha test. flutter_scene's shadow pass
+/// runs a material's shadow depth surface for every caster item it draws.
+Future<gpu.Shader> ttShadowCaster() =>
+    _ttShadowShader('TtShadowCasterFragment');
+
+/// The occlusion buffer pass for TtMesh surfaces
+/// (`shaders/tt_shadow_occlusion.frag`; TtShadows swaps it in as the
+/// material's shadow depth surface for that pass).
+Future<gpu.Shader> ttShadowOcclusion() =>
+    _ttShadowShader('TtShadowOcclusionFragment');
+
+/// FX_OcclusionFilter, one direction (`shaders/tt_shadow_filter.frag`).
+Future<gpu.Shader> ttShadowFilter() =>
+    _ttShadowShader('TtShadowFilterFragment');

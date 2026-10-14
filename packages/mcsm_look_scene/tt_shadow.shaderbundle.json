@@ -2,5 +2,13 @@
   "TtShadowCasterFragment": {
     "type": "fragment",
     "file": "shaders/tt_shadow_caster.frag"
+  },
+  "TtShadowOcclusionFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_occlusion.frag"
+  },
+  "TtShadowFilterFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_filter.frag"
   }
 }
