@@ -142,4 +142,28 @@ void materialParamsTests() {
     expect(look.textureVisible('ui_action_PromptKeyboardFillQ.d3dtx'), isTrue);
     expect(look.textureVisible(null), isTrue);
   });
+
+  // `<stem> - Texture` (Handle<T3Texture>, default the instance's own)
+  // swaps the texture [EXE 0x697aa7 registration, callback 0x6a4790 →
+  // 0x6a0870]: the QTE arrow's success fill, water/lava flipbooks, hearts.
+  test('textureKey: the texture\'s Texture key, as a stem when it differs',
+      () {
+    final look = AgentLook.read(
+      'ui_action_arrowRight',
+      (a, k) => switch (k) {
+        'ui_action_arrow - Texture' => 'ui_action_arrowSuccess.d3dtx',
+        'fx_waterStill01 - Texture' => {
+          r'$handle': '0000000000000001',
+          'file': 'fx_waterStill02.d3dtx',
+        },
+        'own - Texture' => 'own.d3dtx',
+        _ => null,
+      },
+    );
+    expect(look.textureKey('ui_action_arrow.d3dtx'), 'ui_action_arrowSuccess');
+    expect(look.textureKey('fx_waterStill01.d3dtx'), 'fx_waterStill02');
+    expect(look.textureKey('own.d3dtx'), isNull);
+    expect(look.textureKey('ui_action_arrowStroke.d3dtx'), isNull);
+    expect(look.textureKey(null), isNull);
+  });
 }

@@ -42,6 +42,9 @@ class _Draw {
   gpu.SamplerOptions? diffuseSampler;
   String? shownTexture;
 
+  /// The texture stem the Shader* calls put on this set (null: its own).
+  String? overrideTexture;
+
   /// ShaderHideTexture hid this set's instance.
   bool textureHidden = false;
 }
@@ -587,21 +590,35 @@ class LookBinding {
             break;
           }
         }
-        if (key == d.shownTexture) continue;
-        d.shownTexture = key;
-        if (key == null) {
-          if (d.diffuseMap case final t?) {
-            d.material.parameters.setTexture(
-              'diffuse_map',
-              t,
-              sampler: d.diffuseSampler,
-            );
-          }
-          continue;
-        }
-        _swapTexture(d, key);
+        d.overrideTexture = key;
+        _showTexture(d, _textureFor(frame.agent(agent), d));
       }
     }
+  }
+
+  /// The texture a set draws: its instance's `<stem> - Texture` key when a
+  /// chore set it, else the Shader* override, else its own. Both writers
+  /// end in the same callback (0x6a4790 → 0x6a0870), last one wins; a set
+  /// key winning covers S1's data (INFERRED).
+  static String? _textureFor(AgentLook look, _Draw d) =>
+      look.textureKey(d.tt.diffuseTexture) ??
+      look.textureKey(d.tt.diffuseFile) ??
+      d.overrideTexture;
+
+  void _showTexture(_Draw d, String? key) {
+    if (key == d.shownTexture) return;
+    d.shownTexture = key;
+    if (key == null) {
+      if (d.diffuseMap case final t?) {
+        d.material.parameters.setTexture(
+          'diffuse_map',
+          t,
+          sampler: d.diffuseSampler,
+        );
+      }
+      return;
+    }
+    _swapTexture(d, key);
   }
 
   final _swapped = <String, Future<gpu.Texture?>>{};
@@ -797,6 +814,8 @@ class LookBinding {
         // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
         d.prim?.visible =
             !d.textureHidden && look.textureVisible(d.tt.diffuseTexture);
+        // `<stem> - Texture` (0x6a4790): chores swap the texture.
+        _showTexture(d, _textureFor(look, d));
         // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
         final specOn = specularOn(d.spec, lighting);
         if (!rebuild && specOn == d.specOn) continue;

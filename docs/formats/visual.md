@@ -246,6 +246,9 @@ Everything is in the default section; the debug and async sections are empty.
   - Its callback sets the instance's hidden byte +0x24 [0x6a6549 → 0x6ad110]. The mesh pass skips a triangle set whose diffuse instance is hidden [0x6a1ed4–0x6a1f10]; shadow, glow and outline handling of a hidden set is untraced.
   - The QTE prompt meshes (`ui_action_promptKeyboard*`) are layered this way: FillX, ProgressX, Text, Arrow and pointer are one disc. The `ui_action_promptFacebutton*` props pre-hide the Progress and pointer layers, and the show chores key the rest.
   - Port: `AgentLook.textureVisible` → `MeshPrimitive.visible` (and no glow) per draw.
+- **`<stem> - Texture`** (Handle<T3Texture>, default the instance's own) is registered per texture instance, every slot but 1 [EXE 0x697aa7–0x697ada]. Its callback 0x6a4790 loads the handle and 0x6a0870 swaps it in when it differs from +0xf4 [EXE 0x6a5945].
+  - Chores key it (61 in Ep101). `ui_action_arrowCurvedSucceed` sets `ui_action_arrow - Texture` to `ui_action_arrowSuccess` (the yellow fill), then back. Others: the water and lava flipbooks (`fx_waterStill_idleFrames`, `fx_lavaFlow*`), the creeper's white flash, the hearts' lose/regain chores, and menu button states.
+  - Port: `AgentLook.textureKey` → the binding's per-frame `_showTexture`. A set key wins over a Shader* override (both write through 0x6a4790; last writer wins in the exe, INFERRED order).
 - **`ShaderOverrideTexture`** (0x7386d0), **`ShaderOverrideAllTextures`** (0x73a7c0), **`ShaderRestoreAllTextures`** (0x73a950) and **`ShaderHideTexture`** (0x7383c0) work on one agent's slot-0 texture instances:
   - an override swaps the instance's texture via 0x6a4790 (also the `<stem> - Texture` key's callback); restore passes an empty handle;
   - hide sets +0x24 like `- Visible`;

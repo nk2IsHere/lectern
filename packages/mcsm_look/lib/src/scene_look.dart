@@ -385,6 +385,35 @@ class AgentLook {
     return _visible[stem] ??= _v(agent, '$stem - Visible') != false;
   }
 
+  final _swap = <String, String?>{};
+
+  /// A texture's `<stem> - Texture` key on this agent (Handle<T3Texture>,
+  /// default the instance's own): the stem of the texture to draw instead,
+  /// or null when unset or the same. The exe registers it per texture
+  /// instance [EXE 0x697aa7–0x697ada]; its callback 0x6a4790 loads the
+  /// handle and 0x6a0870 swaps it in [EXE 0x6a5945]. Chores key it: the QTE
+  /// arrow's success fill, the water and lava flipbooks, the hearts.
+  String? textureKey(String? texture) {
+    if (texture == null) return null;
+    final stem = _stem(texture);
+    return _swap.putIfAbsent(stem, () {
+      final v = _v(agent, '$stem - Texture');
+      final file = switch (v) {
+        final String f => f,
+        {'file': final String f} => f,
+        _ => null,
+      };
+      if (file == null || file.isEmpty) return null;
+      final to = _stem(file);
+      return to.toLowerCase() == stem.toLowerCase() ? null : to;
+    });
+  }
+
+  static String _stem(String file) {
+    final dot = file.lastIndexOf('.');
+    return dot < 0 ? file : file.substring(0, dot);
+  }
+
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;
   final bool fogOverride, fogMeshEnabled, lightEnv, toonOutline;
