@@ -18,6 +18,11 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - `fastForwardGame` takes `chore:`, `line:` and `t:` targets, with a route or script and a 1,200 s limit. It runs about 8× real time: the forest walk at 211 s is reached in 27 s.
   - Launch flags: `--start-at` and `--route`. `tool/routes/adv_forestTreehouse.json (the golden route; --start-at uses it by default)` is the free-walk route.
 - **Panel** (F1): pause/step/speed (audio pauses with the game; at speed ≠ 1 audio plays at 1×), dump (F12), skip forward, restart at (along this run's recording), the frame graph and the tracer.
+  - Sections collapse; the left edge drags to resize.
+  - Player keys (game area focused; no S1 imap binds them): P pause, [ step (held repeats), 1–8 speed n×.
+  - While the panel is open, Lua cursor warps don't move the OS pointer, so it can leave the game.
+  - Game state (`debug/game_info.dart`, every 250 ms or every step when paused): scenes, chores, agents, Lua threads (wait flags + `file:line fn` frames), dialogs, choices (from the event log), facts, input, movement.
+  - Facts are the `logic_*` agents' keys owned by their runtime set. Names come from the slice's Lua string constants, flow Symbols and `symbols.json`; keys only our boot writes stay hex.
 - **Profiling** (perf spec R2): `--profile=<dir>` (per-frame sections, `load.*`, `gap`, `loop.lag`, summary.txt); `tool/run.sh` runs are unattended (`--background=on`: no focus or pointer, near-invisible floating window, no App Nap, forced frames); `packages/mcsm_game/tool/bench.dart` headless. See [[status-perf]].
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.
 - **Open:**

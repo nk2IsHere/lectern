@@ -78,6 +78,10 @@ class DlgManager {
   static const topFlags = 1 | 2;
 
   final _instances = SplayTreeMap<int, DlgInstance>();
+
+  /// The running instances by id (read-only; for debug views).
+  Iterable<(int, DlgInstance)> get instances =>
+      _instances.entries.map((e) => (e.key, e.value));
   int _nextId = 1;
   bool _inUpdate = false;
   final _deferredStops = <(int, bool)>[];

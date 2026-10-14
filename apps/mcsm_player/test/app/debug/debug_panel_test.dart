@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/debug/debug_panel.dart';
 import 'package:mcsm_player/src/app/debug/debug_state.dart';
+import 'package:mcsm_player/src/app/debug/game_info.dart';
 
 void main() {
   testWidgets('the panel lays out with frames, tracer lines and '
@@ -60,6 +61,52 @@ void main() {
     await tester.tap(find.text('Skip'));
     expect(skipped, 't:42');
     expect(find.textContaining('fps'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sections collapse; the game state shows per section, '
+      'collapsed until opened, filtered by words', (tester) async {
+    tester.view.physicalSize = const Size(380, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: DebugPanel(
+          state: DebugState(),
+          status: const DebugStatus(time: 1, frame: 30),
+          chores: const [],
+          onPause: (_) {},
+          onStep: () {},
+          onSpeed: (_) {},
+          onDump: () {},
+          onSkip: (_) {},
+          onRestart: (_, _) {},
+          info: const [
+            InfoSection('Chores', ['cs_treeHouse_1.chore · 1.00/9.00']),
+            InfoSection('Scripts', [
+              'each frame · reticle.lua:878 Reticle_Update',
+              'wait chore · trigger.lua:223 Trigger_Wait',
+            ]),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Chores (1)'), findsOneWidget);
+    expect(find.text('Scripts (2)'), findsOneWidget);
+    expect(find.textContaining('reticle.lua'), findsNothing);
+    await tester.tap(find.text('Scripts (2)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('reticle.lua'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('infoFilter')), 'wait');
+    await tester.pumpAndSettle();
+    expect(find.text('Scripts (1)'), findsOneWidget);
+    expect(find.textContaining('reticle.lua'), findsNothing);
+    // The controls collapse too.
+    expect(find.text('Pause'), findsOneWidget);
+    await tester.tap(find.text('Controls'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

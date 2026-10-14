@@ -14,6 +14,7 @@ import 'debug/debug_panel.dart';
 import 'debug/debug_state.dart';
 import 'debug/dump.dart';
 import 'debug/fast_forward.dart';
+import 'debug/game_info.dart';
 import 'input_map.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -80,6 +81,27 @@ class _PlayerAppState extends State<PlayerApp>
 
   // --- The F1 debug panel (debug tools spec) ---------------------------------
   bool _panel = false;
+
+  /// The panel's width; its left edge drags.
+  double _panelWidth = 380;
+
+  /// The panel's game state, rebuilt at most every 250 ms (every frame
+  /// while paused, so a step shows at once).
+  List<InfoSection> _info = const [];
+  int _infoFrame = -1;
+  final _infoClock = Stopwatch()..start();
+
+  List<InfoSection> _gameInfo() {
+    final g = widget.session.game;
+    if (g.frame != _infoFrame &&
+        (widget.debug.paused || _infoClock.elapsedMilliseconds >= 250)) {
+      _info = gameInfo(g);
+      _infoFrame = g.frame;
+      _infoClock.reset();
+    }
+    return _info;
+  }
+
   String? _lastDump, _busyStatus;
   int _logSeen = 0;
   FrameSample? _sample;
@@ -349,6 +371,19 @@ class _PlayerAppState extends State<PlayerApp>
       setState(() => _showLog = !_showLog);
       return KeyEventResult.handled;
     }
+    // P, [ and 1–8 belong to the player (no S1 input map binds them).
+    if (playerKeyOf(e.logicalKey) case final k?) {
+      if (e is KeyDownEvent || (k.step && e is KeyRepeatEvent)) {
+        if (k.speed case final v?) {
+          setState(() => widget.debug.speed = v);
+        } else if (k.step) {
+          if (widget.debug.paused) setState(widget.debug.step);
+        } else {
+          _setPaused(!widget.debug.paused);
+        }
+      }
+      return KeyEventResult.handled;
+    }
     final vk = vkOf(e.logicalKey);
     _trace?.note({
       'key': e.logicalKey.keyLabel,
@@ -573,8 +608,22 @@ class _PlayerAppState extends State<PlayerApp>
         children: [
           Expanded(child: game),
           if (_panel)
+            MouseRegion(
+              cursor: SystemMouseCursors.resizeLeftRight,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragUpdate: (d) => setState(() {
+                  final most = MediaQuery.sizeOf(context).width - 240;
+                  _panelWidth = (_panelWidth - d.delta.dx)
+                      .clamp(260.0, most < 260 ? 260.0 : most)
+                      .toDouble();
+                }),
+                child: Container(width: 6, color: const Color(0xFF2A2D33)),
+              ),
+            ),
+          if (_panel)
             SizedBox(
-              width: 380,
+              width: _panelWidth,
               child: DebugPanel(
                 state: widget.debug,
                 status: DebugStatus(
@@ -599,6 +648,7 @@ class _PlayerAppState extends State<PlayerApp>
                 autopilot: s2.autopilotLive,
                 onAutopilot: (on) => setState(() => s2.autopilotLive = on),
                 onRestart: _restart,
+                info: _gameInfo(),
               ),
             ),
         ],

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'debug_state.dart';
+import 'game_info.dart';
 
 /// What the panel shows of the running game.
 class DebugStatus {
@@ -41,7 +42,11 @@ class DebugPanel extends StatefulWidget {
     this.routes = const ['this run', 'none'],
     this.autopilot = false,
     this.onAutopilot,
+    this.info = const [],
   });
+
+  /// The game's live state (scenes, chores, agents, scripts, …).
+  final List<InfoSection> info;
 
   /// The struggle/QTE autopilot in real time.
   final bool autopilot;
@@ -77,6 +82,7 @@ class _DebugPanelState extends State<DebugPanel> {
   final _target = TextEditingController();
   final _choreFilter = TextEditingController();
   final _filter = TextEditingController();
+  final _infoFilter = TextEditingController();
   String? _error, _chore;
   late String _route = widget.routes.first;
 
@@ -85,6 +91,7 @@ class _DebugPanelState extends State<DebugPanel> {
     _target.dispose();
     _choreFilter.dispose();
     _filter.dispose();
+    _infoFilter.dispose();
     super.dispose();
   }
 
@@ -153,210 +160,289 @@ class _DebugPanelState extends State<DebugPanel> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(b, style: small.copyWith(color: Colors.amber)),
               ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
+            _Section(
+              'Controls',
               children: [
-                FilledButton.tonal(
-                  onPressed: () => widget.onPause(!d.paused),
-                  child: Text(d.paused ? 'Resume' : 'Pause'),
+                Text(
+                  'P pause · [ step · 1–8 speed n× · F12 dump · F1 panel',
+                  style: small,
                 ),
-                OutlinedButton(
-                  onPressed: d.paused ? widget.onStep : null,
-                  child: const Text('Step'),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    FilledButton.tonal(
+                      onPressed: () => widget.onPause(!d.paused),
+                      child: Text(d.paused ? 'Resume' : 'Pause'),
+                    ),
+                    OutlinedButton(
+                      onPressed: d.paused ? widget.onStep : null,
+                      child: const Text('Step'),
+                    ),
+                    OutlinedButton(
+                      onPressed: widget.onDump,
+                      child: const Text('Dump (F12)'),
+                    ),
+                  ],
                 ),
-                OutlinedButton(
-                  onPressed: widget.onDump,
-                  child: const Text('Dump (F12)'),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Text('speed ${d.speed.toStringAsFixed(2)}×', style: small),
-                Expanded(
-                  child: Slider(
-                    // Log scale 0.1–8×.
-                    value: math.log(d.speed) / math.ln10,
-                    min: -1,
-                    max: math.log(8) / math.ln10,
-                    onChanged: (v) =>
-                        widget.onSpeed(math.pow(10, v).toDouble()),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => widget.onSpeed(1),
-                  child: const Text('1×'),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Switch(value: widget.autopilot, onChanged: widget.onAutopilot),
-                Expanded(
-                  child: Text('autopilot: QTEs and struggles', style: small),
-                ),
-              ],
-            ),
-            if (st.lastDump case final p?)
-              SelectableText('dump: $p', style: small),
-            const Divider(),
-            TextField(
-              key: const Key('choreFilter'),
-              controller: _choreFilter,
-              style: small,
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'find a chore (words, any case)',
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            SizedBox(
-              height: 120,
-              child: ListView.builder(
-                itemCount: chores.length,
-                itemExtent: 18,
-                itemBuilder: (_, i) {
-                  final c = chores[i];
-                  final on = c == _chore;
-                  return InkWell(
-                    onTap: () => setState(() => _chore = c),
-                    child: Container(
-                      color: on ? const Color(0x402196F3) : null,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        c,
-                        style: small.copyWith(
-                          color: on ? Colors.lightBlueAccent : null,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Text('speed ${d.speed.toStringAsFixed(2)}×', style: small),
+                    Expanded(
+                      child: Slider(
+                        // Log scale 0.1–8×.
+                        value: math.log(d.speed) / math.ln10,
+                        min: -1,
+                        max: math.log(8) / math.ln10,
+                        onChanged: (v) =>
+                            widget.onSpeed(math.pow(10, v).toDouble()),
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                FilledButton.tonal(
-                  onPressed: busy || _chore == null
-                      ? null
-                      : () => widget.onSkip('chore:$_chore'),
-                  child: const Text('Skip to chore'),
-                ),
-                OutlinedButton(
-                  onPressed: busy || _chore == null
-                      ? null
-                      : () => widget.onRestart('chore:$_chore', _route),
-                  child: const Text('Restart at chore'),
-                ),
-                DropdownButton<String>(
-                  value: _route,
-                  isDense: true,
-                  style: small,
-                  items: [
-                    for (final r in widget.routes)
-                      DropdownMenuItem(value: r, child: Text('route: $r')),
+                    TextButton(
+                      onPressed: () => widget.onSpeed(1),
+                      child: const Text('1×'),
+                    ),
                   ],
-                  onChanged: (v) => setState(() => _route = v ?? _route),
                 ),
+                Row(
+                  children: [
+                    Switch(
+                      value: widget.autopilot,
+                      onChanged: widget.onAutopilot,
+                    ),
+                    Expanded(
+                      child: Text(
+                        'autopilot: QTEs and struggles',
+                        style: small,
+                      ),
+                    ),
+                  ],
+                ),
+                if (st.lastDump case final p?)
+                  SelectableText('dump: $p', style: small),
               ],
             ),
-            Row(
+            _Section(
+              'Skip / restart',
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('otherTarget'),
-                    controller: _target,
-                    style: small,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'or line:<text> · t:<seconds>',
-                      errorText: _error,
-                    ),
-                    onSubmitted: (_) {
-                      if (_checked() case final t?) widget.onSkip(t);
+                TextField(
+                  key: const Key('choreFilter'),
+                  controller: _choreFilter,
+                  style: small,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'find a chore (words, any case)',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                SizedBox(
+                  height: 120,
+                  child: ListView.builder(
+                    key: const PageStorageKey('choreList'),
+                    itemCount: chores.length,
+                    itemExtent: 18,
+                    itemBuilder: (_, i) {
+                      final c = chores[i];
+                      final on = c == _chore;
+                      return InkWell(
+                        onTap: () => setState(() => _chore = c),
+                        child: Container(
+                          color: on ? const Color(0x402196F3) : null,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            c,
+                            style: small.copyWith(
+                              color: on ? Colors.lightBlueAccent : null,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () {
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    FilledButton.tonal(
+                      onPressed: busy || _chore == null
+                          ? null
+                          : () => widget.onSkip('chore:$_chore'),
+                      child: const Text('Skip to chore'),
+                    ),
+                    OutlinedButton(
+                      onPressed: busy || _chore == null
+                          ? null
+                          : () => widget.onRestart('chore:$_chore', _route),
+                      child: const Text('Restart at chore'),
+                    ),
+                    DropdownButton<String>(
+                      value: _route,
+                      isDense: true,
+                      style: small,
+                      items: [
+                        for (final r in widget.routes)
+                          DropdownMenuItem(value: r, child: Text('route: $r')),
+                      ],
+                      onChanged: (v) => setState(() => _route = v ?? _route),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('otherTarget'),
+                        controller: _target,
+                        style: small,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: 'or line:<text> · t:<seconds>',
+                          errorText: _error,
+                        ),
+                        onSubmitted: (_) {
                           if (_checked() case final t?) widget.onSkip(t);
                         },
-                  child: const Text('Skip'),
-                ),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () {
-                          if (_checked() case final t?) {
-                            widget.onRestart(t, _route);
-                          }
-                        },
-                  child: const Text('Restart'),
-                ),
-              ],
-            ),
-            const Divider(),
-            SizedBox(height: 90, child: FrameGraph(d)),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final g in FrameGroup.values)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(width: 8, height: 8, color: groupColor(g)),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${g.name} ${_avg(d, g).toStringAsFixed(1)}',
-                        style: small,
                       ),
-                    ],
-                  ),
-                Text(
-                  'raster ${_avgRaster(d).toStringAsFixed(1)} ms',
-                  style: small,
+                    ),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () {
+                              if (_checked() case final t?) widget.onSkip(t);
+                            },
+                      child: const Text('Skip'),
+                    ),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () {
+                              if (_checked() case final t?) {
+                                widget.onRestart(t, _route);
+                              }
+                            },
+                      child: const Text('Restart'),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const Divider(),
-            TextField(
-              controller: _filter,
-              style: small,
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'filter the tracer (words, any case)',
-              ),
-              onChanged: (_) => setState(() {}),
+            if (widget.info.isNotEmpty) ..._info(small),
+            _Section(
+              'Frame graph',
+              children: [
+                SizedBox(height: 90, child: FrameGraph(d)),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final g in FrameGroup.values)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(width: 8, height: 8, color: groupColor(g)),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${g.name} ${_avg(d, g).toStringAsFixed(1)}',
+                            style: small,
+                          ),
+                        ],
+                      ),
+                    Text(
+                      'raster ${_avgRaster(d).toStringAsFixed(1)} ms',
+                      style: small,
+                    ),
+                  ],
+                ),
+              ],
             ),
-            SizedBox(
-              height: 300,
-              child: ListView.builder(
-                reverse: true,
-                itemCount: lines.length,
-                itemBuilder: (_, i) {
-                  final l = lines[lines.length - 1 - i];
-                  return Text(
-                    '${l.t.toStringAsFixed(2)} ${l.kind} ${l.text}',
-                    style: small.copyWith(color: _kindColor(l.kind)),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  );
-                },
-              ),
+            _Section(
+              'Tracer',
+              children: [
+                TextField(
+                  controller: _filter,
+                  style: small,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'filter the tracer (words, any case)',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                SizedBox(
+                  height: 300,
+                  child: ListView.builder(
+                    key: const PageStorageKey('tracerList'),
+                    reverse: true,
+                    itemCount: lines.length,
+                    itemBuilder: (_, i) {
+                      final l = lines[lines.length - 1 - i];
+                      return Text(
+                        '${l.t.toStringAsFixed(2)} ${l.kind} ${l.text}',
+                        style: small.copyWith(color: _kindColor(l.kind)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// The game state: one collapsible section per [InfoSection], filtered
+  /// by plain words.
+  List<Widget> _info(TextStyle small) {
+    final words = _infoFilter.text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    return [
+      TextField(
+        key: const Key('infoFilter'),
+        controller: _infoFilter,
+        style: small,
+        decoration: const InputDecoration(
+          isDense: true,
+          hintText: 'filter the game state (words, any case)',
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      for (final sec in widget.info)
+        () {
+          final lines = [
+            for (final l in sec.lines)
+              if (words.every(l.toLowerCase().contains)) l,
+          ];
+          return _Section(
+            '${sec.title} (${lines.length})',
+            storageKey: 'info:${sec.title}',
+            initiallyExpanded: false,
+            children: [
+              SizedBox(
+                height: math.min(lines.length * 16.0, 260),
+                child: ListView.builder(
+                  key: PageStorageKey('info:${sec.title}:list'),
+                  itemCount: lines.length,
+                  itemExtent: 16,
+                  itemBuilder: (_, i) => Tooltip(
+                    message: lines[i],
+                    waitDuration: const Duration(milliseconds: 600),
+                    child: SelectableText(lines[i], style: small, maxLines: 1),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }(),
+    ];
   }
 
   static double _avg(DebugState d, FrameGroup g) {
@@ -449,4 +535,36 @@ class _GraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter old) => true;
+}
+
+/// A collapsible panel section; it keeps its open state while the panel is
+/// rebuilt every frame.
+class _Section extends StatelessWidget {
+  const _Section(
+    this.title, {
+    required this.children,
+    this.initiallyExpanded = true,
+    this.storageKey,
+  });
+  final String title;
+  final List<Widget> children;
+  final bool initiallyExpanded;
+
+  /// Defaults to [title] (a title that changes needs a stable key).
+  final String? storageKey;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    key: PageStorageKey(storageKey ?? title),
+    title: Text(title, style: Theme.of(context).textTheme.labelLarge),
+    initiallyExpanded: initiallyExpanded,
+    dense: true,
+    visualDensity: VisualDensity.compact,
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 6),
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    shape: const Border(),
+    collapsedShape: const Border(),
+    children: children,
+  );
 }

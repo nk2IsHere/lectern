@@ -3,7 +3,47 @@
 // over the exe's frame dt, per-frame timings folded into graph groups, and
 // the tracer's ring of log lines.
 import 'dart:collection';
+
+import 'package:flutter/services.dart';
+
 import 'profiler.dart';
+
+/// A player key while the game has the keyboard: P toggles pause, [ steps
+/// one frame (while paused), 1–8 set the speed to n×. No S1 input map binds
+/// them.
+class PlayerKey {
+  const PlayerKey.pause() : speed = null, step = false;
+  const PlayerKey.step() : speed = null, step = true;
+  const PlayerKey.speed(double this.speed) : step = false;
+
+  /// The speed to set, or null for pause or step.
+  final double? speed;
+  final bool step;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlayerKey && other.speed == speed && other.step == step;
+
+  @override
+  int get hashCode => Object.hash(speed, step);
+}
+
+PlayerKey? playerKeyOf(LogicalKeyboardKey key) {
+  if (key == LogicalKeyboardKey.keyP) return const PlayerKey.pause();
+  if (key == LogicalKeyboardKey.bracketLeft) return const PlayerKey.step();
+  const digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+  ];
+  final i = digits.indexOf(key);
+  return i < 0 ? null : PlayerKey.speed(i + 1.0);
+}
 
 /// The frame graph's stacked groups.
 enum FrameGroup {

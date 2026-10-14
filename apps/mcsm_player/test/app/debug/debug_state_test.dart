@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/debug/debug_state.dart';
 
@@ -70,4 +71,16 @@ void main() {
       expect(d.filtered('line_start'), hasLength(1));
     },
   );
+
+  test('player keys while the game has the keyboard: P pauses, [ steps, '
+      '1–8 set the speed to n× (no S1 input map binds them)', () {
+    expect(playerKeyOf(LogicalKeyboardKey.keyP), const PlayerKey.pause());
+    expect(playerKeyOf(LogicalKeyboardKey.bracketLeft), const PlayerKey.step());
+    expect(const PlayerKey.step(), isNot(const PlayerKey.pause()));
+    expect(playerKeyOf(LogicalKeyboardKey.digit1), const PlayerKey.speed(1));
+    expect(playerKeyOf(LogicalKeyboardKey.digit8), const PlayerKey.speed(8));
+    expect(playerKeyOf(LogicalKeyboardKey.digit9), isNull);
+    expect(playerKeyOf(LogicalKeyboardKey.digit0), isNull);
+    expect(playerKeyOf(LogicalKeyboardKey.keyW), isNull);
+  });
 }
