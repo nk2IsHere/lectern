@@ -1778,4 +1778,61 @@ void main() {
       expect(e.clipLayers, isEmpty);
     },
   );
+
+  // The WalkAnimator's animation-valued base layers (Idle 0x6dd6a3, Idle
+  // Face 0x6ddabd, Eyes 0x6de46e): AddAnimation (0x95fae0) with flags −1,
+  // which keep the Mover-routing bit 0x2 (the forward clip's −3 clears it,
+  // REPORT-freewalk Q4): the clip's movers reach the agent. The controller
+  // is the engine's to advance (PlaybackController::UpdateAll); a stopped
+  // one leaves.
+  test(
+    'a clip layer linked with the Mover routes its movers; an owned controller '
+    'advances with the engine, loops, and leaves when stopped',
+    () {
+      fx.clip(
+        'stand',
+        x: 1.5,
+        sidecar: {
+          'source': 'stand',
+          'length': 4.0,
+          'values': [
+            {
+              'name': 'absoluteNode',
+              'kind': 'mover',
+              'type': 'KeyframedValue<Transform>',
+              'flags': 0x04000000,
+              'value': kv('Transform', 'absoluteNode', [
+                sample(0, {
+                  'mRot': [0.0, 0.0, 0.0, 1.0],
+                  'mTrans': [0.0, 0.0, 3.0],
+                }, 1),
+              ], flags: 0x04000000),
+            },
+          ],
+        },
+      );
+      final e = engine();
+      expect(e.clipFor('Jesse', 'stand.anm')!.length, 4);
+      final c = Controller(length: 4, priority: -1000, looping: true)..play();
+      e.playClip('Jesse', 'stand.anm', c, mover: true, owned: true);
+      e.advance(1 / 30); // the fresh frame
+      expect(c.time, 0);
+      e.advance(1);
+      expect(c.time, closeTo(1, 1e-9));
+      final s = e.evaluate()['Jesse']!;
+      expect(s.pose['head']!.translation.x, closeTo(1.5, 1e-6));
+      expect(s.mover!.translation.z, closeTo(3, 1e-6));
+      e.advance(3.5);
+      expect(c.time, closeTo(0.5, 1e-9));
+      c.kill();
+      expect(e.clipLayers, isEmpty);
+      // Without the Mover bit (the forward clip) the mover stays out.
+      final f = Controller(length: 4, priority: -549, looping: true)..play();
+      e.playClip('Jesse', 'stand.anm', f);
+      e.advance(1 / 30);
+      e.advance(1);
+      expect(f.time, 0, reason: 'not owned: its owner sets the time');
+      expect(e.evaluate()['Jesse']!.mover, isNull);
+    },
+  );
 }

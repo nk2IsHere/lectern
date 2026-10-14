@@ -1,5 +1,6 @@
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show Runtime;
 import 'package:test/test.dart';
 
 import 'support/floor.dart';
@@ -217,6 +218,92 @@ void main() {
           .expand((c) => c.agents)
           .map((a) => a.sceneAgent),
       ['Walker'],
+    );
+  });
+
+  // An animation-valued key (the Ep101 animals' and monsters' idles and
+  // faces: 0x6dd5e6, 0x6dd9fa, 0x6de3aa): the clip loops on the owner by
+  // its own controller, at −1000 / −1001 / (Ver2) −548; AddAnimation binds
+  // it to the owner's scene (0x95fb2b). A new value replaces it; the same
+  // one keeps it.
+  test('an animation-valued base layer plays its clip on the owner', () {
+    f.fx.clip('stand', x: 2, length: 2);
+    f.fx.clip('face', joints: [1], length: 3);
+    Map<String, Object?> anim(String file) => {
+      r'$type': 'AnimOrChore',
+      'mhAnim': {r'$handle': hex64(symbolOfLua(file)), 'file': file},
+      'mhChore': {r'$handle': '0000000000000000'},
+    };
+    f.run(
+      'WalkAnimatorUsePrioritiesVer2(1, 2); function a() end SceneOpen("a")',
+    );
+    f.tick();
+    final r = f.session.scenes.findAgent('Runner')!;
+    final props = f.session.agentProps('Runner');
+    props.setLocal(
+      symbolOfLua('Walk Animation - Idle'),
+      'AnimOrChore',
+      anim('stand.anm'),
+    );
+    props.setLocal(
+      symbolOfLua('Walk Animation - Idle Face'),
+      'AnimOrChore',
+      anim('face.anm'),
+    );
+    props.setLocal(
+      symbolOfLua('Walk Animation - Eyes'),
+      'AnimOrChore',
+      anim('face.anm'),
+    );
+    f.tick();
+    final idle = r.baseLayers['Walk Animation - Idle']!;
+    expect(
+      [
+        for (final k in Runtime.baseLayerKeys)
+          (r.baseLayers[k]!.file, r.baseLayers[k]!.priority),
+      ],
+      [('stand.anm', -1000), ('face.anm', -1001), ('face.anm', -548)],
+    );
+    expect(
+      [
+        for (final l in f.session.runtime.engine.clipLayers)
+          if (l.agent == 'Runner' && l.mover) l.anm,
+      ],
+      ['stand.anm', 'face.anm', 'face.anm'],
+    );
+    expect(
+      f.session.runtime.log.lines.where((l) => l['type'] == 'warning'),
+      isEmpty,
+    );
+    f.run('''
+      local c = AgentGetWalkAnimatorIdleController("Runner")
+      rec(ControllerGetPriority(c), ControllerGetLength(c))
+    ''');
+    expect(f.out.last, '-1000 2');
+    // It runs on the frame clock, by the owner's scene time scale.
+    final t0 = idle.time;
+    f.tick(3);
+    expect(idle.time, isNot(t0));
+    r.scene.timeScale = 0;
+    final t1 = idle.time;
+    f.tick(3);
+    expect(idle.time, t1);
+    r.scene.timeScale = 1;
+    // The same value keeps the layer; a chore replaces it.
+    props.set(symbolOfLua('Walk Animation - Idle'), anim('stand.anm'));
+    f.tick();
+    expect(identical(r.baseLayers['Walk Animation - Idle'], idle), isTrue);
+    props.set(symbolOfLua('Walk Animation - Idle'), {
+      r'$type': 'AnimOrChore',
+      'mhAnim': {r'$handle': '0000000000000000'},
+      'mhChore': {r'$handle': 'aaaa000000000001', 'file': 'long.chore'},
+    });
+    f.tick();
+    expect(idle.isPlaying, isFalse);
+    expect(r.baseLayers['Walk Animation - Idle']!.file, 'long.chore');
+    expect(
+      f.session.runtime.engine.clipLayers.where((l) => l.anm == 'stand.anm'),
+      isEmpty,
     );
   });
 }

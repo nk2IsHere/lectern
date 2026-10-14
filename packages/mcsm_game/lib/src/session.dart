@@ -1626,12 +1626,15 @@ class GameSession implements SceneHooks {
     }
   }
 
-  /// A base-layer key's callback: the same chore is left alone; otherwise
-  /// the old controller is killed and the new chore plays at the key's
-  /// priority with no fade (the idle with its random scale and start).
+  /// A base-layer key's callback: the same animation or chore is left
+  /// alone; otherwise the old controller is killed and the new one plays at
+  /// the key's priority with no fade (the idle with its random scale and
+  /// start, drawn before the anim/chore branch: 0x6dd513). An animation
+  /// plays on [a] itself, bound to its scene's time scale (AddAnimation
+  /// 0x95fae0 binds an unbound root to the agent's scene, 0x95fb2b).
   void _syncBaseLayer(GameAgent a, String key, Object? value) {
     if (!a.alive) return;
-    final file = Runtime.baseLayerChore(value);
+    final file = Runtime.baseLayerFile(value);
     final old = a.baseLayers[key];
     if (old != null && file != null && old.file == file) {
       return;
@@ -1651,6 +1654,10 @@ class GameSession implements SceneHooks {
     );
     if (h == null) return;
     a.baseLayers[key] = h;
+    if (file != null && file == Runtime.baseLayerAnim(value)) {
+      final scene = a.scene;
+      h.controller.sceneTimeScale ??= () => scene.timeScale;
+    }
     if (key == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
   }
 

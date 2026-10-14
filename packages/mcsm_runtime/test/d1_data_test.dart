@@ -179,6 +179,27 @@ void main() {
       startedAt(-598),
       containsAll(['jesse_eyes_default.chore', 'olivia_eyes_default.chore']),
     );
+    // Animation-valued base layers (the animals' faces, the creepers'
+    // idles: 0x6dd5e6, 0x6dd9fa) loop their clips on their owners.
+    final clips = {
+      for (final l in rt.engine.clipLayers)
+        (l.agent, l.anm, l.controller.priority),
+    };
+    expect(
+      clips,
+      containsAll([
+        ('Sheep01', 'sheep_face_default.anm', -1001),
+        ('Chicken01', 'chicken_face_default.anm', -1001),
+        ('Squid01', 'squid_face_default.anm', -1001),
+        ('Creeper01', 'skM0_idle_creeperStandA.anm', -1000),
+      ]),
+    );
+    expect([
+      for (final l in log)
+        if (l['type'] == 'warning' &&
+            '${l['what']}'.contains(RegExp(r'Walk Animation|\.anm')))
+          l['what'],
+    ], isEmpty);
     final choices = log.firstWhere((l) => l['type'] == 'choices');
     expect(choices['t'] as double, greaterThanOrEqualTo(17.95));
     expect(choices['choices'] as List, hasLength(4));

@@ -230,9 +230,18 @@ class Runtime {
   /// Characters' base layers (spec "Idle slots and characters' base layers",
   /// ruling S3): each character's `Walk Animation - Idle` / `Idle Face`
   /// chore loops under everything at [baseLayerPriority], its `Eyes` chore
-  /// at [eyesPriority]. An AnimOrChore holding an animation rather than a
-  /// chore is logged.
+  /// at [eyesPriority]. An AnimOrChore holding an animation plays its clip
+  /// on the owner instead ([baseLayerAnimPriority]).
   static const baseLayerPriority = -1000;
+
+  /// An animation-valued base layer's priority: the one its controller gets
+  /// before the anim/chore branch, which `Chore::Play` would overwrite —
+  /// Idle −1000 [0xc2d424] (0x6dd4ea), Idle Face −1001 [0xc2d428]
+  /// (0x6dd969, whatever the mode), Eyes −1000 unless [0xdd5a84] bit 1
+  /// (0x6de2b3–0x6de2c7; set by `WalkAnimatorUsePrioritiesVer2`, which the
+  /// game session passes as −548).
+  static int baseLayerAnimPriority(String key) =>
+      key == 'Walk Animation - Idle Face' ? -1001 : -1000;
 
   /// The WalkAnimator plays the eyes chore at −598 (0x6de4ec): above the
   /// idle and face layers, so their masks don't reach its look-ats.
@@ -284,6 +293,18 @@ class Runtime {
     _ => null,
   };
 
+  /// The file a base layer plays for an AnimOrChore: its animation, which
+  /// the key callbacks try first (Idle 0x6dd5e6, the anim handle at +0),
+  /// else its chore; null when empty.
+  static String? baseLayerFile(Object? animOrChore) =>
+      baseLayerAnim(animOrChore) ?? baseLayerChore(animOrChore);
+
+  /// The animation an AnimOrChore value names (null when empty or a chore).
+  static String? baseLayerAnim(Object? animOrChore) => switch (animOrChore) {
+    {'mhAnim': {'file': final String f}} when f.isNotEmpty => f,
+    _ => null,
+  };
+
   /// The WalkAnimator's chore remap (this+0xc0; the `Idle Agent Remap`
   /// callback 0x6dcde0): the agent's `Idle Agent Remap` pairs, then
   /// `default` → [agent] written last (it wins). Every WalkAnimator chore
@@ -309,9 +330,11 @@ class Runtime {
   }
 
   /// One WalkAnimator base layer of [agent] for [key] (`Walk Animation -
-  /// Idle`, `- Idle Face` or `- Eyes`) from its AnimOrChore [value]: the
-  /// chore looping at the key's priority with the WalkAnimator's [remap]
+  /// Idle`, `- Idle Face` or `- Eyes`) from its AnimOrChore [value]: its
+  /// animation's clip looping on [agent] ([startBaseClip]), else the chore
+  /// looping at the key's priority with the WalkAnimator's [remap]
   /// ([walkAnimatorRemap]; default `default` → [agent] only), or null.
+  /// [priority] overrides the key's (both kinds).
   ChoreHandle? startBaseLayer(
     String agent,
     String key,
@@ -320,6 +343,13 @@ class Runtime {
     Map<String, String>? remap,
   }) {
     switch (value) {
+      case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
+        return startBaseClip(
+          agent,
+          key,
+          f,
+          priority: priority ?? baseLayerAnimPriority(key),
+        );
       case {'mhChore': {'file': final String f}} when f.isNotEmpty:
         if (slice.chore(f) == null) {
           log.add(time, 'warning', {
@@ -341,12 +371,35 @@ class Runtime {
           log.add(time, 'warning', {'what': '$agent: $key $f drives no agent'});
         }
         return h;
-      case {'mhAnim': {'file': final String f}} when f.isNotEmpty:
-        log.add(time, 'warning', {
-          'what': '$agent: $key is an animation ($f), not played',
-        });
     }
     return null;
+  }
+
+  /// An animation-valued base layer (Idle 0x6dd5e6–0x6dd6a3, Idle Face
+  /// 0x6dd9fa–0x6ddabd, Eyes 0x6de3aa–0x6de46e): a fresh controller,
+  /// looping (flags 0x40) with the clip's length, at [priority], added to
+  /// [agent]'s own AnimationManager (0x61f790 on agent+0x50, then 0x95fae0
+  /// with flags −1: linked with the Mover; no remap) and played (0x5fc2d0).
+  /// The engine advances it. Null, with a warning, when the slice has no
+  /// clip of [anm] for [agent].
+  ChoreHandle? startBaseClip(
+    String agent,
+    String key,
+    String anm, {
+    required int priority,
+  }) {
+    final clip = engine.clipFor(agent, anm);
+    if (clip == null) {
+      log.add(time, 'warning', {'what': '$agent: $key $anm not in the slice'});
+      return null;
+    }
+    final c = Controller(length: clip.length, priority: priority, looping: true)
+      ..play();
+    engine.playClip(agent, anm, c, mover: true, owned: true);
+    final h = ChoreHandle(anm, c, loop: true, scheduler: scheduler);
+    _handles.add(h);
+    c.onStopped.add(() => _handles.remove(h));
+    return h;
   }
 
   /// The D1 driver's frame: controllers and idles, the driver's tasks, then

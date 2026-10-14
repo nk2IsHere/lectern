@@ -279,6 +279,9 @@ class ChoreEngine {
     for (final r in [..._roots]) {
       r.controller.advance(dt);
     }
+    for (final l in [...clipLayers]) {
+      if (l.owned) l.controller.advance(dt);
+    }
   }
 
   /// Updates every chore's resources, emits voice/sound events and mixes each
@@ -301,9 +304,10 @@ class ChoreEngine {
             .addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
-    // Clips played on agents by their own controllers (PlayAnimation, the
-    // WalkAnimator's forward clip): pose and properties only — linked
-    // without the Mover (flags −3, 0x95fae0).
+    // Clips played on agents by their own controllers (the WalkAnimator's
+    // forward clip and animation-valued base layers): pose and properties;
+    // movers only when linked with the Mover (AddAnimation 0x95fae0: the
+    // base layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
     for (final l in [...clipLayers]) {
       final c = l.controller;
       final w = c.contribution;
@@ -333,6 +337,21 @@ class ChoreEngine {
       for (final pc in clip.properties.values) {
         if (pc.disabled || pc.kind != _kindProperty) continue;
         layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
+      }
+      if (l.mover) {
+        for (final mc in clip.movers) {
+          if (mc.disabled || mc.kind != _kindMover) continue;
+          if (mc.transformAt(c.time) case final v?) {
+            layer.mover.add(
+              MixEntry(
+                _joint(v),
+                priority: c.priority,
+                weight: w,
+                additive: mc.additive,
+              ),
+            );
+          }
+        }
       }
       perAgent
           .putIfAbsent(l.agent, _Layer.new)
@@ -583,15 +602,28 @@ class ChoreEngine {
   final clipLayers = <ClipLayer>[];
 
   /// Plays [anm] on [agent] by [controller] (its time, contribution and
-  /// priority); the caller advances the controller.
-  ClipLayer playClip(String agent, String anm, Controller controller) {
-    final l = ClipLayer(agent, anm, controller);
+  /// priority). [mover]: linked with the Mover (the clip's movers reach the
+  /// agent). [owned]: [advance] advances the controller (else its caller
+  /// does). The layer leaves when the controller stops.
+  ClipLayer playClip(
+    String agent,
+    String anm,
+    Controller controller, {
+    bool mover = false,
+    bool owned = false,
+  }) {
+    final l = ClipLayer(agent, anm, controller, mover: mover, owned: owned);
     clipLayers.add(l);
+    controller.onStopped.add(() => stopClip(controller));
     return l;
   }
 
   void stopClip(Controller controller) =>
       clipLayers.removeWhere((l) => identical(l.controller, controller));
+
+  /// [anm]'s clip for [agent]: its skeleton's, or the prop clip of a
+  /// skeleton-less agent; null when the slice has none.
+  Clip? clipFor(String agent, String anm) => _clipFor(agent, anm);
 
   Clip? _clipFor(String agent, String anm) {
     final stem = slice.agent(agent)?.skeleton;
@@ -1309,7 +1341,19 @@ class _ColorValues extends MixOps<Object?> {
 
 /// A clip on an agent played by its own controller.
 class ClipLayer {
-  ClipLayer(this.agent, this.anm, this.controller);
+  ClipLayer(
+    this.agent,
+    this.anm,
+    this.controller, {
+    this.mover = false,
+    this.owned = false,
+  });
   final String agent, anm;
   final Controller controller;
+
+  /// Linked with the Mover: the clip's movers reach the agent.
+  final bool mover;
+
+  /// The engine advances [controller].
+  final bool owned;
 }
