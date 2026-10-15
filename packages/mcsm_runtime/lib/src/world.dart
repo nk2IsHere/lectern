@@ -18,6 +18,34 @@ class MapAgentNodes implements AgentNodes {
   @override
   void setAnchor(String agent, JointValue value) =>
       _anchors[lowerName(agent)] = value;
+
+  /// The agent has no anchor any more (a replica's agent left).
+  void removeAnchor(String agent) => _anchors.remove(lowerName(agent));
+}
+
+/// A sim world's changes for a replica (perf plan C2): attachments, poses
+/// and anchors by lower-cased agent name (null: gone).
+final class WorldDelta {
+  const WorldDelta({
+    this.locations = const {},
+    this.poses = const {},
+    this.absolutePoses = const {},
+    this.anchors = const {},
+    this.removedLocations = const [],
+  });
+  final Map<String, LocationInfo?> locations;
+
+  /// Runtime attachments dropped (the scene's answer stands again).
+  final List<String> removedLocations;
+  final Map<String, Map<String, JointValue>?> poses, absolutePoses;
+  final Map<String, JointValue?> anchors;
+
+  bool get isEmpty =>
+      locations.isEmpty &&
+      poses.isEmpty &&
+      absolutePoses.isEmpty &&
+      anchors.isEmpty &&
+      removedLocations.isEmpty;
 }
 
 /// A property read: the runtime's overlay, then the slice.
@@ -74,6 +102,97 @@ class AgentWorld {
       ),
       Vector3(t[0].toDouble(), t[1].toDouble(), t[2].toDouble()),
     );
+  }
+
+  // --- Replication (perf plan C2) -------------------------------------------
+  final _sentLocation = <String, LocationInfo?>{};
+  final _sentPoses = <String, Map<String, JointValue>>{};
+  final _sentAbsolute = <String, Map<String, JointValue>>{};
+  final _sentAnchors = <String, JointValue>{};
+
+  static Map<String, V?> _diff<V>(
+    Map<String, V> now,
+    Map<String, V> sent,
+    bool Function(V a, V b) same,
+  ) {
+    final out = <String, V?>{};
+    for (final MapEntry(:key, :value) in now.entries) {
+      if (sent.containsKey(key) && same(sent[key] as V, value)) continue;
+      out[key] = value;
+      sent[key] = value;
+    }
+    for (final k in [...sent.keys]) {
+      if (now.containsKey(k)) continue;
+      out[k] = null;
+      sent.remove(k);
+    }
+    return out;
+  }
+
+  /// What changed since the last delta: attachments, poses (by identity:
+  /// each frame's are new maps) and [anchors] (every agent's current anchor
+  /// by name, null without one; compared by value).
+  WorldDelta takeDelta({Map<String, JointValue?> anchors = const {}}) {
+    final locs = <String, LocationInfo?>{};
+    for (final MapEntry(:key, :value) in _location.entries) {
+      if (_sentLocation.containsKey(key) && _sentLocation[key] == value) {
+        continue;
+      }
+      locs[key] = value;
+      _sentLocation[key] = value;
+    }
+    // A forgotten attachment: the replica drops it too (the scene's answer
+    // is recomputed there).
+    final removed = <String>[];
+    for (final k in [..._sentLocation.keys]) {
+      if (_location.containsKey(k)) continue;
+      _sentLocation.remove(k);
+      removed.add(k);
+    }
+    final now = <String, JointValue>{
+      for (final MapEntry(:key, :value) in anchors.entries)
+        if (value != null) lowerName(key): value,
+    };
+    return WorldDelta(
+      locations: locs,
+      poses: _diff(_poses, _sentPoses, identical),
+      absolutePoses: _diff(_absolutePoses, _sentAbsolute, identical),
+      anchors: _diff(now, _sentAnchors, _sameValue),
+      removedLocations: removed,
+    );
+  }
+
+  static bool _sameValue(JointValue a, JointValue b) =>
+      a.translation.x == b.translation.x &&
+      a.translation.y == b.translation.y &&
+      a.translation.z == b.translation.z &&
+      a.rotation.x == b.rotation.x &&
+      a.rotation.y == b.rotation.y &&
+      a.rotation.z == b.rotation.z &&
+      a.rotation.w == b.rotation.w;
+
+  /// Applies a sim world's delta (this world is its replica; its [nodes]
+  /// are a [MapAgentNodes]).
+  void applyDelta(WorldDelta d) {
+    d.locations.forEach((k, v) => _location[k] = v);
+    for (final k in d.removedLocations) {
+      _location.remove(k);
+    }
+    void poses(
+      Map<String, Map<String, JointValue>?> from,
+      Map<String, Map<String, JointValue>> to,
+    ) {
+      from.forEach((k, v) => v == null ? to.remove(k) : to[k] = v);
+    }
+
+    poses(d.poses, _poses);
+    poses(d.absolutePoses, _absolutePoses);
+    final n = nodes;
+    if (n is MapAgentNodes) {
+      d.anchors.forEach(
+        (k, v) => v == null ? n.removeAnchor(k) : n.setAnchor(k, v),
+      );
+    }
   }
 
   /// The agent was destroyed: its pose and runtime attachment go, so a

@@ -145,6 +145,19 @@ void main() {
     expect(s.chore('late.chore'), isNotNull, reason: 'exact names still stat');
   });
 
+  test('every entry knows its place in allAgents, runtime ones after the '
+      'manifest\'s (replicas name entries by it)', () {
+    slice();
+    final s = SliceIndex(dir.path);
+    final a = s.addRuntimeAgent('obj_x', {'kind': 'lookAt'});
+    final all = s.allAgents.toList();
+    for (final (i, e) in all.indexed) {
+      expect(e.index, i);
+      expect(s.agentAt(i), same(e));
+    }
+    expect(a.index, all.length - 1);
+  });
+
   test('a runtime agent (AgentCreate) resolves by name, case-insensitively, '
       'and is marked runtime-only', () {
     slice();

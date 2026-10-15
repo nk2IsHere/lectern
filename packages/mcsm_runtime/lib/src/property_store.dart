@@ -69,11 +69,27 @@ String inferPropType(Object? v) => switch (v) {
 /// A PropertySet: own keys in insertion order, an ordered parent list, and
 /// key-callback records.
 class PropSet {
-  PropSet._(this.store, this.name);
+  PropSet._(this.store, this.name, [this.storeKey]) : id = ++store._ids {
+    if (store._tracking) _noteAll();
+  }
 
   final PropertyStore store;
   final String name;
-  int flags = 0;
+
+  /// This set's number in its store (replication names sets by it).
+  final int id;
+
+  /// The store's key for this set (`agent:<name>`, `runtime:<name>`, a
+  /// `.prop` file); null for a detached set.
+  final String? storeKey;
+
+  int get flags => _flags;
+  set flags(int v) {
+    _flags = v;
+    _noteStruct();
+  }
+
+  int _flags = 0;
   final _keys = <int, PropValue>{};
   final parents = <PropSet>[];
 
@@ -127,7 +143,84 @@ class PropSet {
 
   /// Where writes go when this set doesn't hold the key itself (+0x4c): an
   /// agent's props write into its runtime props (REPORT-api-rest A).
-  PropSet? writeTarget;
+  PropSet? get writeTarget => _writeTarget;
+  set writeTarget(PropSet? t) {
+    _writeTarget = t;
+    _noteStruct();
+  }
+
+  PropSet? _writeTarget;
+
+  // --- Replication (perf plan C2): a tracked store's changes since the last
+  // delta, coalesced per set and key. ---------------------------------------
+  bool _queued = false, _sent = false, _all = false, _struct = false;
+  Set<int>? _dirtyKeys;
+
+  void _enqueue() {
+    if (_queued) return;
+    _queued = true;
+    store._dirty.add(this);
+  }
+
+  void _noteKey(int crc) {
+    if (!store._tracking || _all) return;
+    (_dirtyKeys ??= {}).add(crc);
+    _enqueue();
+  }
+
+  void _noteStruct() {
+    if (!store._tracking) return;
+    _struct = true;
+    _enqueue();
+  }
+
+  void _noteAll() {
+    _all = true;
+    _struct = true;
+    _dirtyKeys = null;
+    _enqueue();
+  }
+
+  PropSetChange _change() {
+    final full = _all || !_sent;
+    final PropSetChange c;
+    final parentIds = full || _struct
+        ? [for (final p in parents) store._ref(p)]
+        : null;
+    final target = full || _struct
+        ? (_writeTarget == null ? 0 : store._ref(_writeTarget!))
+        : null;
+    if (full) {
+      c = PropSetChange(
+        id,
+        storeKey,
+        name,
+        full: true,
+        flags: _flags,
+        parents: parentIds,
+        writeTarget: target,
+        keys: [..._keys.keys],
+        values: [..._keys.values],
+      );
+    } else {
+      final dirty = _dirtyKeys ?? const <int>{};
+      c = PropSetChange(
+        id,
+        storeKey,
+        name,
+        full: false,
+        flags: _struct ? _flags : null,
+        parents: parentIds,
+        writeTarget: target,
+        keys: [...dirty],
+        values: [for (final k in dirty) _keys[k]],
+      );
+    }
+    _sent = true;
+    _queued = _all = _struct = false;
+    _dirtyKeys = null;
+    return c;
+  }
 
   /// The set a write of [crc] lands in: this one if it holds the key, else
   /// along the write targets.
@@ -143,6 +236,7 @@ class PropSet {
 
   void _writeLocal(int crc, String type, Object? value) {
     _keys[crc] = PropValue(type, value);
+    _noteKey(crc);
     _bump();
     _mark(crc);
   }
@@ -218,6 +312,7 @@ class PropSet {
     if (identical(p, this) || parents.contains(p)) return;
     parents.add(p);
     p._children.add(this);
+    _noteStruct();
     _bump();
   }
 
@@ -269,6 +364,7 @@ class PropSet {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
     t._keys[crc] = PropValue(type, value);
+    t._noteKey(crc);
     t._bump();
   }
 
@@ -284,12 +380,14 @@ class PropSet {
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) {
     _keys[crc] = v;
+    _noteKey(crc);
     _bump();
   }
 
   /// `ResetGame`'s runtime-set reset (0x42e8e0): the local keys go.
   void clearLocal() {
     _keys.clear();
+    if (store._tracking) _noteAll();
     _bump();
   }
 
@@ -298,6 +396,7 @@ class PropSet {
   bool remove(int crc) {
     final t = _target(crc);
     if (t._keys.remove(crc) == null) return false;
+    t._noteKey(crc);
     t._bump();
     return true;
   }
@@ -308,6 +407,7 @@ class PropSet {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
     _keys.remove(crc);
+    _noteKey(crc);
     _bump();
     return true;
   }
@@ -376,6 +476,103 @@ class PropertyStore {
 
   final Map<String, Object?>? Function(String file) _load;
   final _sets = <String, PropSet?>{};
+  int _ids = 0;
+
+  // --- Replication (perf plan C2) -------------------------------------------
+  bool _tracking = false;
+  final _dirty = <PropSet>[];
+
+  /// Starts recording changes for [takeDelta]: every set made so far goes
+  /// whole in the first delta (detached ones when a set references them).
+  void startTracking() {
+    if (_tracking) return;
+    _tracking = true;
+    for (final s in _sets.values) {
+      s?._noteAll();
+    }
+  }
+
+  bool get tracking => _tracking;
+
+  /// [p]'s id for a reference, sending it whole if the replica hasn't had it.
+  int _ref(PropSet p) {
+    if (!p._sent && !p._queued) p._noteAll();
+    return p.id;
+  }
+
+  /// The changes since the last delta (or [startTracking]): each changed
+  /// set once — whole when new or cleared, else its changed keys and, when
+  /// they changed, its parents, write target and flags.
+  PropDelta takeDelta() {
+    if (!_tracking) return const PropDelta([]);
+    final out = <PropSetChange>[];
+    // References can queue sets the replica hasn't had: the list grows.
+    for (var i = 0; i < _dirty.length; i++) {
+      out.add(_dirty[i]._change());
+    }
+    _dirty.clear();
+    return PropDelta(out);
+  }
+
+  /// A replica's sets by the tracked store's ids.
+  final _byId = <int, PropSet>{};
+
+  /// The set the store holds under [key] (`agent:<name>`, `runtime:<name>`,
+  /// a lower-cased `.prop` file), if any.
+  PropSet? byStoreKey(String key) => _sets[key];
+
+  /// Applies a tracked store's [delta] (this store is its replica): sets are
+  /// found by store key (made here first by a read, or new) or by id, then
+  /// take the delta's keys, parents, write target and flags. Each changed
+  /// set's version moves.
+  void applyDelta(PropDelta delta) {
+    final sets = <PropSet>[];
+    for (final c in delta.sets) {
+      var s = _byId[c.id];
+      if (s == null) {
+        final key = c.storeKey;
+        if (key == null) {
+          s = PropSet._(this, c.name);
+        } else {
+          s = _sets[key] ??= PropSet._(this, c.name, key);
+        }
+        _byId[c.id] = s;
+        onReplicated?.call(s);
+      }
+      sets.add(s);
+    }
+    for (final (i, c) in delta.sets.indexed) {
+      final s = sets[i];
+      if (c.full) s._keys.clear();
+      for (final (j, k) in c.keys.indexed) {
+        final v = c.values[j];
+        if (v == null) {
+          s._keys.remove(k);
+        } else {
+          s._keys[k] = v;
+        }
+      }
+      if (c.parents case final ps?) {
+        for (final p in s.parents) {
+          p._children.remove(s);
+        }
+        s.parents
+          ..clear()
+          ..addAll([for (final id in ps) _byId[id]!]);
+        for (final p in s.parents) {
+          p._children.add(s);
+        }
+      }
+      if (c.writeTarget case final t?) {
+        s._writeTarget = t == 0 ? null : _byId[t];
+      }
+      if (c.flags case final f?) s._flags = f;
+      s._bump();
+    }
+  }
+
+  /// A replica set made from a delta (the runtime marks agent sets layered).
+  void Function(PropSet set)? onReplicated;
 
   /// Bumped by every [flush] (`WaitForCallbacks`).
   int counter = 0;
@@ -397,7 +594,7 @@ class PropertyStore {
     if (_sets.containsKey(key)) return _sets[key];
     final rec = _load(file);
     if (rec == null) return _sets[key] = null;
-    final s = _sets[key] = PropSet._(this, key);
+    final s = _sets[key] = PropSet._(this, key, key);
     s.flags = (rec['flags'] as num?)?.toInt() ?? 0;
     fill(s, rec);
     // An embedded set's parent handle without a name is an anonymous handle
@@ -424,7 +621,7 @@ class PropertyStore {
   PropSet? create(String file) {
     if (resource(file) != null) return null;
     final key = file.toLowerCase();
-    return _sets[key] = PropSet._(this, key);
+    return _sets[key] = PropSet._(this, key, key);
   }
 
   /// A set no name reaches (an embedded PropertySet value's).
@@ -447,13 +644,13 @@ class PropertyStore {
   /// A named runtime set (created on demand).
   PropSet named(String name) => _sets.putIfAbsent(
     'runtime:${name.toLowerCase()}',
-    () => PropSet._(this, name.toLowerCase()),
+    () => PropSet._(this, name.toLowerCase(), 'runtime:${name.toLowerCase()}'),
   )!;
 
   /// An agent's own set (created on demand; the session fills it).
   PropSet agent(String name) {
     final key = 'agent:${name.toLowerCase()}';
-    return _sets.putIfAbsent(key, () => PropSet._(this, key))!;
+    return _sets.putIfAbsent(key, () => PropSet._(this, key, key))!;
   }
 
   bool hasAgent(String name) => _sets[('agent:${name.toLowerCase()}')] != null;
@@ -561,4 +758,37 @@ class PropertyStore {
   static int parseKey(String hex) =>
       (int.parse(hex.substring(0, 8), radix: 16) << 32) |
       int.parse(hex.substring(8), radix: 16);
+}
+
+/// One set's changes in a [PropDelta]: whole ([full]: every own key in
+/// order) or its changed [keys] ([values] null: removed); [parents],
+/// [writeTarget] (0: none) and [flags] when they changed (null: unchanged).
+final class PropSetChange {
+  const PropSetChange(
+    this.id,
+    this.storeKey,
+    this.name, {
+    required this.full,
+    required this.keys,
+    required this.values,
+    this.parents,
+    this.writeTarget,
+    this.flags,
+  });
+  final int id;
+  final String? storeKey;
+  final String name;
+  final bool full;
+  final List<int> keys;
+  final List<PropValue?> values;
+  final List<int>? parents;
+  final int? writeTarget;
+  final int? flags;
+}
+
+/// A tracked [PropertyStore]'s changes between two [PropertyStore.takeDelta]
+/// calls.
+final class PropDelta {
+  const PropDelta(this.sets);
+  final List<PropSetChange> sets;
 }

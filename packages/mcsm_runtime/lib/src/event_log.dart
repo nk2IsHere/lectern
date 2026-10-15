@@ -12,11 +12,26 @@ class EventLog {
   final lines = <Map<String, Object?>>[];
   final _listeners = <void Function(Map<String, Object?>)>[];
 
+  /// A replica's log (perf plan C2): adds go to the sim's log instead, and
+  /// come back with its lines ([append]).
+  void Function(double t, String type, Map<String, Object?> fields)? forward;
+
   void add(double t, String type, [Map<String, Object?> fields = const {}]) {
+    if (forward case final f?) return f(t, type, fields);
     final line = {'t': t, 'type': type, ...fields};
     lines.add(line);
     for (final l in _listeners) {
       l(line);
+    }
+  }
+
+  /// The sim's [lines] since the last append (a replica's log).
+  void append(Iterable<Map<String, Object?>> more) {
+    for (final line in more) {
+      lines.add(line);
+      for (final l in _listeners) {
+        l(line);
+      }
     }
   }
 

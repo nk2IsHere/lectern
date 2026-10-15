@@ -1,0 +1,246 @@
+// The sim/UI boundary (perf plan C2): what the game sends the player after a
+// frame (FrameSnapshot) and what the player sends the game before one
+// (FrameInput). Plain data: in one isolate the objects are shared; across
+// isolates a SendPort copies them.
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+
+import '../input.dart';
+import '../overlay.dart';
+import '../scenes.dart' show GameAgent;
+import '../session.dart' show CursorLook, TextureOverrides;
+
+/// An active scene as the player reads it.
+final class SceneFrame {
+  const SceneFrame(
+    this.name, {
+    required this.hidden,
+    required this.renderPriority,
+    this.runtimeAgents = const [],
+  });
+
+  /// The scene file (`adv_townFair.scene`).
+  final String name;
+  final bool hidden;
+  final int renderPriority;
+
+  /// The scene's live agents the game created at run time (entry indices,
+  /// scene order): the player realizes them.
+  final List<int> runtimeAgents;
+}
+
+/// A live agent: its entry ([SliceAgent.index]) and scene file.
+typedef LiveAgent = ({int entry, String scene});
+
+/// One game frame's result for the player.
+final class FrameSnapshot {
+  FrameSnapshot({
+    required this.time,
+    required this.frame,
+    required this.clock,
+    required this.props,
+    required this.states,
+    required this.stateOrder,
+    required this.world,
+    required this.scenes,
+    this.liveAgents,
+    this.runtimeEntries = const [],
+    this.propertyAgents = const [],
+    this.visibilityChanged = const [],
+    this.preloadRequests = const [],
+    this.cameraCurrent,
+    this.rendered = true,
+    this.sliceEnded,
+    this.focused = false,
+    this.godMode = false,
+    this.textureVersion = 0,
+    this.textures,
+    this.cursorSets = const [],
+    this.logTail,
+    this.phases = const [],
+    this.timings = const [],
+  });
+
+  /// Runtime time, the frame number and the game clock (Σ dt).
+  final double time;
+  final int frame;
+  final double clock;
+
+  /// The property store's changes.
+  final PropDelta props;
+
+  /// The agent states that changed (by identity) and, when the key order
+  /// changed, every agent's name in order (null: as last frame).
+  final Map<String, AgentState> states;
+  final List<String>? stateOrder;
+
+  /// Placement changes (attachments, poses, anchors).
+  final WorldDelta world;
+
+  /// The active scenes in order.
+  final List<SceneFrame> scenes;
+
+  /// Every live agent in [SceneManager.liveAgents] order, when that changed
+  /// (null: as before).
+  final List<LiveAgent>? liveAgents;
+
+  /// Agents the game created at run time since the last frame (in order):
+  /// name and manifest-shaped json (`SliceIndex.addRuntimeAgent`).
+  final List<(String, Map<String, Object?>)> runtimeEntries;
+
+  /// The runtime's property agents added since the last frame (in order).
+  final List<String> propertyAgents;
+
+  /// Agents whose visibility the game changed; scenes `ScenePreload` asked
+  /// for.
+  final List<String> visibilityChanged, preloadRequests;
+
+  final CameraView? cameraCurrent;
+  final bool rendered;
+  final String? sliceEnded;
+
+  /// The input gate and god mode, echoed.
+  final bool focused, godMode;
+
+  /// The texture-override version and, when it changed, every agent's
+  /// overrides by entry index.
+  final int textureVersion;
+  final Map<int, TextureOverrides>? textures;
+
+  /// Lua's cursor moves this frame (the player warps the pointer).
+  final List<(double, double)> cursorSets;
+
+  /// The event log's lines since the last frame (null: the player shares
+  /// the sim's log, one isolate).
+  final List<Map<String, Object?>>? logTail;
+
+  /// The frame's game phases and sim sections in ms (`onPhase`, the
+  /// bridge, loads), for the profiler.
+  final List<(String, double)> phases, timings;
+}
+
+/// What the player draws this frame ([DrawRequest]): asked for after the
+/// scene hosts are synced and the audio bridge ran, as the player read it in
+/// one isolate.
+final class DrawRequest {
+  const DrawRequest(
+    this.shown,
+    this.uiHosts, {
+    this.texts = true,
+    this.predictShown = false,
+  });
+
+  /// The shown 3D host's scene file (null: none).
+  final String? shown;
+
+  /// The UI scenes with a host (lower-cased files).
+  final Set<String> uiHosts;
+
+  /// The shown scene is the one the player will show after this frame's
+  /// host sync — the first active 3D scene (a single-scene slice's main
+  /// scene) — not [shown] (a frame asked for ahead, before that sync).
+  final bool predictShown;
+
+  /// Resolve and send the hosts' world texts (across isolates). One isolate
+  /// resolves each as the player lays it out ([GameView.liveText]).
+  final bool texts;
+}
+
+/// The game's answers for drawing a frame.
+final class DrawFrame {
+  const DrawFrame({
+    this.shownCamera,
+    this.shownHidden = false,
+    this.cameras = const {},
+    this.texts = const {},
+    this.cursor = (x: 0, y: 0),
+    this.cursorHidden = false,
+    this.cursorLook,
+    required this.overlay,
+    this.timings = const [],
+  });
+
+  /// The shown scene's camera view and hidden flag.
+  final CameraView? shownCamera;
+  final bool shownHidden;
+
+  /// Each drawn UI scene's camera view (null: no camera), by lower-cased
+  /// file.
+  final Map<String, CameraView?> cameras;
+
+  /// World texts' strings that changed, by entry index.
+  final Map<int, String> texts;
+
+  final ({double x, double y}) cursor;
+  final bool cursorHidden;
+  final CursorLook? cursorLook;
+  final OverlayModel overlay;
+
+  /// Sim sections timed since the snapshot (the audio bridge, loads).
+  final List<(String, double)> timings;
+}
+
+/// One player input, applied before the next game tick in order.
+sealed class InputOp {
+  const InputOp();
+}
+
+/// A key or button went down or up (`keysDown`).
+final class KeyOp extends InputOp {
+  const KeyOp(this.vk, this.down);
+  final int vk;
+  final bool down;
+}
+
+/// An event posted to the game; [pick]: its agent is the pick under (x, y)
+/// as the game stands when it is applied.
+final class PostOp extends InputOp {
+  const PostOp(
+    this.code,
+    this.type, {
+    this.x = 0,
+    this.y = 0,
+    this.pick = false,
+  });
+  final int code, type;
+  final double x, y;
+  final bool pick;
+
+  InputEvent event(GameAgent? Function(double x, double y) pickAt) =>
+      InputEvent(code, type, x: x, y: y, agent: pick ? pickAt(x, y) : null);
+}
+
+/// The host cursor (`hostCursor`).
+final class HostCursorOp extends InputOp {
+  const HostCursorOp(this.x, this.y);
+  final double x, y;
+}
+
+/// The window's focus (the input gate).
+final class FocusOp extends InputOp {
+  const FocusOp(this.focused);
+  final bool focused;
+}
+
+/// A read on the player's replica that made a property view (`view`) or an
+/// agent's sets (`set`): the sim makes them too ([entry]: the entry the read
+/// named, by index).
+final class TouchOp extends InputOp {
+  const TouchOp(this.kind, this.agent, this.entry);
+  final String kind, agent;
+  final int? entry;
+}
+
+/// A log line the player added (warnings, `host`, `held`).
+final class LogOp extends InputOp {
+  const LogOp(this.t, this.type, this.fields);
+  final double t;
+  final String type;
+  final Map<String, Object?> fields;
+}
+
+/// Toggles from the player: god mode, the autopilot.
+final class FlagOp extends InputOp {
+  const FlagOp(this.name, this.value);
+  final String name;
+  final bool value;
+}

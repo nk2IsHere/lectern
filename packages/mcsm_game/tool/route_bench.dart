@@ -15,6 +15,9 @@
 // event-log line and, every 5 s of game time, every live agent's world
 // transform: two builds' files are equal iff the chore outputs, the event
 // log and the agents' placement are bit-identical along the route.
+// --mirror=<n> (perf plan C2) feeds each frame's FrameSnapshot into a
+// GameView (a replica log, as across isolates) and checks it against the
+// game every n frames (mirrorDiff), exiting 1 at the first difference.
 // BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
 // tools/profiler can attach (dart --observe) and window on game time.
 import 'dart:convert';
@@ -146,6 +149,15 @@ Future<void> main(List<String> args) async {
   } else {
     _boot(g, replay.start!);
   }
+  final mirrorEvery = int.tryParse(_opt(args, 'mirror') ?? '');
+  FrameExtractor? extractor;
+  GameView? view;
+  if (mirrorEvery != null) {
+    extractor = FrameExtractor(g);
+    view = GameView(SliceIndex(g.slice.root))
+      ..onInput = (op) => applyInput(g, [op]);
+  }
+  var mirrorChecks = 0;
   final frames = <(double, Map<String, double>)>[];
   final sink = switch (Platform.environment['BENCH_FRAMES']) {
     final String p => File(p).openWrite(),
@@ -180,6 +192,29 @@ Future<void> main(List<String> args) async {
     g.tick(dt);
     close();
     cur['game.total'] = (sw.elapsedMicroseconds - t0) / 1000;
+    if (view != null) {
+      final m0 = sw.elapsedMicroseconds;
+      final snap = extractor!.extract();
+      final m1 = sw.elapsedMicroseconds;
+      view.apply(snap);
+      view.applyDraw(extractor.extractDraw(DrawRequest(g.slice.sceneName, {})));
+      cur['mirror.extract'] = (m1 - m0) / 1000;
+      cur['mirror.apply'] = (sw.elapsedMicroseconds - m1) / 1000;
+      if (n % mirrorEvery! == 0) {
+        mirrorChecks++;
+        final d = mirrorDiff(g, view);
+        if (view.runtime.log.lines.length != g.runtime.log.lines.length) {
+          d.add(
+            'log ${view.runtime.log.lines.length} vs '
+            '${g.runtime.log.lines.length}',
+          );
+        }
+        if (d.isNotEmpty) {
+          stderr.writeln('mirror differs at t=${g.runtime.time}: $d');
+          exit(1);
+        }
+      }
+    }
     final t = g.runtime.time;
     if (t >= from) frames.add((t, cur));
     sink?.writeln('{"t": $t}');
@@ -226,7 +261,8 @@ Future<void> main(List<String> args) async {
     '== route $routePath'
     ' t ${from.toStringAsFixed(1)}–${g.runtime.time.toStringAsFixed(1)}:'
     ' ${frames.length} frames, chores ${g.runtime.engine.playing.length},'
-    ' states ${g.runtime.states.length}',
+    ' states ${g.runtime.states.length}'
+    '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}',
   );
   final keys = {for (final (_, f) in frames) ...f.keys}.toList()..sort();
   final chores = [

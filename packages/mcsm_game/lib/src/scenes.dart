@@ -309,6 +309,14 @@ class SceneManager {
   /// same-named entries of other scenes are not.
   bool isLive(SliceAgent entry) => agentOf(entry) != null;
 
+  /// Bumped whenever an agent is created or destroyed (a replica re-reads
+  /// [liveAgents] then, perf plan C2).
+  int liveVersion = 0;
+
+  /// Every live agent, by name in [findAgent]'s order (the first of a name
+  /// wins).
+  Iterable<GameAgent> get liveAgents => _agents.values.expand((l) => l);
+
   GameAgent? findAgent(String name) {
     final l = _agents[lowerName(name)];
     return l == null || l.isEmpty ? null : l.first;
@@ -346,6 +354,7 @@ class SceneManager {
     final a = GameAgent(data, s);
     s.agents.add(a);
     _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+    liveVersion++;
     hooks.initAgent(a);
     return a;
   }
@@ -369,6 +378,7 @@ class SceneManager {
     hooks.destroyAgent(a);
     hooks.releaseRuntimeProps(a, excluded: ex);
     a.alive = false;
+    liveVersion++;
     _agents[a.name.toLowerCase()]?.remove(a);
     a.scene.agents.remove(a);
     for (final c in [...a.children]) {
@@ -437,6 +447,7 @@ class SceneManager {
   /// scene inserted by render priority, then agent setup 0x4ee940.
   void _activate(GameScene s) {
     final created = [for (final d in s.agentData) GameAgent(d, s)];
+    liveVersion++;
     for (final a in created) {
       s.agents.add(a);
       _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);

@@ -1,0 +1,176 @@
+// The player side of the boundary (perf plan C2): a replica of what the
+// player reads of the game, kept current by each FrameSnapshot. Its runtime
+// is a replica Runtime over the player's own SliceIndex: properties, agent
+// states, placement and the event log; the rest (scenes, cameras, texts,
+// cursor, overlay) is the snapshot's.
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+
+import '../overlay.dart';
+import '../session.dart' show CursorLook, TextureOverrides;
+import 'frame.dart';
+
+/// A live agent of the game, as the player knows it.
+final class ViewAgent {
+  ViewAgent(this.data, this.sceneName);
+
+  /// Its manifest entry (the player's slice).
+  final SliceAgent data;
+
+  /// Its scene file.
+  final String sceneName;
+  String get name => data.name;
+}
+
+/// What the player reads of the game: [apply] each frame's snapshot.
+class GameView {
+  /// [log]: the sim's own event log (one isolate), else a replica log whose
+  /// adds are forwarded to the sim as [LogOp]s.
+  GameView(this.slice, {EventLog? log})
+    : runtime = Runtime.replica(slice, eventLog: log) {
+    if (log == null) {
+      runtime.log.forward = (t, type, fields) =>
+          onInput?.call(LogOp(t, type, fields));
+    }
+    runtime.onTouch = (kind, agent, entry) =>
+        onInput?.call(TouchOp(kind, agent, entry?.index));
+    slice.liveAgent = (n) => _byName[n]?.first.data;
+  }
+
+  /// The player's slice (the same slice on disk as the sim's).
+  final SliceIndex slice;
+
+  /// The replica runtime: properties, states, placement, log, time, camera.
+  final Runtime runtime;
+
+  /// Ops the replica owes the sim (touches; log lines with a replica log).
+  void Function(InputOp op)? onInput;
+
+  int frame = 0;
+  double clock = 0;
+  bool rendered = true;
+  String? sliceEnded;
+  bool focused = false, godMode = false;
+  ({double x, double y}) cursor = (x: 0, y: 0);
+  bool cursorHidden = false;
+  CursorLook? cursorLook;
+  OverlayModel overlayModel = OverlayModel(const []);
+
+  /// The active scenes in order.
+  List<SceneFrame> active = const [];
+
+  /// The last draw frame's answers: the shown scene's camera view and
+  /// hidden flag, the drawn UI scenes' camera views (by lower-cased file).
+  CameraView? shownCamera;
+  bool shownHidden = false;
+  Map<String, CameraView?> cameras = const {};
+
+  /// The runtime's property agents (the sim's views, in creation order).
+  final propertyAgents = <String>[];
+
+  /// Agents whose visibility the game changed and scenes it asked to
+  /// preload, since the player last drained them.
+  final visibilityChanged = <String>{};
+  final preloadRequests = <String>[];
+
+  /// Lua's cursor moves of the last frame.
+  List<(double, double)> cursorSets = const [];
+
+  final _byName = <String, List<ViewAgent>>{};
+  final _byEntry = <int, ViewAgent>{};
+  final texts = <int, String>{};
+  int textureOverrideVersion = 0;
+  Map<int, TextureOverrides> _textures = const {};
+
+  /// Brings the replica to [f]'s frame.
+  void apply(FrameSnapshot f) {
+    for (final (name, json) in f.runtimeEntries) {
+      slice.addRuntimeAgent(name, json);
+    }
+    if (f.liveAgents case final live?) {
+      _byName.clear();
+      _byEntry.clear();
+      for (final (:entry, :scene) in live) {
+        final a = ViewAgent(slice.agentAt(entry), scene);
+        _byName.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+        _byEntry[entry] = a;
+      }
+    }
+    runtime.applyPropDelta(f.props);
+    if (f.stateOrder case final order?) {
+      final old = runtime.states;
+      runtime.states = {for (final k in order) k: f.states[k] ?? old[k]!};
+    } else if (f.states.isNotEmpty) {
+      runtime.states = {...runtime.states, ...f.states};
+    }
+    runtime.world.applyDelta(f.world);
+    runtime
+      ..time = f.time
+      ..camera.current = f.cameraCurrent;
+    if (f.logTail case final tail?) runtime.log.append(tail);
+    frame = f.frame;
+    clock = f.clock;
+    rendered = f.rendered;
+    sliceEnded = f.sliceEnded;
+    focused = f.focused;
+    godMode = f.godMode;
+    active = f.scenes;
+    propertyAgents.addAll(f.propertyAgents);
+    visibilityChanged.addAll(f.visibilityChanged);
+    preloadRequests.addAll(f.preloadRequests);
+    cursorSets = f.cursorSets;
+    textureOverrideVersion = f.textureVersion;
+    if (f.textures case final t?) _textures = t;
+  }
+
+  /// Takes the game's answers for drawing this frame.
+  void applyDraw(DrawFrame d) {
+    shownCamera = d.shownCamera;
+    shownHidden = d.shownHidden;
+    cameras = d.cameras;
+    texts.addAll(d.texts);
+    cursor = d.cursor;
+    cursorHidden = d.cursorHidden;
+    cursorLook = d.cursorLook;
+    overlayModel = d.overlay;
+  }
+
+  /// `Agent::Find`: the first live agent of [name].
+  ViewAgent? findAgent(String name) => _byName[name.toLowerCase()]?.firstOrNull;
+
+  /// The live agent whose entry is [entry].
+  ViewAgent? agentOf(SliceAgent entry) => _byEntry[entry.index];
+  bool isLive(SliceAgent entry) => _byEntry.containsKey(entry.index);
+
+  /// The active scene [name] (`.scene` added if missing), if active.
+  SceneFrame? activeScene(String name) {
+    final dot = name.lastIndexOf('.');
+    final file = '${dot < 0 ? name : name.substring(0, dot)}.scene'
+        .toLowerCase();
+    for (final s in active) {
+      if (s.name.toLowerCase() == file) return s;
+    }
+    return null;
+  }
+
+  /// The string [a] shows (its world text), "" when none was sent.
+  String textOf(ViewAgent a) => texts[a.data.index] ?? '';
+
+  /// One isolate: [a]'s dialog text resolved in the game now and its string
+  /// (the player's layout resolves as it goes, as the game's layout does).
+  String Function(ViewAgent a)? liveText;
+
+  /// The string [a] shows as the player lays it out: [liveText], else the
+  /// one the sim sent.
+  String resolveText(ViewAgent a) => liveText?.call(a) ?? textOf(a);
+
+  /// [a]'s texture overrides, if a Shader* call touched it.
+  TextureOverrides? textureOverridesOf(ViewAgent a) => _textures[a.data.index];
+
+  /// The bottom scene: the first active scene that isn't hidden.
+  String? get bottomScene {
+    for (final s in active) {
+      if (!s.hidden) return s.name;
+    }
+    return null;
+  }
+}

@@ -35,3 +35,7 @@ export 'src/subtitles.dart';
 export 'src/user_store.dart';
 export 'src/walk_boxes.dart';
 export 'src/preloader.dart';
+export 'src/sim/extractor.dart';
+export 'src/sim/frame.dart';
+export 'src/sim/game_view.dart';
+export 'src/sim/mirror_check.dart';

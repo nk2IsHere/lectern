@@ -25,6 +25,10 @@ class SliceAgent {
 
   /// The manifest entry (meshes, transform, props, keys).
   final Map<String, Object?> json;
+
+  /// The entry's place in [SliceIndex.allAgents] (a replica of the game's
+  /// state names entries by it, perf plan C2).
+  int index = -1;
 }
 
 class SkeletonJoint {
@@ -163,7 +167,7 @@ class SliceIndex {
       _agents.putIfAbsent(lowerName(agent.name), () => agent);
       (_byScene[lowerName(agent.scene ?? '')] ??= {})[lowerName(agent.name)] =
           agent;
-      _all.add(agent);
+      _all.add(agent..index = _all.length);
     }
     sceneName = m['scene'] as String?;
     episodeSet = (m['profile'] as Map?)?['episodeSet'] as String?;
@@ -337,6 +341,13 @@ class SliceIndex {
   Iterable<SliceAgent> get allAgents => _all;
   final _all = <SliceAgent>[];
 
+  /// The manifest's entries in [allAgents] (run-time ones follow).
+  int get manifestCount => _manifestCount ?? _all.length;
+  int? _manifestCount;
+
+  /// The entry at [index] of [allAgents].
+  SliceAgent agentAt(int index) => _all[index];
+
   /// Agent lookup is case-insensitive (REPORT-chores §11, INFERRED): [scene]
   /// given, that scene's entry; else the live agent's ([liveAgent]); else the
   /// first entry — except, with a resolver set, an entry of a 3D scene of
@@ -376,7 +387,8 @@ class SliceIndex {
     });
     _agents[lowerName(name)] = a;
     (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
-    _all.add(a);
+    _manifestCount ??= _all.length;
+    _all.add(a..index = _all.length);
     _runtime.add(lowerName(name));
     return a;
   }

@@ -1,0 +1,312 @@
+// The sim side of the boundary (perf plan C2): after each game tick, what
+// the player reads of the game, as a FrameSnapshot of changes; before the
+// next tick, the player's FrameInput applied in order.
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../api/rest.dart' show cameraClipPlanes, cameraFov;
+import '../lua/objects.dart' show symbolOfLua;
+import '../scenes.dart';
+import '../session.dart';
+import '../text2.dart' show AgentText;
+import 'frame.dart';
+
+/// Builds each frame's [FrameSnapshot] from [game] (whose property store it
+/// tracks from now on).
+///
+/// The player's reads that change the game are done here ([extractDraw]),
+/// for the scenes it draws, in the order the player made them in one
+/// isolate: each drawn scene's camera (`Scene::GetCamera` caches its answer)
+/// and each world text's dialog text (`AgentText.resolve`).
+class FrameExtractor {
+  FrameExtractor(this.game, {this.shareLog = false}) {
+    game.runtime.props.startTracking();
+    game.onCursorSet = (x, y) => _cursorSets.add((x, y));
+  }
+
+  final GameSession game;
+
+  /// One isolate: the player reads the sim's own event log (no tail sent).
+  final bool shareLog;
+
+  final _cursorSets = <(double, double)>[];
+  int _liveVersion = -1, _textureVersion = -1;
+  int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
+  List<String> _order = const [];
+  Map<String, AgentState> _sentStates = const {};
+  final _texts = <int, String>{};
+
+  SliceIndex get _slice => game.slice;
+  bool get _episode => _slice.isEpisode;
+
+  /// The 3D scene the player shows after its host sync: the first active
+  /// 3D scene (a single-scene slice's main scene).
+  String? get _target {
+    if (!_episode) return _slice.sceneName;
+    for (final s in game.scenes.active) {
+      final lower = s.name.toLowerCase();
+      if (_slice.sceneList.any(
+        (x) => x.kind == '3d' && x.name.toLowerCase() == lower,
+      )) {
+        return s.name;
+      }
+    }
+    return null;
+  }
+
+  CameraView? _view(GameAgent? cam) {
+    if (cam == null) return null;
+    final clip = cameraClipPlanes(game, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(game, cam),
+      near: clip.near,
+      far: clip.far,
+    );
+  }
+
+  /// Each scene's world-text candidates: its entries with
+  /// `module_text2.prop` (a single-scene slice: every agent, as the player
+  /// listed them first).
+  final _textCandidates = <String, List<SliceAgent>>{};
+  List<SliceAgent> _candidates(String scene) =>
+      _textCandidates.putIfAbsent(scene.toLowerCase(), () {
+        final lower = scene.toLowerCase();
+        bool text(SliceAgent a) => (a.json['props'] as List? ?? const []).any(
+          (p) => '$p'.toLowerCase() == 'module_text2.prop',
+        );
+        return [
+          if (_episode)
+            for (final e in _slice.allAgents)
+              if ((e.scene ?? _slice.sceneName ?? '').toLowerCase() == lower &&
+                  text(e))
+                e,
+          if (!_episode)
+            for (final e in _slice.agents)
+              if (text(e)) e,
+        ];
+      });
+
+  static final _textString = symbolOfLua('Text String');
+
+  /// The drawn host of [scene] lays out its world texts: each live
+  /// candidate's dialog text resolved, its string sent when it changed.
+  void _textsOf(String scene, bool ui, Map<int, String> out) {
+    final s = game.scenes.scene(scene);
+    final entries = [
+      ..._candidates(scene),
+      // Runtime agents with a "Text String" (cloned menu labels).
+      if (s != null && s.active)
+        for (final a in s.agents)
+          if (a.alive &&
+              _slice.isRuntimeAgent(a.name) &&
+              game.propsOf(a).get(_textString) != null)
+            a.data,
+    ];
+    for (final e in entries) {
+      final a = e.scene == null
+          ? game.scenes.findAgent(e.name)
+          : game.scenes.agentOf(e);
+      if (a == null ||
+          !a.alive ||
+          a.scene.name.toLowerCase().startsWith('ui_') != ui) {
+        continue;
+      }
+      final AgentText? t = game.texts[a];
+      t?.resolve();
+      final text = game.textOf(a);
+      final i = a.data.index;
+      if (_texts[i] != text) out[i] = _texts[i] = text;
+    }
+  }
+
+  /// The frame just ticked, for the player: the state it mirrors.
+  FrameSnapshot extract({
+    List<(String, double)> phases = const [],
+    List<(String, double)> timings = const [],
+  }) {
+    final rt = game.runtime;
+    // Run-time entries first: the replica's slice resolves them by name.
+    final all = _slice.allAgents;
+    if (_entriesSent < 0) _entriesSent = _slice.manifestCount;
+    final entries = <(String, Map<String, Object?>)>[];
+    for (var i = _entriesSent; i < all.length; i++) {
+      final e = _slice.agentAt(i);
+      entries.add((e.name, e.json));
+    }
+    _entriesSent = all.length;
+    final scenes = <SceneFrame>[
+      for (final s in game.scenes.active)
+        SceneFrame(
+          s.name,
+          hidden: s.hidden,
+          renderPriority: s.renderPriority,
+          runtimeAgents: [
+            for (final a in s.agents)
+              if (a.alive && _slice.isRuntimeAgent(a.name)) a.data.index,
+          ],
+        ),
+    ];
+
+    // States: changed by identity; the order when it changed.
+    final changed = <String, AgentState>{};
+    var orderChanged = rt.states.length != _order.length;
+    var i = 0;
+    for (final MapEntry(:key, :value) in rt.states.entries) {
+      if (!orderChanged && _order[i] != key) orderChanged = true;
+      i++;
+      if (!identical(_sentStates[key], value)) changed[key] = value;
+    }
+    final order = orderChanged ? [...rt.states.keys] : null;
+    if (order != null) _order = order;
+    _sentStates = rt.states;
+
+    // Placement: anchors of every live agent (the first of a name).
+    final anchors = <String, JointValue?>{};
+    for (final a in game.scenes.liveAgents) {
+      final key = lowerName(a.name);
+      if (anchors.containsKey(key)) continue;
+      final p = a.position, q = a.rotation;
+      anchors[key] = JointValue(
+        Quaternion(q[0], q[1], q[2], q[3]),
+        Vector3(p[0], p[1], p[2]),
+      );
+    }
+
+    List<LiveAgent>? live;
+    if (game.scenes.liveVersion != _liveVersion) {
+      _liveVersion = game.scenes.liveVersion;
+      live = [
+        for (final a in game.scenes.liveAgents)
+          (entry: a.data.index, scene: a.scene.name),
+      ];
+    }
+
+    Map<int, TextureOverrides>? textures;
+    if (game.textureOverrideVersion != _textureVersion) {
+      _textureVersion = game.textureOverrideVersion;
+      textures = {
+        for (final a in game.scenes.liveAgents)
+          a.data.index: ?game.textureOverridesOf(a),
+      };
+    }
+
+    final views = rt.propertyAgents.toList();
+    final newViews = views.sublist(_propertyAgentsSent);
+    _propertyAgentsSent = views.length;
+
+    final log = rt.log.lines;
+    final tail = shareLog ? null : log.sublist(_logSent);
+    _logSent = log.length;
+
+    final visibility = [...game.visibilityChanged];
+    game.visibilityChanged.clear();
+    final preloads = [...game.preloadRequests];
+    game.preloadRequests.clear();
+    final cursorSets = [..._cursorSets];
+    _cursorSets.clear();
+
+    return FrameSnapshot(
+      time: rt.time,
+      frame: game.frame,
+      clock: game.clock,
+      props: rt.props.takeDelta(),
+      states: changed,
+      stateOrder: order,
+      world: rt.world.takeDelta(anchors: anchors),
+      scenes: scenes,
+      liveAgents: live,
+      runtimeEntries: entries,
+      propertyAgents: newViews,
+      visibilityChanged: visibility,
+      preloadRequests: preloads,
+      cameraCurrent: rt.camera.current,
+      rendered: game.rendered,
+      sliceEnded: game.sliceEnded,
+      focused: game.focused,
+      godMode: game.godMode,
+      textureVersion: game.textureOverrideVersion,
+      textures: textures,
+      cursorSets: cursorSets,
+      logTail: tail,
+      phases: phases,
+      timings: timings,
+    );
+  }
+
+  /// What the player draws, for the hosts it has ([req]): the cameras of
+  /// the shown scene and of each drawn UI scene (unhidden, with a host),
+  /// then the world texts of those UI scenes and of the shown scene, the
+  /// cursor and the overlay — read in the order the player read them in one
+  /// isolate (a scene's camera and a text's resolve change the game).
+  DrawFrame extractDraw(
+    DrawRequest req, {
+    List<(String, double)> timings = const [],
+  }) {
+    final shownName = req.predictShown ? _target : req.shown;
+    final shown = shownName == null ? null : game.scenes.scene(shownName);
+    final shownCamera = _view(shown?.camera);
+    final cameras = <String, CameraView?>{};
+    final drawn = <String>[];
+    for (final s in game.scenes.active) {
+      final key = s.name.toLowerCase();
+      if (s.hidden || !req.uiHosts.contains(key)) continue;
+      final cam = s.camera;
+      cameras[key] = _view(cam);
+      if (cam != null) drawn.add(s.name);
+    }
+    final texts = <int, String>{};
+    if (req.texts) {
+      for (final name in drawn) {
+        _textsOf(name, true, texts);
+      }
+      if (shownName case final sh?) {
+        _textsOf(sh, sh.toLowerCase().startsWith('ui_'), texts);
+      }
+    }
+    return DrawFrame(
+      shownCamera: shownCamera,
+      shownHidden: shown?.hidden ?? false,
+      cameras: cameras,
+      texts: texts,
+      cursor: game.cursor,
+      cursorHidden: game.cursorHidden,
+      cursorLook: game.cursorLook,
+      overlay: game.overlay(),
+      timings: timings,
+    );
+  }
+}
+
+/// Applies the player's [ops] to [game] in order, before its next tick.
+/// Returns the flags the player set (`autopilot`).
+Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
+  final flags = <String, bool>{};
+  final rt = game.runtime;
+  for (final op in ops) {
+    switch (op) {
+      case KeyOp(:final vk, :final down):
+        down ? game.keysDown.add(vk) : game.keysDown.remove(vk);
+      case PostOp():
+        game.post(op.event((x, y) => game.pick(x, y)));
+      case HostCursorOp(:final x, :final y):
+        game.hostCursor = (x: x, y: y);
+      case FocusOp(:final focused):
+        game.focused = focused;
+      case TouchOp(:final kind, :final agent, :final entry):
+        final e = entry == null ? null : game.slice.agentAt(entry);
+        kind == 'view'
+            ? rt.properties(agent, entry: e)
+            : rt.agentSet(agent, entry: e);
+      case LogOp(:final t, :final type, :final fields):
+        rt.log.add(t, type, fields);
+      case FlagOp(:final name, :final value):
+        if (name == 'godMode') {
+          game.godMode = value;
+        } else {
+          flags[name] = value;
+        }
+    }
+  }
+  return flags;
+}

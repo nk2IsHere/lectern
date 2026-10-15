@@ -41,8 +41,9 @@ class SceneView {
 /// advance the chores, run due driver tasks, evaluate, then apply property
 /// output and log events.
 class Runtime {
-  Runtime(this.slice, {AgentNodes? nodes})
+  Runtime(this.slice, {AgentNodes? nodes, EventLog? eventLog})
     : _nodes = nodes,
+      log = eventLog ?? EventLog(),
       engine = ChoreEngine(slice),
       scene = SceneView(slice) {
     idle = IdleManager((f, p, loop) => playChore(f, priority: p, loop: loop));
@@ -65,8 +66,34 @@ class Runtime {
   final SliceIndex slice;
   final ChoreEngine engine;
   final SceneView scene;
+
+  /// A replica (perf plan C2): the UI isolate's read-only copy of a sim
+  /// runtime's properties ([applyPropDelta]), agent states and placement.
+  /// Its log forwards adds to the sim ([EventLog.forward]); reads that make a
+  /// view or an agent set here are reported to [onTouch], so the sim makes
+  /// them too (the reads' side effects in one isolate).
+  Runtime.replica(SliceIndex slice, {AgentNodes? nodes, EventLog? eventLog})
+    : this(slice, nodes: nodes ?? MapAgentNodes(), eventLog: eventLog);
+
+  /// A read made a property view (`view`) or layered an agent's sets
+  /// (`set`) that the sim doesn't have: the sim repeats it.
+  void Function(String kind, String agent, SliceAgent? entry)? onTouch;
+  bool _viewing = false;
+
+  /// Applies the sim store's changes; the agent sets it sent are layered
+  /// already (the sim did it).
+  void applyPropDelta(PropDelta d) {
+    props.onReplicated ??= (s) {
+      final key = s.storeKey;
+      if (key != null && key.startsWith('agent:')) {
+        _layered.add(key.substring(6));
+      }
+    };
+    props.applyDelta(d);
+  }
+
   final scheduler = Scheduler();
-  final log = EventLog();
+  final EventLog log;
   late final IdleManager idle;
   late final camera = CameraDirector(this);
 
@@ -115,16 +142,24 @@ class Runtime {
       return v;
     }
     final name = a?.name ?? agent;
-    final view = _views.putIfAbsent(
-      lowerName(_qualified(agent, a)),
-      () => PropertyView(
-        name,
-        agentSet(name, entry: a),
-        _onProperty,
-        transient: agentTransientSet(name, entry: a),
-        onLocationReleased: (agent) => world.keepWorld.add(lowerName(agent)),
-      ),
-    );
+    var made = false;
+    final view = _views.putIfAbsent(lowerName(_qualified(agent, a)), () {
+      made = true;
+      final outer = _viewing;
+      _viewing = true;
+      try {
+        return PropertyView(
+          name,
+          agentSet(name, entry: a),
+          _onProperty,
+          transient: agentTransientSet(name, entry: a),
+          onLocationReleased: (agent) => world.keepWorld.add(lowerName(agent)),
+        );
+      } finally {
+        _viewing = outer;
+      }
+    });
+    if (made) onTouch?.call('view', agent, entry);
     if (a != null) {
       _viewOf[a] = view;
     } else {
@@ -155,6 +190,7 @@ class Runtime {
     final key = _qualified(agent, a);
     final x = props.agent(key);
     if (_layered.add(lowerName(key))) {
+      if (!_viewing) onTouch?.call('set', agent, entry);
       final r = agentRuntimeSet(agent, entry: a);
       final sceneProps = agentSceneSet(agent, entry: a);
       if (a != null) fillAgentSet(sceneProps, a.json);
