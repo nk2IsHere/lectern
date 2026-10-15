@@ -139,6 +139,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   bool _infoAsked = false;
 
+  /// The sim's crash (the game stops; the panel stays live).
+  String? _simError;
+
   String? _lastDump, _busyStatus;
   int _logSeen = 0;
   FrameSample? _sample;
@@ -618,8 +621,11 @@ class _PlayerAppState extends State<PlayerApp>
         if (until != null) {
           _trace?.close(s.runtime.log.toJsonLines());
           final p = widget.debug.profiler;
-          Future.wait([s.close(), if (p != null) p.close(), _frames.stop()])
-              .whenComplete(() => exit(0));
+          Future.wait([
+            s.close(),
+            if (p != null) p.close(),
+            _frames.stop(),
+          ]).whenComplete(() => exit(0));
         }
       }
       return;
@@ -633,8 +639,18 @@ class _PlayerAppState extends State<PlayerApp>
     final sample = _sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     // A debug pause skips the frame (nothing recorded); the picture stays.
-    if (gameDt > 0) {
-      await s.step(gameDt);
+    if (gameDt > 0 && _simError == null) {
+      try {
+        await s.step(gameDt);
+      } catch (e) {
+        // The sim died (perf spec R5 C-f): its error shows, the panel stays
+        // live (restart from it).
+        _simError = s.simError ?? '$e';
+        widget.log?.call('sim stopped: $_simError');
+        _busy = false;
+        if (mounted) _panelSet(() {});
+        return;
+      }
       for (final (x, y) in s.view.cursorSets) {
         _cursorSet(x, y);
       }
@@ -754,6 +770,19 @@ class _PlayerAppState extends State<PlayerApp>
               ),
             ),
           ),
+          if (_simError case final e?)
+            Positioned.fill(
+              child: Center(
+                child: Text(
+                  'The game stopped:\n$e',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFFF8080),
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ),
           if (s.view.sliceEnded case final scene?)
             Positioned.fill(
               child: Center(

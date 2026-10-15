@@ -23,6 +23,24 @@ void main() {
     },
   );
 
+  test(
+    '--sim: real time runs the sim on its own isolate, a capture in '
+    'this one; inline or isolate chooses; anything else is a usage error',
+    () {
+      expect(PlayerArgs.parse(['--slice=/s']).sim, 'isolate');
+      expect(PlayerArgs.parse(['--slice=/s', '--capture=/o']).sim, 'inline');
+      expect(PlayerArgs.parse(['--slice=/s', '--sim=inline']).sim, 'inline');
+      expect(
+        PlayerArgs.parse(['--slice=/s', '--capture=/o', '--sim=isolate']).sim,
+        'isolate',
+      );
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', '--sim=thread']),
+        throwsA(isA<UsageError>()),
+      );
+    },
+  );
+
   test('real time: defaults', () {
     final a = PlayerArgs.parse(['--slice=/d/s/x']);
     expect((a.capture, a.width, a.height, a.until), (null, 1280, 720, null));

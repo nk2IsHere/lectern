@@ -1,0 +1,291 @@
+// The game simulation on its own isolate (perf plan C2, stage C2-2): the
+// SimHost runs there; the player's UI isolate sends input and frame
+// requests and receives each frame's snapshot, so the game's tick overlaps
+// the UI's paint (real time runs one frame ahead, `pipelined`).
+import 'dart:async';
+import 'dart:isolate';
+
+import 'package:mcsm_audio/mcsm_audio.dart' show AudioSink;
+import 'package:mcsm_audio_out/mcsm_audio_out.dart' show RemoteAudioSink;
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+
+import '../app/args.dart';
+import '../app/debug/fast_forward.dart';
+import '../app/debug/game_info.dart';
+import 'sim_client.dart';
+import 'sim_host.dart';
+
+/// One game frame from the sim isolate: its snapshot, the bridge's answer
+/// (sections timed, the run trace's fields) and the draw answers for the
+/// hosts the player had when it asked; [dt] is the frame's step.
+typedef SimFrame = ({
+  double dt,
+  FrameSnapshot core,
+  AfterFrame after,
+  DrawFrame draw,
+});
+
+/// The sim on its own isolate.
+class IsolateSim implements SimClient {
+  IsolateSim._(this._isolate, this._send, this._replies, this.scripted);
+
+  /// Spawns the sim isolate and opens the game there as [a] (or [start])
+  /// says; its log lines come to [log]; [onError] hears a crash.
+  static Future<IsolateSim> spawn(
+    PlayerArgs a, {
+    required void Function(String) log,
+    SimStart? start,
+    void Function(String error)? onError,
+  }) async {
+    final replies = ReceivePort(), errors = ReceivePort();
+    final isolate = await Isolate.spawn(
+      _main,
+      (replies.sendPort, a, start),
+      onError: errors.sendPort,
+      debugName: 'mcsm sim',
+    );
+    final ready = Completer<(SendPort, bool)>();
+    late final IsolateSim sim;
+    errors.listen((e) {
+      final m = e is List ? '${e.first}\n${e.length > 1 ? e[1] : ''}' : '$e';
+      if (!ready.isCompleted) {
+        ready.completeError(StateError('sim isolate: $m'));
+        return;
+      }
+      sim._fail('sim isolate: $m');
+      onError?.call(m);
+    });
+    replies.listen((m) {
+      switch (m) {
+        case ('ready', final SendPort p, final bool scripted):
+          ready.complete((p, scripted));
+        case ('log', final String line):
+          log(line);
+        case ('reply', final int id, final Object? value):
+          sim._pending.remove(id)?.complete(value);
+        case ('progress', final int id, final double t):
+          sim._progress[id]?.call(t);
+        case ('error', final int id, final String error):
+          sim._pending.remove(id)?.completeError(StateError(error));
+      }
+    });
+    final (port, scripted) = await ready.future;
+    sim = IsolateSim._(isolate, port, [replies, errors], scripted);
+    return sim;
+  }
+
+  final Isolate _isolate;
+  final SendPort _send;
+  final List<ReceivePort> _replies;
+
+  @override
+  final bool scripted;
+
+  int _ids = 0;
+  final _pending = <int, Completer<Object?>>{};
+  final _progress = <int, void Function(double)>{};
+  final _ops = <InputOp>[];
+  String? _failed;
+
+  void _fail(String m) {
+    _failed = m;
+    for (final c in _pending.values) {
+      c.completeError(StateError(m));
+    }
+    _pending.clear();
+  }
+
+  Future<T> _call<T>(String kind, [Object? arg]) {
+    if (_failed case final f?) return Future.error(StateError(f));
+    final id = ++_ids;
+    final c = _pending[id] = Completer<Object?>();
+    _send.send((kind, id, arg));
+    return c.future.then((v) => v as T);
+  }
+
+  /// The ops queued since the last request (they go with it).
+  List<InputOp> _takeOps() {
+    final ops = [..._ops];
+    _ops.clear();
+    return ops;
+  }
+
+  @override
+  bool get inline => false;
+
+  @override
+  EventLog? get sharedLog => null;
+
+  @override
+  void post(InputOp op) => _ops.add(op);
+
+  @override
+  Future<FrameSnapshot> snapshot() =>
+      _call<FrameSnapshot>('snapshot', _takeOps());
+
+  /// The next game frame of [dt] seconds: the ops queued so far applied
+  /// first, then the tick, the bridge ([trace]: the run trace's fields) and
+  /// the draw answers for [req].
+  Future<SimFrame> frame(double dt, DrawRequest req, {bool trace = false}) =>
+      _call<SimFrame>('frame', (dt, _takeOps(), req, trace));
+
+  @override
+  FutureOr<FrameSnapshot> tick(double dt) =>
+      throw UnsupportedError('an isolate sim steps by frame()');
+
+  @override
+  FutureOr<AfterFrame> after({bool trace = false}) =>
+      throw UnsupportedError('an isolate sim steps by frame()');
+
+  @override
+  FutureOr<DrawFrame> draw(DrawRequest req) =>
+      _call<DrawFrame>('draw', (_takeOps(), req));
+
+  @override
+  void startAudio(AudioSink? output) => _send.send((
+    'audio',
+    0,
+    output is RemoteAudioSink ? (output.port, output.stream) : null,
+  ));
+
+  @override
+  Future<FastForwardResult> fastForward(
+    FastForwardTarget target, {
+    void Function(double time)? onProgress,
+  }) {
+    final id = _ids + 1;
+    if (onProgress != null) _progress[id] = onProgress;
+    return _call<FastForwardResult>('ff', (
+      _takeOps(),
+      target,
+    )).whenComplete(() => _progress.remove(id));
+  }
+
+  @override
+  Future<List<InfoSection>> info() => _call('info');
+
+  @override
+  Future<List<(String, String)>> gameSaves() => _call('saves');
+
+  @override
+  Future<String?> routeLines() => _call('route');
+
+  @override
+  void recordTo(String path) => _send.send(('recordTo', 0, path));
+
+  @override
+  Future<String> dump(
+    String runDir, {
+    List<int>? screenshot,
+    List<String> notes = const [],
+  }) => _call('dump', (runDir, screenshot, notes));
+
+  @override
+  Future<String?> saveHere(String runDir) => _call('saveHere', runDir);
+
+  @override
+  Future<List<String>> captureReport(String outDir) => _call('report', outDir);
+
+  @override
+  Future<int> engineProblems() => _call('problems');
+
+  @override
+  Future<String> eventsJson() => _call('events');
+
+  @override
+  Future<void> close() async {
+    if (_failed == null) {
+      await _call<Object?>(
+        'close',
+      ).timeout(const Duration(seconds: 5), onTimeout: () => null);
+    }
+    _isolate.kill();
+    for (final p in _replies) {
+      p.close();
+    }
+  }
+
+  /// The sim isolate: opens the game, then serves requests in order.
+  static Future<void> _main((SendPort, PlayerArgs, SimStart?) args) async {
+    final (reply, a, start) = args;
+    final host = SimHost.open(
+      a,
+      log: (m) => reply.send(('log', m)),
+      start: start,
+      shareLog: false,
+    );
+    RemoteAudioSink? sink;
+    final port = ReceivePort();
+    reply.send(('ready', port.sendPort, host.script != null));
+    await for (final msg in port) {
+      final (String kind, int id, Object? arg) = msg as (String, int, Object?);
+      try {
+        final Object? value;
+        switch (kind) {
+          case 'frame':
+            final (dt, ops, req, trace) =
+                arg! as (double, List<InputOp>, DrawRequest, bool);
+            host.input(ops);
+            // Pipelined: the frame is presented about one frame from now.
+            sink?.delay = dt;
+            final core = host.tick(dt);
+            final after = host.after(trace: trace);
+            value = (dt: dt, core: core, after: after, draw: host.draw(req));
+          case 'snapshot':
+            host.input(arg! as List<InputOp>);
+            value = host.snapshot();
+          case 'draw':
+            final (ops, req) = arg! as (List<InputOp>, DrawRequest);
+            host.input(ops);
+            value = host.draw(req);
+          case 'audio':
+            final remote = arg as (SendPort, int)?;
+            sink = remote == null
+                ? null
+                : RemoteAudioSink(remote.$1, remote.$2);
+            host.startAudio(sink);
+            continue;
+          case 'ff':
+            final (ops, target) = arg! as (List<InputOp>, FastForwardTarget);
+            host.input(ops);
+            value = await host.fastForward(
+              target,
+              onProgress: (t) => reply.send(('progress', id, t)),
+            );
+          case 'info':
+            value = host.info();
+          case 'saves':
+            value = host.gameSaves();
+          case 'route':
+            value = host.routeLines();
+          case 'recordTo':
+            host.recordTo(arg! as String);
+            continue;
+          case 'dump':
+            final (dir, png, notes) =
+                arg! as (String, List<int>?, List<String>);
+            value = host.dump(dir, screenshot: png, notes: notes);
+          case 'saveHere':
+            value = host.saveHere(arg! as String);
+          case 'report':
+            value = host.captureReport(arg! as String);
+          case 'problems':
+            value = host.engineProblems;
+          case 'events':
+            value = host.eventsJson();
+          case 'close':
+            host.close();
+            reply.send(('reply', id, null));
+            port.close();
+            return;
+          default:
+            throw StateError('unknown sim request $kind');
+        }
+        reply.send(('reply', id, value));
+      } catch (e, st) {
+        reply.send(('error', id, '$e\n$st'));
+      }
+    }
+  }
+}

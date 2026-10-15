@@ -1,0 +1,86 @@
+@Tags(['slicedata'])
+library;
+
+// The sim on its own isolate (perf plan C2-2): frames, the view's replica,
+// and every command the player sends — fast-forward, panel info, the run's
+// route, F12 dump, F5 save, close.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/args.dart';
+import 'package:mcsm_player/src/app/debug/fast_forward.dart';
+import 'package:mcsm_player/src/sim/isolate_sim.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
+
+final _slice =
+    Platform.environment['MCSM_SLICE'] ??
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+
+void main() {
+  final skip = File('$_slice/manifest.json').existsSync()
+      ? false
+      : 'no slice at $_slice';
+
+  test(
+    'frames, the replica and the commands across isolates',
+    () async {
+      final out = Directory.systemTemp.createTempSync('isolate_sim');
+      addTearDown(() => out.deleteSync(recursive: true));
+      final a = PlayerArgs.parse([
+        '--slice=$_slice',
+        '--audio=off',
+        '--saves=off',
+        '--seed=1',
+      ]);
+      final logs = <String>[];
+      final sim = await IsolateSim.spawn(a, log: logs.add);
+      addTearDown(sim.close);
+      final view = GameView(SliceIndex(_slice))..onInput = sim.post;
+      view.apply(await sim.snapshot());
+      sim
+        ..startAudio(null)
+        ..post(const FocusOp(true));
+      final req = DrawRequest(view.slice.sceneName, const {});
+      for (var i = 0; i < 300; i++) {
+        final f = await sim.frame(1 / 60, req, trace: i == 299);
+        view
+          ..apply(f.core)
+          ..applyDraw(f.draw);
+        if (i == 299) expect(f.after.trace?['gate'], isTrue);
+        // The player's reads make views in the sim too (touches, next frame).
+        if (view.shownCamera case final c?) view.runtime.properties(c.agent);
+      }
+      expect(view.runtime.time, closeTo(5, 1e-6));
+      expect(view.shownCamera, isNotNull);
+      expect(view.runtime.states, isNotEmpty);
+      expect(view.runtime.props.sets.length, greaterThan(100));
+      // The replica log holds the sim's lines (tails).
+      expect(
+        view.runtime.log.lines.where((l) => l['type'] == 'chore_start'),
+        isNotEmpty,
+      );
+
+      expect(await sim.info(), isNotEmpty);
+      final route = await sim.routeLines();
+      expect(InputReplay.parse(route!).seed, isNotNull);
+      final dump = await sim.dump(out.path, notes: ['test']);
+      expect(File('$dump/state.json').existsSync(), isTrue);
+      final save = await sim.saveHere(out.path);
+      expect(File('$save/route.jsonl').existsSync(), isTrue);
+
+      final progress = <double>[];
+      final r = await sim.fastForward(
+        FastForwardTarget.parse('t:12'),
+        onProgress: progress.add,
+      );
+      expect(r.reached, isTrue);
+      view.apply(await sim.snapshot());
+      expect(view.runtime.time, greaterThanOrEqualTo(12 - 1e-9));
+      expect(await sim.eventsJson(), contains('chore_start'));
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+}

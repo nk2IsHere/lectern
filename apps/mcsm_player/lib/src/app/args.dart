@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -39,7 +39,13 @@ class PlayerArgs {
     this.recordFrames,
     this.panel = false,
     this.cull = 'on',
+    this.sim = 'inline',
   });
+
+  /// `--sim` (perf plan C2): where the game simulation runs — `isolate`
+  /// (its own isolate, real time's default: its tick overlaps the paint) or
+  /// `inline` (this isolate, a capture's default and the fallback).
+  final String sim;
 
   /// `--cull`: `on` (default) skips skinned agents wholly outside a pass's
   /// view (AgentBounds); `off` draws them all; `ab` (capture) writes each
@@ -193,6 +199,7 @@ class PlayerArgs {
         'record-frames',
         'panel',
         'cull',
+        'sim',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
       }.contains(m[1])) {
@@ -323,6 +330,11 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--panel wants on or off, got "$v"'),
+      },
+      sim: switch (opts['sim'] ??
+          (opts['capture'] == null ? 'isolate' : 'inline')) {
+        final v when v == 'inline' || v == 'isolate' => v,
+        final v => throw UsageError('--sim wants inline or isolate, got "$v"'),
       },
       background: background,
     );

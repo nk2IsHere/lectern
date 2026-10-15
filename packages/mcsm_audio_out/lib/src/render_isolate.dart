@@ -73,6 +73,9 @@ class RenderIsolate {
   Stream<Float32List> get blocks => _blocks.stream;
   Stream<String> get problems => _problems.stream;
 
+  /// The isolate's command port (another isolate's sink sends to it).
+  SendPort get commandPort => _send;
+
   /// Applies [c] at frame [at] (at the render head when null or past).
   void command(AudioCommand c, {int? at}) => _send.send(('cmd', c, at));
 

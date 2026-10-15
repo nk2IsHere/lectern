@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
@@ -90,6 +91,12 @@ class AudioOutput implements AudioSink {
   void command(AudioCommand c, {double? at}) =>
       _renderer.command(c, at: commandFrame(consumed()));
 
+  /// A sink for another isolate (the sim's audio bridge, perf plan C2):
+  /// commands go straight to the render isolate, timed as [command] times
+  /// them.
+  RemoteAudioSink get remote =>
+      RemoteAudioSink(_renderer.commandPort, _src.soundHash.hash);
+
   /// Pauses or resumes the stream (the debug pause; the fill loop idles
   /// while nothing is consumed).
   void setPaused(bool paused) {
@@ -101,5 +108,47 @@ class AudioOutput implements AudioSink {
   Future<void> dispose() async {
     await _renderer.dispose();
     if (_handle case final h?) await _so.stop(h);
+  }
+}
+
+/// [AudioOutput]'s commands from another isolate (perf plan C2): the audio
+/// position is read through flutter_soloud's isolate bindings (its engine is
+/// process-wide), each command goes to the render isolate's [port] at the
+/// frame [AudioOutput.command] picks, plus [delay].
+class RemoteAudioSink implements AudioSink {
+  RemoteAudioSink(this.port, this.stream, {double Function()? consumed})
+    : _consumed = consumed;
+
+  /// The render isolate's command port and the output stream's sound hash.
+  final SendPort port;
+  final int stream;
+  final double Function()? _consumed;
+
+  /// Seconds between the frame the sim is on and its presentation (the
+  /// pipelined sim runs a frame ahead): commands land that much later, so
+  /// they're heard against the picture as in one isolate.
+  double delay = 0;
+
+  /// The stream's consumed time, as [AudioOutput.consumed] reads it (whole
+  /// microseconds).
+  double consumed() {
+    if (_consumed case final f?) return f();
+    // flutter_soloud 5.2.0 (pinned) marks SoLoudIsolate experimental.
+    // ignore: experimental_member_use
+    final v = SoLoudIsolate.instance.bindings
+        .getStreamTimeConsumed(SoundHash(stream))
+        .value;
+    return (v * Duration.microsecondsPerSecond).round() / 1e6;
+  }
+
+  int _last = 0;
+
+  /// Commands keep their order: a frame's shorter [delay] never schedules a
+  /// command before one already sent (the output's position only grows).
+  @override
+  void command(AudioCommand c, {double? at}) {
+    final f = AudioOutput.commandFrame(consumed() + delay);
+    if (f > _last) _last = f;
+    port.send(('cmd', c, _last));
   }
 }

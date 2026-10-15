@@ -18,6 +18,7 @@ import '../binding/overlay_view.dart';
 import '../binding/particles.dart';
 import '../binding/world_text.dart';
 import '../binding/scene_binding.dart';
+import '../sim/isolate_sim.dart';
 import '../sim/sim_client.dart';
 import '../sim/sim_host.dart';
 import 'args.dart';
@@ -238,6 +239,7 @@ class Session {
     FastForwardTarget target, {
     void Function(double time)? onProgress,
   }) async {
+    await _drain();
     final r = await sim.fastForward(target, onProgress: onProgress);
     // The view catches up with the state it reached.
     view.apply(await sim.snapshot());
@@ -313,12 +315,24 @@ class Session {
       noRoute: noRoute,
       start: start,
     );
-    final SimClient sim = InlineSim(SimHost.open(a, log: log, start: chosen));
+    // The game simulation: on its own isolate (real time; its tick overlaps
+    // the paint) or in this one (capture, --sim=inline).
+    String? crashed;
+    final SimClient sim = a.sim == 'isolate'
+        ? await IsolateSim.spawn(
+            a,
+            log: log,
+            start: chosen,
+            onError: (m) => crashed = m,
+          )
+        : InlineSim(SimHost.open(a, log: log, start: chosen));
     final view = GameView(SliceIndex(a.slice), log: sim.sharedLog)
       ..onInput = sim.post;
     if (sim case InlineSim(:final host)) view.liveText = host.liveText;
     view.apply(await sim.snapshot());
-    final s = Session._(sim, view, a, Scene(), log);
+    final s = Session._(sim, view, a, Scene(), log)
+      ..pipelined = !sim.inline && a.capture == null
+      .._crashed = () => crashed;
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
     if (!s.episode) await s.syncHosts();
@@ -344,7 +358,8 @@ class Session {
 
       s.output = await AudioOutput.start(a.slice, log: warn);
     }
-    sim.startAudio(s.output);
+    // Across isolates the bridge sends to the render isolate itself.
+    sim.startAudio(sim.inline ? s.output : s.output?.remote);
     return s;
   }
 
@@ -357,9 +372,59 @@ class Session {
   /// `--camera`'s debug view, rendered instead of the runtime's camera.
   Camera? debugCamera;
 
+  /// Real time across isolates: the sim computes the next frame while this
+  /// one is drawn (perf spec R5 C-e).
+  bool pipelined = false;
+
+  /// The frame requested ahead (pipelined).
+  Future<SimFrame>? _next;
+
+  String? Function() _crashed = () => null;
+
+  /// The sim isolate's crash, if it died (the panel stays live).
+  String? get simError => _crashed();
+
+  /// Applies the frame requested ahead, if any (before a fast-forward or a
+  /// request that reads the game: every snapshot is applied in order).
+  Future<void> _drain() async {
+    final next = _next;
+    if (next == null) return;
+    _next = null;
+    final f = await next;
+    view
+      ..apply(f.core)
+      ..applyDraw(f.draw);
+  }
+
+  /// One frame across isolates: the frame asked for last (pipelined) or now,
+  /// applied as [step] applies one; pipelined, the next is asked for once the
+  /// hosts synced, so its tick runs while this frame is drawn.
+  Future<void> _stepIsolate(double dt) async {
+    final sim = this.sim as IsolateSim;
+    final wait = Stopwatch()..start();
+    final f = await (_next ?? sim.frame(dt, drawRequest, trace: traceDraw));
+    // The UI isolate waited this long for the sim (idle, not its work).
+    onTiming?.call('sim.wait', wait.elapsedMicroseconds / 1000);
+    _next = null;
+    _dt = f.dt;
+    view.apply(f.core);
+    onPhases?.call(f.core.phases);
+    _timings(f.core.timings);
+    if (episode) await syncHosts();
+    final sw = Stopwatch()..start();
+    particles?.step(f.dt);
+    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+    if (pipelined) _next = sim.frame(dt, drawRequest, trace: traceDraw);
+    view.applyDraw(f.draw);
+    _timings(f.after.timings);
+    _timings(f.draw.timings);
+    trace = f.after.trace;
+  }
+
   /// One runtime frame, then the audio bridge (and, in capture, the audio up
   /// to the new runtime time).
   Future<void> step(double dt) async {
+    if (!sim.inline) return _stepIsolate(dt);
     _dt = dt;
     final pending = sim.tick(dt);
     final core = pending is FrameSnapshot ? pending : await pending;
@@ -384,9 +449,13 @@ class Session {
   Map<String, Object?>? trace;
 
   /// What the player draws: the shown host and the UI hosts.
-  DrawRequest get drawRequest => DrawRequest(hosts.current?.sceneFile, {
-    for (final k in _ui.keys) k,
-  }, texts: view.liveText == null);
+  DrawRequest get drawRequest => DrawRequest(
+    hosts.current?.sceneFile,
+    {for (final k in _ui.keys) k},
+    texts: view.liveText == null,
+    // A frame asked for ahead shows the host its own scene list picks.
+    predictShown: pipelined && episode,
+  );
 
   /// The game's draw answers now (inline; the isolate's come with its
   /// frames).
@@ -413,6 +482,11 @@ class Session {
   double? get audioTime => output?.clock.now();
 
   Future<void> close() async {
+    try {
+      await _drain();
+    } catch (_) {
+      // A dead sim: nothing to drain.
+    }
     await sim.close();
     await output?.dispose();
   }
