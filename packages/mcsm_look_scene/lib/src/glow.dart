@@ -13,9 +13,13 @@ import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions, uniformTransients;
 // ignore: implementation_imports
+import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
+// ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
+
+import 'package:vector_math/vector_math.dart';
 
 import 'glow_mask.dart';
 
@@ -103,6 +107,11 @@ class TtGlow extends CustomRenderPass {
 
   _Targets? _targets;
 
+  /// Items to leave out of the mask because they draw no pixel in the view
+  /// whose culling [frustum] is given (skinned agents wholly out of it,
+  /// LookBinding.viewCulled); null culls nothing beyond the render layer's.
+  bool Function(RenderItem item, Frustum frustum)? viewCulled;
+
   @override
   String get name => 'TtGlow';
 
@@ -180,6 +189,7 @@ class TtGlow extends CustomRenderPass {
       glowOf: (item) => glow[item.material] ?? 0,
       emissiveOf: (item) => emissive[item.material],
       include: (item) => !blended.contains(item.material),
+      culled: viewCulled,
       emissiveShader: _emissiveMask,
       white: Material.whitePlaceholder(null),
     );

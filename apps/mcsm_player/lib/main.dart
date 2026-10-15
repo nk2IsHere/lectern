@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
@@ -27,6 +28,7 @@ Future<void> main(List<String> argv) async {
           await runCapture(args, log: log);
           exit(0);
         }
+        AgentBounds.enabled = args.cull != 'off';
         runApp(PlayerHost(args, log: log));
       } catch (e) {
         log('error: $e');

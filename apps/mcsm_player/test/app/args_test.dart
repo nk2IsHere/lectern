@@ -207,4 +207,25 @@ void main() {
       throwsA(isA<UsageError>()),
     );
   });
+
+  test('--panel opens the F1 panel; --cull picks the view culling (ab/aa '
+      'for captures); --window is the unattended window\'s size', () {
+    final d = PlayerArgs.parse(['--slice=/s']);
+    expect((d.panel, d.cull), (false, 'on'));
+    final a = PlayerArgs.parse([
+      '--slice=/s',
+      '--panel=on',
+      '--cull=ab',
+      '--window=1414x796',
+    ]);
+    expect((a.panel, a.cull), (true, 'ab'));
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--cull=maybe']),
+      throwsA(isA<UsageError>()),
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--panel=yes']),
+      throwsA(isA<UsageError>()),
+    );
+  });
 }

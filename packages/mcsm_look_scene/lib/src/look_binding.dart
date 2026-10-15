@@ -4,10 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/viewport_camera.dart'
+    show cullingFrustum;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 import 'package:vector_math/vector_math.dart';
 
+import 'agent_bounds.dart';
 import 'display_space.dart';
 import 'glow.dart';
 import 'glow_mask.dart';
@@ -51,6 +57,29 @@ class _Draw {
 
   /// ShaderHideTexture hid this set's instance.
   bool textureHidden = false;
+
+  /// The agent look this set's texture keys were last read from, and what
+  /// they were: an [AgentLook] is rebuilt when the agent's properties change
+  /// and caches each key itself, so for the same look they can't differ.
+  AgentLook? keysOf;
+  late Vector4 uvKeys;
+  late Vector3 tintKeys;
+  late bool visibleKey;
+
+  /// `<stem> - Texture` on the look (null: the set's own or its Shader*
+  /// override, [overrideTexture], which changes on its own).
+  String? lookTexture;
+
+  /// Reads [look]'s texture keys for this set unless they were read from it.
+  void readKeys(AgentLook look) {
+    if (identical(keysOf, look)) return;
+    keysOf = look;
+    uvKeys = look.textureTransform(tt.diffuseTexture);
+    tintKeys = look.textureDiffuse(tt.diffuseTexture);
+    visibleKey = look.textureVisible(tt.diffuseTexture);
+    lookTexture =
+        look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
+  }
 }
 
 /// A triangle set's outline hull (converter 3g-r2) and its material.
@@ -64,6 +93,9 @@ class _Outline {
 class _Object {
   _Object(this.look);
   final LookObject look;
+
+  /// The debug key of its packed constants ([LookBinding.debugPacked]).
+  late final String id = '${look.agent}|${look.group}|${look.lightmapped}';
   final draws = <_Draw>[];
   Node? agentNode, lightEnvNode;
 
@@ -116,7 +148,55 @@ class LookBinding {
     this._outlines,
     this._postScene,
     this._layered,
+    this.bounds,
   );
+
+  /// Every agent's render items and the box the exe bounds it by: the
+  /// shadow maps' fits, and the view culling of skinned agents
+  /// ([beforeRender]).
+  final AgentBounds bounds;
+
+  /// After `Scene.update`, before `Scene.render` (both on [scene], this
+  /// look's): the agents' boxes for this frame; with [viewProjection] (the
+  /// render camera's, flutter_scene frame), the skinned agents wholly out of
+  /// its view leave the colour pass (flutter_scene can't bound a posed
+  /// skinned mesh: unculledSkinned; such an agent draws no pixel), then the
+  /// shadow maps and the occlusion buffer. Call [afterRender] once the scene
+  /// rendered.
+  void beforeRender(Scene scene, {Matrix4? viewProjection}) {
+    final sw = onLap == null ? null : (Stopwatch()..start());
+    afterRender();
+    bounds.beginFrame(scene.renderScene);
+    if (viewProjection != null) {
+      final frustum = cullingFrustum(viewProjection);
+      for (final b in bounds.bodies) {
+        if (b.bounded.isEmpty || !bounds.outside(b, frustum)) continue;
+        for (final it in b.bounded) {
+          if (it.layers == 0) continue;
+          _viewCulled.add((it, it.layers));
+          // The colour pass skips an item off its view's layers.
+          it.layers = 0;
+        }
+      }
+    }
+    if (onLap case final f? when sw != null) {
+      f('look.viewCull', sw.elapsedMicroseconds / 1000);
+      f('count.viewCulled', _viewCulled.length.toDouble());
+    }
+    shadows?.render(scene, viewProjection: viewProjection);
+  }
+
+  /// The items [beforeRender] took out of the colour pass get their layers
+  /// back (the scene's pre-pass refreshes them each update as well).
+  void afterRender() {
+    bounds.live = false;
+    for (final (it, layers) in _viewCulled) {
+      it.layers = layers;
+    }
+    _viewCulled.clear();
+  }
+
+  final _viewCulled = <(RenderItem, int)>[];
 
   /// Problems worth a log line (attach's `warn`).
   void Function(String)? warn;
@@ -305,6 +385,8 @@ class LookBinding {
     final slice = frame.slice.root;
     final mats = <String, TtMaterial>{};
     final bounds = <String, MeshBounds>{};
+    // Skinned meshes' per-joint vertex boxes (the view culling's).
+    final skinned = <String, SkinnedMeshBounds>{};
     final files = glbs != null
         ? [
             for (final g in glbs)
@@ -319,6 +401,7 @@ class LookBinding {
     for (final f in files) {
       mats.addAll(TtMaterial.readGlb(f));
       bounds.addAll(MeshBounds.readGlb(f));
+      skinned.addAll(SkinnedMeshBounds.readGlb(f));
     }
     final nodes = <String, Node>{};
     final objects = <String, _Object>{};
@@ -546,6 +629,7 @@ class LookBinding {
         if (!File(f).existsSync()) continue;
         mats.addAll(TtMaterial.readGlb(f));
         bounds.addAll(MeshBounds.readGlb(f));
+        skinned.addAll(SkinnedMeshBounds.readGlb(f));
       }
       final before = {...objects.keys};
       await walk(sub, null, null);
@@ -574,6 +658,7 @@ class LookBinding {
         if (!File(f).existsSync()) continue;
         mats.addAll(TtMaterial.readGlb(f));
         bounds.addAll(MeshBounds.readGlb(f));
+        skinned.addAll(SkinnedMeshBounds.readGlb(f));
       }
       final before = {...objects.keys};
       await walk(sub, agent, agentNode);
@@ -626,6 +711,23 @@ class LookBinding {
     }
     // The type-3 light's casters (S2 §1a: Cast Shadow + the cast-group test
     // against the agent's lighting groups).
+    // Each agent's meshes (the manifest's list: hidden ones count).
+    List<MeshBounds> meshesOf(String agent) => [
+      for (final m in (frame.entry(agent)?.json['meshes'] as List?) ?? const [])
+        if (m case {'mesh': final String name}) ?bounds[name],
+    ];
+    final agentBounds = AgentBounds(
+      [
+        for (final MapEntry(key: agent, value: node) in agentNodes.entries)
+          (agent, node, meshesOf(agent)),
+      ],
+      agentNodes: agentNodes.values.toSet(),
+      scaleOf: (agent) => renderScale(frame.valueOf, agent),
+      skinnedOf: (mesh) => skinned[mesh],
+      // The outline hulls are pushed out in clip space: never culled.
+      cullable: (item) =>
+          !outlines.any((o) => identical(o.material, item.material)),
+    );
     TtShadows? shadows;
     final lights = shadowLights(frame.lights);
     if (lights.length > 1) {
@@ -642,12 +744,6 @@ class LookBinding {
       );
     } else if (lights.isNotEmpty) {
       final l = lights.first;
-      // Each caster's meshes (the manifest's list: hidden ones count).
-      List<MeshBounds> meshesOf(String agent) => [
-        for (final m
-            in (frame.entry(agent)?.json['meshes'] as List?) ?? const [])
-          if (m case {'mesh': final String name}) ?bounds[name],
-      ];
       final s = shadows = TtShadows(
         l,
         [
@@ -658,6 +754,7 @@ class LookBinding {
         agentNodes: agentNodes.values.toSet(),
         scaleOf: (agent) => renderScale(frame.valueOf, agent),
         warn: warn,
+        bounds: agentBounds,
       );
       final lookup = await file(noise.path);
       await s.loadOcclusion();
@@ -701,6 +798,13 @@ class LookBinding {
             if (d.tt.blend) d.material,
       ]);
       scene.addRenderPass(glow);
+      // Within a frame LookBinding.beforeRender opened (its boxes are this
+      // frame's).
+      glow.viewCulled = (item, frustum) {
+        if (!agentBounds.live) return false;
+        final o = agentBounds.ownerOf(item);
+        return o != null && agentBounds.outside(o, frustum);
+      };
     }
     return LookBinding._(
         frame,
@@ -714,6 +818,7 @@ class LookBinding {
         outlines,
         postScene ?? scene,
         layered,
+        agentBounds,
       )
       ..warn = warn
       .._attachMore = attachMore
@@ -961,7 +1066,7 @@ class LookBinding {
           ? null
           : telltaleTransform(env.globalTransform).position;
       final lighting = frame.solve(o.look, lightEnvPoint: p);
-      final id = '${o.look.agent}|${o.look.group}|${o.look.lightmapped}';
+      final id = o.id;
       final last = o.packed;
       // Reused lighting packs to the same constants: nothing to write.
       final reuse = o.look.reused && last != null;
@@ -1003,8 +1108,8 @@ class LookBinding {
         look.renderColorCorrection,
         // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack)
         // and its Light Color Diffuse (the heart outline's hit flash).
-        for (final d in o.draws) look.textureTransform(d.tt.diffuseTexture),
-        for (final d in o.draws) look.textureDiffuse(d.tt.diffuseTexture),
+        for (final d in o.draws) (d..readKeys(look)).uvKeys,
+        for (final d in o.draws) d.tintKeys,
       ];
       final rebuild = !_sameInputs(o.inputs, inputs);
       o.inputs = inputs;
@@ -1014,10 +1119,9 @@ class LookBinding {
         }
         if (rebuild) d.spec = _spec(d.tt, look);
         // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
-        d.prim?.visible =
-            !d.textureHidden && look.textureVisible(d.tt.diffuseTexture);
+        d.prim?.visible = !d.textureHidden && d.visibleKey;
         // `<stem> - Texture` (0x6a4790): chores swap the texture.
-        _showTexture(d, _textureFor(look, d));
+        _showTexture(d, d.lookTexture ?? d.overrideTexture);
         // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
         final specOn = specularOn(d.spec, lighting);
         if (!rebuild && specOn == d.specOn) continue;

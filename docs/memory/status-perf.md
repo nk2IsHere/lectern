@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms (allocation-light mixer, bound clips, byte-identical); C (sim isolate) next for headroom; how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned-agent culling in every pass, look key memo, F1 panel at 4 Hz); C (sim isolate) next for headroom; how to profile without disturbing the user
 type: project
 ---
 
@@ -117,9 +117,52 @@ Wilderness runs in this session had bursts of ~60 ms gaps with an idle isolate (
 
 **TownFair's frame is now the render:** `paint.shadows` 22 ms (49 casters) and `paint.sceneRender` 11 ms of the ~51 ms gap. (The F1 graph's "other" group holds the paint sections.)
 
+## TownFair render (2026-10-15): done
+
+The user's TownFair ran at ~20 fps with the F1 panel hidden and ~10 with it open. Profiled in the release player (`--profile`, new sub-sections) and a profile build (`tools/profiler` CPU samples).
+
+**Where it went (before, TownFair dump route 90–125 s, panel hidden, ms p50):** frame gap 45.7 (21.9 fps); tick 11.2; `paint.shadows` 19.5 = select 1.2 + maps 11.1 (1,854 draws) + push 0.5 + occlusion 6.7 (875 draws) + filter 0.05; `paint.sceneRender` 9.6 = ScenePass 6.1 (950 draws) + TtGlow 3.4 (898 draws). About 4,600 draws a frame at 6–8 µs each, CPU-bound (Flutter GPU's per-draw `drawIndexed`, bind calls and our encoders): a 1414×796-point window measured the same as the 480×270 one, no GPU pacing.
+- **The cause:** flutter_scene draws every skinned item in every pass (`unculledSkinned`: it can't bound a posed mesh), so each of the 9 shadow tiles drew all 49 visible casters' items, and the occlusion pass, glow mask and colour pass drew every character, on screen or not.
+- **The look** spent 1.9 ms in `look.apply`, re-reading every set's texture keys (substrings, string hashing) per draw per frame; the world parsed every agent's `Scene: Location Info` map per frame.
+- **The panel** rebuilt its whole tree (game state, tracer, frame graph) and repainted with the scene every frame.
+
+**What changed:**
+- **`AgentBounds` (mcsm_look_scene) + `SkinnedMeshBounds` (mcsm_look):** an exact, conservative box per skinned agent: each mesh's per-joint box of `inverseBind · v` over the vertices that joint skins (read from the GLBs at load), placed by the joints' world transforms each frame. A linear-blend vertex lies in their hull, so an agent outside a frustum by it draws no pixel there. It is skipped in each shadow tile (the tile's light frustum, near/far included), the occlusion pass, the glow mask and the colour pass (item layers 0 between `LookBinding.beforeRender` and `afterRender`). The exe's palette-sphere box still fits the maps (bit-identical; per-bone matrices now computed once per frame), but it isn't conservative (docs/formats/visual.md). `--cull=off|ab|aa`.
+- **Look:** each set memoizes its texture keys per `AgentLook` instance (an `AgentLook` is rebuilt when the agent's properties change and caches each key itself, so the values are the same); `LocationInfo.parse` caches per property map (values are never changed in place).
+- **Panel:** rebuilt at most every 250 ms (each frame while paused, at once after a panel action), behind a `RepaintBoundary`, and the scene paints into its own layer; game-state lists are plain `Text` in a `SelectionArea` with a fixed height (no shrink-wrap).
+- **Profiling:** `paint.shadows` sub-sections (`shadows.select/maps/push/occlusion/filter`), per-pass render-graph CPU and draw counts (`r.*`, `draws.*`), `look.viewCull`; `--panel=on` opens the panel at start; `--window=WxH` sizes the unattended window (MainFlutterWindow.swift).
+
+**Measured** (release, `--audio=off`, unattended; HEAD 04f1216 vs after, ms p50/p95 unless noted):
+
+| | Before | After |
+|---|---|---|
+| TownFair dump route 90–125 s: frame gap | 45.7 / 50.0 (21.9 fps) | 29.6 / 35.3 (33.8 fps) |
+| tick.total | 11.2 / 12.4 | 9.4 / 10.3 |
+| look (apply) | 3.07 (1.87) | 1.60 (0.40) |
+| chores group | 3.42 | 2.77 |
+| paint.shadows | 19.5 / 21.6 | 8.3 / 10.1 |
+| shadows.maps (draws) | 11.1 (1,854) | 1.25 (199) |
+| shadows.occlusion (draws) | 6.7 (875) | 5.3 (679) |
+| paint.sceneRender: ScenePass / TtGlow (draws) | 9.6: 6.1 (950) / 3.4 (898) | 7.8: 4.8 (753) / 2.8 (702) |
+| TownFair, panel open: frame gap | 50.5 / 55.0 (19.8 fps) | 30.0 / 38.8 (33.4 fps) |
+| TownFair 1414×796 window: hidden / panel open | 46.9 / 50.8 | 33.9 / 35.3 |
+| TownFair late (run 20261015-013210, 875–905 s): gap | 57.6 (17.4 fps) | 33.9 (29.5 fps) |
+| WildernessMine (same run, 155–190 s): gap / tick | 11.9 / 7.0 | 10.2 / 6.2 |
+| Treehouse D1 5–60 s: gap / tick | 14.3 / 8.8 | 10.7 / 6.2 |
+
+("Before" for the panel rows is HEAD plus the profiling hooks and `--panel`, culling off.) With the sections of the game state open the uncached panel cost +6 ms a frame; cached it costs +1.7 ms p50 (4 Hz rebuilds show in p95). The user's halving wasn't reproduced unattended.
+
+**Equivalence:**
+- `route_bench --fingerprint`, HEAD vs after: identical over the TownFair dump route (2,558 lines), run 20261015-013210 to t 1028.6 (WildernessMine → TownFair; 28,695 lines) and the treehouse seed 0–60 s (4,107 lines).
+- **Captures are nondeterministic in HEAD itself** (visual.md): 11 HEAD runs of the TownFair route gave 4/4/2 variants at 107.9/115/122 s (≤ 16 pixels), the treehouse 40 s frame two (3 pixels ±1). flutter_scene sorts draws by `identityHashCode`, so equal-depth draws change order per run (INFERRED). After: the treehouse 10.53 s frame, events and audio are byte-identical to HEAD; its 40 s frame takes exactly HEAD's two variants; TownFair frames are HEAD variants, one a new combination of two HEAD flake sites (pixels 395,218 and 422–523,267–272).
+- In-process `--cull=ab` (the same state drawn with and without the culling; the `aa` control is identical too): 0 pixels differ at TownFair 88–122 s (10 frames), along run 20261015-013210 (60, 160, 300, 880, 885, 890 and 1027 s: WildernessMine to TownFair) and the treehouse 10.53/40 s.
+- Tests: `skinned_bounds_test` (the hull argument under 50 random poses with scaled joints, the importer's mirrored frame, every ep101 rig mesh bounded), `look_agent_bounds_test` (integration), args.
+
+**Left (why not 60 fps yet):** ~2,300 draws a frame cost ~6 µs each on the UI isolate (Flutter GPU builds a pipeline descriptor and copies every binding's metadata per draw), about 15 ms of render CPU, plus a 9.4 ms tick on the same isolate. Next: the sim isolate (C2) to overlap the tick with the render; a lean occlusion encoder (the occlusion pass costs 7.7 µs a draw vs the glow mask's 3.9: per-draw rebinding of 7 textures and two material blocks; ~2 ms); fewer bindings per TtMesh draw.
+
 ## Tools
 
-- `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame), `timings.jsonl` and `summary.txt`.
+- `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:

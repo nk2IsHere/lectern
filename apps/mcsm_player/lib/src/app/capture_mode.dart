@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'args.dart';
@@ -10,6 +11,7 @@ import 'session.dart';
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
 /// each `--at` time plus `events.jsonl` into the capture directory.
 Future<void> runCapture(PlayerArgs a, {required Log log}) async {
+  AgentBounds.enabled = a.cull != 'off';
   final s = await Session.open(a, log: log)
     ..setScreen(a.width.toDouble(), a.height.toDouble());
   final out = Directory(a.capture!)..createSync(recursive: true);
@@ -37,22 +39,33 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       if (await s.settleRuntimeAgents()) camera = s.apply() ?? cam;
       await s.settleTexts();
       s.dumpUi('t=$t');
-      final image = await renderOffscreen(
-        s.shownScene,
-        cam,
-        a.width,
-        a.height,
-        2,
-        // Casters out of the camera's view are skipped, as in real time.
-        beforeRender: () => s.beforeRender(
-          camera: cam,
-          viewport: ui.Size(a.width.toDouble(), a.height.toDouble()),
-        ),
-        afterRender: s.drawOverlay,
-      );
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')
-        ..writeAsBytesSync(png!.buffer.asUint8List());
+      Future<File> shoot(String suffix) async {
+        final image = await renderOffscreen(
+          s.shownScene,
+          cam,
+          a.width,
+          a.height,
+          2,
+          // Casters out of the camera's view are skipped, as in real time.
+          beforeRender: () => s.beforeRender(
+            camera: cam,
+            viewport: ui.Size(a.width.toDouble(), a.height.toDouble()),
+          ),
+          afterRender: s.drawOverlay,
+        );
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        return File('${out.path}/frame_${t.toStringAsFixed(2)}$suffix.png')
+          ..writeAsBytesSync(png!.buffer.asUint8List());
+      }
+
+      // --cull=ab/aa: the same state drawn unculled first, then culled (ab)
+      // or unculled again (aa, the control).
+      if (a.cull == 'ab' || a.cull == 'aa') {
+        AgentBounds.enabled = false;
+        await shoot('.nocull');
+        AgentBounds.enabled = a.cull == 'ab';
+      }
+      final f = await shoot('');
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
     },
   );

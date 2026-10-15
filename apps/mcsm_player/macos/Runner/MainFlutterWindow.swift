@@ -70,10 +70,21 @@ class MainFlutterWindow: NSWindow {
     if background {
       // Small, in a corner, after setup (restoration and the nib's own
       // frame would otherwise win).
+      // --window=WxH (points): an unattended run at a play size, to profile
+      // what the GPU does at the user's resolution (default 480×270).
+      var size = NSSize(width: 480, height: 270)
+      if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--window=") }) {
+        let parts = arg.dropFirst("--window=".count).split(separator: "x")
+        if parts.count == 2, let w = Double(parts[0]), let h = Double(parts[1]) {
+          size = NSSize(width: w, height: h)
+        }
+      }
       let place = { [weak self] in
         guard let self = self, let screen = NSScreen.main else { return }
         let v = screen.visibleFrame
-        self.setFrame(NSRect(x: v.maxX - 492, y: v.minY + 12, width: 480, height: 270), display: true)
+        self.setFrame(
+          NSRect(x: v.maxX - size.width - 12, y: v.minY + 12, width: size.width, height: size.height),
+          display: true)
       }
       place()
       DispatchQueue.main.async(execute: place)

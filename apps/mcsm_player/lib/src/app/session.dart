@@ -54,6 +54,7 @@ class Session {
       log: _log,
     );
     h.look?.onLap = (name, ms) => onTiming?.call(name, ms);
+    h.look?.shadows?.onLap = (name, ms) => onTiming?.call(name, ms);
     if (_screen case (final w, final hh)) h.look?.setScreen(w, hh);
     return h;
   }
@@ -257,11 +258,12 @@ class Session {
   /// World-space Text2 agents (the signpost; the current host's).
   WorldTextBinding? get worldText => hosts.current?.worldText;
 
-  /// After the scene's tick, before its render: the look's shadow maps
-  /// (casters out of [camera]'s view over [viewport] are skipped).
+  /// After the scene's tick, before its render: the look's view culling,
+  /// shadow maps and occlusion buffer (LookBinding.beforeRender; casters out
+  /// of [camera]'s view over [viewport] are skipped).
   void beforeRender({Camera? camera, Size? viewport}) {
     if (!drawScene) return;
-    look?.shadows?.render(
+    look?.beforeRender(
       scene,
       viewProjection: camera == null || viewport == null
           ? null
@@ -513,6 +515,8 @@ class Session {
   /// Draws the UI overlay over the scene in [rect]: with a game session its
   /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   void drawOverlay(Canvas canvas, Rect rect) {
+    // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
+    hosts.current?.look?.afterRender();
     // The UI scenes over the 3D frame, each with its own camera.
     for (final (scene, camera) in _uiDraws) {
       // As the 3D painter does: update right before the render, so meshes

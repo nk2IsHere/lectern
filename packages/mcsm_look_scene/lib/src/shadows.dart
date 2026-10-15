@@ -21,6 +21,9 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
+import 'package:flutter_scene/src/render/render_stats.dart'
+    show activeRenderCounters;
+// ignore: implementation_imports
 import 'package:flutter_scene/src/render/shadow_encoder.dart'
     show ShadowEncoder;
 // ignore: implementation_imports
@@ -30,6 +33,7 @@ import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'agent_bounds.dart';
 import 'materials.dart';
 
 /// A receiving TtMesh material and its static shadow constants.
@@ -38,19 +42,6 @@ class _Receiver {
   final String agent;
   final PreprocessedMaterial material;
   final double doublesided, intensity;
-}
-
-/// One Cast-Shadow agent of the shadow light.
-class _Caster {
-  _Caster(this.agent, this.node, this.meshes);
-  final String agent;
-  final Node node;
-  final List<MeshBounds> meshes;
-  final items = <RenderItem>[];
-  final skins = <Skin>[];
-
-  /// Palette bone (name or Symbol hex) → (joint, inverse bind matrix).
-  final bones = <String, (Node, Matrix4)>{};
 }
 
 /// S1's per-caster shadow maps (research/2026-10-10/sp3e2/
@@ -71,10 +62,13 @@ class TtShadows {
     this.light,
     Iterable<(String, Node, List<MeshBounds>)> casters, {
     Set<Node> agentNodes = const {},
-    this.scaleOf,
+    Vector3 Function(String agent)? scaleOf,
     this.warn,
-  }) : _agentNodes = agentNodes,
-       _casters = [for (final (a, n, m) in casters) _Caster(a, n, m)],
+    AgentBounds? bounds,
+  }) : _ownsBounds = bounds == null,
+       bounds =
+           bounds ??
+           AgentBounds(casters, agentNodes: agentNodes, scaleOf: scaleOf),
        atlas = gpu.gpuContext.createTexture(
          gpu.StorageMode.devicePrivate,
          tiles * tile,
@@ -99,7 +93,18 @@ class TtShadows {
              16,
              format: gpu.PixelFormat.r32g32b32a32Float,
            ),
-       ];
+       ] {
+    _casters.addAll([
+      for (final (a, _, _) in casters)
+        this.bounds.byAgent[a] ??
+            (throw ArgumentError('caster $a has no body in the bounds')),
+    ]);
+  }
+
+  /// The agents' render items and per-frame boxes (shared with the look's
+  /// view culling; owned here when none was given).
+  final AgentBounds bounds;
+  final bool _ownsBounds;
 
   /// The map size (S2 §1a: 1024 at quality level 0) and the atlas grid.
   static const tile = 1024;
@@ -112,16 +117,9 @@ class TtShadows {
 
   final TtLight light;
 
-  /// Every agent's node: a caster's subtree ends where another agent (an
-  /// attached prop or camera) begins.
-  final Set<Node> _agentNodes;
-
-  /// The agent's render scale (Render Axis × Global Scale, sp3e3 Q1); 1 when
-  /// null.
-  final Vector3 Function(String agent)? scaleOf;
   final void Function(String)? warn;
   final _warnedDegenerate = <String>{};
-  final List<_Caster> _casters;
+  final _casters = <AgentBody>[];
   final _receivers = <_Receiver>[];
   Vector4? _lastShadow;
   Vector3? _lastToward;
@@ -130,9 +128,6 @@ class TtShadows {
   final List<gpu.Texture> _ring;
   var _cursor = 0;
 
-  /// The render layer's structure revision the casters' items and skins were
-  /// collected at (null: not yet).
-  int? _collectedAt;
   var _warnedOverflow = false;
   final _rows = Float32List(4 * 16 * 4);
 
@@ -164,7 +159,7 @@ class TtShadows {
   int get casters => _casters.length;
 
   /// Each caster's last local box (Telltale agent space; tests).
-  final debugBoxes = <String, (Vector3, Vector3)>{};
+  Map<String, (Vector3, Vector3)> get debugBoxes => bounds.debugBoxes;
 
   /// Each caster's last fit (tests).
   final debugFits = <String, ShadowFit>{};
@@ -282,6 +277,13 @@ class TtShadows {
   /// received.
   void render(Scene scene, {Matrix4? viewProjection, bool cullToView = true}) {
     final sw = Stopwatch()..start();
+    _lapWatch
+      ..reset()
+      ..start();
+    _lapDraws = activeRenderCounters.draws;
+    // The look opens the frame (LookBinding.beforeRender); called on its
+    // own (tests, or bounds of its own) this render opens it.
+    if (_ownsBounds || !bounds.live) bounds.beginFrame(scene.renderScene);
     try {
       _render(scene, viewProjection, cullToView);
     } finally {
@@ -290,16 +292,30 @@ class TtShadows {
     }
   }
 
+  /// Each frame's sections for the player's profiler, in ms
+  /// (`shadows.select`, `shadows.maps`, `shadows.occlusion`,
+  /// `shadows.filter`), and their draw calls (`draws.shadows.maps`,
+  /// `draws.shadows.occlusion`).
+  void Function(String name, double ms)? onLap;
+  final _lapWatch = Stopwatch();
+  int _lapDraws = 0;
+
+  void _lap(String name) {
+    final f = onLap;
+    if (f == null) return;
+    f('shadows.$name', _lapWatch.elapsedMicroseconds / 1000);
+    final draws = activeRenderCounters.draws;
+    if (draws != _lapDraws) f('draws.shadows.$name', (draws - _lapDraws) * 1.0);
+    _lapDraws = draws;
+    _lapWatch.reset();
+  }
+
   void _render(Scene scene, Matrix4? viewProjection, bool cullToView) {
     // Items come and go as agents attach props, swap meshes or are created
     // at run time (each mount and unmount bumps the render layer's revision),
-    // so the casters' items and skins follow it rather than the first frame.
-    final revision = scene.renderScene.structureRevision;
-    if (_collectedAt != revision) {
-      _collectedAt = revision;
-      _collect(scene.renderScene.items);
-    }
+    // so the casters' items and skins follow it ([AgentBounds.beginFrame]).
     count = 0;
+    _visibleMemo.clear();
     drawn.clear();
     if (!light.on) {
       _push();
@@ -333,7 +349,7 @@ class TtShadows {
     // A texture-hidden set (MeshPrimitive.visible false: an unused
     // mouth/eye variant, a toggled prop) isn't drawn by the mesh pass
     // (0x6a1ed4) and casts nothing here either.
-    final visible = <(_Caster, List<RenderItem>)>[];
+    final visible = <(AgentBody, List<RenderItem>)>[];
     for (final c in _casters) {
       if (!_visible(c.node)) continue;
       final items = [
@@ -352,6 +368,7 @@ class TtShadows {
       }
       visible.add((c, items));
     }
+    _lap('select');
     for (final (c, _) in visible) {
       if (count == tiles * tiles) {
         if (!_warnedOverflow) {
@@ -408,9 +425,14 @@ class TtShadows {
         ShadowCasterFaces.front,
       );
       // Every Cast-Shadow object inside this caster's box goes into its map
-      // (sp3e3 Q2; the encoder culls to the light frustum).
-      for (final (_, items) in visible) {
+      // (sp3e3 Q2; the encoder culls to the light frustum). Skinned meshes
+      // have no bounds there (unculledSkinned); an agent whose palette box
+      // is wholly outside the map's frustum draws nothing into it, so its
+      // skinned items are skipped here (AgentBounds).
+      for (final (o, items) in visible) {
+        final out = bounds.outside(o, enc.frustum);
         for (final it in items) {
+          if (out && o.bounded.contains(it)) continue;
           enc.submit(it);
         }
       }
@@ -426,6 +448,7 @@ class TtShadows {
     }
     // A tracked submit: the transient arenas upload their staged blocks first.
     rendererSubmissions.submit(cb);
+    _lap('maps');
     final camera = viewProjection == null
         ? null
         : ScreenCamera.fromViewProjection(viewProjection);
@@ -440,6 +463,7 @@ class TtShadows {
     _cursor = (_cursor + 1) % _ring.length;
     _ring[_cursor].overwrite(ByteData.sublistView(_rows));
     _push();
+    _lap('push');
     occlusionDrawn = false;
     if (camera != null && count > 0) _occlusion(scene, camera);
     // Without this frame's buffer (no render camera, no render size or no
@@ -480,8 +504,14 @@ class TtShadows {
       );
       // The G-buffer holds what the mesh pass draws: hidden sets write no
       // occlusion (they would hide the receivers behind them).
+      // A skinned agent wholly outside the view writes no pixel
+      // (AgentBounds).
       for (final it in scene.renderScene.items) {
         if (it.primitiveVisible && _opaque.containsKey(it.material)) {
+          if (bounds.ownerOf(it) case final o?
+              when bounds.outside(o, enc.frustum)) {
+            continue;
+          }
           enc.submit(it);
         }
       }
@@ -492,6 +522,7 @@ class TtShadows {
       }
     }
     rendererSubmissions.submit(cb);
+    _lap('occlusion');
     // Post pass 22: horizontal (ps 5556) into B, vertical (ps 5557) into C.
     final w = o.width.toDouble(), h = o.height.toDouble();
     _filter(
@@ -510,6 +541,7 @@ class TtShadows {
       1,
       occlusionFilterScale(h, camera.p11, camera.far),
     );
+    _lap('filter');
     occlusionDrawn = true;
   }
 
@@ -598,63 +630,25 @@ class TtShadows {
     }
   }
 
-  /// The caster's box corners in the Telltale frame (sp3e3 Q1): skinned —
-  /// every palette sphere with vertices through its bone's skinning matrix in
-  /// the agent's root space, hidden meshes included; rigid (or no palette
-  /// contributed) — the union of the stored mBoundingBoxes; then the 8
-  /// corners in the exe's order through the agent's world transform.
-  List<Vector3>? _corners(_Caster c) {
-    final f = Matrix4.diagonal3Values(1, 1, -1);
-    // The agent's render root: its world transform × the render scale
-    // (diagonal, so the same in either frame).
-    final agent =
-        c.node.globalTransform *
-        Matrix4.diagonal3(scaleOf?.call(c.agent) ?? Vector3(1, 1, 1));
-    if (agent.determinant().abs() < 1e-12) {
-      if (_warnedDegenerate.add(c.agent)) {
-        warn?.call(
-          'look: shadow caster ${c.agent} has a degenerate transform; '
-          'its map is not drawn',
-        );
-      }
-      return null;
-    }
-    (Vector3, Vector3)? box;
-    if (c.bones.isNotEmpty) {
-      final toAgent = Matrix4.inverted(agent);
-      // Telltale mesh space → flutter mesh space (F) → skinned world →
-      // the agent's root space (flutter frame) → Telltale (F).
-      final b = paletteBox(
-        [for (final m in c.meshes) ...m.palettes],
-        (bone) => switch (c.bones[bone]) {
-          (final j, final inv) => f * toAgent * j.globalTransform * inv * f,
-          _ => null,
-        },
+  /// The caster's box corners in the Telltale frame this frame
+  /// ([AgentBounds.corners]); null (with a warning once) for a degenerate
+  /// transform.
+  List<Vector3>? _corners(AgentBody c) {
+    final corners = bounds.corners(c);
+    if (corners == null &&
+        bounds.degenerate(c) &&
+        _warnedDegenerate.add(c.agent)) {
+      warn?.call(
+        'look: shadow caster ${c.agent} has a degenerate transform; '
+        'its map is not drawn',
       );
-      box = b;
     }
-    if (box == null) {
-      Vector3? mn, mx;
-      for (final m in c.meshes) {
-        if (mn == null || mx == null) {
-          mn = m.min.clone();
-          mx = m.max.clone();
-        } else {
-          Vector3.min(mn, m.min, mn);
-          Vector3.max(mx, m.max, mx);
-        }
-      }
-      if (mn == null || mx == null) return null;
-      box = (mn, mx);
-    }
-    debugBoxes[c.agent] = box;
-    // The agent's world transform in the Telltale frame (F·M·F).
-    return exeCorners(box.$1, box.$2, f * agent * f);
+    return corners;
   }
 
   /// Whether [c]'s box is wholly outside one side of the camera's view
   /// (or behind it).
-  bool _outOfView(_Caster c, Matrix4 vp) {
+  bool _outOfView(AgentBody c, Matrix4 vp) {
     final corners = _corners(c);
     if (corners == null) return false;
     var left = 0, right = 0, below = 0, above = 0, behind = 0;
@@ -674,57 +668,17 @@ class TtShadows {
     return behind == n || left == n || right == n || below == n || above == n;
   }
 
-  static bool _visible(Node n) {
-    Node? c = n;
-    while (c != null) {
-      if (!c.visible) return false;
-      c = c.parent;
-    }
-    return true;
+  /// Whether [n] and its ancestors are visible, memoized for the frame.
+  bool _visible(Node n) {
+    final known = _visibleMemo[n];
+    if (known != null) return known;
+    final p = n.parent;
+    final v = n.visible && (p == null || _visible(p));
+    _visibleMemo[n] = v;
+    return v;
   }
 
-  /// Each caster's render items (those in its own subtree, not under another
-  /// agent), skins and palette bones, from the render layer's [items].
-  void _collect(List<RenderItem> items) {
-    final byNode = <Node, _Caster>{};
-    for (final c in _casters) {
-      c.items.clear();
-      c.skins.clear();
-      c.bones.clear();
-      byNode[c.node] = c;
-    }
-    for (final it in items) {
-      var n = it.sourceNode is Node ? it.sourceNode! as Node : null;
-      while (n != null) {
-        if (byNode[n] case final c?) {
-          c.items.add(it);
-          break;
-        }
-        if (_agentNodes.contains(n)) break;
-        n = n.parent;
-      }
-    }
-    for (final c in _casters) {
-      _skins(c.node, c.node, _agentNodes, c.skins);
-      for (final sk in c.skins) {
-        for (final (i, j) in sk.joints.indexed) {
-          if (j == null) continue;
-          final entry = (j, sk.inverseBindMatrices[i]);
-          c.bones[j.name] = entry;
-          c.bones[symbolOf(j.name)] = entry;
-        }
-      }
-    }
-  }
-
-  static void _skins(Node n, Node root, Set<Node> agents, List<Skin> out) {
-    if (!identical(n, root) && agents.contains(n)) return;
-    final s = n.skin;
-    if (s != null && !out.contains(s)) out.add(s);
-    for (final c in n.children) {
-      _skins(c, root, agents, out);
-    }
-  }
+  final _visibleMemo = Map<Node, bool>.identity();
 }
 
 /// The occlusion buffer's targets at one render size: [a] the pass's output

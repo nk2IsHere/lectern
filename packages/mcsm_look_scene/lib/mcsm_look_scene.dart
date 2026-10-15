@@ -3,6 +3,7 @@ library;
 
 export 'src/materials.dart';
 export 'src/look_binding.dart';
+export 'src/agent_bounds.dart';
 export 'src/shadows.dart';
 export 'src/glow.dart';
 export 'src/outline.dart';

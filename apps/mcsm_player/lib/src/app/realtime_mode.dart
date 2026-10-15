@@ -39,8 +39,12 @@ class PlayerApp extends StatefulWidget {
     this.golden,
     this.keepTicking = false,
     this.recordFrames,
+    this.panel = false,
   });
   final Session session;
+
+  /// `--panel=on`: the F1 panel starts open.
+  final bool panel;
 
   /// `--record-frames`: the frame recorder starts by itself at this runtime.
   final ({double at, double seconds})? recordFrames;
@@ -101,7 +105,7 @@ class _PlayerAppState extends State<PlayerApp>
   bool _showLog = false;
 
   // --- The F1 debug panel (debug tools spec) ---------------------------------
-  bool _panel = false;
+  late bool _panel = widget.panel;
 
   /// The panel's width; its left edge drags.
   double _panelWidth = 380;
@@ -158,7 +162,7 @@ class _PlayerAppState extends State<PlayerApp>
   void _setPaused(bool paused) {
     widget.debug.paused = paused;
     widget.session.output?.setPaused(paused);
-    setState(() {});
+    _panelSet(() {});
   }
 
   Future<void> _dump() async {
@@ -193,7 +197,7 @@ class _PlayerAppState extends State<PlayerApp>
       ],
     );
     widget.log?.call('dump: ${out.path}');
-    setState(() => _lastDump = out.path);
+    _panelSet(() => _lastDump = out.path);
   }
 
   Future<void> _skip(String target) async {
@@ -205,13 +209,13 @@ class _PlayerAppState extends State<PlayerApp>
       return;
     }
     _busy = true;
-    setState(() => _busyStatus = 'fast-forwarding to $t…');
+    _panelSet(() => _busyStatus = 'fast-forwarding to $t…');
     final sw = Stopwatch()..start();
     final r = await widget.session.fastForward(
       t,
       onProgress: (time) {
         if (mounted) {
-          setState(
+          _panelSet(
             () => _busyStatus =
                 'fast-forwarding to $t… ${time.toStringAsFixed(1)} s',
           );
@@ -229,7 +233,7 @@ class _PlayerAppState extends State<PlayerApp>
     );
     _lastUs = null;
     _busy = false;
-    if (mounted) setState(() => _busyStatus = null);
+    if (mounted) _panelSet(() => _busyStatus = null);
   }
 
   /// [route]: `golden`, `this run` or `none`.
@@ -237,7 +241,7 @@ class _PlayerAppState extends State<PlayerApp>
     final rec = widget.session.recorder;
     final cb = widget.onRestart;
     if (cb == null) return;
-    setState(() => _busyStatus = 'restarting…');
+    _panelSet(() => _busyStatus = 'restarting…');
     cb(target, switch (route) {
       'golden' => (
         replay: null,
@@ -277,14 +281,14 @@ class _PlayerAppState extends State<PlayerApp>
     g.saveMoment(UserStore('${out.path}/store'));
     widget.log?.call('debug save: ${out.path}');
     _savesAt = null;
-    setState(() => _lastSave = out.path);
+    _panelSet(() => _lastSave = out.path);
   }
 
   /// Opens a debug save: its run's start, replayed to its time.
   void _loadDebug(DebugSave d) {
     final cb = widget.onRestart;
     if (cb == null) return;
-    setState(() => _busyStatus = 'loading ${d.label}…');
+    _panelSet(() => _busyStatus = 'loading ${d.label}…');
     cb('t:${d.t}', (
       replay: InputReplay.file(d.route),
       script: null,
@@ -297,7 +301,7 @@ class _PlayerAppState extends State<PlayerApp>
   void _continue(String? save) {
     final cb = widget.onRestart;
     if (cb == null) return;
-    setState(() => _busyStatus = 'continuing…');
+    _panelSet(() => _busyStatus = 'continuing…');
     cb(null, (
       replay: null,
       script: null,
@@ -328,7 +332,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (e is! KeyDownEvent) return true;
     switch (k) {
       case DebugKey.panel:
-        setState(() => _panel = !_panel);
+        _panelSet(() => _panel = !_panel);
       case DebugKey.dump:
         _dump();
       case DebugKey.save:
@@ -345,7 +349,7 @@ class _PlayerAppState extends State<PlayerApp>
   late final _frames = FrameRecorder(
     log: (m) {
       widget.log?.call(m);
-      if (mounted && _panel) setState(() {});
+      if (mounted && _panel) _panelSet(() {});
     },
   );
 
@@ -355,7 +359,7 @@ class _PlayerAppState extends State<PlayerApp>
     final dir = _trace?.dir;
     if (dir == null) return;
     _frames.start(dir, seconds: seconds);
-    if (_panel) setState(() {});
+    if (_panel) _panelSet(() {});
   }
 
   /// `--record-frames` fired already.
@@ -513,9 +517,9 @@ class _PlayerAppState extends State<PlayerApp>
     if (playerKeyOf(e.logicalKey) case final k?) {
       if (e is KeyDownEvent || (k.step && e is KeyRepeatEvent)) {
         if (k.speed case final v?) {
-          setState(() => widget.debug.speed = v);
+          _panelSet(() => widget.debug.speed = v);
         } else if (k.step) {
-          if (widget.debug.paused) setState(widget.debug.step);
+          if (widget.debug.paused) _panelSet(widget.debug.step);
         } else {
           _setPaused(!widget.debug.paused);
         }
@@ -696,21 +700,25 @@ class _PlayerAppState extends State<PlayerApp>
       child: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(
-              painter: _ScenePainter(
-                s.shownScene,
-                _camera,
-                beforeRender: s.beforeRender,
-                onSize: s.setScreen,
-                afterRender: s.drawOverlay,
-                onTiming: widget.debug.profiler?.add,
-                onRendered: _frames.recording
-                    ? (scene, paced) => _frames.painted(
-                        scene,
-                        paced: paced,
-                        shadow: () => shadowRecord(s.look),
-                      )
-                    : null,
+            // The scene repaints every frame; its own layer keeps the rest
+            // (the F1 panel) from repainting with it.
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _ScenePainter(
+                  s.shownScene,
+                  _camera,
+                  beforeRender: s.beforeRender,
+                  onSize: s.setScreen,
+                  afterRender: s.drawOverlay,
+                  onTiming: widget.debug.profiler?.add,
+                  onRendered: _frames.recording
+                      ? (scene, paced) => _frames.painted(
+                          scene,
+                          paced: paced,
+                          shadow: () => shadowRecord(s.look),
+                        )
+                      : null,
+                ),
               ),
             ),
           ),
@@ -794,60 +802,83 @@ class _PlayerAppState extends State<PlayerApp>
                 child: Container(width: 6, color: const Color(0xFF2A2D33)),
               ),
             ),
-          if (_panel)
-            SizedBox(
-              width: _panelWidth,
-              child: DebugPanel(
-                state: widget.debug,
-                status: DebugStatus(
-                  time: s2.runtime.time,
-                  frame: s2.game.frame,
-                  camera: s2.runtime.camera.current?.agent,
-                  bottomScene: s2.game.scenes.bottomScene?.name,
-                  busy: _busyStatus,
-                  lastDump: _lastDump,
-                ),
-                chores: _chores,
-                onPause: _setPaused,
-                onStep: () => setState(widget.debug.step),
-                onSpeed: (v) => setState(() => widget.debug.speed = v),
-                onDump: _dump,
-                onRecordFrames: _recordFrames,
-                frames: _frames.recording
-                    ? 'recording frames…'
-                    : _frames.writing
-                    ? 'writing ${_frames.frames} frames…'
-                    : _frames.lastDir == null
-                    ? null
-                    : 'frames: ${_frames.frames} in ${_frames.lastDir}',
-                onSkip: _skip,
-                routes: [
-                  if (widget.golden != null) 'golden',
-                  'this run',
-                  'none',
-                ],
-                autopilot: s2.autopilotLive,
-                onAutopilot: (on) => setState(() => s2.autopilotLive = on),
-                godMode: s2.game.godMode,
-                onGodMode: (on) => setState(() {
-                  s2.game.godMode = on;
-                  // A failed QTE kills too: the autopilot takes them.
-                  if (on) s2.autopilotLive = true;
-                }),
-                onRestart: _restart,
-                onLauncher: widget.onLauncher,
-                info: _gameInfo(),
-                debugSaves: _recentSaves(),
-                gameSaves: _gameSaves(),
-                lastSave: _lastSave,
-                onSaveHere: _saveHere,
-                onLoadDebug: _loadDebug,
-                onContinue: _continue,
-              ),
-            ),
+          if (_panel) SizedBox(width: _panelWidth, child: _panelView(s2)),
         ],
       ),
     );
+  }
+
+  /// The panel's widget, rebuilt at most every [_panelPeriodMs] while the
+  /// game runs (each frame while paused, and at once after a panel action):
+  /// the same instance otherwise, so Flutter skips its build, layout and
+  /// (behind its RepaintBoundary) its paint. A full rebuild every frame
+  /// halved the frame rate.
+  Widget _panelView(Session s2) {
+    final cached = _panelCache;
+    if (cached != null &&
+        !_panelDirty &&
+        !widget.debug.paused &&
+        _panelClock.elapsedMilliseconds < _panelPeriodMs) {
+      return cached;
+    }
+    _panelDirty = false;
+    _panelClock.reset();
+    return _panelCache = RepaintBoundary(
+      child: DebugPanel(
+        state: widget.debug,
+        status: DebugStatus(
+          time: s2.runtime.time,
+          frame: s2.game.frame,
+          camera: s2.runtime.camera.current?.agent,
+          bottomScene: s2.game.scenes.bottomScene?.name,
+          busy: _busyStatus,
+          lastDump: _lastDump,
+        ),
+        chores: _chores,
+        onPause: _setPaused,
+        onStep: () => _panelSet(widget.debug.step),
+        onSpeed: (v) => _panelSet(() => widget.debug.speed = v),
+        onDump: _dump,
+        onRecordFrames: _recordFrames,
+        frames: _frames.recording
+            ? 'recording frames…'
+            : _frames.writing
+            ? 'writing ${_frames.frames} frames…'
+            : _frames.lastDir == null
+            ? null
+            : 'frames: ${_frames.frames} in ${_frames.lastDir}',
+        onSkip: _skip,
+        routes: [if (widget.golden != null) 'golden', 'this run', 'none'],
+        autopilot: s2.autopilotLive,
+        onAutopilot: (on) => _panelSet(() => s2.autopilotLive = on),
+        godMode: s2.game.godMode,
+        onGodMode: (on) => _panelSet(() {
+          s2.game.godMode = on;
+          // A failed QTE kills too: the autopilot takes them.
+          if (on) s2.autopilotLive = true;
+        }),
+        onRestart: _restart,
+        onLauncher: widget.onLauncher,
+        info: _gameInfo(),
+        debugSaves: _recentSaves(),
+        gameSaves: _gameSaves(),
+        lastSave: _lastSave,
+        onSaveHere: _saveHere,
+        onLoadDebug: _loadDebug,
+        onContinue: _continue,
+      ),
+    );
+  }
+
+  static const _panelPeriodMs = 250;
+  Widget? _panelCache;
+  bool _panelDirty = true;
+  final _panelClock = Stopwatch()..start();
+
+  /// A panel action's state change: the panel shows it at once.
+  void _panelSet(VoidCallback f) {
+    _panelDirty = true;
+    setState(f);
   }
 }
 
@@ -916,6 +947,16 @@ class _ScenePainter extends CustomPainter {
     final paced = scene.pacedFrameCount;
     scene.render(c, canvas, viewport: vp);
     lap('paint.sceneRender');
+    // The render graph's passes (CPU encode time and draw calls).
+    if (onTiming case final f? when scene.pacedFrameCount == paced) {
+      for (final v in scene.renderStats.latest?.views ?? const []) {
+        for (final p in v.passes) {
+          f('r.${p.name}', p.cpuMicros / 1000);
+          f('draws.r.${p.name}', p.counters.draws.toDouble());
+        }
+      }
+      sw.reset();
+    }
     if (scene.pacedFrameCount != paced) onTiming?.call('paced.3d', 1);
     if (held != (scene.pacedFrameCount != paced)) {
       onTiming?.call('paced.mispredicted', 1);

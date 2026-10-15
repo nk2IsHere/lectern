@@ -20,6 +20,15 @@ class LocationInfo {
   /// `mAttachmentNode` {`$sym`}, `mInitialLocalTransform` {`mRot`, `mTrans`}).
   static LocationInfo? parse(Object? json) {
     if (json is! Map) return null;
+    // Property values are never changed in place (a new Location Info is a
+    // new map), and the world reads every agent's each frame: one parse per
+    // map.
+    return _parsed[json] ??= _parse(json);
+  }
+
+  static final _parsed = Expando<LocationInfo>('LocationInfo.parse');
+
+  static LocationInfo _parse(Map json) {
     final node = switch (json['mAttachmentNode']) {
       {r'$sym': final String s} => s,
       final String s => s,

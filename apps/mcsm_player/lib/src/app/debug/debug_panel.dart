@@ -562,15 +562,19 @@ class _DebugPanelState extends State<DebugPanel> {
               open: _open,
               initiallyExpanded: false,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 300),
-                  child: ListView.builder(
-                    key: PageStorageKey('info:${sec.title}:list'),
-                    shrinkWrap: true,
-                    itemCount: lines.length,
-                    itemBuilder: (_, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: SelectableText(lines[i], style: small),
+                // A fixed height (not shrink-wrapped: that lays out every
+                // line) and plain Text lines in one SelectionArea (copy
+                // still works) keep a 600-agent list cheap to rebuild.
+                SizedBox(
+                  height: math.min(300, lines.length * 15.0 + 4),
+                  child: SelectionArea(
+                    child: ListView.builder(
+                      key: PageStorageKey('info:${sec.title}:list'),
+                      itemCount: lines.length,
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(lines[i], style: small),
+                      ),
                     ),
                   ),
                 ),

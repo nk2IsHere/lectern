@@ -59,6 +59,7 @@ void renderGlowMask({
   required double Function(RenderItem item) glowOf,
   required GlowMaskEmissive? Function(RenderItem item) emissiveOf,
   required bool Function(RenderItem item) include,
+  bool Function(RenderItem item, Frustum frustum)? culled,
   required gpu.Shader emissiveShader,
   required gpu.Texture white,
 }) {
@@ -81,6 +82,7 @@ void renderGlowMask({
     glowOf,
     emissiveOf,
     include,
+    culled,
     emissiveShader,
     white,
     cullingFrustum(cameraTransform),
@@ -98,6 +100,7 @@ class _GlowMaskEncoder {
     this._glowOf,
     this._emissiveOf,
     this._include,
+    this._culled,
     this._emissiveShader,
     this._white,
     this.frustum,
@@ -116,6 +119,7 @@ class _GlowMaskEncoder {
   final double Function(RenderItem item) _glowOf;
   final GlowMaskEmissive? Function(RenderItem item) _emissiveOf;
   final bool Function(RenderItem item) _include;
+  final bool Function(RenderItem item, Frustum frustum)? _culled;
   final gpu.Shader _emissiveShader;
   final gpu.Texture _white;
   final Frustum frustum;
@@ -134,6 +138,7 @@ class _GlowMaskEncoder {
   void submit(RenderItem item) {
     if (!item.drawsColor) return;
     if (!_include(item)) return;
+    if (_culled?.call(item, frustum) ?? false) return;
     _renderPass.clearBindings();
     final geometry = item.geometry;
     item.applyJointsTexture(geometry);

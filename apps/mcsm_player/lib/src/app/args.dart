@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -37,7 +37,18 @@ class PlayerArgs {
     this.saves,
     this.load,
     this.recordFrames,
+    this.panel = false,
+    this.cull = 'on',
   });
+
+  /// `--cull`: `on` (default) skips skinned agents wholly outside a pass's
+  /// view (AgentBounds); `off` draws them all; `ab` (capture) writes each
+  /// frame both ways from one state (`frame_<t>.png` culled,
+  /// `frame_<t>.nocull.png` not), `aa` both unculled (the control).
+  final String cull;
+
+  /// `--panel=on`: the F1 debug panel starts open (profiling it unattended).
+  final bool panel;
 
   /// `--record-frames=<t>[:<seconds>]`: the frame recorder (F6) starts by
   /// itself once the runtime reaches t, for [seconds] (default 2).
@@ -174,6 +185,10 @@ class PlayerArgs {
         'saves',
         'load',
         'record-frames',
+        'panel',
+        'cull',
+        // Read by MainFlutterWindow.swift (an unattended window's size).
+        'window',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -284,6 +299,15 @@ class PlayerArgs {
           seconds: num(n, '--record-frames seconds'),
         ),
         _ => throw UsageError('--record-frames wants <t>[:<seconds>]'),
+      },
+      cull: switch (opts['cull'] ?? 'on') {
+        final v when const {'on', 'off', 'ab', 'aa'}.contains(v) => v,
+        final v => throw UsageError('--cull wants on, off, ab or aa, got "$v"'),
+      },
+      panel: switch (opts['panel'] ?? 'off') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--panel wants on or off, got "$v"'),
       },
       background: switch (opts['background'] ?? 'off') {
         'on' => true,

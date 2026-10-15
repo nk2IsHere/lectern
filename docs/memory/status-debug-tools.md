@@ -19,6 +19,7 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - Launch flags: `--start-at` and `--route`. `tool/routes/adv_forestTreehouse.json (the golden route; --start-at uses it by default)` is the free-walk route.
 - **Panel** (F1): pause/step/speed (audio pauses with the game; at speed ≠ 1 audio plays at 1×), dump (F12), record frames (F6), skip forward, restart at (along this run's recording), the frame graph and the tracer.
   - Sections collapse; the left edge drags to resize.
+  - The panel rebuilds at most every 250 ms (each frame while paused, at once after a panel action) behind its own `RepaintBoundary`; rebuilt every frame it halved TownFair's frame rate (2026-10-15, [[status-perf]]). `--panel=on` opens it at start (profiling).
   - Player keys (game area focused; no S1 imap binds them): P pause, [ step (held repeats), 1–8 speed n×.
   - While the panel is open, Lua cursor warps don't move the OS pointer, so it can leave the game.
   - Game state (`debug/game_info.dart`, every 250 ms or every step when paused): scenes, chores, agents, Lua threads (wait flags + `file:line fn` frames), dialogs, choices (from the event log), facts, input, movement.
