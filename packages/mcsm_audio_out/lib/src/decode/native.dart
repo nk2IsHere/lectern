@@ -124,3 +124,59 @@ external ffi.Pointer<ffi.Float> jobResult(
   symbol: 'mcsm_job_release',
 )
 external void jobRelease(ffi.Pointer<NativeJob> j);
+
+// The decoded-audio cache (src/mcsm_pcm_cache.c).
+final class NativePcm extends ffi.Opaque {}
+
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>(symbol: 'mcsm_pcm_want')
+external int pcmWant(ffi.Pointer<ffi.Char> path);
+
+@ffi.Native<ffi.Pointer<NativePcm> Function(ffi.Pointer<ffi.Char>)>(
+  symbol: 'mcsm_pcm_acquire',
+)
+external ffi.Pointer<NativePcm> pcmAcquire(ffi.Pointer<ffi.Char> path);
+
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<NativePcm>)>(
+  symbol: 'mcsm_pcm_state',
+  isLeaf: true,
+)
+external int pcmState(ffi.Pointer<NativePcm> e);
+
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<NativePcm>)>(symbol: 'mcsm_pcm_wait')
+external int pcmWait(ffi.Pointer<NativePcm> e);
+
+@ffi.Native<
+  ffi.Pointer<ffi.Float> Function(
+    ffi.Pointer<NativePcm>,
+    ffi.Pointer<ffi.Int64>,
+    ffi.Pointer<ffi.Int32>,
+    ffi.Pointer<ffi.Int32>,
+  )
+>(symbol: 'mcsm_pcm_data')
+external ffi.Pointer<ffi.Float> pcmData(
+  ffi.Pointer<NativePcm> e,
+  ffi.Pointer<ffi.Int64> frames,
+  ffi.Pointer<ffi.Int32> channels,
+  ffi.Pointer<ffi.Int32> rate,
+);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_pcm_release')
+external void pcmRelease(ffi.Pointer<ffi.Void> e);
+
+/// The release as a finalizer callback (a source's reference).
+final pcmReleasePtr =
+    ffi.Native.addressOf<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+      pcmRelease,
+    );
+
+@ffi.Native<ffi.Void Function()>(symbol: 'mcsm_pcm_scene_changed')
+external void pcmSceneChanged();
+
+@ffi.Native<ffi.Void Function(ffi.Int64)>(symbol: 'mcsm_pcm_set_budget')
+external void pcmSetBudget(int bytes);
+
+@ffi.Native<ffi.Void Function()>(symbol: 'mcsm_pcm_clear')
+external void pcmClear();
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Int64>)>(symbol: 'mcsm_pcm_stats')
+external void pcmStats(ffi.Pointer<ffi.Int64> out);
