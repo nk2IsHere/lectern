@@ -83,6 +83,40 @@ void materialParamsTests() {
     expect(p['fog_color']!.x, closeTo(0.7, 1e-6));
   });
 
+  test('misc.w is VAR_ALPHA; Constant Alpha × Multiply in [0, 1) forces '
+      'alpha (0x6a1cd2–0x6a1d15)', () {
+    AgentLook agent(Object? alpha, [Object? multiply]) => AgentLook.read(
+      'A',
+      (a, k) => switch (k) {
+        'Render Constant Alpha' => alpha,
+        'Render Constant Alpha Multiply' => multiply,
+        _ => null,
+      },
+    );
+    expect(agent(null).alphaForced, isFalse);
+    expect(agent(-1.0).alphaForced, isFalse);
+    expect(agent(1.0).alphaForced, isFalse);
+    expect(agent(0.0).alphaForced, isTrue);
+    expect(agent(0.5).alphaForced, isTrue);
+    expect(agent(1.0, 0.5).alphaForced, isTrue);
+    Vector4 misc({required bool varAlpha}) => materialParams(
+      family: Family.vertexLit,
+      alphaTest: false,
+      vertexColor: false,
+      lightmapScale: 1,
+      lightmapOnUv1: false,
+      materialDiffuse: Vector4.all(1),
+      materialAmbient: Vector4.zero(),
+      agent: agent(null),
+      sceneFog: (enabled: false, near: 0.0, far: 1.0, color: Vector4.zero()),
+      emissiveIntensity: 0,
+      exposure: 1,
+      varAlpha: varAlpha,
+    )['misc']!;
+    expect(misc(varAlpha: true).w, 1);
+    expect(misc(varAlpha: false).w, 0);
+  });
+
   test('uv_xform: the diffuse texture\'s Move U/V and Scale U/V keys '
       '(0x697a60; fx_blockBreak\'s crack stage)', () {
     Map<String, Vector4> params(AgentLook agent, String? texture) =>
@@ -146,8 +180,7 @@ void materialParamsTests() {
   // `<stem> - Texture` (Handle<T3Texture>, default the instance's own)
   // swaps the texture [EXE 0x697aa7 registration, callback 0x6a4790 →
   // 0x6a0870]: the QTE arrow's success fill, water/lava flipbooks, hearts.
-  test('textureKey: the texture\'s Texture key, as a stem when it differs',
-      () {
+  test('textureKey: the texture\'s Texture key, as a stem when it differs', () {
     final look = AgentLook.read(
       'ui_action_arrowRight',
       (a, k) => switch (k) {

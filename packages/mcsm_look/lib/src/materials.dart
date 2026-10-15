@@ -65,11 +65,32 @@ class TtMaterial {
   final String name;
   final Family family;
 
-  /// mAlphaMode: 0 opaque, 1 alpha blend, 2–4 alpha test.
+  /// mAlphaMode: 0 opaque, 1 alpha blend, 2–4 alpha test, 5 add, 8 alpha
+  /// add (docs/formats/visual.md "Blending in display space and alpha
+  /// modes").
   final int alphaMode;
   final int flags;
   bool get alphaTest => alphaMode >= 2 && alphaMode <= 4;
-  bool get blend => alphaMode == 1;
+
+  /// Drawn on the alpha path (depth-sorted, no depth write, not a shadow
+  /// receiver, not in the glow mask): alpha blend, or [additive].
+  bool get blend => alphaMode == 1 || additive;
+
+  /// Modes 5 (add) and 8 (alpha add) share one blend state, SRCALPHA/ONE
+  /// with op ADD [EXE 0x4f67a0: jump table 0x4f6eec sends both to 0x4f6c04].
+  /// Mode 5 has no VAR_ALPHA unless the draw's alpha is forced, so its pixel
+  /// shader writes alpha 1 and the draw is a plain add ([varAlpha]).
+  bool get additive => alphaMode == 5 || alphaMode == 8;
+
+  /// Whether the draw's program has VAR_ALPHA (template bit 0x400, set by
+  /// 0x4f6f90 for modes 1, 2 and 8–10): the pixel shader writes tex.a ·
+  /// vertex alpha (Mesh ps 82), else 1 (ps 12). 0x4f6360 maps 5 to 8 when
+  /// the agent's alpha is forced ([alphaForced]: AgentLook.alphaForced).
+  bool varAlpha({required bool alphaForced}) => switch (alphaMode) {
+    1 || 2 || 8 || 9 || 10 => true,
+    5 => alphaForced,
+    _ => false,
+  };
 
   /// The diffuse texture's `.d3dtx` name (the light-group key).
   final String? diffuseTexture;
@@ -213,7 +234,8 @@ class TtMaterial {
       ),
       outlineHull: tt['outlineHull'] == true,
       unsupported: [
-        if (alphaMode < 0 || alphaMode > 4) 'alpha mode $alphaMode',
+        if (alphaMode < 0 || (alphaMode > 5 && alphaMode != 8))
+          'alpha mode $alphaMode',
         if (lightmapTexture != null && lightmapUvSet == null)
           'lightmap without lightmap UVs',
         if (tx.containsKey('normal')) 'normal map',

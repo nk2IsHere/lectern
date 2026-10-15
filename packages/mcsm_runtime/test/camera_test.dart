@@ -165,6 +165,19 @@ void main() {
       expect(rt.camera.update()!.fovDegrees, 20);
     });
 
+    test('the view carries the camera\'s clip planes (Camera +0x174/+0x178, '
+        '0x5f4320), module_camera\'s 0.25/600 by default', () {
+      sliceWithCameras();
+      final rt = Runtime(SliceIndex(fx.path));
+      rt.properties('adv_x.scene')['Active Camera'] = 'cam_plain';
+      final v = rt.camera.update()!;
+      expect((v.near, v.far), (0.25, 600.0));
+      rt.properties('cam_plain')['Clip Plane - Far'] = 750.0;
+      rt.properties('cam_plain')['Clip Plane - Near'] = 0.5;
+      final w = rt.camera.update()!;
+      expect((w.near, w.far), (0.5, 750.0));
+    });
+
     test('an unknown camera keeps the previous one and warns once', () {
       sliceWithCameras();
       final rt = Runtime(SliceIndex(fx.path));

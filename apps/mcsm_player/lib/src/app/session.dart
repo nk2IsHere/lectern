@@ -607,7 +607,7 @@ class Session {
         _uiNote('${sc.name}: no camera');
         continue;
       }
-      final view = CameraView(cam.name, cameraFov(game, cam));
+      final view = _cameraView(game, cam);
       final camera = sceneCamera(h.binding, view);
       if (camera == null) {
         _uiNote('${sc.name}: camera ${cam.name} has no node');
@@ -638,7 +638,18 @@ class Session {
   CameraView? _gameView(GameSession g) {
     final shown = hosts.current?.sceneFile;
     final cam = shown == null ? null : g.scenes.scene(shown)?.camera;
-    return cam == null ? null : CameraView(cam.name, cameraFov(g, cam));
+    return cam == null ? null : _cameraView(g, cam);
+  }
+
+  /// [cam]'s view: FOV × FOV scale and its own clip planes.
+  static CameraView _cameraView(GameSession g, GameAgent cam) {
+    final clip = cameraClipPlanes(g, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(g, cam),
+      near: clip.near,
+      far: clip.far,
+    );
   }
 
   /// Writes the latest chore output into the scene and returns the camera to

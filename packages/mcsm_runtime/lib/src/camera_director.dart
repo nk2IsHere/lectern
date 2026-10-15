@@ -19,9 +19,22 @@ double fovForFocalLength(double focalLength) =>
 
 /// The camera to render with: the agent and its field of view in degrees.
 class CameraView {
-  const CameraView(this.agent, this.fovDegrees);
+  const CameraView(
+    this.agent,
+    this.fovDegrees, {
+    this.near = defaultNear,
+    this.far = defaultFar,
+  });
   final String agent;
   final double fovDegrees;
+
+  /// The camera's "Clip Plane - Near" / "Clip Plane - Far" (Camera +0x174 /
+  /// +0x178, setters 0x5f38d0 / 0x5f3930), the projection's planes
+  /// (0x5f4320).
+  final double near, far;
+
+  /// module_camera's clip planes as Project.lua sets them.
+  static const defaultNear = 0.25, defaultFar = 600.0;
 }
 
 /// Follows the scene agent's `Active Camera` (case-insensitive agent lookup)
@@ -77,7 +90,15 @@ class CameraDirector {
     final lens = _value(agent.name, 'Lens - Current Lens');
     if (current?.agent != agent.name || lens != _lens) _zoom = null;
     _lens = lens;
-    final view = CameraView(agent.name, _fov(agent.name));
+    final view = CameraView(
+      agent.name,
+      _fov(agent.name),
+      near:
+          _num(_value(agent.name, 'Clip Plane - Near')) ??
+          CameraView.defaultNear,
+      far:
+          _num(_value(agent.name, 'Clip Plane - Far')) ?? CameraView.defaultFar,
+    );
     if (logChanges && current?.agent != view.agent) {
       _rt.log.add(_rt.time, 'camera', {'name': view.agent});
     }

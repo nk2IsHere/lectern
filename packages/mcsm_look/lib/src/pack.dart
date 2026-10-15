@@ -80,7 +80,8 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
 /// scene's keys (BufferMaterial/BufferScene, REPORT-look-re §2.2–2.3):
 /// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
 /// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (UV1
-/// lightmap, exposure, fog on), the diffuse and ambient colours, the fog and
+/// lightmap, exposure, fog on, [varAlpha]: the program has VAR_ALPHA, read by
+/// TtMeshAdd), the diffuse and ambient colours, the fog and
 /// `uv_xform` (the [diffuseTexture]'s animated Scale/Move keys on the agent)
 /// and `color_plane` (the scene's FX Color plane, [colorPlane], unless the
 /// agent opts out).
@@ -98,6 +99,7 @@ Map<String, Vector4> materialParams({
   required double emissiveIntensity,
   required double exposure,
   Vector4? colorPlane,
+  bool varAlpha = false,
 }) {
   // Fog Override settings swaps in the mesh's own enabled/near/far (0x6abee7);
   // Fog Mesh Color is not used on this path.
@@ -121,7 +123,12 @@ Map<String, Vector4> materialParams({
       agent.vertexAlpha,
       emissiveIntensity,
     ),
-    'misc': Vector4(lightmapOnUv1 ? 1 : 0, exposure, on ? 1 : 0, 0),
+    'misc': Vector4(
+      lightmapOnUv1 ? 1 : 0,
+      exposure,
+      on ? 1 : 0,
+      varAlpha ? 1 : 0,
+    ),
     'diffuse_color': Vector4(
       d.x * materialDiffuse.x * tint.x,
       d.y * materialDiffuse.y * tint.y,

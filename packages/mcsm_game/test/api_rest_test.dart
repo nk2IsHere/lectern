@@ -1,3 +1,4 @@
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -137,6 +138,18 @@ void main() {
       AgentSetPos("Other", Vector(0, 0, -5)); rec(AgentIsOnScreen("Other"))
     ''');
     expect(f.out, ['60 0', '0.5 0.5 5 true', 'false']);
+  });
+
+  test('cameraClipPlanes: the camera\'s Clip Plane keys, else module_camera\'s '
+      '0.25/600 (Camera +0x174/+0x178)', () {
+    final cam = f.session.scenes.findAgent('cam1')!;
+    expect(cameraClipPlanes(f.session, cam), (near: 0.25, far: 600.0));
+    f.run('''
+      local p = AgentGetRuntimeProperties(AgentFind("cam1"))
+      PropertyCreate(p, "Clip Plane - Far", "float", 750)
+      PropertyCreate(p, "Clip Plane - Near", "float", 0.5)
+    ''');
+    expect(cameraClipPlanes(f.session, cam), (near: 0.5, far: 750.0));
   });
 
   test(

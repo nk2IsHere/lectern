@@ -23,6 +23,21 @@ void main() {
     expect(sceneCamera(b, const CameraView('cam_none', 30)), isNull);
   });
 
+  test('the projection takes the camera\'s own clip planes (TownFair\'s '
+      'cameras: far 750, its skydome\'s radius)', () {
+    final cam = Node(name: 'cam_A');
+    final b = SceneBinding(
+      Node(name: 's')..add(cam),
+      agents: {'cam_A'},
+      log: (_) {},
+    );
+    final c = sceneCamera(
+      b,
+      const CameraView('cam_A', 30, near: 0.5, far: 750),
+    )!;
+    expect((c.fovNear, c.fovFar), (0.5, 750.0));
+  });
+
   test('vertical FoV = Field of View × π/240 (0x5f4320): the 70 mm lens '
       '(34.3472°) renders 25.7604° vertical, 85 mm 21.4187°', () {
     final cam = Node(name: 'cam_A');

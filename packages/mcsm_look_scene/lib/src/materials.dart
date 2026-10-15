@@ -8,19 +8,21 @@ import 'package:flutter_scene/src/fmat/fmat_ast.dart' show DepthSurfaceKind;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 
-/// The TtMesh material (opaque/alpha-test, or alpha [blend]), built from this
-/// package's `.fmat` by flutter_scene's build hook. An opaque one casts into
-/// the shadow maps through [ttShadowCaster].
+/// The TtMesh material (opaque/alpha-test, or alpha [blend], or [additive]:
+/// alpha modes 5 and 8, SRCALPHA/ONE), built from this package's `.fmat` by
+/// flutter_scene's build hook. An opaque one casts into the shadow maps
+/// through [ttShadowCaster].
 Future<PreprocessedMaterial> loadTtMaterial({
   required bool blend,
+  bool additive = false,
   bool depthWrite = false,
 }) async {
   final m = await loadFmatMaterial(
-    !blend
-        ? 'assets/materials/tt_mesh.fmat'
-        : depthWrite
-        ? 'assets/materials/tt_mesh_blend_depth.fmat'
-        : 'assets/materials/tt_mesh_blend.fmat',
+    ttMeshMaterialAsset(
+      blend: blend,
+      additive: additive,
+      depthWrite: depthWrite,
+    ),
     package: 'mcsm_look_scene',
   );
   if (!blend) {
@@ -34,6 +36,21 @@ Future<PreprocessedMaterial> loadTtMaterial({
   }
   return m;
 }
+
+/// The TtMesh `.fmat` for a draw: opaque, alpha blend (with the effDWA depth
+/// write), or add. The add path has no depth-write variant: no Ep101 agent
+/// with an additive set sets Render Depth Write Alpha.
+String ttMeshMaterialAsset({
+  required bool blend,
+  bool additive = false,
+  bool depthWrite = false,
+}) => !blend
+    ? 'assets/materials/tt_mesh.fmat'
+    : additive
+    ? 'assets/materials/tt_mesh_add.fmat'
+    : depthWrite
+    ? 'assets/materials/tt_mesh_blend_depth.fmat'
+    : 'assets/materials/tt_mesh_blend.fmat';
 
 Future<gpu.ShaderLibrary>? _shadowLib;
 

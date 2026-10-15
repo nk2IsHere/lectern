@@ -1,0 +1,270 @@
+// mcsm SP3e: MCSM S1's "Mesh" effect (NormalMap3Lights.fx) as GameApp.exe draws it
+// (research/2026-10-10/sp3e/REPORT-look-re.md §2.4, §2.5): one material for the
+// lightmapped, per-vertex-lit and skinned (per-pixel) families; parameters are the
+// exe's BufferLights/BufferMaterial/BufferScene values, filled by mcsm_look.
+// Alpha modes 5 (add) and 8 (alpha add): SRCALPHA/ONE, op ADD [EXE 0x4f67a0, cases
+// 5 and 8 → 0x4f6c04]; z-test LESSEQUAL, no z-write, back culling, the depth-sorted
+// alpha list (docs/formats/visual.md "Blending in display space and alpha modes").
+// flutter_scene's additive blend adds rgb·a. a = tex.a · vertex alpha with VAR_ALPHA
+// (Mesh ps 82; mode 8, or mode 5 with forced alpha), else 1 (ps 12: mode 5 adds rgb).
+material {
+  name: "TtMeshAdd",
+  shading_model: unlit,
+  blending: additive,
+  culling: back,
+  varyings: [ { type: vec4, name: v_tt_light } ],
+  parameters: [
+    // x: 1 lightmapped, y: 1 lights per pixel (skinned), z: 1 alpha test, w: 1 vertex colour
+    { type: vec4, name: mode, default: [0, 0, 0, 0] },
+    // x: HDR lightmap scale, y: alpha ref, z: vertex alpha, w: emissive intensity
+    { type: vec4, name: lm, default: [1, 0.5, 1, 0] },
+    // x: 1 = lightmap on UV1 (else UV0), y: exposure 2^Exposure, z: fog on
+    { type: vec4, name: misc, default: [1, 1, 0, 0] },
+    { type: vec4, name: diffuse_color, default: [1, 1, 1, 1] },
+    { type: vec4, name: ambient_color, default: [0, 0, 0, 0] },
+    { type: vec4, name: fog_color, default: [0, 0, 0, 0] },
+    // x: near, y: 1/max(far − near, 1e-6)
+    { type: vec4, name: fog_params, default: [0, 1, 0, 0] },
+    // the diffuse texture's animated keys: xy Scale U/V, zw Move U/V (uv·scale + move)
+    { type: vec4, name: uv_xform, default: [1, 1, 0, 0] },
+    { type: vec4, name: sh0, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh1, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh2, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh3, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh4, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh5, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh6, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh7, default: [0, 0, 0, 0] },
+    { type: vec4, name: sh8, default: [0, 0, 0, 0] },
+    // rgb: sSHMin, w: 1 = VAR_SH (else the DC term only); sh0..sh8 .w: the SH's alpha
+    { type: vec4, name: sh_min, default: [0, 0, 0, 0] },
+    // x: sSHMin.w
+    { type: vec4, name: cc_params, default: [0, 0, 0, 0] },
+    // FX Color (VAR_COLOR_CORRECTION): sColorPlaneColor = (tint.rgb, opacity), 0 = off
+    { type: vec4, name: color_plane, default: [0, 0, 0, 0] },
+    // 4 lights, structure of arrays (slot i in lane 3 − i), Telltale frame
+    { type: vec4, name: light_px, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_py, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_pz, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_r, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_g, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_b, default: [0, 0, 0, 0] },
+    // Light Color Correction per lane (sLightColorCorrection): the light term's alpha
+    { type: vec4, name: light_cc, default: [0, 0, 0, 0] },
+    // att = sat(light_inv · d + light_min)²
+    { type: vec4, name: light_min, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_inv, default: [0, 0, 0, 0] },
+    // diff = sat(N·L · light_wa + light_wb)
+    { type: vec4, name: light_wa, default: [1, 1, 1, 1] },
+    { type: vec4, name: light_wb, default: [0, 0, 0, 0] },
+    // specular per slot lane: final × fade × Light Intensity Specular
+    { type: vec4, name: light_sr, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_sg, default: [0, 0, 0, 0] },
+    { type: vec4, name: light_sb, default: [0, 0, 0, 0] },
+    // x: FactorA, y: FactorB, z: intensity (mfReflectivity × Render Specular Intensity), w: 1 = VAR_SPECULAR_LIGHT
+    { type: vec4, name: spec, default: [1, 0, 0, 0] },
+    // rgb: sat(sMaterialSpecularColor·0.765625 − 0.015625)
+    { type: vec4, name: spec_color, default: [0, 0, 0, 0] },
+    { type: sampler2d, name: diffuse_map, hint: default_white },
+    { type: sampler2d, name: light_map, hint: default_black },
+    { type: sampler2d, name: emissive_map, hint: default_black },
+  ],
+}
+
+vertex {
+  // --- shared (identical in both stages and both files) ---
+  // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
+  vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
+
+  // The 4 slot lights (vs 909 / ps 143): wrap N·L, linear-squared falloff; alpha:
+  // their Light Color Correction (vs 23: dp4 with sLightColorCorrection).
+  vec4 TtLights(vec3 p, vec3 n) {
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 d = sqrt(dx * dx + dy * dy + dz * dz);
+    vec4 inv = 1.0 / max(d, vec4(1e-12));
+    vec4 diff = clamp((dx * n.x + dy * n.y + dz * n.z) * inv * material_params.light_wa +
+                          material_params.light_wb,
+                      0.0, 1.0);
+    vec4 att = clamp(material_params.light_inv * d + material_params.light_min, 0.0, 1.0);
+    vec4 w = diff * att * att;
+    return vec4(dot(w, material_params.light_r), dot(w, material_params.light_g),
+                dot(w, material_params.light_b), dot(w, material_params.light_cc));
+  }
+
+  // SH9 in the shader's order (RGBA), clamped to sSHMin; c5 alone without VAR_SH.
+  vec4 TtSH(vec3 n) {
+    if (material_params.sh_min.w < 0.5) {
+      return material_params.sh0;
+    }
+    vec4 c = material_params.sh0 + material_params.sh1 * n.y + material_params.sh2 * n.z +
+             material_params.sh3 * n.x + material_params.sh4 * n.x * n.y +
+             material_params.sh5 * n.y * n.z + material_params.sh6 * n.z * n.z +
+             material_params.sh7 * n.x * n.z + material_params.sh8 * (n.x * n.x - n.y * n.y);
+    return max(c, vec4(material_params.sh_min.rgb, material_params.cc_params.x));
+  }
+
+  // The light term: slots + (DC for lightmapped, else SH9) + ambient, and
+  // VERTEX_COLOR adds the vertex colour to the light (rgb only, vs 1534). Its alpha
+  // (ambient_color.w = Render Color Correction) exempts the pixel from FX Color.
+  vec4 TtLit(vec3 p, vec3 n, vec3 vc) {
+    vec4 sh = material_params.mode.x > 0.5 ? material_params.sh0 : TtSH(n);
+    vec4 l = TtLights(p, n) + sh + material_params.ambient_color;
+    if (material_params.mode.w > 0.5) {
+      l.rgb += vc;
+    }
+    return l;
+  }
+
+  // VAR_COLOR_CORRECTION (ps 22/30/918): after fog, before exposure,
+  // c += (1 − lit.a)·plane.a·(lum(c)·plane.rgb − c); lum = (0.3, 0.59, 0.11), unclamped.
+  vec3 TtColorCorrect(vec3 c, float litA) {
+    vec4 plane = material_params.color_plane;
+    float k = (1.0 - litA) * plane.a;
+    return c + k * (dot(c, vec3(0.3, 0.59, 0.11)) * plane.rgb - c);
+  }
+
+  // Banded specular (VAR_SPECULAR_LIGHT, S2 §2): sat(sat(R·L̂)·A + B)² · att
+  // per slot, × the light's specular colour, × the material's colour and
+  // intensity. No wrap.
+  vec3 TtSpec(vec3 p, vec3 n, vec3 v) {
+    vec3 r = 2.0 * dot(n, v) * n - v;
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 d = sqrt(dx * dx + dy * dy + dz * dz);
+    vec4 rl = clamp((dx * r.x + dy * r.y + dz * r.z) / max(d, vec4(1e-12)), 0.0, 1.0);
+    vec4 s = clamp(rl * material_params.spec.x + material_params.spec.y, 0.0, 1.0);
+    vec4 att = clamp(material_params.light_inv * d + material_params.light_min, 0.0, 1.0);
+    vec4 w = s * s * att * att;
+    return vec3(dot(w, material_params.light_sr), dot(w, material_params.light_sg),
+                dot(w, material_params.light_sb)) *
+           material_params.spec_color.rgb * material_params.spec.z;
+  }
+  // --- shared end ---
+
+  // Non-skinned meshes light per vertex (vs 907/909, programs 12–23).
+  void Vertex(inout VertexInputs vertex) {
+    v_tt_light = TtLit(TtFrame(vertex.world_position), normalize(TtFrame(vertex.world_normal)),
+                       vertex.color.rgb);
+  }
+}
+
+fragment {
+  // --- shared (identical in both stages and both files) ---
+  // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
+  vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
+
+  // The 4 slot lights (vs 909 / ps 143): wrap N·L, linear-squared falloff; alpha:
+  // their Light Color Correction (vs 23: dp4 with sLightColorCorrection).
+  vec4 TtLights(vec3 p, vec3 n) {
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 d = sqrt(dx * dx + dy * dy + dz * dz);
+    vec4 inv = 1.0 / max(d, vec4(1e-12));
+    vec4 diff = clamp((dx * n.x + dy * n.y + dz * n.z) * inv * material_params.light_wa +
+                          material_params.light_wb,
+                      0.0, 1.0);
+    vec4 att = clamp(material_params.light_inv * d + material_params.light_min, 0.0, 1.0);
+    vec4 w = diff * att * att;
+    return vec4(dot(w, material_params.light_r), dot(w, material_params.light_g),
+                dot(w, material_params.light_b), dot(w, material_params.light_cc));
+  }
+
+  // SH9 in the shader's order (RGBA), clamped to sSHMin; c5 alone without VAR_SH.
+  vec4 TtSH(vec3 n) {
+    if (material_params.sh_min.w < 0.5) {
+      return material_params.sh0;
+    }
+    vec4 c = material_params.sh0 + material_params.sh1 * n.y + material_params.sh2 * n.z +
+             material_params.sh3 * n.x + material_params.sh4 * n.x * n.y +
+             material_params.sh5 * n.y * n.z + material_params.sh6 * n.z * n.z +
+             material_params.sh7 * n.x * n.z + material_params.sh8 * (n.x * n.x - n.y * n.y);
+    return max(c, vec4(material_params.sh_min.rgb, material_params.cc_params.x));
+  }
+
+  // The light term: slots + (DC for lightmapped, else SH9) + ambient, and
+  // VERTEX_COLOR adds the vertex colour to the light (rgb only, vs 1534). Its alpha
+  // (ambient_color.w = Render Color Correction) exempts the pixel from FX Color.
+  vec4 TtLit(vec3 p, vec3 n, vec3 vc) {
+    vec4 sh = material_params.mode.x > 0.5 ? material_params.sh0 : TtSH(n);
+    vec4 l = TtLights(p, n) + sh + material_params.ambient_color;
+    if (material_params.mode.w > 0.5) {
+      l.rgb += vc;
+    }
+    return l;
+  }
+
+  // VAR_COLOR_CORRECTION (ps 22/30/918): after fog, before exposure,
+  // c += (1 − lit.a)·plane.a·(lum(c)·plane.rgb − c); lum = (0.3, 0.59, 0.11), unclamped.
+  vec3 TtColorCorrect(vec3 c, float litA) {
+    vec4 plane = material_params.color_plane;
+    float k = (1.0 - litA) * plane.a;
+    return c + k * (dot(c, vec3(0.3, 0.59, 0.11)) * plane.rgb - c);
+  }
+
+  // Banded specular (VAR_SPECULAR_LIGHT, S2 §2): sat(sat(R·L̂)·A + B)² · att
+  // per slot, × the light's specular colour, × the material's colour and
+  // intensity. No wrap.
+  vec3 TtSpec(vec3 p, vec3 n, vec3 v) {
+    vec3 r = 2.0 * dot(n, v) * n - v;
+    vec4 dx = material_params.light_px - p.x;
+    vec4 dy = material_params.light_py - p.y;
+    vec4 dz = material_params.light_pz - p.z;
+    vec4 d = sqrt(dx * dx + dy * dy + dz * dz);
+    vec4 rl = clamp((dx * r.x + dy * r.y + dz * r.z) / max(d, vec4(1e-12)), 0.0, 1.0);
+    vec4 s = clamp(rl * material_params.spec.x + material_params.spec.y, 0.0, 1.0);
+    vec4 att = clamp(material_params.light_inv * d + material_params.light_min, 0.0, 1.0);
+    vec4 w = s * s * att * att;
+    return vec3(dot(w, material_params.light_sr), dot(w, material_params.light_sg),
+                dot(w, material_params.light_sb)) *
+           material_params.spec_color.rgb * material_params.spec.z;
+  }
+  // --- shared end ---
+
+
+  // ps 908 (lightmap), 1306 (emissive), 143 (per pixel), 50 (alpha test);
+  // fog after lighting, then exposure; the gamma-space result goes into the
+  // scene buffer as is (S1 blends in display space; installTtLook decodes it
+  // before tone mapping).
+  void Surface(inout MaterialInputs material) {
+    vec4 d = texture(diffuse_map, GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw);
+    vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
+    // misc.w: the program has VAR_ALPHA (else the pixel shader writes alpha 1).
+    float a = material_params.misc.w > 0.5 ? d.a * vc.a * material_params.lm.z : 1.0;
+    if (material_params.mode.z > 0.5 && a <= material_params.lm.y) {
+      discard;
+    }
+    vec4 lit4 = v_tt_light;
+    if (material_params.mode.y > 0.5) {
+      lit4 = TtLit(TtFrame(GetWorldPosition()), normalize(TtFrame(GetWorldNormal())), vc.rgb);
+    }
+    vec3 lit = lit4.rgb;
+    vec3 alb = d.rgb * material_params.diffuse_color.rgb;
+    vec3 col;
+    if (material_params.mode.x > 0.5) {
+      vec4 lm = texture(light_map, material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
+      vec3 l = lm.rgb * material_params.lm.x * lm.a;
+      col = (l * l + lit) * alb;
+    } else {
+      col = lit * alb;
+    }
+    col += texture(emissive_map, GetUV0()).rgb * alb * material_params.lm.w;
+    if (material_params.spec.w > 0.5) {
+      // V = camera − vertex (interpolated; the exe doesn't renormalise per
+      // pixel, we do).
+      col += TtSpec(TtFrame(GetWorldPosition()), normalize(TtFrame(GetWorldNormal())),
+                    normalize(TtFrame(v_viewvector)));
+    }
+    float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
+    float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
+              material_params.fog_color.a * material_params.misc.z;
+    col = mix(col, material_params.fog_color.rgb, f);
+    col = TtColorCorrect(col, lit4.a);
+    col = max(col * material_params.misc.y, vec3(0.0));
+    material.base_color = vec4(max(col, vec3(0.0)), a);
+    PrepareMaterial(material);
+  }
+}

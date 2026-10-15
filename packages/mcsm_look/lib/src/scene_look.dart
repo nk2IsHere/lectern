@@ -510,6 +510,17 @@ class AgentLook {
   double get vertexAlpha =>
       constantAlpha >= 0 ? constantAlpha * constantAlphaMultiply : 1;
 
+  /// The draw's alpha is forced (0x4f6360's argument, mesh draw builder
+  /// 0x6a1ba0 at 0x6a1cd2–0x6a1d15): Render Constant Alpha set and Constant
+  /// Alpha × Multiply in [0, 1). It maps alpha mode 5 to 8 (VAR_ALPHA) and
+  /// −1/0 to 1. A set's eFlagSoftDepthTest forces it too unless render
+  /// object byte +0x454 is set; that byte is untraced and no Ep101 alpha-add
+  /// set has the flag, so it is not modelled.
+  bool get alphaForced {
+    final a = constantAlpha * constantAlphaMultiply;
+    return constantAlpha >= 0 && a >= 0 && a < 1;
+  }
+
   late final String _fallback = () {
     if (lightingGroups.isEmpty) return symbolOf('default');
     final count = <String, int>{};

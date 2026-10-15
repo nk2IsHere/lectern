@@ -721,6 +721,25 @@ double cameraFov(GameSession s, GameAgent cam) {
   );
 }
 
+/// A camera's clip planes: "Clip Plane - Near" and "Clip Plane - Far" feed
+/// Camera +0x174 and +0x178 (setters 0x5f38d0 and 0x5f3930, registered at
+/// 0x5fa58d and 0x5fa5f9), which the projection 0x5f4320 uses. The defaults
+/// are module_camera's as Project.lua sets them (0.25, 600); TownFair's
+/// cameras set far 750, which reaches its skydome (radius 300 × Render
+/// Global Scale 2.5).
+({double near, double far}) cameraClipPlanes(GameSession s, GameAgent cam) {
+  final p = s.propsOf(cam);
+  double value(String k, double d) {
+    final v = p.get(symbolOfLua(k))?.value;
+    return v is num ? v.toDouble() : d;
+  }
+
+  return (
+    near: value('Clip Plane - Near', 0.25),
+    far: value('Clip Plane - Far', 600),
+  );
+}
+
 /// Camera::WorldToScreen (0x5f8430): (sx, sy, z), normalized render-area
 /// coordinates and view depth; null without a camera.
 Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {

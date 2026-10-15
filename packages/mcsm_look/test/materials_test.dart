@@ -126,6 +126,46 @@ void main() {
     expect(m['m.d3dmesh#3']!.unsupported, contains('alpha mode 9'));
   });
 
+  test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
+      'one blend state; mode 5 has VAR_ALPHA only when alpha is forced '
+      '(0x4f6360, 0x4f6f90)', () {
+    final m = read({
+      'materials': [
+        material('s.d3dmesh#0', alphaMode: 5),
+        material('s.d3dmesh#1', alphaMode: 8),
+        material('s.d3dmesh#2', alphaMode: 1),
+        material('s.d3dmesh#3', alphaMode: 3),
+        material('s.d3dmesh#4', alphaMode: 6),
+      ],
+      'meshes': [
+        {
+          'primitives': [
+            for (var i = 0; i < 5; i++)
+              {
+                'material': i,
+                'attributes': {'POSITION': 0},
+              },
+          ],
+        },
+      ],
+    });
+    final add = m['s.d3dmesh#0']!, alphaAdd = m['s.d3dmesh#1']!;
+    for (final t in [add, alphaAdd]) {
+      expect(t.blend, isTrue);
+      expect(t.additive, isTrue);
+      expect(t.alphaTest, isFalse);
+      expect(t.unsupported, isEmpty);
+    }
+    expect(add.varAlpha(alphaForced: false), isFalse);
+    expect(add.varAlpha(alphaForced: true), isTrue);
+    expect(alphaAdd.varAlpha(alphaForced: false), isTrue);
+    final alpha = m['s.d3dmesh#2']!;
+    expect(alpha.additive, isFalse);
+    expect(alpha.varAlpha(alphaForced: false), isTrue);
+    expect(m['s.d3dmesh#3']!.varAlpha(alphaForced: false), isFalse);
+    expect(m['s.d3dmesh#4']!.unsupported, contains('alpha mode 6'));
+  });
+
   test('a lightmap without uv0 is on set 0 (RF2); features we do not draw '
       'yet are listed', () {
     final m = read({

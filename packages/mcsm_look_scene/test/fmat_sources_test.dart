@@ -4,10 +4,12 @@ import 'dart:io';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/fmat/fmat.dart' show compileFmat;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_look_scene/src/materials.dart';
 
 const files = [
   'assets/materials/tt_mesh.fmat',
   'assets/materials/tt_mesh_blend.fmat',
+  'assets/materials/tt_mesh_add.fmat',
 ];
 
 List<String> sharedBlocks(String source) {
@@ -18,7 +20,7 @@ List<String> sharedBlocks(String source) {
 }
 
 void main() {
-  test('both TtMesh materials parse and validate', () {
+  test('the TtMesh materials parse and validate', () {
     for (final f in files) {
       expect(
         () => compileFmat(File(f).readAsStringSync(), fileName: f),
@@ -51,11 +53,54 @@ void main() {
     expect({for (final f in outlines) body(f)}, hasLength(1));
   });
 
+  test('TtMeshAdd (alpha modes 5 and 8) is TtMeshBlend with additive '
+      'blending (SRCALPHA/ONE, 0x4f6c04) and alpha 1 without VAR_ALPHA', () {
+    final blend = File(
+      'assets/materials/tt_mesh_blend.fmat',
+    ).readAsStringSync();
+    final add = File('assets/materials/tt_mesh_add.fmat').readAsStringSync();
+    final mat = compileFmat(add, fileName: 'tt_mesh_add.fmat').material;
+    expect(mat.blending.name, 'additive');
+    expect(mat.depthWrite, isFalse);
+    expect(mat.culling.name, 'back');
+    // The body differs only in the alpha line.
+    String body(String s) => s.substring(s.indexOf('\nvertex {'));
+    final alphaBlend = '    float a = d.a * vc.a * material_params.lm.z;\n';
+    expect(body(blend), contains(alphaBlend));
+    expect(
+      body(add),
+      body(blend).replaceFirst(
+        alphaBlend,
+        '    // misc.w: the program has VAR_ALPHA (else the pixel shader writes '
+        'alpha 1).\n'
+        '    float a = material_params.misc.w > 0.5 ? d.a * vc.a * '
+        'material_params.lm.z : 1.0;\n',
+      ),
+    );
+  });
+
+  test('the TtMesh material per draw: opaque, blend (effDWA depth write) '
+      'or add', () {
+    expect(ttMeshMaterialAsset(blend: false), 'assets/materials/tt_mesh.fmat');
+    expect(
+      ttMeshMaterialAsset(blend: true),
+      'assets/materials/tt_mesh_blend.fmat',
+    );
+    expect(
+      ttMeshMaterialAsset(blend: true, depthWrite: true),
+      'assets/materials/tt_mesh_blend_depth.fmat',
+    );
+    expect(
+      ttMeshMaterialAsset(blend: true, additive: true),
+      'assets/materials/tt_mesh_add.fmat',
+    );
+  });
+
   test('the shared GLSL is identical in both stages of both files', () {
     final blocks = [
       for (final f in files) ...sharedBlocks(File(f).readAsStringSync()),
     ];
-    expect(blocks, hasLength(4));
+    expect(blocks, hasLength(2 * files.length));
     expect(blocks.toSet(), hasLength(1));
   });
 }

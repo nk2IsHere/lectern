@@ -456,9 +456,11 @@ class LookBinding {
                   ..agentNode = agentNode,
           );
           // The alpha path writes depth when the agent's effDWA says so
-          // (ui_mask; REPORT-ui-traces (c)), fixed at attach.
+          // (ui_mask; REPORT-ui-traces (c)), fixed at attach. Alpha modes 5
+          // and 8 add (SRCALPHA/ONE): the skydomes' star sets.
           final m = await loadTtMaterial(
             blend: tt.blend,
+            additive: tt.additive,
             depthWrite: tt.blend && look.blendDepthWrite,
           );
           gpu.Texture? emissiveMap, diffuseMap;
@@ -1184,6 +1186,7 @@ class LookBinding {
     emissiveIntensity: tt.emissive == null ? 0 : emissiveIntensity,
     exposure: exposure,
     colorPlane: colorPlane,
+    varAlpha: tt.varAlpha(alphaForced: look.alphaForced),
   );
 
   /// The object's bounding sphere this frame (Telltale frame): one sphere
