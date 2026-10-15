@@ -69,32 +69,18 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
     },
   );
+  // The report and the event log come from the sim before it closes.
+  for (final line in await s.sim.captureReport(out.path)) {
+    log(line);
+  }
+  final events = await s.sim.eventsJson();
+  final problems = await s.sim.engineProblems();
   await s.close();
-  if (s.lockstep case final l?) {
-    log(
-      'audio.wav: ${l.wav!.frames} frames (${(l.wav!.frames / 48000).toStringAsFixed(3)} s); audio problems: ${l.engine.problems}',
-    );
-  }
-  File(
-    '${out.path}/events.jsonl',
-  ).writeAsStringSync(s.runtime.log.toJsonLines());
-  {
-    final g = s.game;
-    // The coverage report: every engine name the Lua called, bound or stub.
-    final cov = g.apiCalls.entries.where((e) => e.value > 0).toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    File('${out.path}/coverage.txt').writeAsStringSync(
-      [
-        'called ${cov.length} (bound ${cov.where((e) => g.apiBound.contains(e.key)).length})',
-        for (final e in cov)
-          '${g.apiBound.contains(e.key) ? 'B' : '-'} ${e.value.toString().padLeft(6)} ${e.key}',
-      ].join('\n'),
-    );
-  }
+  File('${out.path}/events.jsonl').writeAsStringSync(events);
   log(
     'played ${s.runtime.time.toStringAsFixed(2)} s, '
     '${s.runtime.log.lines.length} events, '
-    'engine problems: ${s.runtime.engine.problems.length}',
+    'engine problems: $problems',
   );
 }
 

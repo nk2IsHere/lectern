@@ -8,18 +8,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart'
-    show InputEvent, InputReplay, UserStore;
+    show FocusOp, HostCursorOp, InputReplay, KeyOp, PostOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show sceneHoldsFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 
 import 'debug/debug_panel.dart';
 import 'debug/debug_state.dart';
-import 'debug/dump.dart';
 import 'debug/fast_forward.dart';
 import 'debug/frame_recorder.dart';
 import 'debug/game_info.dart';
-import 'debug/saves.dart';
+import 'debug/saves.dart' show DebugSave, debugSaves;
 import 'input_map.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -117,24 +116,35 @@ class _PlayerAppState extends State<PlayerApp>
   final _infoClock = Stopwatch()..start();
 
   List<InfoSection> _gameInfo() {
-    final g = widget.session.game;
-    if (g.frame != _infoFrame &&
+    final v = widget.session.view;
+    if (v.frame != _infoFrame &&
+        !_infoAsked &&
         (widget.debug.paused || _infoClock.elapsedMilliseconds >= 250)) {
-      _info = gameInfo(g);
-      _infoFrame = g.frame;
+      _infoFrame = v.frame;
       _infoClock.reset();
+      // The sim builds the sections (its own state); the panel shows them
+      // when they arrive.
+      _infoAsked = true;
+      widget.session.sim
+          .info()
+          .then((info) {
+            _info = info;
+            if (mounted && _panel) _panelSet(() {});
+          })
+          .catchError((Object _) {})
+          .whenComplete(() => _infoAsked = false);
     }
     return _info;
   }
 
+  bool _infoAsked = false;
+
   String? _lastDump, _busyStatus;
   int _logSeen = 0;
   FrameSample? _sample;
-  String? _phase;
-  final _phaseClock = Stopwatch()..start();
   double _raster = 0;
   late final List<String> _chores = () {
-    final d = Directory('${widget.session.game.slice.root}/json/chore');
+    final d = Directory('${widget.session.view.slice.root}/json/chore');
     if (!d.existsSync()) return <String>[];
     return [
       for (final f in d.listSync())
@@ -147,16 +157,6 @@ class _PlayerAppState extends State<PlayerApp>
   void _timings(List<FrameTiming> ts) {
     if (ts.isNotEmpty) _raster = ts.last.rasterDuration.inMicroseconds / 1000;
     widget.debug.profiler?.timings(ts);
-  }
-
-  void _closePhase() {
-    final p = _phase;
-    if (p != null) {
-      final ms = _phaseClock.elapsedMicroseconds / 1000;
-      _sample?.add('game:$p', ms);
-      widget.debug.profiler?.add('g.$p', ms);
-    }
-    _phase = null;
   }
 
   void _setPaused(bool paused) {
@@ -184,20 +184,23 @@ class _PlayerAppState extends State<PlayerApp>
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       png = bytes?.buffer.asUint8List();
     }
-    final out = writeDump(
-      dir,
-      s.game,
-      screenshot: png,
-      route: s.recorder?.toJsonLines(),
-      slice: s.game.slice.root,
-      notes: [
-        if (widget.debug.speed != 1)
-          'debug speed ${widget.debug.speed}× (audio plays at 1×)',
-        if (widget.debug.paused) 'debug-paused',
-      ],
-    );
-    widget.log?.call('dump: ${out.path}');
-    _panelSet(() => _lastDump = out.path);
+    final String out;
+    try {
+      out = await s.sim.dump(
+        dir.path,
+        screenshot: png,
+        notes: [
+          if (widget.debug.speed != 1)
+            'debug speed ${widget.debug.speed}× (audio plays at 1×)',
+          if (widget.debug.paused) 'debug-paused',
+        ],
+      );
+    } catch (e) {
+      widget.log?.call('dump failed: $e');
+      return;
+    }
+    widget.log?.call('dump: $out');
+    if (mounted) _panelSet(() => _lastDump = out);
   }
 
   Future<void> _skip(String target) async {
@@ -237,10 +240,15 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   /// [route]: `golden`, `this run` or `none`.
-  void _restart(String target, String route) {
-    final rec = widget.session.recorder;
+  Future<void> _restart(String target, String route) async {
+    String? rec;
+    try {
+      rec = await widget.session.sim.routeLines();
+    } catch (_) {
+      // A dead sim: the run's route is gone with it.
+    }
     final cb = widget.onRestart;
-    if (cb == null) return;
+    if (cb == null || !mounted) return;
     _panelSet(() => _busyStatus = 'restarting…');
     cb(target, switch (route) {
       'golden' => (
@@ -250,7 +258,7 @@ class _PlayerAppState extends State<PlayerApp>
         fallback: null,
       ),
       'this run' when rec != null => (
-        replay: InputReplay.parse(rec.toJsonLines()),
+        replay: InputReplay.parse(rec),
         script: null,
         start: null,
         fallback: null,
@@ -263,25 +271,22 @@ class _PlayerAppState extends State<PlayerApp>
   String? _lastSave;
 
   /// F5 / "Save here": this run's route to now, under the run.
-  void _saveHere() {
+  Future<void> _saveHere() async {
     final dir = _trace?.dir;
-    final rec = widget.session.recorder;
-    if (dir == null || rec == null) return;
-    final g = widget.session.game;
-    final out = writeDebugSave(
-      dir,
-      route: rec.toJsonLines(),
-      t: g.runtime.time,
-      frame: g.frame,
-      scene: g.scenes.bottomScene?.name ?? '',
-      slice: g.slice.root,
-    );
-    // The game save of this moment beside the route: the load's fallback
-    // when the route no longer replays (another build).
-    g.saveMoment(UserStore('${out.path}/store'));
-    widget.log?.call('debug save: ${out.path}');
+    if (dir == null) return;
+    // The route to now and the game save of this moment beside it (the
+    // load's fallback when the route no longer replays).
+    final String? out;
+    try {
+      out = await widget.session.sim.saveHere(dir.path);
+    } catch (e) {
+      widget.log?.call('debug save failed: $e');
+      return;
+    }
+    if (out == null) return;
+    widget.log?.call('debug save: $out');
     _savesAt = null;
-    _panelSet(() => _lastSave = out.path);
+    if (mounted) _panelSet(() => _lastSave = out);
   }
 
   /// Opens a debug save: its run's start, replayed to its time.
@@ -322,7 +327,22 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   /// The store's game saves: bundle → its script and checkpoint node.
-  List<(String, String)> _gameSaves() => gameSaveRows(widget.session.game);
+  List<(String, String)> _gameSaves() {
+    if (_gameSavesAt == null || _gameSavesAt!.elapsedMilliseconds > 2000) {
+      _gameSavesAt = Stopwatch()..start();
+      widget.session.sim
+          .gameSaves()
+          .then((rows) {
+            _gameSaveRows = rows;
+            if (mounted && _panel) _panelSet(() {});
+          })
+          .catchError((Object _) {});
+    }
+    return _gameSaveRows;
+  }
+
+  List<(String, String)> _gameSaveRows = const [];
+  Stopwatch? _gameSavesAt;
 
   /// F1 (panel), F5 (debug save), F6 (frame recorder) and F12 (dump)
   /// belong to the player (debug tools spec R10).
@@ -379,60 +399,61 @@ class _PlayerAppState extends State<PlayerApp>
     }
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(_timings);
-    final g = widget.session.game;
-    // The frame graph's game phases, and the run's own recording.
-    g.onPhase = (p) {
-      _closePhase();
-      _phase = p;
-      _phaseClock.reset();
+    final s = widget.session;
+    // The frame graph's game phases (timed on the sim), and the run's own
+    // recording.
+    s.onPhases = (phases) {
+      for (final (p, ms) in phases) {
+        _sample?.add('game:$p', ms);
+        widget.debug.profiler?.add('g.$p', ms);
+      }
     };
+    s.traceDraw = _trace != null;
     widget.session.onTiming = (section, ms) {
       _sample?.add(section, ms);
       widget.debug.profiler?.add(section, ms);
     };
     if (_trace case final t?) {
-      widget.session.recorder?.sinkTo(
-        File('${t.dir.path}/route.jsonl').openWrite(),
-      );
+      s.sim.recordTo('${t.dir.path}/route.jsonl');
     }
     widget.session.output?.setPaused(widget.debug.paused);
-    {
-      widget.session.showCursor = true;
-      final state = WidgetsBinding.instance.lifecycleState;
-      _windowFocused = state == null || state == AppLifecycleState.resumed;
-      // A scripted run plays as a focused window whatever the desktop's
-      // focus (as capture runs do): the input gate would drop its events.
-      g.focused = _windowFocused || widget.session.script != null;
-      // Lua moved the cursor (CursorSetPos, the reticle's re-centring every
-      // frame): as the exe's SetCursorPos, the OS pointer is warped there
-      // while the game holds it, so it never pins at the window edge.
-      // Unfocused or with the F1 panel open, the drawn cursor jumps and
-      // follows the pointer from there.
-      g.onCursorSet = (x, y) {
-        if (warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) &&
-            _size != Size.zero) {
-          final at = viewPoint(x, y, viewport169(_size));
-          _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
-          _trace?.note({
-            'warp': [x, y],
-            'view': [at.dx, at.dy],
-          });
-          _point = (x, y);
-          _offset = (0, 0);
-          return;
-        }
-        final p = _point;
-        if (p != null) _offset = (x - p.$1, y - p.$2);
-      };
+    widget.session.showCursor = true;
+    final state = WidgetsBinding.instance.lifecycleState;
+    _windowFocused = state == null || state == AppLifecycleState.resumed;
+    // A scripted run plays as a focused window whatever the desktop's focus
+    // (as capture runs do): the input gate would drop its events.
+    s.sim.post(FocusOp(_windowFocused || s.sim.scripted));
+  }
+
+  /// Lua moved the cursor (CursorSetPos, the reticle's re-centring every
+  /// frame): as the exe's SetCursorPos, the OS pointer is warped there while
+  /// the game holds it, so it never pins at the window edge. Unfocused or
+  /// with the F1 panel open, the drawn cursor jumps and follows the pointer
+  /// from there. (The sim reports each move with its frame.)
+  void _cursorSet(double x, double y) {
+    if (warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) &&
+        _size != Size.zero) {
+      final at = viewPoint(x, y, viewport169(_size));
+      _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
+      _trace?.note({
+        'warp': [x, y],
+        'view': [at.dx, at.dy],
+      });
+      _point = (x, y);
+      _offset = (0, 0);
+      return;
     }
+    final p = _point;
+    if (p != null) _offset = (x - p.$1, y - p.$2);
   }
 
   /// The input gate follows the window's focus (REPORT-input headline 8).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _windowFocused = state == AppLifecycleState.resumed;
-    widget.session.game.focused =
-        _windowFocused || widget.session.script != null;
+    widget.session.sim.post(
+      FocusOp(_windowFocused || widget.session.sim.scripted),
+    );
   }
 
   /// The window has focus (the pointer warp needs it; scripted runs pass
@@ -458,7 +479,7 @@ class _PlayerAppState extends State<PlayerApp>
     }
     if (_outside) {
       // Back in the render area: no jump, no look input.
-      final g = widget.session.game;
+      final g = widget.session.view;
       _offset = reentryOffset(
         gameCursor: (g.cursor.x, g.cursor.y),
         entry: q,
@@ -470,16 +491,16 @@ class _PlayerAppState extends State<PlayerApp>
     _offset = cursorOffset(
       _offset,
       warping: warpsPointer(windowFocused: _windowFocused, panelOpen: _panel),
-      cursorHidden: widget.session.game.cursorHidden,
+      cursorHidden: widget.session.view.cursorHidden,
     );
     final x = (q.$1 + _offset.$1).clamp(0.0, 1.0);
     final y = (q.$2 + _offset.$2).clamp(0.0, 1.0);
-    widget.session.game.hostCursor = (x: x, y: y);
+    widget.session.sim.post(HostCursorOp(x, y));
     return (x, y);
   }
 
   void _pointer(PointerEvent e) {
-    final g = widget.session.game;
+    final sim = widget.session.sim;
     final at = _cursorAt(e.localPosition);
     // Button state follows every event (held VKs too); events are posted
     // only inside the render area.
@@ -487,28 +508,29 @@ class _PlayerAppState extends State<PlayerApp>
         ? _buttons.update(e.buttons)
         : const <({int code, int type})>[];
     for (final c in changes) {
-      final vk = vkOfButton(c.code);
-      c.type == 0 ? g.keysDown.add(vk) : g.keysDown.remove(vk);
+      sim.post(KeyOp(vkOfButton(c.code), c.type == 0));
     }
     if (at == null) return;
     final (x, y) = at;
     if (e is PointerMoveEvent || e is PointerHoverEvent) {
-      g.post(InputEvent(0x310, 0, x: x, y: y));
+      sim.post(PostOp(0x310, 0, x: x, y: y));
     }
     if (e is PointerScrollEvent) {
       final code = wheelCode(e.scrollDelta.dy);
       if (code != null) {
-        g.post(InputEvent(code, 1, x: x, y: y, agent: g.pick(x, y)));
+        // The agent is the pick under the cursor as the game stands when
+        // the event reaches it.
+        sim.post(PostOp(code, 1, x: x, y: y, pick: true));
       }
     }
     for (final c in changes) {
-      g.post(InputEvent(c.code, c.type, x: x, y: y, agent: g.pick(x, y)));
+      sim.post(PostOp(c.code, c.type, x: x, y: y, pick: true));
     }
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e)) return KeyEventResult.handled;
-    final g = widget.session.game;
+    final sim = widget.session.sim;
     if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f3) {
       setState(() => _showLog = !_showLog);
       return KeyEventResult.handled;
@@ -535,11 +557,13 @@ class _PlayerAppState extends State<PlayerApp>
     if (vk == null) return KeyEventResult.ignored;
     // Auto-repeat is dropped (0x9f1b72).
     if (e is KeyDownEvent) {
-      g.keysDown.add(vk);
-      g.post(InputEvent(vk, 0));
+      sim
+        ..post(KeyOp(vk, true))
+        ..post(PostOp(vk, 0));
     } else if (e is KeyUpEvent) {
-      g.keysDown.remove(vk);
-      g.post(InputEvent(vk, 1));
+      sim
+        ..post(KeyOp(vk, false))
+        ..post(PostOp(vk, 1));
     }
     return KeyEventResult.handled;
   }
@@ -592,13 +616,10 @@ class _PlayerAppState extends State<PlayerApp>
         }
         // A bounded run (--until) closes its window when done.
         if (until != null) {
-          _trace?.close(s.game);
+          _trace?.close(s.runtime.log.toJsonLines());
           final p = widget.debug.profiler;
-          Future.wait([
-            s.close(),
-            if (p != null) p.close(),
-            _frames.stop(),
-          ]).whenComplete(() => exit(0));
+          Future.wait([s.close(), if (p != null) p.close(), _frames.stop()])
+              .whenComplete(() => exit(0));
         }
       }
       return;
@@ -612,16 +633,27 @@ class _PlayerAppState extends State<PlayerApp>
     final sample = _sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     // A debug pause skips the frame (nothing recorded); the picture stays.
-    if (gameDt > 0) await s.step(gameDt);
-    _closePhase();
-    _trace?.tick(
-      g: s.game,
-      wall: wall,
-      dt: dt,
-      audible: audible,
-      windowFocused: _windowFocused,
-      window: (_size.width, _size.height),
-    );
+    if (gameDt > 0) {
+      await s.step(gameDt);
+      for (final (x, y) in s.view.cursorSets) {
+        _cursorSet(x, y);
+      }
+    }
+    if (_trace case final t?) {
+      final fields = s.trace;
+      if (fields != null) {
+        t.tick(
+          t: s.runtime.time,
+          game: fields,
+          wall: wall,
+          dt: dt,
+          audible: audible,
+          windowFocused: _windowFocused,
+          window: (_size.width, _size.height),
+        );
+      }
+      t.maybeWriteEvents(s.runtime.time, s.runtime.log.toJsonLines);
+    }
     final camera = s.apply();
     if (widget.recordFrames case final r?
         when !_autoRecorded && s.runtime.time >= r.at) {
@@ -632,7 +664,7 @@ class _PlayerAppState extends State<PlayerApp>
       _frames.tick(
         () => lookFrameRecord(
           t: s.runtime.time,
-          frame: s.game.frame,
+          frame: s.view.frame,
           dt: gameDt,
           wall: wall,
           presented: s.presenting,
@@ -672,10 +704,10 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   void dispose() {
     _watchdog?.cancel();
-    _trace?.close(widget.session.game);
+    _trace?.close(widget.session.runtime.log.toJsonLines());
     widget.debug.profiler?.close();
     SchedulerBinding.instance.removeTimingsCallback(_timings);
-    widget.session.game.onPhase = null;
+    widget.session.onPhases = null;
     widget.session.onTiming = null;
     _gameFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -722,7 +754,7 @@ class _PlayerAppState extends State<PlayerApp>
               ),
             ),
           ),
-          if (s.game.sliceEnded case final scene?)
+          if (s.view.sliceEnded case final scene?)
             Positioned.fill(
               child: Center(
                 child: Text(
@@ -756,7 +788,7 @@ class _PlayerAppState extends State<PlayerApp>
         cursor: SystemMouseCursors.none,
         onExit: (_) {
           _outside = true;
-          s.game.post(InputEvent(0x310, 1));
+          s.sim.post(const PostOp(0x310, 1));
         },
         // Out of the game area: the next in-area event re-bases the drawn
         // cursor (reentryOffset).
@@ -828,9 +860,9 @@ class _PlayerAppState extends State<PlayerApp>
         state: widget.debug,
         status: DebugStatus(
           time: s2.runtime.time,
-          frame: s2.game.frame,
+          frame: s2.view.frame,
           camera: s2.runtime.camera.current?.agent,
-          bottomScene: s2.game.scenes.bottomScene?.name,
+          bottomScene: s2.view.bottomScene,
           busy: _busyStatus,
           lastDump: _lastDump,
         ),
@@ -851,9 +883,9 @@ class _PlayerAppState extends State<PlayerApp>
         routes: [if (widget.golden != null) 'golden', 'this run', 'none'],
         autopilot: s2.autopilotLive,
         onAutopilot: (on) => _panelSet(() => s2.autopilotLive = on),
-        godMode: s2.game.godMode,
+        godMode: s2.godMode,
         onGodMode: (on) => _panelSet(() {
-          s2.game.godMode = on;
+          s2.godMode = on;
           // A failed QTE kills too: the autopilot takes them.
           if (on) s2.autopilotLive = true;
         }),

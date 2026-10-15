@@ -33,23 +33,17 @@ class RunTrace {
 
   void note(Object? event) => _pending.add(event);
 
-  static List<double>? _v(Vec? v) => v == null
-      ? null
-      : [
-          for (final x in [v.x, v.y, v.z]) double.parse(x.toStringAsFixed(3)),
-        ];
-
+  /// One tick's line: the player's fields and the game's ([traceFields],
+  /// read on the sim after its step).
   void tick({
-    required GameSession g,
+    required double t,
+    required Map<String, Object?> game,
     required double wall,
     required double dt,
     required double? audible,
     required bool windowFocused,
     required (double, double) window,
   }) {
-    final t = g.runtime.time;
-    final jesse = g.scenes.findAgent('Jesse');
-    final cam = g.slice.sceneName == null ? null : _shownScene(g)?.camera;
     _sink.writeln(
       jsonEncode({
         't': double.parse(t.toStringAsFixed(4)),
@@ -59,39 +53,57 @@ class RunTrace {
             ? null
             : double.parse(audible.toStringAsFixed(4)),
         'focus': windowFocused,
-        'gate': g.focused,
+        'gate': game['gate'],
         'window': [window.$1, window.$2],
-        'keys': [...g.keysDown],
-        'host': g.hostCursor == null
-            ? null
-            : [g.hostCursor!.x, g.hostCursor!.y],
-        'cursor': [g.cursor.x, g.cursor.y],
-        'cursorHidden': g.cursorHidden,
-        'jesse': _v(jesse?.world.$1),
-        'camera': cam?.name,
-        'cameraPos': _v(cam?.world.$1),
+        'keys': game['keys'],
+        'host': game['host'],
+        'cursor': game['cursor'],
+        'cursorHidden': game['cursorHidden'],
+        'jesse': game['jesse'],
+        'camera': game['camera'],
+        'cameraPos': game['cameraPos'],
         if (_pending.isNotEmpty) 'events': [..._pending],
       }),
     );
     _pending.clear();
-    if (t - _lastEvents >= 10) {
-      _lastEvents = t;
-      writeEvents(g);
-    }
   }
 
-  void writeEvents(GameSession g) {
-    File(
-      '${dir.path}/events.jsonl',
-    ).writeAsStringSync(g.runtime.log.toJsonLines());
+  /// `events.jsonl`, rewritten every 10 s of game time ([t]) from [lines].
+  void maybeWriteEvents(double t, String Function() lines) {
+    if (t - _lastEvents < 10) return;
+    _lastEvents = t;
+    File('${dir.path}/events.jsonl').writeAsStringSync(lines());
   }
 
-  Future<void> close(GameSession g) async {
-    writeEvents(g);
+  Future<void> close(String events) async {
+    File('${dir.path}/events.jsonl').writeAsStringSync(events);
     await _sink.flush();
     await _sink.close();
   }
 }
+
+/// A run-trace line's game fields (the sim reads them after its step): the
+/// input gate, keys, cursors, Jesse's and the shown camera's place.
+Map<String, Object?> traceFields(GameSession g) {
+  final jesse = g.scenes.findAgent('Jesse');
+  final cam = g.slice.sceneName == null ? null : _shownScene(g)?.camera;
+  return {
+    'gate': g.focused,
+    'keys': [...g.keysDown],
+    'host': g.hostCursor == null ? null : [g.hostCursor!.x, g.hostCursor!.y],
+    'cursor': [g.cursor.x, g.cursor.y],
+    'cursorHidden': g.cursorHidden,
+    'jesse': _v(jesse?.world.$1),
+    'camera': cam?.name,
+    'cameraPos': _v(cam?.world.$1),
+  };
+}
+
+List<double>? _v(Vec? v) => v == null
+    ? null
+    : [
+        for (final x in [v.x, v.y, v.z]) double.parse(x.toStringAsFixed(3)),
+      ];
 
 /// The 3D scene the player shows: an episode's first active 3D scene, else
 /// the main scene.

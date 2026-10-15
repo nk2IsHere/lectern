@@ -1,0 +1,441 @@
+// The game simulation (perf plan C2): the GameSession running S1's Lua on the
+// slice, its input (script, route, recorder, autopilot) and its audio bridge.
+// The player's UI side reads it only through FrameSnapshot / DrawFrame
+// (mcsm_game's sim boundary); in real time it runs on its own isolate.
+import 'dart:io';
+
+import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart' show SliceSamples;
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+import '../app/args.dart';
+import '../app/debug/dump.dart';
+import '../app/debug/fast_forward.dart';
+import '../app/debug/game_info.dart';
+import '../app/debug/saves.dart';
+import '../app/run_trace.dart' show traceFields;
+
+/// The sim's answer after the bridge: sections timed, the run trace's game
+/// fields.
+typedef AfterFrame = ({
+  List<(String, double)> timings,
+  Map<String, Object?>? trace,
+});
+
+/// How a session starts: the route, script and start a restart or the
+/// launcher chose (null: the command line's).
+typedef SimStart = ({
+  InputReplay? route,
+  String? script,
+  bool noRoute,
+  Map<String, Object?>? start,
+});
+
+/// The game side of a player session.
+class SimHost {
+  SimHost._(this.game, this.args, this.extractor, this._log);
+
+  final GameSession game;
+  final PlayerArgs args;
+  final FrameExtractor extractor;
+  final void Function(String) _log;
+
+  /// `--input`'s script, fed before each game tick.
+  InputScriptRunner? script;
+
+  /// The run's os.time seed; the route a fast-forward replays; the run's
+  /// own recording (real time).
+  int seed = 0;
+  InputReplay? route;
+  InputRecorder? recorder;
+
+  /// Answers struggles and QTEs (fast-forward always; real time when the
+  /// panel's toggle is on).
+  late final autopilot = Autopilot(game);
+  bool autopilotLive = false;
+
+  /// The audio: a bridge from the runtime into lockstep rendering (capture,
+  /// `audio.wav`) or the real-time output.
+  AudioBridge? bridge;
+  LockstepAudio? lockstep;
+
+  final _phases = <(String, double)>[];
+  final _timings = <(String, double)>[];
+  final _phaseClock = Stopwatch();
+  String? _phase;
+
+  void _closePhase() {
+    if (_phase case final p?) {
+      _phases.add((p, _phaseClock.elapsedMicroseconds / 1000));
+    }
+    _phase = null;
+  }
+
+  void _time(String section, double ms) => _timings.add((section, ms));
+
+  /// Opens the slice's game as the player's command line [a] says, or as a
+  /// restart chose ([start]). [output]: the real-time audio sink (null:
+  /// none; a capture renders its own).
+  static SimHost open(
+    PlayerArgs a, {
+    required void Function(String) log,
+    SimStart? start,
+    bool shareLog = true,
+  }) {
+    // Distinct dev-log lines once each (a free-walk ScriptError repeats
+    // every frame).
+    final seen = <String>{};
+    final route = start?.route;
+    final script = start?.script;
+    final noRoute = start?.noRoute ?? false;
+    // The route: a recording (.jsonl) replays frame by frame; an input
+    // script (.json) runs as --input does.
+    var replay = route;
+    // A chosen route replaces the command line's.
+    final chosen = route != null || script != null || noRoute;
+    var scriptPath = chosen ? script : a.input;
+    if (!chosen && a.route != null) {
+      if (a.route!.endsWith('.jsonl')) {
+        replay = InputReplay.file(a.route!);
+      } else {
+        scriptPath = a.route;
+      }
+    }
+    // os.time: fixed in capture runs; in real time the run's seed (a route's,
+    // --seed, else the start epoch) plus the game clock, so a recording
+    // replays the same random numbers (debug tools spec R4).
+    final seed = a.capture != null
+        ? a.seed
+        : (replay?.seed ??
+              (a.seedGiven
+                  ? a.seed
+                  : DateTime.now().millisecondsSinceEpoch ~/ 1000));
+    // How the run starts (save/load spec R3). A replayed route's start
+    // reopens its store snapshot read-only; a live start plays on the user
+    // store (--saves) and records a snapshot of it for its replays; a route
+    // from before starts were recorded keeps the store in memory.
+    var runStart = start?.start ?? replay?.start;
+    final replayed = runStart?['store'] != null;
+    final UserStore? store;
+    if (replayed) {
+      store = UserStore(runStart!['store']! as String, writable: false);
+    } else if (replay != null && start?.start == null) {
+      store = null;
+    } else {
+      final live = a.saves;
+      store = live == null ? null : UserStore(live);
+      runStart = {
+        // The chosen start's fields (a save, a debug button's script and
+        // command), recorded for replays.
+        ...?runStart,
+        'kind': ?runStart?['kind'] ?? a.start,
+        if (live != null)
+          'store': snapshotStore(
+            live,
+            root: '${Directory(live).absolute.parent.path}/snapshots',
+          ),
+      };
+    }
+    late final GameSession game;
+    game = GameSession(
+      a.slice,
+      store: store,
+      log: (m) {
+        if (seen.add(m)) log('dev: $m');
+      },
+      time: a.capture == null ? () => seed + game.clock.floor() : () => a.seed,
+      dt: 1 / 60,
+      // Real time preloads on worker isolates (perf spec R4); captures keep
+      // the synchronous loads.
+      preload: a.capture == null,
+    );
+    // The sim boundary tracks the game's properties from the start.
+    final extractor = FrameExtractor(game, shareLog: shareLog);
+    // Boot after the assignment: RandomSeed reads os.time (the closure
+    // above) during boot. An episode slice starts a new game (the
+    // prologue, episode M0 R8) unless --start says otherwise.
+    final kind =
+        runStart?['kind'] as String? ??
+        (game.slice.isEpisode ? 'episode' : 'treehouse');
+    runStart = {...?runStart, 'kind': kind};
+    bootRun(game, runStart);
+    // Capture runs have no window focus to wait for.
+    if (a.capture != null) game.focused = true;
+    final runtime = game.runtime;
+    final s = SimHost._(game, a, extractor, log)
+      ..seed = seed
+      ..autopilotLive = a.autopilot
+      ..route = replay
+      ..recorder = a.capture == null
+          ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
+          : null;
+    if (scriptPath case final path?) {
+      s.script = InputScriptRunner(
+        game,
+        InputScript.parse(File(path).readAsStringSync()),
+      );
+    }
+    // The game's phases, the slice's lazy loads and the preload pool's jobs
+    // reach the profiler with the snapshots.
+    game.onPhase = (p) {
+      s._closePhase();
+      s._phase = p;
+      s._phaseClock
+        ..reset()
+        ..start();
+    };
+    game.slice.onLoad = (kind, name, ms) => s._time('load.$kind', ms);
+    game.onJobStats = (st) {
+      s._time('job.wait.${st.priority.name}', st.waitMs);
+      s._time('job.run', st.runMs);
+    };
+    // A frame that waited on a load the preloader didn't cover (only when
+    // preloading: captures load synchronously and log nothing extra).
+    if (game.slice.jobs != null) {
+      game.slice.onHitch = (kind, name, ms) {
+        s._time('hitch.$kind', ms);
+        runtime.log.add(runtime.time, 'hitch', {
+          'what': '$kind $name',
+          'ms': (ms * 100).round() / 100,
+        });
+      };
+    }
+    return s;
+  }
+
+  /// The audio bridge, after the player's first host sync (as the player
+  /// made it): into lockstep rendering in capture (`audio.wav`), else into
+  /// [output] (the real-time sink).
+  void startAudio(AudioSink? output) {
+    final a = args;
+    final runtime = game.runtime;
+    final log = _log;
+    final s = this;
+    if (a.audio) {
+      void warn(String m) {
+        runtime.log.add(runtime.time, 'warning', {'what': m});
+        log('warning at ${runtime.time.toStringAsFixed(2)} s: $m');
+      }
+
+      final audio = SliceAudio.load(a.slice);
+      AudioSink? sink = output;
+      if (a.capture != null) {
+        final samples = SliceSamples(a.slice);
+        final engine = AudioEngine(
+          audio.banks,
+          audio.mixer(log: warn),
+          samples.waveform,
+          voices: samples.voice,
+          log: warn,
+        );
+        Directory(a.capture!).createSync(recursive: true);
+        sink = s.lockstep = LockstepAudio(
+          engine,
+          wav: WavWriter('${a.capture}/audio.wav'),
+        );
+      }
+      if (sink != null) {
+        s.bridge = AudioBridge(
+          runtime,
+          audio.banks,
+          sink,
+          symbols: audio.symbols,
+          log: warn,
+          // Only agents of open scenes (the pause menu's music agent exists
+          // only while its scene is open).
+          agentLive: (n) => game.scenes.findAgent(n)?.alive ?? false,
+          // Each module is its scene's entry (episode slices share names).
+          entryLive: game.scenes.isLive,
+          scenes: GameAudioScenes(game),
+        );
+      }
+    }
+  }
+
+  /// The player's input, in order (before the next [tick]).
+  void input(Iterable<InputOp> ops) {
+    final flags = applyInput(game, ops);
+    if (flags['autopilot'] case final v?) autopilotLive = v;
+  }
+
+  /// The game's state now, without a tick (after the open, a fast-forward).
+  FrameSnapshot snapshot() => extractor.extract(timings: _takeTimings());
+
+  /// One game frame of [dt] seconds.
+  FrameSnapshot tick(double dt) {
+    final sw = Stopwatch()..start();
+    script?.beforeTick();
+    if (autopilotLive) autopilot.beforeTick();
+    game.tick(dt);
+    _closePhase();
+    final phases = [..._phases];
+    _phases.clear();
+    final tickMs = sw.elapsedMicroseconds / 1000;
+    sw.reset();
+    final timings = _takeTimings();
+    final snap = extractor.extract(phases: phases, timings: timings);
+    // The game's tick and the snapshot's extraction (the sim's own time).
+    timings
+      ..add(('sim.tick', tickMs))
+      ..add(('sim.extract', sw.elapsedMicroseconds / 1000));
+    return snap;
+  }
+
+  List<(String, double)> _takeTimings() {
+    final t = [..._timings];
+    _timings.clear();
+    return t;
+  }
+
+  /// After the player synced its scene hosts: the audio bridge (and, in
+  /// capture, the audio up to the runtime's time). Returns the sim sections
+  /// timed meanwhile and, with [trace], the run trace's game fields.
+  AfterFrame after({bool trace = false}) {
+    final sw = Stopwatch()..start();
+    bridge?.update();
+    _time('bridge', sw.elapsedMicroseconds / 1000);
+    lockstep?.advanceTo(game.runtime.time);
+    return (timings: _takeTimings(), trace: trace ? traceFields(game) : null);
+  }
+
+  /// [a]'s dialog text resolved now and the string it shows (one isolate:
+  /// the player's layout resolves as it goes).
+  String liveText(ViewAgent a) {
+    final e = game.slice.agentAt(a.data.index);
+    final g = e.scene == null
+        ? game.scenes.findAgent(a.name)
+        : game.scenes.agentOf(e);
+    if (g == null) return '';
+    game.texts[g]?.resolve();
+    return game.textOf(g);
+  }
+
+  /// What the player draws now, for the hosts it has.
+  DrawFrame draw(DrawRequest req) =>
+      extractor.extractDraw(req, timings: _takeTimings());
+
+  /// Fast-forwards the game's logic to [target] along [route] or the script
+  /// (debug tools spec R6); the audio bridge resumes from the state it
+  /// reaches.
+  Future<FastForwardResult> fastForward(
+    FastForwardTarget target, {
+    void Function(double time)? onProgress,
+  }) {
+    // A script passes the input gate as in a scripted run (a recording sets
+    // the gate itself, frame by frame).
+    if (route == null && script != null) game.focused = true;
+    return fastForwardGame(
+      game,
+      target,
+      route: route,
+      script: script,
+      autopilot: autopilot,
+      onProgress: onProgress,
+    );
+  }
+
+  /// The panel's game state sections.
+  List<InfoSection> info() => gameInfo(game);
+
+  /// The store's game saves (bundle, its script and checkpoint).
+  List<(String, String)> gameSaves() => gameSaveRows(game);
+
+  /// This run's recording so far (JSON lines), if it records.
+  String? routeLines() => recorder?.toJsonLines();
+
+  /// The recording also goes to [path] as it grows.
+  void recordTo(String path) => recorder?.sinkTo(File(path).openWrite());
+
+  /// F12: `dumps/<n>/` under [runDir] (state, [screenshot], route).
+  String dump(
+    String runDir, {
+    List<int>? screenshot,
+    List<String> notes = const [],
+  }) => writeDump(
+    Directory(runDir),
+    game,
+    screenshot: screenshot,
+    route: recorder?.toJsonLines(),
+    slice: game.slice.root,
+    notes: notes,
+  ).path;
+
+  /// F5: this run's route to now under [runDir], with the game save of the
+  /// moment beside it; null when the run doesn't record.
+  String? saveHere(String runDir) {
+    final rec = recorder;
+    if (rec == null) return null;
+    final out = writeDebugSave(
+      Directory(runDir),
+      route: rec.toJsonLines(),
+      t: game.runtime.time,
+      frame: game.frame,
+      scene: game.scenes.bottomScene?.name ?? '',
+      slice: game.slice.root,
+    );
+    // The game save of this moment beside the route: the load's fallback
+    // when the route no longer replays (another build).
+    game.saveMoment(UserStore('${out.path}/store'));
+    return out.path;
+  }
+
+  /// The capture's closing report lines (audio, coverage).
+  List<String> captureReport(String outDir) {
+    final out = <String>[];
+    if (lockstep case final l?) {
+      out.add(
+        'audio.wav: ${l.wav!.frames} frames (${(l.wav!.frames / 48000).toStringAsFixed(3)} s); audio problems: ${l.engine.problems}',
+      );
+    }
+    final g = game;
+    // The coverage report: every engine name the Lua called, bound or stub.
+    final cov = g.apiCalls.entries.where((e) => e.value > 0).toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    File('$outDir/coverage.txt').writeAsStringSync(
+      [
+        'called ${cov.length} (bound ${cov.where((e) => g.apiBound.contains(e.key)).length})',
+        for (final e in cov)
+          '${g.apiBound.contains(e.key) ? 'B' : '-'} ${e.value.toString().padLeft(6)} ${e.key}',
+      ].join('\n'),
+    );
+    return out;
+  }
+
+  /// The engine's problem count (capture's last line).
+  int get engineProblems => game.runtime.engine.problems.length;
+
+  /// The event log as JSON lines.
+  String eventsJson() => game.runtime.log.toJsonLines();
+
+  /// The session is going: preloading stops, the capture's audio closes.
+  void close() {
+    game.stopPreloading();
+    lockstep?.wav?.close();
+  }
+
+  /// The run directory's default root (`<data>/runs`).
+  static String get runsRoot => mcsmPath('runs');
+
+  void Function(String) get log => _log;
+}
+
+/// The game's scenes for the audio bridge's pause rules (REPORT-pause-audio).
+class GameAudioScenes implements AudioScenes {
+  GameAudioScenes(this.game);
+  final GameSession game;
+
+  @override
+  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
+
+  @override
+  double timeScale(String scene) =>
+      game.scenes.sceneExact(scene)?.timeScale ?? 1;
+
+  @override
+  String? get bottom => game.scenes.bottomScene?.name;
+
+  @override
+  bool drifting(String scene) =>
+      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
+}

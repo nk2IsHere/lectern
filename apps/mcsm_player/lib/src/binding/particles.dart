@@ -18,7 +18,7 @@ class ParticleBinding {
   ParticleBinding._(this._game, this._look, this._emitters);
 
   static Future<ParticleBinding> create(
-    GameSession game,
+    GameView game,
     Scene scene, {
     required String slice,
     LookBinding? look,
@@ -86,7 +86,7 @@ class ParticleBinding {
     return ParticleBinding._(game, look, emitters)..log = log;
   }
 
-  final GameSession _game;
+  final GameView _game;
   final LookBinding? _look;
   final List<_Emitter> _emitters;
   void Function(String message)? log;
@@ -95,8 +95,8 @@ class ParticleBinding {
 
   /// A tagged entry (an episode scene's) is alive only as itself.
   bool _alive(_Emitter e) => e.entry.scene == null
-      ? _game.scenes.findAgent(e.agent)?.alive ?? false
-      : _game.scenes.isLive(e.entry);
+      ? _game.findAgent(e.agent) != null
+      : _game.isLive(e.entry);
 
   /// The emitter updates and bucket simulations for [dt] seconds.
   void step(double dt) {

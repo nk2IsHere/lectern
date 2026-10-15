@@ -6,7 +6,6 @@ import 'dart:ui' show Canvas, Rect, Size;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 import 'package:flutter_scene/scene.dart';
-import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
@@ -19,17 +18,19 @@ import '../binding/overlay_view.dart';
 import '../binding/particles.dart';
 import '../binding/world_text.dart';
 import '../binding/scene_binding.dart';
+import '../sim/sim_client.dart';
+import '../sim/sim_host.dart';
 import 'args.dart';
 import 'debug/fast_forward.dart';
-import 'debug/saves.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
 
-/// A loaded slice, the game session running S1's Lua on it, and the binding
-/// between them. Both modes step it.
+/// A loaded slice, the game simulation running S1's Lua on it ([sim]), the
+/// player's view of the game ([view], perf plan C2) and the binding between
+/// them. Both modes step it.
 class Session {
-  Session._(this.game, this._args, this._blank, this._log)
-    : runtime = game.runtime;
+  Session._(this.sim, this.view, this._args, this._blank, this._log)
+    : runtime = view.runtime;
   final PlayerArgs _args;
   final void Function(String) _log;
 
@@ -37,7 +38,7 @@ class Session {
   final Scene _blank;
 
   /// Whether the slice is an episode's (a host per 3D scene).
-  bool get episode => game.slice.isEpisode;
+  bool get episode => view.slice.isEpisode;
 
   /// The 3D scenes' hosts (episode M0 R4): the current one is rendered.
   late final hosts = SceneHosts<SceneHost>(
@@ -47,7 +48,7 @@ class Session {
 
   Future<SceneHost> _loadHost(String sceneFile) async {
     final h = await SceneHost.load(
-      game,
+      view,
       _args,
       sceneFile,
       episode: episode,
@@ -62,8 +63,8 @@ class Session {
   /// Whether [sceneFile] is a 3D scene the player hosts.
   bool _is3d(String sceneFile) {
     final lower = sceneFile.toLowerCase();
-    if (!episode) return lower == game.slice.sceneName?.toLowerCase();
-    return game.slice.sceneList.any(
+    if (!episode) return lower == view.slice.sceneName?.toLowerCase();
+    return view.slice.sceneList.any(
       (s) => s.kind == '3d' && s.name.toLowerCase() == lower,
     );
   }
@@ -71,8 +72,8 @@ class Session {
   /// The 3D scene to show: the first active one (a single-scene slice
   /// always shows its main scene).
   String? _target() {
-    if (!episode) return game.slice.sceneName;
-    for (final s in game.scenes.active) {
+    if (!episode) return view.slice.sceneName;
+    for (final s in view.active) {
       if (_is3d(s.name)) return s.name;
     }
     return null;
@@ -82,10 +83,10 @@ class Session {
   /// current one (loading it now when no preload covered it: the game's
   /// own black-out hides the wait), and drops the hosts of closed scenes.
   Future<void> syncHosts() async {
-    for (final r in game.preloadRequests) {
+    for (final r in view.preloadRequests) {
       if (_is3d(r)) hosts.preload(r);
     }
-    game.preloadRequests.clear();
+    view.preloadRequests.clear();
     final target = _target();
     final shown = hosts.current;
     final h = await hosts.show(target);
@@ -93,7 +94,7 @@ class Session {
       runtime.log.add(runtime.time, 'host', {'scene': h.sceneFile});
     }
     hosts.retain({
-      for (final s in game.scenes.active)
+      for (final s in view.active)
         if (_is3d(s.name)) s.name,
     });
     if (uiAssets) await _syncUi();
@@ -103,7 +104,7 @@ class Session {
   /// P1): `--ui=assets`, by default when the slice has UI .fscene files.
   late final bool uiAssets =
       _args.ui != 'overlay' &&
-      game.slice.sceneList.any((s) => s.kind == 'ui' && s.fscene != null);
+      view.slice.sceneList.any((s) => s.kind == 'ui' && s.fscene != null);
 
   /// The UI scenes' hosts (one per active UI scene with a .fscene), by
   /// lower-cased scene file; each draws over the 3D frame in the exe's
@@ -113,8 +114,8 @@ class Session {
 
   Future<void> _syncUi() async {
     final want = <String, String>{};
-    for (final sc in game.scenes.active) {
-      final info = game.slice.sceneList
+    for (final sc in view.active) {
+      final info = view.slice.sceneList
           .where((x) => x.name.toLowerCase() == sc.name.toLowerCase())
           .firstOrNull;
       if (info == null || info.kind != 'ui' || info.fscene == null) continue;
@@ -139,7 +140,7 @@ class Session {
   Future<bool> settleRuntimeAgents() async {
     var any = false;
     for (final h in [?hosts.current, ..._ui.values]) {
-      if (await h.settleRuntimeAgents(game, _args.slice)) any = true;
+      if (await h.settleRuntimeAgents(view, _args.slice)) any = true;
     }
     return any;
   }
@@ -151,7 +152,7 @@ class Session {
     if (path == null) return;
     final b = StringBuffer('== $tag\n');
     for (final MapEntry(:key, value: h) in _ui.entries) {
-      final active = game.scenes.active.any(
+      final active = view.active.any(
         (s) => s.name.toLowerCase() == key && !s.hidden,
       );
       b.writeln('-- $key active=$active');
@@ -202,22 +203,29 @@ class Session {
   /// The current host's binding.
   SceneBinding? get binding => hosts.current?.binding;
 
-  /// The game's own Lua: S1's scripts on the slice (GameSession.boot).
-  final GameSession game;
+  /// The game simulation (S1's own Lua on the slice): in this isolate or
+  /// its own.
+  final SimClient sim;
 
-  /// `--input`'s script, fed before each game tick.
-  InputScriptRunner? script;
+  /// The player's view of the game, current as of the last step.
+  final GameView view;
 
-  /// The run's os.time seed; the route a fast-forward replays; the run's
-  /// own recording (real time).
-  int seed = 0;
-  InputReplay? route;
-  InputRecorder? recorder;
+  /// The struggle/QTE autopilot in normal play (the panel's toggle; the sim
+  /// runs it).
+  bool get autopilotLive => _autopilot;
+  set autopilotLive(bool on) {
+    _autopilot = on;
+    sim.post(FlagOp('autopilot', on));
+  }
 
-  /// Answers struggles and QTEs (fast-forward always; real time when the
-  /// panel's toggle is on).
-  late final autopilot = Autopilot(game);
-  bool autopilotLive = false;
+  bool _autopilot = false;
+
+  /// God mode (no combat damage, struggles mashed).
+  set godMode(bool on) => sim.post(FlagOp('godMode', on));
+  bool get godMode => view.godMode;
+
+  /// The game's phases of the last tick (ms), for the frame graph.
+  void Function(List<(String, double)> phases)? onPhases;
 
   /// Host step timings (ms) for the frame graph: bridge, particles,
   /// binding, look.
@@ -229,24 +237,14 @@ class Session {
   Future<FastForwardResult> fastForward(
     FastForwardTarget target, {
     void Function(double time)? onProgress,
-  }) {
-    // A script passes the input gate as in a scripted run (a recording sets
-    // the gate itself, frame by frame).
-    if (route == null && script != null) game.focused = true;
-    return fastForwardGame(
-      game,
-      target,
-      route: route,
-      script: script,
-      autopilot: autopilot,
-      onProgress: onProgress,
-    );
+  }) async {
+    final r = await sim.fastForward(target, onProgress: onProgress);
+    // The view catches up with the state it reached.
+    view.apply(await sim.snapshot());
+    return r;
   }
 
-  /// The audio: a bridge from the runtime into lockstep rendering (capture,
-  /// `audio.wav`) or the real-time output, whose clock then paces the runtime.
-  AudioBridge? bridge;
-  LockstepAudio? lockstep;
+  /// The real-time audio output (the sim's bridge plays into it).
   AudioOutput? output;
 
   /// S1's look (null with `--look=pbr`): the current host's.
@@ -309,82 +307,18 @@ class Session {
   }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
-    // Distinct dev-log lines once each (a free-walk ScriptError repeats
-    // every frame).
-    final seen = <String>{};
-    // The route: a recording (.jsonl) replays frame by frame; an input
-    // script (.json) runs as --input does.
-    var replay = route;
-    // A chosen route replaces the command line's.
-    final chosen = route != null || script != null || noRoute;
-    var scriptPath = chosen ? script : a.input;
-    if (!chosen && a.route != null) {
-      if (a.route!.endsWith('.jsonl')) {
-        replay = InputReplay.file(a.route!);
-      } else {
-        scriptPath = a.route;
-      }
-    }
-    // os.time: fixed in capture runs; in real time the run's seed (a route's,
-    // --seed, else the start epoch) plus the game clock, so a recording
-    // replays the same random numbers (debug tools spec R4).
-    final seed = a.capture != null
-        ? a.seed
-        : (replay?.seed ??
-              (a.seedGiven
-                  ? a.seed
-                  : DateTime.now().millisecondsSinceEpoch ~/ 1000));
-    // How the run starts (save/load spec R3). A replayed route's start
-    // reopens its store snapshot read-only; a live start plays on the user
-    // store (--saves) and records a snapshot of it for its replays; a route
-    // from before starts were recorded keeps the store in memory.
-    var runStart = start ?? replay?.start;
-    final replayed = runStart?['store'] != null;
-    final UserStore? store;
-    if (replayed) {
-      store = UserStore(runStart!['store']! as String, writable: false);
-    } else if (replay != null && start == null) {
-      store = null;
-    } else {
-      final live = a.saves;
-      store = live == null ? null : UserStore(live);
-      runStart = {
-        // The chosen start's fields (a save, a debug button's script and
-        // command), recorded for replays.
-        ...?runStart,
-        'kind': ?runStart?['kind'] ?? a.start,
-        if (live != null)
-          'store': snapshotStore(
-            live,
-            root: '${Directory(live).absolute.parent.path}/snapshots',
-          ),
-      };
-    }
-    late final GameSession game;
-    game = GameSession(
-      a.slice,
-      store: store,
-      log: (m) {
-        if (seen.add(m)) log('dev: $m');
-      },
-      time: a.capture == null ? () => seed + game.clock.floor() : () => a.seed,
-      dt: 1 / 60,
-      // Real time preloads on worker isolates (perf spec R4); captures keep
-      // the synchronous loads.
-      preload: a.capture == null,
+    final chosen = (
+      route: route,
+      script: script,
+      noRoute: noRoute,
+      start: start,
     );
-    // Boot after the assignment: RandomSeed reads os.time (the closure
-    // above) during boot. An episode slice starts a new game (the
-    // prologue, episode M0 R8) unless --start says otherwise.
-    final kind =
-        runStart?['kind'] as String? ??
-        (game.slice.isEpisode ? 'episode' : 'treehouse');
-    runStart = {...?runStart, 'kind': kind};
-    bootRun(game, runStart);
-    // Capture runs have no window focus to wait for.
-    if (a.capture != null) game.focused = true;
-    final runtime = game.runtime;
-    final s = Session._(game, a, Scene(), log);
+    final SimClient sim = InlineSim(SimHost.open(a, log: log, start: chosen));
+    final view = GameView(SliceIndex(a.slice), log: sim.sharedLog)
+      ..onInput = sim.post;
+    if (sim case InlineSim(:final host)) view.liveText = host.liveText;
+    view.apply(await sim.snapshot());
+    final s = Session._(sim, view, a, Scene(), log);
     // A single-scene slice's host is built now, before the first tick, as
     // the scene always was; an episode's hosts follow the game's scenes.
     if (!s.episode) await s.syncHosts();
@@ -400,77 +334,17 @@ class Session {
         fovFar: cameraFar,
       ),
     };
-    s
-      ..seed = seed
-      ..autopilotLive = a.autopilot
-      ..route = replay
-      ..recorder = a.capture == null
-          ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
-          : null;
-    if (scriptPath case final path?) {
-      s.script = InputScriptRunner(
-        game,
-        InputScript.parse(File(path).readAsStringSync()),
-      );
-    }
-    if (a.audio) {
+    s._autopilot = a.autopilot;
+    if (a.audio && a.capture == null) {
+      final runtime = view.runtime;
       void warn(String m) {
         runtime.log.add(runtime.time, 'warning', {'what': m});
         log('warning at ${runtime.time.toStringAsFixed(2)} s: $m');
       }
 
-      final audio = SliceAudio.load(a.slice);
-      final AudioSink sink;
-      if (a.capture != null) {
-        final samples = SliceSamples(a.slice);
-        final engine = AudioEngine(
-          audio.banks,
-          audio.mixer(log: warn),
-          samples.waveform,
-          voices: samples.voice,
-          log: warn,
-        );
-        Directory(a.capture!).createSync(recursive: true);
-        sink = s.lockstep = LockstepAudio(
-          engine,
-          wav: WavWriter('${a.capture}/audio.wav'),
-        );
-      } else {
-        sink = s.output = await AudioOutput.start(a.slice, log: warn);
-      }
-      s.bridge = AudioBridge(
-        runtime,
-        audio.banks,
-        sink,
-        symbols: audio.symbols,
-        log: warn,
-        // Only agents of open scenes (the pause menu's music agent exists
-        // only while its scene is open).
-        agentLive: (n) => game.scenes.findAgent(n)?.alive ?? false,
-        // Each module is its scene's entry (episode slices share names).
-        entryLive: game.scenes.isLive,
-        scenes: GameAudioScenes(game),
-      );
+      s.output = await AudioOutput.start(a.slice, log: warn);
     }
-    // The look's sub-laps and the slice's lazy loads reach the profiler with
-    // the other sections.
-    game.slice.onLoad = (kind, name, ms) => s.onTiming?.call('load.$kind', ms);
-    // The preload pool's jobs: time queued by priority, and time on a worker.
-    game.onJobStats = (st) {
-      s.onTiming?.call('job.wait.${st.priority.name}', st.waitMs);
-      s.onTiming?.call('job.run', st.runMs);
-    };
-    // A frame that waited on a load the preloader didn't cover (only when
-    // preloading: captures load synchronously and log nothing extra).
-    if (game.slice.jobs != null) {
-      game.slice.onHitch = (kind, name, ms) {
-        s.onTiming?.call('hitch.$kind', ms);
-        runtime.log.add(runtime.time, 'hitch', {
-          'what': '$kind $name',
-          'ms': (ms * 100).round() / 100,
-        });
-      };
-    }
+    sim.startAudio(s.output);
     return s;
   }
 
@@ -478,7 +352,7 @@ class Session {
 
   /// A game session runs until `--until`, the window closes, or the game
   /// opens a scene the slice lacks (its end; REPORT-sp4f-montage Q6).
-  bool get finished => game.sliceEnded != null;
+  bool get finished => view.sliceEnded != null;
 
   /// `--camera`'s debug view, rendered instead of the runtime's camera.
   Camera? debugCamera;
@@ -487,28 +361,59 @@ class Session {
   /// to the new runtime time).
   Future<void> step(double dt) async {
     _dt = dt;
-    script?.beforeTick();
-    if (autopilotLive) autopilot.beforeTick();
-    game.tick(dt);
+    final pending = sim.tick(dt);
+    final core = pending is FrameSnapshot ? pending : await pending;
+    view.apply(core);
+    onPhases?.call(core.phases);
+    _timings(core.timings);
     // The game's scene changes reach the hosts before anything draws.
     if (episode) await syncHosts();
     final sw = Stopwatch()..start();
     // On the raw frame dt, paused or not (REPORT-particles §4).
     particles?.step(dt);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    sw.reset();
-    bridge?.update();
-    onTiming?.call('bridge', sw.elapsedMicroseconds / 1000);
-    lockstep?.advanceTo(runtime.time);
+    final pendingAfter = sim.after(trace: traceDraw);
+    final after = pendingAfter is AfterFrame
+        ? pendingAfter
+        : await pendingAfter;
+    _timings(after.timings);
+    trace = after.trace;
   }
+
+  /// The run trace's game fields of the last step (real time).
+  Map<String, Object?>? trace;
+
+  /// What the player draws: the shown host and the UI hosts.
+  DrawRequest get drawRequest => DrawRequest(hosts.current?.sceneFile, {
+    for (final k in _ui.keys) k,
+  }, texts: view.liveText == null);
+
+  /// The game's draw answers now (inline; the isolate's come with its
+  /// frames).
+  void _draw() {
+    if (!sim.inline) return;
+    final d = sim.draw(drawRequest) as DrawFrame;
+    view.applyDraw(d);
+    _timings(d.timings);
+  }
+
+  void _timings(List<(String, double)> ts) {
+    final f = onTiming;
+    if (f == null) return;
+    for (final (k, ms) in ts) {
+      f(k, ms);
+    }
+  }
+
+  /// Whether each step reads the run trace's game fields (real time).
+  bool traceDraw = false;
 
   /// Seconds the real-time runtime should be at: the audible time when audio
   /// plays (spec "Data flow per frame"), else null (wall clock).
   double? get audioTime => output?.clock.now();
 
   Future<void> close() async {
-    game.stopPreloading();
-    lockstep?.wav?.close();
+    await sim.close();
     await output?.dispose();
   }
 
@@ -526,15 +431,15 @@ class Session {
       scene.render(camera, canvas, viewport: rect);
       if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
     }
-    final drawn = showCursor && !game.cursorHidden;
+    final drawn = showCursor && !view.cursorHidden;
     // With the UI's assets the cursor is S1's own texture (REPORT-ui-traces
     // (d)); the placeholder ring otherwise.
-    final look = uiAssets ? game.cursorLook : null;
+    final look = uiAssets ? view.cursorLook : null;
     paintOverlay(
       canvas,
       rect,
-      game.overlay(),
-      cursor: drawn && look == null ? game.cursor : null,
+      view.overlayModel,
+      cursor: drawn && look == null ? view.cursor : null,
       meshes: uiAssets,
       texts: !uiAssets,
     );
@@ -543,7 +448,7 @@ class Session {
         paintCursor(
           canvas,
           rect,
-          game.cursor,
+          view.cursor,
           look,
           image,
           WidgetsBinding
@@ -590,36 +495,35 @@ class Session {
   void _applyUi() {
     final rt = runtime;
     final draws = <(int, int, int, Scene, Camera)>[];
-    for (final (i, sc) in game.scenes.active.indexed) {
+    for (final (i, sc) in view.active.indexed) {
       final h = _ui[sc.name.toLowerCase()];
       if (h == null || sc.hidden) continue;
       h.binding.apply(
         rt.states,
         (agent, key) => rt.properties(agent)[key],
         propertyAgents: [
-          ...rt.propertyAgents,
-          ...game.visibilityChanged,
+          ...view.propertyAgents,
+          ...view.visibilityChanged,
           if (!h.applied) ...h.binding.agentNames,
         ],
         versionOf: (agent) => propertyVersion(rt, agent),
       );
       h.applied = true;
-      h.syncRuntimeAgents(game, _args.slice);
-      h.applyTextures(game);
-      final cam = sc.camera;
-      if (cam == null) {
+      h.syncRuntimeAgents(view, _args.slice);
+      h.applyTextures(view);
+      final view0 = view.cameras[sc.name.toLowerCase()];
+      if (view0 == null) {
         _uiNote('${sc.name}: no camera');
         continue;
       }
-      final view = _cameraView(game, cam);
-      final camera = sceneCamera(h.binding, view);
+      final camera = sceneCamera(h.binding, view0);
       if (camera == null) {
-        _uiNote('${sc.name}: camera ${cam.name} has no node');
+        _uiNote('${sc.name}: camera ${view0.agent} has no node');
         continue;
       }
-      h.look?.update(activeCamera: view.agent, dt: _dt, camera: camera);
+      h.look?.update(activeCamera: view0.agent, dt: _dt, camera: camera);
       h.worldText.apply(camera: camera);
-      final layer = switch (game.slice.agentValue(
+      final layer = switch (view.slice.agentValue(
         sc.name,
         'Scene Render Layer',
       )) {
@@ -637,25 +541,6 @@ class Session {
     _uiDraws = [for (final d in draws) (d.$4, d.$5)];
   }
 
-  /// The game scene's camera (a chore's Active Camera, else the Lua layer
-  /// top) with its FOV × FOV scale, which CameraLens.lua keeps current.
-  CameraView? _gameView(GameSession g) {
-    final shown = hosts.current?.sceneFile;
-    final cam = shown == null ? null : g.scenes.scene(shown)?.camera;
-    return cam == null ? null : _cameraView(g, cam);
-  }
-
-  /// [cam]'s view: FOV × FOV scale and its own clip planes.
-  static CameraView _cameraView(GameSession g, GameAgent cam) {
-    final clip = cameraClipPlanes(g, cam);
-    return CameraView(
-      cam.name,
-      cameraFov(g, cam),
-      near: clip.near,
-      far: clip.far,
-    );
-  }
-
   /// Writes the latest chore output into the scene and returns the camera to
   /// render with (null before any camera is active).
   Camera? apply() {
@@ -670,8 +555,8 @@ class Session {
     // Agents whose visibility the game changed (AgentHide reaches no runtime
     // property view) are re-applied too.
     final changed = [
-      ...rt.propertyAgents,
-      ...game.visibilityChanged,
+      ...view.propertyAgents,
+      ...view.visibilityChanged,
       if (episode && !host.applied) ...binding.agentNames,
     ];
     binding.apply(
@@ -680,24 +565,26 @@ class Session {
       propertyAgents: changed,
       versionOf: (agent) => propertyVersion(rt, agent),
     );
-    host.syncRuntimeAgents(game, _args.slice);
-    host.applyTextures(game);
+    host.syncRuntimeAgents(view, _args.slice);
+    host.applyTextures(view);
     onTiming?.call('binding', sw.elapsedMicroseconds / 1000);
+    _draw();
     sw.reset();
-    final view = _gameView(game);
+    // The game scene's camera (a chore's Active Camera, else the Lua layer
+    // top) with its FOV × FOV scale, which CameraLens.lua keeps current.
+    final camView = view.shownCamera;
     final camera =
-        debugCamera ?? (view == null ? null : sceneCamera(binding, view));
+        debugCamera ?? (camView == null ? null : sceneCamera(binding, camView));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
     // layer: REPORT-property-restore Q7) and the light composer's hold keep
     // the previous frame; a host is shown only once applied. A hidden scene
     // (SceneHide: the pause menu, EndScene's black-out) only isn't drawn:
     // the UI scenes still render over a cleared frame (REPORT-ui-traces (b)).
-    var shown = game.rendered && (!episode || host.applied);
-    drawScene =
-        !(episode && (game.scenes.scene(host.sceneFile)?.hidden ?? false));
+    var shown = view.rendered && (!episode || host.applied);
+    drawScene = !(episode && view.shownHidden);
     host.applied = true;
     if (look case final l?) {
-      l.update(activeCamera: view?.agent, dt: _dt, camera: camera);
+      l.update(activeCamera: camView?.agent, dt: _dt, camera: camera);
       final c = l.composer;
       final composed = c == null || c.consumeFrame();
       if (!composed && presenting) {
@@ -708,31 +595,11 @@ class Session {
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets) _applyUi();
-    game.visibilityChanged.clear();
+    view.visibilityChanged.clear();
     particles?.apply(camera is PerspectiveCamera ? camera : null);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     worldText?.apply(camera: camera is PerspectiveCamera ? camera : null);
     presenting = shown;
     return camera;
   }
-}
-
-/// The game's scenes for the audio bridge's pause rules (REPORT-pause-audio).
-class GameAudioScenes implements AudioScenes {
-  GameAudioScenes(this.game);
-  final GameSession game;
-
-  @override
-  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
-
-  @override
-  double timeScale(String scene) =>
-      game.scenes.sceneExact(scene)?.timeScale ?? 1;
-
-  @override
-  String? get bottom => game.scenes.bottomScene?.name;
-
-  @override
-  bool drifting(String scene) =>
-      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
 }

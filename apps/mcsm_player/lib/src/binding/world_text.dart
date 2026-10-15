@@ -35,7 +35,7 @@ class WorldTextBinding {
   /// One scene's entries (a scene host); null: every agent.
   final Iterable<SliceAgent>? _agents;
 
-  final GameSession _game;
+  final GameView _game;
   final Scene _scene;
   final String _slice;
   final LookBinding? look;
@@ -104,12 +104,10 @@ class WorldTextBinding {
       final name = entry.name;
       // A tagged entry (an episode scene's) shows only as itself.
       final a = entry.scene == null
-          ? _game.scenes.findAgent(name)
-          : _game.scenes.agentOf(entry);
+          ? _game.findAgent(name)
+          : _game.agentOf(entry);
       final t = _texts[name];
-      if (a == null ||
-          !a.alive ||
-          a.scene.name.toLowerCase().startsWith('ui_') != ui) {
+      if (a == null || a.sceneName.toLowerCase().startsWith('ui_') != ui) {
         t?.draw.node.visible = false;
         continue;
       }
@@ -130,12 +128,13 @@ class WorldTextBinding {
     }
   }
 
-  Future<void> _update(GameAgent a, _WorldText w) async {
+  Future<void> _update(ViewAgent a, _WorldText w) async {
     final v = w.values;
     final orientation = v.enumOf('Text Orientation', 0);
     final fontFile = v.handle('Text Font');
-    _game.texts[a]?.resolve();
-    final raw = _game.textOf(a);
+    // The dialog text, resolved now (one isolate) or by the sim.
+    final raw = _game.resolveText(a);
+    final sceneHidden = _game.activeScene(a.sceneName)?.hidden ?? false;
     // Lua strings are bytes: the dialog text is UTF-8.
     final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
     final color = v.vec4('Text Color', Vector4(1, 1, 1, 1));
@@ -148,7 +147,7 @@ class WorldTextBinding {
     final boxOnly =
         background && text.isEmpty && (minW >= 1e-6 || minH >= 1e-6);
     final visible =
-        !a.scene.hidden &&
+        !sceneHidden &&
         v('Runtime: Visible') != false &&
         fontFile != null &&
         (boxOnly ||
@@ -156,7 +155,7 @@ class WorldTextBinding {
     if (!visible) {
       if (ui && text.isNotEmpty) {
         _report(
-          '${a.name}: hidden (scene hidden ${a.scene.hidden}, visible '
+          '${a.name}: hidden (scene hidden $sceneHidden, visible '
           '${v('Runtime: Visible')}, font $fontFile, alpha ${color.w * alphaMul})',
         );
       }

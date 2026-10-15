@@ -42,7 +42,7 @@ class SceneHost {
   /// Realizes every pending runtime agent now (capture frames: the shot
   /// shows what real time shows a few frames later).
   /// True when any was realized.
-  Future<bool> settleRuntimeAgents(GameSession game, String slice) async {
+  Future<bool> settleRuntimeAgents(GameView game, String slice) async {
     final before = _runtimeAgents.length;
     for (var i = 0; i < 64; i++) {
       await _realizing;
@@ -58,29 +58,30 @@ class SceneHost {
   /// as the slice's scene documents realize agents, takes S1's materials,
   /// and is bound like the scene's own; Text2 ones are laid out too. Runs
   /// asynchronously; a frame arriving meanwhile skips it.
-  void syncRuntimeAgents(GameSession game, String slice) {
-    final scene = game.scenes.scene(sceneFile);
+  void syncRuntimeAgents(GameView game, String slice) {
+    final scene = game.activeScene(sceneFile);
     _tearDownDead(game, scene);
     _realizeMissingMeshes(slice);
     if (_realizing != null) return;
-    if (scene == null || !scene.active) return;
+    if (scene == null) return;
     final fresh = [
-      for (final a in scene.agents)
-        if (a.alive &&
-            game.slice.isRuntimeAgent(a.name) &&
-            !_runtimeAgents.contains(a.data))
-          a,
+      for (final i in scene.runtimeAgents)
+        if (!_runtimeAgents.contains(game.slice.agentAt(i)))
+          ViewAgent(game.slice.agentAt(i), scene.name),
     ];
     if (fresh.isEmpty) return;
     _realizing = () async {
       try {
         // Realized first, added together: a menu's clones appear at once,
         // not one by one as each loads.
-        final ready = <(GameAgent, Node)>[];
+        final ready = <(ViewAgent, Node)>[];
         for (final a in fresh) {
           _runtimeAgents.add(a.data);
           final json = a.data.json;
-          if (game.propsOf(a).get(symbolOfLua('Text String')) != null) {
+          if (game.runtime
+                  .agentSet(a.name, entry: a.data)
+                  .get(symbolOfLua('Text String')) !=
+              null) {
             worldText.addAgent(a.data);
           }
           final node = await loadRuntimeAgent(slice, a.name, json);
@@ -99,7 +100,7 @@ class SceneHost {
         }
         for (final (a, node) in ready) {
           // Destroyed while the others loaded (a menu closed at once).
-          if (!a.alive) {
+          if (!game.isLive(a.data)) {
             look?.detachAgent(node);
             _runtimeAgents.remove(a.data);
             continue;
@@ -177,12 +178,11 @@ class SceneHost {
   /// closed): their nodes leave the scene, the look and the binding, so a
   /// re-opened menu's clones neither join their look objects (drawn unlit,
   /// black) nor have writes land on them, and nothing leaks.
-  void _tearDownDead(GameSession game, GameScene? scene) {
+  void _tearDownDead(GameView game, SceneFrame? scene) {
     if (_realized.isEmpty) return;
     final live = <SliceAgent>{
-      if (scene != null && scene.active)
-        for (final a in scene.agents)
-          if (a.alive) a.data,
+      if (scene != null)
+        for (final i in scene.runtimeAgents) game.slice.agentAt(i),
     };
     for (final e in [..._realized.entries]) {
       if (live.contains(e.key)) continue;
@@ -201,15 +201,13 @@ class SceneHost {
   /// The Shader* texture calls' state onto this host's look (Button.lua's
   /// per-platform button textures, Inventory.lua's item icons), when it
   /// changed since this host last applied it.
-  void applyTextures(GameSession game) {
+  void applyTextures(GameView game) {
     final l = look;
     if (l == null || _textureVersion == game.textureOverrideVersion) return;
     _textureVersion = game.textureOverrideVersion;
     TextureOverrides? of(String agent) {
       final e = _entryOf(agent);
-      final a = e == null
-          ? game.scenes.findAgent(agent)
-          : game.scenes.agentOf(e);
+      final a = e == null ? game.findAgent(agent) : game.agentOf(e);
       return a == null ? null : game.textureOverridesOf(a);
     }
 
@@ -235,7 +233,7 @@ class SceneHost {
   /// scene, and the host takes that scene's entries; otherwise every agent
   /// and the main `.fscene` ([PlayerArgs.scenePath]).
   static Future<SceneHost> load(
-    GameSession game,
+    GameView game,
     PlayerArgs a,
     String sceneFile, {
     required bool episode,
