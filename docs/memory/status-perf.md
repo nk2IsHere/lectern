@@ -221,6 +221,16 @@ Plan: `docs/superpowers/plans/2026-10-15-perf-d-draw-cost.md` (spec R7). The goa
 - Phase C2 (sim isolate) is assessed and planned in `docs/superpowers/plans/2026-10-15-perf-c2-sim-isolate.md`. It moves ~5–7 ms but leaves ~14–16 ms on the UI.
 - The paint's floor is Flutter GPU's per-draw native cost. Candidates: a patched engine (estimated −3 to −5 ms), or a TtMesh colour-pass vertex stage without the 40-member block (fmat emitter).
 
+## Phase C2 (sim isolate): implemented, not yet committed (2026-10-15)
+
+The work was stopped mid-verification at the user's request. It sits in the scratch clone `data/work/c2-src`, branch `c2` (C2-1a 130c3b0, C2-1b 902dc3d, C2-2 3c89bf7, docs 064a555, on c59e6c1). Its own measurements:
+- TownFair 39.2 → 45.9 fps (UI tick 9.0 → 4.5 ms);
+- WildernessMine 92 → 118 fps;
+- D1 87 → 115 fps;
+- fingerprints and captures identical.
+
+Finishing steps (per-stage checks, commit by pathspec, real-time play-test) are in [[status-playtest]].
+
 ## Tools
 
 - `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.

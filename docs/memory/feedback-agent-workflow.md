@@ -1,0 +1,35 @@
+---
+name: feedback-agent-workflow
+description: How to run fix/investigation agents while the user plays — private build mirrors, play.sh builds HEAD, unattended silent runs, verify in real time, never accept "the exe does the same" against the user's evidence, commit by pathspec or temp index
+type: feedback
+---
+
+Lessons from the 2026-10-14/15 play-test sessions, where several agents worked in parallel while the user played.
+
+**Why:**
+- An agent rebuilt the shared mirror under the user's running game.
+- Unfinished edits in the working tree reached the user's build: Jesse rendered white, and startup crashed with a RangeError.
+- Three shadow "fixes" were validated only with offline captures, and the user saw no change ("third time the charm huh?").
+- Agents twice concluded "the exe does the same" when the user's evidence showed otherwise: the grain was really a missing FX_OcclusionFilter, and the mine stall really needed the props-less-choice exception.
+- A diagnostic dump filled the system disk.
+
+**How to apply:**
+- **Builds:**
+  - Every agent builds and runs in its own mirror, `data/work/mcsm-<name>`. Make it from `git archive HEAD` plus its changes, copying an existing mirror for caches and deleting `.dart_tool/hooks_runner` in the copy.
+  - Nobody builds in `data/work/mcsm-head` or `data/work/head-src`: those are the user's play.sh build and its worktree.
+  - `play.sh` builds HEAD only. `--tree` builds the working tree.
+- **Runs:**
+  - `tools/toolchain/env.sh` exports `MCSM_BACKGROUND=1`, so a player started from a script is unattended (no focus, no Dock icon, no pointer) and silent by default.
+  - Real-time measuring runs pass `--saves=off`, or use a route with a recorded start: otherwise checkpoints land in the user's `data/saves/default`.
+- **Verifying:**
+  - A rendering or flicker bug must be reproduced in real time (consecutive frames, the F6 frame recorder or a frame-dump hook) before and after a fix. Offline captures alone don't count.
+  - The user's screenshots and the gameplay footage (`data/reference/footage`) beat an inferred "the original does this too". Treat a contradiction as our bug, or ask the user what the original showed: they remembered the 4-choice mine round.
+- **Agents:**
+  - They report changed files and never commit. The main session commits with an explicit pathspec ([[feedback-commit-own-paths]]).
+  - When two agents edit one file, commit by hunk through a temporary index: `GIT_INDEX_FILE=… git read-tree HEAD; git add …; git update-index --cacheinfo …; git commit`, then `git reset -q -- <paths>` in the real index. The user's staged `look_frame_test.dart` stays untouched.
+  - Stage-commit scripts get checked first: every listed file must exist in its stage tree. One agent's stage 1 listed later-stage files.
+- **Disk:**
+  - Keep scratch under ~5 GB and delete large intermediates.
+  - The Bash safety check refuses `rm -rf $var` and `rm` inside `-c` scripts, so leave mirror cleanup to the user.
+
+Related: [[feedback-no-pkill]], [[feedback-autonomy]], [[status-playtest]].

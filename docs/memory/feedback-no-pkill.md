@@ -8,4 +8,4 @@ Never run `pkill -f mcsm_player` (or any kill by process name) after a run. The 
 
 **Why:** a blanket kill ends the user's play session and loses their state.
 
-**How to apply:** stop only the PID you launched. `tool/run.sh` and `tool/profile.sh` already kill their own process on exit or timeout, so no cleanup step is needed after them. This supersedes the older "always pkill after runs" habit. Rebuilding the release app in the toolchain work dir is fine while the user plays (the running binary keeps going); say so if a rebuild could change what they launch next.
+**How to apply:** stop only the PID you launched. `tool/run.sh` and `tool/profile.sh` already kill their own process on exit or timeout, so no cleanup step is needed after them. This supersedes the older "always pkill after runs" habit. Since 2026-10-15, play.sh builds HEAD into `data/work/mcsm-head`. Never build there, or in `data/work/head-src`, while the user plays. Agents use their own mirrors ([[feedback-agent-workflow]]). The same rule covers other processes: a stray tool process you didn't start (e.g. PID 33296 `./profile`) goes to the user instead of being killed.
