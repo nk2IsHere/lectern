@@ -22,7 +22,7 @@ Future<void> main(List<String> argv) async {
   }
   final PlayerArgs args;
   try {
-    args = PlayerArgs.parse(argv);
+    args = PlayerArgs.parse(argv, env: Platform.environment);
   } on UsageError catch (e) {
     log('error: $e');
     exit(64);

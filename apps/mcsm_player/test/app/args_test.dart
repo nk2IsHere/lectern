@@ -39,6 +39,28 @@ void main() {
     );
   });
 
+  test('background runs (--background=on or MCSM_BACKGROUND=1) are silent '
+      'unless --audio=on; captures still render their audio.wav', () {
+    const bg = {'MCSM_BACKGROUND': '1'};
+    final env = PlayerArgs.parse(['--slice=/s'], env: bg);
+    expect((env.background, env.audio), (true, false));
+    final flag = PlayerArgs.parse(['--slice=/s', '--background=on']);
+    expect((flag.background, flag.audio), (true, false));
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--audio=on'], env: bg).audio,
+      isTrue,
+    );
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--background=off'], env: bg).background,
+      isFalse,
+    );
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--capture=/o'], env: bg).audio,
+      isTrue,
+    );
+    expect(PlayerArgs.parse(['--slice=/s'], env: const {}).audio, isTrue);
+  });
+
   test('look: the Telltale look by default; --look=pbr keeps flutter_scene\'s '
       'materials; anything else is a usage error', () {
     expect(PlayerArgs.parse(['--slice=/s']).telltaleLook, isTrue);

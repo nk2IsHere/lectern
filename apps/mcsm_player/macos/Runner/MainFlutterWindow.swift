@@ -41,7 +41,8 @@ class MainFlutterWindow: NSWindow {
       self.ignoresMouseEvents = true
       self.hasShadow = false
     } else if CommandLine.arguments.contains("--background=on")
-      || ProcessInfo.processInfo.environment["MCSM_BACKGROUND"] == "1"
+      || (ProcessInfo.processInfo.environment["MCSM_BACKGROUND"] == "1"
+        && !CommandLine.arguments.contains("--background=off"))
     {
       // Unattended real-time runs (tool/run.sh: profiles, checks; any start
       // from a shell with tools/toolchain/env.sh's MCSM_BACKGROUND=1, e.g.

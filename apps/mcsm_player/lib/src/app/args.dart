@@ -156,7 +156,13 @@ class PlayerArgs {
 
   String get scenePath => '$slice/scenes/$scene.fscene';
 
-  static PlayerArgs parse(List<String> argv) {
+  /// [env]: the process environment (main passes Platform.environment);
+  /// `MCSM_BACKGROUND=1` (tools/toolchain/env.sh) makes a run unattended like
+  /// `--background=on`, which `--background=off` overrides.
+  static PlayerArgs parse(
+    List<String> argv, {
+    Map<String, String> env = const {},
+  }) {
     final opts = <String, String>{};
     for (final a in argv) {
       final m = RegExp(r'^--([a-z-]+)=(.*)$').firstMatch(a);
@@ -214,6 +220,12 @@ class PlayerArgs {
           (throw UsageError('--size wants WxH, got "$s"'));
       (w, h) = (int.parse(m[1]!), int.parse(m[2]!));
     }
+    final background = switch (opts['background'] ??
+        (env['MCSM_BACKGROUND'] == '1' ? 'on' : 'off')) {
+      'on' => true,
+      'off' => false,
+      final v => throw UsageError('--background wants on or off, got "$v"'),
+    };
     return PlayerArgs._(
       trimmed,
       opts['scene'] ?? trimmed.split('/').last,
@@ -222,7 +234,10 @@ class PlayerArgs {
       w,
       h,
       opts['until'] == null ? null : num(opts['until']!, '--until'),
-      switch (opts['audio'] ?? 'on') {
+      // An unattended real-time run is silent unless asked (a capture still
+      // renders its audio.wav).
+      switch (opts['audio'] ??
+          (background && opts['capture'] == null ? 'off' : 'on')) {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--audio wants on or off, got "$v"'),
@@ -309,11 +324,7 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--panel wants on or off, got "$v"'),
       },
-      background: switch (opts['background'] ?? 'off') {
-        'on' => true,
-        'off' => false,
-        final v => throw UsageError('--background wants on or off, got "$v"'),
-      },
+      background: background,
     );
   }
 }
