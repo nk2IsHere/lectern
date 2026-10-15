@@ -138,10 +138,24 @@ Measured with the built-in profiler (R2) on a release build, over three stretche
 
 - **R6. Out of scope:** GPU-side work (raster is < 1 ms), new rendering features, and save states.
 
+- **R7. Phase D: the render's CPU cost per draw** (added 2026-10-15, after TownFair: ~2,300 draws a frame at ~6 µs each on the UI isolate). Plan: `docs/superpowers/plans/2026-10-15-perf-d-draw-cost.md`.
+  - **flutter_scene is vendored** (`third_party/flutter_scene`, 0.24.3 plus numbered patches in `PATCHES.md`), so engine-side cuts are reviewable patches in the repo rather than pub-cache edits.
+  - **Draw order is made run-stable first** (patch P1: keys in first-use order instead of `identityHashCode`). Captures then compare byte for byte across builds; P1 itself is checked against HEAD's run-to-run variants.
+  - **Cuts are exact:**
+    - fewer bindings per draw, where a pass's shader reads less than the material binds;
+    - no work for skins no pass draws;
+    - no per-draw allocation.
+    - Shader rewrites keep the arithmetic text and are accepted only on byte-identical captures.
+  - **Not cut:** passes the exe draws, and pixels.
+  - **The remaining per-draw floor is Flutter GPU's native draw.** A patched engine is a separate decision.
+
 ## Order and deliverables
 
 1. **Plan A** (`docs/superpowers/plans/2026-10-13-perf-a-hot-paths.md`): the profiler and bench (R2), then A1–A4. Accept with B1 (≤ 14 ms p50) and B4.
 2. **Plan B:** `mcsm_jobs`, async assets, preloading, audio decode off the render loop. Accept with B3 and B4.
 3. **Plan C:** the sim isolate split. Accept with B1 (≤ 8 ms p95), B2 and B4.
+   - C1 (GC) is measured and closed.
+   - C2 (the isolate) is assessed and planned in `docs/superpowers/plans/2026-10-15-perf-c2-sim-isolate.md`, not yet implemented. On its own it doesn't bring TownFair to 60 fps (R7's floor).
+4. **Plan D** (R7): the render's per-draw cost. Done 2026-10-15.
 
 Status memory goes in `docs/memory/status-perf.md`, updated per phase with measured numbers.

@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned-agent culling in every pass, look key memo, F1 panel at 4 Hz); C (sim isolate) next for headroom; how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (sim isolate) assessed and planned, not built; how to profile without disturbing the user
 type: project
 ---
 
@@ -160,6 +160,67 @@ The user's TownFair ran at ~20 fps with the F1 panel hidden and ~10 with it open
 
 **Left (why not 60 fps yet):** ~2,300 draws a frame cost ~6 µs each on the UI isolate (Flutter GPU builds a pipeline descriptor and copies every binding's metadata per draw), about 15 ms of render CPU, plus a 9.4 ms tick on the same isolate. Next: the sim isolate (C2) to overlap the tick with the render; a lean occlusion encoder (the occlusion pass costs 7.7 µs a draw vs the glow mask's 3.9: per-draw rebinding of 7 textures and two material blocks; ~2 ms); fewer bindings per TtMesh draw.
 
+## TownFair per-draw cost, phase D (2026-10-15): done
+
+Plan: `docs/superpowers/plans/2026-10-15-perf-d-draw-cost.md` (spec R7). The goal was TownFair at a steady 60 fps.
+
+**Where a draw's time went** (HEAD 984581b; `sample` of the release app symbolized with the engine dSYM, `tools/profiler` with `PROFILE_RAW`, `--gpu-bench`):
+- Flutter GPU native calls are ~34 % of the main thread. Per draw it copies, hashes and looks up a pipeline descriptor (two string-keyed shader lookups), and re-sends every bound resource with a fresh `ShaderMetadata` copy. Each bind converts the uniform name from a Dart string.
+- A bare draw is 0.87 µs, a texture bind 0.15, a uniform bind 0.27, `clearBindings` 0.18.
+- Our occlusion pass bound TtMesh's 40-member block, all 7 samplers and a `ViewInfo` block (three native reflection calls) per draw: 7.7 µs against the glow mask's 3.9.
+- Every skin computed and uploaded its joints each frame, including ~600 off-screen items.
+
+**What changed** (all exact):
+- **flutter_scene vendored** (`third_party/flutter_scene`, `PATCHES.md`):
+  - P1: run-stable draw order (first-use keys, not `identityHashCode`). Captures are now deterministic run to run.
+  - P2: `bindSampler`.
+  - P3: `ShadowEncoder.surfaceBinder` and `engineVertexFor`.
+  - P4: joints computed and uploaded when a pass first binds them.
+- **Lean depth surfaces:** the caster and occlusion shaders take `TtDepthParams` (6 vec4s gathered from the material's block) and only their samplers. The atlas, info and random lookup left the TtMesh and outline materials, so the colour pass binds 4 textures, not 7, and `_push` no longer rebinds every receiver each frame.
+- **Engine vertex shaders:** the maps, the occlusion pass and the glow mask draw TtMesh through the geometry's engine vertex shader (the same position body; `Vertex()` only lights). That drops the material block and keep-alive per draw.
+- **Glow mask:** scratch blocks; bindings cleared only on a pipeline change.
+- **Allocations removed:** AgentBounds corners, `_outOfView`, `LookBinding._bound`.
+- **Runtime:** `AgentWorld` reads the scene's Location Info once per slice entry.
+
+**Measured** (release, `--audio=off`, unattended; HEAD vs after, ms p50/p95; "CPU" = tick + paint sections):
+
+| | HEAD 984581b | After D |
+|---|---|---|
+| TownFair dump route 90–125 s, panel hidden: gap | 29.6 / 34.2 (33.7 fps) | 25.6 / 28.5 (39.7 fps) |
+| CPU | 27.4 / 30.0 | 21.7 / 24.0 |
+| tick.total | 9.35 | 8.95 |
+| paint.shadows | 8.27 | 5.3 (maps 1.04, occlusion 3.6, select 0.38) |
+| paint.sceneRender | 7.86 (ScenePass 4.9, TtGlow 2.8) | 6.6 (ScenePass 4.2, TtGlow 2.2) |
+| paint.sceneUpdate | 0.99 | 0.37 |
+| TownFair, panel open: gap | 29.9 / 38.6 (32.5 fps) | 26.9 / 32.6 (38.5 fps) |
+| TownFair late (run 013210, 875–905 s): gap / CPU | 33.9 / 31.5 (29.1 fps) | 29.3 / 25.8 (34.0 fps) |
+| WildernessMine (013210, 155–190 s): gap / CPU | 10.2 / 9.6 (86 fps mean) | 9.35 / 8.8 (100 fps mean) |
+| Treehouse D1 5–60 s: gap / CPU | 10.9 / 10.3 (80 fps mean) | 9.3 / 8.8 (101 fps mean) |
+
+**Pacing:** with the 120 Hz display the gaps alternate (22/28 ms at a constant CPU cost); the gap is about the CPU + 4 ms.
+
+**Equivalence:**
+- **Fingerprints:** `route_bench --fingerprint`, HEAD vs after, is identical: TownFair dump route (2,558 lines), treehouse seed 0–60 s (4,107), run 013210 60–1028.6 s (28,479).
+- **P1 vs HEAD:** 3 runs each (TownFair 5 frames, treehouse 2 frames with events and audio) are byte-identical, and every frame is one of HEAD's variants.
+- **Every later stage vs the P1 build:** byte-identical. TownFair at 90/100/107.9/115/122 and 86–124 s every 4 s; treehouse at 3/10.53/20/30/40/50/60 s with events and audio; run 013210 at 60/160/300/880/885/890/1027 s.
+- **`--cull=ab`:** 0 pixels differ at TownFair 88–122 s.
+- **Tests:**
+  - suites pass: mcsm_look, mcsm_look_scene, mcsm_chore, mcsm_runtime, mcsm_audio, mcsm_game (only the known episode_chase_data_test failure), and the player's unit tests;
+  - every integration test passes, one at a time;
+  - new: `fscene_patches_test` (P4) and `third_party/flutter_scene/test/draw_order_keys_test.dart`;
+  - `shadow_caster_layout_test` and `look_shadow_pass_test` were updated to the new contracts.
+
+**Ruled out (measured):**
+- Glow-mask culling to the glowing items: 49 glow, 22 crossing the near plane, together covering the screen.
+- Skipping occlusion non-receivers: 28 of ~350.
+- Merging static draws: no two drawn static opaque items share transform, textures and constants.
+- There is no depth prepass to drop.
+
+**Left (why TownFair isn't at 60):**
+- The UI isolate does ~21.7 ms of CPU: tick 8.9, paint 12.5. 60 fps needs ≲ 13 ms.
+- Phase C2 (sim isolate) is assessed and planned in `docs/superpowers/plans/2026-10-15-perf-c2-sim-isolate.md`. It moves ~5–7 ms but leaves ~14–16 ms on the UI.
+- The paint's floor is Flutter GPU's per-draw native cost. Candidates: a patched engine (estimated −3 to −5 ms), or a TtMesh colour-pass vertex stage without the 40-member block (fmat emitter).
+
 ## Tools
 
 - `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
@@ -170,6 +231,9 @@ The user's TownFair ran at ~20 fps with the F1 panel hidden and ~10 with it open
   - a 1 %-alpha click-through floating window;
   - App Nap is off;
   - a watchdog forces frames when the OS stops sending them.
+- `mcsm_player --gpu-bench`: Flutter GPU's CPU cost per draw, per bind and per pipeline switch (synthetic, offscreen), then exit.
+- `PROFILE_RAW=<dir>` (`tools/profiler`, used by `tool/profile.sh`): every CPU sample's stack, for call-tree breakdowns.
+- **Native stacks:** `sample <pid> 10 -file out.txt` on the release player. The engine's symbols come from `data/flutter/bin/cache/artifacts/engine/darwin-x64-release/FlutterMacOS.xcframework/.../dSYMs` (it matches the bundled framework's UUID).
 - **Profile in short windows** with `--start-at=t:<s> --until=<s>` (fast-forward runs at about 8× real time), not the full 430 s run. The user asked not to have to babysit long runs.
 
 ## Diagnosing a long frame gap

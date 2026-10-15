@@ -5,6 +5,7 @@ type: reference
 ---
 
 - Package: `flutter_scene` on pub.dev (latest seen 0.24.3, Oct 2026), repo github.com/bdero/flutter_scene, docs fscene.dev. Editor app: fscene.dev/editor (desktop; its version tracks the package).
+- **Vendored since 2026-10-15:** `third_party/flutter_scene` is 0.24.3 plus mcsm patches (`PATCHES.md`: run-stable draw order, lean shadow-pass binding, joints on demand). The apps and the `_scene` packages depend on it by path; change the engine there, as a numbered patch.
 - Requires Flutter >= 3.47 (Dart ^3.10). Renders through Flutter GPU / Impeller; web via WebGL2.
 - Formats: glTF (`.glb`/`.gltf`) at runtime or pre-cooked by build hooks into `.fsceneb`; `.fscene` scene documents (the engine-agnostic model is the pure-Dart `scene` package); `.fmat` GLSL materials; KTX2 / ETC1S textures; HDR/EXR environments.
 - Animation: skinned meshes, morph targets, blended clips with per-clip playback control.
