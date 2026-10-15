@@ -451,6 +451,10 @@ class SliceIndex {
     return r;
   }
 
+  /// [file]'s chore if it is loaded (never loads; the preloader's audio
+  /// asks of chores already parsed).
+  ChoreData? cachedChore(String file) => _chores[lowerName(file)];
+
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
   /// doesn't hold it (outside the boot, unresolved).
   ChoreData? chore(String file) => _chores.putIfAbsent(

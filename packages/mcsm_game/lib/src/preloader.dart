@@ -24,6 +24,14 @@ class Preloader {
   int requested = 0;
   final _seen = <String>{};
 
+  /// The sound resources (kind soundEvent or languageRes) of the chores it
+  /// reaches: S1's preload package queues their sound event data and opens
+  /// their voice lines too (`QueueSoundEventDataForPreload` 0x523060, the
+  /// SoundData pump 0x79f150; research/2026-10-13/REPORT-audio-loading.md
+  /// §2). A chore reached again asks again (the audio cache is scene
+  /// scoped). Null: no audio preload.
+  void Function(ResourceData r)? onAudio;
+
   /// `DlgPreload` (Preload.lua `Preload_Dialog`): the chores of the node
   /// chain from [node] (or [child]), at most [limit] nodes along `next` and
   /// child links. The exe walks "Preload - Seconds of Content" (default 5);
@@ -73,7 +81,12 @@ class Preloader {
   bool choreFile(String file, {JobPriority priority = JobPriority.preload}) {
     final bg = priority == JobPriority.background;
     if (bg && _warmBytes >= budgetBytes) return false;
-    if (!_seen.add(file.toLowerCase())) return false;
+    if (!_seen.add(file.toLowerCase())) {
+      _audioOfCached(file);
+      return false;
+    }
+    // Parsed already (no prefetch callback follows): its sounds now.
+    if (_audioOfCached(file)) return false;
     requested++;
     if (bg) _warmBytes += _sizeOf(file);
     _safely(() => slice.prefetchChore(file, priority: priority));
@@ -97,12 +110,43 @@ class Preloader {
     }
   }
 
+  /// [file]'s sounds (and its nested chores') when it is parsed already.
+  bool _audioOfCached(String file) {
+    if (onAudio == null) return false;
+    final c = slice.cachedChore(file);
+    if (c == null) return false;
+    try {
+      _audio(c, Set.identity());
+    } catch (_) {
+      // Best-effort (see [_safely]).
+    }
+    return true;
+  }
+
+  void _audio(ChoreData c, Set<ChoreData> seen) {
+    if (!seen.add(c)) return;
+    final f = onAudio!;
+    for (final r in c.resources) {
+      if (r.embeddedChore case final e?) _audio(e, seen);
+      switch (r.kind) {
+        case ResourceKind.soundEvent || ResourceKind.languageRes:
+          f(r);
+        case ResourceKind.chore when r.file != null:
+          if (slice.cachedChore(r.file!) case final n?) _audio(n, seen);
+        default:
+      }
+    }
+  }
+
   void _chore(ChoreData c, JobPriority priority) {
     if (priority == JobPriority.background && _warmBytes >= budgetBytes) {
       return;
     }
     for (final r in c.resources) {
       if (r.embeddedChore case final e?) _chore(e, priority);
+      if (r.kind case ResourceKind.soundEvent || ResourceKind.languageRes) {
+        onAudio?.call(r);
+      }
       final file = r.file;
       if (file == null) continue;
       if (r.kind == ResourceKind.chore) choreFile(file, priority: priority);

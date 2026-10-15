@@ -1,7 +1,7 @@
 // The player's per-frame profiler (docs/superpowers/specs/2026-10-13-
 // performance-design.md R2): `--profile=<dir>` writes frames.jsonl (one
 // object per frame: t, dt, rss every 30 frames, each timed section in ms),
-// timings.jsonl (Flutter FrameTiming), audio.jsonl and, on close,
+// timings.jsonl (Flutter FrameTiming), and, on close,
 // summary.txt (p50/p95/max per section over the acceptance stretches).
 import 'dart:async';
 import 'dart:convert';
@@ -19,8 +19,7 @@ const profileWindows = [
 class FrameProfiler {
   FrameProfiler(this.dir)
     : _frames = File('${_made(dir)}/frames.jsonl').openWrite(),
-      _timings = File('$dir/timings.jsonl').openWrite(),
-      _audio = File('$dir/audio.jsonl').openWrite() {
+      _timings = File('$dir/timings.jsonl').openWrite() {
     // The event loop's lag: a 5 ms timer's lateness, the worst per frame. A
     // long frame gap with lag means the isolate was busy (CPU, GC); without
     // lag, frames weren't scheduled (vsync, the engine).
@@ -44,7 +43,10 @@ class FrameProfiler {
   }
 
   final String dir;
-  final IOSink _frames, _timings, _audio;
+  final IOSink _frames, _timings;
+
+  /// The render isolate's audio trace (blocks, loads; output.dart).
+  String get audioTrace => '$dir/audio.jsonl';
   final _all = <Map<String, Object?>>[];
   Map<String, Object?>? _cur;
   int _n = 0;
@@ -53,7 +55,12 @@ class FrameProfiler {
   /// Starts a frame (the previous one is written).
   void beginFrame({required double t, required double dt}) {
     _flush();
-    _cur = {'t': t, 'dt': dt, 'loop.lag': _lagMax};
+    _cur = {
+      't': t,
+      'dt': dt,
+      'loop.lag': _lagMax,
+      'wall': DateTime.now().microsecondsSinceEpoch,
+    };
     _lagMax = 0;
     if (_n++ % 30 == 0) _cur!['rss'] = ProcessInfo.currentRss;
   }
@@ -81,10 +88,6 @@ class FrameProfiler {
     }
   }
 
-  void audioBlock(double ms) {
-    if (!_closed) _audio.writeln(jsonEncode({'ms': ms}));
-  }
-
   void _flush() {
     final c = _cur;
     if (c == null || _closed) return;
@@ -98,7 +101,7 @@ class FrameProfiler {
     _flush();
     _closed = true;
     _lagTimer?.cancel();
-    await Future.wait([_frames.close(), _timings.close(), _audio.close()]);
+    await Future.wait([_frames.close(), _timings.close()]);
     File('$dir/summary.txt').writeAsStringSync(summarize(_all, profileWindows));
   }
 }
@@ -134,7 +137,7 @@ String summarize(
     final keys = {
       for (final f in sel)
         for (final MapEntry(:key, :value) in f.entries)
-          if (value is num && key != 't' && key != 'rss') key,
+          if (value is num && key != 't' && key != 'rss' && key != 'wall') key,
     }.toList()..sort();
     for (final k in keys) {
       final v = [for (final f in sel) ((f[k] as num?) ?? 0).toDouble()]..sort();

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:mcsm_audio/mcsm_audio.dart';
 
 import 'decode/async.dart';
+import 'decode/cache.dart';
 import 'decode/decode.dart';
 import 'decode/stream.dart';
 
@@ -30,23 +31,68 @@ class SliceSamples {
             frames: w.frames,
           );
           _timed('stream open', path, sw);
+          trace?.call({
+            'k': 'stream',
+            'file': f,
+            'ms': sw.elapsedMicroseconds / 1000,
+          });
           return src;
         } on FormatException {
           return null;
         }
       });
     }
-    // In real time the decode runs on the worker thread; the instrument
-    // starts once its data is there.
-    if (streaming) {
+    // From the decoded-audio cache: preloaded ahead by the sim, else
+    // decoded now on its threads; the instrument starts once its data is
+    // there (FMOD 1.06's late start for data not loaded).
+    if (streaming && cached) {
       return _cache.putIfAbsent(path, () {
+        final sw = Stopwatch()..start();
         if (!File(path).existsSync()) return null;
-        return AsyncPcmSource.start(
+        final src = CachedPcmSource.acquire(
           path,
           channels: w.channels,
           sampleRate: w.rate,
           frames: w.frames,
         );
+        if (trace case final t?) {
+          t({
+            'k': 'wave',
+            'file': f,
+            'ms': sw.elapsedMicroseconds / 1000,
+            'hit': src.wasPreloaded,
+          });
+          if (!src.wasPreloaded) {
+            src.onReady = (wait) =>
+                t({'k': 'ready', 'file': f, 'wait': wait, 'copy': 0});
+          }
+        }
+        return src;
+      });
+    }
+    // In real time the decode runs on the worker thread; the instrument
+    // starts once its data is there.
+    if (streaming) {
+      return _cache.putIfAbsent(path, () {
+        final sw = Stopwatch()..start();
+        if (!File(path).existsSync()) return null;
+        final src = AsyncPcmSource.start(
+          path,
+          channels: w.channels,
+          sampleRate: w.rate,
+          frames: w.frames,
+        );
+        if (trace case final t?) {
+          t({'k': 'wave', 'file': f, 'ms': sw.elapsedMicroseconds / 1000});
+          src.onReady = (wait, copy) => t({
+            'k': 'ready',
+            'file': f,
+            'wait': wait,
+            'copy': copy,
+            'mb': w.frames * w.channels * 4 / 1e6,
+          });
+        }
+        return src;
       });
     }
     return _load(path);
@@ -69,7 +115,40 @@ class SliceSamples {
     return m;
   }
 
-  PcmSource? voice(String file) => _load('$slice/audio/voice/$file');
+  PcmSource? voice(String file) {
+    final path = '$slice/audio/voice/$file';
+    if (!(streaming && cached)) return _load(path);
+    // A voice line never starts half-loaded (the exe's programmer sound
+    // waits on NOTREADY, 0x9d9d90): preloaded it is there; else it decodes
+    // now, as the uncached path does.
+    return _cache.putIfAbsent(path, () {
+      final sw = Stopwatch()..start();
+      if (!File(path).existsSync()) return null;
+      final src = CachedPcmSource.acquire(path);
+      final hit = src.wasPreloaded;
+      if (!src.wait()) return null;
+      _timed('voice', path, sw);
+      trace?.call({
+        'k': 'voice',
+        'file': file,
+        'ms': sw.elapsedMicroseconds / 1000,
+        'hit': hit,
+      });
+      return src;
+    });
+  }
+
+  /// Bank waveforms and voice lines come from the decoded-audio cache
+  /// ([PcmCache], real time only): native memory, preloaded by the sim.
+  bool cached = false;
+
+  /// A scene change: forgets the cached sources (playing ones stay with
+  /// their instances; the native cache keeps what is still wanted).
+  void forgetCached() =>
+      _cache.removeWhere((_, s) => s is CachedPcmSource);
+
+  /// The render isolate's audio trace (`--profile`): each load, as a map.
+  void Function(Map<String, Object?>)? trace;
 
   /// Loads slower than 5 ms on the render thread (path, ms), for the
   /// render isolate to report.
@@ -85,6 +164,12 @@ class SliceSamples {
       final sw = Stopwatch()..start();
       final src = decodeAudioFile(path);
       _timed('decode', path, sw);
+      trace?.call({
+        'k': 'decode',
+        'file': path.split('/').last,
+        'ms': sw.elapsedMicroseconds / 1000,
+        'mb': src.samples.lengthInBytes / 1e6,
+      });
       return src;
     } on FormatException {
       return null;

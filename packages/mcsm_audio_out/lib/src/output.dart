@@ -35,6 +35,9 @@ class AudioOutput implements AudioSink {
     double lead = defaultLead,
     int block = defaultBlock,
     void Function(String)? log,
+    String? trace,
+    bool cached = false,
+    bool muted = false,
   }) async {
     final so = SoLoud.instance;
     if (!so.isInitialized) {
@@ -64,8 +67,12 @@ class AudioOutput implements AudioSink {
       stream: src.soundHash,
       lead: lead,
       block: block,
+      trace: trace,
+      cached: cached,
     );
     if (log != null) r.problems.listen(log);
+    // Muted: everything renders and paces as usual, at volume 0.
+    if (muted) so.setGlobalVolume(0);
     final out = AudioOutput._(so, src, r, lead, block);
     out._handle = so.play(src);
     return out;
@@ -96,6 +103,9 @@ class AudioOutput implements AudioSink {
   /// them.
   RemoteAudioSink get remote =>
       RemoteAudioSink(_renderer.commandPort, _src.soundHash.hash);
+
+  /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
+  void sceneChanged() => _renderer.sceneChanged();
 
   /// Pauses or resumes the stream (the debug pause; the fill loop idles
   /// while nothing is consumed).
@@ -142,6 +152,9 @@ class RemoteAudioSink implements AudioSink {
   }
 
   int _last = 0;
+
+  /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
+  void sceneChanged() => port.send(('scene',));
 
   /// Commands keep their order: a frame's shorter [delay] never schedules a
   /// command before one already sent (the output's position only grows).

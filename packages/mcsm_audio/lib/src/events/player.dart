@@ -78,6 +78,10 @@ class EventPlayer {
     });
   }
 
+  /// Forgets the loaded samples (a scene change in real time: the host's
+  /// cache keeps what is still wanted; playing instances keep their own).
+  void forgetSamples() => _samples.clear();
+
   /// Renders [frames] of every live instance, summed per output bus path
   /// (stereo, interleaved); finished instances are dropped.
   Map<String, Float32List> render(int frames) {

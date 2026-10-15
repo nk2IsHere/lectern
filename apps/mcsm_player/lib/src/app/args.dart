@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -40,7 +40,19 @@ class PlayerArgs {
     this.panel = false,
     this.cull = 'on',
     this.sim = 'inline',
+    this.preload = true,
+    this.audioMuted = false,
   });
+
+  /// `--audio=mute`: real-time audio rendered and paced as `on`, at volume 0
+  /// (measuring the audio path in an unattended run without sound).
+  final bool audioMuted;
+
+  /// `--preload=on|off` (spec 2026-10-15-audio-preload-design.md): real
+  /// time decodes the audio the game's preload signals reach ahead of play
+  /// into a scene-scoped cache (on, the default); off plays as before
+  /// (decodes at first play). Captures never preload.
+  final bool preload;
 
   /// `--sim` (perf plan C2): where the game simulation runs — `isolate`
   /// (its own isolate, real time's default: its tick overlaps the paint) or
@@ -200,6 +212,7 @@ class PlayerArgs {
         'panel',
         'cull',
         'sim',
+        'preload',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
       }.contains(m[1])) {
@@ -245,9 +258,9 @@ class PlayerArgs {
       // renders its audio.wav).
       switch (opts['audio'] ??
           (background && opts['capture'] == null ? 'off' : 'on')) {
-        'on' => true,
+        'on' || 'mute' => true,
         'off' => false,
-        final v => throw UsageError('--audio wants on or off, got "$v"'),
+        final v => throw UsageError('--audio wants on, off or mute, got "$v"'),
       },
       switch (opts['look'] ?? 'telltale') {
         'telltale' => true,
@@ -337,6 +350,12 @@ class PlayerArgs {
         final v => throw UsageError('--sim wants inline or isolate, got "$v"'),
       },
       background: background,
+      audioMuted: opts['audio'] == 'mute',
+      preload: switch (opts['preload'] ?? 'on') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--preload wants on or off, got "$v"'),
+      },
     );
   }
 }

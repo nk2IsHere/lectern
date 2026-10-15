@@ -26,6 +26,33 @@ void main() {
             ),
           ], []),
         );
+        fx.chore(
+          'sounds.chore',
+          chore('sounds.chore', 1, [
+            resource(
+              resName: 'aaaaaaaaaaaaaaaa',
+              typeCrc: TypeCrc.soundEvent,
+            ),
+            resource(
+              resName: 'bbbbbbbbbbbbbbbb',
+              typeCrc: TypeCrc.languageRes,
+            ),
+            resource(
+              resName: '7777777777777777',
+              file: 'voiced.chore',
+              typeCrc: TypeCrc.chore,
+            ),
+          ], []),
+        );
+        fx.chore(
+          'voiced.chore',
+          chore('voiced.chore', 1, [
+            resource(
+              resName: 'cccccccccccccccc',
+              typeCrc: TypeCrc.languageRes,
+            ),
+          ], []),
+        );
       },
     ),
   );
@@ -62,6 +89,39 @@ void main() {
       expect(s.chore('short.chore'), isNotNull);
     });
     expect(loads, isEmpty);
+  });
+
+  // Audio preload spec: the sound resources of what the preloader reaches,
+  // again when it is reached again (the audio cache is scene scoped).
+  test('the preloader reports the sound and voice resources of the chores '
+      'it reaches, nested ones included, each time they are reached', () async {
+    final heard = <String>[];
+    final p = f.session.preloader!..onAudio = (r) => heard.add(r.nameCrc);
+    p.choreFile('sounds.chore');
+    await f.session.slice.jobs!.idle();
+    await f.session.slice.jobs!.idle();
+    expect(heard.toSet(), {
+      'aaaaaaaaaaaaaaaa',
+      'bbbbbbbbbbbbbbbb',
+      'cccccccccccccccc',
+    });
+    heard.clear();
+    expect(p.choreFile('sounds.chore'), isFalse);
+    expect(heard.toSet(), {
+      'aaaaaaaaaaaaaaaa',
+      'bbbbbbbbbbbbbbbb',
+      'cccccccccccccccc',
+    });
+  });
+
+  test('a chore parsed before the preloader reached it still reports its '
+      'sounds', () {
+    final heard = <String>[];
+    f.session.slice.chore('voiced.chore');
+    f.session.preloader!
+      ..onAudio = ((r) => heard.add(r.nameCrc))
+      ..choreFile('voiced.chore');
+    expect(heard, ['cccccccccccccccc']);
   });
 
   test('without preload a session has no pool (headless runs as before)', () {

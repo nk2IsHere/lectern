@@ -357,7 +357,14 @@ class Session {
         log('warning at ${runtime.time.toStringAsFixed(2)} s: $m');
       }
 
-      s.output = await AudioOutput.start(a.slice, log: warn);
+      s.output = await AudioOutput.start(
+        a.slice,
+        log: warn,
+        // The render isolate's trace with the profile (FrameProfiler).
+        trace: a.profile == null ? null : '${a.profile}/audio.jsonl',
+        cached: a.preload,
+        muted: a.audioMuted,
+      );
     }
     // Across isolates the bridge sends to the render isolate itself.
     sim.startAudio(sim.inline ? s.output : s.output?.remote);

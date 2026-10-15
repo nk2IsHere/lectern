@@ -19,7 +19,15 @@ class AsyncPcmSource implements LoadingPcmSource {
   }) : _channels = channels,
        _rate = sampleRate,
        _frames = frames,
-       _job = using((a) => decodeAsync(path.toNativeUtf8(allocator: a).cast()));
+       _job = using((a) => decodeAsync(path.toNativeUtf8(allocator: a).cast())) {
+    _since.start();
+  }
+
+  final _since = Stopwatch();
+
+  /// Called once when the data lands: ms since the request, ms the copy into
+  /// the Dart heap took (the render isolate's audio trace).
+  void Function(double waitMs, double copyMs)? onReady;
 
   final String path;
   final int _channels, _rate, _frames;
@@ -34,6 +42,8 @@ class AsyncPcmSource implements LoadingPcmSource {
     if (_data != null || failed) return true;
     final s = jobState(_job);
     if (s == 0) return false;
+    final wait = _since.elapsedMicroseconds / 1000;
+    final copy = Stopwatch()..start();
     if (s < 0) {
       failed = true;
     } else {
@@ -49,6 +59,7 @@ class AsyncPcmSource implements LoadingPcmSource {
     }
     jobRelease(_job);
     _job = ffi.nullptr;
+    onReady?.call(wait, copy.elapsedMicroseconds / 1000);
     return true;
   }
 

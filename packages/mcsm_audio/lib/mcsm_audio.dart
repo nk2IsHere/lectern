@@ -13,3 +13,4 @@ export 'src/engine.dart';
 export 'src/wav.dart';
 export 'src/lockstep.dart';
 export 'src/bridge/bridge.dart';
+export 'src/prefetch.dart';

@@ -5,7 +5,8 @@
 import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio_out/mcsm_audio_out.dart' show SliceSamples;
+import 'package:mcsm_audio_out/mcsm_audio_out.dart'
+    show AudioOutput, RemoteAudioSink, SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -15,6 +16,7 @@ import '../app/debug/fast_forward.dart';
 import '../app/debug/game_info.dart';
 import '../app/debug/saves.dart';
 import '../app/run_trace.dart' show traceFields;
+import 'audio_preload.dart';
 
 /// The sim's answer after the bridge: sections timed, the run trace's game
 /// fields.
@@ -59,6 +61,9 @@ class SimHost {
   /// `audio.wav`) or the real-time output.
   AudioBridge? bridge;
   LockstepAudio? lockstep;
+
+  /// Real time's audio preload into the decoded-audio cache (`--preload`).
+  SimAudioPreload? audioPreload;
 
   final _phases = <(String, double)>[];
   final _timings = <(String, double)>[];
@@ -235,6 +240,17 @@ class SimHost {
           wav: WavWriter('${a.capture}/audio.wav'),
         );
       }
+      // Real time decodes ahead what the game's preload signals reach (the
+      // output's render isolate plays from the same cache).
+      final scene = switch (output) {
+        final AudioOutput o => o.sceneChanged,
+        final RemoteAudioSink o => o.sceneChanged,
+        _ => null,
+      };
+      if (a.capture == null && a.preload && scene != null) {
+        s.audioPreload = SimAudioPreload(game, audio, sceneChanged: scene)
+          ..attach();
+      }
       if (sink != null) {
         s.bridge = AudioBridge(
           runtime,
@@ -269,6 +285,11 @@ class SimHost {
     if (autopilotLive) autopilot.beforeTick();
     game.tick(dt);
     _closePhase();
+    if (audioPreload case final p?) {
+      final a = Stopwatch()..start();
+      p.afterTick();
+      _time('audio.preload', a.elapsedMicroseconds / 1000);
+    }
     final phases = [..._phases];
     _phases.clear();
     final tickMs = sw.elapsedMicroseconds / 1000;
@@ -325,7 +346,11 @@ class SimHost {
     // A script passes the input gate as in a scripted run (a recording sets
     // the gate itself, frame by frame).
     if (route == null && script != null) game.focused = true;
-    return fastForwardGame(
+    // Nothing is asked of the audio cache on the way: what a fast-forward
+    // passes never plays (the first frame after asks for its scene).
+    final p = audioPreload;
+    p?.detach();
+    final f = fastForwardGame(
       game,
       target,
       route: route,
@@ -333,6 +358,7 @@ class SimHost {
       autopilot: autopilot,
       onProgress: onProgress,
     );
+    return p == null ? f : f.whenComplete(p.attach);
   }
 
   /// The panel's game state sections.
