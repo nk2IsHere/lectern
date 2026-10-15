@@ -135,6 +135,26 @@ Future<Map<String, Object?>> _isolate(
   final cpu = await vm.getCpuSamples(iso.id!, origin, extent);
   final fns = cpu.functions ?? const <ProfileFunction>[];
   final samples = cpu.samples ?? const <CpuSample>[];
+  // PROFILE_RAW=<dir>: every sample's stack (leaf first) as function names,
+  // for call-tree breakdowns the top lists can't give.
+  final raw = Platform.environment['PROFILE_RAW'];
+  if (raw != null && raw.isNotEmpty && samples.isNotEmpty) {
+    String nameOf(int i) => switch (fns[i].function) {
+      FuncRef(:final name, :final owner) => switch (owner) {
+        ClassRef(name: final o?) => '$o.$name',
+        FuncRef(name: final o?) => '$o.$name',
+        _ => name ?? '?',
+      },
+      NativeFunction(:final name) => 'native $name',
+      final f => '$f',
+    };
+    File('$raw/${iso.name}.${origin}.samples.json').writeAsStringSync(
+      jsonEncode({
+        'functions': [for (var i = 0; i < fns.length; i++) nameOf(i)],
+        'stacks': [for (final s in samples) s.stack ?? const <int>[]],
+      }),
+    );
+  }
   final self = <int, int>{}, incl = <int, int>{};
   // Caller → callee edges (inclusive, once per sample): enough of the call
   // tree to tell which caller a hot helper's time belongs to.
