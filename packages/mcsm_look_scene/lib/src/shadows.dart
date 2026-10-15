@@ -2,7 +2,9 @@
 // flutter_scene's internals (0.24.3 is pinned), as materials.dart does.
 // ignore_for_file: invalid_use_of_internal_member
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_scene/scene.dart';
 // Per-caster shadow maps reuse flutter_scene's own shadow-map encoder and
 // frame transients (0.24.3 is pinned; research/2026-10-10/sp3e2/
@@ -127,7 +129,10 @@ class TtShadows {
   final gpu.Texture _depth;
   final List<gpu.Texture> _ring;
   var _cursor = 0;
-  var _collected = false;
+
+  /// The render layer's structure revision the casters' items and skins were
+  /// collected at (null: not yet).
+  int? _collectedAt;
   var _warnedOverflow = false;
   final _rows = Float32List(4 * 16 * 4);
 
@@ -264,6 +269,7 @@ class TtShadows {
   }
 
   int itemsOf(int i) => _casters[i].items.length;
+  int skinsOf(int i) => _casters[i].skins.length;
 
   /// One frame's maps; call after `Scene.update` (transforms and joints are
   /// final) and before `Scene.render`.
@@ -285,23 +291,13 @@ class TtShadows {
   }
 
   void _render(Scene scene, Matrix4? viewProjection, bool cullToView) {
-    if (!_collected) {
-      _collected = true;
-      final items = scene.renderScene.items;
-      for (final c in _casters) {
-        c.items.addAll(
-          items.where((it) => _under(it.sourceNode, c.node, _agentNodes)),
-        );
-        _skins(c.node, c.node, _agentNodes, c.skins);
-        for (final sk in c.skins) {
-          for (final (i, j) in sk.joints.indexed) {
-            if (j == null) continue;
-            final entry = (j, sk.inverseBindMatrices[i]);
-            c.bones[j.name] = entry;
-            c.bones[symbolOf(j.name)] = entry;
-          }
-        }
-      }
+    // Items come and go as agents attach props, swap meshes or are created
+    // at run time (each mount and unmount bumps the render layer's revision),
+    // so the casters' items and skins follow it rather than the first frame.
+    final revision = scene.renderScene.structureRevision;
+    if (_collectedAt != revision) {
+      _collectedAt = revision;
+      _collect(scene.renderScene.items);
     }
     count = 0;
     drawn.clear();
@@ -309,11 +305,13 @@ class TtShadows {
       _push();
       return;
     }
-    for (final c in _casters) {
-      for (final s in c.skins) {
-        s.flushJointsUpload();
-      }
-    }
+    // Every skin this frame's tick posed uploads now, before any pass here
+    // reads it: the occlusion pass draws skinned non-casters too (grass,
+    // characters outside the cast group), and flutter_scene uploads the rest
+    // only once Scene.render commits to the frame, after these passes were
+    // submitted (they read the ring slot's previous pose, or race the
+    // upload). Call [render] only for frames that draw ([sceneHoldsFrame]).
+    scene.renderScene.flushJointUploads();
     final cb = gpu.gpuContext.createCommandBuffer();
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(
@@ -332,12 +330,16 @@ class TtShadows {
     // an agent's drawables, not its node, so a caster is its visible items;
     // hidden agents (Petra, Reuben off stage) took atlas slots and
     // self-shadowed the others, flickering with their idles' boxes.
+    // A texture-hidden set (MeshPrimitive.visible false: an unused
+    // mouth/eye variant, a toggled prop) isn't drawn by the mesh pass
+    // (0x6a1ed4) and casts nothing here either.
     final visible = <(_Caster, List<RenderItem>)>[];
     for (final c in _casters) {
       if (!_visible(c.node)) continue;
       final items = [
         for (final it in c.items)
-          if (it.sourceNode case final Node n when !_visible(n))
+          if (!it.primitiveVisible ||
+              (it.sourceNode is Node && !_visible(it.sourceNode! as Node)))
             ...const <RenderItem>[]
           else
             it,
@@ -476,8 +478,12 @@ class TtShadows {
         camera.eye,
         ShadowCasterFaces.front,
       );
+      // The G-buffer holds what the mesh pass draws: hidden sets write no
+      // occlusion (they would hide the receivers behind them).
       for (final it in scene.renderScene.items) {
-        if (_opaque.containsKey(it.material)) enc.submit(it);
+        if (it.primitiveVisible && _opaque.containsKey(it.material)) {
+          enc.submit(it);
+        }
       }
       enc.flush();
     } finally {
@@ -580,7 +586,7 @@ class TtShadows {
       if (shadowChanged) {
         p.setVec4(
           'shadow',
-          Vector4(count.toDouble(), 1, light.intensity, r.doublesided),
+          Vector4(shadow.x, 1, light.intensity, r.doublesided),
         );
       }
       if (towardChanged) {
@@ -677,15 +683,38 @@ class TtShadows {
     return true;
   }
 
-  /// Whether [n] is in [root]'s own subtree (not under another agent).
-  static bool _under(Object? n, Node root, Set<Node> agents) {
-    var c = n is Node ? n : null;
-    while (c != null) {
-      if (identical(c, root)) return true;
-      if (agents.contains(c)) return false;
-      c = c.parent;
+  /// Each caster's render items (those in its own subtree, not under another
+  /// agent), skins and palette bones, from the render layer's [items].
+  void _collect(List<RenderItem> items) {
+    final byNode = <Node, _Caster>{};
+    for (final c in _casters) {
+      c.items.clear();
+      c.skins.clear();
+      c.bones.clear();
+      byNode[c.node] = c;
     }
-    return false;
+    for (final it in items) {
+      var n = it.sourceNode is Node ? it.sourceNode! as Node : null;
+      while (n != null) {
+        if (byNode[n] case final c?) {
+          c.items.add(it);
+          break;
+        }
+        if (_agentNodes.contains(n)) break;
+        n = n.parent;
+      }
+    }
+    for (final c in _casters) {
+      _skins(c.node, c.node, _agentNodes, c.skins);
+      for (final sk in c.skins) {
+        for (final (i, j) in sk.joints.indexed) {
+          if (j == null) continue;
+          final entry = (j, sk.inverseBindMatrices[i]);
+          c.bones[j.name] = entry;
+          c.bones[symbolOf(j.name)] = entry;
+        }
+      }
+    }
   }
 
   static void _skins(Node n, Node root, Set<Node> agents, List<Skin> out) {
@@ -726,4 +755,38 @@ class _OcclusionTargets {
         enableRenderTargetUsage: true,
         enableShaderReadUsage: true,
       );
+}
+
+/// Whether `Scene.render(camera, canvas, viewport: [viewport], pixelRatio:
+/// [pixelRatio])`, called next in this paint, re-presents the previous image
+/// instead of drawing: flutter_scene's GPU pacing, with
+/// [Scene.maxGpuFramesInFlight] frames still running (0.24.3's `holdFrame`,
+/// scene.dart 2246–2258, for one screen view). Such a frame draws nothing new,
+/// so its shadow maps would be wasted, and [TtShadows.render] would advance
+/// the info ring and upload the skins' joint rings under frames still in
+/// flight. Exact within one synchronous paint: completions arrive through the
+/// event loop, and submissions made in between can't lower the count.
+bool sceneHoldsFrame(Scene scene, ui.Rect viewport, {double? pixelRatio}) {
+  if (scene.maxGpuFramesInFlight <= 0) return false;
+  // The display-frame key renderViews will begin with (renders sharing it
+  // pace together); setting it early changes nothing else.
+  final scheduler = SchedulerBinding.instance;
+  rendererSubmissions.beginFrame(
+    scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks
+        ? scheduler.currentSystemFrameTimeStamp
+        : null,
+  );
+  if (rendererSubmissions.priorFramesInFlight < scene.maxGpuFramesInFlight) {
+    return false;
+  }
+  // It re-presents only a previous image of this frame's size.
+  final dpr =
+      pixelRatio ??
+      ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ??
+      1.0;
+  final scale = dpr * scene.renderScale * scene.adaptiveRenderScale;
+  final previous = scene.surface.lastSwapchainColorTexture(0);
+  return previous != null &&
+      previous.width == (viewport.width * scale).ceil() &&
+      previous.height == (viewport.height * scale).ceil();
 }

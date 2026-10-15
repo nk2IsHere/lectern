@@ -1,3 +1,5 @@
+// The tests read flutter_scene's render layer (0.24.3 is pinned).
+// ignore_for_file: invalid_use_of_internal_member
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -223,5 +225,244 @@ void main() {
     expect(await floorAt(tester, scene, shadows, 0.55), closeTo(byte(0.26), 1));
     expect(await floorAt(tester, scene, shadows, 0.75), closeTo(byte(0.26), 1));
     expect(await floorAt(tester, scene, shadows, 1.2), closeTo(byte(0.5), 1));
+  });
+
+  /// A unit quad in the XZ plane (normal +Y) skinned to one joint.
+  Geometry skinnedQuad() {
+    const floats =
+        26; // position, normal, uv, uv1, color, tangent, joints, weights
+    final v = Float32List(4 * floats);
+    for (final (i, (x, z)) in const [
+      (-0.5, -0.5),
+      (0.5, -0.5),
+      (-0.5, 0.5),
+      (0.5, 0.5),
+    ].indexed) {
+      v.setAll(i * floats, [
+        x, 0, z, 0, 1, 0, x + 0.5, z + 0.5, 0, 0, //
+        1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0,
+      ]);
+    }
+    return SkinnedGeometry()
+      ..uploadVertexData(v, 4, Uint16List.fromList([0, 2, 1, 1, 2, 3]));
+  }
+
+  /// The floor's TtMesh material.
+  PreprocessedMaterial floorMaterial(Node floor) =>
+      floor.mesh!.primitives.single.material as PreprocessedMaterial;
+
+  /// Ticks and draws one frame into a discarded picture, with the maps first
+  /// unless [maps] is false (the player's paced frames).
+  void frame(Scene scene, TtShadows shadows, Camera cam, {bool maps = true}) {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    scene.update(1 / 30);
+    if (maps) {
+      shadows.render(
+        scene,
+        viewProjection: cam.getViewTransform(const ui.Size(64, 64)),
+        cullToView: false,
+      );
+    }
+    scene.render(
+      cam,
+      canvas,
+      viewport: const ui.Rect.fromLTWH(0, 0, 64, 64),
+      pixelRatio: 1,
+    );
+    recorder.endRecording().dispose();
+  }
+
+  testWidgets('every skinned item the occlusion pass draws has this frame\'s '
+      'joints uploaded before the pass: a skinned opaque non-caster too, '
+      'not only the casters\' skins', (tester) async {
+    final a = boxAgent('A', Vector3(0, 1, 0), Vector3(1, 1, 1));
+    final shadows = TtShadows(downLight(), [
+      ('A', a, [bounds(Vector3(1, 1, 1))]),
+    ]);
+    final floorNode = await floor(tester, shadows);
+    final m = (await tester.runAsync(() => loadTtMaterial(blend: false)))!;
+    shadows.addOpaque(m);
+    final joint = Node(name: 'S/joint');
+    final skinned = Node(name: 'S/mesh', mesh: Mesh(skinnedQuad(), m))
+      ..skin = (Skin()
+        ..joints.add(joint)
+        ..inverseBindMatrices.add(Matrix4.identity()));
+    final s = Node(
+      name: 'S',
+      localTransform: Matrix4.translation(Vector3(0, 0.2, 0)),
+    )..addAll([joint, skinned]);
+    final scene = Scene()
+      ..add(floorNode)
+      ..add(a)
+      ..add(s);
+    applyTtLook(scene);
+    final cam = PerspectiveCamera(
+      position: Vector3(0, 0.4, 0),
+      target: Vector3.zero(),
+      up: Vector3(0, 0, -1),
+    );
+    scene.update(1 / 30);
+    expect(scene.renderScene.pendingJointUploads, isNotEmpty);
+    shadows.render(
+      scene,
+      viewProjection: cam.getViewTransform(const ui.Size(64, 64)),
+      cullToView: false,
+    );
+    expect(shadows.occlusionDrawn, isTrue);
+    expect(scene.renderScene.pendingJointUploads, isEmpty);
+  });
+
+  testWidgets('a hidden primitive (a texture-hidden set: MeshPrimitive.visible '
+      'false) draws into neither the caster maps nor the occlusion buffer', (
+    tester,
+  ) async {
+    // A: a hidden unit cube and a visible 0.2-wide pillar inside it (the
+    // box's top face is left to the cube: the snapped near plane may clip a
+    // face at the box's extreme, as in the exe).
+    final hidden = MeshPrimitive(
+      CuboidGeometry(Vector3(1, 1, 1)),
+      UnlitMaterial(),
+    )..visible = false;
+    final a =
+        Node(
+          name: 'A',
+          localTransform: Matrix4.translation(Vector3(0, 1, 0)),
+        )..addAll([
+          Node(
+            name: 'A/hidden',
+            mesh: Mesh.primitives(primitives: [hidden]),
+          ),
+          Node(
+            name: 'A/pillar',
+            mesh: Mesh(CuboidGeometry(Vector3(0.2, 0.8, 0.2)), UnlitMaterial()),
+          ),
+        ]);
+    final shadows = TtShadows(downLight(), [
+      ('A', a, [bounds(Vector3(1, 1, 1))]),
+    ]);
+    final scene = Scene()
+      ..add(await floor(tester, shadows))
+      ..add(a);
+    applyTtLook(scene);
+    expect(await floorAt(tester, scene, shadows, 0), closeTo(byte(0.2), 1));
+    expect(await floorAt(tester, scene, shadows, 0.35), closeTo(byte(0.5), 1));
+  });
+
+  testWidgets('a hidden opaque TtMesh primitive between the camera and a '
+      'shadowed receiver writes no occlusion over it', (tester) async {
+    final a = boxAgent('A', Vector3(0, 1, 0), Vector3(1, 1, 1));
+    final shadows = TtShadows(downLight(), [
+      ('A', a, [bounds(Vector3(1, 1, 1))]),
+    ]);
+    final floorNode = await floor(tester, shadows);
+    final m = (await tester.runAsync(() => loadTtMaterial(blend: false)))!;
+    shadows.addOpaque(m);
+    final blocker = MeshPrimitive(CuboidGeometry(Vector3(4, 0.02, 4)), m)
+      ..visible = false;
+    final scene = Scene()
+      ..add(floorNode)
+      ..add(a)
+      ..add(
+        Node(
+          name: 'blocker',
+          localTransform: Matrix4.translation(Vector3(0, 0.2, 0)),
+          mesh: Mesh.primitives(primitives: [blocker]),
+        ),
+      );
+    applyTtLook(scene);
+    expect(await floorAt(tester, scene, shadows, -0.2), closeTo(byte(0.2), 1));
+  });
+
+  testWidgets('without this frame\'s occlusion buffer (no render camera) '
+      'receivers are told 0 casters', (tester) async {
+    final a = boxAgent('A', Vector3(0, 1, 0), Vector3(1, 1, 1));
+    final shadows = TtShadows(downLight(), [
+      ('A', a, [bounds(Vector3(1, 1, 1))]),
+    ]);
+    final floorNode = await floor(tester, shadows);
+    final scene = Scene()
+      ..add(floorNode)
+      ..add(a);
+    applyTtLook(scene);
+    scene.update(1 / 30);
+    shadows.render(scene);
+    expect(shadows.count, 1);
+    expect(shadows.occlusionDrawn, isFalse);
+    expect(floorMaterial(floorNode).parameters.getVec4('shadow').x, 0);
+  });
+
+  testWidgets('a caster\'s items and skins follow the scene: a mesh or skin '
+      'attached after the first frame is drawn, a removed one is not', (
+    tester,
+  ) async {
+    final a = boxAgent('A', Vector3(0, 1, 0), Vector3(1, 1, 1));
+    final shadows = TtShadows(downLight(), [
+      ('A', a, [bounds(Vector3(1, 1, 1))]),
+    ]);
+    final scene = Scene()..add(a);
+    await floorAt(tester, scene, shadows, 0);
+    expect(shadows.itemsOf(0), 1);
+    expect(shadows.skinsOf(0), 0);
+    final joint = Node(name: 'prop/joint');
+    final prop = Node(name: 'prop')
+      ..addAll([
+        joint,
+        Node(name: 'prop/mesh', mesh: Mesh(skinnedQuad(), UnlitMaterial()))
+          ..skin = (Skin()
+            ..joints.add(joint)
+            ..inverseBindMatrices.add(Matrix4.identity())),
+      ]);
+    a.add(prop);
+    await floorAt(tester, scene, shadows, 0);
+    expect(shadows.itemsOf(0), 2);
+    expect(shadows.skinsOf(0), 1);
+    a.remove(prop);
+    await floorAt(tester, scene, shadows, 0);
+    expect(shadows.itemsOf(0), 1);
+    expect(shadows.skinsOf(0), 0);
+  });
+
+  testWidgets('sceneHoldsFrame predicts flutter_scene\'s GPU pacing (the '
+      'player skips the maps of a frame that re-presents)', (tester) async {
+    final a = boxAgent('A', Vector3(0, 1, 0), Vector3(1, 1, 1));
+    final shadows = TtShadows(downLight(), [
+      ('A', a, [bounds(Vector3(1, 1, 1))]),
+    ]);
+    final scene = Scene()
+      ..add(await floor(tester, shadows))
+      ..add(a)
+      ..maxGpuFramesInFlight = 1;
+    applyTtLook(scene);
+    final cam = PerspectiveCamera(
+      position: Vector3(0, 0.4, 0),
+      target: Vector3.zero(),
+      up: Vector3(0, 0, -1),
+    );
+    const vp = ui.Rect.fromLTWH(0, 0, 64, 64);
+    await tester.runAsync(() async {
+      // Warm up, then let the GPU drain.
+      frame(scene, shadows, cam);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final results = <(bool, bool)>[];
+      for (var i = 0; i < 3; i++) {
+        final predicted = sceneHoldsFrame(scene, vp, pixelRatio: 1);
+        final paced = scene.pacedFrameCount;
+        frame(scene, shadows, cam, maps: !predicted);
+        results.add((predicted, scene.pacedFrameCount != paced));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final predicted = sceneHoldsFrame(scene, vp, pixelRatio: 1);
+      final paced = scene.pacedFrameCount;
+      frame(scene, shadows, cam);
+      results.add((predicted, scene.pacedFrameCount != paced));
+      // Drawn, paced, paced (the first still in flight), drawn.
+      expect(results, [
+        (false, false),
+        (true, true),
+        (true, true),
+        (false, false),
+      ]);
+    });
   });
 }

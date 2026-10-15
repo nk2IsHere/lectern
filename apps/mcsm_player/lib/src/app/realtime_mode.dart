@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show InputEvent, InputReplay, UserStore;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show sceneHoldsFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 
@@ -904,14 +905,21 @@ class _ScenePainter extends CustomPainter {
     );
     onSize?.call(vp.width * ratio, vp.height * ratio);
     sw.reset();
-    beforeRender?.call(camera: c, viewport: vp.size);
-    lap('paint.shadows');
     // GPU pacing (flutter_scene re-presents the previous image while a frame
-    // is still in flight): logged per frame, a held 3D frame repeats.
+    // is still in flight): logged per frame, a held 3D frame repeats. A held
+    // frame draws nothing, so it runs no shadow maps either: they would be
+    // wasted, and would upload joints and shadow rows under frames still in
+    // flight.
+    final held = sceneHoldsFrame(scene, vp);
+    if (!held) beforeRender?.call(camera: c, viewport: vp.size);
+    lap('paint.shadows');
     final paced = scene.pacedFrameCount;
     scene.render(c, canvas, viewport: vp);
     lap('paint.sceneRender');
     if (scene.pacedFrameCount != paced) onTiming?.call('paced.3d', 1);
+    if (held != (scene.pacedFrameCount != paced)) {
+      onTiming?.call('paced.mispredicted', 1);
+    }
     onRendered?.call(scene, scene.pacedFrameCount != paced);
     afterRender?.call(canvas, vp);
     lap('paint.overlay');
