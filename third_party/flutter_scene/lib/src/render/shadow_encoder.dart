@@ -65,6 +65,7 @@ class ShadowEncoder {
     ShadowCasterFilter filter = ShadowCasterFilter.all,
     int casterChannelMask = 0xFF,
     this.receiverPlanes = const [],
+    this.surfaceBinder,
   }) : _filter = filter,
        _casterChannelMask = casterChannelMask {
     frustum = Frustum.matrix(_lightSpaceMatrix);
@@ -129,6 +130,18 @@ class ShadowEncoder {
   /// Extra planes rejecting casters that cannot shadow a visible receiver
   /// (see `shadowReceiverCullingPlanes`), tested alongside [frustum].
   final List<Plane> receiverPlanes;
+
+  /// Binds a depth surface's fragment inputs in place of the material's
+  /// `bindDepthSurface` (its whole block and every sampler), for a surface
+  /// shader that reads only some of them; returns false to leave the draw
+  /// to the material. (mcsm P3)
+  final bool Function(
+    RenderItem item,
+    gpu.RenderPass pass,
+    gpu.Shader fragmentShader,
+    TransientWriter transientsBuffer,
+  )?
+  surfaceBinder;
 
   final Aabb3 _cullScratchAabb = Aabb3();
 
@@ -536,7 +549,16 @@ class ShadowEncoder {
         _transientsBuffer,
       );
     }
-    if (surfaceShader != null) {
+    if (surfaceShader != null &&
+        (surfaceBinder?.call(
+              item,
+              _renderPass,
+              fragmentShader,
+              _transientsBuffer,
+            ) ??
+            false)) {
+      // Bound by the pass's own binder.
+    } else if (surfaceShader != null) {
       item.material.bindDepthSurface(
         _renderPass,
         fragmentShader,

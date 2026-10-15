@@ -1,9 +1,10 @@
 import 'dart:io';
 
-// The .fmat emitter (0.24.3 is pinned).
+// The .fmat emitter (0.24.3, vendored).
 // ignore: implementation_imports
 import 'package:flutter_scene/src/fmat/fmat.dart' show compileFmat;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show TtShadows;
 
 /// The members of `uniform <block> { … }` in [glsl], as "type name".
 List<String> blockMembers(String glsl, String block) {
@@ -26,49 +27,58 @@ Set<String> samplers(String glsl) => {
 void main() {
   // TtMesh's shadow depth surface is replaced by tt_shadow_caster.frag
   // (materials.dart), and for the occlusion pass by tt_shadow_occlusion.frag
-  // (shadows.dart); the material binds either like its own: the whole
-  // MaterialParams block and every sampler by name.
+  // (shadows.dart). TtShadows binds their inputs itself (perf plan D): the
+  // TtDepthParams members gathered from the material's MaterialParams block,
+  // the material's diffuse map, and for the occlusion the atlas, the caster
+  // rows and sRandomLookup.
   const fmat = 'assets/materials/tt_mesh.fmat';
-  for (final surface in [
-    'shaders/tt_shadow_caster.frag',
-    'shaders/tt_shadow_occlusion.frag',
-  ]) {
-    test('$surface reads a prefix of TtMesh\'s MaterialParams block (same '
-        'members, same order, all vec4)', () {
-      final glsl = compileFmat(
-        File(fmat).readAsStringSync(),
-        fileName: fmat,
-      ).glsl;
-      final material = [
-        for (final m in blockMembers(glsl, 'MaterialParams'))
-          m.replaceFirst('highp ', ''),
-      ];
+  String tt() =>
+      compileFmat(File(fmat).readAsStringSync(), fileName: fmat).glsl;
+  const surfaces = {
+    'shaders/tt_shadow_caster.frag': {'diffuse_map'},
+    'shaders/tt_shadow_occlusion.frag': {
+      'diffuse_map',
+      'tt_shadow_atlas',
+      'tt_shadow_info',
+      'random_lookup',
+    },
+  };
+  for (final MapEntry(key: surface, value: own) in surfaces.entries) {
+    test('$surface declares TtDepthParams as TtShadows gathers it (vec4 '
+        'members of TtMesh\'s MaterialParams, in order)', () {
       final ours = blockMembers(
         File(surface).readAsStringSync(),
-        'MaterialParams',
+        'TtDepthParams',
       );
-      expect(ours, isNotEmpty);
-      expect(ours.every((m) => m.startsWith('vec4 ')), isTrue);
-      expect(material.take(ours.length).toList(), ours);
+      expect(ours, [for (final n in TtShadows.depthParams) 'vec4 $n']);
+      final material = {
+        for (final m in blockMembers(tt(), 'MaterialParams'))
+          m.replaceFirst('highp ', ''),
+      };
+      expect(material, containsAll(ours));
     });
 
-    test('$surface declares every TtMesh sampler', () {
-      final glsl = compileFmat(
-        File(fmat).readAsStringSync(),
-        fileName: fmat,
-      ).glsl;
-      expect(samplers(File(surface).readAsStringSync()), samplers(glsl));
+    test('$surface takes only its own inputs', () {
+      final glsl = File(surface).readAsStringSync();
+      expect(samplers(glsl), own);
+      expect(blockMembers(glsl, 'MaterialParams'), isEmpty);
+      expect(glsl.contains('FragmentKeepAlive'), isFalse);
     });
   }
 
+  test('TtMesh no longer declares the occlusion pass\'s own samplers; the '
+      'depth surfaces\' diffuse map is its own', () {
+    final s = samplers(tt());
+    expect(s, isNot(contains('tt_shadow_atlas')));
+    expect(s, isNot(contains('tt_shadow_info')));
+    expect(s, isNot(contains('random_lookup')));
+    expect(s, contains('diffuse_map'));
+  });
+
   test('the occlusion pass reads the shadow members the receivers set', () {
-    final ours = blockMembers(
-      File('shaders/tt_shadow_occlusion.frag').readAsStringSync(),
-      'MaterialParams',
-    );
     expect(
-      ours,
-      containsAll(['vec4 shadow', 'vec4 shadow_light', 'vec4 shadow_screen']),
+      TtShadows.depthParams,
+      containsAll(['shadow', 'shadow_light', 'shadow_screen']),
     );
   });
 }

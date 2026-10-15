@@ -23,6 +23,19 @@ The opaque, shadow and depth-prepass sorts keyed draws by `identityHashCode` of 
 - **Measured:** three captures each of the TownFair route (5 frames) and the treehouse D1 (2 frames, events, audio) are byte-identical run to run.
 - **Faithful:** the exe's order among equal-depth surfaces isn't traced; each frame P1 produces is one HEAD also produced (every frame matches one of HEAD's run variants).
 
+## P2: `MaterialParameters.bindSampler`
+
+`material/material_parameters.dart`. Binds one of a material's samplers to another shader's slot exactly as `bind` would: its texture or declared placeholder, its sampler or the default. A custom pass can then take only the samplers it reads.
+
+## P3: a shadow pass's own binder and vertex choice
+
+`render/shadow_encoder.dart`: two optional `ShadowEncoder` hooks.
+
+- **`surfaceBinder(item, pass, fragment, transients) → bool`** binds a depth surface's fragment inputs in place of the material's `bindDepthSurface`, which binds its whole parameter block and every sampler. Returning false leaves the draw to the material.
+
+TtShadows (packages/mcsm_look_scene) uses them for S1's caster maps and the occlusion pass. Each Flutter GPU binding costs a native call, plus a metadata copy at every draw; the TtMesh block has 40 members.
+
 ## Tests
 
 - `test/draw_order_keys_test.dart` covers P1.
+- `packages/mcsm_look_scene/test/shadow_caster_layout_test.dart` checks the P3 surfaces' inputs.

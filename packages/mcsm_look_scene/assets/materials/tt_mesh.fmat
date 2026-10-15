@@ -75,12 +75,9 @@ material {
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: light_map, hint: default_black },
     { type: sampler2d, name: emissive_map, hint: default_black },
-    // the 3×3 atlas of 1024² caster maps (r32Float, cleared to 1)
-    { type: sampler2d, name: tt_shadow_atlas, hint: default_white },
-    // per caster i: texels (0..2, i) = flutter world → (tile u, tile v, depth − bias′) rows,
-    // texel (3, i).xy = its tile
-    { type: sampler2d, name: tt_shadow_info, hint: default_black },
-    { type: sampler2d, name: random_lookup, hint: default_black },
+    // The occlusion pass's own inputs (the caster maps' atlas, their rows and
+    // sRandomLookup) are bound by TtShadows to its depth surface, not taken
+    // from here (perf plan D: each sampler cost a bind per draw in every pass).
     // the filtered shadow occlusion buffer (alpha), screen-sized (TtShadows)
     { type: sampler2d, name: tt_occlusion, hint: default_black },
   ],

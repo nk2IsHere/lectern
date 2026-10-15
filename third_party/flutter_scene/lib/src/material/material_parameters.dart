@@ -616,6 +616,21 @@ class MaterialParameters {
     }
   }
 
+  /// Binds sampler [name] to [slot] of another shader exactly as [bind] would
+  /// (its texture or declared placeholder, its sampler or the default). For
+  /// a custom pass that takes only some of a material's samplers. (mcsm P2)
+  void bindSampler(gpu.RenderPass pass, gpu.UniformSlot slot, String name) {
+    final s = _samplers[name];
+    if (s == null) {
+      throw ArgumentError('Unknown sampler parameter "$name".');
+    }
+    pass.bindTexture(
+      slot,
+      s.texture ?? _placeholder(s.defaultPlaceholder),
+      sampler: s.sampler ?? _defaultSampler,
+    );
+  }
+
   _ParamSlot _slot(String name, FmatType? expected) {
     final slot = _layout[name];
     if (slot == null) {

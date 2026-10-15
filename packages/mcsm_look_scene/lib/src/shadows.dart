@@ -17,7 +17,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions, uniformTransients;
+    show TransientWriter, rendererSubmissions, uniformTransients;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
@@ -26,6 +26,8 @@ import 'package:flutter_scene/src/render/render_stats.dart'
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/shadow_encoder.dart'
     show ShadowEncoder;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/uniform_slots.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
@@ -182,31 +184,130 @@ class TtShadows {
     required double intensity,
     required gpu.Texture randomLookup,
   }) {
-    final nearest = gpu.SamplerOptions(
-      minFilter: gpu.MinMagFilter.nearest,
-      magFilter: gpu.MinMagFilter.nearest,
-      mipFilter: gpu.MipFilter.nearest,
-      widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
-      heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
-    );
-    m.parameters
-      ..setTexture('tt_shadow_atlas', atlas, sampler: nearest)
-      ..setTexture(
-        'random_lookup',
-        randomLookup,
-        sampler: gpu.SamplerOptions(
-          minFilter: gpu.MinMagFilter.nearest,
-          magFilter: gpu.MinMagFilter.nearest,
-          mipFilter: gpu.MipFilter.nearest,
-          widthAddressMode: gpu.SamplerAddressMode.repeat,
-          heightAddressMode: gpu.SamplerAddressMode.repeat,
-        ),
-      );
+    // The occlusion pass binds the atlas, this frame's info and sRandomLookup
+    // to a receiver's draws itself ([_bindOcclusionSurface]).
+    _randomLookup = randomLookup;
+    _receiving.add(m);
     _receivers.add(_Receiver(agent, m, doublesided ? 1 : 0, intensity));
     if (_occ case final o?) {
       m.parameters.setTexture('tt_occlusion', o.c, sampler: _nearestClamp);
     }
   }
+
+  /// The receivers' materials ([addReceiver]) and their sRandomLookup.
+  final _receiving = Set<PreprocessedMaterial>.identity();
+  gpu.Texture? _randomLookup;
+
+  static final _atlasSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+    mipFilter: gpu.MipFilter.nearest,
+    widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+    heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+  );
+  static final _randomSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+    mipFilter: gpu.MipFilter.nearest,
+    widthAddressMode: gpu.SamplerAddressMode.repeat,
+    heightAddressMode: gpu.SamplerAddressMode.repeat,
+  );
+  static final _infoSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+    mipFilter: gpu.MipFilter.nearest,
+  );
+
+  /// The TtDepthParams members (tt_shadow_caster.frag,
+  /// tt_shadow_occlusion.frag), in block order: each draw gathers them from
+  /// its material's MaterialParams block.
+  static const depthParams = [
+    'mode',
+    'lm',
+    'uv_xform',
+    'shadow',
+    'shadow_light',
+    'shadow_screen',
+  ];
+  final _depthBlock = ByteData(depthParams.length * 16);
+  late final _depthBytes = _depthBlock.buffer.asUint8List();
+  final _depthOffsets = Map<PreprocessedMaterial, List<int>>.identity();
+
+  /// The depth surfaces' TtDepthParams (gathered from [m]'s block) and
+  /// diffuse map, as the material would bind them.
+  void _bindDepthCommon(
+    PreprocessedMaterial m,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    final p = m.parameters;
+    final offsets = _depthOffsets[m] ??= [
+      for (final n in depthParams) p.offsetOf(n),
+    ];
+    final raw = p.rawBlock;
+    final src = raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes);
+    for (var i = 0; i < offsets.length; i++) {
+      _depthBytes.setRange(i * 16, i * 16 + 16, src, offsets[i]);
+    }
+    pass.bindUniform(
+      fragment.cachedUniformSlot('TtDepthParams'),
+      transients.emplace(_depthBlock),
+    );
+    p.bindSampler(pass, fragment.cachedUniformSlot('diffuse_map'), 'diffuse_map');
+  }
+
+  /// tt_shadow_caster.frag's inputs (the maps); other surfaces (not TtMesh)
+  /// bind as their material does.
+  bool _bindCasterSurface(
+    RenderItem item,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    if (!identical(fragment, _casterShader)) return false;
+    _bindDepthCommon(
+      item.material as PreprocessedMaterial,
+      pass,
+      fragment,
+      transients,
+    );
+    return true;
+  }
+
+  /// tt_shadow_occlusion.frag's inputs: a receiver's atlas, this frame's info
+  /// and sRandomLookup; other materials get the placeholders their (former)
+  /// default_white / default_black samplers bound.
+  bool _bindOcclusionSurface(
+    RenderItem item,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    if (!identical(fragment, _occlusionShader)) return false;
+    final m = item.material as PreprocessedMaterial;
+    _bindDepthCommon(m, pass, fragment, transients);
+    final receives = _receiving.contains(m);
+    pass
+      ..bindTexture(
+        fragment.cachedUniformSlot('tt_shadow_atlas'),
+        receives ? atlas : Material.whitePlaceholder(null),
+        sampler: receives ? _atlasSampler : _defaultSampler,
+      )
+      ..bindTexture(
+        fragment.cachedUniformSlot('tt_shadow_info'),
+        receives ? info : Material.getBlackPlaceholderTexture(),
+        sampler: receives ? _infoSampler : _defaultSampler,
+      )
+      ..bindTexture(
+        fragment.cachedUniformSlot('random_lookup'),
+        receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
+        sampler: receives ? _randomSampler : _defaultSampler,
+      );
+    return true;
+  }
+
+  static final _defaultSampler = gpu.SamplerOptions();
 
   static final _nearestClamp = gpu.SamplerOptions(
     minFilter: gpu.MinMagFilter.nearest,
@@ -423,6 +524,7 @@ class TtShadows {
         toNdc,
         Vector3(eye.x, eye.y, -eye.z),
         ShadowCasterFaces.front,
+        surfaceBinder: _bindCasterSurface,
       );
       // Every Cast-Shadow object inside this caster's box goes into its map
       // (sp3e3 Q2; the encoder culls to the light frustum). Skinned meshes
@@ -501,6 +603,7 @@ class TtShadows {
         camera.viewProjection,
         camera.eye,
         ShadowCasterFaces.front,
+        surfaceBinder: _bindOcclusionSurface,
       );
       // The G-buffer holds what the mesh pass draws: hidden sets write no
       // occlusion (they would hide the receivers behind them).
@@ -593,8 +696,9 @@ class TtShadows {
     rendererSubmissions.submit(cb);
   }
 
-  /// This frame's values to the receivers: the info texture always, the
-  /// caster count, light intensity and direction when they change.
+  /// This frame's values to the receivers: the caster count, light intensity
+  /// and direction when they change (the occlusion pass binds the info
+  /// texture itself).
   void _push({int? casters}) {
     final shadow = Vector4(
       (casters ?? count).toDouble(),
@@ -607,14 +711,9 @@ class TtShadows {
     final towardChanged = _lastToward != toward;
     _lastShadow = shadow;
     _lastToward = toward;
-    final nearest = gpu.SamplerOptions(
-      minFilter: gpu.MinMagFilter.nearest,
-      magFilter: gpu.MinMagFilter.nearest,
-      mipFilter: gpu.MipFilter.nearest,
-    );
+    if (!shadowChanged && !towardChanged) return;
     for (final r in _receivers) {
-      final p = r.material.parameters
-        ..setTexture('tt_shadow_info', info, sampler: nearest);
+      final p = r.material.parameters;
       if (shadowChanged) {
         p.setVec4(
           'shadow',

@@ -37,9 +37,6 @@ material {
     // FX Color (VAR_COLOR_CORRECTION, PS 4005/4007): sColorPlaneColor, 0 = off
     { type: vec4, name: color_plane, default: [0, 0, 0, 0] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
-    { type: sampler2d, name: tt_shadow_atlas, hint: default_white },
-    { type: sampler2d, name: tt_shadow_info, hint: default_black },
-    { type: sampler2d, name: random_lookup, hint: default_black },
     // the filtered shadow occlusion buffer (alpha), screen-sized (TtShadows)
     { type: sampler2d, name: tt_occlusion, hint: default_black },
   ],

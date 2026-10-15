@@ -18,10 +18,11 @@
 // FX_OcclusionFilter (tt_shadow_filter.frag) then blurs a; receivers read the
 // result at their own pixel (program 22, ps 19).
 //
-// Installed as TtMesh's shadow depth surface for that pass only (TtShadows);
-// it takes the material's MaterialParams block and samplers like
-// tt_shadow_caster.frag, and the caster rows plus the render camera from
-// tt_shadow_info.
+// Installed as TtMesh's shadow depth surface for that pass only (TtShadows),
+// which binds its inputs: TtDepthParams and the diffuse map from the
+// material, and for a receiver the atlas, tt_shadow_info (the caster rows
+// plus the render camera) and sRandomLookup (other materials: the
+// placeholders the material would bind).
 
 precision highp float;
 
@@ -35,62 +36,22 @@ in vec4 v_tangent;
 
 out vec4 frag_color;
 
-// A prefix of tt_mesh.fmat's parameter block (vec4 members, std140).
-uniform MaterialParams {
+// The members of tt_mesh.fmat's parameter block this pass reads, gathered
+// from the material's block per draw (TtShadows, perf plan D).
+uniform TtDepthParams {
   vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
   vec4 lm;             // y: alpha ref, z: vertex alpha
-  vec4 misc;
-  vec4 diffuse_color;
-  vec4 ambient_color;
-  vec4 fog_color;
-  vec4 fog_params;
   vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
-  vec4 sh0;
-  vec4 sh1;
-  vec4 sh2;
-  vec4 sh3;
-  vec4 sh4;
-  vec4 sh5;
-  vec4 sh6;
-  vec4 sh7;
-  vec4 sh8;
-  vec4 sh_min;
-  vec4 cc_params;
-  vec4 color_plane;
-  vec4 light_px;
-  vec4 light_py;
-  vec4 light_pz;
-  vec4 light_r;
-  vec4 light_g;
-  vec4 light_b;
-  vec4 light_cc;
-  vec4 light_min;
-  vec4 light_inv;
-  vec4 light_wa;
-  vec4 light_wb;
-  vec4 light_sr;
-  vec4 light_sg;
-  vec4 light_sb;
-  vec4 spec;
-  vec4 spec_color;
   vec4 shadow;         // x: casters, y: 1 = receives, z: Light Intensity, w: doublesided
   vec4 shadow_light;   // xyz: toward the light (Telltale frame)
   vec4 shadow_screen;  // xy: 20 / screen size, z: tile texels (1024)
 }
 material_params;
 
-uniform FragmentKeepAlive {
-  vec4 keep_alive;
-}
-fragment_keep_alive;
-
 uniform sampler2D diffuse_map;
-uniform sampler2D light_map;
-uniform sampler2D emissive_map;
 uniform sampler2D tt_shadow_atlas;
 uniform sampler2D tt_shadow_info;
 uniform sampler2D random_lookup;
-uniform sampler2D tt_occlusion;
 
 // The render camera in tt_shadow_info's row 15: texel 0 = screen right (xyz),
 // texel 1 = the planar view depth row, texel 2 .x = 1/far.
@@ -175,11 +136,5 @@ void main() {
     float hi = fract(depth), lo = fract(255.0 * depth);
     vec3 right = Info(0, kCameraRow).xyz;
     frag_color = vec4(depth, Q8(hi - lo / 255.0) + Q8(lo) / 255.0, Q8(dot(n, right)), Q8(occ));
-  }
-  if (fragment_keep_alive.keep_alive.x != 0.0) {
-    vec2 uv = v_texture_coords;
-    frag_color.r += fragment_keep_alive.keep_alive.x *
-                    (texture(light_map, uv).r + texture(emissive_map, uv).r +
-                     texture(tt_occlusion, uv).r + material_params.misc.x);
   }
 }

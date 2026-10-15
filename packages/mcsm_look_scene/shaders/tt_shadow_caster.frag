@@ -12,10 +12,10 @@
 // differ; INFERRED negligible).
 //
 // Installed as TtMesh's shadow depth surface (materials.dart), in place of the
-// generated TtMeshShadowSurface, which writes gl_FragCoord.z: the same inputs
-// (the material's MaterialParams block, its samplers, FragmentKeepAlive) and
-// the same coverage (TtMesh's alpha test: discard when tex.a · vertex alpha ·
-// sVertexAlpha ≤ alphaRef).
+// generated TtMeshShadowSurface, which writes gl_FragCoord.z: the same
+// coverage (TtMesh's alpha test: discard when tex.a · vertex alpha ·
+// sVertexAlpha ≤ alphaRef). TtShadows binds its inputs (TtDepthParams, the
+// diffuse map).
 
 precision highp float;
 
@@ -30,34 +30,20 @@ in vec4 v_tangent;
 
 out vec4 frag_color;
 
-// A prefix of tt_mesh.fmat's parameter block (vec4 members, std140): the
-// material binds its whole block, and only these members are read.
-uniform MaterialParams {
+// The members of tt_mesh.fmat's parameter block this pass reads, gathered
+// from the material's block per draw (TtShadows, perf plan D: the whole block
+// and every sampler cost a bind each).
+uniform TtDepthParams {
   vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
   vec4 lm;             // y: alpha ref, z: vertex alpha
-  vec4 misc;
-  vec4 diffuse_color;
-  vec4 ambient_color;
-  vec4 fog_color;
-  vec4 fog_params;
   vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
+  vec4 shadow;
+  vec4 shadow_light;
+  vec4 shadow_screen;
 }
 material_params;
 
-uniform FragmentKeepAlive {
-  vec4 keep_alive;
-}
-fragment_keep_alive;
-
-// Every TtMesh sampler: the material binds them all, so each must stay in
-// the shader (the keep-alive branch below is never taken).
 uniform sampler2D diffuse_map;
-uniform sampler2D light_map;
-uniform sampler2D emissive_map;
-uniform sampler2D tt_shadow_atlas;
-uniform sampler2D tt_shadow_info;
-uniform sampler2D random_lookup;
-uniform sampler2D tt_occlusion;
 
 void main() {
   // The slope first: derivatives are undefined after a discard.
@@ -71,12 +57,4 @@ void main() {
     discard;
   }
   frag_color = vec4(min(z + m, 1.0), 0.0, 0.0, 1.0);
-  if (fragment_keep_alive.keep_alive.x != 0.0) {
-    vec2 uv = v_texture_coords;
-    frag_color.r += fragment_keep_alive.keep_alive.x *
-                    (texture(light_map, uv).r + texture(emissive_map, uv).r +
-                     texture(tt_shadow_atlas, uv).r + texture(tt_shadow_info, uv).r +
-                     texture(random_lookup, uv).r + texture(tt_occlusion, uv).r +
-                     material_params.misc.x);
-  }
 }
