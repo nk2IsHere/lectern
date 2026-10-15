@@ -8,7 +8,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
+import 'package:mcsm_chore/mcsm_chore.dart'
+    show ChoreAgentInst, ChoreInst, Controller;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, PropSet;
 
 import 'lua/objects.dart' show symbolOfLua;
@@ -42,9 +43,15 @@ class StyleSystem {
     agents[a] ??= AgentStyle(this, a);
   }
 
-  /// AnimationManager::AddAnimation's 0x1000 values (0x95ff11): each styled
-  /// agent of [inst] registers its chore's style keys; the controller's
-  /// removal (+0x90) unregisters them.
+  /// AnimationManager::AddAnimation's 0x1000 values (0x95fef1–0x95ff81):
+  /// each styled agent of [inst] registers its chore's style keys with the
+  /// playing chore's controller; the controller's removal (+0x90)
+  /// unregisters them. AddAnimation reads the agent instance's per-name
+  /// mixers (+0x60, 0x7de43c), and a nested chore's mixers enter them as
+  /// values (0x6ee2fb → 0x7df970) whose new mixer takes the value's flags
+  /// but 0x4000 (0x7e09a5–0x7e09b6): style keys in a nested chore (a
+  /// master cut's original, `bridgeEscapeFalling2` in the mine's
+  /// `cs_bridgeEscape_26`) register like the chore's own.
   void chorePlayed(ChoreInst inst) {
     final c = inst.controller;
     for (final ai in inst.agents) {
@@ -52,14 +59,32 @@ class StyleSystem {
       final st = a == null ? null : agents[a];
       if (st == null) continue;
       var added = false;
-      for (final ri in ai.agent.resources) {
-        if (ri < 0 || ri >= inst.data.resources.length) continue;
-        for (final ctl in inst.data.resources[ri].controls.values) {
-          if (ctl.flags & 0x1000 != 0 && st.add(c, ctl.name)) added = true;
-        }
+      for (final name in _styleKeys(ai)) {
+        if (st.add(c, name)) added = true;
       }
       if (added) c.onFinished.add(() => st.remove(c));
     }
+  }
+
+  /// The 0x1000 value names that reach [ai]'s mixers: its instanced
+  /// resources' (enabled ones only: a skipped resource adds no values,
+  /// 0x6ed7bf) and, through each nested chore's one agent, theirs. One per
+  /// name: the agent instance has one mixer per name.
+  static Set<String> _styleKeys(ChoreAgentInst ai) {
+    final out = <String>{};
+    void walk(ChoreAgentInst ai) {
+      for (final b in ai.bindings) {
+        for (final ctl in b.resource.controls.values) {
+          if (ctl.flags & 0x1000 != 0) out.add(ctl.name);
+        }
+        for (final n in b.nested?.agents ?? const <ChoreAgentInst>[]) {
+          walk(n);
+        }
+      }
+    }
+
+    walk(ai);
+    return out;
   }
 
   /// The style guide `<name>.style` (json/style), case-insensitive.

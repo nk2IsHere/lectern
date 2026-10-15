@@ -113,6 +113,31 @@ void _styleSlice(SliceFixture fx) {
       ),
     );
   }
+  // A cutscene whose style values sit only in a nested chore, as the mine's
+  // master cuts (`(9-10) env_wildernessMine_cs_bridgeEscape_8.chore` nests
+  // the original) and `env_wildernessMine_cs_bridgeEscape_26.chore` (its
+  // moods are in the nested `env_wildernessMine_bridgeEscapeFalling2.chore`).
+  fx.chore(
+    'outer.chore',
+    chore(
+      'outer.chore',
+      0.5,
+      [
+        resource(
+          resName: hex64(symbolOfLua('mood.chore')),
+          file: 'mood.chore',
+          typeCrc: '72b05ee52ab65857',
+          resLength: 0.5,
+          values: [
+            kv('float', 'Time', [sample(0, 0.0), sample(0.5, 1.0)]),
+          ],
+        ),
+      ],
+      [
+        ('Pig', [0]),
+      ],
+    ),
+  );
 }
 
 /// The Style component (REPORT-style): a chore's style values turn the
@@ -138,6 +163,18 @@ void main() {
     f.run('ChorePlay("mood.chore")');
     f.tick(2);
     expect(idles(), [('idle_sad.chore', -600, true)]);
+  });
+
+  test('style values inside a nested chore register with the playing chore '
+      '(the nested mixers enter the agent instance\'s mixers, 0x7e09a5–0x7e09b6, '
+      'whose 0x1000 AddAnimation reads, 0x95fef1–0x95ff81): the mine '
+      'cutscenes\' moods', () {
+    f.run('ChorePlay("outer.chore")');
+    f.tick(2);
+    expect(idles(), [('idle_sad.chore', -600, true)]);
+    // The playing (outer) chore owns the idle: its end turns the idles off.
+    f.tick(30);
+    expect(idles(), isEmpty);
   });
 
   test(
