@@ -142,11 +142,14 @@ class _GlowMaskEncoder {
 
   gpu.RenderPipeline? _boundPipeline;
 
+  // One draw's 4-float block, copied by the transient writer on emplace.
+  static final _scratch = Float32List(4);
+  static final _scratchBytes = ByteData.sublistView(_scratch);
+
   void submit(RenderItem item) {
     if (!item.drawsColor) return;
     if (!_include(item)) return;
     if (_culled?.call(item, frustum) ?? false) return;
-    _renderPass.clearBindings();
     final geometry = item.geometry;
     item.applyJointsTexture(geometry);
     item.applyMorphWeights(geometry);
@@ -172,7 +175,11 @@ class _GlowMaskEncoder {
       fragmentShader,
       vertexLayout: geometry.instancedVertexLayoutFor(null, attributes),
     );
+    // The bindings are cleared only for a new pipeline (as flutter_scene's
+    // shadow encoder does): a draw with the same one rebinds every slot its
+    // shaders have.
     if (!identical(_boundPipeline, pipeline)) {
+      _renderPass.clearBindings();
       _renderPass.bindPipeline(pipeline);
       _boundPipeline = pipeline;
     }
@@ -181,17 +188,18 @@ class _GlowMaskEncoder {
       geometry.isDoubleSided ? gpu.CullMode.none : item.material.renderCullMode,
     );
     if (emissive != null) {
-      final info = Float32List(4)
+      final info = _scratch
         ..[0] = emissive.constant
         ..[1] = emissive.emissiveScale
         ..[2] = emissive.alphaTest
             ? 1
             : emissive.variableAlpha
             ? 2
-            : 0;
+            : 0
+        ..[3] = 0;
       _renderPass.bindUniform(
         fragmentShader.cachedUniformSlot('GlowEmissiveInfo'),
-        _transientsBuffer.emplace(ByteData.sublistView(info)),
+        _transientsBuffer.emplace(_scratchBytes),
       );
       _renderPass.bindTexture(
         fragmentShader.cachedUniformSlot('emissive_map'),
@@ -205,14 +213,14 @@ class _GlowMaskEncoder {
       );
     } else {
       final g = _glowOf(item);
-      final color = Float32List(4)
+      _scratch
         ..[0] = g
         ..[1] = g
         ..[2] = g
         ..[3] = g == 0 ? 1.0 : g;
       _renderPass.bindUniform(
         fragmentShader.cachedUniformSlot(masked ? 'MaskColor' : 'MaskInfo'),
-        _transientsBuffer.emplace(ByteData.sublistView(color)),
+        _transientsBuffer.emplace(_scratchBytes),
       );
       if (masked) {
         item.material.bindDepthAlphaMask(

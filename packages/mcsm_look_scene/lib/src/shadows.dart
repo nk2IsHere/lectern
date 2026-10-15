@@ -751,9 +751,10 @@ class TtShadows {
     final corners = _corners(c);
     if (corners == null) return false;
     var left = 0, right = 0, below = 0, above = 0, behind = 0;
+    final p = _corner;
     for (final t in corners) {
       // Telltale frame → flutter_scene's (z mirrored).
-      final p = vp.transform(Vector4(t.x, t.y, -t.z, 1));
+      vp.transform(p..setValues(t.x, t.y, -t.z, 1));
       if (p.w <= 0) {
         behind++;
         continue;
@@ -766,6 +767,8 @@ class TtShadows {
     final n = corners.length;
     return behind == n || left == n || right == n || below == n || above == n;
   }
+
+  static final _corner = Vector4.zero();
 
   /// Whether [n] and its ancestors are visible, memoized for the frame.
   bool _visible(Node n) {

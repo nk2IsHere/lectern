@@ -105,16 +105,27 @@ class AgentWorld {
   }
 
   LocationInfo? _sceneLocation(String agent) {
+    // The entry the name resolves to now (scenes open and close); what it
+    // says is fixed, so it is read once per entry (each frame asks for every
+    // agent).
+    final a = slice.agent(agent);
+    if (a == null) return null;
+    return (_sceneLocations[a] ??= (_sceneLocationOf(a),)).$1;
+  }
+
+  final _sceneLocations = Expando<(LocationInfo?,)>('scene Location Info');
+
+  LocationInfo? _sceneLocationOf(SliceAgent a) {
     final li = LocationInfo.parse(
-      slice.agentValue(agent, 'Scene: Location Info'),
+      slice.agentValueOf(a, 'Scene: Location Info'),
     );
     if (li != null) return li;
-    final j = slice.agent(agent)?.json;
-    final to = j?['attachAgent'] as String?;
+    final j = a.json;
+    final to = j['attachAgent'] as String?;
     if (to == null || to.isEmpty) return null;
     return LocationInfo(
       to,
-      (j!['attachNode'] as String?) ?? LocationInfo.rootNode,
+      (j['attachNode'] as String?) ?? LocationInfo.rootNode,
       const [0, 0, 0, 1],
       const [0, 0, 0],
     );

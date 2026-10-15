@@ -107,6 +107,12 @@ class _Object {
   /// lighting is unchanged; per object — a re-created runtime agent of the
   /// same name has its own materials to fill).
   Map<String, Vector4>? packed;
+
+  /// [LookBinding._bound]'s scratch: each draw's sphere center, their mean
+  /// and one difference.
+  final boundCenters = <Vector3>[];
+  final boundMid = Vector3.zero();
+  final boundDelta = Vector3.zero();
 }
 
 /// One look object (agent × light group × lightmapped) as the frame
@@ -1308,24 +1314,36 @@ class LookBinding {
   /// around its batches' mBoundingSpheres (ruling: REPORT-look-re "Still
   /// open" 3 — the exe's state +0x98/+0xa4 are presumably the mesh bound).
   void _bound(_Object o) {
-    final centers = <Vector3>[];
-    final radii = <double>[];
-    for (final d in o.draws) {
+    final draws = o.draws;
+    if (draws.isEmpty) return;
+    // Per-object scratch (no allocation per frame); the same float32 steps
+    // as Vector3's operators: each center (c.x, c.y, −c.z) transformed in
+    // place and mirrored back, their running sum, × 1/n, then the radius.
+    final centers = o.boundCenters;
+    while (centers.length < draws.length) {
+      centers.add(Vector3.zero());
+    }
+    final sum = o.boundMid..setZero();
+    for (var i = 0; i < draws.length; i++) {
+      final d = draws[i];
       final c = d.tt.sphereCenter;
-      final m = d.node.globalTransform.transform3(Vector3(c.x, c.y, -c.z));
-      centers.add(Vector3(m.x, m.y, -m.z));
-      radii.add(d.tt.sphereRadius);
+      final v = centers[i]..setValues(c.x, c.y, -c.z);
+      d.node.globalTransform.transform3(v);
+      v.setValues(v.x, v.y, -v.z);
+      sum.add(v);
     }
-    if (centers.isEmpty) return;
-    final mid =
-        centers.fold(Vector3.zero(), (a, b) => a + b) /
-        centers.length.toDouble();
+    sum.scale(1.0 / draws.length.toDouble());
+    final delta = o.boundDelta;
     var r = 0.0;
-    for (var i = 0; i < centers.length; i++) {
-      r = math.max(r, (centers[i] - mid).length + radii[i]);
+    for (var i = 0; i < draws.length; i++) {
+      delta
+        ..setFrom(centers[i])
+        ..sub(sum);
+      r = math.max(r, delta.length + draws[i].tt.sphereRadius);
     }
+    // A fresh center each frame: the look keeps the last one to compare.
     o.look
-      ..center = mid
+      ..center = sum.clone()
       ..radius = r;
   }
 }

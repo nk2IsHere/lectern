@@ -34,6 +34,12 @@ class AgentBody {
 
   // The palette entries with vertices whose bone resolves, by bone slot.
   final _entries = <(int, PaletteSphere, Vector3)>[];
+
+  // [AgentBounds._computeCorners]' per-frame bone matrices and which slots
+  // this frame computed (a stamp per slot).
+  final _skinScratch = <Matrix4>[];
+  Int32List _skinDone = Int32List(0);
+  int _skinStamp = 0;
   final _slots = <(Node, Matrix4)>[];
 
   // The cull box: each joint's box (joint space) over the bounded meshes,
@@ -142,6 +148,10 @@ class AgentBounds {
     return b._corners;
   }
 
+  static final _center = Vector3.zero();
+  static final _lo = Vector3.zero();
+  static final _hi = Vector3.zero();
+
   List<Vector3>? _computeCorners(AgentBody b) {
     final f = _f;
     // The agent's render root: its world transform × the render scale
@@ -158,18 +168,40 @@ class AgentBounds {
       // f · toAgent · joint · inverseBind · f (paletteBox's skinning
       // matrix, the same products in the same order), once per bone.
       final fa = f * Matrix4.inverted(agent);
-      final skin = List<Matrix4?>.filled(b._slots.length, null);
+      // Per-body scratch: each bone's matrix once per frame (the same
+      // products in the same order as `fa * joint * inv * f`, in place), and
+      // the sphere's center and bounds (as `transformed3`, `c - r`, `c + r`).
+      final skin = b._skinScratch;
+      while (skin.length < b._slots.length) {
+        skin.add(Matrix4.zero());
+      }
+      if (b._skinDone.length < b._slots.length) {
+        b._skinDone = Int32List(b._slots.length);
+      }
+      final stamp = ++b._skinStamp;
+      final c = _center, lo = _lo, hi = _hi;
       Vector3? mn, mx;
       for (final (slot, e, r) in b._entries) {
-        final s = skin[slot] ??= () {
+        final s = skin[slot];
+        if (b._skinDone[slot] != stamp) {
+          b._skinDone[slot] = stamp;
           final (j, inv) = b._slots[slot];
-          return (fa * j.globalTransform * inv * f) as Matrix4;
-        }();
-        final c = s.transformed3(e.center);
-        final lo = c - r, hi = c + r;
+          s
+            ..setFrom(fa)
+            ..multiply(j.globalTransform)
+            ..multiply(inv)
+            ..multiply(f);
+        }
+        s.transform3(c..setFrom(e.center));
+        lo
+          ..setFrom(c)
+          ..sub(r);
+        hi
+          ..setFrom(c)
+          ..add(r);
         if (mn == null || mx == null) {
-          mn = lo;
-          mx = hi;
+          mn = lo.clone();
+          mx = hi.clone();
         } else {
           Vector3.min(mn, lo, mn);
           Vector3.max(mx, hi, mx);
