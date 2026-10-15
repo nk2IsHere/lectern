@@ -32,6 +32,7 @@ The opaque, shadow and depth-prepass sorts keyed draws by `identityHashCode` of 
 `render/shadow_encoder.dart`: two optional `ShadowEncoder` hooks.
 
 - **`surfaceBinder(item, pass, fragment, transients) → bool`** binds a depth surface's fragment inputs in place of the material's `bindDepthSurface`, which binds its whole parameter block and every sampler. Returning false leaves the draw to the material.
+- **`engineVertexFor(item, fragment) → bool`** draws an item through its geometry's engine vertex shader instead of its material's vertex variant. It is for a material whose `Vertex()` moves no vertex, in a pass whose fragment reads none of that hook's outputs. The position math is the same body; the vertex stage then needs no material block or keep-alive per draw.
 
 TtShadows (packages/mcsm_look_scene) uses them for S1's caster maps and the occlusion pass. Each Flutter GPU binding costs a native call, plus a metadata copy at every draw; the TtMesh block has 40 members.
 

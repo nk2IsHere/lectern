@@ -66,6 +66,7 @@ class ShadowEncoder {
     int casterChannelMask = 0xFF,
     this.receiverPlanes = const [],
     this.surfaceBinder,
+    this.engineVertexFor,
   }) : _filter = filter,
        _casterChannelMask = casterChannelMask {
     frustum = Frustum.matrix(_lightSpaceMatrix);
@@ -142,6 +143,14 @@ class ShadowEncoder {
     TransientWriter transientsBuffer,
   )?
   surfaceBinder;
+
+  /// Whether [item] draws through its geometry's engine vertex shader rather
+  /// than its material's vertex variant with [fragmentShader]: for a material
+  /// whose Vertex() moves no vertex, in a pass whose fragment reads none of
+  /// its own outputs (the vertex stage then takes no material block). (mcsm
+  /// P3)
+  final bool Function(RenderItem item, gpu.Shader fragmentShader)?
+  engineVertexFor;
 
   final Aabb3 _cullScratchAabb = Aabb3();
 
@@ -288,9 +297,12 @@ class ShadowEncoder {
         masked || item.material.needsFullVertexForDepth(geometry)
         ? null
         : geometry.depthOnlyVertex;
-    final materialVertex = item.material.materialVertexShader(
-      depthVertex != null ? 'depth' : geometry.materialVertexVariant,
-    );
+    final materialVertex =
+        engineVertexFor?.call(item, fragmentShader) ?? false
+        ? null
+        : item.material.materialVertexShader(
+            depthVertex != null ? 'depth' : geometry.materialVertexVariant,
+          );
     final activeVertex =
         materialVertex ?? depthVertex?.shader ?? geometry.vertexShader;
     // A masked caster runs the material's color vertex variant, which declares

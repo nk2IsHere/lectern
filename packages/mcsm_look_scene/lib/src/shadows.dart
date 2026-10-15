@@ -523,6 +523,7 @@ class TtShadows {
         Vector3(eye.x, eye.y, -eye.z),
         ShadowCasterFaces.front,
         surfaceBinder: _bindCasterSurface,
+        engineVertexFor: (item, f) => identical(f, _casterShader),
       );
       // Every Cast-Shadow object inside this caster's box goes into its map
       // (sp3e3 Q2; the encoder culls to the light frustum). Skinned meshes
@@ -602,6 +603,7 @@ class TtShadows {
         camera.eye,
         ShadowCasterFaces.front,
         surfaceBinder: _bindOcclusionSurface,
+        engineVertexFor: (item, f) => identical(f, _occlusionShader),
       );
       // The G-buffer holds what the mesh pass draws: hidden sets write no
       // occlusion (they would hide the receivers behind them).

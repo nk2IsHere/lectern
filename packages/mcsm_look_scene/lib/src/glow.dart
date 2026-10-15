@@ -22,6 +22,7 @@ import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'glow_mask.dart';
+import 'materials.dart' show isTtMeshMaterial;
 
 /// The chain's targets at one viewport size (REPORT-glow §5.1).
 class _Targets {
@@ -192,6 +193,7 @@ class TtGlow extends CustomRenderPass {
       culled: viewCulled,
       emissiveShader: _emissiveMask,
       white: Material.whitePlaceholder(null),
+      engineVertex: isTtMeshMaterial,
     );
     // S1: T2 = E(√C·0.25).
     _draw(t.t2, _rgbm, textures: {'scene_color': ctx.currentColor});

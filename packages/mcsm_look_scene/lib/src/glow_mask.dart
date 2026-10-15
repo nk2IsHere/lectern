@@ -62,6 +62,7 @@ void renderGlowMask({
   bool Function(RenderItem item, Frustum frustum)? culled,
   required gpu.Shader emissiveShader,
   required gpu.Texture white,
+  bool Function(Material material)? engineVertex,
 }) {
   const raster = DepthRaster.standard;
   final commandBuffer = gpu.gpuContext.createCommandBuffer();
@@ -86,6 +87,7 @@ void renderGlowMask({
     emissiveShader,
     white,
     cullingFrustum(cameraTransform),
+    engineVertex,
   );
   renderScene.cull(encoder.frustum, encoder.submit);
   rendererSubmissions.submit(commandBuffer);
@@ -104,6 +106,7 @@ class _GlowMaskEncoder {
     this._emissiveShader,
     this._white,
     this.frustum,
+    this._engineVertex,
   ) {
     _renderPass.setDepthWriteEnable(true);
     _renderPass.setColorBlendEnable(false);
@@ -123,6 +126,10 @@ class _GlowMaskEncoder {
   final gpu.Shader _emissiveShader;
   final gpu.Texture _white;
   final Frustum frustum;
+
+  /// Materials whose Vertex() moves no vertex: drawn through the geometry's
+  /// engine vertex shader (the same position, no material block per draw).
+  final bool Function(Material material)? _engineVertex;
 
   static final gpu.Shader _maskShader = baseShaderLibrary['MaskFragment']!;
   static final gpu.Shader _maskedMaskShader =
@@ -145,10 +152,11 @@ class _GlowMaskEncoder {
     item.applyMorphWeights(geometry);
     // The full vertex stage throughout, as TtGlow's mask always drew
     // (`fullVertex`): the colour pass's depth, and the varyings the masked
-    // and emissive fragments read.
-    final materialVertex = item.material.materialVertexShader(
-      geometry.materialVertexVariant,
-    );
+    // and emissive fragments read. A material whose Vertex() moves no vertex
+    // draws through the geometry's own (the same position and varyings).
+    final materialVertex = _engineVertex?.call(item.material) ?? false
+        ? null
+        : item.material.materialVertexShader(geometry.materialVertexVariant);
     final activeVertex = materialVertex ?? geometry.vertexShader;
     final attributes = item.material.vertexAttributesFor(materialVertex);
     geometry.useVertexAttributes(attributes);

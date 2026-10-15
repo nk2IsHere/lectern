@@ -25,6 +25,7 @@ Future<PreprocessedMaterial> loadTtMaterial({
     ),
     package: 'mcsm_look_scene',
   );
+  _ttMesh[m] = true;
   if (!blend) {
     final caster = await ttShadowCaster();
     m.setDepthSurfaceShaders({
@@ -36,6 +37,13 @@ Future<PreprocessedMaterial> loadTtMaterial({
   }
   return m;
 }
+
+/// Whether [m] is a TtMesh material ([loadTtMaterial]): its Vertex() only
+/// lights (v_tt_light) and moves no vertex, so a pass whose fragment reads
+/// none of that may draw it through the geometry's engine vertex shader
+/// (the same position; no MaterialParams block to bind per draw).
+bool isTtMeshMaterial(Material m) => _ttMesh[m] ?? false;
+final _ttMesh = Expando<bool>('TtMesh material');
 
 /// The TtMesh `.fmat` for a draw: opaque, alpha blend (with the effDWA depth
 /// write), or add. The add path has no depth-write variant: no Ep101 agent
