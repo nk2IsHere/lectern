@@ -4,10 +4,12 @@
 # and Flutter builds run with the project's own Flutter (data/flutter, PUB_CACHE
 # data/pub-cache: tools/toolchain/env.sh). Pure-Dart workspace members lose
 # `resolution: workspace` in the mirror so Flutter apps can path-depend on them.
-# Prints the mirror root.
+# Prints the mirror root. MCSM_SYNC_SRC (default the repo) mirrors another tree
+# with the same layout (play.sh: a `git archive HEAD`), MCSM_SYNC_WORK (default
+# data/work/mcsm) into another mirror.
 set -e
-repo=${0:A:h:h:h}
-work=$repo/data/work/mcsm
+repo=${MCSM_SYNC_SRC:-${0:A:h:h:h}}
+work=${MCSM_SYNC_WORK:-${0:A:h:h:h}/data/work/mcsm}
 for d in "$@"; do
   mkdir -p "$work/$d"
   # flutter_scene_generated/ holds build-hook outputs on the image only: keep

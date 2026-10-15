@@ -40,8 +40,12 @@ class MainFlutterWindow: NSWindow {
       self.alphaValue = 0
       self.ignoresMouseEvents = true
       self.hasShadow = false
-    } else if CommandLine.arguments.contains("--background=on") {
-      // Unattended real-time runs (tool/run.sh: profiles, checks) must not
+    } else if CommandLine.arguments.contains("--background=on")
+      || ProcessInfo.processInfo.environment["MCSM_BACKGROUND"] == "1"
+    {
+      // Unattended real-time runs (tool/run.sh: profiles, checks; any start
+      // from a shell with tools/toolchain/env.sh's MCSM_BACKGROUND=1, e.g.
+      // integration tests) must not
       // need or disturb the user: the app never activates or takes keyboard
       // focus (so the game's pointer warps never fire), the window is
       // practically transparent and passes clicks through, and it floats (an

@@ -39,9 +39,28 @@
 # solve reused, material mismatches), P pause, [ step, 1–8 speed, F3 the
 # event strip. Every run records its input to runs/<stamp>/route.jsonl;
 # replaying it reproduces the run exactly.
+#
+# It builds the last commit (git HEAD) in its own mirror, data/work/mcsm-head,
+# so work in progress in the tree never reaches the game; --tree builds the
+# working tree instead (data/work/mcsm, the agents' mirror).
 set -e
 source ${0:A:h:h:h:h}/tools/toolchain/env.sh
-app=$(${0:A:h}/sync.sh)
+# The user's own window: activates and takes focus (env.sh defaults to
+# unattended for every other start).
+unset MCSM_BACKGROUND
+repo=${0:A:h:h:h:h}
+if (( ${argv[(I)--tree]} )); then
+  argv=(${argv:#--tree})
+  app=$(${0:A:h}/sync.sh)
+else
+  # A detached worktree of HEAD (gitignored data/work/head-src): checking out
+  # the new HEAD there updates and removes files as the commit says.
+  src=$repo/data/work/head-src
+  [[ -e $src/.git ]] || git -C $repo worktree add -q --detach $src HEAD
+  git -C $src checkout -q --detach -f $(git -C $repo rev-parse HEAD)
+  app=$(MCSM_SYNC_SRC=$src MCSM_SYNC_WORK=$repo/data/work/mcsm-head ${0:A:h}/sync.sh)
+  echo "mcsm: playing $(git -C $repo log -1 --format='%h %s' | cut -c1-72)"
+fi
 (cd $app && flutter build macos --release > /dev/null)
 exec $app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player \
   --slice=$MCSM_DATA/converted/s1/slices/ep101 \
