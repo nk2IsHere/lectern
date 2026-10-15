@@ -173,6 +173,16 @@ class RenderItem {
   gpu.Texture? previousJointsTexture;
   int jointsTextureWidth = 0;
 
+  /// The owning node's [Skin], whose matrices for [jointsTexture] are
+  /// computed and uploaded when a pass first binds it ([flushJoints]; mcsm
+  /// P4).
+  @internal
+  Skin? skin;
+
+  /// Computes and uploads [jointsTexture]'s matrices if no pass did yet this
+  /// frame. Every pass that binds the texture calls it first.
+  void flushJoints() => skin?.flushJointsUpload();
+
   /// Applies this item's joints texture to [drawnGeometry] (which differs
   /// from [geometry] when a level of detail was selected). No-op for
   /// unskinned items. Render passes call this immediately before the
@@ -181,6 +191,7 @@ class RenderItem {
   void applyJointsTexture(Geometry drawnGeometry) {
     final texture = jointsTexture;
     if (texture == null) return;
+    flushJoints();
     drawnGeometry.setJointsTexture(texture, jointsTextureWidth);
   }
 
@@ -645,9 +656,11 @@ class RenderScene {
   /// uploaded yet (see [flushJointUploads]).
   final Set<Skin> pendingJointUploads = {};
 
-  /// Uploads the pending joint matrices. The scene calls this only once it
-  /// knows the frame draws, so a frame that re-presents its previous image
-  /// never waits on the uploads (each is a synchronous submit on Vulkan).
+  /// Uploads every pending skin's joint matrices now. The passes upload a
+  /// skin's own when they first bind it ([RenderItem.flushJoints]), so this
+  /// is for callers that read the textures themselves. (mcsm P4: the scene no
+  /// longer calls it per frame; it computed and uploaded every skin, drawn or
+  /// not.)
   void flushJointUploads() {
     for (final skin in pendingJointUploads) {
       skin.flushJointsUpload();

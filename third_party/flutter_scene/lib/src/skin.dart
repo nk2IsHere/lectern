@@ -73,15 +73,19 @@ base class Skin {
   int _jointsTextureRingCursor = 0;
   int _jointsTextureDimension = 0;
 
-  // Whether the current slot holds matrices that are not uploaded yet, and
-  // the reused staging floats they sit in.
+  // Whether the current slot waits for this frame's matrices (computed and
+  // uploaded by [flushJointsUpload]), and the reused staging floats.
   bool _uploadPending = false;
   Float32List? _jointMatrixFloats;
+  static final Matrix4 _jointScratch = Matrix4.zero();
 
-  /// Computes the joint matrices for the current frame into the next ring
-  /// slot and returns that slot's square `RGBA32F` GPU texture. The upload
-  /// waits for [flushJointsUpload], so a frame that draws nothing (one that
-  /// re-presents its previous image) never pays for it.
+  /// Claims the next ring slot for the current frame and returns its square
+  /// `RGBA32F` GPU texture. The joint matrices are computed and uploaded by
+  /// [flushJointsUpload], which the render passes call before they first
+  /// bind the texture (mcsm P4: a skin no pass draws this frame, an agent off
+  /// screen, pays for neither; 0.24.3 computed every skin here, each frame),
+  /// so a frame that draws nothing (one that re-presents its previous image)
+  /// never pays for it either.
   ///
   /// Each joint occupies four texels (one matrix). The texture's edge
   /// length is rounded up to the next power of two, with a floor of four so
@@ -115,6 +119,16 @@ base class Skin {
           dimensionSize,
           format: gpu.PixelFormat.r32g32b32a32Float,
         );
+    _uploadPending = true;
+    return texture;
+  }
+
+  /// Computes this frame's joint matrices into the slot the last
+  /// [getJointsTexture] claimed and uploads them, if not done yet.
+  void flushJointsUpload() {
+    if (!_uploadPending) return;
+    _uploadPending = false;
+    final dimensionSize = _jointsTextureDimension;
     // 64 bytes per matrix. 4 bytes per pixel.
     final floatCount = dimensionSize * dimensionSize * 4;
     var jointMatrixFloats = _jointMatrixFloats;
@@ -147,25 +161,28 @@ base class Skin {
       // The shader applies this matrix directly, so the mesh node's own
       // transform must not be applied again -- SkinnedGeometry.bind
       // passes an identity model transform.
-      final Matrix4 matrix =
-          joint.globalTransform * inverseBindMatrices[jointIndex];
+      // (joint.globalTransform * inverseBind, without the two allocations.)
+      final Matrix4 matrix = _jointScratch
+        ..setFrom(joint.globalTransform)
+        ..multiply(inverseBindMatrices[jointIndex]);
       final floatOffset = jointIndex * 16;
       jointMatrixFloats.setRange(floatOffset, floatOffset + 16, matrix.storage);
     }
-    _uploadPending = true;
-    return texture;
-  }
-
-  /// Uploads the matrices the last [getJointsTexture] computed, if they are
-  /// not uploaded yet. On Vulkan an upload is a synchronous submit that waits
-  /// for the GPU backlog, so the scene runs it only for frames that draw.
-  void flushJointsUpload() {
-    if (!_uploadPending) return;
-    _uploadPending = false;
+    // On Vulkan an upload is a synchronous submit that waits for the GPU
+    // backlog, so it runs only for skins a frame draws.
     _jointsTextureRing[_jointsTextureRingCursor]!.overwrite(
-      _jointMatrixFloats!.buffer.asByteData(),
+      jointMatrixFloats.buffer.asByteData(),
     );
   }
+
+  /// The joint matrices last computed by [flushJointsUpload] (tests).
+  @visibleForTesting
+  Float32List? get debugJointMatrices => _jointMatrixFloats;
+
+  /// Whether the slot [getJointsTexture] claimed still waits for its
+  /// matrices (tests).
+  @visibleForTesting
+  bool get debugUploadPending => _uploadPending;
 
   /// The edge length, in texels, of the joints texture produced by
   /// [getJointsTexture].

@@ -2291,9 +2291,11 @@ base class Scene implements SceneGraph {
       return;
     }
 
-    // The frame draws from here on, so the joint matrices the tick computed
-    // (here or in update()) upload now, not on frames held above.
-    renderScene.flushJointUploads();
+    // The frame draws from here on. Each skin's joint matrices are computed
+    // and uploaded when a pass first binds them (RenderItem.flushJoints), so
+    // skins this frame doesn't draw cost nothing (mcsm P4; 0.24.3 uploaded
+    // every pending skin here).
+    renderScene.pendingJointUploads.clear();
 
     // A paced frame renders nothing, so the adaptive controller measures the
     // period between rendered frames rather than the vsync it ticks at.

@@ -1,5 +1,5 @@
 // The tests read flutter_scene's render layer (0.24.3 is pinned).
-// ignore_for_file: invalid_use_of_internal_member
+// ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_internal_member
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -284,10 +284,11 @@ void main() {
     final m = (await tester.runAsync(() => loadTtMaterial(blend: false)))!;
     shadows.addOpaque(m);
     final joint = Node(name: 'S/joint');
+    final skin = Skin()
+      ..joints.add(joint)
+      ..inverseBindMatrices.add(Matrix4.identity());
     final skinned = Node(name: 'S/mesh', mesh: Mesh(skinnedQuad(), m))
-      ..skin = (Skin()
-        ..joints.add(joint)
-        ..inverseBindMatrices.add(Matrix4.identity()));
+      ..skin = skin;
     final s = Node(
       name: 'S',
       localTransform: Matrix4.translation(Vector3(0, 0.2, 0)),
@@ -303,14 +304,16 @@ void main() {
       up: Vector3(0, 0, -1),
     );
     scene.update(1 / 30);
-    expect(scene.renderScene.pendingJointUploads, isNotEmpty);
+    // flutter_scene P4: the skin's matrices wait for the first pass that
+    // binds it, which computes and uploads them before it is submitted.
+    expect(skin.debugUploadPending, isTrue);
     shadows.render(
       scene,
       viewProjection: cam.getViewTransform(const ui.Size(64, 64)),
       cullToView: false,
     );
     expect(shadows.occlusionDrawn, isTrue);
-    expect(scene.renderScene.pendingJointUploads, isEmpty);
+    expect(skin.debugUploadPending, isFalse);
   });
 
   testWidgets('a hidden primitive (a texture-hidden set: MeshPrimitive.visible '

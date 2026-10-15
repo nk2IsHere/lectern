@@ -35,7 +35,24 @@ The opaque, shadow and depth-prepass sorts keyed draws by `identityHashCode` of 
 
 TtShadows (packages/mcsm_look_scene) uses them for S1's caster maps and the occlusion pass. Each Flutter GPU binding costs a native call, plus a metadata copy at every draw; the TtMesh block has 40 members.
 
+## P4: joints computed and uploaded on demand
+
+Files: `skin.dart`, `render/render_scene.dart` (`RenderItem.skin`, `flushJoints`, `applyJointsTexture`), `components/mesh_component.dart`, `scene.dart` (`render`), `scene_encoder.dart` (the translucent and display-referred records), `render/velocity_pass.dart`.
+
+**Before:** every skinned node computed its joint matrices in the scene pre-pass, each frame, with two `Matrix4` allocations per joint, and `Scene.render` uploaded them all.
+
+**Now:**
+- `getJointsTexture` only claims the frame's ring slot.
+- The matrices are computed and uploaded by `Skin.flushJointsUpload`, which every pass calls through `RenderItem.flushJoints` before it first binds the texture, and before the pass is submitted.
+- A skin no pass draws in a frame (an agent off screen and outside every shadow map) costs nothing. Its claimed slot, never given to the GPU, is reused by the next frame, as 0.24.3 already did for frames that drew nothing.
+- The matrices are the same products of the same values, `joint.globalTransform × inverseBind` in place. Joint transforms are final after `Scene.update`, and nothing moves a node before the passes.
+- **Caveat:** the velocity pass's previous-frame slot for a skin that was not drawn the frame before holds an older pose. TAA object motion is off in mcsm.
+
+`Skin.debugJointMatrices` and `debugUploadPending` are test hooks.
+
 ## Tests
 
 - `test/draw_order_keys_test.dart` covers P1.
+- `apps/mcsm_player/integration_test/fscene_patches_test.dart` covers P4 (GPU).
+- `look_shadow_pass_test.dart` checks that the occlusion pass uploads the joints of every skin it draws.
 - `packages/mcsm_look_scene/test/shadow_caster_layout_test.dart` checks the P3 surfaces' inputs.

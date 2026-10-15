@@ -422,13 +422,11 @@ class TtShadows {
       _push();
       return;
     }
-    // Every skin this frame's tick posed uploads now, before any pass here
-    // reads it: the occlusion pass draws skinned non-casters too (grass,
-    // characters outside the cast group), and flutter_scene uploads the rest
-    // only once Scene.render commits to the frame, after these passes were
-    // submitted (they read the ring slot's previous pose, or race the
-    // upload). Call [render] only for frames that draw ([sceneHoldsFrame]).
-    scene.renderScene.flushJointUploads();
+    // Each skin a pass here draws uploads this frame's pose when the pass
+    // first binds it (flutter_scene P4, RenderItem.flushJoints), before the
+    // pass is submitted: the occlusion pass draws skinned non-casters too
+    // (grass, characters outside the cast group). Call [render] only for
+    // frames that draw ([sceneHoldsFrame]).
     final cb = gpu.gpuContext.createCommandBuffer();
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(

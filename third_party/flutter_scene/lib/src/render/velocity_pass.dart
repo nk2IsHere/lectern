@@ -191,6 +191,9 @@ class VelocityPass extends RenderGraphPass {
           item.geometry is SkinnedGeometry &&
           item.jointsTexture != null &&
           _skinnedMotion;
+      // This frame's matrices (mcsm P4). The previous slot holds the last
+      // frame that drew this skin.
+      if (isSkinned) item.flushJoints();
 
       final vertexShader = isSkinned
           ? _skinnedVertexShader

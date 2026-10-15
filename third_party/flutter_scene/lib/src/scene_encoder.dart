@@ -2604,6 +2604,7 @@ base class SceneEncoder {
       record.material.setModelScaleFromTransform(record.item.worldTransform);
       final joints = record.jointsTexture;
       if (joints != null) {
+        record.item.flushJoints();
         record.geometry.setJointsTexture(joints, record.jointsTextureWidth);
       }
       record.item.applyMorphWeights(record.geometry);
@@ -2734,6 +2735,7 @@ base class SceneEncoder {
       record.material.setModelScaleFromTransform(record.item.worldTransform);
       final joints = record.jointsTexture;
       if (joints != null) {
+        record.item.flushJoints();
         record.geometry.setJointsTexture(joints, record.jointsTextureWidth);
       }
       record.item.applyMorphWeights(record.geometry);
