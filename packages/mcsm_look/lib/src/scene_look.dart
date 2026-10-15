@@ -51,9 +51,20 @@ String? _group(Object? v) => switch (_sym(v)) {
 };
 String? _symName(Object? v) => switch (v) {
   {'name': final String n} => n,
+  {r'$sym': final String h} => h,
   final String s => s,
   _ => null,
 };
+
+/// Whether a skeleton node named [nodeName] is the agent's `Render LightEnv
+/// Node` [lightEnvNode]. The exe looks the Symbol up among the agent's
+/// SkeletonInstance joints (0x690710 compares joint +0x70 with the key's
+/// Symbol): slice joints are named by their Symbol when the converter has
+/// no string for it (`65d5ebe568bb61ab` for `head`), so both forms match.
+bool isLightEnvNode(String nodeName, String lightEnvNode) {
+  final n = lowerName(nodeName), want = lowerName(lightEnvNode);
+  return n == want || n == symbolOf(want);
+}
 
 /// The scene agent's look keys (REPORT-look-re §2.2, §3.3, §4).
 class SceneLook {

@@ -22,10 +22,8 @@ class LookObject {
   /// Last frame's slot-0 light (×10 hysteresis).
   TtLight? previousSlot0;
 
-  // The probe sample's cache: re-sampled past √0.001 of motion (0x6a8570).
-  Vector3? _probePoint;
-  int _probeCell = 0;
-  List<Vector3>? _probeSh;
+  /// The agent's probe sample (shared by its objects; [LookFrame.solve]).
+  _ProbeState? _probe;
 
   /// Whether the last [LookFrame.solve] returned the cached lighting (its
   /// inputs were unchanged; perf spec R3 A2).
@@ -38,8 +36,17 @@ class LookObject {
 
   /// The LightEnv probe sample in use: where it was taken and its cell
   /// (null without LightEnv).
-  Vector3? get probePoint => _probePoint;
-  int get probeCell => _probeCell;
+  Vector3? get probePoint => _probe?.point;
+  int get probeCell => _probe?.cell ?? 0;
+}
+
+/// A render object's LightEnv sample (0x6a8570): the point it was taken at
+/// (+0x3f4), the cell the walk ended in (the walk's next start, +0x3c0 →
+/// +0xa0; −1 at creation, read as 0 by 0x6cc21d) and the SH.
+class _ProbeState {
+  Vector3? point;
+  int cell = -1;
+  List<Vector3>? sh;
 }
 
 /// What an object's lighting depends on: the frame's light state, its
@@ -110,6 +117,7 @@ class LookFrame {
   final SliceIndex slice;
   final ValueOf valueOf;
   final ProbeSet? probes;
+  final _probeStates = <String, _ProbeState>{};
   final List<TtLight> lights;
   SceneLook scene;
   final _agents = <String, AgentLook>{};
@@ -230,18 +238,33 @@ class LookFrame {
         lightEnvPoint != null &&
         scene.lightEnvEnabled &&
         a.lightEnv) {
-      final last = o._probePoint;
+      // One sample per render object, before its light groups (0x6a8570 from
+      // 0x6acac0): every object of the agent shares it, lightmapped ones
+      // included, so the walk's start follows the agent's history.
+      final st = o._probe = _probeStates.putIfAbsent(o.agent, _ProbeState.new);
+      final last = st.point;
       if (last == null ||
           (lightEnvPoint - last).length2 > 0.001 ||
-          o._probeSh == null) {
-        final s = p.sample(lightEnvPoint, start: o._probeCell);
-        o
-          .._probePoint = lightEnvPoint.clone()
-          .._probeCell = s.cell
-          .._probeSh = s.sh;
+          st.sh == null) {
+        final s = p.sample(lightEnvPoint, start: st.cell);
+        st
+          ..point = lightEnvPoint.clone()
+          ..cell = s.cell
+          ..sh = s.sh;
       }
+    }
+    // The lightmapped BufferLights get no LightEnv: 0x69d2d0 passes the SH
+    // pointer only to the unlightmapped one (0x69d505; 0x69d39e leaves the
+    // lightmapped one's at 0).
+    final st = o._probe;
+    if (st != null &&
+        st.sh != null &&
+        !o.lightmapped &&
+        lightEnvPoint != null &&
+        scene.lightEnvEnabled &&
+        a.lightEnv) {
       env = lightEnvConstants(
-        o._probeSh!,
+        st.sh!,
         intensity: scene.lightEnvIntensity,
         saturation: scene.lightEnvSaturation,
         tint: scene.lightEnvTint,

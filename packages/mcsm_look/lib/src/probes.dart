@@ -17,8 +17,17 @@ class ProbeSample {
 
 /// A scene's LightEnv probes (the slice's `probes/<stem>.{json,bin}`), sampled
 /// as GameApp.exe's LightProbeData sampler 0x6cc200 does. A line-by-line port
-/// of research/2026-10-10/sp3e/probe/probe.py (`tet_weights`, `sample`),
-/// in doubles like the reference.
+/// of research/2026-10-10/sp3e/probe/probe.py (`tet_weights`, `sample`);
+/// inner cells in float32 as the exe, outer cells in doubles like the
+/// reference.
+///
+/// The walk has no guard against bad cells [EXE 0x6cc844..0x6cc8aa]: it
+/// stops when all four weights are ≥ 0, when the step would go back to the
+/// cell just left, or after T steps (then in the next cell with the last
+/// evaluated cell's weights). Weights are never clamped or renormalised;
+/// negative ones add nothing (0x6ccaca). Outside the probe hull, a walk can
+/// end in a sliver cell with weights of 1e5 and more: the sample is that big
+/// in the exe too.
 class ProbeSet {
   ProbeSet.fromBytes(Uint8List blob, this.tetrahedra, this.probes)
     : _b = ByteData.sublistView(blob) {
@@ -45,6 +54,10 @@ class ProbeSet {
 
   final int tetrahedra, probes;
   final ByteData _b;
+
+  /// [x] rounded to float32 (one SSE scalar op's result).
+  static final _f32 = Float32List(1);
+  static double _f(double x) => (_f32..[0] = x)[0];
 
   /// 32/32767 as the exe's float constant (0xc4c358).
   static final double shScale = ByteData.sublistView(
@@ -81,12 +94,20 @@ class ProbeSet {
   (List<double>, double?) _weights(int ti, List<double> p) {
     final pt3 = _pt(ti, 3);
     if (pt3 < 0xfffe) {
+      // Inner cell, in float32 as the exe's SSE code (0x6cc792..0x6cc82c):
+      // d = p − v3, w_r = (M[r][1]·dy + M[r][0]·dx) + M[r][2]·dz,
+      // w3 = ((1 − w0) − w1) − w2. A sliver cell's near-singular M makes
+      // the rounding decide the walk's steps, so the order matters.
       final v3 = _pos(pt3);
-      final d = [p[0] - v3[0], p[1] - v3[1], p[2] - v3[2]];
-      final w0 = _m(ti, 0) * d[0] + _m(ti, 1) * d[1] + _m(ti, 2) * d[2];
-      final w1 = _m(ti, 4) * d[0] + _m(ti, 5) * d[1] + _m(ti, 6) * d[2];
-      final w2 = _m(ti, 8) * d[0] + _m(ti, 9) * d[1] + _m(ti, 10) * d[2];
-      return ([w0, w1, w2, 1.0 - w0 - w1 - w2], null);
+      final dx = _f(_f(p[0]) - v3[0]);
+      final dy = _f(_f(p[1]) - v3[1]);
+      final dz = _f(_f(p[2]) - v3[2]);
+      double row(int r) => _f(
+        _f(_f(_m(ti, 4 * r + 1) * dy) + _f(_m(ti, 4 * r) * dx)) +
+            _f(_m(ti, 4 * r + 2) * dz),
+      );
+      final w0 = row(0), w1 = row(1), w2 = row(2);
+      return ([w0, w1, w2, _f(_f(_f(1.0 - w0) - w1) - w2)], null);
     }
     final v0 = _pos(_pt(ti, 0)), v1 = _pos(_pt(ti, 1)), v2 = _pos(_pt(ti, 2));
     final n = _cross(_sub(v0, v1), _sub(v1, v2));

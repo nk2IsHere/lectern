@@ -531,8 +531,8 @@ class LookBinding {
 
     await walk(root, null, null);
     for (final o in objects.values) {
-      final name = frame.agent(o.look.agent).lightEnvNode.toLowerCase();
-      o.lightEnvNode = _find(o.agentNode, name);
+      final name = frame.agent(o.look.agent).lightEnvNode;
+      o.lightEnvNode = _findLightEnvNode(o.agentNode, name);
     }
     // Agents the game creates later (S1's menus clone their buttons): the same
     // material pass over their subtree; their objects join the update. No
@@ -554,8 +554,8 @@ class LookBinding {
           if (!before.contains(key)) value,
       ];
       for (final o in added) {
-        final name = frame.agent(o.look.agent).lightEnvNode.toLowerCase();
-        o.lightEnvNode = _find(o.agentNode, name);
+        final name = frame.agent(o.look.agent).lightEnvNode;
+        o.lightEnvNode = _findLightEnvNode(o.agentNode, name);
       }
       return added;
     }
@@ -589,8 +589,8 @@ class LookBinding {
           if (!before.contains(key)) value,
       ];
       for (final o in added) {
-        final name = frame.agent(o.look.agent).lightEnvNode.toLowerCase();
-        o.lightEnvNode = _find(o.agentNode, name);
+        final name = frame.agent(o.look.agent).lightEnvNode;
+        o.lightEnvNode = _findLightEnvNode(o.agentNode, name);
       }
       return added;
     }
@@ -820,14 +820,25 @@ class LookBinding {
     });
   }
 
-  static Node? _find(Node? n, String name) {
-    if (n == null) return null;
-    if (n.name.toLowerCase() == name) return n;
-    for (final c in n.children) {
-      final f = _find(c, name);
-      if (f != null) return f;
+  /// The agent's `Render LightEnv Node` joint (0x6a8570 → 0x690710): looked
+  /// up by name or Symbol (slice joints carry their Symbol as the name) in
+  /// the agent's own rig, not in agents attached under it; null → the agent
+  /// node (the exe's fallback, 0x6a864b).
+  static Node? _findLightEnvNode(Node? agentNode, String name) {
+    Node? find(Node n) {
+      if (isLightEnvNode(n.name, name)) return n;
+      for (final c in n.children) {
+        final isAgent = c.getComponents<ForeignComponent>().any(
+          (f) => f.spec.type == 'telltale.agent',
+        );
+        if (isAgent) continue;
+        final f = find(c);
+        if (f != null) return f;
+      }
+      return null;
     }
-    return null;
+
+    return agentNode == null ? null : find(agentNode);
   }
 
   /// sMaterialEmissiveIntensity = 2 × the agent's texture-instance key
