@@ -69,7 +69,6 @@ The C2 agent was stopped at the user's request while it was verifying stages; it
 
 ## Waiting on the user
 
-- `kill 33296`: a stray `./profile` from 2026-10-13 spinning a core. Not killed, because agents don't kill processes they didn't start.
 - Whether to patch and build the Flutter engine (per-draw native cost) for the last ms to 60 fps.
 - **The user's save store `data/saves/default`** got `_saveslot1_checkpoint10` (and store.json) at 08:56 on 10-15 from an agent's real-time run without `--saves=off`. Run snapshots are under `data/saves/snapshots/`; ask before restoring.
 - **Disk:**
