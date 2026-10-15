@@ -22,6 +22,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/src/light.dart' show ShadowCastingMode;
 import 'package:flutter_scene/src/material/material.dart';
 import 'package:flutter_scene/src/render/bvh.dart';
+import 'package:flutter_scene/src/render/draw_order_keys.dart';
 import 'package:flutter_scene/src/render/custom_render_pass.dart';
 import 'package:flutter_scene/src/render/instance_packing.dart'
     show invalidateRetainedInstanceData;
@@ -40,8 +41,8 @@ import 'package:flutter_scene/src/render_view.dart';
 class RenderItem {
   RenderItem({required this.geometry, required Material material})
     : _material = material,
-      geometryIdentity = identityHashCode(geometry),
-      materialIdentity = identityHashCode(material);
+      geometryIdentity = drawOrderKeyOf(geometry),
+      materialIdentity = drawOrderKeyOf(material);
 
   /// Vertex and index data for this primitive.
   final Geometry geometry;
@@ -55,16 +56,16 @@ class RenderItem {
   set material(Material value) {
     if (identical(_material, value)) return;
     _material = value;
-    materialIdentity = identityHashCode(value);
+    materialIdentity = drawOrderKeyOf(value);
   }
 
   Material _material;
 
   /// Identity sort keys for [geometry] and [material], cached so the batching
   /// sorts in the depth prepass and shadow encoder compare plain integers.
-  /// Those comparators run O(n log n) times per pass per frame, and
-  /// identityHashCode is a runtime call that installs a hash in the object
-  /// header on first use. [materialIdentity] is refreshed by the setter above.
+  /// Those comparators run O(n log n) times per pass per frame.
+  /// [materialIdentity] is refreshed by the setter above. (mcsm P1: run-stable
+  /// [drawOrderKeyOf] keys instead of identityHashCode.)
   final int geometryIdentity;
   int materialIdentity;
 

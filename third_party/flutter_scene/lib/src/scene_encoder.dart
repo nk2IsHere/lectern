@@ -35,6 +35,7 @@ import 'package:flutter_scene/src/render/frame_transients.dart';
 import 'package:flutter_scene/src/render/instance_batching.dart';
 import 'package:flutter_scene/src/shaders.dart';
 import 'package:flutter_scene/src/render/uniform_slots.dart';
+import 'package:flutter_scene/src/render/draw_order_keys.dart';
 
 /// A deferred opaque draw. Holds the [RenderItem] (instanced or not), its
 /// resolved pipeline, a per-pipeline grouping key, and the camera
@@ -53,8 +54,8 @@ base class _OpaqueRecord implements OpaqueBatchRecord {
       _geometry = geometry,
       _material = material,
       _pipeline = pipeline,
-      geometryKey = identityHashCode(geometry),
-      materialKey = identityHashCode(material);
+      geometryKey = drawOrderKeyOf(geometry),
+      materialKey = drawOrderKeyOf(material);
   RenderItem? _item;
   RenderItem get item => _item!;
   @override
@@ -103,15 +104,14 @@ base class _OpaqueRecord implements OpaqueBatchRecord {
     this.pipelineKey = pipelineKey;
     depth = double.nan;
     this.windingFlipped = windingFlipped;
-    geometryKey = identityHashCode(geometry);
-    materialKey = identityHashCode(material);
+    geometryKey = drawOrderKeyOf(geometry);
+    materialKey = drawOrderKeyOf(material);
   }
 
   // Identity sort keys, cached at submit time rather than recomputed per
-  // comparison. The opaque sort reads them O(n log n) times, and
-  // identityHashCode is a runtime call that installs a hash in the object
-  // header on first use, so computing them once per record keeps the
-  // comparator to plain integer compares.
+  // comparison. The opaque sort reads them O(n log n) times, so computing
+  // them once per record keeps the comparator to plain integer compares.
+  // (mcsm P1: run-stable [drawOrderKeyOf] keys instead of identityHashCode.)
   late int geometryKey;
   late int materialKey;
   @override
@@ -1034,7 +1034,7 @@ base class SceneEncoder {
           fade,
           pipeline,
           coveragePipeline,
-          identityHashCode(pipeline),
+          drawOrderKeyOf(pipeline),
           item.windingFor(geometry),
         ),
       );

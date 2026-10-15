@@ -14,3 +14,15 @@ Each patch is marked `mcsm P<n>` in the code.
 
 `pubspec.yaml` drops `resolution: workspace`: the archive's pubspec carries it from upstream's own workspace, and a path dependency with it fails to resolve.
 
+## P1: run-stable draw order
+
+`lib/src/render/draw_order_keys.dart` (new); `render/render_scene.dart` (`RenderItem.geometryIdentity`, `materialIdentity`); `scene_encoder.dart` (the opaque records' `geometryKey`, `materialKey`, `pipelineKey`).
+
+The opaque, shadow and depth-prepass sorts keyed draws by `identityHashCode` of their pipeline, material and geometry. Those hashes differ from run to run, so surfaces at exactly equal depth drew in a different order each run: HEAD's own captures differed in up to 16 pixels (docs/formats/visual.md). The keys now number each object the first time a sort asks for it, which follows the order the scene creates and mounts them, and that order is the same in every run that loads the same way.
+
+- **Measured:** three captures each of the TownFair route (5 frames) and the treehouse D1 (2 frames, events, audio) are byte-identical run to run.
+- **Faithful:** the exe's order among equal-depth surfaces isn't traced; each frame P1 produces is one HEAD also produced (every frame matches one of HEAD's run variants).
+
+## Tests
+
+- `test/draw_order_keys_test.dart` covers P1.
