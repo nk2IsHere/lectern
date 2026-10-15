@@ -6,7 +6,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_scene: 0.24.3
+  # flutter_scene 0.24.3, vendored with our patches (third_party/flutter_scene/
+  # PATCHES.md).
+  flutter_scene:
+    path: ../../third_party/flutter_scene
   hooks: ^2.0.0
   mcsm_look:
     path: ../mcsm_look

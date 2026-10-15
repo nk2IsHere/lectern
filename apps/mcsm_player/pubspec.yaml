@@ -9,7 +9,10 @@ dependencies:
     path: ../../packages/mcsm_paths
   flutter:
     sdk: flutter
-  flutter_scene: 0.24.3
+  # flutter_scene 0.24.3, vendored with our patches (third_party/flutter_scene/
+  # PATCHES.md).
+  flutter_scene:
+    path: ../../third_party/flutter_scene
   # The frame recorder copies the presented image (CommandBuffer
   # copyTextureToTexture, which flutter_scene's analyzer stub lacks).
   flutter_gpu:

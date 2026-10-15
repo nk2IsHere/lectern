@@ -34,7 +34,10 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   # Exact: load.dart imports importGlbToSceneDocument from flutter_scene's src/.
-  flutter_scene: 0.24.3
+  # flutter_scene 0.24.3, vendored with our patches (third_party/flutter_scene/
+  # PATCHES.md).
+  flutter_scene:
+    path: ../../third_party/flutter_scene
   mcsm_slice_scene:
     path: ../../packages/mcsm_slice_scene
   scene: ^0.4.1
