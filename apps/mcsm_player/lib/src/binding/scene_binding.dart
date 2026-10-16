@@ -387,6 +387,7 @@ class SceneBinding {
       ..forEach(consider)
       ..clear();
     applyRenderScales(touched, props);
+    _readCameraFacing(touched, props);
     for (final agent in touched) {
       final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) continue;
@@ -499,6 +500,77 @@ class SceneBinding {
         if (identical(_nodes[lowerName(c.name)], c)) continue;
         final m = a.base.putIfAbsent(c, () => c.localTransform.clone());
         c.localTransform = a.scaled(m);
+      }
+    }
+  }
+
+  /// Agents drawn camera facing (`Camera Facing`, RenderObject_Mesh +0x337,
+  /// setter 0x69bb10) with their `Camera Facing Type` (+0x338, 0x69bb20).
+  final _facing = <String, int>{};
+
+  /// Agents drawn camera facing (lower-cased names; tests).
+  Iterable<String> get cameraFacing => _facing.keys;
+
+  void _readCameraFacing(Iterable<String> agents, PropertyLookup props) {
+    for (final agent in agents) {
+      final key = lowerName(agent);
+      final on = props(agent, 'Camera Facing') == true;
+      if (on) {
+        final t = props(agent, 'Camera Facing Type');
+        _facing[key] = switch (t) {
+          {'mCameraFacingType': final num n} => n.toInt(),
+          final num n => n.toInt(),
+          _ => 0,
+        };
+      } else if (_facing.remove(key) != null) {
+        // Back to the agent's own orientation (render scale kept).
+        final a = _agent(agent);
+        if (a == null) continue;
+        for (final c in a.node.children) {
+          if (_agentNames.contains(lowerName(c.name))) continue;
+          if (a.base[c] case final m?) c.localTransform = a.scaled(m);
+        }
+      }
+    }
+  }
+
+  /// `Camera Facing` (the mesh draw builder, 0x6ac6ca–0x6ac7d0): the render
+  /// object's world matrix becomes Scale · R · T(node world position), the
+  /// node's own rotation dropped. Type 0 (the only one Ep101 uses) is
+  /// R = q_cam · q(180° about Y) (0x674b00; the constant at 0xdd4d78 is
+  /// axis (0, 1, 0), angle π, built at 0xc00cc0), q_cam the view camera's
+  /// world rotation (Camera +0x9c, 0x683e70). In flutter_scene's frame
+  /// (F = diag(1, 1, −1), which commutes with diag(−1, 1, −1)) that is the
+  /// camera's rotation times diag(−1, 1, −1): the mesh's local X and Z are
+  /// the camera's −X and −Z. The agent node (and agents attached to it) keep
+  /// their transform; the agent's own mesh nodes take the rotation.
+  void faceCamera(PerspectiveCamera? camera) {
+    if (_facing.isEmpty || camera == null) return;
+    final f = (camera.target - camera.position)..normalize();
+    final z = -f;
+    final x = camera.up.cross(z)..normalize();
+    final y = z.cross(x);
+    // R_f = R_cam · diag(−1, 1, −1): columns −x, y, −z.
+    final rf = Matrix3.columns(-x, y, f);
+    for (final MapEntry(key: name, value: type) in _facing.entries) {
+      final a = _agent(name);
+      if (a == null) continue;
+      if (type != 0) {
+        _once('$name: Camera Facing Type $type is not modelled (type 0 used)');
+      }
+      // The agent node's world rotation, without its scale.
+      final g = a.node.globalTransform.getRotation();
+      for (var i = 0; i < 3; i++) {
+        final col = g.getColumn(i);
+        final l = col.length;
+        if (l > 0) g.setColumn(i, col / l);
+      }
+      final local = g.transposed()..multiply(rf);
+      final r = Matrix4.identity()..setRotation(local);
+      for (final c in a.node.children) {
+        if (_agentNames.contains(lowerName(c.name))) continue;
+        final m = a.base.putIfAbsent(c, () => c.localTransform.clone());
+        c.localTransform = r.multiplied(a.scaled(m));
       }
     }
   }

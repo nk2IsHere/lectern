@@ -619,6 +619,7 @@ class Session {
         _uiNote('${sc.name}: camera ${view0.agent} has no node');
         continue;
       }
+      h.binding.faceCamera(camera);
       h.look?.update(activeCamera: view0.agent, dt: _dt, camera: camera);
       h.worldText.apply(camera: camera);
       final layer = switch (view.slice.agentValue(
@@ -681,6 +682,7 @@ class Session {
     var shown = view.rendered && (!episode || host.applied);
     drawScene = !(episode && view.shownHidden);
     host.applied = true;
+    binding.faceCamera(camera is PerspectiveCamera ? camera : null);
     if (look case final l?) {
       l.update(activeCamera: camView?.agent, dt: _dt, camera: camera);
       final c = l.composer;

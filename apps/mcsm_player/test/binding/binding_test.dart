@@ -209,6 +209,58 @@ void main() {
       expect(scaleOf(a).z, closeTo(1, 1e-6));
     });
 
+    test('Camera Facing: the agent\'s own meshes take the camera\'s rotation '
+        'times 180° about Y at the node\'s world position (0x6ac6ca, '
+        '0x674b00), scale kept; attached agents and the node are untouched; '
+        'off restores', () {
+      final s = binding([]);
+      var facing = true;
+      Object? props(String agent, String key) => switch ((agent, key)) {
+        ('Jesse', 'Camera Facing') => facing,
+        ('Jesse', 'Render Global Scale') => 2.0,
+        _ => null,
+      };
+      jesse.localTransform = Matrix4.compose(
+        Vector3(5, 1, -7),
+        Quaternion.axisAngle(Vector3(0, 1, 0), 1.2),
+        Vector3.all(1),
+      );
+      final jesseLocal = jesse.localTransform.clone();
+      final camLocal = camB.parent!.localTransform.clone();
+      s.apply({}, props, propertyAgents: ['Jesse']);
+      expect(s.cameraFacing, ['jesse']);
+      // A camera looking along +X (flutter frame), tilted up a little.
+      final cam = PerspectiveCamera(
+        position: Vector3(0, 0, 0),
+        target: Vector3(10, 2, 0),
+        up: Vector3(0, 1, 0),
+      );
+      s.faceCamera(cam);
+      final g = a.globalTransform;
+      final f = (cam.target - cam.position)..normalize();
+      // Mesh local Z points away from the viewer (Telltale +Z toward it),
+      // local X is the camera's −X, local Y stays upright.
+      Vector3 axis(int i) => (g.getRotation().getColumn(i))..normalize();
+      expect(axis(2).dot(f), closeTo(1, 1e-6));
+      final camX = Vector3(0, 1, 0).cross(-f)..normalize();
+      expect(axis(0).dot(camX), closeTo(-1, 1e-6));
+      expect(axis(1).y, greaterThan(0.9));
+      // Render scale kept (×2), position the node's.
+      expect(g.getRotation().getColumn(0).length, closeTo(2, 1e-6));
+      expect(g.getTranslation().x, closeTo(5, 1e-6));
+      expect(g.getTranslation().z, closeTo(-7, 1e-6));
+      expect(jesse.localTransform, jesseLocal);
+      expect(camB.parent!.localTransform, camLocal);
+      // Off: the mesh node is the agent's again (scaled).
+      facing = false;
+      s.apply({}, props, propertyAgents: ['Jesse']);
+      expect(s.cameraFacing, isEmpty);
+      final t = Vector3.zero(), sc = Vector3.zero(), q = Quaternion.identity();
+      a.localTransform.decompose(t, q, sc);
+      expect(q.w.abs(), closeTo(1, 1e-6));
+      expect(sc.x, closeTo(2, 1e-6));
+    });
+
     test('Scene: Location Info re-parents the agent node under the target '
         'joint (0x4ebfa0) with the mirrored local transform; the mover '
         'anchor restarts there', () {
