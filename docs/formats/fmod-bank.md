@@ -272,7 +272,7 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
   - 4 = fade gain (timeline-driven 0..1 curves, method 4)
   - 1000+n = effect parameter n
   - EVIT stub IDs = nested-event parameters
-  - 5, 6 and 7 are unknown: maps 0..1→±180, 0..1→±90 and a log 0..10000 scale; random-modulated on multis.
+  - 5, 6 and 7 are a spawned instrument's direction, elevation and distance (maps 0..1→±180, 0..1→±90 and a log 0..10000 scale); see "Event instruments, scatterers and modulators".
   - 9 is unknown.
 - **I – volume and pitch.** INST volume is dB and pitch is semitones (from values and MAPs).
 - **O – automation.** A curve's y is in the property's UI units. It is interpolated there, then put through the MAP piecewise-linearly. `mus_autoChickenFarm` `track 1 vol` (0 → −42, 1 → 0.39) measures −10.60 dB and −10.94 dB for 1 → 0.75 → 0.5, against −10.60 / −10.93 predicted; interpolating in dB would give about −20 dB each.
@@ -281,7 +281,7 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
   - **Volume:** [min, max] in dB. `Bush_Rustle_multi` −3..0 spreads 3.55 dB over 12 starts; a percent-of-span reading would give 1.56 dB.
   - **Pitch:** ±value % of the 48-semitone UI span. `Fol_chest_creak_open_RAND` ±4.1667 gives −1.8..+1.6 st over 12 starts, i.e. ±2 st.
   - Indices 5–7 follow pitch's rule by analogy [I].
-- **I – trigger delay** is in ms (values such as 50..2000 and 5000..20000).
+- **Trigger delay** is in ms (values such as 50..2000 and 5000..20000); see below.
 - **I – looping.** loop_count −1 = loop forever; there are 5 such cases in S1. All other looping is done with loop regions.
 - **I – flags bit 0 is "cutoff" (stop when untriggered), not "loop".**
   - In S1, flags=1 only co-occurs with loop −1 (async loopers).
@@ -293,6 +293,15 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
 - **P (S1 only) – the two TLNB lists:**
   - List 1 is async: 722 multi, 118 scatterer, 63 event, 1 looping single.
   - List 2 is timelocked: 11,217 singles only.
+
+**Event instruments, scatterers and modulators (O unless marked; `mcsm_audio` plays them)**
+- **Inventory** (`packages/fmod_bank/tool/inventory.dart s1`, all 30 banks): event instruments 63 async + 221 playlist entries in 49 events (41 with parameter stubs, 13 events); scatterers 117 in 89 events; AHDSR on master volume 170 events (+1 on an instrument's pitch, `amb_Wool`, unbuilt); random modulators on master volume 6 / pitch 24, on effect parameters 60 (18 events: tremolos), on instrument properties 5/6/7 ~40 (scatter spawns) and 9 once (`SFX_Building_Explosions`, unbuilt); trigger chance < 100 on 66 and delay on 81 instruments; parameter type 1 (auto distance) on 180 events and type 2 (cone angle) once — no game sets them, so they stay at their defaults.
+- **Event instrument:** the nested event plays into the instrument's output bus from the instrument's trigger, with the instrument's volume and pitch (and their random modulators) on top. Its parameter stubs start at their initial values; automation on the instrument's property `stubIndex` drives them. A nested event (`kind: nested`) has its own input bus with a zero output. 107's two snapshot-event instruments (InVR/OutOfVR) are not applied as snapshots.
+- **Scatterer:** spawns its playlist entry (S1: always one multi) at once when triggered, then after uniform intervals in **seconds** (`Pig_Idle_Multi_Close`, 2.8–4.6: 17 spawns in 60 s, 2.88–4.26 s apart; the first ~40 ms after the start). A region the cursor leaves and re-enters (a loop end one sample past it) re-triggers it (`SFX_Bat_Scatter` spawns at each 2.5 s loop pass). spawnCount 0 = no limit; at maxSpawnPolyphony live spawns a new spawn is skipped [I]. Spawned sounds play on when it stops [I].
+- **Spawn position (properties 5, 6, 7) [I, fitted]:** 5 = direction (UI 0–1 → ±180°), 6 = elevation (±90°), 7 = distance (log map, base = INST `offset3dDistance`), each randomised by percent. In a 2D event the spawns are panned (oracle `SFX_Bat_Scatter`, 140 spawns over 300 s: balances spread evenly left to right, independent of level) and quieter: their levels form the source samples' two clusters ~15.5 dB below a centred mono sound. `mcsm_audio` pans by direction (folded from behind, linear in angle, constant power) at 0.5·min(1, 1/distance) with the distance's draw a percentage of the distance: mean level −41.4 vs the oracle's −41.7 dB, sd 5.7 vs 5.6. Drawing the distance over the UI span smears the clusters; a fixed 1/distance is 6 dB loud.
+- **Trigger delay** is in ms, uniform in [min, max] (the portal emitter's 0–2000); **trigger chance** in %.
+- **AHDSR** (MODU type 0): initial/peak/sustain in the property's UI units (volume: the fader map, so −42 = −80 dB), attack/hold/decay/release in **seconds**, linear in UI units. The release runs on a fading stop, then the event ends: `AMB_FieldNightLoop` (attack 1, release 1) and `AMB_templeHubInterior` (release 5.93: −21 dB halfway, as UI-linear predicts) match the oracle to ~1 dB per 50 ms.
+- **Random modulators** on a property with a MAP add percent of the UI span to the UI position (pitch: ±4.1667 % → ±2 st); volume adds dB directly. Master-track and effect-parameter modulators are drawn once per start [I: by analogy].
 
 **Playlists, quantization and tempo**
 - **I – playlist modes.** play_mode is 2 on 838 of 840 multis and 0 on scatterers; selection_mode is always 1. FBP's names (`EPlaylistPlayMode.cs`: 2 = smart random) are not proven for 1.06.
@@ -313,7 +322,16 @@ Measured by playing our own synthetic signals through the game's `fmod.dll` 1.06
 | 11 limiter (release, ceiling, maximizer, mode) | No lookahead. The gain drops at once to ceiling/\|x\|, then recovers by e^(1/(release·fs)) per sample (8.686 dB per release time). A new limiter starts at the ceiling's gain. Mode 0 limits each channel alone. | exact |
 | 18 compressor (threshold, ratio, attack, release, make-up, sidechain blob) | The detector is Σ channels x² through a one-pole attack/release follower; GR = (1 − 1/ratio)·(10·log10 env − threshold). Stereo L = R reads +3 dB over one channel. 1.06 has no LINKED parameter. The sidechain blob's first int enables an external key. | static ±0.05 dB; transients ~0.6 dB (time constants fit at attack/2, release/2, plus 2 ms gain smoothing) |
 | 19 SFX reverb (13 I3DL2 parameters) | The wet input is L + R. Early reflections start at EarlyDelay as a diffused burst that builds over 30 ms, holds ~60 ms, then falls ~5 dB / 10 ms whatever the decay time. The late tail starts at Early + Late delay and decays at DecayTime (scaled by HF ratio at the HF reference). The early/late mix is constant-power; each part carries +4.5 dB per channel for an impulse in both channels, independent of the decay time. HighCut is a gentle one-pole. | statistical (onsets, energy ±1.1 dB, 50 ms envelope ±2 dB) |
+| 5 highpass (cutoff, resonance) | One RBJ high-pass biquad, Q = resonance. No bypass. | exact (16-bit) |
+| 6 echo (delay ms, feedback %, dry dB, wet dB) | out = dry·x + wet·line; line[n] = x[n−D] + feedback·line[n−D], D = delay·48 samples exactly (460 ms → 22,080). dB −80 = off. Each channel alone. | exact (16-bit) |
+| 8 flange (mix %, depth, rate Hz) | out = (1−mix)·x + mix·x[n−d], linear interpolation; d = 480·(1 − cos 2πφ) samples (0–20 ms), φ a **float32** phase from 0 at the DSP's start, += f32(rate/48000) per sample, wrapped at 1 (the float32 rounding drifts the LFO; a float64 phase misses by up to 40 samples after 10 s). **Depth changes nothing** in 1.06.02 (depth 1, 0.4, 0.05 render bit-identically). | delay to 0.1 sample over 10 s; −49 dB rms on a 1 kHz tone (the oracle's two impulse taps occasionally sum a few % over linear interpolation) |
+| 9 distortion (level), also Studio's "FMOD Distortion" plugin | y = (1+k)·x/(1+k·\|x\|), k = 2·level/(1−level) | exact (16-bit) |
+| 12 parameq (centre Hz, bandwidth, gain dB) | One RBJ peaking biquad with **A = 10^(gain/20)** (the centre moves by twice the gain: +6 → +12 dB) and **Q = 1/bandwidth**. | exact (16-bit) |
 | 22 tremolo (Studio "FMOD Tremolo" = the built-in) | gain = 1 − depth + depth·lfo; the LFO starts its rise at phase 0. Duty d ≥ 0.5 is a trapezoid: rise over (1−d) of the period, hold for (2d−1), fall over (1−d). Spread puts L ahead and R behind by spread/4 of the period. | exact on the measured trace |
+
+14 chorus is the one S1 effect still unbuilt (5 uses, episodes 104 and 107): with mix 50, rate 0.25, depth 3 an impulse comes out as 0.8·x plus a 0.8·x tap swept over 0–5 samples on the left, and as 0.8·x alone on the right; not decoded further.
+
+**Event lifetime [O]:** an event plays on after its timeline and sounds end while its tracks' effects ring out: the Echo return of `sfx_bigGhast_moan` repeats for 4 s after its sound in the oracle; `mcsm_audio` ends an event once every strip's last 64 frames are silent and no delay line holds sound.
 
 **Mixer**
 - A bus's `inputChannelLayout` (2 mono, 3 stereo) sets its format. A mono signal into a stereo bus upmixes at 0.7071 per side; the voice chain confirms this.
@@ -355,4 +373,4 @@ Report: `docs/reports/2026-10-10-sp2g-bank-events.md`.
 
 ## Still unknown
 
-PROP.method (0/1/2/4); property indices 5/6/7/9; TRNB.flags and its legacy bool; TRTL content (always empty in S1); EVTB legacy u8 and scheduling_mode; SPIB legacy floats and interval units; the TLNB legacy u32 list; SNAB id/blend/resolution fields; the `{guid}` in FSB sample names; and envelope/LFO modulator layouts. (Channel-layout codes 2/3 and the runtime algorithms the treehouse uses are now known: see the runtime sections above.)
+PROP.method (0/1/2/4); property index 9 (and 5/6/7's exact law, fitted above); TRNB.flags and its legacy bool; TRTL content (always empty in S1); EVTB legacy u8 and scheduling_mode; SPIB legacy floats and interval units; the TLNB legacy u32 list; SNAB id/blend/resolution fields; the `{guid}` in FSB sample names; and envelope/LFO modulator layouts. (Channel-layout codes 2/3 and the runtime algorithms the treehouse uses are now known: see the runtime sections above.)
