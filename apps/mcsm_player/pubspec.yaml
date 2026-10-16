@@ -52,3 +52,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+dependency_overrides:
+  # Flutter GPU's Dart side, vendored with the perf E patches
+  # (third_party/flutter_gpu/PATCHES.md); falls back to the stock calls on
+  # Flutter's prebuilt engine.
+  flutter_gpu:
+    path: ../../third_party/flutter_gpu
