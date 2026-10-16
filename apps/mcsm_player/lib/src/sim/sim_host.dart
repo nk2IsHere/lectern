@@ -290,6 +290,8 @@ class SimHost {
         : ops;
     final flags = applyInput(game, live);
     if (flags['autopilot'] case final v?) autopilotLive = v;
+    // A restart along this run's recording plays live from its target.
+    if (flags['routeEnd'] == true) route = null;
   }
 
   /// [route] still has frames: each [tick] plays the next one (its dt, host

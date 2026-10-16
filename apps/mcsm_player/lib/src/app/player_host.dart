@@ -6,7 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry, InputReplay;
+import 'package:mcsm_game/mcsm_game.dart'
+    show DebugMenuEntry, FlagOp, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'args.dart';
@@ -133,6 +134,7 @@ class _PlayerHostState extends State<PlayerHost> {
     bool none = false,
     Map<String, Object?>? start,
     Map<String, Object?>? fallback,
+    bool liveAfter = false,
   }) async {
     final old = _session;
     setState(() {
@@ -172,6 +174,9 @@ class _PlayerHostState extends State<PlayerHost> {
         'at ${s.runtime.time.toStringAsFixed(2)} s, ${r.frames} frames in '
         '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
       );
+      // A restart along this run's recording plays live from its target
+      // (a command-line route plays on to its end).
+      if (liveAfter) s.sim.post(const FlagOp('routeEnd', true));
       // A debug save whose route no longer replays (another build): its
       // game save of the moment instead.
       if (!r.reached && fallback != null && mounted) {
@@ -243,6 +248,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 none: route.replay == null && route.script == null,
                 start: route.start,
                 fallback: route.fallback,
+                liveAfter: true,
               ),
               onLauncher: _backToLauncher,
             ),
