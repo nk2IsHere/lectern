@@ -12,7 +12,7 @@ use std::sync::atomic::Ordering;
 use crate::dmath::*;
 use crate::dsp::{Dsp, Keys};
 use crate::model::*;
-use crate::source::{Garbage, Kind, Src, SrcRef};
+use crate::source::{Kind, Src, SrcRef};
 use crossbeam_queue::ArrayQueue;
 use std::sync::Arc;
 
@@ -111,8 +111,12 @@ pub struct Shared {
     /// Commands from any thread to the render thread.
     pub ring: ArrayQueue<Cmd>,
     pub gen: std::sync::atomic::AtomicI64,
-    /// Sources for the collector (source.rs).
-    pub garbage: Arc<Garbage>,
+    /// Sources are made with this handle: their last drop queues them for
+    /// the engine's collector (source.rs).
+    pub garbage: basedrop::Handle,
+    /// Drops the queued sources (the service thread, the lockstep caller
+    /// after a render, the teardown; never the render thread).
+    pub collector: std::sync::Mutex<basedrop::Collector>,
     /// Stream taps for the service thread to open: (source, tap).
     pub requests: ArrayQueue<(SrcRef, usize)>,
     pub problems: ArrayQueue<[u8; PROBLEM_LEN]>,

@@ -2,6 +2,9 @@
 //! unmodified, public domain) into the library; Rust calls them through
 //! src/decode/codec.rs. The flags match what the package hook's CBuilder
 //! used for the C library before (clang -O3), so decoded PCM is unchanged.
+//! Each compiler keeps its own default for fused multiply-adds (Apple's
+//! clang fuses on arm64, x86-64 builds have none to fuse), so PCM is
+//! identical per target, not across them.
 
 fn main() {
     let third = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../third_party");
@@ -11,10 +14,11 @@ fn main() {
     if std::env::var_os("CARGO_CFG_MIRI").is_some() {
         return;
     }
-    cc::Build::new()
-        .file(third.join("minimp3/minimp3_ex.h"))
-        // A header: compiled as C, with its implementation switched on.
-        .flag("-xc")
+    let mut mp3 = cc::Build::new();
+    // A header: compiled as C, with its implementation switched on.
+    let as_c = if mp3.get_compiler().is_like_msvc() { "/TC" } else { "-xc" };
+    mp3.file(third.join("minimp3/minimp3_ex.h"))
+        .flag(as_c)
         .define("MINIMP3_IMPLEMENTATION", None)
         .define("MINIMP3_FLOAT_OUTPUT", None)
         .opt_level(3)

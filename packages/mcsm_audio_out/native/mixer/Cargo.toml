@@ -18,6 +18,25 @@ crossbeam-queue = "0.3"
 # shared within the render (voices and scatterers) and the render moves
 # between threads (lockstep callers, the device's thread).
 atomic_refcell = "0.1"
+# The output device on every desktop platform (CoreAudio, WASAPI, ALSA).
+cpal = "0.18"
+# The render thread's allocator: TLSF (constant-time, made for real-time
+# use) over one region reserved per engine.
+rlsf = "0.2"
+# Shared pointers whose last drop on the render thread goes to a collector
+# instead of freeing there.
+basedrop = "0.1"
+# Debug builds check that the render never reaches the system allocator.
+assert_no_alloc = "1.1"
+
+# Background decodes below the frame's threads (macOS uses its QoS call).
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+thread-priority = "3.1"
+
+# Linux: the device's thread at real-time priority, as CoreAudio's and
+# WASAPI's are.
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18", features = ["realtime"] }
 
 [build-dependencies]
 cc = "1"

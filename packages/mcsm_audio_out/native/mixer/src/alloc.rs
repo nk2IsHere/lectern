@@ -1,121 +1,118 @@
 //! Memory for the render thread (spec R3): the crate's global allocator
 //! serves a thread that has entered an engine ([enter]) from that engine's
-//! arena — one reservation made up front, power-of-two size classes with
-//! free lists, no locks, no system calls — and every other thread from the
-//! system allocator. A system block freed on a render thread is handed to
-//! the collector ([collect_deferred]) instead of freed there.
+//! arena — one region reserved up front, managed by `rlsf`'s TLSF
+//! allocator (constant time, no locks, no system calls) — and every other
+//! thread from the system allocator.
+//!
+//! Debug builds check the rule: the system allocator is reached through
+//! `assert_no_alloc`'s wrapper, so a system allocation or free inside the
+//! render (`Renderer::render` runs under `assert_no_alloc`) aborts. Release
+//! builds count them instead ([ArenaBox::system]).
 //!
 //! This module and the FFI layer are the only places with `unsafe`
 //! (docs/memory/decision-native-rust.md).
 //!
-//! The arena's invariant: its free lists and top are only touched by the
-//! one thread inside it at a time — the render thread (the device's
-//! callback, or the lockstep caller under the engine's lock) — or, once the
-//! render has stopped, by the thread tearing the engine down. Blocks of the
-//! arena never leave the render: everything the render hands to other
-//! threads (records, problems) is plain data, and sources are allocated by
-//! the posters.
+//! Miri checks this under Tree Borrows (`-Zmiri-tree-borrows`): TLSF reads
+//! a block's header just before the payload and writes its free-list links
+//! into the payload, both through the pointer it is handed. Stacked Borrows
+//! has no pointer that allows both (the caller's covers only the payload;
+//! the region's conflicts with a `Box`'s protector while it is freed).
+//!
+//! The arena's invariant: its allocator state is only touched by the one
+//! thread inside it at a time — the render thread (the device's callback,
+//! or the lockstep caller under the engine's lock) — or, once the render
+//! has stopped, by the thread tearing the engine down. Blocks of the arena
+//! never leave the render: everything the render hands to other threads
+//! (records, problems) is plain data, and sources are allocated by the
+//! posters.
 
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout};
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::{null_mut, NonNull};
-use std::sync::atomic::{AtomicPtr, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
-const HDR: usize = 16;
-const MIN_CLASS: u32 = 5;
-const CLASSES: usize = 48;
+/// The system allocator; in debug builds behind `assert_no_alloc`'s check.
+#[cfg(debug_assertions)]
+static SYSTEM: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDisabler;
+#[cfg(not(debug_assertions))]
+static SYSTEM: std::alloc::System = std::alloc::System;
+
+/// TLSF over the region: blocks up to 32 << 28 bytes, 8 second-level
+/// classes per power of two.
+type Tlsf = rlsf::Tlsf<'static, u32, u32, 28, 8>;
+
+const REGION_ALIGN: usize = 4096;
 
 pub struct Arena {
-    base: *mut u8,
+    base: NonNull<u8>,
     cap: usize,
     /// Only its one thread touches it (the invariant).
-    state: UnsafeCell<State>,
-    /// Bytes handed out and not freed.
+    tlsf: UnsafeCell<Tlsf>,
+    /// Bytes handed out and not freed (as asked for).
     live: AtomicUsize,
-    /// Allocations the arena couldn't serve (served by the system instead).
-    overflow: AtomicUsize,
-}
-
-struct State {
-    top: usize,
-    free: [*mut u8; CLASSES],
+    /// System allocator calls made inside the render (allocations the arena
+    /// couldn't serve, frees of system blocks).
+    system: AtomicUsize,
 }
 
 impl Arena {
     fn contains(&self, p: *mut u8) -> bool {
-        let p = p as usize;
-        p >= self.base as usize && p < self.base as usize + self.cap
+        let (p, b) = (p as usize, self.base.as_ptr() as usize);
+        p >= b && p < b + self.cap
     }
 
-    /// [p] (a payload of this arena) with the reservation's provenance: a
-    /// caller's pointer only covers its payload, not the header before it.
-    fn own(&self, p: *mut u8) -> *mut u8 {
-        self.base.with_addr(p.addr())
-    }
-
+    /// Runs [f] on the allocator state.
+    ///
     /// # Safety
     /// The caller is the arena's one thread (the module's invariant).
-    unsafe fn alloc(&self, size: usize) -> *mut u8 {
-        // SAFETY: the caller's contract: no other reference to the state.
-        let st = unsafe { &mut *self.state.get() };
-        let need = size.max(1) + HDR;
-        let mut cls = MIN_CLASS;
-        while (1usize << cls) < need {
-            cls += 1;
-        }
-        if cls as usize >= CLASSES {
-            return null_mut();
-        }
-        let block = 1usize << cls;
-        let h = if !st.free[cls as usize].is_null() {
-            let h = st.free[cls as usize];
-            // SAFETY: a free block of this class holds the next free block's
-            // header address in its first word past the header (`dealloc`).
-            st.free[cls as usize] = unsafe { *(h.add(HDR) as *mut *mut u8) };
-            h
-        } else {
-            if st.top + block > self.cap {
-                return null_mut();
+    unsafe fn with<T>(&self, f: impl FnOnce(&mut Tlsf) -> T) -> T {
+        // SAFETY: the caller's contract: no other reference to the state
+        // while `f` runs (`f` is the allocator's own code, which doesn't
+        // allocate through the global allocator).
+        f(unsafe { &mut *self.tlsf.get() })
+    }
+
+    /// # Safety
+    /// The caller is the arena's one thread.
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: the caller's contract.
+        match unsafe { self.with(|t| t.allocate(layout)) } {
+            Some(p) => {
+                self.live.fetch_add(layout.size(), Ordering::Relaxed);
+                p.as_ptr()
             }
-            // SAFETY: top + block ≤ cap: inside the reservation.
-            let h = unsafe { self.base.add(st.top) };
-            st.top += block;
-            h
-        };
-        // SAFETY: `h` starts a block of `block` ≥ 32 bytes, 16-aligned (the
-        // base is page-aligned, blocks are powers of two from 32): the header
-        // fits, and the payload starts HDR bytes in.
-        unsafe {
-            *(h as *mut u32) = cls;
-            self.live.fetch_add(block, Ordering::Relaxed);
-            h.add(HDR)
+            None => null_mut(),
         }
     }
 
     /// # Safety
-    /// [p] came from this arena's `alloc` and is freed once; the caller is
-    /// the arena's one thread.
-    unsafe fn dealloc(&self, p: *mut u8) {
-        // SAFETY: the caller's contract: no other reference to the state;
-        // `p` is a payload, its header HDR bytes before it holds the class,
-        // and the payload has room for a pointer (≥ 16 bytes).
-        unsafe {
-            let st = &mut *self.state.get();
-            // The header through the reservation's provenance; the link
-            // into the payload through the caller's.
-            let h = self.own(p).sub(HDR);
-            let cls = *(h as *const u32);
-            self.live.fetch_sub(1usize << cls, Ordering::Relaxed);
-            *(p as *mut *mut u8) = st.free[cls as usize];
-            st.free[cls as usize] = h;
-        }
+    /// [p] came from this arena with [layout] and is freed once; the caller
+    /// is the arena's one thread.
+    unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
+        let p = NonNull::new(p).expect("a live block");
+        // SAFETY: the caller's contract: a live block of this arena's TLSF,
+        // allocated with this alignment, on its one thread.
+        unsafe { self.with(|t| t.deallocate(p, layout.align())) };
+        self.live.fetch_sub(layout.size(), Ordering::Relaxed);
     }
 
+    /// Grows or shrinks [p] inside the arena (in place when TLSF can); null
+    /// when the arena has no room, [p] then left as it was.
+    ///
     /// # Safety
-    /// [p] is a live payload of this arena.
-    unsafe fn usable(&self, p: *mut u8) -> usize {
-        // SAFETY: the caller's contract: its header holds the class.
-        (1usize << unsafe { *(self.own(p).sub(HDR) as *const u32) }) - HDR
+    /// As `dealloc` for [p] with [old]; [new] has [old]'s alignment and a
+    /// non-zero size.
+    unsafe fn realloc(&self, p: *mut u8, old: Layout, new: Layout) -> *mut u8 {
+        let p = NonNull::new(p).expect("a live block");
+        // SAFETY: the caller's contract.
+        match unsafe { self.with(|t| t.reallocate(p, new)) } {
+            Some(q) => {
+                self.live.fetch_sub(old.size(), Ordering::Relaxed);
+                self.live.fetch_add(new.size(), Ordering::Relaxed);
+                q.as_ptr()
+            }
+            None => null_mut(),
+        }
     }
 }
 
@@ -123,28 +120,30 @@ impl Arena {
 /// outside the render (an engine's teardown) finds it.
 pub struct ArenaBox(NonNull<Arena>);
 
-// SAFETY: the arena's mutable state is only touched under the module's
+// SAFETY: the arena's allocator state is only touched under the module's
 // invariant (one thread inside at a time); what other threads read through
-// the box (`live`, `overflow`) is atomic.
+// the box (`live`, `system`) is atomic.
 unsafe impl Send for ArenaBox {}
 // SAFETY: as for Send.
 unsafe impl Sync for ArenaBox {}
 
 impl ArenaBox {
-    /// Reserves [cap] bytes (pages are committed as they are first touched).
+    /// Reserves [cap] bytes (pages are committed as they are first touched
+    /// on macOS and Linux; Windows commits the reservation).
     pub fn new(cap: usize) -> Option<ArenaBox> {
-        let layout = Layout::from_size_align(cap, 4096).ok()?;
+        let layout = Layout::from_size_align(cap, REGION_ALIGN).ok()?;
         // SAFETY: a non-zero size (callers ask for MiBs) and a valid layout.
-        let base = unsafe { System.alloc(layout) };
-        if base.is_null() {
-            return None;
-        }
+        let base = NonNull::new(unsafe { SYSTEM.alloc(layout) })?;
+        let mut tlsf = Tlsf::new();
+        // SAFETY: the region is ours, unused, valid for `cap` bytes, and
+        // outlives the TLSF (both are freed together by the box's drop).
+        unsafe { tlsf.insert_free_block_ptr(NonNull::slice_from_raw_parts(base, cap)) };
         let a = Box::new(Arena {
             base,
             cap,
-            state: UnsafeCell::new(State { top: 0, free: [null_mut(); CLASSES] }),
+            tlsf: UnsafeCell::new(tlsf),
             live: AtomicUsize::new(0),
-            overflow: AtomicUsize::new(0),
+            system: AtomicUsize::new(0),
         });
         let p = NonNull::from(Box::leak(a));
         register(p.as_ptr());
@@ -162,21 +161,21 @@ impl ArenaBox {
         self.get().live.load(Ordering::Relaxed)
     }
 
-    /// Allocations the arena couldn't serve.
-    pub fn overflow(&self) -> usize {
-        self.get().overflow.load(Ordering::Relaxed)
+    /// System allocator calls made inside the render.
+    pub fn system(&self) -> usize {
+        self.get().system.load(Ordering::Relaxed)
     }
 }
 
 impl Drop for ArenaBox {
     fn drop(&mut self) {
         unregister(self.0.as_ptr());
-        // SAFETY: the box made the arena with Box and its reservation with
-        // this layout; nothing allocates from it any more (whoever entered
-        // it held the box), and it is unregistered.
+        // SAFETY: the box made the arena with Box and its region with this
+        // layout; nothing allocates from it any more (whoever entered it
+        // held the box), and it is unregistered.
         unsafe {
             let a = Box::from_raw(self.0.as_ptr());
-            System.dealloc(a.base, Layout::from_size_align_unchecked(a.cap, 4096));
+            SYSTEM.dealloc(a.base.as_ptr(), Layout::from_size_align_unchecked(a.cap, REGION_ALIGN));
         }
     }
 }
@@ -199,168 +198,115 @@ fn unregister(a: *mut Arena) {
     }
 }
 
-/// The arena [p] belongs to, or null.
-fn owner(p: *mut u8) -> *const Arena {
-    let cur = CUR.with(|c| c.get());
+/// The arena [p] belongs to, if any.
+fn owner<'a>(p: *mut u8) -> Option<&'a Arena> {
     // SAFETY: a current arena is alive while its `Enter` guard is (the
     // guard borrows the box).
-    if !cur.is_null() && unsafe { (*cur).contains(p) } {
-        return cur;
+    if let Some(cur) = current().map(|a| unsafe { &*a }) {
+        if cur.contains(p) {
+            return Some(cur);
+        }
     }
-    for slot in ARENAS.iter() {
+    ARENAS.iter().find_map(|slot| {
         let a = slot.load(Ordering::Acquire);
         // SAFETY: a registered arena is alive until its box unregisters it
         // (engines are torn down after their render stops).
-        if !a.is_null() && unsafe { (*a).contains(p) } {
-            return a;
-        }
-    }
-    null_mut()
+        (!a.is_null()).then(|| unsafe { &*a }).filter(|a| a.contains(p))
+    })
 }
 
 thread_local! {
     static CUR: Cell<*const Arena> = const { Cell::new(std::ptr::null()) };
-    static RT: Cell<bool> = const { Cell::new(false) };
 }
 
-/// While the guard lives, this thread allocates from the arena; [realtime]
-/// also hands system frees to the collector.
+fn current() -> Option<*const Arena> {
+    let cur = CUR.with(|c| c.get());
+    (!cur.is_null()).then_some(cur)
+}
+
+/// While the guard lives, this thread allocates from the arena.
 pub struct Enter<'a> {
     prev: *const Arena,
-    prev_rt: bool,
     _arena: std::marker::PhantomData<&'a ArenaBox>,
 }
 
 /// Enters [arena] on this thread (the caller is the arena's one thread
 /// until the guard drops: the render, or the engine's setup and teardown).
-pub fn enter(arena: &ArenaBox, realtime: bool) -> Enter<'_> {
+pub fn enter(arena: &ArenaBox) -> Enter<'_> {
     let prev = CUR.with(|c| c.replace(arena.0.as_ptr().cast_const()));
-    let prev_rt = RT.with(|c| c.replace(realtime));
-    Enter { prev, prev_rt, _arena: std::marker::PhantomData }
+    Enter { prev, _arena: std::marker::PhantomData }
 }
 
 impl Drop for Enter<'_> {
     fn drop(&mut self) {
         CUR.with(|c| c.set(self.prev));
-        RT.with(|c| c.set(self.prev_rt));
-    }
-}
-
-// System blocks freed on a render thread, for the collector.
-const DEFER: usize = 4096;
-struct Deferred {
-    state: AtomicU8, // 0 free, 1 writing, 2 full, 3 reading
-    ptr: AtomicPtr<u8>,
-    size: AtomicUsize,
-    align: AtomicUsize,
-}
-static DEFERRED: [Deferred; DEFER] = [const {
-    Deferred {
-        state: AtomicU8::new(0),
-        ptr: AtomicPtr::new(null_mut()),
-        size: AtomicUsize::new(0),
-        align: AtomicUsize::new(0),
-    }
-}; DEFER];
-static LEAKED: AtomicUsize = AtomicUsize::new(0);
-
-fn defer(p: *mut u8, layout: Layout) {
-    for d in DEFERRED.iter() {
-        if d.state.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
-            d.ptr.store(p, Ordering::Relaxed);
-            d.size.store(layout.size(), Ordering::Relaxed);
-            d.align.store(layout.align(), Ordering::Relaxed);
-            d.state.store(2, Ordering::Release);
-            return;
-        }
-    }
-    LEAKED.fetch_add(1, Ordering::Relaxed);
-}
-
-/// Frees the system blocks render threads handed over (any non-render
-/// thread).
-pub fn collect_deferred() {
-    for d in DEFERRED.iter() {
-        if d.state.compare_exchange(2, 3, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
-            let p = d.ptr.load(Ordering::Relaxed);
-            // SAFETY: the slot holds a system block and the layout it was
-            // allocated with (stored by `defer` before it published the
-            // slot); taking the slot (2 → 3) makes this its only free.
-            unsafe {
-                let layout =
-                    Layout::from_size_align_unchecked(d.size.load(Ordering::Relaxed), d.align.load(Ordering::Relaxed));
-                System.dealloc(p, layout);
-            }
-            d.state.store(0, Ordering::Release);
-        }
     }
 }
 
 pub struct MixAlloc;
 
-// SAFETY: blocks come from the current arena (aligned to 16, which every
-// layout served from it needs at most) or the system allocator, and every
-// free goes back to where its block came from (`owner`).
+/// The entered arena, if any.
+///
+/// # Safety
+/// The returned reference is only used while the thread stays entered.
+unsafe fn entered<'a>() -> Option<&'a Arena> {
+    // SAFETY: an entered arena is alive while its guard is.
+    current().map(|a| unsafe { &*a })
+}
+
+// SAFETY: blocks come from the current arena (TLSF honours any layout) or
+// the system allocator, and every free and resize goes to where its block
+// came from (`owner`).
 unsafe impl GlobalAlloc for MixAlloc {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let cur = CUR.with(|c| c.get());
-        if !cur.is_null() && layout.align() <= HDR {
-            // SAFETY: this thread entered the arena, which is alive while
-            // entered.
-            let a = unsafe { &*cur };
+        // SAFETY: used within this call, on the entered thread.
+        if let Some(a) = unsafe { entered() } {
             // SAFETY: this thread is the arena's one thread (the invariant).
-            let p = unsafe { a.alloc(layout.size()) };
+            let p = unsafe { a.alloc(layout) };
             if !p.is_null() {
                 return p;
             }
-            a.overflow.fetch_add(1, Ordering::Relaxed);
+            a.system.fetch_add(1, Ordering::Relaxed);
         }
         // SAFETY: the caller's layout (non-zero size, GlobalAlloc's rule).
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        let cur = CUR.with(|c| c.get());
-        if !cur.is_null() && layout.align() <= HDR {
-            // SAFETY: as in `alloc`.
-            let a = unsafe { &*cur };
-            // SAFETY: as in `alloc`; the block has room for the size.
-            unsafe {
-                let p = a.alloc(layout.size());
-                if !p.is_null() {
-                    std::ptr::write_bytes(p, 0, layout.size());
-                    return p;
-                }
-            }
-            a.overflow.fetch_add(1, Ordering::Relaxed);
-        }
-        // SAFETY: as in `alloc`.
-        unsafe { System.alloc_zeroed(layout) }
+        unsafe { SYSTEM.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
-        let a = owner(p);
-        if !a.is_null() {
-            // SAFETY: `p` is a block of arena `a` (by address), freed once
-            // (the caller's contract), on its one thread (the invariant).
-            unsafe { (*a).dealloc(p) };
-        } else if RT.with(|c| c.get()) {
-            defer(p, layout);
-        } else {
-            // SAFETY: a system block with its layout (the caller's contract).
-            unsafe { System.dealloc(p, layout) };
+        match owner(p) {
+            // SAFETY: `p` is a block of arena `a` (by address) with this
+            // layout, freed once (the caller's contract), on its one thread
+            // (the invariant).
+            Some(a) => unsafe { a.dealloc(p, layout) },
+            None => {
+                // SAFETY: used within this call.
+                if let Some(a) = unsafe { entered() } {
+                    a.system.fetch_add(1, Ordering::Relaxed);
+                }
+                // SAFETY: a system block with its layout (the caller's
+                // contract).
+                unsafe { SYSTEM.dealloc(p, layout) }
+            }
         }
     }
 
     unsafe fn realloc(&self, p: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        let a = owner(p);
-        // SAFETY: `p` is a live block of arena `a` (the caller's contract).
-        if !a.is_null() && unsafe { (*a).usable(p) } >= new_size {
-            return p;
-        }
         // SAFETY: GlobalAlloc's rules: the new size is non-zero and fits
         // the alignment's limits.
         let new_layout = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
+        if let Some(a) = owner(p) {
+            // SAFETY: `p` is a live block of arena `a` with `layout`, on
+            // its one thread.
+            let q = unsafe { a.realloc(p, layout, new_layout) };
+            if !q.is_null() {
+                return q;
+            }
+        } else if current().is_none() {
+            // A system block outside the render stays with the system.
+            // SAFETY: the caller's contract.
+            return unsafe { SYSTEM.realloc(p, layout, new_size) };
+        }
+        // Moves to wherever `alloc` serves this thread.
         // SAFETY: as in `alloc`.
         let q = unsafe { self.alloc(new_layout) };
         if !q.is_null() {
@@ -383,7 +329,7 @@ mod tests {
     fn an_entered_thread_allocates_from_its_arena() {
         let arena = ArenaBox::new(1 << 20).unwrap();
         let v: Vec<u64> = {
-            let _g = enter(&arena, false);
+            let _g = enter(&arena);
             let v: Vec<u64> = (0..100).collect();
             assert!(arena.get().contains(v.as_ptr() as *mut u8));
             assert!(arena.live() >= 800);
@@ -399,33 +345,46 @@ mod tests {
 
     #[test]
     fn blocks_are_reused_and_overflow_goes_to_the_system() {
-        let arena = ArenaBox::new(1 << 12).unwrap();
-        let _g = enter(&arena, false);
+        let arena = ArenaBox::new(1 << 14).unwrap();
+        let _g = enter(&arena);
         let a = Box::new([0u8; 100]);
         let pa = &*a as *const _ as usize;
         drop(a);
         let b = Box::new([1u8; 100]);
         assert_eq!(&*b as *const _ as usize, pa);
         // Bigger than the arena: the system serves it.
-        let big = vec![0u8; 1 << 13];
-        assert_eq!(arena.overflow(), 1);
-        drop(big);
+        let big = assert_no_alloc::permit_alloc(|| vec![0u8; 1 << 15]);
+        assert_eq!(arena.system(), 1);
+        assert_no_alloc::permit_alloc(|| drop(big));
+        assert_eq!(arena.system(), 2);
         drop(b);
+        // Growing in the arena, and any alignment.
         let mut grow: Vec<u32> = Vec::new();
         for i in 0..200 {
             grow.push(i);
         }
         assert_eq!(grow.iter().sum::<u32>(), 199 * 200 / 2);
+        #[repr(align(256))]
+        struct Wide(#[allow(dead_code)] [u8; 8]);
+        let w = Box::new(Wide([3; 8]));
+        assert_eq!(&*w as *const _ as usize % 256, 0);
+        assert!(arena.get().contains(&*w as *const _ as *mut u8));
+        drop((grow, w));
+        assert_eq!(arena.system(), 2);
+        assert_eq!(arena.live(), 0);
     }
 
     #[test]
-    fn a_realtime_thread_defers_system_frees() {
+    fn the_render_never_reaches_the_system_allocator() {
         let arena = ArenaBox::new(1 << 16).unwrap();
-        let sys = vec![7u8; 256];
-        {
-            let _g = enter(&arena, true);
-            drop(sys);
-        }
-        collect_deferred();
+        let _g = enter(&arena);
+        // assert_no_alloc aborts on a system call inside (debug builds).
+        let n = assert_no_alloc::assert_no_alloc(|| {
+            let v: Vec<f64> = (0..1000).map(|i| i as f64).collect();
+            let s: Vec<String> = (0..10).map(|i| format!("{i}")).collect();
+            v.len() + s.len()
+        });
+        assert_eq!(n, 1010);
+        assert_eq!(arena.system(), 0);
     }
 }

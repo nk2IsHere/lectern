@@ -4,14 +4,16 @@
 //!
 //! A source is shared through [SrcRef]s. Freeing one takes locks (the
 //! cache's, a stream's), which the render thread must not, so the last
-//! reference never goes away where it is dropped: a dropped [SrcRef] hands
-//! its share to the engine's garbage queue, and the collector (the service
-//! thread, or the lockstep caller after a render) drops it there.
+//! reference never goes away where it is dropped: a [SrcRef] is basedrop's
+//! `Shared`, whose last drop queues the source for the engine's collector
+//! (the service thread, or the lockstep caller after a render), which
+//! drops it there. Queueing allocates nothing (the node is made with the
+//! source, by the poster).
 
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering::Relaxed};
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
-use crossbeam_queue::ArrayQueue;
+use basedrop::{Collector, Handle, Shared};
 
 use crate::decode::cache::{Held, FAILED, READY};
 use crate::decode::stream::Stream;
@@ -26,9 +28,6 @@ pub enum Kind {
 }
 
 pub const TAPS: usize = 4;
-
-/// Sources waiting for the collector.
-pub type Garbage = ArrayQueue<Arc<Src>>;
 
 /// The render thread's view of a source. Only the render thread writes it
 /// once the source is shared (atomics with relaxed order: plain loads and
@@ -57,11 +56,10 @@ pub struct Src {
     /// request (tap 0 when bound).
     pub taps: [OnceLock<Stream>; TAPS],
     pub view: View,
-    garbage: Arc<Garbage>,
 }
 
 impl Src {
-    pub fn new(kind: Kind, path: &str, gen: i64, frames: i64, channels: i64, rate: i64, garbage: &Arc<Garbage>) -> Src {
+    pub fn new(kind: Kind, path: &str, gen: i64, frames: i64, channels: i64, rate: i64) -> Src {
         Src {
             kind,
             gen,
@@ -79,7 +77,6 @@ impl Src {
                 ntaps: AtomicUsize::new(if kind == Kind::Stream { 1 } else { 0 }),
                 clock: AtomicI64::new(0),
             },
-            garbage: garbage.clone(),
         }
     }
 
@@ -146,100 +143,69 @@ impl Src {
     }
 }
 
-/// A shared reference to a source; dropping it never frees the source
+/// A shared reference to a source; its last drop never frees the source
 /// where it is dropped (see the module comment).
-pub struct SrcRef(Option<Arc<Src>>);
+#[derive(Clone)]
+pub struct SrcRef(Shared<Src>);
 
 impl SrcRef {
-    pub fn new(src: Src) -> SrcRef {
-        SrcRef(Some(Arc::new(src)))
+    /// Shares [src]; its last drop queues it for [garbage]'s collector.
+    pub fn new(src: Src, garbage: &Handle) -> SrcRef {
+        SrcRef(Shared::new(garbage, src))
     }
 
     pub fn ptr_eq(a: &SrcRef, b: &SrcRef) -> bool {
-        match (&a.0, &b.0) {
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-            _ => false,
-        }
+        std::ptr::eq::<Src>(&**a, &**b)
     }
 }
 
 impl std::ops::Deref for SrcRef {
     type Target = Src;
     fn deref(&self) -> &Src {
-        self.0.as_ref().expect("a live SrcRef")
+        &self.0
     }
 }
 
-impl Clone for SrcRef {
-    fn clone(&self) -> SrcRef {
-        SrcRef(self.0.clone())
-    }
-}
-
-impl Drop for SrcRef {
-    fn drop(&mut self) {
-        if let Some(s) = self.0.take() {
-            let g = s.garbage.clone();
-            if let Err(s) = g.push(s) {
-                // The queue is full (the collector stalled): keep the
-                // source rather than free it here.
-                std::mem::forget(s);
-            }
-        }
-    }
-}
-
-/// The collector: drops what the queue holds (never the render thread).
-pub fn collect(garbage: &Garbage) {
-    while let Some(s) = garbage.pop() {
-        drop(s);
-    }
+/// The collector: drops the sources whose last reference went (never the
+/// render thread).
+pub fn collect(garbage: &mut Collector) {
+    garbage.collect();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn garbage() -> Arc<Garbage> {
-        Arc::new(ArrayQueue::new(8))
+    fn src(path: &str, garbage: &Handle) -> SrcRef {
+        SrcRef::new(Src::new(Kind::Failed, path, 0, 0, 1, 48000), garbage)
     }
 
     #[test]
     fn a_dropped_reference_goes_to_the_collector() {
-        let g = garbage();
-        let a = SrcRef::new(Src::new(Kind::Failed, "x", 0, 0, 1, 48000, &g));
+        let mut g = Collector::new();
+        let a = src("x", &g.handle());
         let b = a.clone();
-        let weak = Arc::downgrade(a.0.as_ref().unwrap());
         drop(a);
+        // A share is left: nothing is queued.
+        g.collect();
+        assert_eq!(g.alloc_count(), 1);
+        assert_eq!(b.path, "x");
+        // The last share queues it; the source is still there until the
+        // collector runs.
         drop(b);
-        // Both shares wait in the queue; the source is still there.
-        assert_eq!(g.len(), 2);
-        assert!(weak.upgrade().is_some());
-        collect(&g);
-        assert_eq!(g.len(), 0);
-        assert!(weak.upgrade().is_none());
-    }
-
-    #[test]
-    // The kept source is leaked on purpose, which Miri reports.
-    #[cfg_attr(miri, ignore)]
-    fn a_full_queue_keeps_the_source() {
-        let g: Arc<Garbage> = Arc::new(ArrayQueue::new(1));
-        let a = SrcRef::new(Src::new(Kind::Failed, "a", 0, 0, 1, 48000, &g));
-        let b = SrcRef::new(Src::new(Kind::Failed, "b", 0, 0, 1, 48000, &g));
-        let wb = Arc::downgrade(b.0.as_ref().unwrap());
-        drop(a);
-        drop(b);
-        assert_eq!(g.len(), 1);
-        assert!(wb.upgrade().is_some());
-        collect(&g);
+        assert_eq!(g.alloc_count(), 1);
+        collect(&mut g);
+        assert_eq!(g.alloc_count(), 0);
+        assert!(g.try_cleanup().is_ok());
     }
 
     #[test]
     fn shares_cross_threads() {
-        let g = garbage();
-        let a = SrcRef::new(Src::new(Kind::Pcm, "p", 3, 10, 2, 44100, &g));
+        let mut g = Collector::new();
+        let a = SrcRef::new(Src::new(Kind::Pcm, "p", 3, 10, 2, 44100), &g.handle());
         let b = a.clone();
+        assert!(SrcRef::ptr_eq(&a, &b));
+        assert!(!SrcRef::ptr_eq(&a, &src("q", &g.handle())));
         let t = std::thread::spawn(move || {
             assert_eq!(b.frames(), 10);
             assert_eq!(b.gen, 3);
@@ -247,7 +213,8 @@ mod tests {
         t.join().unwrap();
         assert!(!a.ready());
         drop(a);
-        collect(&g);
-        assert_eq!(g.len(), 0);
+        collect(&mut g);
+        assert_eq!(g.alloc_count(), 0);
+        assert!(g.try_cleanup().is_ok());
     }
 }

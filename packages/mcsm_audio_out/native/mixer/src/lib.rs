@@ -11,8 +11,8 @@
 //! what the render thread let go.
 //!
 //! `unsafe` lives only at the FFI edge (the `extern "C"` functions here and
-//! in decode/ffi.rs, the decoders' and CoreAudio's calls) and in the render
-//! thread's allocator (alloc.rs) (docs/memory/decision-native-rust.md).
+//! in decode/ffi.rs, the decoders' calls, the macOS QoS call) and in the
+//! render thread's allocator (alloc.rs) (docs/memory/decision-native-rust.md).
 
 pub mod alloc;
 pub mod decode;
@@ -57,15 +57,21 @@ struct Renderer {
 }
 
 impl Renderer {
-    /// One render.
-    fn render(&mut self, out: &mut [f32], realtime: bool) {
+    /// One render: allocates only from the arena (debug builds abort on a
+    /// system allocation or free inside it).
+    fn render_block(&mut self, out: &mut [f32]) {
         if self.broken {
             out.fill(0.0);
             return;
         }
-        let _g = alloc::enter(&self.arena, realtime);
+        let _g = alloc::enter(&self.arena);
         let (core, sh) = (&mut self.core, &*self.sh);
-        let r = catch_unwind(AssertUnwindSafe(|| core.render(sh, out)));
+        let r = catch_unwind(AssertUnwindSafe(|| {
+            #[cfg(debug_assertions)]
+            assert_no_alloc::assert_no_alloc(|| core.render(sh, out));
+            #[cfg(not(debug_assertions))]
+            core.render(sh, out);
+        }));
         if r.is_err() {
             self.broken = true;
             out.fill(0.0);
@@ -87,7 +93,7 @@ impl device::Render for Renderer {
             out.fill(0.0);
             return;
         }
-        Renderer::render(self, out, true);
+        self.render_block(out);
         let sh = &self.sh;
         if sh.muted.load(Ordering::Relaxed) {
             out.fill(0.0);
@@ -135,28 +141,28 @@ fn make_src(sh: &Shared, w: usize, gen: i64) -> SrcRef {
     let m = sh.m;
     let wv = &m.waves[w];
     let path = m.str(wv.path);
-    let failed = |frames, channels, rate| SrcRef::new(Src::new(Kind::Failed, path, gen, frames, channels, rate, &sh.garbage));
+    let failed = |frames, channels, rate| SrcRef::new(Src::new(Kind::Failed, path, gen, frames, channels, rate), &sh.garbage);
     if !wv.has_file || !exists(path) {
         return failed(0, 1, 48000);
     }
     if sh.streaming && wv.streamed && wv.ogg {
-        let s = Src::new(Kind::Stream, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage);
+        let s = Src::new(Kind::Stream, path, gen, wv.frames, wv.channels, wv.rate);
         let _ = s.taps[0].set(Stream::open(path, 0.5));
-        return SrcRef::new(s);
+        return SrcRef::new(s, &sh.garbage);
     }
     let held = Held::acquire(path);
     if sh.streaming {
         // Real time: it plays once decoded (the bank's format until then).
-        return SrcRef::new(Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage).with_pcm(held));
+        return SrcRef::new(Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate).with_pcm(held), &sh.garbage);
     }
     // Capture: decoded now, in its own format from the start (the Dart
     // capture decodes whole files at load).
     if held.wait() != READY {
         return failed(wv.frames, wv.channels, wv.rate);
     }
-    let s = Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage).with_pcm(held);
+    let s = Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate).with_pcm(held);
     s.take();
-    SrcRef::new(s)
+    SrcRef::new(s, &sh.garbage)
 }
 
 /// Binds waveform [w] for generation [gen] (spec R4): a new source unless
@@ -188,15 +194,14 @@ fn voice(sh: &Shared, path: &str) -> Option<SrcRef> {
     if held.wait() != READY {
         return None;
     }
-    let s = Src::new(Kind::Pcm, path, 0, 0, 1, 48000, &sh.garbage).with_pcm(held);
+    let s = Src::new(Kind::Pcm, path, 0, 0, 1, 48000).with_pcm(held);
     s.take();
-    Some(SrcRef::new(s))
+    Some(SrcRef::new(s, &sh.garbage))
 }
 
 /// Frees what the render let go (never the render thread).
 fn collect(sh: &Shared) {
-    source::collect(&sh.garbage);
-    alloc::collect_deferred();
+    source::collect(&mut lock(&sh.collector));
 }
 
 /// The service thread: opens stream taps, frees garbage.
@@ -213,12 +218,14 @@ fn service(sh: Arc<Shared>, run: Arc<AtomicBool>) {
 impl Engine {
     fn new(m: &'static model::Model, seed: i64, streaming: bool) -> Option<Engine> {
         let arena = Arc::new(alloc::ArenaBox::new(ARENA)?);
+        let collector = basedrop::Collector::new();
         let sh = Arc::new(Shared {
             m,
             streaming,
             ring: ArrayQueue::new(4096),
             gen: AtomicI64::new(0),
-            garbage: Arc::new(ArrayQueue::new(8192)),
+            garbage: collector.handle(),
+            collector: Mutex::new(collector),
             requests: ArrayQueue::new(256),
             problems: ArrayQueue::new(256),
             stats: ArrayQueue::new(8192),
@@ -228,7 +235,7 @@ impl Engine {
             muted: AtomicBool::new(false),
         });
         let core = {
-            let _g = alloc::enter(&arena, false);
+            let _g = alloc::enter(&arena);
             Core::new(&sh, seed)
         };
         let r = Renderer { core, sh: sh.clone(), arena: arena.clone(), broken: false, start: Instant::now(), last_cb: 0 };
@@ -253,7 +260,7 @@ impl Engine {
             let _ = h.join();
         }
         if let Some(r) = lock(&self.lockstep).take() {
-            let _g = alloc::enter(&self.arena, false);
+            let _g = alloc::enter(&self.arena);
             drop(r);
         }
         while let Some(c) = self.sh.ring.pop() {
@@ -265,7 +272,12 @@ impl Engine {
         lock(&self.posters).bound.clear();
         collect(&self.sh);
         let Engine { sh, .. } = self;
-        Arc::into_inner(sh).is_some()
+        let Some(Shared { garbage, collector, .. }) = Arc::into_inner(sh) else { return false };
+        drop(garbage);
+        // Frees the collector itself once nothing is left with it (else
+        // it is leaked, a few bytes).
+        let _ = collector.into_inner().unwrap_or_else(|e| e.into_inner()).try_cleanup();
+        true
     }
 
     fn post(&self, mut c: Cmd, name: &str, voice_path: Option<&str>) -> i32 {
@@ -322,7 +334,7 @@ impl Engine {
 
     fn render_lockstep(&self, out: &mut [f32]) {
         match lock(&self.lockstep).as_mut() {
-            Some(r) => r.render(out, false),
+            Some(r) => r.render_block(out),
             None => out.fill(0.0),
         }
         collect(&self.sh);
@@ -365,9 +377,9 @@ impl Engine {
                 *lock(&self.device) = Some(d);
                 0
             }
-            Err((code, r)) => {
-                *lock(&self.lockstep) = Some(r);
-                code
+            Err(e) => {
+                lock(&self.posters).problems.push(format!("audio device: {}", e.message));
+                e.code
             }
         }
     }
@@ -546,7 +558,9 @@ pub unsafe extern "C" fn mcsm_mix_problem(e: *const Engine, out: *mut u8, cap: i
 }
 
 /// Real time: starts the service thread and the output device. 0 on
-/// success, else the platform's error (−4: already started).
+/// success, else an error (−1 no output device, −3 no service thread, −4
+/// already started, −5 the stream wouldn't open, −6 nor play; the engine
+/// is silent then, its problems say why).
 ///
 /// # Safety
 /// [e] is a live engine.
@@ -617,7 +631,7 @@ pub unsafe extern "C" fn mcsm_mix_missing(e: *const Engine) -> i64 {
     unsafe { engine(e) }.missing()
 }
 
-/// The arena: [bytes live, allocations it couldn't serve].
+/// The arena: [bytes live, system allocator calls made inside the render].
 ///
 /// # Safety
 /// [e] is a live engine; [out] has room for 2 int64s.
@@ -628,7 +642,7 @@ pub unsafe extern "C" fn mcsm_mix_arena(e: *const Engine, out: *mut i64) {
     // SAFETY: the caller's contract.
     unsafe {
         *out = a.live() as i64;
-        *out.add(1) = a.overflow() as i64;
+        *out.add(1) = a.system() as i64;
     }
 }
 
@@ -642,14 +656,14 @@ mod tests {
     #[test]
     fn commands_from_many_threads_reach_the_render_in_order() {
         let ring: Arc<ArrayQueue<Cmd>> = Arc::new(ArrayQueue::new(64));
-        let garbage: Arc<source::Garbage> = Arc::new(ArrayQueue::new(64));
+        let mut collector = basedrop::Collector::new();
         let posters: Vec<_> = (0..4)
             .map(|t| {
-                let (ring, garbage) = (ring.clone(), garbage.clone());
+                let (ring, garbage) = (ring.clone(), collector.handle());
                 std::thread::spawn(move || {
                     for i in 0..8 {
                         let mut c = Cmd::new(engine::OP_START, t, i);
-                        c.src = Some(SrcRef::new(Src::new(Kind::Failed, "v", 0, 0, 1, 48000, &garbage)));
+                        c.src = Some(SrcRef::new(Src::new(Kind::Failed, "v", 0, 0, 1, 48000), &garbage));
                         assert!(ring.push(c).is_ok());
                     }
                 })
@@ -666,13 +680,14 @@ mod tests {
             n += 1;
         }
         assert_eq!(n, 32);
-        // A full ring refuses (and the refused command's source is let go).
+        // A full ring refuses (and the refused commands' sources are let go).
         for i in 0..64 {
             assert!(ring.push(Cmd::new(engine::OP_STOP_EVENT, 0, i)).is_ok());
         }
         assert!(ring.push(Cmd::new(engine::OP_STOP_EVENT, 0, 64)).is_err());
-        assert_eq!(garbage.len(), 32);
-        source::collect(&garbage);
-        assert!(garbage.is_empty());
+        assert_eq!(collector.alloc_count(), 32);
+        source::collect(&mut collector);
+        assert_eq!(collector.alloc_count(), 0);
+        assert!(collector.try_cleanup().is_ok());
     }
 }
