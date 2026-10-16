@@ -61,7 +61,7 @@ The user played Ep101 to its end on sp4 (run `data/runs/20261016-105005`): TheEn
 
 ## User decisions (2026-10-16)
 
-- **Native audio mixer: yes.** The preload agent found the audible underruns come from isolate-group stalls (shared-heap GC, CPU), not loading: the render isolate runs only ~23 ms ahead. The mixer and DSPs move to a native thread, matching our Dart mixer's output.
+- **Native audio mixer: yes.** The preload agent found the audible underruns come from isolate-group stalls (shared-heap GC, CPU), not loading: the render isolate runs only ~23 ms ahead. The mixer and DSPs move to a native thread, matching our Dart mixer's output. Built on `fix-mixer` (Rust, [[status-native-mixer]]).
 - **Flutter engine patch (perf E): yes, after the round-2 queue.** Spec and plan: `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`, `docs/superpowers/plans/2026-10-16-perf-e-engine.md`. Needs ≥ 25 GB free, the Xcode Metal Toolchain, depot_tools and a 2–3 h build (best overnight).
 - **Disk:** `tools/toolchain/clean-work.sh` (dry run by default, `--yes` deletes) clears agent mirrors, worktrees and (with `--slices`) test slices in `data/work`, keeping the protected dirs and anything marked `.in-use` or used by a running process. The safety check blocks agent `rm -rf`, so the user runs it.
 

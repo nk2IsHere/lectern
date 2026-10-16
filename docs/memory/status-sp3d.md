@@ -20,6 +20,8 @@ As of 2026-10-11 on branch `sp3-runtime` (final review fixed: C1 EQ High snapsho
 - **Snapshots:** volumes and dB effect parameters blend in linear gain (EQ gains measured); a snapshot without Intensity automation ignores its Intensity parameter.
 - **Report:** `docs/reports/2026-10-10-sp3d-audio.md`.
 
+- **Since 2026-10-16** the player mixes in the native mixer by default (`--mixer=native`, Rust: [[status-native-mixer]]), a port of this package's render that renders the same bits; `mcsm_audio`'s Dart engine stays the reference (`--mixer=dart`). A change to the Dart render must be ported to `mcsm_audio_out/native/mixer` (the parity test fails otherwise).
+
 **Why:** 3f integrates the look (3e) and this audio for footage acceptance. SP4 drives the same runtime and bridge.
 
 **How to apply:**
