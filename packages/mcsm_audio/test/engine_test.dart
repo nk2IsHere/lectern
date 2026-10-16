@@ -296,6 +296,24 @@ void main() {
       b.render(1024);
       expect(b.instance(1), isNotNull, reason: '0.25 s left: rings out');
       expect(b.render(1024)[100], isNot(0));
+
+      // The start check also takes the sound's length (0x9dbcc3 → slot
+      // +0xc = 0x9da200): a desired position past the 4 s line doesn't
+      // play (a master cut's next clip entering a line's block after the
+      // sound has ended) …
+      final c = veng()
+        ..apply(
+          const StartEvent(1, path, voice: 'v.mp3', seek: 4.2, resync: 0.5),
+        );
+      expect(c.instance(1), isNull);
+      // … one inside it seeks only the timeline: the programmer instrument
+      // on its parameter sheet plays the whole line (oracle, FMOD 1.06).
+      final d = veng()
+        ..apply(
+          const StartEvent(1, path, voice: 'v.mp3', seek: 3.0, resync: 0.5),
+        );
+      d.render(1024);
+      expect(d.instance(1)!.programmerLeft, closeTo(4 - 1024 / 48000, 1e-6));
     });
 
     test('… otherwise stops with fade-out', () {

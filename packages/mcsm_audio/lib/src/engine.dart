@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'events/instance.dart';
@@ -20,6 +21,7 @@ sealed class AudioCommand {
 /// tolerance, 0.5 s), [seek] is the desired position and is only used when it
 /// is past the tolerance and 0.1 s and the event is longer than the
 /// tolerance; a position past the event's end doesn't play (REPORT-bridge §2).
+/// A voice's length is its sound's (EventDialogChannel).
 class StartEvent extends AudioCommand {
   const StartEvent(
     super.id,
@@ -135,18 +137,36 @@ class AudioEngine {
   void apply(AudioCommand c) {
     switch (c) {
       case StartEvent(:final id, :final path, :final voice, :final resync):
-        var seek = c.seek;
-        if (resync != null) {
-          final def = player.event(path);
-          final len = (def?.timeline.length ?? 0) / timelineRate;
-          seek = seek > resync && seek > 0.1 && len > resync ? seek : 0;
-          if (len > 0 && seek >= len) return;
-        }
         PcmSource? prog;
         if (voice != null) {
           prog = voices?.call(voice);
           if (prog == null) _problem('no voice $voice');
         }
+        var seek = c.seek;
+        if (resync != null) {
+          // The channel's length (slot +0xc): an EventChannel's is its
+          // event's timeline; an EventDialogChannel's (a voice) is its
+          // sound's, Sound::getLength in whole ms × 0.001 (0x9da640 →
+          // +0x158, read by 0x9da200). `Character 2D`'s timeline is 0 long.
+          final double len;
+          if (prog != null) {
+            len = (prog.frames * 1000 ~/ prog.sampleRate) / 1000;
+          } else {
+            len = (player.event(path)?.timeline.length ?? 0) / timelineRate;
+          }
+          // 0x9dbcc3–0x9dbd66: a desired position past the tolerance that
+          // is also past the channel's end doesn't play (a block entered
+          // after its sound is over, e.g. a master cut's next clip starting
+          // inside a line); else it is the offset when the channel is
+          // longer than the tolerance and it is past 0.1 s.
+          final past = seek > 0 && seek > resync ? seek : -1.0;
+          if (len > 0 && past > len) return;
+          seek = resync >= len || 0.1 >= seek ? 0 : math.max(past, 0);
+        }
+        // An offset seeks the event's timeline (setTimelinePosition). A
+        // voice's programmer instrument sits on a parameter sheet, so it
+        // still plays from its start (oracle: FMOD 1.06 plays the whole
+        // line after setTimelinePosition on `Character 2D`).
         final i = player.start(path, seek: seek, programmer: prog);
         if (i != null) _events[id] = i;
       case SetParameter(:final id, :final name, :final value):

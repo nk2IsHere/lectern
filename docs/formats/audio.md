@@ -130,7 +130,8 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 
 - **Chore sounds:**
   - SoundEventData, LanguageRes and SoundEventSnapshotData start when the chore's time enters one of the resource's `mBlocks` with its contribution > 0, once per block.
-  - The start position is the resource time, used only past the 0.5 s resync tolerance.
+  - The start position is the resource time, used only past the 0.5 s resync tolerance. [EXE 0x9dbcc3–0x9dbd66] A desired position past the tolerance and past the channel's length doesn't play at all; otherwise the offset is the desired position when the channel is longer than the tolerance and the position is past 0.1 s, else 0. A voice's length is its sound's (`Sound::getLength` in ms × 0.001, 0x9da640 → +0x158), not `Character 2D`'s 0-long timeline. So when a master cut's next clip enters a line's block after the line's sound is over (Ep101 `cs_amblinMomentTM_1`, the "Ghasts" line: block 6.636 s, sound 5.956 s, entered at 6.378 s), it stays silent.
+  - The offset goes to `setTimelinePosition`. On `Character 2D` that moves only the (empty) timeline: the programmer instrument on the `LangRes Trigger` sheet plays the whole line from its start. [O: the game's FMOD 1.06 under CrossOver, `367124924.wav` with offsets 0, 3000 and 6378 ms render identically]
   - One-shots aren't stopped at block end; snapshot resources are.
   - A chore end or kill sends a Telltale stop:
     - a one-shot with less than 0.5 s left rings out. A dialog channel (a voice) measures its length and position on its sound, not the event's timeline (EventDialogChannel overrides them: vtable 0xc6412c slots 2/3 = 0x9da210/0x9da200, length = `Sound::getLength(ms)` × 0.001); `Character 2D`'s timeline length is 0;
