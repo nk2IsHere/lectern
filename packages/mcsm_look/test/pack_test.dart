@@ -50,6 +50,7 @@ void materialParamsTests() {
         'Fog Mesh Enabled' => true,
         'Fog Mesh Near Plane' => 2.0,
         'Fog Mesh Far Plane' => 6.0,
+        'Fog Mesh Color' => [0.69, 0.05, 0.0, 1.0],
         'Render Diffuse Color' => [0.5, 1.0, 1.0, 1.0],
         'Render Emission Color' => [0.1, 0.0, 0.0, 0.0],
         _ => null,
@@ -80,7 +81,64 @@ void materialParamsTests() {
     expect(p['misc']!.z, 1); // the override turns fog on for this agent
     expect(p['fog_params']!.x, 2);
     expect(p['fog_params']!.y, closeTo(1 / 4, 1e-9));
-    expect(p['fog_color']!.x, closeTo(0.7, 1e-6));
+    // The override differs from the scene: the mesh's own colour
+    // (0x6ac608).
+    expect(p['fog_color']!.x, closeTo(0.69, 1e-6));
+    expect(p['fog_color']!.w, 1);
+  });
+
+  test('Fog Mesh Color only while the override differs from the scene fog; '
+      'mesh fog off zeroes the colour (0x6abee7, 0x6ac5e6–0x6ac68b)', () {
+    Map<String, Vector4> params(
+      Map<String, Object?> keys, {
+      bool sceneOn = true,
+    }) => materialParams(
+      family: Family.lightmapped,
+      alphaTest: false,
+      vertexColor: false,
+      lightmapScale: 1,
+      lightmapOnUv1: true,
+      materialDiffuse: Vector4.all(1),
+      materialAmbient: Vector4(0, 0, 0, 1),
+      agent: AgentLook.read('A', (a, k) => keys[k]),
+      sceneFog: (
+        enabled: sceneOn,
+        near: 100.0,
+        far: 220.0,
+        color: Vector4(0.25, 0, 0, 1),
+      ),
+      emissiveIntensity: 0,
+      exposure: 1,
+    );
+    const lava = {
+      'Fog Override settings': true,
+      'Fog Mesh Enabled': true,
+      'Fog Mesh Near Plane': 10.0,
+      'Fog Mesh Far Plane': 150.0,
+      'Fog Mesh Color': [0.694118, 0.054902, 0.0, 1.0],
+    };
+    final p = params(lava);
+    expect(p['misc']!.z, 1);
+    expect(p['fog_params']!.x, 10);
+    expect(p['fog_color']!.x, closeTo(0.694118, 1e-6));
+    // Also with the scene's fog off: the mesh's block has its own colour.
+    expect(
+      params(lava, sceneOn: false)['fog_color']!.x,
+      closeTo(0.694118, 1e-6),
+    );
+    // The same enabled/near/far as the scene: the view's block (scene colour).
+    final same = params({
+      ...lava,
+      'Fog Mesh Near Plane': 100.0,
+      'Fog Mesh Far Plane': 220.0,
+    });
+    expect(same['fog_color']!.x, closeTo(0.25, 1e-6));
+    // A skydome: override on, mesh fog off → colour 0, no fog.
+    final sky = params({'Fog Override settings': true});
+    expect(sky['misc']!.z, 0);
+    expect(sky['fog_color'], Vector4.zero());
+    // No override: the scene's.
+    expect(params(const {})['fog_color']!.x, closeTo(0.25, 1e-6));
   });
 
   test('misc.w is VAR_ALPHA; Constant Alpha × Multiply in [0, 1) forces '
@@ -240,6 +298,31 @@ void materialParamsTests() {
     expect(look.textureKey('own.d3dtx'), isNull);
     expect(look.textureKey('ui_action_arrowStroke.d3dtx'), isNull);
     expect(look.textureKey(null), isNull);
+  });
+
+  // `Render Texture Overrides` (0x6a79d0): texture → replacement by name,
+  // "" hides the instance; TownFair's night clouds.
+  test('Render Texture Overrides swap a texture by name or hide it', () {
+    final look = AgentLook.read(
+      'obj_cloudsTownFair',
+      (a, k) => switch (k) {
+        'Render Texture Overrides' => {
+          r'$map': [
+            ['tile_cloudsA.d3dtx', 'tile_cloudsTownFairNight.d3dtx'],
+            ['tile_gone.d3dtx', ''],
+          ],
+        },
+        'own - Texture' => 'swapped.d3dtx',
+        _ => null,
+      },
+    );
+    expect(look.textureKey('tile_cloudsA.d3dtx'), 'tile_cloudsTownFairNight');
+    expect(look.textureKey('TILE_CLOUDSA.d3dtx'), 'tile_cloudsTownFairNight');
+    expect(look.textureVisible('tile_cloudsA.d3dtx'), isTrue);
+    expect(look.textureVisible('tile_gone.d3dtx'), isFalse);
+    expect(look.textureKey('tile_gone.d3dtx'), isNull);
+    expect(look.textureKey('own.d3dtx'), 'swapped');
+    expect(look.textureKey('other.d3dtx'), isNull);
   });
 
   // `<stem> - Light Color Diffuse` (Color, rgb only, default white) tints

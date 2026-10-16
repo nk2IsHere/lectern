@@ -102,11 +102,25 @@ Map<String, Vector4> materialParams({
   bool varAlpha = false,
   TextureInstanceKeys instance = TextureInstanceKeys.none,
 }) {
-  // Fog Override settings swaps in the mesh's own enabled/near/far (0x6abee7);
-  // Fog Mesh Color is not used on this path.
-  final on = agent.fogOverride ? agent.fogMeshEnabled : sceneFog.enabled;
-  final near = agent.fogOverride ? agent.fogMeshNear : sceneFog.near;
-  final far = agent.fogOverride ? agent.fogMeshFar : sceneFog.far;
+  // Fog Override settings swaps in the mesh's own enabled/near/far when any
+  // of them differs from the scene's (0x6abee7–0x6abf38). The draw then
+  // rebuilds the view's fog block (bit 0x2, 0x6ac5e6–0x6ac6b6): the colour
+  // becomes the mesh's Fog Mesh Color (RO +0x418) when its fog is on, else 0
+  // (no fog: f has FogColor.a in it); without that difference the view's
+  // block stands, the scene's colour (0 with scene fog off, 0x65ac08).
+  final override =
+      agent.fogOverride &&
+      (agent.fogMeshEnabled != sceneFog.enabled ||
+          agent.fogMeshNear != sceneFog.near ||
+          agent.fogMeshFar != sceneFog.far);
+  final on = override ? agent.fogMeshEnabled : sceneFog.enabled;
+  final near = override ? agent.fogMeshNear : sceneFog.near;
+  final far = override ? agent.fogMeshFar : sceneFog.far;
+  final fogColor = !on
+      ? Vector4.zero()
+      : override
+      ? agent.fogMeshColor.clone()
+      : sceneFog.color.clone();
   final range = far - near;
   final d = agent.diffuseColor;
   // The texture instance's Light Color Diffuse (rgb, 0x6a24a2).
@@ -154,7 +168,7 @@ Map<String, Vector4> materialParams({
     'color_plane': agent.renderFxColorEnabled && colorPlane != null
         ? colorPlane.clone()
         : Vector4.zero(),
-    'fog_color': sceneFog.color.clone(),
+    'fog_color': fogColor,
     'fog_params': Vector4(near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
     'uv_xform': agent.textureTransform(diffuseTexture),
   };

@@ -1302,6 +1302,7 @@ class LookBinding {
         look.fogMeshEnabled,
         look.fogMeshNear,
         look.fogMeshFar,
+        look.fogMeshColor,
         look.diffuseColor,
         look.emissionColor,
         look.alphaRef,

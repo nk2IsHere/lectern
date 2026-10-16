@@ -289,6 +289,7 @@ class AgentLook {
       fogMeshEnabled = _bool(v(agent, 'Fog Mesh Enabled'), false),
       fogMeshNear = _num(v(agent, 'Fog Mesh Near Plane'), 1),
       fogMeshFar = _num(v(agent, 'Fog Mesh Far Plane'), 20),
+      fogMeshColor = _color(v(agent, 'Fog Mesh Color'), Vector4(1, 1, 1, 1)),
       lightEnv = _bool(v(agent, 'Render LightEnv Enable'), false),
       lightEnvIntensity = _num(v(agent, 'Render LightEnv Intensity'), 1),
       lightEnvNode = _symName(v(agent, 'Render LightEnv Node')) ?? 'head',
@@ -393,7 +394,9 @@ class AgentLook {
     if (texture == null) return true;
     final dot = texture.lastIndexOf('.');
     final stem = dot < 0 ? texture : texture.substring(0, dot);
-    return _visible[stem] ??= _v(agent, '$stem - Visible') != false;
+    return _visible[stem] ??=
+        _v(agent, '$stem - Visible') != false &&
+        textureOverrides[stem.toLowerCase()] != '';
   }
 
   final _tint = <String, Vector3>{};
@@ -485,11 +488,40 @@ class AgentLook {
         {'file': final String f} => f,
         _ => null,
       };
-      if (file == null || file.isEmpty) return null;
-      final to = _stem(file);
-      return to.toLowerCase() == stem.toLowerCase() ? null : to;
+      if (file != null && file.isNotEmpty) {
+        final to = _stem(file);
+        return to.toLowerCase() == stem.toLowerCase() ? null : to;
+      }
+      final over = textureOverrides[stem.toLowerCase()];
+      if (over == null || over.isEmpty) return null;
+      return over.toLowerCase() == stem.toLowerCase() ? null : over;
     });
   }
+
+  Map<String, String>? _overrides;
+
+  /// `Render Texture Overrides` (Map<String, String>, default empty in
+  /// module_renderable.prop) by lower-cased texture stem: the replacement
+  /// texture's stem, or "" to hide. Its setter 0x6a79d0 first restores every
+  /// texture instance (0x6a0870 with its own, +0x24 = 0), then for each
+  /// entry finds the instances whose name Symbol is the key's, hides them
+  /// (+0x24 = 1) when the value is empty, else loads the value by name and
+  /// swaps it in (0x6a0870), the same swap as `<stem> - Texture`. TownFair's
+  /// night clouds (tile_cloudsA → tile_cloudsTownFairNight) and
+  /// WildernessTile's background trees use it.
+  Map<String, String> get textureOverrides => _overrides ??= () {
+    final out = <String, String>{};
+    if (_v(agent, 'Render Texture Overrides') case {
+      r'$map': final List entries,
+    }) {
+      for (final e in entries) {
+        if (e case [final String from, final String to]) {
+          out[_stem(from).toLowerCase()] = to.isEmpty ? '' : _stem(to);
+        }
+      }
+    }
+    return out;
+  }();
 
   static String _stem(String file) {
     final dot = file.lastIndexOf('.');
@@ -507,6 +539,11 @@ class AgentLook {
       alphaRef,
       receiveShadowIntensity;
   final String lightEnvNode;
+
+  /// `Fog Mesh Color` (RO +0x418, setter 0x69b470): the draw's fog colour
+  /// while the override differs from the scene's fog (pack.dart
+  /// [materialParams]).
+  final Vector4 fogMeshColor;
   final Vector4 diffuseColor, emissionColor, specularColor;
   final double specularIntensity;
 
