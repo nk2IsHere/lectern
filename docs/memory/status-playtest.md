@@ -1,30 +1,18 @@
 ---
 name: status-playtest
-description: Ep101 play-test state as of 2026-10-15 — what the 10-14/10-15 sessions fixed (commits), the open bugs and caveats, the user's pending decisions, and the unfinished C2 sim-isolate work waiting in data/work/c2-src
+description: Ep101 play-test state — what the 10-14/10-15 sessions fixed (commits), C2 landed, the round-2 bug agents (run 20261015-185315), open bugs and caveats, the user's pending decisions
 type: project
 ---
 
 As of 2026-10-15 (branch `sp4`, HEAD c59e6c1, pushed). The user plays Ep101 with `apps/mcsm_player/tool/play.sh`, which builds HEAD only ([[feedback-agent-workflow]]), and reports bugs as F12 dumps (`data/runs/<stamp>/dumps/<n>`) or F6 frame recordings (`runs/<stamp>/frames/<n>/`).
 
-## Unfinished: perf C2, the sim isolate (resume first)
+## Perf C2, the sim isolate: landed 2026-10-16
 
-The C2 agent was stopped at the user's request while it was verifying stages; its work was complete.
-- **Where:** a scratch git clone, `data/work/c2-src`, branch `c2`, 4 commits on c59e6c1:
-  - `130c3b0` C2-1a: replication primitives;
-  - `902dc3d` C2-1b: the player reads the game through a GameView/SimHost boundary (one isolate);
-  - `3c89bf7` C2-2: IsolateSim, the game on its own isolate (`--sim=inline|isolate`);
-  - `064a555` docs.
-- **Build mirror:** `data/work/mcsm-c2`. Scratch helpers (session temp, may be gone): `c2env.sh`, `stagecheck.sh` and `commit-stages.sh`. `commit-stages.sh` fetches branch `c2` and commits each stage with a pathspec, but its `base=` must be c59e6c1, not 3e06ffe.
-- **Measured (its last run):**
-  - TownFair 39.2 → 45.9 fps (frame 25.5 → 21.3 ms; UI tick 9.0 → 4.5 ms);
-  - TownFair late 32.9 → 40.7 fps;
-  - WildernessMine 92 → 118 fps; D1 87 → 115 fps.
-  - `route_bench` fingerprints and captures were identical (`fp-final.log`: tf/th/run identical).
-- **To finish:**
-  1. Run each stage's tests and build on its own (stage 1 was mid-check).
-  2. Commit stage by stage with pathspecs, not including `packages/mcsm_look/test/look_frame_test.dart`: c2-src carries HEAD's version of it, not the user's staged edit.
-  3. Push, then play-test real time (input latency, panel, saves, audio clock).
-- **Left for 60 fps after C2:** look constants on the sim (C2-3), particles, and a leaner paint (D2). Flutter GPU's fixed per-draw native cost (~6 µs) is the floor.
+The game runs on its own isolate in real time (`--sim=isolate`, the default; `--sim=inline` is the fallback, captures stay inline). Every stage was checked on its own (suites, analyze, release build). A real-time integration test (`integration_test/realtime_isolate_test.dart`) covers F1, F12, F5, one frame of input latency and a sim crash ("The game stopped", panel still up). F12/F5 record the sim one frame after the picture shown (about 16 ms; left as is). See [[status-perf]].
+
+## Play-test round 2 (2026-10-16): in progress
+
+The user played Ep101 to near the end (run `data/runs/20261015-185315`, 58 F12 dumps, most cosmetic; 58 = Jesse can't walk forward). The fixes run as agents in pairs (the user's limit: 2 agents at once, to save usage), each in its own worktree of `data/work/c2-src` on a `fix-<name>` branch, with a shared brief and a two-slot lock for heavy steps. Groups: ui (10, 24, 34, 58), chore-dialog (2, 3, 5, 6, 12, 18, 20, 40, 48–56), chore-action (7, 30, 31, 33, 37–39), light (4, 8, 9, 11, 13, 14, 17, 19, 25, 45, 46), env (15, 16, 29, 34, 44, 45, 49, 52), fx (26, 47, 55, 57), audio (1, 11, 22, 35, 41, 42), then two features: preload (pre-decode audio and other assets ahead of need, freed on scene swap, memory traded for speed) and engine (the Flutter GPU patch, approved by the user on 10-16).
 
 ## Fixed in the 10-14/10-15 sessions (all pushed)
 
@@ -69,7 +57,7 @@ The C2 agent was stopped at the user's request while it was verifying stages; it
 
 ## Waiting on the user
 
-- Whether to patch and build the Flutter engine (per-draw native cost) for the last ms to 60 fps.
+- The Flutter engine patch is approved (10-16); it needs tens of GB of disk, so the user must first delete the old agent mirrors in `data/work/`.
 - **The user's save store `data/saves/default`** got `_saveslot1_checkpoint10` (and store.json) at 08:56 on 10-15 from an agent's real-time run without `--saves=off`. Run snapshots are under `data/saves/snapshots/`; ask before restoring.
 - **Disk:**
   - ~20 GB of agent mirrors are in `data/work/` (mcsm-face, -light, -lightenv, -main, -perf, -perf3, -rt, -shadow, -shadowfix, -sky, c2*).

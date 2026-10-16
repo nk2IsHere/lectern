@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (sim isolate) assessed and planned, not built; how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; how to profile without disturbing the user
 type: project
 ---
 
@@ -218,18 +218,38 @@ Plan: `docs/superpowers/plans/2026-10-15-perf-d-draw-cost.md` (spec R7). The goa
 
 **Left (why TownFair isn't at 60):**
 - The UI isolate does ~21.7 ms of CPU: tick 8.9, paint 12.5. 60 fps needs ≲ 13 ms.
-- Phase C2 (sim isolate) is assessed and planned in `docs/superpowers/plans/2026-10-15-perf-c2-sim-isolate.md`. It moves ~5–7 ms but leaves ~14–16 ms on the UI.
+- Phase C2 (sim isolate) is assessed and planned in `docs/superpowers/plans/2026-10-15-perf-c2-sim-isolate.md`. It moves ~5–7 ms but leaves ~14–16 ms on the UI. (Done since: next section.)
 - The paint's floor is Flutter GPU's per-draw native cost. Candidates: a patched engine (estimated −3 to −5 ms), or a TtMesh colour-pass vertex stage without the 40-member block (fmat emitter).
 
-## Phase C2 (sim isolate): implemented, not yet committed (2026-10-15)
+## Phase C2 (the game on its own isolate, 2026-10-15): done
 
-The work was stopped mid-verification at the user's request. It sits in the scratch clone `data/work/c2-src`, branch `c2` (C2-1a 130c3b0, C2-1b 902dc3d, C2-2 3c89bf7, docs 064a555, on c59e6c1). Its own measurements:
-- TownFair 39.2 → 45.9 fps (UI tick 9.0 → 4.5 ms);
-- WildernessMine 92 → 118 fps;
-- D1 87 → 115 fps;
-- fingerprints and captures identical.
+Plan: `docs/superpowers/plans/2026-10-15-perf-c2-sim-isolate.md` ("Execution"). Stages C2-1 (the boundary, one isolate) and C2-2 (the isolate); C2-3 (the look's CPU side) not done.
 
-Finishing steps (per-stage checks, commit by pathspec, real-time play-test) are in [[status-playtest]].
+**How:** the UI isolate keeps a replica of what it reads; the binding, look, particles and world text run unchanged on it.
+- `Runtime.replica` over the player's own `SliceIndex`: the property store fed by coalesced set/key deltas (`PropertyStore.startTracking`, `takeDelta`, `applyDelta`), agent states, placement (`AgentWorld.takeDelta`), the event log.
+- `GameView` (mcsm_game `sim/`): scenes, live agents (`SliceAgent.index`), texture overrides, and the draw answers (cameras, world texts, cursor, overlay) the `FrameExtractor` takes for the hosts the player has.
+- `SimHost` (player) owns the GameSession, input, recorder, autopilot and the audio bridge; `InlineSim` (capture, `--sim=inline`) or `IsolateSim` (real time: `Isolate.spawn`, one frame ahead of the paint). `RemoteAudioSink`: the sim's bridge sends to the render isolate itself.
+- Reads with game side effects keep HEAD's order: the replica's new property views and agent sets are touches the game repeats; scene cameras (`GetCamera` caches) and text resolves are taken at the player's apply / layout (inline).
+
+**Equivalence:** `route_bench --fingerprint` identical (TownFair dump route, treehouse seed, run 013210 to 1028.6 s); captures byte-identical to HEAD (TownFair, treehouse with events and audio, run 013210), inline and with `--sim=isolate`; `sim_mirror_data_test`, `route_bench --mirror`; a real-time route recorded with the isolate replays headless as HEAD's does.
+
+**Measured** (release, `--audio=off`, unattended; HEAD 3e06ffe vs isolate in one session; gap ms p50 / p95 (fps mean); UI CPU = tick − sim wait + paint):
+
+| Stretch | HEAD | Isolate | UI CPU | UI tick |
+|---|---|---|---|---|
+| TownFair 90–125 s | 25.5 / 31.5 (39.2) | 21.3 / 28.4 (45.9) | 22.7 → 19.4 | 9.0 → 4.5 |
+| TownFair, panel open | 26.0 / 34.8 (37.9) | 21.7 / 30.0 (44.6) | 22.8 → 19.3 | 9.1 → 4.5 |
+| TownFair late (013210 875–905 s) | 29.8 / 37.6 (32.9) | 23.9 / 29.7 (40.7) | 27.4 → 22.0 | 12.9 → 8.1 |
+| WildernessMine (013210 155–190 s) | 9.8 / 16.8 (92) | 8.3 / 10.2 (118) | 9.1 → 7.4 | 6.2 → 4.4 |
+| Treehouse D1 5–60 s | 10.2 / 17.8 (87) | 8.3 / 10.7 (115) | 9.6 → 7.7 | 6.1 → 4.1 |
+
+- The sim's TownFair frame: tick 4.8 + extraction 0.3 ms; the UI waits ~0.01 ms for it. `--sim=inline` costs +0.5 ms of tick.
+- Pipelining adds one presented frame between input and display (spec C-e); `--sim=inline` keeps HEAD's latency. The sim's audio commands land one frame later so they stay against the picture.
+- This session's machine was slower than the D session's (HEAD TownFair 25.5 vs 25.6 ms then; an earlier, busier run today 29.5).
+
+**Left for 60 fps in TownFair** (isolate, ms p50): paint 13.8 (shadows 5.9, scene render 7.2) + UI tick 4.5 (look 1.6, binding 1.25, particles 1.2) = 19.4; 60 fps needs ≲ 14.5. Next: C2-3 (the look's constants on the sim, ~1.6 ms), particles' simulation on the sim (~0.6), D2 on the paint (a patched Flutter GPU, est. 3–5 ms).
+
+**Caution for real-time measuring:** a real-time treehouse run without `--saves=off` writes checkpoints into the user store (`data/saves/default`); a route with a recorded start reopens its snapshot read-only.
 
 ## Tools
 
@@ -241,6 +261,8 @@ Finishing steps (per-stage checks, commit by pathspec, real-time play-test) are 
   - a 1 %-alpha click-through floating window;
   - App Nap is off;
   - a watchdog forces frames when the OS stops sending them.
+- `mcsm_player --sim=inline|isolate`: where the game runs (real time `isolate`, capture `inline`); `--profile` adds `sim.tick`, `sim.extract`, `sim.wait`.
+- `route_bench --mirror=<n>`: feeds each frame's snapshot into a GameView and checks it against the game every n frames.
 - `mcsm_player --gpu-bench`: Flutter GPU's CPU cost per draw, per bind and per pipeline switch (synthetic, offscreen), then exit.
 - `PROFILE_RAW=<dir>` (`tools/profiler`, used by `tool/profile.sh`): every CPU sample's stack, for call-tree breakdowns.
 - **Native stacks:** `sample <pid> 10 -file out.txt` on the release player. The engine's symbols come from `data/flutter/bin/cache/artifacts/engine/darwin-x64-release/FlutterMacOS.xcframework/.../dSYMs` (it matches the bundled framework's UUID).
