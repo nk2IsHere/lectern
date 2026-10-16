@@ -3,4 +3,15 @@
 # image (tools/toolchain/sync.sh). Prints the app's work dir.
 set -e
 root=$(${0:A:h:h:h:h}/tools/toolchain/sync.sh packages/mcsm_chore packages/mcsm_runtime packages/mcsm_lua packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_cargo packages/mcsm_look packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_jobs packages/mcsm_paths third_party/flutter_scene apps/mcsm_player)
-echo $root/apps/mcsm_player
+app=$root/apps/mcsm_player
+# flutter build re-resolves only when the app's own pubspec changes, so a path
+# package's new dependency (mcsm_audio_out → mcsm_cargo) left a stale package
+# config. Resolve when any mirrored pubspec is newer than the last resolve
+# (a stamp of ours: pub leaves an unchanged package config untouched, and
+# touching that file would make the build recompile).
+stamp=$app/.dart_tool/mcsm_pub_get.stamp
+if [[ ! -f $app/.dart_tool/package_config.json || ! -f $stamp || -n $(find $root/packages $root/third_party $app -maxdepth 2 -name pubspec.yaml -newer $stamp -print -quit) ]]; then
+  (cd $app && flutter pub get >&2)
+  touch $stamp
+fi
+echo $app
