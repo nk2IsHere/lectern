@@ -23,6 +23,7 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Status: unpacker done](docs/memory/status-unpacker-done.md): sub-project 1 built + verified on both seasons; outputs, open questions, next step
 - [Proposal: slice converter decisions](docs/superpowers/specs/2026-10-10-slice-converters-proposal.md): unapproved D1–D7 choices for sub-project 2 (glTF+PNG, .fscene, typed-JSON mirror, FMOD, output drive)
 - [Feedback: own the tooling](docs/memory/feedback-own-the-tooling.md): research/patches/derived tools live in-repo; merge locally and push to origin (GitHub), no PRs; prefer our own tools over third-party runtimes
+- [Feedback: use libraries](docs/memory/feedback-use-libraries.md): general infrastructure (audio I/O, allocators, queues, codecs, platform glue) from established libraries (cpal, rlsf, basedrop, crossbeam…); our own code is for the game's formats and traced behaviour
 - [Feedback: autonomy](docs/memory/feedback-autonomy.md): run spec→plan→execute without check-ins; ask only for real product decisions, money/accounts, irreversible or outward actions
 - [Feedback: no pkill](docs/memory/feedback-no-pkill.md): never kill mcsm_player by name — the user plays at the same time; stop only your own PID
 - [Feedback: agent workflow](docs/memory/feedback-agent-workflow.md): agents build in private mirrors (never data/work/mcsm-head), play.sh builds HEAD, runs unattended+silent, verify rendering in real time, user evidence beats "the exe does the same", commit by pathspec/temp index

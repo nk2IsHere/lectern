@@ -13,3 +13,4 @@ As of 2026-10-10: keep every relevant patch, research artifact and tool inside t
 - Anything derived from game content (dumps, disassembly, decrypted scripts) goes under `MCSM_DATA` (`data/research/`, [[storage-data-location]]), never into git — check before every push.
 - When finishing a branch, merge locally and push; don't open a PR.
 - Prefer our own implementations over third-party runtimes (e.g. FMOD) when that's feasible. Third-party code stays reference-only ([[decision-prior-art-as-reference]]).
+- This is about the game's formats and engine behaviour. General infrastructure (audio device I/O, allocators, queues, codecs, platform glue) comes from established libraries ([[feedback-use-libraries]]).
