@@ -305,6 +305,7 @@ class _Writer {
       f64(p.minimum);
       f64(p.maximum);
       f64(p.defaultValue);
+      i32(p.type);
       list(p.instruments, (sp) {
         f64(sp.start);
         f64(sp.length);

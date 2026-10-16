@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'biquad.dart';
 import 'dsp.dart';
+import 'spatial.dart';
 
 /// FMOD_DSP_TYPE_LOWPASS (3): cutoff Hz (0), resonance (1). A 4th-order
 /// Butterworth: two RBJ biquads, each Q × resonance (O: exact to 16-bit).
@@ -83,24 +84,54 @@ class ThreeEq extends Dsp {
   }
 }
 
-/// FMOD_DSP_TYPE_PAN (27), 2D: stereo position −100..100 (1). A mono input
+/// FMOD_DSP_TYPE_PAN (27). 2D: stereo position −100..100 (1). A mono input
 /// pans at constant power (L = cos θ, R = sin θ); a stereo input is balanced
-/// per channel by √2·cos θ and √2·sin θ, with no cross-feed (O). The output is
-/// stereo.
+/// per channel by √2·cos θ and √2·sin θ, with no cross-feed (O). In surround
+/// mode (0 = 2) with a 3D pan blend (17) above 0, the source at [azimuth]
+/// and [distance] (the event's position relative to the listener, set by
+/// the event's 3D attributes) is panned and attenuated as FMOD 1.06 does
+/// ([Spatial]); a blend below 1 mixes in the 2D pan [I: S1 uses 0 or 1].
+/// The output is stereo.
 class Pan extends Dsp {
   Pan()
     : super([
         1, 0, 0, 360, 0, 0, 1, 60, 0, 255, 0, 0, 1, 20, 0, 0, 0, 0, 0, 0, 3, //
       ]);
 
+  /// The source's direction (degrees, 0 ahead, +90 right) and distance.
+  double azimuth = 0, distance = 0;
+  final _g = Float64List(4);
+
   @override
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final th = (params[1].clamp(-100, 100) + 100) / 200 * math.pi / 2;
     final k = mono ? 1.0 : math.sqrt2;
     final l = k * math.cos(th), r = k * math.sin(th);
+    final blend = params[17];
+    if (params[0] != 2 || blend <= 0) {
+      for (var i = 0; i < frames; i++) {
+        buf[i * 2] *= l;
+        buf[i * 2 + 1] *= r;
+      }
+      return false;
+    }
+    final g = _g;
+    Spatial.gains(params, azimuth, distance, mono, g);
+    final b = blend > 1 ? 1.0 : blend, d2 = 1 - b;
+    final ll = g[0] * b + d2 * l, rr = g[3] * b + d2 * r;
+    final rl = g[1] * b, lr = g[2] * b;
+    if (mono) {
+      final mr = lr + d2 * r;
+      for (var i = 0; i < frames; i++) {
+        buf[i * 2] *= ll;
+        buf[i * 2 + 1] *= mr;
+      }
+      return false;
+    }
     for (var i = 0; i < frames; i++) {
-      buf[i * 2] *= l;
-      buf[i * 2 + 1] *= r;
+      final x = buf[i * 2], y = buf[i * 2 + 1];
+      buf[i * 2] = x * ll + y * rl;
+      buf[i * 2 + 1] = x * lr + y * rr;
     }
     return false;
   }

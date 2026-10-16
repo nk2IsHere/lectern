@@ -68,6 +68,14 @@ class StopEvent extends AudioCommand {
   final bool fade;
 }
 
+/// FMOD Studio's 3D attributes, as the event's position relative to the
+/// listener: [azimuth] degrees (0 ahead, +90 right) and [distance] (the
+/// bridge computes them from Telltale's positions; see [Listener3D]).
+class SetSpatial extends AudioCommand {
+  const SetSpatial(super.id, this.azimuth, this.distance);
+  final double azimuth, distance;
+}
+
 class StartSnapshot extends AudioCommand {
   const StartSnapshot(super.id, this.path);
   final String path;
@@ -206,6 +214,8 @@ class AudioEngine implements AudioRenderer {
             (i.def.timeline.length - i.cursor) / timelineRate;
         if (i.def.isOneshot && left < 0.5) return;
         if (!i.setParameter('Stop Trigger', 1)) i.stop();
+      case SetSpatial(:final id, :final azimuth, :final distance):
+        _event(id)?.setSpatial(azimuth, distance);
       case SetPaused(:final id, :final paused):
         _event(id)?.paused = paused;
       case StopEvent(:final id, :final fade):

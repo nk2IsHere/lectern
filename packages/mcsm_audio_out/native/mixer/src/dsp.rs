@@ -239,7 +239,9 @@ enum State {
     ThreeEq { low: [Biquad; 2], mid: [Biquad; 4], high: [Biquad; 2] },
     One(Biquad),
     Distortion,
-    Pan,
+    /// The source's direction (degrees) and distance (the event's 3D
+    /// attributes relative to the listener).
+    Pan { az: f64, dist: f64 },
     Compressor { use_sidechain: bool, env: f64, gr: f64 },
     Limiter { g: [f64; 2], fresh: bool },
     Tremolo { t: f64 },
@@ -297,6 +299,14 @@ impl Keys {
 }
 
 impl Dsp {
+    /// A PAN DSP's source position relative to the listener.
+    pub fn set_spatial(&mut self, azimuth: f64, distance: f64) {
+        if let State::Pan { az, dist } = &mut self.st {
+            *az = azimuth;
+            *dist = distance;
+        }
+    }
+
     pub fn new(kind: i32, taps: &'static [f64]) -> Option<Dsp> {
         let (dflt, st) = match kind {
             LOWPASS => (D_LOWPASS, State::Lowpass([Biquad::new(); 2])),
@@ -333,7 +343,7 @@ impl Dsp {
                 })),
             ),
             TREMOLO => (D_TREMOLO, State::Tremolo { t: 0.0 }),
-            PAN => (D_PAN, State::Pan),
+            PAN => (D_PAN, State::Pan { az: 0.0, dist: 0.0 }),
             THREEEQ => (
                 D_EQ3,
                 State::ThreeEq { low: [Biquad::new(); 2], mid: [Biquad::new(); 4], high: [Biquad::new(); 2] },
@@ -512,13 +522,36 @@ impl Dsp {
                 }
                 mono
             }
-            State::Pan => {
+            State::Pan { az, dist } => {
                 let th = (dclamp(p[1], -100.0, 100.0) + 100.0) / 200.0 * PI / 2.0;
                 let k = if mono { 1.0 } else { SQRT2 };
                 let (l, r) = (k * th.cos(), k * th.sin());
+                let blend = p[17];
+                if p[0] != 2.0 || blend <= 0.0 {
+                    for i in 0..frames {
+                        buf[i * 2] = (buf[i * 2] as f64 * l) as f32;
+                        buf[i * 2 + 1] = (buf[i * 2 + 1] as f64 * r) as f32;
+                    }
+                    return false;
+                }
+                let g = crate::spatial::gains(p, *az, *dist, mono);
+                let b = if blend > 1.0 { 1.0 } else { blend };
+                let d2 = 1.0 - b;
+                let ll = g[0] * b + d2 * l;
+                let rr = g[3] * b + d2 * r;
+                let (rl, lr) = (g[1] * b, g[2] * b);
+                if mono {
+                    let mr = lr + d2 * r;
+                    for i in 0..frames {
+                        buf[i * 2] = (buf[i * 2] as f64 * ll) as f32;
+                        buf[i * 2 + 1] = (buf[i * 2 + 1] as f64 * mr) as f32;
+                    }
+                    return false;
+                }
                 for i in 0..frames {
-                    buf[i * 2] = (buf[i * 2] as f64 * l) as f32;
-                    buf[i * 2 + 1] = (buf[i * 2 + 1] as f64 * r) as f32;
+                    let (x, y) = (buf[i * 2] as f64, buf[i * 2 + 1] as f64);
+                    buf[i * 2] = (x * ll + y * rl) as f32;
+                    buf[i * 2 + 1] = (x * lr + y * rr) as f32;
                 }
                 false
             }

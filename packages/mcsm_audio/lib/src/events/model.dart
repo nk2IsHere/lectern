@@ -84,6 +84,36 @@ class EventDef {
   final TimelineDef timeline;
   final Json json;
 
+  /// The event's user property `IgnorePlayerOrigin` is set: Telltale plays
+  /// it at its own position, not moved by the listener's player origin
+  /// (0x9da4a0 reads it; 0x7a63c0).
+  late final bool ignorePlayerOrigin = _list(
+    json['userProperties'],
+  ).any((u) => u['name'] == 'IgnorePlayerOrigin' && _d(u['value']) != 0);
+
+  /// Whether the event's sound depends on its 3D position: an automatic
+  /// parameter (FMOD_STUDIO_PARAMETER_TYPE 1 distance, 2 cone angle), a 3D
+  /// panner (PAN in surround mode with 3D pan blend > 0) on any of its
+  /// buses, or a nested event that does.
+  late final bool spatial =
+      parameters.any((p) => p.type != 0) ||
+      [masterTrack, ...tracks, ...returns].any((b) => b.effects.any(_pan3d)) ||
+      timeline.placements.any((p) => _nestedSpatial(p.instrument)) ||
+      parameters.any(
+        (p) => p.instruments.any((s) => _nestedSpatial(s.instrument)),
+      );
+
+  static bool _pan3d(Json fx) {
+    if (fx['dspType'] != 27 || fx['bypass'] == true) return false;
+    final ps = _list(fx['parameters']);
+    if (ps.length < 18) return false;
+    return _d(ps[0]['value']) == 2 && _d(ps[17]['value']) > 0;
+  }
+
+  static bool _nestedSpatial(InstrumentDef i) =>
+      (i.nested?.spatial ?? false) ||
+      i.entries.any((e) => _nestedSpatial(e.$2));
+
   /// FMOD's isOneshot: the event can end by itself (no loop region and no
   /// endlessly looping instrument) [I].
   bool get isOneshot =>

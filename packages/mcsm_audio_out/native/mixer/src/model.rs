@@ -160,6 +160,8 @@ pub struct ParamDef {
     pub min: f64,
     pub max: f64,
     pub def: f64,
+    /// FMOD_STUDIO_PARAMETER_TYPE: 0 game-controlled, 1 automatic distance.
+    pub kind: i32,
     pub sheets: Vec<Sheet>,
 }
 
@@ -450,6 +452,7 @@ impl<'a> Rd<'a> {
             min: r.f64(),
             max: r.f64(),
             def: r.f64(),
+            kind: r.i32(),
             sheets: r.list(|r| Sheet { start: r.f64(), length: r.f64(), inst: r.inst() }),
         });
         let place = self.list(|r| Placement { start: r.i64(), length: r.i64(), timelocked: r.b(), inst: r.inst() });

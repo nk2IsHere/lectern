@@ -63,6 +63,13 @@ class BusStrip {
     return null;
   }
 
+  /// The PAN DSPs here (they take the event's 3D position).
+  Iterable<Pan> get pans sync* {
+    for (final s in _stages) {
+      if (s case _Effect(:final Pan dsp)) yield dsp;
+    }
+  }
+
   /// Compressors here, by effect GUID (sidechain targets).
   Iterable<(String, Compressor)> get compressors sync* {
     for (final s in _stages) {

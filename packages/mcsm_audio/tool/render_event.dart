@@ -5,7 +5,7 @@
 ///
 /// usage: `dart run tool/render_event.dart slice out.wav seconds event`
 /// `[--param=name=value]... [--at=seconds:name=value]... [--stop-at=seconds]`
-/// `[--seed=n] [--cache=dir] [--snap=path]`
+/// `[--seed=n] [--cache=dir] [--snap=path] [--spatial=seconds:azimuth:distance]...`
 library;
 
 import 'dart:io';
@@ -73,6 +73,10 @@ void main(List<String> args) {
       SetParameter(0, kv[0], double.parse(kv[1])),
       at: (double.parse(at) * 48000).round(),
     );
+  }
+  for (final a in args.where((a) => a.startsWith('--spatial='))) {
+    final [at, az, d] = a.substring(10).split(':').map(double.parse).toList();
+    engine.schedule(SetSpatial(0, az, d), at: (at * 48000).round());
   }
   if (_opt(args, 'stop-at') case final s?) {
     engine.schedule(const StopEvent(0), at: (double.parse(s) * 48000).round());

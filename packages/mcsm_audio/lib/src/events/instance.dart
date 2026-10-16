@@ -208,6 +208,35 @@ class EventInstance implements StripSink {
   }
 
   bool _programmerStarted = false;
+
+  /// The event's position relative to the listener (FMOD Studio's 3D
+  /// attributes, recomputed each update): direction in degrees (0 ahead,
+  /// +90 right) and distance; null until set.
+  (double, double)? spatial;
+
+  /// Sets the event's relative position: its automatic distance parameters
+  /// (type 1, clamped to their range; O: `sfx_TempleInt_Torch_lp` reads 0.5,
+  /// 1, …, 8 then 10 for distances 0.5–30 on [0, 10]), its PAN DSPs, and
+  /// its nested events (they play where their parent does).
+  void setSpatial(double azimuth, double distance) {
+    spatial = (azimuth, distance);
+    for (final p in def.parameters) {
+      if (p.type == 1) {
+        _params[p.guid] = distance.clamp(p.minimum, p.maximum).toDouble();
+      }
+    }
+    for (final st in [..._order, ?_inputBus]) {
+      for (final pan in st.pans) {
+        pan
+          ..azimuth = azimuth
+          ..distance = distance;
+      }
+    }
+    for (final v in _voices) {
+      if (v is _Nested) v.event.setSpatial(azimuth, distance);
+    }
+  }
+
   double parameter(String name) =>
       _params[_paramByName[name.toLowerCase()]?.guid] ?? 0;
 
@@ -505,6 +534,7 @@ class EventInstance implements StripSink {
         for (final (_, guid, initial) in inst.parameterStubs) {
           child.setParameterGuid(guid, initial);
         }
+        if (spatial case (final a, final d)) child.setSpatial(a, d);
         _voices.add(
           _Nested(child, inst, bus, owner: owner, cutoff: cutoff, delay: at),
         );

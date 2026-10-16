@@ -22,6 +22,7 @@ pub mod dsp;
 pub mod engine;
 pub mod model;
 pub mod source;
+pub mod spatial;
 
 use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};

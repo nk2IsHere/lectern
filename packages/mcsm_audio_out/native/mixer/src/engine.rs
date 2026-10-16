@@ -33,6 +33,9 @@ pub const OP_FORGET: i32 = 10;
 /// A waveform's source for its slot ([Cmd::id] the waveform), bound by the
 /// poster (spec R4).
 pub const OP_BIND: i32 = 11;
+/// The event's position relative to the listener: [Cmd::value] azimuth
+/// (degrees), [Cmd::seek] distance (mcsm_audio `SetSpatial`).
+pub const OP_SET_SPATIAL: i32 = 12;
 
 pub const NAME: usize = 160;
 
@@ -436,6 +439,17 @@ impl Strip {
             gain: None,
             last_peak: 0.0,
             end_peak: 0.0,
+        }
+    }
+
+    /// The PAN DSPs here take the event's 3D position.
+    fn set_spatial(&mut self, azimuth: f64, distance: f64) {
+        for s in self.st.iter_mut() {
+            if let Stage::Effect { dsp, .. } = s {
+                if dsp.kind == crate::dsp::PAN {
+                    dsp.set_spatial(azimuth, distance);
+                }
+            }
         }
     }
 
@@ -870,6 +884,8 @@ pub struct Inst {
     volume: f64,
     vol_prev: Option<f64>,
     programmer_started: bool,
+    /// The relative position (azimuth, distance), once set.
+    spatial: Option<(f64, f64)>,
 }
 
 /// The parameter values an instance's automation reads.
@@ -1071,6 +1087,7 @@ impl Inst {
             volume: 1.0,
             vol_prev: None,
             programmer_started: false,
+            spatial: None,
         });
         e.modulate(cx);
         e
@@ -1159,6 +1176,29 @@ impl Inst {
                 let d = &self.def.params[p];
                 self.values[self.slot[p]] = dclamp(value, d.min, d.max);
                 true
+            }
+        }
+    }
+
+    /// FMOD Studio's 3D attributes as the relative position (mcsm_audio
+    /// `EventInstance.setSpatial`): automatic distance parameters, PAN
+    /// DSPs, nested events.
+    pub fn set_spatial(&mut self, azimuth: f64, distance: f64) {
+        self.spatial = Some((azimuth, distance));
+        for (i, p) in self.def.params.iter().enumerate() {
+            if p.kind == 1 {
+                self.values[self.slot[i]] = dclamp(distance, p.min, p.max);
+            }
+        }
+        for &o in &self.order {
+            self.strips[o].set_spatial(azimuth, distance);
+        }
+        if let Some(ib) = self.input_bus.as_mut() {
+            ib.set_spatial(azimuth, distance);
+        }
+        for v in &self.voices {
+            if let Body::Nested { event, .. } = &mut v.borrow_mut().body {
+                event.set_spatial(azimuth, distance);
             }
         }
     }
@@ -1363,6 +1403,9 @@ impl Inst {
                 child.pitch += pitch;
                 for st in &inst.stubs {
                     child.set_param_guid(st.guid, st.initial);
+                }
+                if let Some((a, d)) = self.spatial {
+                    child.set_spatial(a, d);
                 }
                 self.voices.push(Arc::new(AtomicRefCell::new(Sound {
                     owner,
@@ -2592,6 +2635,11 @@ impl Core {
             OP_SET_PAUSED => {
                 if let Some(e) = self.event(cx, c.id, true) {
                     e.paused = c.flag;
+                }
+            }
+            OP_SET_SPATIAL => {
+                if let Some(e) = self.event(cx, c.id, true) {
+                    e.set_spatial(c.value, c.seek);
                 }
             }
             OP_STOP_EVENT => {

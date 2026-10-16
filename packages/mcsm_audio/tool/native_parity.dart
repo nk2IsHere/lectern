@@ -6,7 +6,8 @@
 /// engine's render of it.
 ///
 /// usage: `dart run tool/native_parity.dart <slice> <out dir>`
-/// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir]`
+/// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir] [--spatial]`
+/// (--spatial: only events whose sound depends on their 3D position)
 library;
 
 import 'dart:io';
@@ -100,10 +101,16 @@ void main(List<String> args) {
       ? (Directory(voiceDir).listSync().whereType<File>().map((f) => f.uri.pathSegments.last).toList()..sort())
       : <String>[];
   final rnd = math.Random(seed + 7);
+  // 3D events move around the listener (their own generator, so the rest of
+  // the script stays as it was).
+  final rnd3 = math.Random(seed + 11);
   final script = <(int, AudioCommand)>[];
   const step = 12000;
   var k = 0, t = 0;
-  final paths = events.entries.where((e) => e.value.kind != 'snapshot').toList();
+  final paths = events.entries
+      .where((e) => e.value.kind != 'snapshot')
+      .where((e) => !args.contains('--spatial') || e.value.spatial)
+      .toList();
   for (var i = offset; i < paths.length && k < limit; i += every, k++) {
     final MapEntry(key: path, value: def) = paths[i];
     t = k * step;
@@ -118,6 +125,11 @@ void main(List<String> args) {
     for (final p in def.parameters) {
       final v = p.minimum + (p.maximum - p.minimum) * rnd.nextDouble();
       script.add((t + 14400 + rnd.nextInt(9600), SetParameter(k, p.name, v)));
+    }
+    if (def.spatial) {
+      for (final dt in [0, 9600, 28800, 43200]) {
+        script.add((t + dt, SetSpatial(k, rnd3.nextDouble() * 360 - 180, rnd3.nextDouble() * 30)));
+      }
     }
     if (k % 3 == 0) script.add((t + 19200, SetVolume(k, 0.5)));
     if (k % 7 == 0) {
@@ -196,5 +208,6 @@ String _line(int at, AudioCommand c, String voiceDir) {
     StartSnapshot(:final path) => row(7, name: path),
     SetSnapshotParameter(:final name, :final value) => row(8, value: value, name: name.toLowerCase()),
     StopSnapshot() => row(9),
+    SetSpatial(:final azimuth, :final distance) => row(12, value: azimuth, seek: distance),
   };
 }

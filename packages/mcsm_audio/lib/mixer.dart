@@ -9,4 +9,5 @@ export 'src/mixer/dsp_filters.dart';
 export 'src/mixer/dsp_reverb.dart';
 export 'src/mixer/graph.dart';
 export 'src/mixer/snapshot.dart';
+export 'src/mixer/spatial.dart';
 export 'src/mixer/strip.dart';
