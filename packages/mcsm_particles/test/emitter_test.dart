@@ -239,6 +239,64 @@ void main() {
     }
   });
 
+  group('spawn shapes (0x7f06d0)', () {
+    // fx_rainEmitter's volume (templeHubNight): a cylinder 20 × 20 × 2.
+    const rain = <String, Object?>{
+      'Emitter - Enabled': true,
+      'Emitter - Max Particles': 30,
+      'Emitter - PP Lifespan Max': 1.0,
+      'Emitter - PP Lifespan Min': 1.0,
+      'Emitter - Spawn Volume Size': [20.0, 20.0, 2.0],
+      'Emitter - Spawn Shape': {'mVal': 3},
+    };
+
+    List<Vector3> spawnAt(Map<String, Object?> m) {
+      final e = ParticleEmitter(_params(m), null, null, seed: 3);
+      for (var i = 0; i < 600; i++) {
+        e.update(1 / 60, Matrix4.identity());
+        e.simulate(1 / 60);
+      }
+      return [for (final q in e.particles) q.position];
+    }
+
+    test('a cylinder spans the whole size around local Z (no × 0.5), '
+        'height in [−size.z, size.z]', () {
+      final ps = spawnAt(rain);
+      expect(ps.length, greaterThan(20));
+      var outside = 0;
+      for (final p in ps) {
+        final r = math.sqrt(p.x * p.x + p.y * p.y);
+        expect(r, lessThanOrEqualTo(20 + 1e-4));
+        expect(p.z.abs(), lessThanOrEqualTo(2 + 1e-4));
+        if (r > 10) outside++;
+      }
+      // The radius is linear in [0, 1) (not area-uniform): half beyond 10.
+      expect(outside, greaterThan(ps.length ~/ 4));
+    });
+
+    test('a sphere puts points within the size along each axis', () {
+      final ps = spawnAt({
+        ...rain,
+        'Emitter - Spawn Shape': {'mVal': 2},
+      });
+      for (final p in ps) {
+        final n = Vector3(p.x / 20, p.y / 20, p.z / 2);
+        expect(n.length, lessThanOrEqualTo(1 + 1e-4));
+      }
+    });
+
+    test('a box spans half the size', () {
+      final ps = spawnAt({
+        ...rain,
+        'Emitter - Spawn Shape': {'mVal': 1},
+      });
+      for (final p in ps) {
+        expect(p.x.abs(), lessThanOrEqualTo(10 + 1e-4));
+        expect(p.z.abs(), lessThanOrEqualTo(1 + 1e-4));
+      }
+    });
+  });
+
   group('fill (0x9a78a0 / 0x9a3420)', () {
     // Camera 3 m in front of the torch along world −Z, looking at it.
     final cam = ParticleCamera(

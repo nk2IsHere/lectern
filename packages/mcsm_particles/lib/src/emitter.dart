@@ -267,38 +267,66 @@ class ParticleEmitter {
     return table[_rng.below(table.length)];
   }
 
-  /// The spawn volume 0x7f06d0 (local space).
+  /// The spawn volume 0x7f06d0 (local space): `centre + size ∘ p`, where a
+  /// box scales its unit point by half the size and a sphere or cylinder by
+  /// the whole size (the × 0.5 sits in the box branch only, 0x7f0cd7).
   Vector3 _spawnPosition() {
     final p = params;
-    final Vector3 half, centre;
+    final Vector3 size, centre;
     if (p.extentMin.length2 == 0 && p.extentMax.length2 == 0) {
-      half = p.volumeSize * 0.5;
+      size = p.volumeSize.clone();
       centre = p.volumeOffset.clone();
     } else {
-      half = (p.extentMax - p.extentMin) * 0.5;
-      centre = p.extentMin + half;
+      size = p.extentMax - p.extentMin;
+      centre = p.extentMin + size * 0.5;
     }
-    half.scale(p.effectScale);
+    size.scale(p.effectScale);
     centre.scale(p.effectScale);
-    if (p.shape != SpawnShape.box) {
-      unsupported.add('spawn shape ${p.shape.name} (as a box)');
-    }
     final maxP = p.maxParticles;
     final ti = maxP > 1 ? _counter / (maxP - 1) : 0.0;
     _counter++;
+    // One axis' sweep: t·Sweep·(1 − Rand) + rand·Sweep·Rand.
+    double sweep(int k, double scale) {
+      final sw = p.sweep[k] * scale, rk = p.randomization[k];
+      return ti * sw * (1 - rk) + _rng.next() * sw * rk;
+    }
+
+    double frac(double x) => x - x.floorToDouble();
     final u = Vector3.zero();
-    for (var k = 0; k < 3; k++) {
-      final sw = p.sweep[k], rk = p.randomization[k];
-      final x = ti * sw * (1 - rk) + _rng.next() * sw * rk;
-      u[k] = 2 * (x - x.floorToDouble()) - 1;
+    switch (p.shape) {
+      case SpawnShape.box:
+        size.scale(0.5);
+        for (var k = 0; k < 3; k++) {
+          u[k] = 2 * frac(sweep(k, 1)) - 1;
+        }
+        if (p.thickness < 1) {
+          // INFERRED: a random axis and face.
+          final k = _rng.below(3);
+          final s = _rng.next() < 0.5 ? -1.0 : 1.0;
+          u[k] = s * (1 - p.thickness) + p.thickness * u[k];
+        }
+      case SpawnShape.cylinder:
+        // 0x7f0946: an angle around local Z, a height in [−1, 1] and a
+        // radius 1 − Thickness + Thickness·frac(…) (not area-uniform).
+        final angle = sweep(0, 2 * math.pi);
+        final z = sweep(2, 2) - 1;
+        final r = 1 - p.thickness + p.thickness * frac(sweep(1, 1));
+        u.setValues(r * math.sin(angle), r * math.cos(angle), z);
+      case SpawnShape.sphere:
+        // 0x7f0ac5: the same angle, a polar angle acos(…) from the height
+        // sweep, the direction rescaled to the radius.
+        final angle = sweep(0, 2 * math.pi);
+        final polar = math.acos((sweep(2, 2) - 1).clamp(-1.0, 1.0));
+        final d = Vector3(
+          math.sin(angle) * math.sin(polar),
+          math.cos(angle) * math.sin(polar),
+          math.cos(polar),
+        );
+        final r = 1 - p.thickness + p.thickness * frac(sweep(1, 1));
+        final len2 = d.length2;
+        u.setFrom(d * (r / (len2 - 1e-20 >= 0 ? math.sqrt(len2) : 1)));
     }
-    if (p.thickness < 1) {
-      // INFERRED: a random axis and face.
-      final k = _rng.below(3);
-      final s = _rng.next() < 0.5 ? -1.0 : 1.0;
-      u[k] = s * (1 - p.thickness) + p.thickness * u[k];
-    }
-    return centre + Vector3(half.x * u.x, half.y * u.y, half.z * u.z);
+    return centre + Vector3(size.x * u.x, size.y * u.y, size.z * u.z);
   }
 
   /// The spawn cone 0x7f0010 around local +Z.
