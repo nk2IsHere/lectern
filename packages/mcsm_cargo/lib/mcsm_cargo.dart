@@ -1,0 +1,128 @@
+/// Builds a package's Rust crate from its Dart build hook (the project's rule
+/// for native code: docs/memory/decision-native-rust.md). A hook calls
+/// [buildCargoLibrary] with the crate's directory; cargo builds the crate's
+/// `cdylib` for the hook's target, and the library ships as a bundled code
+/// asset that `@Native` declarations with [assetName] resolve against.
+///
+/// ```dart
+/// void main(List<String> args) async {
+///   await build(args, (input, output) async {
+///     await buildCargoLibrary(input, output,
+///         crate: 'native/mixer', library: 'mcsm_mixer',
+///         assetName: 'src/mixer/native.dart');
+///   });
+/// }
+/// ```
+///
+/// Cargo is found through `$CARGO`, `PATH`, then `~/.cargo/bin` (rustup's
+/// default). Each target needs its Rust standard library installed
+/// (`rustup target add <triple>`; macOS app builds are universal, so both
+/// `aarch64-apple-darwin` and `x86_64-apple-darwin`).
+library;
+
+import 'dart:io';
+
+import 'package:code_assets/code_assets.dart';
+import 'package:hooks/hooks.dart';
+
+/// Builds [crate] (a directory of the hook's package holding `Cargo.toml`)
+/// in release mode and adds its dynamic library [library] (the crate's
+/// `[lib] name`) as the code asset `package:<package>/<assetName>`.
+Future<void> buildCargoLibrary(
+  BuildInput input,
+  BuildOutputBuilder output, {
+  required String crate,
+  required String library,
+  required String assetName,
+}) async {
+  if (!input.config.buildCodeAssets) return;
+  final code = input.config.code;
+  final triple = rustTriple(code.targetOS, code.targetArchitecture);
+  final crateDir = input.packageRoot.resolve(crate.endsWith('/') ? crate : '$crate/');
+  // One cargo target dir for every config of this package: cargo keeps the
+  // targets apart and rebuilds incrementally.
+  final targetDir = input.outputDirectoryShared.resolve('cargo/');
+  final cargo = _findCargo();
+  final env = <String, String>{
+    // rustc and the linker it calls sit next to cargo.
+    'PATH': '${File(cargo).parent.path}:${Platform.environment['PATH'] ?? ''}',
+    if (code.targetOS == OS.macOS)
+      'MACOSX_DEPLOYMENT_TARGET': '${code.macOS.targetVersion}',
+  };
+  final fileName = code.targetOS.libraryFileName(
+    library,
+    DynamicLoadingBundled(),
+  );
+  final result = await Process.run(cargo, [
+    'rustc',
+    '--release',
+    '--lib',
+    '--target',
+    triple,
+    '--manifest-path',
+    crateDir.resolve('Cargo.toml').toFilePath(),
+    '--target-dir',
+    targetDir.toFilePath(),
+    if (code.targetOS == OS.macOS) ...[
+      '--',
+      // Loaded from the app's frameworks, not from cargo's target dir.
+      '-C',
+      'link-arg=-Wl,-install_name,@rpath/$fileName',
+    ],
+  ], environment: env);
+  if (result.exitCode != 0) {
+    throw ProcessException(
+      cargo,
+      ['rustc', '--target', triple],
+      'cargo failed for $crate ($triple):\n${result.stdout}\n${result.stderr}',
+      result.exitCode,
+    );
+  }
+  final built = File.fromUri(targetDir.resolve('$triple/release/$fileName'));
+  // A per-config copy: assets of different configs never share a file.
+  final shipped = File.fromUri(input.outputDirectory.resolve(fileName));
+  built.copySync(shipped.path);
+  output.assets.code.add(
+    CodeAsset(
+      package: input.packageName,
+      name: assetName,
+      linkMode: DynamicLoadingBundled(),
+      file: shipped.uri,
+    ),
+  );
+  output.dependencies.addAll(_sources(crateDir));
+}
+
+/// Rust's target triple for a code asset target.
+String rustTriple(OS os, Architecture arch) => switch ((os, arch)) {
+  (OS.macOS, Architecture.arm64) => 'aarch64-apple-darwin',
+  (OS.macOS, Architecture.x64) => 'x86_64-apple-darwin',
+  (OS.linux, Architecture.arm64) => 'aarch64-unknown-linux-gnu',
+  (OS.linux, Architecture.x64) => 'x86_64-unknown-linux-gnu',
+  (OS.windows, Architecture.arm64) => 'aarch64-pc-windows-msvc',
+  (OS.windows, Architecture.x64) => 'x86_64-pc-windows-msvc',
+  _ => throw UnsupportedError('no Rust target for $os/$arch'),
+};
+
+String _findCargo() {
+  final env = Platform.environment['CARGO'];
+  if (env != null && File(env).existsSync()) return env;
+  for (final dir in (Platform.environment['PATH'] ?? '').split(':')) {
+    if (dir.isEmpty) continue;
+    final f = File('$dir/cargo');
+    if (f.existsSync()) return f.path;
+  }
+  final home = Platform.environment['HOME'] ?? '';
+  final rustup = File('$home/.cargo/bin/cargo');
+  if (rustup.existsSync()) return rustup.path;
+  throw StateError('cargo not found (set CARGO, or install rustup)');
+}
+
+/// The crate's manifest, lock file, build script and sources: a change to any
+/// reruns the hook.
+List<Uri> _sources(Uri crateDir) => [
+  for (final name in ['Cargo.toml', 'Cargo.lock', 'build.rs'])
+    if (File.fromUri(crateDir.resolve(name)).existsSync()) crateDir.resolve(name),
+  for (final f in Directory.fromUri(crateDir.resolve('src/')).listSync(recursive: true))
+    if (f is File && f.path.endsWith('.rs')) f.uri,
+];
