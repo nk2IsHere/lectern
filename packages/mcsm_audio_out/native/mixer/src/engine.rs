@@ -1,0 +1,2770 @@
+//! The render: mcsm_audio's AudioEngine (engine.dart), EventPlayer
+//! (player.dart), EventInstance and its sounds (instance.dart), SourceReader
+//! (voice.dart), BusStrip (strip.dart), MixerGraph (graph.dart),
+//! SnapshotInstance (snapshot.dart), Curve/PiecewiseMap (curve.dart) and Rng
+//! (rng.dart), function for function and in the same float order. Runs on
+//! one thread at a time (the device's in real time, the caller's in
+//! lockstep).
+
+use std::cell::RefCell;
+use std::fmt::Write as _;
+use std::rc::Rc;
+use std::sync::atomic::Ordering;
+
+use crate::dmath::*;
+use crate::dsp::{Dsp, Key};
+use crate::model::*;
+use crate::ring::{Mpsc, Spsc};
+use crate::source::{self, CacheApi, Kind, Src};
+
+// ---------------------------------------------------------------- commands
+
+pub const OP_START: i32 = 1;
+pub const OP_SET_PARAM: i32 = 2;
+pub const OP_SET_VOLUME: i32 = 3;
+pub const OP_STOP_CHANNEL: i32 = 4;
+pub const OP_SET_PAUSED: i32 = 5;
+pub const OP_STOP_EVENT: i32 = 6;
+pub const OP_START_SNAPSHOT: i32 = 7;
+pub const OP_SET_SNAP_PARAM: i32 = 8;
+pub const OP_STOP_SNAPSHOT: i32 = 9;
+pub const OP_FORGET: i32 = 10;
+pub const OP_RETIRE: i32 = 11;
+
+pub const NAME: usize = 160;
+
+#[derive(Clone, Copy)]
+pub struct Cmd {
+    pub op: i32,
+    pub id: i32,
+    /// The frame it applies at; < 0: when it arrives.
+    pub at: i64,
+    pub value: f64,
+    pub seek: f64,
+    pub resync: f64,
+    pub has_resync: bool,
+    pub flag: bool,
+    /// Event or snapshot table index (−1 unknown); a parameter name's
+    /// string id.
+    pub event: i32,
+    pub name_id: i32,
+    pub src: *mut Src,
+    pub gen: i64,
+    /// For problem texts (an unknown event's or snapshot's path).
+    pub name: [u8; NAME],
+}
+
+unsafe impl Send for Cmd {}
+
+impl Cmd {
+    pub fn new(op: i32, id: i32, at: i64) -> Cmd {
+        Cmd {
+            op,
+            id,
+            at,
+            value: 0.0,
+            seek: 0.0,
+            resync: 0.0,
+            has_resync: false,
+            flag: false,
+            event: -1,
+            name_id: -1,
+            src: std::ptr::null_mut(),
+            gen: 0,
+            name: [0; NAME],
+        }
+    }
+    pub fn set_name(&mut self, s: &str) {
+        let b = s.as_bytes();
+        let n = b.len().min(NAME - 1);
+        self.name[..n].copy_from_slice(&b[..n]);
+        self.name[n] = 0;
+    }
+    fn name_str(&self) -> &str {
+        let n = self.name.iter().position(|&c| c == 0).unwrap_or(NAME);
+        std::str::from_utf8(&self.name[..n]).unwrap_or("?")
+    }
+}
+
+// ---------------------------------------------------------------- shared
+
+pub const PROBLEM_LEN: usize = 256;
+
+#[derive(Clone, Copy)]
+pub struct Stat {
+    pub wall_us: i64,
+    pub frames: i64,
+    pub render_us: i64,
+    pub gap_us: i64,
+}
+
+/// What every thread may touch (atomics, lock-free rings, the posters'
+/// lock).
+pub struct Shared {
+    pub m: &'static Model,
+    pub api: CacheApi,
+    /// Real time: streamed waveforms stream; failed decodes play silence.
+    pub streaming: bool,
+    pub ring: Mpsc<Cmd>,
+    pub slots: Vec<std::sync::atomic::AtomicPtr<Src>>,
+    pub gen: std::sync::atomic::AtomicI64,
+    pub bind: std::sync::Mutex<Vec<*mut Src>>,
+    pub garbage: Spsc<*mut Src>,
+    pub requests: Spsc<(*mut Src, usize)>,
+    pub problems: Spsc<[u8; PROBLEM_LEN]>,
+    pub stats: Spsc<Stat>,
+    pub position: std::sync::atomic::AtomicI64,
+    pub consumed: std::sync::atomic::AtomicI64,
+    pub paused: std::sync::atomic::AtomicBool,
+    pub muted: std::sync::atomic::AtomicBool,
+}
+
+unsafe impl Sync for Shared {}
+unsafe impl Send for Shared {}
+
+/// What the render code reaches besides the object it works on.
+pub struct Cx<'a> {
+    pub m: &'static Model,
+    pub sh: &'a Shared,
+    seen: &'a mut [u32],
+}
+
+impl Cx<'_> {
+    fn problem(&mut self, args: std::fmt::Arguments) {
+        struct W {
+            b: [u8; PROBLEM_LEN],
+            n: usize,
+        }
+        impl std::fmt::Write for W {
+            fn write_str(&mut self, s: &str) -> std::fmt::Result {
+                for &c in s.as_bytes() {
+                    if self.n + 1 < PROBLEM_LEN {
+                        self.b[self.n] = c;
+                        self.n += 1;
+                    }
+                }
+                Ok(())
+            }
+        }
+        let mut w = W { b: [0; PROBLEM_LEN], n: 0 };
+        let _ = w.write_fmt(args);
+        let mut h: u32 = 2166136261;
+        for &c in &w.b[..w.n] {
+            h = (h ^ c as u32).wrapping_mul(16777619);
+        }
+        h |= 1;
+        let cap = self.seen.len();
+        let mut k = h as usize & (cap - 1);
+        for _ in 0..cap {
+            if self.seen[k] == h {
+                return;
+            }
+            if self.seen[k] == 0 {
+                self.seen[k] = h;
+                break;
+            }
+            k = (k + 1) & (cap - 1);
+        }
+        let _ = self.sh.problems.push(w.b);
+    }
+    fn s(&self, id: i32) -> &'static str {
+        self.m.str(id)
+    }
+}
+
+macro_rules! problem {
+    ($cx:expr, $($t:tt)*) => { $cx.problem(format_args!($($t)*)) };
+}
+
+// ---------------------------------------------------------------- Rng
+
+#[derive(Clone, Copy)]
+pub struct Rng(u32);
+
+impl Rng {
+    fn new(seed: i64) -> Rng {
+        Rng(seed as u32)
+    }
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x6d2b79f5);
+        let mut t = self.0;
+        t = (t ^ (t >> 15)).wrapping_mul(t | 1);
+        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
+        (t ^ (t >> 14)) as f64 / 4294967296.0
+    }
+    fn range(&mut self, lo: f64, hi: f64) -> f64 {
+        lo + (hi - lo) * self.next()
+    }
+}
+
+// ---------------------------------------------------------------- curves
+
+fn shape(t: f64, s: f64) -> f64 {
+    let k = 7.0 * s;
+    if k.abs() < 1e-6 {
+        return t;
+    }
+    ((k * t).exp() - 1.0) / (k.exp() - 1.0)
+}
+
+fn curve_at(c: &Curve, x: f64) -> f64 {
+    let n = c.x.len();
+    if n == 0 {
+        return 0.0;
+    }
+    if x <= c.x[0] {
+        return c.y[0];
+    }
+    if x >= c.x[n - 1] {
+        return c.y[n - 1];
+    }
+    let mut i = 0;
+    while c.x[i + 1] <= x {
+        i += 1;
+    }
+    let (x0, y0, s) = (c.x[i], c.y[i], c.s[i]);
+    let (x1, y1) = (c.x[i + 1], c.y[i + 1]);
+    let t = if x1 > x0 { (x - x0) / (x1 - x0) } else { 1.0 };
+    y0 + (y1 - y0) * shape(t, s)
+}
+
+fn map_map(m: &PMap, x: f64) -> f64 {
+    let n = m.x.len();
+    if n == 0 {
+        return x;
+    }
+    if x <= m.x[0] {
+        return m.y[0];
+    }
+    if x >= m.x[n - 1] {
+        return m.y[n - 1];
+    }
+    let mut i = 0;
+    while m.x[i + 1] <= x {
+        i += 1;
+    }
+    let (x0, y0, x1, y1) = (m.x[i], m.y[i], m.x[i + 1], m.y[i + 1]);
+    y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+}
+
+fn map_unmap(m: &PMap, y: f64) -> f64 {
+    let n = m.x.len();
+    if n == 0 {
+        return y;
+    }
+    let up = m.y[n - 1] >= m.y[0];
+    for i in 0..n - 1 {
+        let (x0, y0, x1, y1) = (m.x[i], m.y[i], m.x[i + 1], m.y[i + 1]);
+        let inside = if up { y >= y0 && y <= y1 } else { y <= y0 && y >= y1 };
+        if inside {
+            return if y1 == y0 { x0 } else { x0 + (x1 - x0) * (y - y0) / (y1 - y0) };
+        }
+    }
+    let below = if up { y < m.y[0] } else { y > m.y[0] };
+    if below {
+        m.x[0]
+    } else {
+        m.x[n - 1]
+    }
+}
+
+fn map_span(m: &PMap) -> f64 {
+    if m.x.is_empty() {
+        0.0
+    } else {
+        m.x[m.x.len() - 1] - m.x[0]
+    }
+}
+
+fn mapped(p: &Prop, ui: f64) -> f64 {
+    match &p.map {
+        Some(m) => map_map(m, ui),
+        None => ui,
+    }
+}
+
+// ---------------------------------------------------------------- buffers
+
+/// Map<key, Float32List> in insertion order; clearing keeps the buffers.
+#[derive(Default)]
+pub struct OutMap {
+    e: Vec<(i32, Vec<f32>, usize)>,
+    n: usize,
+}
+
+impl OutMap {
+    fn clear(&mut self) {
+        self.n = 0;
+    }
+    /// putIfAbsent(key, () => Float32List(len)).
+    fn put(&mut self, key: i32, len: usize) -> &mut [f32] {
+        if let Some(i) = self.e[..self.n].iter().position(|e| e.0 == key) {
+            let e = &mut self.e[i];
+            return &mut e.1[..e.2];
+        }
+        if self.n == self.e.len() {
+            self.e.push((key, Vec::new(), 0));
+        }
+        let e = &mut self.e[self.n];
+        self.n += 1;
+        e.0 = key;
+        if e.1.len() < len {
+            e.1.resize(len, 0.0);
+        }
+        e.1[..len].fill(0.0);
+        e.2 = len;
+        &mut e.1[..len]
+    }
+    fn iter(&self) -> impl Iterator<Item = (i32, &[f32])> {
+        self.e[..self.n].iter().map(|e| (e.0, &e.1[..e.2]))
+    }
+}
+
+// ---------------------------------------------------------------- strips
+
+trait Sink {
+    fn prop(&mut self, owner: i32, index: i64) -> Option<f64>;
+    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool);
+    fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut [Key]);
+}
+
+enum Stage {
+    Fader,
+    Effect { fx: &'static Fx, dsp: Dsp, key: Option<usize> },
+    Send(&'static Fx),
+    Tap(&'static Fx),
+}
+
+static NO_BUS: Bus = Bus {
+    guid: -1,
+    kind: -1,
+    output: -1,
+    output_path: -1,
+    path: -1,
+    volume: 0.0,
+    layout: 3,
+    fx: Vec::new(),
+    props: Vec::new(),
+};
+
+pub struct Strip {
+    def: &'static Bus,
+    mono: bool,
+    st: Vec<Stage>,
+    input: Vec<f32>,
+    output: Vec<f32>,
+    out_mono: bool,
+    gain: Option<f64>,
+    last_peak: f64,
+    end_peak: f64,
+}
+
+fn create_dsp(cx: &Cx, fx: &'static Fx) -> Option<Dsp> {
+    if fx.dsp < 0 {
+        return None;
+    }
+    let mut d = Dsp::new(fx.dsp, &cx.m.taps)?;
+    for (i, p) in fx.params.iter().enumerate() {
+        match p.ty {
+            0 | 1 => d.set(i, p.value),
+            2 => d.set(i, if p.bool_value { 1.0 } else { 0.0 }),
+            3 => {
+                if d.is_compressor() && i == 5 {
+                    d.set_use_sidechain(p.sc_enable);
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(d)
+}
+
+impl Strip {
+    fn empty() -> Strip {
+        Strip {
+            def: &NO_BUS,
+            mono: false,
+            st: Vec::new(),
+            input: Vec::new(),
+            output: Vec::new(),
+            out_mono: false,
+            gain: None,
+            last_peak: 0.0,
+            end_peak: 0.0,
+        }
+    }
+
+    fn new(cx: &mut Cx, def: &'static Bus) -> Strip {
+        let mut pre = Vec::new();
+        let mut post = Vec::new();
+        for fx in &def.fx {
+            if fx.bypass {
+                continue;
+            }
+            let stage = match fx.kind {
+                FX_SEND => Stage::Send(fx),
+                FX_SIDECHAIN => {
+                    if fx.inactive {
+                        continue;
+                    }
+                    Stage::Tap(fx)
+                }
+                FX_BUILTIN | FX_PLUGIN => match create_dsp(cx, fx) {
+                    Some(dsp) => Stage::Effect { fx, dsp, key: None },
+                    None => {
+                        problem!(cx, "unsupported effect {}", cx.s(fx.label));
+                        continue;
+                    }
+                },
+                _ => continue,
+            };
+            if fx.prefader {
+                pre.push(stage);
+            } else {
+                post.push(stage);
+            }
+        }
+        pre.push(Stage::Fader);
+        pre.extend(post);
+        Strip {
+            def,
+            mono: def.layout == 2,
+            st: pre,
+            input: Vec::new(),
+            output: Vec::new(),
+            out_mono: false,
+            gain: None,
+            last_peak: 0.0,
+            end_peak: 0.0,
+        }
+    }
+
+    fn effect(&mut self, guid: i32) -> Option<&mut Dsp> {
+        for s in self.st.iter_mut() {
+            if let Stage::Effect { fx, dsp, .. } = s {
+                if fx.guid == guid {
+                    return Some(dsp);
+                }
+            }
+        }
+        None
+    }
+
+    fn begin(&mut self, frames: usize) {
+        let n2 = frames * 2;
+        if self.input.len() < n2 {
+            self.input.resize(n2, 0.0);
+            self.output.resize(n2, 0.0);
+        }
+        self.input[..n2].fill(0.0);
+    }
+
+    fn add(&mut self, buf: &[f32], frames: usize, src_mono: bool) {
+        // A strip taken out while it processes (a send into itself).
+        if self.input.len() < frames * 2 {
+            return;
+        }
+        let inp = &mut self.input;
+        if src_mono == self.mono {
+            for i in 0..frames * 2 {
+                inp[i] = (inp[i] as f64 + buf[i] as f64) as f32;
+            }
+        } else if src_mono {
+            for i in 0..frames * 2 {
+                inp[i] = (inp[i] as f64 + buf[i] as f64 * UPMIX) as f32;
+            }
+        } else {
+            for i in 0..frames {
+                let m = (buf[i * 2] as f64 + buf[i * 2 + 1] as f64) * UPMIX;
+                inp[i * 2] = (inp[i * 2] as f64 + m) as f32;
+                inp[i * 2 + 1] = (inp[i * 2 + 1] as f64 + m) as f32;
+            }
+        }
+    }
+
+    fn keyed(&self, keys: &[Key]) -> bool {
+        for s in &self.st {
+            if let Stage::Effect { dsp, key, .. } = s {
+                if dsp.is_compressor() && dsp.use_sidechain() && key.is_some_and(|k| keys[k].has) {
+                    return true;
+                }
+            }
+        }
+        for s in &self.st {
+            if let Stage::Effect { dsp, .. } = s {
+                if dsp.ringing() {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn quiet(&self, keys: &[Key]) -> bool {
+        self.end_peak < 1e-7 && !self.keyed(keys)
+    }
+
+    fn process(&mut self, frames: usize, sink: &mut dyn Sink, keys: &mut [Key], scratch: &mut Vec<f32>) {
+        let n2 = frames * 2;
+        let mut in_peak = 0.0f64;
+        for i in 0..n2 {
+            let a = (self.input[i] as f64).abs();
+            if a > in_peak {
+                in_peak = a;
+            }
+        }
+        if in_peak == 0.0 && self.last_peak < 1e-7 && !self.keyed(keys) {
+            let guid = self.def.guid;
+            let vol = self.def.volume;
+            for k in 0..self.st.len() {
+                match &mut self.st[k] {
+                    Stage::Fader => {
+                        self.gain = Some(db_gain(sink.prop(guid, 0).unwrap_or(vol)));
+                    }
+                    Stage::Effect { dsp, key, .. } => {
+                        let kk = key.map(|k| &mut keys[k]);
+                        dsp.idle(frames as i64, kk);
+                    }
+                    _ => {}
+                }
+            }
+            self.output[..n2].fill(0.0);
+            self.out_mono = self.mono;
+            self.end_peak = 0.0;
+            return;
+        }
+        self.output[..n2].copy_from_slice(&self.input[..n2]);
+        let mut m = self.mono;
+        for k in 0..self.st.len() {
+            match &mut self.st[k] {
+                Stage::Fader => {
+                    let g = db_gain(sink.prop(self.def.guid, 0).unwrap_or(self.def.volume));
+                    let g0 = self.gain.unwrap_or(g);
+                    self.gain = Some(g);
+                    let out = &mut self.output;
+                    for i in 0..frames {
+                        let kk = g0 + (g - g0) * (i as f64 / frames as f64);
+                        out[i * 2] = (out[i * 2] as f64 * kk) as f32;
+                        out[i * 2 + 1] = (out[i * 2 + 1] as f64 * kk) as f32;
+                    }
+                }
+                Stage::Effect { fx, dsp, key } => {
+                    for i in 0..dsp.nparams() {
+                        if let Some(v) = sink.prop(fx.guid, 1000 + i as i64) {
+                            dsp.set(i, v);
+                        }
+                    }
+                    let kk = key.map(|k| &mut keys[k]);
+                    m = dsp.process(&mut self.output, frames, m, kk);
+                }
+                Stage::Send(fx) => {
+                    let fx = *fx;
+                    let g = db_gain(sink.prop(fx.guid, 0).unwrap_or(fx.level));
+                    if g == 0.0 {
+                        continue;
+                    }
+                    if scratch.len() < n2 {
+                        scratch.resize(n2, 0.0);
+                    }
+                    for i in 0..n2 {
+                        scratch[i] = (self.output[i] as f64 * g) as f32;
+                    }
+                    sink.send(fx, &scratch[..n2], m);
+                }
+                Stage::Tap(fx) => {
+                    let fx = *fx;
+                    sink.sidechain(&fx.targets, &self.output[..n2], keys);
+                }
+            }
+        }
+        self.out_mono = m;
+        let (mut out_peak, mut end_peak) = (0.0f64, 0.0f64);
+        let end = frames.saturating_sub(64) * 2;
+        for i in 0..n2 {
+            let a = (self.output[i] as f64).abs();
+            if a > out_peak {
+                out_peak = a;
+            }
+            if i >= end && a > end_peak {
+                end_peak = a;
+            }
+        }
+        self.last_peak = out_peak;
+        self.end_peak = end_peak;
+    }
+}
+
+// ---------------------------------------------------------------- sources
+
+/// SourceReader.
+struct Reader {
+    src: *mut Src,
+    chunk: Vec<f32>,
+    one: [f32; 16],
+}
+
+impl Reader {
+    fn new(src: *mut Src) -> Reader {
+        unsafe { source::use_(src) };
+        Reader { src, chunk: Vec::new(), one: [0.0; 16] }
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        unsafe { source::unuse(self.src) };
+    }
+}
+
+fn stream_tap(sh: &Shared, s: &Src, frame: i64) -> usize {
+    let rt = unsafe { s.rt() };
+    let n = rt.ntaps;
+    if (frame as f64) < 0.5 * rt.rate as f64 {
+        let mut best = 0;
+        for i in 0..n {
+            if rt.tused[i] > rt.tused[best] {
+                best = i;
+            }
+        }
+        if frame >= rt.tend[best] || frame < rt.tstart[best] - 2 {
+            return best;
+        }
+    }
+    for i in 0..n {
+        if frame >= rt.tstart[i] - 2 && frame <= rt.tend[i] + 4096 {
+            return i;
+        }
+    }
+    if n < source::TAPS {
+        // Opened by the service thread; it reads silence until then, as a
+        // stream that is still opening does.
+        let _ = sh.requests.push((s as *const Src as *mut Src, n));
+        rt.ntaps = n + 1;
+        return n;
+    }
+    let mut least = 0;
+    for i in 1..n {
+        if rt.tused[i] < rt.tused[least] {
+            least = i;
+        }
+    }
+    least
+}
+
+/// PcmSource.read.
+fn src_read(sh: &Shared, s: &Src, out: &mut [f32], frame: i64, count: i64) -> i64 {
+    let rt = unsafe { s.rt() };
+    let ch = rt.channels;
+    if frame < 0 || frame >= rt.frames {
+        return 0;
+    }
+    if s.kind == Kind::Stream && count <= 0 {
+        return 0;
+    }
+    let n = (rt.frames - frame).clamp(0, count);
+    let len = (n * ch) as usize;
+    if s.kind == Kind::Stream {
+        let t = stream_tap(sh, s, frame);
+        let rt = unsafe { s.rt() };
+        rt.tstart[t] = frame;
+        rt.tend[t] = frame + n;
+        rt.clock += 1;
+        rt.tused[t] = rt.clock;
+        let st = s.taps[t].load(Ordering::Acquire);
+        if st.is_null() || unsafe { (sh.api.stream_ready)(st) } != 1 {
+            out[..len].fill(0.0);
+            return n;
+        }
+        unsafe { (sh.api.stream_read)(st, out.as_mut_ptr(), frame, n) };
+        return n;
+    }
+    if rt.data.is_null() {
+        out[..len].fill(0.0);
+    } else {
+        let d = unsafe { std::slice::from_raw_parts(rt.data.add((frame * ch) as usize), len) };
+        out[..len].copy_from_slice(d);
+    }
+    n
+}
+
+#[allow(clippy::too_many_arguments)]
+/// SourceReader.addInto: false once the source has ended.
+fn reader_add(
+    sh: &Shared,
+    rd: &mut Reader,
+    out: &mut [f32],
+    at: i64,
+    n: i64,
+    posp: &mut f64,
+    rate: f64,
+    g0: f64,
+    g1: f64,
+    gains: Option<&[f32]>,
+    lp: bool,
+    downmix: bool,
+    pan_l: f64,
+    pan_r: f64,
+) -> bool {
+    let src = unsafe { &*rd.src };
+    let rt = unsafe { src.rt() };
+    let frames = rt.frames;
+    if frames <= 0 {
+        return false;
+    }
+    let ch = rt.channels;
+    let mut pos = *posp;
+    let first = if pos < 0.0 { 0 } else { dfloor(pos) };
+    let last = dfloor(pos + n as f64 * rate) + 1;
+    let span = if lp { 0 } else { (if last < frames { last } else { frames - 1 }) - first + 1 };
+    if span > 0 {
+        let need = (span * ch) as usize;
+        if rd.chunk.len() < need {
+            rd.chunk = vec![0.0; need];
+        }
+        src_read(sh, src, &mut rd.chunk, first, span);
+    }
+    for i in 0..n {
+        if pos >= frames as f64 {
+            if !lp {
+                return false;
+            }
+            pos = dmod(pos, frames as f64);
+        }
+        if pos < 0.0 {
+            pos += rate;
+            continue;
+        }
+        let f = dfloor(pos);
+        let frac = pos - f as f64;
+        let mut g = g0 + (g1 - g0) * (i as f64 / n as f64);
+        if let Some(gs) = gains {
+            g *= gs[i as usize] as f64;
+        }
+        let (l0, r0, l1, r1);
+        if lp {
+            src_read(sh, src, &mut rd.one, f, 1);
+            l0 = rd.one[0] as f64;
+            r0 = if ch > 1 { rd.one[1] as f64 } else { l0 };
+            src_read(sh, src, &mut rd.one, if f + 1 < frames { f + 1 } else { 0 }, 1);
+            l1 = rd.one[0] as f64;
+            r1 = if ch > 1 { rd.one[1] as f64 } else { l1 };
+        } else {
+            let k = ((f - first) * ch) as usize;
+            l0 = rd.chunk[k] as f64;
+            r0 = if ch > 1 { rd.chunk[k + 1] as f64 } else { l0 };
+            if f + 1 < frames {
+                l1 = rd.chunk[k + ch as usize] as f64;
+                r1 = if ch > 1 { rd.chunk[k + ch as usize + 1] as f64 } else { l1 };
+            } else {
+                l1 = l0;
+                r1 = r0;
+            }
+        }
+        let o = ((at + i) * 2) as usize;
+        let mut l = (l0 + (l1 - l0) * frac) * g;
+        let mut r = (r0 + (r1 - r0) * frac) * g;
+        if downmix {
+            l = (l + r) * UPMIX;
+            r = l;
+        }
+        out[o] = (out[o] as f64 + l * pan_l) as f32;
+        out[o + 1] = (out[o + 1] as f64 + r * pan_r) as f32;
+        pos += rate;
+    }
+    *posp = pos;
+    !(pos >= frames as f64 && !lp)
+}
+
+/// _format: (gain, downmix).
+fn src_format(src: *mut Src, bus_mono: bool) -> (f64, bool) {
+    let mono = unsafe { (*src).rt().channels } == 1;
+    if mono && !bus_mono {
+        return (UPMIX, false);
+    }
+    if !mono && bus_mono {
+        return (1.0, true);
+    }
+    (1.0, false)
+}
+
+// ---------------------------------------------------------------- instances
+
+type SoundRef = Rc<RefCell<Sound>>;
+
+enum Body {
+    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)> },
+    Nested { event: Box<Inst>, inst: &'static crate::model::Inst, buf: Vec<f32> },
+    Scatter { inst: &'static crate::model::Inst, live: Vec<SoundRef>, spawned: i64, stopped: bool },
+}
+
+struct Sound {
+    owner: *const (),
+    cutoff: bool,
+    ended: bool,
+    bus: usize,
+    delay: i64,
+    body: Body,
+}
+
+struct Locked {
+    reader: Reader,
+    bus: usize,
+    rate: f64,
+    gain: f64,
+}
+
+#[derive(Default)]
+struct Pitched {
+    ratio: f64,
+    pos: f64,
+    count: i64,
+    held: Vec<(i32, Vec<f32>)>,
+    main: Vec<f32>,
+    sends: OutMap,
+}
+
+const KEY_MAIN: i32 = -2;
+
+pub struct Inst {
+    def: &'static Event,
+    rng: Rng,
+    programmer: *mut Src,
+    paused: bool,
+    stopping: bool,
+    done: bool,
+    releasing: bool,
+    cursor: i64,
+    stop_at: i64,
+    pending: Option<(&'static Trans, i64)>,
+    values: Vec<f64>,
+    slot: Vec<usize>,
+    strips: Vec<Strip>,
+    strip_guid: Vec<i32>,
+    order: Vec<usize>,
+    master: usize,
+    input_bus: Option<Strip>,
+    send_out: OutMap,
+    voices: Vec<SoundRef>,
+    base_db: f64,
+    pitch: f64,
+    env: Option<&'static Mod>,
+    env_map: Option<&'static PMap>,
+    age: f64,
+    released: f64,
+    release_from: f64,
+    pitched: Option<Box<Pitched>>,
+    async_inside: Vec<bool>,
+    sheet_inside: Vec<bool>,
+    locked: Vec<Option<Box<Locked>>>,
+    playlists: Vec<(i32, i64)>,
+    volume: f64,
+    vol_prev: Option<f64>,
+    programmer_started: bool,
+}
+
+impl Drop for Inst {
+    fn drop(&mut self) {
+        if !self.programmer.is_null() {
+            unsafe {
+                let _ = (*(*self.programmer).garbage).push(self.programmer);
+            }
+            self.programmer = std::ptr::null_mut();
+        }
+    }
+}
+
+/// The parameter values an instance's automation reads.
+struct Vals<'a> {
+    def: &'static Event,
+    values: &'a [f64],
+    slot: &'a [usize],
+    cursor: i64,
+}
+
+impl Vals<'_> {
+    fn slot_by_guid(&self, guid: i32) -> Option<usize> {
+        if guid < 0 {
+            return None;
+        }
+        self.def.params.iter().position(|p| p.guid == guid).map(|i| self.slot[i])
+    }
+    fn by_name(&self, name: i32) -> Option<usize> {
+        if name < 0 {
+            return None;
+        }
+        self.def.params.iter().rposition(|p| p.name == name)
+    }
+    fn input(&self, a: &Auto) -> f64 {
+        if a.timeline {
+            return self.cursor as f64;
+        }
+        if let Some(s) = self.slot_by_guid(a.guid) {
+            return self.values[s];
+        }
+        if let Some(p) = self.by_name(a.name) {
+            return self.values[self.slot[p]];
+        }
+        0.0
+    }
+    /// _automated; [xt] replaces the cursor for timeline automation.
+    fn automated(&self, p: Option<&Prop>, xt: Option<f64>) -> Option<f64> {
+        let p = p?;
+        if p.autos.is_empty() {
+            return None;
+        }
+        let mut r: Option<f64> = None;
+        for a in &p.autos {
+            let x = match (a.timeline, xt) {
+                (true, Some(x)) => x,
+                _ => self.input(a),
+            };
+            let v = mapped(p, curve_at(&a.curve, x));
+            r = Some(match r {
+                None => v,
+                Some(r) => {
+                    if p.ty == 1 {
+                        r + v
+                    } else if p.index == 4 {
+                        r * v
+                    } else {
+                        v
+                    }
+                }
+            });
+        }
+        r
+    }
+    fn holds(&self, guid: i32, lo: f64, hi: f64) -> bool {
+        if guid < 0 {
+            return true;
+        }
+        match self.slot_by_guid(guid) {
+            None => false,
+            Some(s) => {
+                let v = self.values[s];
+                v >= lo && v <= hi
+            }
+        }
+    }
+}
+
+fn ui_offset(p: &Prop, pct: f64) -> f64 {
+    match &p.map {
+        None => pct,
+        Some(m) => map_map(m, map_unmap(m, 0.0) + pct / 100.0 * map_span(m)) - map_map(m, map_unmap(m, 0.0)),
+    }
+}
+
+fn env_level(m: &Mod, mut t: f64) -> f64 {
+    if t < m.attack {
+        return m.initial + (m.peak - m.initial) * t / m.attack;
+    }
+    t -= m.attack;
+    if t < m.hold {
+        return m.peak;
+    }
+    t -= m.hold;
+    if t < m.decay {
+        return m.peak + (m.sustain - m.peak) * t / m.decay;
+    }
+    m.sustain
+}
+
+struct InstSink<'a, 'b> {
+    vals: Vals<'a>,
+    keys: &'static [(i32, i64, *const Prop)],
+    strips: &'a mut Vec<Strip>,
+    guids: &'a [i32],
+    send_out: &'a mut OutMap,
+    cx: &'a mut Cx<'b>,
+    path: i32,
+}
+
+impl Sink for InstSink<'_, '_> {
+    fn prop(&mut self, owner: i32, index: i64) -> Option<f64> {
+        for k in self.keys {
+            if k.0 == owner && k.1 == index {
+                return self.vals.automated(Some(unsafe { &*k.2 }), None);
+            }
+        }
+        None
+    }
+    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool) {
+        if let Some(i) = self.guids.iter().position(|&g| g == fx.return_bus && g >= 0) {
+            self.strips[i].add(buf, buf.len() / 2, mono);
+            return;
+        }
+        let key = if fx.return_path >= 0 { fx.return_path } else { fx.return_bus };
+        let o = self.send_out.put(key, buf.len());
+        let k = if mono { UPMIX } else { 1.0 };
+        for i in 0..buf.len() {
+            o[i] = (o[i] as f64 + buf[i] as f64 * k) as f32;
+        }
+    }
+    fn sidechain(&mut self, _targets: &[i32], _buf: &[f32], _keys: &mut [Key]) {
+        let p = self.cx.s(self.path);
+        problem!(self.cx, "sidechain inside an event: {}", p);
+    }
+}
+
+impl Inst {
+    fn new(cx: &mut Cx, def: &'static Event, rng: Rng, programmer: *mut Src, seek: f64) -> Box<Inst> {
+        let np = def.params.len();
+        let mut values = vec![0.0; np];
+        let mut slot = vec![0usize; np];
+        for i in 0..np {
+            let s = def.params[..i].iter().position(|q| q.guid == def.params[i].guid).unwrap_or(i);
+            slot[i] = s;
+            let p = &def.params[i];
+            values[s] = dclamp(p.def, p.min, p.max);
+        }
+        let mut strips: Vec<Strip> = Vec::new();
+        let mut strip_guid: Vec<i32> = Vec::new();
+        for bi in 0..def.nbuses() {
+            let b = def.bus(bi);
+            let s = Strip::new(cx, b);
+            match strip_guid.iter().position(|&g| g == b.guid) {
+                Some(k) => strips[k] = s,
+                None => {
+                    strips.push(s);
+                    strip_guid.push(b.guid);
+                }
+            }
+        }
+        let master = strip_guid.iter().position(|&g| g == def.master.guid).unwrap_or(0);
+        let order = (0..def.nbuses())
+            .map(|bi| strip_guid.iter().position(|&g| g == def.bus(bi).guid).unwrap_or(master))
+            .collect();
+        let input_bus = def.input_bus.as_ref().map(|b| Strip::new(cx, b));
+        let mut e = Box::new(Inst {
+            def,
+            rng,
+            programmer,
+            paused: false,
+            stopping: false,
+            done: false,
+            releasing: false,
+            cursor: dround(dmax(0.0, seek) * RATE_F),
+            stop_at: 0,
+            pending: None,
+            values,
+            slot,
+            strips,
+            strip_guid,
+            order,
+            master,
+            input_bus,
+            send_out: OutMap::default(),
+            voices: Vec::new(),
+            base_db: 0.0,
+            pitch: 0.0,
+            env: None,
+            env_map: None,
+            age: 0.0,
+            released: 0.0,
+            release_from: 0.0,
+            pitched: None,
+            async_inside: vec![false; def.place.len()],
+            sheet_inside: vec![false; def.nsheets],
+            locked: (0..def.place.len()).map(|_| None).collect(),
+            playlists: Vec::new(),
+            volume: 1.0,
+            vol_prev: None,
+            programmer_started: false,
+        });
+        e.modulate(cx);
+        e
+    }
+
+    fn vals(&self) -> Vals<'_> {
+        Vals { def: self.def, values: &self.values, slot: &self.slot, cursor: self.cursor }
+    }
+
+    fn strip_of(&self, guid: i32) -> Option<usize> {
+        if guid < 0 {
+            return None;
+        }
+        self.strip_guid.iter().position(|&g| g == guid)
+    }
+
+    fn modulate(&mut self, cx: &mut Cx) {
+        let def = self.def;
+        for p in &def.master.props {
+            for m in &p.mods {
+                if p.index == 0 && m.kind == MOD_RANDOM {
+                    self.base_db += self.rng.range(m.min, m.max);
+                } else if p.index == 1 && m.kind == MOD_RANDOM {
+                    let r = self.rng.range(m.min, m.max);
+                    self.pitch += ui_offset(p, r);
+                } else if p.index == 0 && m.kind == MOD_AHDSR {
+                    self.env = Some(m);
+                    self.env_map = p.map.as_ref();
+                } else {
+                    problem!(
+                        cx,
+                        "unsupported {} modulator on bus property {} in {}",
+                        cx.s(m.type_str),
+                        p.index,
+                        cx.s(def.path)
+                    );
+                }
+            }
+        }
+        let n = def.nbuses() + if def.input_bus.is_some() { 1 } else { 0 };
+        for bi in 0..n {
+            let b = if bi < def.nbuses() { def.bus(bi) } else { def.input_bus.as_ref().unwrap() };
+            for fx in &b.fx {
+                for p in &fx.props {
+                    let k = p.index - 1000;
+                    if p.mods.is_empty() || k < 0 || k >= fx.params.len() as i64 {
+                        continue;
+                    }
+                    let stored = &fx.params[k as usize];
+                    if !stored.has_num {
+                        continue;
+                    }
+                    let mut ui = match &p.map {
+                        Some(m) => map_unmap(m, stored.value),
+                        None => stored.value,
+                    };
+                    for m in &p.mods {
+                        if m.kind != MOD_RANDOM {
+                            problem!(cx, "unsupported {} modulator on an effect in {}", cx.s(m.type_str), cx.s(def.path));
+                            continue;
+                        }
+                        let span = p.map.as_ref().map_or(1.0, map_span);
+                        ui += self.rng.range(m.min, m.max) / 100.0 * span;
+                    }
+                    let v = mapped(p, ui);
+                    let strip = match self.strip_of(b.guid) {
+                        Some(i) => Some(&mut self.strips[i]),
+                        None => self.input_bus.as_mut(),
+                    };
+                    if let Some(d) = strip.and_then(|s| s.effect(fx.guid)) {
+                        d.set(k as usize, v);
+                    }
+                }
+            }
+        }
+    }
+
+    fn param_by_name(&self, name: i32) -> Option<usize> {
+        self.vals().by_name(name)
+    }
+
+    pub fn set_param(&mut self, name: i32, value: f64) -> bool {
+        match self.param_by_name(name) {
+            None => false,
+            Some(p) => {
+                let d = &self.def.params[p];
+                self.values[self.slot[p]] = dclamp(value, d.min, d.max);
+                true
+            }
+        }
+    }
+
+    fn set_param_guid(&mut self, guid: i32, value: f64) {
+        if let Some(i) = self.def.params.iter().position(|p| p.guid == guid) {
+            let d = &self.def.params[i];
+            self.values[self.slot[i]] = dclamp(value, d.min, d.max);
+        }
+    }
+
+    pub fn stop(&mut self, fade: bool) {
+        if self.stopping || self.done || self.releasing {
+            return;
+        }
+        if let Some(env) = self.env {
+            if fade && env.release > 0.0 {
+                self.release_from = env_level(env, self.age);
+                self.released = 0.0;
+                self.releasing = true;
+                return;
+            }
+        }
+        self.stopping = true;
+        self.stop_at = 0;
+    }
+
+    fn env_gain(&self, dt: f64) -> f64 {
+        let Some(m) = self.env else { return 1.0 };
+        let ui = if !self.releasing {
+            env_level(m, self.age + dt)
+        } else {
+            let r = self.released;
+            if r + dt >= m.release {
+                m.initial
+            } else {
+                self.release_from + (m.initial - self.release_from) * (r + dt) / m.release
+            }
+        };
+        db_gain(match self.env_map {
+            Some(mp) => map_map(mp, ui),
+            None => ui,
+        })
+    }
+
+    /// programmerLeft.
+    fn programmer_left(&self) -> Option<f64> {
+        if self.programmer.is_null() {
+            return None;
+        }
+        let rt = unsafe { (*self.programmer).rt() };
+        for v in &self.voices {
+            if let Body::Voice { reader, pos, .. } = &v.borrow().body {
+                if reader.src == self.programmer {
+                    return Some(dmax(0.0, rt.frames as f64 - *pos) / rt.rate as f64);
+                }
+            }
+        }
+        Some(if self.programmer_started { 0.0 } else { rt.frames as f64 / rt.rate as f64 })
+    }
+
+    fn finish(&mut self) {
+        self.done = true;
+        self.voices.clear();
+    }
+
+    fn sweep(&mut self) {
+        self.voices.retain(|v| !v.borrow().ended);
+    }
+
+    fn cut(&mut self, owner: *const ()) {
+        for v in &self.voices {
+            let mut s = v.borrow_mut();
+            if s.owner != owner {
+                continue;
+            }
+            let cutoff = s.cutoff;
+            match &mut s.body {
+                Body::Nested { event, .. } => {
+                    if cutoff {
+                        event.stop(true);
+                    }
+                }
+                Body::Scatter { stopped, .. } => *stopped = true,
+                Body::Voice { .. } => {
+                    if cutoff {
+                        s.ended = true;
+                    }
+                }
+            }
+        }
+        self.sweep();
+    }
+
+    fn modulation(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, index: i64) -> f64 {
+        let Some(p) = inst.prop(index) else { return 0.0 };
+        let mut sum = 0.0;
+        for m in &p.mods {
+            if m.kind != MOD_RANDOM {
+                problem!(cx, "unsupported modulator {} in {}", cx.s(m.type_str), cx.s(self.def.path));
+                continue;
+            }
+            let u = self.rng.range(m.min, m.max);
+            sum += if index == 0 { u } else { u / 100.0 * 48.0 };
+        }
+        sum
+    }
+
+    fn pick(&mut self, multi: &'static crate::model::Inst) -> Option<&'static crate::model::Inst> {
+        let n = multi.entries.len();
+        if n == 0 {
+            return None;
+        }
+        let pl = self.playlists.iter().position(|p| p.0 == multi.guid);
+        let last = pl.map(|i| self.playlists[i].1);
+        let in_pool = |i: usize| n == 1 || Some(i as i64) != last;
+        let pick = if multi.play_mode == 2 {
+            let mut total = 0.0;
+            let mut pool_last = 0;
+            for i in 0..n {
+                if in_pool(i) {
+                    total += multi.entries[i].0;
+                    pool_last = i;
+                }
+            }
+            let mut r = self.rng.next() * total;
+            let mut pk = pool_last;
+            for i in 0..n {
+                if !in_pool(i) {
+                    continue;
+                }
+                r -= multi.entries[i].0;
+                if r < 0.0 {
+                    pk = i;
+                    break;
+                }
+            }
+            pk
+        } else {
+            match last {
+                None => 0,
+                Some(l) => ((l + 1) % n as i64) as usize,
+            }
+        };
+        match pl {
+            Some(i) => self.playlists[i].1 = pick as i64,
+            None => self.playlists.push((multi.guid, pick as i64)),
+        }
+        Some(&multi.entries[pick].1)
+    }
+
+    fn trigger(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, mut at: i64, owner: *const ()) {
+        if inst.chance < 100.0 && self.rng.next() * 100.0 >= inst.chance {
+            return;
+        }
+        if inst.delay_max > 0.0 || inst.delay_min > 0.0 {
+            let ms = self.rng.range(inst.delay_min, inst.delay_max);
+            at += dround(ms * RATE_F / 1000.0);
+        }
+        let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
+        self.play(cx, inst, at, owner, bus, inst.flags & 1 != 0, 0.0, 0.0, None, false);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn play(
+        &mut self,
+        cx: &mut Cx,
+        inst: &'static crate::model::Inst,
+        at: i64,
+        owner: *const (),
+        bus: usize,
+        cutoff: bool,
+        mut volume: f64,
+        mut pitch: f64,
+        pan: Option<(f64, f64)>,
+        lp: bool,
+    ) {
+        volume += inst.volume + self.modulation(cx, inst, 0);
+        pitch += inst.pitch + self.modulation(cx, inst, 1);
+        let lp = lp || inst.loop_count == -1;
+        match inst.kind {
+            INST_MULTI => {
+                if let Some(e) = self.pick(inst) {
+                    self.play(cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp);
+                }
+                return;
+            }
+            INST_SCATTERER => {
+                self.voices.push(Rc::new(RefCell::new(Sound {
+                    owner,
+                    cutoff: false,
+                    ended: false,
+                    bus,
+                    delay: at,
+                    body: Body::Scatter { inst, live: Vec::new(), spawned: 0, stopped: false },
+                })));
+                return;
+            }
+            INST_EVENT => {
+                let Some(nested) = inst.nested.as_deref() else { return };
+                let rng = Rng::new(dfloor(self.rng.next() * 4294967296.0));
+                let mut child = Inst::new(cx, nested, rng, std::ptr::null_mut(), 0.0);
+                child.volume = db_gain(volume);
+                child.pitch += pitch;
+                for st in &inst.stubs {
+                    child.set_param_guid(st.guid, st.initial);
+                }
+                self.voices.push(Rc::new(RefCell::new(Sound {
+                    owner,
+                    cutoff,
+                    ended: false,
+                    bus,
+                    delay: at,
+                    body: Body::Nested { event: child, inst, buf: Vec::new() },
+                })));
+                return;
+            }
+            INST_SINGLE | INST_PROGRAMMER => {}
+            _ => {
+                problem!(cx, "unsupported instrument {} in {}", cx.s(inst.kind_str), cx.s(self.def.path));
+                return;
+            }
+        }
+        let src = if inst.kind == INST_PROGRAMMER {
+            if self.programmer.is_null() {
+                return;
+            }
+            self.programmer_started = true;
+            self.programmer
+        } else {
+            if inst.wave < 0 {
+                return;
+            }
+            match sample(cx, inst.wave) {
+                Some(s) => s,
+                None => return,
+            }
+        };
+        let rate = unsafe { (*src).rt().rate } as f64 / RATE_F * dpow(2.0, pitch / 12.0);
+        self.voices.push(Rc::new(RefCell::new(Sound {
+            owner,
+            cutoff,
+            ended: false,
+            bus,
+            delay: at,
+            body: Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos: 0.0, pan },
+        })));
+    }
+
+    fn position(&mut self, inst: &crate::model::Inst) -> Option<(f64, f64)> {
+        let ps = [inst.prop(5), inst.prop(6), inst.prop(7)];
+        if ps.iter().all(|p| p.is_none()) && inst.offset3d == 0.0 {
+            return None;
+        }
+        let mut draws = [0.0; 3];
+        for k in 0..3 {
+            let mut pct = 0.0;
+            if let Some(p) = ps[k] {
+                for m in &p.mods {
+                    if m.kind == MOD_RANDOM {
+                        pct += self.rng.range(m.min, m.max);
+                    }
+                }
+            }
+            draws[k] = pct / 100.0;
+        }
+        let dir = draws[0] * 360.0;
+        let dist = inst.offset3d * (1.0 + draws[2]);
+        let mut a = dmod(dir, 360.0);
+        if a > 180.0 {
+            a -= 360.0;
+        }
+        let p = (if a.abs() <= 90.0 {
+            a
+        } else if a > 0.0 {
+            180.0 - a
+        } else {
+            -180.0 - a
+        }) / 90.0;
+        let g = 0.5 * (if dist <= 1.0 { 1.0 } else { 1.0 / dmin(dist, 20.0) });
+        let th = (p + 1.0) * PI / 4.0;
+        Some((th.cos() * g, th.sin() * g))
+    }
+
+    fn spawn(&mut self, cx: &mut Cx, sc_inst: &'static crate::model::Inst, sc_ptr: *const (), sc_bus: usize, at: i64, live: &mut Vec<SoundRef>) {
+        let Some(e) = self.pick(sc_inst) else { return };
+        let n = self.voices.len();
+        let vol = sc_inst.volume + self.modulation(cx, sc_inst, 0);
+        let pit = sc_inst.pitch + self.modulation(cx, sc_inst, 1);
+        let pan = self.position(e);
+        self.play(cx, e, at, sc_ptr, sc_bus, false, vol, pit, pan, false);
+        for k in n..self.voices.len() {
+            live.push(self.voices[k].clone());
+        }
+    }
+
+    // --- sounds ------------------------------------------------------------
+
+    fn render_sound(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
+        let sp = Rc::as_ptr(sr) as *const ();
+        let (ended, kind, bus) = {
+            let s = sr.borrow();
+            let kind = match &s.body {
+                Body::Voice { .. } => 0,
+                Body::Nested { .. } => 1,
+                Body::Scatter { .. } => 2,
+            };
+            (s.ended, kind, s.bus)
+        };
+        if ended {
+            return false;
+        }
+        match kind {
+            0 => self.render_voice(cx, sr, frames),
+            1 => self.render_nested(cx, sr, frames),
+            _ => {
+                // The scatterer spawns into this instance while it renders.
+                let (inst, mut live, mut spawned, stopped, mut delay) = {
+                    let mut s = sr.borrow_mut();
+                    let d = s.delay;
+                    match &mut s.body {
+                        Body::Scatter { inst, live, spawned, stopped } => {
+                            (*inst, std::mem::take(live), *spawned, *stopped, d)
+                        }
+                        _ => unreachable!(),
+                    }
+                };
+                let mut stop = stopped;
+                let mut alive = !stop;
+                if alive {
+                    while delay < frames {
+                        if inst.spawn_count > 0 && spawned >= inst.spawn_count {
+                            stop = true;
+                            alive = false;
+                            break;
+                        }
+                        live.retain(|v| !v.borrow().ended);
+                        if inst.max_poly <= 0 || (live.len() as i64) < inst.max_poly {
+                            spawned += 1;
+                            self.spawn(cx, inst, sp, bus, delay, &mut live);
+                        }
+                        let sec = self.rng.range(inst.spawn_min, inst.spawn_max);
+                        delay += dround(sec * RATE_F).max(1);
+                    }
+                    if alive {
+                        delay -= frames;
+                    }
+                }
+                let mut s = sr.borrow_mut();
+                s.delay = delay;
+                if let Body::Scatter { live: l, spawned: sp2, stopped: st, .. } = &mut s.body {
+                    *l = live;
+                    *sp2 = spawned;
+                    *st = stop;
+                }
+                alive
+            }
+        }
+    }
+
+    fn render_voice(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
+        let mut s = sr.borrow_mut();
+        let bus = s.bus;
+        let Sound { delay, body, .. } = &mut *s;
+        let Body::Voice { reader, rate, gain, lp, pos, pan } = body else { unreachable!() };
+        let src = reader.src;
+        if !unsafe { source::ready(&*src, &cx.sh.api) } {
+            *delay = (*delay - frames).max(0);
+            return true;
+        }
+        let at = *delay;
+        *delay = 0;
+        if at >= frames {
+            *delay = at - frames;
+            return true;
+        }
+        let bus_mono = self.strips[bus].mono;
+        let (mut k, down) = src_format(src, bus_mono);
+        let (mut gl, mut gr) = (1.0, 1.0);
+        if let Some((l, r)) = *pan {
+            if bus_mono {
+                k *= (l * l + r * r).sqrt();
+            } else {
+                let sc = if unsafe { (*src).rt().channels } == 1 { 1.0 } else { SQRT2 };
+                k = 1.0;
+                gl = l * sc;
+                gr = r * sc;
+            }
+        }
+        let mut p = *pos;
+        let more = reader_add(
+            cx.sh,
+            reader,
+            &mut self.strips[bus].input,
+            at,
+            frames - at,
+            &mut p,
+            *rate,
+            *gain * k,
+            *gain * k,
+            None,
+            *lp,
+            down,
+            gl,
+            gr,
+        );
+        if !more {
+            return false;
+        }
+        *pos = p;
+        true
+    }
+
+    fn render_nested(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
+        let mut s = sr.borrow_mut();
+        let bus = s.bus;
+        if s.delay >= frames {
+            s.delay -= frames;
+            return true;
+        }
+        let at = s.delay;
+        s.delay = 0;
+        let Body::Nested { event, inst, buf } = &mut s.body else { unreachable!() };
+        for st in &inst.stubs {
+            if let Some(v) = self.vals().automated(inst.prop(st.index), None) {
+                event.set_param_guid(st.guid, v);
+            }
+        }
+        let n = (frames - at) as usize;
+        if buf.len() != n * 2 {
+            *buf = vec![0.0; n * 2];
+        } else {
+            buf.fill(0.0);
+        }
+        event.render(cx, buf, n as i64);
+        let at = at as usize;
+        let strip = &mut self.strips[bus];
+        let input = &mut strip.input;
+        if strip.mono {
+            for f in 0..n {
+                let m = (buf[f * 2] as f64 + buf[f * 2 + 1] as f64) * UPMIX;
+                input[(at + f) * 2] = (input[(at + f) * 2] as f64 + m) as f32;
+                input[(at + f) * 2 + 1] = (input[(at + f) * 2 + 1] as f64 + m) as f32;
+            }
+        } else {
+            for f in 0..n * 2 {
+                input[at * 2 + f] = (input[at * 2 + f] as f64 + buf[f] as f64) as f32;
+            }
+        }
+        for (key, val) in event.send_out.iter() {
+            let o = self.send_out.put(key, frames as usize * 2);
+            for f in 0..val.len() {
+                o[at * 2 + f] = (o[at * 2 + f] as f64 + val[f] as f64) as f32;
+            }
+        }
+        !event.done
+    }
+
+    // --- the timeline ----------------------------------------------------
+
+    fn lock(&mut self, cx: &mut Cx, p: &'static Placement) -> Option<Box<Locked>> {
+        let inst = &p.inst;
+        if inst.kind != INST_SINGLE {
+            problem!(cx, "unsupported timelocked {} in {}", cx.s(inst.kind_str), cx.s(self.def.path));
+            return None;
+        }
+        if inst.wave < 0 {
+            return None;
+        }
+        let src = sample(cx, inst.wave)?;
+        let pitch = inst.pitch + self.modulation(cx, inst, 1);
+        let volume = self.vals().automated(inst.prop(0), None).unwrap_or(inst.volume);
+        let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
+        let reader = Reader::new(src);
+        let rate = unsafe { (*src).rt().rate } as f64 / RATE_F * dpow(2.0, pitch / 12.0);
+        let gain = db_gain(volume + self.modulation(cx, inst, 0));
+        Some(Box::new(Locked { reader, bus, rate, gain }))
+    }
+
+    fn grid(&self, t: &Trans, x: f64) -> i64 {
+        let d = self.def;
+        let dflt = Tempo { position: 0, tempo: 120.0, beats_per_bar: 4, beat_unit: 4 };
+        let m = d.tempo.iter().rev().find(|m| m.position as f64 <= x).unwrap_or(if d.tempo.is_empty() {
+            &dflt
+        } else {
+            &d.tempo[0]
+        });
+        let quarter = 60.0 / m.tempo * RATE_F;
+        let unit = match t.unit {
+            1 => quarter * 4.0 / m.beat_unit as f64 * m.beats_per_bar as f64,
+            2 => quarter / 2.0,
+            _ => quarter,
+        };
+        let step = unit * t.multiplier.max(1) as f64;
+        let k = dceil((x - m.position as f64) / step - 1e-9);
+        dround(m.position as f64 + k as f64 * step)
+    }
+
+    fn evaluate_regions(&mut self) {
+        let c = self.cursor;
+        if let Some((t, _)) = self.pending {
+            if !self.vals().holds(t.cond, t.cond_min, t.cond_max) {
+                self.pending = None;
+            }
+        }
+        if self.pending.is_some() {
+            return;
+        }
+        let d = self.def;
+        for t in &d.trans {
+            if t.is_loop || t.is_marker {
+                continue;
+            }
+            if c < t.start || c >= t.end {
+                continue;
+            }
+            if !self.vals().holds(t.cond, t.cond_min, t.cond_max) {
+                continue;
+            }
+            let at = if t.unit == 0 { c } else { self.grid(t, c as f64 + 0.48 * RATE_F) };
+            if at < t.end {
+                self.pending = Some((t, at));
+                return;
+            }
+        }
+    }
+
+    fn enter_async(&mut self, cx: &mut Cx, c: i64, run: i64, at: i64) {
+        let d = self.def;
+        for (k, p) in d.place.iter().enumerate() {
+            if p.timelocked {
+                continue;
+            }
+            let inside = c >= p.start && c < p.start + p.length;
+            let owner = p as *const Placement as *const ();
+            if inside && !self.async_inside[k] {
+                self.async_inside[k] = true;
+                self.trigger(cx, &p.inst, at, owner);
+            } else if !inside && p.start > c && p.start < c + run {
+                self.async_inside[k] = true;
+                self.trigger(cx, &p.inst, at + p.start - c, owner);
+            }
+        }
+    }
+
+    fn leave_async(&mut self, from: i64, to: i64) {
+        let d = self.def;
+        for (k, p) in d.place.iter().enumerate() {
+            if p.timelocked || !self.async_inside[k] {
+                continue;
+            }
+            let end = p.start + p.length;
+            if to >= p.start && to < end && from <= end {
+                continue;
+            }
+            self.async_inside[k] = false;
+            self.cut(p as *const Placement as *const ());
+        }
+    }
+
+    fn render_locked(&mut self, cx: &mut Cx, c: i64, run: i64, at: i64, gains: &mut Vec<f32>) {
+        if run <= 0 {
+            return;
+        }
+        let d = self.def;
+        for (k, p) in d.place.iter().enumerate() {
+            if !p.timelocked {
+                continue;
+            }
+            let end = p.start + p.length;
+            let lo = c.max(p.start);
+            let hi = (c + run).min(end);
+            if lo >= hi {
+                if c >= end || c + run <= p.start {
+                    self.locked[k] = None;
+                }
+                continue;
+            }
+            if self.locked[k].is_none() {
+                self.locked[k] = self.lock(cx, p);
+            }
+            let Some(mut s) = self.locked[k].take() else { continue };
+            let n = hi - lo;
+            let mut has_gains = false;
+            if let Some(fade) = p.inst.prop(4) {
+                if !fade.autos.is_empty() {
+                    if gains.len() < n as usize {
+                        gains.resize(n as usize, 0.0);
+                    }
+                    for i in 0..n {
+                        let x = (lo + i) as f64;
+                        gains[i as usize] = self.vals().automated(Some(fade), Some(x)).unwrap_or(0.0) as f32;
+                    }
+                    has_gains = true;
+                }
+            }
+            let bus_mono = self.strips[s.bus].mono;
+            let (fk, down) = src_format(s.reader.src, bus_mono);
+            let mut pos = (lo - p.start) as f64 * s.rate;
+            let (rate, g) = (s.rate, s.gain * fk);
+            let bus = s.bus;
+            reader_add(
+                cx.sh,
+                &mut s.reader,
+                &mut self.strips[bus].input,
+                at + lo - c,
+                n,
+                &mut pos,
+                rate,
+                g,
+                g,
+                if has_gains { Some(&gains[..n as usize]) } else { None },
+                false,
+                down,
+                1.0,
+                1.0,
+            );
+            self.locked[k] = Some(s);
+        }
+    }
+
+    fn timeline(&mut self, cx: &mut Cx, frames: i64, gains: &mut Vec<f32>) {
+        let d = self.def;
+        for (k, p) in d.place.iter().enumerate() {
+            if !p.timelocked || self.cursor < p.start || self.cursor >= p.start + p.length {
+                continue;
+            }
+            if self.locked[k].is_none() {
+                self.locked[k] = self.lock(cx, p);
+            }
+            if let Some(s) = &self.locked[k] {
+                if !unsafe { source::ready(&*s.reader.src, &cx.sh.api) } {
+                    return;
+                }
+            }
+        }
+        self.evaluate_regions();
+        let mut f = 0i64;
+        let mut jumps = 0;
+        let mut arrived = true;
+        let length = d.tl_length;
+        while f < frames {
+            let c = self.cursor;
+            if c >= length && self.pending.is_none() {
+                self.enter_async(cx, c, 0, f);
+                break;
+            }
+            let mut m = frames - f;
+            let mut jump: Option<(i64, i64)> = None;
+            if jumps < 8 {
+                let consider = |off: i64, to: i64, m: i64, jump: &mut Option<(i64, i64)>| {
+                    if off >= 0 && off <= m && jump.is_none_or(|j| off < j.0) {
+                        *jump = Some((off, to));
+                    }
+                };
+                for t in &d.trans {
+                    if t.is_loop {
+                        if c < t.end && t.end <= c + m && self.vals().holds(t.cond, t.cond_min, t.cond_max) {
+                            consider(t.end - c, t.dest, m, &mut jump);
+                        }
+                    } else if t.is_marker
+                        && t.start >= c
+                        && t.start < c + m
+                        && !(arrived && jumps > 0 && t.start == c)
+                        && self.vals().holds(t.cond, t.cond_min, t.cond_max)
+                    {
+                        consider(t.start - c, t.dest, m, &mut jump);
+                    }
+                }
+                if let Some((t, at)) = self.pending {
+                    if at >= c && at < c + m {
+                        consider(at - c, t.dest, m, &mut jump);
+                    }
+                }
+            }
+            if c + m > length && jump.is_none() {
+                m = length - c;
+            }
+            let run = jump.map_or(m, |j| j.0);
+            self.enter_async(cx, c, run, f);
+            self.render_locked(cx, c, run, f, gains);
+            f += run;
+            if let Some((_, dest)) = jump {
+                self.leave_async(c + run, dest);
+                self.cursor = dest;
+                if self.pending.is_some_and(|(t, _)| t.dest == dest) {
+                    self.pending = None;
+                }
+                jumps += 1;
+                arrived = true;
+            } else {
+                self.cursor = c + run;
+                arrived = false;
+                if run == 0 {
+                    break;
+                }
+            }
+        }
+        for (k, p) in d.place.iter().enumerate() {
+            if !p.timelocked && self.async_inside[k] && !(self.cursor >= p.start && self.cursor < p.start + p.length) {
+                self.async_inside[k] = false;
+                self.cut(p as *const Placement as *const ());
+            }
+        }
+    }
+
+    fn trigger_sheets(&mut self, cx: &mut Cx) {
+        let d = self.def;
+        let mut flat = 0;
+        for (i, p) in d.params.iter().enumerate() {
+            let v = self.values[self.slot[i]];
+            for s in &p.sheets {
+                let inside = v >= s.start && v < s.start + s.length;
+                let was = self.sheet_inside[flat];
+                let owner = s as *const Sheet as *const ();
+                if inside && !was {
+                    self.sheet_inside[flat] = true;
+                    self.trigger(cx, &s.inst, 0, owner);
+                } else if !inside && was {
+                    self.sheet_inside[flat] = false;
+                    self.cut(owner);
+                }
+                flat += 1;
+            }
+        }
+    }
+
+    // --- rendering -----------------------------------------------------
+
+    fn process_strip(&mut self, cx: &mut Cx, idx: Option<usize>, frames: usize, scratch: &mut Vec<f32>) {
+        let mut s = match idx {
+            Some(i) => std::mem::replace(&mut self.strips[i], Strip::empty()),
+            None => match self.input_bus.take() {
+                Some(s) => s,
+                None => return,
+            },
+        };
+        {
+            let mut sink = InstSink {
+                vals: Vals { def: self.def, values: &self.values, slot: &self.slot, cursor: self.cursor },
+                keys: &self.def.keys,
+                strips: &mut self.strips,
+                guids: &self.strip_guid,
+                send_out: &mut self.send_out,
+                cx,
+                path: self.def.path,
+            };
+            s.process(frames, &mut sink, &mut [], scratch);
+        }
+        match idx {
+            Some(i) => self.strips[i] = s,
+            None => self.input_bus = Some(s),
+        }
+    }
+
+    fn render_raw(&mut self, cx: &mut Cx, out: &mut [f32], frames: i64) {
+        self.send_out.clear();
+        if self.done {
+            return;
+        }
+        let fu = frames as usize;
+        for s in self.strips.iter_mut() {
+            s.begin(fu);
+        }
+        if let Some(ib) = self.input_bus.as_mut() {
+            ib.begin(fu);
+        }
+        let mut gains = Vec::new();
+        self.trigger_sheets(cx);
+        self.timeline(cx, frames, &mut gains);
+        let mut k = 0;
+        while k < self.voices.len() {
+            let v = self.voices[k].clone();
+            if !self.render_sound(cx, &v, frames) {
+                v.borrow_mut().ended = true;
+            }
+            k += 1;
+        }
+        self.sweep();
+        let mut scratch = Vec::new();
+        for oi in 0..self.order.len() {
+            let i = self.order[oi];
+            self.process_strip(cx, Some(i), fu, &mut scratch);
+            if i == self.master {
+                break;
+            }
+            let to = self.strip_of(self.strips[i].def.output).unwrap_or(self.master);
+            let (src, mono) = (std::mem::take(&mut self.strips[i].output), self.strips[i].out_mono);
+            self.strips[to].add(&src, fu, mono);
+            self.strips[i].output = src;
+        }
+        let master = self.master;
+        if self.input_bus.is_some() {
+            let (src, mono) = (std::mem::take(&mut self.strips[master].output), self.strips[master].out_mono);
+            self.input_bus.as_mut().unwrap().add(&src, fu, mono);
+            self.strips[master].output = src;
+            self.process_strip(cx, None, fu, &mut scratch);
+        }
+        let last: &Strip = match &self.input_bus {
+            Some(ib) => ib,
+            None => &self.strips[master],
+        };
+        let up = if last.out_mono { UPMIX } else { 1.0 };
+        let base = db_gain(self.base_db);
+        let v0 = self.vol_prev.unwrap_or(self.volume) * base * self.env_gain(0.0);
+        let v1 = self.volume * base * self.env_gain(frames as f64 / RATE_F);
+        let m = &last.output;
+        for i in 0..fu {
+            let mut kk = up * (v0 + (v1 - v0) * (i as f64 / frames as f64));
+            if self.stopping {
+                let left = 64 - self.stop_at - i as i64;
+                kk *= if left <= 0 { 0.0 } else { left as f64 / 64.0 };
+            }
+            out[i * 2] = (out[i * 2] as f64 + m[i * 2] as f64 * kk) as f32;
+            out[i * 2 + 1] = (out[i * 2 + 1] as f64 + m[i * 2 + 1] as f64 * kk) as f32;
+        }
+        self.vol_prev = Some(self.volume);
+        self.age += frames as f64 / RATE_F;
+        if self.stopping {
+            self.stop_at += frames;
+            if self.stop_at >= 64 {
+                self.finish();
+            }
+            return;
+        }
+        if self.releasing {
+            self.released += frames as f64 / RATE_F;
+            if self.released >= self.env.unwrap().release {
+                self.finish();
+            }
+            return;
+        }
+        if self.cursor >= self.def.tl_length && self.voices.is_empty() && self.pending.is_none() {
+            let quiet = self.order.iter().all(|&i| self.strips[i].quiet(&[]))
+                && self.input_bus.as_ref().is_none_or(|ib| ib.quiet(&[]));
+            if quiet {
+                self.finish();
+            }
+        }
+    }
+
+    fn render_pitched(&mut self, cx: &mut Cx, out: &mut [f32], frames: i64) {
+        let mut pt = self.pitched.take().unwrap();
+        let need = dfloor(pt.pos + (frames - 1) as f64 * pt.ratio) + 2;
+        if need > pt.count {
+            let n = need - pt.count;
+            let mut main = std::mem::take(&mut pt.main);
+            main.clear();
+            main.resize((n * 2) as usize, 0.0);
+            self.render_raw(cx, &mut main, n);
+            let count = pt.count;
+            let held_of = |pt: &mut Pitched, key: i32| -> usize {
+                match pt.held.iter().position(|h| h.0 == key) {
+                    Some(i) => i,
+                    None => {
+                        pt.held.push((key, vec![0.0; (count * 2) as usize]));
+                        pt.held.len() - 1
+                    }
+                }
+            };
+            let i = held_of(pt.as_mut(), KEY_MAIN);
+            pt.held[i].1.extend_from_slice(&main[..(n * 2) as usize]);
+            for (key, val) in self.send_out.iter() {
+                let i = held_of(pt.as_mut(), key);
+                pt.held[i].1.extend_from_slice(&val[..(n * 2) as usize]);
+            }
+            for h in pt.held.iter_mut() {
+                if (h.1.len() as i64) < (count + n) * 2 {
+                    h.1.resize(h.1.len() + (n * 2) as usize, 0.0);
+                }
+            }
+            pt.count += n;
+            pt.main = main;
+        }
+        pt.sends.clear();
+        let fu = frames as usize;
+        for hi in 0..pt.held.len() {
+            let (key, ratio, pos0) = (pt.held[hi].0, pt.ratio, pt.pos);
+            let mut tmp = std::mem::take(&mut pt.held[hi].1);
+            {
+                let o: &mut [f32] = if key == KEY_MAIN { &mut out[..] } else { pt.sends.put(key, fu * 2) };
+                let mut p = pos0;
+                for f in 0..fu {
+                    let k = dfloor(p) as usize;
+                    let fr = p - k as f64;
+                    for c in 0..2 {
+                        let a = tmp[k * 2 + c] as f64;
+                        let b = tmp[(k + 1) * 2 + c] as f64;
+                        o[f * 2 + c] = (o[f * 2 + c] as f64 + (a + (b - a) * fr)) as f32;
+                    }
+                    p += ratio;
+                }
+            }
+            std::mem::swap(&mut pt.held[hi].1, &mut tmp);
+        }
+        self.send_out.clear();
+        for (key, val) in pt.sends.iter() {
+            self.send_out.put(key, val.len()).copy_from_slice(val);
+        }
+        let end = pt.pos + frames as f64 * pt.ratio;
+        let drop = dfloor(end).min(pt.count);
+        for h in pt.held.iter_mut() {
+            h.1.drain(..(drop * 2) as usize);
+        }
+        pt.count -= drop;
+        pt.pos = end - drop as f64;
+        self.pitched = Some(pt);
+    }
+
+    fn render(&mut self, cx: &mut Cx, out: &mut [f32], frames: i64) {
+        self.send_out.clear();
+        if self.done || self.paused {
+            return;
+        }
+        if self.pitch == 0.0 && self.pitched.is_none() {
+            self.render_raw(cx, out, frames);
+            return;
+        }
+        if self.pitched.is_none() {
+            self.pitched = Some(Box::new(Pitched { ratio: dpow(2.0, self.pitch / 12.0), ..Default::default() }));
+        }
+        self.render_pitched(cx, out, frames);
+    }
+}
+
+/// player.sample: the bound source of waveform [w], or a problem.
+fn sample(cx: &mut Cx, w: i32) -> Option<*mut Src> {
+    let s = cx.sh.slots.get(w as usize)?.load(Ordering::Acquire);
+    if s.is_null() || unsafe { (*s).kind } == Kind::Failed {
+        let wv = &cx.m.waves[w as usize];
+        problem!(cx, "no sample {} ({})", cx.s(wv.label), cx.s(wv.bank_name));
+        return None;
+    }
+    Some(s)
+}
+
+// ---------------------------------------------------------------- the mixer
+
+struct Snap {
+    def: &'static Event,
+    order: i64,
+    priority: i64,
+    stopped: bool,
+    values: Vec<f64>,
+}
+
+impl Snap {
+    fn intensity(&self) -> f64 {
+        let d = self.def;
+        let mut v = 1.0;
+        if let Some(p) = &d.intensity_prop {
+            if let Some(a) = p.autos.first() {
+                let hit = d.snap_params.iter().position(|sp| a.name >= 0 && sp.0 == a.name);
+                let x = match hit {
+                    Some(i) => self.values[i],
+                    None => self.values.first().copied().unwrap_or(0.0),
+                };
+                v = curve_at(&a.curve, x);
+            }
+        }
+        dclamp(v * d.intensity, 0.0, 1.0)
+    }
+}
+
+struct PropSlot {
+    owner: i32,
+    index: i64,
+    base: Option<f64>,
+    volume_type: bool,
+    gain_type: bool,
+    block: i64,
+    value: Option<f64>,
+}
+
+struct Graph {
+    buses: Vec<Strip>,
+    by_guid: Vec<i32>,
+    by_path: Vec<i32>,
+    unique: Vec<usize>,
+    order: Vec<usize>,
+    master: Option<usize>,
+    /// Compressors by effect GUID: (guid, bus, key).
+    comps: Vec<(i32, usize, usize)>,
+    keys: Vec<Key>,
+    pkeys: Vec<PropSlot>,
+    active: Vec<Box<Snap>>,
+    block: i64,
+}
+
+struct GraphSink<'a, 'b> {
+    cx: &'a mut Cx<'b>,
+    buses: &'a mut Vec<Strip>,
+    by_guid: &'a [i32],
+    by_path: &'a [i32],
+    comps: &'a [(i32, usize, usize)],
+    pkeys: &'a mut Vec<PropSlot>,
+    active: &'a [Box<Snap>],
+    block: i64,
+}
+
+fn lookup(v: &[i32], id: i32) -> Option<usize> {
+    if id < 0 || id as usize >= v.len() {
+        return None;
+    }
+    let i = v[id as usize];
+    if i < 0 {
+        None
+    } else {
+        Some(i as usize)
+    }
+}
+
+impl Sink for GraphSink<'_, '_> {
+    fn prop(&mut self, owner: i32, index: i64) -> Option<f64> {
+        let ps = self.pkeys.iter_mut().find(|p| p.owner == owner && p.index == index)?;
+        if ps.block == self.block {
+            return ps.value;
+        }
+        let mut v: Option<f64> = None;
+        for s in self.active {
+            let k = s.intensity();
+            if k <= 0.0 {
+                continue;
+            }
+            for en in &s.def.snap {
+                if en.target != owner || en.prop != index {
+                    continue;
+                }
+                let from = v.or(ps.base).unwrap_or(en.value);
+                if (index == 0 && ps.volume_type) || ps.gain_type {
+                    let g = db_gain(from) + (db_gain(en.value) - db_gain(from)) * k;
+                    v = Some(if g <= 0.0 { -80.0 } else { 20.0 * g.ln() / LN10 });
+                } else {
+                    v = Some(from + (en.value - from) * k);
+                }
+            }
+        }
+        ps.block = self.block;
+        ps.value = v;
+        v
+    }
+    fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool) {
+        let r = lookup(self.by_guid, fx.return_bus).or_else(|| {
+            if fx.return_path >= 0 {
+                lookup(self.by_path, fx.return_path)
+            } else {
+                None
+            }
+        });
+        match r {
+            None => {
+                let s = self.cx.s(fx.return_bus);
+                problem!(self.cx, "send to unknown return {}", s);
+            }
+            Some(r) => self.buses[r].add(buf, buf.len() / 2, mono),
+        }
+    }
+    fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut [Key]) {
+        for &t in targets {
+            let Some(c) = self.comps.iter().rev().find(|c| c.0 == t) else { continue };
+            let k = &mut keys[c.2];
+            if !k.has {
+                k.buf.clear();
+                k.buf.extend_from_slice(buf);
+                k.has = true;
+            } else {
+                let n = k.buf.len().min(buf.len());
+                for i in 0..n {
+                    k.buf[i] = (k.buf[i] as f64 + buf[i] as f64) as f32;
+                }
+            }
+        }
+    }
+}
+
+impl Graph {
+    fn new(cx: &mut Cx) -> Graph {
+        let m = cx.m;
+        let ns = m.strings.len();
+        let mut g = Graph {
+            buses: Vec::new(),
+            by_guid: vec![-1; ns],
+            by_path: vec![-1; ns],
+            unique: Vec::new(),
+            order: Vec::new(),
+            master: None,
+            comps: Vec::new(),
+            keys: Vec::new(),
+            pkeys: Vec::new(),
+            active: Vec::new(),
+            block: 0,
+        };
+        for (i, b) in m.buses.iter().enumerate() {
+            let mut s = Strip::new(cx, b);
+            let prev = lookup(&g.by_guid, b.guid);
+            match prev {
+                None => g.unique.push(i),
+                Some(p) => {
+                    for u in g.unique.iter_mut() {
+                        if *u == p {
+                            *u = i;
+                        }
+                    }
+                }
+            }
+            if b.guid >= 0 {
+                g.by_guid[b.guid as usize] = i as i32;
+            }
+            if b.path >= 0 {
+                g.by_path[b.path as usize] = i as i32;
+            }
+            if b.kind == m.s_mbus && g.master.is_none() {
+                g.master = Some(i);
+            }
+            for st in s.st.iter_mut() {
+                if let Stage::Effect { fx, dsp, key } = st {
+                    if dsp.is_compressor() {
+                        let k = g.keys.len();
+                        g.keys.push(Key::default());
+                        *key = Some(k);
+                        match g.comps.iter().position(|c| c.0 == fx.guid) {
+                            Some(c) => g.comps[c] = (fx.guid, i, k),
+                            None => g.comps.push((fx.guid, i, k)),
+                        }
+                    }
+                }
+            }
+            g.buses.push(s);
+        }
+        // Kahn's order: children before parents, senders before returns,
+        // sidechain sources before their compressors' buses.
+        let nb = g.buses.len();
+        let mut after: Vec<Vec<usize>> = vec![Vec::new(); nb];
+        let mut need = vec![0usize; nb];
+        let mut edge = |a: usize, b: Option<usize>, after: &mut Vec<Vec<usize>>| {
+            if let Some(b) = b {
+                if a != b && !after[a].contains(&b) {
+                    after[a].push(b);
+                    need[b] += 1;
+                }
+            }
+        };
+        for &i in &g.unique {
+            let b = g.buses[i].def;
+            edge(i, lookup(&g.by_guid, b.output), &mut after);
+            for fx in &b.fx {
+                if fx.kind == FX_SEND {
+                    edge(i, lookup(&g.by_guid, fx.return_bus), &mut after);
+                } else if fx.kind == FX_SIDECHAIN {
+                    for &t in &fx.targets {
+                        let sb = g.comps.iter().find(|c| c.0 == t).map(|c| c.1);
+                        edge(i, sb, &mut after);
+                    }
+                }
+            }
+        }
+        let mut ready: Vec<usize> = g.unique.iter().copied().filter(|&i| need[i] == 0).collect();
+        let mut head = 0;
+        let mut placed = vec![false; nb];
+        while head < ready.len() {
+            let s = ready[head];
+            head += 1;
+            g.order.push(s);
+            placed[s] = true;
+            for &b in &after[s] {
+                need[b] -= 1;
+                if need[b] == 0 {
+                    ready.push(b);
+                }
+            }
+        }
+        for &u in &g.unique {
+            if !placed[u] {
+                g.order.push(u);
+            }
+        }
+        // The properties snapshots address: their stored values and kinds.
+        const GAIN: [(i64, &[usize]); 4] = [(11, &[1, 2]), (18, &[0, 4]), (19, &[8, 11, 12]), (28, &[0, 1, 2])];
+        for d in &m.snaps {
+            for en in &d.snap {
+                if g.pkeys.iter().any(|p| p.owner == en.target && p.index == en.prop) {
+                    continue;
+                }
+                let (owner, index) = (en.target, en.prop);
+                let mut ps =
+                    PropSlot { owner, index, base: None, volume_type: false, gain_type: false, block: -1, value: None };
+                for b in &m.buses {
+                    if b.guid == owner {
+                        ps.volume_type = true;
+                        if index == 0 {
+                            ps.base = Some(b.volume);
+                        }
+                    }
+                    for fx in &b.fx {
+                        if fx.guid != owner {
+                            continue;
+                        }
+                        if fx.kind == FX_SEND {
+                            ps.volume_type = true;
+                            if index == 0 {
+                                ps.base = Some(fx.level);
+                            }
+                        }
+                        for (p, prm) in fx.params.iter().enumerate() {
+                            if 1000 + p as i64 != index {
+                                continue;
+                            }
+                            if prm.has_num {
+                                ps.base = Some(prm.value);
+                            }
+                            if GAIN.iter().any(|(t, ix)| *t == fx.dsp_type && ix.contains(&p)) {
+                                ps.gain_type = true;
+                            }
+                        }
+                    }
+                }
+                g.pkeys.push(ps);
+            }
+        }
+        g
+    }
+
+    fn render(&mut self, cx: &mut Cx, inputs: &OutMap, frames: usize, scratch: &mut Vec<f32>) {
+        self.active.retain(|s| !s.stopped);
+        self.active.sort_unstable_by(|a, b| a.priority.cmp(&b.priority).then(a.order.cmp(&b.order)));
+        self.block += 1;
+        for &u in &self.unique {
+            self.buses[u].begin(frames);
+        }
+        for (path, buf) in inputs.iter() {
+            let b = lookup(&self.by_path, path);
+            if b.is_none() {
+                problem!(cx, "no mixer bus {} (into the master)", cx.s(path));
+            }
+            if let Some(s) = b.or(self.master) {
+                self.buses[s].add(buf, frames, false);
+            }
+        }
+        for oi in 0..self.order.len() {
+            let i = self.order[oi];
+            let mut s = std::mem::replace(&mut self.buses[i], Strip::empty());
+            {
+                let mut sink = GraphSink {
+                    cx,
+                    buses: &mut self.buses,
+                    by_guid: &self.by_guid,
+                    by_path: &self.by_path,
+                    comps: &self.comps,
+                    pkeys: &mut self.pkeys,
+                    active: &self.active,
+                    block: self.block,
+                };
+                s.process(frames, &mut sink, &mut self.keys, scratch);
+            }
+            if let Some(p) = lookup(&self.by_guid, s.def.output) {
+                if p != i {
+                    self.buses[p].add(&s.output, frames, s.out_mono);
+                }
+            }
+            self.buses[i] = s;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the engine
+
+const ENDED: usize = 1 << 16;
+pub const QUEUE: usize = 8192;
+
+pub struct Core {
+    m: &'static Model,
+    seed: i64,
+    started: i64,
+    snap_started: i64,
+    insts: Vec<Box<Inst>>,
+    live: Vec<(i32, *mut Inst)>,
+    ended: Vec<i64>,
+    nended: usize,
+    snaplive: Vec<(i32, *mut Snap)>,
+    graph: Graph,
+    inputs: OutMap,
+    queue: Vec<Cmd>,
+    scratch: Vec<f32>,
+    pub position: i64,
+    seen: Vec<u32>,
+}
+
+impl Core {
+    pub fn new(sh: &Shared, seed: i64) -> Core {
+        let mut seen = vec![0u32; 4096];
+        let mut cx = Cx { m: sh.m, sh, seen: &mut seen };
+        let graph = Graph::new(&mut cx);
+        Core {
+            m: sh.m,
+            seed,
+            started: 0,
+            snap_started: 0,
+            insts: Vec::with_capacity(256),
+            live: Vec::with_capacity(256),
+            ended: vec![i64::MIN; ENDED],
+            nended: 0,
+            snaplive: Vec::with_capacity(64),
+            graph,
+            inputs: OutMap::default(),
+            queue: Vec::with_capacity(QUEUE),
+            scratch: Vec::new(),
+            position: 0,
+            seen,
+        }
+    }
+
+    /// Voice lines in commands not applied yet (an engine's teardown).
+    pub fn pending_sources(&self) -> Vec<*mut Src> {
+        self.queue.iter().filter(|c| !c.src.is_null()).map(|c| c.src).collect()
+    }
+
+    fn ended_has(&self, id: i32) -> bool {
+        let mut k = (id as u32).wrapping_mul(2654435761) as usize & (ENDED - 1);
+        for _ in 0..ENDED {
+            let v = self.ended[k];
+            if v == id as i64 {
+                return true;
+            }
+            if v == i64::MIN {
+                return false;
+            }
+            k = (k + 1) & (ENDED - 1);
+        }
+        false
+    }
+
+    fn ended_add(&mut self, id: i32) {
+        if self.nended * 2 >= ENDED || self.ended_has(id) {
+            return;
+        }
+        let mut k = (id as u32).wrapping_mul(2654435761) as usize & (ENDED - 1);
+        while self.ended[k] != i64::MIN {
+            k = (k + 1) & (ENDED - 1);
+        }
+        self.ended[k] = id as i64;
+        self.nended += 1;
+    }
+
+    fn event(&mut self, cx: &mut Cx, id: i32, report: bool) -> Option<&mut Inst> {
+        if let Some(l) = self.live.iter().find(|l| l.0 == id) {
+            return Some(unsafe { &mut *l.1 });
+        }
+        if report && !self.ended_has(id) {
+            problem!(cx, "no event instance {}", id);
+        }
+        None
+    }
+
+    fn snap(&mut self, cx: &mut Cx, id: i32) -> Option<&mut Snap> {
+        if let Some(l) = self.snaplive.iter().find(|l| l.0 == id) {
+            return Some(unsafe { &mut *l.1 });
+        }
+        problem!(cx, "no snapshot instance {}", id);
+        None
+    }
+
+    fn start(&mut self, cx: &mut Cx, c: &Cmd) {
+        let prog = c.src;
+        let garbage = |sh: &Shared, p: *mut Src| {
+            if !p.is_null() {
+                let _ = sh.garbage.push(p);
+            }
+        };
+        if c.event < 0 {
+            problem!(cx, "unknown event {}", c.name_str());
+            garbage(cx.sh, prog);
+            return;
+        }
+        let def: &'static Event = &self.m.events[c.event as usize];
+        let mut seek = c.seek;
+        if c.has_resync {
+            let len = if !prog.is_null() {
+                let rt = unsafe { (*prog).rt() };
+                ((rt.frames * 1000) / rt.rate) as f64 / 1000.0
+            } else {
+                def.tl_length as f64 / RATE_F
+            };
+            let past = if seek > 0.0 && seek > c.resync { seek } else { -1.0 };
+            if len > 0.0 && past > len {
+                garbage(cx.sh, prog);
+                return;
+            }
+            seek = if c.resync >= len || 0.1 >= seek { 0.0 } else { dmax(past, 0.0) };
+        }
+        self.started += 1;
+        let rng = Rng::new(self.seed.wrapping_mul(0x9e3779b1).wrapping_add(self.started));
+        let mut e = Inst::new(cx, def, rng, prog, seek);
+        let p: *mut Inst = &mut *e;
+        self.insts.push(e);
+        match self.live.iter_mut().find(|l| l.0 == c.id) {
+            Some(l) => l.1 = p,
+            None => self.live.push((c.id, p)),
+        }
+    }
+
+    fn apply(&mut self, cx: &mut Cx, c: &Cmd) {
+        match c.op {
+            OP_START => self.start(cx, c),
+            OP_SET_PARAM => {
+                if let Some(e) = self.event(cx, c.id, true) {
+                    e.set_param(c.name_id, c.value);
+                }
+            }
+            OP_SET_VOLUME => {
+                if let Some(e) = self.event(cx, c.id, true) {
+                    e.volume = c.value;
+                }
+            }
+            OP_STOP_CHANNEL => {
+                let st = self.m.s_stop_trigger;
+                if let Some(e) = self.event(cx, c.id, false) {
+                    if e.done {
+                        return;
+                    }
+                    let left = e.programmer_left().unwrap_or((e.def.tl_length - e.cursor) as f64 / RATE_F);
+                    if e.def.oneshot && left < 0.5 {
+                        return;
+                    }
+                    if !e.set_param(st, 1.0) {
+                        e.stop(true);
+                    }
+                }
+            }
+            OP_SET_PAUSED => {
+                if let Some(e) = self.event(cx, c.id, true) {
+                    e.paused = c.flag;
+                }
+            }
+            OP_STOP_EVENT => {
+                if let Some(e) = self.event(cx, c.id, true) {
+                    e.stop(c.flag);
+                }
+            }
+            OP_START_SNAPSHOT => {
+                if c.event < 0 {
+                    problem!(cx, "unknown snapshot {}", c.name_str());
+                    return;
+                }
+                let d: &'static Event = &self.m.snaps[c.event as usize];
+                let order = self.snap_started;
+                self.snap_started += 1;
+                let mut s = Box::new(Snap {
+                    def: d,
+                    order,
+                    priority: d.priority,
+                    stopped: false,
+                    values: d.snap_params.iter().map(|sp| d.params[sp.1].def).collect(),
+                });
+                let p: *mut Snap = &mut *s;
+                self.graph.active.push(s);
+                match self.snaplive.iter_mut().find(|l| l.0 == c.id) {
+                    Some(l) => l.1 = p,
+                    None => self.snaplive.push((c.id, p)),
+                }
+            }
+            OP_SET_SNAP_PARAM => {
+                if let Some(s) = self.snap(cx, c.id) {
+                    let d = s.def;
+                    for (i, sp) in d.snap_params.iter().enumerate() {
+                        if c.name_id >= 0 && sp.0 == c.name_id {
+                            let p = &d.params[sp.1];
+                            s.values[i] = dclamp(c.value, p.min, p.max);
+                        }
+                    }
+                }
+            }
+            OP_STOP_SNAPSHOT => {
+                if let Some(s) = self.snap(cx, c.id) {
+                    s.stopped = true;
+                    self.snaplive.retain(|l| l.0 != c.id);
+                }
+            }
+            OP_FORGET => forget(cx.sh, c.gen),
+            OP_RETIRE => unsafe { retire(c.src) },
+            _ => {}
+        }
+    }
+
+    fn queue_add(&mut self, cx: &mut Cx, c: Cmd) {
+        if self.queue.len() >= QUEUE {
+            problem!(cx, "audio command queue full");
+            if c.op == OP_START && !c.src.is_null() {
+                let _ = cx.sh.garbage.push(c.src);
+            }
+            return;
+        }
+        let i = self.queue.partition_point(|q| q.at <= c.at);
+        self.queue.insert(i, c);
+    }
+
+    fn player_render(&mut self, cx: &mut Cx, frames: i64) {
+        let mut inputs = std::mem::take(&mut self.inputs);
+        inputs.clear();
+        let fu = frames as usize;
+        for i in 0..self.insts.len() {
+            let e = &mut self.insts[i];
+            let d = e.def;
+            let path = match &d.input_bus {
+                Some(b) if b.output_path >= 0 => b.output_path,
+                _ => self.m.s_bus_root,
+            };
+            let buf = inputs.put(path, fu * 2);
+            e.render(cx, buf, frames);
+            for k in 0..e.send_out.n {
+                let (key, len) = (e.send_out.e[k].0, e.send_out.e[k].2);
+                let o = inputs.put(key, fu * 2);
+                let v = &e.send_out.e[k].1;
+                for f in 0..len {
+                    o[f] = (o[f] as f64 + v[f] as f64) as f32;
+                }
+            }
+        }
+        self.inputs = inputs;
+    }
+
+    pub fn render(&mut self, sh: &Shared, out: &mut [f32]) {
+        let frames = (out.len() / 2) as i64;
+        let mut seen = std::mem::take(&mut self.seen);
+        let mut cx = Cx { m: self.m, sh, seen: &mut seen };
+        while let Some(c) = sh.ring.pop() {
+            if c.at < 0 || c.op == OP_FORGET || c.op == OP_RETIRE {
+                self.apply(&mut cx, &c);
+            } else {
+                self.queue_add(&mut cx, c);
+            }
+        }
+        let mut done = 0i64;
+        let mut scratch = std::mem::take(&mut self.scratch);
+        while done < frames {
+            while !self.queue.is_empty() && self.queue[0].at <= self.position {
+                let c = self.queue.remove(0);
+                self.apply(&mut cx, &c);
+            }
+            let mut n = frames - done;
+            if let Some(q) = self.queue.first() {
+                n = n.min(q.at - self.position);
+            }
+            self.player_render(&mut cx, n);
+            let inputs = std::mem::take(&mut self.inputs);
+            self.graph.render(&mut cx, &inputs, n as usize, &mut scratch);
+            self.inputs = inputs;
+            let dst = &mut out[(done * 2) as usize..((done + n) * 2) as usize];
+            match self.graph.master {
+                None => dst.fill(0.0),
+                Some(mi) => {
+                    let m = &mut self.graph.buses[mi];
+                    if m.out_mono {
+                        for v in m.output[..(n * 2) as usize].iter_mut() {
+                            *v = (*v as f64 * UPMIX) as f32;
+                        }
+                    }
+                    dst.copy_from_slice(&m.output[..(n * 2) as usize]);
+                }
+            }
+            done += n;
+            self.position += n;
+            // Ended ids; finished instances leave the player.
+            let mut k = 0;
+            while k < self.live.len() {
+                let (id, p) = self.live[k];
+                if unsafe { (*p).done } {
+                    self.ended_add(id);
+                    self.live.remove(k);
+                } else {
+                    k += 1;
+                }
+            }
+            self.insts.retain(|e| !e.done);
+        }
+        self.scratch = scratch;
+        self.seen = seen;
+        sh.position.store(self.position, Ordering::Release);
+    }
+}
+
+/// A scene change (render thread): bindings of older generations leave
+/// their slots; streams stay (the Dart player keeps them too).
+fn forget(sh: &Shared, gen: i64) {
+    for slot in &sh.slots {
+        let p = slot.load(Ordering::Acquire);
+        if p.is_null() {
+            continue;
+        }
+        let s = unsafe { &*p };
+        if s.kind == Kind::Stream || s.gen >= gen {
+            continue;
+        }
+        if slot.compare_exchange(p, std::ptr::null_mut(), Ordering::AcqRel, Ordering::Acquire).is_ok() {
+            unsafe { retire(p) };
+        }
+    }
+}
+
+/// A binding left its slot: freed once no voice reads it.
+unsafe fn retire(p: *mut Src) {
+    if p.is_null() {
+        return;
+    }
+    let rt = (*p).rt();
+    rt.retired = true;
+    if rt.users <= 0 {
+        let _ = (*(*p).garbage).push(p);
+    }
+}

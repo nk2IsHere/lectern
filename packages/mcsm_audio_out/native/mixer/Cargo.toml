@@ -1,0 +1,17 @@
+[package]
+name = "mcsm_mixer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The mcsm native audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md)"
+
+[lib]
+name = "mcsm_mixer"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+debug = false

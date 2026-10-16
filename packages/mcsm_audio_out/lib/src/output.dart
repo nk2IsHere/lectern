@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 
+import 'decode/cache.dart';
+import 'mixer/native_engine.dart';
 import 'render_isolate.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
@@ -17,8 +21,27 @@ import 'render_isolate.dart';
 /// 1.06's default ring of 4 × 1024 frames at 48 kHz sits between a command
 /// and the ear (O). The render-ahead stays inside that ring, so commands land
 /// sample-exact.
+///
+/// With the native mixer ([start]'s `native`, spec 2026-10-16-native-mixer-
+/// design.md) the mix renders in the output device's own callback, outside
+/// the Dart heap: no isolate stall can starve it, and commands still land
+/// [ring] frames after the audio position they were issued at.
 class AudioOutput implements AudioSink {
-  AudioOutput._(this._so, this._src, this._renderer, this.lead, this.block);
+  AudioOutput._(this._so, this._src, this._renderer, this.lead, this.block)
+    : _native = null;
+
+  AudioOutput._native(NativeAudioEngine e, this._log, String? trace)
+    : _so = null,
+      _src = null,
+      _renderer = null,
+      _native = e,
+      lead = 0,
+      block = 0 {
+    _trace = trace == null
+        ? null
+        : (File(trace)..parent.createSync(recursive: true)).openSync(mode: FileMode.write);
+    _poll = Timer.periodic(const Duration(milliseconds: 50), (_) => _pollNative());
+  }
 
   /// FMOD 1.06's default DSP buffer: 1024 frames × 4 (O, the game's fmod.dll).
   static const ring = 4096;
@@ -38,7 +61,32 @@ class AudioOutput implements AudioSink {
     String? trace,
     bool cached = false,
     bool muted = false,
+    bool native = false,
   }) async {
+    if (native) {
+      // The model is parsed and written off this isolate.
+      final (blob, problems) = await Isolate.run(() {
+        final audio = SliceAudio.load(slice);
+        return (
+          TransferableTypedData.fromList([nativeModelBlob(audio)]),
+          audio.mixer().problems,
+        );
+      });
+      final e = NativeAudioEngine.fromBlob(
+        blob.materialize().asUint8List(),
+        slice: slice,
+        realtime: true,
+        problems: problems,
+      );
+      e.muted = muted;
+      final err = e.startDevice();
+      if (err == 0) {
+        problems.forEach(log ?? (_) {});
+        return AudioOutput._native(e, log, trace);
+      }
+      log?.call('native mixer: no output device (error $err); the Dart mixer plays');
+      e.dispose();
+    }
     final so = SoLoud.instance;
     if (!so.isInitialized) {
       await so.init(
@@ -78,46 +126,126 @@ class AudioOutput implements AudioSink {
     return out;
   }
 
-  final SoLoud _so;
-  final AudioSource _src;
-  final RenderIsolate _renderer;
+  final SoLoud? _so;
+  final AudioSource? _src;
+  final RenderIsolate? _renderer;
+  final NativeAudioEngine? _native;
   final double lead;
   final int block;
   SoundHandle? _handle;
+
+  // The native mixer's problems and timing records (polled).
+  void Function(String)? _log;
+  Timer? _poll;
+  RandomAccessFile? _trace;
+  final _traceBuf = StringBuffer();
+  int _polls = 0;
+  final _epoch = DateTime.now().microsecondsSinceEpoch;
+
+  /// Native callbacks so far, and those that took longer than the audio
+  /// they rendered (each would be heard as a dropout).
+  int callbacks = 0, lateCallbacks = 0;
+
+  void _pollNative() {
+    final e = _native!;
+    final log = _log;
+    for (final p in e.takeProblems()) {
+      log?.call(p);
+    }
+    final lost = e.takeMissing();
+    if (lost > 0) log?.call('audio stream underrun: $lost frames not decoded in time');
+    for (final (wall, frames, us, gap) in e.takeStats()) {
+      callbacks++;
+      final late = us > frames * 1e6 / 48000;
+      if (late) {
+        lateCallbacks++;
+        log?.call('audio render: a $frames-frame callback took ${(us / 1000).toStringAsFixed(1)} ms');
+      }
+      if (_trace != null) {
+        _traceBuf.writeln(
+          jsonEncode({
+            'w': _epoch + wall,
+            'c': (e.consumedFrames / 48000 * 1000).round() / 1000,
+            'k': 'cb',
+            'f': frames,
+            'ms': (us / 10).round() / 100,
+            'gap': (gap / 10).round() / 100,
+          }),
+        );
+      }
+    }
+    if (_trace != null && ++_polls % 20 == 0) {
+      final (live, overflow) = e.arena;
+      _traceBuf.writeln(
+        jsonEncode({
+          'w': DateTime.now().microsecondsSinceEpoch,
+          'k': 'cache',
+          ...PcmCache.stats().toJson(),
+          'arena': live,
+          'overflow': overflow,
+          'late': lateCallbacks,
+          'callbacks': callbacks,
+        }),
+      );
+    }
+    if (_traceBuf.isNotEmpty) {
+      _trace?.writeStringSync(_traceBuf.toString());
+      _traceBuf.clear();
+    }
+  }
 
   /// The device's output buffer (1024 frames) after consumption.
   static const latency = 1024 / 48000;
 
   late final clock = AudioClock(consumed: consumed, latency: latency);
 
-  double consumed() => _so.getStreamTimeConsumed(_src).inMicroseconds / 1e6;
+  double consumed() => switch (_native) {
+    final e? => e.consumedFrames / 48000,
+    null => _so!.getStreamTimeConsumed(_src!).inMicroseconds / 1e6,
+  };
 
   /// Applies [c] [ring] frames after the audio position now: the runtime
   /// time [at] only orders commands (FMOD queues them for its next update).
   @override
-  void command(AudioCommand c, {double? at}) =>
-      _renderer.command(c, at: commandFrame(consumed()));
+  void command(AudioCommand c, {double? at}) => switch (_native) {
+    final e? => e.port.post(c, commandFrame(consumed())),
+    null => _renderer!.command(c, at: commandFrame(consumed())),
+  };
 
   /// A sink for another isolate (the sim's audio bridge, perf plan C2):
   /// commands go straight to the render isolate, timed as [command] times
   /// them.
-  RemoteAudioSink get remote =>
-      RemoteAudioSink(_renderer.commandPort, _src.soundHash.hash);
+  RemoteAudioSink get remote => switch (_native) {
+    final e? => RemoteAudioSink.native(e.port),
+    null => RemoteAudioSink(_renderer!.commandPort, _src!.soundHash.hash),
+  };
 
   /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
-  void sceneChanged() => _renderer.sceneChanged();
+  void sceneChanged() => switch (_native) {
+    final e? => e.port.sceneChanged(),
+    null => _renderer!.sceneChanged(),
+  };
 
   /// Pauses or resumes the stream (the debug pause; the fill loop idles
   /// while nothing is consumed).
   void setPaused(bool paused) {
-    if (_handle case final h?) _so.setPause(h, paused);
+    if (_native case final e?) e.paused = paused;
+    if (_handle case final h?) _so!.setPause(h, paused);
   }
 
   /// Stops the isolate's fill loop first, so nothing is pushed after the
   /// stream stops.
   Future<void> dispose() async {
-    await _renderer.dispose();
-    if (_handle case final h?) await _so.stop(h);
+    if (_native case final e?) {
+      _poll?.cancel();
+      _pollNative();
+      _trace?.closeSync();
+      _trace = null;
+      e.dispose();
+      return;
+    }
+    await _renderer!.dispose();
+    if (_handle case final h?) await _so!.stop(h);
   }
 }
 
@@ -126,13 +254,21 @@ class AudioOutput implements AudioSink {
 /// process-wide), each command goes to the render isolate's [port] at the
 /// frame [AudioOutput.command] picks, plus [delay].
 class RemoteAudioSink implements AudioSink {
-  RemoteAudioSink(this.port, this.stream, {double Function()? consumed})
-    : _consumed = consumed;
+  RemoteAudioSink(SendPort this.port, this.stream, {double Function()? consumed})
+    : _consumed = consumed,
+      native = null;
+
+  /// Into the native mixer's command ring (its audio position read from it).
+  RemoteAudioSink.native(NativeMixerPort this.native)
+    : port = null,
+      stream = 0,
+      _consumed = null;
 
   /// The render isolate's command port and the output stream's sound hash.
-  final SendPort port;
+  final SendPort? port;
   final int stream;
   final double Function()? _consumed;
+  final NativeMixerPort? native;
 
   /// Seconds between the frame the sim is on and its presentation (the
   /// pipelined sim runs a frame ahead): commands land that much later, so
@@ -143,6 +279,7 @@ class RemoteAudioSink implements AudioSink {
   /// microseconds).
   double consumed() {
     if (_consumed case final f?) return f();
+    if (native case final n?) return n.consumedFrames / 48000;
     // flutter_soloud 5.2.0 (pinned) marks SoLoudIsolate experimental.
     // ignore: experimental_member_use
     final v = SoLoudIsolate.instance.bindings
@@ -154,7 +291,8 @@ class RemoteAudioSink implements AudioSink {
   int _last = 0;
 
   /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
-  void sceneChanged() => port.send(('scene',));
+  void sceneChanged() =>
+      native == null ? port!.send(('scene',)) : native!.sceneChanged();
 
   /// Commands keep their order: a frame's shorter [delay] never schedules a
   /// command before one already sent (the output's position only grows).
@@ -162,6 +300,10 @@ class RemoteAudioSink implements AudioSink {
   void command(AudioCommand c, {double? at}) {
     final f = AudioOutput.commandFrame(consumed() + delay);
     if (f > _last) _last = f;
-    port.send(('cmd', c, _last));
+    if (native case final n?) {
+      n.post(c, _last);
+    } else {
+      port!.send(('cmd', c, _last));
+    }
   }
 }
