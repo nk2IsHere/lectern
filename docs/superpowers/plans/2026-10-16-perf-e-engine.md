@@ -1,6 +1,6 @@
 # Performance E: a patched Flutter GPU — plan
 
-Spec: `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`. Status 2026-10-16: **phase 1 done** (sources read, measured, designed). Phase 2 waits for the main session to free disk (≥ 25 GB free) and confirm.
+Spec: `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`. Status 2026-10-17: **phase 1 done (10-16); phase 2 stages 0–4 done (10-17, approved overnight by the user)**: the engine builds here, E1–E4 are in, captures byte-identical; see "Execution" at the end. The tooling is `third_party/flutter_engine/{build.sh,README.md,patches/}` and `third_party/flutter_gpu/`. Stage 5's binary-archive shader cache was assessed and not built (below).
 
 Paths: `E=/Users/nk2/Desktop/mcsm/data/engine` (gitignored, under `data/`), `SRC=$E/flutter/engine/src`. Heavy steps go through the machine lock (`heavy.sh`). Never run gclient or builds in `data/flutter`.
 
@@ -91,3 +91,59 @@ Check: captures byte-identical to stage 2 (same frames as above, plus run 013210
 - Sources: `data/flutter` at abaf9c5 has the engine sources of deb287481e (no diff under `engine/` or `DEPS`), so phase 1 needed no download.
 - Measured on sp4 25e143a in `data/work/mcsm-engine` (release): `--gpu-bench` and the TownFair dump route (`data/runs/20261014-233517/dumps/1/route.jsonl`, `--start-at=t:90 --until=125`) with `--profile` and a 10 s `sample` (numbers in the spec). The bench gained two indexed-draw cases (direct and flutter_scene's dynamic call: no difference).
 - Found on the way: a 269 ms `Shader::RegisterSync` wait (Metal shader library compile on first use) on the UI thread during TownFair play; it needs a pipeline prewarm at scene load, not this patch.
+
+## Execution (2026-10-17)
+
+**Checkout and build (this Mac: M2 Pro, Xcode 27.0, macOS 27.2):**
+- The Metal Toolchain download was 839 MB.
+- depot_tools is 666 MB.
+- `gclient sync --no-history` took 13 GB. Trimmed to 7.4 GB of sources by deleting what no built target uses: other hosts' clang, the Android JDK, SwiftShader's tests and LLVMs.
+- `out/host_release_arm64` is 4.6 GB.
+- `data/engine` totals 12 GB.
+- The first build was ~1 h of CPU at 6 jobs, spread over three attempts. A `lib/gpu` rebuild takes 1–3 min, and the player build against it ~75 s.
+
+**Two surprises from the macOS 27 SDK:**
+1. **lld:** the engine's lld can't read the SDK's `.tbd` files (`arm64e.x1` targets). Patch 0001 makes clang link with Xcode's `ld` (`--ld-path`).
+2. **ANGLE:** `flutter/build/archives:artifacts` pulls in flutter_tester and ANGLE, and ANGLE fails with `-Wignored-attributes`. So the build names the exact targets the Flutter tool reads (build.sh). A release out dir also needs a `flutter_patched_sdk_product` → `flutter_patched_sdk` link.
+
+**Stage 2 (stock source, local engine):**
+- The app is arm64-only (47.9 vs 72.8 MB). The Rust hooks built arm64.
+- `--gpu-bench` matches the prebuilt engine.
+- Treehouse D1 (10.53/40/51 s frames, events, `audio.wav`) and TownFair dump route (90/100/107.9/115/122 s frames, events) are **byte-identical** to the prebuilt engine's.
+
+**Stage 3 (E1+E2) and stage 4 (E3 + G1–G3):** the same captures are byte-identical to the prebuilt engine's after each stage. The stage 3 build also proves G1's fallback: the vendored Dart package without the E3 exports.
+
+`--gpu-bench` (µs per draw, CPU):
+
+| Case | Prebuilt | E1+E2 | E1–E4 |
+|---|---|---|---|
+| draw only, 1 texture bound once | 0.885 | 0.122 | 0.125 |
+| draw only, 5 textures bound once | 1.097 | 0.118 | 0.119 |
+| indexed: index buffer + drawIndexed per draw | 0.929 | 0.155 | 0.158 |
+| + 1 texture bind per draw | 1.056 | 0.320 | 0.224 |
+| + 5 texture binds per draw | 1.782 | 0.999 | 0.559 |
+| + 1 texture + 1 block bind per draw | 1.266 | 0.459 | 0.275 |
+| + clearBindings, 5 texture binds per draw | 1.960 | 1.154 | 0.720 |
+| pipeline switch per draw | 1.054 | 0.311 | 0.353 |
+
+TownFair dump route, t 92–125 s (release, unattended, `--audio=off`, sim isolate; ms p50/p95; ~1,050 draws a frame; pass CPU = maps + occlusion + ScenePass + TtGlow):
+
+| | Prebuilt | Local stock | E1+E2 | E1–E4 (two runs) |
+|---|---|---|---|---|
+| gap | 17.46 / 24.62 | 16.70 / 25.04 | 17.21 / 28.68 | 15.66 / 29.89, 16.11 / 29.14 |
+| paint.shadows | 3.83 | 3.71 | 3.65 | 2.91, 3.06 |
+| paint.sceneRender | 3.89 | 3.58 | 3.18 | 2.72, 2.76 |
+| pass CPU | 6.73 | 6.36 | 5.76 | 4.74, 4.81 |
+| per draw, all-in (our encoders + Flutter GPU) | 6.71 µs | 6.47 | 5.71 | 4.55, 4.77 |
+
+- E1–E4 take ~1.6–1.9 ms a frame off the paint here (shadows + scene render 7.3 → 5.6 ms) and ~1.8 µs off each draw. The estimate was ~1.2 µs; the leaf calls and resolved slots did better than expected.
+- The p95 gaps are the shared machine (other agents' builds ran alongside); the p50 is under 16.7 ms with the patch.
+
+**Stage 5 (a shader cache that survives rebuilds): assessed, not built.**
+- The cold-cache cost the prewarm agent measured (2.4–3.0 s at a scene's first warm-up) is mostly `Shader::RegisterSync`: Impeller compiles each Flutter GPU shader from MSL source (`newLibraryWithSource`, 50–140 ms each).
+- An `MTLBinaryArchive` only caches the backend step (pipeline and function binaries, the 3–30 ms `newRenderPipelineState` part). It can't skip the source compile, because Metal can't serialize a library compiled from source.
+- Cutting the 2–3 s needs shaders shipped as compiled `.metallib`:
+  1. the shader-bundle build (flutter_gpu_shaders / impellerc) runs `xcrun metal` per entry point;
+  2. `ShaderLibraryMTL::RegisterFunction` loads metallib data with `newLibraryWithData`.
+  
+  Both are bigger changes (the bundle format and the build hook), so they are left as a follow-up. The binary archive could then cache the remaining backend compiles.

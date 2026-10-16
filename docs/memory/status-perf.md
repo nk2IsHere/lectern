@@ -368,6 +368,42 @@ The stall at the dump itself (392.9 s) is the user's pause: the game clock stand
 - **Equivalence:** captures are byte-identical to base: the treehouse D1 (10.53/40 s frames, events, audio) and run 170934's TownFair switch (466/470/478 s, events, audio). A capture awaits a `ScenePreload`'s host in the frame that asked (the load is no longer all synchronous, and its look warnings landed three seconds later in the event log). Route replays are unaffected (UI-isolate work only).
 - **Tools:** `tools/profiler` raw samples now carry their timestamps (`PROFILE_RAW`: `times`), to find one long synchronous chunk; the host load logs its phases (`loaded …: realize (textures, geometry, nodes)`, `look …: (ms)`).
 
+## Patched Flutter engine, perf E (2026-10-17): done, opt-in
+
+Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full numbers in `docs/superpowers/plans/2026-10-16-perf-e-engine.md`. Tooling: `third_party/flutter_engine/` (`build.sh`, `README.md`, `patches/0001–0003`) and `third_party/flutter_gpu/` (Dart side, `PATCHES.md` G1–G3).
+
+**Why:** per draw, Flutter GPU did the following. Measured on sp4 with `sample`, it was ~2.4 µs native per draw.
+- It copied, hashed and looked up a whole pipeline descriptor, with two string-keyed shader lookups.
+- It re-sent every bound resource with a `ShaderMetadata` copy that Metal never reads.
+- It converted every bind's uniform name from a Dart string.
+
+**What changed:**
+- **E1:** the pipeline is cached per pass and pipeline state.
+- **E2 (Metal):** bindings go by metadata pointer, and only changed ones are sent.
+- **E3:** binds use a resolved slot index; a cached draw can't block.
+- **G1–G3:** the vendored flutter_gpu uses E3 through leaf FFI calls. It detects the exports and falls back to the stock calls on the prebuilt engine.
+- **Build:** patch 0001 links with Xcode's `ld`, because lld can't read the macOS 27 SDK's `.tbd` files.
+
+**Measured** (TownFair dump route 92–125 s, ~1,050 draws, p50; prebuilt → E1–E4):
+- gap 17.5 → 15.7–16.1 ms;
+- shadows + scene render 7.7 → 5.7 ms;
+- all-in CPU per draw 6.7 → 4.6 µs;
+- `--gpu-bench` bare draw 0.89 → 0.12 µs; a texture bind 0.17 → 0.10 µs.
+
+**Equivalence:** treehouse D1 (frames, events, `audio.wav`) and the TownFair route's frames and events are byte-identical across:
+- the prebuilt engine;
+- the local stock build;
+- E1+E2 with the vendored package's fallback;
+- E1–E4.
+
+**Using it:**
+- `third_party/flutter_engine/build.sh all` puts ~12 GB in `$MCSM_DATA/engine`. It needs the Metal Toolchain, and `.env` gets `MCSM_LOCAL_ENGINE=$MCSM_DATA/engine/flutter/engine/src`.
+- `play.sh`'s release build then adds `mcsm_engine_args` (`--local-engine=host_release_arm64`). The app becomes arm64-only.
+- Unset, everything stays on the prebuilt engine. Profile and debug builds always do.
+- Each Flutter upgrade needs the patches re-applied and a rebuild.
+
+**Left:** a shader cache that survives rebuilds. The cold-cache cost is the MSL source compile (`RegisterSync`), which a Metal binary archive can't skip. It needs compiled `.metallib` shader bundles (plan, "Stage 5").
+
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
