@@ -1333,6 +1333,44 @@ void main() {
         expectTrs(playTo(e, 'c.chore', 0.25)['Reuben']!.mover!, id, [0, 0, 2]);
       });
 
+      test('the gate tests the parent node\'s live local transform (0x9e4e90 '
+          'node+0x1c/+0x2c): a parent the scene puts at the identity but a '
+          'chore moved is a parent, and one moved back to the identity is '
+          'none', () {
+        // templeHubNight: `dummy_shelterAttachments` sits at the identity in
+        // the scene file; its idle chore moves it to (-6, 29, -5), and the
+        // cookie chores' names track holds crc64(dummy + dummy).
+        fx.json('manifest.json', {
+          'agents': [
+            {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+            {'name': 'dummy', 'kind': 'other', 'skeleton': null},
+            {
+              'name': 'Reuben',
+              'kind': 'mesh',
+              'skeleton': null,
+              'attachAgent': 'dummy',
+              'attachNode': symbolOf('dummy'),
+            },
+          ],
+        });
+        clipWith(id, [0, 0, 2]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]), names: symbolOf('dummydummy'));
+        // Without a live transform the scene's identity: no parent, gated.
+        expectTrs(moverAt(0.25), id, [0, 0, 2]);
+        final moved = engine()
+          ..nodeLocalOf = (a) => a == 'dummy'
+              ? JointValue(Quaternion.identity(), Vector3(-6, 29, -5))
+              : null;
+        expectTrs(
+          playTo(moved, 'c.chore', 0.25)['Reuben']!.mover!,
+          yaw90,
+          [3, 2, 3],
+        );
+        final back = engine()
+          ..nodeLocalOf = (a) => a == 'dummy' ? JointValue.identity() : null;
+        expectTrs(playTo(back, 'c.chore', 0.25)['Reuben']!.mover!, id, [0, 0, 2]);
+      });
+
       test('the gate tests the receiving chore agent itself (FindAgent, not '
           'the remapped scene agent): a nested `default` agent has none, so T '
           'applies even on a parented agent (REPORT-blocking-movers §5.1)', () {

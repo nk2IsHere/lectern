@@ -61,6 +61,9 @@ class Runtime {
         : LocationInfo.parse(
             agentSet(agent).get(keyOf('Scene: Location Info'))?.value,
           );
+    // ... and its identity test reads the nodes' live local transforms.
+    engine.nodeLocalOf = (agent) =>
+        slice.agent(agent) == null ? null : world.local(agent);
   }
 
   final SliceIndex slice;

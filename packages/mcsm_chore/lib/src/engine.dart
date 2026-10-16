@@ -203,6 +203,11 @@ class ChoreEngine {
   /// chore attachments, then the scene data.
   LocationInfo? Function(String agent)? locationOf;
 
+  /// The agent node's live local transform (the Mover's last write, else
+  /// the scene's): what the targeted-blocking gate tests for the identity
+  /// (0x9e4e90 reads node+0x1c/+0x2c). Null reads the scene data.
+  JointValue? Function(String agent)? nodeLocalOf;
+
   /// `Rule::TestConditions` (0x845c40) for chores' enabled rules: a resource
   /// (`Chore Resource- Enabled Rule`) or agent (`mAgentEnabledRule`) whose
   /// non-empty rule tests false isn't instanced when its chore plays
@@ -559,36 +564,62 @@ class ChoreEngine {
   /// `ChoreAgent::Attachment`s).
   final _locations = <String, LocationInfo>{};
 
+  /// The agent's attachment as the gate sees it: the live one, else this
+  /// engine's chore attachments, else the scene data.
+  LocationInfo? _gateLocation(String agent) =>
+      locationOf?.call(agent) ??
+      _locations[lowerName(agent)] ??
+      LocationInfo.parse(slice.agentValue(agent, 'Scene: Location Info')) ??
+      _manifestLocation(agent);
+
+  /// The agent node's local transform for the gate: the live one when the
+  /// host supplies it, else the scene's.
+  JointValue _gateLocal(String agent) {
+    if (nodeLocalOf?.call(agent) case final v?) return v;
+    final j = slice.agent(agent)?.json ?? const {};
+    final t = (j['translation'] as List?)?.cast<num>() ?? const [0, 0, 0];
+    final q = (j['rotation'] as List?)?.cast<num>() ?? const [0, 0, 0, 1];
+    return JointValue(
+      Quaternion(
+        q[0].toDouble(),
+        q[1].toDouble(),
+        q[2].toDouble(),
+        q[3].toDouble(),
+      ),
+      Vector3(t[0].toDouble(), t[1].toDouble(), t[2].toDouble()),
+    );
+  }
+
   /// The agent's parent symbol for the targeted-blocking gate (0x9e4e90):
-  /// 0 when it has no parent or every ancestor is at the identity, else
-  /// crc64(parent node name + parent agent name) — the node name is the
-  /// agent's for its root, the bone's for a bone (INFERRED for bones).
+  /// 0 when it has no parent or every ancestor's node is at the identity,
+  /// else crc64(parent node name + parent agent name) — the node name is
+  /// the agent's for its root, the bone's for a bone (INFERRED for bones).
+  /// The identity test reads each node's live local transform (q exactly
+  /// (0,0,0,1), |t|² < 1e-8; node+0x1c/+0x2c), so a parent a chore moved
+  /// off the origin (templeHubNight's `dummy_shelterAttachments`, placed by
+  /// its idle chore) counts as a parent though the scene file puts it at
+  /// the identity.
   String parentSymbol(String agent) {
-    var li =
-        locationOf?.call(agent) ??
-        _locations[lowerName(agent)] ??
-        LocationInfo.parse(slice.agentValue(agent, 'Scene: Location Info')) ??
-        _manifestLocation(agent);
+    final li = _gateLocation(agent);
     if (li == null || !li.attached) return LocationInfo.rootNode;
     // Identity ancestors (e.g. a group at the origin) count as no parent.
     var identity = true;
     for (var a = li.agent, depth = 0; depth < 16; depth++) {
-      final pa = slice.agent(a);
-      if (pa == null) break;
-      final t =
-          (pa.json['translation'] as List?)?.cast<num>() ?? const [0, 0, 0];
-      final q =
-          (pa.json['rotation'] as List?)?.cast<num>() ?? const [0, 0, 0, 1];
-      if (t[0] * t[0] + t[1] * t[1] + t[2] * t[2] >= 1e-8 ||
-          q[0] != 0 ||
-          q[1] != 0 ||
-          q[2] != 0) {
+      if (slice.agent(a) == null) break;
+      final local = _gateLocal(a);
+      final q = local.rotation, t = local.translation;
+      if (t.length2 >= 1e-8 || q.x != 0 || q.y != 0 || q.z != 0 || q.w != 1) {
         identity = false;
         break;
       }
-      final up = pa.json['attachAgent'] as String?;
-      if (up == null || up.isEmpty) break;
-      a = up;
+      final up = _gateLocation(a);
+      if (up == null || !up.attached) break;
+      // A bone parent's node holds the bone's pose (INFERRED non-identity).
+      if (up.node != LocationInfo.rootNode && up.node != symbolOf(up.agent)) {
+        identity = false;
+        break;
+      }
+      a = up.agent;
     }
     if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
       identity = false;
