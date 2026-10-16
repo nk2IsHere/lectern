@@ -15,8 +15,9 @@ void main() {
 
   /// luac names a chunk after the path it was given: the corpus and fixtures
   /// were compiled from their own directory, the harness from the package.
+  /// (Directory listings on Windows end in `\name`.)
   List<int> compiled(String path, [String? name]) =>
-      dumpChunk(compiler.compile(src(path), '@${name ?? path.split('/').last}'));
+      dumpChunk(compiler.compile(src(path), '@${name ?? path.split(RegExp(r'[/\\]')).last}'));
 
   final corpus = File('$lua/corpus/programs.txt')
       .readAsLinesSync()
