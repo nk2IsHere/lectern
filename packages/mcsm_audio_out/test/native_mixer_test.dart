@@ -60,6 +60,21 @@ List<(int, AudioCommand)> script(SliceAudio audio, {int every = 1, int limit = 1
       sid++;
     }
   }
+  // Voice ducking: both voice buses' sidechain taps feed the SFX and music
+  // compressors in the same blocks, under SFX events.
+  final sfx = [
+    for (final e in paths)
+      if ((e.value.inputBus?.outputPath ?? '').startsWith('bus:/SFX')) e.key,
+  ];
+  var id = 2000000;
+  var at = out.fold(0, (m, c) => math.max(m, c.$1)) + 96000;
+  for (var v = 0; v < 8 && sfx.isNotEmpty; v++) {
+    for (final path in ['event:/Langs/Character 2D', 'event:/Langs/Character 2D_Side']) {
+      if (events.containsKey(path)) out.add((at, StartEvent(id++, path, voice: voices[(v * 3 + path.length) % voices.length])));
+    }
+    out.add((at + 2400, StartEvent(id++, sfx[(v * 7) % sfx.length])));
+    at += 144000;
+  }
   out.sort((a, b) => a.$1.compareTo(b.$1));
   return out;
 }

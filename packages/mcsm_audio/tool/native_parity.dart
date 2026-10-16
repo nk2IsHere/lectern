@@ -139,6 +139,24 @@ void main(List<String> args) {
     sid++;
     st += 48000;
   }
+  // Voice ducking: both voice buses' sidechain taps feed the SFX and music
+  // compressors in the same blocks, under SFX events.
+  {
+    final sfx = [
+      for (final e in paths)
+        if ((e.value.inputBus?.outputPath ?? '').startsWith('bus:/SFX')) e.key,
+    ];
+    var id = 2000000;
+    var at = math.max(t, st) + 96000;
+    for (var v = 0; v < 8 && v < voices.length && sfx.isNotEmpty; v++) {
+      for (final path in ['event:/Langs/Character 2D', 'event:/Langs/Character 2D_Side']) {
+        if (events.containsKey(path)) script.add((at, StartEvent(id++, path, voice: voices[(v * 3 + path.length) % voices.length])));
+      }
+      script.add((at + 2400, StartEvent(id++, sfx[(v * 7) % sfx.length])));
+      at += 144000;
+    }
+    t = at;
+  }
   script.sort((a, b) => a.$1.compareTo(b.$1));
   final total = math.max(t, st) + 4 * 48000;
   final lines = StringBuffer();

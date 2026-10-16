@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering;
 
 use crate::dmath::*;
-use crate::dsp::{Dsp, Key};
+use crate::dsp::{Dsp, Keys};
 use crate::model::*;
 use crate::ring::{Mpsc, Spsc};
 use crate::source::{self, CacheApi, Kind, Src};
@@ -325,7 +325,7 @@ impl OutMap {
 trait Sink {
     fn prop(&mut self, owner: i32, index: i64) -> Option<f64>;
     fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool);
-    fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut [Key]);
+    fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut Keys);
 }
 
 enum Stage {
@@ -482,10 +482,10 @@ impl Strip {
         }
     }
 
-    fn keyed(&self, keys: &[Key]) -> bool {
+    fn keyed(&self, keys: &Keys) -> bool {
         for s in &self.st {
             if let Stage::Effect { dsp, key, .. } = s {
-                if dsp.is_compressor() && dsp.use_sidechain() && key.is_some_and(|k| keys[k].has) {
+                if dsp.is_compressor() && dsp.use_sidechain() && key.is_some_and(|k| keys.slot[k].is_some()) {
                     return true;
                 }
             }
@@ -500,11 +500,11 @@ impl Strip {
         false
     }
 
-    fn quiet(&self, keys: &[Key]) -> bool {
+    fn quiet(&self, keys: &Keys) -> bool {
         self.end_peak < 1e-7 && !self.keyed(keys)
     }
 
-    fn process(&mut self, frames: usize, sink: &mut dyn Sink, keys: &mut [Key], scratch: &mut Vec<f32>) {
+    fn process(&mut self, frames: usize, sink: &mut dyn Sink, keys: &mut Keys, scratch: &mut Vec<f32>) {
         let n2 = frames * 2;
         let mut in_peak = 0.0f64;
         for i in 0..n2 {
@@ -522,8 +522,12 @@ impl Strip {
                         self.gain = Some(db_gain(sink.prop(guid, 0).unwrap_or(vol)));
                     }
                     Stage::Effect { dsp, key, .. } => {
-                        let kk = key.map(|k| &mut keys[k]);
-                        dsp.idle(frames as i64, kk);
+                        let keyed = key.is_some_and(|k| keys.slot[k].is_some());
+                        if dsp.idle(frames as i64, keyed) {
+                            if let Some(k) = *key {
+                                keys.slot[k] = None;
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -554,8 +558,15 @@ impl Strip {
                             dsp.set(i, v);
                         }
                     }
-                    let kk = key.map(|k| &mut keys[k]);
-                    m = dsp.process(&mut self.output, frames, m, kk);
+                    {
+                        let kk = key.and_then(|k| keys.slot[k]).map(|i| &keys.pool[i][..]);
+                        m = dsp.process(&mut self.output, frames, m, kk);
+                    }
+                    if dsp.is_compressor() {
+                        if let Some(k) = *key {
+                            keys.slot[k] = None;
+                        }
+                    }
                 }
                 Stage::Send(fx) => {
                     let fx = *fx;
@@ -1001,7 +1012,7 @@ impl Sink for InstSink<'_, '_> {
             o[i] = (o[i] as f64 + buf[i] as f64 * k) as f32;
         }
     }
-    fn sidechain(&mut self, _targets: &[i32], _buf: &[f32], _keys: &mut [Key]) {
+    fn sidechain(&mut self, _targets: &[i32], _buf: &[f32], _keys: &mut Keys) {
         let p = self.cx.s(self.path);
         problem!(self.cx, "sidechain inside an event: {}", p);
     }
@@ -1906,7 +1917,7 @@ impl Inst {
                 cx,
                 path: self.def.path,
             };
-            s.process(frames, &mut sink, &mut [], scratch);
+            s.process(frames, &mut sink, &mut Keys::default(), scratch);
         }
         match idx {
             Some(i) => self.strips[i] = s,
@@ -1992,8 +2003,9 @@ impl Inst {
             return;
         }
         if self.cursor >= self.def.tl_length && self.voices.is_empty() && self.pending.is_none() {
-            let quiet = self.order.iter().all(|&i| self.strips[i].quiet(&[]))
-                && self.input_bus.as_ref().is_none_or(|ib| ib.quiet(&[]));
+            let none = Keys::default();
+            let quiet = self.order.iter().all(|&i| self.strips[i].quiet(&none))
+                && self.input_bus.as_ref().is_none_or(|ib| ib.quiet(&none));
             if quiet {
                 self.finish();
             }
@@ -2142,7 +2154,7 @@ struct Graph {
     master: Option<usize>,
     /// Compressors by effect GUID: (guid, bus, key).
     comps: Vec<(i32, usize, usize)>,
-    keys: Vec<Key>,
+    keys: Keys,
     pkeys: Vec<PropSlot>,
     active: Vec<Box<Snap>>,
     block: i64,
@@ -2216,18 +2228,29 @@ impl Sink for GraphSink<'_, '_> {
             Some(r) => self.buses[r].add(buf, buf.len() / 2, mono),
         }
     }
-    fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut [Key]) {
+    fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut Keys) {
+        // This tap's buffer, handed to every target without a key.
+        let mut shared: Option<usize> = None;
         for &t in targets {
             let Some(c) = self.comps.iter().rev().find(|c| c.0 == t) else { continue };
-            let k = &mut keys[c.2];
-            if !k.has {
-                k.buf.clear();
-                k.buf.extend_from_slice(buf);
-                k.has = true;
-            } else {
-                let n = k.buf.len().min(buf.len());
-                for i in 0..n {
-                    k.buf[i] = (k.buf[i] as f64 + buf[i] as f64) as f32;
+            match keys.slot[c.2] {
+                None => {
+                    let i = match shared {
+                        Some(i) => i,
+                        None => {
+                            let i = keys.alloc(buf);
+                            shared = Some(i);
+                            i
+                        }
+                    };
+                    keys.slot[c.2] = Some(i);
+                }
+                Some(cur) => {
+                    let kb = &mut keys.pool[cur];
+                    let n = kb.len().min(buf.len());
+                    for i in 0..n {
+                        kb[i] = (kb[i] as f64 + buf[i] as f64) as f32;
+                    }
                 }
             }
         }
@@ -2246,7 +2269,7 @@ impl Graph {
             order: Vec::new(),
             master: None,
             comps: Vec::new(),
-            keys: Vec::new(),
+            keys: Keys::default(),
             pkeys: Vec::new(),
             active: Vec::new(),
             block: 0,
@@ -2276,8 +2299,8 @@ impl Graph {
             for st in s.st.iter_mut() {
                 if let Stage::Effect { fx, dsp, key } = st {
                     if dsp.is_compressor() {
-                        let k = g.keys.len();
-                        g.keys.push(Key::default());
+                        let k = g.keys.slot.len();
+                        g.keys.slot.push(None);
                         *key = Some(k);
                         match g.comps.iter().position(|c| c.0 == fx.guid) {
                             Some(c) => g.comps[c] = (fx.guid, i, k),

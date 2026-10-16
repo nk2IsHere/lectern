@@ -269,11 +269,31 @@ const D_PAN: &[f64] = &[
 ];
 const D_EQ3: &[f64] = &[0.0, 0.0, 0.0, 400.0, 4000.0, 1.0];
 
-/// A compressor's sidechain key for this block (MixerGraph.sidechain).
+/// Compressors' sidechain keys (MixerGraph.sidechain): each compressor's
+/// key is a buffer of [pool] or none. As in Dart, one tap hands the same
+/// buffer to every target that has none yet, so a later tap adds into a
+/// shared buffer once per target.
 #[derive(Default)]
-pub struct Key {
-    pub has: bool,
-    pub buf: Vec<f32>,
+pub struct Keys {
+    pub slot: Vec<Option<usize>>,
+    pub pool: Vec<Vec<f32>>,
+}
+
+impl Keys {
+    /// A buffer no key holds, holding [buf].
+    pub fn alloc(&mut self, buf: &[f32]) -> usize {
+        let free = (0..self.pool.len()).find(|i| !self.slot.contains(&Some(*i)));
+        let i = match free {
+            Some(i) => i,
+            None => {
+                self.pool.push(Vec::new());
+                self.pool.len() - 1
+            }
+        };
+        self.pool[i].clear();
+        self.pool[i].extend_from_slice(buf);
+        i
+    }
 }
 
 impl Dsp {
@@ -415,19 +435,18 @@ impl Dsp {
         }
     }
 
-    /// [frames] of silence went by unprocessed. [key]: a compressor's key.
-    pub fn idle(&mut self, frames: i64, key: Option<&mut Key>) {
+    /// [frames] of silence went by unprocessed. [keyed]: a compressor has a
+    /// sidechain key. True when a compressor's key is to be dropped.
+    pub fn idle(&mut self, frames: i64, keyed: bool) -> bool {
         let p = &self.p;
         match &mut self.st {
             State::Compressor { use_sidechain, env, gr } => {
-                if *use_sidechain && key.as_ref().is_some_and(|k| k.has) {
-                    return;
+                if *use_sidechain && keyed {
+                    return false;
                 }
                 *env *= dpow(1.0 - one_pole(p[3] / 2.0), frames as f64);
                 *gr *= dpow(1.0 - comp_smooth(), frames as f64);
-                if let Some(k) = key {
-                    k.has = false;
-                }
+                return true;
             }
             State::Limiter { g, fresh } => {
                 *fresh = false;
@@ -452,11 +471,14 @@ impl Dsp {
             }
             _ => {}
         }
+        false
     }
 
     /// Processes [frames] of [buf] (stereo, in place); [mono]: held
     /// dual-mono. Returns whether the output is still mono.
-    pub fn process(&mut self, buf: &mut [f32], frames: usize, mono: bool, key: Option<&mut Key>) -> bool {
+    /// [key]: a compressor's sidechain key this block. (A compressor's key is
+    /// dropped by the caller afterwards.)
+    pub fn process(&mut self, buf: &mut [f32], frames: usize, mono: bool, key: Option<&[f32]>) -> bool {
         let p = &self.p;
         match &mut self.st {
             State::Lowpass(s) => {
@@ -528,14 +550,7 @@ impl Dsp {
                 let s = 1.0 - 1.0 / dmax(1.0, p[1]);
                 let (thr, makeup) = (p[0], p[4]);
                 let smooth = comp_smooth();
-                let kbuf: Option<&[f32]> = if keyed {
-                    match &key {
-                        Some(k) if k.has => Some(&k.buf[..]),
-                        _ => None,
-                    }
-                } else {
-                    None
-                };
+                let kbuf: Option<&[f32]> = if keyed { key } else { None };
                 let (mut e_v, mut g_v) = (*env, *gr);
                 for i in 0..frames {
                     let e = if keyed {
@@ -564,9 +579,6 @@ impl Dsp {
                 }
                 *env = e_v;
                 *gr = g_v;
-                if let Some(k) = key {
-                    k.has = false;
-                }
                 mono
             }
             State::Limiter { g, fresh } => {
