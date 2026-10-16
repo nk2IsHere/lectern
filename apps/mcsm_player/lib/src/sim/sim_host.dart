@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart'
-    show AudioOutput, RemoteAudioSink, SliceSamples;
+    show AudioOutput, NativeAudioEngine, RemoteAudioSink, SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -231,14 +231,22 @@ class SimHost {
       final audio = SliceAudio.load(a.slice);
       AudioSink? sink = output;
       if (a.capture != null) {
-        final samples = SliceSamples(a.slice);
-        final engine = AudioEngine(
-          audio.banks,
-          audio.mixer(log: warn),
-          samples.waveform,
-          voices: samples.voice,
-          log: warn,
-        );
+        final AudioRenderer engine;
+        if (a.mixer == 'native') {
+          // The native mixer (spec 2026-10-16-native-mixer-design.md): the
+          // same bits as the Dart engine.
+          engine = NativeAudioEngine(audio, slice: a.slice);
+          engine.problems.forEach(warn);
+        } else {
+          final samples = SliceSamples(a.slice);
+          engine = AudioEngine(
+            audio.banks,
+            audio.mixer(log: warn),
+            samples.waveform,
+            voices: samples.voice,
+            log: warn,
+          );
+        }
         Directory(a.capture!).createSync(recursive: true);
         sink = s.lockstep = LockstepAudio(
           engine,

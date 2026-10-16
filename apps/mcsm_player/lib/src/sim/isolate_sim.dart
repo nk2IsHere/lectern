@@ -162,7 +162,8 @@ class IsolateSim implements SimClient {
   void startAudio(AudioSink? output) => _send.send((
     'audio',
     0,
-    output is RemoteAudioSink ? (output.port, output.stream) : null,
+    // Sendable as a whole (a SendPort and the native mixer's address).
+    output is RemoteAudioSink ? output : null,
   ));
 
   @override
@@ -272,10 +273,7 @@ class IsolateSim implements SimClient {
             Timer.run(() => throw StateError('debug crash on the sim isolate'));
             continue;
           case 'audio':
-            final remote = arg as (SendPort, int)?;
-            sink = remote == null
-                ? null
-                : RemoteAudioSink(remote.$1, remote.$2);
+            sink = arg as RemoteAudioSink?;
             host.startAudio(sink);
             continue;
           case 'ff':

@@ -379,6 +379,7 @@ class Session {
         trace: a.profile == null ? null : '${a.profile}/audio.jsonl',
         cached: a.preload,
         muted: a.audioMuted,
+        native: a.mixer == 'native',
       );
     }
     // Across isolates the bridge sends to the render isolate itself.
