@@ -31,24 +31,31 @@ import 'package:vector_math/vector_math.dart';
 
 /// A material's SceneGlow emissive variant: g = [constant] + emissive.r ·
 /// [emissiveScale], × ⌈sat(diffuse.a − 0.5)⌉ ([alphaTest]) or × diffuse.a
-/// ([variableAlpha]); [diffuse] is needed for those two.
+/// ([variableAlpha]); [diffuse] is needed for those two. Without an
+/// [emissive] map it is SceneGlow's plain / ALPHA_TEST / VAR_ALPHA variant
+/// (a white map with [emissiveScale] 0).
 class GlowMaskEmissive {
   GlowMaskEmissive({
-    required this.emissive,
+    this.emissive,
     required this.constant,
     required this.emissiveScale,
     this.diffuse,
     this.alphaTest = false,
     this.variableAlpha = false,
   });
-  final gpu.Texture emissive;
+  final gpu.Texture? emissive;
   final gpu.Texture? diffuse;
   final double constant, emissiveScale;
   final bool alphaTest, variableAlpha;
 }
 
 /// The mask over [renderScene]: every included item writes its g over its own
-/// depth, cut to its coverage; the nearest wins.
+/// depth, cut to its coverage; the nearest wins. Then the [translucent]
+/// items (the alpha path's: not in S1's G-buffer, so they neither write
+/// depth nor hide what is behind them) add theirs over that depth with no
+/// depth write: SceneGlow blends with MAX [EXE 0x987920–0x987bd7], which
+/// Flutter GPU lacks; `g + m − g·m` is exact over a pixel whose mask is 0
+/// (or a glow of 0) and above MAX where two glows overlap (INFERRED close).
 void renderGlowMask({
   required gpu.Texture target,
   required gpu.Texture depth,
@@ -59,6 +66,7 @@ void renderGlowMask({
   required double Function(RenderItem item) glowOf,
   required GlowMaskEmissive? Function(RenderItem item) emissiveOf,
   required bool Function(RenderItem item) include,
+  bool Function(RenderItem item)? translucent,
   bool Function(RenderItem item, Frustum frustum)? culled,
   required gpu.Shader emissiveShader,
   required gpu.Texture white,
@@ -90,6 +98,10 @@ void renderGlowMask({
     engineVertex,
   );
   renderScene.cull(encoder.frustum, encoder.submit);
+  if (translucent != null) {
+    encoder.beginTranslucent(translucent);
+    renderScene.cull(encoder.frustum, encoder.submit);
+  }
   rendererSubmissions.submit(commandBuffer);
 }
 
@@ -142,13 +154,42 @@ class _GlowMaskEncoder {
 
   gpu.RenderPipeline? _boundPipeline;
 
+  /// The translucent phase's items (null: the opaque phase).
+  bool Function(RenderItem item)? _translucent;
+
+  /// The second phase: only [translucent] items with a glow, blended over
+  /// the mask (`g + m − g·m`, MAX's stand-in), depth-tested, no depth
+  /// write.
+  void beginTranslucent(bool Function(RenderItem item) translucent) {
+    _translucent = translucent;
+    _renderPass.setDepthWriteEnable(false);
+    _renderPass.setColorBlendEnable(true);
+    _renderPass.setColorBlendEquation(
+      gpu.ColorBlendEquation(
+        colorBlendOperation: gpu.BlendOperation.add,
+        sourceColorBlendFactor: gpu.BlendFactor.one,
+        destinationColorBlendFactor: gpu.BlendFactor.oneMinusSourceColor,
+        alphaBlendOperation: gpu.BlendOperation.add,
+        sourceAlphaBlendFactor: gpu.BlendFactor.one,
+        destinationAlphaBlendFactor: gpu.BlendFactor.oneMinusSourceAlpha,
+      ),
+    );
+  }
+
   // One draw's 4-float block, copied by the transient writer on emplace.
   static final _scratch = Float32List(4);
   static final _scratchBytes = ByteData.sublistView(_scratch);
 
   void submit(RenderItem item) {
     if (!item.drawsColor) return;
-    if (!_include(item)) return;
+    final translucent = _translucent;
+    if (translucent == null) {
+      if (!_include(item)) return;
+    } else {
+      if (!translucent(item)) return;
+      final e = _emissiveOf(item);
+      if (e == null || (e.constant <= 0 && e.emissiveScale <= 0)) return;
+    }
     if (_culled?.call(item, frustum) ?? false) return;
     final geometry = item.geometry;
     item.applyJointsTexture(geometry);
@@ -203,7 +244,7 @@ class _GlowMaskEncoder {
       );
       _renderPass.bindTexture(
         fragmentShader.cachedUniformSlot('emissive_map'),
-        emissive.emissive,
+        emissive.emissive ?? _white,
         sampler: _nearest,
       );
       _renderPass.bindTexture(

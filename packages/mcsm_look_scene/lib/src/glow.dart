@@ -99,8 +99,9 @@ class TtGlow extends CustomRenderPass {
   /// other materials draw 0. By identity.
   final glow = Map<Object, double>.identity();
 
-  /// Materials that neither write the mask nor hide it: alpha-blended ones
-  /// aren't in S1's G-buffer (§5.1 S0). By identity.
+  /// Materials on the alpha path: they aren't in S1's G-buffer (§5.1 S0),
+  /// so they don't hide the mask; with a glow ([emissive] entry) they add
+  /// theirs over it without writing depth. By identity.
   final blended = Set<Object>.identity();
 
   /// The scene's `FX Bloom Threshold` / `FX Bloom Intensity` (§3.4).
@@ -190,6 +191,7 @@ class TtGlow extends CustomRenderPass {
       glowOf: (item) => glow[item.material] ?? 0,
       emissiveOf: (item) => emissive[item.material],
       include: (item) => !blended.contains(item.material),
+      translucent: (item) => blended.contains(item.material),
       culled: viewCulled,
       emissiveShader: _emissiveMask,
       white: Material.whitePlaceholder(null),

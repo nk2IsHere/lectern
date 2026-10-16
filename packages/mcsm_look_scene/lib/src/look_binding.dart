@@ -26,15 +26,48 @@ import 'shadows.dart';
 /// draws a blended set, and whether it is a set split off its mesh.
 final _sortKey = Expando<(int, bool, bool)>('alpha sort key');
 
+/// Whether a TtMesh material draws on the alpha path (blend or add).
+final _blendMaterial = Expando<bool>('TtMesh alpha path');
+
 class _Draw {
-  _Draw(this.node, this.material, this.tt, this.statics, this.spec);
+  _Draw(
+    this.node,
+    this.material,
+    this.tt,
+    this.statics,
+    this.spec, {
+    required this.agent,
+    required this.group,
+    required this.asset,
+  }) {
+    variants[asset] = material;
+  }
   final Node node;
+  final String agent, group;
 
   /// The primitive drawn: hidden while its diffuse texture's `- Visible`
   /// key is false (AgentLook.textureVisible).
   MeshPrimitive? prim;
-  final PreprocessedMaterial material;
+
+  /// The TtMesh material the set draws with now ([asset]); the set swaps
+  /// between [variants] as its alpha mode moves between the opaque, blend
+  /// and add paths (drawAlphaMode: the texture instance's Alpha Mode key,
+  /// forced alpha).
+  PreprocessedMaterial material;
+  String asset;
+  final variants = <String, PreprocessedMaterial>{};
+  final loading = <String, Future<void>>{};
   final TtMaterial tt;
+
+  /// The alpha mode it drew with last update (drawAlphaMode).
+  int mode = 0;
+
+  /// In the look's glow draws.
+  bool inGlow = false;
+
+  /// A variant finished loading: the next update swaps it in if it is
+  /// still the one wanted.
+  bool variantLoaded = false;
 
   /// The material constants last written (agent and scene keys, exposure).
   Map<String, Vector4> statics;
@@ -44,8 +77,9 @@ class _Draw {
   SpecParams spec;
   bool specOn = false;
 
-  /// The emissive and diffuse maps (the glow mask's emissive variants).
-  gpu.Texture? emissiveMap, diffuseMap;
+  /// The emissive and diffuse maps (the glow mask's emissive variants), and
+  /// the lightmap (a material swap binds them again).
+  gpu.Texture? emissiveMap, diffuseMap, lightMap;
 
   /// The diffuse sampler, and the texture stem the Shader* calls put on
   /// this set's instance (null: its own).
@@ -65,6 +99,8 @@ class _Draw {
   late Vector4 uvKeys;
   late Vector3 tintKeys;
   late bool visibleKey;
+  late TextureInstanceKeys instanceKeys;
+  late double emissiveKey;
 
   /// `<stem> - Texture` on the look (null: the set's own or its Shader*
   /// override, [overrideTexture], which changes on its own).
@@ -77,9 +113,21 @@ class _Draw {
     uvKeys = look.textureTransform(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
     visibleKey = look.textureVisible(tt.diffuseTexture);
+    instanceKeys = look.textureInstance(tt.diffuseTexture);
+    emissiveKey = look.emissiveIntensity(tt.emissive == null ? null : _file(tt.emissive!));
     lookTexture =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
   }
+
+  static String _file(String path) => path.split('/').last;
+
+  /// The set's glow this frame: the instance's Glow Intensity when ≥ 0, else
+  /// mGlowIntensity (0x6a1fd0), × sVertexAlpha (the agent's × the
+  /// instance's Alpha; REPORT-glow §2.1).
+  double glow(AgentLook look) =>
+      (instanceKeys.glow >= 0 ? instanceKeys.glow : tt.glowIntensity) *
+      look.vertexAlpha *
+      instanceKeys.alpha;
 }
 
 /// A triangle set's outline hull (converter 3g-r2) and its material.
@@ -297,6 +345,8 @@ class LookBinding {
   /// outline's aspect.
   void setScreen(double width, double height) {
     _aspect = width / height;
+    _screenWidth = width;
+    _screenHeight = height;
     shadows?.setScreen(width, height);
   }
 
@@ -448,27 +498,29 @@ class LookBinding {
         // mesh with a blended set gets one child node per set, so each set
         // has its own order (the hearts' background, outline, fill).
         final prims = [...mesh.primitives];
-        final split =
-            prims.length > 1 &&
-            n.skin == null &&
-            prims.any((p) => mats[p.material.name]?.blend ?? false);
+        // Whether a set draws on the alpha path now (drawAlphaMode: the set's
+        // mode, its texture instance's Alpha Mode key, forced alpha).
+        bool blended(MeshPrimitive p) {
+          final tt = mats[p.material.name];
+          if (tt == null) return false;
+          if (tt.outlineHull) return tt.blend;
+          return _blendOf(tt, frame.agent(agent!)) != DrawBlend.opaque;
+        }
+
+        final split = prims.length > 1 && n.skin == null && prims.any(blended);
         final drawNode = <MeshPrimitive, Node>{};
         if (split) {
           n.mesh = null;
           for (final (i, p) in prims.indexed) {
             final c = Node(mesh: Mesh.primitives(primitives: [p]));
-            _sortKey[c] = (i + 2, mats[p.material.name]?.blend ?? false, true);
+            _sortKey[c] = (i + 2, blended(p), true);
             n.add(c);
             drawNode[p] = c;
             (layered[agent] ??= []).add(c);
             c.renderOrder = frame.agent(agent).renderLayer.toDouble();
           }
         } else {
-          _sortKey[n] = (
-            2,
-            prims.any((p) => mats[p.material.name]?.blend ?? false),
-            false,
-          );
+          _sortKey[n] = (2, prims.any(blended), false);
           (layered[agent] ??= []).add(n);
           n.renderOrder = frame.agent(agent).renderLayer.toDouble();
         }
@@ -547,15 +599,19 @@ class LookBinding {
           // The alpha path writes depth when the agent's effDWA says so
           // (ui_mask; REPORT-ui-traces (c)), fixed at attach. Alpha modes 5
           // and 8 add (SRCALPHA/ONE): the skydomes' star sets.
+          final kind = _blendOf(tt, look);
+          final asset = _assetFor(kind, look);
           final m = await loadTtMaterial(
-            blend: tt.blend,
-            additive: tt.additive,
-            depthWrite: tt.blend && look.blendDepthWrite,
+            blend: kind != DrawBlend.opaque,
+            additive: kind == DrawBlend.add,
+            depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
           );
+          _blendMaterial[m] = kind != DrawBlend.opaque;
           gpu.Texture? emissiveMap, diffuseMap;
           gpu.SamplerOptions? diffuseSampler;
           final spec = _spec(tt, look);
           final p = _constants(tt, look, frame.scene, 1, spec, false);
+          gpu.Texture? lightMap;
           for (final MapEntry(:key, :value) in p.entries) {
             m.parameters.setVec4(key, value);
           }
@@ -579,15 +635,11 @@ class LookBinding {
             }
           }
           if (tt.lightmap case final lm?) {
+            lightMap = await file(lm);
             m.parameters.setTexture(
               'light_map',
-              await file(lm),
-              sampler: gpu.SamplerOptions(
-                minFilter: gpu.MinMagFilter.linear,
-                magFilter: gpu.MinMagFilter.linear,
-                widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
-                heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
-              ),
+              lightMap,
+              sampler: _lightMapSampler,
             );
           }
           if (tt.emissive case final em?) {
@@ -595,22 +647,22 @@ class LookBinding {
             m.parameters.setTexture(
               'emissive_map',
               emissiveMap,
-              sampler: gpu.SamplerOptions(
-                minFilter: gpu.MinMagFilter.nearest,
-                magFilter: gpu.MinMagFilter.nearest,
-              ),
+              sampler: _emissiveSampler,
             );
           }
           m.doubleSided = old.doubleSided;
           prim.material = m;
           o.draws.add(
-            _Draw(dn, m, tt, p, spec)
+            _Draw(dn, m, tt, p, spec, agent: agent, group: group, asset: asset)
               ..emissiveMap = emissiveMap
               ..diffuseMap = diffuseMap
+              ..lightMap = lightMap
               ..diffuseSampler = diffuseSampler
               ..prim = prim,
           );
-          if (!tt.blend) receiving.add((agent, m, tt, look, group));
+          if (kind == DrawBlend.opaque) {
+            receiving.add((agent, m, tt, look, group));
+          }
         }
       }
       for (final c in n.children) {
@@ -735,6 +787,7 @@ class LookBinding {
           !outlines.any((o) => identical(o.material, item.material)),
     );
     TtShadows? shadows;
+    gpu.Texture? randomLookup;
     final lights = shadowLights(frame.lights);
     if (lights.length > 1) {
       warn(
@@ -762,7 +815,7 @@ class LookBinding {
         warn: warn,
         bounds: agentBounds,
       );
-      final lookup = await file(noise.path);
+      final lookup = randomLookup = await file(noise.path);
       await s.loadOcclusion();
       // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
       // material's group (or the receive group); opaque materials only.
@@ -787,21 +840,24 @@ class LookBinding {
         m.parameters.setVec4('shadow_color', Vector4(c.x, c.y, c.z, 0));
       }
     }
-    final glowDraws = [
+    // SceneGlow draws glow materials and, through its emissive variants,
+    // emissive-mapped ones (the torch heads; ps 3949). A set's glow can
+    // come from its texture instance's Glow Intensity key, which chores set
+    // later (the potion's glow idle): sets join as they start to glow
+    // (update).
+    final glowDraws = <(String, _Draw)>[
       for (final o in objects.values)
         for (final d in o.draws)
-          // SceneGlow draws glow materials and, through its emissive
-          // variants, emissive-mapped ones (the torch heads; ps 3949).
-          if (d.tt.glowIntensity > 0 || (d.emissiveMap != null && !d.tt.blend))
-            (o.look.agent, d),
+          if (_glows(d, frame.agent(o.look.agent)))
+            (o.look.agent, d..inGlow = true),
     ];
     TtGlow? glow;
-    if (scene != null && glowDraws.isNotEmpty) {
+    if (scene != null) {
       glow = await TtGlow.load(scene);
       glow.blended.addAll([
         for (final o in objects.values)
           for (final d in o.draws)
-            if (d.tt.blend) d.material,
+            if (!_isOpaqueAsset(d.asset)) d.material,
       ]);
       scene.addRenderPass(glow);
       // Within a frame LookBinding.beforeRender opened (its boxes are this
@@ -827,6 +883,7 @@ class LookBinding {
         agentBounds,
       )
       ..warn = warn
+      .._randomLookup = randomLookup
       .._attachMore = attachMore
       .._attachUnder = attachUnder;
   }
@@ -952,10 +1009,153 @@ class LookBinding {
     return agentNode == null ? null : find(agentNode);
   }
 
-  /// sMaterialEmissiveIntensity = 2 × the agent's texture-instance key
-  /// "Light Intensity Emissive", which defaults to 1 and no S1 prop sets
-  /// (research/2026-10-10/sp3e2/REPORT-shadows-specular.md "Texture fields").
+  /// sMaterialEmissiveIntensity = 2 × the emissive texture instance's
+  /// "Light Intensity Emissive" (default 1; 0x668b35, callback 0x69e1e0;
+  /// research/2026-10-10/sp3e2/REPORT-shadows-specular.md "Texture fields").
   static const emissiveIntensity = 2.0;
+
+  static final _lightMapSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.linear,
+    magFilter: gpu.MinMagFilter.linear,
+    widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+    heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+  );
+  static final _emissiveSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+  );
+
+  /// The alpha mode [tt] draws with under [look]'s keys now.
+  static int _modeOf(TtMaterial tt, AgentLook look) => drawAlphaMode(
+    tt,
+    instanceMode: look.textureInstance(tt.diffuseTexture).alphaMode,
+    forced: look.alphaForced,
+  );
+
+  static DrawBlend _blendOf(TtMaterial tt, AgentLook look) =>
+      drawBlendOf(_modeOf(tt, look));
+
+  /// The TtMesh variant for [kind] (the blend path's depth write follows
+  /// the agent's effDWA).
+  static String _assetFor(DrawBlend kind, AgentLook look) =>
+      ttMeshMaterialAsset(
+        blend: kind != DrawBlend.opaque,
+        additive: kind == DrawBlend.add,
+        depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
+      );
+
+  static bool _isOpaqueAsset(String asset) =>
+      asset == ttMeshMaterialAsset(blend: false);
+
+  /// Whether [d] draws into the glow mask under [look]: a glow (the
+  /// material's or its texture instance's) or an emissive map on the
+  /// opaque path.
+  static bool _glows(_Draw d, AgentLook look) {
+    d.readKeys(look);
+    return d.glow(look) > 0 ||
+        (d.emissiveMap != null && _isOpaqueAsset(d.asset));
+  }
+
+  /// sRandomLookup, for receivers whose opaque variant loads after attach.
+  gpu.Texture? _randomLookup;
+  double _screenWidth = 0, _screenHeight = 0;
+
+  /// [d]'s material for this frame's alpha mode [mode]: swapped in when its
+  /// variant is loaded, else loaded now (async) and swapped in on a later
+  /// update.
+  void _useVariant(_Object o, _Draw d, AgentLook look, int mode) {
+    final kind = drawBlendOf(mode);
+    final asset = _assetFor(kind, look);
+    if (asset == d.asset) return;
+    final have = d.variants[asset];
+    if (have != null) {
+      _swapTo(d, asset, have);
+      return;
+    }
+    d.loading[asset] ??= _loadVariant(d, look, kind).then((m) {
+      d.variants[asset] = m;
+      d.loading.remove(asset);
+      d.variantLoaded = true;
+    });
+  }
+
+  Future<PreprocessedMaterial> _loadVariant(
+    _Draw d,
+    AgentLook look,
+    DrawBlend kind,
+  ) async {
+    final m = await loadTtMaterial(
+      blend: kind != DrawBlend.opaque,
+      additive: kind == DrawBlend.add,
+      depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
+    );
+    m.doubleSided = d.material.doubleSided;
+    _blendMaterial[m] = kind != DrawBlend.opaque;
+    if (kind != DrawBlend.opaque) {
+      glow?.blended.add(m);
+      return m;
+    }
+    // A set turning opaque after attach: an occlusion writer and, as the
+    // attach pass decides, a receiver.
+    final s = shadows;
+    final lookup = _randomLookup;
+    if (s != null && lookup != null) {
+      s.addOpaque(m);
+      if (receivesFor(look, s.light, d.group)) {
+        s.addReceiver(
+          d.agent,
+          m,
+          doublesided: look.receiveShadowsDoublesided,
+          intensity: d.tt.receiveShadowIntensity >= 0
+              ? d.tt.receiveShadowIntensity
+              : look.receiveShadowIntensity,
+          randomLookup: lookup,
+        );
+        if (_screenWidth > 0) s.setScreen(_screenWidth, _screenHeight);
+      }
+      final c = frame.scene.shadowColor;
+      m.parameters.setVec4('shadow_color', Vector4(c.x, c.y, c.z, 0));
+    }
+    return m;
+  }
+
+  /// Swaps [d]'s set to [m] (variant [asset]) with the current material's
+  /// state: its constants and textures.
+  void _swapTo(_Draw d, String asset, PreprocessedMaterial m) {
+    final from = d.material.parameters, to = m.parameters;
+    for (final name in from.parameterNames) {
+      if (to.hasParameter(name)) to[name] = from.getParameter(name);
+    }
+    if (from.getTexture('diffuse_map') case final t?) {
+      to.setTexture('diffuse_map', t, sampler: d.diffuseSampler);
+    }
+    if (d.lightMap case final t?) {
+      to.setTexture('light_map', t, sampler: _lightMapSampler);
+    }
+    if (d.emissiveMap case final t?) {
+      to.setTexture('emissive_map', t, sampler: _emissiveSampler);
+    }
+    final old = d.material;
+    glow?.glow.remove(old);
+    glow?.emissive.remove(old);
+    d
+      ..material = m
+      ..asset = asset;
+    d.prim?.material = m;
+    for (final c in d.node.getComponents<MeshComponent>()) {
+      // ignore: invalid_use_of_internal_member
+      c.refreshMaterials();
+    }
+    // The node's alpha sort key follows its sets' paths.
+    if (_sortKey[d.node] case (final sub, _, final split)) {
+      final blended =
+          d.node.mesh?.primitives.any(
+            (p) => _blendMaterial[p.material] ?? false,
+          ) ??
+          false;
+      _sortKey[d.node] = (sub, blended, split);
+    }
+  }
 
   /// Microseconds spent in [update] phases (refresh, lights+composer,
   /// solve, apply) and the frames counted.
@@ -1116,10 +1316,29 @@ class LookBinding {
         // and its Light Color Diffuse (the heart outline's hit flash).
         for (final d in o.draws) (d..readKeys(look)).uvKeys,
         for (final d in o.draws) d.tintKeys,
+        // The texture instance's draw keys and the alpha mode they give.
+        for (final d in o.draws) d.instanceKeys,
+        for (final d in o.draws) d.emissiveKey,
+        look.alphaForced,
+        look.blendDepthWrite,
       ];
       final rebuild = !_sameInputs(o.inputs, inputs);
       o.inputs = inputs;
       for (final d in o.draws) {
+        if (rebuild) {
+          // The alpha path follows the instance's Alpha Mode and forced
+          // alpha; a set that starts to glow joins the glow draws.
+          d.mode = _modeOf(d.tt, look);
+          _useVariant(o, d, look, d.mode);
+          if (!d.inGlow && glow != null && _glows(d, look)) {
+            d.inGlow = true;
+            _glowDraws.add((o.look.agent, d));
+          }
+        } else if (d.variantLoaded) {
+          // A variant that finished loading since.
+          d.variantLoaded = false;
+          _useVariant(o, d, look, d.mode);
+        }
         for (final k in changed) {
           d.material.parameters.setVec4(k, packed[k]!);
         }
@@ -1132,7 +1351,18 @@ class LookBinding {
         final specOn = specularOn(d.spec, lighting);
         if (!rebuild && specOn == d.specOn) continue;
         d.specOn = specOn;
-        final c = _constants(d.tt, look, sc, _exposure, d.spec, specOn, plane);
+        final c = _constantsFor(
+          d.tt,
+          look,
+          sc,
+          _exposure,
+          d.spec,
+          specOn,
+          plane,
+          mode: d.mode,
+          instance: d.instanceKeys,
+          emissiveKey: d.emissiveKey,
+        );
         for (final MapEntry(:key, :value) in c.entries) {
           if (d.statics[key] != value) {
             d.material.parameters.setVec4(key, value);
@@ -1209,8 +1439,12 @@ class LookBinding {
     outlineDraws = drawn;
   }
 
-  /// The glow pass's g per material (mGlowIntensity × the agent's vertex
-  /// alpha, REPORT-glow §2.1) and its gate (§3.1, §3.6) for this frame.
+  /// The glow pass's g per material (mGlowIntensity or the texture
+  /// instance's Glow Intensity, × sVertexAlpha, REPORT-glow §2.1) and its
+  /// gate (§3.1, §3.6) for this frame. Sets on the alpha path draw the mask
+  /// too (the Glow pass takes every glow draw, 0x6a3f2c: no translucency
+  /// test), through SceneGlow's VAR_ALPHA variant (× tex.a) for modes with
+  /// VAR_ALPHA.
   void _updateGlow() {
     final g = glow;
     if (g == null) return;
@@ -1223,22 +1457,30 @@ class LookBinding {
       for (Node? n = d.node; n != null; n = n.parent) {
         if (!n.visible) shown = false;
       }
-      final v = shown
-          ? d.tt.glowIntensity * frame.agent(agent).vertexAlpha
-          : 0.0;
+      final look = frame.agent(agent);
+      d.readKeys(look);
+      final v = shown ? d.glow(look) : 0.0;
       g.glow[d.material] = v;
       visible.add(v);
+      final opaque = _isOpaqueAsset(d.asset);
       // ps 3949–3951: + emissive.r · I/2 (vertex alpha scales only the
-      // constant term), × the alpha-test factor.
-      if (d.emissiveMap case final em? when !d.tt.blend) {
+      // constant term), × the alpha-test factor or tex.a.
+      final em = d.emissiveMap;
+      if (em != null || !opaque) {
+        final scale = em != null && shown
+            ? emissiveIntensity * d.emissiveKey / 2
+            : 0.0;
         g.emissive[d.material] = GlowMaskEmissive(
           emissive: em,
           diffuse: d.diffuseMap,
           constant: v,
-          emissiveScale: shown ? emissiveIntensity / 2 : 0,
-          alphaTest: d.tt.alphaTest,
+          emissiveScale: scale,
+          alphaTest: opaque
+              ? modeAlphaTests(d.mode)
+              : modeAlphaTests(d.mode) && !modeHasVarAlpha(d.mode),
+          variableAlpha: modeHasVarAlpha(d.mode) && !opaque,
         );
-        if (shown) visible.add(1);
+        if (scale > 0) visible.add(1);
       }
     }
     g
@@ -1272,8 +1514,41 @@ class LookBinding {
     SpecParams spec,
     bool specOn, [
     Vector4? colorPlane,
-  ]) {
-    final m = _materialConstants(tt, look, scene, exposure, colorPlane);
+  ]) => _constantsFor(
+    tt,
+    look,
+    scene,
+    exposure,
+    spec,
+    specOn,
+    colorPlane,
+    mode: _modeOf(tt, look),
+    instance: look.textureInstance(tt.diffuseTexture),
+    emissiveKey: 1,
+  );
+
+  static Map<String, Vector4> _constantsFor(
+    TtMaterial tt,
+    AgentLook look,
+    SceneLook scene,
+    double exposure,
+    SpecParams spec,
+    bool specOn,
+    Vector4? colorPlane, {
+    required int mode,
+    required TextureInstanceKeys instance,
+    required double emissiveKey,
+  }) {
+    final m = _materialConstants(
+      tt,
+      look,
+      scene,
+      exposure,
+      colorPlane,
+      mode,
+      instance,
+      emissiveKey,
+    );
     final c = spec.color;
     // A specular variant lights per pixel, skinned or not (S2 §2).
     if (specOn) m['mode']!.y = 1;
@@ -1282,33 +1557,45 @@ class LookBinding {
     return m;
   }
 
+  /// [tt]'s constants for alpha [mode] (drawAlphaMode; default the set's
+  /// under [look]) with its texture [instance] keys and the emissive
+  /// instance's Light Intensity Emissive [emissiveKey].
   static Map<String, Vector4> _materialConstants(
     TtMaterial tt,
     AgentLook look,
     SceneLook scene,
     double exposure, [
     Vector4? colorPlane,
-  ]) => materialParams(
-    family: tt.family,
-    alphaTest: tt.alphaTest,
-    vertexColor: tt.vertexColor,
-    lightmapScale: tt.lightmapScale,
-    lightmapOnUv1: tt.lightmapUvSet == 1,
-    materialDiffuse: tt.diffuseColor,
-    materialAmbient: tt.ambientColor,
-    agent: look,
-    diffuseTexture: tt.diffuseTexture,
-    sceneFog: (
-      enabled: scene.fogEnabled,
-      near: scene.fogNear,
-      far: scene.fogFar,
-      color: scene.fogColor,
-    ),
-    emissiveIntensity: tt.emissive == null ? 0 : emissiveIntensity,
-    exposure: exposure,
-    colorPlane: colorPlane,
-    varAlpha: tt.varAlpha(alphaForced: look.alphaForced),
-  );
+    int? mode,
+    TextureInstanceKeys? instance,
+    double emissiveKey = 1,
+  ]) {
+    final m = mode ?? _modeOf(tt, look);
+    return materialParams(
+      family: tt.family,
+      alphaTest: modeAlphaTests(m),
+      vertexColor: tt.vertexColor,
+      lightmapScale: tt.lightmapScale,
+      lightmapOnUv1: tt.lightmapUvSet == 1,
+      materialDiffuse: tt.diffuseColor,
+      materialAmbient: tt.ambientColor,
+      agent: look,
+      diffuseTexture: tt.diffuseTexture,
+      sceneFog: (
+        enabled: scene.fogEnabled,
+        near: scene.fogNear,
+        far: scene.fogFar,
+        color: scene.fogColor,
+      ),
+      emissiveIntensity: tt.emissive == null
+          ? 0
+          : emissiveIntensity * emissiveKey,
+      exposure: exposure,
+      colorPlane: colorPlane,
+      varAlpha: modeHasVarAlpha(m),
+      instance: instance ?? look.textureInstance(tt.diffuseTexture),
+    );
+  }
 
   /// The object's bounding sphere this frame (Telltale frame): one sphere
   /// around its batches' mBoundingSpheres (ruling: REPORT-look-re "Still
