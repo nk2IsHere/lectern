@@ -55,6 +55,10 @@ The user played Ep101 to near the end (run `data/runs/20261015-185315`, 58 F12 d
   - `gpu_bench.dart` shows analyzer type errors against flutter_scene's GPU stubs; the build is fine.
 - **QTE clone chores (Dialog_TransitionToTime)** log `line_start`/`line_end`, so a clone's `line_end` could clear a subtitle early (untested).
 
+## Milestone (2026-10-16)
+
+The user played Ep101 to its end on sp4 (run `data/runs/20261016-105005`): TheEnd through the treehouse, the town fair, the wither scene, the Nether and the temple hub to `adv_nextTimeOnMC101`. Performance is "quite good"; what's left is hitches at chore and camera changes. The user asked to preload predictively (all branches of the current dialog node, the agents the next shots show) and to free the variants not taken.
+
 ## User decisions (2026-10-16)
 
 - **Native audio mixer: yes.** The preload agent found the audible underruns come from isolate-group stalls (shared-heap GC, CPU), not loading: the render isolate runs only ~23 ms ahead. The mixer and DSPs move to a native thread, matching our Dart mixer's output.
