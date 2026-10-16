@@ -17,7 +17,10 @@
 /// Cargo is found through `$CARGO`, `PATH`, then `~/.cargo/bin` (rustup's
 /// default). Each target needs its Rust standard library installed
 /// (`rustup target add <triple>`; macOS app builds are universal, so both
-/// `aarch64-apple-darwin` and `x86_64-apple-darwin`).
+/// `aarch64-apple-darwin` and `x86_64-apple-darwin`). Windows builds use
+/// the MSVC toolchain (Visual Studio's C++ build tools); Linux builds need
+/// a C compiler and, for the audio library, ALSA's headers
+/// (`libasound2-dev`).
 library;
 
 import 'dart:io';
@@ -52,10 +55,17 @@ Future<void> buildCargoLibrary(
   final cargo = _findCargo();
   // A clean environment: an Xcode build's own variables (SDKROOT, LD,
   // ARCHS, deployment targets…) broke rustc's link; rustup needs HOME (or
-  // its own homes) and the linker /usr/bin.
+  // its own homes) and the linker /usr/bin. Windows keeps what rustc and
+  // the cc crate use to find Visual Studio's linker and compiler; Linux
+  // keeps the caller's PATH (its C compiler) and pkg-config's paths.
   final parent = Platform.environment;
+  final cargoDir = File(cargo).parent.path;
   final env = <String, String>{
-    'PATH': '${File(cargo).parent.path}:/usr/bin:/bin:/usr/sbin:/sbin',
+    'PATH': switch (Platform.operatingSystem) {
+      'macos' => '$cargoDir:/usr/bin:/bin:/usr/sbin:/sbin',
+      'windows' => '$cargoDir;${parent['PATH'] ?? ''}',
+      _ => '$cargoDir:${parent['PATH'] ?? '/usr/bin:/bin'}',
+    },
     for (final k in [
       'HOME',
       'TMPDIR',
@@ -65,6 +75,22 @@ Future<void> buildCargoLibrary(
       'SYSTEMROOT',
       'TEMP',
       'TMP',
+      if (Platform.isWindows) ...[
+        'USERPROFILE',
+        'LOCALAPPDATA',
+        'APPDATA',
+        'ProgramData',
+        'ProgramFiles',
+        'ProgramFiles(x86)',
+        'ProgramW6432',
+        'windir',
+        'SystemDrive',
+        'ComSpec',
+        'PATHEXT',
+        'NUMBER_OF_PROCESSORS',
+        'PROCESSOR_ARCHITECTURE',
+      ],
+      if (Platform.isLinux) ...['PKG_CONFIG_PATH', 'PKG_CONFIG_SYSROOT_DIR'],
     ])
       if (parent[k] case final v?) k: v,
     // The app's minimum for rustc and for the C a crate's build.rs
@@ -160,13 +186,18 @@ String rustTriple(OS os, Architecture arch) => switch ((os, arch)) {
 String _findCargo() {
   final env = Platform.environment['CARGO'];
   if (env != null && File(env).existsSync()) return env;
-  for (final dir in (Platform.environment['PATH'] ?? '').split(':')) {
+  final exe = Platform.isWindows ? 'cargo.exe' : 'cargo';
+  final sep = Platform.isWindows ? ';' : ':';
+  for (final dir in (Platform.environment['PATH'] ?? '').split(sep)) {
     if (dir.isEmpty) continue;
-    final f = File('$dir/cargo');
+    final f = File('$dir${Platform.pathSeparator}$exe');
     if (f.existsSync()) return f.path;
   }
-  final home = Platform.environment['HOME'] ?? '';
-  final rustup = File('$home/.cargo/bin/cargo');
+  final home =
+      Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? '';
+  final rustup = File(
+    [home, '.cargo', 'bin', exe].join(Platform.pathSeparator),
+  );
   if (rustup.existsSync()) return rustup.path;
   throw StateError('cargo not found (set CARGO, or install rustup)');
 }
