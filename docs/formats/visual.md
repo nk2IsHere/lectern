@@ -211,6 +211,10 @@ Everything is in the default section; the debug and async sections are empty.
 - **The slice** writes `probes/<scene>.json` (`source`, `version`, `tetrahedra`, `probes`, `blob`, `layout`) and `probes/<scene>.bin` (the raw blob), converter tag 3e.
 - **Ep101's treehouse probe** (the episode-mounted file, SP2h order) has T = 39,127 (38,529 inner, 167 cubic, 431 quadratic) and P = 6,288. Another archive's `adv_forestTreehouse.probe` (the one REPORT-look-re sampled) has T = 124,262, P = 20,347; the runtime uses the mounted one. [LOCAL]
 
+## Anti-aliasing [EXE strings and prop defaults; LOCAL]
+
+S1 renders its 3D frame deferred on D3D9, without multisampling. Its only anti-aliasing is the FXAA post effect (`ScreenSpaceFX/FullScreenFXAA.fx`, `FX_FXAA`), switched by the scene key "FX anti-aliasing" (`module_scene.prop`: false; true in a few UI key-art scenes such as `ui_keyArt`, `ui_diorama`, `ui_cubeStat`); `project_gamewindow.prop` carries "Fullscreen anti-aliasing quality" 0 and "FX anti-aliasing Type" 0. Port: each scene host's `Scene.antiAliasingMode` is none, or FXAA when the scene's key is on. flutter_scene's default MSAA shaded a partly covered edge pixel at its centre outside the triangle, so a flipbook quad's top edge read the previous frame's bottom row: rows of dashes along `fx_fireBlockFlames`' quad tops at the templeHubNight camp (reported as rain clusters and a grid on the floor). The treehouse D1 capture changes only at geometry edges (10.53 s: 1.2 % of pixels; 40 s: 0.9 %); its events and audio are unchanged.
+
 ## S1 shading (the "Mesh" effect as GameApp.exe draws it) [EXE: research/2026-10-10/sp3e/REPORT-look-re.md (LRE), research/2026-10-10/sp3e2/REPORT-shadows-specular.md; LOCAL: `mcsm_look` tests and `mcsm_player` pixel tests]
 
 - **Gamma:** "Gamma Correct" is false in `project_render_system.prop`, so no sRGB sampling or writes and no gamma ramp; all shading is in display space and the backbuffer gets `sat(col)`. FX_PostColor is the identity only while the scene selects none of its features (below). [EXE] Our `.fmat` outputs `SRGBToLinear(sat(col))` with linear tone mapping, and the resolve's encode gives back the D3D9 byte (pixel tests within ±1). [LOCAL]
@@ -495,7 +499,8 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 - Near fade hides particles closer than Fade Near End (0.5 m by default).
 - No live-count cap [EXE]: the spawn loop 0x7f23e0–0x7f3165 never compares the bucket with Max (its one compare with +0x184 wraps the counter, 0x7f3142); AddParticles 0x9a9050 grows the array (size + max(4, size)). Pulsed bursts (fx_blockBreakEmitter: Max 2, Burst 0.02 s, Enabled 0.025 s of every 0.1 s) spawn Max per pulse while earlier chunks live.
 - Port rulings (`mcsm_particles`): one bucket per emitter; buckets draw after the scene's blended meshes, sprite buckets before streaks (smoke behind flame).
-- Not modelled yet: the quad/rotation-3D geometry, sphere/cylinder spawn, affectors, smooth frame blending, camera-angle alpha.
+- Spawn shapes (0x7f06d0) [EXE; LOCAL `mcsm_particles` tests]: the volume is Spawn Volume Size/Offset (or the Extent Min/Max box, centre Min + size/2), × Effect Scale; the box scales its unit point by **half** the size (the × 0.5 sits in the box branch, 0x7f0cd7), the sphere and cylinder by the **whole** size. With t = counter/(Max − 1) and one sweep per axis `s_k(c) = t·Sweep_k·c·(1 − Rand_k) + rand·Sweep_k·c·Rand_k`: cylinder (0x7f0946) angle a = s_x(2π), height z = s_z(2) − 1, radius r = 1 − Thickness + Thickness·frac(s_y(1)) (linear, not area-uniform), point (r·sin a, r·cos a, z); sphere (0x7f0ac5) the same angle, polar angle acos(s_z(2) − 1), the unit direction (sin a·sin p, cos a·sin p, cos p) rescaled to r. The rand calls go angle, height, radius. fx_rainEmitter's 20 × 20 × 2 cylinder spawns over a 40 m disc, ±2 m high.
+- Not modelled yet: the quad/rotation-3D geometry, affectors, smooth frame blending, camera-angle alpha.
 
 ## Font and world Text2 (S1) [EXE: research/2026-10-13/REPORT-text2-render.md (RT); LOCAL: `convertFont`, `layoutText` tests]
 
