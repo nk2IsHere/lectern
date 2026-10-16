@@ -313,6 +313,46 @@ Set<String> styleGuideNames(Object? root) {
   return out;
 }
 
+final _textureOverridesKey = crc64OfName('Render Texture Overrides');
+
+/// The textures [root]'s "Render Texture Overrides" values name
+/// (`Map<String, String>`: texture → replacement texture file, both by name;
+/// the setter 0x6a79d0 loads the replacement by that name and swaps it into
+/// each texture instance of the key's name, an empty value hides it).
+/// TownFair's clouds take `tile_cloudsTownFairNight.d3dtx` this way.
+Set<String> textureOverrideNames(Object? root) {
+  final out = <String>{};
+  void walk(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        o.fields.values.forEach(walk);
+        o.extra.values.forEach(walk);
+      case MetaPropertySet p:
+        for (final g in p.groups) {
+          for (final (k, val) in g.entries) {
+            if (k == _textureOverridesKey && val is MetaMap) {
+              for (final (_, to) in val.entries) {
+                if (to is String && to.isNotEmpty) out.add(to);
+              }
+            }
+            walk(val);
+          }
+        }
+        walk(p.embedded);
+      case List l:
+        l.forEach(walk);
+      case MetaMap m:
+        for (final (a, b) in m.entries) {
+          walk(a);
+          walk(b);
+        }
+    }
+  }
+
+  walk(root);
+  return out;
+}
+
 String _ext(String n) =>
     n.contains('.') ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : '';
 String _stem(String n) =>
@@ -424,6 +464,13 @@ class SliceWalk {
       // The Style component plays idles from the guides these name.
       for (final g in styleGuideNames(r)) {
         final n = input.nameOf(crc64OfName('$g.style'));
+        if (n != null) add(n, name);
+      }
+      // Replacement textures named by string (Render Texture Overrides).
+      for (final t in textureOverrideNames(r)) {
+        final n =
+            input.nameOf(crc64OfName(t)) ??
+            input.nameOf(crc64OfName('${_stem(t)}.d3dtx'));
         if (n != null) add(n, name);
       }
       for (final MapEntry(key: crc, value: type) in handleRefs(r).entries) {
