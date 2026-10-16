@@ -128,11 +128,14 @@ fn main() {
     // SAFETY: `e` is live and not used after.
     unsafe { mcsm_mix_destroy(e) };
     match first {
-        None => println!("IDENTICAL: {} samples; arena live {} B, overflow {}", expected.len(), arena[0], arena[1]),
-        Some(i) => println!(
-            "DIFFER: {diffs} samples, first at frame {} ({:.3} s), max |d| {maxd:e}",
-            i / 2,
-            (i / 2) as f64 / 48000.0
-        ),
+        None => println!("IDENTICAL: {} samples; arena live {} B, system allocator calls in the render {}", expected.len(), arena[0], arena[1]),
+        Some(i) => {
+            println!(
+                "DIFFER: {diffs} samples, first at frame {} ({:.3} s), max |d| {maxd:e}",
+                i / 2,
+                (i / 2) as f64 / 48000.0
+            );
+            std::process::exit(1);
+        }
     }
 }

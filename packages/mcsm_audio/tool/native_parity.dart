@@ -7,7 +7,9 @@
 ///
 /// usage: `dart run tool/native_parity.dart <slice> <out dir>`
 /// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir] [--spatial]`
-/// (--spatial: only events whose sound depends on their 3D position)
+/// (--spatial: only events whose sound depends on their 3D position).
+/// Waveforms and voice lines ending in `.f32` are raw float32 PCM, used as
+/// they are (tool/synthetic_slice.dart writes such a slice for CI).
 library;
 
 import 'dart:io';
@@ -28,7 +30,8 @@ void main(List<String> args) {
   final offset = int.parse(_opt(args, 'offset') ?? '0');
   final limit = int.parse(_opt(args, 'limit') ?? '1000000');
   final seed = int.parse(_opt(args, 'seed') ?? '0');
-  final cache = _opt(args, 'cache') ?? '${Directory.systemTemp.path}/mcsm-pcm-cache';
+  final cache =
+      _opt(args, 'cache') ?? '${Directory.systemTemp.path}/mcsm-pcm-cache';
   Directory(cache).createSync(recursive: true);
   final audio = SliceAudio.load(slice);
   final sw = Stopwatch()..start();
@@ -40,6 +43,10 @@ void main(List<String> args) {
   (String, int, int)? decode(String src, {int? channels, int? rate}) {
     final hit = pcm[src];
     if (hit != null) return hit;
+    // Raw float32 (tool/synthetic_slice.dart): as it is; mono 48 kHz
+    // unless the bank says otherwise.
+    if (src.endsWith('.f32'))
+      return pcm[src] = (src, channels ?? 1, rate ?? 48000);
     var ch = channels, r = rate;
     if (ch == null || r == null) {
       final p = Process.runSync('ffprobe', [
@@ -98,7 +105,12 @@ void main(List<String> args) {
         if (d.kind == 'snapshot' && d.path != null) d.path!: d,
   };
   final voices = Directory(voiceDir).existsSync()
-      ? (Directory(voiceDir).listSync().whereType<File>().map((f) => f.uri.pathSegments.last).toList()..sort())
+      ? (Directory(voiceDir)
+            .listSync()
+            .whereType<File>()
+            .map((f) => f.uri.pathSegments.last)
+            .toList()
+          ..sort())
       : <String>[];
   final rnd = math.Random(seed + 7);
   // 3D events move around the listener (their own generator, so the rest of
@@ -115,7 +127,9 @@ void main(List<String> args) {
     final MapEntry(key: path, value: def) = paths[i];
     t = k * step;
     final programmer = '${def.json}'.contains('programmer');
-    final voice = programmer && voices.isNotEmpty ? voices[k % voices.length] : null;
+    final voice = programmer && voices.isNotEmpty
+        ? voices[k % voices.length]
+        : null;
     script.add((
       t,
       k % 5 == 4
@@ -128,7 +142,10 @@ void main(List<String> args) {
     }
     if (def.spatial) {
       for (final dt in [0, 9600, 28800, 43200]) {
-        script.add((t + dt, SetSpatial(k, rnd3.nextDouble() * 360 - 180, rnd3.nextDouble() * 30)));
+        script.add((
+          t + dt,
+          SetSpatial(k, rnd3.nextDouble() * 360 - 180, rnd3.nextDouble() * 30),
+        ));
       }
     }
     if (k % 3 == 0) script.add((t + 19200, SetVolume(k, 0.5)));
@@ -145,7 +162,14 @@ void main(List<String> args) {
   for (final MapEntry(key: path, value: def) in snapshots.entries) {
     script.add((st, StartSnapshot(sid, path)));
     for (final p in def.parameters) {
-      script.add((st + 9600, SetSnapshotParameter(sid, p.name, p.minimum + (p.maximum - p.minimum) * rnd.nextDouble())));
+      script.add((
+        st + 9600,
+        SetSnapshotParameter(
+          sid,
+          p.name,
+          p.minimum + (p.maximum - p.minimum) * rnd.nextDouble(),
+        ),
+      ));
     }
     script.add((st + 96000, StopSnapshot(sid)));
     sid++;
@@ -161,8 +185,19 @@ void main(List<String> args) {
     var id = 2000000;
     var at = math.max(t, st) + 96000;
     for (var v = 0; v < 8 && v < voices.length && sfx.isNotEmpty; v++) {
-      for (final path in ['event:/Langs/Character 2D', 'event:/Langs/Character 2D_Side']) {
-        if (events.containsKey(path)) script.add((at, StartEvent(id++, path, voice: voices[(v * 3 + path.length) % voices.length])));
+      for (final path in [
+        'event:/Langs/Character 2D',
+        'event:/Langs/Character 2D_Side',
+      ]) {
+        if (events.containsKey(path))
+          script.add((
+            at,
+            StartEvent(
+              id++,
+              path,
+              voice: voices[(v * 3 + path.length) % voices.length],
+            ),
+          ));
       }
       script.add((at + 2400, StartEvent(id++, sfx[(v * 7) % sfx.length])));
       at += 144000;
@@ -186,28 +221,71 @@ void main(List<String> args) {
     f.writeFromSync(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
   }
   f.closeSync();
-  stdout.writeln('dart render: ${(total / 48000).toStringAsFixed(1)} s in ${sw.elapsedMilliseconds} ms; $k events, ${script.length} commands');
-  File('$out/pcm.tsv').writeAsStringSync([
-    for (final MapEntry(:key, value: (file, ch, r)) in pcm.entries) '$key\t$file\t$ch\t$r',
-  ].join('\n'));
-  File('$out/problems.txt').writeAsStringSync((engine.problems.toList()..sort()).join('\n'));
+  stdout.writeln(
+    'dart render: ${(total / 48000).toStringAsFixed(1)} s in ${sw.elapsedMilliseconds} ms; $k events, ${script.length} commands',
+  );
+  File('$out/pcm.tsv').writeAsStringSync(
+    [
+      for (final MapEntry(:key, value: (file, ch, r)) in pcm.entries)
+        '$key\t$file\t$ch\t$r',
+    ].join('\n'),
+  );
+  File(
+    '$out/problems.txt',
+  ).writeAsStringSync((engine.problems.toList()..sort()).join('\n'));
   File('$out/meta.txt').writeAsStringSync('$seed $total\n');
 }
 
 String _line(int at, AudioCommand c, String voiceDir) {
   // at op id value seek has_resync resync flag name voice
-  String row(int op, {double value = 0, double seek = 0, double? resync, bool flag = false, String name = '-', String voice = '-'}) =>
-      [at, op, c.id, value, seek, resync == null ? 0 : 1, resync ?? 0, flag ? 1 : 0, name, voice].join('\t');
+  String row(
+    int op, {
+    double value = 0,
+    double seek = 0,
+    double? resync,
+    bool flag = false,
+    String name = '-',
+    String voice = '-',
+  }) => [
+    at,
+    op,
+    c.id,
+    value,
+    seek,
+    resync == null ? 0 : 1,
+    resync ?? 0,
+    flag ? 1 : 0,
+    name,
+    voice,
+  ].join('\t');
   return switch (c) {
-    StartEvent(:final path, :final seek, :final voice, :final resync) => row(1, seek: seek, resync: resync, name: path, voice: voice == null ? '-' : '$voiceDir/$voice'),
-    SetParameter(:final name, :final value) => row(2, value: value, name: name.toLowerCase()),
+    StartEvent(:final path, :final seek, :final voice, :final resync) => row(
+      1,
+      seek: seek,
+      resync: resync,
+      name: path,
+      voice: voice == null ? '-' : '$voiceDir/$voice',
+    ),
+    SetParameter(:final name, :final value) => row(
+      2,
+      value: value,
+      name: name.toLowerCase(),
+    ),
     SetVolume(:final volume) => row(3, value: volume),
     StopChannel() => row(4),
     SetPaused(:final paused) => row(5, flag: paused),
     StopEvent(:final fade) => row(6, flag: fade),
     StartSnapshot(:final path) => row(7, name: path),
-    SetSnapshotParameter(:final name, :final value) => row(8, value: value, name: name.toLowerCase()),
+    SetSnapshotParameter(:final name, :final value) => row(
+      8,
+      value: value,
+      name: name.toLowerCase(),
+    ),
     StopSnapshot() => row(9),
-    SetSpatial(:final azimuth, :final distance) => row(12, value: azimuth, seek: distance),
+    SetSpatial(:final azimuth, :final distance) => row(
+      12,
+      value: azimuth,
+      seek: distance,
+    ),
   };
 }
