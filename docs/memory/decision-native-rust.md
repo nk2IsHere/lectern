@@ -8,10 +8,8 @@ User, 2026-10-16: "do native bindings in rust. it will be safer this way." It st
 
 **The rule:**
 - **New native code is Rust**: the audio mixer, and anything else that leaves the Dart heap.
-- **Our existing C is ported to Rust** when it's next touched, or as its own task:
-  - `packages/mcsm_audio_out/src`: `mcsm_jobs.c`, `mcsm_mp3.c`, `mcsm_ogg.c`, `mcsm_pcm_cache.c`, `mcsm_stream.c` (~890 lines);
-  - `packages/mcsm_lua_native/src/mcsm_luac.c` (74 lines of glue).
-- **Vendored third-party C stays C**, compiled from the Rust crate (the `cc` crate) or the package's hook, and called through a thin Rust wrapper. These libraries exist to give bit-identical results (stock Lua for luac-identical bytecode, the decoders for identical PCM), so they are not rewritten:
+- **Our own C is gone** (branch fix-rust, 2026-10-16): `mcsm_audio_out/src/*.c` (jobs, mp3, ogg, decoded-audio cache, streams) became `native/mixer/src/decode/` in the mixer's crate, and `mcsm_lua_native/src/mcsm_luac.c` became the `native/` crate (`mcsm_luac`). The only C left in the repo is vendored.
+- **Vendored third-party C stays C**, compiled by the Rust crate's `build.rs` (the `cc` crate) and called through a thin Rust wrapper (`decode/codec.rs`; `mcsm_lua_native/native/src/lib.rs`); the package hooks only run cargo. These libraries exist to give bit-identical results (stock Lua for luac-identical bytecode, the decoders for identical PCM), so they are not rewritten:
   - `packages/mcsm_lua_native/third_party/lua-5.2.3`;
   - `packages/mcsm_audio_out/third_party/minimp3`, `stb`.
 - **Platform shells stay native to the platform**: the Flutter Runner's Swift.
@@ -29,4 +27,6 @@ User, 2026-10-16: "do native bindings in rust. it will be safer this way." It st
 
 **Why:** memory and thread safety on real-time and cross-isolate code, where C bugs are hard to find; portable builds for later platforms ([[decision-desktop-first]]).
 
-**How to apply:** don't add new C or C++ to the project; port the C listed above when it's next changed. The toolchain is `~/.cargo/bin` (cargo, rustc, rustup).
+Where it stands (fix-rust): the mixer's render code (engine.rs, source.rs, model.rs, dsp.rs) has no `unsafe`; what is left is the `extern "C"` layer (lib.rs, decode/ffi.rs), the C calls (codec.rs, os.rs, device.rs, the Lua crate) and alloc.rs. Shared sources are `Arc`s whose last drop goes to a collector, rings are `crossbeam-queue`'s `ArrayQueue` (many producers, so not `rtrb`), the sounds use `atomic_refcell`. Both crates deny `clippy::undocumented_unsafe_blocks`; `cargo +nightly miri test` runs their unit tests (the Lua and decoder tests that call C are skipped under Miri).
+
+**How to apply:** don't add C or C++ to the project. The toolchain is `~/.cargo/bin` (cargo, rustc, rustup; nightly with the miri component for Miri). macOS: `mcsm_cargo` builds with `-C strip=none` (Xcode 27's strip writes dylibs dyld refuses) and the app's deployment target.
