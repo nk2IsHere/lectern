@@ -21,6 +21,9 @@ class Curve {
 
   bool get isEmpty => _points.isEmpty;
 
+  /// The points as sorted (x, y, shape): the native mixer's copy.
+  List<(double, double, double)> get points => _points;
+
   double at(double x) {
     final p = _points;
     if (p.isEmpty) return 0;
@@ -49,6 +52,9 @@ class PiecewiseMap {
   PiecewiseMap(List<(double, double)> points)
     : _points = [...points]..sort((a, b) => a.$1.compareTo(b.$1));
   final List<(double, double)> _points;
+
+  /// The points as sorted (x, y): the native mixer's copy.
+  List<(double, double)> get points => _points;
 
   double map(double x) {
     final p = _points;

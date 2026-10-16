@@ -28,6 +28,9 @@ class SfxReverb extends Dsp {
   /// Early taps (ms after the early delay, relative gain), left and right.
   static final _taps = _makeTaps();
 
+  /// [_taps], for the native mixer (drawn from Dart's `Random(19)`).
+  static List<(double, double, double)> get earlyTaps => _taps;
+
   // Delay memory for the input (early taps and the late pre-delay).
   final _pre = Float32List(1 << 16);
   int _prePos = 0;

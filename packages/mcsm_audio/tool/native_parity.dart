@@ -1,0 +1,182 @@
+/// Writes a scripted session for the native mixer's parity check (dev only;
+/// mcsm_audio_out native/mixer/examples/parity.rs replays it): the model
+/// blob, a command script over many of the slice's events and snapshots
+/// (starts with voices and resyncs, parameters, volumes, pauses, stops), the
+/// decoded PCM the session played (ffmpeg, into [--cache]) and the Dart
+/// engine's render of it.
+///
+/// usage: `dart run tool/native_parity.dart <slice> <out dir>`
+/// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir]`
+library;
+
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:mcsm_audio/mcsm_audio.dart';
+
+String? _opt(List<String> args, String name) => args
+    .where((a) => a.startsWith('--$name='))
+    .map((a) => a.substring(name.length + 3))
+    .firstOrNull;
+
+void main(List<String> args) {
+  final pos = args.where((a) => !a.startsWith('--')).toList();
+  final slice = pos[0], out = pos[1];
+  Directory(out).createSync(recursive: true);
+  final every = int.parse(_opt(args, 'every') ?? '1');
+  final offset = int.parse(_opt(args, 'offset') ?? '0');
+  final limit = int.parse(_opt(args, 'limit') ?? '1000000');
+  final seed = int.parse(_opt(args, 'seed') ?? '0');
+  final cache = _opt(args, 'cache') ?? '${Directory.systemTemp.path}/mcsm-pcm-cache';
+  Directory(cache).createSync(recursive: true);
+  final audio = SliceAudio.load(slice);
+  final sw = Stopwatch()..start();
+  final blob = nativeModelBlob(audio);
+  stdout.writeln('blob: ${blob.length} bytes in ${sw.elapsedMilliseconds} ms');
+  File('$out/model.bin').writeAsBytesSync(blob);
+
+  final pcm = <String, (String, int, int)>{};
+  (String, int, int)? decode(String src, {int? channels, int? rate}) {
+    final hit = pcm[src];
+    if (hit != null) return hit;
+    var ch = channels, r = rate;
+    if (ch == null || r == null) {
+      final p = Process.runSync('ffprobe', [
+        '-v', 'error', '-select_streams', 'a:0', '-show_entries', //
+        'stream=channels,sample_rate', '-of', 'csv=p=0', src,
+      ]);
+      if (p.exitCode != 0) return null;
+      final f = (p.stdout as String).trim().split(',');
+      r = int.parse(f[0]);
+      ch = int.parse(f[1]);
+    }
+    final key = '$cache/${src.hashCode.toRadixString(16)}_${ch}_$r.f32';
+    if (!File(key).existsSync()) {
+      final res = Process.runSync('ffmpeg', [
+        '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
+        '-ac', '$ch', '-ar', '$r', key,
+      ]);
+      if (res.exitCode != 0) return null;
+    }
+    return pcm[src] = (key, ch, r);
+  }
+
+  PcmSource? load(String src, {int? channels, int? rate}) {
+    if (!File(src).existsSync()) return null;
+    final d = decode(src, channels: channels, rate: rate);
+    if (d == null) return null;
+    final b = File(d.$1).readAsBytesSync();
+    return MemoryPcmSource(
+      b.buffer.asFloat32List(b.offsetInBytes, b.lengthInBytes ~/ 4),
+      channels: d.$2,
+      sampleRate: d.$3,
+    );
+  }
+
+  final voiceDir = '$slice/audio/voice';
+  final engine = AudioEngine(
+    audio.banks,
+    audio.mixer(),
+    (bank, w) => w.file == null || bank.dir == null
+        ? null
+        : load('${bank.dir}/${w.file}', channels: w.channels, rate: w.rate),
+    voices: (f) => load('$voiceDir/$f'),
+    seed: seed,
+  );
+
+  // The script.
+  final events = <String, EventDef>{};
+  for (final b in audio.banks) {
+    for (final MapEntry(:key, :value) in b.byPath.entries) {
+      events.putIfAbsent(key, () => value);
+    }
+  }
+  final snapshots = {
+    for (final b in audio.banks)
+      for (final d in b.byPath.values)
+        if (d.kind == 'snapshot' && d.path != null) d.path!: d,
+  };
+  final voices = Directory(voiceDir).existsSync()
+      ? (Directory(voiceDir).listSync().whereType<File>().map((f) => f.uri.pathSegments.last).toList()..sort())
+      : <String>[];
+  final rnd = math.Random(seed + 7);
+  final script = <(int, AudioCommand)>[];
+  const step = 12000;
+  var k = 0, t = 0;
+  final paths = events.entries.where((e) => e.value.kind != 'snapshot').toList();
+  for (var i = offset; i < paths.length && k < limit; i += every, k++) {
+    final MapEntry(key: path, value: def) = paths[i];
+    t = k * step;
+    final programmer = '${def.json}'.contains('programmer');
+    final voice = programmer && voices.isNotEmpty ? voices[k % voices.length] : null;
+    script.add((
+      t,
+      k % 5 == 4
+          ? StartEvent(k, path, seek: 0.7, resync: 0.5, voice: voice)
+          : StartEvent(k, path, voice: voice),
+    ));
+    for (final p in def.parameters) {
+      final v = p.minimum + (p.maximum - p.minimum) * rnd.nextDouble();
+      script.add((t + 14400 + rnd.nextInt(9600), SetParameter(k, p.name, v)));
+    }
+    if (k % 3 == 0) script.add((t + 19200, SetVolume(k, 0.5)));
+    if (k % 7 == 0) {
+      script.add((t + 24000, SetPaused(k, true)));
+      script.add((t + 38400, SetPaused(k, false)));
+    }
+    script.add((
+      t + 72000,
+      k.isEven ? StopChannel(k) : StopEvent(k, fade: rnd.nextBool()),
+    ));
+  }
+  var sid = 1000000, st = 0;
+  for (final MapEntry(key: path, value: def) in snapshots.entries) {
+    script.add((st, StartSnapshot(sid, path)));
+    for (final p in def.parameters) {
+      script.add((st + 9600, SetSnapshotParameter(sid, p.name, p.minimum + (p.maximum - p.minimum) * rnd.nextDouble())));
+    }
+    script.add((st + 96000, StopSnapshot(sid)));
+    sid++;
+    st += 48000;
+  }
+  script.sort((a, b) => a.$1.compareTo(b.$1));
+  final total = math.max(t, st) + 4 * 48000;
+  final lines = StringBuffer();
+  for (final (at, c) in script) {
+    engine.schedule(c, at: at);
+    lines.writeln(_line(at, c, voiceDir));
+  }
+  File('$out/script.tsv').writeAsStringSync(lines.toString());
+
+  sw.reset();
+  final f = File('$out/dart.f32').openSync(mode: FileMode.write);
+  while (engine.position < total) {
+    final n = math.min(1024, total - engine.position);
+    final b = engine.render(n);
+    f.writeFromSync(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
+  }
+  f.closeSync();
+  stdout.writeln('dart render: ${(total / 48000).toStringAsFixed(1)} s in ${sw.elapsedMilliseconds} ms; $k events, ${script.length} commands');
+  File('$out/pcm.tsv').writeAsStringSync([
+    for (final MapEntry(:key, value: (file, ch, r)) in pcm.entries) '$key\t$file\t$ch\t$r',
+  ].join('\n'));
+  File('$out/problems.txt').writeAsStringSync((engine.problems.toList()..sort()).join('\n'));
+  File('$out/meta.txt').writeAsStringSync('$seed $total\n');
+}
+
+String _line(int at, AudioCommand c, String voiceDir) {
+  // at op id value seek has_resync resync flag name voice
+  String row(int op, {double value = 0, double seek = 0, double? resync, bool flag = false, String name = '-', String voice = '-'}) =>
+      [at, op, c.id, value, seek, resync == null ? 0 : 1, resync ?? 0, flag ? 1 : 0, name, voice].join('\t');
+  return switch (c) {
+    StartEvent(:final path, :final seek, :final voice, :final resync) => row(1, seek: seek, resync: resync, name: path, voice: voice == null ? '-' : '$voiceDir/$voice'),
+    SetParameter(:final name, :final value) => row(2, value: value, name: name.toLowerCase()),
+    SetVolume(:final volume) => row(3, value: volume),
+    StopChannel() => row(4),
+    SetPaused(:final paused) => row(5, flag: paused),
+    StopEvent(:final fade) => row(6, flag: fade),
+    StartSnapshot(:final path) => row(7, name: path),
+    SetSnapshotParameter(:final name, :final value) => row(8, value: value, name: name.toLowerCase()),
+    StopSnapshot() => row(9),
+  };
+}

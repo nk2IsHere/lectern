@@ -7,7 +7,7 @@ import 'wav.dart';
 /// to the runtime's time, and commands land at their runtime time, exactly.
 class LockstepAudio implements AudioSink {
   LockstepAudio(this.engine, {this.wav});
-  final AudioEngine engine;
+  final AudioRenderer engine;
   final WavWriter? wav;
 
   /// Renders up to [seconds] of runtime time.

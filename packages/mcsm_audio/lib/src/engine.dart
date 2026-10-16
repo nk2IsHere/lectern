@@ -92,9 +92,28 @@ abstract interface class AudioSink {
 /// A voice file → its decoded samples (the host decodes).
 typedef VoiceLoader = PcmSource? Function(String file);
 
+/// What renders a session's audio: the Dart [AudioEngine] or the native
+/// mixer (mcsm_audio_out `NativeAudioEngine`), which render the same bits.
+abstract interface class AudioRenderer {
+  /// Frames rendered so far (the render head).
+  int get position;
+
+  /// Applies [c] when the render head reaches frame [at] (now, if it has).
+  void schedule(AudioCommand c, {required int at});
+
+  /// Applies [c] before the next frame.
+  void apply(AudioCommand c);
+
+  /// [frames] of the master (stereo), applying scheduled commands at their
+  /// frames.
+  Float32List render(int frames);
+
+  Set<String> get problems;
+}
+
 /// The audio of one session: an [EventPlayer] into a [MixerGraph], driven by
 /// [AudioCommand]s applied at exact frames. Rendering is deterministic.
-class AudioEngine {
+class AudioEngine implements AudioRenderer {
   AudioEngine(
     List<EventBank> banks,
     this.mixer,
@@ -109,6 +128,7 @@ class AudioEngine {
   final VoiceLoader? voices;
 
   /// Frames rendered so far (the render head).
+  @override
   int position = 0;
 
   final _events = <int, EventInstance>{};
@@ -117,6 +137,7 @@ class AudioEngine {
   int _seq = 0;
   final _problems = <String>{};
 
+  @override
   Set<String> get problems => {
     ..._problems,
     ...player.problems,
@@ -125,7 +146,7 @@ class AudioEngine {
 
   EventInstance? instance(int id) => _events[id];
 
-  /// Applies [c] when the render head reaches frame [at] (now, if it has).
+  @override
   void schedule(AudioCommand c, {required int at}) {
     _queue.add((at, _seq++, c));
     _queue.sort((a, b) {
@@ -134,6 +155,7 @@ class AudioEngine {
     });
   }
 
+  @override
   void apply(AudioCommand c) {
     switch (c) {
       case StartEvent(:final id, :final path, :final voice, :final resync):
@@ -213,8 +235,7 @@ class AudioEngine {
 
   void _problem(String m) => _problems.add(m);
 
-  /// [frames] of the master (stereo), applying scheduled commands at their
-  /// frames.
+  @override
   Float32List render(int frames) {
     final out = Float32List(frames * 2);
     var done = 0;
