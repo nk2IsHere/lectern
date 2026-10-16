@@ -117,6 +117,48 @@ void materialParamsTests() {
     expect(misc(varAlpha: false).w, 0);
   });
 
+  test('texture instance keys: Alpha Mode, Alpha, Alpha Ref, Glow Intensity '
+      'and Light Intensity (0x697a60; 0x6a1fa0..0x6a2558)', () {
+    final agent = AgentLook.read(
+      'obj_spotlightCone',
+      (a, k) => switch (k) {
+        'color_FFFFFF - Alpha Mode' => {r'$type': 'BlendMode', 'mVal': 8},
+        'color_FFFFFF - Alpha' => 0.3,
+        'color_FFFFFF - Glow Intensity' => 1.0,
+        'color_FFFFFF - Light Intensity' => 2.0,
+        'color_FFFFFF - Alpha Ref' => 0.25,
+        'Render Constant Alpha' => 0.5,
+        _ => null,
+      },
+    );
+    final keys = agent.textureInstance('color_FFFFFF.d3dtx');
+    expect(keys.alphaMode, 8);
+    expect(keys.alpha, closeTo(0.3, 1e-9));
+    expect(keys.glow, 1);
+    expect(keys.lightIntensity, 2);
+    expect(agent.textureInstance('other.d3dtx'), TextureInstanceKeys.none);
+    expect(agent.textureInstance(null), TextureInstanceKeys.none);
+    final p = materialParams(
+      family: Family.vertexLit,
+      alphaTest: false,
+      vertexColor: false,
+      lightmapScale: 1,
+      lightmapOnUv1: false,
+      materialDiffuse: Vector4.all(1),
+      materialAmbient: Vector4.zero(),
+      agent: agent,
+      diffuseTexture: 'color_FFFFFF.d3dtx',
+      sceneFog: (enabled: false, near: 0.0, far: 1.0, color: Vector4.zero()),
+      emissiveIntensity: 0,
+      exposure: 1,
+      instance: keys,
+    );
+    // sAlphaRef = the instance's; sVertexAlpha = 0.5 × 0.3; diffuse × 2.
+    expect(p['lm']!.y, 0.25);
+    expect(p['lm']!.z, closeTo(0.15, 1e-6));
+    expect(p['diffuse_color'], Vector4(2, 2, 2, 2));
+  });
+
   test('uv_xform: the diffuse texture\'s Move U/V and Scale U/V keys '
       '(0x697a60; fx_blockBreak\'s crack stage)', () {
     Map<String, Vector4> params(AgentLook agent, String? texture) =>

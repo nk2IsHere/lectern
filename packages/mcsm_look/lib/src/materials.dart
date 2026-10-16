@@ -46,7 +46,13 @@ class TtMaterial {
     required this.glowIntensity,
     required this.outline,
     required this.outlineHull,
+    this.diffuseTextureAlphaMode = -1,
   });
+
+  /// The diffuse T3Texture's mAlphaMode (the slice sidecar's `alphaMode`;
+  /// −1 unknown, 0 eTxNoAlpha): with 0, modes 1–3 draw opaque unless the
+  /// alpha is forced or the set has eFlagVertexAlpha ([drawAlphaMode]).
+  final int diffuseTextureAlphaMode;
 
   /// mSpecularColor, mSpecularPower, mfReflectivity (S2 §2).
   final Vector4 specularColor;
@@ -177,6 +183,7 @@ class TtMaterial {
     // another UV set blindly): light it unlightmapped and name it.
     final lightmap = lightmapUvSet == null ? null : lightmapTexture;
     String? diffuse, diffuseFile;
+    var diffuseAlpha = -1;
     final bct =
         (m['pbrMetallicRoughness'] as Map?)?['baseColorTexture'] as Map?;
     if (bct != null) {
@@ -185,6 +192,7 @@ class TtMaterial {
       final side = sidecar(png);
       diffuseFile = png == null ? null : '${_stem(png)}.d3dtx';
       diffuse = side?['name'] as String? ?? diffuseFile;
+      diffuseAlpha = (side?['alphaMode'] as num?)?.toInt() ?? -1;
     }
     final alphaMode = (tt['mAlphaMode'] as num?)?.toInt() ?? 0;
     final flags = (tt['mFlags'] as num?)?.toInt() ?? 0;
@@ -233,6 +241,7 @@ class TtMaterial {
         maxZ: (tt['mToonMaxZConstOutlineSize'] as num?)?.toDouble() ?? 0,
       ),
       outlineHull: tt['outlineHull'] == true,
+      diffuseTextureAlphaMode: diffuseAlpha,
       unsupported: [
         if (alphaMode < 0 || (alphaMode > 5 && alphaMode != 8))
           'alpha mode $alphaMode',
@@ -245,6 +254,56 @@ class TtMaterial {
     );
   }
 }
+
+/// The alpha mode a set draws with this frame, as the mesh draw builder
+/// picks it [EXE 0x6a1fa0–0x6a2107]: the diffuse texture instance's `- Alpha
+/// Mode` key when ≥ 0, else the set's mAlphaMode; then 0x4f6360(mode,
+/// forced): with the draw's alpha [forced] (AgentLook.alphaForced) −1 and 0
+/// become 1 and 5 becomes 8, otherwise −1 becomes 0; then modes 1–3 draw
+/// opaque (0) when the alpha isn't forced, the set lacks eFlagVertexAlpha
+/// (0x400) and the diffuse texture's mAlphaMode is 0 (eTxNoAlpha).
+int drawAlphaMode(TtMaterial tt, {int instanceMode = -1, bool forced = false}) {
+  var mode = instanceMode >= 0 ? instanceMode : tt.alphaMode;
+  if (mode >= -1) {
+    if (mode <= 0) {
+      mode = forced ? 1 : 0;
+    } else if (mode == 5 && forced) {
+      mode = 8;
+    }
+  }
+  if (!forced &&
+      tt.flags & 0x400 == 0 &&
+      tt.diffuseTextureAlphaMode == 0 &&
+      mode >= 1 &&
+      mode <= 3) {
+    mode = 0;
+  }
+  return mode;
+}
+
+/// How a TtMesh draw blends for an alpha [mode] ([drawAlphaMode]): 5 and 8
+/// add (SRCALPHA/ONE), 1 blends (SRCALPHA/INVSRCALPHA), the rest draw on
+/// the opaque path (2–4 with the alpha test). Mode 2 (blend + test), 6/7
+/// (multiply) and 9/10 are drawn as before (opaque path, named unsupported
+/// where they occur).
+enum DrawBlend { opaque, blend, add }
+
+DrawBlend drawBlendOf(int mode) => switch (mode) {
+  5 || 8 => DrawBlend.add,
+  1 => DrawBlend.blend,
+  _ => DrawBlend.opaque,
+};
+
+/// Whether a draw with alpha [mode] has VAR_ALPHA (template bit 0x400, set
+/// by 0x4f6f90 for modes 1, 2 and 8–10): its pixel shader writes tex.a ·
+/// vertex alpha (Mesh ps 82), else 1 (ps 12).
+bool modeHasVarAlpha(int mode) => switch (mode) {
+  1 || 2 || 8 || 9 || 10 => true,
+  _ => false,
+};
+
+/// Whether a draw with alpha [mode] alpha-tests (modes 2–4).
+bool modeAlphaTests(int mode) => mode >= 2 && mode <= 4;
 
 String _stem(String path) {
   final f = path.split('/').last;

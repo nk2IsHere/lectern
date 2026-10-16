@@ -166,6 +166,61 @@ void main() {
     expect(m['s.d3dmesh#4']!.unsupported, contains('alpha mode 6'));
   });
 
+  test('the draw\'s alpha mode: the instance\'s Alpha Mode key, then '
+      '0x4f6360 (forced: −1/0 → 1, 5 → 8), then the eTxNoAlpha demotion '
+      '(0x6a1fa0–0x6a2107)', () {
+    File('${dir.path}/textures/opaque.json').writeAsStringSync(
+      jsonEncode({'name': 'opaque.d3dtx', 'alphaMode': 0}),
+    );
+    final m = read({
+      'images': [
+        {'uri': '../textures/opaque.png'},
+      ],
+      'textures': [
+        {'source': 0},
+      ],
+      'materials': [
+        material('c.d3dmesh#0'),
+        material('c.d3dmesh#1', alphaMode: 5),
+        material('c.d3dmesh#2', alphaMode: 1, baseColorImage: 0),
+        material('c.d3dmesh#3', alphaMode: 1, baseColorImage: 0, flags: 0x400),
+      ],
+      'meshes': [
+        {
+          'primitives': [
+            for (var i = 0; i < 4; i++)
+              {
+                'material': i,
+                'attributes': {'POSITION': 0},
+              },
+          ],
+        },
+      ],
+    });
+    final cone = m['c.d3dmesh#0']!, add = m['c.d3dmesh#1']!;
+    final noAlpha = m['c.d3dmesh#2']!, vertexAlpha = m['c.d3dmesh#3']!;
+    expect(noAlpha.diffuseTextureAlphaMode, 0);
+    // The townFairDestroyed tractor beams: mode 0, Constant Alpha 0.1.
+    expect(drawAlphaMode(cone), 0);
+    expect(drawAlphaMode(cone, forced: true), 1);
+    // The spotlight cone: its color_FFFFFF instance's Alpha Mode 8.
+    expect(drawAlphaMode(cone, instanceMode: 8), 8);
+    expect(drawAlphaMode(cone, instanceMode: 5, forced: true), 8);
+    expect(drawAlphaMode(add), 5);
+    expect(drawAlphaMode(add, forced: true), 8);
+    expect(drawAlphaMode(noAlpha), 0);
+    expect(drawAlphaMode(noAlpha, forced: true), 1);
+    expect(drawAlphaMode(vertexAlpha), 1);
+    expect(drawBlendOf(0), DrawBlend.opaque);
+    expect(drawBlendOf(1), DrawBlend.blend);
+    expect(drawBlendOf(5), DrawBlend.add);
+    expect(drawBlendOf(8), DrawBlend.add);
+    expect(drawBlendOf(3), DrawBlend.opaque);
+    expect(modeHasVarAlpha(8), isTrue);
+    expect(modeHasVarAlpha(5), isFalse);
+    expect(modeAlphaTests(3), isTrue);
+  });
+
   test('a lightmap without uv0 is on set 0 (RF2); features we do not draw '
       'yet are listed', () {
     final m = read({

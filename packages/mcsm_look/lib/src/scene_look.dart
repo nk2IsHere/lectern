@@ -426,6 +426,47 @@ class AgentLook {
     }).clone();
   }
 
+  final _instance = <String, TextureInstanceKeys>{};
+
+  /// A diffuse (slot-0) texture instance's draw keys on this agent:
+  /// `<stem> - Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity` and
+  /// `- Light Intensity` [EXE 0x697a60 registers them; 0x6a6100.. hook their
+  /// callbacks]. Scenes and chores set them on light volumes (the tractor
+  /// beams' and spotlight's cones), glowing props (the potion, the beacon
+  /// beam, the command block's lights) and UI.
+  TextureInstanceKeys textureInstance(String? texture) {
+    if (texture == null) return TextureInstanceKeys.none;
+    final stem = _stem(texture);
+    return _instance.putIfAbsent(stem, () {
+      final mode = switch (_v(agent, '$stem - Alpha Mode')) {
+        {'mVal': final num m} => m.toInt(),
+        final num m => m.toInt(),
+        _ => -1,
+      };
+      return TextureInstanceKeys(
+        alphaMode: mode,
+        alpha: _num(_v(agent, '$stem - Alpha'), 1),
+        alphaRef: _num(_v(agent, '$stem - Alpha Ref'), -1),
+        glow: _num(_v(agent, '$stem - Glow Intensity'), -1),
+        lightIntensity: _num(_v(agent, '$stem - Light Intensity'), 1),
+      );
+    });
+  }
+
+  final _emissive = <String, double>{};
+
+  /// An emissive (slot-11) texture instance's
+  /// `<stem> - Light Intensity Emissive` key on this agent (default 1; callback 0x69e1e0 stores +0xb8):
+  /// sMaterialEmissiveIntensity is twice it (0x668b35).
+  double emissiveIntensity(String? texture) {
+    if (texture == null) return 1;
+    final stem = _stem(texture);
+    return _emissive[stem] ??= _num(
+      _v(agent, '$stem - Light Intensity Emissive'),
+      1,
+    );
+  }
+
   final _swap = <String, String?>{};
 
   /// A texture's `<stem> - Texture` key on this agent (`Handle<T3Texture>`,
@@ -551,6 +592,45 @@ class AgentLook {
   /// (ties to the lowest Symbol), else `default` (0x6a5197..0x6a54ae).
   String groupFor(String? texture) =>
       (texture == null ? null : lightingGroups[symbolOf(texture)]) ?? _fallback;
+}
+
+/// A diffuse texture instance's draw keys (AgentLook.textureInstance), as
+/// the instance stores them (texture instance +0x68, +0xa0, +0xa4, +0xa8,
+/// +0xbc; callbacks 0x69e7d0, 0x69e350, 0x69e390, 0x69e3d0, 0x69e250) and
+/// the mesh draw builder 0x6a1ba0 reads them:
+/// - [alphaMode] ≥ 0 replaces the set's mAlphaMode (0x6a1fa0);
+/// - [alpha] multiplies sVertexAlpha (0x6a248a), the glow mask's included;
+/// - [alphaRef] ≥ 0 replaces the agent's Render Sorted Alpha Ref (0x6a1fb3);
+/// - [glow] ≥ 0 replaces the set's mGlowIntensity (0x6a1fd0);
+/// - [lightIntensity] multiplies the diffuse colour, all four channels
+///   (0x6a2211, 0x6a24d6–0x6a2558).
+class TextureInstanceKeys {
+  const TextureInstanceKeys({
+    this.alphaMode = -1,
+    this.alpha = 1,
+    this.alphaRef = -1,
+    this.glow = -1,
+    this.lightIntensity = 1,
+  });
+
+  /// The registered defaults [EXE 0x697f27, 0x697f5d, 0x697fa1, 0x697fe5].
+  static const none = TextureInstanceKeys();
+
+  final int alphaMode;
+  final double alpha, alphaRef, glow, lightIntensity;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextureInstanceKeys &&
+      other.alphaMode == alphaMode &&
+      other.alpha == alpha &&
+      other.alphaRef == alphaRef &&
+      other.glow == glow &&
+      other.lightIntensity == lightIntensity;
+
+  @override
+  int get hashCode =>
+      Object.hash(alphaMode, alpha, alphaRef, glow, lightIntensity);
 }
 
 /// The scene's light agents with their keys (positions are set per frame).

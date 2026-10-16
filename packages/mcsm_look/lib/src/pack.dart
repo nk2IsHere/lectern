@@ -100,6 +100,7 @@ Map<String, Vector4> materialParams({
   required double exposure,
   Vector4? colorPlane,
   bool varAlpha = false,
+  TextureInstanceKeys instance = TextureInstanceKeys.none,
 }) {
   // Fog Override settings swaps in the mesh's own enabled/near/far (0x6abee7);
   // Fog Mesh Color is not used on this path.
@@ -110,6 +111,8 @@ Map<String, Vector4> materialParams({
   final d = agent.diffuseColor;
   // The texture instance's Light Color Diffuse (rgb, 0x6a24a2).
   final tint = agent.textureDiffuse(diffuseTexture);
+  // The instance's Light Intensity scales all four (0x6a2211, 0x6a24d6..).
+  final li = instance.lightIntensity;
   return {
     'mode': Vector4(
       family == Family.lightmapped ? 1 : 0,
@@ -117,10 +120,12 @@ Map<String, Vector4> materialParams({
       alphaTest ? 1 : 0,
       vertexColor ? 1 : 0,
     ),
+    // sAlphaRef: the instance's Alpha Ref when ≥ 0 (0x6a1fb3); sVertexAlpha:
+    // the agent's × the instance's Alpha (0x6a2470–0x6a248a).
     'lm': Vector4(
       lightmapScale,
-      agent.alphaRef,
-      agent.vertexAlpha,
+      instance.alphaRef >= 0 ? instance.alphaRef : agent.alphaRef,
+      agent.vertexAlpha * instance.alpha,
       emissiveIntensity,
     ),
     'misc': Vector4(
@@ -130,10 +135,10 @@ Map<String, Vector4> materialParams({
       varAlpha ? 1 : 0,
     ),
     'diffuse_color': Vector4(
-      d.x * materialDiffuse.x * tint.x,
-      d.y * materialDiffuse.y * tint.y,
-      d.z * materialDiffuse.z * tint.z,
-      d.w * materialDiffuse.w,
+      d.x * materialDiffuse.x * tint.x * li,
+      d.y * materialDiffuse.y * tint.y * li,
+      d.z * materialDiffuse.z * tint.z * li,
+      d.w * materialDiffuse.w * li,
     ),
     // w: Render Color Correction (+0x388) + the material ambient's 0
     // (0x6a2281–0x6a2300, 0x6a25fd).
