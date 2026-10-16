@@ -91,7 +91,12 @@ class Session {
     view.preloadRequests.clear();
     final target = _target();
     final shown = hosts.current;
+    final sw = Stopwatch()..start();
     final h = await hosts.show(target);
+    // A switch waits for the host's load when no preload finished it.
+    if (!identical(h, shown)) {
+      onTiming?.call('load.host', sw.elapsedMicroseconds / 1000);
+    }
     // Its pipelines build at the switch, under the game's black-out, not on
     // each item's first draw in play.
     if (h != null && _args.prewarm) await _prewarm(h);

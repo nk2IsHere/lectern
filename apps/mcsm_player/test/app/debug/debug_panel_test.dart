@@ -120,7 +120,9 @@ void main() {
       'scrolled still builds (expansion state is not PageStorage)', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(380, 500);
+    // Tall enough that the outer list's centre (where the drags start) is
+    // not on the tracer's own list below the frame graph's legend.
+    tester.view.physicalSize = const Size(380, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final d = DebugState();

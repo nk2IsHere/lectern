@@ -37,16 +37,62 @@ void main() {
     expect(s.total, 11);
   });
 
-  // Review minor 2: look.* laps and load.* times are inside sections the
-  // graph already counts ("look", the game phases): the profiler keeps them,
-  // the graph must not add them again.
-  test('look.* and load.* sub-sections do not add to the frame total', () {
+  // Review minor 2: look.* laps are inside "look": the profiler keeps them,
+  // the graph must not add them again. A load inside a game phase moves
+  // from the phase to "loads".
+  test('sub-sections do not add to the frame total; loads show apart', () {
     final f = FrameSample()
       ..add('look', 5)
       ..add('look.solve', 3)
       ..add('game:chores', 4)
-      ..add('load.clip', 2);
+      ..add('load.clip', 2)
+      ..add('phase.loads.chores', 2)
+      ..add('sim.tick', 4);
     expect(f.total, 9);
+    expect(f.ms[FrameGroup.chores], 2);
+    expect(f.ms[FrameGroup.load], 2);
+  });
+
+  test('the paint passes, glow and pipeline builds split "other"', () {
+    final f = FrameSample()
+      ..add('sim.wait', 3)
+      ..add('look', 2)
+      ..add('load.prewarm', 6)
+      ..add('paint.sceneUpdate', 0.5)
+      ..add('load.pipe', 4)
+      ..add('paint.shadows', 10)
+      ..add('shadows.maps', 5)
+      ..add('paint.sceneRender', 8)
+      ..add('r.TtGlow', 3)
+      ..add('draws.r.TtGlow', 900)
+      ..add('paint.overlay', 1)
+      ..tick = 12;
+    f.finish(gap: 40, lag: 30);
+    expect(f.ms[FrameGroup.simWait], 3);
+    expect(f.ms[FrameGroup.pipelines], 10); // 6 warm-up + 4 in the shadows
+    expect(f.ms[FrameGroup.shadows], 6);
+    expect(f.ms[FrameGroup.sceneRender], 5);
+    expect(f.ms[FrameGroup.glow], 3);
+    expect(f.ms[FrameGroup.overlay], 1);
+    expect(f.ms[FrameGroup.uiOther], 1); // 12 − (3 + 2 + 6)
+    // The gap not covered by the tick and the paint (40 − 12 − 19.5), at
+    // most the loop's lag.
+    expect(f.ms[FrameGroup.unaccounted], 8.5);
+    expect(f.total, closeTo(12 + 19.5 + 8.5, 1e-9));
+  });
+
+  test('a real-time frame stays open for its paint until the next tick', () {
+    final d = DebugState();
+    final f = d.beginFrame()..add('look', 1);
+    d.endFrame(f, keepOpen: true);
+    expect(d.frames, isEmpty);
+    d.openFrame!.add('paint.shadows', 2);
+    var bumps = 0;
+    d.graph.addListener(() => bumps++);
+    d.beginFrame();
+    expect(d.frames.single.ms[FrameGroup.shadows], 2);
+    expect(d.frames.single.gap, greaterThanOrEqualTo(0));
+    expect(bumps, 1);
   });
 
   test('the frame ring keeps the last 240', () {

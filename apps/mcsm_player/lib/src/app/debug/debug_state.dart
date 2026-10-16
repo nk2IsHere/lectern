@@ -2,8 +2,10 @@
 // 2026-10-13-player-debug-tools-design.md R2, R3, R9): pause, step and speed
 // over the exe's frame dt, per-frame timings folded into graph groups, and
 // the tracer's ring of log lines.
+import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'profiler.dart';
@@ -59,51 +61,157 @@ DebugKey? debugKeyOf(LogicalKeyboardKey key) => switch (key) {
   _ => null,
 };
 
-/// The frame graph's stacked groups.
+/// The frame graph's stacked groups, bottom to top: the game's phases (on
+/// the sim isolate in real time), then the UI isolate's tick, its paint,
+/// pipeline builds and the time no section accounts for.
 enum FrameGroup {
-  input,
-  scenes,
-  scripts,
-  chores,
-  gameOther,
-  audio,
-  particles,
-  binding,
-  look,
-  other,
+  input('input'),
+  scenes('scenes'),
+  scripts('scripts'),
+  chores('chores'),
+  gameOther('game other'),
+  audio('audio'),
+
+  /// The slice's lazy loads (`load.chore`, `load.clip`, …; taken out of the
+  /// game phase they ran in) and a 3D scene host's load at a switch.
+  load('loads'),
+
+  /// The UI isolate waiting for the sim's frame.
+  simWait('sim wait'),
+  particles('particles'),
+  binding('binding'),
+  look('look'),
+
+  /// The UI tick's time outside its timed sections (applying the frame,
+  /// syncing the hosts, the run trace).
+  uiOther('ui other'),
+  sceneUpdate('scene update'),
+  shadows('shadows'),
+
+  /// `paint.sceneRender` without the glow pass.
+  sceneRender('scene render'),
+  glow('glow'),
+
+  /// The UI scenes and the overlay.
+  overlay('overlay'),
+
+  /// First-use pipeline builds (`load.pipe.build`, `load.pipe.draw`: taken
+  /// out of the paint pass they stalled) and a host's warm-up frame
+  /// (`load.prewarm`).
+  pipelines('pipelines'),
+
+  /// The isolate busy outside every timed section (a GC, Flutter's own
+  /// build and layout): the event loop's lag, at most the frame gap not
+  /// covered by the tick and the paint.
+  unaccounted('unaccounted');
+
+  const FrameGroup(this.label);
+  final String label;
 }
 
-/// A game phase (`GameSession.onPhase`) or host step → its group.
+/// A game phase (`GameSession.onPhase`) → its group.
 FrameGroup groupOf(String phase) => switch (phase) {
   'game:input' || 'game:flush1' || 'game:flush2' => FrameGroup.input,
   'game:scenes' || 'game:agentSetup' || 'game:triggers' => FrameGroup.scenes,
   'game:scripts' || 'game:flush3' || 'game:flush4' => FrameGroup.scripts,
   'game:chores' || 'game:apply' || 'game:controllers' => FrameGroup.chores,
-  'bridge' => FrameGroup.audio,
-  'particles' => FrameGroup.particles,
-  'binding' => FrameGroup.binding,
-  'look' => FrameGroup.look,
-  _ when phase.startsWith('game:') => FrameGroup.gameOther,
-  _ => FrameGroup.other,
+  _ => FrameGroup.gameOther,
 };
 
-/// One frame's CPU time per group (ms) and its raster time.
+/// One frame's time per group (ms), its raster time, its wall gap to the
+/// next frame and the timed sections it was made of (the graph's hover).
 class FrameSample {
   final ms = <FrameGroup, double>{};
   double raster = 0;
   double dt = 0;
 
-  void add(String phase, double ms) {
-    // Sub-sections of time already counted (the look's laps inside "look",
-    // lazy loads inside the game phases): the profiler keeps them.
-    if (phase.startsWith('look.') ||
-        phase.startsWith('load.') ||
-        phase.startsWith('hitch.') ||
-        phase.startsWith('job.')) {
-      return;
+  /// The wall time to the next frame's tick (ms; 0 until it starts).
+  double gap = 0;
+
+  /// The UI tick's wall time (ms).
+  double tick = 0;
+
+  /// Every section as reported (name, ms), in order.
+  final sections = <(String, double)>[];
+
+  double _paint = 0, _uiTimed = 0, _pipePending = 0;
+
+  void _put(FrameGroup g, double v) => ms[g] = (ms[g] ?? 0) + v;
+
+  /// A paint pass or warm-up that may hold pipeline builds: those already
+  /// went to [FrameGroup.pipelines].
+  double _lessPipes(double v) {
+    final p = _pipePending < v ? _pipePending : v;
+    _pipePending = 0;
+    return v - p;
+  }
+
+  void add(String section, double v) {
+    sections.add((section, v));
+    switch (section) {
+      case 'sim.wait':
+        _put(FrameGroup.simWait, v);
+        _uiTimed += v;
+      case 'particles' || 'binding' || 'look':
+        _put(FrameGroup.values.byName(section), v);
+        _uiTimed += v;
+      case 'bridge' || 'audio.preload':
+        _put(FrameGroup.audio, v);
+      case 'sim.extract':
+        _put(FrameGroup.gameOther, v);
+      case 'load.prewarm':
+        _put(FrameGroup.pipelines, _lessPipes(v));
+        _uiTimed += v;
+      case 'load.host':
+        _put(FrameGroup.load, v);
+        _uiTimed += v;
+      case 'paint.sceneUpdate':
+        _put(FrameGroup.sceneUpdate, _lessPipes(v));
+        _paint += v;
+      case 'paint.shadows':
+        _put(FrameGroup.shadows, _lessPipes(v));
+        _paint += v;
+      case 'paint.sceneRender':
+        _put(FrameGroup.sceneRender, _lessPipes(v));
+        _paint += v;
+      case 'r.TtGlow':
+        // Encoded inside paint.sceneRender.
+        _put(FrameGroup.glow, v);
+        _put(FrameGroup.sceneRender, -v);
+      case 'paint.overlay':
+        _put(FrameGroup.overlay, _lessPipes(v));
+        _paint += v;
+      case _ when section.startsWith('load.pipe'):
+        _put(FrameGroup.pipelines, v);
+        _pipePending += v;
+      case _ when section.startsWith('phase.loads.'):
+        // The sim's loads inside a game phase: shown as loads.
+        _put(groupOf('game:${section.substring(12)}'), -v);
+      case _ when section.startsWith('load.'):
+        _put(FrameGroup.load, v);
+      case _ when section.startsWith('game:'):
+        _put(groupOf(section), v);
+      // The rest are parts of time counted above (look.*, shadows.*, r.*,
+      // sim.tick: the sum of the game phases) or not times (draws.*,
+      // count.*, paced.*): the hover lists them.
     }
-    final g = groupOf(phase);
-    this.ms[g] = (this.ms[g] ?? 0) + ms;
+  }
+
+  /// Closes the frame once the next one starts: [gap] its wall time, [lag]
+  /// the event loop's worst lateness in it; [inline] when the game ran on
+  /// the UI isolate (its phases are inside the tick).
+  void finish({required double gap, required double lag, bool inline = false}) {
+    this.gap = gap;
+    var timed = _uiTimed;
+    if (inline) {
+      for (final g in FrameGroup.values) {
+        if (g.index <= FrameGroup.load.index) timed += ms[g] ?? 0;
+      }
+    }
+    if (tick > timed) _put(FrameGroup.uiOther, tick - timed);
+    final free = gap - tick - _paint;
+    final u = lag < free ? lag : free;
+    if (u > 0) _put(FrameGroup.unaccounted, u);
   }
 
   double get total => ms.values.fold(0.0, (a, b) => a + b) + raster;
@@ -143,14 +251,74 @@ class DebugState {
   static const _frames = 240;
   final frames = ListQueue<FrameSample>();
 
-  FrameSample beginFrame() => FrameSample();
+  /// Bumped when a frame closes: the frame graph repaints on it (every
+  /// frame) while the rest of the panel rebuilds at most every 250 ms.
+  final graph = ValueNotifier<int>(0);
 
-  void endFrame(FrameSample f, {double raster = 0}) {
+  /// Whether the game runs on the UI isolate (`--sim=inline`).
+  bool simInline = false;
+
+  FrameSample? _open;
+  int _openUs = 0;
+  final _wall = Stopwatch()..start();
+
+  /// Starts a frame: the previous one closes with its wall gap and lag.
+  FrameSample beginFrame() {
+    final now = _wall.elapsedMicroseconds;
+    if (_open case final f?) {
+      f.finish(gap: (now - _openUs) / 1000, lag: _takeLag(), inline: simInline);
+      _push(f);
+    }
+    _openUs = now;
+    return _open = FrameSample();
+  }
+
+  /// The frame's tick ended: it closes now, or with [keepOpen] (real time)
+  /// takes its paint's sections until the next [beginFrame] closes it.
+  void endFrame(FrameSample f, {double raster = 0, bool keepOpen = false}) {
     f.raster = raster;
+    if (!keepOpen || !identical(f, _open)) {
+      _push(f);
+      if (identical(f, _open)) _open = null;
+    }
+  }
+
+  /// The frame sections arrive in until the next tick (the paint's).
+  FrameSample? get openFrame => _open;
+
+  void _push(FrameSample f) {
     frames.addLast(f);
     while (frames.length > _frames) {
       frames.removeFirst();
     }
+    graph.value++;
+  }
+
+  // The event loop's lag (as the profiler's): a 5 ms timer's lateness, the
+  // worst per frame; only while the panel shows.
+  Timer? _lagTimer;
+  int _lagLast = 0;
+  double _lagMax = 0;
+
+  void measureLag(bool on) {
+    if (on == (_lagTimer != null)) return;
+    _lagTimer?.cancel();
+    _lagTimer = null;
+    _lagMax = 0;
+    if (!on) return;
+    _lagLast = _wall.elapsedMicroseconds;
+    _lagTimer = Timer.periodic(const Duration(milliseconds: 5), (_) {
+      final now = _wall.elapsedMicroseconds;
+      final late = (now - _lagLast - 5000) / 1000;
+      _lagLast = now;
+      if (late > _lagMax) _lagMax = late;
+    });
+  }
+
+  double _takeLag() {
+    final l = _lagMax;
+    _lagMax = 0;
+    return l;
   }
 
   static const _lines = 2000;

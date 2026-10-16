@@ -73,9 +73,14 @@ class SimHost {
   void _closePhase() {
     if (_phase case final p?) {
       _phases.add((p, _phaseClock.elapsedMicroseconds / 1000));
+      // The lazy loads it waited on (the frame graph shows them apart).
+      if (_phaseLoads > 0) _time('phase.loads.$p', _phaseLoads);
     }
     _phase = null;
+    _phaseLoads = 0;
   }
+
+  double _phaseLoads = 0;
 
   void _time(String section, double ms) => _timings.add((section, ms));
 
@@ -195,7 +200,10 @@ class SimHost {
         ..reset()
         ..start();
     };
-    game.slice.onLoad = (kind, name, ms) => s._time('load.$kind', ms);
+    game.slice.onLoad = (kind, name, ms) {
+      s._time('load.$kind', ms);
+      if (s._phase != null) s._phaseLoads += ms;
+    };
     game.onJobStats = (st) {
       s._time('job.wait.${st.priority.name}', st.waitMs);
       s._time('job.run', st.runMs);

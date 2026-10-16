@@ -204,8 +204,9 @@ class _DebugPanelState extends State<DebugPanel> {
               'Frame graph',
               open: _open,
               children: [
-                SizedBox(height: 90, child: FrameGraph(d)),
+                FrameGraph(d, style: small),
                 const SizedBox(height: 4),
+                // Means over the last 60 frames (rebuilt with the panel).
                 Wrap(
                   spacing: 8,
                   children: [
@@ -216,7 +217,7 @@ class _DebugPanelState extends State<DebugPanel> {
                           Container(width: 8, height: 8, color: groupColor(g)),
                           const SizedBox(width: 3),
                           Text(
-                            '${g.name} ${_avg(d, g).toStringAsFixed(1)}',
+                            '${g.label} ${_avg(d, g).toStringAsFixed(1)}',
                             style: small,
                           ),
                         ],
@@ -615,66 +616,169 @@ Color groupColor(FrameGroup g) => switch (g) {
   FrameGroup.chores => const Color(0xFF16A085),
   FrameGroup.gameOther => const Color(0xFF7F8C8D),
   FrameGroup.audio => const Color(0xFFD35400),
+  FrameGroup.load => const Color(0xFFFF4D8D),
+  FrameGroup.simWait => const Color(0xFF3B4A5C),
   FrameGroup.particles => const Color(0xFFE67E22),
   FrameGroup.binding => const Color(0xFFC0392B),
   FrameGroup.look => const Color(0xFFF1C40F),
-  FrameGroup.other => const Color(0xFF95A5A6),
+  FrameGroup.uiOther => const Color(0xFF5D6D7E),
+  FrameGroup.sceneUpdate => const Color(0xFF85C1E9),
+  FrameGroup.shadows => const Color(0xFF5B5FD6),
+  FrameGroup.sceneRender => const Color(0xFF48C9B0),
+  FrameGroup.glow => const Color(0xFFF7DC6F),
+  FrameGroup.overlay => const Color(0xFFBB8FCE),
+  FrameGroup.pipelines => const Color(0xFFFF2020),
+  FrameGroup.unaccounted => const Color(0xFFE8E8E8),
 };
 
-/// Stacked CPU time per group plus raster (white) for the last 240 frames;
-/// lines at 16.7 and 33.3 ms.
-class FrameGraph extends StatelessWidget {
-  const FrameGraph(this.state, {super.key});
+/// Stacked time per group plus raster (translucent white) for the last 240
+/// frames, a tick at each frame's wall gap, lines at 16.7 and 33.3 ms. It
+/// repaints every frame on [DebugState.graph] (the rest of the panel
+/// rebuilds at most every 250 ms); hovering a bar lists that frame's
+/// sections.
+class FrameGraph extends StatefulWidget {
+  const FrameGraph(this.state, {super.key, this.style});
   final DebugState state;
+  final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _GraphPainter(state.frames.toList()));
+  State<FrameGraph> createState() => _FrameGraphState();
+}
+
+class _FrameGraphState extends State<FrameGraph> {
+  /// The frame under the pointer.
+  final _hover = ValueNotifier<FrameSample?>(null);
+
+  @override
+  void dispose() {
+    _hover.dispose();
+    super.dispose();
+  }
+
+  void _pick(Offset at, double width) {
+    final frames = widget.state.frames;
+    final i = frames.length - 1 - ((width - at.dx) / (width / 240)).floor();
+    _hover.value = i >= 0 && i < frames.length ? frames.elementAt(i) : null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SizedBox(
+        height: 90,
+        child: LayoutBuilder(
+          builder: (_, c) => MouseRegion(
+            onHover: (e) => _pick(e.localPosition, c.maxWidth),
+            onExit: (_) => _hover.value = null,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _GraphPainter(widget.state, _hover),
+              ),
+            ),
+          ),
+        ),
+      ),
+      ValueListenableBuilder(
+        valueListenable: _hover,
+        builder: (_, f, _) => f == null
+            ? const SizedBox.shrink()
+            : SelectableText(_hoverText(f), style: widget.style),
+      ),
+    ],
+  );
+}
+
+/// A frame's groups (largest first), its gap and raster, then its sections
+/// in the order they came.
+String _hoverText(FrameSample f) {
+  String n(double v) => v.toStringAsFixed(v >= 10 ? 1 : 2);
+  final groups = [
+    for (final MapEntry(:key, :value) in f.ms.entries)
+      if (value.abs() >= 0.005) (key, value),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  final sections = <String, double>{};
+  for (final (k, v) in f.sections) {
+    if (k.startsWith('draws.') || k.startsWith('count.')) continue;
+    sections[k] = (sections[k] ?? 0) + v;
+  }
+  return 'gap ${n(f.gap)} · tick ${n(f.tick)} · raster ${n(f.raster)} ms\n'
+      '${[for (final (g, v) in groups) '${g.label} ${n(v)}'].join(' · ')}\n'
+      '${[for (final MapEntry(:key, :value) in sections.entries)
+        if (value >= 0.05) '$key ${n(value)}'].join(' · ')}';
 }
 
 class _GraphPainter extends CustomPainter {
-  _GraphPainter(this.frames);
-  final List<FrameSample> frames;
+  _GraphPainter(this.state, this.hover)
+    : super(repaint: Listenable.merge([state.graph, hover]));
+  final DebugState state;
+  final ValueNotifier<FrameSample?> hover;
+
+  static final _fills = [
+    for (final g in FrameGroup.values) Paint()..color = groupColor(g),
+  ];
+  static final _raster = Paint()..color = const Color(0x80FFFFFF);
+  static final _back = Paint()..color = const Color(0xFF0E0F12);
+  static final _gapTick = Paint()..color = const Color(0xFFFFFFFF);
+  static final _line = Paint()
+    ..color = const Color(0x60FFFFFF)
+    ..strokeWidth = 1;
+  static final _hoverPaint = Paint()
+    ..color = const Color(0x40FFFFFF)
+    ..style = PaintingStyle.fill;
+  final _sw = Stopwatch();
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF0E0F12),
-    );
+    _sw
+      ..reset()
+      ..start();
+    canvas.drawRect(Offset.zero & size, _back);
     const maxMs = 50.0;
     double y(double ms) => size.height * (1 - math.min(ms, maxMs) / maxMs);
     final w = size.width / 240;
-    for (var i = 0; i < frames.length; i++) {
-      final f = frames[i];
+    final paths = [for (final _ in FrameGroup.values) Path()];
+    final raster = Path(), gaps = Path();
+    final frames = state.frames;
+    final hovered = hover.value;
+    var i = 0;
+    for (final f in frames) {
       final x = size.width - (frames.length - i) * w;
+      i++;
+      if (identical(f, hovered)) {
+        canvas.drawRect(Rect.fromLTRB(x, 0, x + w, size.height), _hoverPaint);
+      }
       var acc = 0.0;
       for (final g in FrameGroup.values) {
         final ms = f.ms[g] ?? 0;
         if (ms <= 0) continue;
-        canvas.drawRect(
-          Rect.fromLTRB(x, y(acc + ms), x + w, y(acc)),
-          Paint()..color = groupColor(g),
-        );
+        paths[g.index].addRect(Rect.fromLTRB(x, y(acc + ms), x + w, y(acc)));
         acc += ms;
       }
       if (f.raster > 0) {
-        canvas.drawRect(
-          Rect.fromLTRB(x, y(acc + f.raster), x + w, y(acc)),
-          Paint()..color = const Color(0x80FFFFFF),
-        );
+        raster.addRect(Rect.fromLTRB(x, y(acc + f.raster), x + w, y(acc)));
+      }
+      if (f.gap > 0) {
+        final gy = y(f.gap);
+        gaps.addRect(Rect.fromLTRB(x, gy, x + w, gy + 1));
       }
     }
-    final line = Paint()
-      ..color = const Color(0x60FFFFFF)
-      ..strokeWidth = 1;
-    for (final ms in [1000 / 60, 1000 / 30]) {
-      canvas.drawLine(Offset(0, y(ms)), Offset(size.width, y(ms)), line);
+    for (final g in FrameGroup.values) {
+      canvas.drawPath(paths[g.index], _fills[g.index]);
     }
+    canvas.drawPath(raster, _raster);
+    canvas.drawPath(gaps, _gapTick);
+    for (final ms in [1000 / 60, 1000 / 30]) {
+      canvas.drawLine(Offset(0, y(ms)), Offset(size.width, y(ms)), _line);
+    }
+    // The graph's own cost (`--profile --panel=on`).
+    state.profiler?.add('panel.graph', _sw.elapsedMicroseconds / 1000);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter old) => true;
+  bool shouldRepaint(covariant _GraphPainter old) =>
+      !identical(old.state, state) || !identical(old.hover, hover);
 }
 
 /// A collapsible panel section; its open state lives in [open] (by [id],

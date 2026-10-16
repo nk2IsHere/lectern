@@ -7,6 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PostOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show sceneHoldsFrame;
@@ -144,8 +146,29 @@ class _PlayerAppState extends State<PlayerApp>
 
   String? _lastDump, _busyStatus;
   int _logSeen = 0;
-  FrameSample? _sample;
   double _raster = 0;
+
+  /// Pipeline build and stall time seen so far (flutter_scene P5's process
+  /// totals): the frame graph takes each paint pass's share out of it.
+  int _pipeUs = PipelineStalls.buildMicros + PipelineStalls.slowDrawStallMicros;
+
+  /// A timed section into the profiler and the frame graph's open frame
+  /// (the tick's and then its paint's).
+  void _section(String section, double ms) {
+    widget.debug.profiler?.add(section, ms);
+    final f = widget.debug.openFrame;
+    if (f == null) return;
+    if (section.startsWith('paint.') || section == 'load.prewarm') {
+      final us =
+          PipelineStalls.buildMicros + PipelineStalls.slowDrawStallMicros;
+      if (us != _pipeUs) {
+        f.add('load.pipe', (us - _pipeUs) / 1000);
+        _pipeUs = us;
+      }
+    }
+    f.add(section, ms);
+  }
+
   late final List<String> _chores = () {
     final d = Directory('${widget.session.view.slice.root}/json/chore');
     if (!d.existsSync()) return <String>[];
@@ -356,6 +379,7 @@ class _PlayerAppState extends State<PlayerApp>
     switch (k) {
       case DebugKey.panel:
         _panelSet(() => _panel = !_panel);
+        widget.debug.measureLag(_panel);
       case DebugKey.dump:
         _dump();
       case DebugKey.save:
@@ -409,15 +433,14 @@ class _PlayerAppState extends State<PlayerApp>
     // recording.
     s.onPhases = (phases) {
       for (final (p, ms) in phases) {
-        _sample?.add('game:$p', ms);
+        widget.debug.openFrame?.add('game:$p', ms);
         widget.debug.profiler?.add('g.$p', ms);
       }
     };
     s.traceDraw = _trace != null;
-    widget.session.onTiming = (section, ms) {
-      _sample?.add(section, ms);
-      widget.debug.profiler?.add(section, ms);
-    };
+    widget.session.onTiming = _section;
+    widget.debug.simInline = s.sim.inline;
+    widget.debug.measureLag(_panel);
     if (_trace case final t?) {
       s.sim.recordTo('${t.dir.path}/route.jsonl');
     }
@@ -638,7 +661,7 @@ class _PlayerAppState extends State<PlayerApp>
     prof?.beginFrame(t: s.runtime.time, dt: wall);
     // The raw wall gap since the last tick (dt is clamped at 0.1 s).
     if (last != null) prof?.set('gap', (us - last) / 1000);
-    final sample = _sample = widget.debug.beginFrame()..dt = wall;
+    final sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
     // A debug pause skips the frame (nothing recorded); the picture stays.
     if (gameDt > 0 && _simError == null) {
@@ -694,9 +717,11 @@ class _PlayerAppState extends State<PlayerApp>
         checks: () => lookChecks(s.look),
       );
     }
-    prof?.add('tick.total', (_clock.elapsedMicroseconds - tickStart) / 1000);
-    _sample = null;
-    widget.debug.endFrame(sample, raster: _raster);
+    final tickMs = (_clock.elapsedMicroseconds - tickStart) / 1000;
+    prof?.add('tick.total', tickMs);
+    sample.tick = tickMs;
+    // Open until the next tick: the paint's sections land in it too.
+    widget.debug.endFrame(sample, raster: _raster, keepOpen: true);
     final lines = s.runtime.log.lines;
     for (var i = _logSeen; i < lines.length; i++) {
       final l = lines[i];
@@ -724,6 +749,7 @@ class _PlayerAppState extends State<PlayerApp>
     _watchdog?.cancel();
     _trace?.close(widget.session.runtime.log.toJsonLines());
     widget.debug.profiler?.close();
+    widget.debug.measureLag(false);
     SchedulerBinding.instance.removeTimingsCallback(_timings);
     widget.session.onPhases = null;
     widget.session.onTiming = null;
@@ -760,7 +786,7 @@ class _PlayerAppState extends State<PlayerApp>
                   beforeRender: s.beforeRender,
                   onSize: s.setScreen,
                   afterRender: s.drawOverlay,
-                  onTiming: widget.debug.profiler?.add,
+                  onTiming: _section,
                   onRendered: _frames.recording
                       ? (scene, paced) => _frames.painted(
                           scene,
