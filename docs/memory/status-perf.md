@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split
 type: project
 ---
 
@@ -291,12 +291,56 @@ Spec `docs/superpowers/specs/2026-10-15-audio-preload-design.md`, plan (with res
 
 **Left:**
 - A cold first scene still blocks 2–3 s at its switch. That is under the black-out, as S1 blocks on loading, but it is long. A shader cache that survives rebuilds (Metal binary archives) would need an engine change.
-- The UI hosts load and warm up when the game first activates them, mid-play (≤ 100 ms cold).
+- The UI hosts load and warm up when the game first activates them, mid-play (≤ 100 ms cold; ui_action 180–290 ms: see "Hitches at cuts").
+
+## Hitches at cuts and the frame graph (2026-10-16): done
+
+The user finished Ep101 (run `20261016-105005`) and felt hiccups when chores and cameras change; the F1 graph showed blocks of ~80 ms frames in `adv_nextTimeOnMC101` with "other" 78.8 ms, which told nothing.
+
+**The frame graph** (`debug_state.dart`, `debug_panel.dart`):
+- It repaints every frame on `DebugState.graph` (a CustomPainter behind its own RepaintBoundary, one path per group); the rest of the panel still rebuilds at most every 250 ms. Cost with the panel open (TownFair 90–125 s): the painter 0.55 / 0.74 ms p50 / p95 (`panel.graph`), UI CPU +0.5 ms p50, raster 1.9 → 0.7 ms.
+- A frame stays open until the next tick, so its paint lands in it. "Other" is split into sim wait, loads (the sim's `load.*`, taken out of the phase they ran in through the new `phase.loads.<phase>` timing, and `load.host`), ui other, scene update, shadows, scene render, glow (`r.TtGlow`), overlay, pipelines (P5's build and slow-draw totals, taken out of the pass they stalled, and `load.prewarm`) and unaccounted (the loop's lag, at most the gap the tick and paint don't cover). Each frame's wall gap is a white tick; hovering a bar lists its groups and sections.
+- **Why "other" was 78.8 ms:** it held `sim.tick` (the sum of the game phases, counted twice) and `sim.wait`. Both balloon when other processes load the CPU (agent builds: in this session's runs the chores phase took 20–70 ms instead of 4). Unattended NextTimeOn replays showed no 80 ms blocks without that load; with the panel open in an 1800×1040 window there were blocks of 58–67 ms gaps with an idle isolate (frames not delivered, not our work).
+
+**Where the cut hitches came from** (the user's own trace of run 105005: frames within 0.3 s after a cutscene/camera chore start were > 50 ms 2.1 % of the time vs 0.1 % elsewhere):
+- **Lazy chore and clip loads on the sim** (the main cause): cutscene chores S1's DlgPreload never reached (Lua asks for a preload where a script starts a chain, so `env_*_cs_*_7`, `_10`, … loaded in the frame they played, 5–36 ms each in run 185315), prop clips and lip-sync clips no chain prefetched, and the chores Logic nodes set.
+- **Not** pipeline builds (a cold-cache replay of 1590–1750 s built none in play) nor agents first shown: every agent's meshes, textures and skin come with its host's load and its prewarm, and a camera cut's look work (re-solving the lighting for the new light composition) is 3–6 ms, the normal per-frame work, not a load.
+- **Left:** a UI scene host loads (and warms up) the first time the game activates it, in the tick: ui_action 180–290 ms, ui_nextTimeOn 80–150, ui_credits ~400; mid-play that hits ui_crafting, ui_notification, ui_peek, ui_struggle, ui_panicMeter, ui_combat, ui_health and the pause menu once per session. And dialogs Lua starts at a node no signal reached (`cs_returnWithLukas_1`, the free-run tiles, `amb_map_2`) still load their first chore in place.
+
+**What changed** (real time only; captures and headless runs load as before):
+- **Dialog lookahead** (`Preloader.lookAhead`, from `GameSession` after the DlgManager's update): when a dialog instance's leaf node changes, the chores of every branch ahead (next links, choice outcomes, conditional cases, sequence/parallel elements, jumps by name; 32 nodes, nearest first, at most 64 MB of chore files per instance) are prefetched.
+- **Freeing the outcomes not taken:** when the choice pass takes a choice (`DlgManager.onChoiceTaken` → `Preloader.choiceTaken`), it frees its other outcomes' chores (first 32 nodes) and what they chained, unless the taken branch reaches them within 256 nodes, the game used them, another signal (DlgPreload, ScenePreload, played chores and their chains) pinned them, or a live lookahead wants them. `SliceIndex` tracks prefetched entries the game never asked for (`unusedBytes`, `isUnused`); `evict` drops only those (in flight too), so a freed chore asked for later is parsed again from the same file. An ended instance's chores stay: dialogs run again, and freeing them cost ~150 more misses over run 185315 for 15 MB.
+- **Chains** also prefetch prop clips (`prefetchPropClip`) and voice lines' lip-sync clips; the walk takes Logic-node chores (`Walk Animation - Idle`).
+
+**Measured.** Headless coverage (`tool/preload_check.dart`; every prefetch lands before the next frame, so a miss is a load no signal reached a frame ahead):
+
+| Route (whole run) | Misses (ms) | Frames with ≥ 4 ms of misses | Prefetched, never used (peak, file bytes) |
+|---|---|---|---|
+| 185315 (TownFair → temple), base | 2,860 (2,092) | 63 | — |
+| 185315, new chains, no lookahead (budget 0) | 2,178 (1,359) | — | 112 MB |
+| 185315, after (lookahead, chains, freeing) | 1,955 (952) | 29 | 123 MB (117 entries freed; 133 MB without freeing) |
+| 105005 (temple → end), base | 739 (415) | 7 | — |
+| 105005, after | 568 (211) | 4 | 33 MB |
+
+The ms are headless parse times (the player's are ~1.5–3× on a loaded machine). Most misses left are scene switches (under the black-out) and dialogs Lua starts at a node no signal reached.
+
+Real time (release, `--audio=mute`, unattended; base sp4 dcdb43d and the branch back to back on a loaded machine; the max gaps are the scene switches and the end-of-episode menu's UI loads):
+
+| Stretch | Base: gaps > 33 / > 50 ms, p95, sim load hitches | After |
+|---|---|---|
+| TownFair dialogs (185315, 85–200 s) | 273 / 149, 43.8 ms, 176 ms in 12 frames ≥ 4 ms | 241 / 102, 37.4 ms, 42 ms in 2 |
+| Wither (185315, 1305–1345 s) | 344 / 157, 65.1 ms, 77 ms in 4 | 221 / 57, 47.8 ms, 68 ms in 5 |
+| Nether ride (185315, 1940–2085 s) | 506 / 85, 35.8 ms, 161 ms in 8 | 357 / 61, 33.5 ms, 85 ms in 6 |
+| Next time on (105005, 1705–1750 s) | 11 / 5, 15.1 ms, 28 ms in 1 | 3 / 3, 10.7 ms, 14 ms in 1 |
+
+- The machine was shared with other agents' builds and runs (TownFair p50 23–24 ms against 21 on a quiet machine), so gap counts move by ±20 % run to run; the sim's load hitches are the direct measure.
+- **Equivalence:** the treehouse D1 capture (10.53 and 40 s frames, events, audio) is byte-identical to base.
 
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
+- `packages/mcsm_game/tool/preload_check.dart <route.jsonl> [--from= --until= --min=<ms> --keep --budget-mb=<n>]`: preload coverage along a route (each load no preload signal reached a frame ahead), the prefetched-but-unused peak and what the lookahead freed. Build it AOT (`dart build cli`).
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:
   - no focus, no Dock icon, no pointer warps;
@@ -317,6 +361,8 @@ Spec `docs/superpowers/specs/2026-10-15-audio-preload-design.md`, plan (with res
 | `loop.lag` ≈ the gap | the isolate was busy: look at the frame's sections |
 | no lag and no Flutter frame | the OS or engine stopped frames (window visibility) |
 | `load.*` | a lazy load |
+| F1 graph: sim wait high, game phases high, no load | the sim's own frame (or a CPU-loaded machine) |
+| F1 graph: unaccounted | the isolate busy outside our sections (GC, Flutter's build) |
 
 **Why:** the user's goal is a responsive UI and ≥ 60 fps; the play-tests were at about 25 fps with lags.
 
