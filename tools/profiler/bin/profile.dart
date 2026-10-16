@@ -152,6 +152,9 @@ Future<Map<String, Object?>> _isolate(
       jsonEncode({
         'functions': [for (var i = 0; i < fns.length; i++) nameOf(i)],
         'stacks': [for (final s in samples) s.stack ?? const <int>[]],
+        // Each sample's time (µs, the VM's clock): long stretches of one
+        // stack show a synchronous chunk.
+        'times': [for (final s in samples) s.timestamp],
       }),
     );
   }
