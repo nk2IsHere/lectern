@@ -40,6 +40,9 @@ Vector4 _color(Object? v, Vector4 fallback) => v is List && v.length >= 3
         v.length > 3 ? (v[3] as num).toDouble() : 1,
       )
     : fallback;
+Vector2 _vec2(Object? v, Vector2 fallback) => v is List && v.length >= 2
+    ? Vector2((v[0] as num).toDouble(), (v[1] as num).toDouble())
+    : fallback;
 String? _sym(Object? v) => switch (v) {
   {r'$sym': final String s} => s,
   final String s => s,
@@ -714,6 +717,29 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     keyLight: _bool(k('Light Key Light'), false),
     toonPriority: _num(k('Light Toon Priority'), 1),
     shadowBias: _num(k('Light Shadow Bias'), 0.2),
+    // A handle the slice resolved carries its `file`; one naming no file of
+    // the install has none (the exe's load finds nothing, 0x40de10).
+    spotTexture: switch (k('Light Spot Texture')) {
+      {'file': final String f} when f.isNotEmpty => f,
+      _ => null,
+    },
+    spotOuterRadius: _num(k('Light Spot Outer Radius'), 0.9),
+    spotAlpha: _num(k('Light Spot Alpha'), 1),
+    spotAlphaMode: switch (k('Light Spot Alpha Mode')) {
+      {'mVal': final num m} => m.toInt(),
+      _ => 1,
+    },
+    spotTextureKeys: GoboTextureKeys(
+      translate: _vec2(k('Light Spot Texture Translate'), Vector2.zero()),
+      scale: _vec2(k('Light Spot Texture Scale'), Vector2(1, 1)),
+      shear: _vec2(k('Light Spot Texture Shear'), Vector2.zero()),
+      shearOrigin: _vec2(k('Light Spot Texture Shear Origin'), Vector2(1, 1)),
+      rotate: _num(k('Light Spot Texture Rotate'), 0),
+      rotateOrigin: _vec2(
+        k('Light Spot Texture Rotate Origin'),
+        Vector2(1, 1),
+      ),
+    ),
   );
 }
 
@@ -738,5 +764,10 @@ void refreshLight(TtLight l, Object? Function(String key) k) {
     ..dynamicOnLightmap = f.dynamicOnLightmap
     ..keyLight = f.keyLight
     ..toonPriority = f.toonPriority
-    ..shadowBias = f.shadowBias;
+    ..shadowBias = f.shadowBias
+    ..spotTexture = f.spotTexture
+    ..spotOuterRadius = f.spotOuterRadius
+    ..spotAlpha = f.spotAlpha
+    ..spotAlphaMode = f.spotAlphaMode
+    ..spotTextureKeys = f.spotTextureKeys;
 }

@@ -10,6 +10,11 @@
 //   b    = the view-space vertex normal's x (UNORM8: negatives store 0);
 //   a    = occ = MAX over the casters (BLENDOPALPHA MAX) of
 //          0.25·Σ(1 − lit_i)·sat(N·L + doublesided)·Light Intensity, UNORM8.
+// Type-5 projectors (Gobo Shadows: effect 49 ProjectedTextureShadow, ps 5630,
+// one apply pass per light after the shadow light's in the scene's light
+// order, same blend) then write, at their receivers' pixels: inside the
+// light's frustum r, g = the G-buffer's encoded normal (s0.xy), b = a =
+// gobo.r·Light Intensity; outside it 0 (alpha MAX keeps the rest).
 // Non-receivers (and receivers on frames with no casters) keep the clear value
 // for g, b, a ("Clear occlusion"); r carries the unpacked depth for every
 // drawn pixel, the filter's centre depth (sLinearDepthMap, RT1 of the
@@ -42,9 +47,12 @@ uniform TtDepthParams {
   vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
   vec4 lm;             // y: alpha ref, z: vertex alpha
   vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
-  vec4 shadow;         // x: casters, y: 1 = receives, z: Light Intensity, w: doublesided
+  vec4 shadow;         // x: 1 = the buffer is drawn, y: 1 = receives the
+                       // shadow light, 2 = only projectors, z: Light
+                       // Intensity, w: doublesided
   vec4 shadow_light;   // xyz: toward the light (Telltale frame)
-  vec4 shadow_screen;  // xy: 20 / screen size, z: tile texels (1024)
+  vec4 shadow_screen;  // xy: 20 / screen size, z: tile texels (1024),
+                       // w: the projectors received (bit i = projector i)
 }
 material_params;
 
@@ -52,15 +60,24 @@ uniform sampler2D diffuse_map;
 uniform sampler2D tt_shadow_atlas;
 uniform sampler2D tt_shadow_info;
 uniform sampler2D random_lookup;
+uniform sampler2D tt_gobo_map;
 
 // The render camera in tt_shadow_info's row 15: texel 0 = screen right (xyz),
-// texel 1 = the planar view depth row, texel 2 .x = 1/far.
+// texel 1 = the planar view depth row, texel 2 = (1/far, casters drawn),
+// texel 3 = screen up (xyz).
 const int kCameraRow = 15;
 
-// One texel of tt_shadow_info (4 × 16, nearest): texture() at its centre (the
+// Projector i in rows 16 + 2i and 17 + 2i: texels 0..2 = the flutter_scene
+// world → light clip x, y, w rows, texel 3 = (Light Intensity, 1 = drawn this
+// frame, 1 = after the shadow light in the light list); then the texture
+// matrix (m00, m01, m10, m11) and (m30, m31).
+const int kGoboRow = 16;
+const int kMaxGobos = 8;
+
+// One texel of tt_shadow_info (4 × 32, nearest): texture() at its centre (the
 // bundle's legacy GLSL targets have no texel fetch).
 vec4 Info(int x, int y) {
-  return texture(tt_shadow_info, (vec2(float(x), float(y)) + 0.5) / vec2(4.0, 16.0));
+  return texture(tt_shadow_info, (vec2(float(x), float(y)) + 0.5) / vec2(4.0, 32.0));
 }
 
 // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
@@ -115,11 +132,16 @@ void main() {
     discard;
   }
   vec4 p1 = vec4(v_position, 1.0);
-  float invFar = Info(2, kCameraRow).x;
-  float depth = dot(Info(1, kCameraRow), p1) * invFar;
+  vec4 cam = Info(2, kCameraRow);
+  float invFar = cam.x;
+  float casters = cam.y;
+  vec4 depthRow = Info(1, kCameraRow);
+  float depth = dot(depthRow, p1) * invFar;
   frag_color = vec4(depth, 0.0, 0.0, 0.0);
-  if (material_params.shadow.y > 0.5 && material_params.shadow.x > 0.5) {
-    vec3 n = normalize(v_normal);
+  vec3 n = normalize(v_normal);
+  bool shadowPass = material_params.shadow.y > 0.5 &&
+                    material_params.shadow.y < 1.5 && casters > 0.5;
+  if (shadowPass) {
     // The apply pass's N·L: the G-buffer's interpolated vertex normal.
     float ndl = clamp(dot(TtFrame(n), material_params.shadow_light.xyz) +
                           material_params.shadow.w,
@@ -128,7 +150,7 @@ void main() {
                    2.0 - 1.0;
     float occ = 0.0;
     for (int i = 0; i < 9; i++) {
-      if (float(i) >= material_params.shadow.x) {
+      if (float(i) >= casters) {
         break;
       }
       occ = max(occ, TtCasterOcc(i, p1, ndl, rnd));
@@ -136,5 +158,48 @@ void main() {
     float hi = fract(depth), lo = fract(255.0 * depth);
     vec3 right = Info(0, kCameraRow).xyz;
     frag_color = vec4(depth, Q8(hi - lo / 255.0) + Q8(lo) / 255.0, Q8(dot(n, right)), Q8(occ));
+  }
+  float mask = material_params.shadow_screen.w;
+  if (mask > 0.5) {
+    // SceneGBuffer's normal (effect 9): the view-space vertex normal,
+    // spheremap-encoded, xy = n.xy / sqrt(8·n.z + 8) + 0.5.
+    vec3 nv = vec3(dot(n, Info(0, kCameraRow).xyz), dot(n, Info(3, kCameraRow).xyz),
+                   -dot(n, depthRow.xyz));
+    vec2 enc = nv.xy / sqrt(8.0 * nv.z + 8.0) + 0.5;
+    float encPacked = Q8(enc.x) + Q8(enc.y) / 255.0;
+    for (int i = 0; i < kMaxGobos; i++) {
+      if (mod(floor(mask / exp2(float(i))), 2.0) < 0.5) {
+        continue;
+      }
+      int row = kGoboRow + 2 * i;
+      vec4 st = Info(3, row);
+      if (st.y < 0.5) {
+        continue;
+      }
+      float cx = dot(Info(0, row), p1);
+      float cy = dot(Info(1, row), p1);
+      float cw = dot(Info(2, row), p1);
+      // ps 5630: inside iff x − w, y − w, −x − w, −y − w are all ≥ 0 (w < 0
+      // in front of the light); else 0.
+      bool inside = cx - cw >= 0.0 && cy - cw >= 0.0 && -cx - cw >= 0.0 &&
+                    -cy - cw >= 0.0;
+      float g = 0.0, rg = 0.0;
+      if (inside) {
+        vec4 m0 = Info(0, row + 1);
+        vec2 m1 = Info(1, row + 1).xy;
+        vec2 uv = vec2(cx * m0.x + cy * m0.z + m1.x * cw,
+                       cx * m0.y + cy * m0.w + m1.y * cw) / cw;
+        g = Q8(texture(tt_gobo_map, uv).r * st.x);
+        rg = encPacked;
+      }
+      // RGB is written ONE/ZERO by every apply pass: the last pass at the
+      // pixel wins (a projector before the shadow light in the light list
+      // is overwritten by the shadow light's passes); alpha is MAX.
+      if (!(shadowPass && st.z < 0.5)) {
+        frag_color.g = rg;
+        frag_color.b = g;
+      }
+      frag_color.a = max(frag_color.a, g);
+    }
   }
 }

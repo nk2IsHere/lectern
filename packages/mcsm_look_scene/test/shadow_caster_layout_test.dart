@@ -30,7 +30,7 @@ void main() {
   // (shadows.dart). TtShadows binds their inputs itself (perf plan D): the
   // TtDepthParams members gathered from the material's MaterialParams block,
   // the material's diffuse map, and for the occlusion the atlas, the caster
-  // rows and sRandomLookup.
+  // and projector rows, sRandomLookup and the projector texture.
   const fmat = 'assets/materials/tt_mesh.fmat';
   String tt() =>
       compileFmat(File(fmat).readAsStringSync(), fileName: fmat).glsl;
@@ -41,6 +41,7 @@ void main() {
       'tt_shadow_atlas',
       'tt_shadow_info',
       'random_lookup',
+      'tt_gobo_map',
     },
   };
   for (final MapEntry(key: surface, value: own) in surfaces.entries) {

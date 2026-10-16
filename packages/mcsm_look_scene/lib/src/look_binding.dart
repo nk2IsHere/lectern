@@ -899,6 +899,13 @@ class LookBinding {
         '${lights.first.name} is drawn',
       );
     }
+    if (lights.isEmpty &&
+        frame.lights.any((g) => g.type == 5 && g.spotTexture != null)) {
+      warn(
+        'look: type-5 projectors without a type-3 shadow light are not '
+        'drawn (the port keeps them in its shadow buffer)',
+      );
+    }
     final noise = File('$slice/textures/random_lookup.png');
     if (lights.isNotEmpty && !noise.existsSync()) {
       warn(
@@ -921,12 +928,43 @@ class LookBinding {
       );
       final lookup = randomLookup = await file(noise.path);
       await s.loadOcclusion();
+      // Type-5 projectors (Gobo Shadows, 0x682100) draw into the same
+      // occlusion buffer, after the shadow light's passes when they follow
+      // it in the scene's light list (append, 0x4953f0). A light whose spot
+      // texture doesn't load builds no pass (0x682194).
+      final gobos = <TtLight, int>{};
+      final shadowAt = frame.lights.indexOf(l);
+      for (final (i, g) in frame.lights.indexed) {
+        if (g.type != 5) continue;
+        final tex = g.spotTexture;
+        if (tex == null) continue;
+        final stem = tex.replaceAll(RegExp(r'\.d3dtx$', caseSensitive: false), '');
+        final png = File('$slice/textures/$stem.png');
+        if (!png.existsSync()) {
+          warn('look: projector ${g.name}: no textures/$stem.png in the slice');
+          continue;
+        }
+        final bit = s.addGobo(
+          g,
+          await file(png.path),
+          tex,
+          afterShadow: i > shadowAt,
+        );
+        if (bit != null) gobos[g] = bit;
+      }
       // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
       // material's group (or the receive group); opaque materials only.
-      // Every opaque TtMesh surface draws into the occlusion buffer.
+      // Every opaque TtMesh surface draws into the occlusion buffer. A
+      // material in a projector's group receives that projector the same
+      // way (the per-light stencil bit, 0x6830b0).
       for (final (agent, m, tt, look, group) in receiving) {
         s.addOpaque(m);
-        if (!receivesFor(look, l, group)) continue;
+        final shadowLight = receivesFor(look, l, group);
+        var mask = 0;
+        for (final MapEntry(key: g, value: bit) in gobos.entries) {
+          if (receivesFor(look, g, group)) mask |= 1 << bit;
+        }
+        if (!shadowLight && mask == 0) continue;
         s.addReceiver(
           agent,
           m,
@@ -937,6 +975,8 @@ class LookBinding {
               ? tt.receiveShadowIntensity
               : look.receiveShadowIntensity,
           randomLookup: lookup,
+          shadowLight: shadowLight,
+          goboMask: mask,
         );
       }
       final c = frame.scene.shadowColor;
@@ -1359,6 +1399,7 @@ class LookBinding {
       final t = telltaleTransform(n.globalTransform);
       l
         ..position = t.position
+        ..rotation = t.rotation
         ..direction = exeRotate(t.rotation, Vector3(0, 0, 1));
     }
     // FX Color's plane (scene keys or the camera's override) and the post

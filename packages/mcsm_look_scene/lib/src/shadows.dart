@@ -40,12 +40,33 @@ import 'package:vector_math/vector_math.dart';
 import 'agent_bounds.dart';
 import 'materials.dart';
 
-/// A receiving TtMesh material and its static shadow constants.
+/// A receiving TtMesh material and its static shadow constants: whether it
+/// receives the shadow light ([shadowLight]) and which projectors
+/// ([goboMask], bit i = [TtShadows]' projector i).
 class _Receiver {
-  _Receiver(this.agent, this.material, this.doublesided, this.intensity);
+  _Receiver(
+    this.agent,
+    this.material,
+    this.doublesided,
+    this.intensity, {
+    this.shadowLight = true,
+    this.goboMask = 0,
+  });
   final String agent;
   final PreprocessedMaterial material;
   final double doublesided, intensity;
+  final bool shadowLight;
+  final int goboMask;
+}
+
+/// A type-5 projector (Gobo Shadows) drawn into the occlusion buffer.
+class _Gobo {
+  _Gobo(this.light, {required this.afterShadow});
+  final TtLight light;
+
+  /// Whether it follows the shadow light in the scene's light list (its
+  /// apply pass runs later and its RGB wins).
+  final bool afterShadow;
 }
 
 /// S1's per-caster shadow maps (research/2026-10-10/sp3e2/
@@ -94,7 +115,7 @@ class TtShadows {
            gpu.gpuContext.createTexture(
              gpu.StorageMode.hostVisible,
              4,
-             16,
+             infoRows,
              format: gpu.PixelFormat.r32g32b32a32Float,
            ),
        ] {
@@ -133,10 +154,26 @@ class TtShadows {
   var _cursor = 0;
 
   var _warnedOverflow = false;
-  final _rows = Float32List(4 * 16 * 4);
+  final _rows = Float32List(4 * infoRows * 4);
+
+  /// tt_shadow_info's rows: 0..8 the casters, [cameraRow] the render camera,
+  /// then two per projector from [goboRow].
+  static const infoRows = 32;
 
   /// tt_shadow_info's row with the render camera (the occlusion pass).
   static const cameraRow = 15;
+
+  /// The first projector row and the most projectors the buffer holds.
+  static const goboRow = 16;
+  static const maxGobos = 8;
+
+  /// The type-5 projectors ([addGobo]), in the scene's light order.
+  final _gobos = <_Gobo>[];
+  gpu.Texture? _goboMap;
+  String? _goboTexture;
+
+  /// Whether a projector is drawn this frame.
+  bool get _goboOn => _gobos.any((g) => goboDrawn(g.light));
 
   /// Every opaque TtMesh material: its own depth surfaces and the same with
   /// the occlusion pass in the shadow slot.
@@ -185,15 +222,56 @@ class TtShadows {
     required bool doublesided,
     required double intensity,
     required gpu.Texture randomLookup,
+    bool shadowLight = true,
+    int goboMask = 0,
   }) {
     // The occlusion pass binds the atlas, this frame's info and sRandomLookup
     // to a receiver's draws itself ([_bindOcclusionSurface]).
     _randomLookup = randomLookup;
     _receiving.add(m);
-    _receivers.add(_Receiver(agent, m, doublesided ? 1 : 0, intensity));
+    _receivers.add(
+      _Receiver(
+        agent,
+        m,
+        doublesided ? 1 : 0,
+        intensity,
+        shadowLight: shadowLight,
+        goboMask: goboMask,
+      ),
+    );
     if (_occ case final o?) {
       m.parameters.setTexture('tt_occlusion', o.c, sampler: _nearestClamp);
     }
+  }
+
+  /// Adds a type-5 projector (Gobo Shadows) whose `Light Spot Texture` is
+  /// [map] ([texture] its file); returns its bit for the receivers' masks, or
+  /// null (with a warning) when the buffer is full or it projects a second
+  /// texture (one projector texture per scene: every Ep101 one projects
+  /// fx_bridgeShadow2_GOBO). [afterShadow]: it follows the shadow light in
+  /// the scene's light list.
+  int? addGobo(
+    TtLight l,
+    gpu.Texture map,
+    String texture, {
+    required bool afterShadow,
+  }) {
+    if (_gobos.length == maxGobos) {
+      warn?.call('look: more than $maxGobos projectors; ${l.name} is not drawn');
+      return null;
+    }
+    if (_goboTexture != null &&
+        _goboTexture!.toLowerCase() != texture.toLowerCase()) {
+      warn?.call(
+        'look: projector ${l.name} projects $texture besides $_goboTexture; '
+        'only one projector texture is drawn',
+      );
+      return null;
+    }
+    _goboTexture = texture;
+    _goboMap = map;
+    _gobos.add(_Gobo(l, afterShadow: afterShadow));
+    return _gobos.length - 1;
   }
 
   /// The receivers' materials ([addReceiver]) and their sRandomLookup.
@@ -305,9 +383,25 @@ class TtShadows {
         fragment.cachedUniformSlot('random_lookup'),
         receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
         sampler: receives ? _randomSampler : _defaultSampler,
+      )
+      ..bindTexture(
+        fragment.cachedUniformSlot('tt_gobo_map'),
+        receives ? _goboMap ?? whitePlaceholder : whitePlaceholder,
+        sampler: _goboSampler,
       );
     return true;
   }
+
+  static gpu.Texture get whitePlaceholder => Material.whitePlaceholder(null);
+
+  /// The projector texture's sampler: linear, wrap (fx_bridgeShadow2_GOBO's
+  /// header: filter linear, wrap repeat).
+  static final _goboSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.linear,
+    magFilter: gpu.MinMagFilter.linear,
+    widthAddressMode: gpu.SamplerAddressMode.repeat,
+    heightAddressMode: gpu.SamplerAddressMode.repeat,
+  );
 
   static final _defaultSampler = gpu.SamplerOptions();
 
@@ -361,7 +455,7 @@ class TtShadows {
     for (final r in _receivers) {
       r.material.parameters.setVec4(
         'shadow_screen',
-        Vector4(20 / width, 20 / height, tile.toDouble(), 0),
+        Vector4(20 / width, 20 / height, tile.toDouble(), r.goboMask * 1.0),
       );
     }
   }
@@ -420,7 +514,8 @@ class TtShadows {
     count = 0;
     _visibleMemo.clear();
     drawn.clear();
-    if (!light.on) {
+    final goboOn = _goboOn;
+    if (!light.on && !goboOn) {
       _push();
       return;
     }
@@ -451,7 +546,8 @@ class TtShadows {
     // mouth/eye variant, a toggled prop) isn't drawn by the mesh pass
     // (0x6a1ed4) and casts nothing here either.
     final visible = <(AgentBody, List<RenderItem>)>[];
-    for (final c in _casters) {
+    // An off shadow light builds no pass (0x682f50); the projectors still do.
+    for (final c in light.on ? _casters : const <AgentBody>[]) {
       if (!_visible(c.node)) continue;
       final items = [
         for (final it in c.items)
@@ -582,22 +678,48 @@ class TtShadows {
     if (camera != null) {
       const r = cameraRow * 4;
       final d = camera.depthRow;
+      final up = viewProjection!.getRow(1);
+      final u = Vector3(up.x, up.y, up.z)..normalize();
       _rows
         ..setAll(r * 4, [camera.right.x, camera.right.y, camera.right.z, 0])
         ..setAll((r + 1) * 4, [d.x, d.y, d.z, d.w])
-        ..setAll((r + 2) * 4, [1 / camera.far, 0, 0, 0]);
+        ..setAll((r + 2) * 4, [1 / camera.far, count.toDouble(), 0, 0])
+        ..setAll((r + 3) * 4, [u.x, u.y, u.z, 0]);
+    }
+    // The projectors' rows (0x682100 → 0x6800e0, 0x6834e0 → 0x67c620).
+    for (var i = 0; i < _gobos.length; i++) {
+      final g = _gobos[i];
+      final r = (goboRow + 2 * i) * 4;
+      final on = goboDrawn(g.light);
+      if (on) {
+        final rows = goboClipRows(g.light);
+        for (var k = 0; k < 3; k++) {
+          final v = rows[k];
+          _rows.setAll((r + k) * 4, [v.x, v.y, v.z, v.w]);
+        }
+        final m = goboTextureMatrix(g.light.spotTextureKeys);
+        _rows
+          ..setAll((r + 4) * 4, [m[0], m[1], m[2], m[3]])
+          ..setAll((r + 5) * 4, [m[4], m[5], 0, 0]);
+      }
+      _rows.setAll((r + 3) * 4, [
+        g.light.intensity,
+        on ? 1 : 0,
+        g.afterShadow ? 1 : 0,
+        0,
+      ]);
     }
     _cursor = (_cursor + 1) % _ring.length;
     _ring[_cursor].overwrite(ByteData.sublistView(_rows));
     _push();
     _lap('push');
     occlusionDrawn = false;
-    if (camera != null && (count > 0 || PipelineWarm.active)) {
+    if (camera != null && (count > 0 || goboOn || PipelineWarm.active)) {
       _occlusion(scene, camera);
     }
     // Without this frame's buffer (no render camera, no render size or no
     // shaders), receivers take no shadow rather than a stale one.
-    if (!occlusionDrawn && count > 0) _push(casters: 0);
+    if (!occlusionDrawn && (count > 0 || goboOn)) _push(drawn: false);
   }
 
   /// The occlusion buffer for this frame's maps, seen by [camera]: every
@@ -727,9 +849,12 @@ class TtShadows {
   /// This frame's values to the receivers: the caster count, light intensity
   /// and direction when they change (the occlusion pass binds the info
   /// texture itself).
-  void _push({int? casters}) {
+  void _push({bool? drawn}) {
+    // x: whether receivers read this frame's buffer (casters drawn or a
+    // projector on); the occlusion pass reads the caster count from the
+    // info texture.
     final shadow = Vector4(
-      (casters ?? count).toDouble(),
+      (drawn ?? (count > 0 || _goboOn)) ? 1 : 0,
       1,
       light.intensity,
       0,
@@ -745,7 +870,12 @@ class TtShadows {
       if (shadowChanged) {
         p.setVec4(
           'shadow',
-          Vector4(shadow.x, 1, light.intensity, r.doublesided),
+          Vector4(
+            shadow.x,
+            r.shadowLight ? 1 : 2,
+            light.intensity,
+            r.doublesided,
+          ),
         );
       }
       if (towardChanged) {
