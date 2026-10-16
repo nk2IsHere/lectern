@@ -27,6 +27,7 @@ class RunTrace {
   final Directory dir;
   final IOSink _sink;
   double _lastEvents = 0;
+  bool _closed = false;
 
   /// Events of this tick (key and pointer input, warps), written with it.
   final _pending = <Object?>[];
@@ -44,6 +45,7 @@ class RunTrace {
     required bool windowFocused,
     required (double, double) window,
   }) {
+    if (_closed) return;
     _sink.writeln(
       jsonEncode({
         't': double.parse(t.toStringAsFixed(4)),
@@ -70,12 +72,14 @@ class RunTrace {
 
   /// `events.jsonl`, rewritten every 10 s of game time ([t]) from [lines].
   void maybeWriteEvents(double t, String Function() lines) {
-    if (t - _lastEvents < 10) return;
+    if (_closed || t - _lastEvents < 10) return;
     _lastEvents = t;
     File('${dir.path}/events.jsonl').writeAsStringSync(lines());
   }
 
   Future<void> close(String events) async {
+    if (_closed) return;
+    _closed = true;
     File('${dir.path}/events.jsonl').writeAsStringSync(events);
     await _sink.flush();
     await _sink.close();

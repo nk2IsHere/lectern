@@ -668,6 +668,7 @@ class _PlayerAppState extends State<PlayerApp>
       try {
         await s.step(gameDt);
       } catch (e) {
+        if (!mounted) return;
         // The sim died (perf spec R5 C-f): its error shows, the panel stays
         // live (restart from it).
         _simError = s.simError ?? '$e';
@@ -676,6 +677,9 @@ class _PlayerAppState extends State<PlayerApp>
         if (mounted) _panelSet(() {});
         return;
       }
+      // The view went away while the sim stepped (back to the launcher, a
+      // restart): its session and trace are closed.
+      if (!mounted) return;
       for (final (x, y) in s.view.cursorSets) {
         _cursorSet(x, y);
       }

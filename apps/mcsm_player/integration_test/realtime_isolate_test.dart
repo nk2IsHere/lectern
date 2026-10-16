@@ -9,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart' show LogOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/args.dart';
 import 'package:mcsm_player/src/app/debug/debug_panel.dart';
+import 'package:mcsm_player/src/app/launcher.dart';
 import 'package:mcsm_player/src/app/player_host.dart';
 import 'package:mcsm_player/src/app/realtime_mode.dart';
 import 'package:mcsm_player/src/sim/isolate_sim.dart';
@@ -174,4 +175,55 @@ void main() {
     // ignore: avoid_print
     print('run dir: ${Directory(dump).parent.parent.path}');
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  // The panel's Launcher button mid-play: the session closes while a frame
+  // is asked of the sim (pipelined), and that step must not write to the
+  // closed run trace or apply to the closed session ("Bad state: StreamSink
+  // is closed", which the app's zone turned into exit(1)).
+  testWidgets('back to the launcher while the sim steps', (tester) async {
+    final logs = <String>[];
+    final a = PlayerArgs.parse([
+      '--slice=$_slice',
+      '--saves=off',
+      '--audio=mute',
+      '--sim=isolate',
+      '--seed=1',
+      '--background=on',
+    ]);
+    await tester.pumpWidget(PlayerHost(a, log: logs.add));
+    Future<void> until(bool Function() ok, String what, {int seconds = 60}) async {
+      final sw = Stopwatch()..start();
+      while (!ok()) {
+        if (sw.elapsed.inSeconds > seconds) fail('timed out waiting for $what');
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await until(
+      () => find.byType(PlayerApp).evaluate().isNotEmpty,
+      'the session',
+      seconds: 120,
+    );
+    final s = tester.widget<PlayerApp>(find.byType(PlayerApp)).session;
+    await until(() => s.runtime.time > 2, 'game time 2 s');
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await until(
+      () => find.byType(DebugPanel).evaluate().isNotEmpty,
+      'the panel',
+      seconds: 10,
+    );
+    // The button's action (its section may be folded away).
+    tester.widget<DebugPanel>(find.byType(DebugPanel)).onLauncher!();
+    await until(
+      () => find.byType(Launcher).evaluate().isNotEmpty,
+      'the launcher',
+      seconds: 10,
+    );
+    // A few more frames: a late step would land here.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(tester.takeException(), isNull);
+    expect(logs.where((l) => l.contains('error')), isEmpty, reason: '$logs');
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

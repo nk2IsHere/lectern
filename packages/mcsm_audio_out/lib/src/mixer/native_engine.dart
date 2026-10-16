@@ -121,12 +121,19 @@ class NativeAudioEngine implements AudioRenderer {
 
   NativeMixerPort get port => NativeMixerPort(_e.address, slice);
 
+  /// Freed by [dispose]: every call after it is a no-op that answers what
+  /// the engine last said (the UI's audio clock can tick once more while the
+  /// session closes; the native side has no engine to read).
+  bool get _gone => _e == ffi.nullptr;
+
   @override
-  int get position => mixPosition(_e);
+  int get position => _gone ? _lastPosition : (_lastPosition = mixPosition(_e));
+  int _lastPosition = 0;
 
   /// Lockstep only (a running device owns the render head).
   @override
   set position(int frames) {
+    if (_gone) return;
     if (mixSetPosition(_e, frames) != 0) {
       throw StateError('native mixer: the render head moves only in lockstep');
     }
@@ -139,11 +146,13 @@ class NativeAudioEngine implements AudioRenderer {
   void apply(AudioCommand c) => _post(c, -1);
 
   void _post(AudioCommand c, int at) {
+    if (_gone) return;
     if (!port.post(c, at)) _problems.add('audio command ring full: a command was dropped');
   }
 
   @override
   Float32List render(int frames) {
+    if (_gone) return Float32List(frames * 2);
     if (frames > _bufFrames) {
       if (_buf != ffi.nullptr) malloc.free(_buf);
       _bufFrames = frames < 4096 ? 4096 : frames;
@@ -156,6 +165,7 @@ class NativeAudioEngine implements AudioRenderer {
   /// Problems the mixer reported since the last call (each once).
   List<String> takeProblems() {
     final out = <String>[];
+    if (_gone) return out;
     using((a) {
       final b = a<ffi.Uint8>(512);
       for (;;) {
@@ -176,17 +186,19 @@ class NativeAudioEngine implements AudioRenderer {
 
   /// Real time: the service thread and the output device; 0, or the
   /// platform's error.
-  int startDevice() => mixStart(_e);
+  int startDevice() => _gone ? -1 : mixStart(_e);
 
-  set paused(bool v) => mixSetPaused(_e, v ? 1 : 0);
-  set muted(bool v) => mixSetMuted(_e, v ? 1 : 0);
+  set paused(bool v) => _gone ? null : mixSetPaused(_e, v ? 1 : 0);
+  set muted(bool v) => _gone ? null : mixSetMuted(_e, v ? 1 : 0);
 
   /// Frames handed to the device.
-  int get consumedFrames => mixConsumed(_e);
+  int get consumedFrames =>
+      _gone ? _lastConsumed : (_lastConsumed = mixConsumed(_e));
+  int _lastConsumed = 0;
 
   /// Callback timing records since the last call: (wall µs since start,
   /// frames, render µs, µs since the previous callback).
-  List<(int, int, int, int)> takeStats() => using((a) {
+  List<(int, int, int, int)> takeStats() => _gone ? const [] : using((a) {
     const max = 1024;
     final p = a<ffi.Int64>(max * 4);
     final out = <(int, int, int, int)>[];
@@ -202,11 +214,11 @@ class NativeAudioEngine implements AudioRenderer {
   });
 
   /// Frames streams read as silence since the last call.
-  int takeMissing() => mixMissing(_e);
+  int takeMissing() => _gone ? 0 : mixMissing(_e);
 
   /// The render arena: (bytes live, system allocator calls made inside the
   /// render: 0 unless the arena ran out).
-  (int, int) get arena => using((a) {
+  (int, int) get arena => _gone ? (0, 0) : using((a) {
     final p = a<ffi.Int64>(2);
     mixArena(_e, p);
     return (p[0], p[1]);
