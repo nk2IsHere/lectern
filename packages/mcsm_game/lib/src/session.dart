@@ -2029,7 +2029,8 @@ class GameSession implements SceneHooks {
     // ... and the Location Info callback (0x4ebfa0): a write (a clip's or a
     // chore's persistent track, the dragon costume's attach to Reuben)
     // re-parents the node and sets its local transform. An attachment agent
-    // not in the scene keeps the node where it is (INFERRED).
+    // that isn't live detaches the node to the scene root (0x6d8de0 finds no
+    // node; 0x4ebfa0 → 0x6b1fd0) with the info's transform.
     final locationKey = symbolOfLua('Scene: Location Info');
     onKey(a, locationKey, (PropSet set, int key) {
       if (!a.alive) return;
@@ -2040,8 +2041,7 @@ class GameSession implements SceneHooks {
       final keepWorld = runtime.world.keepWorld.remove(a.name.toLowerCase());
       final to = v['mAttachmentAgent'] as String? ?? '';
       final p = to.isEmpty ? null : scenes.findAgent(to);
-      if (to.isNotEmpty && p == null) return;
-      final node = switch (v['mAttachmentNode']) {
+      final node = switch (p == null ? null : v['mAttachmentNode']) {
         {r'$sym': final String h} when h.length == 16 =>
           int.parse(h.substring(0, 8), radix: 16) << 32 |
               int.parse(h.substring(8), radix: 16),
@@ -2064,7 +2064,7 @@ class GameSession implements SceneHooks {
           ..localPos = inv.rotate(wp - fp)
           ..localQuat = inv * wq;
         if (LocationInfo.parse(v) case final li?) {
-          runtime.world.noteLocation(a.name, li);
+          runtime.world.noteLocation(a.name, p == null ? li.detached : li);
         }
         return;
       }
@@ -2079,7 +2079,7 @@ class GameSession implements SceneHooks {
       if (r.length == 4) a.rotation = r;
       // Applied once, here: the runtime world mustn't re-apply it later.
       if (LocationInfo.parse(v) case final li?) {
-        runtime.world.noteLocation(a.name, li);
+        runtime.world.noteLocation(a.name, p == null ? li.detached : li);
       }
     });
     // AgentModules_Setup (0x56e950): the module components, before the Lua

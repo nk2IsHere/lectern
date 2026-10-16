@@ -16,6 +16,10 @@ class LocationInfo {
 
   bool get attached => agent.isNotEmpty;
 
+  /// The same transform with no attachment (the node at the scene root).
+  LocationInfo get detached =>
+      LocationInfo('', rootNode, rotation, translation);
+
   /// From the slice shape (`$type` LocationInfo with `mAttachmentAgent`,
   /// `mAttachmentNode` {`$sym`}, `mInitialLocalTransform` {`mRot`, `mTrans`}).
   static LocationInfo? parse(Object? json) {

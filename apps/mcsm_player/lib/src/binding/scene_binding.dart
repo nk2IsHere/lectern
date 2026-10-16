@@ -69,7 +69,9 @@ class SceneBinding {
     JointValue Function(String agent)? localOf,
     JointValue? Function(String agent)? anchorOf,
     bool Function(String agent)? runtimeOnly,
+    bool Function(String agent)? agentLive,
   }) : _sceneValues = sceneValues,
+       _agentLive = agentLive,
        _localOf = localOf,
        _anchorOf = anchorOf,
        _runtimeOnly = runtimeOnly,
@@ -133,6 +135,10 @@ class SceneBinding {
 
   /// Agents the runtime created (look-at targets): no node, nothing to log.
   final bool Function(String agent)? _runtimeOnly;
+
+  /// Whether the game has a live agent of that name (any scene); null: only
+  /// this binding's agents count.
+  final bool Function(String agent)? _agentLive;
 
   /// Each agent's `Scene: Location Info` as last applied (the scene's own to
   /// begin with: the `.fscene` grafted it).
@@ -579,10 +585,11 @@ class SceneBinding {
   /// target agent's root (node [LocationInfo.rootNode] or the agent's own
   /// Symbol) or the joint whose name or Symbol is the node, else under the
   /// scene root when unattached; its local transform becomes the info's
-  /// (mirrored) and the Mover restarts there. False (logged once) when the
-  /// target isn't found: the node stays where it is.
+  /// (mirrored) and the Mover restarts there. A target agent that isn't
+  /// there detaches the node to the scene root (0x6d8de0 returns no node,
+  /// 0x4ebfa0 → 0x6b1fd0); one live in another scene host is left alone.
   bool _reparent(String agent, _AgentNodes a, LocationInfo li) {
-    Node? target;
+    Node target;
     if (!li.attached) {
       target = root;
     } else if (_agent(li.agent) case final t?) {
@@ -599,10 +606,13 @@ class SceneBinding {
           }
         }
       }
-    }
-    if (target == null) {
-      _once('$agent: attach target ${li.agent}/${li.node} not found');
+    } else if (_agentLive?.call(li.agent) ?? false) {
+      // Live in another scene host: not this binding's to place.
+      _once('$agent: attach target ${li.agent} not in this scene');
       return false;
+    } else {
+      _once('$agent: attach target ${li.agent} not found (detached)');
+      target = root;
     }
     if (!identical(a.node.parent, target)) {
       a.node.parent?.remove(a.node);

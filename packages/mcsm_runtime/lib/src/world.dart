@@ -278,11 +278,12 @@ class AgentWorld {
       if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
     }
     for (final agent in {...states.keys, ...propertyAgents}) {
-      final li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
+      var li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) continue;
-      // An attachment agent that doesn't exist (a clip's authoring name)
-      // leaves the node where it is (INFERRED, as the binding does).
-      if (li.attached && !agentExists(li.agent)) continue;
+      // An attachment agent that doesn't exist: 0x6d8de0 finds no node and
+      // 0x4ebfa0 detaches the node to the scene root (0x6b1fd0) with the
+      // info's transform.
+      if (li.attached && !agentExists(li.agent)) li = li.detached;
       final key = lowerName(agent);
       final was = _location.containsKey(key)
           ? _location[key]

@@ -342,6 +342,7 @@ class SceneHost {
           localOf: runtime.world.local,
           anchorOf: runtime.world.anchor,
           runtimeOnly: slice.isRuntimeAgent,
+          agentLive: (a) => game.findAgent(a) != null,
         )..applyRenderScales(
           entries.map((ag) => ag.name),
           episode

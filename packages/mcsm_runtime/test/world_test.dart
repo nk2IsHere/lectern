@@ -335,8 +335,9 @@ void main() {
     expect(w.local('sword').translation.x, closeTo(0.1, 1e-6));
   });
 
-  test('an attach to an agent that doesn\'t exist (a clip\'s authoring '
-      'name, "Donkey") keeps the parent and anchor (INFERRED, 0x4ebfa0)', () {
+  test('an attach to an agent that doesn\'t exist (a chore\'s "Maya" in a '
+      'scene without her) detaches the node to the scene root with the '
+      'info\'s transform (0x4ebfa0 → 0x6b1fd0)', () {
     final w = AgentWorld(SliceIndex(fx.path));
     Object? Function(String, String) at(String to) =>
         (a, k) => a == 'sword' && k == 'Scene: Location Info'
@@ -348,9 +349,9 @@ void main() {
           ).toJson()
         : null;
     w.update({}, at('Jesse'), propertyAgents: ['sword']);
-    w.update({}, at('Donkey'), propertyAgents: ['sword']);
-    expect(w.parentOf('sword')?.agent, 'Jesse');
-    expect(w.worldOf('sword').getTranslation().storage, [2.0, 2.0, 3.0]);
+    w.update({}, at('Maya'), propertyAgents: ['sword']);
+    expect(w.parentOf('sword')?.attached, isFalse);
+    expect(w.worldOf('sword').getTranslation().storage, [1.0, 2.0, 3.0]);
   });
 
   test('a joint\'s world is the agent world through the skeleton chain '
