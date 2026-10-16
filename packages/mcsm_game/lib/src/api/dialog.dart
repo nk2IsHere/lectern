@@ -232,6 +232,21 @@ void bindDialogApi(LuaContext ctx) {
     L.push(null);
     return 1;
   });
+  // DlgExchangeGetChore(dlg, node) (0x710de0): the node's chore by name
+  // (the Chore's mName, its file name) when the node is an Exchange
+  // (dynamic cast) whose chore handle loads; else nil. SceneLoader.lua
+  // sums ChoreGetLength over a node chain's exchanges with it.
+  b('DlgExchangeGetChore', (L) {
+    final d = dlgOf(L.arg(1));
+    final start = startOf(L.arg(2));
+    L.setTop(0);
+    final node = d == null || start == null ? null : m.resolve(d, start).$1;
+    final file = node is ExchangeNode && !node.chore.isNull
+        ? node.chore.file
+        : null;
+    L.push(file != null && s.slice.chore(file) != null ? file : null);
+    return 1;
+  });
   b('DlgIsObjVisible', (L) {
     final d = dlgOf(L.arg(1));
     final start = startOf(L.arg(2));
