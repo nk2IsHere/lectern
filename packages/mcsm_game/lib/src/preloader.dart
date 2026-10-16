@@ -114,18 +114,8 @@ class Preloader {
   /// shots after the current one parsed whichever way the dialog goes.
   ///
   /// Within [lookAheadBytes]; past it, the farther chores wait for a later
-  /// node. When the instance leaves a Choices node, the outcomes not
-  /// taken are freed again with what they chained (their first [limit]
-  /// nodes), unless the outcome taken reaches them within [reach] nodes (a
-  /// hub's choices loop back), the game used them, or another signal or a
-  /// live lookahead wants them.
-  void lookAhead(
-    int id,
-    FlowDoc doc,
-    FlowNode node, {
-    int limit = 32,
-    int reach = 256,
-  }) {
+  /// node. A choice's outcomes not taken are freed again ([choiceTaken]).
+  void lookAhead(int id, FlowDoc doc, FlowNode node, {int limit = 32}) {
     final want = <String>{};
     var bytes = 0;
     _walk(doc, node, null, limit, (file) {
@@ -135,33 +125,51 @@ class Preloader {
       choreFile(file, pin: false);
     });
     _ahead[id] = want;
-    final left = _at[id];
-    _at[id] = node;
-    if (left is ChoicesNode && !identical(left, node)) {
-      final other = <String>{};
-      for (final c in left.choices) {
-        if (c.link.isNull) continue;
-        _walk(doc, null, c, limit, (f) => other.add(f.toLowerCase()));
-      }
-      if (other.isNotEmpty) {
-        _walk(doc, node, null, reach, (f) => other.remove(f.toLowerCase()));
-        _free(other);
-      }
+  }
+
+  /// Instance [id]'s choice pass took [choices]' [taken]
+  /// (DlgManager.onChoiceTaken):
+  /// the other outcomes' chores (their first [limit] nodes) are freed with
+  /// what they chained, unless the outcome taken reaches them within
+  /// [reach] nodes (a hub's choices loop back), the game used them, or
+  /// another signal or a live lookahead wants them.
+  void choiceTaken(
+    int id,
+    FlowDoc doc,
+    List<FlowChild> choices,
+    int taken, {
+    int limit = 32,
+    int reach = 256,
+  }) {
+    final other = <String>{};
+    for (final (i, c) in choices.indexed) {
+      if (i == taken || c.link.isNull) continue;
+      _walk(doc, null, c, limit, (f) => other.add(f.toLowerCase()));
     }
+    if (other.isEmpty) return;
+    // Instance [id]'s own lookahead still holds every outcome; its next
+    // lookahead starts from the one taken.
+    _ahead.remove(id);
+    if (taken >= 0 && taken < choices.length) {
+      _walk(
+        doc,
+        null,
+        choices[taken],
+        reach,
+        (f) => other.remove(f.toLowerCase()),
+      );
+    }
+    _free(other);
   }
 
   /// Chore file sizes (the lookahead's budget).
   final _bytes = <String, int>{};
-
-  /// Each instance's node at its last lookahead.
-  final _at = <int, FlowNode>{};
 
   /// Dialog instance [id] ended. A dialog often runs again (a hub's use
   /// nodes, an ambient loop), so what it wanted stays parsed: freeing it
   /// then cost more loads than it saved (preload_check over run 185315:
   /// about 150 more misses for 15 MB less).
   void endLookAhead(int id) {
-    _at.remove(id);
     _ahead.remove(id);
   }
 

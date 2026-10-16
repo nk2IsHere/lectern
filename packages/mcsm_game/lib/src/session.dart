@@ -543,6 +543,12 @@ class GameSession implements SceneHooks {
     // Last, and best-effort: a played chore's contents are preloaded.
     if (preloader case final p?) {
       runtime.chorePlayed.add((_, inst) => p.chore(inst.data));
+      // The outcomes a choice didn't take are freed again.
+      dlg.onChoiceTaken.add(
+        (id, reg, i) => p.choiceTaken(id, reg.dlg, [
+          for (final c in reg.choices) c.child,
+        ], i),
+      );
     }
     runtime.engine.events.listen(subtitles.onEvent);
     // A chore's attachment writes the agent's Location Info, whose engine

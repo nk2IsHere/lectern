@@ -140,6 +140,8 @@ void main() {
       await s.jobs!.idle();
       expect(s.unusedBytes, greaterThan(0));
       // The other choice was taken: its node reaches no chore.
+      final choices = (doc.node(21)! as ChoicesNode).choices;
+      p.choiceTaken(1, doc, choices, 1);
       p.lookAhead(1, doc, doc.node(31)!);
       expect(p.evicted, 1);
       expect(s.unusedBytes, 0);
@@ -203,6 +205,7 @@ void main() {
       p.lookAhead(1, chained, chained.node(21)!);
       await s.jobs!.idle();
       await s.jobs!.idle();
+      p.choiceTaken(1, chained, (chained.node(21)! as ChoicesNode).choices, 1);
       p.lookAhead(1, chained, chained.node(31)!);
       expect(p.evicted, 2, reason: 'nested.chore and the short.chore it nests');
       expect(s.unusedBytes, 0);
