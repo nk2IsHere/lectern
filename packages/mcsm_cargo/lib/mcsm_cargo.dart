@@ -49,9 +49,13 @@ Future<void> buildCargoLibrary(
   final crateDir = input.packageRoot.resolve(
     crate.endsWith('/') ? crate : '$crate/',
   );
-  // One cargo target dir for every config of this package: cargo keeps the
-  // targets apart and rebuilds incrementally.
-  final targetDir = input.outputDirectoryShared.resolve('cargo/');
+  // One cargo target dir per target triple, shared by every config of this
+  // package that builds it (cargo rebuilds incrementally). Not one for all
+  // triples: Flutter's universal macOS build runs the arm64 and x86_64
+  // hooks at the same time, and two cargo processes with different
+  // --target race on the shared host artifacts (a proc-macro one of them
+  // was still writing: "can't find crate for `rustversion`").
+  final targetDir = input.outputDirectoryShared.resolve('cargo/$triple/');
   final cargo = _findCargo();
   // A clean environment: an Xcode build's own variables (SDKROOT, LD,
   // ARCHS, deployment targets…) broke rustc's link; rustup needs HOME (or
