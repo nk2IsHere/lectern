@@ -254,6 +254,23 @@ void materialParamsTests() {
     // Unkeyed (or no diffuse texture): the exe's defaults, Scale 1, Move 0.
     expect(params(keyed, 'other.d3dtx')['uv_xform'], Vector4(1, 1, 0, 0));
     expect(params(keyed, null)['uv_xform'], Vector4(1, 1, 0, 0));
+    // Scale Origin U/V (default 0): the texture matrix scales about it
+    // (0x67c620: T(−o)·S·T(o), then + Move), so uv' = (uv − o)·s + o + m.
+    // ui_peek_arrow's idle: Scale V 0.75 about 0.5, Move U 0.38.
+    final peek = AgentLook.read(
+      'ui_peek_arrow2',
+      (a, k) => switch (k) {
+        'ui_peek_arrow - Move U' => 0.375,
+        'ui_peek_arrow - Scale V' => 0.75,
+        'ui_peek_arrow - Scale Origin U' => 0.5,
+        'ui_peek_arrow - Scale Origin V' => 0.5,
+        _ => null,
+      },
+    );
+    expect(
+      params(peek, 'ui_peek_arrow.d3dtx')['uv_xform'],
+      Vector4(1, 0.75, 0.375, 0.125),
+    );
   });
 
   // `<diffuse stem> - Visible` (bool, default true) hides one triangle set
