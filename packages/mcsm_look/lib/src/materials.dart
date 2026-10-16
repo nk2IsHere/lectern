@@ -29,6 +29,8 @@ class TtMaterial {
     required this.flags,
     required this.diffuseTexture,
     this.diffuseFile,
+    this.diffuseClampU = false,
+    this.diffuseClampV = false,
     required this.lightmap,
     required this.lightmapScale,
     required this.lightmapUvSet,
@@ -105,6 +107,12 @@ class TtMaterial {
   /// is the texture's stored name, which can differ (ui_inventory_icon.d3dtx
   /// stores ui_useIcon; a gender set's skM1_jesseMale stores skM1_jesse).
   final String? diffuseFile;
+
+  /// Whether the diffuse texture clamps U / V: its T3Texture sampler state
+  /// (sidecar `wrapU`/`wrapV`; bits 0–3 / 4–7, 0 clamp, 1 wrap), which the
+  /// exe's sampler apply 0x67def0 sets as D3DSAMP_ADDRESSU/V through the
+  /// table 0xdd3aa8. False (wrap) without a sidecar.
+  final bool diffuseClampU, diffuseClampV;
 
   /// Absolute PNG paths.
   final String? lightmap, emissive;
@@ -184,6 +192,7 @@ class TtMaterial {
     final lightmap = lightmapUvSet == null ? null : lightmapTexture;
     String? diffuse, diffuseFile;
     var diffuseAlpha = -1;
+    var clampU = false, clampV = false;
     final bct =
         (m['pbrMetallicRoughness'] as Map?)?['baseColorTexture'] as Map?;
     if (bct != null) {
@@ -193,6 +202,8 @@ class TtMaterial {
       diffuseFile = png == null ? null : '${_stem(png)}.d3dtx';
       diffuse = side?['name'] as String? ?? diffuseFile;
       diffuseAlpha = (side?['alphaMode'] as num?)?.toInt() ?? -1;
+      clampU = side?['wrapU'] == 'clamp';
+      clampV = side?['wrapV'] == 'clamp';
     }
     final alphaMode = (tt['mAlphaMode'] as num?)?.toInt() ?? 0;
     final flags = (tt['mFlags'] as num?)?.toInt() ?? 0;
@@ -217,6 +228,8 @@ class TtMaterial {
       flags: flags,
       diffuseTexture: diffuse,
       diffuseFile: diffuseFile,
+      diffuseClampU: clampU,
+      diffuseClampV: clampV,
       lightmap: lightmap,
       lightmapScale:
           (sidecar(lightmap)?['hdrLightmapScale'] as num?)?.toDouble() ?? 1,

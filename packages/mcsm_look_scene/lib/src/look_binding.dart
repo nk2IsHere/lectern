@@ -728,8 +728,15 @@ class LookBinding {
                 minFilter: gpu.MinMagFilter.nearest,
                 magFilter: gpu.MinMagFilter.nearest,
                 mipFilter: gpu.MipFilter.nearest,
-                widthAddressMode: src.sampledSampler.widthAddressMode,
-                heightAddressMode: src.sampledSampler.heightAddressMode,
+                // The T3Texture's own wrap (0x67def0): the fscene document
+                // path drops the GLB's sampler, so its address modes come
+                // back as repeat.
+                widthAddressMode: tt.diffuseClampU
+                    ? gpu.SamplerAddressMode.clampToEdge
+                    : gpu.SamplerAddressMode.repeat,
+                heightAddressMode: tt.diffuseClampV
+                    ? gpu.SamplerAddressMode.clampToEdge
+                    : gpu.SamplerAddressMode.repeat,
               );
               m.parameters.setTexture(
                 'diffuse_map',

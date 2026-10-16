@@ -190,6 +190,8 @@ Everything is in the default section; the debug and async sections are empty.
 
 **Sampling:** sampler 0x11 (wrap, point) for characters and blocks, so keep them **nearest-filtered**; 0x100 (clamp, filtered) for lightmaps.
 
+**Address modes** [EXE 0x67def0; LOCAL]: the sampler apply 0x67def0 sets D3DSAMP_ADDRESSU and ADDRESSV (SetSamplerState, device vtable +0x114) from the sampler state's wrap fields through the table 0xdd3aa8 (0 → D3DTADDRESS_CLAMP). So a texture whose sampler state says clamp clamps at its edges whatever its UVs or its animated Move/Scale keys do. Ep101: 845 of the slice's 1,996 textures clamp. Port: the slice sidecar's `wrapU`/`wrapV` → `TtMaterial.diffuseClampU/V` → the TtMesh diffuse sampler. The GLB's own sampler can't be used, because flutter_scene's fscene document path drops glTF samplers (repeat comes back). Before 2026-10-16 every diffuse map repeated: `ui_peek_arrow` (clamp) with its idle's Move U ≈ 0.35 showed the back ends of a second chevron past the quad's far edge.
+
 **Lightmaps:**
 - S1: per mesh `<mesh>_000.d3dtx` (DXT1, type 17, HDR scale e.g. 1.6), via mesh texture slot 1 + UV slot 9. How the HDR scale is applied isn't confirmed.
 - S2: per scene `adv_<scene>_lm_atlasNN_{hq,mq,lq}.d3dtx`, DXT5 2D array of 3 slices, type 37/39, linear. Meshes don't reference them; the mapping is in scene data (`MeshSceneLightmapData`, not yet decoded).

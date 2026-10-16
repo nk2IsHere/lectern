@@ -49,7 +49,12 @@ void main() {
       jsonEncode({'name': 'm_lightmap0.d3dtx', 'hdrLightmapScale': 1.6}),
     );
     File('${dir.path}/textures/wall.json').writeAsStringSync(
-      jsonEncode({'name': 'Wall_A.d3dtx', 'hdrLightmapScale': 1.0}),
+      jsonEncode({
+        'name': 'Wall_A.d3dtx',
+        'hdrLightmapScale': 1.0,
+        'wrapU': 'clamp',
+        'wrapV': 'repeat',
+      }),
     );
   });
   tearDown(() => dir.deleteSync(recursive: true));
@@ -117,6 +122,12 @@ void main() {
     // The file the slice converted (ui_inventory_icon.d3dtx stores the
     // internal name ui_useIcon; Inventory.lua overrides it by the file's).
     expect(lm.diffuseFile, 'wall.d3dtx');
+    // The T3Texture's wrap (sampler state bits 0–7; 0x67def0 sets
+    // D3DSAMP_ADDRESSU/V from it): ui_peek_arrow clamps, so its Move U
+    // shows no second copy past the texture's edge.
+    expect(lm.diffuseClampU, isTrue);
+    expect(lm.diffuseClampV, isFalse);
+    expect(m['m.d3dmesh#1']!.diffuseClampU, isFalse);
     expect(lm.sphereRadius, 4);
     expect(m['m.d3dmesh#1']!.alphaTest, isTrue);
     expect(m['m.d3dmesh#1']!.vertexColor, isTrue);
