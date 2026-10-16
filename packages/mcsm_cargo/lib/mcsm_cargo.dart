@@ -38,43 +38,65 @@ Future<void> buildCargoLibrary(
   if (!input.config.buildCodeAssets) return;
   final code = input.config.code;
   final triple = rustTriple(code.targetOS, code.targetArchitecture);
-  final crateDir = input.packageRoot.resolve(crate.endsWith('/') ? crate : '$crate/');
+  final crateDir = input.packageRoot.resolve(
+    crate.endsWith('/') ? crate : '$crate/',
+  );
   // One cargo target dir for every config of this package: cargo keeps the
   // targets apart and rebuilds incrementally.
   final targetDir = input.outputDirectoryShared.resolve('cargo/');
   final cargo = _findCargo();
+  // A clean environment: an Xcode build's own variables (SDKROOT, LD,
+  // ARCHS, deployment targets…) broke rustc's link; rustup needs HOME (or
+  // its own homes) and the linker /usr/bin.
+  final parent = Platform.environment;
   final env = <String, String>{
-    // rustc and the linker it calls sit next to cargo.
-    'PATH': '${File(cargo).parent.path}:${Platform.environment['PATH'] ?? ''}',
+    'PATH': '${File(cargo).parent.path}:/usr/bin:/bin:/usr/sbin:/sbin',
+    for (final k in [
+      'HOME',
+      'TMPDIR',
+      'RUSTUP_HOME',
+      'CARGO_HOME',
+      'RUSTUP_TOOLCHAIN',
+      'SYSTEMROOT',
+      'TEMP',
+      'TMP',
+    ])
+      if (parent[k] case final v?) k: v,
     // No MACOSX_DEPLOYMENT_TARGET: rustc's defaults (11.0 arm64, 10.12
     // x86_64) are below Flutter's minimum, and with 13.0 the Xcode 27
     // linker wrote a dylib dyld refuses ("mis-aligned LINKEDIT string
     // pool", 2026-10-16).
   };
+
   final fileName = code.targetOS.libraryFileName(
     library,
     DynamicLoadingBundled(),
   );
-  final result = await Process.run(cargo, [
-    'rustc',
-    '--release',
-    '--lib',
-    '--target',
-    triple,
-    '--manifest-path',
-    crateDir.resolve('Cargo.toml').toFilePath(),
-    '--target-dir',
-    targetDir.toFilePath(),
-    if (code.targetOS == OS.macOS) ...[
-      '--',
-      // Loaded from the app's frameworks, not from cargo's target dir; room
-      // for Flutter to rewrite the install name.
-      '-C',
-      'link-arg=-Wl,-install_name,@rpath/$fileName',
-      '-C',
-      'link-arg=-Wl,-headerpad_max_install_names',
+  final result = await Process.run(
+    cargo,
+    [
+      'rustc',
+      '--release',
+      '--lib',
+      '--target',
+      triple,
+      '--manifest-path',
+      crateDir.resolve('Cargo.toml').toFilePath(),
+      '--target-dir',
+      targetDir.toFilePath(),
+      if (code.targetOS == OS.macOS) ...[
+        '--',
+        // Loaded from the app's frameworks, not from cargo's target dir; room
+        // for Flutter to rewrite the install name.
+        '-C',
+        'link-arg=-Wl,-install_name,@rpath/$fileName',
+        '-C',
+        'link-arg=-Wl,-headerpad_max_install_names',
+      ],
     ],
-  ], environment: env);
+    environment: env,
+    includeParentEnvironment: false,
+  );
   if (result.exitCode != 0) {
     throw ProcessException(
       cargo,
@@ -127,7 +149,10 @@ String _findCargo() {
 /// reruns the hook.
 List<Uri> _sources(Uri crateDir) => [
   for (final name in ['Cargo.toml', 'Cargo.lock', 'build.rs'])
-    if (File.fromUri(crateDir.resolve(name)).existsSync()) crateDir.resolve(name),
-  for (final f in Directory.fromUri(crateDir.resolve('src/')).listSync(recursive: true))
+    if (File.fromUri(crateDir.resolve(name)).existsSync())
+      crateDir.resolve(name),
+  for (final f in Directory.fromUri(
+    crateDir.resolve('src/'),
+  ).listSync(recursive: true))
     if (f is File && f.path.endsWith('.rs')) f.uri,
 ];
