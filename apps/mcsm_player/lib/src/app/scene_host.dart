@@ -263,6 +263,21 @@ class SceneHost {
         : slice.agents.toList();
     SliceAgent? entryOf(String agent) =>
         episode ? slice.agent(agent, scene: sceneFile) : null;
+    // S1 renders without multisampling (a deferred D3D9 frame); its only
+    // anti-aliasing is the FXAA post effect (ScreenSpaceFX/FullScreenFXAA.fx)
+    // when the scene's "FX anti-aliasing" is on (module_scene.prop: off; on
+    // in a few UI key-art scenes). flutter_scene's default MSAA shades edge
+    // pixels at centres outside the triangle, so a flipbook quad's edge read
+    // the neighbouring frame's row: rows of dashes along the fire block's
+    // quad tops (the "rain"/"grid" at the templeHubNight camp).
+    final sceneEntry = entryOf(sceneFile) ?? slice.agent(sceneFile);
+    scene.antiAliasingMode =
+        (sceneEntry == null
+                ? null
+                : slice.agentValueOf(sceneEntry, 'FX anti-aliasing')) ==
+            true
+        ? AntiAliasingMode.fxaa
+        : AntiAliasingMode.none;
 
     LookBinding? look;
     if (a.telltaleLook) {
