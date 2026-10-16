@@ -85,7 +85,7 @@ class RenderIsolate {
   void command(AudioCommand c, {int? at}) => _send.send(('cmd', c, at));
 
   /// A scene change: the render isolate lets go of cached sources nobody
-  /// plays and the decoded-audio cache drops what neither scene wanted.
+  /// plays (the sim tells the decoded-audio cache itself: [PcmCache]).
   void sceneChanged() => _send.send(('scene',));
 
   /// Asks for the next [frames] frames.
@@ -253,13 +253,11 @@ class RenderIsolate {
           reply.send(('block', TransferableTypedData.fromList([b])));
           problems();
         case ('scene',):
-          // A scene change (the sim's audio preload): the cached sources
-          // nobody plays are let go, then the cache drops what neither
-          // scene wanted.
+          // A scene change (the sim's audio preload, which already told the
+          // cache): the cached sources nobody plays are let go.
           samples.forgetCached();
           lookahead?.sceneChanged();
           engine.player.forgetSamples();
-          PcmCache.sceneChanged();
           trace({'k': 'scene', ...PcmCache.stats().toJson()});
         case ('stop',):
           fill?.stop();
