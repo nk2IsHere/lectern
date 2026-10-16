@@ -126,6 +126,10 @@ Future<FastForwardResult> fastForwardGame(
   if (target.time case final t?) limit = math.max(limit, t - start + 1);
   while (rt.time - start < limit) {
     var dt = route?.beforeTick(game);
+    // A recorded frame: the recording knows what comes next, so a long
+    // stretch without story progress (the player idling in a free walk) is
+    // no stall.
+    if (dt != null) progress = rt.time;
     if (dt == null) {
       script?.beforeTick();
       dt = 1 / 30;
