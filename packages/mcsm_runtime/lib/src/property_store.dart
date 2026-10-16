@@ -391,15 +391,11 @@ class PropSet {
     _bump();
   }
 
-  /// `PropertyRemove`: the local key only (along the write target,
-  /// INFERRED).
-  bool remove(int crc) {
-    final t = _target(crc);
-    if (t._keys.remove(crc) == null) return false;
-    t._noteKey(crc);
-    t._bump();
-    return true;
-  }
+  /// `PropertyRemove` (binding 0x748010): `RemoveKey` (0x42c200) on the
+  /// set, which hands itself on to the write target (+0x4c) whenever there
+  /// is one, so the key goes from the last set along the write targets and
+  /// the key callbacks fire with the inherited value, as for any removal.
+  bool remove(int crc) => endTarget.removeKey(crc);
 
   /// `PropertySet::RemoveKey` (0x42c200): children that inherit the key are
   /// notified (0x42ca00), then the local key goes; false when absent.

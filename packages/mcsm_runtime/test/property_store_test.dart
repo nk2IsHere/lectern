@@ -208,6 +208,12 @@ void main() {
         expect(calls, ['cb agent:hero 1000=7']);
         expect(agent.remove(kA), isTrue);
         expect(agent.get(kA)!.value, 1);
+        // PropertyRemove is RemoveKey (0x42c200) on the target: the agent's
+        // key callbacks run with the inherited value (a dlog's
+        // `PropertyRemove(AgentGetProperties(x), kIdleAnim)` restores the
+        // class idle through the WalkAnimator's callback).
+        flush();
+        expect(calls, ['cb agent:hero 1000=7', 'cb agent:hero 1000=1']);
       },
     );
 
