@@ -61,7 +61,7 @@ else
   app=$(MCSM_SYNC_SRC=$src MCSM_SYNC_WORK=$repo/data/work/mcsm-head ${0:A:h}/sync.sh)
   echo "mcsm: playing $(git -C $repo log -1 --format='%h %s' | cut -c1-72)"
 fi
-(cd $app && flutter build macos --release > /dev/null)
+(cd $app && flutter build macos --release $mcsm_engine_args > /dev/null)
 exec $app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player \
   --slice=$MCSM_DATA/converted/s1/slices/ep101 \
   --routes=${0:A:h}/routes "$@"
