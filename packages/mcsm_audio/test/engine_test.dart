@@ -164,7 +164,7 @@ void main() {
     }
     w.close();
     expect(w.frames, (t * 48000).round());
-    expect(a.engine.instance(1), isNotNull);
+    expect((a.engine as AudioEngine).instance(1), isNotNull);
   });
 
   group('Telltale channel rules (REPORT-bridge.md §2)', () {
