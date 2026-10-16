@@ -384,4 +384,111 @@ void main() {
       expect(at(1, key), closeTo(value, 0.02), reason: 'R $key s');
     }
   });
+
+  group('oracle-measured effects (fmod.dll 1.06.02 on our test signals)', () {
+    Float32List impulse(int n, {int at = 0, double v = 0.5}) =>
+        Float32List(n * 2)
+          ..[at * 2] = v
+          ..[at * 2 + 1] = v;
+
+    test('echo: taps every delay·48 samples, each feedback × the last; dry '
+        'and wet in dB', () {
+      final e = Echo()
+        ..set(0, 37)
+        ..set(1, 30)
+        ..set(2, -6)
+        ..set(3, -12);
+      final b = impulse(6000);
+      e.process(b, 6000);
+      // The oracle's samples (16-bit): 0.25058, 0.12561, 0.03769.
+      expect(b[0], closeTo(0.25058, 4e-5));
+      expect(b[1776 * 2], closeTo(0.12561, 4e-5));
+      expect(b[3552 * 2], closeTo(0.03769, 4e-5));
+      expect(b[1775 * 2], 0);
+    });
+
+    test('echo keeps its strip awake while its line holds sound', () {
+      final e = Echo()
+        ..set(0, 100)
+        ..set(1, 0);
+      e.process(impulse(1024), 1024);
+      expect(e.ringing, isTrue);
+      final silence = Float32List(2048 * 2);
+      e.process(silence, 2048);
+      e.process(Float32List(4800 * 2), 4800);
+      expect(e.ringing, isFalse);
+    });
+
+    test('highpass: one RBJ biquad, Q = resonance (oracle at 500 Hz)', () {
+      final h = Highpass()
+        ..set(0, 500)
+        ..set(1, 1);
+      final b = impulse(4);
+      h.process(b, 4);
+      expect(b[0], closeTo(0.48364, 4e-5));
+    });
+
+    test('parameq: the centre moves by twice the gain (A = 10^(g/20)), Q = '
+        '1/bandwidth', () {
+      final q = ParamEq()
+        ..set(0, 1000)
+        ..set(1, 1)
+        ..set(2, 6);
+      const n = 48000;
+      final b = Float32List(n * 2);
+      for (var i = 0; i < n; i++) {
+        b[i * 2] = b[i * 2 + 1] =
+            0.1 * math.sin(2 * math.pi * 1000 * i / 48000);
+      }
+      q.process(b, n);
+      var peak = 0.0;
+      for (var i = n ~/ 2; i < n; i++) {
+        peak = math.max(peak, b[i * 2].abs());
+      }
+      expect(20 * math.log(peak / 0.1) / math.ln10, closeTo(12, 0.05));
+      // The oracle's first impulse sample: 0.5 × 1.0944.
+      final i = ParamEq()
+        ..set(0, 1000)
+        ..set(1, 1)
+        ..set(2, 6);
+      final b2 = impulse(2);
+      i.process(b2, 2);
+      expect(b2[0], closeTo(0.54721, 4e-5));
+    });
+
+    test('distortion: (1 + k)x / (1 + k|x|), k = 2·level/(1 − level)', () {
+      final d = Distortion()..set(0, 0.5);
+      final b = Float32List.fromList([0.1, 0.25, 0.5, 0.75]);
+      d.process(b, 2);
+      expect(b, [
+        closeTo(0.25, 1e-6),
+        closeTo(0.5, 1e-6),
+        closeTo(0.75, 1e-6),
+        closeTo(0.9, 1e-6),
+      ]);
+    });
+
+    test('flange: (1 − mix)·dry + mix·the input 480·(1 − cos 2πφ) samples '
+        'back; depth changes nothing', () {
+      Float32List run(double depth) {
+        final f = Flange()
+          ..set(0, 50)
+          ..set(1, depth)
+          ..set(2, 1);
+        final b = impulse(6000, at: 4800);
+        f.process(b, 6000);
+        return b;
+      }
+
+      final b = run(1);
+      // The oracle: 0.25 dry, then taps 95: 0.20642 and 96: 0.05734.
+      expect(b[4800 * 2], closeTo(0.25, 1e-6));
+      // Its interpolated delay is 95.217 samples; ours lands within 0.02
+      // (the oracle's two taps sum 2 % over linear interpolation here).
+      final a = b[4895 * 2], c = b[4896 * 2];
+      expect(95 + c / (a + c), closeTo(95.217, 0.02));
+      expect(a + c, closeTo(0.2638, 0.006));
+      expect(run(0.05), b);
+    });
+  });
 }

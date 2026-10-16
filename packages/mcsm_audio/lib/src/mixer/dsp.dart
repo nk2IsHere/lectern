@@ -28,6 +28,10 @@ abstract class Dsp {
   /// envelopes and phases as silence would.
   void idle(int frames) {}
 
+  /// Sound still held inside (a delay line) that silence in would bring
+  /// out: the strip must keep processing.
+  bool get ringing => false;
+
   /// Processes [frames] frames of [buf]. [mono]: the signal is mono, held
   /// dual-mono (L = R). Returns whether the output is still mono.
   bool process(Float32List buf, int frames, {bool mono = false});

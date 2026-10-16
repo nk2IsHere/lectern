@@ -4,6 +4,7 @@ library;
 
 export 'src/mixer/dsp.dart';
 export 'src/mixer/dsp_dynamics.dart';
+export 'src/mixer/dsp_effects.dart';
 export 'src/mixer/dsp_filters.dart';
 export 'src/mixer/dsp_reverb.dart';
 export 'src/mixer/graph.dart';

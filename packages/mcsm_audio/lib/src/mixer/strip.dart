@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../events/model.dart';
 import 'dsp.dart';
 import 'dsp_dynamics.dart';
+import 'dsp_effects.dart';
 import 'dsp_filters.dart';
 import 'dsp_reverb.dart';
 
@@ -54,6 +55,14 @@ class BusStrip {
 
   String get guid => def.guid;
 
+  /// The DSP of effect [guid] here, or null.
+  Dsp? effect(String guid) {
+    for (final s in _stages) {
+      if (s case _Effect(guid: final g, :final dsp) when g == guid) return dsp;
+    }
+    return null;
+  }
+
   /// Compressors here, by effect GUID (sidechain targets).
   Iterable<(String, Compressor)> get compressors sync* {
     for (final s in _stages) {
@@ -92,10 +101,20 @@ class BusStrip {
 
   double _lastPeak = 0;
 
+  /// The peak of the last block's final 64 frames.
+  double _endPeak = 0;
+
+  /// Nothing sounds here at the end of the last block or is held inside
+  /// (effect tails have died away).
+  bool get quiet => _endPeak < 1e-7 && !_keyed;
+
   /// A compressor here has a sidechain key this block (it must track it).
   bool get _keyed {
     for (final (_, c) in compressors) {
       if (c.useSidechain && c.sidechain != null) return true;
+    }
+    for (final s in _stages) {
+      if (s case _Effect(:final dsp) when dsp.ringing) return true;
     }
     return false;
   }
@@ -122,6 +141,7 @@ class BusStrip {
       }
       output.fillRange(0, frames * 2, 0);
       outputMono = mono;
+      _endPeak = 0;
       return;
     }
     output.setRange(0, frames * 2, input);
@@ -163,12 +183,15 @@ class BusStrip {
       }
     }
     outputMono = m;
-    var outPeak = 0.0;
+    var outPeak = 0.0, endPeak = 0.0;
+    final end = math.max(0, frames - 64) * 2;
     for (var i = 0; i < frames * 2; i++) {
       final a = output[i].abs();
       if (a > outPeak) outPeak = a;
+      if (i >= end && a > endPeak) endPeak = a;
     }
     _lastPeak = outPeak;
+    _endPeak = endPeak;
   }
 
   static _Stage? _stage(
@@ -206,6 +229,11 @@ Dsp? createDsp(Map<String, Object?> fx) {
   final Dsp? dsp = switch (fx['kind']) {
     'builtin' => switch (fx['dspType']) {
       3 => Lowpass(),
+      5 => Highpass(),
+      6 => Echo(),
+      8 => Flange(),
+      9 => Distortion(),
+      12 => ParamEq(),
       11 => Limiter(),
       18 => Compressor(),
       19 => SfxReverb(),
@@ -216,6 +244,8 @@ Dsp? createDsp(Map<String, Object?> fx) {
     },
     'plugin' when '${fx['plugin']} ${fx['name']}'.contains('Tremolo') =>
       Tremolo(),
+    'plugin' when '${fx['plugin']} ${fx['name']}'.contains('Distortion') =>
+      Distortion(),
     _ => null,
   };
   if (dsp == null) return null;

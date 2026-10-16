@@ -10,6 +10,23 @@ class Biquad {
   void lowpass(double fc, double q) => _set(fc, q, false);
   void highpass(double fc, double q) => _set(fc, q, true);
 
+  /// A peaking EQ as FMOD 1.06's PARAMEQ builds it (O): RBJ's peaking
+  /// section with A = 10^(gain/20) (so the centre moves by twice [gainDb])
+  /// and Q = 1/[bandwidth].
+  void peaking(double fc, double bandwidth, double gainDb) {
+    final f = fc.clamp(1.0, mixRate / 2 - 1).toDouble();
+    final w = 2 * math.pi * f / mixRate;
+    final c = math.cos(w);
+    final al = math.sin(w) * math.max(bandwidth, 1e-3) / 2;
+    final a = math.pow(10, gainDb / 20).toDouble();
+    final a0 = 1 + al / a;
+    _b0 = (1 + al * a) / a0;
+    _b1 = -2 * c / a0;
+    _b2 = (1 - al * a) / a0;
+    _a1 = -2 * c / a0;
+    _a2 = (1 - al / a) / a0;
+  }
+
   void _set(double fc, double q, bool high) {
     final f = fc.clamp(1.0, mixRate / 2 - 1).toDouble();
     final w = 2 * math.pi * f / mixRate;
