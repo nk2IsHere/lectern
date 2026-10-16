@@ -55,13 +55,16 @@ The user played Ep101 to near the end (run `data/runs/20261015-185315`, 58 F12 d
   - `gpu_bench.dart` shows analyzer type errors against flutter_scene's GPU stubs; the build is fine.
 - **QTE clone chores (Dialog_TransitionToTime)** log `line_start`/`line_end`, so a clone's `line_end` could clear a subtitle early (untested).
 
+## User decisions (2026-10-16)
+
+- **Native audio mixer: yes.** The preload agent found the audible underruns come from isolate-group stalls (shared-heap GC, CPU), not loading: the render isolate runs only ~23 ms ahead. The mixer and DSPs move to a native thread, matching our Dart mixer's output.
+- **Flutter engine patch (perf E): yes, after the round-2 queue.** Spec and plan: `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`, `docs/superpowers/plans/2026-10-16-perf-e-engine.md`. Needs ≥ 25 GB free, the Xcode Metal Toolchain, depot_tools and a 2–3 h build (best overnight).
+- **Disk:** `tools/toolchain/clean-work.sh` (dry run by default, `--yes` deletes) clears agent mirrors, worktrees and (with `--slices`) test slices in `data/work`, keeping the protected dirs and anything marked `.in-use` or used by a running process. The safety check blocks agent `rm -rf`, so the user runs it.
+
 ## Waiting on the user
 
-- The Flutter engine patch is approved (10-16); it needs tens of GB of disk, so the user must first delete the old agent mirrors in `data/work/`.
+- **The live slice swap:** the reslice with the logic-item fix (41b80c6, dump 58: Jesse can't walk in the temple hub) is in `data/work/slice-ui/slices/ep101`; moving it into `converted/s1/slices/ep101` is blocked for agents (shared data), so the user does it.
+- **To check in play:** jagged edges (no MSAA, as S1); whether the dragon costume stays on Reuben in `cs_dragonCostume_12` (19040ca's traced detach rule).
 - **The user's save store `data/saves/default`** got `_saveslot1_checkpoint10` (and store.json) at 08:56 on 10-15 from an agent's real-time run without `--saves=off`. Run snapshots are under `data/saves/snapshots/`; ask before restoring.
-- **Disk:**
-  - ~20 GB of agent mirrors are in `data/work/` (mcsm-face, -light, -lightenv, -main, -perf, -perf3, -rt, -shadow, -shadowfix, -sky, c2*).
-  - Keep `mcsm-head`, `head-src`, and `c2-src`/`mcsm-c2` until C2 is committed.
-  - Deleting the others needs the user, because the safety check blocks agent `rm -rf`.
 
 Related: [[status-episode]], [[status-perf]], [[status-debug-tools]], [[feedback-agent-workflow]].
