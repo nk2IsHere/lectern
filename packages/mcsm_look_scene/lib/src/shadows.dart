@@ -568,7 +568,7 @@ class TtShadows {
     _lap('select');
     // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
     // one item per pipeline below.
-    for (final (c, _) in PipelineWarm.active ? const <Never>[] : visible) {
+    for (final (c, items) in PipelineWarm.active ? const <Never>[] : visible) {
       if (count == tiles * tiles) {
         if (!_warnedOverflow) {
           _warnedOverflow = true;
@@ -625,17 +625,16 @@ class TtShadows {
         surfaceBinder: _bindCasterSurface,
         engineVertexFor: (item, f) => identical(f, _casterShader),
       );
-      // Every Cast-Shadow object inside this caster's box goes into its map
-      // (sp3e3 Q2; the encoder culls to the light frustum). Skinned meshes
-      // have no bounds there (unculledSkinned); an agent whose palette box
-      // is wholly outside the map's frustum draws nothing into it, so its
-      // skinned items are skipped here (AgentBounds).
-      for (final (o, items) in visible) {
-        final out = bounds.outside(o, enc.frustum);
-        for (final it in items) {
-          if (out && o.bounded.contains(it)) continue;
-          enc.submit(it);
-        }
+      // The map holds only this caster's own sets. 0x681a00 appends the
+      // map's pass to the caster's own render-list entry alone (entry+0x10,
+      // 0x681c54), and each render object submits its sets only to the
+      // passes on its own entry's list (0x481810 calls vtable slot 2 with
+      // &entry+0x10; 0x6aa970 → 0x6a4540 → 0x6a1ba0). Other casters inside
+      // the box are not in it: drawn there, a large static caster's coarse
+      // map (templeHubNight's treeHutA, ~2 cm per texel) put self-shadow
+      // bands on the characters standing inside its box.
+      for (final it in items) {
+        enc.submit(it);
       }
       enc.flush();
       final m = sample * toNdc;
