@@ -83,4 +83,55 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  // A dead sim fails the requests it holds and every later one (perf spec
+  // R5 C-f): the player shows the error instead of waiting forever.
+  for (final exit in [false, true]) {
+    test(
+      exit
+          ? 'a sim that exits fails its requests'
+          : 'a sim crash fails its requests',
+      () async {
+        final a = PlayerArgs.parse([
+          '--slice=$_slice',
+          '--audio=off',
+          '--saves=off',
+          '--seed=1',
+        ]);
+        String? crashed;
+        final sim = await IsolateSim.spawn(
+          a,
+          log: (_) {},
+          onError: (m) => crashed = m,
+        );
+        addTearDown(sim.close);
+        final view = GameView(SliceIndex(_slice))..onInput = sim.post;
+        view.apply(await sim.snapshot());
+        sim.startAudio(null);
+        final req = DrawRequest(view.slice.sceneName, const {});
+        view.apply((await sim.frame(1 / 60, req)).core);
+        // A frame asked for ahead, as the pipelined player does.
+        final ahead = sim.frame(1 / 60, req)..ignore();
+        sim.debugCrash(exit: exit);
+        Object? error;
+        try {
+          await ahead;
+          // Frames until the crash lands (it may follow a frame or two).
+          for (var i = 0; i < 300; i++) {
+            await sim.frame(1 / 60, req);
+          }
+        } catch (e) {
+          error = e;
+        }
+        expect(error, isA<StateError>());
+        expect(
+          crashed,
+          exit ? 'the sim isolate exited' : contains('debug crash'),
+        );
+        await expectLater(sim.info(), throwsStateError);
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  }
 }

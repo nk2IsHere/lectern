@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:mcsm_audio/mcsm_audio.dart' show AudioSink;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show RemoteAudioSink;
 import 'package:mcsm_game/mcsm_game.dart';
@@ -39,10 +40,12 @@ class IsolateSim implements SimClient {
     void Function(String error)? onError,
   }) async {
     final replies = ReceivePort(), errors = ReceivePort();
+    final exits = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
       (replies.sendPort, a, start),
       onError: errors.sendPort,
+      onExit: exits.sendPort,
       debugName: 'mcsm sim',
     );
     final ready = Completer<(SendPort, bool)>();
@@ -54,6 +57,18 @@ class IsolateSim implements SimClient {
         return;
       }
       sim._fail('sim isolate: $m');
+      onError?.call(m);
+    });
+    // An isolate that ends without an error (killed, Isolate.exit): its
+    // requests would never be answered.
+    exits.listen((_) {
+      const m = 'the sim isolate exited';
+      if (!ready.isCompleted) {
+        ready.completeError(StateError(m));
+        return;
+      }
+      if (sim._closing || sim._failed != null) return;
+      sim._fail(m);
       onError?.call(m);
     });
     replies.listen((m) {
@@ -71,7 +86,7 @@ class IsolateSim implements SimClient {
       }
     });
     final (port, scripted) = await ready.future;
-    sim = IsolateSim._(isolate, port, [replies, errors], scripted);
+    sim = IsolateSim._(isolate, port, [replies, errors, exits], scripted);
     return sim;
   }
 
@@ -87,6 +102,7 @@ class IsolateSim implements SimClient {
   final _progress = <int, void Function(double)>{};
   final _ops = <InputOp>[];
   String? _failed;
+  bool _closing = false;
 
   void _fail(String m) {
     _failed = m;
@@ -193,8 +209,14 @@ class IsolateSim implements SimClient {
   @override
   Future<String> eventsJson() => _call('events');
 
+  /// Tests: makes the sim isolate crash (an uncaught error there) or, with
+  /// [exit], end without one.
+  @visibleForTesting
+  void debugCrash({bool exit = false}) => _send.send(('crash', 0, exit));
+
   @override
   Future<void> close() async {
+    _closing = true;
     if (_failed == null) {
       await _call<Object?>(
         'close',
@@ -239,6 +261,10 @@ class IsolateSim implements SimClient {
             final (ops, req) = arg! as (List<InputOp>, DrawRequest);
             host.input(ops);
             value = host.draw(req);
+          case 'crash':
+            if (arg == true) Isolate.exit();
+            Timer.run(() => throw StateError('debug crash on the sim isolate'));
+            continue;
           case 'audio':
             final remote = arg as (SendPort, int)?;
             sink = remote == null

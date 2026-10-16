@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image, instantiateImageCodec;
@@ -379,6 +380,11 @@ class Session {
   /// The frame requested ahead (pipelined).
   Future<SimFrame>? _next;
 
+  /// The isolate step in flight (it ends when its frame is applied):
+  /// a fast-forward or close started meanwhile (a panel click while the UI
+  /// waits for the sim) waits for it.
+  Future<void>? _stepping;
+
   String? Function() _crashed = () => null;
 
   /// The sim isolate's crash, if it died (the panel stays live).
@@ -387,6 +393,11 @@ class Session {
   /// Applies the frame requested ahead, if any (before a fast-forward or a
   /// request that reads the game: every snapshot is applied in order).
   Future<void> _drain() async {
+    // A step in flight applies its frame and may ask for the next one:
+    // wait for it, so no snapshot is applied out of order.
+    for (var s = _stepping; s != null; s = _stepping) {
+      await s;
+    }
     final next = _next;
     if (next == null) return;
     _next = null;
@@ -414,7 +425,11 @@ class Session {
     final sw = Stopwatch()..start();
     particles?.step(f.dt);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    if (pipelined) _next = sim.frame(dt, drawRequest, trace: traceDraw);
+    if (pipelined) {
+      // Awaited by the next step; a sim crash before then must not be an
+      // uncaught error (the zone would end the app): the step shows it.
+      (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+    }
     view.applyDraw(f.draw);
     _timings(f.after.timings);
     _timings(f.draw.timings);
@@ -424,7 +439,16 @@ class Session {
   /// One runtime frame, then the audio bridge (and, in capture, the audio up
   /// to the new runtime time).
   Future<void> step(double dt) async {
-    if (!sim.inline) return _stepIsolate(dt);
+    if (!sim.inline) {
+      final done = Completer<void>();
+      _stepping = done.future;
+      try {
+        return await _stepIsolate(dt);
+      } finally {
+        _stepping = null;
+        done.complete();
+      }
+    }
     _dt = dt;
     final pending = sim.tick(dt);
     final core = pending is FrameSnapshot ? pending : await pending;
