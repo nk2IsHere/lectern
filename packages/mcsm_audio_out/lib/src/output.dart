@@ -64,14 +64,7 @@ class AudioOutput implements AudioSink {
     bool native = false,
   }) async {
     if (native) {
-      // The model is parsed and written off this isolate.
-      final (blob, problems) = await Isolate.run(() {
-        final audio = SliceAudio.load(slice);
-        return (
-          TransferableTypedData.fromList([nativeModelBlob(audio)]),
-          audio.mixer().problems,
-        );
-      });
+      final (blob, problems) = await _nativeModel(slice);
       final e = NativeAudioEngine.fromBlob(
         blob.materialize().asUint8List(),
         slice: slice,
@@ -125,6 +118,17 @@ class AudioOutput implements AudioSink {
     out._handle = so.play(src);
     return out;
   }
+
+  /// The model, parsed and written off this isolate (a function of its own:
+  /// the closure sent must not capture [start]'s context).
+  static Future<(TransferableTypedData, Set<String>)> _nativeModel(String slice) =>
+      Isolate.run(() {
+        final audio = SliceAudio.load(slice);
+        return (
+          TransferableTypedData.fromList([nativeModelBlob(audio)]),
+          audio.mixer().problems,
+        );
+      });
 
   final SoLoud? _so;
   final AudioSource? _src;
