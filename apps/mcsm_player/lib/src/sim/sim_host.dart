@@ -172,6 +172,7 @@ class SimHost {
       ..seed = seed
       ..autopilotLive = a.autopilot
       ..route = replay
+      ..dumpAt = a.dumpAt
       ..recorder = a.capture == null
           ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
           : null;
@@ -269,11 +270,38 @@ class SimHost {
     }
   }
 
-  /// The player's input, in order (before the next [tick]).
+  /// The player's input, in order (before the next [tick]). While a route
+  /// replays, the window's own input (keys, pointer, focus, god mode) is
+  /// dropped: the route's frames set all of it, and a stray pointer move
+  /// would steer the game off the recording.
   void input(Iterable<InputOp> ops) {
-    final flags = applyInput(game, ops);
+    final live = replaying
+        ? ops.where(
+            (op) => switch (op) {
+              KeyOp() || PostOp() || HostCursorOp() || FocusOp() => false,
+              FlagOp(:final name) => name != 'godMode',
+              _ => true,
+            },
+          )
+        : ops;
+    final flags = applyInput(game, live);
     if (flags['autopilot'] case final v?) autopilotLive = v;
   }
+
+  /// [route] still has frames: each [tick] plays the next one (its dt, host
+  /// state and events), whatever dt the player asked for — after a
+  /// fast-forward (`--start-at`) the rest of the recording plays in real
+  /// time, frame for frame as it was recorded, then the window's input takes
+  /// over.
+  bool get replaying => (route?.remaining ?? 0) > 0;
+
+  /// The dt of the last [tick] (a replayed frame's own).
+  double lastDt = 0;
+
+  /// `--dump-at`: the time of the dump the sim writes as it gets there,
+  /// under [_runDir] (exact: the frame that reaches it, no screenshot).
+  double? dumpAt;
+  String? _runDir;
 
   /// The game's state now, without a tick (after the open, a fast-forward).
   FrameSnapshot snapshot() => extractor.extract(timings: _takeTimings());
@@ -281,9 +309,27 @@ class SimHost {
   /// One game frame of [dt] seconds.
   FrameSnapshot tick(double dt) {
     final sw = Stopwatch()..start();
-    script?.beforeTick();
-    if (autopilotLive) autopilot.beforeTick();
+    if (replaying) {
+      dt = route!.beforeTick(game)!;
+      if (!replaying) {
+        _log(
+          'route: its last frame plays at '
+          '${(game.runtime.time + dt).toStringAsFixed(3)} s (frame '
+          '${game.frame + 1}); the window\'s input from there',
+        );
+      }
+    } else {
+      script?.beforeTick();
+      if (autopilotLive) autopilot.beforeTick();
+    }
+    lastDt = dt;
     game.tick(dt);
+    if (dumpAt case final at? when game.runtime.time >= at) {
+      dumpAt = null;
+      if (_runDir case final dir?) {
+        _log('dump (--dump-at): ${dump(dir, notes: const ['dump-at'])}');
+      }
+    }
     _closePhase();
     if (audioPreload case final p?) {
       final a = Stopwatch()..start();
@@ -371,7 +417,10 @@ class SimHost {
   String? routeLines() => recorder?.toJsonLines();
 
   /// The recording also goes to [path] as it grows.
-  void recordTo(String path) => recorder?.sinkTo(File(path).openWrite());
+  void recordTo(String path) {
+    _runDir = File(path).parent.path;
+    recorder?.sinkTo(File(path).openWrite());
+  }
 
   /// F12: `dumps/<n>/` under [runDir] (state, [screenshot], route).
   String dump(

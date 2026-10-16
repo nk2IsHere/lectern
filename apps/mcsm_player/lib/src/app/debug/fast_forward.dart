@@ -66,7 +66,8 @@ class FastForwardResult {
 /// Ticks [game] until [target] (or [limit] game seconds from now). Input
 /// comes from [route] (a recording: its frames and their dt; after it ends,
 /// 1/30 s frames without input) or [script] (an input script at 1/30 s);
-/// [autopilot] answers the struggles and QTEs on top.
+/// [autopilot] answers the struggles and QTEs on top (past the recording's
+/// end only).
 /// [onProgress] is called every 300 frames; the loop yields there.
 Future<FastForwardResult> fastForwardGame(
   GameSession game,
@@ -128,8 +129,11 @@ Future<FastForwardResult> fastForwardGame(
     if (dt == null) {
       script?.beforeTick();
       dt = 1 / 30;
+      // Not on a recorded frame: it holds the run's own presses (the
+      // autopilot's too, when it was on), and extra presses would steer the
+      // game off the recording.
+      autopilot?.beforeTick();
     }
-    autopilot?.beforeTick();
     game.tick(dt);
     frames++;
     if (reached()) return FastForwardResult(true, frames, 'target');

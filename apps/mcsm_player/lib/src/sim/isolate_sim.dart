@@ -253,7 +253,13 @@ class IsolateSim implements SimClient {
             sink?.delay = dt;
             final core = host.tick(dt);
             final after = host.after(trace: trace);
-            value = (dt: dt, core: core, after: after, draw: host.draw(req));
+            // A replayed route steps its own recorded dt.
+            value = (
+              dt: host.lastDt,
+              core: core,
+              after: after,
+              draw: host.draw(req),
+            );
           case 'snapshot':
             host.input(arg! as List<InputOp>);
             value = host.snapshot();

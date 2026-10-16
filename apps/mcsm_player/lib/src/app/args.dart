@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--prewarm=on|off] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--prewarm=on|off] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -37,6 +37,7 @@ class PlayerArgs {
     this.saves,
     this.load,
     this.recordFrames,
+    this.dumpAt,
     this.panel = false,
     this.cull = 'on',
     this.sim = 'inline',
@@ -79,6 +80,11 @@ class PlayerArgs {
   /// `--record-frames=<t>[:<seconds>]`: the frame recorder (F6) starts by
   /// itself once the runtime reaches t, for [seconds] (default 2).
   final ({double at, double seconds})? recordFrames;
+
+  /// `--dump-at=<t>`: the sim writes an F12-like dump (state and route, no
+  /// screenshot) under the run directory at the frame that reaches t, e.g.
+  /// to check a route's replay against a user's dump (real time).
+  final double? dumpAt;
 
   /// The user store on disk (`--saves`, save/load spec R1): real time
   /// defaults to `<data>/saves/default`, captures to none; `off` is none
@@ -217,6 +223,7 @@ class PlayerArgs {
         'saves',
         'load',
         'record-frames',
+        'dump-at',
         'panel',
         'cull',
         'sim',
@@ -343,6 +350,10 @@ class PlayerArgs {
           seconds: num(n, '--record-frames seconds'),
         ),
         _ => throw UsageError('--record-frames wants <t>[:<seconds>]'),
+      },
+      dumpAt: switch (opts['dump-at']) {
+        null => null,
+        final t => num(t, '--dump-at'),
       },
       cull: switch (opts['cull'] ?? 'on') {
         final v when const {'on', 'off', 'ab', 'aa'}.contains(v) => v,

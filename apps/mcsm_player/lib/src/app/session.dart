@@ -471,9 +471,11 @@ class Session {
         done.complete();
       }
     }
-    _dt = dt;
     final pending = sim.tick(dt);
     final core = pending is FrameSnapshot ? pending : await pending;
+    // A replayed route steps its own recorded dt.
+    if (sim case InlineSim(:final host)) dt = host.lastDt;
+    _dt = dt;
     view.apply(core);
     onPhases?.call(core.phases);
     _timings(core.timings);
