@@ -40,6 +40,8 @@ The DLLs export stdcall, so the harness uses `ctypes.WinDLL`.
 - `--snap=path@name=value` starts a snapshot first.
 - `--programmer=<file>` gives programmer instruments a sound (a voice line). In 1.06 the callback bits are 8 = create and 16 = destroy.
 
+`render_3d.py` plays one event while moving it and the listener through a list of segments (event position, listener position/forward/up per line; the event's forward and up are zero, as GameApp.exe sends them, unless `--fwd=unit`) and prints `is3D` and the automatic parameters' values per segment. `render_pan.py` plays a looping mono or stereo signal through the low-level PAN DSP with its 3D position data (a 0x124-byte `FMOD_DSP_PARAMETER_3DATTRIBUTES_MULTI`, one listener) and the 3D parameters per segment. Render a second pass with every segment at a fixed reference position and compare segment by segment: FMOD's scatterers are deterministic between runs, so the ratio is the gain (2026-10-16: `fmod-bank.md` "3D events").
+
 `render_dsp.py` plays a WAV through one low-level DSP (`--f/--i/--b/--d` set parameters, `--sidechain` keys a compressor). A channel stops its DSP when its sound ends, so pad test signals with silence to keep tails. `compare.py` reports level, 50 ms envelope correlation and spectral centroid against our renders.
 
 The harness loads the event's sample data before the start, but FMOD also mixes blocks while banks load. Align renders by content (cross-correlate against the converted waveforms), not by the printed `start_sample`.
