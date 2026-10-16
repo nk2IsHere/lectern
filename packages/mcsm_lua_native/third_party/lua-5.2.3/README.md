@@ -4,4 +4,4 @@ Unmodified `src/*.c`/`*.h` from lua.org's `lua-5.2.3.tar.gz` (md5 `dc7f94ec6ff15
 
 Left out: `lua.c` and `luac.c` (the standalone programs), and `luaconf.h`. The package's configured copy is `../../src/luaconf.h`: it is stock apart from the edits marked `mcsm:`, which configure numbers and integer conversions like GameApp.exe (docs/formats/lua-runtime.md).
 
-`mcsm_lua_native` builds the core and auxlib (no standard libraries) with `../../src/mcsm_luac.c` as its compiler. It is not used as a runtime: the VM is `packages/mcsm_lua`.
+`mcsm_lua_native` builds the core and auxlib (no standard libraries) from its Rust crate's `build.rs` (`../../native`), whose `src/lib.rs` is the compiler's thin wrapper. It is not used as a runtime: the VM is `packages/mcsm_lua`.

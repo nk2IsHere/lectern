@@ -8,9 +8,10 @@ dependencies:
   code_assets: ^2.1.0
   ffi: ^2.2.0
   hooks: ^2.2.0
+  mcsm_cargo:
+    path: ../mcsm_cargo
   mcsm_lua:
     path: ../mcsm_lua
-  native_toolchain_c: ^0.19.5
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths

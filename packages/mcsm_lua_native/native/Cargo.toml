@@ -1,0 +1,23 @@
+[package]
+name = "mcsm_luac"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Compiles Lua source with stock Lua 5.2.3 configured like GameApp.exe (vendored C, built by build.rs) and hands back the dumped chunk"
+
+[lib]
+name = "mcsm_luac"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+debug = false
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

@@ -3,7 +3,7 @@ library;
 
 import 'dart:ffi' as ffi;
 
-/// `mcsm_luac_compile` (src/mcsm_luac.c).
+/// `mcsm_luac_compile` (native/src/lib.rs).
 @ffi.Native<
   ffi.Int32 Function(
     ffi.Pointer<ffi.Uint8>,
