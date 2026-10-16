@@ -28,12 +28,17 @@ import 'package:hooks/hooks.dart';
 /// Builds [crate] (a directory of the hook's package holding `Cargo.toml`)
 /// in release mode and adds its dynamic library [library] (the crate's
 /// `[lib] name`) as the code asset `package:<package>/<assetName>`.
+///
+/// [extraSources]: package-relative files or directories outside the crate
+/// that its build reads (vendored C its `build.rs` compiles); a change to
+/// any reruns the hook, as a change to the crate's own sources does.
 Future<void> buildCargoLibrary(
   BuildInput input,
   BuildOutputBuilder output, {
   required String crate,
   required String library,
   required String assetName,
+  List<String> extraSources = const [],
 }) async {
   if (!input.config.buildCodeAssets) return;
   final code = input.config.code;
@@ -62,10 +67,11 @@ Future<void> buildCargoLibrary(
       'TMP',
     ])
       if (parent[k] case final v?) k: v,
-    // No MACOSX_DEPLOYMENT_TARGET: rustc's defaults (11.0 arm64, 10.12
-    // x86_64) are below Flutter's minimum, and with 13.0 the Xcode 27
-    // linker wrote a dylib dyld refuses ("mis-aligned LINKEDIT string
-    // pool", 2026-10-16).
+    // The app's minimum for rustc and for the C a crate's build.rs
+    // compiles (the cc crate reads it; without it cc targeted the SDK's
+    // own version).
+    if (code.targetOS == OS.macOS)
+      'MACOSX_DEPLOYMENT_TARGET': '${code.macOS.targetVersion}.0',
   };
 
   final fileName = code.targetOS.libraryFileName(
@@ -86,6 +92,14 @@ Future<void> buildCargoLibrary(
       targetDir.toFilePath(),
       if (code.targetOS == OS.macOS) ...[
         '--',
+        // No strip pass: Xcode 27's strip (which the release profile's
+        // default strip=debuginfo runs) leaves the LINKEDIT string pool
+        // 4-byte aligned whenever the indirect symbol table has an odd
+        // count, and dyld refuses the dylib ("mis-aligned LINKEDIT string
+        // pool", 2026-10-16). There is no debug info to strip (debug =
+        // false).
+        '-C',
+        'strip=none',
         // Loaded from the app's frameworks, not from cargo's target dir; room
         // for Flutter to rewrite the install name.
         '-C',
@@ -118,6 +132,18 @@ Future<void> buildCargoLibrary(
     ),
   );
   output.dependencies.addAll(_sources(crateDir));
+  for (final extra in extraSources) {
+    final uri = input.packageRoot.resolve(extra);
+    final dir = Directory.fromUri(uri);
+    if (dir.existsSync()) {
+      output.dependencies.addAll([
+        for (final f in dir.listSync(recursive: true))
+          if (f is File) f.uri,
+      ]);
+    } else {
+      output.dependencies.add(uri);
+    }
+  }
 }
 
 /// Rust's target triple for a code asset target.
