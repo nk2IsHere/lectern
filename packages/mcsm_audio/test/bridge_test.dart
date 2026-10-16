@@ -103,6 +103,7 @@ void main() {
     'dddd000000000001': 'event:/amb',
     'dddd000000000002': 'event:/music/a',
     'dddd000000000003': 'event:/music/b',
+    'dddd000000000004': 'event:/torch',
     'eeee000000000001': 'snapshot:/Room',
   };
 
@@ -128,6 +129,14 @@ void main() {
           'event:/amb',
           placements: [placed(single('a'), start: 0, length: 48000)],
           parameters: [parameter('Foo')],
+        ),
+        event(
+          'event:/torch',
+          placements: [placed(single('a'), start: 0, length: 48000)],
+          // FMOD_STUDIO_PARAMETER_TYPE 1: automatic distance.
+          parameters: [
+            {...parameter('Distance', maximum: 20), 'type': 1},
+          ],
         ),
         for (final m in ['a', 'b'])
           event(
@@ -423,6 +432,62 @@ void main() {
     await run(rt, b, 1);
     expect(r.of<StopChannel>(), hasLength(1));
   });
+
+  // 0x78dcc0 / 0x9d6940: the listener is the listener interface's Listener
+  // Agent (no camera here); the emitter sounds at its agent's position,
+  // relative to the listener's frame (x along forward × up: +x is left).
+  // A player origin moves it to the origin's distance along the
+  // listener's direction to it (0x7a63c0).
+  for (final origin in [false, true]) {
+    test('a 3D emitter is placed relative to the listener'
+        '${origin ? ' and moved by the player origin' : ''}', () async {
+      manifest([
+        {
+          'name': 'torch',
+          'kind': 'other',
+          'skeleton': null,
+          'translation': [3, 0, 0],
+          'keys': {
+            'Sound Event Emitter - Event Name': eventName('dddd000000000004'),
+            'Sound Event Emitter - Play': true,
+          },
+          'props': ['module_soundevent_emitter.prop'],
+        },
+        {
+          'name': 'ear',
+          'kind': 'other',
+          'skeleton': null,
+          'translation': [0, 0, 0],
+        },
+        {
+          'name': 'feet',
+          'kind': 'other',
+          'skeleton': null,
+          'translation': [0, 0, 6],
+        },
+        {
+          'name': 'audio_listener_interface_adv_x',
+          'kind': 'other',
+          'skeleton': null,
+          'keys': {
+            'Sound Listener - Listener Agent': 'ear',
+            if (origin) 'Sound Listener - Player Origin': 'feet',
+          },
+          'props': ['module_sound_listener_interface.prop'],
+        },
+      ]);
+      final (rt, b, r) = setup();
+      await run(rt, b, 0.1);
+      final s = r.of<StartEvent>().single;
+      expect(s.path, 'event:/torch');
+      final p = r.of<SetSpatial>().last;
+      expect(p.id, s.id);
+      expect(p.azimuth, closeTo(-90, 1e-9));
+      expect(p.distance, closeTo(origin ? 6.7082039 : 3, 1e-6));
+      // Sent once: nothing moves.
+      expect(r.of<SetSpatial>(), hasLength(1));
+    });
+  }
 
   test('modules of agents not in an open scene play nothing; the scene '
       'opening starts them; closing leaves music an orphan (Don\'t Drift '

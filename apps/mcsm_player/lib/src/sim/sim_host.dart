@@ -277,6 +277,8 @@ class SimHost {
           // Each module is its scene's entry (episode slices share names).
           entryLive: game.scenes.isLive,
           scenes: GameAudioScenes(game),
+          // MCSM_AUDIO_3D=off: events at FMOD's default 3D attributes (A/B).
+          spatial: Platform.environment['MCSM_AUDIO_3D'] != 'off',
         );
       }
     }

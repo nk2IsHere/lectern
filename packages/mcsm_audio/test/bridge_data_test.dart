@@ -40,6 +40,8 @@ void main() {
       bridge.update();
     }
     const frame = 1 / 60;
+    // D1 plays no event whose sound depends on its 3D position.
+    expect(rec.log.map((e) => e.$2).whereType<SetSpatial>(), isEmpty);
     (double, T) first<T extends AudioCommand>(bool Function(T c) where) {
       final hit = rec.log.firstWhere((e) => e.$2 is T && where(e.$2 as T));
       return (hit.$1!, hit.$2 as T);
