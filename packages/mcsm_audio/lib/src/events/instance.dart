@@ -34,6 +34,10 @@ class EventInstance implements StripSink {
     this.programmer,
     double seek = 0,
   }) : cursor = (math.max(0, seek) * timelineRate).round() {
+    _init();
+  }
+
+  void _init() {
     for (final p in def.parameters) {
       _params[p.guid] = p.defaultValue.clamp(p.minimum, p.maximum);
       _paramByName[p.name.toLowerCase()] = p;
@@ -70,6 +74,69 @@ class EventInstance implements StripSink {
     }
     _asyncInside.addAll(List.filled(def.timeline.placements.length, false));
     _locked.addAll(List.filled(def.timeline.placements.length, null));
+    _modulate();
+  }
+
+  /// The master track's modulators, drawn or armed at the start: random
+  /// volume (dB) and pitch (percent of the UI span), the AHDSR on volume;
+  /// and random modulators on effect parameters (percent of their UI span,
+  /// added to the stored value's UI position) [I: by analogy with the
+  /// instrument rules, O].
+  void _modulate() {
+    final master = def.masterTrack;
+    for (final p in master.properties) {
+      for (final m in p.modulators) {
+        switch ((p.index, m.type)) {
+          case (0, 'random'):
+            _baseDb += _rng.range(m.minimum, m.maximum);
+          case (1, 'random'):
+            _pitch += _uiOffset(p, _rng.range(m.minimum, m.maximum));
+          case (0, 'ahdsr'):
+            _env = m;
+            _envMap = p.mapping;
+          default:
+            player.problem(
+              'unsupported ${m.type} modulator on bus property ${p.index} '
+              'in ${def.path}',
+            );
+        }
+      }
+    }
+    for (final b in [...def.tracks, ...def.returns, master, ?def.inputBus]) {
+      for (final fx in b.effects) {
+        final params = (fx['parameters'] as List? ?? const []).cast<Map>();
+        for (final j in (fx['properties'] as List? ?? const []).cast<Map>()) {
+          final p = PropertyDef.fromJson(j.cast());
+          final n = p.index - 1000;
+          if (p.modulators.isEmpty || n < 0 || n >= params.length) continue;
+          final stored = params[n]['value'];
+          if (stored is! num) continue;
+          var ui = p.mapping?.unmap(stored.toDouble()) ?? stored.toDouble();
+          for (final m in p.modulators) {
+            if (m.type != 'random') {
+              player.problem(
+                'unsupported ${m.type} modulator on an effect '
+                'in ${def.path}',
+              );
+              continue;
+            }
+            ui +=
+                _rng.range(m.minimum, m.maximum) / 100 * (p.mapping?.span ?? 1);
+          }
+          final v = p.mapping?.map(ui) ?? ui;
+          final strip = _strips[b.guid] ?? _inputBus;
+          strip?.effect(fx['guid'] as String)?.set(n, v);
+        }
+      }
+    }
+  }
+
+  /// A random modulator's draw [pct] (percent of [p]'s UI span) in property
+  /// units relative to the UI centre (pitch: ±4.1667 % of 48 st = ±2 st, O).
+  static double _uiOffset(PropertyDef p, double pct) {
+    final m = p.mapping;
+    if (m == null) return pct;
+    return m.map(m.unmap(0) + pct / 100 * m.span) - m.map(m.unmap(0));
   }
 
   final EventPlayer player;
@@ -95,7 +162,24 @@ class EventInstance implements StripSink {
 
   /// This block's sends into mixer returns outside the event, by path.
   final sendOutputs = <String, Float32List>{};
-  final _voices = <_Voice>[];
+  final _voices = <_Sound>[];
+
+  /// Master volume (dB) and pitch (semitones) from random modulators.
+  double _baseDb = 0, _pitch = 0;
+
+  /// The AHDSR on the master volume (UI units through [_envMap]).
+  ModulatorDef? _env;
+  PiecewiseMap? _envMap;
+
+  /// Seconds since the start (the AHDSR's clock) and since the release
+  /// began (null: not releasing).
+  double _age = 0;
+  double? _released;
+  double _releaseFrom = 0;
+
+  /// Pitched output: rendered frames not yet resampled, per output (main
+  /// and each send path), and the read position in them.
+  _Pitched? _pitched;
   final _asyncInside = <bool>[];
   final _locked = <_Locked?>[];
   final _sheetInside = <SheetPlacement>{};
@@ -115,7 +199,7 @@ class EventInstance implements StripSink {
   double? get programmerLeft {
     final src = programmer;
     if (src == null) return null;
-    for (final v in _voices) {
+    for (final v in _voices.whereType<_Voice>()) {
       if (identical(v.reader.source, src)) {
         return math.max(0, src.frames - v.pos) / src.sampleRate;
       }
@@ -136,12 +220,52 @@ class EventInstance implements StripSink {
     return true;
   }
 
-  /// Stops after a short declick (no AHDSR in S1's slice: [fade] changes
-  /// nothing yet).
+  /// Stops: with [fade] and an AHDSR on the master volume, through its
+  /// release (O: `AMB_FieldNightLoop` fades over its 1 s release, then
+  /// ends); else after a short declick.
   void stop({bool fade = true}) {
-    if (_stopping || _done) return;
+    if (_stopping || _done || _released != null) return;
+    final env = _env;
+    if (fade && env != null && env.release > 0) {
+      _releaseFrom = _envLevel(_age);
+      _released = 0;
+      return;
+    }
     _stopping = true;
     _stopAt = 0;
+  }
+
+  /// The AHDSR's level (UI units) [t] seconds after the start, before any
+  /// release.
+  double _envLevel(double t) {
+    final e = _env!;
+    if (t < e.attack) return e.initial + (e.peak - e.initial) * t / e.attack;
+    t -= e.attack;
+    if (t < e.hold) return e.peak;
+    t -= e.hold;
+    if (t < e.decay) return e.peak + (e.sustain - e.peak) * t / e.decay;
+    return e.sustain;
+  }
+
+  /// The master's modulated gain [dt] seconds into this block.
+  double _envGain(double dt) {
+    final e = _env;
+    if (e == null) return 1;
+    final r = _released;
+    final ui = r == null
+        ? _envLevel(_age + dt)
+        : (r + dt >= e.release
+              ? e.initial
+              : _releaseFrom +
+                    (e.initial - _releaseFrom) * (r + dt) / e.release);
+    return dbToGain(_envMap?.map(ui) ?? ui);
+  }
+
+  /// Nested events take their parameter values from their stubs.
+  void setParameterGuid(String guid, double value) {
+    final p = def.parameters.where((p) => p.guid == guid).firstOrNull;
+    if (p == null) return;
+    _params[guid] = value.clamp(p.minimum, p.maximum).toDouble();
   }
 
   bool _holds(String? guid, double lo, double hi) {
@@ -151,19 +275,35 @@ class EventInstance implements StripSink {
   }
 
   /// Adds [frames] stereo frames of the event's output into [out]; sends to
-  /// mixer returns land in [sendOutputs].
+  /// mixer returns land in [sendOutputs]. A pitched event (its master's
+  /// pitch modulation, or an event instrument's pitch) plays its whole
+  /// output resampled, as its channel group's pitch does [I: effects inside
+  /// it are resampled too].
   void render(Float32List out, int frames) {
     sendOutputs.clear();
     if (_done || paused) return;
+    if (_pitch == 0 && _pitched == null) {
+      _renderRaw(out, frames);
+      return;
+    }
+    final pt = _pitched ??= _Pitched(math.pow(2, _pitch / 12).toDouble());
+    pt.render(this, out, frames);
+  }
+
+  void _renderRaw(Float32List out, int frames) {
+    sendOutputs.clear();
+    if (_done) return;
     for (final b in _strips.values) {
       b.begin(frames);
     }
     _inputBus?.begin(frames);
     _triggerSheets();
     _timeline(frames);
-    for (final v in [..._voices]) {
-      if (!v.render(this, frames)) _voices.remove(v);
+    // Sounds started while rendering (scatterer spawns) render this block.
+    for (var k = 0; k < _voices.length; k++) {
+      if (!_voices[k].render(this, frames)) _voices[k].ended = true;
     }
+    _voices.removeWhere((v) => v.ended);
     for (final st in _order) {
       st.process(frames, _prop, this);
       if (identical(st, _master)) break;
@@ -178,8 +318,11 @@ class EventInstance implements StripSink {
     }
     final m = last.output;
     final up = last.outputMono ? upmixGain : 1.0;
-    final v0 = _volume ?? volume, v1 = volume;
+    final base = dbToGain(_baseDb);
+    final v0 = (_volume ?? volume) * base * _envGain(0);
+    final v1 = volume * base * _envGain(frames / timelineRate);
     _volume = volume;
+    _age += frames / timelineRate;
     for (var i = 0; i < frames; i++) {
       var k = up * (v0 + (v1 - v0) * (i / frames));
       if (_stopping) {
@@ -194,7 +337,18 @@ class EventInstance implements StripSink {
       if (_stopAt >= _declick) _finish();
       return;
     }
-    if (cursor >= def.timeline.length && _voices.isEmpty && _pending == null) {
+    if (_released case final r?) {
+      _released = r + frames / timelineRate;
+      if (_released! >= _env!.release) _finish();
+      return;
+    }
+    // An event plays on while its tracks' effects ring out (O: the Echo
+    // return of `sfx_bigGhast_moan` repeats for 4 s after its sound).
+    if (cursor >= def.timeline.length &&
+        _voices.isEmpty &&
+        _pending == null &&
+        _order.every((s) => s.quiet) &&
+        (_inputBus?.quiet ?? true)) {
       _finish();
     }
   }
@@ -273,26 +427,88 @@ class EventInstance implements StripSink {
     }
   }
 
+  /// [owner]'s trigger region was left: cutoff sounds end, nested events
+  /// with cutoff stop, scatterers stop spawning.
   void _cut(Object owner) {
     for (final v in _voices) {
-      if (v.owner == owner && v.cutoff) v.ended = true;
+      if (v.owner == owner) v.untrigger();
     }
     _voices.removeWhere((v) => v.ended);
   }
 
-  /// Starts [inst] (a single, multi or programmer) at block frame [at].
+  /// Starts [inst] at block frame [at]: its trigger chance and delay are
+  /// drawn first [I: chance in %, delay in ms, uniform].
   void _trigger(InstrumentDef inst, int at, {required Object owner}) {
-    final bus = _strips[inst.outputBus] ?? _master;
-    var volume = inst.volume + _modulation(inst, 0);
-    var pitch = inst.pitch + _modulation(inst, 1);
-    var play = inst;
+    if (inst.triggerChance < 100 && _rng.next() * 100 >= inst.triggerChance) {
+      return;
+    }
+    if (inst.triggerDelayMax > 0 || inst.triggerDelayMin > 0) {
+      final ms = _rng.range(inst.triggerDelayMin, inst.triggerDelayMax);
+      at += (ms * timelineRate / 1000).round();
+    }
+    _play(
+      inst,
+      at,
+      owner: owner,
+      bus: _strips[inst.outputBus] ?? _master,
+      cutoff: inst.cutoff,
+    );
+  }
+
+  /// Plays [inst] (single, programmer, multi, event or scatterer) into
+  /// [bus] at block frame [at], with [volume] dB and [pitch] semitones from
+  /// the instruments around it (a multi's or a scatterer's).
+  void _play(
+    InstrumentDef inst,
+    int at, {
+    required Object owner,
+    required BusStrip bus,
+    required bool cutoff,
+    double volume = 0,
+    double pitch = 0,
+    (double, double)? pan,
+    bool loop = false,
+  }) {
+    volume += inst.volume + _modulation(inst, 0);
+    pitch += inst.pitch + _modulation(inst, 1);
+    loop = loop || inst.loopCount == -1;
     switch (inst.kind) {
       case 'multi':
         final e = _pick(inst);
         if (e == null) return;
-        play = e;
-        volume += e.volume + _modulation(e, 0);
-        pitch += e.pitch + _modulation(e, 1);
+        _play(
+          e,
+          at,
+          owner: owner,
+          bus: bus,
+          cutoff: cutoff,
+          volume: volume,
+          pitch: pitch,
+          pan: pan,
+          loop: loop,
+        );
+        return;
+      case 'scatterer':
+        _voices.add(_Scatter(inst, bus, owner: owner, delay: at));
+        return;
+      case 'event':
+        final nested = inst.nested;
+        if (nested == null) return;
+        final child = EventInstance(
+          player,
+          bank,
+          nested,
+          Rng((_rng.next() * 4294967296).floor()),
+        );
+        child.volume = dbToGain(volume);
+        child._pitch += pitch;
+        for (final (_, guid, initial) in inst.parameterStubs) {
+          child.setParameterGuid(guid, initial);
+        }
+        _voices.add(
+          _Nested(child, inst, bus, owner: owner, cutoff: cutoff, delay: at),
+        );
+        return;
       case 'single' || 'programmer':
         break;
       default:
@@ -300,19 +516,16 @@ class EventInstance implements StripSink {
         return;
     }
     final PcmSource? src;
-    if (play.kind == 'programmer') {
+    if (inst.kind == 'programmer') {
       // Without a sound (non-dialog channels get none) it plays nothing.
       src = programmer;
       if (src == null) return;
       _programmerStarted = true;
-    } else if (play.kind == 'single') {
-      final w = play.waveform;
+    } else {
+      final w = inst.waveform;
       if (w == null) return; // an empty single
       src = player.sample(bank, w);
       if (src == null) return;
-    } else {
-      player.problem('unsupported instrument ${play.kind} in ${def.path}');
-      return;
     }
     _voices.add(
       _Voice(
@@ -320,12 +533,72 @@ class EventInstance implements StripSink {
         bus,
         rate: src.sampleRate / timelineRate * math.pow(2, pitch / 12),
         gain: dbToGain(volume),
-        loop: inst.loopCount == -1 || play.loopCount == -1,
-        cutoff: inst.cutoff,
+        loop: loop,
+        cutoff: cutoff,
         owner: owner,
         delay: at,
+        pan: pan,
       ),
     );
+  }
+
+  /// One scatterer spawn at block frame [at]: the scatterer's playlist entry
+  /// (a multi, single or event) with the entry's random 3D offset turned
+  /// into a pan and a distance gain.
+  void _spawn(_Scatter sc, int at) {
+    final inst = sc.inst;
+    final e = _pick(inst);
+    if (e == null) return;
+    final n = _voices.length;
+    _play(
+      e,
+      at,
+      owner: sc,
+      bus: sc.bus,
+      cutoff: false,
+      volume: inst.volume + _modulation(inst, 0),
+      pitch: inst.pitch + _modulation(inst, 1),
+      pan: _position(e),
+    );
+    for (var k = n; k < _voices.length; k++) {
+      sc.live.add(_voices[k]);
+    }
+  }
+
+  /// A spawned instrument's position: direction (property 5, UI 0–1 →
+  /// ±180°), elevation (6, ±90°) and distance (7, around
+  /// offset3dDistance), each moved by its random modulator. It pans by
+  /// direction (from behind folded to the sides, linear in angle) at
+  /// constant power, and its level is 0.5·min(1, 1/distance). [I: fitted to
+  /// the oracle's `SFX_Bat_Scatter` over 300 s (140 spawns): its levels form
+  /// the samples' two clusters ~15.5 dB under a centred mono sound, which a
+  /// fixed distance of 3 with this gain gives and a distance drawn over the
+  /// UI span (±1 UI unit) smears out; so the distance's random draw is read
+  /// as a percentage of the distance. Pans spread evenly from left to right
+  /// in both, independent of level. docs/formats/fmod-bank.md.] Null when
+  /// the instrument has no 3D offset.
+  (double, double)? _position(InstrumentDef inst) {
+    final pd = inst.property(5), pe = inst.property(6), pr = inst.property(7);
+    if (pd == null && pe == null && pr == null && inst.offset3dDistance == 0) {
+      return null;
+    }
+    double draw(PropertyDef? p) {
+      var pct = 0.0;
+      for (final mod in p?.modulators ?? const <ModulatorDef>[]) {
+        if (mod.type == 'random') pct += _rng.range(mod.minimum, mod.maximum);
+      }
+      return pct / 100;
+    }
+
+    final dir = draw(pd) * 360; // UI centre 0.5 = straight ahead
+    draw(pe); // elevation: drawn, not heard in stereo [I]
+    final dist = inst.offset3dDistance * (1 + draw(pr));
+    var a = dir % 360;
+    if (a > 180) a -= 360;
+    final p = (a.abs() <= 90 ? a : (a > 0 ? 180 - a : -180 - a)) / 90;
+    final g = 0.5 * (dist <= 1 ? 1.0 : 1 / math.min(dist, 20));
+    final th = (p + 1) * math.pi / 4;
+    return (math.cos(th) * g, math.sin(th) * g);
   }
 
   /// A multi's next entry: weighted random, never the previous pick when
@@ -602,28 +875,48 @@ class _Locked {
   final double rate, gain;
 }
 
-/// A triggered (async or parameter-sheet) instrument playing to its end.
-class _Voice {
+/// Something an instrument trigger started: a sample voice, a nested event
+/// or a scatterer.
+abstract class _Sound {
+  _Sound(this.owner, {required this.cutoff});
+  final Object owner;
+  final bool cutoff;
+  bool ended = false;
+
+  /// Renders this block; false once finished.
+  bool render(EventInstance i, int frames);
+
+  /// Its trigger region was left.
+  void untrigger() {
+    if (cutoff) ended = true;
+  }
+}
+
+/// A triggered (async, parameter-sheet or spawned) sample playing to its end.
+class _Voice extends _Sound {
   _Voice(
     this.reader,
     this.bus, {
     required this.rate,
     required this.gain,
     required this.loop,
-    required this.cutoff,
-    required this.owner,
+    required bool cutoff,
+    required Object owner,
     required this.delay,
-  });
+    this.pan,
+  }) : super(owner, cutoff: cutoff);
   final SourceReader reader;
   final BusStrip bus;
   final double rate, gain;
-  final bool loop, cutoff;
-  final Object owner;
+  final bool loop;
+
+  /// Left/right gains replacing the mono upmix (a spawned sound's 3D
+  /// position), or null.
+  final (double, double)? pan;
   int delay;
   double pos = 0;
-  bool ended = false;
 
-  /// False once finished.
+  @override
   bool render(EventInstance i, int frames) {
     if (ended) return false;
     // Its data is still loading: it starts late, from its first sample.
@@ -637,7 +930,20 @@ class _Voice {
       delay = at - frames;
       return true;
     }
-    final (k, down) = _format(reader.source, bus);
+    var (k, down) = _format(reader.source, bus);
+    var gl = 1.0, gr = 1.0;
+    if (pan case (final l, final r)) {
+      if (bus.mono) {
+        // A mono bus hears the distance only.
+        k *= math.sqrt(l * l + r * r);
+      } else {
+        // Mono sources pan at constant power; stereo ones balance (×√2).
+        final s = reader.source.channels == 1 ? 1.0 : math.sqrt2;
+        k = 1;
+        gl = l * s;
+        gr = r * s;
+      }
+    }
     final next = reader.addInto(
       bus.input,
       at,
@@ -648,9 +954,183 @@ class _Voice {
       g1: gain * k,
       loop: loop,
       downmix: down,
+      panL: gl,
+      panR: gr,
     );
     if (next == null) return false;
     pos = next;
     return true;
+  }
+}
+
+/// An event instrument's nested event, rendered into the instrument's bus;
+/// its parameter stubs follow the instrument's automation.
+class _Nested extends _Sound {
+  _Nested(
+    this.event,
+    this.inst,
+    this.bus, {
+    required Object owner,
+    required bool cutoff,
+    required this.delay,
+  }) : super(owner, cutoff: cutoff);
+  final EventInstance event;
+  final InstrumentDef inst;
+  final BusStrip bus;
+  int delay;
+  Float32List _buf = Float32List(0);
+
+  @override
+  void untrigger() {
+    // [I] an event instrument left with cutoff stops its event (fading).
+    if (cutoff) event.stop();
+  }
+
+  @override
+  bool render(EventInstance i, int frames) {
+    if (ended) return false;
+    if (delay >= frames) {
+      delay -= frames;
+      return true;
+    }
+    final at = delay;
+    delay = 0;
+    for (final (index, guid, _) in inst.parameterStubs) {
+      final v = i._automated(inst.property(index));
+      if (v != null) event.setParameterGuid(guid, v);
+    }
+    final n = frames - at;
+    if (_buf.length != n * 2) {
+      _buf = Float32List(n * 2);
+    } else {
+      _buf.fillRange(0, _buf.length, 0);
+    }
+    event.render(_buf, n);
+    final input = bus.input;
+    if (bus.mono) {
+      for (var f = 0; f < n; f++) {
+        final m = (_buf[f * 2] + _buf[f * 2 + 1]) * upmixGain;
+        input[(at + f) * 2] += m;
+        input[(at + f) * 2 + 1] += m;
+      }
+    } else {
+      for (var f = 0; f < n * 2; f++) {
+        input[at * 2 + f] += _buf[f];
+      }
+    }
+    for (final MapEntry(:key, :value) in event.sendOutputs.entries) {
+      final o = i.sendOutputs.putIfAbsent(key, () => Float32List(frames * 2));
+      for (var f = 0; f < value.length; f++) {
+        o[at * 2 + f] += value[f];
+      }
+    }
+    return !event.isDone;
+  }
+}
+
+/// A scatterer: spawns its playlist's entries, the first at once, then
+/// after uniform random intervals (seconds), while triggered; at most
+/// maxSpawnPolyphony spawned sounds live at a time (a spawn past it is
+/// skipped [I]); spawnCount 0 spawns without limit. Spawned sounds play
+/// on when it stops (O: `SFX_Bat_Scatter` respawns at once each time its
+/// loop re-enters it; `Pig_Idle_Multi_Close` spawns 2.9–4.3 s apart for a
+/// 2.8–4.6 s interval).
+class _Scatter extends _Sound {
+  _Scatter(this.inst, this.bus, {required Object owner, required this.delay})
+    : super(owner, cutoff: false);
+  final InstrumentDef inst;
+  final BusStrip bus;
+  final live = <_Sound>[];
+
+  /// Frames from this block's start to the next spawn.
+  int delay;
+  int spawned = 0;
+  bool stopped = false;
+
+  @override
+  void untrigger() => stopped = true;
+
+  @override
+  bool render(EventInstance i, int frames) {
+    if (stopped) return false;
+    while (delay < frames) {
+      if (inst.spawnCount > 0 && spawned >= inst.spawnCount) {
+        stopped = true;
+        return false;
+      }
+      live.removeWhere((v) => v.ended);
+      if (inst.maxSpawnPolyphony <= 0 || live.length < inst.maxSpawnPolyphony) {
+        spawned++;
+        i._spawn(this, delay);
+      }
+      final s = i._rng.range(inst.spawnIntervalMin, inst.spawnIntervalMax);
+      delay += math.max(1, (s * timelineRate).round());
+    }
+    delay -= frames;
+    return true;
+  }
+}
+
+/// An event's output played at a pitch ratio: the event renders ahead by
+/// the ratio, and each output (its bus and every send) is read back with
+/// linear interpolation.
+class _Pitched {
+  _Pitched(this.ratio);
+  final double ratio;
+
+  /// Frames rendered but not yet consumed, per output ('' = the bus).
+  final _held = <String, Float32List>{};
+  int _count = 0;
+  double _pos = 0;
+
+  void render(EventInstance e, Float32List out, int frames) {
+    final need = (_pos + (frames - 1) * ratio).floor() + 2;
+    if (need > _count) {
+      final n = need - _count;
+      final main = Float32List(n * 2);
+      e._renderRaw(main, n);
+      _append('', main, n);
+      for (final MapEntry(:key, :value) in e.sendOutputs.entries) {
+        _append(key, value, n);
+      }
+      for (final k in _held.keys) {
+        // Outputs this block didn't reach hold silence.
+        if (_held[k]!.length < (_count + n) * 2) _append(k, null, n);
+      }
+      _count += n;
+    }
+    final sends = <String, Float32List>{};
+    for (final MapEntry(:key, :value) in _held.entries) {
+      final o = key.isEmpty ? out : (sends[key] = Float32List(frames * 2));
+      var p = _pos;
+      for (var f = 0; f < frames; f++) {
+        final k = p.floor(), fr = p - k;
+        for (var c = 0; c < 2; c++) {
+          final a = value[k * 2 + c], b = value[(k + 1) * 2 + c];
+          o[f * 2 + c] += a + (b - a) * fr;
+        }
+        p += ratio;
+      }
+    }
+    e.sendOutputs
+      ..clear()
+      ..addAll(sends);
+    final end = _pos + frames * ratio;
+    final drop = math.min(end.floor(), _count);
+    for (final k in _held.keys) {
+      final v = _held[k]!;
+      _held[k] = Float32List.sublistView(
+        Float32List.fromList(v.sublist(drop * 2, _count * 2)),
+      );
+    }
+    _count -= drop;
+    _pos = end - drop;
+  }
+
+  void _append(String key, Float32List? data, int n) {
+    final old = _held[key] ?? Float32List(_count * 2);
+    final v = Float32List(old.length + n * 2)..setAll(0, old);
+    if (data != null) v.setRange(old.length, old.length + n * 2, data);
+    _held[key] = v;
   }
 }

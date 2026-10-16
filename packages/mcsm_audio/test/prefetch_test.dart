@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 import 'support/event_json.dart';
 
 // Audio preload spec: an event asks for its in-memory waveforms (through
-// multis and nested events), never its streamed ones; each path once per
+// multis, scatterers and nested events), never its streamed ones; each path once per
 // scene.
 void main() {
   final bank = EventBank.fromJson(
@@ -38,6 +38,17 @@ void main() {
               start: 0,
               length: 48000,
             ),
+            placed(
+              {
+                ...multi([single('spawn.ogg')]),
+                'kind': 'scatterer',
+                'spawnIntervalMin': 1.0,
+                'spawnIntervalMax': 2.0,
+              },
+              start: 0,
+              length: 48000,
+              timelocked: false,
+            ),
           ],
         ),
       ],
@@ -56,6 +67,7 @@ void main() {
       '/bank/two.ogg',
       '/bank/three.ogg',
       '/bank/nested.ogg',
+      '/bank/spawn.ogg',
     });
     p.voice('1.mp3');
     expect(asked.last, '/s/audio/voice/1.mp3');
@@ -66,7 +78,7 @@ void main() {
     expect(asked.length, n);
     p.sceneChanged();
     p.event('event:/a');
-    expect(asked.length, n + 4);
+    expect(asked.length, n + 5);
     expect(p.event('event:/none'), isFalse);
   });
 }

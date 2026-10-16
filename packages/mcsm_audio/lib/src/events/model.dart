@@ -173,9 +173,23 @@ class ModulatorDef {
   ModulatorDef.fromJson(Json j)
     : type = j['type'] as String? ?? '?',
       minimum = _d(j['minimum']),
-      maximum = _d(j['maximum']);
+      maximum = _d(j['maximum']),
+      initial = _d(j['initial']),
+      peak = _d(j['peak']),
+      sustain = _d(j['sustain']),
+      attack = _d(j['attack']),
+      hold = _d(j['hold']),
+      decay = _d(j['decay']),
+      release = _d(j['release']);
   final String type;
+
+  /// Random: the range drawn from at each start.
   final double minimum, maximum;
+
+  /// AHDSR: levels in the property's UI units, times in seconds (O: the
+  /// 1.0 s and 5.93 s releases of `AMB_FieldNightLoop` and
+  /// `AMB_templeHubInterior`).
+  final double initial, peak, sustain, attack, hold, decay, release;
 }
 
 class WaveformDef {
@@ -211,6 +225,25 @@ class InstrumentDef {
               streamed: j['legacyLoadingMode'] == 2,
             )
           : null,
+      triggerChance = _d(j['triggerChancePercent'], 100),
+      triggerDelayMin = _d(j['triggerDelayMin']),
+      triggerDelayMax = _d(j['triggerDelayMax']),
+      offset3dDistance = _d(j['offset3dDistance']),
+      spawnIntervalMin = _d(j['spawnIntervalMin']),
+      spawnIntervalMax = _d(j['spawnIntervalMax']),
+      spawnCount = _i(j['spawnCount']),
+      maxSpawnPolyphony = _i(j['maxSpawnPolyphony']),
+      nested = j['event'] is Map && (j['event'] as Map)['masterTrack'] != null
+          ? EventDef.fromJson((j['event'] as Map).cast())
+          : null,
+      parameterStubs = [
+        for (final st in _list(j['parameterStubs']))
+          (
+            _i(st['stubIndex']),
+            st['parameter'] as String? ?? '',
+            _d(st['initialValue'] ?? st['initial']),
+          ),
+      ],
       playMode = _i((j['playlist'] as Map?)?['playMode']),
       entries = [
         for (final e in _list((j['playlist'] as Map?)?['entries']))
@@ -241,6 +274,22 @@ class InstrumentDef {
   final WaveformDef? waveform;
   final int playMode;
   final List<(double, InstrumentDef)> entries;
+
+  /// Trigger chance (%) and a random delay (ms) drawn at each trigger.
+  final double triggerChance, triggerDelayMin, triggerDelayMax;
+
+  /// The instrument's 3D offset distance (the base of property 7).
+  final double offset3dDistance;
+
+  /// Scatterer: seconds between spawns (uniform), spawns per trigger (0:
+  /// no limit), live spawned sounds at most.
+  final double spawnIntervalMin, spawnIntervalMax;
+  final int spawnCount, maxSpawnPolyphony;
+
+  /// Event instrument: the nested event, and its parameter stubs (property
+  /// index on this instrument, the nested parameter's GUID, initial value).
+  final EventDef? nested;
+  final List<(int, String, double)> parameterStubs;
 
   bool get cutoff => flags & 1 != 0;
   PropertyDef? property(int index) =>

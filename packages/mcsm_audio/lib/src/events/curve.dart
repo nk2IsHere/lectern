@@ -65,5 +65,25 @@ class PiecewiseMap {
   }
 }
 
+extension PiecewiseMapUi on PiecewiseMap {
+  /// The UI value that maps to [y] (the map is monotonic), clamped to the
+  /// ends.
+  double unmap(double y) {
+    final p = _points;
+    if (p.isEmpty) return y;
+    final up = p.last.$2 >= p.first.$2;
+    for (var i = 0; i + 1 < p.length; i++) {
+      final (x0, y0) = p[i];
+      final (x1, y1) = p[i + 1];
+      final inside = up ? y >= y0 && y <= y1 : y <= y0 && y >= y1;
+      if (inside) return y1 == y0 ? x0 : x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+    }
+    return (up ? y < p.first.$2 : y > p.first.$2) ? p.first.$1 : p.last.$1;
+  }
+
+  /// The UI range's width.
+  double get span => _points.isEmpty ? 0 : _points.last.$1 - _points.first.$1;
+}
+
 /// dB → linear gain; at or below −80 dB, silence (the fader's floor).
 double dbToGain(double db) => db <= -80 ? 0 : math.pow(10, db / 20).toDouble();
