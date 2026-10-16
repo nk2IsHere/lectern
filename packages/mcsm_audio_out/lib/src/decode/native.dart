@@ -1,4 +1,6 @@
-@ffi.DefaultAsset('package:mcsm_audio_out/src/decode/native.dart')
+// The package's one native library (native/mixer: the decoders, cache and
+// streams live with the mixer, which reads the cache directly).
+@ffi.DefaultAsset('package:mcsm_audio_out/src/mixer/native.dart')
 library;
 
 import 'dart:ffi' as ffi;
@@ -33,7 +35,7 @@ external int oggDecode(
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>(symbol: 'mcsm_audio_free')
 external void audioFree(ffi.Pointer<ffi.Void> p);
 
-// Streamed Ogg Vorbis (src/mcsm_stream.c).
+// Streamed Ogg Vorbis (native/mixer/src/decode/stream.rs).
 final class NativeStream extends ffi.Opaque {}
 
 @ffi.Native<
@@ -91,7 +93,7 @@ external void streamClose(ffi.Pointer<NativeStream> s);
 )
 external int streamReady(ffi.Pointer<NativeStream> s);
 
-// Background whole-file decodes (src/mcsm_jobs.c).
+// Background whole-file decodes (native/mixer/src/decode/jobs.rs).
 final class NativeJob extends ffi.Opaque {}
 
 @ffi.Native<ffi.Pointer<NativeJob> Function(ffi.Pointer<ffi.Char>)>(
@@ -125,7 +127,7 @@ external ffi.Pointer<ffi.Float> jobResult(
 )
 external void jobRelease(ffi.Pointer<NativeJob> j);
 
-// The decoded-audio cache (src/mcsm_pcm_cache.c).
+// The decoded-audio cache (native/mixer/src/decode/cache.rs).
 final class NativePcm extends ffi.Opaque {}
 
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>(symbol: 'mcsm_pcm_want')

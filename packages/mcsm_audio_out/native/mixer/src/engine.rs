@@ -6,16 +6,17 @@
 //! one thread at a time (the device's in real time, the caller's in
 //! lockstep).
 
-use std::cell::RefCell;
 use std::fmt::Write as _;
-use std::rc::Rc;
 use std::sync::atomic::Ordering;
 
 use crate::dmath::*;
 use crate::dsp::{Dsp, Keys};
 use crate::model::*;
-use crate::ring::{Mpsc, Spsc};
-use crate::source::{self, CacheApi, Kind, Src};
+use crate::source::{Garbage, Kind, Src, SrcRef};
+use crossbeam_queue::ArrayQueue;
+use std::sync::Arc;
+
+use atomic_refcell::AtomicRefCell;
 
 // ---------------------------------------------------------------- commands
 
@@ -29,11 +30,12 @@ pub const OP_START_SNAPSHOT: i32 = 7;
 pub const OP_SET_SNAP_PARAM: i32 = 8;
 pub const OP_STOP_SNAPSHOT: i32 = 9;
 pub const OP_FORGET: i32 = 10;
-pub const OP_RETIRE: i32 = 11;
+/// A waveform's source for its slot ([Cmd::id] the waveform), bound by the
+/// poster (spec R4).
+pub const OP_BIND: i32 = 11;
 
 pub const NAME: usize = 160;
 
-#[derive(Clone, Copy)]
 pub struct Cmd {
     pub op: i32,
     pub id: i32,
@@ -48,13 +50,12 @@ pub struct Cmd {
     /// string id.
     pub event: i32,
     pub name_id: i32,
-    pub src: *mut Src,
+    /// START: the voice line; BIND: the source.
+    pub src: Option<SrcRef>,
     pub gen: i64,
     /// For problem texts (an unknown event's or snapshot's path).
     pub name: [u8; NAME],
 }
-
-unsafe impl Send for Cmd {}
 
 impl Cmd {
     pub fn new(op: i32, id: i32, at: i64) -> Cmd {
@@ -69,7 +70,7 @@ impl Cmd {
             flag: false,
             event: -1,
             name_id: -1,
-            src: std::ptr::null_mut(),
+            src: None,
             gen: 0,
             name: [0; NAME],
         }
@@ -102,31 +103,30 @@ pub struct Stat {
 /// lock).
 pub struct Shared {
     pub m: &'static Model,
-    pub api: CacheApi,
     /// Real time: streamed waveforms stream; failed decodes play silence.
     pub streaming: bool,
-    pub ring: Mpsc<Cmd>,
-    pub slots: Vec<std::sync::atomic::AtomicPtr<Src>>,
+    /// Commands from any thread to the render thread.
+    pub ring: ArrayQueue<Cmd>,
     pub gen: std::sync::atomic::AtomicI64,
-    pub bind: std::sync::Mutex<Vec<*mut Src>>,
-    pub garbage: Spsc<*mut Src>,
-    pub requests: Spsc<(*mut Src, usize)>,
-    pub problems: Spsc<[u8; PROBLEM_LEN]>,
-    pub stats: Spsc<Stat>,
+    /// Sources for the collector (source.rs).
+    pub garbage: Arc<Garbage>,
+    /// Stream taps for the service thread to open: (source, tap).
+    pub requests: ArrayQueue<(SrcRef, usize)>,
+    pub problems: ArrayQueue<[u8; PROBLEM_LEN]>,
+    pub stats: ArrayQueue<Stat>,
     pub position: std::sync::atomic::AtomicI64,
     pub consumed: std::sync::atomic::AtomicI64,
     pub paused: std::sync::atomic::AtomicBool,
     pub muted: std::sync::atomic::AtomicBool,
 }
 
-unsafe impl Sync for Shared {}
-unsafe impl Send for Shared {}
-
 /// What the render code reaches besides the object it works on.
 pub struct Cx<'a> {
     pub m: &'static Model,
     pub sh: &'a Shared,
     seen: &'a mut [u32],
+    /// The waveforms' bound sources (the render thread's own table).
+    slots: &'a mut Vec<Option<SrcRef>>,
 }
 
 impl Cx<'_> {
@@ -609,53 +609,47 @@ impl Strip {
 
 /// SourceReader.
 struct Reader {
-    src: *mut Src,
+    src: SrcRef,
     chunk: Vec<f32>,
     one: [f32; 16],
 }
 
 impl Reader {
-    fn new(src: *mut Src) -> Reader {
-        unsafe { source::use_(src) };
+    fn new(src: SrcRef) -> Reader {
         Reader { src, chunk: Vec::new(), one: [0.0; 16] }
     }
 }
 
-impl Drop for Reader {
-    fn drop(&mut self) {
-        unsafe { source::unuse(self.src) };
-    }
-}
-
-fn stream_tap(sh: &Shared, s: &Src, frame: i64) -> usize {
-    let rt = unsafe { s.rt() };
-    let n = rt.ntaps;
-    if (frame as f64) < 0.5 * rt.rate as f64 {
+fn stream_tap(sh: &Shared, s: &SrcRef, frame: i64) -> usize {
+    let v = &s.view;
+    let g = |a: &std::sync::atomic::AtomicI64| a.load(Ordering::Relaxed);
+    let n = v.ntaps.load(Ordering::Relaxed);
+    if (frame as f64) < 0.5 * s.rate() as f64 {
         let mut best = 0;
         for i in 0..n {
-            if rt.tused[i] > rt.tused[best] {
+            if g(&v.tused[i]) > g(&v.tused[best]) {
                 best = i;
             }
         }
-        if frame >= rt.tend[best] || frame < rt.tstart[best] - 2 {
+        if frame >= g(&v.tend[best]) || frame < g(&v.tstart[best]) - 2 {
             return best;
         }
     }
     for i in 0..n {
-        if frame >= rt.tstart[i] - 2 && frame <= rt.tend[i] + 4096 {
+        if frame >= g(&v.tstart[i]) - 2 && frame <= g(&v.tend[i]) + 4096 {
             return i;
         }
     }
-    if n < source::TAPS {
+    if n < crate::source::TAPS {
         // Opened by the service thread; it reads silence until then, as a
         // stream that is still opening does.
-        let _ = sh.requests.push((s as *const Src as *mut Src, n));
-        rt.ntaps = n + 1;
+        let _ = sh.requests.push((s.clone(), n));
+        v.ntaps.store(n + 1, Ordering::Relaxed);
         return n;
     }
     let mut least = 0;
     for i in 1..n {
-        if rt.tused[i] < rt.tused[least] {
+        if g(&v.tused[i]) < g(&v.tused[least]) {
             least = i;
         }
     }
@@ -663,37 +657,39 @@ fn stream_tap(sh: &Shared, s: &Src, frame: i64) -> usize {
 }
 
 /// PcmSource.read.
-fn src_read(sh: &Shared, s: &Src, out: &mut [f32], frame: i64, count: i64) -> i64 {
-    let rt = unsafe { s.rt() };
-    let ch = rt.channels;
-    if frame < 0 || frame >= rt.frames {
+fn src_read(sh: &Shared, s: &SrcRef, out: &mut [f32], frame: i64, count: i64) -> i64 {
+    let ch = s.channels();
+    let frames = s.frames();
+    if frame < 0 || frame >= frames {
         return 0;
     }
     if s.kind == Kind::Stream && count <= 0 {
         return 0;
     }
-    let n = (rt.frames - frame).clamp(0, count);
+    let n = (frames - frame).clamp(0, count);
     let len = (n * ch) as usize;
     if s.kind == Kind::Stream {
         let t = stream_tap(sh, s, frame);
-        let rt = unsafe { s.rt() };
-        rt.tstart[t] = frame;
-        rt.tend[t] = frame + n;
-        rt.clock += 1;
-        rt.tused[t] = rt.clock;
-        let st = s.taps[t].load(Ordering::Acquire);
-        if st.is_null() || unsafe { (sh.api.stream_ready)(st) } != 1 {
-            out[..len].fill(0.0);
-            return n;
+        let v = &s.view;
+        v.tstart[t].store(frame, Ordering::Relaxed);
+        v.tend[t].store(frame + n, Ordering::Relaxed);
+        let clock = v.clock.load(Ordering::Relaxed) + 1;
+        v.clock.store(clock, Ordering::Relaxed);
+        v.tused[t].store(clock, Ordering::Relaxed);
+        match s.taps[t].get() {
+            Some(st) if st.ready() == 1 => {
+                st.read(&mut out[..len], frame, n);
+            }
+            _ => out[..len].fill(0.0),
         }
-        unsafe { (sh.api.stream_read)(st, out.as_mut_ptr(), frame, n) };
         return n;
     }
-    if rt.data.is_null() {
-        out[..len].fill(0.0);
-    } else {
-        let d = unsafe { std::slice::from_raw_parts(rt.data.add((frame * ch) as usize), len) };
-        out[..len].copy_from_slice(d);
+    match s.data() {
+        None => out[..len].fill(0.0),
+        Some(d) => {
+            let at = (frame * ch) as usize;
+            out[..len].copy_from_slice(&d[at..at + len]);
+        }
     }
     n
 }
@@ -716,13 +712,12 @@ fn reader_add(
     pan_l: f64,
     pan_r: f64,
 ) -> bool {
-    let src = unsafe { &*rd.src };
-    let rt = unsafe { src.rt() };
-    let frames = rt.frames;
+    let src = &rd.src;
+    let frames = src.frames();
     if frames <= 0 {
         return false;
     }
-    let ch = rt.channels;
+    let ch = src.channels();
     let mut pos = *posp;
     let first = if pos < 0.0 { 0 } else { dfloor(pos) };
     let last = dfloor(pos + n as f64 * rate) + 1;
@@ -787,8 +782,8 @@ fn reader_add(
 }
 
 /// _format: (gain, downmix).
-fn src_format(src: *mut Src, bus_mono: bool) -> (f64, bool) {
-    let mono = unsafe { (*src).rt().channels } == 1;
+fn src_format(src: &Src, bus_mono: bool) -> (f64, bool) {
+    let mono = src.channels() == 1;
     if mono && !bus_mono {
         return (UPMIX, false);
     }
@@ -800,7 +795,8 @@ fn src_format(src: *mut Src, bus_mono: bool) -> (f64, bool) {
 
 // ---------------------------------------------------------------- instances
 
-type SoundRef = Rc<RefCell<Sound>>;
+/// Shared by the instance's voices and the scatterer that spawned it.
+type SoundRef = Arc<AtomicRefCell<Sound>>;
 
 enum Body {
     Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)> },
@@ -809,7 +805,7 @@ enum Body {
 }
 
 struct Sound {
-    owner: *const (),
+    owner: usize,
     cutoff: bool,
     ended: bool,
     bus: usize,
@@ -839,7 +835,10 @@ const KEY_MAIN: i32 = -2;
 pub struct Inst {
     def: &'static Event,
     rng: Rng,
-    programmer: *mut Src,
+    /// A voice line (a programmer instrument's sound).
+    programmer: Option<SrcRef>,
+    /// The start that made it (the player's handle).
+    serial: i64,
     paused: bool,
     stopping: bool,
     done: bool,
@@ -871,17 +870,6 @@ pub struct Inst {
     volume: f64,
     vol_prev: Option<f64>,
     programmer_started: bool,
-}
-
-impl Drop for Inst {
-    fn drop(&mut self) {
-        if !self.programmer.is_null() {
-            unsafe {
-                let _ = (*(*self.programmer).garbage).push(self.programmer);
-            }
-            self.programmer = std::ptr::null_mut();
-        }
-    }
 }
 
 /// The parameter values an instance's automation reads.
@@ -983,7 +971,7 @@ fn env_level(m: &Mod, mut t: f64) -> f64 {
 
 struct InstSink<'a, 'b> {
     vals: Vals<'a>,
-    keys: &'static [(i32, i64, *const Prop)],
+    keys: &'static [(i32, i64, Prop)],
     strips: &'a mut Vec<Strip>,
     guids: &'a [i32],
     send_out: &'a mut OutMap,
@@ -995,7 +983,7 @@ impl Sink for InstSink<'_, '_> {
     fn prop(&mut self, owner: i32, index: i64) -> Option<f64> {
         for k in self.keys {
             if k.0 == owner && k.1 == index {
-                return self.vals.automated(Some(unsafe { &*k.2 }), None);
+                return self.vals.automated(Some(&k.2), None);
             }
         }
         None
@@ -1019,7 +1007,7 @@ impl Sink for InstSink<'_, '_> {
 }
 
 impl Inst {
-    fn new(cx: &mut Cx, def: &'static Event, rng: Rng, programmer: *mut Src, seek: f64) -> Box<Inst> {
+    fn new(cx: &mut Cx, def: &'static Event, rng: Rng, programmer: Option<SrcRef>, seek: f64) -> Box<Inst> {
         let np = def.params.len();
         let mut values = vec![0.0; np];
         let mut slot = vec![0usize; np];
@@ -1051,6 +1039,7 @@ impl Inst {
             def,
             rng,
             programmer,
+            serial: 0,
             paused: false,
             stopping: false,
             done: false,
@@ -1217,18 +1206,16 @@ impl Inst {
 
     /// programmerLeft.
     fn programmer_left(&self) -> Option<f64> {
-        if self.programmer.is_null() {
-            return None;
-        }
-        let rt = unsafe { (*self.programmer).rt() };
+        let prog = self.programmer.as_ref()?;
+        let (frames, rate) = (prog.frames(), prog.rate());
         for v in &self.voices {
             if let Body::Voice { reader, pos, .. } = &v.borrow().body {
-                if reader.src == self.programmer {
-                    return Some(dmax(0.0, rt.frames as f64 - *pos) / rt.rate as f64);
+                if SrcRef::ptr_eq(&reader.src, prog) {
+                    return Some(dmax(0.0, frames as f64 - *pos) / rate as f64);
                 }
             }
         }
-        Some(if self.programmer_started { 0.0 } else { rt.frames as f64 / rt.rate as f64 })
+        Some(if self.programmer_started { 0.0 } else { frames as f64 / rate as f64 })
     }
 
     fn finish(&mut self) {
@@ -1240,7 +1227,7 @@ impl Inst {
         self.voices.retain(|v| !v.borrow().ended);
     }
 
-    fn cut(&mut self, owner: *const ()) {
+    fn cut(&mut self, owner: usize) {
         for v in &self.voices {
             let mut s = v.borrow_mut();
             if s.owner != owner {
@@ -1321,7 +1308,7 @@ impl Inst {
         Some(&multi.entries[pick].1)
     }
 
-    fn trigger(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, mut at: i64, owner: *const ()) {
+    fn trigger(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, mut at: i64, owner: usize) {
         if inst.chance < 100.0 && self.rng.next() * 100.0 >= inst.chance {
             return;
         }
@@ -1339,7 +1326,7 @@ impl Inst {
         cx: &mut Cx,
         inst: &'static crate::model::Inst,
         at: i64,
-        owner: *const (),
+        owner: usize,
         bus: usize,
         cutoff: bool,
         mut volume: f64,
@@ -1358,7 +1345,7 @@ impl Inst {
                 return;
             }
             INST_SCATTERER => {
-                self.voices.push(Rc::new(RefCell::new(Sound {
+                self.voices.push(Arc::new(AtomicRefCell::new(Sound {
                     owner,
                     cutoff: false,
                     ended: false,
@@ -1371,13 +1358,13 @@ impl Inst {
             INST_EVENT => {
                 let Some(nested) = inst.nested.as_deref() else { return };
                 let rng = Rng::new(dfloor(self.rng.next() * 4294967296.0));
-                let mut child = Inst::new(cx, nested, rng, std::ptr::null_mut(), 0.0);
+                let mut child = Inst::new(cx, nested, rng, None, 0.0);
                 child.volume = db_gain(volume);
                 child.pitch += pitch;
                 for st in &inst.stubs {
                     child.set_param_guid(st.guid, st.initial);
                 }
-                self.voices.push(Rc::new(RefCell::new(Sound {
+                self.voices.push(Arc::new(AtomicRefCell::new(Sound {
                     owner,
                     cutoff,
                     ended: false,
@@ -1394,11 +1381,9 @@ impl Inst {
             }
         }
         let src = if inst.kind == INST_PROGRAMMER {
-            if self.programmer.is_null() {
-                return;
-            }
+            let Some(prog) = &self.programmer else { return };
             self.programmer_started = true;
-            self.programmer
+            prog.clone()
         } else {
             if inst.wave < 0 {
                 return;
@@ -1408,8 +1393,8 @@ impl Inst {
                 None => return,
             }
         };
-        let rate = unsafe { (*src).rt().rate } as f64 / RATE_F * dpow(2.0, pitch / 12.0);
-        self.voices.push(Rc::new(RefCell::new(Sound {
+        let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
+        self.voices.push(Arc::new(AtomicRefCell::new(Sound {
             owner,
             cutoff,
             ended: false,
@@ -1454,7 +1439,7 @@ impl Inst {
         Some((th.cos() * g, th.sin() * g))
     }
 
-    fn spawn(&mut self, cx: &mut Cx, sc_inst: &'static crate::model::Inst, sc_ptr: *const (), sc_bus: usize, at: i64, live: &mut Vec<SoundRef>) {
+    fn spawn(&mut self, cx: &mut Cx, sc_inst: &'static crate::model::Inst, sc_ptr: usize, sc_bus: usize, at: i64, live: &mut Vec<SoundRef>) {
         let Some(e) = self.pick(sc_inst) else { return };
         let n = self.voices.len();
         let vol = sc_inst.volume + self.modulation(cx, sc_inst, 0);
@@ -1469,7 +1454,7 @@ impl Inst {
     // --- sounds ------------------------------------------------------------
 
     fn render_sound(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
-        let sp = Rc::as_ptr(sr) as *const ();
+        let sp = Arc::as_ptr(sr) as usize;
         let (ended, kind, bus) = {
             let s = sr.borrow();
             let kind = match &s.body {
@@ -1535,8 +1520,8 @@ impl Inst {
         let bus = s.bus;
         let Sound { delay, body, .. } = &mut *s;
         let Body::Voice { reader, rate, gain, lp, pos, pan } = body else { unreachable!() };
-        let src = reader.src;
-        if !unsafe { source::ready(&*src, &cx.sh.api) } {
+        let src = &reader.src;
+        if !src.ready() {
             *delay = (*delay - frames).max(0);
             return true;
         }
@@ -1553,7 +1538,7 @@ impl Inst {
             if bus_mono {
                 k *= (l * l + r * r).sqrt();
             } else {
-                let sc = if unsafe { (*src).rt().channels } == 1 { 1.0 } else { SQRT2 };
+                let sc = if src.channels() == 1 { 1.0 } else { SQRT2 };
                 k = 1.0;
                 gl = l * sc;
                 gr = r * sc;
@@ -1643,8 +1628,8 @@ impl Inst {
         let pitch = inst.pitch + self.modulation(cx, inst, 1);
         let volume = self.vals().automated(inst.prop(0), None).unwrap_or(inst.volume);
         let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
+        let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let reader = Reader::new(src);
-        let rate = unsafe { (*src).rt().rate } as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let gain = db_gain(volume + self.modulation(cx, inst, 0));
         Some(Box::new(Locked { reader, bus, rate, gain }))
     }
@@ -1704,7 +1689,7 @@ impl Inst {
                 continue;
             }
             let inside = c >= p.start && c < p.start + p.length;
-            let owner = p as *const Placement as *const ();
+            let owner = p as *const Placement as usize;
             if inside && !self.async_inside[k] {
                 self.async_inside[k] = true;
                 self.trigger(cx, &p.inst, at, owner);
@@ -1726,7 +1711,7 @@ impl Inst {
                 continue;
             }
             self.async_inside[k] = false;
-            self.cut(p as *const Placement as *const ());
+            self.cut(p as *const Placement as usize);
         }
     }
 
@@ -1767,7 +1752,7 @@ impl Inst {
                 }
             }
             let bus_mono = self.strips[s.bus].mono;
-            let (fk, down) = src_format(s.reader.src, bus_mono);
+            let (fk, down) = src_format(&s.reader.src, bus_mono);
             let mut pos = (lo - p.start) as f64 * s.rate;
             let (rate, g) = (s.rate, s.gain * fk);
             let bus = s.bus;
@@ -1801,7 +1786,7 @@ impl Inst {
                 self.locked[k] = self.lock(cx, p);
             }
             if let Some(s) = &self.locked[k] {
-                if !unsafe { source::ready(&*s.reader.src, &cx.sh.api) } {
+                if !s.reader.src.ready() {
                     return;
                 }
             }
@@ -1871,7 +1856,7 @@ impl Inst {
         for (k, p) in d.place.iter().enumerate() {
             if !p.timelocked && self.async_inside[k] && !(self.cursor >= p.start && self.cursor < p.start + p.length) {
                 self.async_inside[k] = false;
-                self.cut(p as *const Placement as *const ());
+                self.cut(p as *const Placement as usize);
             }
         }
     }
@@ -1884,7 +1869,7 @@ impl Inst {
             for s in &p.sheets {
                 let inside = v >= s.start && v < s.start + s.length;
                 let was = self.sheet_inside[flat];
-                let owner = s as *const Sheet as *const ();
+                let owner = s as *const Sheet as usize;
                 if inside && !was {
                     self.sheet_inside[flat] = true;
                     self.trigger(cx, &s.inst, 0, owner);
@@ -2097,14 +2082,15 @@ impl Inst {
 }
 
 /// player.sample: the bound source of waveform [w], or a problem.
-fn sample(cx: &mut Cx, w: i32) -> Option<*mut Src> {
-    let s = cx.sh.slots.get(w as usize)?.load(Ordering::Acquire);
-    if s.is_null() || unsafe { (*s).kind } == Kind::Failed {
-        let wv = &cx.m.waves[w as usize];
-        problem!(cx, "no sample {} ({})", cx.s(wv.label), cx.s(wv.bank_name));
-        return None;
+fn sample(cx: &mut Cx, w: i32) -> Option<SrcRef> {
+    match cx.slots.get(w as usize)? {
+        Some(s) if s.kind != Kind::Failed => Some(s.clone()),
+        _ => {
+            let wv = &cx.m.waves[w as usize];
+            problem!(cx, "no sample {} ({})", cx.s(wv.label), cx.s(wv.bank_name));
+            None
+        }
     }
-    Some(s)
 }
 
 // ---------------------------------------------------------------- the mixer
@@ -2457,10 +2443,14 @@ pub struct Core {
     started: i64,
     snap_started: i64,
     insts: Vec<Box<Inst>>,
-    live: Vec<(i32, *mut Inst)>,
+    /// Command ids → the instance's serial.
+    live: Vec<(i32, i64)>,
     ended: Vec<i64>,
     nended: usize,
-    snaplive: Vec<(i32, *mut Snap)>,
+    /// Snapshot ids → the snapshot's order.
+    snaplive: Vec<(i32, i64)>,
+    /// The waveforms' bound sources.
+    slots: Vec<Option<SrcRef>>,
     graph: Graph,
     inputs: OutMap,
     queue: Vec<Cmd>,
@@ -2472,7 +2462,8 @@ pub struct Core {
 impl Core {
     pub fn new(sh: &Shared, seed: i64) -> Core {
         let mut seen = vec![0u32; 4096];
-        let mut cx = Cx { m: sh.m, sh, seen: &mut seen };
+        let mut slots: Vec<Option<SrcRef>> = (0..sh.m.waves.len()).map(|_| None).collect();
+        let mut cx = Cx { m: sh.m, sh, seen: &mut seen, slots: &mut slots };
         let graph = Graph::new(&mut cx);
         Core {
             m: sh.m,
@@ -2484,6 +2475,7 @@ impl Core {
             ended: vec![i64::MIN; ENDED],
             nended: 0,
             snaplive: Vec::with_capacity(64),
+            slots,
             graph,
             inputs: OutMap::default(),
             queue: Vec::with_capacity(QUEUE),
@@ -2491,11 +2483,6 @@ impl Core {
             position: 0,
             seen,
         }
-    }
-
-    /// Voice lines in commands not applied yet (an engine's teardown).
-    pub fn pending_sources(&self) -> Vec<*mut Src> {
-        self.queue.iter().filter(|c| !c.src.is_null()).map(|c| c.src).collect()
     }
 
     fn ended_has(&self, id: i32) -> bool {
@@ -2526,8 +2513,8 @@ impl Core {
     }
 
     fn event(&mut self, cx: &mut Cx, id: i32, report: bool) -> Option<&mut Inst> {
-        if let Some(l) = self.live.iter().find(|l| l.0 == id) {
-            return Some(unsafe { &mut *l.1 });
+        if let Some(&(_, serial)) = self.live.iter().find(|l| l.0 == id) {
+            return self.insts.iter_mut().find(|e| e.serial == serial).map(|e| &mut **e);
         }
         if report && !self.ended_has(id) {
             problem!(cx, "no event instance {}", id);
@@ -2536,37 +2523,28 @@ impl Core {
     }
 
     fn snap(&mut self, cx: &mut Cx, id: i32) -> Option<&mut Snap> {
-        if let Some(l) = self.snaplive.iter().find(|l| l.0 == id) {
-            return Some(unsafe { &mut *l.1 });
+        if let Some(&(_, order)) = self.snaplive.iter().find(|l| l.0 == id) {
+            return self.graph.active.iter_mut().find(|s| s.order == order).map(|s| &mut **s);
         }
         problem!(cx, "no snapshot instance {}", id);
         None
     }
 
-    fn start(&mut self, cx: &mut Cx, c: &Cmd) {
-        let prog = c.src;
-        let garbage = |sh: &Shared, p: *mut Src| {
-            if !p.is_null() {
-                let _ = sh.garbage.push(p);
-            }
-        };
+    fn start(&mut self, cx: &mut Cx, mut c: Cmd) {
+        let prog = c.src.take();
         if c.event < 0 {
             problem!(cx, "unknown event {}", c.name_str());
-            garbage(cx.sh, prog);
             return;
         }
         let def: &'static Event = &self.m.events[c.event as usize];
         let mut seek = c.seek;
         if c.has_resync {
-            let len = if !prog.is_null() {
-                let rt = unsafe { (*prog).rt() };
-                ((rt.frames * 1000) / rt.rate) as f64 / 1000.0
-            } else {
-                def.tl_length as f64 / RATE_F
+            let len = match &prog {
+                Some(p) => ((p.frames() * 1000) / p.rate()) as f64 / 1000.0,
+                None => def.tl_length as f64 / RATE_F,
             };
             let past = if seek > 0.0 && seek > c.resync { seek } else { -1.0 };
             if len > 0.0 && past > len {
-                garbage(cx.sh, prog);
                 return;
             }
             seek = if c.resync >= len || 0.1 >= seek { 0.0 } else { dmax(past, 0.0) };
@@ -2574,15 +2552,16 @@ impl Core {
         self.started += 1;
         let rng = Rng::new(self.seed.wrapping_mul(0x9e3779b1).wrapping_add(self.started));
         let mut e = Inst::new(cx, def, rng, prog, seek);
-        let p: *mut Inst = &mut *e;
+        let serial = self.started;
+        e.serial = serial;
         self.insts.push(e);
         match self.live.iter_mut().find(|l| l.0 == c.id) {
-            Some(l) => l.1 = p,
-            None => self.live.push((c.id, p)),
+            Some(l) => l.1 = serial,
+            None => self.live.push((c.id, serial)),
         }
     }
 
-    fn apply(&mut self, cx: &mut Cx, c: &Cmd) {
+    fn apply(&mut self, cx: &mut Cx, mut c: Cmd) {
         match c.op {
             OP_START => self.start(cx, c),
             OP_SET_PARAM => {
@@ -2628,18 +2607,17 @@ impl Core {
                 let d: &'static Event = &self.m.snaps[c.event as usize];
                 let order = self.snap_started;
                 self.snap_started += 1;
-                let mut s = Box::new(Snap {
+                let s = Box::new(Snap {
                     def: d,
                     order,
                     priority: d.priority,
                     stopped: false,
                     values: d.snap_params.iter().map(|sp| d.params[sp.1].def).collect(),
                 });
-                let p: *mut Snap = &mut *s;
                 self.graph.active.push(s);
                 match self.snaplive.iter_mut().find(|l| l.0 == c.id) {
-                    Some(l) => l.1 = p,
-                    None => self.snaplive.push((c.id, p)),
+                    Some(l) => l.1 = order,
+                    None => self.snaplive.push((c.id, order)),
                 }
             }
             OP_SET_SNAP_PARAM => {
@@ -2659,8 +2637,13 @@ impl Core {
                     self.snaplive.retain(|l| l.0 != c.id);
                 }
             }
-            OP_FORGET => forget(cx.sh, c.gen),
-            OP_RETIRE => unsafe { retire(c.src) },
+            OP_FORGET => forget(cx, c.gen),
+            OP_BIND => {
+                // The binding it replaces goes when no voice reads it.
+                if let Some(slot) = cx.slots.get_mut(c.id as usize) {
+                    *slot = c.src.take();
+                }
+            }
             _ => {}
         }
     }
@@ -2668,9 +2651,6 @@ impl Core {
     fn queue_add(&mut self, cx: &mut Cx, c: Cmd) {
         if self.queue.len() >= QUEUE {
             problem!(cx, "audio command queue full");
-            if c.op == OP_START && !c.src.is_null() {
-                let _ = cx.sh.garbage.push(c.src);
-            }
             return;
         }
         let i = self.queue.partition_point(|q| q.at <= c.at);
@@ -2705,10 +2685,11 @@ impl Core {
     pub fn render(&mut self, sh: &Shared, out: &mut [f32]) {
         let frames = (out.len() / 2) as i64;
         let mut seen = std::mem::take(&mut self.seen);
-        let mut cx = Cx { m: self.m, sh, seen: &mut seen };
+        let mut slots = std::mem::take(&mut self.slots);
+        let mut cx = Cx { m: self.m, sh, seen: &mut seen, slots: &mut slots };
         while let Some(c) = sh.ring.pop() {
-            if c.at < 0 || c.op == OP_FORGET || c.op == OP_RETIRE {
-                self.apply(&mut cx, &c);
+            if c.at < 0 || c.op == OP_FORGET || c.op == OP_BIND {
+                self.apply(&mut cx, c);
             } else {
                 self.queue_add(&mut cx, c);
             }
@@ -2718,7 +2699,7 @@ impl Core {
         while done < frames {
             while !self.queue.is_empty() && self.queue[0].at <= self.position {
                 let c = self.queue.remove(0);
-                self.apply(&mut cx, &c);
+                self.apply(&mut cx, c);
             }
             let mut n = frames - done;
             if let Some(q) = self.queue.first() {
@@ -2746,8 +2727,8 @@ impl Core {
             // Ended ids; finished instances leave the player.
             let mut k = 0;
             while k < self.live.len() {
-                let (id, p) = self.live[k];
-                if unsafe { (*p).done } {
+                let (id, serial) = self.live[k];
+                if self.insts.iter().find(|e| e.serial == serial).is_none_or(|e| e.done) {
                     self.ended_add(id);
                     self.live.remove(k);
                 } else {
@@ -2758,36 +2739,18 @@ impl Core {
         }
         self.scratch = scratch;
         self.seen = seen;
+        self.slots = slots;
         sh.position.store(self.position, Ordering::Release);
     }
 }
 
 /// A scene change (render thread): bindings of older generations leave
-/// their slots; streams stay (the Dart player keeps them too).
-fn forget(sh: &Shared, gen: i64) {
-    for slot in &sh.slots {
-        let p = slot.load(Ordering::Acquire);
-        if p.is_null() {
-            continue;
+/// their slots (each goes once no voice reads it); streams stay (the Dart
+/// player keeps them too).
+fn forget(cx: &mut Cx, gen: i64) {
+    for slot in cx.slots.iter_mut() {
+        if slot.as_ref().is_some_and(|s| s.kind != Kind::Stream && s.gen < gen) {
+            *slot = None;
         }
-        let s = unsafe { &*p };
-        if s.kind == Kind::Stream || s.gen >= gen {
-            continue;
-        }
-        if slot.compare_exchange(p, std::ptr::null_mut(), Ordering::AcqRel, Ordering::Acquire).is_ok() {
-            unsafe { retire(p) };
-        }
-    }
-}
-
-/// A binding left its slot: freed once no voice reads it.
-unsafe fn retire(p: *mut Src) {
-    if p.is_null() {
-        return;
-    }
-    let rt = (*p).rt();
-    rt.retired = true;
-    if rt.users <= 0 {
-        let _ = (*(*p).garbage).push(p);
     }
 }

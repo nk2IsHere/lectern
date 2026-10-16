@@ -13,7 +13,6 @@ final class NativeMixer extends ffi.Opaque {}
     ffi.Int64,
     ffi.Int64,
     ffi.Int32,
-    ffi.Pointer<ffi.IntPtr>,
   )
 >(symbol: 'mcsm_mix_create')
 external ffi.Pointer<NativeMixer> mixCreate(
@@ -21,7 +20,6 @@ external ffi.Pointer<NativeMixer> mixCreate(
   int len,
   int seed,
   int streaming,
-  ffi.Pointer<ffi.IntPtr> api,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<NativeMixer>)>(symbol: 'mcsm_mix_destroy')

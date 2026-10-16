@@ -4,17 +4,20 @@
 
 use std::collections::HashMap;
 
+#[derive(Clone)]
 pub struct Curve {
     pub x: Vec<f64>,
     pub y: Vec<f64>,
     pub s: Vec<f64>,
 }
 
+#[derive(Clone)]
 pub struct PMap {
     pub x: Vec<f64>,
     pub y: Vec<f64>,
 }
 
+#[derive(Clone)]
 pub struct Auto {
     pub timeline: bool,
     pub guid: i32,
@@ -26,6 +29,7 @@ pub struct Auto {
 pub const MOD_RANDOM: i32 = 0;
 pub const MOD_AHDSR: i32 = 1;
 
+#[derive(Clone)]
 pub struct Mod {
     pub kind: i32,
     pub type_str: i32,
@@ -40,6 +44,7 @@ pub struct Mod {
     pub release: f64,
 }
 
+#[derive(Clone)]
 pub struct Prop {
     pub index: i64,
     pub ty: i64,
@@ -207,7 +212,7 @@ pub struct Event {
     /// last parameter with each.
     pub snap_params: Vec<(i32, usize)>,
     /// EventInstance._props: (owner, index) → the automated property.
-    pub keys: Vec<(i32, i64, *const Prop)>,
+    pub keys: Vec<(i32, i64, Prop)>,
     pub nsheets: usize,
     /// Waveforms an instance may play (top-level events).
     pub waves: Vec<i32>,
@@ -257,9 +262,6 @@ pub struct Model {
     pub s_bus_root: i32,
     pub s_mbus: i32,
 }
-
-unsafe impl Send for Model {}
-unsafe impl Sync for Model {}
 
 impl Model {
     pub fn id(&self, s: &str) -> i32 {
@@ -494,15 +496,15 @@ impl<'a> Rd<'a> {
             nsheets,
             waves: Vec::new(),
         });
-        let mut keys: Vec<(i32, i64, *const Prop)> = Vec::new();
+        let mut keys: Vec<(i32, i64, Prop)> = Vec::new();
         let mut add = |owner: i32, p: &Prop| {
             if p.autos.is_empty() {
                 return;
             }
             if let Some(k) = keys.iter_mut().find(|k| k.0 == owner && k.1 == p.index) {
-                k.2 = p;
+                k.2 = p.clone();
             } else {
-                keys.push((owner, p.index, p));
+                keys.push((owner, p.index, p.clone()));
             }
         };
         let buses: Vec<&Bus> =

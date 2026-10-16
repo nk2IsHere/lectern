@@ -1,32 +1,22 @@
 //! Sample sources (spec R4, R8): the decoded-audio cache's entries and
-//! native streams, bound to the engine's waveform slots by the thread that
-//! posts a start, read by the render thread, released by the collector.
+//! streams, bound to the engine's waveform slots by the thread that posts a
+//! start, read by the render thread, freed by the collector.
+//!
+//! A source is shared through [SrcRef]s. Freeing one takes locks (the
+//! cache's, a stream's), which the render thread must not, so the last
+//! reference never goes away where it is dropped: a dropped [SrcRef] hands
+//! its share to the engine's garbage queue, and the collector (the service
+//! thread, or the lockstep caller after a render) drops it there.
 
-use std::cell::UnsafeCell;
-use std::ffi::{c_char, c_void, CString};
-use std::ptr::null_mut;
-use std::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, OnceLock};
 
-use crate::ring::Spsc;
+use crossbeam_queue::ArrayQueue;
 
-/// The C cache's and streams' entry points (mcsm_pcm_cache.c,
-/// mcsm_stream.c), handed over by Dart at creation.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct CacheApi {
-    pub acquire: unsafe extern "C" fn(*const c_char) -> *mut c_void,
-    pub state: unsafe extern "C" fn(*mut c_void) -> i32,
-    pub wait: unsafe extern "C" fn(*mut c_void) -> i32,
-    pub data: unsafe extern "C" fn(*mut c_void, *mut i64, *mut i32, *mut i32) -> *mut f32,
-    pub release: unsafe extern "C" fn(*mut c_void),
-    pub stream_open: unsafe extern "C" fn(*const c_char, f64) -> *mut c_void,
-    pub stream_ready: unsafe extern "C" fn(*mut c_void) -> i32,
-    pub stream_read: unsafe extern "C" fn(*mut c_void, *mut f32, i64, i64) -> i64,
-    pub stream_take_missing: unsafe extern "C" fn(*mut c_void) -> i64,
-    pub stream_close: unsafe extern "C" fn(*mut c_void),
-}
+use crate::decode::cache::{Held, FAILED, READY};
+use crate::decode::stream::Stream;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Pcm,
     Stream,
@@ -37,172 +27,227 @@ pub enum Kind {
 
 pub const TAPS: usize = 4;
 
-/// What only the render thread touches.
-pub struct SrcRt {
-    pub data: *const f32,
-    pub frames: i64,
-    pub channels: i64,
-    pub rate: i64,
-    pub taken: bool,
-    pub users: i32,
-    pub retired: bool,
-    pub tstart: [i64; TAPS],
-    pub tend: [i64; TAPS],
-    pub tused: [i64; TAPS],
-    pub ntaps: usize,
-    pub clock: i64,
+/// Sources waiting for the collector.
+pub type Garbage = ArrayQueue<Arc<Src>>;
+
+/// The render thread's view of a source. Only the render thread writes it
+/// once the source is shared (atomics with relaxed order: plain loads and
+/// stores, no locks).
+pub struct View {
+    frames: AtomicI64,
+    channels: AtomicI64,
+    rate: AtomicI64,
+    /// The decode's format replaced the bank's (or the decode failed).
+    taken: AtomicBool,
+    /// Stream taps: the frames each read last, and when.
+    pub tstart: [AtomicI64; TAPS],
+    pub tend: [AtomicI64; TAPS],
+    pub tused: [AtomicI64; TAPS],
+    pub ntaps: AtomicUsize,
+    pub clock: AtomicI64,
 }
 
 pub struct Src {
     pub kind: Kind,
-    pub entry: *mut c_void,
     pub gen: i64,
-    /// A voice line: owned by its instance, never bound to a slot.
-    pub owned: bool,
-    pub path: CString,
-    /// 0 loading, 1 ready, 2 failed (published by the binder or the service
-    /// thread with release order).
-    pub ready: AtomicU8,
-    pub pdata: AtomicPtr<f32>,
-    pub pframes: AtomicI64,
-    pub pchannels: AtomicI32,
-    pub prate: AtomicI32,
-    pub taps: [AtomicPtr<c_void>; TAPS],
-    pub rt: UnsafeCell<SrcRt>,
-    pub garbage: *const Spsc<*mut Src>,
+    pub path: String,
+    /// The cache entry it plays (Kind::Pcm).
+    pcm: Option<Held>,
+    /// Stream readers, opened by the service thread on the render thread's
+    /// request (tap 0 when bound).
+    pub taps: [OnceLock<Stream>; TAPS],
+    pub view: View,
+    garbage: Arc<Garbage>,
 }
 
-unsafe impl Send for Src {}
-unsafe impl Sync for Src {}
-
 impl Src {
-    pub fn new(
-        kind: Kind,
-        path: &str,
-        gen: i64,
-        frames: i64,
-        channels: i64,
-        rate: i64,
-        garbage: &Spsc<*mut Src>,
-    ) -> Box<Src> {
-        Box::new(Src {
+    pub fn new(kind: Kind, path: &str, gen: i64, frames: i64, channels: i64, rate: i64, garbage: &Arc<Garbage>) -> Src {
+        Src {
             kind,
-            entry: null_mut(),
             gen,
-            owned: false,
-            path: CString::new(path).unwrap_or_default(),
-            ready: AtomicU8::new(0),
-            pdata: AtomicPtr::new(null_mut()),
-            pframes: AtomicI64::new(0),
-            pchannels: AtomicI32::new(0),
-            prate: AtomicI32::new(0),
-            taps: [const { AtomicPtr::new(null_mut()) }; TAPS],
-            rt: UnsafeCell::new(SrcRt {
-                data: std::ptr::null(),
-                frames,
-                channels,
-                rate,
-                taken: false,
-                users: 0,
-                retired: false,
-                tstart: [0; TAPS],
-                tend: [0; TAPS],
-                tused: [0; TAPS],
-                ntaps: if kind == Kind::Stream { 1 } else { 0 },
-                clock: 0,
-            }),
-            garbage,
-        })
-    }
-
-    /// The render thread's fields.
-    #[allow(clippy::mut_from_ref)]
-    pub unsafe fn rt(&self) -> &mut SrcRt {
-        &mut *self.rt.get()
-    }
-
-    /// Publishes a decoded entry's data (state 1 ready, −1 failed).
-    pub unsafe fn publish(&self, api: &CacheApi, state: i32) {
-        if state == 1 {
-            let (mut f, mut c, mut r) = (0i64, 0i32, 0i32);
-            let p = (api.data)(self.entry, &mut f, &mut c, &mut r);
-            self.pdata.store(p, Ordering::Relaxed);
-            self.pframes.store(f, Ordering::Relaxed);
-            self.pchannels.store(c, Ordering::Relaxed);
-            self.prate.store(r, Ordering::Relaxed);
-            self.ready.store(1, Ordering::Release);
-        } else if state == -1 {
-            self.ready.store(2, Ordering::Release);
+            path: path.to_string(),
+            pcm: None,
+            taps: [const { OnceLock::new() }; TAPS],
+            view: View {
+                frames: AtomicI64::new(frames),
+                channels: AtomicI64::new(channels),
+                rate: AtomicI64::new(rate),
+                taken: AtomicBool::new(false),
+                tstart: [const { AtomicI64::new(0) }; TAPS],
+                tend: [const { AtomicI64::new(0) }; TAPS],
+                tused: [const { AtomicI64::new(0) }; TAPS],
+                ntaps: AtomicUsize::new(if kind == Kind::Stream { 1 } else { 0 }),
+                clock: AtomicI64::new(0),
+            },
+            garbage: garbage.clone(),
         }
     }
 
-    /// Releases what it holds (the collector; never the render thread).
-    pub unsafe fn destroy(p: *mut Src, api: &CacheApi) {
-        let s = Box::from_raw(p);
-        if !s.entry.is_null() {
-            (api.release)(s.entry);
+    /// Plays [held] (a cache entry).
+    pub fn with_pcm(mut self, held: Held) -> Src {
+        self.pcm = Some(held);
+        self
+    }
+
+    pub fn held(&self) -> Option<&Held> {
+        self.pcm.as_ref()
+    }
+
+    pub fn frames(&self) -> i64 {
+        self.view.frames.load(Relaxed)
+    }
+    pub fn channels(&self) -> i64 {
+        self.view.channels.load(Relaxed)
+    }
+    pub fn rate(&self) -> i64 {
+        self.view.rate.load(Relaxed)
+    }
+
+    /// The decoded samples once taken (None: not there, or failed).
+    pub fn data(&self) -> Option<&[f32]> {
+        if !self.view.taken.load(Relaxed) {
+            return None;
         }
-        for t in &s.taps {
-            let t = t.load(Ordering::Acquire);
-            if !t.is_null() {
-                (api.stream_close)(t);
+        self.pcm.as_ref().and_then(|h| h.entry().pcm()).map(|p| &p.samples[..])
+    }
+
+    /// CachedPcmSource._take on the render thread: the decode's format
+    /// replaces the bank's once the data is there.
+    pub fn take(&self) {
+        let v = &self.view;
+        if v.taken.load(Relaxed) || self.kind != Kind::Pcm {
+            return;
+        }
+        let Some(e) = self.pcm.as_ref().map(Held::entry) else { return };
+        match e.state() {
+            READY => {
+                if let Some(p) = e.pcm() {
+                    v.frames.store(p.frames, Relaxed);
+                    v.channels.store(p.channels as i64, Relaxed);
+                    v.rate.store(p.rate as i64, Relaxed);
+                }
+                v.taken.store(true, Relaxed);
+            }
+            FAILED => v.taken.store(true, Relaxed),
+            _ => {}
+        }
+    }
+
+    /// pcmReady.
+    pub fn ready(&self) -> bool {
+        match self.kind {
+            Kind::Pcm => {
+                self.take();
+                self.view.taken.load(Relaxed)
+            }
+            Kind::Stream => self.taps[0].get().is_some_and(|t| t.ready() != 0),
+            Kind::Failed => true,
+        }
+    }
+}
+
+/// A shared reference to a source; dropping it never frees the source
+/// where it is dropped (see the module comment).
+pub struct SrcRef(Option<Arc<Src>>);
+
+impl SrcRef {
+    pub fn new(src: Src) -> SrcRef {
+        SrcRef(Some(Arc::new(src)))
+    }
+
+    pub fn ptr_eq(a: &SrcRef, b: &SrcRef) -> bool {
+        match (&a.0, &b.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
+impl std::ops::Deref for SrcRef {
+    type Target = Src;
+    fn deref(&self) -> &Src {
+        self.0.as_ref().expect("a live SrcRef")
+    }
+}
+
+impl Clone for SrcRef {
+    fn clone(&self) -> SrcRef {
+        SrcRef(self.0.clone())
+    }
+}
+
+impl Drop for SrcRef {
+    fn drop(&mut self) {
+        if let Some(s) = self.0.take() {
+            let g = s.garbage.clone();
+            if let Err(s) = g.push(s) {
+                // The queue is full (the collector stalled): keep the
+                // source rather than free it here.
+                std::mem::forget(s);
             }
         }
+    }
+}
+
+/// The collector: drops what the queue holds (never the render thread).
+pub fn collect(garbage: &Garbage) {
+    while let Some(s) = garbage.pop() {
         drop(s);
     }
 }
 
-/// CachedPcmSource._take on the render thread: the decode's format replaces
-/// the bank's once the data is there.
-pub unsafe fn take(s: &Src) {
-    let rt = s.rt();
-    if rt.taken || s.kind != Kind::Pcm {
-        return;
-    }
-    match s.ready.load(Ordering::Acquire) {
-        1 => {
-            rt.data = s.pdata.load(Ordering::Relaxed);
-            rt.frames = s.pframes.load(Ordering::Relaxed);
-            rt.channels = s.pchannels.load(Ordering::Relaxed) as i64;
-            rt.rate = s.prate.load(Ordering::Relaxed) as i64;
-            rt.taken = true;
-        }
-        2 => rt.taken = true,
-        _ => {}
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// pcmReady.
-pub unsafe fn ready(s: &Src, api: &CacheApi) -> bool {
-    match s.kind {
-        Kind::Pcm => {
-            take(s);
-            s.rt().taken
-        }
-        Kind::Stream => {
-            let t = s.taps[0].load(Ordering::Acquire);
-            !t.is_null() && (api.stream_ready)(t) != 0
-        }
-        Kind::Failed => true,
+    fn garbage() -> Arc<Garbage> {
+        Arc::new(ArrayQueue::new(8))
     }
-}
 
-/// A voice stops reading [s]: a retired binding nobody reads goes to the
-/// collector.
-pub unsafe fn unuse(s: *mut Src) {
-    let src = &*s;
-    if src.owned {
-        return;
+    #[test]
+    fn a_dropped_reference_goes_to_the_collector() {
+        let g = garbage();
+        let a = SrcRef::new(Src::new(Kind::Failed, "x", 0, 0, 1, 48000, &g));
+        let b = a.clone();
+        let weak = Arc::downgrade(a.0.as_ref().unwrap());
+        drop(a);
+        drop(b);
+        // Both shares wait in the queue; the source is still there.
+        assert_eq!(g.len(), 2);
+        assert!(weak.upgrade().is_some());
+        collect(&g);
+        assert_eq!(g.len(), 0);
+        assert!(weak.upgrade().is_none());
     }
-    let rt = src.rt();
-    rt.users -= 1;
-    if rt.users <= 0 && rt.retired {
-        let _ = (*src.garbage).push(s);
-    }
-}
 
-pub unsafe fn use_(s: *mut Src) {
-    if !(*s).owned {
-        (*s).rt().users += 1;
+    #[test]
+    // The kept source is leaked on purpose, which Miri reports.
+    #[cfg_attr(miri, ignore)]
+    fn a_full_queue_keeps_the_source() {
+        let g: Arc<Garbage> = Arc::new(ArrayQueue::new(1));
+        let a = SrcRef::new(Src::new(Kind::Failed, "a", 0, 0, 1, 48000, &g));
+        let b = SrcRef::new(Src::new(Kind::Failed, "b", 0, 0, 1, 48000, &g));
+        let wb = Arc::downgrade(b.0.as_ref().unwrap());
+        drop(a);
+        drop(b);
+        assert_eq!(g.len(), 1);
+        assert!(wb.upgrade().is_some());
+        collect(&g);
+    }
+
+    #[test]
+    fn shares_cross_threads() {
+        let g = garbage();
+        let a = SrcRef::new(Src::new(Kind::Pcm, "p", 3, 10, 2, 44100, &g));
+        let b = a.clone();
+        let t = std::thread::spawn(move || {
+            assert_eq!(b.frames(), 10);
+            assert_eq!(b.gen, 3);
+        });
+        t.join().unwrap();
+        assert!(!a.ready());
+        drop(a);
+        collect(&g);
+        assert_eq!(g.len(), 0);
     }
 }

@@ -3,15 +3,29 @@ name = "mcsm_mixer"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "The mcsm native audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md)"
+description = "mcsm_audio_out's native library: the decoders (minimp3, stb_vorbis), the decoded-audio cache, streams and the audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md)"
 
 [lib]
 name = "mcsm_mixer"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# A bounded lock-free queue that never allocates after creation: the
+# commands from any isolate (many producers) and the render thread's
+# outgoing records.
+crossbeam-queue = "0.3"
+# RefCell's borrow rules with an atomic flag: the render's sounds are
+# shared within the render (voices and scatterers) and the render moves
+# between threads (lockstep callers, the device's thread).
+atomic_refcell = "0.1"
+
+[build-dependencies]
+cc = "1"
 
 [profile.release]
 opt-level = 3
 codegen-units = 1
 debug = false
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

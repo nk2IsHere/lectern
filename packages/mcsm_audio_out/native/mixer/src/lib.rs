@@ -1,32 +1,41 @@
-//! mcsm's native audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-
-//! design.md): mcsm_audio's Dart render (event instances, voices, bus
-//! strips, DSPs, the Master Bank graph, snapshots) on a thread outside the
-//! Dart heap, driven by commands any isolate posts, rendering the same bits.
+//! mcsm_audio_out's native library: the decoders, the decoded-audio cache
+//! and streams ([decode]), and the audio mixer (docs/superpowers/specs/
+//! 2026-10-16-native-mixer-design.md): mcsm_audio's Dart render (event
+//! instances, voices, bus strips, DSPs, the Master Bank graph, snapshots) on
+//! a thread outside the Dart heap, driven by commands any isolate posts,
+//! rendering the same bits.
 //!
 //! Threads: posters (Dart isolates) bind sources and push commands; the
 //! render thread (the device's IO callback, or the caller in lockstep)
-//! drains them and renders; the service thread publishes decodes, opens
-//! stream taps and releases what the render thread let go.
+//! drains them and renders; the service thread opens stream taps and frees
+//! what the render thread let go.
+//!
+//! `unsafe` lives only at the FFI edge (the `extern "C"` functions here and
+//! in decode/ffi.rs, the decoders' and CoreAudio's calls) and in the render
+//! thread's allocator (alloc.rs) (docs/memory/decision-native-rust.md).
 
 pub mod alloc;
+pub mod decode;
 pub mod device;
 pub mod dmath;
 pub mod dsp;
 pub mod engine;
 pub mod model;
-pub mod ring;
 pub mod source;
 
-use std::cell::UnsafeCell;
-use std::ffi::{c_char, c_void, CStr};
+use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use crossbeam_queue::ArrayQueue;
+
+use decode::cache::{Held, READY};
+use decode::stream::Stream;
 use engine::{Cmd, Core, Shared, Stat};
-use source::{CacheApi, Kind, Src};
+use source::{Kind, Src, SrcRef};
 
 #[global_allocator]
 static ALLOC: alloc::MixAlloc = alloc::MixAlloc;
@@ -34,60 +43,86 @@ static ALLOC: alloc::MixAlloc = alloc::MixAlloc;
 /// The render thread's arena: 1 GiB of address space, committed as used.
 const ARENA: usize = 1 << 30;
 
-pub struct Engine {
-    arena: *mut alloc::Arena,
-    model: *mut model::Model,
-    shared: *mut Shared,
-    core: UnsafeCell<Option<Core>>,
-    service: Mutex<Option<std::thread::JoinHandle<()>>>,
-    run: Arc<AtomicBool>,
-    device: Mutex<Option<device::Device>>,
-    broken: AtomicBool,
+/// What renders: the device's callback owns it in real time, the engine's
+/// lock guards it in lockstep.
+struct Renderer {
+    core: Core,
+    sh: Arc<Shared>,
+    /// Declared after `core`: the arena outlives what lives in it.
+    arena: Arc<alloc::ArenaBox>,
+    broken: bool,
     start: Instant,
-    last_cb: AtomicI64,
-    problems_lock: Mutex<()>,
-    /// Problems found while posting (the render thread's ring has one
-    /// producer).
-    poster_problems: Mutex<Vec<String>>,
+    last_cb: i64,
 }
 
-unsafe impl Send for Engine {}
-unsafe impl Sync for Engine {}
-
-impl Engine {
-    fn sh(&self) -> &Shared {
-        unsafe { &*self.shared }
-    }
-    #[allow(clippy::mut_from_ref)]
-    unsafe fn core(&self) -> &mut Core {
-        (*self.core.get()).as_mut().unwrap()
-    }
-
-    /// One render (the device's callback or lockstep).
-    fn render(&self, out: &mut [f32], realtime: bool) {
-        if self.broken.load(Ordering::Relaxed) {
+impl Renderer {
+    /// One render.
+    fn render(&mut self, out: &mut [f32], realtime: bool) {
+        if self.broken {
             out.fill(0.0);
             return;
         }
-        let _g = alloc::enter(self.arena, realtime);
-        let r = catch_unwind(AssertUnwindSafe(|| unsafe { self.core().render(self.sh(), out) }));
+        let _g = alloc::enter(&self.arena, realtime);
+        let (core, sh) = (&mut self.core, &*self.sh);
+        let r = catch_unwind(AssertUnwindSafe(|| core.render(sh, out)));
         if r.is_err() {
-            self.broken.store(true, Ordering::Relaxed);
+            self.broken = true;
             out.fill(0.0);
             let mut b = [0u8; engine::PROBLEM_LEN];
             let msg = b"audio render panicked: the native mixer is silent from here";
             b[..msg.len()].copy_from_slice(msg);
-            let _ = self.sh().problems.push(b);
+            let _ = self.sh.problems.push(b);
         }
     }
 }
 
-unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
-    if p.is_null() {
-        None
-    } else {
-        CStr::from_ptr(p).to_str().ok()
+impl device::Render for Renderer {
+    /// The device's callback.
+    fn render(&mut self, out: &mut [f32]) {
+        let t0 = Instant::now();
+        let wall = t0.duration_since(self.start).as_micros() as i64;
+        let frames = (out.len() / 2) as i64;
+        if self.sh.paused.load(Ordering::Relaxed) {
+            out.fill(0.0);
+            return;
+        }
+        Renderer::render(self, out, true);
+        let sh = &self.sh;
+        if sh.muted.load(Ordering::Relaxed) {
+            out.fill(0.0);
+        }
+        sh.consumed.fetch_add(frames, Ordering::AcqRel);
+        let last = std::mem::replace(&mut self.last_cb, wall);
+        let _ = sh.stats.push(Stat {
+            wall_us: wall,
+            frames,
+            render_us: t0.elapsed().as_micros() as i64,
+            gap_us: if last == 0 { 0 } else { wall - last },
+        });
     }
+}
+
+/// The posters' side (under one lock): which source each waveform is bound
+/// to, and problems found while posting.
+struct Posters {
+    bound: Vec<Option<SrcRef>>,
+    problems: Vec<String>,
+}
+
+pub struct Engine {
+    sh: Arc<Shared>,
+    arena: Arc<alloc::ArenaBox>,
+    /// The renderer while no device runs (lockstep).
+    lockstep: Mutex<Option<Box<Renderer>>>,
+    device: Mutex<Option<device::Device>>,
+    service: Mutex<Option<std::thread::JoinHandle<()>>>,
+    run: Arc<AtomicBool>,
+    posters: Mutex<Posters>,
+    problems_lock: Mutex<()>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn exists(path: &str) -> bool {
@@ -95,229 +130,333 @@ fn exists(path: &str) -> bool {
 }
 
 /// A source for waveform [w] of generation [gen] (posters only).
-unsafe fn make_src(sh: &Shared, w: usize, gen: i64, pending: &mut Vec<*mut Src>) -> *mut Src {
+fn make_src(sh: &Shared, w: usize, gen: i64) -> SrcRef {
     let m = sh.m;
     let wv = &m.waves[w];
     let path = m.str(wv.path);
-    let failed = || Box::into_raw(Src::new(Kind::Failed, path, gen, 0, 1, 48000, &sh.garbage));
+    let failed = |frames, channels, rate| SrcRef::new(Src::new(Kind::Failed, path, gen, frames, channels, rate, &sh.garbage));
     if !wv.has_file || !exists(path) {
-        return failed();
+        return failed(0, 1, 48000);
     }
     if sh.streaming && wv.streamed && wv.ogg {
         let s = Src::new(Kind::Stream, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage);
-        let t = (sh.api.stream_open)(s.path.as_ptr(), 0.5);
-        s.taps[0].store(t, Ordering::Release);
-        return Box::into_raw(s);
+        let _ = s.taps[0].set(Stream::open(path, 0.5));
+        return SrcRef::new(s);
     }
-    let mut s = Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage);
-    s.entry = (sh.api.acquire)(s.path.as_ptr());
+    let held = Held::acquire(path);
     if sh.streaming {
         // Real time: it plays once decoded (the bank's format until then).
-        let st = (sh.api.state)(s.entry);
-        if st == 1 || st == -1 {
-            s.publish(&sh.api, st);
-            let p = Box::into_raw(s);
-            return p;
-        }
-        let p = Box::into_raw(s);
-        pending.push(p);
-        return p;
+        return SrcRef::new(Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage).with_pcm(held));
     }
     // Capture: decoded now, in its own format from the start (the Dart
     // capture decodes whole files at load).
-    let st = (sh.api.wait)(s.entry);
-    if st != 1 {
-        (sh.api.release)(s.entry);
-        s.entry = std::ptr::null_mut();
-        s.kind = Kind::Failed;
-        return Box::into_raw(s);
+    if held.wait() != READY {
+        return failed(wv.frames, wv.channels, wv.rate);
     }
-    s.publish(&sh.api, st);
-    source::take(&s);
-    Box::into_raw(s)
+    let s = Src::new(Kind::Pcm, path, gen, wv.frames, wv.channels, wv.rate, &sh.garbage).with_pcm(held);
+    s.take();
+    SrcRef::new(s)
 }
 
-/// Binds waveform [w] for generation [gen] (spec R4).
-unsafe fn bind(sh: &Shared, w: usize, gen: i64, pending: &mut Vec<*mut Src>) {
-    let slot = &sh.slots[w];
-    loop {
-        let cur = slot.load(Ordering::Acquire);
-        if !cur.is_null() && ((*cur).kind == Kind::Stream || (*cur).gen >= gen) {
+/// Binds waveform [w] for generation [gen] (spec R4): a new source unless
+/// it is bound to a stream or to this generation already. The render
+/// thread takes the binding from the ring (in posting order: the posters'
+/// lock is held).
+fn bind(sh: &Shared, p: &mut Posters, w: usize, gen: i64) {
+    if let Some(cur) = &p.bound[w] {
+        if cur.kind == Kind::Stream || cur.gen >= gen {
             return;
         }
-        let new = make_src(sh, w, gen, pending);
-        match slot.compare_exchange(cur, new, Ordering::AcqRel, Ordering::Acquire) {
-            Ok(_) => {
-                if !cur.is_null() {
-                    let mut c = Cmd::new(engine::OP_RETIRE, 0, -1);
-                    c.src = cur;
-                    let _ = sh.ring.push(c);
-                }
-                return;
-            }
-            Err(_) => {
-                pending.retain(|&p| p != new);
-                Src::destroy(new, &sh.api);
-            }
-        }
+    }
+    let s = make_src(sh, w, gen);
+    let mut c = Cmd::new(engine::OP_BIND, w as i32, -1);
+    c.src = Some(s.clone());
+    // A full ring keeps the render's binding; the next start tries again.
+    if sh.ring.push(c).is_ok() {
+        p.bound[w] = Some(s);
     }
 }
 
 /// A voice line, acquired and waited for (a programmer sound never starts
-/// half-loaded); null when it won't load.
-unsafe fn voice(sh: &Shared, path: &str) -> *mut Src {
+/// half-loaded); None when it won't load.
+fn voice(sh: &Shared, path: &str) -> Option<SrcRef> {
     if !exists(path) {
-        return std::ptr::null_mut();
+        return None;
     }
-    let mut s = Src::new(Kind::Pcm, path, 0, 0, 1, 48000, &sh.garbage);
-    s.owned = true;
-    s.entry = (sh.api.acquire)(s.path.as_ptr());
-    let st = (sh.api.wait)(s.entry);
-    if st != 1 {
-        (sh.api.release)(s.entry);
-        return std::ptr::null_mut();
+    let held = Held::acquire(path);
+    if held.wait() != READY {
+        return None;
     }
-    s.publish(&sh.api, st);
-    source::take(&s);
-    Box::into_raw(s)
+    let s = Src::new(Kind::Pcm, path, 0, 0, 1, 48000, &sh.garbage).with_pcm(held);
+    s.take();
+    Some(SrcRef::new(s))
 }
 
-fn collect(e: &Engine) {
-    let sh = e.sh();
-    while let Some(p) = sh.garbage.pop() {
-        unsafe { Src::destroy(p, &sh.api) };
-    }
+/// Frees what the render let go (never the render thread).
+fn collect(sh: &Shared) {
+    source::collect(&sh.garbage);
     alloc::collect_deferred();
 }
 
-/// The service thread: publishes decodes, opens stream taps, frees garbage.
-fn service(e: &Engine, run: &AtomicBool) {
-    let sh = e.sh();
+/// The service thread: opens stream taps, frees garbage.
+fn service(sh: Arc<Shared>, run: Arc<AtomicBool>) {
     while run.load(Ordering::Acquire) {
-        {
-            let mut pending = sh.bind.lock().unwrap();
-            pending.retain(|&p| unsafe {
-                let s = &*p;
-                let st = (sh.api.state)(s.entry);
-                if st == 1 || st == -1 {
-                    s.publish(&sh.api, st);
-                    false
-                } else {
-                    true
-                }
-            });
-        }
         while let Some((s, tap)) = sh.requests.pop() {
-            unsafe {
-                let src = &*s;
-                let t = (sh.api.stream_open)(src.path.as_ptr(), 0.5);
-                src.taps[tap].store(t, Ordering::Release);
-            }
+            let _ = s.taps[tap].set(Stream::open(&s.path, 0.5));
         }
-        collect(e);
+        collect(&sh);
         std::thread::sleep(Duration::from_millis(2));
     }
 }
 
-/// Creates an engine from a model blob. [streaming]: real time (streamed
-/// waveforms stream, decodes are not waited for). Null on a bad blob.
-#[no_mangle]
-pub unsafe extern "C" fn mcsm_mix_create(
-    blob: *const u8,
-    len: i64,
-    seed: i64,
-    streaming: i32,
-    api: *const CacheApi,
-) -> *mut Engine {
-    let Some(m) = model::read(std::slice::from_raw_parts(blob, len as usize)) else {
-        return std::ptr::null_mut();
-    };
-    let Some(arena) = alloc::Arena::new(ARENA) else {
-        return std::ptr::null_mut();
-    };
-    let arena = Box::into_raw(arena);
-    let model = Box::into_raw(m);
-    let mr: &'static model::Model = &*model;
-    let nwaves = mr.waves.len();
-    let shared = Box::into_raw(Box::new(Shared {
-        m: mr,
-        api: *api,
-        streaming: streaming != 0,
-        ring: ring::Mpsc::new(4096),
-        slots: (0..nwaves).map(|_| AtomicPtr::new(std::ptr::null_mut())).collect(),
-        gen: AtomicI64::new(0),
-        bind: Mutex::new(Vec::new()),
-        garbage: ring::Spsc::new(8192),
-        requests: ring::Spsc::new(256),
-        problems: ring::Spsc::new(256),
-        stats: ring::Spsc::new(8192),
-        position: AtomicI64::new(0),
-        consumed: AtomicI64::new(0),
-        paused: AtomicBool::new(false),
-        muted: AtomicBool::new(false),
-    }));
-    let core = {
-        let _g = alloc::enter(arena, false);
-        Core::new(&*shared, seed)
-    };
-    Box::into_raw(Box::new(Engine {
-        arena,
-        model,
-        shared,
-        core: UnsafeCell::new(Some(core)),
-        service: Mutex::new(None),
-        run: Arc::new(AtomicBool::new(false)),
-        device: Mutex::new(None),
-        broken: AtomicBool::new(false),
-        start: Instant::now(),
-        last_cb: AtomicI64::new(0),
-        problems_lock: Mutex::new(()),
-        poster_problems: Mutex::new(Vec::new()),
-    }))
+impl Engine {
+    fn new(m: &'static model::Model, seed: i64, streaming: bool) -> Option<Engine> {
+        let arena = Arc::new(alloc::ArenaBox::new(ARENA)?);
+        let sh = Arc::new(Shared {
+            m,
+            streaming,
+            ring: ArrayQueue::new(4096),
+            gen: AtomicI64::new(0),
+            garbage: Arc::new(ArrayQueue::new(8192)),
+            requests: ArrayQueue::new(256),
+            problems: ArrayQueue::new(256),
+            stats: ArrayQueue::new(8192),
+            position: AtomicI64::new(0),
+            consumed: AtomicI64::new(0),
+            paused: AtomicBool::new(false),
+            muted: AtomicBool::new(false),
+        });
+        let core = {
+            let _g = alloc::enter(&arena, false);
+            Core::new(&sh, seed)
+        };
+        let r = Renderer { core, sh: sh.clone(), arena: arena.clone(), broken: false, start: Instant::now(), last_cb: 0 };
+        Some(Engine {
+            sh,
+            arena,
+            lockstep: Mutex::new(Some(Box::new(r))),
+            device: Mutex::new(None),
+            service: Mutex::new(None),
+            run: Arc::new(AtomicBool::new(false)),
+            posters: Mutex::new(Posters { bound: (0..m.waves.len()).map(|_| None).collect(), problems: Vec::new() }),
+            problems_lock: Mutex::new(()),
+        })
+    }
+
+    /// Stops everything and frees what the engine holds; the model is no
+    /// longer referenced once this returns true.
+    fn shut_down(self) -> bool {
+        *lock(&self.device) = None;
+        self.run.store(false, Ordering::Release);
+        if let Some(h) = lock(&self.service).take() {
+            let _ = h.join();
+        }
+        if let Some(r) = lock(&self.lockstep).take() {
+            let _g = alloc::enter(&self.arena, false);
+            drop(r);
+        }
+        while let Some(c) = self.sh.ring.pop() {
+            drop(c);
+        }
+        while let Some(r) = self.sh.requests.pop() {
+            drop(r);
+        }
+        lock(&self.posters).bound.clear();
+        collect(&self.sh);
+        let Engine { sh, .. } = self;
+        Arc::into_inner(sh).is_some()
+    }
+
+    fn post(&self, mut c: Cmd, name: &str, voice_path: Option<&str>) -> i32 {
+        let sh = &*self.sh;
+        let m = sh.m;
+        match c.op {
+            engine::OP_START => {
+                c.set_name(name);
+                let sid = m.id(name);
+                c.event = if sid >= 0 { m.event_by_string[sid as usize] } else { -1 };
+                if c.event >= 0 {
+                    let mut p = lock(&self.posters);
+                    let gen = sh.gen.load(Ordering::Acquire);
+                    for &w in &m.events[c.event as usize].waves {
+                        bind(sh, &mut p, w as usize, gen);
+                    }
+                }
+                if let Some(v) = voice_path {
+                    c.src = voice(sh, v);
+                    if c.src.is_none() {
+                        let file = v.rsplit('/').next().unwrap_or(v);
+                        lock(&self.posters).problems.push(format!("no voice {file}"));
+                    }
+                }
+            }
+            engine::OP_SET_PARAM | engine::OP_SET_SNAP_PARAM => c.name_id = m.id(name),
+            engine::OP_START_SNAPSHOT => {
+                c.set_name(name);
+                let sid = m.id(name);
+                c.event = if sid >= 0 { m.snap_by_string[sid as usize] } else { -1 };
+            }
+            _ => {}
+        }
+        if sh.ring.push(c).is_ok() {
+            0
+        } else {
+            -1
+        }
+    }
+
+    fn scene(&self) {
+        let sh = &*self.sh;
+        let mut p = lock(&self.posters);
+        let gen = sh.gen.fetch_add(1, Ordering::AcqRel) + 1;
+        for b in p.bound.iter_mut() {
+            if b.as_ref().is_some_and(|s| s.kind != Kind::Stream && s.gen < gen) {
+                *b = None;
+            }
+        }
+        let mut c = Cmd::new(engine::OP_FORGET, 0, -1);
+        c.gen = gen;
+        let _ = sh.ring.push(c);
+    }
+
+    fn render_lockstep(&self, out: &mut [f32]) {
+        match lock(&self.lockstep).as_mut() {
+            Some(r) => r.render(out, false),
+            None => out.fill(0.0),
+        }
+        collect(&self.sh);
+    }
+
+    fn set_position(&self, frames: i64) -> i32 {
+        match lock(&self.lockstep).as_mut() {
+            Some(r) => {
+                r.core.position = frames;
+                self.sh.position.store(frames, Ordering::Release);
+                0
+            }
+            None => -1,
+        }
+    }
+
+    fn problem(&self) -> Option<Vec<u8>> {
+        let _l = lock(&self.problems_lock);
+        if let Some(p) = lock(&self.posters).problems.pop() {
+            return Some(p.into_bytes());
+        }
+        let b = self.sh.problems.pop()?;
+        let n = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+        Some(b[..n].to_vec())
+    }
+
+    fn start(&self) -> i32 {
+        let Some(r) = lock(&self.lockstep).take() else { return -4 };
+        self.run.store(true, Ordering::Release);
+        let (sh, run) = (self.sh.clone(), self.run.clone());
+        match std::thread::Builder::new().name("mcsm-mix-service".into()).spawn(move || service(sh, run)) {
+            Ok(h) => *lock(&self.service) = Some(h),
+            Err(_) => {
+                *lock(&self.lockstep) = Some(r);
+                return -3;
+            }
+        }
+        match device::Device::start(r, 1024) {
+            Ok(d) => {
+                *lock(&self.device) = Some(d);
+                0
+            }
+            Err((code, r)) => {
+                *lock(&self.lockstep) = Some(r);
+                code
+            }
+        }
+    }
+
+    fn missing(&self) -> i64 {
+        let p = lock(&self.posters);
+        let mut m = 0;
+        for s in p.bound.iter().flatten() {
+            if s.kind != Kind::Stream {
+                continue;
+            }
+            for t in s.taps.iter().filter_map(|t| t.get()) {
+                m += t.take_missing();
+            }
+        }
+        m
+    }
 }
 
+// ---------------------------------------------------------------- the C ABI
+
+/// # Safety
+/// [p] is null or a NUL-terminated string.
+unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
+    if p.is_null() {
+        None
+    } else {
+        // SAFETY: the caller's contract.
+        unsafe { CStr::from_ptr(p) }.to_str().ok()
+    }
+}
+
+/// # Safety
+/// [e] is an engine from mcsm_mix_create, not destroyed.
+unsafe fn engine<'a>(e: *const Engine) -> &'a Engine {
+    // SAFETY: the caller's contract.
+    unsafe { &*e }
+}
+
+/// Creates an engine from a model blob. [streaming]: real time (streamed
+/// waveforms stream, decodes are not waited for). Null on a bad blob.
+///
+/// # Safety
+/// [blob] holds [len] bytes.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_mix_create(blob: *const u8, len: i64, seed: i64, streaming: i32) -> *mut Engine {
+    // SAFETY: the caller's contract.
+    let bytes = unsafe { std::slice::from_raw_parts(blob, len as usize) };
+    let Some(m) = model::read(bytes) else {
+        return std::ptr::null_mut();
+    };
+    // The model lives as long as the engine: mcsm_mix_destroy frees it once
+    // nothing refers to it.
+    let m: &'static model::Model = Box::leak(m);
+    match Engine::new(m, seed, streaming != 0) {
+        Some(e) => Box::into_raw(Box::new(e)),
+        None => {
+            // SAFETY: leaked just above; nothing else refers to it.
+            drop(unsafe { Box::from_raw(m as *const model::Model as *mut model::Model) });
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// # Safety
+/// [e] is null or an engine from mcsm_mix_create, destroyed once, with no
+/// call into it running or following.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_destroy(e: *mut Engine) {
     if e.is_null() {
         return;
     }
-    let eb = Box::from_raw(e);
-    *eb.device.lock().unwrap() = None;
-    eb.run.store(false, Ordering::Release);
-    if let Some(h) = eb.service.lock().unwrap().take() {
-        let _ = h.join();
+    // SAFETY: the caller's contract: boxed by mcsm_mix_create.
+    let e = unsafe { Box::from_raw(e) };
+    let m = e.sh.m as *const model::Model;
+    if e.shut_down() {
+        // SAFETY: the model was leaked by mcsm_mix_create for this engine,
+        // and everything that referred to it (the shared state, the render
+        // core, the service thread) is gone.
+        drop(unsafe { Box::from_raw(m as *mut model::Model) });
     }
-    let sh = &*eb.shared;
-    {
-        let _g = alloc::enter(eb.arena, false);
-        if let Some(core) = (*eb.core.get()).take() {
-            for p in core.pending_sources() {
-                Src::destroy(p, &sh.api);
-            }
-            drop(core);
-        }
-    }
-    while let Some(c) = sh.ring.pop() {
-        if !c.src.is_null() {
-            Src::destroy(c.src, &sh.api);
-        }
-    }
-    collect(&eb);
-    for slot in &sh.slots {
-        let p = slot.swap(std::ptr::null_mut(), Ordering::AcqRel);
-        if !p.is_null() {
-            Src::destroy(p, &sh.api);
-        }
-    }
-    drop(Box::from_raw(eb.shared));
-    drop(Box::from_raw(eb.model));
-    drop(Box::from_raw(eb.arena));
 }
 
 /// Posts a command (any thread). START: [name] the event path, [voice] the
 /// voice line's file or null. SET_PARAM / SET_SNAP_PARAM: [name] the
 /// lower-cased parameter name. START_SNAPSHOT: [name] the path. Returns 0,
 /// or −1 when the ring is full.
+///
+/// # Safety
+/// [e] is a live engine; [name] and [voice_path] are null or NUL-terminated.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_post(
     e: *const Engine,
@@ -332,223 +471,207 @@ pub unsafe extern "C" fn mcsm_mix_post(
     name: *const c_char,
     voice_path: *const c_char,
 ) -> i32 {
-    let e = &*e;
-    let sh = e.sh();
-    let m = sh.m;
     let mut c = Cmd::new(op, id, at);
     c.value = value;
     c.seek = seek;
     c.has_resync = has_resync != 0;
     c.resync = resync;
     c.flag = flag != 0;
-    let name = cstr(name).unwrap_or("");
-    match op {
-        engine::OP_START => {
-            c.set_name(name);
-            let sid = m.id(name);
-            c.event = if sid >= 0 { m.event_by_string[sid as usize] } else { -1 };
-            if c.event >= 0 {
-                let gen = sh.gen.load(Ordering::Acquire);
-                let mut pending = sh.bind.lock().unwrap();
-                for &w in &m.events[c.event as usize].waves {
-                    bind(sh, w as usize, gen, &mut pending);
-                }
-            }
-            if let Some(v) = cstr(voice_path) {
-                c.src = voice(sh, v);
-                if c.src.is_null() {
-                    let file = v.rsplit('/').next().unwrap_or(v);
-                    e.poster_problems.lock().unwrap().push(format!("no voice {file}"));
-                }
-            }
-        }
-        engine::OP_SET_PARAM | engine::OP_SET_SNAP_PARAM => c.name_id = m.id(name),
-        engine::OP_START_SNAPSHOT => {
-            c.set_name(name);
-            let sid = m.id(name);
-            c.event = if sid >= 0 { m.snap_by_string[sid as usize] } else { -1 };
-        }
-        _ => {}
-    }
-    if sh.ring.push(c) {
-        0
-    } else {
-        if !c.src.is_null() {
-            Src::destroy(c.src, &sh.api);
-        }
-        -1
-    }
+    // SAFETY: the caller's contract.
+    let (e, name, voice) = unsafe { (engine(e), cstr(name).unwrap_or(""), cstr(voice_path)) };
+    e.post(c, name, voice)
 }
 
 /// A scene change: bindings older than it are let go (playing voices keep
 /// theirs).
+///
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_scene(e: *const Engine) {
-    let sh = (*e).sh();
-    let gen = sh.gen.fetch_add(1, Ordering::AcqRel) + 1;
-    let mut c = Cmd::new(engine::OP_FORGET, 0, -1);
-    c.gen = gen;
-    let _ = sh.ring.push(c);
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.scene();
 }
 
 /// Lockstep: renders [frames] stereo frames into [out] on the caller's
-/// thread, then frees what the render let go.
+/// thread, then frees what the render let go (silence while a device
+/// renders).
+///
+/// # Safety
+/// [e] is a live engine; [out] has room for 2 × [frames] floats.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_render(e: *const Engine, out: *mut f32, frames: i64) {
-    let e = &*e;
-    let buf = std::slice::from_raw_parts_mut(out, (frames * 2) as usize);
-    e.render(buf, false);
-    collect(e);
+    // SAFETY: the caller's contract.
+    let (e, buf) = unsafe { (engine(e), std::slice::from_raw_parts_mut(out, (frames * 2) as usize)) };
+    e.render_lockstep(buf);
 }
 
 /// Lockstep only: moves the render head to [frames] without rendering (a
 /// capture's fast-forward); commands at or before it apply at the next
 /// frame, as AudioEngine.position's setter does. −1 while a device renders.
+///
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_set_position(e: *const Engine, frames: i64) -> i32 {
-    let e = &*e;
-    if e.device.lock().unwrap().is_some() {
-        return -1;
-    }
-    e.core().position = frames;
-    e.sh().position.store(frames, Ordering::Release);
-    0
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.set_position(frames)
 }
 
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_position(e: *const Engine) -> i64 {
-    (*e).sh().position.load(Ordering::Acquire)
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.sh.position.load(Ordering::Acquire)
 }
 
 /// The next problem text into [out] (NUL-terminated); its length, 0 when
 /// none.
+///
+/// # Safety
+/// [e] is a live engine; [out] has room for [cap] ≥ 1 bytes.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_problem(e: *const Engine, out: *mut u8, cap: i32) -> i32 {
-    let e = &*e;
-    let _l = e.problems_lock.lock();
-    if let Some(p) = e.poster_problems.lock().unwrap().pop() {
-        let n = p.len().min(cap.max(1) as usize - 1);
+    // SAFETY: the caller's contract.
+    let Some(p) = unsafe { engine(e) }.problem() else { return 0 };
+    let n = p.len().min(cap.max(1) as usize - 1);
+    // SAFETY: the caller's contract: n + 1 ≤ cap bytes.
+    unsafe {
         std::ptr::copy_nonoverlapping(p.as_ptr(), out, n);
         *out.add(n) = 0;
-        return n as i32;
     }
-    match e.sh().problems.pop() {
-        None => 0,
-        Some(b) => {
-            let n = b.iter().position(|&c| c == 0).unwrap_or(b.len()).min(cap.max(1) as usize - 1);
-            std::ptr::copy_nonoverlapping(b.as_ptr(), out, n);
-            *out.add(n) = 0;
-            n as i32
-        }
-    }
-}
-
-unsafe fn device_render(ctx: *const c_void, out: &mut [f32]) {
-    let e = &*(ctx as *const Engine);
-    let sh = e.sh();
-    let t0 = Instant::now();
-    let wall = t0.duration_since(e.start).as_micros() as i64;
-    let frames = (out.len() / 2) as i64;
-    if sh.paused.load(Ordering::Relaxed) {
-        out.fill(0.0);
-        return;
-    }
-    e.render(out, true);
-    if sh.muted.load(Ordering::Relaxed) {
-        out.fill(0.0);
-    }
-    sh.consumed.fetch_add(frames, Ordering::AcqRel);
-    let last = e.last_cb.swap(wall, Ordering::Relaxed);
-    let _ = sh.stats.push(Stat {
-        wall_us: wall,
-        frames,
-        render_us: t0.elapsed().as_micros() as i64,
-        gap_us: if last == 0 { 0 } else { wall - last },
-    });
+    n as i32
 }
 
 /// Real time: starts the service thread and the output device. 0 on
-/// success, else the platform's error.
+/// success, else the platform's error (−4: already started).
+///
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_start(e: *const Engine) -> i32 {
-    let er = &*e;
-    er.run.store(true, Ordering::Release);
-    let ep = e as usize;
-    let run = er.run.clone();
-    let h = std::thread::Builder::new()
-        .name("mcsm-mix-service".into())
-        .spawn(move || service(&*(ep as *const Engine), &run));
-    match h {
-        Ok(h) => *er.service.lock().unwrap() = Some(h),
-        Err(_) => return -3,
-    }
-    match device::Device::start(device_render, e as *const c_void, 1024) {
-        Ok(d) => {
-            *er.device.lock().unwrap() = Some(d);
-            0
-        }
-        Err(code) => code,
-    }
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.start()
 }
 
 /// Audio frames handed to the device so far.
+///
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_consumed(e: *const Engine) -> i64 {
-    (*e).sh().consumed.load(Ordering::Acquire)
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.sh.consumed.load(Ordering::Acquire)
 }
 
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_set_paused(e: *const Engine, paused: i32) {
-    (*e).sh().paused.store(paused != 0, Ordering::Release);
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.sh.paused.store(paused != 0, Ordering::Release);
 }
 
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_set_muted(e: *const Engine, muted: i32) {
-    (*e).sh().muted.store(muted != 0, Ordering::Release);
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.sh.muted.store(muted != 0, Ordering::Release);
 }
 
 /// Up to [max] callback records into [out] (wall µs, frames, render µs, gap
 /// µs each); the count.
+///
+/// # Safety
+/// [e] is a live engine; [out] has room for 4 × [max] int64s.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_stats(e: *const Engine, out: *mut i64, max: i32) -> i32 {
-    let sh = (*e).sh();
+    // SAFETY: the caller's contract.
+    let sh = &unsafe { engine(e) }.sh;
     let mut n = 0;
     while n < max {
         let Some(s) = sh.stats.pop() else { break };
-        let o = out.add(n as usize * 4);
-        *o = s.wall_us;
-        *o.add(1) = s.frames;
-        *o.add(2) = s.render_us;
-        *o.add(3) = s.gap_us;
+        // SAFETY: the caller's contract: record n of max fits.
+        unsafe {
+            let o = out.add(n as usize * 4);
+            *o = s.wall_us;
+            *o.add(1) = s.frames;
+            *o.add(2) = s.render_us;
+            *o.add(3) = s.gap_us;
+        }
         n += 1;
     }
     n
 }
 
 /// Frames streams read as silence since the last call.
+///
+/// # Safety
+/// [e] is a live engine.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_missing(e: *const Engine) -> i64 {
-    let sh = (*e).sh();
-    let mut m = 0;
-    for slot in &sh.slots {
-        let p = slot.load(Ordering::Acquire);
-        if p.is_null() || (*p).kind != Kind::Stream {
-            continue;
-        }
-        for t in &(*p).taps {
-            let t = t.load(Ordering::Acquire);
-            if !t.is_null() {
-                m += (sh.api.stream_take_missing)(t);
-            }
-        }
-    }
-    m
+    // SAFETY: the caller's contract.
+    unsafe { engine(e) }.missing()
 }
 
 /// The arena: [bytes live, allocations it couldn't serve].
+///
+/// # Safety
+/// [e] is a live engine; [out] has room for 2 int64s.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_arena(e: *const Engine, out: *mut i64) {
-    let a = &*(*e).arena;
-    *out = a.live as i64;
-    *out.add(1) = a.overflow as i64;
+    // SAFETY: the caller's contract.
+    let a = &unsafe { engine(e) }.arena;
+    // SAFETY: the caller's contract.
+    unsafe {
+        *out = a.live() as i64;
+        *out.add(1) = a.overflow() as i64;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The command ring: many posters, one render thread; a voice line's
+    /// source rides along and goes to the collector when the command is
+    /// done with.
+    #[test]
+    fn commands_from_many_threads_reach_the_render_in_order() {
+        let ring: Arc<ArrayQueue<Cmd>> = Arc::new(ArrayQueue::new(64));
+        let garbage: Arc<source::Garbage> = Arc::new(ArrayQueue::new(64));
+        let posters: Vec<_> = (0..4)
+            .map(|t| {
+                let (ring, garbage) = (ring.clone(), garbage.clone());
+                std::thread::spawn(move || {
+                    for i in 0..8 {
+                        let mut c = Cmd::new(engine::OP_START, t, i);
+                        c.src = Some(SrcRef::new(Src::new(Kind::Failed, "v", 0, 0, 1, 48000, &garbage)));
+                        assert!(ring.push(c).is_ok());
+                    }
+                })
+            })
+            .collect();
+        for p in posters {
+            p.join().unwrap();
+        }
+        let mut last = [-1i64; 4];
+        let mut n = 0;
+        while let Some(c) = ring.pop() {
+            assert!(c.at > last[c.id as usize]);
+            last[c.id as usize] = c.at;
+            n += 1;
+        }
+        assert_eq!(n, 32);
+        // A full ring refuses (and the refused command's source is let go).
+        for i in 0..64 {
+            assert!(ring.push(Cmd::new(engine::OP_STOP_EVENT, 0, i)).is_ok());
+        }
+        assert!(ring.push(Cmd::new(engine::OP_STOP_EVENT, 0, 64)).is_err());
+        assert_eq!(garbage.len(), 32);
+        source::collect(&garbage);
+        assert!(garbage.is_empty());
+    }
 }

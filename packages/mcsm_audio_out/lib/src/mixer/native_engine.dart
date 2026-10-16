@@ -5,44 +5,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 
-import '../decode/native.dart';
 import 'native.dart';
-
-/// The decoded-audio cache's and streams' C entry points, in the order of
-/// the mixer's `CacheApi` (native/mixer/src/source.rs): the mixer reads the
-/// cache's buffers by pointer (spec R8).
-ffi.Pointer<ffi.IntPtr> _cacheApi() {
-  final fns = <int>[
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Pointer<NativePcm> Function(ffi.Pointer<ffi.Char>)>>(pcmAcquire).address,
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Int32 Function(ffi.Pointer<NativePcm>)>>(pcmState).address,
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Int32 Function(ffi.Pointer<NativePcm>)>>(pcmWait).address,
-    ffi.Native.addressOf<
-      ffi.NativeFunction<
-        ffi.Pointer<ffi.Float> Function(
-          ffi.Pointer<NativePcm>,
-          ffi.Pointer<ffi.Int64>,
-          ffi.Pointer<ffi.Int32>,
-          ffi.Pointer<ffi.Int32>,
-        )
-      >
-    >(pcmData).address,
-    pcmReleasePtr.address,
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Pointer<NativeStream> Function(ffi.Pointer<ffi.Char>, ffi.Double)>>(
-      streamOpen,
-    ).address,
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Int32 Function(ffi.Pointer<NativeStream>)>>(streamReady).address,
-    ffi.Native.addressOf<
-      ffi.NativeFunction<ffi.Int64 Function(ffi.Pointer<NativeStream>, ffi.Pointer<ffi.Float>, ffi.Int64, ffi.Int64)>
-    >(streamRead).address,
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Int64 Function(ffi.Pointer<NativeStream>)>>(streamTakeMissing).address,
-    ffi.Native.addressOf<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<NativeStream>)>>(streamClose).address,
-  ];
-  final p = malloc<ffi.IntPtr>(fns.length);
-  for (final (i, f) in fns.indexed) {
-    p[i] = f;
-  }
-  return p;
-}
 
 /// Posts [AudioCommand]s into a native mixer from any isolate: the engine's
 /// address and the slice (voice lines are `<slice>/audio/voice/<file>`) are
@@ -140,13 +103,11 @@ class NativeAudioEngine implements AudioRenderer {
     final e = using((a) {
       final p = a<ffi.Uint8>(blob.length);
       p.asTypedList(blob.length).setAll(0, blob);
-      return mixCreate(p, blob.length, seed, realtime ? 1 : 0, _api);
+      return mixCreate(p, blob.length, seed, realtime ? 1 : 0);
     });
     if (e == ffi.nullptr) throw StateError('native mixer: bad model');
     return NativeAudioEngine._(e, slice, {...problems});
   }
-
-  static final _api = _cacheApi();
 
   ffi.Pointer<NativeMixer> _e;
   final String slice;
