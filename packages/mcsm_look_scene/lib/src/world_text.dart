@@ -289,3 +289,32 @@ class _BoxMesh {
     );
   }
 }
+
+/// One node per text material (glyphs in the world and on screen, the
+/// background box), each drawing a degenerate quad, for a warm-up frame
+/// (LookBinding.prewarm) to build their pipelines. [onMaterial]: as the
+/// text's own materials get it.
+Future<List<Node>> textWarmNodes({
+  void Function(Material m)? onMaterial,
+}) async {
+  final nodes = <Node>[];
+  for (final asset in const [
+    'assets/materials/tt_text.fmat',
+    'assets/materials/tt_text_screen.fmat',
+    'assets/materials/tt_text_box.fmat',
+  ]) {
+    final m = await loadFmatMaterial(asset, package: 'mcsm_look_scene');
+    onMaterial?.call(m);
+    nodes.add(Node(name: 'warm:$asset', mesh: Mesh(warmQuad(), m)));
+  }
+  return nodes;
+}
+
+/// A degenerate quad in the text and particle meshes' vertex layout
+/// (positions, normals, UVs, colours).
+MeshGeometry warmQuad() => MeshGeometry.fromArrays(
+  positions: Float32List(18),
+  normals: Float32List(18),
+  texCoords: Float32List(12),
+  colors: Float32List(24),
+);

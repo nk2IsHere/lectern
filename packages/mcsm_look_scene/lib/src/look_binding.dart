@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
@@ -251,6 +254,107 @@ class LookBinding {
   }
 
   final _viewCulled = <(RenderItem, int)>[];
+
+  /// Builds every render pipeline [scene] (this look's) can draw with
+  /// before it is shown: the cost lands at the scene switch, under the
+  /// game's black-out, where S1 pays its loading (INFERRED: a D3D9 game
+  /// creates its shaders when it loads their resources; not traced). Metal compiles a shader library the first
+  /// time a pipeline uses it and a pipeline state the first time a draw
+  /// uses it, each blocking the UI thread (tens to hundreds of ms on a cold
+  /// shader cache): one offscreen frame, thrown away (flutter_scene P6),
+  /// draws every item wherever it is, the shadow maps and occlusion buffer,
+  /// the glow mask, and each TtMesh set also in the variants its alpha mode
+  /// may switch it to (opaque, blend, blend with depth write, add), once
+  /// per vertex shader and culling. Nothing it draws reaches a shown frame:
+  /// its region is smaller than any view, so no paced frame re-presents it.
+  Future<void> prewarm(Scene scene, {double width = 0, double height = 0}) async {
+    final byMaterial = Map<Material, _Draw>.identity();
+    for (final o in _objects) {
+      for (final d in o.draws) {
+        byMaterial[d.material] = d;
+      }
+    }
+    final protos = <(String, bool), PreprocessedMaterial>{};
+    for (final d in byMaterial.values) {
+      for (final asset in _ttAssets) {
+        final k = (asset, d.material.doubleSided);
+        if (asset == d.asset || protos.containsKey(k)) continue;
+        protos[k] = await _warmPrototype(asset, d.material.doubleSided);
+      }
+    }
+    final seen = <(Object, String, bool, String)>{};
+    Iterable<Material> alternates(RenderItem item, Material material) sync* {
+      final d = byMaterial[material];
+      if (d == null) return;
+      final g = item.geometry;
+      for (final asset in _ttAssets) {
+        if (asset == d.asset) continue;
+        final sided = d.material.doubleSided;
+        // ignore: invalid_use_of_internal_member
+        final variant = g.materialVertexVariant;
+        if (!seen.add((g.vertexShader, variant, sided, asset))) {
+          continue;
+        }
+        yield protos[(asset, sided)]!;
+      }
+    }
+
+    final camera = PerspectiveCamera();
+    final size = ui.Size(width > 0 ? width : 1280, height > 0 ? height : 720);
+    // The occlusion buffer's targets come with the first render size.
+    if (_screenWidth <= 0) setScreen(size.width, size.height);
+    // FX_PostColor runs once the scene's first update gives it a pass.
+    final post = postColor;
+    final postWas = post?.warm();
+    PipelineWarm.alternates = alternates;
+    try {
+      await scene.warmUp(
+        [RenderView(camera: camera)],
+        includeOffscreen: true,
+        beforeRender: () {
+          shadows?.render(
+            scene,
+            viewProjection: camera.getViewTransform(size),
+            cullToView: false,
+          );
+        },
+      );
+    } finally {
+      PipelineWarm.alternates = null;
+      if (post != null && postWas == false) post.enabled = false;
+    }
+  }
+
+  static final _ttAssets = [
+    for (final (blend, additive, depthWrite) in const [
+      (false, false, false),
+      (true, false, false),
+      (true, false, true),
+      (true, true, false),
+    ])
+      ttMeshMaterialAsset(
+        blend: blend,
+        additive: additive,
+        depthWrite: depthWrite,
+      ),
+  ];
+
+  /// A TtMesh material per variant and culling, shared by every look: only
+  /// its shaders and states matter to a pipeline.
+  static final _prototypes = <(String, bool), Future<PreprocessedMaterial>>{};
+  static Future<PreprocessedMaterial> _warmPrototype(
+    String asset,
+    bool doubleSided,
+  ) => _prototypes[(asset, doubleSided)] ??= () async {
+    final m = await loadTtMaterial(
+      blend: asset != ttMeshMaterialAsset(blend: false),
+      additive: asset == ttMeshMaterialAsset(blend: true, additive: true),
+      depthWrite:
+          asset == ttMeshMaterialAsset(blend: true, depthWrite: true),
+    );
+    m.doubleSided = doubleSided;
+    return m;
+  }();
 
   /// Problems worth a log line (attach's `warn`).
   void Function(String)? warn;

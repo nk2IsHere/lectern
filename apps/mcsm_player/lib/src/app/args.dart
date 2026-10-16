@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--prewarm=on|off] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -41,8 +41,16 @@ class PlayerArgs {
     this.cull = 'on',
     this.sim = 'inline',
     this.preload = true,
+    this.prewarm = false,
     this.audioMuted = false,
   });
+
+  /// `--prewarm=on|off`: a 3D or UI scene's render pipelines are built when
+  /// it is first shown (the switch, under the game's black-out), by one
+  /// offscreen frame thrown away (LookBinding.prewarm), rather than on each
+  /// item's first draw in play. Real time's default is on, a capture's off
+  /// (its frames are the same either way).
+  final bool prewarm;
 
   /// `--audio=mute`: real-time audio rendered and paced as `on`, at volume 0
   /// (measuring the audio path in an unattended run without sound).
@@ -213,6 +221,7 @@ class PlayerArgs {
         'cull',
         'sim',
         'preload',
+        'prewarm',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
       }.contains(m[1])) {
@@ -355,6 +364,12 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--preload wants on or off, got "$v"'),
+      },
+      prewarm: switch (opts['prewarm'] ??
+          (opts['capture'] == null ? 'on' : 'off')) {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--prewarm wants on or off, got "$v"'),
       },
     );
   }

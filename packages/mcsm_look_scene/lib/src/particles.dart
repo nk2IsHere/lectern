@@ -7,6 +7,8 @@ import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'world_text.dart' show warmQuad;
+
 /// One emitter's bucket on the GPU: a node with an updatable mesh rebuilt
 /// from each frame's fill (Telltale-frame quads mirrored into flutter_scene's
 /// frame) and a TtParticle material — unlit, blended in the translucent pass
@@ -64,6 +66,7 @@ class ParticleDraw {
   final PreprocessedMaterial material;
   Float32List _normals = Float32List(0);
 
+
   /// Uploads [quads] (or hides the node when there are none or [visible] is
   /// false) with this frame's exposure and scene fog.
   void apply(
@@ -103,4 +106,27 @@ class ParticleDraw {
         Vector4(fog.near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
       );
   }
+}
+
+/// One node per particle material (alpha and additive), each drawing a
+/// degenerate quad, for a warm-up frame (LookBinding.prewarm) to build
+/// their pipelines. [onMaterial]: as the particles' own materials get it.
+Future<List<Node>> particleWarmNodes({
+  void Function(Material m)? onMaterial,
+}) async {
+  final nodes = <Node>[];
+  for (final asset in const [
+    'assets/materials/tt_particle.fmat',
+    'assets/materials/tt_particle_add.fmat',
+  ]) {
+    final m = await loadFmatMaterial(asset, package: 'mcsm_look_scene');
+    onMaterial?.call(m);
+    nodes.add(
+      Node(
+        name: 'warm:$asset',
+        mesh: Mesh(warmQuad(), m),
+      ),
+    );
+  }
+  return nodes;
 }

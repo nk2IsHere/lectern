@@ -406,6 +406,51 @@ class SceneHost {
       ],
   };
 
+  /// Whether [prewarm] ran.
+  bool warmed = false;
+
+  /// Builds the render pipelines this scene can draw with before it is
+  /// shown (`--prewarm`): the look's warm-up frame (LookBinding.prewarm),
+  /// with a quad in each particle and text material added for it (and
+  /// removed after, last first, so the scene's items keep their order).
+  /// Once per host. [width] × [height]: the render size in pixels, when
+  /// known.
+  Future<void> prewarm({double width = 0, double height = 0}) async {
+    if (warmed) return;
+    warmed = true;
+    final l = look;
+    // Their materials join the glow mask's alpha path, as the particles'
+    // and texts' own do.
+    final blended = l?.glow?.blended;
+    final materials = <Material>[];
+    void join(Material m) {
+      materials.add(m);
+      blended?.add(m);
+    }
+
+    final kit = [
+      ...await particleWarmNodes(onMaterial: join),
+      ...await textWarmNodes(onMaterial: join),
+    ];
+    for (final n in kit) {
+      scene.add(n);
+    }
+    try {
+      if (l != null) {
+        await l.prewarm(scene, width: width, height: height);
+      } else {
+        await scene.warmUp([
+          RenderView(camera: PerspectiveCamera()),
+        ], includeOffscreen: true);
+      }
+    } finally {
+      for (final n in kit.reversed) {
+        scene.remove(n);
+      }
+      blended?.removeAll(materials);
+    }
+  }
+
   /// Drops the host: its scene and GPU resources go with it.
   void dispose() {
     scene.removeAll();

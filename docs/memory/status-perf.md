@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; how to profile without disturbing the user
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user
 type: project
 ---
 
@@ -260,9 +260,42 @@ Spec `docs/superpowers/specs/2026-10-15-audio-preload-design.md`, plan (with res
 - **Not fixed:** audio underruns come from whole-isolate-group stalls (render blocks > 20 ms coincide with long UI frames with `loop.lag`), not from loading; the render lead at a block's start is ~23 ms.
 - **Tools:** `--profile` writes the render isolate's `audio.jsonl` (blocks with their lead, loads with preload hits, the cache's state) and a `wall` stamp per frame; `--audio=mute` measures the audio path silently.
 
+## Pipeline prewarm (2026-10-16): done
+
+**The problem:** Metal compiles a pipeline the first time it is used, on the UI thread, in two steps (flutter_scene PATCHES.md P5): `createRenderPipeline` compiles its two shaders (`Shader::RegisterSync`, 50–140 ms each on a cold cache), and the first draw with a new pass state waits on `newRenderPipelineState` (3–30 ms). macOS caches the results per app on disk (`$(getconf DARWIN_USER_CACHE_DIR)/<bundle id>/com.apple.metal`), but **every rebuild of the player starts cold** (measured: the same shaders after a rebuild took 2.9 s again). So the user's first run of each build paid ~2 s of compiles on a scene's first frames and then 70–160 ms hitches whenever a new material variant first drew (TownFair t ≈ 97.9: a TtMesh blend variant, 134 ms; the engine agent's 269 ms `RegisterSync` sample).
+
+**What changed** (player `--prewarm=on|off`, on in real time, off in captures):
+- When a 3D or UI scene host is first shown (the switch, under the game's black-out), `SceneHost.prewarm` runs one offscreen warm-up frame that is thrown away (`LookBinding.prewarm`, flutter_scene P6 `Scene.warmUp` with `beforeRender`):
+  - every item, culled or not;
+  - each TtMesh set also in the other variants its alpha mode can switch it to (opaque, blend, blend with depth write, add), once per vertex shader and culling;
+  - the shadow caster maps (one opaque item per vertex stage and culling), the occlusion buffer and its filter;
+  - the glow mask (every included item, plus the emissive fragment once per vertex stage and phase);
+  - FX_PostColor (enabled for the frame);
+  - a degenerate quad in each particle and text material.
+- **The warm-up doesn't reach a shown frame.** Its 64 × 64 region never matches a view, so GPU pacing never re-presents it. The targets it touches (atlas, occlusion, glow) are cleared by every frame. Its draw-order keys are scratch keys (P1 numbering unchanged). Its kit nodes are removed last-first, so the scene's items keep their order.
+- `--profile` now writes `stalls.jsonl` (each pipeline build and each draw over 1.5 ms, with where the pipeline was built) and the `load.pipe.build`, `load.pipe.draw` and `load.prewarm` sections.
+
+**Measured** (release, `--audio=off`, unattended, a private bundle id whose Metal cache is cleared before each run; same build, `--prewarm=off` vs `on`; "play" excludes the start-at handoff frame; compile = stalls ≥ 5 ms):
+
+| Window | Off: max gap / > 50 ms / compile | On: max gap / > 50 ms / compile |
+|---|---|---|
+| Treehouse 0–60 s (`--start=treehouse`) | 1529 ms / 4 / 1766 ms | 36 ms / 0 / 0 |
+| TownFair 90–125 s (dump route) | 2097 / 3 / 2234 | 60 / 1 / 5 |
+| Wither (run 185315, 1300–1340 s; TownFairDestroyed opens at 1307) | 1995 / 22 / 2140 | 367 / 10 / 0 |
+| Wilderness (run 185315, 1445–1490 s; wildernessTile at 1453) | 1901 / 38 / 2039 | 1262 / 20 / 5 |
+
+- **What's left in the wither and Wilderness windows isn't compiling.** The switch frames are scene loads: 1307 s at 350–400 ms and 1453 s at 1.3–1.4 s, the same with prewarm off. The other frames over 50 ms carry `loop.lag` with no compile.
+- **The cost moves to the switch.** On a cold cache that is 2.4–3.0 s for a scene's first warm-up (treehouse, TownFair, TownFairHall, TownFairDestroyed). On a warm cache it is 45–55 ms (TownFair) and 0.3–24 ms for UI scenes. A later scene that shares the shaders costs 55–80 ms (wildernessTile, TownFairDestroyed after TownFairHall).
+- **The steady state is unchanged** (TownFair, warm cache): gap p50 16.3 → 16.1 ms, p95 23.9 → 22.1 ms.
+- **Equivalence:** captures with `--prewarm=on` and `off` are byte-identical: treehouse 10.53/40 s with events and audio, and the TownFair route at 90/100/107.9/115 s with 7 hosts warmed.
+
+**Left:**
+- A cold first scene still blocks 2–3 s at its switch. That is under the black-out, as S1 blocks on loading, but it is long. A shader cache that survives rebuilds (Metal binary archives) would need an engine change.
+- The UI hosts load and warm up when the game first activates them, mid-play (≤ 100 ms cold).
+
 ## Tools
 
-- `--profile=<dir>`: writes `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
+- `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:

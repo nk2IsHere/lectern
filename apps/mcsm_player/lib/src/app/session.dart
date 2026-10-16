@@ -92,6 +92,9 @@ class Session {
     final target = _target();
     final shown = hosts.current;
     final h = await hosts.show(target);
+    // Its pipelines build at the switch, under the game's black-out, not on
+    // each item's first draw in play.
+    if (h != null && _args.prewarm) await _prewarm(h);
     if (episode && h != null && !identical(h, shown)) {
       runtime.log.add(runtime.time, 'host', {'scene': h.sceneFile});
     }
@@ -100,6 +103,17 @@ class Session {
         if (_is3d(s.name)) s.name,
     });
     if (uiAssets) await _syncUi();
+  }
+
+  /// [h]'s warm-up frame (SceneHost.prewarm), once, timed as `load.prewarm`.
+  Future<void> _prewarm(SceneHost h) async {
+    if (h.warmed) return;
+    final sw = Stopwatch()..start();
+    final (w, hh) = _screen ?? (0.0, 0.0);
+    await h.prewarm(width: w, height: hh);
+    final ms = sw.elapsedMicroseconds / 1000;
+    onTiming?.call('load.prewarm', ms);
+    _log('prewarm ${h.sceneFile}: ${ms.toStringAsFixed(1)} ms');
   }
 
   /// Whether the UI scenes draw from their own assets (REPORT-ui-from-assets
@@ -125,8 +139,9 @@ class Session {
     }
     for (final MapEntry(:key, value: name) in want.entries) {
       if (_ui.containsKey(key)) continue;
-      _ui[key] = await (_uiLoading[key] ??= _loadHost(name));
+      final h = _ui[key] = await (_uiLoading[key] ??= _loadHost(name));
       _uiLoading.remove(key);
+      if (_args.prewarm) await _prewarm(h);
     }
     // UI hosts stay loaded: UI scenes come and go every struggle or popup
     // and are small; only active ones draw.

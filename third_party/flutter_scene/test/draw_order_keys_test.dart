@@ -1,5 +1,6 @@
 // mcsm patch P1 (PATCHES.md): run-stable draw-order keys.
 import 'package:flutter_scene/src/render/draw_order_keys.dart';
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -17,5 +18,22 @@ void main() {
   test('equal objects that are not identical get their own keys', () {
     final x = [1], y = [1];
     expect(drawOrderKeyOf(x), isNot(drawOrderKeyOf(y)));
+  });
+
+  test('a warm-up frame (P6) numbers nothing the shown frames see', () {
+    final seen = Object(), first = Object(), next = Object();
+    final kSeen = drawOrderKeyOf(seen);
+    PipelineWarm.active = true;
+    try {
+      expect(drawOrderKeyOf(seen), kSeen);
+      final scratch = drawOrderKeyOf(first);
+      expect(drawOrderKeyOf(first), scratch);
+      expect(scratch, greaterThan(kSeen));
+    } finally {
+      PipelineWarm.active = false;
+    }
+    // After it, keys continue as if it never ran.
+    expect(drawOrderKeyOf(first), kSeen + 1);
+    expect(drawOrderKeyOf(next), kSeen + 2);
   });
 }

@@ -19,6 +19,7 @@ import 'package:flutter_scene/src/material/material.dart';
 import 'package:flutter_scene/src/material/engine_lighting.dart';
 import 'package:flutter_scene/src/material/shader_interface.dart';
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
 import 'package:flutter_scene/src/render/projection_params.dart';
 import 'package:flutter_scene/src/render/custom_render_pass.dart';
 import 'package:flutter_scene/src/render/depth_raster.dart';
@@ -958,6 +959,12 @@ base class SceneEncoder {
       return;
     }
     _record(item, item.geometry, item.material, 1.0);
+    // mcsm P6: a warm-up frame draws the item's variants too.
+    if (PipelineWarm.alternates case final alternates?) {
+      for (final m in alternates(item, item.material)) {
+        _record(item, item.geometry, m, 1.0);
+      }
+    }
   }
 
   // Queues a single draw for [item] using the already-LOD-resolved [geometry]

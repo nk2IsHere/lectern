@@ -13,6 +13,7 @@ import 'package:flutter_scene/src/coplanar_overlaps.dart'
 import 'package:flutter_scene/src/depth_conflicts.dart'
     as depth_conflicts
     show DepthConflictReport, probeDepthConflicts;
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
 import 'package:flutter_scene/src/render/depth_raster.dart';
 import 'package:flutter_scene/src/render/render_layers.dart';
 import 'package:flutter_scene/src/render/near_fit.dart';
@@ -2046,6 +2047,8 @@ base class Scene implements SceneGraph {
     bool includeOffscreen = false,
     Duration? sliceBudget,
     bool allShadingTiers = false,
+    void Function()? beforeRender,
+    ui.Rect region = const ui.Rect.fromLTWH(0, 0, 64, 64),
   }) async {
     _checkNotDisposed('warmUp');
     await initializeStaticResources();
@@ -2073,6 +2076,9 @@ base class Scene implements SceneGraph {
       // paced frame encodes nothing, so pacing is off while they encode.
       final framesInFlight = maxGpuFramesInFlight;
       if (allShadingTiers) maxGpuFramesInFlight = 0;
+      // mcsm P6: passes that cull draw every item; [beforeRender] runs the
+      // app's own passes (a look's shadow maps) between update and render.
+      PipelineWarm.active = true;
       try {
         // With allShadingTiers, the frame encodes once under each lit tier
         // (one of them is the frame's own), so a later feature toggle that
@@ -2084,13 +2090,11 @@ base class Scene implements SceneGraph {
           // before the first real frame (render then skips its wall-clock
           // tick).
           update(0.0);
-          renderViews(
-            views,
-            canvas,
-            region: const ui.Rect.fromLTWH(0, 0, 64, 64),
-          );
+          beforeRender?.call();
+          renderViews(views, canvas, region: region);
         }
       } finally {
+        PipelineWarm.active = false;
         shadingTierOverride = null;
         maxGpuFramesInFlight = framesInFlight;
         _warmUpIncludeOffscreen = false;

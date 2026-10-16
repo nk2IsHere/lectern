@@ -21,6 +21,8 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
+// ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_stats.dart'
     show activeRenderCounters;
 // ignore: implementation_imports
@@ -468,7 +470,9 @@ class TtShadows {
       visible.add((c, items));
     }
     _lap('select');
-    for (final (c, _) in visible) {
+    // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
+    // one item per pipeline below.
+    for (final (c, _) in PipelineWarm.active ? const <Never>[] : visible) {
       if (count == tiles * tiles) {
         if (!_warnedOverflow) {
           _warnedOverflow = true;
@@ -547,6 +551,28 @@ class TtShadows {
       drawn.add(c.agent);
       count++;
     }
+    // A warm-up frame (flutter_scene P6) draws one opaque item per vertex
+    // stage and culling into the maps instead, cast-shadow or not (an agent
+    // may start casting later), so each caster pipeline builds now.
+    if (PipelineWarm.active) {
+      final enc = ShadowEncoder(
+        pass,
+        uniformTransients,
+        Matrix4.identity(),
+        Vector3.zero(),
+        ShadowCasterFaces.front,
+        surfaceBinder: _bindCasterSurface,
+        engineVertexFor: (item, f) => identical(f, _casterShader),
+      );
+      final seen = <(Object, bool)>{};
+      for (final it in scene.renderScene.items) {
+        if (_opaque.containsKey(it.material) &&
+            seen.add((it.geometry.vertexShader, it.material.doubleSided))) {
+          enc.submit(it);
+        }
+      }
+      enc.flush();
+    }
     // A tracked submit: the transient arenas upload their staged blocks first.
     rendererSubmissions.submit(cb);
     _lap('maps');
@@ -566,7 +592,9 @@ class TtShadows {
     _push();
     _lap('push');
     occlusionDrawn = false;
-    if (camera != null && count > 0) _occlusion(scene, camera);
+    if (camera != null && (count > 0 || PipelineWarm.active)) {
+      _occlusion(scene, camera);
+    }
     // Without this frame's buffer (no render camera, no render size or no
     // shaders), receivers take no shadow rather than a stale one.
     if (!occlusionDrawn && count > 0) _push(casters: 0);
@@ -612,7 +640,7 @@ class TtShadows {
       for (final it in scene.renderScene.items) {
         if (it.primitiveVisible && _opaque.containsKey(it.material)) {
           if (bounds.ownerOf(it) case final o?
-              when bounds.outside(o, enc.frustum)) {
+              when !PipelineWarm.active && bounds.outside(o, enc.frustum)) {
             continue;
           }
           enc.submit(it);

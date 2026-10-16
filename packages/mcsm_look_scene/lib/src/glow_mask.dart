@@ -20,6 +20,8 @@ import 'package:flutter_scene/src/render/frame_transients.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/instance_packing.dart';
 // ignore: implementation_imports
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
+// ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/uniform_slots.dart';
@@ -97,10 +99,15 @@ void renderGlowMask({
     cullingFrustum(cameraTransform),
     engineVertex,
   );
-  renderScene.cull(encoder.frustum, encoder.submit);
+  // A warm-up frame (flutter_scene P6) draws every item: a pipeline doesn't
+  // depend on where the item is.
+  void each(void Function(RenderItem) f) => PipelineWarm.active
+      ? renderScene.items.forEach(f)
+      : renderScene.cull(encoder.frustum, f);
+  each(encoder.submit);
   if (translucent != null) {
     encoder.beginTranslucent(translucent);
-    renderScene.cull(encoder.frustum, encoder.submit);
+    each(encoder.submit);
   }
   rendererSubmissions.submit(commandBuffer);
 }
@@ -182,6 +189,10 @@ class _GlowMaskEncoder {
 
   void submit(RenderItem item) {
     if (!item.drawsColor) return;
+    if (PipelineWarm.active) {
+      _warm(item);
+      return;
+    }
     final translucent = _translucent;
     if (translucent == null) {
       if (!_include(item)) return;
@@ -191,6 +202,33 @@ class _GlowMaskEncoder {
       if (e == null || (e.constant <= 0 && e.emissiveScale <= 0)) return;
     }
     if (_culled?.call(item, frustum) ?? false) return;
+    _draw(item, _emissiveOf(item));
+  }
+
+  /// A warm-up frame (flutter_scene P6): every item the phase takes, culled
+  /// or not, and once per vertex stage the emissive fragment too (an update
+  /// may give a set an emissive map, or move it to the alpha path, later).
+  void _warm(RenderItem item) {
+    final translucent = _translucent;
+    if (!(translucent == null ? _include(item) : translucent(item))) return;
+    final own = _emissiveOf(item);
+    if (translucent == null || own != null) _draw(item, own);
+    final engine = _engineVertex?.call(item.material) ?? false;
+    final key = (
+      translucent != null,
+      item.geometry.vertexShader,
+      engine ? null : item.material,
+    );
+    if (_warmed.add(key)) _draw(item, own ?? _warmEmissive);
+  }
+
+  final _warmed = <(bool, Object, Object?)>{};
+  static final _warmEmissive = GlowMaskEmissive(
+    constant: 0,
+    emissiveScale: 0,
+  );
+
+  void _draw(RenderItem item, GlowMaskEmissive? emissive) {
     final geometry = item.geometry;
     item.applyJointsTexture(geometry);
     item.applyMorphWeights(geometry);
@@ -204,7 +242,6 @@ class _GlowMaskEncoder {
     final activeVertex = materialVertex ?? geometry.vertexShader;
     final attributes = item.material.vertexAttributesFor(materialVertex);
     geometry.useVertexAttributes(attributes);
-    final emissive = _emissiveOf(item);
     final masked = emissive == null && item.material.depthAlphaMasked;
     final fragmentShader = emissive != null
         ? _emissiveShader

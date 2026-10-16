@@ -36,6 +36,17 @@ class TtPostColor extends PostEffect {
 
   Float32List? _last;
 
+  /// Enables the pass for a warm-up frame (LookBinding.prewarm), with zero
+  /// constants if none were set; returns whether it was enabled.
+  bool warm() {
+    final was = enabled;
+    if (_last == null) {
+      setUniformBlock('PostColorInfo', ByteData(15 * 16));
+    }
+    enabled = true;
+    return was;
+  }
+
   static bool _same(Float32List a, Float32List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {

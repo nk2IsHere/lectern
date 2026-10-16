@@ -51,9 +51,30 @@ Files: `skin.dart`, `render/render_scene.dart` (`RenderItem.skin`, `flushJoints`
 
 `Skin.debugJointMatrices` and `debugUploadPending` are test hooks.
 
+## P5: first-use pipeline compiles, measured
+
+`render/pipeline_stalls.dart` (new); `scene_encoder.dart` (`resolvePipeline`); `gpu/render_pass_compat.dart` (`drawCompat`, `drawIndexedCompat`).
+
+On Metal a pipeline compiles in two steps, each blocking the UI thread the first time: `createRenderPipeline` registers (compiles) its two shaders (`Shader::RegisterSync` waits on `newLibraryWithSource`), and the first draw with a new pass state (blend, depth, cull, target formats) waits on `newRenderPipelineState` (`RenderPass::GetOrCreatePipeline`). Both are cached for the process; macOS also keeps compiled shaders in a per-app cache on disk (`$(getconf DARWIN_USER_CACHE_DIR)/<bundle id>/com.apple.metal`), so they are slow only on a cold cache (a new or changed shader, an evicted cache).
+
+`PipelineStalls` counts every pipeline build and its time. With `track` on (the player's `--profile`), it also times each draw call, counts those over 1.5 ms as first-draw compiles, and reports both with where the pipeline was built (`onStall`). Off, a draw costs one static bool read.
+
+## P6: warm-up frames that reach every pipeline
+
+`render/pipeline_warm.dart` (new); `scene.dart` (`warmUp`: `beforeRender`, `region`); `scene_encoder.dart` (`submit`); `render/shadow_encoder.dart` (`submit`); `render/draw_order_keys.dart`.
+
+`Scene.warmUp` encodes one frame offscreen and throws it away, so its pipelines build before the scene is shown. P6 makes it reach what a later frame can draw:
+- `PipelineWarm.active` is set while the warm-up frame encodes. The shadow encoder then skips its frustum test, so every caster draws. mcsm's own passes do the same (the glow mask and the occlusion pass in packages/mcsm_look_scene).
+- `PipelineWarm.alternates(item, material)`, set by the caller around the warm-up, gives other materials the colour pass also draws the item with: the variants a look may switch it to later.
+- `beforeRender` runs between the frame's `update(0)` and its render (mcsm's shadow maps and occlusion buffer run outside the render graph).
+- A warm-up frame numbers no draw-order key (P1). An object it is first to sort gets a scratch key, so the shown frames' order is that of a run without it.
+- `region` stays 64 × 64 by default. That is smaller than any real view, so no paced frame re-presents the warm-up image (pacing re-presents a view's last image only when its size matches).
+
+The warm-up draws only into its own discarded frame. The player runs it in real time only (`--prewarm`), when a scene is first shown.
+
 ## Tests
 
-- `test/draw_order_keys_test.dart` covers P1.
+- `test/draw_order_keys_test.dart` covers P1 and P6's scratch keys.
 - `apps/mcsm_player/integration_test/fscene_patches_test.dart` covers P4 (GPU).
 - `look_shadow_pass_test.dart` checks that the occlusion pass uploads the joints of every skin it draws.
 - `packages/mcsm_look_scene/test/shadow_caster_layout_test.dart` checks the P3 surfaces' inputs.

@@ -4,6 +4,7 @@ import 'package:flutter_scene/src/geometry/geometry.dart'
 import 'package:flutter_scene/src/geometry/vertex_layout.dart'
     show VertexLayoutDescriptor;
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
 import 'package:flutter_scene/src/light.dart' show ShadowCasterFaces;
 import 'package:flutter_scene/src/render/draw_recorder.dart';
 import 'package:flutter_scene/src/render/instance_batching.dart';
@@ -177,7 +178,8 @@ class ShadowEncoder {
     if (!item.material.isOpaque()) return;
     // UI composited over the scene casts no shadow into it.
     if (item.material.displayReferred) return;
-    if (!alreadyCulled && item.frustumCulled) {
+    // mcsm P6: a warm-up frame draws every caster.
+    if (!alreadyCulled && item.frustumCulled && !PipelineWarm.active) {
       final bounds = item.cullBounds;
       if (bounds != null) {
         _cullScratchAabb

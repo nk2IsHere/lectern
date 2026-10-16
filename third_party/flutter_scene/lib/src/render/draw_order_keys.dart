@@ -8,8 +8,17 @@
 // the scene creates and mounts them, so the order is the same in every run
 // that loads the same scene the same way.
 
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
+
 /// The key of [object]: 1, 2, 3… in the order of first use.
-int drawOrderKeyOf(Object object) => _keys[object] ??= ++_last;
+///
+/// A warm-up frame (P6) numbers nothing: an object it is first to sort gets
+/// a scratch key, so the shown frames' keys are those of a run without it.
+int drawOrderKeyOf(Object object) => PipelineWarm.active
+    ? _keys[object] ?? (_warmKeys[object] ??= ++_warmLast)
+    : _keys[object] ??= ++_last;
 
 var _last = 0;
 final _keys = Expando<int>('draw-order key');
+var _warmLast = 1 << 40;
+final _warmKeys = Expando<int>('warm-up draw-order key');
