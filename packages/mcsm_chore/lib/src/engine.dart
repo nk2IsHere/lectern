@@ -215,6 +215,12 @@ class ChoreEngine {
   /// game session answers with the dialog rules' test.
   RuleTest? ruleTest;
 
+  /// `SceneGetBottomScene` (0x4949e0)'s name (`<name>.scene`) when a chore
+  /// plays: `CreateAgents` moves chore agents named `*.scene` or
+  /// `audio_*_interface_*` that no scene has onto that scene's own
+  /// ([ChoreInst]). Null: no fallback. The game session answers.
+  String? Function()? bottomScene;
+
   /// The last [advance] step (the look-at rate limit's dt).
   double _dt = 0;
 
@@ -279,6 +285,7 @@ class ChoreEngine {
       controller: c,
       remap: remap,
       sceneAgent: (n) => slice.agent(n)?.name,
+      bottomScene: bottomScene?.call(),
       loader: slice.chore,
       knownMissing: slice.isUnresolved,
       ruleTest: ruleTest,

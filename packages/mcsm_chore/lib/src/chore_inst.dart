@@ -95,12 +95,14 @@ class ChoreAgentInst {
 class ChoreInst {
   /// A top-level chore (`ChorePlay`, 0x6eda60 → `CreateAgents` 0x7dd560).
   /// [remap] holds the ChorePlay pairs {chore agent: scene agent}; [sceneAgent]
-  /// finds scene agents (all exist when null).
+  /// finds scene agents (all exist when null); [bottomScene] names the
+  /// bottom scene for the `.scene` / audio-interface fallback.
   ChoreInst(
     this.data, {
     Controller? controller,
     Map<String, String> remap = const {},
     SceneAgentLookup? sceneAgent,
+    String? bottomScene,
     ChoreLoader? loader,
     bool Function(String file)? knownMissing,
     RuleTest? ruleTest,
@@ -121,11 +123,51 @@ class ChoreInst {
       if (!_enabled(ca.enabledRule)) continue;
       final name = remap[ca.name] ?? ca.name;
       if (name.isEmpty || name == '__skip') continue;
-      final scene = sceneAgent == null ? name : sceneAgent(name);
+      var scene = sceneAgent == null ? name : sceneAgent(name);
+      if (scene == null && sceneAgent != null && bottomScene != null) {
+        scene = _bottomSceneAgent(name, bottomScene, sceneAgent);
+      }
       // 0x7de0fe: no scene agent → skipped unless the chore agent's mFlags & 4.
       if (scene == null && ca.flags & 4 == 0) continue;
       _createAgentInst(ca, scene ?? name);
     }
+  }
+
+  /// The prefixes of the scene audio agents `CreateAgents` moves to the
+  /// bottom scene (0xe0ed60, 5 strings built once at 0x7ddb8f–0x7ddf44).
+  static const _audioInterfaces = [
+    'audio_ambience_interface_',
+    'audio_listener_interface_',
+    'audio_music_interface_',
+    'audio_reverb_interface_',
+    'audio_sfx_interface_',
+  ];
+
+  /// `CreateAgents`' fallback for a chore agent [name] no scene has
+  /// (0x7dd88c–0x7de0df), against the bottom scene (`SceneGetBottomScene`
+  /// 0x4949e0) named [bottom]: a name ending in `.scene` (case-sensitive,
+  /// 0x4341c0) is that scene's own agent (0x4995a0); a name starting with
+  /// one of [_audioInterfaces] (0x4340e0) is that prefix + the bottom
+  /// scene's name, its extension cut at the last '.' (0x50c8c0, 0x434850),
+  /// e.g. `audio_sfx_interface_adv_wildernessMine` in the town fair →
+  /// `audio_sfx_interface_adv_townFair`. So chores shared between scenes
+  /// (crafting, combat swings) sound in whichever scene plays them. Null
+  /// when that agent doesn't exist either.
+  static String? _bottomSceneAgent(
+    String name,
+    String bottom,
+    SceneAgentLookup lookup,
+  ) {
+    if (name.endsWith('.scene')) return lookup(bottom);
+    if (!name.startsWith('audio_')) return null;
+    for (final prefix in _audioInterfaces) {
+      if (!name.startsWith(prefix)) continue;
+      var target = '$prefix$bottom';
+      final dot = target.lastIndexOf('.');
+      if (dot >= 0) target = target.substring(0, dot);
+      return lookup(target);
+    }
+    return null;
   }
 
   /// A nested chore on its resource controller (0x6ede50).

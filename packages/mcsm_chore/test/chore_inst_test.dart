@@ -282,6 +282,51 @@ void main() {
       expect(i.agents.map((a) => a.sceneAgent), ['Keep', 'Jesse']);
     });
 
+    test('a missing `*.scene` or audio-interface agent falls back to the '
+        'bottom scene\'s (0x7dd88c–0x7de0df)', () {
+      final d = data(
+        [anim()],
+        agents: [
+          ('adv_wildernessMine.scene', [0]),
+          ('audio_sfx_interface_adv_wildernessMine', [0]),
+          ('audio_music_interface_adv_wilderness', [0]),
+          ('audio_event_emitter_x', [0]),
+          ('obj_elsewhere', [0]),
+          // Present in the scene: no fallback.
+          ('audio_reverb_interface_adv_here', [0]),
+        ],
+      );
+      const live = {
+        'adv_townFair.scene',
+        'audio_sfx_interface_adv_townFair',
+        'audio_music_interface_adv_townFair',
+        'audio_reverb_interface_adv_here',
+      };
+      String? lookup(String n) => live.contains(n) ? n : null;
+      final i = ChoreInst(
+        d,
+        sceneAgent: lookup,
+        bottomScene: 'adv_townFair.scene',
+      );
+      expect(i.agents.map((a) => (a.agent.name, a.sceneAgent)), [
+        ('adv_wildernessMine.scene', 'adv_townFair.scene'),
+        ('audio_sfx_interface_adv_wildernessMine',
+            'audio_sfx_interface_adv_townFair'),
+        ('audio_music_interface_adv_wilderness',
+            'audio_music_interface_adv_townFair'),
+        ('audio_reverb_interface_adv_here', 'audio_reverb_interface_adv_here'),
+      ]);
+      expect(
+        i.resolveAgent('audio_sfx_interface_adv_wildernessMine'),
+        'audio_sfx_interface_adv_townFair',
+      );
+      // Without a bottom scene, the agents are skipped as before.
+      final none = ChoreInst(d, sceneAgent: lookup);
+      expect(none.agents.map((a) => a.sceneAgent), [
+        'audio_reverb_interface_adv_here',
+      ]);
+    });
+
     test('scene agent names come back in the scene\'s own case', () {
       final i = ChoreInst(
         data(

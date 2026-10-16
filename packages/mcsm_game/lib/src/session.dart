@@ -460,6 +460,9 @@ class GameSession implements SceneHooks {
     // `mAgentEnabledRule`) test as the dialog rules do (Rule::TestConditions
     // 0x845c40, from AddResources 0x6ed262 / CreateAgents 0x7dd646).
     final enabledRules = Expando<FlowRule>('chore enabled rule');
+    // CreateAgents' `.scene` / audio-interface fallback (0x7dd88c) reads
+    // the bottom scene when a chore plays.
+    runtime.engine.bottomScene = () => scenes.bottomScene?.name;
     runtime.engine.ruleTest = (m) =>
         dlg.rules.test(enabledRules[m] ??= FlowRule.fromMirror(m));
     // The event log's player choices (SP3's D1 format): Choices nodes with an
