@@ -305,7 +305,7 @@ void main() {
       expect(sword.localTransform.getTranslation().x, closeTo(2.5, 1e-6));
     });
 
-    test('an unknown bone leaves the node in place and logs once', () {
+    test('a bone the skeleton lacks attaches to the agent\'s root (0x6d8de0)', () {
       final sword = Node(name: 'sword');
       root.add(sword);
       final logs = <String>[];
@@ -330,8 +330,7 @@ void main() {
           propertyAgents: ['sword'],
         );
       }
-      expect(sword.parent, same(root));
-      expect(logs.where((l) => l.contains('ffffffffffffffff')), hasLength(1));
+      expect(sword.parent, same(jesse));
     });
 
     test('the scene\'s own Location Info (grafted by the fscene) is not '
