@@ -1,7 +1,8 @@
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_jobs/mcsm_jobs.dart';
-import 'package:mcsm_game/mcsm_game.dart' show Preloader;
+import 'package:mcsm_game/mcsm_game.dart' show Preloader, symbolOfLua;
 import 'package:test/test.dart';
 
 import 'api_dialog_test.dart' show testFlow;
@@ -29,14 +30,8 @@ void main() {
         fx.chore(
           'sounds.chore',
           chore('sounds.chore', 1, [
-            resource(
-              resName: 'aaaaaaaaaaaaaaaa',
-              typeCrc: TypeCrc.soundEvent,
-            ),
-            resource(
-              resName: 'bbbbbbbbbbbbbbbb',
-              typeCrc: TypeCrc.languageRes,
-            ),
+            resource(resName: 'aaaaaaaaaaaaaaaa', typeCrc: TypeCrc.soundEvent),
+            resource(resName: 'bbbbbbbbbbbbbbbb', typeCrc: TypeCrc.languageRes),
             resource(
               resName: '7777777777777777',
               file: 'voiced.chore',
@@ -47,10 +42,7 @@ void main() {
         fx.chore(
           'voiced.chore',
           chore('voiced.chore', 1, [
-            resource(
-              resName: 'cccccccccccccccc',
-              typeCrc: TypeCrc.languageRes,
-            ),
+            resource(resName: 'cccccccccccccccc', typeCrc: TypeCrc.languageRes),
           ], []),
         );
       },
@@ -124,6 +116,163 @@ void main() {
     expect(heard, ['cccccccccccccccc']);
   });
 
+  // Perf (hitches at cuts): the dialog lookahead walks every branch ahead
+  // of the current node and frees the branches the dialog didn't take.
+  group('the dialog lookahead', () {
+    late Preloader p;
+    late SliceIndex s;
+    final doc = testFlow();
+    setUp(() {
+      p = f.session.preloader!;
+      s = f.session.slice;
+    });
+
+    test('a Choices node prefetches every outcome\'s chores', () async {
+      p.lookAhead(1, doc, doc.node(21)!);
+      final loads = await loadsAfterIdle((s) {
+        expect(s.chore('short.chore'), isNotNull);
+      });
+      expect(loads, isEmpty);
+    });
+
+    test('the outcome not taken is freed; it loads again if asked', () async {
+      p.lookAhead(1, doc, doc.node(21)!);
+      await s.jobs!.idle();
+      expect(s.unusedBytes, greaterThan(0));
+      // The other choice was taken: its node reaches no chore.
+      p.lookAhead(1, doc, doc.node(31)!);
+      expect(p.evicted, 1);
+      expect(s.unusedBytes, 0);
+      final loads = await loadsAfterIdle((s) => s.chore('short.chore'));
+      expect(loads, ['chore short.chore']);
+    });
+
+    test(
+      'an ended instance\'s chores stay parsed (dialogs run again)',
+      () async {
+        p.lookAhead(1, doc, doc.node(21)!);
+        await s.jobs!.idle();
+        p.endLookAhead(1);
+        expect(p.evicted, 0);
+        final loads = await loadsAfterIdle((s) => s.chore('short.chore'));
+        expect(loads, isEmpty);
+      },
+    );
+
+    test('what the game used, or another signal asked for, stays', () async {
+      p.lookAhead(1, doc, doc.node(21)!);
+      p.lookAhead(2, doc, doc.node(2)!);
+      await s.jobs!.idle();
+      s.chore('short.chore');
+      // DlgPreload's own chain pins long.chore.
+      p.dialog(doc, doc.node(1), null);
+      p.endLookAhead(1);
+      p.endLookAhead(2);
+      expect(p.evicted, 0);
+      final loads = await loadsAfterIdle((s) {
+        s.chore('short.chore');
+        s.chore('long.chore');
+      });
+      expect(loads, isEmpty);
+    });
+
+    test('a freed chore takes what it chained along, unless used', () async {
+      final chained = FlowDoc.fromJson(
+        testFlow().toJson()
+          ..['nodes'] = [
+            for (final n in testFlow().nodes)
+              if (n.id == 30)
+                ExchangeNode(
+                  NodeHeader(
+                    id: 30,
+                    name: FlowSym.zero,
+                    next: FlowLink(nullDlgObjId, 1),
+                    props: FlowObjectProps.none,
+                  ),
+                  priority: 9900.7,
+                  chore: FlowHandle(
+                    symbolOfLua('nested.chore'),
+                    'nested.chore',
+                  ),
+                  entries: const [],
+                ).toJson()
+              else
+                n.toJson(),
+          ],
+      );
+      p.lookAhead(1, chained, chained.node(21)!);
+      await s.jobs!.idle();
+      await s.jobs!.idle();
+      p.lookAhead(1, chained, chained.node(31)!);
+      expect(p.evicted, 2, reason: 'nested.chore and the short.chore it nests');
+      expect(s.unusedBytes, 0);
+    });
+
+    test('past its budget it asks for nothing more', () async {
+      p.lookAheadBytes = 0;
+      p.lookAhead(1, doc, doc.node(21)!);
+      final loads = await loadsAfterIdle((s) => s.chore('short.chore'));
+      expect(loads, ['chore short.chore']);
+    });
+
+    test('a Logic node\'s actions reach the chores they set', () async {
+      final logic = LogicNode(
+        NodeHeader(
+          id: 60,
+          name: FlowSym.zero,
+          next: FlowLink(nullDlgObjId, 1),
+          props: FlowObjectProps.none,
+        ),
+        rule: FlowRule(
+          name: '',
+          runtimePropName: '',
+          flags: 0,
+          agentCategory: '',
+          conditions: _group(const []),
+          actions: _group([
+            LogicItem(
+              agent: 'group_crowd',
+              name: 'group_crowd',
+              props: FlowPropertySet(
+                props: [
+                  FlowProp(
+                    FlowSym(
+                      symbolOfLua('Walk Animation - Idle'),
+                      'Walk Animation - Idle',
+                    ),
+                    'AnimOrChore',
+                    {
+                      r'$type': 'AnimOrChore',
+                      'mhAnim': {r'$handle': '0000000000000000'},
+                      'mhChore': {
+                        r'$handle': '1111111111111111',
+                        'file': 'short.chore',
+                      },
+                    },
+                  ),
+                ],
+              ),
+              negate: const [],
+              comparison: const [],
+              action: const [],
+            ),
+          ]),
+          elseActions: _group(const []),
+        ),
+      );
+      final d = FlowDoc.fromJson(
+        testFlow().toJson()
+          ..['nodes'] = [
+            for (final n in testFlow().nodes) n.toJson(),
+            logic.toJson(),
+          ],
+      );
+      p.lookAhead(1, d, d.node(60)!);
+      final loads = await loadsAfterIdle((s) => s.chore('short.chore'));
+      expect(loads, isEmpty);
+    });
+  });
+
   test('without preload a session has no pool (headless runs as before)', () {
     final plain = SessionFixture();
     expect(plain.session.slice.jobs, isNull);
@@ -179,6 +328,15 @@ void main() {
     plain.close();
   });
 }
+
+LogicGroup _group(List<LogicItem> items) => LogicGroup(
+  operator: 0,
+  items: items,
+  groups: const [],
+  groupOperator: 0,
+  type: 0,
+  name: '',
+);
 
 class _ThrowingSlice extends SliceIndex {
   _ThrowingSlice(super.root);

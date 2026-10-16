@@ -10,7 +10,12 @@ import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 
 class Preloader {
-  Preloader(this.slice, this.dialogs, {this.budgetBytes = 2 << 30});
+  Preloader(
+    this.slice,
+    this.dialogs, {
+    this.budgetBytes = 2 << 30,
+    this.lookAheadBytes = 64 << 20,
+  });
 
   final SliceIndex slice;
   final Iterable<FlowDoc> Function() dialogs;
@@ -20,9 +25,26 @@ class Preloader {
   final int budgetBytes;
   int _warmBytes = 0;
 
-  /// Chores enqueued so far (diagnostics).
-  int requested = 0;
+  /// The dialog lookahead's memory budget per dialog instance: the chores
+  /// ahead it keeps parsed, nearest first, total at most this many bytes of
+  /// chore files (their clips come along).
+  int lookAheadBytes;
+
+  /// Whether the lookahead frees a choice's outcomes not taken
+  /// (diagnostics turn it off to measure what it saves).
+  bool freeing = true;
+
+  /// Chores enqueued so far, and entries the lookahead freed (diagnostics).
+  int requested = 0, evicted = 0;
   final _seen = <String>{};
+
+  /// Chores some signal other than the lookahead asked for (S1's
+  /// DlgPreload and ScenePreload, played chores and what they chain): never
+  /// freed.
+  final _pinned = <String>{};
+
+  /// The chores each dialog instance's lookahead wants (lower-case).
+  final _ahead = <int, Set<String>>{};
 
   /// The sound resources (kind soundEvent or languageRes) of the chores it
   /// reaches: S1's preload package queues their sound event data and opens
@@ -43,7 +65,16 @@ class Preloader {
     FlowChild? child, {
     int limit = 32,
     JobPriority priority = JobPriority.preload,
-  }) {
+  }) => _walk(doc, node, child, limit, (f) => choreFile(f, priority: priority));
+
+  /// The chores of the node chain from [node] (or [child]), nearest first.
+  void _walk(
+    FlowDoc doc,
+    FlowNode? node,
+    FlowChild? child,
+    int limit,
+    void Function(String file) visit,
+  ) {
     final queue = <int>[];
     if (node != null) queue.add(node.id);
     if (child != null && !child.link.isNull) queue.add(child.link.id);
@@ -53,9 +84,7 @@ class Preloader {
       if (!seen.add(id)) continue;
       final n = doc.node(id);
       if (n == null) continue;
-      for (final file in _choresOf(n)) {
-        choreFile(file, priority: priority);
-      }
+      _choresOf(n).forEach(visit);
       if (!n.next.isNull) queue.add(n.next.id);
       for (final c in _childrenOf(n)) {
         if (!c.link.isNull) queue.add(c.link.id);
@@ -76,6 +105,140 @@ class Preloader {
     }
   }
 
+  /// The dialog lookahead (perf: hitches at cuts): each time a running
+  /// dialog instance [id] moves to a new [node], the chores of every branch
+  /// ahead of it (next links, choice outcomes, conditional cases, sequence
+  /// and parallel elements, jumps by name), the nearest first, as
+  /// [dialog] walks them for `DlgPreload`. S1's own DlgPreload calls only
+  /// reach the chain where a script asks; this keeps the chores of the
+  /// shots after the current one parsed whichever way the dialog goes.
+  ///
+  /// Within [lookAheadBytes]; past it, the farther chores wait for a later
+  /// node. When the instance leaves a Choices node, the outcomes not
+  /// taken are freed again with what they chained (their first [limit]
+  /// nodes), unless the outcome taken reaches them within [reach] nodes (a
+  /// hub's choices loop back), the game used them, or another signal or a
+  /// live lookahead wants them.
+  void lookAhead(
+    int id,
+    FlowDoc doc,
+    FlowNode node, {
+    int limit = 32,
+    int reach = 256,
+  }) {
+    final want = <String>{};
+    var bytes = 0;
+    _walk(doc, node, null, limit, (file) {
+      final key = file.toLowerCase();
+      if (bytes >= lookAheadBytes || !want.add(key)) return;
+      bytes += _bytes[key] ??= _sizeOf(file);
+      choreFile(file, pin: false);
+    });
+    _ahead[id] = want;
+    final left = _at[id];
+    _at[id] = node;
+    if (left is ChoicesNode && !identical(left, node)) {
+      final other = <String>{};
+      for (final c in left.choices) {
+        if (c.link.isNull) continue;
+        _walk(doc, null, c, limit, (f) => other.add(f.toLowerCase()));
+      }
+      if (other.isNotEmpty) {
+        _walk(doc, node, null, reach, (f) => other.remove(f.toLowerCase()));
+        _free(other);
+      }
+    }
+  }
+
+  /// Chore file sizes (the lookahead's budget).
+  final _bytes = <String, int>{};
+
+  /// Each instance's node at its last lookahead.
+  final _at = <int, FlowNode>{};
+
+  /// Dialog instance [id] ended. A dialog often runs again (a hub's use
+  /// nodes, an ambient loop), so what it wanted stays parsed: freeing it
+  /// then cost more loads than it saved (preload_check over run 185315:
+  /// about 150 more misses for 15 MB less).
+  void endLookAhead(int id) {
+    _at.remove(id);
+    _ahead.remove(id);
+  }
+
+  /// Frees the [dropped] lookahead chores and what they chained, keeping
+  /// anything the game used (the slice never drops those), anything pinned
+  /// and anything a live lookahead (or a pinned chore not played yet)
+  /// still reaches.
+  void _free(Set<String> dropped) {
+    if (!freeing) return;
+    final live = {for (final s in _ahead.values) ...s};
+    final gone = [
+      for (final k in dropped)
+        if (!live.contains(k) && !_pinned.contains(k)) k,
+    ];
+    if (gone.isEmpty) return;
+    final keep = <String>{};
+    for (final k in live) {
+      _chain(k, keep);
+    }
+    // A pinned chore the game hasn't played yet still wants its chain.
+    for (final k in _pinned) {
+      if (slice.isUnused('chore', k)) _chain(k, keep);
+    }
+    final drop = <String>{};
+    for (final k in gone) {
+      _chain(k, drop);
+    }
+    for (final item in drop.difference(keep)) {
+      final space = item.indexOf(' ');
+      final kind = item.substring(0, space), key = item.substring(space + 1);
+      if (kind == 'chore' && _pinned.contains(key)) continue;
+      if (!slice.evict(kind, key)) continue;
+      evicted++;
+      if (kind == 'chore') _seen.remove(key);
+    }
+  }
+
+  /// The items (`chore <key>`, `clip <key>`) [choreKey] chained as [_chore]
+  /// chains them, from its parsed data (nothing more when it isn't parsed).
+  void _chain(String choreKey, Set<String> out) {
+    if (!out.add('chore $choreKey')) return;
+    final c = slice.cachedChore(choreKey);
+    if (c == null) return;
+    void chore(ChoreData c) {
+      for (final r in c.resources) {
+        if (r.embeddedChore case final e?) chore(e);
+        if (r.kind == ResourceKind.chore && r.file != null) {
+          _chain(SliceIndex.choreKey(r.file!), out);
+        }
+      }
+      for (final a in c.agents) {
+        final entry = slice.agent(a.name);
+        if (entry == null) continue;
+        final stem = entry.skeleton;
+        for (final i in a.resources) {
+          if (i < 0 || i >= c.resources.length) continue;
+          final r = c.resources[i];
+          final file = r.file;
+          switch (r.kind) {
+            case ResourceKind.animation when file != null:
+              out.add(
+                'clip ${stem != null ? SliceIndex.clipKey(stem, file) : SliceIndex.propClipKey(file)}',
+              );
+            case ResourceKind.languageRes when stem != null:
+              if (r.flags & 0x402 != 0) break;
+              if (slice.line(r.nameCrc) case final line?) {
+                out.add('clip ${SliceIndex.clipKey(stem, '${line.clip}.anm')}');
+              }
+            default:
+          }
+        }
+      }
+    }
+
+    chore(c);
+  }
+
   /// A warm-up of every chore the slice's dialogs name, at background
   /// priority, until [budgetBytes] of source has been enqueued.
   void warm() {
@@ -91,9 +254,14 @@ class Preloader {
 
   /// Enqueues [file]; false when it already was (or the background budget
   /// is spent: the warm and what it chains stop there).
-  bool choreFile(String file, {JobPriority priority = JobPriority.preload}) {
+  bool choreFile(
+    String file, {
+    JobPriority priority = JobPriority.preload,
+    bool pin = true,
+  }) {
     final bg = priority == JobPriority.background;
     if (bg && _warmBytes >= budgetBytes) return false;
+    if (pin) _pinned.add(file.toLowerCase());
     if (!_seen.add(file.toLowerCase())) {
       _audioOfCached(file);
       return false;
@@ -115,9 +283,16 @@ class Preloader {
 
   /// A chore's contents: its nested chores and its agents' clips (the
   /// engine's resolution: the agent's skeleton stem, 0x7e04f6 area).
-  void chore(ChoreData c, {JobPriority priority = JobPriority.preload}) {
+  ///
+  /// [pin]: the chore was played, or a signal other than the lookahead
+  /// reached it ([pinned]); its nested chores are then never freed.
+  void chore(
+    ChoreData c, {
+    JobPriority priority = JobPriority.preload,
+    bool pin = true,
+  }) {
     try {
-      _chore(c, priority);
+      _chore(c, priority, pin);
     } catch (_) {
       // Best-effort (see [_safely]).
     }
@@ -151,27 +326,55 @@ class Preloader {
     }
   }
 
-  void _chore(ChoreData c, JobPriority priority) {
+  /// Whether a signal other than the lookahead asked for [file].
+  bool pinned(String file) => _pinned.contains(file.toLowerCase());
+
+  void _chore(ChoreData c, JobPriority priority, bool pin) {
     if (priority == JobPriority.background && _warmBytes >= budgetBytes) {
       return;
     }
     for (final r in c.resources) {
-      if (r.embeddedChore case final e?) _chore(e, priority);
+      if (r.embeddedChore case final e?) _chore(e, priority, pin);
       if (r.kind case ResourceKind.soundEvent || ResourceKind.languageRes) {
         onAudio?.call(r);
       }
       final file = r.file;
       if (file == null) continue;
-      if (r.kind == ResourceKind.chore) choreFile(file, priority: priority);
+      if (r.kind == ResourceKind.chore) {
+        choreFile(file, priority: priority, pin: pin);
+      }
     }
     for (final a in c.agents) {
-      final stem = slice.agent(a.name)?.skeleton;
-      if (stem == null) continue;
+      final entry = slice.agent(a.name);
+      if (entry == null) continue;
+      final stem = entry.skeleton;
       for (final i in a.resources) {
         if (i < 0 || i >= c.resources.length) continue;
         final r = c.resources[i];
-        if (r.kind == ResourceKind.animation && r.file != null) {
-          _safely(() => slice.prefetchClip(stem, r.file!, priority: priority));
+        final file = r.file;
+        switch (r.kind) {
+          // The clips the engine binds (ChoreEngine's resource pass): the
+          // skeleton's, or a skeleton-less agent's prop clip.
+          case ResourceKind.animation when file != null:
+            _safely(
+              () => stem != null
+                  ? slice.prefetchClip(stem, file, priority: priority)
+                  : slice.prefetchPropClip(file, priority: priority),
+            );
+          // A voice line's lip-sync clip (resource mFlags & 0x402 skip it,
+          // 0x627054).
+          case ResourceKind.languageRes when stem != null:
+            if (r.flags & 0x402 != 0) break;
+            final line = slice.line(r.nameCrc);
+            if (line == null) break;
+            _safely(
+              () => slice.prefetchClip(
+                stem,
+                '${line.clip}.anm',
+                priority: priority,
+              ),
+            );
+          default:
         }
       }
     }
@@ -185,6 +388,38 @@ class Preloader {
       _ => null,
     };
     if (h?.file case final String f when f.isNotEmpty) yield f;
+    // A Logic node's actions set agent keys to chores (a crowd's `Walk
+    // Animation - Idle`, which its walk animator then plays).
+    if (n is LogicNode) yield* _logicChores[n] ??= _ruleChores(n.rule);
+  }
+
+  static final _logicChores = Expando<List<String>>('logic node chores');
+
+  static List<String> _ruleChores(FlowRule rule) {
+    final out = <String>[];
+    void value(Object? v) {
+      switch (v) {
+        case {'file': final String f} when f.toLowerCase().endsWith('.chore'):
+          out.add(f);
+        case Map():
+          v.values.forEach(value);
+        case List():
+          v.forEach(value);
+      }
+    }
+
+    void group(LogicGroup g) {
+      for (final i in g.items) {
+        for (final p in i.props.props) {
+          value(p.value);
+        }
+      }
+      g.groups.forEach(group);
+    }
+
+    group(rule.actions);
+    group(rule.elseActions);
+    return out;
   }
 
   static List<FlowChild> _childrenOf(FlowNode n) => switch (n) {

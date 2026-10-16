@@ -455,7 +455,10 @@ class GameSession implements SceneHooks {
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
-        if (chore != null) p.chore(chore, priority: priority);
+        // What a lookahead-only chore chains can be freed with it.
+        if (chore != null) {
+          p.chore(chore, priority: priority, pin: p.pinned(name));
+        }
       };
     }
     dlg = DlgManager(SessionFlowHost(this));
@@ -900,6 +903,30 @@ class GameSession implements SceneHooks {
 
   /// The preloader (null unless the session preloads).
   Preloader? preloader;
+
+  /// Each dialog instance's leaf node at its last lookahead.
+  final _lookedAt = <int, FlowNode>{};
+
+  /// The preloader's dialog lookahead: every instance whose leaf node
+  /// changed since the last frame walks the branches ahead of it.
+  void _lookAhead(Preloader p) {
+    if (_lookedAt.isNotEmpty) {
+      final live = dlg.instanceIds.toSet();
+      for (final id in [..._lookedAt.keys]) {
+        if (live.contains(id)) continue;
+        _lookedAt.remove(id);
+        p.endLookAhead(id);
+      }
+    }
+    for (final id in dlg.instanceIds) {
+      final node = dlg.currentNode(id);
+      final doc = dlg.currentDialog(id);
+      if (node == null || doc == null) continue;
+      if (identical(_lookedAt[id], node)) continue;
+      _lookedAt[id] = node;
+      p.lookAhead(id, doc, node);
+    }
+  }
 
   /// Each finished job of the preload pool (the player's profiler).
   void Function(JobStats stats)? onJobStats;
@@ -1384,6 +1411,7 @@ class GameSession implements SceneHooks {
       pm.update(dt);
     }
     dlg.update();
+    if (preloader case final p?) _lookAhead(p);
     runtime.idle.step(dt);
     // WalkAnimator::UpdateAll (step 20, 0x6dc1c0).
     for (final wa in [...walkAnimators.values]) {

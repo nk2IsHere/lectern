@@ -321,6 +321,35 @@ void main() {
       expect(loads, ['chore missing.chore'], reason: 'absent: loaded in place');
     });
 
+    // Perf (hitches at cuts): the dialog lookahead frees what it prefetched
+    // for a branch the dialog didn't take.
+    test('evict drops a prefetched entry the game never asked for, in '
+        'flight too; used ones stay', () async {
+      slice();
+      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 2);
+      final loads = <String>[];
+      s.onLoad = (kind, name, ms) => loads.add('$kind $name');
+      await s.prefetchChore('a.chore');
+      await s.prefetchClip('skM1_olivia', 'walk.anm');
+      expect(s.unusedBytes, greaterThan(0));
+      s.clip('skM1_olivia', 'walk.anm');
+      final clipKey = SliceIndex.clipKey('skM1_olivia', 'walk.anm');
+      expect(s.evict('clip', clipKey), isFalse, reason: 'used');
+      expect(s.evict('chore', SliceIndex.choreKey('a.chore')), isTrue);
+      expect(s.unusedBytes, 0);
+      s.chore('a.chore');
+      expect(loads, ['chore a.chore'], reason: 'parsed again when asked');
+      // Dropped while its worker runs: the result never lands.
+      File(
+        '${dir.path}/json/chore/a.chore.json',
+      ).copySync('${dir.path}/json/chore/b.chore.json');
+      final f = s.prefetchChore('b.chore');
+      expect(s.evict('chore', 'b.chore'), isTrue);
+      await f;
+      expect(s.cachedChore('b.chore'), isNull);
+      expect(s.unusedBytes, 0);
+    });
+
     test(
       'a sync request while in flight loads in place (a hitch once warm) '
       'and the late worker result does not replace it (Review Focus 1)',

@@ -250,6 +250,48 @@ class SliceIndex {
 
   final _inflight = <String, Future<void>>{};
 
+  /// Prefetched entries the game hasn't asked for yet (`<kind> <key>` →
+  /// their file's bytes): what [evict] may drop. A synchronous getter's
+  /// answer is the game's from then on and is never dropped.
+  final _unused = <String, int>{};
+
+  /// The bytes of the files behind the [_unused] entries (the preload
+  /// budget's measure).
+  int unusedBytes = 0;
+
+  /// In-flight prefetches dropped before they landed.
+  final _dropped = <String>{};
+
+  void _used(String kind, String key) {
+    if (_unused.isEmpty) return;
+    final b = _unused.remove('$kind $key');
+    if (b != null) unusedBytes -= b;
+  }
+
+  /// Drops the prefetched [kind] (`chore`, `clip`) entry [key] (as
+  /// [choreKey] / [clipKey] / [propClipKey] give it) if the game never
+  /// asked for it, so a later ask parses the file again (the same data):
+  /// the preloader frees the branches a dialog didn't take. True when it
+  /// was dropped (or its prefetch in flight will be).
+  bool evict(String kind, String key) {
+    final id = '$kind $key';
+    if (_inflight.containsKey(id)) return _dropped.add(id);
+    final b = _unused.remove(id);
+    if (b == null) return false;
+    unusedBytes -= b;
+    (kind == 'chore' ? _chores : _clips).remove(key);
+    return true;
+  }
+
+  /// Whether the [kind] entry [key] was prefetched and the game hasn't
+  /// asked for it yet.
+  bool isUnused(String kind, String key) => _unused.containsKey('$kind $key');
+
+  /// The cache keys [evict] takes.
+  static String choreKey(String file) => lowerName(file);
+  static String clipKey(String stem, String anm) => '$stem/${lowerName(anm)}';
+  static String propClipKey(String anm) => '_props/${lowerName(anm)}';
+
   /// Parses [file] on a worker into the chore cache; the synchronous
   /// [chore] then finds it. A sync load that wins the race stays cached.
   Future<void> prefetchChore(
@@ -286,6 +328,23 @@ class SliceIndex {
     );
   }
 
+  /// [anm]'s prop clip (a skeleton-less agent's), parsed on a worker.
+  Future<void> prefetchPropClip(
+    String anm, {
+    JobPriority priority = JobPriority.preload,
+  }) {
+    final key = '_props/${lowerName(anm)}';
+    if (_clips.containsKey(key)) return Future.value();
+    return _prefetch(
+      'clip',
+      key,
+      _clips,
+      () => _find('animations/_props', '${_stem(anm)}.json')?.path,
+      _propLoader(_stem(anm)),
+      priority,
+    );
+  }
+
   /// The worker's closure, built outside any instance method: a closure
   /// made in one captures the method's context, and with it this index,
   /// which would be sent to the worker (and hangs).
@@ -294,6 +353,19 @@ class SliceIndex {
 
   static ChoreData? _loadChore(String path) => ChoreData.load(path);
   static Clip? _loadClip(String path) => Clip.load(path);
+
+  /// [SliceIndex.propClip]'s parse, named as it names the clip (built in a
+  /// static method: the closure holds only the name).
+  static Clip? Function(String path) _propLoader(String name) => (path) {
+    try {
+      return Clip.sidecarOnly(
+        name,
+        jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
+      );
+    } on Object catch (e) {
+      throw FormatException('$path: bad prop clip ($e)');
+    }
+  };
 
   Future<void> _prefetch<T>(
     String kind,
@@ -314,9 +386,14 @@ class SliceIndex {
         .run(_job(load, path), priority: priority, label: id)
         .then<void>(
           (r) {
-            // A pool replaced or closed since (the session went): drop it.
+            // A pool replaced or closed since (the session went), or
+            // evicted while in flight: drop it.
+            if (_dropped.remove(id)) return;
             if (!identical(jobs, pool) || cache.containsKey(key)) return;
             cache[key] = r;
+            final bytes = _bytes(path);
+            _unused[id] = bytes;
+            unusedBytes += bytes;
             onPrefetched?.call(kind, key, r is ChoreData ? r : null, priority);
           },
           // A bad file caches nothing: the sync getter raises its error
@@ -457,29 +534,41 @@ class SliceIndex {
 
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
   /// doesn't hold it (outside the boot, unresolved).
-  ChoreData? chore(String file) => _chores.putIfAbsent(
-    lowerName(file),
-    () => _timed('chore', lowerName(file), () {
-      final f = _find('json/chore', '$file.json');
-      return f == null ? null : ChoreData.load(f.path);
-    }),
-  );
+  ChoreData? chore(String file) {
+    final key = lowerName(file);
+    _used('chore', key);
+    return _chores.putIfAbsent(
+      key,
+      () => _timed('chore', key, () {
+        final f = _find('json/chore', '$file.json');
+        return f == null ? null : ChoreData.load(f.path);
+      }),
+    );
+  }
 
   /// [anm]'s clip for the skeleton [stem] (`animations/<stem>/<clip>.glb`).
-  Clip? clip(String stem, String anm) => _clips.putIfAbsent(
-    '$stem/${lowerName(anm)}',
-    () => _timed('clip', '$stem/${lowerName(anm)}', () {
-      final f = _find('animations/$stem', '${_stem(anm)}.glb');
-      return f == null ? null : Clip.load(f.path);
-    }),
-  );
+  Clip? clip(String stem, String anm) {
+    final key = '$stem/${lowerName(anm)}';
+    _used('clip', key);
+    return _clips.putIfAbsent(
+      key,
+      () => _timed('clip', key, () {
+        final f = _find('animations/$stem', '${_stem(anm)}.glb');
+        return f == null ? null : Clip.load(f.path);
+      }),
+    );
+  }
 
   /// [anm]'s prop clip (`animations/_props/<clip>.json`, sidecar only): the
   /// clip of a skeleton-less agent.
-  Clip? propClip(String anm) => _clips.putIfAbsent(
-    '_props/${lowerName(anm)}',
-    () => _timed('clip', '_props/${lowerName(anm)}', () => _propClip(anm)),
-  );
+  Clip? propClip(String anm) {
+    final key = '_props/${lowerName(anm)}';
+    _used('clip', key);
+    return _clips.putIfAbsent(
+      key,
+      () => _timed('clip', key, () => _propClip(anm)),
+    );
+  }
 
   Clip? _propClip(String anm) {
     final f = _find('animations/_props', '${_stem(anm)}.json');
@@ -625,6 +714,14 @@ class SliceIndex {
   }
 
   final _dirIndex = <String, Map<String, String>>{};
+
+  static int _bytes(String path) {
+    try {
+      return File(path).lengthSync();
+    } on FileSystemException {
+      return 0;
+    }
+  }
 
   static String _stem(String file) {
     final dot = file.lastIndexOf('.');
