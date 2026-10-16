@@ -291,7 +291,7 @@ Spec `docs/superpowers/specs/2026-10-15-audio-preload-design.md`, plan (with res
 
 **Left:**
 - A cold first scene still blocks 2–3 s at its switch. That is under the black-out, as S1 blocks on loading, but it is long. A shader cache that survives rebuilds (Metal binary archives) would need an engine change.
-- The UI hosts load and warm up when the game first activates them, mid-play (≤ 100 ms cold; ui_action 180–290 ms: see "Hitches at cuts").
+- The UI hosts loaded and warmed up when the game first activated them, mid-play (fixed: they load at startup, see "Scene loads off the frame").
 
 ## Hitches at cuts and the frame graph (2026-10-16): done
 
@@ -305,7 +305,7 @@ The user finished Ep101 (run `20261016-105005`) and felt hiccups when chores and
 **Where the cut hitches came from** (the user's own trace of run 105005: frames within 0.3 s after a cutscene/camera chore start were > 50 ms 2.1 % of the time vs 0.1 % elsewhere):
 - **Lazy chore and clip loads on the sim** (the main cause): cutscene chores S1's DlgPreload never reached (Lua asks for a preload where a script starts a chain, so `env_*_cs_*_7`, `_10`, … loaded in the frame they played, 5–36 ms each in run 185315), prop clips and lip-sync clips no chain prefetched, and the chores Logic nodes set.
 - **Not** pipeline builds (a cold-cache replay of 1590–1750 s built none in play) nor agents first shown: every agent's meshes, textures and skin come with its host's load and its prewarm, and a camera cut's look work (re-solving the lighting for the new light composition) is 3–6 ms, the normal per-frame work, not a load.
-- **Left:** a UI scene host loads (and warms up) the first time the game activates it, in the tick: ui_action 180–290 ms, ui_nextTimeOn 80–150, ui_credits ~400; mid-play that hits ui_crafting, ui_notification, ui_peek, ui_struggle, ui_panicMeter, ui_combat, ui_health and the pause menu once per session. And dialogs Lua starts at a node no signal reached (`cs_returnWithLukas_1`, the free-run tiles, `amb_map_2`) still load their first chore in place.
+- **Left:** a UI scene host loaded (and warmed up) the first time the game activated it, in the tick (fixed: UI scenes at startup, below). And dialogs Lua starts at a node no signal reached (`cs_returnWithLukas_1`, the free-run tiles, `amb_map_2`) still load their first chore in place.
 
 **What changed** (real time only; captures and headless runs load as before):
 - **Dialog lookahead** (`Preloader.lookAhead`, from `GameSession` after the DlgManager's update): when a dialog instance's leaf node changes, the chores of every branch ahead (next links, choice outcomes, conditional cases, sequence/parallel elements, jumps by name; 32 nodes, nearest first, at most 64 MB of chore files per instance) are prefetched.
@@ -335,6 +335,38 @@ Real time (release, `--audio=mute`, unattended; base sp4 dcdb43d and the branch 
 
 - The machine was shared with other agents' builds and runs (TownFair p50 23–24 ms against 21 on a quiet machine), so gap counts move by ±20 % run to run; the sim's load hitches are the direct measure.
 - **Equivalence:** the treehouse D1 capture (10.53 and 40 s frames, events, audio) is byte-identical to base.
+
+## Scene loads off the frame, UI scenes at startup (2026-10-16): done
+
+The user felt "a very laggy cut transition" (run `20261016-170934`, dump 3, adv_wildernessMine): when `env_wildernessMine_cs_bridgeEscape_26` starts (378.57 s) the frames froze for 1–3 s in pieces, and again ~2 s later.
+
+**Cause.** That chore's Lua calls `ScenePreload("adv_townFair")`, and the player built the whole TownFair host ahead of time on the UI isolate (`SceneHosts.preload`). It is a `Future`, but almost all of it is synchronous: parsing the 4.8 MB `.fscene` and its 129 prefab GLBs (`composeSceneAsync` → `glbDocument` → `importGlbToSceneDocument`, ~60 % of the UI samples in a 2.8 s window), the look's three GLB reads per file (`TtMaterial/MeshBounds/SkinnedMeshBounds.readGlb`, ~10 %), then the GPU side: reading every texture file in place, one `compute` isolate spawned per texture's mip chain (the UI isolate sat on the isolate group's locks for 100–300 ms), and all geometry uploads in one pass. Not the sim (its loads there were prefetched: `preload_check` 376–382 s, 7 misses, 6 ms), not pipelines, not the hold.
+
+The stall at the dump itself (392.9 s) is the user's pause: the game clock stands still because the game was paused (F1), and the slow frames in it are the panel and the F12 dump.
+
+**What changed** (player, `mcsm_slice_scene`, `mcsm_look_scene`, flutter_scene P7):
+- `loadSlice` parses the document and composes its prefabs on a worker isolate (`Isolate.run`); `LookBinding.attach` reads its GLBs on another. Same data (ids are seeded from it).
+- The UI-isolate part is paced (`loadPace`, 4 ms turns, then a zero timer lets a due frame through): the geometry uploads one resource at a time, the look's walk per node, the host's steps. Pacing changes when the work runs, not what it builds.
+- `FileAssetBundle.load` reads asynchronously.
+- flutter_scene P7: mip chains build on four long-lived worker isolates instead of a `compute` isolate per texture (same function, same pixels; `test/mipmap_async_test.dart`).
+- **UI scenes at startup** (the user's decision, see [[status-playtest]]): `Session.preloadUi` loads and warms up every UI scene host of the slice (72 for Ep101: every one its resource sets mount) after the session opens and before play, under the loading screen; `--ui-preload=on|off` (real time on, captures off).
+
+**Measured** (release, `--audio=mute`, unattended, base = sp4 486503c and the branch back to back on a shared, busy machine; "> 50 ms" counts play frames, the start-at handoff frame excluded):
+
+| Window | Base: > 50 ms, worst frames | After |
+|---|---|---|
+| 170934 bridgeEscape_26 cut (370–392 s) | 18; 1919, 3019, 417, 394, 391, 370, 366 ms… (2.8 s of stalls in 378.6–379.5) | 3; 85, 54, 52 ms |
+| 170934 TownFair switch (455–475 s) | switch frame 833 ms (host built ahead; sim 356 ms, prewarm 110) | 511 ms (sim 386, prewarm 39) |
+| 105005 pause menu + temple entrance (75–95 s) | 3; 818, 354, 51 ms (UI hosts loading) | 1; 65 ms |
+| 105005 templeHub → Interior (115–135 s) | 2; 484, 692 ms | 2; 227, 714 ms |
+| 105005 next time on → end menu (1695–1752 s) | 5; 652 ms (end menu, credits, splash hosts), 140, 77… | 3; 116, 115, 99 ms |
+
+- **UI hosts in play:** base loaded 7–15 per window mid-play; after, none (logged loads after `ui preload:` = 0 in every window).
+- **Startup cost:** 72 UI hosts in 2.0–2.6 s (load 1.9–2.5 s, warm-up 85–150 ms with a warm Metal cache; a cold cache after a rebuild adds the UI shaders' compiles once).
+- **Memory:** RSS within run-to-run noise (medians 0.8–2.2 GB either way on this machine).
+- **Left:** the TownFair host's GPU side still takes ~4 frames of 50–85 ms about 2 s after the cut (geometry and texture uploads, paced; a frame is late by more than a turn, so something else holds it: GPU or allocation, INFERRED). The templeHubInterior switch's 714 ms frame has no UI-isolate work and no Flutter frame (the engine delivered none: base and after alike).
+- **Equivalence:** captures are byte-identical to base: the treehouse D1 (10.53/40 s frames, events, audio) and run 170934's TownFair switch (466/470/478 s, events, audio). A capture awaits a `ScenePreload`'s host in the frame that asked (the load is no longer all synchronous, and its look warnings landed three seconds later in the event log). Route replays are unaffected (UI-isolate work only).
+- **Tools:** `tools/profiler` raw samples now carry their timestamps (`PROFILE_RAW`: `times`), to find one long synchronous chunk; the host load logs its phases (`loaded …: realize (textures, geometry, nodes)`, `look …: (ms)`).
 
 ## Tools
 
