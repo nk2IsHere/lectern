@@ -56,7 +56,6 @@ void main() {
     // Specular is drawn since plan 3e2; the water's normal maps are not.
     expect(warnings, contains(contains('normal map on 2 materials')));
     expect(warnings.where((w) => w.contains('specular')), isEmpty);
-    expect(binding.composer, isNotNull);
     final key = binding.frame.lights.firstWhere(
       (l) => l.name == 'lightrig_light_char_shared_key',
     );

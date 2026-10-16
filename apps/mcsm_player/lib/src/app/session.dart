@@ -303,9 +303,10 @@ class Session {
 
   (double, double)? _screen;
 
-  /// Whether the last applied frame is presented: the light composer's
-  /// RenderDelay holds frames unrendered after a camera switch (the exe
-  /// draws nothing, so the previous frame stays on screen).
+  /// Whether the last applied frame is presented: RenderDelay (the light
+  /// composer's after a camera switch, CameraLens's, …) holds frames
+  /// unrendered (the exe draws nothing, so the previous frame stays on
+  /// screen).
   bool presenting = true;
 
   /// Whether the current 3D host is drawn this frame (its scene isn't
@@ -710,9 +711,9 @@ class Session {
     final camera =
         debugCamera ?? (camView == null ? null : sceneCamera(binding, camView));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
-    // layer: REPORT-property-restore Q7) and the light composer's hold keep
-    // the previous frame; a host is shown only once applied. A hidden scene
-    // (SceneHide: the pause menu, EndScene's black-out) only isn't drawn:
+    // layer: REPORT-property-restore Q7) keeps the previous frame; a host
+    // is shown only once applied. A hidden scene (SceneHide: the pause
+    // menu, EndScene's black-out) only isn't drawn:
     // the UI scenes still render over a cleared frame (REPORT-ui-traces (b)).
     var shown = view.rendered && (!episode || host.applied);
     drawScene = !(episode && view.shownHidden);
@@ -720,13 +721,10 @@ class Session {
     binding.faceCamera(camera is PerspectiveCamera ? camera : null);
     if (look case final l?) {
       l.update(activeCamera: camView?.agent, dt: _dt, camera: camera);
-      final c = l.composer;
-      final composed = c == null || c.consumeFrame();
-      if (!composed && presenting) {
-        rt.log.add(rt.time, 'held', {'frames': c.renderHold + 1});
-      }
-      shown = shown && composed;
     }
+    // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
+    // camera switch is CameraCutDetector.lua's, run by the game).
+    if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets) _applyUi();

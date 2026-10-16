@@ -402,9 +402,9 @@ int _crc32(List<List<int>> parts) {
   return c ^ 0xffffffff;
 }
 
-/// The record of one applied frame: time, dt, camera, the composer rig, the
-/// lights, the shadow light and fits, and every shown look object in
-/// [camera]'s view (characters and props; lightmapped sets excluded).
+/// The record of one applied frame: time, dt, camera, the lights, the
+/// shadow light and fits, and every shown look object in [camera]'s view
+/// (characters and props; lightmapped sets excluded).
 Map<String, Object?> lookFrameRecord({
   required double t,
   required int frame,
@@ -454,7 +454,6 @@ Map<String, Object?> lookFrameRecord({
       );
     }
   }
-  final c = look?.composer;
   return {
     'frame': frame,
     't': r5(t),
@@ -471,12 +470,6 @@ Map<String, Object?> lookFrameRecord({
           'fovY': r5(p.fovRadiansY * radians2Degrees),
       },
     },
-    if (c != null)
-      'composer': {
-        'rigPos': v5(c.rigPosition.storage),
-        'rigRot': v5(c.rigRotation.storage),
-        'hold': c.renderHold,
-      },
     if (look != null) ...{
       'exposure': r5(look.exposure),
       'lights': [for (final l in look.frame.lights) lightRecord(l)],

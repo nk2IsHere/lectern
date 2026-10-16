@@ -188,7 +188,7 @@ class LookObjectView {
 /// S1's look on a loaded slice: [attach] swaps every Telltale mesh material
 /// for a TtMesh material before the root is mounted (flutter_scene picks up
 /// no swap after mount); [update] feeds them GameApp.exe's per-frame
-/// constants (lights, SH, composer, exposure) after the scene binding has
+/// constants (lights, SH, exposure) after the scene binding has
 /// applied the frame. The caller sets the scene up with [installTtLook]
 /// (linear tone mapping, exposure 1, no environment, and the display-space
 /// decode: S1 blends gamma values, research/2026-10-13/REPORT-crack-alpha.md).
@@ -197,8 +197,6 @@ class LookBinding {
     this.frame,
     this._objects,
     this._nodes,
-    this.composer,
-    this._rig,
     this.shadows,
     this.glow,
     this._glowDraws,
@@ -465,8 +463,6 @@ class LookBinding {
   final LookFrame frame;
   final List<_Object> _objects;
   final Map<String, Node> _nodes;
-  final LightComposer? composer;
-  final Node? _rig;
   double _exposure = 1;
 
   /// The active camera's 2^Exposure as of the last [update].
@@ -858,26 +854,13 @@ class LookBinding {
     }
     if (kept > 0) warn('look: $kept primitives keep their PBR material');
 
-    LightComposer? composer;
-    final rig = nodes['lightrig_rig'];
-    if (rig != null) {
-      final t = telltaleTransform(rig.globalTransform);
-      double readNum(String key, double d) =>
-          switch (frame.valueOf('lightrig_rig', key)) {
-            final num n => n.toDouble(),
-            _ => d,
-          };
-      composer = LightComposer(
-        rigPosition: t.position,
-        rigRotation: t.rotation,
-        keyClamp: readNum('CamLightComposer - Key Clamp Angle Degrees', 60),
-        fillClamp: readNum('CamLightComposer - Fill Clamp Angle Degrees', 80),
-        cutSpeed: readNum(
-          'CamLightComposer - Cam Cut Detection Velocity Units/Second',
-          150,
-        ),
-      );
-    }
+    // The camera light rig (`lightrig_rig`) is placed by the game: S1's
+    // LightComposerCamera.lua runs in mcsm_game (moves it to the camera on
+    // a cut, turns it by the clamp angles, restores it) and the scene
+    // binding writes the agent's transform to the node like any other
+    // agent's, so the rig also keeps what chores did to it (TownFair's
+    // use_boothSlime_2 places it by an absoluteNode). The look only reads
+    // the light nodes below.
     // The type-3 light's casters (S2 §1a: Cast Shadow + the cast-group test
     // against the agent's lighting groups).
     // Each agent's meshes (the manifest's list: hidden ones count).
@@ -1023,8 +1006,6 @@ class LookBinding {
         frame,
         objects.values.toList(),
         nodes,
-        composer,
-        rig,
         shadows,
         glow,
         glowDraws,
@@ -1308,7 +1289,7 @@ class LookBinding {
     }
   }
 
-  /// Microseconds spent in [update] phases (refresh, lights+composer,
+  /// Microseconds spent in [update] phases (refresh, lights,
   /// solve, apply) and the frames counted.
   final timing = List<int>.filled(4, 0);
   int timedFrames = 0;
@@ -1316,6 +1297,7 @@ class LookBinding {
   /// One frame, after the scene binding applied the runtime's state.
   /// [camera] is the camera the frame renders with (the outline's push
   /// needs its projection).
+  /// [dt] is not read (the light composer runs in the game).
   void update({
     required String? activeCamera,
     required double dt,
@@ -1373,32 +1355,6 @@ class LookBinding {
       // The active camera pushes its FX Color into the scene's override
       // slot (0x5f3990).
       cameraFx = CameraFxColor.read(frame.valueOf, activeCamera!);
-      final c = composer;
-      final rig = _rig;
-      if (c != null && rig != null) {
-        final t = telltaleTransform(cam.globalTransform);
-        final on = frame.valueOf(
-          activeCamera,
-          'CamLightComposer - Light Compose On',
-        );
-        c.update(
-          ComposerCamera(
-            activeCamera,
-            t.position,
-            t.rotation,
-            readNum('Field of View', 60) * readNum('Field of View Scale', 1),
-            lightComposeOn: on is bool ? on : null,
-          ),
-          dt,
-        );
-        final world = mirrorTransform(
-          Matrix4.identity()
-            ..setRotation(rotationOf(c.rigRotation))
-            ..setTranslation(c.rigPosition),
-        );
-        final parent = rig.parent?.globalTransform ?? Matrix4.identity();
-        rig.localTransform = Matrix4.inverted(parent) * world;
-      }
     }
     for (final l in frame.lights) {
       final n = _nodes[l.name.toLowerCase()];

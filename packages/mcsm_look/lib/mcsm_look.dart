@@ -5,7 +5,6 @@ library;
 export 'src/light.dart';
 export 'src/lighting.dart';
 export 'src/probes.dart';
-export 'src/composer.dart';
 export 'src/materials.dart';
 export 'src/scene_look.dart';
 export 'src/pack.dart';

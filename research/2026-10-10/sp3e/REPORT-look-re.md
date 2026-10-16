@@ -642,6 +642,7 @@ So the probe gives a faint green fill, with blue clamped by sSHMin = 0.
 2. Set the rig's world position to the camera's world position.
 3. Let `c` and `r` be the XZ-normalised forwards (`worldQuat·(0,0,1)`). `angle = acos(|c·r|)`, `facingFill = c·r < 0`, `T = facingFill ? Fill : Key`.
 4. If `angle > T`, rotate about Y by ±(angle − T), with the sign from `cross(c, r).y` and facingFill.
+   **Correction (2026-10-16):** inverted. The bytecode (pc 103 `LT 0 T angle`, then `RETURN`) returns when `T < angle`, so the rig turns only when `angle ≤ T`, by `T − angle`. composer_ref.py has the same error. The port now runs the shipped script in mcsm_game (docs/formats/visual.md, "Light composer").
 5. Apply two 0.0012345° nudges about X and Z.
 
 **Closed form:**
