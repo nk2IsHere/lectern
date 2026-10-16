@@ -56,7 +56,8 @@ List<String> createLookAtTargets(SliceIndex slice) {
 /// left it. P = the target's world (its [LookAtSpec.targetNode] when it has
 /// a skeleton) applied to the offset. The host node's world uses the last
 /// absolute pose for stages 0 and 1, the last pose for stage 2. A target
-/// named `cam…` is the current [camera]. Null when an agent is missing.
+/// named exactly `cam` (0x826e4c: a full-string compare with "cam") is the
+/// current [camera]. Null when an agent is missing.
 Vector3? lookAtDirection(
   AgentWorld world,
   String agent,
@@ -64,7 +65,7 @@ Vector3? lookAtDirection(
   String? camera,
 }) {
   final slice = world.slice;
-  final name = spec.targetAgent.startsWith('cam') ? camera : spec.targetAgent;
+  final name = spec.targetAgent == 'cam' ? camera : spec.targetAgent;
   final target = name == null || name.isEmpty ? null : slice.agent(name);
   if (target == null || slice.agent(agent) == null) return null;
   final node = spec.targetNode.isEmpty || target.skeleton == null

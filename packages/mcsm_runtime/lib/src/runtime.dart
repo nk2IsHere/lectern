@@ -307,8 +307,16 @@ class Runtime {
   /// the world model. Before the base layers, whose chores key the targets.
   void startLookAt() {
     if (generateLookAtTargets) createLookAtTargets(slice);
+    solveLookAtsFromWorld(() => camera.current?.agent);
+  }
+
+  /// The look-at solver's input (REPORT-lookat §2.4) from [world] as the
+  /// previous frame left it; a `Target Agent` of "cam" aims at [camera]'s
+  /// agent (0x826e4c: the bottom scene's camera, 0x4949e0/0x499cf0). The
+  /// game session's targets come from S1's own GenerateLookAtTargets.
+  void solveLookAtsFromWorld(String? Function() camera) {
     engine.lookAtInput = (agent, spec) =>
-        lookAtDirection(world, agent, spec, camera: camera.current?.agent);
+        lookAtDirection(world, agent, spec, camera: camera());
   }
 
   /// Characters' base layers (spec "Idle slots and characters' base layers",

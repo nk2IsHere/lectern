@@ -413,7 +413,11 @@ class AgentWorld {
       return null;
     }
 
-    final i = find(joint);
+    // Per skeleton and name (the look-at input asks every frame; perf).
+    final byName = _jointIndex[sk] ??= {};
+    final i = byName.containsKey(joint)
+        ? byName[joint]
+        : (byName[joint] = find(joint));
     if (i == null) return null;
     final chain = <int>[];
     for (var k = i; k >= 0; k = sk.joints[k].parent) {
@@ -426,6 +430,8 @@ class AgentWorld {
     }
     return m;
   }
+
+  static final _jointIndex = Expando<Map<String, int?>>('joint index');
 
   static Matrix4 _matrix(JointValue v) =>
       Matrix4.compose(v.translation, v.rotation, Vector3(1, 1, 1));

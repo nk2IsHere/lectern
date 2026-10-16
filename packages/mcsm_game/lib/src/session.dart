@@ -433,6 +433,9 @@ class GameSession implements SceneHooks {
     // The Mover's dtS: the frame dt × the agent's scene time scale (0x7daf10).
     runtime.world.timeScaleOf = (a) =>
         scenes.findAgent(a)?.scene.timeScale ?? 1;
+    // The procedural look-ats aim from the world model; "cam" is the bottom
+    // scene's camera (0x826e7d–0x826ec8).
+    runtime.solveLookAtsFromWorld(() => scenes.bottomScene?.camera?.name);
     dialogs = DialogLibrary(slicePath);
     // The user's store (save/load spec R1), before anything reads it.
     store?.load(this);
@@ -2018,6 +2021,36 @@ class GameSession implements SceneHooks {
     }
   }
 
+  /// The WalkAnimator's `Eye Look-At Properties` callback (0x6df620): with
+  /// a loaded props value, pref "Project Generates Procedural Look At
+  /// Targets" on (0x402620 on [0xdd5de8]) and a global function
+  /// `GenerateLookAtTargets` (0x512500), a new main-state thread resumed at
+  /// once (0x512b40) runs it with the agent and the props handle
+  /// (ProceduralLookAt.lua: `obj_lookAt<Name>` created at the agent's `Eye
+  /// Look-At Position` and attached to it, `obj_lookAt<Name>Eyes` to that).
+  /// Chores' blocking then moves them; the procedural look-at aims at them.
+  void _generateLookAtTargets(GameAgent a, PropValue? value) {
+    if (_closed || !a.alive || value == null) return;
+    // An empty handle, or one whose props don't load, is skipped
+    // (0x6df659–0x6df688): the module default of the sheep and lights.
+    final file = switch (value.value) {
+      {'file': final String f} when f.isNotEmpty => f,
+      _ => null,
+    };
+    if (file == null || runtime.props.resource(file) == null) return;
+    if (prefs.get(_lookAtTargetsPref)?.value != true) return;
+    final fn = lua.vm.globals.get('GenerateLookAtTargets');
+    if (fn is! LuaFunction) return;
+    lua.sm.start(fn, [
+      lua.agentTable(a),
+      lua.objects.pushTyped(value.type, value.value),
+    ]);
+  }
+
+  static final _lookAtTargetsPref = symbolOfLua(
+    'Project Generates Procedural Look At Targets',
+  );
+
   @override
   void setUpAgent(GameAgent a) {
     // Agent setup registers SetVisible as the "Runtime: Visible" key
@@ -2096,6 +2129,13 @@ class GameSession implements SceneHooks {
       // and water flipbooks, torch flicker, the pig herd's group idle), in
       // the setup pass, so an idle chore finds the scene's later agents.
       final props = propsOf(a);
+      // `Eye Look-At Properties` (0x6df620, registered at 0x6dfeeb before
+      // the remap and fired with the others by 0x42c6a0): the agent's
+      // procedural look-at targets (REPORT-lookat §1.1).
+      final eyeProps = symbolOfLua('Eye Look-At Properties');
+      void lookAtTargets() => _generateLookAtTargets(a, props.get(eyeProps));
+      lookAtTargets();
+      onKey(a, eyeProps, (PropSet _, int _) => lookAtTargets());
       // `Idle Agent Remap` (0x6dcde0) is registered before the base-layer
       // keys: a change re-fires them (0x6dcf5a); running layers stay
       // (0x6dd390), later plays take the new map.
