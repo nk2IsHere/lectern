@@ -1309,6 +1309,40 @@ void main() {
         expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
       });
 
+      test('an attach node the parent has no bone of is its root (0x6d8de0): '
+          'the gate symbol is crc64(parent + parent), so T applies under the '
+          'names the mine-cart riders\' resources carry', () {
+        fx.json('manifest.json', {
+          'agents': [
+            {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+            {
+              'name': 'obj_mineCartJesse',
+              'kind': 'character',
+              'skeleton': null,
+              'translation': [1.0, 0.0, 0.0],
+              'rotation': [0.0, 0.0, 0.0, 1.0],
+            },
+            {
+              'name': 'Reuben',
+              'kind': 'mesh',
+              'skeleton': null,
+              'attachAgent': 'obj_mineCartJesse',
+              // A seat Symbol the cart's skeleton lacks (adv_theNetherTrainTile).
+              'attachNode': '643c441f77eb15ae',
+            },
+          ],
+        });
+        expect(
+          symbolOf('obj_mineCartJesseobj_mineCartJesse'),
+          'd9409ffd3e483e57',
+        );
+        clipWith(id, [0, 0, 2]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]), names: 'd9409ffd3e483e57');
+        expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
+        choreWith(k7: k7(yaw90, [1, 2, 3]), names: '0000000000000000');
+        expectTrs(moverAt(0.25), id, [0, 0, 2]);
+      });
+
       test('the gate reads the agent\'s live Location Info: one attached at '
           'run time (a clip\'s persistent track) is parented', () {
         fx.json('manifest.json', {

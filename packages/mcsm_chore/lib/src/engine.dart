@@ -593,7 +593,8 @@ class ChoreEngine {
   /// The agent's parent symbol for the targeted-blocking gate (0x9e4e90):
   /// 0 when it has no parent or every ancestor's node is at the identity,
   /// else crc64(parent node name + parent agent name) — the node name is
-  /// the agent's for its root, the bone's for a bone (INFERRED for bones).
+  /// the agent's for its root (also when the node names no bone of its
+  /// skeleton), the bone's for a bone (INFERRED for bones).
   /// The identity test reads each node's live local transform (q exactly
   /// (0,0,0,1), |t|² < 1e-8; node+0x1c/+0x2c), so a parent a chore moved
   /// off the origin (templeHubNight's `dummy_shelterAttachments`, placed by
@@ -615,21 +616,26 @@ class ChoreEngine {
       final up = _gateLocation(a);
       if (up == null || !up.attached) break;
       // A bone parent's node holds the bone's pose (INFERRED non-identity).
-      if (up.node != LocationInfo.rootNode && up.node != symbolOf(up.agent)) {
+      if (up.node != LocationInfo.rootNode &&
+          up.node != symbolOf(up.agent) &&
+          _boneName(up.agent, up.node) != null) {
         identity = false;
         break;
       }
       a = up.agent;
     }
-    if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
-      identity = false;
-    }
-    if (identity) return LocationInfo.rootNode;
+    // The parent node is the bone whose Symbol is the node, else the agent's
+    // root (0x6d8de0: a node the skeleton lacks keeps the root). The mine
+    // carts' riders name a seat Symbol their carts' skeleton lacks, and
+    // their resources' names track is crc64(cart + cart) (d9409ffd3e483e57
+    // for obj_mineCartJesse) [LOCAL: adv_theNetherTrainTile chores].
     final bone =
         li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
-        ? li.agent
-        : _boneName(li.agent, li.node) ?? li.node;
-    return symbolOf('$bone${li.agent}');
+        ? null
+        : _boneName(li.agent, li.node);
+    if (bone != null) identity = false;
+    if (identity) return LocationInfo.rootNode;
+    return symbolOf('${bone ?? li.agent}${li.agent}');
   }
 
   LocationInfo? _manifestLocation(String agent) {
