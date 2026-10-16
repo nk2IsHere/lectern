@@ -6,6 +6,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'args.dart';
+import 'debug/fast_forward.dart';
 import 'session.dart';
 
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
@@ -15,6 +16,20 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   final s = await Session.open(a, log: log)
     ..setScreen(a.width.toDouble(), a.height.toDouble());
   final out = Directory(a.capture!)..createSync(recursive: true);
+  // --start-at: the game's logic headless to the target first (along
+  // --route, as in real time); the capture, its audio.wav included, starts
+  // there.
+  if (a.startAt case final at?) {
+    final target = FastForwardTarget.parse(at);
+    final sw = Stopwatch()..start();
+    final r = await s.fastForward(target);
+    log(
+      'fast-forward to $target: ${r.reached ? 'reached' : 'stopped (${r.why})'} '
+      'at ${s.runtime.time.toStringAsFixed(2)} s, ${r.frames} frames in '
+      '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
+    );
+  }
+  // Fixed 1/60 s frames; a --route's frames step their recorded dt.
   const dt = 1 / 60;
   Camera? camera;
   await captureLoop(

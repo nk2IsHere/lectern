@@ -109,8 +109,10 @@ class SimHost {
     }
     // os.time: fixed in capture runs; in real time the run's seed (a route's,
     // --seed, else the start epoch) plus the game clock, so a recording
-    // replays the same random numbers (debug tools spec R4).
-    final seed = a.capture != null
+    // replays the same random numbers (debug tools spec R4). A capture along
+    // a recording runs on its clock as well (it replays the run).
+    final clocked = a.capture == null || replay != null;
+    final seed = a.capture != null && replay == null
         ? a.seed
         : (replay?.seed ??
               (a.seedGiven
@@ -149,7 +151,7 @@ class SimHost {
       log: (m) {
         if (seen.add(m)) log('dev: $m');
       },
-      time: a.capture == null ? () => seed + game.clock.floor() : () => a.seed,
+      time: clocked ? () => seed + game.clock.floor() : () => a.seed,
       dt: 1 / 60,
       // Real time preloads on worker isolates (perf spec R4); captures keep
       // the synchronous loads.
@@ -176,6 +178,8 @@ class SimHost {
       ..recorder = a.capture == null
           ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
           : null;
+    // A capture's --dump-at dump goes under its directory.
+    s._runDir = a.capture;
     if (scriptPath case final path?) {
       s.script = InputScriptRunner(
         game,
@@ -404,7 +408,14 @@ class SimHost {
       autopilot: autopilot,
       onProgress: onProgress,
     );
-    return p == null ? f : f.whenComplete(p.attach);
+    // A capture's audio.wav starts where the fast-forward stops (nothing
+    // played on the way: the bridge wasn't updated).
+    final done = f.whenComplete(() {
+      if (lockstep case final l?) {
+        l.engine.position = (game.runtime.time * 48000).round();
+      }
+    });
+    return p == null ? done : done.whenComplete(p.attach);
   }
 
   /// The panel's game state sections.
