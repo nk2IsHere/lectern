@@ -66,6 +66,14 @@ The user played Ep101 to its end on sp4 (run `data/runs/20261016-105005`): TheEn
 - **UI scenes load at startup (2026-10-16):** every UI scene host of the slice loads and warms up before play, under the loading screen (Ep101: 72 hosts, 2.0–2.6 s), instead of the first time the game opens it mid-play. `--ui-preload=off` turns it off. See [[status-perf]] "Scene loads off the frame".
 - **Disk:** `tools/toolchain/clean-work.sh` (dry run by default, `--yes` deletes) clears agent mirrors, worktrees and (with `--slices`) test slices in `data/work`, keeping the protected dirs and anything marked `.in-use` or used by a running process. The safety check blocks agent `rm -rf`, so the user runs it.
 
+## User decisions (2026-10-17)
+
+- **Voice lines trimmed by their contribution curve** (25 `[pickup]` lines in Ep101, e.g. Petra's "Sorry, Je—"; the exe trims them too, footage-confirmed): stay faithful for now.
+- **The six blockless crafting lines** in `env_wildernessMine_cs_tunnelPassage_34` (silent in the exe as traced): stay silent for now.
+- **Engine patch (perf E):** go, fully, overnight (Metal Toolchain install, depot_tools, gclient sync, the build) — the user's permission.
+- **Branches:** `sp4` fast-forwarded into `main`; the agent's `fix-port` branch deleted from origin.
+- **Next content:** S1 Episode 2 (Ep102), not Season 2 (the user's correction).
+
 ## Waiting on the user
 
 - **The live slice swap:** the reslice with the logic-item fix (41b80c6, dump 58: Jesse can't walk in the temple hub) is in `data/work/slice-ui/slices/ep101`; moving it into `converted/s1/slices/ep101` is blocked for agents (shared data), so the user does it.
