@@ -386,6 +386,12 @@ class SliceWalk {
   /// → scene, "Dialog to Scene Map"), else the chore's `mChoreSceneFile`
   /// when it names a scene of the set, else the agent's own scene for what
   /// its props name. Empty: one untagged main scene, as before.
+  /// A dialog also plays in every 3D scene whose scene agent's
+  /// `Scene - Dialog` names it (Ep102's adv_templeHubDusk runs
+  /// env_templeHub.dlog) and in the scenes its node chains preload
+  /// ([dialogChainScenes], SceneLoader.lua); of those, a chore binds in the
+  /// scenes holding the most of its agents (Game.lua plays the scene
+  /// dialog in whichever of them is open).
   ///
   /// [luaCallbacks] (prop callbacks): a global Lua function's name → the
   /// chores its defining script names. An agent whose props hold the
@@ -401,6 +407,7 @@ class SliceWalk {
     List<String> extraRoots = const [],
     List<String> sceneSet = const [],
     Map<String, String> dialogScenes = const {},
+    Map<String, List<String>> dialogChainScenes = const {},
     Map<String, Set<String>> luaCallbacks = const {},
   }) {
     final tagged = sceneSet.isNotEmpty;
@@ -581,6 +588,18 @@ class SliceWalk {
               .toLowerCase()] =
           a;
     }
+    // Scenes open together with a scene: a dialog's node-chain scenes
+    // with the dialog's own ("Dialog to Scene Map") scene.
+    final liveWith = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in dialogChainScenes.entries) {
+      final host = dialogScene[key.toLowerCase()];
+      if (host == null) continue;
+      for (final sc in value) {
+        if (sc.toLowerCase() != host.toLowerCase()) {
+          (liveWith[sc.toLowerCase()] ??= []).add(host);
+        }
+      }
+    }
     final bindings = <AnimBinding>[];
     final attempted = <String>{}; // every animation something tried to play
     // A skeleton-less agent (a prop) gets a sidecar-only prop clip. In
@@ -611,6 +630,13 @@ class SliceWalk {
       if (scene != null) {
         if (byScene[scene.toLowerCase()]?[low] case final a?) {
           return bindTo(anm, a, via);
+        }
+        // A node chain's scene is added over its dialog's scene, which
+        // stays open (SceneLoader.lua): the recap's Narrator.
+        for (final host in liveWith[scene.toLowerCase()] ?? const <String>[]) {
+          if (byScene[host.toLowerCase()]?[low] case final a?) {
+            return bindTo(anm, a, via);
+          }
         }
       }
       // The UI, logic and overlay scenes are live beside every 3D scene.
@@ -879,13 +905,69 @@ class SliceWalk {
       }
     };
 
-    // A root chore's scenes: its dialogs' ("Dialog to Scene Map"), else its
-    // mChoreSceneFile when that is a scene of the set, else unknown (null).
+    // Every 3D scene a dialog plays in: the "Dialog to Scene Map" scene,
+    // the scenes whose scene agent's "Scene - Dialog" names it (Game.lua
+    // mDialogScene), and the scenes its node chains preload.
+    final dialogSceneSets = <String, List<String>>{};
+    void addDialogScene(String dialog, String scene) {
+      final l = dialogSceneSets[dialog.toLowerCase()] ??= [];
+      if (!l.any((x) => x.toLowerCase() == scene.toLowerCase())) l.add(scene);
+    }
+
+    for (final MapEntry(:key, :value) in dialogScene.entries) {
+      addDialogScene(key, value);
+    }
+    if (tagged) {
+      final sceneDialogKey = crc64OfName('Scene - Dialog');
+      for (final a in agents) {
+        if (a.kind != AgentKind.scene || a.scene == null) continue;
+        if (!threeDKeys.contains(a.scene!.toLowerCase())) continue;
+        final d = fileOf(chain.lookupCrc(a.localProps, sceneDialogKey)?.value);
+        if (d != null) addDialogScene(d, a.scene!);
+      }
+    }
+    for (final MapEntry(:key, :value) in dialogChainScenes.entries) {
+      for (final sc in value) {
+        if (threeDKeys.contains(sc.toLowerCase())) addDialogScene(key, sc);
+      }
+    }
+
+    // A root chore's scenes: its dialogs' (above), else its mChoreSceneFile
+    // when that is a scene of the set, else unknown (null). Of several
+    // dialog scenes, the ones holding the most of the chore's agents.
     List<String?> choreScenes(MetaObject chore, Set<String> from) {
-      final byDialog = {
-        for (final r in from.toList()..sort()) ?dialogScene[r.toLowerCase()],
-      };
-      if (byDialog.isNotEmpty) return byDialog.toList();
+      final byDialog = <String>[];
+      for (final r in from.toList()..sort()) {
+        for (final sc in dialogSceneSets[r.toLowerCase()] ?? const <String>[]) {
+          if (!byDialog.contains(sc)) byDialog.add(sc);
+        }
+      }
+      if (byDialog.length > 1) {
+        final names = {
+          for (final a
+              in (chore.extra['agents'] as List? ?? const [])
+                  .cast<MetaObject>())
+            (a['mAgentName'] as String).toLowerCase(),
+        };
+        // A chain scene holds its dialog scene's agents too (both open).
+        int held(String sc) => names
+            .where(
+              (n) => [
+                sc,
+                ...?liveWith[sc.toLowerCase()],
+              ].any((x) => byScene[x.toLowerCase()]?.containsKey(n) == true),
+            )
+            .length;
+        final best = byDialog.map(held).reduce((a, b) => a > b ? a : b);
+        // None holds any: the dialog's own (first) scene, as before.
+        return best == 0
+            ? [byDialog.first]
+            : [
+                for (final sc in byDialog)
+                  if (held(sc) == best) sc,
+              ];
+      }
+      if (byDialog.isNotEmpty) return byDialog;
       final own = chore['mChoreSceneFile'];
       if (own is String && threeDKeys.contains(own.toLowerCase())) {
         return [threeD.firstWhere((s) => s.toLowerCase() == own.toLowerCase())];

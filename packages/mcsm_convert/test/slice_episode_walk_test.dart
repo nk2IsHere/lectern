@@ -78,6 +78,103 @@ void main() {
     );
   });
 
+  test('a dialog two scenes share binds each chore in the scene holding '
+      'its agents (Ep102 env_templeHub.dlog in adv_templeHubDusk)', () {
+    final g =
+        SliceWalk(
+          MemSource({
+            'a.scene': sceneOf('a.scene', [
+              agent(
+                'a.scene',
+                ps([], {'Scene - Dialog': ('Handle<Dlg>', h('s.dlog'))}),
+              ),
+              agent('A', ps(['a_rig.prop'], {'k': ('float', 1.0)})),
+            ]),
+            'b.scene': sceneOf('b.scene', [
+              agent(
+                'b.scene',
+                ps([], {'Scene - Dialog': ('Handle<Dlg>', h('s.dlog'))}),
+              ),
+              agent('A', ps(['a_rig.prop'], {'k': ('float', 2.0)})),
+              agent('G', ps(['b_rig.prop'], {'k': ('float', 3.0)})),
+            ]),
+            'a_rig.prop': character('a.skl', ['a.d3dmesh']),
+            'b_rig.prop': character('b.skl', ['b.d3dmesh']),
+            's.dlog': dlog(['x.chore', 'y.chore']),
+            'x.chore': chore(
+              agents: [
+                ('A', [0]),
+                ('G', [1]),
+              ],
+              resources: [('x.anm', null), ('p.anm', null)],
+            ),
+            'y.chore': chore(
+              agents: [
+                ('A', [0]),
+              ],
+              resources: [('x.anm', null)],
+            ),
+          }, extraNames: extra),
+        ).walk(
+          'a.scene',
+          sceneSet: ['a.scene', 'b.scene'],
+          dialogScenes: {'s.dlog': 'a.scene'},
+        );
+    expect([for (final b in g.animations) b.via]..sort(), [
+      'chore:x.chore#0@A@b.scene',
+      'chore:x.chore#1@G@b.scene',
+      'chore:y.chore#0@A@a.scene',
+      'chore:y.chore#0@A@b.scene',
+    ]);
+    expect(g.unresolved.where((u) => u.ref == 'G'), isEmpty);
+  });
+
+  test('a node-chain scene binds its chores there, falling back to the '
+      "dialog's own scene (Ep102's recap Narrator)", () {
+    final g =
+        SliceWalk(
+          MemSource({
+            'h.scene': sceneOf('h.scene', [
+              agent(
+                'h.scene',
+                ps([], {'Scene - Dialog': ('Handle<Dlg>', h('s.dlog'))}),
+              ),
+              agent('N', ps(['a_rig.prop'], {'k': ('float', 1.0)})),
+            ]),
+            'c.scene': sceneOf('c.scene', [
+              agent('c.scene', ps([], {})),
+              agent('A', ps(['b_rig.prop'], {'k': ('float', 2.0)})),
+            ]),
+            'a_rig.prop': character('a.skl', ['a.d3dmesh']),
+            'b_rig.prop': character('b.skl', ['b.d3dmesh']),
+            's.dlog': dlog(['x.chore']),
+            'x.chore': chore(
+              agents: [
+                ('N', [0]),
+                ('A', [1]),
+              ],
+              resources: [('x.anm', null), ('p.anm', null)],
+            ),
+          }, extraNames: extra),
+        ).walk(
+          'h.scene',
+          sceneSet: ['h.scene', 'c.scene'],
+          dialogScenes: {'s.dlog': 'h.scene'},
+          dialogChainScenes: {
+            's.dlog': ['c.scene'],
+          },
+        );
+    expect(
+      [for (final b in g.animations) (b.skeleton, b.via)]
+        ..sort((x, y) => x.$2.compareTo(y.$2)),
+      [
+        ('a.skl', 'chore:x.chore#0@N@h.scene'),
+        ('b.skl', 'chore:x.chore#1@A@c.scene'),
+      ],
+    );
+    expect(g.unresolved, isEmpty);
+  });
+
   test('a prop-named animation on a non-main scene agent binds there', () {
     final files = twoScenes(
       files: {
@@ -230,31 +327,32 @@ void main() {
   // logic.scene; it animates ui_notification_background, a skinned agent of
   // an added UI scene. The clip must bind to that agent's skeleton.
   test("a chore the Lua names binds its clip to an added scene's agent", () {
-    final g = SliceWalk(
-      MemSource(
-        twoScenes(
-          files: {
-            'ui_n.scene': sceneOf('ui_n.scene', [
-              agent('ui_n.scene', ps([], {})),
-              agent('bg', ps(['bg_rig.prop'], {})),
-            ]),
-            'bg_rig.prop': character('bg.skl', ['bg.d3dmesh']),
-            'w.chore': chore(
-              agents: [
-                ('bg', [0]),
-              ],
-              resources: [('x.anm', null)],
+    final g =
+        SliceWalk(
+          MemSource(
+            twoScenes(
+              files: {
+                'ui_n.scene': sceneOf('ui_n.scene', [
+                  agent('ui_n.scene', ps([], {})),
+                  agent('bg', ps(['bg_rig.prop'], {})),
+                ]),
+                'bg_rig.prop': character('bg.skl', ['bg.d3dmesh']),
+                'w.chore': chore(
+                  agents: [
+                    ('bg', [0]),
+                  ],
+                  resources: [('x.anm', null)],
+                ),
+              },
             ),
-          },
-        ),
-        extraNames: [...extra, 'bg.skl', 'bg.d3dmesh'],
-      ),
-    ).walk(
-      'a.scene',
-      sceneSet: ['a.scene', 'b.scene'],
-      addedScenes: ['ui_n.scene'],
-      extraRoots: ['w.chore'],
-    );
+            extraNames: [...extra, 'bg.skl', 'bg.d3dmesh'],
+          ),
+        ).walk(
+          'a.scene',
+          sceneSet: ['a.scene', 'b.scene'],
+          addedScenes: ['ui_n.scene'],
+          extraRoots: ['w.chore'],
+        );
     expect(
       [for (final b in g.animations) (b.skeleton, b.via)],
       [('bg.skl', 'chore:w.chore#0@bg@ui_n.scene')],
