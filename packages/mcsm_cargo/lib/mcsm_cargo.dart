@@ -49,13 +49,9 @@ Future<void> buildCargoLibrary(
   final crateDir = input.packageRoot.resolve(
     crate.endsWith('/') ? crate : '$crate/',
   );
-  // One cargo target dir per target triple, shared by every config of this
-  // package that builds it (cargo rebuilds incrementally). Not one for all
-  // triples: Flutter's universal macOS build runs the arm64 and x86_64
-  // hooks at the same time, and two cargo processes with different
-  // --target race on the shared host artifacts (a proc-macro one of them
-  // was still writing: "can't find crate for `rustversion`").
-  final targetDir = input.outputDirectoryShared.resolve('cargo/$triple/');
+  // One cargo target dir for every config of this package: cargo keeps the
+  // targets apart and rebuilds incrementally.
+  final targetDir = input.outputDirectoryShared.resolve('cargo/');
   final cargo = _findCargo();
   // A clean environment: an Xcode build's own variables (SDKROOT, LD,
   // ARCHS, deployment targets…) broke rustc's link; rustup needs HOME (or
@@ -100,8 +96,13 @@ Future<void> buildCargoLibrary(
     // The app's minimum for rustc and for the C a crate's build.rs
     // compiles (the cc crate reads it; without it cc targeted the SDK's
     // own version).
-    if (code.targetOS == OS.macOS)
+    if (code.targetOS == OS.macOS) ...{
       'MACOSX_DEPLOYMENT_TARGET': '${code.macOS.targetVersion}.0',
+      // Host-side dylibs (proc-macros: rlsf's rustversion) unstripped too:
+      // Xcode 27's strip broke them the same way (see `strip=none` below),
+      // and rustc couldn't load them ("can't find crate for `rustversion`").
+      'CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP': 'none',
+    },
   };
 
   final fileName = code.targetOS.libraryFileName(
