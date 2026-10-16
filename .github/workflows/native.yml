@@ -1,0 +1,108 @@
+# The native libraries (Rust, docs/memory/decision-native-rust.md) on macOS,
+# Windows and Linux: build, unit tests, clippy's SAFETY-comment rule, the
+# mixer's parity with the Dart engine on a made-up slice (no game data is in
+# git), the Lua compiler through its Dart build hook; Miri on Linux.
+name: native
+
+on:
+  push:
+    branches: [main, sp4, fix-port]
+    paths:
+      - .github/workflows/native.yml
+      - packages/mcsm_audio_out/native/**
+      - packages/mcsm_audio_out/third_party/**
+      - packages/mcsm_audio/**
+      - packages/mcsm_lua_native/**
+      - packages/mcsm_lua/**
+      - packages/mcsm_cargo/**
+  pull_request:
+    paths:
+      - .github/workflows/native.yml
+      - packages/mcsm_audio_out/native/**
+      - packages/mcsm_audio_out/third_party/**
+      - packages/mcsm_audio/**
+      - packages/mcsm_lua_native/**
+      - packages/mcsm_lua/**
+      - packages/mcsm_cargo/**
+  workflow_dispatch:
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  MIXER: packages/mcsm_audio_out/native/mixer
+  LUAC: packages/mcsm_lua_native/native
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2-dev
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            packages/mcsm_audio_out/native/mixer
+            packages/mcsm_lua_native/native
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: "3.13.5"
+
+      - name: build
+        run: |
+          cargo build --all-targets --manifest-path $MIXER/Cargo.toml
+          cargo build --all-targets --manifest-path $LUAC/Cargo.toml
+      - name: unit tests
+        run: |
+          cargo test --manifest-path $MIXER/Cargo.toml
+          cargo test --manifest-path $LUAC/Cargo.toml
+      - name: clippy (every unsafe block has a SAFETY comment)
+        run: |
+          cargo clippy --all-targets --manifest-path $MIXER/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
+          cargo clippy --all-targets --manifest-path $LUAC/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
+
+      - run: dart pub get
+      - name: mixer parity (synthetic slice; debug build, so the render also runs under assert_no_alloc)
+        run: |
+          dart run packages/mcsm_audio/tool/synthetic_slice.dart "$RUNNER_TEMP/synth"
+          dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm"
+          cargo run --example parity --manifest-path $MIXER/Cargo.toml -- "$RUNNER_TEMP/session"
+          diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
+      - name: Lua compiler through its build hook (mcsm_cargo)
+        working-directory: packages/mcsm_lua_native
+        run: dart test -x gamedata -x oracle
+
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2-dev
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            packages/mcsm_audio_out/native/mixer
+            packages/mcsm_lua_native/native
+      - name: miri (Tree Borrows; see mixer/src/alloc.rs)
+        env:
+          MIRIFLAGS: -Zmiri-tree-borrows
+        run: |
+          cargo miri test --manifest-path $MIXER/Cargo.toml
+          cargo miri test --manifest-path $LUAC/Cargo.toml
