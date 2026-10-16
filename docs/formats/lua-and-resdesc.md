@@ -112,6 +112,14 @@ The game plays one episode at a time:
 | `UI`, `Menu` | `Episode.prop` lists `SubProject - Resource Sets` = `["UI","Menu"]`; `Minecraft101.prop` inherits it |
 | male Jesse only: `JesseMale`, `JesseMale101`, `JesseMaleChores101` | sticky localization sets that `PlayerChoice.lua` enables for choices 4–6; choices 1–3 (female) are the base data |
 
+**Ep102 (S1) enables** the same shape [LOCAL: `Minecraft102.prop` and the slice's `resource_sets.json`, 2026-10-17]: `Minecraft102` (priority 102), `UI`, `Menu`, and for male Jesse `JesseMale` (125), `JesseMale102` (130), `JesseMaleChores102` (120). `Minecraft102.prop`: `Episode - Number` 102, `Episode - First Script` **PreviouslyOn**, title "Assembly Required". The constant patches into `<Minecraft102>` are `PC_P_M102` (550), `PC_105_M102` (475), `PC_104_M102` (400) and `PC_103_M102` (350).
+
+**Starting an episode from the menu** [LOCAL Menu_EpisodeSelect.lua, Menu_Main.lua]: `Menu_StartEpisode(n)` → `SubProject_StartEpisode("Minecraft10" .. n)`. For n > 1 on a slot whose last finished episode is earlier, the menu first asks to randomise choices: `Menu_EpisodeSelect_GenerateChoices` sets the slot's `Episodes Skipped` (",1" for Ep102 on a fresh slot) and `Generated Choices ID` = `RandomInt(1, 2)`. ChoiceStats.lua then reads the skipped episodes' choices from the shipped `generatedLog10<n>A/B.estore` (A for 1, B for 2), and the played ones from the slot's own event log (`_<slot>_id.estore`, tag "Executing Dialog Node", node GUIDs). `persistent.prop` maps each episode's logic keys (e.g. "Episode 101 - Chose Ellie") to expressions over those GUIDs; `PersistentLogic_SetGameLogic` (PreviouslyOn.lua) writes them into the game logic.
+
+**Scenes a dialog plays in** [LOCAL Game.lua, SceneLoader.lua, Ep102 data]: Game.lua's scene dialog is the scene agent's `Scene - Dialog`, so one dialog can serve several scenes (Ep102's `adv_templeHub` and `adv_templeHubDusk` both name `env_templeHub.dlog`; "Dialog to Scene Map" lists only the first). Ep102's recap (`PreviouslyOn.lua` → `SceneLoader_Init`) reads `Preload - Scene for Node Chain` off each "Cutscenes" chain head of `env_previouslyOn.dlog` and adds those scenes one chain at a time over `adv_previouslyOnMC102`, which stays open: `adv_forestStage101`, `adv_townFairHall101`, `adv_wildernessTile101`, `adv_theNetherStation101`, `adv_templeHubNight101`, `adv_templeHubInterior101`, `adv_townFairDestroyed101`, `adv_templeHub101` (copies shipped in Ep102's archives). The episode slice walks all of them as 3D scenes.
+
+**Ep101's end hands over through the menu, not directly** [LOCAL NextTimeOn.lua]: `NextTimeOn_EndEpisode` → `Menu_EndEpisode("Minecraft101")` (the end-of-episode menu and credits), then `Game_EndEpisode("Menu", "Menu_Main")` → the main menu; Ep102 starts from Episode Select.
+
 **Not enabled:**
 - `Boot`, which isn't in the switch list.
 - The other episodes' bootable sets and voice sets.
