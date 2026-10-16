@@ -261,6 +261,7 @@ Child/condition sets: u32 n × {u64 crc64(class); object}
 - `Rule{String name; String runtimePropName; Flags; LogicGroup conditions, actions, else; String agentCategory}`.
 - `LogicGroup{i32 op; Map<String agent, LogicItem>; DCArray<LogicGroup>; i32; i32; String}`.
 - `LogicItem{PropertySet (key → value); String; Map<Symbol,bool> negate; Map<Symbol,int> comparison; Map<Symbol,int> action}`.
+  - A rule's action items set their values on the agent the map key names, so an AnimOrChore value there is played on that agent: `env_templeHubInterior.dlog` sets Jesse's `Walk Animation - Forward` to `skM1_move_minecraftGMWalkSlow.anm` (the slicer binds such clips to the named agent; without the clip the WalkAnimator's forward velocity is 0 and DirectControl never moves him). [LOCAL: dump 58 of run 20261015-185315]
 
 **Graph semantics** [LOCAL]
 - Folders hold children; a child's `mLink` points to its chain's first node, a `DlgNodeStart`.

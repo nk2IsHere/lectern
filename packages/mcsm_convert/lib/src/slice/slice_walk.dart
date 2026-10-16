@@ -195,6 +195,37 @@ Iterable<String> dlogScriptLiterals(Object? root) sync* {
   }
 }
 
+/// Every `LogicGroup::LogicItem` of a dialog's rules (a `LogicGroup`'s
+/// `mItems`, agent name → item) with its property set: the values the rule
+/// tests or sets on that agent.
+List<(String, MetaPropertySet)> _logicItemProps(MetaObject dlog) {
+  final out = <(String, MetaPropertySet)>[];
+  void walk(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        if (o.type == 'LogicGroup' && o['mItems'] is MetaMap) {
+          for (final (k, item) in (o['mItems'] as MetaMap).entries) {
+            if (k is! String || item is! MetaObject) continue;
+            if (item['Baseclass_PropertySet'] case final MetaPropertySet ps) {
+              out.add((k, ps));
+            }
+          }
+        }
+        o.fields.values.forEach(walk);
+        o.extra.values.forEach(walk);
+      case List l:
+        l.forEach(walk);
+      case MetaMap m:
+        for (final (_, x) in m.entries) {
+          walk(x);
+        }
+    }
+  }
+
+  walk(dlog);
+  return out;
+}
+
 /// The animation and chore handles (name CRCs) of the
 /// `KeyframedValue<AnimOrChore>` samples in a control animation.
 Set<int> _animOrChoreKeys(Object? animation) {
@@ -935,6 +966,31 @@ class SliceWalk {
       final from = referrers[c.toLowerCase()] ?? const <String>{};
       for (final sc in tagged ? choreScenes(r, from) : const [null]) {
         process(r, c, const {}, const {}, sc);
+      }
+    }
+
+    // AnimOrChore values a dialog's logic items set on an agent (the
+    // temple hub interior's rule sets Jesse's "Walk Animation - Forward" to
+    // skM1_move_minecraftGMWalkSlow.anm): the WalkAnimator and the base
+    // layers play them on that agent, in the dialog's scene.
+    for (final d in (files['dlog'] ?? const <String>{}).toList()..sort()) {
+      final r = roots[d.toLowerCase()];
+      if (r is! MetaObject) continue;
+      final scene = dialogScene[d.toLowerCase()];
+      for (final (agentName, ps) in _logicItemProps(r)) {
+        for (final crc in handleRefs(ps).keys) {
+          final n = input.nameOf(crc);
+          if (n == null) continue;
+          switch (_ext(n)) {
+            case 'anm':
+              bind(n, agentName, 'dlog:$d@$agentName', scene);
+            case 'chore':
+              final c = roots[n.toLowerCase()];
+              if (c is MetaObject && _hasAgent(c, 'default')) {
+                process(c, n, {'default': agentName}, const {}, scene);
+              }
+          }
+        }
       }
     }
 
