@@ -28,6 +28,7 @@ Lessons from the 2026-10-14/15 play-test sessions, where several agents worked i
   - They report changed files and never commit. The main session commits with an explicit pathspec ([[feedback-commit-own-paths]]).
   - When two agents edit one file, commit by hunk through a temporary index: `GIT_INDEX_FILE=… git read-tree HEAD; git add …; git update-index --cacheinfo …; git commit`, then `git reset -q -- <paths>` in the real index. The user's staged `look_frame_test.dart` stays untouched.
   - Stage-commit scripts get checked first: every listed file must exist in its stage tree. One agent's stage 1 listed later-stage files.
+- **Landing:** check the combined tree's release build through the same path play.sh uses (a clone of `mcsm-head` synced by `apps/mcsm_player/tool/sync.sh`), not only an agent's fresh mirror: on 2026-10-16 a new path dependency (mcsm_audio_out → mcsm_cargo) built in every agent mirror but broke the user's play.sh with a stale package config. sync.sh now re-resolves on any pubspec change.
 - **Disk:**
   - Keep scratch under ~5 GB and delete large intermediates.
   - The Bash safety check refuses `rm -rf $var` and `rm` inside `-c` scripts, so leave mirror cleanup to the user.
