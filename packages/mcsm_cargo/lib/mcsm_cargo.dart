@@ -46,8 +46,10 @@ Future<void> buildCargoLibrary(
   final env = <String, String>{
     // rustc and the linker it calls sit next to cargo.
     'PATH': '${File(cargo).parent.path}:${Platform.environment['PATH'] ?? ''}',
-    if (code.targetOS == OS.macOS)
-      'MACOSX_DEPLOYMENT_TARGET': '${code.macOS.targetVersion}',
+    // No MACOSX_DEPLOYMENT_TARGET: rustc's defaults (11.0 arm64, 10.12
+    // x86_64) are below Flutter's minimum, and with 13.0 the Xcode 27
+    // linker wrote a dylib dyld refuses ("mis-aligned LINKEDIT string
+    // pool", 2026-10-16).
   };
   final fileName = code.targetOS.libraryFileName(
     library,
@@ -65,9 +67,12 @@ Future<void> buildCargoLibrary(
     targetDir.toFilePath(),
     if (code.targetOS == OS.macOS) ...[
       '--',
-      // Loaded from the app's frameworks, not from cargo's target dir.
+      // Loaded from the app's frameworks, not from cargo's target dir; room
+      // for Flutter to rewrite the install name.
       '-C',
       'link-arg=-Wl,-install_name,@rpath/$fileName',
+      '-C',
+      'link-arg=-Wl,-headerpad_max_install_names',
     ],
   ], environment: env);
   if (result.exitCode != 0) {
