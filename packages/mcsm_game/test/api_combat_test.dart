@@ -133,6 +133,22 @@ void main() {
       ]);
     });
 
+    test('done-moving callbacks run every update once done, and on a '
+        'firing stop (0x6431e4, 0x642d5c)', () {
+      run('''
+        function Done(name) rec("done " .. name); Yield(); rec("after") end
+        PhysicsSetDoneMovingCallback("Done")
+        PhysicsMoveAgentToByTime("Hero", Vector(1, 2, 5), 0.15, true, false)
+      ''');
+      for (var i = 0; i < 3; i++) {
+        f.session.tick(0.1);
+      }
+      run('PhysicsStopMovingAgent("Hero", true)');
+      // 0.1 s: moving; 0.2 s: done → Done (yields); 0.3 s: the first resumes,
+      // another starts; the stop fires once more.
+      expect(f.out, ['done Hero', 'after', 'done Hero', 'done Hero']);
+    });
+
     test('gravity makes a ballistic arc (v.y = Δy/T + 4.9·T)', () {
       run(
         'PhysicsMoveAgentToByTime("Hero", Vector(1, 2, 5), 0.25, true, true)',

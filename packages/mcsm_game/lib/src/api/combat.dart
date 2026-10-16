@@ -87,8 +87,9 @@ class PhysicsMover {
   /// move whose elapsed time reaches the duration is done **without** a last
   /// position write (it stops one step short of the target); otherwise the
   /// position `start + (v·t + ½·a·t·t)` is written to the node's **local**
-  /// position (when +0x80). A done mover stays (and would fire the
-  /// done-moving callbacks every update) until stopped or replaced.
+  /// position (when +0x80). A done mover stays, firing the done-moving
+  /// callbacks at the end of every update (0x6431cf–0x6431e4), until
+  /// stopped or replaced.
   bool update(GameSession s) {
     if (_dead) return false;
     if (!agent.alive) {
@@ -117,6 +118,7 @@ class PhysicsMover {
       if (applyToNode) agent.localPos = pos;
     }
     last = now;
+    if (done) _worlds[s]?.fireDone(agent);
     return true;
   }
 }
@@ -128,12 +130,29 @@ class PhysicsWorld {
   final GameSession s;
   final movers = <GameAgent, PhysicsMover>{};
 
+  /// The done-moving callbacks (the global Callbacks at 0xdd8cbc): Lua
+  /// function names, appended by `PhysicsSetDoneMovingCallback` without a
+  /// duplicate check (AddCallback 0x6326a0) and never removed.
+  final doneCallbacks = <String>[];
+
+  /// 0x642c70: Callbacks::Call (0x6323c0) in insertion order with the
+  /// agent's name; each is a LUAFunction call (0x442940 → 0x512b40), a new
+  /// main-state thread resumed at once, so the callback may Yield
+  /// (CombatGhastAI.lua's CombatGhast_FireballFinishedMoving does).
+  void fireDone(GameAgent a) {
+    for (final name in [...doneCallbacks]) {
+      final fn = s.lua.vm.globals.get(name);
+      if (fn is LuaFunction) s.lua.sm.start(fn, [luaString(a.name)]);
+    }
+  }
+
   /// StopMovingAgent (0x642cd0): an agent in the moving list loses its
-  /// mover (its done-moving callbacks first when [fireDone]; none are bound
-  /// in S1) and leaves the list.
+  /// mover (its done-moving callbacks first when [fireDone], 0x642d5c) and
+  /// leaves the list.
   void stop(GameAgent a, {bool fireDone = false}) {
     final m = movers.remove(a);
     if (m == null) return;
+    if (fireDone) this.fireDone(a);
     m._dead = true;
   }
 
@@ -308,6 +327,15 @@ void bindCombatApi(LuaContext ctx) {
       return 0;
     });
   }
+
+  // PhysicsSetDoneMovingCallback(name) (0x71e310): lua_tolstring of arg 1
+  // ("" when not a string) appended to the done-moving callbacks.
+  b('PhysicsSetDoneMovingCallback', (L) {
+    final name = L.toStr(1) ?? '';
+    L.setTop(0);
+    physics.doneCallbacks.add(name);
+    return 0;
+  });
 
   // PhysicsStopMovingAgent(agent [, fireDone]) (0x71f940 → 0x642cd0):
   // arg 2 only with 2+ arguments.
