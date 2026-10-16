@@ -741,6 +741,25 @@ class LuaObjects {
         if (type.startsWith('Handle<')) {
           return (true, {r'$handle': hex64(symbolOfLua(s)), 'file': s});
         }
+        // AnimOrChore FromString (op 0xa = 0x6e1d00 → 0x6e1ad0): both
+        // handles cleared, then the name's extension picks the slot — a
+        // `.chore` sets mhChore, an `.anm` mhAnim; any other name (or "")
+        // leaves the value empty, still a success. Chase.lua switches the
+        // running idles this way.
+        if (type == 'AnimOrChore') {
+          final lower = s.toLowerCase();
+          const none = {r'$handle': '0000000000000000'};
+          Object slot(bool on) =>
+              on ? {r'$handle': hex64(symbolOfLua(s)), 'file': s} : none;
+          return (
+            true,
+            {
+              r'$type': 'AnimOrChore',
+              'mhAnim': slot(lower.endsWith('.anm')),
+              'mhChore': slot(lower.endsWith('.chore')),
+            },
+          );
+        }
         // An enum by its value name (FromString), 1-based.
         if (enumNames[type] case final names?) {
           final i = names.indexOf(s);

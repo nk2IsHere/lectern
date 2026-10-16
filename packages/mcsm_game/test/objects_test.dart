@@ -206,6 +206,33 @@ void main() {
           true,
           [1.0, 0.5, 0.0, 0.0],
         ]);
+        // AnimOrChore FromString (0x6e1ad0): the extension picks the slot,
+        // anything else empties the value (Chase.lua's running idles).
+        const none = {r'$handle': '0000000000000000'};
+        Map<String, Object?> h(String f) => {
+          r'$handle': hex64(symbolOfLua(f)),
+          'file': f,
+        };
+        expect(tt('AnimOrChore', 'skM1_idle_jesseRunningLeft.chore'), [
+          true,
+          {
+            r'$type': 'AnimOrChore',
+            'mhAnim': none,
+            'mhChore': h('skM1_idle_jesseRunningLeft.chore'),
+          },
+        ]);
+        expect(tt('AnimOrChore', 'skM0_idle_creeperStandA.anm'), [
+          true,
+          {
+            r'$type': 'AnimOrChore',
+            'mhAnim': h('skM0_idle_creeperStandA.anm'),
+            'mhChore': none,
+          },
+        ]);
+        expect(tt('AnimOrChore', ''), [
+          true,
+          {r'$type': 'AnimOrChore', 'mhAnim': none, 'mhChore': none},
+        ]);
         expect(tt('ScriptEnum:DialogMode', 'Cutscene'), [false, null]);
         expect(tt('bool', null), [false, null]);
       },
