@@ -32,8 +32,9 @@ void main(List<String> args) {
   final log = <String>[];
   final s = GameSession(slice, log: log.add, time: () => 0);
   final scene = opt('scene');
+  final set = s.slice.episodeSet ?? 'Minecraft101';
   if (scene == null) {
-    s.bootEpisode('Minecraft101');
+    s.bootEpisode(set);
   } else {
     final logic = <String, Object>{
       for (final kv
@@ -46,7 +47,7 @@ void main(List<String> args) {
           final v => double.tryParse(v) ?? v,
         },
     };
-    s.bootDebugScene('Minecraft101', scene, logic: logic);
+    s.bootDebugScene(set, scene, logic: logic);
   }
   s.focused = true;
   final script = InputScriptRunner(
