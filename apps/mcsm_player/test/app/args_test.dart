@@ -41,6 +41,20 @@ void main() {
     },
   );
 
+  test('--ui-preload: real time loads the UI scenes before play, a capture '
+      'as the game opens them; on or off chooses', () {
+    expect(PlayerArgs.parse(['--slice=/s']).uiPreload, isTrue);
+    expect(PlayerArgs.parse(['--slice=/s', '--capture=/o']).uiPreload, isFalse);
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--ui-preload=off']).uiPreload,
+      isFalse,
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--ui-preload=later']),
+      throwsA(isA<UsageError>()),
+    );
+  });
+
   test('real time: defaults', () {
     final a = PlayerArgs.parse(['--slice=/d/s/x']);
     expect((a.capture, a.width, a.height, a.until), (null, 1280, 720, null));

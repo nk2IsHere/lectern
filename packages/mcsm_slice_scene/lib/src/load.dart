@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' show Random;
 import 'dart:typed_data' show Endian;
 
@@ -15,6 +16,7 @@ import 'package:flutter_scene/src/importer/in_memory_import.dart'
 import 'package:vector_math/vector_math.dart' show degrees2Radians;
 
 import 'camera_params.dart';
+import 'pace.dart';
 import 'paths.dart';
 
 typedef Log = void Function(String message);
@@ -23,8 +25,13 @@ typedef Log = void Function(String message);
 /// `bundle.load(key)`, and [rebaseTextureKeys] made them absolute.
 class FileAssetBundle extends CachingAssetBundle {
   @override
-  Future<ByteData> load(String key) async =>
-      ByteData.sublistView(_read(key, 'texture'));
+  Future<ByteData> load(String key) async {
+    // Read off the UI thread: a realize asks for all its textures at once,
+    // and reading them in place held a frame for ~80 ms (TownFair).
+    final f = File(key);
+    if (!await f.exists()) throw FileSystemException('missing texture', key);
+    return ByteData.sublistView(await f.readAsBytes());
+  }
 }
 
 Uint8List _read(String path, String what) {
@@ -108,24 +115,12 @@ Future<Node> loadSlice(
   required Log log,
 }) async {
   final sw = Stopwatch()..start();
-  final doc = readFscene(utf8.decode(_read(fscenePath, 'scene')));
-  final dir = dirOf(fscenePath);
-  var prefabs = 0;
-  final composed = await composeSceneAsync(
-    doc,
-    load: (ref) async {
-      prefabs++;
-      return glbDocument(joinPath(dir, ref.key));
-    },
-  );
+  // Parsing the document and its prefab GLBs is pure Dart: it runs on a
+  // worker isolate, so a scene loaded ahead of time (ScenePreload, the UI
+  // scenes) doesn't stall the frames drawn meanwhile. The result is the
+  // same document (ids are seeded from the data).
+  final (doc, prefabs) = await _composeOnWorker(fscenePath);
   final composeMs = sw.elapsedMilliseconds;
-  // The realizer logs a missing texture and renders white; fail instead.
-  for (final t in composed.resources.values.whereType<TextureResource>()) {
-    final key = t.asset?.key;
-    if (key != null && !File(key).existsSync()) {
-      throw FileSystemException('missing texture', key);
-    }
-  }
   // A texture that exists but doesn't decode is only reported through debugPrint
   // (resource_realizer.dart `_preloadTexture`) and becomes a white placeholder.
   final failed = <String>[];
@@ -138,12 +133,26 @@ Future<Node> loadSlice(
     previous(message, wrapWidth: wrapWidth);
   };
   final Node root;
+  var texturesMs = 0, geometryMs = 0, nodesMs = 0;
   try {
+    final resources = ResourceRealizer(doc, bundle: FileAssetBundle());
+    await resources.preload();
+    texturesMs = sw.elapsedMilliseconds - composeMs;
+    // The geometry uploads, paced: realize would build them all in one
+    // synchronous pass (a TownFair's ~2,700 primitives, hundreds of ms).
+    for (final MapEntry(:key, :value) in doc.resources.entries) {
+      if (value is! GeometryResource) continue;
+      resources.geometry(key);
+      if (loadPace() case final p?) await p;
+    }
+    geometryMs = sw.elapsedMilliseconds - composeMs - texturesMs;
+    final nodesSw = Stopwatch()..start();
     root = await realizeSceneAsync(
-      composed,
+      doc,
       registry: telltaleRegistry(),
-      bundle: FileAssetBundle(),
+      resources: resources,
     );
+    nodesMs = nodesSw.elapsedMilliseconds;
   } finally {
     debugPrint = previous;
   }
@@ -158,11 +167,40 @@ Future<Node> loadSlice(
   final c = _counts(root);
   log(
     'loaded $fscenePath: $prefabs prefab GLBs; compose $composeMs ms, '
-    'realize $realizeMs ms; ${c.nodes} nodes, ${c.meshes} mesh nodes, '
+    'realize $realizeMs ms (textures $texturesMs, geometry $geometryMs, '
+    'nodes $nodesMs); ${c.nodes} nodes, ${c.meshes} mesh nodes, '
     '${c.skinned} skinned ($unculled unculled), ${c.foreign} telltale '
     'components; nearest sampling on $sampled primitives',
   );
   return root;
+}
+
+/// [_compose] on a worker isolate. Its own function: the closure sent must
+/// capture nothing but the path.
+Future<(SceneDocument, int)> _composeOnWorker(String fscenePath) =>
+    Isolate.run(() => _compose(fscenePath), debugName: 'fscene compose');
+
+/// [fscenePath]'s document with every prefab instance composed from its
+/// GLB, and the number of prefab GLBs loaded. A missing texture is an error
+/// naming the file (the realizer would log it and render white).
+Future<(SceneDocument, int)> _compose(String fscenePath) async {
+  final doc = readFscene(utf8.decode(_read(fscenePath, 'scene')));
+  final dir = dirOf(fscenePath);
+  var prefabs = 0;
+  final composed = await composeSceneAsync(
+    doc,
+    load: (ref) async {
+      prefabs++;
+      return glbDocument(joinPath(dir, ref.key));
+    },
+  );
+  for (final t in composed.resources.values.whereType<TextureResource>()) {
+    final key = t.asset?.key;
+    if (key != null && !File(key).existsSync()) {
+      throw FileSystemException('missing texture', key);
+    }
+  }
+  return (composed, prefabs);
 }
 
 ({int nodes, int meshes, int skinned, int foreign}) _counts(Node root) {

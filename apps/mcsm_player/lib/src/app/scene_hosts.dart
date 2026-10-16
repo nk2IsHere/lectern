@@ -32,11 +32,11 @@ class SceneHosts<H> {
     });
   }
 
-  /// Starts loading [scene]'s host (not awaited).
-  void preload(String scene) {
+  /// Starts loading [scene]'s host; the caller may leave it running.
+  Future<H> preload(String scene) {
     final key = scene.toLowerCase();
     _fresh.add(key);
-    _get(key, scene);
+    return _get(key, scene);
   }
 
   /// [scene]'s host, loaded (or awaited) as needed, made current; null

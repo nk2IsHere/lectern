@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -43,6 +43,7 @@ class PlayerArgs {
     this.sim = 'inline',
     this.preload = true,
     this.prewarm = false,
+    this.uiPreload = false,
     this.audioMuted = false,
     this.mixer = 'native',
   });
@@ -59,6 +60,12 @@ class PlayerArgs {
   /// item's first draw in play. Real time's default is on, a capture's off
   /// (its frames are the same either way).
   final bool prewarm;
+
+  /// `--ui-preload=on|off`: every UI scene's host loads (and, with
+  /// [prewarm], warms up) before play starts, rather than the first time
+  /// the game opens the scene, mid-play. Real time's default is on; a
+  /// capture loads hosts as the game opens them.
+  final bool uiPreload;
 
   /// `--audio=mute`: real-time audio rendered and paced as `on`, at volume 0
   /// (measuring the audio path in an unattended run without sound).
@@ -237,6 +244,7 @@ class PlayerArgs {
         'preload',
         'mixer',
         'prewarm',
+        'ui-preload',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
       }.contains(m[1])) {
@@ -393,6 +401,12 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--prewarm wants on or off, got "$v"'),
+      },
+      uiPreload: switch (opts['ui-preload'] ??
+          (opts['capture'] == null ? 'on' : 'off')) {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--ui-preload wants on or off, got "$v"'),
       },
     );
   }

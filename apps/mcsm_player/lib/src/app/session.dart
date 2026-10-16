@@ -86,7 +86,12 @@ class Session {
   /// own black-out hides the wait), and drops the hosts of closed scenes.
   Future<void> syncHosts() async {
     for (final r in view.preloadRequests) {
-      if (_is3d(r)) hosts.preload(r);
+      if (!_is3d(r)) continue;
+      final f = hosts.preload(r);
+      // A capture builds it in the frame that asked: its load is no longer
+      // all synchronous (workers, paced turns), and its event log lines
+      // would land a few frames later, as the capture loop ran on.
+      if (_args.capture != null) await f;
     }
     view.preloadRequests.clear();
     final target = _target();
@@ -150,6 +155,48 @@ class Session {
     }
     // UI hosts stay loaded: UI scenes come and go every struggle or popup
     // and are small; only active ones draw.
+  }
+
+  /// Loads and warms up the host of every UI scene the slice has, before
+  /// play (real time, the user's decision of 2026-10-16): a UI scene the
+  /// game opened for the first time loaded in that frame's tick (ui_action
+  /// 180–290 ms, ui_credits ~400 ms, the pause menu, the popups mid-play).
+  /// The episode slice holds the UI scenes its resource sets mount, so
+  /// each is one the episode can open. Parsing runs on worker isolates
+  /// ([loadSlice]), a few hosts at a time; the GPU side and the warm-up
+  /// frames run here, one host at a time. Returns how many it loaded.
+  Future<int> preloadUi() async {
+    if (!episode || !uiAssets) return 0;
+    final names = [
+      for (final s in view.slice.sceneList)
+        if (s.kind == 'ui' && s.fscene != null) s.name,
+    ];
+    final sw = Stopwatch()..start();
+    var next = 0, loaded = 0;
+    Future<void> worker() async {
+      while (next < names.length) {
+        final name = names[next++];
+        final key = name.toLowerCase();
+        if (_ui.containsKey(key)) continue;
+        final h = await (_uiLoading[key] ??= _loadHost(name));
+        _uiLoading.remove(key);
+        _ui[key] ??= h;
+        loaded++;
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+    final loadMs = sw.elapsedMilliseconds;
+    if (_args.prewarm) {
+      for (final h in _ui.values) {
+        await _prewarm(h);
+      }
+    }
+    _log(
+      'ui preload: $loaded UI scene hosts in ${sw.elapsedMilliseconds} ms '
+      '(load $loadMs ms, prewarm ${sw.elapsedMilliseconds - loadMs} ms)',
+    );
+    return loaded;
   }
 
   final _uiNoted = <String>{};
@@ -296,7 +343,7 @@ class Session {
   void setScreen(double width, double height) {
     if (_screen == (width, height)) return;
     _screen = (width, height);
-    for (final h in hosts.all) {
+    for (final h in [...hosts.all, ..._ui.values]) {
       h.look?.setScreen(width, height);
     }
   }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -13,7 +14,8 @@ import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 import 'package:flutter_scene/src/render/viewport_camera.dart'
     show cullingFrustum;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
+    show FileAssetBundle, loadPace;
 import 'package:vector_math/vector_math.dart';
 
 import 'agent_bounds.dart';
@@ -543,22 +545,11 @@ class LookBinding {
     final bounds = <String, MeshBounds>{};
     // Skinned meshes' per-joint vertex boxes (the view culling's).
     final skinned = <String, SkinnedMeshBounds>{};
-    final files = glbs != null
-        ? [
-            for (final g in glbs)
-              if (File('$slice/$g').existsSync()) '$slice/$g',
-          ]
-        : [
-            for (final d in ['meshes', 'rigs'])
-              if (Directory('$slice/$d').existsSync())
-                for (final f in Directory('$slice/$d').listSync())
-                  if (f.path.endsWith('.glb')) f.path,
-          ];
-    for (final f in files) {
-      mats.addAll(TtMaterial.readGlb(f));
-      bounds.addAll(MeshBounds.readGlb(f));
-      skinned.addAll(SkinnedMeshBounds.readGlb(f));
-    }
+    final files = _glbFiles(slice, glbs);
+    final (m, b, sk) = await _readGlbsOnWorker(files);
+    mats.addAll(m);
+    bounds.addAll(b);
+    skinned.addAll(sk);
     final nodes = <String, Node>{};
     final objects = <String, _Object>{};
     final agentGroups = <String, Set<String>>{};
@@ -772,6 +763,8 @@ class LookBinding {
           }
         }
       }
+      // Paced: a scene built ahead of time lets frames through.
+      if (loadPace() case final p?) await p;
       for (final c in n.children) {
         await walk(c, agent, agentNode);
       }
@@ -1743,3 +1736,40 @@ class LookBinding {
       ..radius = r;
   }
 }
+
+/// The materials, mesh bounds and skinned bounds of [files] (GLBs), read on
+/// a worker isolate: pure Dart file parsing that would otherwise stall the
+/// frames drawn while a scene loads ahead of time. Merged in file order, as
+/// reading them in place did.
+Future<
+  (
+    Map<String, TtMaterial>,
+    Map<String, MeshBounds>,
+    Map<String, SkinnedMeshBounds>,
+  )
+>
+_readGlbsOnWorker(List<String> files) => Isolate.run(() {
+  final mats = <String, TtMaterial>{};
+  final bounds = <String, MeshBounds>{};
+  final skinned = <String, SkinnedMeshBounds>{};
+  for (final f in files) {
+    mats.addAll(TtMaterial.readGlb(f));
+    bounds.addAll(MeshBounds.readGlb(f));
+    skinned.addAll(SkinnedMeshBounds.readGlb(f));
+  }
+  return (mats, bounds, skinned);
+}, debugName: 'look glbs');
+
+/// The GLB files a look reads: [glbs] (slice-relative) that exist, or every
+/// GLB in the slice's `meshes/` and `rigs/`.
+List<String> _glbFiles(String slice, Iterable<String>? glbs) => glbs != null
+    ? [
+        for (final g in glbs)
+          if (File('$slice/$g').existsSync()) '$slice/$g',
+      ]
+    : [
+        for (final d in ['meshes', 'rigs'])
+          if (Directory('$slice/$d').existsSync())
+            for (final f in Directory('$slice/$d').listSync())
+              if (f.path.endsWith('.glb')) f.path,
+      ];

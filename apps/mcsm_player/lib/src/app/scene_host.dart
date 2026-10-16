@@ -254,6 +254,7 @@ class SceneHost {
         : sceneFile;
     final path = episode ? '${a.slice}/scenes/$stem.fscene' : a.scenePath;
     final root = await loadSlice(path, nearest: true, log: log);
+    if (loadPace() case final p?) await p;
     final lower = sceneFile.toLowerCase();
     final entries = episode
         ? [
@@ -314,6 +315,7 @@ class SceneHost {
         sceneName: sceneName,
       );
       // Before mount: flutter_scene picks up no material swap after it.
+      final lookSw = Stopwatch()..start();
       look = await LookBinding.attach(
         root,
         frame,
@@ -332,7 +334,11 @@ class SceneHost {
       );
       // S1 blends in display space; the decode runs before tone mapping.
       await installTtLook(scene);
-      log('look $sceneFile: ${look.draws} draws in ${look.objects} objects');
+      if (loadPace() case final p?) await p;
+      log(
+        'look $sceneFile: ${look.draws} draws in ${look.objects} objects '
+        '(${lookSw.elapsedMilliseconds} ms)',
+      );
     }
     scene.add(root);
     final binding =
@@ -367,6 +373,7 @@ class SceneHost {
                 }
               : slice.agentValue,
         );
+    if (loadPace() case final p?) await p;
     final particles = await ParticleBinding.create(
       game,
       scene,

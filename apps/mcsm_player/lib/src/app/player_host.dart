@@ -184,6 +184,11 @@ class _PlayerHostState extends State<PlayerHost> {
         return _open(null, none: true, start: fallback);
       }
     }
+    // Every UI scene's host, before play (under the loading screen).
+    if (widget.args.uiPreload) {
+      setState(() => _status = 'loading the UI scenes…');
+      await s.preloadUi();
+    }
     if (!mounted) return;
     setState(() {
       _session = s;
