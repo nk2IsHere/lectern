@@ -51,6 +51,10 @@ List<String> _run(bundles.ShaderLibrary lib, int draws, int rounds) {
     ),
   );
   final vb = gpu.BufferView(quad, offsetInBytes: 0, lengthInBytes: 48);
+  final indexBuffer = ctx.createDeviceBufferWithCopy(
+    ByteData.sublistView(Uint16List.fromList([0, 1, 2, 3, 4, 5])),
+  );
+  final ib = gpu.BufferView(indexBuffer, offsetInBytes: 0, lengthInBytes: 12);
   final ubo = ctx.createDeviceBufferWithCopy(ByteData(256));
   final block = gpu.BufferView(ubo, offsetInBytes: 0, lengthInBytes: 16);
   final textures = [
@@ -104,6 +108,30 @@ List<String> _run(bundles.ShaderLibrary lib, int draws, int rounds) {
       p.bindTexture(blurTex, textures[0], sampler: sampler);
       p.bindUniform(blurInfo, block);
     }, (p) => p.draw(6)),
+    _Case('indexed: bind index buffer + drawIndexed per draw', (p) {
+      p.bindPipeline(pRgbm);
+      p.bindVertexBuffer(vb);
+      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+    }, (p) {
+      p.bindIndexBuffer(ib, gpu.IndexType.int16);
+      p.drawIndexed(6);
+    }),
+    _Case('indexed, as flutter_scene calls it (dynamic, try/on)', (p) {
+      p.bindPipeline(pRgbm);
+      p.bindVertexBuffer(vb);
+      p.bindTexture(rgbmTex, textures[0], sampler: sampler);
+    }, (p) {
+      try {
+        (p as dynamic).bindIndexBuffer(ib, gpu.IndexType.int16);
+      } on NoSuchMethodError {
+        (p as dynamic).bindIndexBuffer(ib, gpu.IndexType.int16, 6);
+      }
+      try {
+        (p as dynamic).drawIndexed(6);
+      } on NoSuchMethodError {
+        (p as dynamic).draw();
+      }
+    }),
     _Case('+ vertex buffer per draw (1 texture)', (p) {
       p.bindPipeline(pRgbm);
       p.bindTexture(rgbmTex, textures[0], sampler: sampler);
