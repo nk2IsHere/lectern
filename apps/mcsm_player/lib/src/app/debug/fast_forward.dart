@@ -1,6 +1,8 @@
 // Fast-forward (docs/superpowers/specs/2026-10-13-player-debug-tools-design.md
 // R6): the game's own logic, headless at full speed, to a target — no
 // render, no audio, no particles, no look.
+import 'dart:math' as math;
+
 import 'package:mcsm_game/mcsm_game.dart';
 
 /// `chore:<name>` (its next start), `line:<text>` (a voice line containing
@@ -118,6 +120,9 @@ Future<FastForwardResult> fastForwardGame(
   }
 
   if (reached()) return FastForwardResult(true, 0, 'target');
+  // A time target is reached however far it is (a late dump's `t:2905`);
+  // the limit bounds the open-ended targets (a line, a chore, a scene).
+  if (target.time case final t?) limit = math.max(limit, t - start + 1);
   while (rt.time - start < limit) {
     var dt = route?.beforeTick(game);
     if (dt == null) {
