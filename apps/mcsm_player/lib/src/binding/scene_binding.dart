@@ -78,10 +78,20 @@ class SceneBinding {
          for (final MapEntry(:key, :value) in meshes.entries)
            lowerName(key): value,
        } {
+    // An agent's node is the one the .fscene marks `telltale.agent`: a rig's
+    // own nodes can share another agent's name (the mine carts' rig mesh
+    // node "obj_mineCart" sits in obj_mineCartJesse, obj_mineCartAxel, …,
+    // while obj_mineCart is an agent of its own). A name match without the
+    // marker only stands in for an agent no marked node names.
+    final unmarked = <String, Node>{};
     void walk(Node n) {
       final lower = lowerName(n.name);
       if (_agentNames.contains(lower) && !_nodes.containsKey(lower)) {
-        _nodes[lower] = n;
+        if (_isAgentNode(n)) {
+          _nodes[lower] = n;
+        } else {
+          unmarked.putIfAbsent(lower, () => n);
+        }
       }
       for (final c in n.children) {
         walk(c);
@@ -89,7 +99,14 @@ class SceneBinding {
     }
 
     walk(root);
+    for (final MapEntry(:key, :value) in unmarked.entries) {
+      _nodes.putIfAbsent(key, () => value);
+    }
   }
+
+  static bool _isAgentNode(Node n) => n.getComponents<ForeignComponent>().any(
+    (f) => f.spec.type == 'telltale.agent',
+  );
 
   final Node root;
   final Log log;
@@ -479,7 +496,7 @@ class SceneBinding {
       if (s == a.renderScale) continue;
       a.renderScale = s;
       for (final c in a.node.children) {
-        if (_agentNames.contains(lowerName(c.name))) continue;
+        if (identical(_nodes[lowerName(c.name)], c)) continue;
         final m = a.base.putIfAbsent(c, () => c.localTransform.clone());
         c.localTransform = a.scaled(m);
       }
@@ -497,9 +514,12 @@ class SceneBinding {
     if (!li.attached) {
       target = root;
     } else if (_agent(li.agent) case final t?) {
-      if (li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)) {
-        target = t.node;
-      } else {
+      // 0x6d8de0: the agent's root node, replaced by the skeleton bone whose
+      // Symbol is the node (0x68d8d0) when there is one; a node the skeleton
+      // lacks keeps the root (the mine-cart riders: their carts' skeleton
+      // has no bone of the authored seat Symbol).
+      target = t.node;
+      if (li.node != LocationInfo.rootNode && li.node != symbolOf(li.agent)) {
         for (final MapEntry(key: name, value: n) in t.joints.entries) {
           if (name == li.node || symbolOf(name) == li.node) {
             target = n;
