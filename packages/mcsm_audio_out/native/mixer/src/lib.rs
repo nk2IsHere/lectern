@@ -401,6 +401,20 @@ pub unsafe extern "C" fn mcsm_mix_render(e: *const Engine, out: *mut f32, frames
     collect(e);
 }
 
+/// Lockstep only: moves the render head to [frames] without rendering (a
+/// capture's fast-forward); commands at or before it apply at the next
+/// frame, as AudioEngine.position's setter does. −1 while a device renders.
+#[no_mangle]
+pub unsafe extern "C" fn mcsm_mix_set_position(e: *const Engine, frames: i64) -> i32 {
+    let e = &*e;
+    if e.device.lock().unwrap().is_some() {
+        return -1;
+    }
+    e.core().position = frames;
+    e.sh().position.store(frames, Ordering::Release);
+    0
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_position(e: *const Engine) -> i64 {
     (*e).sh().position.load(Ordering::Acquire)

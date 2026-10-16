@@ -123,4 +123,38 @@ void main() {
     expect(native.problems, dart.problems);
     native.dispose();
   }, skip: skip, timeout: const Timeout(Duration(minutes: 10)));
+
+  test('a moved render head (a capture\'s fast-forward) renders the same bits', () {
+    final audio = SliceAudio.load(slice);
+    final commands = script(audio, every: 9, limit: 60);
+    final total = commands.last.$1 + 4 * 48000;
+    const start = 48000 * 7 + 123;
+    Float32List run(AudioRenderer e) {
+      for (final (at, c) in commands) {
+        e.schedule(c, at: at);
+      }
+      e.position = start;
+      final out = Float32List((total - start) * 2);
+      while (e.position < total) {
+        final p = e.position;
+        final n = math.min(1024, total - p);
+        out.setRange((p - start) * 2, (p - start + n) * 2, e.render(n));
+      }
+      return out;
+    }
+
+    final samples = SliceSamples(slice);
+    final a = run(AudioEngine(audio.banks, audio.mixer(), samples.waveform, voices: samples.voice));
+    final native = NativeAudioEngine(audio, slice: slice);
+    final b = run(native);
+    expect(native.position, total);
+    expect(a.any((v) => v != 0), isTrue);
+    final ab = a.buffer.asUint32List(), bb = b.buffer.asUint32List();
+    var count = 0;
+    for (var i = 0; i < ab.length; i++) {
+      if (ab[i] != bb[i]) count++;
+    }
+    expect(count, 0);
+    native.dispose();
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 10)));
 }

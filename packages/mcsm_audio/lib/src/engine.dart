@@ -95,8 +95,11 @@ typedef VoiceLoader = PcmSource? Function(String file);
 /// What renders a session's audio: the Dart [AudioEngine] or the native
 /// mixer (mcsm_audio_out `NativeAudioEngine`), which render the same bits.
 abstract interface class AudioRenderer {
-  /// Frames rendered so far (the render head).
+  /// Frames rendered so far (the render head). Setting it moves the head
+  /// without rendering (a capture's fast-forward: audio.wav starts where
+  /// it stops); commands scheduled at or before it apply at the next frame.
   int get position;
+  set position(int frames);
 
   /// Applies [c] when the render head reaches frame [at] (now, if it has).
   void schedule(AudioCommand c, {required int at});

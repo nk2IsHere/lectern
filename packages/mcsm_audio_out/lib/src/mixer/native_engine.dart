@@ -162,6 +162,14 @@ class NativeAudioEngine implements AudioRenderer {
   @override
   int get position => mixPosition(_e);
 
+  /// Lockstep only (a running device owns the render head).
+  @override
+  set position(int frames) {
+    if (mixSetPosition(_e, frames) != 0) {
+      throw StateError('native mixer: the render head moves only in lockstep');
+    }
+  }
+
   @override
   void schedule(AudioCommand c, {required int at}) => _post(c, at);
 

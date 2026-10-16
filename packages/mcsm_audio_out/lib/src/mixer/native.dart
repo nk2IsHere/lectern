@@ -94,3 +94,6 @@ external int mixMissing(ffi.Pointer<NativeMixer> e);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<NativeMixer>, ffi.Pointer<ffi.Int64>)>(symbol: 'mcsm_mix_arena')
 external void mixArena(ffi.Pointer<NativeMixer> e, ffi.Pointer<ffi.Int64> out);
+
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<NativeMixer>, ffi.Int64)>(symbol: 'mcsm_mix_set_position')
+external int mixSetPosition(ffi.Pointer<NativeMixer> e, int frames);
