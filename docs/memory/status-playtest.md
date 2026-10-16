@@ -51,7 +51,7 @@ The user played Ep101 to near the end (run `data/runs/20261015-185315`, 58 F12 d
 - **Not drawn:** normal maps and environment maps (they log a warning).
 - **Failing test:** `episode_chase_data_test` (TownFairDestroyed). It is the only failure in mcsm_game.
 - **Tooling gaps:**
-  - `--capture` with `--route` doesn't apply the route's input; use headless `route_bench` or a real-time `--route`;
+  - `--capture` with `--route` applies the route's frames, and captures take `--start-at` (2026-10-16, fix-replay; [[status-debug-tools]]);
   - `gpu_bench.dart` shows analyzer type errors against flutter_scene's GPU stubs; the build is fine.
 - **QTE clone chores (Dialog_TransitionToTime)** log `line_start`/`line_end`, so a clone's `line_end` could clear a subtitle early (untested).
 
