@@ -1,0 +1,177 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_scene/scene.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:mcsm_game/mcsm_game.dart' show LogOp;
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/args.dart';
+import 'package:mcsm_player/src/app/debug/debug_panel.dart';
+import 'package:mcsm_player/src/app/player_host.dart';
+import 'package:mcsm_player/src/app/realtime_mode.dart';
+import 'package:mcsm_player/src/sim/isolate_sim.dart';
+
+final _slice =
+    Platform.environment['MCSM_SLICE'] ??
+    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+
+bool gpuAvailable() {
+  try {
+    Scene();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Real time with the game on its own isolate (perf plan C2-2), in the
+/// macOS app: `flutter test integration_test/realtime_isolate_test.dart -d
+/// macos` (unattended with tools/toolchain/env.sh's MCSM_BACKGROUND=1). The
+/// player's own keys reach the sim (F1 panel, F12 dump, F5 save), an input
+/// is shown one frame later than in one isolate (the pipelining), and a
+/// crash on the sim shows its error with the panel still live.
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  if (!gpuAvailable()) {
+    test('needs a GPU', () => markTestSkipped('no Impeller GPU context'));
+    return;
+  }
+  if (!File('$_slice/manifest.json').existsSync()) {
+    test('needs a slice', () => markTestSkipped('no slice at $_slice'));
+    return;
+  }
+
+  testWidgets('keys, latency and a crash across isolates', (tester) async {
+    final logs = <String>[];
+    final a = PlayerArgs.parse([
+      '--slice=$_slice',
+      '--saves=off',
+      '--audio=off',
+      '--sim=isolate',
+      '--seed=1',
+      '--background=on',
+    ]);
+    await tester.pumpWidget(PlayerHost(a, log: logs.add));
+
+    Future<void> until(
+      bool Function() ok,
+      String what, {
+      int seconds = 60,
+    }) async {
+      final sw = Stopwatch()..start();
+      while (!ok()) {
+        if (sw.elapsed.inSeconds > seconds) fail('timed out waiting for $what');
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await until(
+      () => find.byType(PlayerApp).evaluate().isNotEmpty,
+      'the session',
+      seconds: 120,
+    );
+    final app = tester.widget<PlayerApp>(find.byType(PlayerApp));
+    final s = app.session;
+    expect(s.sim, isA<IsolateSim>());
+    expect(s.pipelined, isTrue);
+    await until(() => s.runtime.time > 3, 'game time 3 s');
+
+    // Latency: an input posted between two presented frames arrives with
+    // the second frame applied after it (in one isolate, the first): the
+    // pipelining adds one frame, no more.
+    var applied = 0;
+    String? probe;
+    int? arrived;
+    final phases = s.onPhases;
+    s.onPhases = (p) {
+      // Called once per frame, after its snapshot is applied.
+      applied++;
+      if (probe case final line?
+          when arrived == null &&
+              s.runtime.log.lines.any((l) => l['what'] == line)) {
+        arrived = applied;
+      }
+      phases?.call(p);
+    };
+    final samples = <int>[];
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      final line = 'latency-probe-$i';
+      probe = arrived = null;
+      // Between frames, as a key event arrives.
+      final posted = Completer<int>();
+      binding.addPostFrameCallback((_) {
+        probe = line;
+        s.sim.post(LogOp(s.runtime.time, 'probe', {'what': line}));
+        posted.complete(applied);
+      });
+      await tester.pump();
+      final atFrame = await posted.future;
+      await until(() => arrived != null, line, seconds: 5);
+      samples.add(arrived! - atFrame);
+    }
+    s.onPhases = phases;
+    // ignore: avoid_print
+    print('latency probe: frames applied from post to arrival $samples');
+    expect(samples.every((d) => d == 2), isTrue, reason: '$samples');
+
+    // F1: the panel opens and shows the sim's info (it arrives async).
+    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await until(
+      () => find.byType(DebugPanel).evaluate().isNotEmpty,
+      'the panel',
+      seconds: 10,
+    );
+    // Its game state comes from the sim (asked for, then shown).
+    await until(
+      () => tester
+          .widget<DebugPanel>(find.byType(DebugPanel))
+          .info
+          .any((sec) => sec.title == 'Chores' && sec.lines.isNotEmpty),
+      'the panel info',
+      seconds: 10,
+    );
+
+    // F12: a dump from the sim, with the screenshot from this isolate.
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await until(() => logs.any((l) => l.startsWith('dump: ')), 'the dump');
+    final dump = logs.firstWhere((l) => l.startsWith('dump: ')).substring(6);
+    expect(File('$dump/state.json').existsSync(), isTrue);
+    expect(File('$dump/route.jsonl').existsSync(), isTrue);
+    expect(File('$dump/screenshot.png').existsSync(), isTrue);
+
+    // F5: a debug save (the route to now beside the game save).
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await until(
+      () => logs.any((l) => l.startsWith('debug save: ')),
+      'the debug save',
+    );
+    final save = logs
+        .firstWhere((l) => l.startsWith('debug save: '))
+        .substring(12);
+    expect(File('$save/route.jsonl').existsSync(), isTrue);
+
+    // A crash on the sim: its error shows, the app and the panel stay.
+    final t = s.runtime.time;
+    (s.sim as IsolateSim).debugCrash();
+    await until(
+      () => find.textContaining('The game stopped').evaluate().isNotEmpty,
+      'the crash message',
+      seconds: 10,
+    );
+    expect(logs.any((l) => l.startsWith('sim stopped: ')), isTrue);
+    // The game stopped; the app goes on drawing, the panel with it.
+    final stopped = s.runtime.time;
+    expect(stopped, greaterThanOrEqualTo(t));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(s.runtime.time, stopped);
+    expect(find.byType(DebugPanel), findsOneWidget);
+
+    // ignore: avoid_print
+    print('run dir: ${Directory(dump).parent.parent.path}');
+  }, timeout: const Timeout(Duration(minutes: 5)));
+}
