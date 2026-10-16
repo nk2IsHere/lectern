@@ -78,3 +78,7 @@ The warm-up draws only into its own discarded frame. The player runs it in real 
 - `apps/mcsm_player/integration_test/fscene_patches_test.dart` covers P4 (GPU).
 - `look_shadow_pass_test.dart` checks that the occlusion pass uploads the joints of every skin it draws.
 - `packages/mcsm_look_scene/test/shadow_caster_layout_test.dart` checks the P3 surfaces' inputs.
+
+## P7: mip chains on long-lived workers
+
+`lib/src/texture/mipmap_async.dart`. `generateMipChainAsync` sends each chain to one of four worker isolates spawned once, instead of a `compute` isolate per texture. A scene's realize asks for all its textures at once (`ResourceRealizer.preload`); a few hundred isolate spawns together held the UI isolate on the isolate group's locks for 100–300 ms at a time (the player's TownFair host, 2026-10-16). The chain is the same function on the same pixels, so the textures are identical.
