@@ -60,6 +60,19 @@ class Preloader {
       for (final c in _childrenOf(n)) {
         if (!c.link.isNull) queue.add(c.link.id);
       }
+      // A jump by name within the dialog continues at its target
+      // (`DlgNodeJump::GetTarget` 0x635440, class 1): the content after it
+      // is the target's (whether the exe's preload walk follows jumps is
+      // INFERRED; a cutscene's exchanges are often chained by jumps).
+      if (n case JumpNode(
+        targetClass: 1,
+        :final jumpToDlg,
+        :final jumpToName,
+      ) when jumpToDlg.isNull && jumpToName.crc != 0) {
+        if (doc.nodesNamed(jumpToName.crc).firstOrNull case final t?) {
+          queue.add(t.id);
+        }
+      }
     }
   }
 
