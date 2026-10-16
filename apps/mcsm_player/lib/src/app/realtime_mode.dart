@@ -392,6 +392,8 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    widget.session.onUiRendered = (scene, i) =>
+        _frames.paintedLayer(scene, 'ui$i');
     if (widget.keepTicking) {
       _watchdog = Timer.periodic(const Duration(milliseconds: 16), (_) {
         final last = _lastUs;

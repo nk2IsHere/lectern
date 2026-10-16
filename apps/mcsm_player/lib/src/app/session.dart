@@ -537,19 +537,24 @@ class Session {
     await output?.dispose();
   }
 
+  /// Each UI scene once it rendered over the frame (the frame recorder's
+  /// UI layers).
+  void Function(Scene scene, int index)? onUiRendered;
+
   /// Draws the UI overlay over the scene in [rect]: with a game session its
   /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   void drawOverlay(Canvas canvas, Rect rect) {
     // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
     hosts.current?.look?.afterRender();
     // The UI scenes over the 3D frame, each with its own camera.
-    for (final (scene, camera) in _uiDraws) {
+    for (final (i, (scene, camera)) in _uiDraws.indexed) {
       // As the 3D painter does: update right before the render, so meshes
       // the text passes built since apply() are drawn.
       scene.update(_dt);
       final paced = scene.pacedFrameCount;
       scene.render(camera, canvas, viewport: rect);
       if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
+      onUiRendered?.call(scene, i);
     }
     final drawn = showCursor && !view.cursorHidden;
     // With the UI's assets the cursor is S1's own texture (REPORT-ui-traces

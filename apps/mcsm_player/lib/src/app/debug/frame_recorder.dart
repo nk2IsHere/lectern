@@ -182,28 +182,15 @@ class FrameRecorder {
   }) {
     final p = _pending;
     if (_dir == null || p == null) return;
-    final name = '${(p['n'] as int).toString().padLeft(4, '0')}.png';
-    // On native the shim's Texture is flutter_gpu's.
+    final stem = (p['n'] as int).toString().padLeft(4, '0');
+    final name = '$stem.png';
     final src = scene.surface.lastSwapchainColorTexture(0) as gpu.Texture?;
     if (src != null && _images.length + _queue.length >= maxImages) {
       p['pngDropped'] = true;
     } else if (src != null) {
-      final dst = gpu.gpuContext.createTexture(
-        gpu.StorageMode.devicePrivate,
-        src.width,
-        src.height,
-        format: src.format,
-        enableShaderReadUsage: true,
-        enableRenderTargetUsage: true,
-      );
-      gpu.gpuContext.createCommandBuffer()
-        ..copyTextureToTexture(
-          gpu.TextureRegion(src),
-          gpu.TextureDestinationRegion(dst),
-        )
-        ..submit();
-      _images.add((name, dst));
+      _copy(src, name);
       p['png'] = name;
+      _layerStem = stem;
     }
     p['painted'] = true;
     if (paced) p['paced'] = true;
@@ -217,6 +204,41 @@ class FrameRecorder {
     if (bad.isNotEmpty) p['paintMismatch'] = bad;
     _flushPending();
     _drain();
+  }
+
+  /// The frame [painted] last copied ('NNNN'); its UI layers take its name.
+  String? _layerStem;
+
+  /// After a UI scene rendered over the frame [painted] last copied: that
+  /// scene's own image (each UI scene renders into its own surface, which
+  /// the 3D frame's copy doesn't hold), as `NNNN.<tag>.png`.
+  void paintedLayer(Scene scene, String tag) {
+    final stem = _layerStem;
+    if (_dir == null || stem == null) return;
+    final src = scene.surface.lastSwapchainColorTexture(0) as gpu.Texture?;
+    if (src == null) return;
+    _copy(src, '$stem.$tag.png');
+    _drain();
+  }
+
+  /// A GPU copy of [src] (on native the shim's Texture is flutter_gpu's),
+  /// encoded later as [name].
+  void _copy(gpu.Texture src, String name) {
+    final dst = gpu.gpuContext.createTexture(
+      gpu.StorageMode.devicePrivate,
+      src.width,
+      src.height,
+      format: src.format,
+      enableShaderReadUsage: true,
+      enableRenderTargetUsage: true,
+    );
+    gpu.gpuContext.createCommandBuffer()
+      ..copyTextureToTexture(
+        gpu.TextureRegion(src),
+        gpu.TextureDestinationRegion(dst),
+      )
+      ..submit();
+    _images.add((name, dst));
   }
 
   void _flushPending() {
