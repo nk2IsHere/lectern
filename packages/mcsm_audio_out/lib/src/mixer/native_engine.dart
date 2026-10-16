@@ -204,7 +204,8 @@ class NativeAudioEngine implements AudioRenderer {
   /// Frames streams read as silence since the last call.
   int takeMissing() => mixMissing(_e);
 
-  /// The render arena: (bytes live, allocations it couldn't serve).
+  /// The render arena: (bytes live, system allocator calls made inside the
+  /// render: 0 unless the arena ran out).
   (int, int) get arena => using((a) {
     final p = a<ffi.Int64>(2);
     mixArena(_e, p);

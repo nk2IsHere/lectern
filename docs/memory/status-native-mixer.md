@@ -1,6 +1,6 @@
 ---
 name: status-native-mixer
-description: The audio mix runs in a Rust mixer (mcsm_audio_out/native/mixer) in the output device's callback, bit-identical to mcsm_audio's Dart engine (kept as --mixer=dart); underruns from isolate stalls are gone; since fix-rust the same crate holds the decoders, cache and streams (no C of ours) and its render code has no unsafe
+description: The audio mix runs in a Rust mixer (mcsm_audio_out/native/mixer) in the output device's callback, bit-identical to mcsm_audio's Dart engine (kept as --mixer=dart); underruns from isolate stalls are gone; since fix-rust the same crate holds the decoders, cache and streams (no C of ours) and its render code has no unsafe; since fix-port the device is cpal (macOS/Windows/Linux), the arena rlsf, the collector basedrop, and CI checks all three platforms
 type: project
 ---
 
@@ -20,6 +20,14 @@ As of 2026-10-16 on branch `fix-mixer`. Spec `docs/superpowers/specs/2026-10-16-
 - A change to the Dart render (mcsm_audio events/mixer) must be made in the Rust mixer too, in the same float order; run the parity test (and `examples/parity.rs` for breadth).
 - New Rust crates use `mcsm_cargo` from their package's hook ([[decision-native-rust]]).
 - Bug-compatible on purpose: a sidechain tap hands one buffer to every target compressor without a key, so a second tap adds into it once per target (Voice/Langs and Langs_Side both duck `bus:/SFX`); the parity sessions cover it.
-- Open: Windows/Linux output backends (device.rs); stream reads still take the stream's mutex (shared with its feeder only).
+- Open: stream reads still take the stream's mutex (shared with its feeder only); Windows and Linux are built and tested in CI but not yet played on (no Flutter Windows/Linux runner in the repo yet).
+
+**fix-port (2026-10-16): libraries, Windows and Linux** (spec revision "libraries, Windows and Linux"):
+- Device: `cpal` 0.18 (CoreAudio/WASAPI/ALSA; `realtime` feature on Linux), default output, 48 kHz f32 stereo, 1024-frame buffers when the device allows; same callback semantics (`consumed`, pause, mute, stats; commands still at `consumed + 4096`); lockstep/capture untouched. On macOS cpal sets the device's nominal rate to 48 kHz when it can.
+- Arena: `rlsf` TLSF over the 1 GiB region (our allocator gone); `assert_no_alloc` wraps the system allocator and each render in debug builds (abort on a system call inside a render), release counts them (`mcsm_mix_arena[1]`, was "overflow"). Collector: `basedrop::Shared` for sources (ring gone). Decode threads: macOS QoS, else `thread-priority`.
+- `mcsm_cargo` builds Windows (MSVC) and Linux targets. Decoded PCM is identical per target, not across targets (Apple clang fuses multiply-adds on arm64).
+- Miri under Tree Borrows (`MIRIFLAGS=-Zmiri-tree-borrows`; TLSF's header/link accesses don't fit Stacked Borrows). CI: `.github/workflows/native.yml` (macOS, Windows, Linux: build, tests, clippy SAFETY rule, synthetic-slice parity in debug, Lua compiler via its hook; Miri on Linux). `mcsm_audio/tool/synthetic_slice.dart` makes the game-data-free slice.
+- Verified on the Mac: parity identical on every Ep101 event (628 s) and the spatial session, release and debug (debug = under assert_no_alloc: clean; release: 0 system calls in the render); the decoders' compiled objects are byte-identical to before (decoded PCM unchanged); D1 capture (10.53/40/51 s frames, events, audio.wav) identical `--mixer=native` vs `dart`; universal release build; player unit tests and integration_test/realtime_isolate_test.dart pass; real time, muted, Wilderness 1445–1475 s of run 20261015-185315: 0 underruns, 0 late callbacks, callback gaps ≤ 22.4 ms, 1024-frame periods; a 20 s treehouse run with sound plays through cpal at 1024 frames. CI green on all three platforms (run 38925588445).
+- Watch: cpal follows changes of the default device. When another program reconfigured the device mid-run (a concurrent test run), callbacks paused 0.4–1.4 s and the period changed (1024 → 512 → 1024); the render takes any period, so only the pause is heard.
 
 Related: [[status-sp3d]], [[status-perf]], [[decision-native-rust]].

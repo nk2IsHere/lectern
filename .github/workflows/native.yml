@@ -6,7 +6,7 @@ name: native
 
 on:
   push:
-    branches: [main, sp4, fix-port]
+    branches: [main, sp4]
     paths:
       - .github/workflows/native.yml
       - packages/mcsm_audio_out/native/**
