@@ -133,6 +133,11 @@ void main() {
         'no clip ui_notification_backgroundWidth.anm for '
             'ui_notification_background',
         'no lipsync 367345745 for skM5_reuben',
+        // ForestStage's crowd chores aim Maya's, Aiden's and Gill's look-ats
+        // at Lydia, whom the scene doesn't have: the axes hold (0x8299b0),
+        // as in the exe.
+        for (final a in ['Maya', 'Aiden', 'Gill'])
+          'look-at target Lydia of $a not found: its axes hold',
       };
       expect(s.runtime.engine.problems.difference(known), isEmpty);
       // R7: every ForestStage base layer drives its owner (the fair NPCs'
