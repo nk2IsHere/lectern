@@ -18,6 +18,7 @@ import 'package:flutter_scene/src/material/instance_attributes.dart';
 import 'package:flutter_scene/src/material/material.dart';
 import 'package:flutter_scene/src/material/engine_lighting.dart';
 import 'package:flutter_scene/src/material/shader_interface.dart';
+import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:flutter_scene/src/render/projection_params.dart';
 import 'package:flutter_scene/src/render/custom_render_pass.dart';
 import 'package:flutter_scene/src/render/depth_raster.dart';
@@ -476,9 +477,14 @@ gpu.RenderPipeline resolvePipeline(
 }) {
   final layoutId = vertexLayoutId(vertexLayout);
   final cached = _cachedPipeline(vertexShader, fragmentShader, layoutId);
-  if (cached != null) return cached;
+  if (cached != null) {
+    // mcsm P5: the pipeline a slow first draw most likely used.
+    if (PipelineStalls.track) PipelineStalls.lastResolved = cached;
+    return cached;
+  }
   final key = (vertexShader, fragmentShader, layoutId);
   activeRenderCounters.pipelineBuilds++;
+  final buildWatch = Stopwatch()..start();
   final stopwatch = kDebugMode || profileRendering
       ? (Stopwatch()..start())
       : null;
@@ -489,6 +495,11 @@ gpu.RenderPipeline resolvePipeline(
     vertexLayout: vertexLayout?.toGpuLayout(),
   );
   _buildClock.stop();
+  PipelineStalls.built(
+    pipeline,
+    buildWatch.elapsedMicroseconds,
+    PipelineStalls.track ? debugContext?.call() : null,
+  );
   if (stopwatch != null) {
     stopwatch.stop();
     // A backend pipeline build is synchronous and lands mid-frame the first

@@ -8,6 +8,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show FrameTiming;
 
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/pipeline_stalls.dart';
+
 /// The acceptance stretches (spec "Budgets").
 const profileWindows = [
   ('D1 0-60', 0.0, 60.0),
@@ -19,7 +22,24 @@ const profileWindows = [
 class FrameProfiler {
   FrameProfiler(this.dir)
     : _frames = File('${_made(dir)}/frames.jsonl').openWrite(),
-      _timings = File('$dir/timings.jsonl').openWrite() {
+      _timings = File('$dir/timings.jsonl').openWrite(),
+      _stalls = File('$dir/stalls.jsonl').openWrite() {
+    // First-use pipeline compiles (flutter_scene P5): `load.pipe.build`
+    // (shaders registered) and `load.pipe.draw` (a first draw with a new
+    // pass state), each also logged with where the pipeline was built.
+    PipelineStalls.track = true;
+    PipelineStalls.onStall = (what, us, origin) {
+      add('load.pipe.$what', us / 1000);
+      if (_closed) return;
+      _stalls.writeln(
+        jsonEncode({
+          't': _cur?['t'],
+          'what': what,
+          'ms': us / 1000,
+          'origin': origin,
+        }),
+      );
+    };
     // The event loop's lag: a 5 ms timer's lateness, the worst per frame. A
     // long frame gap with lag means the isolate was busy (CPU, GC); without
     // lag, frames weren't scheduled (vsync, the engine).
@@ -43,7 +63,7 @@ class FrameProfiler {
   }
 
   final String dir;
-  final IOSink _frames, _timings;
+  final IOSink _frames, _timings, _stalls;
 
   /// The render isolate's audio trace (blocks, loads; output.dart).
   String get audioTrace => '$dir/audio.jsonl';
@@ -101,7 +121,8 @@ class FrameProfiler {
     _flush();
     _closed = true;
     _lagTimer?.cancel();
-    await Future.wait([_frames.close(), _timings.close()]);
+    PipelineStalls.onStall = null;
+    await Future.wait([_frames.close(), _timings.close(), _stalls.close()]);
     File('$dir/summary.txt').writeAsStringSync(summarize(_all, profileWindows));
   }
 }
