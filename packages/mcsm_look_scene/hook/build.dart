@@ -1,6 +1,12 @@
 import 'package:flutter_scene/build_hooks.dart';
 import 'package:hooks/hooks.dart';
 
+/// GLSL ES 3.00 for the GLES backend (Windows through ANGLE, Linux), as
+/// flutter_scene compiles its engine shaders and the .fmat materials: a GL
+/// program links only shaders of one language version, and the default
+/// (1.00) fragments failed to link with flutter_scene's 3.00 vertex stages.
+const int _gles = 300;
+
 void main(List<String> args) async {
   await build(args, (input, output) async {
 // flutter_scene:init:start
@@ -16,6 +22,7 @@ void main(List<String> args) async {
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_glow.shaderbundle.json',
+      glesLanguageVersion: _gles,
       includeDirectories: [input.packageRoot.resolve('shaders/')],
     );
     // The display-space decode (lib/src/display_space.dart).
@@ -23,18 +30,21 @@ void main(List<String> args) async {
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_display.shaderbundle.json',
+      glesLanguageVersion: _gles,
     );
     // S1's FX_PostColor (lib/src/post_color.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_post.shaderbundle.json',
+      glesLanguageVersion: _gles,
     );
     // S1's caster pass with its slope-scaled bias (lib/src/materials.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_shadow.shaderbundle.json',
+      glesLanguageVersion: _gles,
     );
   });
 }
