@@ -410,7 +410,10 @@ Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full 
 - Unset, everything stays on the prebuilt engine. Profile and debug builds always do.
 - Each Flutter upgrade needs the patches re-applied and a rebuild.
 
-**Left:** a shader cache that survives rebuilds. The cold-cache cost is the MSL source compile (`RegisterSync`), which a Metal binary archive can't skip. It needs compiled `.metallib` shader bundles (plan, "Stage 5").
+**Stage 5 (2026-10-17): shaders compiled at build time.** flutter_scene P8 compiles every bundle's Metal shaders with `xcrun metal` into a new bundle field. Engine patch 0004 loads them, and compiles the source only if there are none or they don't load.
+- Cold Metal cache (a fresh build), all compile stalls from launch: treehouse start 2,935 → 485 ms, TownFair 3,126 → 537 ms. Shader registration went from 284–429 ms to 0; the scene's prewarm from 426–628 to 114–177 ms.
+- Captures are byte-identical to the prebuilt engine compiling the source.
+- **Left:** a Metal binary archive for the ~0.5 s of pipeline-state compiles, and the Vulkan pipeline cache for Windows/Linux. Both are designed in the plan's "Stage 5 execution".
 
 ## Tools
 

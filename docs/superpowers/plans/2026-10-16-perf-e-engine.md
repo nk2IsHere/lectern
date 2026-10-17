@@ -1,6 +1,6 @@
 # Performance E: a patched Flutter GPU — plan
 
-Spec: `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`. Status 2026-10-17: **phase 1 done (10-16); phase 2 stages 0–4 done (10-17, approved overnight by the user)**: the engine builds here, E1–E4 are in, captures byte-identical; see "Execution" at the end. The tooling is `third_party/flutter_engine/{build.sh,README.md,patches/}` and `third_party/flutter_gpu/`. Stage 5's binary-archive shader cache was assessed and not built (below).
+Spec: `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`. Status 2026-10-17: **phase 1 done (10-16); phase 2 stages 0–4 done (10-17, approved overnight by the user)**: the engine builds here, E1–E4 are in, captures byte-identical; see "Execution" at the end. The tooling is `third_party/flutter_engine/{build.sh,README.md,patches/}` and `third_party/flutter_gpu/`. Stage 5 (shaders compiled at build time, so Metal never compiles source at run time) is done on macOS (10-17, "Stage 5 execution" at the end); the Vulkan side is designed there, not built.
 
 Paths: `E=/Users/nk2/Desktop/mcsm/data/engine` (gitignored, under `data/`), `SRC=$E/flutter/engine/src`. Heavy steps go through the machine lock (`heavy.sh`). Never run gclient or builds in `data/flutter`.
 
@@ -147,3 +147,49 @@ TownFair dump route, t 92–125 s (release, unattended, `--audio=off`, sim isola
   2. `ShaderLibraryMTL::RegisterFunction` loads metallib data with `newLibraryWithData`.
   
   Both are bigger changes (the bundle format and the build hook), so they are left as a follow-up. The binary archive could then cache the remaining backend compiles.
+
+## Stage 5 execution (2026-10-17): shaders compiled at build time
+
+The user asked for the shader cache. A Metal binary archive can't skip the source compile, so the shaders now ship compiled.
+
+**Changes:**
+- **Engine patch 0004:**
+  - `shader_bundle.fbs` `BackendShader.compiled`, an optional field 6;
+  - `lib/gpu/shader_library.cc` hands it to `Shader::SetCompiledMapping`;
+  - `Shader::RegisterSync` registers the compiled library first, and the source only when there is none or it fails to load;
+  - `ShaderLibraryMTL::RegisterFunction` loads a `MTLB` mapping with `newLibraryWithData`. A load failure is a warning, not a validation error.
+- **flutter_scene P8:** every bundle's `metal_desktop` shaders are compiled with `xcrun metal` in the build hook (third_party/flutter_scene/PATCHES.md).
+- **Impeller's built-in shaders** were already `.metallib`s compiled at engine build time (`context_mtl.mm` → `newLibraryWithData`). Only Flutter GPU's bundles compiled from source.
+
+**Checks** (`sync.sh` of this tree, both engines):
+- **Captures:** the treehouse D1 (10.53/40/51 s, events, audio) and the TownFair route (90/100/107.9/115/122 s, events) match:
+  - local engine with precompiled bundles: byte-identical to the prebuilt engine (which ignores the field and compiles the source) building the same tree;
+  - no "could not load" fallbacks logged.
+- **Old bundles on the new engine** (source only) work: the first cold run below.
+- **Rejected flags:** a first try with `-mmacosx-version-min=12.0` moved 4–20 pixels a frame. The toolchain's default target fixed it.
+
+**Measured:** a private bundle id (`dev.mcsm.shadercache`) with its Metal cache deleted before each cold run; release, unattended, `--audio=off`. Shader registrations (`load.pipe.build`) and all compile stalls (`stalls.jsonl`, ms) from launch:
+
+| Run | Source bundles (cold) | Precompiled (cold) | Warm (either) |
+|---|---|---|---|
+| Treehouse start, 0–15 s | prewarm 426, pipe.build 284, stalls 2,935 | prewarm 114, pipe.build 0, stalls 485 | prewarm 50–70, stalls 2–7 |
+| TownFair route 90–100 s | prewarm 628, pipe.build 429, stalls 3,126 | prewarm 177, pipe.build 0, stalls 537 | prewarm 61–95, stalls 6–14 |
+
+What's left cold (~0.5 s, all first draws) is Metal compiling the pipeline states from the loaded libraries (`newRenderPipelineState`, ≤ 31 ms each). It happens mostly at startup and under the scene switch's prewarm.
+
+**Next (not built), the macOS binary archive:**
+- `PipelineLibraryMTL` would open an `MTLBinaryArchive` at a stable path (`~/Library/Caches/<bundle id>/impeller.binarchive`).
+- It would list the archive in each `MTLRenderPipelineDescriptor.binaryArchives`.
+- After a miss it would `addRenderPipelineFunctionsWithDescriptor:` and serialize in the background.
+- That takes the last ~0.5 s to near zero on the second launch of a build. A build changes the archive's keys only when shaders change.
+
+**Vulkan (Windows/Linux step; designed, not built):**
+- **Today:** Flutter GPU's Vulkan bundles already carry SPIR-V (impellerc compiles GLSL → SPIR-V at build time), so there is no source compile. The run-time cost is the driver turning SPIR-V into GPU code at `vkCreateGraphicsPipelines` (and `vkCreateShaderModule`).
+- **The fix is a persisted `VkPipelineCache`.** Impeller already reads and writes one: `pipeline_cache_data_vk.cc` (`PipelineCacheDataPersist` / `PipelineCacheDataRetrieve`, keyed to the device), with the directory from `ContextVK::Settings::cache_directory`. The embedder passes `FlutterProjectArgs.persistent_cache_path` to `PersistentCache::SetCacheDirectoryPath` (embedder.cc).
+  - Point it at `<app cache dir>/impeller/vk_pipeline_cache` (the embedder's `persistent_cache_path`, or an `MCSM_` setting passed through the engine switches).
+  - Write it after the prewarm and at exit.
+  - The cache header (vendor, device, driver UUID) makes a stale cache harmless: the driver ignores it.
+- **Check first:** whether the Windows/Linux embedders set the path. If not, a small patch 0005 sets it from `FlutterProjectArgs.persistent_cache_path`.
+- **Measure** as above: a cold cache directory, then a second launch.
+- No bundle change is needed for Vulkan. GLES (the Linux fallback) compiles GLSL at run time and has no portable binary cache; it stays as it is.
+
