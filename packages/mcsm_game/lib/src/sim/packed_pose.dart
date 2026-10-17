@@ -1,0 +1,189 @@
+// Poses as they cross the sim/UI isolate boundary (perf: GC). The chore
+// engine's pose is a map over its skeleton (names, rest values, ops) and a
+// list of joint values, five objects a joint; sending it copied all of that
+// every frame, and the UI kept the copy for a frame, so most of it lived
+// through a young collection. A packed pose is one Float32List (the values
+// are float32 already: vector_math's storage) and a skeleton id; the
+// replica binds it to that skeleton's joint names, sent once.
+import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// A skeleton's joint names in order and their index.
+final class PoseKeys {
+  PoseKeys(this.names) : _index = {for (final (i, n) in names.indexed) n: i};
+  final List<String> names;
+  final Map<String, int> _index;
+}
+
+/// A pose of a skeleton with unique joint names, flat: per joint (in the
+/// skeleton's order) rotation x, y, z, w and translation x, y, z. Read-only;
+/// each read makes a new [JointValue] (equal to the engine's, bit for bit).
+/// It crosses the boundary unbound ([skeleton] is the sim's id) and is bound
+/// on the replica ([bind]) before anything reads it.
+final class PackedPose extends MapBase<String, JointValue> {
+  PackedPose(this.skeleton, this.data);
+
+  /// Packs [joints] (an engine pose's values) for skeleton [skeleton].
+  factory PackedPose.of(int skeleton, List<JointValue> joints) {
+    final d = Float32List(joints.length * 7);
+    for (var i = 0, o = 0; i < joints.length; i++, o += 7) {
+      final q = joints[i].rotation.storage, t = joints[i].translation.storage;
+      d
+        ..[o] = q[0]
+        ..[o + 1] = q[1]
+        ..[o + 2] = q[2]
+        ..[o + 3] = q[3]
+        ..[o + 4] = t[0]
+        ..[o + 5] = t[1]
+        ..[o + 6] = t[2];
+    }
+    return PackedPose(skeleton, d);
+  }
+
+  final int skeleton;
+  final Float32List data;
+  PoseKeys? _keys;
+
+  void bind(PoseKeys keys) => _keys = keys;
+  bool get bound => _keys != null;
+
+  PoseKeys get _k => _keys ?? (throw StateError('an unbound packed pose'));
+
+  JointValue _at(int i) {
+    final o = i * 7, d = data;
+    return JointValue(
+      Quaternion(d[o], d[o + 1], d[o + 2], d[o + 3]),
+      Vector3(d[o + 4], d[o + 5], d[o + 6]),
+    );
+  }
+
+  @override
+  JointValue? operator [](Object? key) {
+    if (key is! String) return null;
+    final i = _k._index[key];
+    return i == null ? null : _at(i);
+  }
+
+  @override
+  bool containsKey(Object? key) => key is String && _k._index[key] != null;
+
+  @override
+  Iterable<String> get keys => _k.names;
+
+  @override
+  Iterable<JointValue> get values => [for (var i = 0; i < length; i++) _at(i)];
+
+  @override
+  int get length => data.length ~/ 7;
+
+  @override
+  bool get isEmpty => data.isEmpty;
+
+  @override
+  bool get isNotEmpty => data.isNotEmpty;
+
+  @override
+  Iterable<MapEntry<String, JointValue>> get entries => [
+    for (var i = 0; i < length; i++) MapEntry(_k.names[i], _at(i)),
+  ];
+
+  @override
+  void forEach(void Function(String key, JointValue value) action) {
+    final names = _k.names;
+    for (var i = 0; i < length; i++) {
+      action(names[i], _at(i));
+    }
+  }
+
+  @override
+  void operator []=(String key, JointValue value) =>
+      throw UnsupportedError('a packed pose is read-only');
+
+  @override
+  JointValue? remove(Object? key) =>
+      throw UnsupportedError('a packed pose is read-only');
+
+  @override
+  void clear() => throw UnsupportedError('a packed pose is read-only');
+}
+
+/// The sim side: packs each frame's poses, numbering skeletons as it meets
+/// them (their names go to the replica once, [takeNewSkeletons]).
+final class PosePacker {
+  final _ids = Map<SkeletonData, int>.identity();
+  final _new = <(int, List<String>)>[];
+
+  /// This frame's packed form of each pose map (a state's pose and the
+  /// world's are one map: one packed pose).
+  final _frame =
+      Map<Map<String, JointValue>, Map<String, JointValue>>.identity();
+
+  /// [pose] for the wire: packed when the engine made it over a skeleton,
+  /// a shared empty map when empty, else itself.
+  Map<String, JointValue> pack(Map<String, JointValue> pose) =>
+      _frame[pose] ??= switch (poseJoints(pose)) {
+        (final sk, final joints) => PackedPose.of(
+          _ids[sk] ??= _register(sk),
+          joints,
+        ),
+        _ when pose.isEmpty => const <String, JointValue>{},
+        _ => pose,
+      };
+
+  int _register(SkeletonData sk) {
+    final id = _ids.length;
+    _new.add((id, sk.names));
+    return id;
+  }
+
+  /// [s] with its poses packed.
+  AgentState state(AgentState s) {
+    final pose = pack(s.pose);
+    final absolute = pack(s.absolutePose);
+    return AgentState(
+      pose,
+      s.properties,
+      s.mover,
+      s.moverWeight,
+      s.moverAdditive,
+      absolute,
+      s.transientProperties,
+      s.relative,
+      s.relativeWeight,
+      s.moverTransient,
+      s.moverTransientWeight,
+      s.moverTransientAdditive,
+    );
+  }
+
+  /// Skeletons met since the last call: id and joint names.
+  List<(int, List<String>)> takeNewSkeletons() {
+    final out = [..._new];
+    _new.clear();
+    return out;
+  }
+
+  /// The frame is sent: its packed forms are dropped.
+  void endFrame() => _frame.clear();
+}
+
+/// The replica side: binds packed poses to their skeletons' names.
+final class PoseBinder {
+  final _keys = <PoseKeys?>[];
+
+  void addSkeletons(List<(int, List<String>)> skeletons) {
+    for (final (id, names) in skeletons) {
+      while (_keys.length <= id) {
+        _keys.add(null);
+      }
+      _keys[id] = PoseKeys(names);
+    }
+  }
+
+  void bind(Map<String, JointValue>? pose) {
+    if (pose is PackedPose && !pose.bound) pose.bind(_keys[pose.skeleton]!);
+  }
+}

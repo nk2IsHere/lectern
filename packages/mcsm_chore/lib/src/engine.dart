@@ -1913,6 +1913,12 @@ class _Current {
 /// A skeleton's per-joint values as a read-only map by joint name, in
 /// joint order (a skeleton with unique names): what a map built joint by
 /// joint holds, without the hashing (perf).
+/// The skeleton and per-joint values (in its joint order) behind [pose], when
+/// the engine made it for a skeleton with unique joint names; null for any
+/// other map. For packing a pose flat (perf: the sim isolate's snapshot).
+(SkeletonData, List<JointValue>)? poseJoints(Map<String, JointValue> pose) =>
+    pose is _JointMap ? (pose._sk, pose._values) : null;
+
 class _JointMap extends MapBase<String, JointValue> {
   _JointMap(this._sk, this._values);
   final SkeletonData _sk;

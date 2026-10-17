@@ -100,6 +100,7 @@ final class FrameSnapshot {
     required this.states,
     required this.stateOrder,
     required this.world,
+    this.skeletons = const [],
     required this.scenes,
     this.liveAgents,
     this.runtimeEntries = const [],
@@ -134,6 +135,10 @@ final class FrameSnapshot {
 
   /// Placement changes (attachments, poses, anchors).
   final WorldDelta world;
+
+  /// Skeletons the packed poses ([PackedPose]) name for the first time: id
+  /// and joint names.
+  final List<(int, List<String>)> skeletons;
 
   /// The active scenes in order.
   final List<SceneFrame> scenes;

@@ -8,6 +8,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import '../overlay.dart';
 import '../session.dart' show CursorLook, TextureOverrides;
 import 'frame.dart';
+import 'packed_pose.dart';
 
 /// A live agent of the game, as the player knows it.
 final class ViewAgent {
@@ -76,6 +77,7 @@ class GameView {
   List<(double, double)> cursorSets = const [];
 
   final _byName = <String, List<ViewAgent>>{};
+  final _poses = PoseBinder();
   final _byEntry = <int, ViewAgent>{};
   final texts = <int, String>{};
   int textureOverrideVersion = 0;
@@ -96,6 +98,18 @@ class GameView {
       }
     }
     runtime.applyPropDelta(f.props);
+    if (f.skeletons.isNotEmpty) _poses.addSkeletons(f.skeletons);
+    for (final s in f.states.values) {
+      _poses
+        ..bind(s.pose)
+        ..bind(s.absolutePose);
+    }
+    for (final p in f.world.poses.values) {
+      _poses.bind(p);
+    }
+    for (final p in f.world.absolutePoses.values) {
+      _poses.bind(p);
+    }
     if (f.stateOrder case final order?) {
       final old = runtime.states;
       runtime.states = {for (final k in order) k: f.states[k] ?? old[k]!};

@@ -14,8 +14,36 @@ String _jv(JointValue? v) =>
 String _bits(List<double> m) =>
     [for (final v in m) (ByteData(8)..setFloat64(0, v)).getUint64(0)].join(',');
 
+String _pose(Map<String, JointValue> p) => [
+  for (final MapEntry(:key, :value) in p.entries)
+    '$key ${_bits(value.rotation.storage)} ${_bits(value.translation.storage)}',
+].join(';');
+
+String _jvBits(JointValue? v) => v == null
+    ? 'null'
+    : '${_bits(v.rotation.storage)} ${_bits(v.translation.storage)}';
+
+/// The replica's state is the sim's ([b]), or its packed copy
+/// ([PackedPose]): the same poses bit for bit and the same other fields.
+bool _sameState(AgentState? a, AgentState b) {
+  if (identical(a, b)) return true;
+  if (a == null) return false;
+  return _pose(a.pose) == _pose(b.pose) &&
+      _pose(a.absolutePose) == _pose(b.absolutePose) &&
+      identical(a.properties, b.properties) &&
+      identical(a.transientProperties, b.transientProperties) &&
+      _jvBits(a.mover) == _jvBits(b.mover) &&
+      a.moverWeight == b.moverWeight &&
+      _jvBits(a.moverAdditive) == _jvBits(b.moverAdditive) &&
+      _jvBits(a.relative) == _jvBits(b.relative) &&
+      a.relativeWeight == b.relativeWeight &&
+      _jvBits(a.moverTransient) == _jvBits(b.moverTransient) &&
+      a.moverTransientWeight == b.moverTransientWeight &&
+      _jvBits(a.moverTransientAdditive) == _jvBits(b.moverTransientAdditive);
+}
+
 /// The differences between [v] and [g] (empty: the view mirrors the game):
-/// time, frame, states (by identity), property agents, scenes, every live
+/// time, frame, states (by identity, or bit for bit when packed), property agents, scenes, every live
 /// agent's lookup, anchor, local transform, attachment, pose and world
 /// transform, and with [stores] every named property set's parents and own
 /// keys. At most [limit] are listed.
@@ -36,7 +64,7 @@ List<String> mirrorDiff(
   final sk = rt.states.keys.toList(), vk = vr.states.keys.toList();
   check('$sk' == '$vk', 'state order');
   for (final MapEntry(:key, :value) in rt.states.entries) {
-    check(identical(vr.states[key], value), 'state $key');
+    check(_sameState(vr.states[key], value), 'state $key');
   }
   check(
     '${v.propertyAgents}' == '${rt.propertyAgents.toList()}',

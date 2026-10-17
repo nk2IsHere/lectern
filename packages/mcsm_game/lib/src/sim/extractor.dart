@@ -10,6 +10,7 @@ import '../scenes.dart';
 import '../session.dart';
 import '../text2.dart' show AgentText;
 import 'frame.dart';
+import 'packed_pose.dart';
 
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
 /// tracks from now on).
@@ -19,7 +20,8 @@ import 'frame.dart';
 /// isolate: each drawn scene's camera (`Scene::GetCamera` caches its answer)
 /// and each world text's dialog text (`AgentText.resolve`).
 class FrameExtractor {
-  FrameExtractor(this.game, {this.shareLog = false}) {
+  FrameExtractor(this.game, {this.shareLog = false, bool? packPoses})
+    : _packer = (packPoses ?? !shareLog) ? PosePacker() : null {
     game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
   }
@@ -28,6 +30,10 @@ class FrameExtractor {
 
   /// One isolate: the player reads the sim's own event log (no tail sent).
   final bool shareLog;
+
+  /// Packs the snapshot's poses (default: across isolates, without
+  /// [shareLog]); null sends the engine's own maps.
+  final PosePacker? _packer;
 
   final _cursorSets = <(double, double)>[];
   int _liveVersion = -1, _textureVersion = -1;
@@ -165,7 +171,9 @@ class FrameExtractor {
     for (final MapEntry(:key, :value) in rt.states.entries) {
       if (!orderChanged && _order[i] != key) orderChanged = true;
       i++;
-      if (!identical(_sentStates[key], value)) changed[key] = value;
+      if (!identical(_sentStates[key], value)) {
+        changed[key] = _packer?.state(value) ?? value;
+      }
     }
     final order = orderChanged ? [...rt.states.keys] : null;
     if (order != null) _order = order;
@@ -216,6 +224,29 @@ class FrameExtractor {
     final cursorSets = [..._cursorSets];
     _cursorSets.clear();
 
+    var world = rt.world.takeDelta(anchors: anchors);
+    final packer = _packer;
+    List<(int, List<String>)> skeletons = const [];
+    if (packer != null) {
+      Map<String, Map<String, JointValue>?> poses(
+        Map<String, Map<String, JointValue>?> m,
+      ) => m.isEmpty
+          ? m
+          : {
+              for (final MapEntry(:key, :value) in m.entries)
+                key: value == null ? null : packer.pack(value),
+            };
+      world = WorldDelta(
+        locations: world.locations,
+        poses: poses(world.poses),
+        absolutePoses: poses(world.absolutePoses),
+        anchors: world.anchors,
+        removedLocations: world.removedLocations,
+      );
+      skeletons = packer.takeNewSkeletons();
+      packer.endFrame();
+    }
+
     return FrameSnapshot(
       time: rt.time,
       frame: game.frame,
@@ -223,7 +254,8 @@ class FrameExtractor {
       props: rt.props.takeDelta(),
       states: changed,
       stateOrder: order,
-      world: rt.world.takeDelta(anchors: anchors),
+      world: world,
+      skeletons: skeletons,
       scenes: scenes,
       liveAgents: live,
       runtimeEntries: entries,
