@@ -193,3 +193,38 @@ What's left cold (~0.5 s, all first draws) is Metal compiling the pipeline state
 - **Measure** as above: a cold cache directory, then a second launch.
 - No bundle change is needed for Vulkan. GLES (the Linux fallback) compiles GLSL at run time and has no portable binary cache; it stays as it is.
 
+## Cross-platform (2026-10-17): every desktop target builds
+
+The user's bar for making the patched engine the default is that it builds for Windows and Linux on arm64 and amd64. Details and numbers are in `third_party/flutter_engine/README.md` ("Every desktop target").
+
+**Built, all with patches 0001–0005:**
+- **macOS arm64 and x86_64** (here).
+- **Linux x64 and arm64**: the workstation, arm64 cross-built with the engine's Debian sysroot (`linux.sh`).
+- **Windows x64 and arm64**: the Windows VM, arm64 cross-built (`windows-toolchain.ps1`, `windows.ps1`).
+- **Backends:** E1/E3 are backend-neutral. E2 and 0004 are Metal-only by design: the other backends keep the stock paths.
+
+**The Vulkan cache was dropped.** No desktop embedder runs Impeller on Vulkan: Windows uses GLES through ANGLE, and the GTK embedder uses GL only. So "persist the `VkPipelineCache`" protects nothing on our targets.
+- **Windows:** patch 0005 persists ANGLE's compiled programs instead (`EGL_ANDROID_blob_cache`).
+- **Linux:** the drivers' own disk caches cover it.
+
+**Checks:**
+- **macOS:**
+  - an x86_64 player build (Rosetta) renders the D1 frames byte-identical to the arm64 build;
+  - `apps/mcsm_player/tool/universal_app.sh` makes a universal app from the two (the Flutter tool forces one architecture for a local engine).
+- **Linux:**
+  - `impeller_unittests` on Vulkan/SwiftShader: 711 passed, 0 failed;
+  - `gpu_unittests`: the RenderPass and ShaderLibrary suites pass; the CommandBuffer suite has an upstream debug-only abort.
+- **`tools/gpu_smoke`** builds and runs against the stock and the patched engine on macOS, Linux x64 and Windows x64. The patched engine cuts a draw by 4–7×.
+  - The pixel readback is right on macOS. On GLES (Linux llvmpipe, Windows WARP) it is zero on the stock engine as well, so that is not a regression; it is still unexplained.
+
+**Left before "complete":**
+1. **A run on real arm64 Linux/Windows hardware** (or under qemu-user) of gpu_smoke. The arm64 builds are verified only as built artifacts.
+2. **Players for Windows and Linux.**
+   - `flutter create --platforms=windows,linux` runners, with Flutter GPU enabled as in gpu_smoke.
+   - The unattended/background window behaviour of `MainFlutterWindow.swift`, ported to the Win32 runner and GTK.
+   - The Rust hooks are already per-triple (mcsm_cargo has Linux and Windows triples). cpal and the decoders need building and checking on both.
+   - flutter_scene's bundles for those targets carry GLES (and Vulkan) shaders. Our `.fmat` shaders have to compile for GLES and match the Metal output; that is a capture-comparison job per platform.
+   - The GLES readback above must work, for `--capture`.
+3. **CI or a release cache for the engine binaries** (~0.7–3.6 GB per target), so that machines don't each build ~1 h per target. Ask before publishing anything.
+4. **Making it the default:** `MCSM_LOCAL_ENGINE` set by default, the macOS app built universal through `universal_app.sh`, and the docs and play.sh updated.
+

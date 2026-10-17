@@ -15,3 +15,17 @@ User, 2026-10-17: "we can use linux workstation for it ssh home-workstation and 
 **How to apply:** put new work under `/mnt/storagelinux/mcsm/<name>` (e.g. `engine/`), leave the user's other directories alone, and keep game data (s1/s2 and anything derived) off git as everywhere else.
 
 **Windows build VM (user, 2026-10-17: "a Windows VM on the workstation"):** the container `mcsm-win` (`dockurr/windows`, Windows 11 under QEMU/KVM; 12 cores, 24 GB RAM, 200 GB disk in `/mnt/storagelinux/mcsm/windows/storage`; `--restart unless-stopped`). First-boot script `/mnt/storagelinux/mcsm/windows/oem/install.bat` enables OpenSSH (PowerShell shell) with the workstation's key, and long paths. Ports are bound to the workstation's 127.0.0.1 only: SSH `ssh home-workstation 'ssh -p 2222 mcsm@127.0.0.1 "<cmd>"'`, RDP 3389, the web console 8006 (tunnel it, e.g. `ssh -L 8006:127.0.0.1:8006 home-workstation`). Windows is unactivated (downloaded from Microsoft by the container); the user owns licensing. Use: the patched Flutter engine's Windows x64/arm64 builds (Visual Studio Build Tools + depot_tools go in the VM). Stop with `docker stop mcsm-win`; the user's other containers on that machine are not ours.
+
+**Windows VM, as set up 2026-10-17 (engine agent):**
+- **SSH port forwarding.** The container runs with user-mode networking (passt), which forwards only the ports listed in `USER_PORTS`. The first container had none, so SSH never answered. It was recreated with the same storage, the same settings and `-e USER_PORTS=22`; the disk image and the installed Windows were kept.
+- **Long jobs** must run as scheduled tasks, because jobs started from an SSH session die with it: `schtasks /create /tn <name> /tr "powershell -NoProfile -ExecutionPolicy Bypass -File <script>" /sc once /st 23:59 /ru mcsm /rp mcsm-build /rl HIGHEST /f`, then `schtasks /run /tn <name>`.
+- **GUI apps** (Flutter runs) need `/it` without `/rp`, so they run in the logged-in desktop session.
+- **Installed:**
+  - VS 2022 Build Tools 17 (MSVC 14.44, x64 and ARM64, ATL);
+  - Windows SDK 10.0.22621 with Debugging Tools (and 10.0.26100);
+  - Git and Python 3.12 (winget);
+  - depot_tools, the engine checkout (`C:\mcsm\engine`) and Flutter 3.47.7 (`C:\mcsm\sdk`).
+  
+  Install script: `third_party/flutter_engine/windows-toolchain.ps1`; the engine build: `windows.ps1`.
+- **Workstation smoke runs** use the Docker image `mcsm-linux-smoke` (Ubuntu 24.04, GTK dev, Xvfb, Mesa). Docker there is rootless: files written as the container's root belong to `nik`, and `tar` needs `TAR_OPTIONS=--no-same-owner`.
+
