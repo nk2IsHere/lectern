@@ -75,6 +75,18 @@ Most common extensions:
 - S1: chore 54,586 · anm 41,938 · d3dmesh 33,159 · wav 25,975 · d3dtx 17,816
 - S2: anm 29,804 · d3dmesh 23,271 · chore 18,673 · wav 14,473 · d3dtx 12,228
 
+## Event stores (`.estore`, `.epage`) [LOCAL: S1's generatedLog10xA/B, round-trip byte-exact; EXE 0x9322e0, 0x932310, 0x932340, 0x623100–0x624260]
+
+An `EventStorage` (`.estore`) holds a named event log; old events are flushed to `EventStoragePage` files (`.epage`, named `<store stem>_Page<n>.epage`).
+- **`.estore`**: the members `mVersion` (0), `mSessionID` (u64, a Unix time), `mPages` (DCArray of `{mhPage: Handle<EventStoragePage>, mMaxEventID}`), `mName`, `mLastEventID` (the last id the store gave), `mEventStoragePageSize` (32768: EventLog.lua's `EventLogCreate(…, 32768)`). Then a bool (`'1'`) and, when set, the open page: an `EventStoragePage` inline.
+- **`.epage`**: `mVersion`, `mSessionID`, `mFlushedNameOnDisk` (empty, or the name the page had when it was flushed: the shipped 102A pages were `_saveslot1_id_Page<n>.epage`, so the generated logs are copies of a save slot's log). Then a u32 count and the events.
+- **An event** is an `EventLoggerEvent` (`mEventID` u32, `mMaxSeverity` i32, 10 in every shipped event) followed by a block: u32 key count, then per key a u32 (0 in every shipped event), the key Symbol (u64), a u32 value count and the values. A value is a kind byte, 8 bytes and a level byte (0x0a): kind 0 a Symbol, 1 an int64, 2 a double. Lua strings are logged as the Symbol of their text (CRC-64 of the lower-cased text), so a dialog node's event holds `Symbol("{GUID}")`, which is the node's id in the dlog.
+- Ids rise through the store with gaps (the events the log didn't keep, see engine-api.md "Event logs"). generatedLog101A: 2,183 events (ids 2–3072, three pages + the open page); 101B: 2,085 (2–2907).
+- One page, `generatedLog105A_Page1546.epage`, has its *default* section compressed the same way (ZCTT, the default size's bit 0x80000000); `MetaFile` doesn't read that yet (Ep106 would need it).
+- The page files' debug section is compressed (the MSV5 header's debug size has bit 0x80000000; the section is a ZCTT container) and holds the Symbols' strings ("Executing Dialog Node", "{F4BCBB3A-…}"). `MetaFile.debugStrings` inflates it.
+- The slicer writes each store's merged events to `estores/<name>.json` (`slice_choice_logs.dart`) and typed-JSON records under `json/estore`, `json/epage`.
+- The shipped logs are in the `Menu` sets (winners in `PC_108_Menu`): `generatedLog101A/B` … `generatedLog107A/B` (S1's `generatedlog103A/B` are lower-case).
+
 ## Audio
 
 - **`.wav` files are not RIFF** [LOCAL]. Each is a single-sample **FSB5** container (version 1, one sample).

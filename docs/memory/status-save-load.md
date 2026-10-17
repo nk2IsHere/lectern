@@ -9,6 +9,7 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-14-save-l
 - **Store:**
   - `UserStore(dir)` (mcsm_game) is read when `GameSession(store:)` is constructed. S1's own `Save(resource)` writes a bundle (its entries, `default.save`) or a `.prop` (the prefs) as JSON under `<MCSM_DATA>/saves/default/`. The container is ours; the contents are the exe's.
   - `--saves=off` and captures keep the store in memory, so capture identity is held (m0b7 frames and events byte-identical).
+- **Event log** (2026-10-17): the save slot's `_saveslot1_id.estore` (EventLog.lua's log: dialog nodes, Begin/End Episode, Save Serial, choices) is kept as `estores/<name>.json` in the store; S1's Saves write it, `SaveLoad_Load` cuts it at the save's serial. Ep102 reads Ep101's choices from it (status-ep102).
 - **Continue:** `GameSession.bootContinue(set, {save})`:
   - seeds the menu state only where the store lacks it;
   - then, in a system script state (as Menu_Main runs), does `require("SaveLoad.lua")` and calls `SaveLoad_AutoLoad()`, or `SaveLoad_Load(save)` for a named save;
