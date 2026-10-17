@@ -14,6 +14,7 @@ import 'glb_check.dart';
 import 'exe_reg_table.dart';
 import 'lua_names.dart';
 import 'slice_audit.dart';
+import 'slice_choice_logs.dart';
 import 'slice_scripts.dart';
 import 'slice_audio.dart';
 import 'util.dart';
@@ -866,6 +867,51 @@ SliceResult runSlice({
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);
       }
+    }
+
+    // The shipped choice logs this episode's Lua can read
+    // (slice_choice_logs.dart): typed-JSON records of each store and its
+    // pages, and the merged events under `estores/` for the game.
+    final epNumber = ep == null
+        ? null
+        : episodeNumberOf(input.root, syms.nameOf, episode!);
+    for (final n
+        in epNumber == null
+            ? const <String>[]
+            : generatedChoiceLogs(
+                epNumber,
+                (n) =>
+                    vfs.resolve(n) == null ? null : syms.nameOf(crc64OfName(n)),
+              )) {
+      record(n, 'estore');
+      asset(n, 'estore', () {
+        final f = need(n);
+        final store = f.root as MetaObject;
+        final pageNames = eventStorePages(store, syms.nameOf);
+        final pages = <MetaFile>[];
+        for (final p in pageNames) {
+          record(p, 'epage');
+          pages.add(need(p));
+        }
+        final rel = 'estores/${safeFileName(n)}.json';
+        write(
+          rel,
+          utf8.encode(
+            json(
+              eventStoreJson(
+                n,
+                store,
+                [for (final p in pages) p.root as MetaObject],
+                CompositeSymbolNames([
+                  for (final x in [f, ...pages])
+                    fileSymbolNames(x, recordNames),
+                ]),
+              ),
+            ),
+          ),
+        );
+        return [rel];
+      });
     }
 
     // Particle properties for the runtime (REPORT-particles §1.3): each
