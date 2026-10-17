@@ -50,6 +50,11 @@ abstract class MixOps<T> {
   /// `weightedSum([(a, wa), (b, wb)])`, likewise.
   T weighted2(T a, double wa, T b, double wb) =>
       weightedSum([(a, wa), (b, wb)]);
+
+  /// `weighted1(weighted1(v, w1), w2)`; an override must give the same
+  /// result (perf: without the intermediate value).
+  T weighted1Twice(T v, double w1, double w2) =>
+      weighted1(weighted1(v, w1), w2);
   T lerp(T a, T b, double t);
   T get additiveIdentity;
   T scaleAdditive(T delta, double w);
@@ -154,6 +159,22 @@ class JointOps extends MixOps<JointValue> {
     return JointValue(q..normalize(), t);
   }
 
+  // The intermediate of [weighted1Twice]: float32 storage like any
+  // Quaternion and Vector3, so it rounds as a fresh one does.
+  static final _q1 = Quaternion(0, 0, 0, 0);
+  static final _t1 = Vector3.zero();
+  static final _v1 = JointValue(_q1, _t1);
+  static final _d = Vector3.zero();
+
+  @override
+  JointValue weighted1Twice(JointValue v, double w1, double w2) {
+    _q1.setValues(0, 0, 0, 0);
+    _t1.setZero();
+    _accumulate(_q1, _t1, v.rotation, v, w1);
+    _q1.normalize();
+    return weighted1(_v1, w2);
+  }
+
   @override
   JointValue weighted2(JointValue a, double wa, JointValue b, double wb) {
     final q = Quaternion(0, 0, 0, 0);
@@ -163,14 +184,24 @@ class JointOps extends MixOps<JointValue> {
     return JointValue(q..normalize(), t);
   }
 
+  /// a.T + (b.T − a.T)·t, each step rounded to float32 as Vector3's
+  /// operators do, without their temporaries.
   @override
   JointValue lerp(JointValue a, JointValue b, double t) => JointValue(
     _nlerp(a.rotation, b.rotation, t),
-    a.translation + (b.translation - a.translation) * t,
+    a.translation.clone()..add(
+      _d
+        ..setFrom(b.translation)
+        ..sub(a.translation)
+        ..scale(t),
+    ),
   );
 
+  /// One shared identity: the mixer only reads it (combineAdditive makes a
+  /// new value), so it needs no copy per mix.
   @override
-  JointValue get additiveIdentity => JointValue.identity();
+  JointValue get additiveIdentity => _identity;
+  static final _identity = JointValue.identity();
 
   /// Qa ← slerp(identity, Qa, w), Ta ← w·Ta (0x83c310).
   @override
@@ -205,11 +236,23 @@ class JointOps extends MixOps<JointValue> {
 
   /// The active rotation q·v·q⁻¹ (vector_math's `rotated` applies the
   /// conjugate).
+  ///
+  /// v + t·w + u × t with t = 2·(u × v), each step rounded to float32 as
+  /// Vector3's operators do; only the result is a new vector.
   static Vector3 rotate(Quaternion q, Vector3 v) {
-    final u = Vector3(q.x, q.y, q.z);
-    final t = u.cross(v)..scale(2);
-    return v + t * q.w + u.cross(t);
+    final u = _ru..setValues(q.x, q.y, q.z);
+    final t = u.crossInto(v, _rt)..scale(2);
+    final out = v.clone()
+      ..add(
+        _rs
+          ..setFrom(t)
+          ..scale(q.w),
+      );
+    return out..add(u.crossInto(t, _rs));
   }
+
+  static final _ru = Vector3.zero(), _rt = Vector3.zero();
+  static final _rs = Vector3.zero();
 
   static double _dot(Quaternion a, Quaternion b) =>
       a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
@@ -345,11 +388,10 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
     }
     final sum = 0.0 + e.weight;
     final w = math.min(1.0, math.max(0.0, e.weight));
-    final g = ops.weighted1(e.value, e.weight / sum);
     final coverage = 0.0 + 1.0 * w;
     return MixParts._(
       true,
-      ops.weighted1(g, (1.0 * w) / coverage),
+      ops.weighted1Twice(e.value, e.weight / sum, (1.0 * w) / coverage),
       coverage,
       false,
       null,
