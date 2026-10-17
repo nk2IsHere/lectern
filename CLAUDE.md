@@ -19,6 +19,7 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Decision: prior art as reference only](docs/memory/decision-prior-art-as-reference.md): learn from community RE tools and keys, write our own code
 - [Decision: roadmap + vertical slice](docs/memory/decision-vertical-slice.md): the 5 sub-projects and the build order (unpacker → Ep101 opening slice → widen)
 - [Storage: data location](docs/memory/storage-data-location.md): data in the repo's gitignored data/ or .env's MCSM_DATA (package:mcsm_paths, tools/toolchain/env.sh); local Flutter in data/flutter; never hard-code /Volumes paths
+- [Reference: Linux workstation](docs/memory/reference-linux-workstation.md): `ssh home-workstation` (x86_64 Ubuntu 26.04, 16 cores, 60 GB, Docker); work under /mnt/storagelinux/mcsm (s1/s2 copies there); Linux engine builds and heavy Linux jobs
 - [Decision: pure-Dart telltale library](docs/memory/decision-pure-dart-telltale-lib.md): unpacker/catalog stack choice and the no-Flutter/no-FFI rule
 - [Status: unpacker done](docs/memory/status-unpacker-done.md): sub-project 1 built + verified on both seasons; outputs, open questions, next step
 - [Proposal: slice converter decisions](docs/superpowers/specs/2026-10-10-slice-converters-proposal.md): unapproved D1–D7 choices for sub-project 2 (glTF+PNG, .fscene, typed-JSON mirror, FMOD, output drive)
