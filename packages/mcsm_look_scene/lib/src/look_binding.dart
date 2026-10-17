@@ -1119,6 +1119,11 @@ class LookBinding {
   final _swapped = <String, Future<gpu.Texture?>>{};
   final _missing = <String>{};
 
+  /// Waits for the texture swaps asked for so far (each loads its PNG
+  /// asynchronously), so a capture shows them. Without it a capture showed
+  /// a swap or not depending on how fast the machine loaded the file.
+  Future<void> settleTextures() => Future.wait(_swapped.values.toList());
+
   void _swapTexture(_Draw d, String stem) {
     final path = '${frame.slice.root}/textures/$stem.png';
     (_swapped[stem.toLowerCase()] ??= () async {

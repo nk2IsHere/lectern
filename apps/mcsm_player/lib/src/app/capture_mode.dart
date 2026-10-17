@@ -53,6 +53,7 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       // Agents the game created this frame are realized, then bound.
       if (await s.settleRuntimeAgents()) camera = s.apply() ?? cam;
       await s.settleTexts();
+      await s.settleTextures();
       s.dumpUi('t=$t');
       Future<File> shoot(String suffix) async {
         final image = await renderOffscreen(

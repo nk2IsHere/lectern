@@ -277,6 +277,14 @@ class Session {
     }
   }
 
+  /// Waits for every shown look's pending texture swaps (a capture renders
+  /// the frame's state, not whatever has loaded by then).
+  Future<void> settleTextures() async {
+    for (final h in [?hosts.current, ..._over3d, ..._ui.values]) {
+      await h.look?.settleTextures();
+    }
+  }
+
   /// This frame's draws over the shown scene (UI scenes, other 3D scenes),
   /// in the exe's scene order (set by [apply]): the 3D ones with their look.
   var _uiDraws = <(Scene, Camera, LookBinding?)>[];
