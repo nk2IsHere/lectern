@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split; TownFairDestroyed: the graph's unaccounted now measures the loop held outside our timed work (it was mostly idle time), the panel's 4 Hz rebuild no longer sorts every chore, the look's overhead around the Wither's per-frame re-solve cut (look 6.5–9 → 4.8 ms); GC (43 young collections/s, 3.1 ms each, 15 % survival) is next
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split; TownFairDestroyed: the graph's unaccounted now measures the loop held outside our timed work (it was mostly idle time), the panel's 4 Hz rebuild no longer sorts every chore, the look's overhead around the Wither's per-frame re-solve cut (look 6.5–9 → 4.8 ms); GC halved there (young-collection time 126 → 67 ms/s, survivors 5.5 → 2.8 MB: packed poses across the isolates, the binding's joints and the look's constants written in place, flutter_scene P9, fewer mixer temporaries)
 type: project
 ---
 
@@ -497,10 +497,63 @@ Tests: mcsm_look passes. `look_frame_test` gives the lights a moving version whe
   - C2-3 (the look's constants on the sim);
   - the patched engine (perf E: −1.7 ms of paint in TownFair).
 
+## GC in TownFairDestroyed (2026-10-17): done
+
+Follows the section above (its three look/panel commits from `fix-tfdperf` are under these). The young collections pause both isolates (one heap per isolate group), so the sim's and the UI's survivors cost both.
+
+**How it was found:**
+- `packages/mcsm_game/tool/sim_gc_bench.dart`: the sim on its own isolate sends each frame's snapshot to a GameView on the main isolate, headless, like `IsolateSim`. Run under `dart --verbose_gc` it gives allocation per frame, survivors and pauses for the sim and the replica, without the look and the paint (`--inline` for one isolate, `--stats` for the snapshot's contents).
+- Allocation sites: `tools/profiler` with `PROFILE_TRACE` works on a JIT `dart --observe` run (route_bench), not on the player's profile (AOT) or debug builds (0 samples). The sites now skip the pub cache: it lives under `data/`, so vector_math's constructors used to show as the site.
+- In the player (profile build, GC stream): **IterateStoreBuffers was 55 % of each young pause** (old objects written with new ones), and 5.5 MB survived each collection. So the cost was per-frame objects that long-lived objects hold for a frame, not garbage.
+
+**What survived, and the cuts** (all bit-identical):
+- **The snapshot's poses.** The engine's pose map holds its `SkeletonData` (joints, rest values, ops, index maps); `SendPort` copied it and a 5-object `JointValue` per joint for every changed agent each frame (171 states, 4,236 joints in TownFairDestroyed), and the UI kept the copy a frame. The copy was also 13 % of the sim isolate's CPU (`_SendPort._sendInternal`). Now a `PackedPose` (mcsm_game `sim/packed_pose.dart`): one Float32List (the values are float32 already) and a skeleton id; the replica binds it to the joint names, sent once per skeleton, and reads it as the same map. Only across isolates (`FrameExtractor` without `shareLog`; `packPoses` overrides); one isolate and captures keep the engine's maps. `mirrorDiff` compares packed states bit for bit.
+- **The binding's joints** (player `scene_binding.dart`): a new Matrix4, a JointValue copy and a matrix clone per changed joint each frame, held by nodes and two expandos. Now the node's own matrix is rewritten in place while the node still holds it, and one record per node keeps the last value and matrix.
+- **The look's lighting constants**: every object re-solves while the Wither's lights move, and each made a 25-entry map of new Vector4s. Now packed once per object, then rewritten in place (`packLightingInto`).
+- **flutter_scene P9**: `setVec4` (and vec2/vec3/mat4) kept a fresh copy per call in its record; now rewritten in place.
+- **Mixer temporaries** (sim, allocation rather than survivors): the single-entry path makes one value, not two (`weighted1Twice`); `lerp` and `rotate` use scratch vectors with the same float32 rounding steps; one shared additive identity. Headless allocation 10.6 → 9.9 MB a frame.
+
+**Old space** is ~1.11 GB in TownFairDestroyed (1.21 GB in TownFair, 0.86 GB in the treehouse) and does not grow inside a scene: it is the loaded slice. Promotion per young collection dropped from ~0.5–1 MB to ~0.05 MB. Old-generation pauses (the stop at the end of concurrent marking) stay a few per 10 s, max 4–7 ms before and after; the marking itself is concurrent.
+
+**Measured** (base = sp4 d322115 + the three tfdperf commits; both builds the same session):
+
+GC, profile build (stock engine), `tools/profiler` GC stream:
+
+| Window | young/s | pause mean / p95 / max (ms) | ms/s | store buffers per pause | survivors | new space |
+|---|---|---|---|---|---|---|
+| TFD 25–35 s, base → after | 43.1 → 34.7 | 2.95 / 3.95 / 4.9 → 1.94 / 2.98 / 3.9 | 127 → 67 | 1.60 → 0.95 ms | 5.4 → 2.7 MB | 32 MB |
+| TFD 45–55 s | 42.9 → 32.9 | 2.91 / 3.70 / 9.9 → 2.03 / 2.75 / 11.2 | 125 → 67 | 1.61 → 0.87 | 5.5 → 2.9 | 32 |
+| TownFair 95–115 s | 26.8 → 38.5 | 2.92 / 5.40 / 9.0 → 1.64 / 2.86 / 3.7 | 78 → 63 | 1.18 → 0.60 | 3.9 → 2.4 | 32 |
+| Treehouse 10–35 s | 26.3 → 37.1 | 1.56 / 2.20 / 4.2 → 0.92 / 1.19 / 3.3 | 41 → 34 | 0.85 → 1.17 | 2.2 → 1.0 | 32 → 16 |
+
+More collections a second in TownFair and the treehouse: more frames a second (TownFair profile 46 → 58 fps), and in the treehouse the VM shrank new space to 16 MB with the lower survival. GC time per frame fell everywhere (TownFair 1.7 → 1.1 ms).
+
+Frame gaps, release (patched engine), `--audio=mute`, unattended, two rounds (base, after):
+
+| Stretch | fps mean | gap p50 / p95 / max (ms) | frames > 33 / > 50 ms |
+|---|---|---|---|
+| TFD route 5–66 s, panel open, 1414×1041 | 53.8, 46.0 → 60.2, 55.6 | 17.3 / 28.1 / 255, 18.7 / 39.9 / 290 → 15.8 / 25.0 / 204, 16.6 / 27.3 / 217 | 40 / 5, 264 / 64 → 14 / 4, 48 / 26 |
+| TownFair dump route 92–125 s | 43.1, 48.4 → 61.6, 64.6 | 20.5 / 36.7 / 62, 17.9 / 34.3 / 89 → 14.9 / 24.2 / 242, 14.7 / 23.2 / 32 | 125 / 1, 79 / 5 → 17 / 5, 0 / 0 |
+| Treehouse D1 5–60 s | 101.1, 90.6 → 90.1, 88.8 | 9.2 / 16.7 / 44, 10.2 / 16.8 / 75 → 9.8 / 16.7 / 154, 10.2 / 17.8 / 42 | 2 / 0, 3 / 1 → 16 / 3, 9 / 0 |
+
+The machine was shared (round 1 ran beside a test suite), so fps moves ±10–15 % between rounds. The treehouse is within that noise; its round-1 max (154 ms) is a single hitch.
+
+**Equivalence:**
+- Captures byte-identical to base (release): treehouse D1 10.53/40 s with events and `audio.wav`; the TownFairDestroyed route at 8/20/29.1/30/45/60 s with events and audio; and with `--sim=isolate` (the packed path) at 20/45 s.
+- `route_bench --fingerprint` identical before/after the mixer change: TownFairDestroyed route 0–40 s, treehouse seed 0–40 s, TownFair dump route 90–110 s.
+- `route_bench --mirror=1` over the TownFairDestroyed route 0–30 s: no difference.
+- Tests: mcsm_chore, mcsm_runtime, mcsm_look, mcsm_look_scene, mcsm_game `sim_mirror_data_test` (its replica-log case packs), the player's binding and sim tests.
+
+**Left:**
+- Survivors are now mostly the sim's own per-frame state: the engine's poses are new JointValues every frame (two per driven joint), held a frame by the states and the SklNode current values (headless: 1.7 of the player's ~2.7 MB). Storing poses flat inside the chore engine would cut them; it is a larger change to its hot path.
+- The sim allocates ~10 MB a frame, mostly short-lived mixer and clip values; the UI side's allocation sites can't be traced in an AOT or Flutter debug build (above).
+- The look's solve still keeps a new `_SolveKey` and `ObjectLighting` per re-solved object each frame.
+
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap`, `loop.lag` (the longest the loop was held, our sections included) and `loop.untimed` (held outside our timed work, `LoopMonitor`) per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
+- `packages/mcsm_game/tool/sim_gc_bench.dart <route.jsonl> [--from= --until= --inline --stats]`: the sim on its own isolate sending snapshots to a GameView, headless; run under `dart --verbose_gc` for allocation, survivors and pauses without the UI.
 - `packages/mcsm_game/tool/preload_check.dart <route.jsonl> [--from= --until= --min=<ms> --keep --budget-mb=<n>]`: preload coverage along a route (each load no preload signal reached a frame ahead), the prefetched-but-unused peak and what the lookahead freed. Build it AOT (`dart build cli`).
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:
