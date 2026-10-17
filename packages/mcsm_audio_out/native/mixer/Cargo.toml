@@ -14,6 +14,9 @@ crate-type = ["cdylib", "rlib"]
 # commands from any isolate (many producers) and the render thread's
 # outgoing records.
 crossbeam-queue = "0.3"
+# The Dart mixer's PCM into the output device (push.rs): a wait-free
+# single-producer single-consumer ring.
+rtrb = "0.3"
 # The output device on every desktop platform (CoreAudio, WASAPI, ALSA).
 cpal = "0.18"
 # Shared and owned pointers whose last drop on the render thread goes to a

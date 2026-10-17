@@ -1,5 +1,5 @@
 name: mcsm_audio_out
-description: "Audio output for mcsm: native decoders behind PcmSource and a flutter_soloud push stream fed by a render isolate (desktop-first)."
+description: "Audio output for mcsm: native decoders behind PcmSource and a PCM push stream into the output device (cpal) fed by a render isolate (desktop-first)."
 publish_to: none
 environment:
   sdk: ^3.10.0
@@ -8,7 +8,6 @@ dependencies:
     sdk: flutter
   code_assets: ^2.1.0
   ffi: ^2.2.0
-  flutter_soloud: 5.2.0
   hooks: ^2.2.0
   mcsm_audio:
     path: ../mcsm_audio

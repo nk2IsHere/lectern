@@ -60,9 +60,3 @@ dependency_overrides:
   # Flutter's prebuilt engine.
   flutter_gpu:
     path: ../../third_party/flutter_gpu
-  # flutter_soloud → path_provider → path_provider_android 2.3 → jni_flutter
-  # 1.0.4+1, which doesn't compile against jni 1.1.0. Every desktop plugin
-  # registrant imports path_provider_android; only the Windows build compiled
-  # it and failed. 2.2 has no jni dependency, and the player never builds for
-  # Android.
-  path_provider_android: ">=2.2.0 <2.3.0"

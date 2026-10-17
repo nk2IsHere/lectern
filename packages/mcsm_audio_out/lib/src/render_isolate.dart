@@ -4,19 +4,18 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 
 import 'fill_loop.dart';
 import 'decode/cache.dart';
+import 'push_stream.dart';
 import 'samples.dart';
 
 /// An [AudioEngine] for a slice on its own isolate: commands go in (with the
-/// frame they apply at). With a [spawn] `stream` (flutter_soloud's buffer
-/// stream, initialised on the main isolate) the isolate keeps it [lead]
-/// seconds ahead by itself, pushing through `SoLoudIsolate` — UI-isolate
-/// hitches no longer starve it; without one, [render] requests come back as
-/// [blocks].
+/// frame they apply at). With a [spawn] `stream` (a [PcmPushStream]'s
+/// address, opened on the main isolate) the isolate keeps it [lead] seconds
+/// ahead by itself — UI-isolate hitches no longer starve it; without one,
+/// [render] requests come back as [blocks].
 class RenderIsolate {
   RenderIsolate._(
     this._isolate,
@@ -30,7 +29,7 @@ class RenderIsolate {
   static Future<RenderIsolate> spawn(
     String slice, {
     int seed = 0,
-    SoundHash? stream,
+    int? stream,
     double lead = 0,
     int block = 960,
     String? trace,
@@ -39,7 +38,7 @@ class RenderIsolate {
     final reply = ReceivePort(), errors = ReceivePort(), exit = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
-      (slice, seed, reply.sendPort, stream?.hash, lead, block, trace, cached),
+      (slice, seed, reply.sendPort, stream, lead, block, trace, cached),
       onError: errors.sendPort,
       onExit: exit.sendPort,
     );
@@ -136,9 +135,8 @@ class RenderIsolate {
       }
     }
 
-    // Self-filling: push straight into the main isolate's buffer stream (its
-    // native engine is process-wide; SoLoudIsolate is safe off the main
-    // isolate once SoLoud.instance.init ran there).
+    // Self-filling: push straight into the output ring the main isolate
+    // opened (native, process-wide: any isolate reaches it by address).
     FillLoop? fill;
     // The audio trace (`--profile`: <dir>/audio.jsonl): each block's render
     // time and the lead it started with, each load; stamped with the wall
@@ -169,12 +167,8 @@ class RenderIsolate {
 
     if (traceSink != null) samples.trace = trace;
     if (stream != null) {
-      // flutter_soloud 5.2.0 (pinned) marks SoLoudIsolate experimental.
-      // ignore: experimental_member_use
-      final bindings = SoLoudIsolate.instance.bindings;
-      // An extension type over the int: the cast is free.
-      final hash = stream as SoundHash;
-      consumed = () => bindings.getStreamTimeConsumed(hash).value;
+      final out = PcmPushStream.at(stream);
+      consumed = () => out.consumed;
       fill = FillLoop(
         consumed: consumed,
         render: (frames) {
@@ -211,6 +205,12 @@ class RenderIsolate {
             ));
           }
           samples.slowLoads.clear();
+          if (out.takeUnderruns() > 0) {
+            reply.send((
+              'problem',
+              'audio underrun at ${consumed().toStringAsFixed(3)} s',
+            ));
+          }
           final lost = samples.takeMissing();
           if (lost > 0) {
             reply.send((
@@ -220,10 +220,7 @@ class RenderIsolate {
           }
           return b;
         },
-        push: (b) => bindings.addAudioDataStream(
-          stream,
-          b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes),
-        ),
+        push: out.push,
         lead: lead,
         block: block,
         // Each distinct failure once (a broken voice may throw every block).

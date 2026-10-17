@@ -3,16 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 
 import 'decode/cache.dart';
 import 'mixer/native_engine.dart';
+import 'push_stream.dart';
 import 'render_isolate.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
-/// flutter_soloud buffer stream (f32 48 kHz stereo; P0 spike: ~7 ms start,
-/// recovers from stalls).
+/// [PcmPushStream] (f32 48 kHz stereo into the default output device; a
+/// stall that drains it plays silence until 50 ms are queued again).
 ///
 /// The game doesn't follow the audio: GameApp.exe steps its frames on the
 /// wall clock (0x5ab110) and FMOD plays on its own thread
@@ -27,12 +27,11 @@ import 'render_isolate.dart';
 /// the Dart heap: no isolate stall can starve it, and commands still land
 /// [ring] frames after the audio position they were issued at.
 class AudioOutput implements AudioSink {
-  AudioOutput._(this._so, this._src, this._renderer, this.lead, this.block)
+  AudioOutput._(this._push, this._renderer, this.lead, this.block)
     : _native = null;
 
   AudioOutput._native(NativeAudioEngine e, this._log, String? trace)
-    : _so = null,
-      _src = null,
+    : _push = null,
       _renderer = null,
       _native = e,
       lead = 0,
@@ -80,43 +79,27 @@ class AudioOutput implements AudioSink {
       log?.call('native mixer: no output device (error $err); the Dart mixer plays');
       e.dispose();
     }
-    final so = SoLoud.instance;
-    if (!so.isInitialized) {
-      await so.init(
-        sampleRate: 48000,
-        bufferSize: 1024,
-        channels: Channels.stereo,
+    // Throws when no device opens (the caller plays on silent).
+    final push = PcmPushStream.start();
+    // Muted: everything renders and paces as usual, and plays silence.
+    push.muted = muted;
+    try {
+      // The render isolate keeps the stream [lead] ahead by itself (3f: a
+      // UI-isolate hitch longer than the lead no longer underruns it).
+      final r = await RenderIsolate.spawn(
+        slice,
+        stream: push.address,
+        lead: lead,
+        block: block,
+        trace: trace,
+        cached: cached,
       );
+      if (log != null) r.problems.listen(log);
+      return AudioOutput._(push, r, lead, block);
+    } catch (_) {
+      push.dispose();
+      rethrow;
     }
-    final src = so.setBufferStream(
-      maxBufferSizeDuration: const Duration(minutes: 10),
-      bufferingType: BufferingType.released,
-      bufferingTimeNeeds: 0.05,
-      sampleRate: 48000,
-      channels: Channels.stereo,
-      format: BufferType.f32le,
-      onBuffering: (buffering, handle, time) {
-        if (buffering) {
-          log?.call('audio underrun at ${time.toStringAsFixed(3)} s');
-        }
-      },
-    );
-    // The render isolate keeps the stream [lead] ahead by itself (3f: a
-    // UI-isolate hitch longer than the lead no longer underruns it).
-    final r = await RenderIsolate.spawn(
-      slice,
-      stream: src.soundHash,
-      lead: lead,
-      block: block,
-      trace: trace,
-      cached: cached,
-    );
-    if (log != null) r.problems.listen(log);
-    // Muted: everything renders and paces as usual, at volume 0.
-    if (muted) so.setGlobalVolume(0);
-    final out = AudioOutput._(so, src, r, lead, block);
-    out._handle = so.play(src);
-    return out;
   }
 
   /// The model, parsed and written off this isolate (a function of its own:
@@ -130,13 +113,11 @@ class AudioOutput implements AudioSink {
         );
       });
 
-  final SoLoud? _so;
-  final AudioSource? _src;
+  final PcmPushStream? _push;
   final RenderIsolate? _renderer;
   final NativeAudioEngine? _native;
   final double lead;
   final int block;
-  SoundHandle? _handle;
 
   // The native mixer's problems and timing records (polled).
   void Function(String)? _log;
@@ -202,7 +183,7 @@ class AudioOutput implements AudioSink {
 
   double consumed() => switch (_native) {
     final e? => e.consumedFrames / 48000,
-    null => _so!.getStreamTimeConsumed(_src!).inMicroseconds / 1e6,
+    null => _push!.consumed,
   };
 
   /// Applies [c] [ring] frames after the audio position now: the runtime
@@ -218,7 +199,7 @@ class AudioOutput implements AudioSink {
   /// them.
   RemoteAudioSink get remote => switch (_native) {
     final e? => RemoteAudioSink.native(e.port),
-    null => RemoteAudioSink(_renderer!.commandPort, _src!.soundHash.hash),
+    null => RemoteAudioSink(_renderer!.commandPort, _push!.address),
   };
 
   /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
@@ -231,7 +212,7 @@ class AudioOutput implements AudioSink {
   /// while nothing is consumed).
   void setPaused(bool paused) {
     if (_native case final e?) e.paused = paused;
-    if (_handle case final h?) _so!.setPause(h, paused);
+    _push?.paused = paused;
   }
 
   /// Stops the isolate's fill loop first, so nothing is pushed after the
@@ -246,13 +227,13 @@ class AudioOutput implements AudioSink {
       return;
     }
     await _renderer!.dispose();
-    if (_handle case final h?) await _so!.stop(h);
+    _push!.dispose();
   }
 }
 
 /// [AudioOutput]'s commands from another isolate (perf plan C2): the audio
-/// position is read through flutter_soloud's isolate bindings (its engine is
-/// process-wide), each command goes to the render isolate's [port] at the
+/// position is read from the output's [PcmPushStream] by its address (it
+/// is process-wide), each command goes to the render isolate's [port] at the
 /// frame [AudioOutput.command] picks, plus [delay].
 class RemoteAudioSink implements AudioSink {
   RemoteAudioSink(SendPort this.port, this.stream, {double Function()? consumed})
@@ -265,7 +246,8 @@ class RemoteAudioSink implements AudioSink {
       stream = 0,
       _consumed = null;
 
-  /// The render isolate's command port and the output stream's sound hash.
+  /// The render isolate's command port and the output stream's address
+  /// ([PcmPushStream.address]).
   final SendPort? port;
   final int stream;
   final double Function()? _consumed;
@@ -276,17 +258,11 @@ class RemoteAudioSink implements AudioSink {
   /// they're heard against the picture as in one isolate.
   double delay = 0;
 
-  /// The stream's consumed time, as [AudioOutput.consumed] reads it (whole
-  /// microseconds).
+  /// The stream's consumed time, as [AudioOutput.consumed] reads it.
   double consumed() {
     if (_consumed case final f?) return f();
     if (native case final n?) return n.consumedFrames / 48000;
-    // flutter_soloud 5.2.0 (pinned) marks SoLoudIsolate experimental.
-    // ignore: experimental_member_use
-    final v = SoLoudIsolate.instance.bindings
-        .getStreamTimeConsumed(SoundHash(stream))
-        .value;
-    return (v * Duration.microsecondsPerSecond).round() / 1e6;
+    return PcmPushStream.at(stream).consumed;
   }
 
   int _last = 0;
