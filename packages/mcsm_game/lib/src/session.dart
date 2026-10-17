@@ -1184,9 +1184,31 @@ class GameSession implements SceneHooks {
       return hit.$3;
     }
     final scene = s.name.toLowerCase();
-    final on = e.playing.any((i) => i.data.hasAgentNamed(scene, maxDepth: 8));
+    // The chore agent instanced on the scene agent pushes the layer, also
+    // when it names another scene: CreateAgents binds an unknown
+    // `<name>.scene` to the bottom scene's agent (0x7dd88c), e.g. Ep102's
+    // magnusVillage/magnusCourtyard netherAxel chores played in
+    // adv_theNetherTransition, which name `adv_magnusCourtyard.scene`.
+    final on = e.playing.any(
+      (i) =>
+          i.data.hasAgentNamed(scene, maxDepth: 8) || _bindsAgent(i, scene, 0),
+    );
     _choreLayers[s] = (e, e.playingVersion, on);
     return on;
+  }
+
+  /// Whether [i] (or a nested chore of it, to depth 8) has an agent
+  /// instance on the scene agent [lower].
+  static bool _bindsAgent(ChoreInst i, String lower, int depth) {
+    if (depth >= 8) return false;
+    for (final ai in i.agents) {
+      if (ai.sceneAgent.toLowerCase() == lower) return true;
+      for (final b in ai.bindings) {
+        final n = b.nested;
+        if (n != null && _bindsAgent(n, lower, depth + 1)) return true;
+      }
+    }
+    return false;
   }
 
   final _choreLayers = <GameScene, (ChoreEngine, int, bool)>{};
