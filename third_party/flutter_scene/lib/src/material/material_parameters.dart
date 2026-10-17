@@ -360,9 +360,17 @@ class MaterialParameters {
     _overridden
       ..clear()
       ..addAll(other._overridden);
-    _assigned
-      ..clear()
-      ..addAll(other._assigned);
+    // mcsm P10: own copies (sets rewrite them in place).
+    _assigned.clear();
+    other._assigned.forEach((name, value) {
+      _assigned[name] = switch (value) {
+        final Vector2 v => v.clone(),
+        final Vector3 v => v.clone(),
+        final Vector4 v => v.clone(),
+        final Matrix4 v => v.clone(),
+        _ => value,
+      };
+    });
     for (final entry in _samplers.entries) {
       final source = other._samplers[entry.key];
       entry.value
@@ -389,25 +397,25 @@ class MaterialParameters {
 
   void setVec2(String name, Vector2 value) {
     _overridden.add(name);
-    _assigned[name] = value.clone();
+    _assignCopy(name, value);
     _writeFloats(_slot(name, FmatType.vec2).offsetBytes, value.storage);
   }
 
   void setVec3(String name, Vector3 value) {
     _overridden.add(name);
-    _assigned[name] = value.clone();
+    _assignCopy(name, value);
     _writeFloats(_slot(name, FmatType.vec3).offsetBytes, value.storage);
   }
 
   void setVec4(String name, Vector4 value) {
     _overridden.add(name);
-    _assigned[name] = value.clone();
+    _assignCopy(name, value);
     _writeFloats(_slot(name, FmatType.vec4).offsetBytes, value.storage);
   }
 
   void setMat4(String name, Matrix4 value) {
     _overridden.add(name);
-    _assigned[name] = value.clone();
+    _assignCopy(name, value);
     _writeFloats(_slot(name, FmatType.mat4).offsetBytes, value.storage);
   }
 
@@ -644,6 +652,32 @@ class MaterialParameters {
       );
     }
     return slot;
+  }
+
+  // mcsm P10: the record of a vector or matrix set is this map's own copy,
+  // rewritten in place when the name already holds one of that type, so a
+  // per-frame set allocates nothing that outlives the frame (a fresh copy
+  // per set stayed until the next set: young-generation survivors).
+  void _assignCopy(String name, Object value) {
+    final a = _assigned[name];
+    switch ((a, value)) {
+      case (final Vector2 a, final Vector2 v):
+        a.setFrom(v);
+      case (final Vector3 a, final Vector3 v):
+        a.setFrom(v);
+      case (final Vector4 a, final Vector4 v):
+        a.setFrom(v);
+      case (final Matrix4 a, final Matrix4 v):
+        a.setFrom(v);
+      case (_, final Vector2 v):
+        _assigned[name] = v.clone();
+      case (_, final Vector3 v):
+        _assigned[name] = v.clone();
+      case (_, final Vector4 v):
+        _assigned[name] = v.clone();
+      case (_, final Matrix4 v):
+        _assigned[name] = v.clone();
+    }
   }
 
   void _writeFloats(int offset, List<double> values) {

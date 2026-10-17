@@ -533,6 +533,19 @@ class LookBinding {
   }
 
   final _packed = <String, Map<String, Vector4>>{};
+
+  /// [update]'s per-object scratch: this frame's packing and the keys that
+  /// changed.
+  final _scratch = packLighting(
+    ObjectLighting(
+      const [],
+      [for (var k = 0; k < 9; k++) Vector3.zero()],
+      Vector3.zero(),
+      null,
+      false,
+    ),
+  );
+  final _changed = <String>[];
   int get draws => _objects.fold(0, (n, o) => n + o.draws.length);
 
   /// Every look object as of the last [update], for the player's frame
@@ -1444,18 +1457,31 @@ class LookBinding {
       final last = o.packed;
       // Reused lighting packs to the same constants: nothing to write.
       final reuse = o.look.reused && last != null;
-      final packed = reuse ? last : packLighting(lighting);
-      o.packed = packed;
+      // Only what changed reaches the materials (most objects are static
+      // between camera cuts; each write costs CPU time per draw). The
+      // object's map is packed once, then rewritten in place: no per-frame
+      // maps that outlive the frame.
+      final changed = _changed..clear();
+      final Map<String, Vector4> packed;
+      if (reuse) {
+        packed = last;
+      } else if (last == null) {
+        packed = o.packed = packLighting(lighting);
+        changed.addAll(packed.keys);
+      } else {
+        packed = last;
+        final now = packLightingInto(_scratch, lighting);
+        for (final k in lightingKeys) {
+          final v = now[k]!;
+          final was = last[k]!;
+          if (was != v) {
+            changed.add(k);
+            was.setFrom(v);
+          }
+        }
+      }
       _packed[id] = packed;
       lap(2);
-      // Only what changed reaches the materials (most objects are static
-      // between camera cuts; each write costs CPU time per draw).
-      final changed = reuse
-          ? const <String>[]
-          : [
-              for (final MapEntry(:key, :value) in packed.entries)
-                if (last == null || last[key] != value) key,
-            ];
       // The material constants follow the agent's and the scene's keys each
       // frame (chores key fog, colours, constant alpha: 3e review I1); they
       // are rebuilt only when one of their inputs changed.

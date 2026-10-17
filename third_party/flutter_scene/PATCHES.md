@@ -108,3 +108,11 @@ Files: `pubspec.yaml` (a path dependency on `packages/mcsm_math`), `camera.dart`
 dart:math calls the platform's C library, whose `tan`/`pow`/`atan`/… differ between Apple's arm64 and x86_64 libm, glibc and the MSVC CRT. These calls now go through mcsm_math's port of the Rust libm crate, so the projection and the mip chains are the same bits on every OS and CPU (docs/memory/decision-portable-float.md). `sqrt` and the rest of the exact operations stay dart:math. The rest of the package (the kit, IBL, primitives, splats, particles) is off mcsm's path and unchanged.
 
 - **Checked:** the treehouse D1 capture (10.53/40 s, events, audio) is byte-identical before and after on the Mac (arm64) and on Linux x64.
+
+## P10: parameter sets kept in place
+
+File: `material/material_parameters.dart` (`_assignCopy`, `copyStateFrom`).
+
+**Before:** `setVec2`/`setVec3`/`setVec4`/`setMat4` stored a fresh copy of the value in the parameter record (`assignedValues`) on every call. mcsm's look sets a few dozen constants per material each frame while lights move (TownFairDestroyed's Wither), and each copy lived until the next set: an old map pointing at a new object each time, so every young collection copied them and rescanned the maps (part of the 13 % of wall time GC took there).
+
+**Now:** a name that already holds a vector or matrix of the same type has that copy rewritten in place (`setFrom`); a new name or another type still stores a fresh copy. `copyStateFrom` copies vectors and matrices instead of sharing them, so no two materials hold one record. The uniform bytes written are unchanged; `assignedValues` still returns the values as last set.

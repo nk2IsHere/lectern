@@ -14,13 +14,55 @@ import 'scene_look.dart';
 /// (sLightColorCorrection, the 4th component of the slot's colour vector,
 /// 0x98125f–0x9812ba → 0x981572); `sh<k>.w` = the SH's alpha; `cc_params.x`
 /// = sSHMin.w.
-Map<String, Vector4> packLighting(ObjectLighting o) {
-  final px = Vector4.zero(), py = Vector4.zero(), pz = Vector4.zero();
-  final r = Vector4.zero(), g = Vector4.zero(), b = Vector4.zero();
-  final cc = Vector4.zero();
-  final sr = Vector4.zero(), sg = Vector4.zero(), sb = Vector4.zero();
-  final mn = Vector4.zero(), inv = Vector4.zero();
-  final wa = Vector4.all(1), wb = Vector4.zero();
+Map<String, Vector4> packLighting(ObjectLighting o) =>
+    packLightingInto({for (final k in lightingKeys) k: Vector4.zero()}, o);
+
+/// The keys [packLighting] fills, in its order.
+const lightingKeys = [
+  'light_px',
+  'light_py',
+  'light_pz',
+  'light_r',
+  'light_g',
+  'light_b',
+  'light_cc',
+  'light_sr',
+  'light_sg',
+  'light_sb',
+  'light_min',
+  'light_inv',
+  'light_wa',
+  'light_wb',
+  'sh0',
+  'sh1',
+  'sh2',
+  'sh3',
+  'sh4',
+  'sh5',
+  'sh6',
+  'sh7',
+  'sh8',
+  'sh_min',
+  'cc_params',
+];
+
+/// [packLighting] into [out]'s vectors (every key of [lightingKeys]),
+/// rewritten in place: a caller that keeps one map per object allocates
+/// nothing per frame. Returns [out].
+Map<String, Vector4> packLightingInto(
+  Map<String, Vector4> out,
+  ObjectLighting o,
+) {
+  final px = out['light_px']!..setZero(), py = out['light_py']!..setZero();
+  final pz = out['light_pz']!..setZero();
+  final r = out['light_r']!..setZero(), g = out['light_g']!..setZero();
+  final b = out['light_b']!..setZero();
+  final cc = out['light_cc']!..setZero();
+  final sr = out['light_sr']!..setZero(), sg = out['light_sg']!..setZero();
+  final sb = out['light_sb']!..setZero();
+  final mn = out['light_min']!..setZero(), inv = out['light_inv']!..setZero();
+  final wa = out['light_wa']!..setValues(1, 1, 1, 1);
+  final wb = out['light_wb']!..setZero();
   for (var i = 0; i < o.slots.length && i < 4; i++) {
     final s = o.slots[i];
     final lane = 3 - i;
@@ -29,19 +71,22 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
     px[lane] = p.x;
     py[lane] = p.y;
     pz[lane] = p.z;
+    final fc = l.finalColor;
     if (s.lit) {
-      final c = l.finalColor.xyz * (s.fade * l.diffuseIntensity);
-      r[lane] = c.x;
-      g[lane] = c.y;
-      b[lane] = c.z;
-      cc[lane] = l.finalColor.w * (s.fade * l.diffuseIntensity);
+      // final.xyz × (fade × Light Intensity Diffuse), each component
+      // rounded to float32 once, as Vector3 * double stores it.
+      final k = s.fade * l.diffuseIntensity;
+      r[lane] = fc.x * k;
+      g[lane] = fc.y * k;
+      b[lane] = fc.z * k;
+      cc[lane] = fc.w * (s.fade * l.diffuseIntensity);
     }
     // Specular: final × fade × Light Intensity Specular (not zeroed with
     // the diffuse colour, LRE §2.5).
-    final sc = l.finalColor.xyz * (s.fade * l.specularIntensity);
-    sr[lane] = sc.x;
-    sg[lane] = sc.y;
-    sb[lane] = sc.z;
+    final k = s.fade * l.specularIntensity;
+    sr[lane] = fc.x * k;
+    sg[lane] = fc.y * k;
+    sb[lane] = fc.z * k;
     final f = l.falloff;
     mn[lane] = f.minDistance;
     inv[lane] = f.invDelta;
@@ -49,32 +94,20 @@ Map<String, Vector4> packLighting(ObjectLighting o) {
     wa[lane] = w.a;
     wb[lane] = w.b;
   }
-  return {
-    'light_px': px,
-    'light_py': py,
-    'light_pz': pz,
-    'light_r': r,
-    'light_g': g,
-    'light_b': b,
-    'light_cc': cc,
-    'light_sr': sr,
-    'light_sg': sg,
-    'light_sb': sb,
-    'light_min': mn,
-    'light_inv': inv,
-    'light_wa': wa,
-    'light_wb': wb,
-    for (var k = 0; k < 9; k++)
-      'sh$k': Vector4(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]),
-    'sh_min': Vector4(
-      o.shMin.x,
-      o.shMin.y,
-      o.shMin.z,
-      o.features & 4 != 0 ? 1 : 0,
-    ),
-    'cc_params': Vector4(o.shMinCc, 0, 0, 0),
-  };
+  for (var k = 0; k < 9; k++) {
+    out[_sh[k]]!.setValues(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]);
+  }
+  out['sh_min']!.setValues(
+    o.shMin.x,
+    o.shMin.y,
+    o.shMin.z,
+    o.features & 4 != 0 ? 1 : 0,
+  );
+  out['cc_params']!.setValues(o.shMinCc, 0, 0, 0);
+  return out;
 }
+
+const _sh = ['sh0', 'sh1', 'sh2', 'sh3', 'sh4', 'sh5', 'sh6', 'sh7', 'sh8'];
 
 /// The TtMesh material constants that change only with the agent's or the
 /// scene's keys (BufferMaterial/BufferScene, REPORT-look-re §2.2–2.3):
