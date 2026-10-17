@@ -2419,6 +2419,11 @@ class GameSession implements SceneHooks {
       h.kill();
     }
     a.baseLayers.clear();
+    // The WalkAnimator goes with its agent, and its forward controller
+    // (0x95f260): left to step 20's alive test, the forward chore played
+    // one more frame on an agent no scene holds (the Ep102 recap's scene
+    // switch: Reuben's walkAlt chore as skeleton-less prop clips).
+    walkAnimators.remove(a)?.dispose();
     lua.objects.cache.kill(a);
   }
 
