@@ -39,6 +39,7 @@ class _PlayerHostState extends State<PlayerHost> {
   List<(String, String)> _gameSaves = const [];
   List<DebugSave> _debugSaves = const [];
   List<DebugMenuEntry>? _debugMenu;
+  int _episode = 1;
 
   /// Shows the launcher: the recent debug saves at once; the store's game
   /// saves and the shipped debug menu after a frame (a throw-away session).
@@ -54,6 +55,7 @@ class _PlayerHostState extends State<PlayerHost> {
       setState(() {
         _gameSaves = d.saves;
         _debugMenu = d.debugMenu;
+        _episode = d.episode;
       });
     });
   }
@@ -207,7 +209,11 @@ class _PlayerHostState extends State<PlayerHost> {
               gameSaves: _gameSaves,
               debugSaves: _debugSaves,
               debugMenu: _debugMenu,
-              onNewGame: () => _launch(null, start: const {'kind': 'episode'}),
+              episode: _episode,
+              onNewGame: (choices) => _launch(
+                null,
+                start: {'kind': 'episode', 'choices': ?choices},
+              ),
               onContinue: (save) =>
                   _launch(null, start: {'kind': 'continue', 'save': ?save}),
               onDebugSave: (d) => _launch(

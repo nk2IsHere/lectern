@@ -34,7 +34,7 @@ void main() {
               'LogicSet( "1 - Told Reuben to Run", true );',
             ),
           ],
-          onNewGame: () => picked.add('new'),
+          onNewGame: (c) => picked.add('new ${c ?? 'episode'}'),
           onContinue: (s) => picked.add('continue ${s ?? 'latest'}'),
           onDebugSave: (d) => picked.add('debug save ${d.t}'),
           onDebugEntry: (e) => picked.add('debug ${e.script}'),
@@ -47,7 +47,7 @@ void main() {
     await tester.tap(find.text('adv_wilderness 640.0 s (r #1)'));
     await tester.tap(find.text('Wilderness Combat'));
     expect(picked, [
-      'new',
+      'new episode',
       'continue latest',
       'continue _saveslot1_autosave.bundle',
       'debug save 640.0',
@@ -55,5 +55,32 @@ void main() {
     ]);
     expect(find.text('Act 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a later episode offers the earlier episodes\' choices', (
+    tester,
+  ) async {
+    final picked = <String?>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: Launcher(
+          gameSaves: const [],
+          debugSaves: const [],
+          debugMenu: const [],
+          episode: 2,
+          onNewGame: picked.add,
+          onContinue: (_) {},
+          onDebugSave: (_) {},
+          onDebugEntry: (_) {},
+        ),
+      ),
+    );
+    expect(find.text('mcsm — Episode 2'), findsOneWidget);
+    await tester.tap(find.text('New game (random earlier choices)'));
+    await tester.tap(find.text('New game (choice set A)'));
+    await tester.tap(find.text('New game (choice set B)'));
+    await tester.tap(find.text("New game (my save's choices)"));
+    expect(picked, ['random', 'A', 'B', 'save']);
   });
 }

@@ -190,6 +190,26 @@ void main() {
     );
   });
 
+  // A later episode's earlier choices (lua-and-resdesc.md "Episode boot").
+  test('choices: random, A, B or save; unset is null', () {
+    List<String?> parse(List<String> v) => [
+      for (final x in v)
+        PlayerArgs.parse(['--slice=/s', '--choices=$x']).choices,
+    ];
+    expect(PlayerArgs.parse(['--slice=/s']).choices, isNull);
+    expect(parse(['random', 'a', 'B', 'save', 'SAVE']), [
+      'random',
+      'A',
+      'B',
+      'save',
+      'save',
+    ]);
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--choices=C']),
+      throwsA(isA<UsageError>()),
+    );
+  });
+
   test('ui: assets or overlay; unset is null', () {
     expect(PlayerArgs.parse(['--slice=/s']).ui, isNull);
     expect(PlayerArgs.parse(['--slice=/s', '--ui=overlay']).ui, 'overlay');

@@ -13,6 +13,7 @@ class Launcher extends StatelessWidget {
     required this.gameSaves,
     required this.debugSaves,
     required this.debugMenu,
+    this.episode = 1,
     required this.onNewGame,
     required this.onContinue,
     required this.onDebugSave,
@@ -25,7 +26,15 @@ class Launcher extends StatelessWidget {
 
   /// The shipped debug menu, headings included (null while it loads).
   final List<DebugMenuEntry>? debugMenu;
-  final VoidCallback onNewGame;
+
+  /// The slice's episode (1 for Ep101): a later one offers the earlier
+  /// episodes' choices to start with.
+  final int episode;
+
+  /// A new game; [choices] (a later episode): `random` (as the menu
+  /// randomises), `A`, `B` (the shipped generated logs) or `save` (the
+  /// save slot's own log).
+  final void Function(String? choices) onNewGame;
 
   /// Continue from the latest checkpoint (null) or a game save.
   final void Function(String? save) onContinue;
@@ -63,16 +72,35 @@ class Launcher extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text('mcsm — Episode 1', style: text.headlineSmall),
+              Text('mcsm — Episode $episode', style: text.headlineSmall),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton(
-                    onPressed: onNewGame,
-                    child: const Text('New game'),
-                  ),
+                  if (episode <= 1)
+                    FilledButton(
+                      onPressed: () => onNewGame(null),
+                      child: const Text('New game'),
+                    )
+                  else ...[
+                    FilledButton(
+                      onPressed: () => onNewGame('random'),
+                      child: const Text('New game (random earlier choices)'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => onNewGame('A'),
+                      child: const Text('New game (choice set A)'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => onNewGame('B'),
+                      child: const Text('New game (choice set B)'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => onNewGame('save'),
+                      child: const Text('New game (my save\'s choices)'),
+                    ),
+                  ],
                   FilledButton.tonal(
                     onPressed: gameSaves.isEmpty
                         ? null

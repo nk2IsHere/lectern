@@ -142,6 +142,8 @@ class SimHost {
         // command), recorded for replays.
         ...?runStart,
         'kind': ?runStart?['kind'] ?? a.start,
+        if (runStart?['choices'] == null && a.choices != null)
+          'choices': a.choices,
         if (live != null)
           'store': snapshotStore(
             live,
@@ -172,6 +174,13 @@ class SimHost {
         (game.slice.isEpisode ? 'episode' : 'treehouse');
     runStart = {...?runStart, 'kind': kind};
     bootRun(game, runStart);
+    if (runStart['choices'] case final String c) {
+      final asked = runStart['choicesAsked'];
+      log(
+        'game: earlier episodes\' choices: $c'
+        '${asked != null && asked != c ? ' (asked $asked)' : ''}',
+      );
+    }
     // Capture runs have no window focus to wait for.
     if (a.capture != null) game.focused = true;
     final runtime = game.runtime;

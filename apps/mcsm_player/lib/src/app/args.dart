@@ -9,7 +9,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--window=WxH]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -33,6 +33,7 @@ class PlayerArgs {
     this.profile,
     this.background = false,
     this.start,
+    this.choices,
     this.ui,
     this.saves,
     this.load,
@@ -132,6 +133,12 @@ class PlayerArgs {
   /// seed); null: an episode slice starts the episode, others the
   /// treehouse.
   final String? start;
+
+  /// A later episode's new game (`--choices`): the earlier episodes'
+  /// choices the game reads — `random` (as the menu randomises), `A`/`B`
+  /// (the shipped generatedLog10<n>A/B.estore) or `save` (the save slot's
+  /// own event log); null: random.
+  final String? choices;
 
   final String slice, scene;
 
@@ -233,6 +240,7 @@ class PlayerArgs {
         'profile',
         'background',
         'start',
+        'choices',
         'ui',
         'saves',
         'load',
@@ -350,6 +358,15 @@ class PlayerArgs {
           v,
         final v => throw UsageError(
           '--start wants episode, continue or treehouse, got "$v"',
+        ),
+      },
+      choices: switch (opts['choices']) {
+        null => null,
+        final v
+            when const {'random', 'a', 'b', 'save'}.contains(v.toLowerCase()) =>
+          v.length == 1 ? v.toUpperCase() : v.toLowerCase(),
+        final v => throw UsageError(
+          '--choices wants random, A, B or save, got "$v"',
         ),
       },
       saves: switch (opts['saves']) {

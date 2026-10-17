@@ -37,7 +37,8 @@ String snapshotStore(String live, {required String root}) {
 }
 
 /// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
-/// latest checkpoint, or its `save`), `episode` (a new game), `debug` (a
+/// latest checkpoint, or its `save`), `episode` (a new game; `choices`
+/// for a later episode, replaced by the set the game read), `debug` (a
 /// shipped debug menu button: `script`, `command`) or the slice seed.
 void bootRun(GameSession g, Map<String, Object?> start) {
   final set = g.slice.episodeSet ?? 'Minecraft101';
@@ -53,7 +54,15 @@ void bootRun(GameSession g, Map<String, Object?> start) {
         start['command'] as String?,
       );
     case 'episode':
-      g.bootEpisode(set);
+      // A later episode reads the earlier ones' choices (`choices`: random,
+      // A, B or save); the start records what the game read, so a replay
+      // takes the same set.
+      final asked = start['choices'] as String? ?? 'random';
+      final used = g.bootEpisode(set, choices: asked);
+      if (used != null) {
+        start['choicesAsked'] ??= asked;
+        start['choices'] = used;
+      }
     default:
       g.boot();
   }
@@ -165,15 +174,18 @@ List<(String, String)> gameSaveRows(GameSession g) {
 
 /// What the launcher offers: the store's game saves (read-only) and the
 /// shipped debug menu's buttons, from one throw-away session of [slice].
-({List<(String, String)> saves, List<DebugMenuEntry> debugMenu}) launcherData(
-  String slice,
-  String? store,
-) {
+({List<(String, String)> saves, List<DebugMenuEntry> debugMenu, int episode})
+launcherData(String slice, String? store) {
   final g = GameSession(
     slice,
     time: () => 0,
     store: store == null ? null : UserStore(store, writable: false),
   );
   final saves = gameSaveRows(g);
-  return (saves: saves, debugMenu: g.debugMenuEntries());
+  final set = g.slice.episodeSet;
+  return (
+    saves: saves,
+    debugMenu: g.debugMenuEntries(),
+    episode: set == null ? 1 : g.episodeNumber(set),
+  );
 }
