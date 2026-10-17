@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split; TownFairDestroyed: the graph's unaccounted now measures the loop held outside our timed work (it was mostly idle time), the panel's 4 Hz rebuild no longer sorts every chore, the look's overhead around the Wither's per-frame re-solve cut (look 6.5–9 → 4.8 ms); GC (43 young collections/s, 3.1 ms each, 15 % survival) is next
 type: project
 ---
 
@@ -427,9 +427,79 @@ Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full 
 - **Checks:** the macOS packages built the player (arm64 and x86_64), and the Linux and Windows x64 ones built gpu_smoke, each from the unpacked archive. A fresh fetch followed by `play.sh` played on it.
 - **The guide** for every OS is `third_party/flutter_engine/README.md`; README.md has "Faster engine (optional)"
 
+## TownFairDestroyed and the graph's "unaccounted" (2026-10-17): done
+
+The user, in run `20261017-103705` (debug entry TownFairDestroyed): "unaccounted takes 12 ms", the scene dips to 15 fps and averages ~30.
+
+**What "unaccounted" was.** It was `min(loop.lag, gap − tick − paint)`. `loop.lag` is a timer's worst lateness in the frame, which is about the longest synchronous block, and that is usually one of our own sections (the look, the paint). So the figure mostly reported the frame's idle time, capped by our longest section, and not work outside our sections. In bad frames it showed the frame's slack (waiting for the display's refresh, for the GPU, or for the OS on a machine shared with agents' builds).
+
+**What it is now.** `LoopMonitor` (player `debug/profiler.dart`) runs a 1 ms timer and sums its lateness less the UI isolate's own timed work since the last tick (`UiWork`):
+- the tick's wall time less its wait for the sim;
+- the paint's sections;
+- the panel's build and graph paint.
+
+Lateness under 0.5 ms a tick counts as jitter. What's left is the loop held outside our sections: a GC pause of the isolate group, Flutter's own build, layout and compositing, timers, port messages, or the OS not running the thread while work was due. `--profile` writes it as `loop.untimed`; the graph's unaccounted is that, capped at the gap. The rest of a gap past the bars is idle.
+
+Other changes:
+- `sim.wait` no longer counts a Flutter frame painted while the tick waits; it used to count the paint twice.
+- New sections: `ui.apply` (the UI scenes' state, which was inside `particles`, ~0.7 ms), `worldText` (was untimed) and `panel.build`.
+
+**Where the 12 ms came from (panel open, as the user had it).** The untimed time came in pairs of frames every ~250 ms: the panel's rebuild.
+- Each rebuild filtered and sorted the slice's thousands of chore names (lowercasing, substring tests, compares), 7–10 ms per rebuild over two frames, even with the chore section closed.
+- The list is now kept until its filter changes. Its untimed time per second went 60–72 → 29–30 ms; frames with more than 4 ms of it went 7.6 → 2.0 a second; p95 per frame 7–9 → 3.2–3.5 ms.
+- What's left: the panel's layout and paint (Flutter's), the save lists' rescan every 2 s (synchronous directory listing, ~2–3 ms), and GC.
+
+**The rest of the frame** (TownFairDestroyed, release, profile build CPU samples of the UI isolate over 25–35 s, panel open):
+- look 28 %;
+- paint 22 % plus the shadow maps 20 %;
+- binding 11 %;
+- the tick's apply and particles 7 %;
+- the panel ~7 %.
+
+The look was the outlier: 6.5–9 ms against TownFair's 4. The Wither's four spotlights (`light_spotlightWither*`, `light_char_witherstorm_colorsuck`) move every frame and sit in nearly every light group, so every object re-solves every frame (the F6 recorder: 0 of 28 visible objects reused while the Wither moves). That is the exe's work too. The overhead around it was ours, and it is cut, exactly:
+- a light is re-read only when its property version moved;
+- each light group's lights are gathered once a frame, not 56 set lookups per object;
+- a light's final colour is kept until its inputs change (it allocated five vectors per call);
+- an object whose `AgentLook` instance and the frame's fog, exposure and FX Color plane are unchanged skips building its 30-entry inputs list.
+
+**GC** (profile build, `tools/profiler` GC stream, 25–35 s and 45–55 s):
+- 43 young collections a second at 3.1 ms each, ~13 % of wall time, stopping both isolates.
+- 32 MB of new space per collection with 5 MB surviving (15 %). Survival that high makes them slow: C1 measured 0.75 ms per scavenge.
+- Old space 1.14 GB; concurrent marking 0.45–0.96 s per 10 s; old-generation pauses up to 14.5 ms.
+
+Most pauses land inside our sections, because the UI is busy most of the frame; the untimed time outside the panel's rebuilds is ~0.1 ms a frame. The likely survivors are per-frame data kept across a collection: the sim's snapshot (changed agent states with their pose maps, copied by `SendPort.send`) and the look's per-object packed maps. Not changed here; next step: a heap snapshot or a JIT allocation trace (`PROFILE_TRACE`) of the survivors.
+
+**Measured** (release, `--audio=mute`, unattended, base = sp4 a54ea27, the same session; the machine was shared with other agents' builds, so fps moves ±15 % between runs of one build):
+
+| | Base | After |
+|---|---|---|
+| TownFairDestroyed route 5–66 s, panel open, 1414×1041: fps mean | 49.7 (other rounds 33.6, 47.1) | 55.0, 54.2 |
+| gap p50 / p95 / max (ms) | 18.5 / 31.2 / 221 | 17.2 / 26.2 / 207; 17.5 / 27.5 / 233 |
+| frames > 33 / > 50 ms | 108 / 19 | 68 / 6; 66 / 3 |
+| unaccounted mean (old definition / new) | 2.0 (old) | 0.53, 0.56 (new) |
+| look (ms, mean) | 6.5–9.0 | 4.8–5.5 |
+| TownFair dump route 92–125 s: fps mean, gap p50 / p95; look | 51.3, 46.6; 18.4–18.8 / 30.5–34.1; 4.1–4.3 | 46.9, 49.4; 17.9–18.4 / 34.2–35.2; 3.3–3.4 |
+| Treehouse D1 5–60 s: fps mean, gap p50 / p95; look | 84.2, 90.2; 10.1–10.6 / 16.8–17.5; 3.7–3.8 | 80.7, 94.6; 9.7–10.4 / 16.7–18.4; 3.2–3.3 |
+
+The controls' fps is within the run-to-run noise; their look time dropped 0.5–1 ms.
+
+**Equivalence:** captures are byte-identical to base:
+- the treehouse D1 at 10.53 and 40 s, with events and `audio.wav`;
+- the TownFairDestroyed route at 8, 20, 29.1, 30, 45 and 60 s, with events and audio.
+
+Tests: mcsm_look passes. `look_frame_test` gives the lights a moving version where it swaps a group by hand, and has a new test for the light re-read.
+
+**Left (why TownFairDestroyed isn't at 60):**
+- The UI isolate's CPU is ~17 ms a frame: look 4.8, paint ~7, binding ~2, particles ~1, UI scenes ~0.7, and the panel ~1.3 when open.
+- Plus the GC pauses above.
+- Next steps:
+  - the GC survivors;
+  - C2-3 (the look's constants on the sim);
+  - the patched engine (perf E: −1.7 ms of paint in TownFair).
+
 ## Tools
 
-- `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
+- `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap`, `loop.lag` (the longest the loop was held, our sections included) and `loop.untimed` (held outside our timed work, `LoopMonitor`) per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
 - `packages/mcsm_game/tool/preload_check.dart <route.jsonl> [--from= --until= --min=<ms> --keep --budget-mb=<n>]`: preload coverage along a route (each load no preload signal reached a frame ahead), the prefetched-but-unused peak and what the lookahead freed. Build it AOT (`dart build cli`).
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
@@ -453,7 +523,8 @@ Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full 
 | no lag and no Flutter frame | the OS or engine stopped frames (window visibility) |
 | `load.*` | a lazy load |
 | F1 graph: sim wait high, game phases high, no load | the sim's own frame (or a CPU-loaded machine) |
-| F1 graph: unaccounted | the isolate busy outside our sections (GC, Flutter's build) |
+| F1 graph: unaccounted (`loop.untimed`) | the UI isolate held outside our timed work: GC pauses, Flutter's build/layout (the panel), timers, the OS; pairs every 250 ms with the panel open are its rebuilds |
+| gap well above the bars, no unaccounted | idle: the display's refresh, the GPU, or the OS (a busy machine) |
 
 **Why:** the user's goal is a responsive UI and ≥ 60 fps; the play-tests were at about 25 fps with lags.
 
