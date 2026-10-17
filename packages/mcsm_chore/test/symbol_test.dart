@@ -16,6 +16,15 @@ void main() {
     }
   });
 
+  test('symbolOfConcat continues the CRC from a name or its Symbol', () {
+    expect(symbolOfConcat('root', 'obj_mineCart'), '3cd30d731db4d3ed');
+    expect(
+      symbolOfConcat(symbolOf('root'), 'obj_mineCart'),
+      '3cd30d731db4d3ed',
+    );
+    expect(symbolOfConcat('Hand', 'Jesse'), symbolOf('HandJesse'));
+  });
+
   test('controls carry their symbol, named or not', () {
     expect(
       Control.fromKeyframed({

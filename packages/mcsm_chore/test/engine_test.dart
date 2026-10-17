@@ -1578,6 +1578,45 @@ void main() {
         },
       );
 
+      test(
+        'a parent bone the slice names by its Symbol: the names track is '
+        'crc64(bone + agent), continued from that Symbol',
+        () {
+          final root = symbolOf('root');
+          fx
+            ..json('skeletons/skM1_jesse.json', {
+              'joints': [
+                {
+                  'name': root,
+                  'parent': -1,
+                  'localPos': [0.0, 0.0, 0.0],
+                  'localQuat': [0.0, 0.0, 0.0, 1.0],
+                },
+              ],
+            })
+            ..json('manifest.json', {
+              'agents': [
+                {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+                {
+                  'name': 'Jesse',
+                  'kind': 'character',
+                  'skeleton': 'skM1_jesse.skl',
+                },
+                {
+                  'name': 'Reuben',
+                  'kind': 'mesh',
+                  'skeleton': null,
+                  'attachAgent': 'Jesse',
+                  'attachNode': root,
+                },
+              ],
+            });
+          clipWith(id, [0, 0, 2]);
+          choreWith(k7: k7(yaw90, [1, 2, 3]), names: symbolOf('rootJesse'));
+          expectTrs(moverAt(0.25), yaw90, [3, 2, 3]);
+        },
+      );
+
       test('M1: a blocking track at 100000 beats the wrapped clip at 150', () {
         clipWith(id, [0, 0, 2]);
         choreWith(

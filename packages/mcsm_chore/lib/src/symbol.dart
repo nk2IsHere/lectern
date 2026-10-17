@@ -36,6 +36,25 @@ String symbolOf(String name) => _hexCache[name] ??= () {
       (crc & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
 }();
 
+final _hex16 = RegExp(r'^[0-9a-f]{16}$');
+
+/// The Symbol of [prefix] + [suffix] (16 hex), where [prefix] may be a
+/// name or a 16-hex Symbol whose name the slice doesn't know (e.g. a prop
+/// skeleton's joint stored as `632fd7a5765ba466` for "root"): the CRC has
+/// init 0 and no final xor, so crc(a + b) continues from crc(a) over b.
+String symbolOfConcat(String prefix, String suffix) {
+  if (!_hex16.hasMatch(prefix)) return symbolOf('$prefix$suffix');
+  var crc =
+      (int.parse(prefix.substring(0, 8), radix: 16) << 32) |
+      int.parse(prefix.substring(8), radix: 16);
+  for (var b in utf8.encode(suffix)) {
+    if (b >= 0x41 && b <= 0x5A) b += 0x20;
+    crc = _table[((crc >>> 56) ^ b) & 0xFF] ^ (crc << 8);
+  }
+  return (crc >>> 32).toRadixString(16).padLeft(8, '0') +
+      (crc & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
+}
+
 final _lowerCache = <String, String>{};
 
 /// [s] lowercased, memoised: agent and file names are lowercased for every
