@@ -246,7 +246,10 @@ Future<Map<String, Object?>> _traces(
       String? site;
       for (final i in s.stack ?? const <int>[]) {
         final url = fns[i].resolvedUrl ?? '';
-        if (url.contains('mcsm') || url.contains('flutter_scene')) {
+        // Not the pub cache (it lives under the repo's data/, whose path
+        // has "mcsm" in it): vector_math's constructors aren't the site.
+        if ((url.contains('mcsm') || url.contains('flutter_scene')) &&
+            !url.contains('/pub-cache/')) {
           final f = fns[i].function;
           final fn = f is FuncRef
               ? '${(f.owner is ClassRef) ? '${(f.owner as ClassRef).name}.' : ''}${f.name}'
