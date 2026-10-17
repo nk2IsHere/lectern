@@ -25,6 +25,8 @@ User, 2026-10-16: "do native bindings in rust. it will be safer this way." It st
 - Instead of the rest: owned handles or `Arc` plus atomics, no `&mut` from `&self`, a vetted ring crate (e.g. `rtrb`).
 - Checks: clippy `undocumented_unsafe_blocks` as an error, Miri over the crate's unit tests, and the parity tests bit-identical.
 
+**No allocator of our own (user, 2026-10-17: "why are we still rawdogging our own allocator?"):** the mixer's per-thread global allocator around `rlsf` (arena routing, registry, teardown rules) caused both native memory bugs so far (Miri's out-of-bounds read; the feeder-thread free after "Launcher", 7451982 stopgap). The target: no global-allocator replacement at all — the render is allocation-free by design (pools and fixed-capacity buffers made at engine creation, `basedrop` for frees off the audio thread), `assert_no_alloc` enforcing it in debug builds and CI.
+
 **Why:** memory and thread safety on real-time and cross-isolate code, where C bugs are hard to find; portable builds for later platforms ([[decision-desktop-first]]).
 
 Where it stands (fix-rust): the mixer's render code (engine.rs, source.rs, model.rs, dsp.rs) has no `unsafe`; what is left is the `extern "C"` layer (lib.rs, decode/ffi.rs), the C calls (codec.rs, os.rs, device.rs, the Lua crate) and alloc.rs. Shared sources are `Arc`s whose last drop goes to a collector, rings are `crossbeam-queue`'s `ArrayQueue` (many producers, so not `rtrb`), the sounds use `atomic_refcell`. Both crates deny `clippy::undocumented_unsafe_blocks`; `cargo +nightly miri test` runs their unit tests (the Lua and decoder tests that call C are skipped under Miri).
