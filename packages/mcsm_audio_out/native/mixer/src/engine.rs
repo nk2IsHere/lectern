@@ -14,9 +14,8 @@ use crate::dsp::{Dsp, Keys};
 use crate::model::*;
 use crate::source::{Kind, Src, SrcRef};
 use crossbeam_queue::ArrayQueue;
-use std::sync::Arc;
 
-use atomic_refcell::AtomicRefCell;
+use basedrop::Owned;
 
 // ---------------------------------------------------------------- commands
 
@@ -39,6 +38,34 @@ pub const OP_SET_SPATIAL: i32 = 12;
 
 pub const NAME: usize = 160;
 
+// ---------------------------------------------------------------- limits
+
+// The render never allocates or frees (spec R3): what it uses is built
+// before it runs, FMOD-style — the mixer's buses and pools with the
+// engine, an event instance (its buses, effects, sound slots and the nested
+// events it can start) by the thread that posts its start. A full pool
+// refuses and reports a problem; nothing is allocated to make room. What
+// the render lets go goes to the collector (basedrop).
+
+/// Frames per pass: FMOD 1.06 mixes in blocks of 1024 samples (its default
+/// DSP buffer); a longer render call is split.
+pub const BLOCK: usize = 1024;
+/// Event instances playing at once (with their command ids).
+pub const MAX_INSTANCES: usize = 256;
+/// Snapshot instances at once.
+pub const MAX_SNAPSHOTS: usize = 64;
+/// Sounds (voices, nested events, scatterers) one event instance plays at
+/// once.
+pub const MAX_SOUNDS: usize = 64;
+/// Instances of a nested event built per event instrument: one playing and
+/// one retriggered while it plays out; a scatterer's, its spawn polyphony.
+pub const NESTED_POOL: usize = 2;
+/// A scatterer without a spawn polyphony limit: its nested events' pool.
+pub const SPAWN_POOL: usize = 8;
+/// Samples a voice reads from its source at once (a longer read goes in
+/// pieces; the samples are the same).
+const CHUNK: usize = 1 << 16;
+
 pub struct Cmd {
     pub op: i32,
     pub id: i32,
@@ -55,6 +82,10 @@ pub struct Cmd {
     pub name_id: i32,
     /// START: the voice line; BIND: the source.
     pub src: Option<SrcRef>,
+    /// START: the instance, built by the poster.
+    pub inst: Option<Owned<Inst>>,
+    /// START_SNAPSHOT: the snapshot instance, built by the poster.
+    pub snap: Option<Owned<Snap>>,
     pub gen: i64,
     /// For problem texts (an unknown event's or snapshot's path).
     pub name: [u8; NAME],
@@ -74,6 +105,8 @@ impl Cmd {
             event: -1,
             name_id: -1,
             src: None,
+            inst: None,
+            snap: None,
             gen: 0,
             name: [0; NAME],
         }
@@ -134,6 +167,8 @@ pub struct Cx<'a> {
     seen: &'a mut [u32],
     /// The waveforms' bound sources (the render thread's own table).
     slots: &'a mut Vec<Option<SrcRef>>,
+    /// Where voices read their sources' samples.
+    chunk: &'a mut [f32],
 }
 
 impl Cx<'_> {
@@ -292,7 +327,8 @@ fn mapped(p: &Prop, ui: f64) -> f64 {
 
 // ---------------------------------------------------------------- buffers
 
-/// Map<key, Float32List> in insertion order; clearing keeps the buffers.
+/// Map<key, Float32List> in insertion order, over buffers made with it;
+/// clearing keeps them.
 #[derive(Default)]
 pub struct OutMap {
     e: Vec<(i32, Vec<f32>, usize)>,
@@ -300,27 +336,29 @@ pub struct OutMap {
 }
 
 impl OutMap {
+    /// Room for [keys] keys of up to [len] floats.
+    fn with(keys: usize, len: usize) -> OutMap {
+        OutMap { e: (0..keys).map(|_| (-1, vec![0.0; len], 0)).collect(), n: 0 }
+    }
     fn clear(&mut self) {
         self.n = 0;
     }
-    /// putIfAbsent(key, () => Float32List(len)).
-    fn put(&mut self, key: i32, len: usize) -> &mut [f32] {
+    /// putIfAbsent(key, () => Float32List(len)); None when it has no room
+    /// for another key or for [len].
+    fn put(&mut self, key: i32, len: usize) -> Option<&mut [f32]> {
         if let Some(i) = self.e[..self.n].iter().position(|e| e.0 == key) {
             let e = &mut self.e[i];
-            return &mut e.1[..e.2];
+            return Some(&mut e.1[..e.2]);
         }
-        if self.n == self.e.len() {
-            self.e.push((key, Vec::new(), 0));
+        if self.n == self.e.len() || self.e[self.n].1.len() < len {
+            return None;
         }
         let e = &mut self.e[self.n];
         self.n += 1;
         e.0 = key;
-        if e.1.len() < len {
-            e.1.resize(len, 0.0);
-        }
         e.1[..len].fill(0.0);
         e.2 = len;
-        &mut e.1[..len]
+        Some(&mut e.1[..len])
     }
     fn iter(&self) -> impl Iterator<Item = (i32, &[f32])> {
         self.e[..self.n].iter().map(|e| (e.0, &e.1[..e.2]))
@@ -333,6 +371,8 @@ trait Sink {
     fn prop(&mut self, owner: i32, index: i64) -> Option<f64>;
     fn send(&mut self, fx: &'static Fx, buf: &[f32], mono: bool);
     fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut Keys);
+    /// An echo was asked for a longer delay than it was built for.
+    fn refused(&mut self, fx: &'static Fx);
 }
 
 enum Stage {
@@ -354,6 +394,13 @@ static NO_BUS: Bus = Bus {
     props: Vec::new(),
 };
 
+/// What building needs: the model, and the collector instances' pools are
+/// handed to.
+pub struct Build<'a> {
+    pub m: &'static Model,
+    pub garbage: &'a basedrop::Handle,
+}
+
 pub struct Strip {
     def: &'static Bus,
     mono: bool,
@@ -366,11 +413,60 @@ pub struct Strip {
     end_peak: f64,
 }
 
-fn create_dsp(cx: &Cx, fx: &'static Fx) -> Option<Dsp> {
+/// The largest value automation, modulators or snapshots can give a
+/// property (an upper bound): a mapped property's map ends there; else the
+/// curves' and the modulators' largest values add to [base].
+fn prop_max(p: &Prop, base: f64) -> f64 {
+    if let Some(m) = &p.map {
+        return m.y.iter().copied().fold(base, f64::max);
+    }
+    let mut v = base;
+    for a in &p.autos {
+        v += a.curve.y.iter().copied().fold(0.0, f64::max);
+    }
+    for m in &p.mods {
+        v += m.min.abs().max(m.max.abs()) / 100.0;
+    }
+    v
+}
+
+/// The longest delay (frames) an echo can be asked for: its stored or
+/// default delay, its automation and modulators, snapshots of it.
+fn echo_room(m: &Model, fx: &Fx, keys: &[(i32, i64, Prop)]) -> i64 {
+    let mut ms: f64 = 500.0;
+    if let Some(p) = fx.params.first() {
+        if p.has_num {
+            ms = ms.max(p.value);
+        }
+    }
+    let base = ms;
+    for p in fx.props.iter().chain(keys.iter().filter(|k| k.0 == fx.guid).map(|k| &k.2)) {
+        if p.index == 1000 {
+            ms = ms.max(prop_max(p, base));
+        }
+    }
+    for d in &m.snaps {
+        for en in &d.snap {
+            if en.target == fx.guid && en.prop == 1000 {
+                ms = ms.max(en.value);
+            }
+        }
+    }
+    dround(ms * RATE_F / 1000.0).max(1)
+}
+
+fn create_dsp(b: &Build, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<Dsp> {
     if fx.dsp < 0 {
         return None;
     }
-    let mut d = Dsp::new(fx.dsp, &cx.m.taps)?;
+    let echo = if fx.dsp == crate::dsp::ECHO { echo_room(b.m, fx, keys) } else { 0 };
+    let mut d = Dsp::new(fx.dsp, &b.m.taps, echo)?;
+    fx_params(&mut d, fx);
+    Some(d)
+}
+
+/// The effect's stored parameters, as a new DSP takes them.
+fn fx_params(d: &mut Dsp, fx: &'static Fx) {
     for (i, p) in fx.params.iter().enumerate() {
         match p.ty {
             0 | 1 => d.set(i, p.value),
@@ -383,7 +479,6 @@ fn create_dsp(cx: &Cx, fx: &'static Fx) -> Option<Dsp> {
             _ => {}
         }
     }
-    Some(d)
 }
 
 impl Strip {
@@ -401,7 +496,16 @@ impl Strip {
         }
     }
 
-    fn new(cx: &mut Cx, def: &'static Bus) -> Strip {
+    /// The strip of bus [def] for passes of up to [frames] frames; effects
+    /// the mixer doesn't have go to [unsupported]. [keys]: the automation
+    /// its effects can be given (an instance's).
+    fn build(
+        b: &Build,
+        def: &'static Bus,
+        frames: usize,
+        keys: &[(i32, i64, Prop)],
+        unsupported: &mut Vec<&'static Fx>,
+    ) -> Strip {
         let mut pre = Vec::new();
         let mut post = Vec::new();
         for fx in &def.fx {
@@ -416,10 +520,10 @@ impl Strip {
                     }
                     Stage::Tap(fx)
                 }
-                FX_BUILTIN | FX_PLUGIN => match create_dsp(cx, fx) {
+                FX_BUILTIN | FX_PLUGIN => match create_dsp(b, fx, keys) {
                     Some(dsp) => Stage::Effect { fx, dsp, key: None },
                     None => {
-                        problem!(cx, "unsupported effect {}", cx.s(fx.label));
+                        unsupported.push(fx);
                         continue;
                     }
                 },
@@ -437,12 +541,26 @@ impl Strip {
             def,
             mono: def.layout == 2,
             st: pre,
-            input: Vec::new(),
-            output: Vec::new(),
+            input: vec![0.0; frames * 2],
+            output: vec![0.0; frames * 2],
             out_mono: false,
             gain: None,
             last_peak: 0.0,
             end_peak: 0.0,
+        }
+    }
+
+    /// As built (Dart's new strip), in the memory it has.
+    fn reset(&mut self) {
+        self.out_mono = false;
+        self.gain = None;
+        self.last_peak = 0.0;
+        self.end_peak = 0.0;
+        for s in self.st.iter_mut() {
+            if let Stage::Effect { fx, dsp, .. } = s {
+                dsp.reset();
+                fx_params(dsp, fx);
+            }
         }
     }
 
@@ -468,13 +586,9 @@ impl Strip {
         None
     }
 
+    /// A pass of [frames] (no more than the strip was built for).
     fn begin(&mut self, frames: usize) {
-        let n2 = frames * 2;
-        if self.input.len() < n2 {
-            self.input.resize(n2, 0.0);
-            self.output.resize(n2, 0.0);
-        }
-        self.input[..n2].fill(0.0);
+        self.input[..frames * 2].fill(0.0);
     }
 
     fn add(&mut self, buf: &[f32], frames: usize, src_mono: bool) {
@@ -522,7 +636,7 @@ impl Strip {
         self.end_peak < 1e-7 && !self.keyed(keys)
     }
 
-    fn process(&mut self, frames: usize, sink: &mut dyn Sink, keys: &mut Keys, scratch: &mut Vec<f32>) {
+    fn process(&mut self, frames: usize, sink: &mut dyn Sink, keys: &mut Keys, scratch: &mut [f32]) {
         let n2 = frames * 2;
         let mut in_peak = 0.0f64;
         for i in 0..n2 {
@@ -580,6 +694,9 @@ impl Strip {
                         let kk = key.and_then(|k| keys.slot[k]).map(|i| &keys.pool[i][..]);
                         m = dsp.process(&mut self.output, frames, m, kk);
                     }
+                    if dsp.take_refused() {
+                        sink.refused(fx);
+                    }
                     if dsp.is_compressor() {
                         if let Some(k) = *key {
                             keys.slot[k] = None;
@@ -591,9 +708,6 @@ impl Strip {
                     let g = db_gain(sink.prop(fx.guid, 0).unwrap_or(fx.level));
                     if g == 0.0 {
                         continue;
-                    }
-                    if scratch.len() < n2 {
-                        scratch.resize(n2, 0.0);
                     }
                     for i in 0..n2 {
                         scratch[i] = (self.output[i] as f64 * g) as f32;
@@ -625,16 +739,15 @@ impl Strip {
 
 // ---------------------------------------------------------------- sources
 
-/// SourceReader.
+/// SourceReader (its chunk is the render's, [Cx::chunk]).
 struct Reader {
     src: SrcRef,
-    chunk: Vec<f32>,
     one: [f32; 16],
 }
 
 impl Reader {
     fn new(src: SrcRef) -> Reader {
-        Reader { src, chunk: Vec::new(), one: [0.0; 16] }
+        Reader { src, one: [0.0; 16] }
     }
 }
 
@@ -716,6 +829,7 @@ fn src_read(sh: &Shared, s: &SrcRef, out: &mut [f32], frame: i64, count: i64) ->
 /// SourceReader.addInto: false once the source has ended.
 fn reader_add(
     sh: &Shared,
+    chunk: &mut [f32],
     rd: &mut Reader,
     out: &mut [f32],
     at: i64,
@@ -739,13 +853,16 @@ fn reader_add(
     let mut pos = *posp;
     let first = if pos < 0.0 { 0 } else { dfloor(pos) };
     let last = dfloor(pos + n as f64 * rate) + 1;
-    let span = if lp { 0 } else { (if last < frames { last } else { frames - 1 }) - first + 1 };
+    let end = if last < frames { last } else { frames - 1 };
+    let span = if lp { 0 } else { end - first + 1 };
+    // The frames in the chunk: [base, base + have). Dart reads the span at
+    // once; a span longer than the chunk is read in pieces (the same
+    // samples).
+    let room = (chunk.len() as i64 / ch).max(2);
+    let (mut base, mut have) = (first, 0i64);
     if span > 0 {
-        let need = (span * ch) as usize;
-        if rd.chunk.len() < need {
-            rd.chunk = vec![0.0; need];
-        }
-        src_read(sh, src, &mut rd.chunk, first, span);
+        have = span.min(room);
+        src_read(sh, src, chunk, first, have);
     }
     for i in 0..n {
         if pos >= frames as f64 {
@@ -773,12 +890,18 @@ fn reader_add(
             l1 = rd.one[0] as f64;
             r1 = if ch > 1 { rd.one[1] as f64 } else { l1 };
         } else {
-            let k = ((f - first) * ch) as usize;
-            l0 = rd.chunk[k] as f64;
-            r0 = if ch > 1 { rd.chunk[k + 1] as f64 } else { l0 };
+            let hi = if f + 1 < frames { f + 1 } else { f };
+            if f < base || hi >= base + have {
+                base = f;
+                have = (end - f + 1).min(room);
+                src_read(sh, src, chunk, f, have);
+            }
+            let k = ((f - base) * ch) as usize;
+            l0 = chunk[k] as f64;
+            r0 = if ch > 1 { chunk[k + 1] as f64 } else { l0 };
             if f + 1 < frames {
-                l1 = rd.chunk[k + ch as usize] as f64;
-                r1 = if ch > 1 { rd.chunk[k + ch as usize + 1] as f64 } else { l1 };
+                l1 = chunk[k + ch as usize] as f64;
+                r1 = if ch > 1 { chunk[k + ch as usize + 1] as f64 } else { l1 };
             } else {
                 l1 = l0;
                 r1 = r0;
@@ -813,22 +936,36 @@ fn src_format(src: &Src, bus_mono: bool) -> (f64, bool) {
 
 // ---------------------------------------------------------------- instances
 
-/// Shared by the instance's voices and the scatterer that spawned it.
-type SoundRef = Arc<AtomicRefCell<Sound>>;
-
 enum Body {
+    /// A slot's stand-in while its sound renders.
+    Empty,
     Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)> },
-    Nested { event: Box<Inst>, inst: &'static crate::model::Inst, buf: Vec<f32> },
-    Scatter { inst: &'static crate::model::Inst, live: Vec<SoundRef>, spawned: i64, stopped: bool },
+    /// A nested event: an instance from its instrument's pool, back there
+    /// when the sound goes.
+    Nested { event: Owned<Inst>, inst: &'static crate::model::Inst },
+    /// Its live spawns are the sounds it owns ([spawn_owner]) that haven't
+    /// ended.
+    Scatter { inst: &'static crate::model::Inst, spawned: i64, stopped: bool },
 }
 
 struct Sound {
+    /// The instance's count of sounds when it started (names a scatterer's
+    /// spawns).
+    serial: usize,
     owner: usize,
     cutoff: bool,
     ended: bool,
     bus: usize,
     delay: i64,
     body: Body,
+}
+
+const EMPTY: Sound = Sound { serial: 0, owner: 0, cutoff: false, ended: true, bus: 0, delay: 0, body: Body::Empty };
+
+/// The owner of a scatterer's spawns (placements and sheets own theirs by
+/// address, which never has the top bit set).
+fn spawn_owner(serial: usize) -> usize {
+    (1 << (usize::BITS - 1)) | serial
 }
 
 struct Locked {
@@ -838,14 +975,88 @@ struct Locked {
     gain: f64,
 }
 
-#[derive(Default)]
+/// A pitched instance's resampler, built with the instance (when its pitch
+/// can move) and started at its first pitched pass.
 struct Pitched {
     ratio: f64,
     pos: f64,
     count: i64,
     held: Vec<(i32, Vec<f32>)>,
+    /// Buffers for [held] (each room for a raw pass and what is left over).
+    spare: Vec<Vec<f32>>,
     main: Vec<f32>,
     sends: OutMap,
+}
+
+/// Instances of a nested event, built for one event instrument.
+struct Pool {
+    inst: &'static crate::model::Inst,
+    free: Vec<Owned<Inst>>,
+}
+
+/// The most an instrument (and the multis it is picked from) raises a
+/// nested event's pitch, in semitones: its pitch and pitch modulators.
+fn inst_pitch(i: &crate::model::Inst) -> f64 {
+    let mut b = i.pitch.abs();
+    if let Some(p) = i.prop(1) {
+        for m in &p.mods {
+            b += m.min.abs().max(m.max.abs()) / 100.0 * 48.0;
+        }
+    }
+    b
+}
+
+/// The most an event's own pitch modulators move it (semitones).
+fn own_pitch(def: &Event) -> f64 {
+    let mut b = 0.0;
+    for p in &def.master.props {
+        if p.index != 1 {
+            continue;
+        }
+        for m in &p.mods {
+            if m.kind == MOD_RANDOM {
+                b += match &p.map {
+                    Some(mp) => {
+                        let (lo, hi) = mp.y.iter().fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+                        (hi - lo).max(0.0)
+                    }
+                    None => m.min.abs().max(m.max.abs()),
+                };
+            }
+        }
+    }
+    b
+}
+
+/// Counts the multis and scatterers (their playlists) in [i].
+fn count_multis(i: &crate::model::Inst, n: &mut usize) {
+    if i.kind == INST_MULTI || i.kind == INST_SCATTERER {
+        *n += 1;
+    }
+    for (_, e) in &i.entries {
+        count_multis(e, n);
+    }
+}
+
+/// Calls [f] for every nested-event instrument [i] can play, with the
+/// pitch it can add on the way and how many can play at once.
+fn nested_insts(i: &'static crate::model::Inst, pitch: f64, poly: usize, f: &mut impl FnMut(&'static crate::model::Inst, f64, usize)) {
+    let pitch = pitch + inst_pitch(i);
+    match i.kind {
+        INST_EVENT => f(i, pitch, poly),
+        INST_MULTI => {
+            for (_, e) in &i.entries {
+                nested_insts(e, pitch, poly, f);
+            }
+        }
+        INST_SCATTERER => {
+            let poly = if i.max_poly > 0 { i.max_poly as usize } else { SPAWN_POOL };
+            for (_, e) in &i.entries {
+                nested_insts(e, pitch, poly.min(MAX_SOUNDS), f);
+            }
+        }
+        _ => {}
+    }
 }
 
 const KEY_MAIN: i32 = -2;
@@ -872,7 +1083,9 @@ pub struct Inst {
     master: usize,
     input_bus: Option<Strip>,
     send_out: OutMap,
-    voices: Vec<SoundRef>,
+    voices: Vec<Sound>,
+    /// Sounds started so far.
+    sounds: usize,
     base_db: f64,
     pitch: f64,
     env: Option<&'static Mod>,
@@ -881,15 +1094,30 @@ pub struct Inst {
     released: f64,
     release_from: f64,
     pitched: Option<Box<Pitched>>,
+    /// The resampler is running (Dart: `_pitched != null`).
+    pitched_on: bool,
     async_inside: Vec<bool>,
     sheet_inside: Vec<bool>,
-    locked: Vec<Option<Box<Locked>>>,
+    locked: Vec<Option<Locked>>,
     playlists: Vec<(i32, i64)>,
     volume: f64,
     vol_prev: Option<f64>,
     programmer_started: bool,
     /// The relative position (azimuth, distance), once set.
     spatial: Option<(f64, f64)>,
+    /// The most frames one render() is asked for, and one raw pass (more
+    /// when its pitch can rise).
+    outer: usize,
+    cap: usize,
+    /// The nested events it can start.
+    nested: Vec<Pool>,
+    /// Effects the mixer doesn't have (reported when it starts).
+    unsupported: Vec<&'static Fx>,
+    /// A pass's send scratch, fade gains, and (as a nested event) the
+    /// buffer its parent renders it into.
+    scratch: Vec<f32>,
+    gains: Vec<f32>,
+    nest_buf: Vec<f32>,
 }
 
 /// The parameter values an instance's automation reads.
@@ -1014,7 +1242,11 @@ impl Sink for InstSink<'_, '_> {
             return;
         }
         let key = if fx.return_path >= 0 { fx.return_path } else { fx.return_bus };
-        let o = self.send_out.put(key, buf.len());
+        let Some(o) = self.send_out.put(key, buf.len()) else {
+            let (k, p) = (self.cx.s(key), self.cx.s(self.path));
+            problem!(self.cx, "no room for send {} in {}", k, p);
+            return;
+        };
         let k = if mono { UPMIX } else { 1.0 };
         for i in 0..buf.len() {
             o[i] = (o[i] as f64 + buf[i] as f64 * k) as f32;
@@ -1024,29 +1256,37 @@ impl Sink for InstSink<'_, '_> {
         let p = self.cx.s(self.path);
         problem!(self.cx, "sidechain inside an event: {}", p);
     }
+    fn refused(&mut self, fx: &'static Fx) {
+        let (l, p) = (self.cx.s(fx.label), self.cx.s(self.path));
+        problem!(self.cx, "echo {} in {}: delay over the room it was built with", l, p);
+    }
 }
 
 impl Inst {
-    fn new(cx: &mut Cx, def: &'static Event, rng: Rng, programmer: Option<SrcRef>, seek: f64) -> Box<Inst> {
+    /// Builds an instance of [def] for render calls of up to [outer]
+    /// frames, with everything it can use while it plays; [pitch]: the most
+    /// a parent's instrument raises its pitch (semitones). Not on the
+    /// render thread: the poster builds a start's instance, an instance its
+    /// nested events'.
+    pub fn build(b: &Build, def: &'static Event, outer: usize, pitch: f64) -> Inst {
         let np = def.params.len();
-        let mut values = vec![0.0; np];
         let mut slot = vec![0usize; np];
-        for i in 0..np {
-            let s = def.params[..i].iter().position(|q| q.guid == def.params[i].guid).unwrap_or(i);
-            slot[i] = s;
-            let p = &def.params[i];
-            values[s] = dclamp(p.def, p.min, p.max);
+        for (i, s) in slot.iter_mut().enumerate() {
+            *s = def.params[..i].iter().position(|q| q.guid == def.params[i].guid).unwrap_or(i);
         }
+        let rise = pitch + own_pitch(def);
+        let cap = if rise > 0.0 { (outer as f64 * dpow(2.0, rise / 12.0)).ceil() as usize + 4 } else { outer };
+        let mut unsupported = Vec::new();
         let mut strips: Vec<Strip> = Vec::new();
         let mut strip_guid: Vec<i32> = Vec::new();
         for bi in 0..def.nbuses() {
-            let b = def.bus(bi);
-            let s = Strip::new(cx, b);
-            match strip_guid.iter().position(|&g| g == b.guid) {
+            let bus = def.bus(bi);
+            let s = Strip::build(b, bus, cap, &def.keys, &mut unsupported);
+            match strip_guid.iter().position(|&g| g == bus.guid) {
                 Some(k) => strips[k] = s,
                 None => {
                     strips.push(s);
-                    strip_guid.push(b.guid);
+                    strip_guid.push(bus.guid);
                 }
             }
         }
@@ -1054,28 +1294,75 @@ impl Inst {
         let order = (0..def.nbuses())
             .map(|bi| strip_guid.iter().position(|&g| g == def.bus(bi).guid).unwrap_or(master))
             .collect();
-        let input_bus = def.input_bus.as_ref().map(|b| Strip::new(cx, b));
-        let mut e = Box::new(Inst {
+        let input_bus = def.input_bus.as_ref().map(|bus| Strip::build(b, bus, cap, &def.keys, &mut unsupported));
+        // The nested events it can start, each instrument's pool built.
+        let mut nested: Vec<Pool> = Vec::new();
+        let mut multis = 0;
+        {
+            let mut add = |i: &'static crate::model::Inst, p: f64, n: usize| {
+                let Some(d) = i.nested.as_deref() else { return };
+                if nested.iter().any(|q| std::ptr::eq(q.inst, i)) {
+                    return;
+                }
+                let free = (0..n).map(|_| Owned::new(b.garbage, Inst::build(b, d, cap, p))).collect();
+                nested.push(Pool { inst: i, free });
+            };
+            let mut walk = |i: &'static crate::model::Inst| {
+                nested_insts(i, 0.0, NESTED_POOL, &mut add);
+                count_multis(i, &mut multis);
+            };
+            for p in &def.place {
+                walk(&p.inst);
+            }
+            for pd in &def.params {
+                for sh in &pd.sheets {
+                    walk(&sh.inst);
+                }
+            }
+        }
+        // Its sends' keys, and its nested events' (theirs come up into it).
+        let sends = (0..def.nbuses())
+            .map(|bi| def.bus(bi))
+            .chain(def.input_bus.iter())
+            .flat_map(|bus| bus.fx.iter())
+            .filter(|fx| fx.kind == FX_SEND)
+            .count();
+        let keys = sends
+            + nested.iter().map(|q| q.free.first().map_or(0, |c| c.send_out.e.len())).sum::<usize>();
+        let pitched = (rise > 0.0).then(|| {
+            let room = (cap + 8) * 2;
+            Box::new(Pitched {
+                ratio: 1.0,
+                pos: 0.0,
+                count: 0,
+                held: Vec::with_capacity(keys + 1),
+                spare: (0..keys + 1).map(|_| Vec::with_capacity(room)).collect(),
+                main: vec![0.0; cap * 2],
+                sends: OutMap::with(keys, outer * 2),
+            })
+        });
+        Inst {
             def,
-            rng,
-            programmer,
+            rng: Rng(0),
+            programmer: None,
             serial: 0,
             paused: false,
             stopping: false,
             done: false,
             releasing: false,
-            cursor: dround(dmax(0.0, seek) * RATE_F),
+            cursor: 0,
             stop_at: 0,
             pending: None,
-            values,
+            values: vec![0.0; np],
             slot,
             strips,
             strip_guid,
             order,
             master,
             input_bus,
-            send_out: OutMap::default(),
-            voices: Vec::new(),
+            send_out: OutMap::with(keys, cap * 2),
+            voices: Vec::with_capacity(MAX_SOUNDS),
+            sounds: 0,
             base_db: 0.0,
             pitch: 0.0,
             env: None,
@@ -1083,18 +1370,71 @@ impl Inst {
             age: 0.0,
             released: 0.0,
             release_from: 0.0,
-            pitched: None,
+            pitched,
+            pitched_on: false,
             async_inside: vec![false; def.place.len()],
             sheet_inside: vec![false; def.nsheets],
             locked: (0..def.place.len()).map(|_| None).collect(),
-            playlists: Vec::new(),
+            playlists: Vec::with_capacity(multis),
             volume: 1.0,
             vol_prev: None,
             programmer_started: false,
             spatial: None,
-        });
-        e.modulate(cx);
-        e
+            outer,
+            cap,
+            nested,
+            unsupported,
+            scratch: vec![0.0; cap * 2],
+            gains: vec![0.0; cap],
+            nest_buf: vec![0.0; outer * 2],
+        }
+    }
+
+    /// Starts it as new (Dart's EventInstance constructor), in the memory it
+    /// was built with: a start's instance, or a nested event from its pool.
+    fn init(&mut self, cx: &mut Cx, rng: Rng, programmer: Option<SrcRef>, seek: f64) {
+        let def = self.def;
+        self.clear_sounds();
+        self.rng = rng;
+        self.programmer = programmer;
+        self.serial = 0;
+        self.paused = false;
+        self.stopping = false;
+        self.done = false;
+        self.releasing = false;
+        self.cursor = dround(dmax(0.0, seek) * RATE_F);
+        self.stop_at = 0;
+        self.pending = None;
+        self.values.fill(0.0);
+        for i in 0..def.params.len() {
+            let p = &def.params[i];
+            self.values[self.slot[i]] = dclamp(p.def, p.min, p.max);
+        }
+        for fx in &self.unsupported {
+            problem!(cx, "unsupported effect {}", cx.s(fx.label));
+        }
+        for s in self.strips.iter_mut().chain(self.input_bus.iter_mut()) {
+            s.reset();
+        }
+        self.send_out.clear();
+        self.sounds = 0;
+        self.base_db = 0.0;
+        self.pitch = 0.0;
+        self.env = None;
+        self.env_map = None;
+        self.age = 0.0;
+        self.released = 0.0;
+        self.release_from = 0.0;
+        self.pitched_on = false;
+        self.async_inside.fill(false);
+        self.sheet_inside.fill(false);
+        self.locked.fill_with(|| None);
+        self.playlists.clear();
+        self.volume = 1.0;
+        self.vol_prev = None;
+        self.programmer_started = false;
+        self.spatial = None;
+        self.modulate(cx);
     }
 
     fn vals(&self) -> Vals<'_> {
@@ -1200,8 +1540,8 @@ impl Inst {
         if let Some(ib) = self.input_bus.as_mut() {
             ib.set_spatial(azimuth, distance);
         }
-        for v in &self.voices {
-            if let Body::Nested { event, .. } = &mut v.borrow_mut().body {
+        for v in self.voices.iter_mut() {
+            if let Body::Nested { event, .. } = &mut v.body {
                 event.set_spatial(azimuth, distance);
             }
         }
@@ -1253,7 +1593,7 @@ impl Inst {
         let prog = self.programmer.as_ref()?;
         let (frames, rate) = (prog.frames(), prog.rate());
         for v in &self.voices {
-            if let Body::Voice { reader, pos, .. } = &v.borrow().body {
+            if let Body::Voice { reader, pos, .. } = &v.body {
                 if SrcRef::ptr_eq(&reader.src, prog) {
                     return Some(dmax(0.0, frames as f64 - *pos) / rate as f64);
                 }
@@ -1264,16 +1604,57 @@ impl Inst {
 
     fn finish(&mut self) {
         self.done = true;
-        self.voices.clear();
+        self.clear_sounds();
     }
 
+    /// A sound that goes: a nested event's instance back to its pool (its
+    /// own sounds let go), anything else to the collector.
+    fn release(&mut self, s: Sound) {
+        if let Body::Nested { mut event, inst } = s.body {
+            event.clear_sounds();
+            event.programmer = None;
+            event.locked.fill_with(|| None);
+            if let Some(p) = self.nested.iter_mut().find(|p| std::ptr::eq(p.inst, inst)) {
+                if p.free.len() < p.free.capacity() {
+                    p.free.push(event);
+                }
+            }
+        }
+    }
+
+    fn clear_sounds(&mut self) {
+        while let Some(s) = self.voices.pop() {
+            self.release(s);
+        }
+    }
+
+    /// Removes the ended sounds (in order).
     fn sweep(&mut self) {
-        self.voices.retain(|v| !v.borrow().ended);
+        let mut k = 0;
+        while k < self.voices.len() {
+            if self.voices[k].ended {
+                let s = self.voices.remove(k);
+                self.release(s);
+            } else {
+                k += 1;
+            }
+        }
+    }
+
+    /// Starts sound [body]; refused (a problem) when the instance plays its
+    /// most sounds already.
+    fn add_sound(&mut self, cx: &mut Cx, owner: usize, cutoff: bool, bus: usize, delay: i64, body: Body) {
+        if self.voices.len() == self.voices.capacity() {
+            problem!(cx, "more than {} sounds at once in {}: one refused", MAX_SOUNDS, cx.s(self.def.path));
+            self.release(Sound { body, ..EMPTY });
+            return;
+        }
+        self.sounds += 1;
+        self.voices.push(Sound { serial: self.sounds, owner, cutoff, ended: false, bus, delay, body });
     }
 
     fn cut(&mut self, owner: usize) {
-        for v in &self.voices {
-            let mut s = v.borrow_mut();
+        for s in self.voices.iter_mut() {
             if s.owner != owner {
                 continue;
             }
@@ -1290,6 +1671,7 @@ impl Inst {
                         s.ended = true;
                     }
                 }
+                Body::Empty => {}
             }
         }
         self.sweep();
@@ -1389,20 +1771,20 @@ impl Inst {
                 return;
             }
             INST_SCATTERER => {
-                self.voices.push(Arc::new(AtomicRefCell::new(Sound {
-                    owner,
-                    cutoff: false,
-                    ended: false,
-                    bus,
-                    delay: at,
-                    body: Body::Scatter { inst, live: Vec::new(), spawned: 0, stopped: false },
-                })));
+                self.add_sound(cx, owner, false, bus, at, Body::Scatter { inst, spawned: 0, stopped: false });
                 return;
             }
             INST_EVENT => {
-                let Some(nested) = inst.nested.as_deref() else { return };
+                if inst.nested.is_none() {
+                    return;
+                }
                 let rng = Rng::new(dfloor(self.rng.next() * 4294967296.0));
-                let mut child = Inst::new(cx, nested, rng, None, 0.0);
+                let child = self.nested.iter_mut().find(|p| std::ptr::eq(p.inst, inst)).and_then(|p| p.free.pop());
+                let Some(mut child) = child else {
+                    problem!(cx, "nested event pool of {} empty: one refused", cx.s(self.def.path));
+                    return;
+                };
+                child.init(cx, rng, None, 0.0);
                 child.volume = db_gain(volume);
                 child.pitch += pitch;
                 for st in &inst.stubs {
@@ -1411,14 +1793,7 @@ impl Inst {
                 if let Some((a, d)) = self.spatial {
                     child.set_spatial(a, d);
                 }
-                self.voices.push(Arc::new(AtomicRefCell::new(Sound {
-                    owner,
-                    cutoff,
-                    ended: false,
-                    bus,
-                    delay: at,
-                    body: Body::Nested { event: child, inst, buf: Vec::new() },
-                })));
+                self.add_sound(cx, owner, cutoff, bus, at, Body::Nested { event: child, inst });
                 return;
             }
             INST_SINGLE | INST_PROGRAMMER => {}
@@ -1441,14 +1816,8 @@ impl Inst {
             }
         };
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
-        self.voices.push(Arc::new(AtomicRefCell::new(Sound {
-            owner,
-            cutoff,
-            ended: false,
-            bus,
-            delay: at,
-            body: Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos: 0.0, pan },
-        })));
+        let body = Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos: 0.0, pan };
+        self.add_sound(cx, owner, cutoff, bus, at, body);
     }
 
     fn position(&mut self, inst: &crate::model::Inst) -> Option<(f64, f64)> {
@@ -1486,49 +1855,31 @@ impl Inst {
         Some((th.cos() * g, th.sin() * g))
     }
 
-    fn spawn(&mut self, cx: &mut Cx, sc_inst: &'static crate::model::Inst, sc_ptr: usize, sc_bus: usize, at: i64, live: &mut Vec<SoundRef>) {
+    /// A scatterer's spawn, owned by [owner] (its live spawns are the
+    /// owner's sounds that haven't ended).
+    fn spawn(&mut self, cx: &mut Cx, sc_inst: &'static crate::model::Inst, owner: usize, sc_bus: usize, at: i64) {
         let Some(e) = self.pick(sc_inst) else { return };
-        let n = self.voices.len();
         let vol = sc_inst.volume + self.modulation(cx, sc_inst, 0);
         let pit = sc_inst.pitch + self.modulation(cx, sc_inst, 1);
         let pan = self.position(e);
-        self.play(cx, e, at, sc_ptr, sc_bus, false, vol, pit, pan, false);
-        for k in n..self.voices.len() {
-            live.push(self.voices[k].clone());
-        }
+        self.play(cx, e, at, owner, sc_bus, false, vol, pit, pan, false);
     }
 
     // --- sounds ------------------------------------------------------------
 
-    fn render_sound(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
-        let sp = Arc::as_ptr(sr) as usize;
-        let (ended, kind, bus) = {
-            let s = sr.borrow();
-            let kind = match &s.body {
-                Body::Voice { .. } => 0,
-                Body::Nested { .. } => 1,
-                Body::Scatter { .. } => 2,
-            };
-            (s.ended, kind, s.bus)
-        };
-        if ended {
+    /// Renders sound [s] (taken out of its slot): false once it has ended.
+    fn render_sound(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
+        if s.ended {
             return false;
         }
-        match kind {
-            0 => self.render_voice(cx, sr, frames),
-            1 => self.render_nested(cx, sr, frames),
-            _ => {
+        match s.body {
+            Body::Empty => false,
+            Body::Voice { .. } => self.render_voice(cx, s, frames),
+            Body::Nested { .. } => self.render_nested(cx, s, frames),
+            Body::Scatter { inst, spawned, stopped } => {
                 // The scatterer spawns into this instance while it renders.
-                let (inst, mut live, mut spawned, stopped, mut delay) = {
-                    let mut s = sr.borrow_mut();
-                    let d = s.delay;
-                    match &mut s.body {
-                        Body::Scatter { inst, live, spawned, stopped } => {
-                            (*inst, std::mem::take(live), *spawned, *stopped, d)
-                        }
-                        _ => unreachable!(),
-                    }
-                };
+                let owner = spawn_owner(s.serial);
+                let (mut spawned, mut delay) = (spawned, s.delay);
                 let mut stop = stopped;
                 let mut alive = !stop;
                 if alive {
@@ -1538,10 +1889,10 @@ impl Inst {
                             alive = false;
                             break;
                         }
-                        live.retain(|v| !v.borrow().ended);
-                        if inst.max_poly <= 0 || (live.len() as i64) < inst.max_poly {
+                        let live = self.voices.iter().filter(|v| v.owner == owner && !v.ended).count();
+                        if inst.max_poly <= 0 || (live as i64) < inst.max_poly {
                             spawned += 1;
-                            self.spawn(cx, inst, sp, bus, delay, &mut live);
+                            self.spawn(cx, inst, owner, s.bus, delay);
                         }
                         let sec = self.rng.range(inst.spawn_min, inst.spawn_max);
                         delay += dround(sec * RATE_F).max(1);
@@ -1550,22 +1901,16 @@ impl Inst {
                         delay -= frames;
                     }
                 }
-                let mut s = sr.borrow_mut();
                 s.delay = delay;
-                if let Body::Scatter { live: l, spawned: sp2, stopped: st, .. } = &mut s.body {
-                    *l = live;
-                    *sp2 = spawned;
-                    *st = stop;
-                }
+                s.body = Body::Scatter { inst, spawned, stopped: stop };
                 alive
             }
         }
     }
 
-    fn render_voice(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
-        let mut s = sr.borrow_mut();
+    fn render_voice(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
         let bus = s.bus;
-        let Sound { delay, body, .. } = &mut *s;
+        let Sound { delay, body, .. } = s;
         let Body::Voice { reader, rate, gain, lp, pos, pan } = body else { unreachable!() };
         let src = &reader.src;
         if !src.ready() {
@@ -1594,6 +1939,7 @@ impl Inst {
         let mut p = *pos;
         let more = reader_add(
             cx.sh,
+            &mut *cx.chunk,
             reader,
             &mut self.strips[bus].input,
             at,
@@ -1615,8 +1961,7 @@ impl Inst {
         true
     }
 
-    fn render_nested(&mut self, cx: &mut Cx, sr: &SoundRef, frames: i64) -> bool {
-        let mut s = sr.borrow_mut();
+    fn render_nested(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
         let bus = s.bus;
         if s.delay >= frames {
             s.delay -= frames;
@@ -1624,18 +1969,21 @@ impl Inst {
         }
         let at = s.delay;
         s.delay = 0;
-        let Body::Nested { event, inst, buf } = &mut s.body else { unreachable!() };
+        let Body::Nested { event, inst } = &mut s.body else { unreachable!() };
         for st in &inst.stubs {
             if let Some(v) = self.vals().automated(inst.prop(st.index), None) {
                 event.set_param_guid(st.guid, v);
             }
         }
         let n = (frames - at) as usize;
-        if buf.len() != n * 2 {
-            *buf = vec![0.0; n * 2];
-        } else {
-            buf.fill(0.0);
+        let mut whole = std::mem::take(&mut event.nest_buf);
+        if whole.len() < n * 2 {
+            problem!(cx, "nested event pass of {} frames in {}: over its room", n, cx.s(self.def.path));
+            event.nest_buf = whole;
+            return true;
         }
+        let buf = &mut whole[..n * 2];
+        buf.fill(0.0);
         event.render(cx, buf, n as i64);
         let at = at as usize;
         let strip = &mut self.strips[bus];
@@ -1651,8 +1999,12 @@ impl Inst {
                 input[at * 2 + f] = (input[at * 2 + f] as f64 + buf[f] as f64) as f32;
             }
         }
+        event.nest_buf = whole;
         for (key, val) in event.send_out.iter() {
-            let o = self.send_out.put(key, frames as usize * 2);
+            let Some(o) = self.send_out.put(key, frames as usize * 2) else {
+                problem!(cx, "no room for send {} in {}", cx.s(key), cx.s(self.def.path));
+                continue;
+            };
             for f in 0..val.len() {
                 o[at * 2 + f] = (o[at * 2 + f] as f64 + val[f] as f64) as f32;
             }
@@ -1662,7 +2014,7 @@ impl Inst {
 
     // --- the timeline ----------------------------------------------------
 
-    fn lock(&mut self, cx: &mut Cx, p: &'static Placement) -> Option<Box<Locked>> {
+    fn lock(&mut self, cx: &mut Cx, p: &'static Placement) -> Option<Locked> {
         let inst = &p.inst;
         if inst.kind != INST_SINGLE {
             problem!(cx, "unsupported timelocked {} in {}", cx.s(inst.kind_str), cx.s(self.def.path));
@@ -1678,7 +2030,7 @@ impl Inst {
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let reader = Reader::new(src);
         let gain = db_gain(volume + self.modulation(cx, inst, 0));
-        Some(Box::new(Locked { reader, bus, rate, gain }))
+        Some(Locked { reader, bus, rate, gain })
     }
 
     fn grid(&self, t: &Trans, x: f64) -> i64 {
@@ -1762,7 +2114,7 @@ impl Inst {
         }
     }
 
-    fn render_locked(&mut self, cx: &mut Cx, c: i64, run: i64, at: i64, gains: &mut Vec<f32>) {
+    fn render_locked(&mut self, cx: &mut Cx, c: i64, run: i64, at: i64, gains: &mut [f32]) {
         if run <= 0 {
             return;
         }
@@ -1788,9 +2140,6 @@ impl Inst {
             let mut has_gains = false;
             if let Some(fade) = p.inst.prop(4) {
                 if !fade.autos.is_empty() {
-                    if gains.len() < n as usize {
-                        gains.resize(n as usize, 0.0);
-                    }
                     for i in 0..n {
                         let x = (lo + i) as f64;
                         gains[i as usize] = self.vals().automated(Some(fade), Some(x)).unwrap_or(0.0) as f32;
@@ -1805,6 +2154,7 @@ impl Inst {
             let bus = s.bus;
             reader_add(
                 cx.sh,
+                &mut *cx.chunk,
                 &mut s.reader,
                 &mut self.strips[bus].input,
                 at + lo - c,
@@ -1823,7 +2173,7 @@ impl Inst {
         }
     }
 
-    fn timeline(&mut self, cx: &mut Cx, frames: i64, gains: &mut Vec<f32>) {
+    fn timeline(&mut self, cx: &mut Cx, frames: i64, gains: &mut [f32]) {
         let d = self.def;
         for (k, p) in d.place.iter().enumerate() {
             if !p.timelocked || self.cursor < p.start || self.cursor >= p.start + p.length {
@@ -1931,7 +2281,7 @@ impl Inst {
 
     // --- rendering -----------------------------------------------------
 
-    fn process_strip(&mut self, cx: &mut Cx, idx: Option<usize>, frames: usize, scratch: &mut Vec<f32>) {
+    fn process_strip(&mut self, cx: &mut Cx, idx: Option<usize>, frames: usize, scratch: &mut [f32]) {
         let mut s = match idx {
             Some(i) => std::mem::replace(&mut self.strips[i], Strip::empty()),
             None => match self.input_bus.take() {
@@ -1963,25 +2313,31 @@ impl Inst {
             return;
         }
         let fu = frames as usize;
+        if fu > self.cap {
+            problem!(cx, "audio pass of {} frames in {}: built for {}", fu, cx.s(self.def.path), self.cap);
+            return;
+        }
         for s in self.strips.iter_mut() {
             s.begin(fu);
         }
         if let Some(ib) = self.input_bus.as_mut() {
             ib.begin(fu);
         }
-        let mut gains = Vec::new();
+        let mut gains = std::mem::take(&mut self.gains);
         self.trigger_sheets(cx);
         self.timeline(cx, frames, &mut gains);
+        self.gains = gains;
         let mut k = 0;
         while k < self.voices.len() {
-            let v = self.voices[k].clone();
-            if !self.render_sound(cx, &v, frames) {
-                v.borrow_mut().ended = true;
+            let mut s = std::mem::replace(&mut self.voices[k], EMPTY);
+            if !self.render_sound(cx, &mut s, frames) {
+                s.ended = true;
             }
+            self.voices[k] = s;
             k += 1;
         }
         self.sweep();
-        let mut scratch = Vec::new();
+        let mut scratch = std::mem::take(&mut self.scratch);
         for oi in 0..self.order.len() {
             let i = self.order[oi];
             self.process_strip(cx, Some(i), fu, &mut scratch);
@@ -2000,6 +2356,7 @@ impl Inst {
             self.strips[master].output = src;
             self.process_strip(cx, None, fu, &mut scratch);
         }
+        self.scratch = scratch;
         let last: &Strip = match &self.input_bus {
             Some(ib) => ib,
             None => &self.strips[master],
@@ -2049,30 +2406,51 @@ impl Inst {
         let need = dfloor(pt.pos + (frames - 1) as f64 * pt.ratio) + 2;
         if need > pt.count {
             let n = need - pt.count;
+            let n2 = (n * 2) as usize;
+            if n as usize > self.cap {
+                problem!(cx, "pitched pass of {} frames in {}: built for {}", n, cx.s(self.def.path), self.cap);
+                self.pitched = Some(pt);
+                return;
+            }
             let mut main = std::mem::take(&mut pt.main);
-            main.clear();
-            main.resize((n * 2) as usize, 0.0);
-            self.render_raw(cx, &mut main, n);
+            main[..n2].fill(0.0);
+            self.render_raw(cx, &mut main[..n2], n);
             let count = pt.count;
-            let held_of = |pt: &mut Pitched, key: i32| -> usize {
-                match pt.held.iter().position(|h| h.0 == key) {
-                    Some(i) => i,
-                    None => {
-                        pt.held.push((key, vec![0.0; (count * 2) as usize]));
-                        pt.held.len() - 1
-                    }
+            // The held buffer of [key] (Dart: putIfAbsent, zeros up to the
+            // frames held so far); None when it has no room.
+            let held_of = |pt: &mut Pitched, key: i32| -> Option<usize> {
+                if let Some(i) = pt.held.iter().position(|h| h.0 == key) {
+                    return Some(i);
                 }
+                let mut v = pt.spare.pop()?;
+                v.clear();
+                v.resize((count * 2) as usize, 0.0);
+                pt.held.push((key, v));
+                Some(pt.held.len() - 1)
             };
-            let i = held_of(pt.as_mut(), KEY_MAIN);
-            pt.held[i].1.extend_from_slice(&main[..(n * 2) as usize]);
+            let room = |v: &Vec<f32>, add: usize| v.len() + add <= v.capacity();
+            let mut full = false;
+            match held_of(pt.as_mut(), KEY_MAIN) {
+                Some(i) if room(&pt.held[i].1, n2) => pt.held[i].1.extend_from_slice(&main[..n2]),
+                _ => full = true,
+            }
             for (key, val) in self.send_out.iter() {
-                let i = held_of(pt.as_mut(), key);
-                pt.held[i].1.extend_from_slice(&val[..(n * 2) as usize]);
+                match held_of(pt.as_mut(), key) {
+                    Some(i) if room(&pt.held[i].1, n2) => pt.held[i].1.extend_from_slice(&val[..n2]),
+                    _ => full = true,
+                }
             }
             for h in pt.held.iter_mut() {
                 if (h.1.len() as i64) < (count + n) * 2 {
-                    h.1.resize(h.1.len() + (n * 2) as usize, 0.0);
+                    if room(&h.1, n2) {
+                        h.1.resize(h.1.len() + n2, 0.0);
+                    } else {
+                        full = true;
+                    }
                 }
+            }
+            if full {
+                problem!(cx, "pitched buffers of {} full", cx.s(self.def.path));
             }
             pt.count += n;
             pt.main = main;
@@ -2083,7 +2461,18 @@ impl Inst {
             let (key, ratio, pos0) = (pt.held[hi].0, pt.ratio, pt.pos);
             let mut tmp = std::mem::take(&mut pt.held[hi].1);
             {
-                let o: &mut [f32] = if key == KEY_MAIN { &mut out[..] } else { pt.sends.put(key, fu * 2) };
+                let o: &mut [f32] = if key == KEY_MAIN {
+                    &mut out[..]
+                } else {
+                    match pt.sends.put(key, fu * 2) {
+                        Some(o) => o,
+                        None => {
+                            std::mem::swap(&mut pt.held[hi].1, &mut tmp);
+                            problem!(cx, "no room for pitched send {} in {}", cx.s(key), cx.s(self.def.path));
+                            continue;
+                        }
+                    }
+                };
                 let mut p = pos0;
                 for f in 0..fu {
                     let k = dfloor(p) as usize;
@@ -2100,7 +2489,10 @@ impl Inst {
         }
         self.send_out.clear();
         for (key, val) in pt.sends.iter() {
-            self.send_out.put(key, val.len()).copy_from_slice(val);
+            match self.send_out.put(key, val.len()) {
+                Some(o) => o.copy_from_slice(val),
+                None => problem!(cx, "no room for send {} in {}", cx.s(key), cx.s(self.def.path)),
+            }
         }
         let end = pt.pos + frames as f64 * pt.ratio;
         let drop = dfloor(end).min(pt.count);
@@ -2117,12 +2509,27 @@ impl Inst {
         if self.done || self.paused {
             return;
         }
-        if self.pitch == 0.0 && self.pitched.is_none() {
+        if frames as usize > self.outer {
+            problem!(cx, "audio pass of {} frames in {}: built for {}", frames, cx.s(self.def.path), self.outer);
+            return;
+        }
+        if self.pitch == 0.0 && !self.pitched_on {
             self.render_raw(cx, out, frames);
             return;
         }
-        if self.pitched.is_none() {
-            self.pitched = Some(Box::new(Pitched { ratio: dpow(2.0, self.pitch / 12.0), ..Default::default() }));
+        if !self.pitched_on {
+            let Some(pt) = self.pitched.as_mut() else {
+                problem!(cx, "pitch {} of {} out of its built range", self.pitch, cx.s(self.def.path));
+                return;
+            };
+            pt.ratio = dpow(2.0, self.pitch / 12.0);
+            pt.pos = 0.0;
+            pt.count = 0;
+            while let Some((_, v)) = pt.held.pop() {
+                pt.spare.push(v);
+            }
+            pt.sends.clear();
+            self.pitched_on = true;
         }
         self.render_pitched(cx, out, frames);
     }
@@ -2142,7 +2549,7 @@ fn sample(cx: &mut Cx, w: i32) -> Option<SrcRef> {
 
 // ---------------------------------------------------------------- the mixer
 
-struct Snap {
+pub struct Snap {
     def: &'static Event,
     order: i64,
     priority: i64,
@@ -2151,6 +2558,18 @@ struct Snap {
 }
 
 impl Snap {
+    /// A snapshot instance of [def] (built by the poster; the render gives
+    /// it its order).
+    pub fn build(def: &'static Event) -> Snap {
+        Snap {
+            def,
+            order: 0,
+            priority: def.priority,
+            stopped: false,
+            values: def.snap_params.iter().map(|sp| def.params[sp.1].def).collect(),
+        }
+    }
+
     fn intensity(&self) -> f64 {
         let d = self.def;
         let mut v = 1.0;
@@ -2189,7 +2608,7 @@ struct Graph {
     comps: Vec<(i32, usize, usize)>,
     keys: Keys,
     pkeys: Vec<PropSlot>,
-    active: Vec<Box<Snap>>,
+    active: Vec<Owned<Snap>>,
     block: i64,
 }
 
@@ -2200,7 +2619,7 @@ struct GraphSink<'a, 'b> {
     by_path: &'a [i32],
     comps: &'a [(i32, usize, usize)],
     pkeys: &'a mut Vec<PropSlot>,
-    active: &'a [Box<Snap>],
+    active: &'a [Owned<Snap>],
     block: i64,
 }
 
@@ -2261,6 +2680,10 @@ impl Sink for GraphSink<'_, '_> {
             Some(r) => self.buses[r].add(buf, buf.len() / 2, mono),
         }
     }
+    fn refused(&mut self, fx: &'static Fx) {
+        let l = self.cx.s(fx.label);
+        problem!(self.cx, "echo {}: delay over the room it was built with", l);
+    }
     fn sidechain(&mut self, targets: &[i32], buf: &[f32], keys: &mut Keys) {
         // This tap's buffer, handed to every target without a key.
         let mut shared: Option<usize> = None;
@@ -2271,7 +2694,10 @@ impl Sink for GraphSink<'_, '_> {
                     let i = match shared {
                         Some(i) => i,
                         None => {
-                            let i = keys.alloc(buf);
+                            let Some(i) = keys.alloc(buf) else {
+                                problem!(self.cx, "no room for a sidechain key");
+                                continue;
+                            };
                             shared = Some(i);
                             i
                         }
@@ -2304,11 +2730,17 @@ impl Graph {
             comps: Vec::new(),
             keys: Keys::default(),
             pkeys: Vec::new(),
-            active: Vec::new(),
+            active: Vec::with_capacity(MAX_SNAPSHOTS),
             block: 0,
         };
+        let garbage = cx.sh.garbage.clone();
+        let build = Build { m, garbage: &garbage };
+        let mut unsupported = Vec::new();
         for (i, b) in m.buses.iter().enumerate() {
-            let mut s = Strip::new(cx, b);
+            let mut s = Strip::build(&build, b, BLOCK, &[], &mut unsupported);
+            for fx in unsupported.drain(..) {
+                problem!(cx, "unsupported effect {}", cx.s(fx.label));
+            }
             let prev = lookup(&g.by_guid, b.guid);
             match prev {
                 None => g.unique.push(i),
@@ -2344,6 +2776,7 @@ impl Graph {
             }
             g.buses.push(s);
         }
+        g.keys = Keys::with(g.keys.slot.len(), BLOCK * 2);
         // Kahn's order: children before parents, senders before returns,
         // sidechain sources before their compressors' buses.
         let nb = g.buses.len();
@@ -2437,7 +2870,7 @@ impl Graph {
         g
     }
 
-    fn render(&mut self, cx: &mut Cx, inputs: &OutMap, frames: usize, scratch: &mut Vec<f32>) {
+    fn render(&mut self, cx: &mut Cx, inputs: &OutMap, frames: usize, scratch: &mut [f32]) {
         self.active.retain(|s| !s.stopped);
         self.active.sort_unstable_by(|a, b| a.priority.cmp(&b.priority).then(a.order.cmp(&b.order)));
         self.block += 1;
@@ -2489,7 +2922,7 @@ pub struct Core {
     seed: i64,
     started: i64,
     snap_started: i64,
-    insts: Vec<Box<Inst>>,
+    insts: Vec<Owned<Inst>>,
     /// Command ids → the instance's serial.
     live: Vec<(i32, i64)>,
     ended: Vec<i64>,
@@ -2502,31 +2935,78 @@ pub struct Core {
     inputs: OutMap,
     queue: Vec<Cmd>,
     scratch: Vec<f32>,
+    chunk: Vec<f32>,
     pub position: i64,
     seen: Vec<u32>,
+}
+
+/// The keys instances' outputs reach the mixer by: the root bus, input
+/// buses' outputs and every event's (and nested event's) sends.
+fn input_keys(m: &Model) -> usize {
+    fn add(k: &mut Vec<i32>, v: i32) {
+        if !k.contains(&v) {
+            k.push(v);
+        }
+    }
+    fn event(k: &mut Vec<i32>, e: &Event) {
+        if let Some(b) = &e.input_bus {
+            if b.output_path >= 0 {
+                add(k, b.output_path);
+            }
+        }
+        for bus in (0..e.nbuses()).map(|bi| e.bus(bi)).chain(e.input_bus.iter()) {
+            for fx in bus.fx.iter().filter(|fx| fx.kind == FX_SEND) {
+                add(k, if fx.return_path >= 0 { fx.return_path } else { fx.return_bus });
+            }
+        }
+        let mut sub = |i: &crate::model::Inst| nested_insts_of(i, &mut |e| event(k, e));
+        for p in &e.place {
+            sub(&p.inst);
+        }
+        for pd in &e.params {
+            for s in &pd.sheets {
+                sub(&s.inst);
+            }
+        }
+    }
+    fn nested_insts_of(i: &crate::model::Inst, f: &mut dyn FnMut(&Event)) {
+        if let Some(n) = i.nested.as_deref() {
+            f(n);
+        }
+        for (_, e) in &i.entries {
+            nested_insts_of(e, f);
+        }
+    }
+    let mut k = vec![m.s_bus_root];
+    for e in &m.events {
+        event(&mut k, e);
+    }
+    k.len()
 }
 
 impl Core {
     pub fn new(sh: &Shared, seed: i64) -> Core {
         let mut seen = vec![0u32; 4096];
         let mut slots: Vec<Option<SrcRef>> = (0..sh.m.waves.len()).map(|_| None).collect();
-        let mut cx = Cx { m: sh.m, sh, seen: &mut seen, slots: &mut slots };
+        let mut chunk = vec![0.0; CHUNK];
+        let mut cx = Cx { m: sh.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk };
         let graph = Graph::new(&mut cx);
         Core {
             m: sh.m,
             seed,
             started: 0,
             snap_started: 0,
-            insts: Vec::with_capacity(256),
-            live: Vec::with_capacity(256),
+            insts: Vec::with_capacity(MAX_INSTANCES),
+            live: Vec::with_capacity(MAX_INSTANCES),
             ended: vec![i64::MIN; ENDED],
             nended: 0,
-            snaplive: Vec::with_capacity(64),
+            snaplive: Vec::with_capacity(MAX_SNAPSHOTS),
             slots,
             graph,
-            inputs: OutMap::default(),
+            inputs: OutMap::with(input_keys(sh.m), BLOCK * 2),
             queue: Vec::with_capacity(QUEUE),
-            scratch: Vec::new(),
+            scratch: vec![0.0; BLOCK * 2],
+            chunk,
             position: 0,
             seen,
         }
@@ -2579,11 +3059,11 @@ impl Core {
 
     fn start(&mut self, cx: &mut Cx, mut c: Cmd) {
         let prog = c.src.take();
-        if c.event < 0 {
+        let Some(mut e) = c.inst.take().filter(|_| c.event >= 0) else {
             problem!(cx, "unknown event {}", c.name_str());
             return;
-        }
-        let def: &'static Event = &self.m.events[c.event as usize];
+        };
+        let def: &'static Event = e.def;
         let mut seek = c.seek;
         if c.has_resync {
             let len = match &prog {
@@ -2598,13 +3078,20 @@ impl Core {
         }
         self.started += 1;
         let rng = Rng::new(self.seed.wrapping_mul(0x9e3779b1).wrapping_add(self.started));
-        let mut e = Inst::new(cx, def, rng, prog, seek);
+        if self.insts.len() == self.insts.capacity() {
+            problem!(cx, "more than {} event instances: {} refused", MAX_INSTANCES, cx.s(def.path));
+            return;
+        }
+        e.init(cx, rng, prog, seek);
         let serial = self.started;
         e.serial = serial;
         self.insts.push(e);
-        match self.live.iter_mut().find(|l| l.0 == c.id) {
-            Some(l) => l.1 = serial,
-            None => self.live.push((c.id, serial)),
+        if let Some(l) = self.live.iter_mut().find(|l| l.0 == c.id) {
+            l.1 = serial;
+        } else if self.live.len() < self.live.capacity() {
+            self.live.push((c.id, serial));
+        } else {
+            problem!(cx, "more than {} event ids", MAX_INSTANCES);
         }
     }
 
@@ -2656,16 +3143,16 @@ impl Core {
                     problem!(cx, "unknown snapshot {}", c.name_str());
                     return;
                 }
-                let d: &'static Event = &self.m.snaps[c.event as usize];
+                let Some(mut s) = c.snap.take() else { return };
                 let order = self.snap_started;
                 self.snap_started += 1;
-                let s = Box::new(Snap {
-                    def: d,
-                    order,
-                    priority: d.priority,
-                    stopped: false,
-                    values: d.snap_params.iter().map(|sp| d.params[sp.1].def).collect(),
-                });
+                if self.graph.active.len() == self.graph.active.capacity()
+                    || (self.snaplive.len() == self.snaplive.capacity() && !self.snaplive.iter().any(|l| l.0 == c.id))
+                {
+                    problem!(cx, "more than {} snapshots: {} refused", MAX_SNAPSHOTS, cx.s(s.def.path));
+                    return;
+                }
+                s.order = order;
                 self.graph.active.push(s);
                 match self.snaplive.iter_mut().find(|l| l.0 == c.id) {
                     Some(l) => l.1 = order,
@@ -2720,11 +3207,17 @@ impl Core {
                 Some(b) if b.output_path >= 0 => b.output_path,
                 _ => self.m.s_bus_root,
             };
-            let buf = inputs.put(path, fu * 2);
+            let Some(buf) = inputs.put(path, fu * 2) else {
+                problem!(cx, "no room for mixer input {}", cx.s(path));
+                continue;
+            };
             e.render(cx, buf, frames);
             for k in 0..e.send_out.n {
                 let (key, len) = (e.send_out.e[k].0, e.send_out.e[k].2);
-                let o = inputs.put(key, fu * 2);
+                let Some(o) = inputs.put(key, fu * 2) else {
+                    problem!(cx, "no room for mixer input {}", cx.s(key));
+                    continue;
+                };
                 let v = &e.send_out.e[k].1;
                 for f in 0..len {
                     o[f] = (o[f] as f64 + v[f] as f64) as f32;
@@ -2738,7 +3231,8 @@ impl Core {
         let frames = (out.len() / 2) as i64;
         let mut seen = std::mem::take(&mut self.seen);
         let mut slots = std::mem::take(&mut self.slots);
-        let mut cx = Cx { m: self.m, sh, seen: &mut seen, slots: &mut slots };
+        let mut chunk = std::mem::take(&mut self.chunk);
+        let mut cx = Cx { m: self.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk };
         while let Some(c) = sh.ring.pop() {
             if c.at < 0 || c.op == OP_FORGET || c.op == OP_BIND {
                 self.apply(&mut cx, c);
@@ -2753,7 +3247,7 @@ impl Core {
                 let c = self.queue.remove(0);
                 self.apply(&mut cx, c);
             }
-            let mut n = frames - done;
+            let mut n = (frames - done).min(BLOCK as i64);
             if let Some(q) = self.queue.first() {
                 n = n.min(q.at - self.position);
             }
@@ -2790,6 +3284,7 @@ impl Core {
             self.insts.retain(|e| !e.done);
         }
         self.scratch = scratch;
+        self.chunk = chunk;
         self.seen = seen;
         self.slots = slots;
         sh.position.store(self.position, Ordering::Release);

@@ -81,7 +81,9 @@ jobs:
           cargo clippy --all-targets --manifest-path $LUAC/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
 
       - run: dart pub get
-      - name: mixer parity (synthetic slice; debug build, so the render also runs under assert_no_alloc)
+      # Debug build: the render runs under assert_no_alloc, so an allocation
+      # or free inside it aborts the replay and fails the job.
+      - name: mixer parity (synthetic slice; no allocation in the render)
         run: |
           dart run packages/mcsm_audio/tool/synthetic_slice.dart "$RUNNER_TEMP/synth"
           dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm"
@@ -104,9 +106,7 @@ jobs:
           workspaces: |
             packages/mcsm_audio_out/native/mixer
             packages/mcsm_lua_native/native
-      - name: miri (Tree Borrows; see mixer/src/alloc.rs)
-        env:
-          MIRIFLAGS: -Zmiri-tree-borrows
+      - name: miri
         run: |
           cargo miri test --manifest-path $MIXER/Cargo.toml
           cargo miri test --manifest-path $LUAC/Cargo.toml

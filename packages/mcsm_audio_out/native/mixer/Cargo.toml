@@ -14,19 +14,13 @@ crate-type = ["cdylib", "rlib"]
 # commands from any isolate (many producers) and the render thread's
 # outgoing records.
 crossbeam-queue = "0.3"
-# RefCell's borrow rules with an atomic flag: the render's sounds are
-# shared within the render (voices and scatterers) and the render moves
-# between threads (lockstep callers, the device's thread).
-atomic_refcell = "0.1"
 # The output device on every desktop platform (CoreAudio, WASAPI, ALSA).
 cpal = "0.18"
-# The render thread's allocator: TLSF (constant-time, made for real-time
-# use) over one region reserved per engine.
-rlsf = "0.2"
-# Shared pointers whose last drop on the render thread goes to a collector
-# instead of freeing there.
+# Shared and owned pointers whose last drop on the render thread goes to a
+# collector instead of freeing there (sources, event and snapshot
+# instances).
 basedrop = "0.1"
-# Debug builds check that the render never reaches the system allocator.
+# Debug builds check that the render never allocates or frees.
 assert_no_alloc = "1.1"
 
 # Background decodes below the frame's threads (macOS uses its QoS call).
@@ -42,7 +36,7 @@ cpal = { version = "0.18", features = ["realtime"] }
 cc = "1"
 
 [profile.release]
-# No strip pass, here and for host-side proc-macros (rlsf's rustversion):
+# No strip pass, here and for host-side proc-macros:
 # Xcode 27's strip leaves dylibs dyld refuses ("mis-aligned LINKEDIT string
 # pool"). In the manifest, so no build environment can lose it.
 strip = "none"

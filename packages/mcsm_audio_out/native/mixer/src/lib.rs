@@ -10,11 +10,16 @@
 //! drains them and renders; the service thread opens stream taps and frees
 //! what the render thread let go.
 //!
+//! Memory: the render allocates and frees nothing (spec R3) — what it uses
+//! is built before it runs (engine.rs's limits) and what it lets go goes to
+//! the collector. Everything else uses the system allocator. Debug builds
+//! check the render: the global allocator is `assert_no_alloc`'s wrapper
+//! of the system's, and an allocation or free inside a render aborts.
+//!
 //! `unsafe` lives only at the FFI edge (the `extern "C"` functions here and
-//! in decode/ffi.rs, the decoders' calls, the macOS QoS call) and in the
-//! render thread's allocator (alloc.rs) (docs/memory/decision-native-rust.md).
+//! in decode/ffi.rs, the decoders' calls, the macOS QoS call)
+//! (docs/memory/decision-native-rust.md).
 
-pub mod alloc;
 pub mod decode;
 pub mod device;
 pub mod dmath;
@@ -38,33 +43,30 @@ use decode::stream::Stream;
 use engine::{Cmd, Core, Shared, Stat};
 use source::{Kind, Src, SrcRef};
 
+/// Debug builds: the system allocator, checked (a render that allocates or
+/// frees aborts).
+#[cfg(debug_assertions)]
 #[global_allocator]
-static ALLOC: alloc::MixAlloc = alloc::MixAlloc;
-
-/// The render thread's arena: 1 GiB of address space, committed as used.
-const ARENA: usize = 1 << 30;
+static CHECK: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDisabler;
 
 /// What renders: the device's callback owns it in real time, the engine's
 /// lock guards it in lockstep.
 struct Renderer {
     core: Core,
     sh: Arc<Shared>,
-    /// Declared after `core`: the arena outlives what lives in it.
-    arena: Arc<alloc::ArenaBox>,
     broken: bool,
     start: Instant,
     last_cb: i64,
 }
 
 impl Renderer {
-    /// One render: allocates only from the arena (debug builds abort on a
-    /// system allocation or free inside it).
+    /// One render: allocates and frees nothing (debug builds abort if it
+    /// does).
     fn render_block(&mut self, out: &mut [f32]) {
         if self.broken {
             out.fill(0.0);
             return;
         }
-        let _g = alloc::enter(&self.arena);
         let (core, sh) = (&mut self.core, &*self.sh);
         let r = catch_unwind(AssertUnwindSafe(|| {
             #[cfg(debug_assertions)]
@@ -118,7 +120,6 @@ struct Posters {
 
 pub struct Engine {
     sh: Arc<Shared>,
-    arena: Arc<alloc::ArenaBox>,
     /// The renderer while no device runs (lockstep).
     lockstep: Mutex<Option<Box<Renderer>>>,
     device: Mutex<Option<device::Device>>,
@@ -217,7 +218,6 @@ fn service(sh: Arc<Shared>, run: Arc<AtomicBool>) {
 
 impl Engine {
     fn new(m: &'static model::Model, seed: i64, streaming: bool) -> Option<Engine> {
-        let arena = Arc::new(alloc::ArenaBox::new(ARENA)?);
         let collector = basedrop::Collector::new();
         let sh = Arc::new(Shared {
             m,
@@ -234,14 +234,10 @@ impl Engine {
             paused: AtomicBool::new(false),
             muted: AtomicBool::new(false),
         });
-        let core = {
-            let _g = alloc::enter(&arena);
-            Core::new(&sh, seed)
-        };
-        let r = Renderer { core, sh: sh.clone(), arena: arena.clone(), broken: false, start: Instant::now(), last_cb: 0 };
+        let core = Core::new(&sh, seed);
+        let r = Renderer { core, sh: sh.clone(), broken: false, start: Instant::now(), last_cb: 0 };
         Some(Engine {
             sh,
-            arena,
             lockstep: Mutex::new(Some(Box::new(r))),
             device: Mutex::new(None),
             service: Mutex::new(None),
@@ -259,10 +255,7 @@ impl Engine {
         if let Some(h) = lock(&self.service).take() {
             let _ = h.join();
         }
-        if let Some(r) = lock(&self.lockstep).take() {
-            let _g = alloc::enter(&self.arena);
-            drop(r);
-        }
+        drop(lock(&self.lockstep).take());
         while let Some(c) = self.sh.ring.pop() {
             drop(c);
         }
@@ -289,6 +282,10 @@ impl Engine {
                 let sid = m.id(name);
                 c.event = if sid >= 0 { m.event_by_string[sid as usize] } else { -1 };
                 if c.event >= 0 {
+                    // The instance, built here: the render only starts it.
+                    let b = engine::Build { m, garbage: &sh.garbage };
+                    let def: &'static model::Event = &m.events[c.event as usize];
+                    c.inst = Some(basedrop::Owned::new(&sh.garbage, engine::Inst::build(&b, def, engine::BLOCK, 0.0)));
                     let mut p = lock(&self.posters);
                     let gen = sh.gen.load(Ordering::Acquire);
                     for &w in &m.events[c.event as usize].waves {
@@ -308,6 +305,10 @@ impl Engine {
                 c.set_name(name);
                 let sid = m.id(name);
                 c.event = if sid >= 0 { m.snap_by_string[sid as usize] } else { -1 };
+                if c.event >= 0 {
+                    let def: &'static model::Event = &m.snaps[c.event as usize];
+                    c.snap = Some(basedrop::Owned::new(&sh.garbage, engine::Snap::build(def)));
+                }
             }
             _ => {}
         }
@@ -629,21 +630,6 @@ pub unsafe extern "C" fn mcsm_mix_stats(e: *const Engine, out: *mut i64, max: i3
 pub unsafe extern "C" fn mcsm_mix_missing(e: *const Engine) -> i64 {
     // SAFETY: the caller's contract.
     unsafe { engine(e) }.missing()
-}
-
-/// The arena: [bytes live, system allocator calls made inside the render].
-///
-/// # Safety
-/// [e] is a live engine; [out] has room for 2 int64s.
-#[no_mangle]
-pub unsafe extern "C" fn mcsm_mix_arena(e: *const Engine, out: *mut i64) {
-    // SAFETY: the caller's contract.
-    let a = &unsafe { engine(e) }.arena;
-    // SAFETY: the caller's contract.
-    unsafe {
-        *out = a.live() as i64;
-        *out.add(1) = a.system() as i64;
-    }
 }
 
 #[cfg(test)]

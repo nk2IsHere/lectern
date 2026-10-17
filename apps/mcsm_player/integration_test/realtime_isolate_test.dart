@@ -206,7 +206,8 @@ void main() {
     );
     final s = tester.widget<PlayerApp>(find.byType(PlayerApp)).session;
     // Long enough that music streams are open (their feeder thread freed
-    // arena memory after the engine's teardown: 2026-10-17's crash).
+    // memory of the old render arena after the engine's teardown:
+    // 2026-10-17's crash, before the arena went).
     await until(() => s.runtime.time > 25, 'game time 25 s', seconds: 120);
     await tester.sendKeyEvent(LogicalKeyboardKey.f1);
     await until(

@@ -122,13 +122,10 @@ fn main() {
         out.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>(),
     )
     .unwrap();
-    let mut arena = [0i64; 2];
-    // SAFETY: `e` is live; `arena` holds 2 int64s.
-    unsafe { mcsm_mix_arena(e, arena.as_mut_ptr()) };
     // SAFETY: `e` is live and not used after.
     unsafe { mcsm_mix_destroy(e) };
     match first {
-        None => println!("IDENTICAL: {} samples; arena live {} B, system allocator calls in the render {}", expected.len(), arena[0], arena[1]),
+        None => println!("IDENTICAL: {} samples", expected.len()),
         Some(i) => {
             println!(
                 "DIFFER: {diffs} samples, first at frame {} ({:.3} s), max |d| {maxd:e}",

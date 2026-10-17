@@ -179,14 +179,11 @@ class AudioOutput implements AudioSink {
       }
     }
     if (_trace != null && ++_polls % 20 == 0) {
-      final (live, overflow) = e.arena;
       _traceBuf.writeln(
         jsonEncode({
           'w': DateTime.now().microsecondsSinceEpoch,
           'k': 'cache',
           ...PcmCache.stats().toJson(),
-          'arena': live,
-          'overflow': overflow,
           'late': lateCallbacks,
           'callbacks': callbacks,
         }),
