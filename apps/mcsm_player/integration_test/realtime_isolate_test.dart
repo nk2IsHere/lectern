@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -25,6 +26,35 @@ bool gpuAvailable() {
   } catch (_) {
     return false;
   }
+}
+
+/// Presses [key] on the player's window, as the user would with the window
+/// in front. The test can't keep the OS focus on a shared machine: with
+/// another app in front the window goes inactive, and Flutter's
+/// FocusManager then parks the primary focus on its root scope until the
+/// app resumes, so a key reaches no widget (the panel never opened: the
+/// flaky "timed out waiting for the panel"). So the app first hears that it
+/// is active again (the lifecycle message the OS sends when the window is
+/// clicked), which gives the focus back to the player.
+Future<void> pressKey(WidgetTester tester, LogicalKeyboardKey key) async {
+  final b = tester.binding;
+  if (b.lifecycleState != AppLifecycleState.resumed) {
+    await b.defaultBinaryMessenger.handlePlatformMessage(
+      SystemChannels.lifecycle.name,
+      SystemChannels.lifecycle.codec.encodeMessage(
+        AppLifecycleState.resumed.toString(),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+  }
+  final focus = FocusManager.instance.primaryFocus;
+  expect(
+    focus,
+    isNot(same(FocusManager.instance.rootScope)),
+    reason: 'the player has no keyboard focus (${b.lifecycleState})',
+  );
+  await tester.sendKeyEvent(key);
 }
 
 /// Real time with the game on its own isolate (perf plan C2-2), in the
@@ -64,7 +94,13 @@ void main() {
     }) async {
       final sw = Stopwatch()..start();
       while (!ok()) {
-        if (sw.elapsed.inSeconds > seconds) fail('timed out waiting for $what');
+        if (sw.elapsed.inSeconds > seconds) {
+          fail(
+            'timed out waiting for $what '
+            '(app ${binding.lifecycleState}, focus '
+            '${FocusManager.instance.primaryFocus})',
+          );
+        }
         await tester.pump(const Duration(milliseconds: 16));
       }
     }
@@ -120,7 +156,7 @@ void main() {
     expect(samples.every((d) => d == 2), isTrue, reason: '$samples');
 
     // F1: the panel opens and shows the sim's info (it arrives async).
-    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await pressKey(tester, LogicalKeyboardKey.f1);
     await until(
       () => find.byType(DebugPanel).evaluate().isNotEmpty,
       'the panel',
@@ -137,7 +173,7 @@ void main() {
     );
 
     // F12: a dump from the sim, with the screenshot from this isolate.
-    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await pressKey(tester, LogicalKeyboardKey.f12);
     await until(() => logs.any((l) => l.startsWith('dump: ')), 'the dump');
     final dump = logs.firstWhere((l) => l.startsWith('dump: ')).substring(6);
     expect(File('$dump/state.json').existsSync(), isTrue);
@@ -145,7 +181,7 @@ void main() {
     expect(File('$dump/screenshot.png').existsSync(), isTrue);
 
     // F5: a debug save (the route to now beside the game save).
-    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await pressKey(tester, LogicalKeyboardKey.f5);
     await until(
       () => logs.any((l) => l.startsWith('debug save: ')),
       'the debug save',
@@ -191,10 +227,20 @@ void main() {
       '--background=on',
     ]);
     await tester.pumpWidget(PlayerHost(a, log: logs.add));
-    Future<void> until(bool Function() ok, String what, {int seconds = 60}) async {
+    Future<void> until(
+      bool Function() ok,
+      String what, {
+      int seconds = 60,
+    }) async {
       final sw = Stopwatch()..start();
       while (!ok()) {
-        if (sw.elapsed.inSeconds > seconds) fail('timed out waiting for $what');
+        if (sw.elapsed.inSeconds > seconds) {
+          fail(
+            'timed out waiting for $what '
+            '(app ${binding.lifecycleState}, focus '
+            '${FocusManager.instance.primaryFocus})',
+          );
+        }
         await tester.pump(const Duration(milliseconds: 16));
       }
     }
@@ -209,7 +255,7 @@ void main() {
     // memory of the old render arena after the engine's teardown:
     // 2026-10-17's crash, before the arena went).
     await until(() => s.runtime.time > 25, 'game time 25 s', seconds: 120);
-    await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+    await pressKey(tester, LogicalKeyboardKey.f1);
     await until(
       () => find.byType(DebugPanel).evaluate().isNotEmpty,
       'the panel',
