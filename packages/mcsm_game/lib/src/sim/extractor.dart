@@ -54,6 +54,13 @@ class FrameExtractor {
     return null;
   }
 
+  /// Whether the player's host sync after this frame shows another 3D scene
+  /// than the one it showed when it asked ([req], asked ahead): the player
+  /// may have to load that scene's host first, and the game's audio and
+  /// draw answers wait for it (as one isolate ran them: after the sync).
+  bool switchesShown(DrawRequest req) =>
+      req.predictShown && _target?.toLowerCase() != req.shown?.toLowerCase();
+
   CameraView? _view(GameAgent? cam) {
     if (cam == null) return null;
     final clip = cameraClipPlanes(game, cam);

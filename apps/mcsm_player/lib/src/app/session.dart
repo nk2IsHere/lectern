@@ -478,9 +478,10 @@ class Session {
     if (next == null) return;
     _next = null;
     final f = await next;
-    view
-      ..apply(f.core)
-      ..applyDraw(f.draw);
+    view.apply(f.core);
+    // A held frame's bridge is skipped (a fast-forward or close follows;
+    // the next update starts what plays then).
+    if (f.draw case final d?) view.applyDraw(d);
   }
 
   /// One frame across isolates: the frame asked for last (pipelined) or now,
@@ -497,19 +498,34 @@ class Session {
     view.apply(f.core);
     onPhases?.call(f.core.phases);
     _timings(f.core.timings);
+    final held = Stopwatch()..start();
     if (episode) await syncHosts();
+    if (f.after == null) {
+      _log(
+        'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
+        '${hosts.current?.sceneFile ?? 'no 3D scene'} shown after '
+        '${held.elapsedMilliseconds} ms; the game\'s sounds start now',
+      );
+    }
     final sw = Stopwatch()..start();
     particles?.step(f.dt);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+    // A frame that changed the shown scene held its bridge and draw until
+    // the host is shown (loaded, warmed up): the game's sounds start with
+    // the picture, not while the host loads. Asked before the next frame.
+    final rest = f.after == null
+        ? sim.present(drawRequest, trace: traceDraw)
+        : null;
     if (pipelined) {
       // Awaited by the next step; a sim crash before then must not be an
       // uncaught error (the zone would end the app): the step shows it.
       (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
     }
-    view.applyDraw(f.draw);
-    _timings(f.after.timings);
-    _timings(f.draw.timings);
-    trace = f.after.trace;
+    final (after, draw) = rest == null ? (f.after!, f.draw!) : await rest;
+    view.applyDraw(draw);
+    _timings(after.timings);
+    _timings(draw.timings);
+    trace = after.trace;
   }
 
   /// One runtime frame, then the audio bridge (and, in capture, the audio up

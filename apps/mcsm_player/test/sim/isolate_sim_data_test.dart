@@ -47,8 +47,8 @@ void main() {
         final f = await sim.frame(1 / 60, req, trace: i == 299);
         view
           ..apply(f.core)
-          ..applyDraw(f.draw);
-        if (i == 299) expect(f.after.trace?['gate'], isTrue);
+          ..applyDraw(f.draw!);
+        if (i == 299) expect(f.after!.trace?['gate'], isTrue);
         // The player's reads make views in the sim too (touches, next frame).
         if (view.shownCamera case final c?) view.runtime.properties(c.agent);
       }
@@ -82,6 +82,50 @@ void main() {
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  // A frame that changes the shown 3D scene holds its audio bridge and draw
+  // answers until the player shows that scene's host (its load would
+  // otherwise run under the scene's sounds).
+  test(
+    'a frame that shows another scene waits for present',
+    () async {
+      final a = PlayerArgs.parse([
+        '--slice=$_slice',
+        '--audio=off',
+        '--saves=off',
+        '--seed=1',
+      ]);
+      final sim = await IsolateSim.spawn(a, log: (_) {});
+      addTearDown(sim.close);
+      final view = GameView(SliceIndex(_slice))..onInput = sim.post;
+      view.apply(await sim.snapshot());
+      sim.startAudio(null);
+      // No host shown yet: the first frame shows the slice's scene.
+      final first = await sim.frame(
+        1 / 60,
+        const DrawRequest(null, {}, predictShown: true),
+        trace: true,
+      );
+      expect(first.after, isNull);
+      expect(first.draw, isNull);
+      final shown = DrawRequest(
+        view.slice.sceneName,
+        const {},
+        predictShown: true,
+      );
+      final (after, draw) = await sim.present(shown, trace: true);
+      expect(after.trace, isNotNull);
+      view
+        ..apply(first.core)
+        ..applyDraw(draw);
+      // Its host shown: frames carry everything again.
+      final next = await sim.frame(1 / 60, shown);
+      expect(next.after, isNotNull);
+      expect(next.draw, isNotNull);
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   // A dead sim fails the requests it holds and every later one (perf spec

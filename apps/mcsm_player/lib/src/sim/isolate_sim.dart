@@ -19,12 +19,16 @@ import 'sim_host.dart';
 
 /// One game frame from the sim isolate: its snapshot, the bridge's answer
 /// (sections timed, the run trace's fields) and the draw answers for the
-/// hosts the player had when it asked; [dt] is the frame's step.
+/// hosts the player had when it asked; [dt] is the frame's step. A frame
+/// that changes the shown 3D scene holds the bridge and the draw answers
+/// (null both) until the player shows that scene's host
+/// ([IsolateSim.present]): the scene's sounds start with its picture, as
+/// in one isolate (and in the exe, whose scene load blocks its frame).
 typedef SimFrame = ({
   double dt,
   FrameSnapshot core,
-  AfterFrame after,
-  DrawFrame draw,
+  AfterFrame? after,
+  DrawFrame? draw,
 });
 
 /// The sim on its own isolate.
@@ -146,6 +150,14 @@ class IsolateSim implements SimClient {
   Future<SimFrame> frame(double dt, DrawRequest req, {bool trace = false}) =>
       _call<SimFrame>('frame', (dt, _takeOps(), req, trace));
 
+  /// A held frame's rest ([SimFrame]), once the player synced its hosts:
+  /// the bridge ([trace]: the run trace's fields), then the draw answers
+  /// for [req]. Asked before the next [frame] (the sim serves in order).
+  Future<(AfterFrame, DrawFrame)> present(
+    DrawRequest req, {
+    bool trace = false,
+  }) => _call<(AfterFrame, DrawFrame)>('present', (req, trace));
+
   @override
   FutureOr<FrameSnapshot> tick(double dt) =>
       throw UnsupportedError('an isolate sim steps by frame()');
@@ -253,14 +265,21 @@ class IsolateSim implements SimClient {
             // Pipelined: the frame is presented about one frame from now.
             sink?.delay = dt;
             final core = host.tick(dt);
-            final after = host.after(trace: trace);
+            // Another 3D scene shown: its host may still be loading on the
+            // player's side; the bridge and the draw wait for 'present'.
+            final held = host.extractor.switchesShown(req);
+            final after = held ? null : host.after(trace: trace);
             // A replayed route steps its own recorded dt.
             value = (
               dt: host.lastDt,
               core: core,
               after: after,
-              draw: host.draw(req),
+              draw: held ? null : host.draw(req),
             );
+          case 'present':
+            final (req, trace) = arg! as (DrawRequest, bool);
+            final after = host.after(trace: trace);
+            value = (after, host.draw(req));
           case 'snapshot':
             host.input(arg! as List<InputOp>);
             value = host.snapshot();
