@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'scene_look.dart';
@@ -205,7 +206,7 @@ class PostColor {
       // ps 4124: q = uv·2 − 1, r = ½|q|², v = (start + range·sat(r^f))·a.
       final qx = u * 2 - 1, qy = v * 2 - 1;
       final r = 0.5 * (qx * qx + qy * qy);
-      final pw = (r > 0 ? math.pow(r, vignetteFalloff).toDouble() : 0.0).clamp(
+      final pw = (r > 0 ? libm.dpow(r, vignetteFalloff) : 0.0).clamp(
         0.0,
         1.0,
       );

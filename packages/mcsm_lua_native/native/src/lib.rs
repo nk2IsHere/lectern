@@ -170,3 +170,41 @@ mod tests {
         assert_eq!(b, b"abc");
     }
 }
+
+/// luaconf.h's `luai_numpow` (constant folding of `^`): the Dart VM's double
+/// `pow` (its fast paths, then the libm crate's pow), as mcsm_lua's `luaPow`
+/// and mcsm_math's `dpow` compute it, so folded constants are the same bits
+/// on every target and equal the runtime's.
+#[no_mangle]
+pub extern "C" fn mcsm_luac_pow(b: f64, e: f64) -> f64 {
+    if e == 0.0 {
+        return 1.0;
+    }
+    if !e.is_nan() {
+        if e == 1.0 {
+            return b;
+        }
+        if e == 2.0 {
+            return b * b;
+        }
+        if e == 3.0 {
+            return b * b * b;
+        }
+    }
+    if b.is_nan() {
+        return f64::NAN;
+    }
+    if b == 1.0 {
+        return 1.0;
+    }
+    if e.is_nan() {
+        return f64::NAN;
+    }
+    if b != f64::NEG_INFINITY && e == 0.5 {
+        if b == 0.0 {
+            return 0.0;
+        }
+        return b.sqrt();
+    }
+    libm::pow(b, e)
+}

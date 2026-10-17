@@ -185,6 +185,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.12.20"
+  mcsm_math:
+    dependency: transitive
+    description:
+      path: "packages/mcsm_math"
+      relative: true
+    source: path
+    version: "0.0.0"
   meta:
     dependency: transitive
     description:

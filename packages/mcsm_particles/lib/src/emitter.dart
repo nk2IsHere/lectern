@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'assets.dart';
@@ -311,16 +312,16 @@ class ParticleEmitter {
         final angle = sweep(0, 2 * math.pi);
         final z = sweep(2, 2) - 1;
         final r = 1 - p.thickness + p.thickness * frac(sweep(1, 1));
-        u.setValues(r * math.sin(angle), r * math.cos(angle), z);
+        u.setValues(r * libm.sin(angle), r * libm.cos(angle), z);
       case SpawnShape.sphere:
         // 0x7f0ac5: the same angle, a polar angle acos(…) from the height
         // sweep, the direction rescaled to the radius.
         final angle = sweep(0, 2 * math.pi);
-        final polar = math.acos((sweep(2, 2) - 1).clamp(-1.0, 1.0));
+        final polar = libm.acos((sweep(2, 2) - 1).clamp(-1.0, 1.0));
         final d = Vector3(
-          math.sin(angle) * math.sin(polar),
-          math.cos(angle) * math.sin(polar),
-          math.cos(polar),
+          libm.sin(angle) * libm.sin(polar),
+          libm.cos(angle) * libm.sin(polar),
+          libm.cos(polar),
         );
         final r = 1 - p.thickness + p.thickness * frac(sweep(1, 1));
         final len2 = d.length2;
@@ -337,11 +338,11 @@ class ParticleEmitter {
     // INFERRED: the ellipse factors are the angles' ratios (setter
     // 0x7f0520 not traced).
     final sx = ax * math.pi / 180 / a, sy = ay * math.pi / 180 / a;
-    final c = math.cos(a / 2);
+    final c = libm.cos(a / 2);
     final z = c + _rng.next() * (1 - c);
     final phi = 2 * math.pi * _rng.next();
     final r = math.sqrt(math.max(0.0, 1 - z * z));
-    return Vector3(r * math.cos(phi) * sx, r * math.sin(phi) * sy, z)
+    return Vector3(r * libm.cos(phi) * sx, r * libm.sin(phi) * sy, z)
       ..normalize();
   }
 
@@ -506,7 +507,7 @@ class ParticleEmitter {
       final col = f % nx, row = (f ~/ nx) % math.max(ny, 1);
       // Axes: angle = geometry rotation (+ the particle's for sprites).
       final angle = p.geometryRotation + (streak ? 0 : q.rotation);
-      final c = math.cos(angle), s = math.sin(angle);
+      final c = libm.cos(angle), s = libm.sin(angle);
       final sx = q.size.x, sy = q.size.y;
       final v1 = streak
           ? (c * sx, s * sy, s * sx, -c * sy)

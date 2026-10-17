@@ -2,9 +2,9 @@
 // luaconf.h/llimits.h number macros (MIT; see LICENSE-lua). Numbers are
 // float32 as in GameApp.exe (docs/formats/lua-runtime.md).
 
-import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'profile.dart';
 
 final _f32 = Float32List(1);
@@ -29,7 +29,7 @@ double luaMod(double a, double b) =>
     f32(a - f32((a / b).floorToDouble()) * b);
 
 /// `luai_numpow`: double `pow`, stored to float.
-double luaPow(double a, double b) => f32(math.pow(a, b).toDouble());
+double luaPow(double a, double b) => f32(libm.dpow(a, b));
 
 bool _signBit(double v) {
   _bits.setFloat64(0, v);
@@ -374,7 +374,7 @@ double? stringToNumber(String s) {
       }
     }
     if (neg) acc = -acc;
-    r = f32(acc * math.pow(2.0, e));
+    r = f32(acc * libm.dpow(2.0, e.toDouble()));
   } else {
     // strtod, decimal.
     while (i < len && luaIsSpace(s.codeUnitAt(i))) {

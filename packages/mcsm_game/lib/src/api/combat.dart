@@ -6,6 +6,7 @@
 // pushes.
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreInst, Control, Controller, ResourceKind, Trs;
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -34,8 +35,8 @@ Quat setDirection(Vec d) {
   if (!(len >= 0.9999989867210388 && 1.0000009536743164 >= len)) {
     return Quat.identity;
   }
-  final yaw = f32(math.atan2(d.x, d.z));
-  final pitch = -f32(math.asin(d.y.clamp(-1.0, 1.0)));
+  final yaw = f32(libm.atan2(d.x, d.z));
+  final pitch = -f32(libm.asin(d.y.clamp(-1.0, 1.0)));
   return Quat.fromEuler(pitch, yaw, 0);
 }
 
@@ -288,7 +289,7 @@ void bindCombatApi(LuaContext ctx) {
     if (a != null) {
       final (ap, aq) = a.world;
       final l = aq.conj.rotate(pos - ap);
-      final angle = f32(math.atan2(l.x, l.z));
+      final angle = f32(libm.atan2(l.x, l.z));
       final double turn;
       if (step > angle.abs()) {
         done = true;

@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
@@ -1376,7 +1377,7 @@ class LookBinding {
             final num n => n.toDouble(),
             _ => d,
           };
-      _exposure = math.pow(2, readNum('Exposure', 0)).toDouble();
+      _exposure = libm.dpow(2, readNum('Exposure', 0).toDouble());
       // The active camera pushes its FX Color into the scene's override
       // slot (0x5f3990).
       cameraFx = CameraFxColor.read(frame.valueOf, activeCamera!);

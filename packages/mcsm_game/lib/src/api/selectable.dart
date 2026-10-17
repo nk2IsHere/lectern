@@ -3,6 +3,7 @@
 // box collision and containment, and picking.
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -233,7 +234,7 @@ void bindSelectableApi(LuaContext ctx) {
         ? ar.toDouble()
         : s.renderWidth / s.renderHeight;
     final angle = cameraFov(s, cam) * 0.013089969754219055 * aspect * 0.5;
-    L.push(f32(math.tan(angle) * z * 0.20000000298023224));
+    L.push(f32(libm.tan(angle) * z * 0.20000000298023224));
     return 1;
   });
 

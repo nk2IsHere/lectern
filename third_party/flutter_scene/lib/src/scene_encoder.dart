@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter/foundation.dart'
     show debugPrint, internal, kDebugMode, visibleForTesting;
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
@@ -1247,7 +1248,7 @@ base class SceneEncoder {
             center: worldBounds.center,
             radius: radius,
             cameraPosition: _cameraPosition,
-            fovRadiansY: 2.0 * math.atan(projection.scaleY),
+            fovRadiansY: 2.0 * libm.atan(projection.scaleY),
           );
     return lod.resolve(size);
   }

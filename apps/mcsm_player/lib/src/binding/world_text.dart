@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -250,7 +251,7 @@ class WorldTextBinding {
       final k =
           2 *
           d *
-          math.tan(cam.fovRadiansY / 2) /
+          libm.tan(cam.fovRadiansY / 2) /
           (refH == 0 ? 600 : refH) *
           v.number('Text Scale', 1);
       final r = mirror(right)..scale(k * np.x);

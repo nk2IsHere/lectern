@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
+
 /// Quaternion helpers on `[x, y, z, w]` lists, as GameApp.exe computes them
 /// (research/2026-10-10/sp3/REPORT-transform-values.md §1–2).
 
@@ -17,10 +19,10 @@ List<double> qslerp(List<double> a, List<double> b, double t) {
   }
   double s0, s1;
   if (1 - c > 1e-6) {
-    final w = math.acos(c.clamp(-1.0, 1.0));
-    final sw = math.sin(w);
-    s0 = math.sin((1 - t) * w) / sw;
-    s1 = math.sin(t * w) / sw;
+    final w = libm.acos(c.clamp(-1.0, 1.0));
+    final sw = libm.sin(w);
+    s0 = libm.sin((1 - t) * w) / sw;
+    s1 = libm.sin(t * w) / sw;
   } else {
     s0 = 1 - t;
     s1 = t;

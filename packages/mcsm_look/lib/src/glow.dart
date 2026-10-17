@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// S1's glow chain on the CPU, as reference maths for the GPU pass
@@ -19,7 +20,7 @@ List<int> rgbmEncode(Vector3 v) {
 /// D(t) = (rgb·a·4)², range 0..16.
 Vector3 rgbmDecode(List<int> t) {
   final k = t[3] / 255 * 4;
-  double c(int i) => math.pow(t[i] / 255 * k, 2).toDouble();
+  double c(int i) => libm.dpow(t[i] / 255 * k, 2);
   return Vector3(c(0), c(1), c(2));
 }
 

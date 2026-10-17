@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:io';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -74,9 +74,9 @@ JointOps boneOps(SkeletonJoint j) {
   if (axis.length < 1e-9) return JointOps(scale: l);
   return JointOps(
     scale: l,
-    adjust: Quaternion.axisAngle(
+    adjust: quatAxisAngle(
       axis.normalized(),
-      math.acos(d.clamp(-1.0, 1.0)),
+      libm.acos(d.clamp(-1.0, 1.0)),
     ),
   );
 }

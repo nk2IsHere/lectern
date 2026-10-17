@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// One probe sample: the weighted SH (9 × rgb, shader order), the cell the
@@ -249,7 +250,7 @@ double _fdiv(double a, double b) {
 
 /// MSVC pow(x, 0.3333333432674408): a negative base gives NaN.
 double _pow13(double x) =>
-    x >= 0.0 ? math.pow(x, 0.3333333432674408).toDouble() : double.nan;
+    x >= 0.0 ? libm.dpow(x, 0.3333333432674408) : double.nan;
 
 /// 0x984f80(d, c, b, a): the roots of a t³ + b t² + c t + d.
 (int, List<double>) _cubic(double d, double c, double b, double a) {
@@ -274,11 +275,11 @@ double _pow13(double x) =>
     final s = math.sqrt(-(q * q * q));
     final x = _fdiv(-1.0, s) * r;
     final th =
-        (x >= -1.0 && x <= 1.0 ? math.acos(x) : double.nan) * (1.0 / 3.0);
+        (x >= -1.0 && x <= 1.0 ? libm.acos(x) : double.nan) * (1.0 / 3.0);
     final m = math.sqrt(-q) * 2.0;
-    roots[0] = math.cos(th) * m;
-    roots[1] = math.cos(th + 1.0471975803375244) * -m;
-    roots[2] = math.cos(th - 1.0471975803375244) * -m;
+    roots[0] = libm.cos(th) * m;
+    roots[1] = libm.cos(th + 1.0471975803375244) * -m;
+    roots[2] = libm.cos(th - 1.0471975803375244) * -m;
     n = 3;
   } else {
     final u = _pow13(math.sqrt(disc) + r.abs());

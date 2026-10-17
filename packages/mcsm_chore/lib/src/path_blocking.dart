@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'model.dart';
 import 'quat.dart';
 
@@ -268,10 +269,10 @@ class PathBlockingControl {
   static List<double>? lookRotation(List<double> dir) {
     final n = math.sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
     if (n < 0.999999 || n > 1.00000095) return null;
-    final yaw = math.atan2(dir[0], dir[2]);
-    final pitch = -math.asin(dir[1].clamp(-1.0, 1.0));
-    final c1 = math.cos(pitch / 2), s1 = math.sin(pitch / 2);
-    final c2 = math.cos(yaw / 2), s2 = math.sin(yaw / 2);
+    final yaw = libm.atan2(dir[0], dir[2]);
+    final pitch = -libm.asin(dir[1].clamp(-1.0, 1.0));
+    final c1 = libm.cos(pitch / 2), s1 = libm.sin(pitch / 2);
+    final c2 = libm.cos(yaw / 2), s2 = libm.sin(yaw / 2);
     return qnormalize([s1 * c2, c1 * s2, -s1 * s2, c1 * c2]);
   }
 }

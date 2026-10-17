@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// Per-component arithmetic helpers on [Vector3].
@@ -54,10 +55,10 @@ extension QuaternionSlerp on Quaternion {
     if (cosine < 1.0 - 1e-3 /* epsilon */ ) {
       // Spherical interpolation.
       double sine = sqrt(1.0 - cosine * cosine);
-      double angle = atan2(sine, cosine);
+      double angle = libm.atan2(sine, cosine);
       double sineInverse = 1.0 / sine;
-      double c0 = sin((1.0 - weight) * angle) * sineInverse;
-      double c1 = sin(weight * angle) * sineInverse;
+      double c0 = libm.sin((1.0 - weight) * angle) * sineInverse;
+      double c1 = libm.sin(weight * angle) * sineInverse;
       return scaled(c0) + target.scaled(c1);
     } else {
       // Linear interpolation.

@@ -3,6 +3,7 @@
 
 import 'dart:math' as m;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import '../number.dart';
 import '../state.dart';
 import '../table.dart';
@@ -14,12 +15,12 @@ LuaCFunction _f1(_F1 f) => (L) {
   return 1;
 };
 
-double _sinh(double x) => (m.exp(x) - m.exp(-x)) / 2;
-double _cosh(double x) => (m.exp(x) + m.exp(-x)) / 2;
+double _sinh(double x) => (libm.exp(x) - libm.exp(-x)) / 2;
+double _cosh(double x) => (libm.exp(x) + libm.exp(-x)) / 2;
 double _tanh(double x) {
   if (x > 20) return 1;
   if (x < -20) return -1;
-  final e2 = m.exp(2 * x);
+  final e2 = libm.exp(2 * x);
   return (e2 - 1) / (e2 + 1);
 }
 
@@ -57,10 +58,10 @@ int _log(LuaThread L) {
   final x = L.checkNumber(1);
   double res;
   if (L.arg(2) == null) {
-    res = m.log(x);
+    res = libm.log(x);
   } else {
     final base = L.checkNumber(2);
-    res = base == 10.0 ? m.log(x) / m.ln10 : m.log(x) / m.log(base);
+    res = base == 10.0 ? libm.log(x) / m.ln10 : libm.log(x) / libm.log(base);
   }
   L.push(f32(res));
   return 1;
@@ -86,7 +87,7 @@ int _frexp(LuaThread L) {
 int _ldexp(LuaThread L) {
   final x = L.checkNumber(1);
   final e = L.checkInteger(2);
-  L.push(f32(x * m.pow(2.0, e)));
+  L.push(f32(x * libm.dpow(2.0, e.toDouble())));
   return 1;
 }
 
@@ -188,18 +189,18 @@ int _randomseedGameApp(LuaThread L) {
 LuaTable openMath(LuaTable t, {required bool gameApp}) {
   for (final (name, f) in <(String, LuaCFunction)>[
     ('abs', _f1((x) => x.abs())),
-    ('acos', _f1(m.acos)),
-    ('asin', _f1(m.asin)),
+    ('acos', _f1(libm.acos)),
+    ('asin', _f1(libm.asin)),
     ('atan2', (L) {
-      L.push(f32(m.atan2(L.checkNumber(1), L.checkNumber(2))));
+      L.push(f32(libm.atan2(L.checkNumber(1), L.checkNumber(2))));
       return 1;
     }),
-    ('atan', _f1(m.atan)),
+    ('atan', _f1(libm.atan)),
     ('ceil', _f1((x) => x.ceilToDouble())),
     ('cosh', _f1(_cosh)),
-    ('cos', _f1(m.cos)),
+    ('cos', _f1(libm.cos)),
     ('deg', _deg),
-    ('exp', _f1(m.exp)),
+    ('exp', _f1(libm.exp)),
     ('floor', _f1((x) => x.floorToDouble())),
     ('fmod', _fmodN),
     ('frexp', _frexp),
@@ -213,10 +214,10 @@ LuaTable openMath(LuaTable t, {required bool gameApp}) {
     ('random', gameApp ? _randomGameApp : _randomStock),
     ('randomseed', gameApp ? _randomseedGameApp : _randomseedStock),
     ('sinh', _f1(_sinh)),
-    ('sin', _f1(m.sin)),
+    ('sin', _f1(libm.sin)),
     ('sqrt', _f1(m.sqrt)),
     ('tanh', _f1(_tanh)),
-    ('tan', _f1(m.tan)),
+    ('tan', _f1(libm.tan)),
   ]) {
     t.set(name, LuaNative(f, name));
   }

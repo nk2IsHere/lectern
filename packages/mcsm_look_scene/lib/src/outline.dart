@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:vector_math/vector_math.dart';
@@ -50,7 +51,7 @@ void setOutlineCamera(
   final fwd = c.forward;
   final right = c.up.cross(fwd)..normalize();
   final up = fwd.cross(right)..normalize();
-  final p11 = 1 / math.tan(c.fovRadiansY / 2);
+  final p11 = 1 / libm.tan(c.fovRadiansY / 2);
   m.parameters
     ..setVec4('cam_right', Vector4(right.x, right.y, right.z, 0))
     ..setVec4('cam_up', Vector4(up.x, up.y, up.z, 0))

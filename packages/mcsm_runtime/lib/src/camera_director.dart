@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart';
 
 import 'runtime.dart';
@@ -15,7 +16,7 @@ String? cameraAgentName(Object? activeCamera) {
 /// CameraLens.lua `fToFov`: 2·deg(atan(kImagePlaneDiagonal / 2f)), with the
 /// 35 mm full-frame diagonal 43.2666 mm.
 double fovForFocalLength(double focalLength) =>
-    2 * math.atan(43.26661682128906 / (2 * focalLength)) * 180 / math.pi;
+    2 * libm.atan(43.26661682128906 / (2 * focalLength)) * 180 / math.pi;
 
 /// The camera to render with: the agent and its field of view in degrees.
 class CameraView {

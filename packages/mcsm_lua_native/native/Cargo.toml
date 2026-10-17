@@ -10,6 +10,8 @@ name = "mcsm_luac"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# The portable pow behind luai_numpow (luaconf.h), the version the mixer pins.
+libm = "=0.2.16"
 
 [build-dependencies]
 cc = "1"

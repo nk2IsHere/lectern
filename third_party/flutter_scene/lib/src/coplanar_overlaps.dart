@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter/foundation.dart' show internal, visibleForTesting;
 import 'package:vector_math/vector_math.dart';
 
@@ -183,7 +184,7 @@ class CoplanarOverlapScan {
 
     // Sort and sweep along x for groups whose bounds overlap.
     groups.sort((a, b) => a.min.x.compareTo(b.min.x));
-    final cosAngle = math.cos(kCoplanarAngleDegrees * degrees2Radians);
+    final cosAngle = libm.cos(kCoplanarAngleDegrees * degrees2Radians);
     final limit = eye == null ? null : separationAt;
     final overlaps = <CoplanarOverlap>[];
     var work = 0;
@@ -414,7 +415,7 @@ Iterable<void> _collectGroups(
   final cells = <int, List<_PlaneGroup>>{};
   final p0 = Vector3.zero(), p1 = Vector3.zero(), p2 = Vector3.zero();
   final normal = Vector3.zero();
-  final cosAngle = math.cos(kCoplanarAngleDegrees * degrees2Radians);
+  final cosAngle = libm.cos(kCoplanarAngleDegrees * degrees2Radians);
   // A mirroring transform flips the winding; keep the facing it renders.
   final mirrored = world.determinant() < 0;
   final index = Int32List(4);

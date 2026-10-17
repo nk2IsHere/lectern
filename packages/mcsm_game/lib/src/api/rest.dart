@@ -4,6 +4,7 @@
 // PC platform's fixed answers.
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_flow/mcsm_flow.dart'
     show ExchangeNode, TextNode, u64Decimal;
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -741,4 +742,4 @@ Vec? worldToScreen(GameSession s, GameAgent? cam, Vec p) {
 /// The projection's focal length in pixels: `(H/2) / tan(½ · FOV · 0.75π/180)`.
 double screenFocal(GameSession s, GameAgent cam) =>
     (s.renderHeight / 2) /
-    math.tan(0.5 * cameraFov(s, cam) * 0.75 * math.pi / 180);
+    libm.tan(0.5 * cameraFov(s, cam) * 0.75 * math.pi / 180);

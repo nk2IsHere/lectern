@@ -4,6 +4,8 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
+  mcsm_math:
+    path: ../mcsm_math
   flutter:
     sdk: flutter
   # flutter_scene 0.24.3, vendored with our patches (third_party/flutter_scene/

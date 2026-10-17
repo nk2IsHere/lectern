@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'frames.dart';
@@ -30,7 +31,7 @@ bool goboDrawn(TtLight l) =>
 List<Vector4> goboClipRows(TtLight l) {
   // f32 as the exe: Outer Radius × 0.017453292 (0xc33c6c), × 0.5 (0xc2c67c).
   final half = _f32(_f32(l.spotOuterRadius * _f32(math.pi / 180)) * 0.5);
-  final ys = 1 / math.tan(half);
+  final ys = 1 / libm.tan(half);
   final inv = Quaternion(
     -l.rotation.x,
     -l.rotation.y,
@@ -84,7 +85,7 @@ Float32List goboTextureMatrix(GoboTextureKeys k) {
   // The quaternion about +Z (0xd893a4) for Rotate degrees, as a row-vector
   // matrix (INFERRED: D3DX's sense; every Ep101 light keeps Rotate 0).
   final a = k.rotate * math.pi / 180;
-  final rot = [math.cos(a), math.sin(a), -math.sin(a), math.cos(a), 0.0, 0.0];
+  final rot = [libm.cos(a), libm.sin(a), -libm.sin(a), libm.cos(a), 0.0, 0.0];
   final ro = k.rotateOrigin;
   var m = mul(scale, shear);
   m = mul(mul(mul(m, move(-ro.x, -ro.y)), rot), move(ro.x, ro.y));

@@ -5,6 +5,8 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  mcsm_math:
+    path: ../mcsm_math
   mcsm_jobs:
     path: ../mcsm_jobs
   vector_math: ^2.1.4

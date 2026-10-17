@@ -101,3 +101,10 @@ Files: `fmat/target_shader_bundle.dart` (`precompileMetalShaderBundle`, `metalCo
 
 **Cost:** the app grows ~2.8 MB; the bundle build is ~1 min slower the first time.
 
+## P9: portable maths on the render path
+
+Files: `pubspec.yaml` (a path dependency on `packages/mcsm_math`), `camera.dart` (the perspective projection's `tan`, the fit helpers), `texture/mipmap.dart` and `material/material_parameters.dart` (the sRGB ↔ linear `pow`), `scene_encoder.dart` (the LOD field of view), `render/lod.dart`, `scene.dart` (exposure, probe face FoV, near fit), `coplanar_overlaps.dart`, `math_extensions.dart` (the quaternion slerp).
+
+dart:math calls the platform's C library, whose `tan`/`pow`/`atan`/… differ between Apple's arm64 and x86_64 libm, glibc and the MSVC CRT. These calls now go through mcsm_math's port of the Rust libm crate, so the projection and the mip chains are the same bits on every OS and CPU (docs/memory/decision-portable-float.md). `sqrt` and the rest of the exact operations stay dart:math. The rest of the package (the kit, IBL, primitives, splats, particles) is off mcsm's path and unchanged.
+
+- **Checked:** the treehouse D1 capture (10.53/40 s, events, audio) is byte-identical before and after on the Mac (arm64) and on Linux x64.

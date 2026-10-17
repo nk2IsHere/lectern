@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'lighting.dart';
@@ -10,7 +10,7 @@ import 'scene_look.dart';
 /// 0x668ba0 → 0x668760; research/2026-10-10/sp3e2/specfit.py, line by line).
 ({double a, double b, double toon}) specularBand(double power, {double n = 2}) {
   final p = power * 0.25;
-  final toon = p > 0 ? math.exp(math.log(0.5) / p) : 0.0;
+  final toon = p > 0 ? libm.exp(libm.log(0.5) / p) : 0.0;
   if (n > p) return (a: 1.0, b: 0.0, toon: toon);
   final r = p / n;
   var lo = 0.0, hi = 1.0;
@@ -32,7 +32,7 @@ import 'scene_look.dart';
 }
 
 double _powf(double a, double b) =>
-    a <= 0 && b > 0 ? 0.0 : math.pow(a, b).toDouble();
+    a <= 0 && b > 0 ? 0.0 : libm.dpow(a, b);
 
 double _sideErr(double p, double n, double a, double b, double lo, double hi) {
   final x0 = -b / a;

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter/foundation.dart' show internal, visibleForTesting;
 import 'package:vector_math/vector_math.dart';
 
@@ -741,13 +742,13 @@ class MaterialParameters {
 
 // sRGB -> linear matching pbr.glsl's SRGBToLinear on the GPU.
 double _srgbToLinear(double c) =>
-    c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+    c <= 0.04045 ? c / 12.92 : libm.dpow((c + 0.055) / 1.055, 2.4);
 
 // linear -> sRGB, the inverse of _srgbToLinear, for reading a source_color
 // parameter back out through getColor.
 double _linearToSrgb(double c) => c <= 0.0031308
     ? c * 12.92
-    : 1.055 * math.pow(c, 1 / 2.4).toDouble() - 0.055;
+    : 1.055 * libm.dpow(c, 1 / 2.4) - 0.055;
 
 FmatHintKind? _hintKind(String? kind) => switch (kind) {
   'default_white' => FmatHintKind.defaultWhite,

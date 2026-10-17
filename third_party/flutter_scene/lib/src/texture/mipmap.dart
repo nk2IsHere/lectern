@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
+
 /// What a texture's pixels represent, which controls how mip levels are
 /// downsampled so the result is correct (color must average in linear light,
 /// normals must be averaged as vectors and renormalized).
@@ -224,13 +226,13 @@ double _srgbToLinear(int byte) {
   final c = byte / 255.0;
   return c <= 0.04045
       ? c / 12.92
-      : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+      : libm.dpow((c + 0.055) / 1.055, 2.4);
 }
 
 int _linearToSrgb(double linear) {
   final c = linear <= 0.0031308
       ? linear * 12.92
-      : 1.055 * math.pow(linear, 1 / 2.4).toDouble() - 0.055;
+      : 1.055 * libm.dpow(linear, 1 / 2.4) - 0.055;
   return (c * 255.0).round().clamp(0, 255);
 }
 

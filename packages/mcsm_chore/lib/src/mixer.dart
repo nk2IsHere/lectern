@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// One input of a value mixer: a resource's value under its controller
@@ -225,11 +226,11 @@ class JointOps extends MixOps<JointValue> {
 
   static Quaternion _slerpFromIdentity(Quaternion q, double w) {
     final r = q.w < 0 ? -q : q.clone();
-    final angle = 2 * math.acos(r.w.clamp(-1.0, 1.0));
+    final angle = 2 * libm.acos(r.w.clamp(-1.0, 1.0));
     final sinHalf = math.sqrt(math.max(0, 1 - r.w * r.w));
     if (sinHalf < 1e-7) return Quaternion.identity();
     final axis = Vector3(r.x, r.y, r.z) / sinHalf;
-    return Quaternion.axisAngle(axis, angle * w);
+    return quatAxisAngle(axis, angle * w);
   }
 }
 
@@ -579,3 +580,17 @@ List<JointValue> mixPose(List<PoseEntry> entries, List<JointValue> rest) => [
       const JointOps(),
     ),
 ];
+
+/// vector_math's `Quaternion.axisAngle`, with sin and cos from mcsm_math (the
+/// same bits on every platform).
+Quaternion quatAxisAngle(Vector3 axis, double radians) {
+  final len = axis.length;
+  if (len == 0.0) return Quaternion(0, 0, 0, 0);
+  final halfSin = libm.sin(radians * 0.5) / len;
+  return Quaternion(
+    axis.x * halfSin,
+    axis.y * halfSin,
+    axis.z * halfSin,
+    libm.cos(radians * 0.5),
+  );
+}

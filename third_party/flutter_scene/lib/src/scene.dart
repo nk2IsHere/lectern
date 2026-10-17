@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show AssetBundle;
@@ -327,8 +328,8 @@ base class Scene implements SceneGraph {
     required double iso,
   }) {
     final ev100 =
-        math.log(aperture * aperture / shutterSpeed * 100.0 / iso) / math.ln2;
-    return 1.0 / (1.2 * math.pow(2.0, ev100));
+        libm.log(aperture * aperture / shutterSpeed * 100.0 / iso) / math.ln2;
+    return 1.0 / (1.2 * libm.dpow(2.0, ev100));
   }
 
   // Resolved once at construction; the capability is fixed per context, so
@@ -1400,7 +1401,7 @@ base class Scene implements SceneGraph {
     final pool = _probeCapturePool ??= TransientTexturePool();
     // Faces render with the cube-seam overscan widening so the assembled
     // equirect's edge texel centers land on the cube-edge directions.
-    final fov = 2.0 * math.atan(1.0 / cubeFaceOverscan(faceResolution));
+    final fov = 2.0 * libm.atan(1.0 / cubeFaceOverscan(faceResolution));
     final size = ui.Size(faceResolution.toDouble(), faceResolution.toDouble());
     final faces = <gpu.Texture>[];
     for (final (forward, up) in cubeFaceBases) {
@@ -3111,7 +3112,7 @@ base class Scene implements SceneGraph {
     _NearFitState state,
   ) {
     final camera = view.camera;
-    final tanY = math.tan(projection.fovRadiansY * 0.5);
+    final tanY = libm.tan(projection.fovRadiansY * 0.5);
     final tanX = tanY * viewportSize.width / viewportSize.height;
     final cosHalfAngle = 1.0 / math.sqrt(1.0 + tanX * tanX + tanY * tanY);
     final result = renderScene.nearestVisibleDepth(

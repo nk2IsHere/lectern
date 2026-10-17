@@ -1,6 +1,7 @@
 // Vector and quaternion bindings (REPORT-api-rest B).
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -115,7 +116,7 @@ void bindMathApi(
   });
   b('VectorGetYawDelta', (L) {
     final a = vec(L, 1).normalized(), c = vec(L, 2).normalized();
-    return pushN(L, math.atan2(a.cross(c).y, a.dot(c)));
+    return pushN(L, libm.atan2(a.cross(c).y, a.dot(c)));
   });
 
   /// The in-place forms write only into a Vector3 userdata argument.
@@ -158,7 +159,7 @@ void bindMathApi(
         if (len < 0.999999 || len > 1.000001) return pushQ(L, Quat.identity);
         return pushQ(
           L,
-          Quat.fromEuler(-f32(math.asin(d.y)), f32(math.atan2(d.x, d.z)), 0),
+          Quat.fromEuler(-f32(libm.asin(d.y)), f32(libm.atan2(d.x, d.z)), 0),
         );
       case 2:
         final axis = vec(L, 1).normalized();

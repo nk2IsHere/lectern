@@ -1,6 +1,6 @@
 // Walk boxes and pathing (REPORT-api-rest D6, REPORT-freewalk Q1/Q2).
-import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -163,7 +163,7 @@ void bindPathingApi(LuaContext ctx) {
     final (p, q) = a.world;
     final l = q.conj.rotate(pos - p);
     if (l.x == 0 && l.z == 0) return 0;
-    setWorld(a, p, q * yawQuat(math.atan2(l.x, l.z)));
+    setWorld(a, p, q * yawQuat(libm.atan2(l.x, l.z)));
     return 0;
   });
   // PathAgentGetUsePosition(a, target) (0x727790).

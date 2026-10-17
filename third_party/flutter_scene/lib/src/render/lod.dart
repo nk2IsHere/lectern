@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'package:flutter_scene/src/geometry/geometry.dart';
@@ -29,7 +30,7 @@ double lodScreenSize({
   // The viewport spans 2 * distance * tan(fovY / 2) world units at the
   // sphere's depth, so the sphere's diameter (2 * radius) covers
   // radius / (distance * tan(fovY / 2)) of the height.
-  return radius / (distance * math.tan(fovRadiansY / 2));
+  return radius / (distance * libm.tan(fovRadiansY / 2));
 }
 
 /// [lodScreenSize] for an orthographic camera showing [halfHeight] world units

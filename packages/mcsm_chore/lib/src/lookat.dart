@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'symbol.dart';
@@ -182,10 +183,10 @@ LookAtSolution solveLookAt(
   var c = d.z / h;
   if (1 - c < 0) c = 1;
   final sign = d.x > 0 ? 1.0 : (d.x < 0 ? -1.0 : 0.0);
-  var yaw = sign * math.acos(c.clamp(-1.0, 1.0)) * _deg;
+  var yaw = sign * libm.acos(c.clamp(-1.0, 1.0)) * _deg;
   var l = d.length;
   if (l * l - 1e-20 < 0) l = 1;
-  final pitch = math.asin((d.y / l).clamp(-1.0, 1.0)) * _deg;
+  final pitch = libm.asin((d.y / l).clamp(-1.0, 1.0)) * _deg;
   while (yaw < -180) {
     yaw += 360;
   }
@@ -264,8 +265,8 @@ LookAtSolution solveLookAt(
 /// ±0.0174532924), i.e. qY(yawC)·qX(−pitchC), as `[x, y, z, w]`.
 List<double> lookAtHostRotation(LookAtSolution s) {
   final bx = -s.pitchC * 0.0174532924 / 2, hy = s.yawC * 0.0174532924 / 2;
-  final sx = math.sin(bx), cx = math.cos(bx);
-  final sy = math.sin(hy), cy = math.cos(hy);
+  final sx = libm.sin(bx), cx = libm.cos(bx);
+  final sy = libm.sin(hy), cy = libm.cos(hy);
   final q = [cy * sx, sy * cx, -sy * sx, cy * cx];
   final n = math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
   return [for (final v in q) v / n];

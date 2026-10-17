@@ -452,7 +452,11 @@
 ** control word, D3DCREATE_FPU_PRESERVE): a/b in double, floor stored as float, the
 ** product and difference in double. Constant folding of '%' uses this. */
 #define luai_nummod(L,a,b)	((lua_Number)((double)(a) - (double)(lua_Number)l_mathop(floor)((double)(a)/(double)(b))*(double)(b)))
-#define luai_numpow(L,a,b)	(l_mathop(pow)(a,b))
+/* mcsm: pow from the Rust libm crate (native/src/lib.rs mcsm_luac_pow), not the
+** platform's C library, so constant folding of '^' gives the same bytecode on every
+** target, as mcsm_lua's runtime computes '^' (docs/memory/decision-portable-float.md). */
+double mcsm_luac_pow(double a, double b);
+#define luai_numpow(L,a,b)	((lua_Number)mcsm_luac_pow((double)(a),(double)(b)))
 #endif
 
 /* these are quite standard operations */

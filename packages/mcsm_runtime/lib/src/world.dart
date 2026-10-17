@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -444,9 +444,9 @@ class AgentWorld {
     c = c.abs();
     double s0, s1;
     if (1 - c > 1e-6) {
-      final o = math.acos(c.clamp(-1.0, 1.0));
-      s0 = math.sin((1 - w) * o) / math.sin(o);
-      s1 = math.sin(w * o) / math.sin(o);
+      final o = libm.acos(c.clamp(-1.0, 1.0));
+      s0 = libm.sin((1 - w) * o) / libm.sin(o);
+      s1 = libm.sin(w * o) / libm.sin(o);
     } else {
       s0 = 1 - w;
       s1 = w;

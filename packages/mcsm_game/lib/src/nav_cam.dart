@@ -6,6 +6,7 @@
 // damped toward the animation's transform at that time (0x8115f0).
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart' show Control, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 
@@ -202,7 +203,7 @@ class NavCam {
     }
     final dot = (quat.x * dq.x + quat.y * dq.y + quat.z * dq.z + quat.w * dq.w)
         .clamp(-1.0, 1.0);
-    final angle = 2 * math.acos(dot) * 180 / math.pi;
+    final angle = 2 * libm.acos(dot) * 180 / math.pi;
     final settled = (dp - pos).length < 0.1 && (angle < 1.5 || angle > 358.5);
     agent
       ..localPos = pos
@@ -234,8 +235,8 @@ class NavCam {
     final hfov = f32(vfov * aspect);
     final near = _num('Clip Plane - Near', 0.1);
     final far = _num('Clip Plane - Far', 1000);
-    final sh = math.sin(hfov / 2), ch = math.cos(hfov / 2);
-    final sv = math.sin(vfov / 2), cv = math.cos(vfov / 2);
+    final sh = libm.sin(hfov / 2), ch = libm.cos(hfov / 2);
+    final sv = libm.sin(vfov / 2), cv = libm.cos(vfov / 2);
     const none = 9999999.0;
     var tIn = none, bestIn = none, tAny = none, bestAny = none;
     final (pp, pq) = _parentWorld;

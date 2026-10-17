@@ -5,6 +5,7 @@
 // (0x9c7410); arrival kills the controller, releasing its waiters.
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 
@@ -102,7 +103,7 @@ class PathMover {
     final l = dir.length;
     if (l > 1e-6) dir = dir.scale(1 / l);
     if (dir.length > 0.01) {
-      final target = yawQuat(math.atan2(dir.x, dir.z));
+      final target = yawQuat(libm.atan2(dir.x, dir.z));
       final damp = _num('Turn Dampen', 12.5);
       rot = slerp(rot, target, math.min(dt * damp, 1));
     }
@@ -112,7 +113,7 @@ class PathMover {
 
 /// A rotation of [yaw] radians about +Y.
 Quat yawQuat(double yaw) =>
-    Quat(0, f32(math.sin(yaw / 2)), 0, f32(math.cos(yaw / 2)));
+    Quat(0, f32(libm.sin(yaw / 2)), 0, f32(libm.cos(yaw / 2)));
 
 /// Shortest-arc slerp (0x675830).
 Quat slerp(Quat a, Quat b, double t) {
@@ -121,9 +122,9 @@ Quat slerp(Quat a, Quat b, double t) {
   c = c.abs();
   double s0, s1;
   if (1 - c > 1e-6) {
-    final o = math.acos(c.clamp(-1.0, 1.0));
-    s0 = math.sin((1 - t) * o) / math.sin(o);
-    s1 = math.sin(t * o) / math.sin(o);
+    final o = libm.acos(c.clamp(-1.0, 1.0));
+    s0 = libm.sin((1 - t) * o) / libm.sin(o);
+    s1 = libm.sin(t * o) / libm.sin(o);
   } else {
     s0 = 1 - t;
     s1 = t;

@@ -2,6 +2,7 @@
 // the exe's operation order, the eps rule, its Euler convention.
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 
 /// `1e-20` as the exe's float constant (0x1e3ce508).
@@ -107,8 +108,8 @@ final class Quat {
   /// `Quaternion::SetEuler(X, Y, Z)` (0x675c90), radians: qY ⊗ qZ ⊗ qX,
   /// float half-angle sines and cosines, double products, then normalised.
   factory Quat.fromEuler(double bx, double hy, double az) {
-    double c(double a) => f32(math.cos(f32(a * 0.5)));
-    double s(double a) => f32(math.sin(f32(a * 0.5)));
+    double c(double a) => f32(libm.cos(f32(a * 0.5)));
+    double s(double a) => f32(libm.sin(f32(a * 0.5)));
     final cX = c(bx),
         sX = s(bx),
         cY = c(hy),
@@ -130,17 +131,17 @@ final class Quat {
     final unit = ((yy + xx) + zz) + ww;
     final test = _add(_mul(y, x), _mul(z, w));
     if (test > 0.499 * unit) {
-      return (0, f32(2 * math.atan2(x, w)), f32(math.pi / 2));
+      return (0, f32(2 * libm.atan2(x, w)), f32(math.pi / 2));
     }
     if (test < -0.499 * unit) {
-      return (0, f32(-2 * math.atan2(x, w)), f32(math.pi / 2));
+      return (0, f32(-2 * libm.atan2(x, w)), f32(math.pi / 2));
     }
-    final heading = math.atan2(
+    final heading = libm.atan2(
       _sub(_mul(_mul(y, 2), w), _mul(_mul(x, 2), z)),
       f32(xx - yy - zz + ww),
     );
-    final attitude = math.asin(f32(test * 2.0 / unit));
-    final bank = math.atan2(
+    final attitude = libm.asin(f32(test * 2.0 / unit));
+    final bank = libm.atan2(
       _sub(_mul(_mul(x, 2), w), _mul(_mul(y, 2), z)),
       f32(yy - xx - zz + ww),
     );
@@ -153,7 +154,7 @@ final class Quat {
 
 /// An axis-angle rotation, normalised with the eps rule (the axis isn't).
 Quat axisAngle(Vec axis, double halfAngle) {
-  final s = f32(math.sin(halfAngle)), c = f32(math.cos(halfAngle));
+  final s = f32(libm.sin(halfAngle)), c = f32(libm.cos(halfAngle));
   return Quat(
     _mul(axis.x, s),
     _mul(axis.y, s),

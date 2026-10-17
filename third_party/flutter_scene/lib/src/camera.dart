@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter/foundation.dart' show internal;
 import 'package:vector_math/vector_math.dart';
 
@@ -399,7 +400,7 @@ class OrthographicProjection extends CameraProjection {
     double near = 0.0,
     double far = 1000.0,
   }) => OrthographicProjection(
-    size: OrthographicSize.height(2.0 * distance * tan(fovRadiansY * 0.5)),
+    size: OrthographicSize.height(2.0 * distance * libm.tan(fovRadiansY * 0.5)),
     near: near,
     far: far,
   );
@@ -512,7 +513,8 @@ Matrix4 _matrix4Perspective(
     'greater than 0 and far must be greater than near, or the depth mapping '
     'collapses and the scene renders empty or Z-fights.',
   );
-  double height = tan(fovRadiansY * 0.5);
+  // mcsm P9: portable maths.
+  double height = libm.tan(fovRadiansY * 0.5);
   double width = height * aspectRatio;
   final jx = jitter?.x ?? 0.0;
   final jy = jitter?.y ?? 0.0;
@@ -684,7 +686,7 @@ class PerspectiveCamera extends Camera {
   }) {
     final center = bounds.center;
     final radius = max((bounds.max - bounds.min).length * 0.5, 1e-4);
-    final distance = radius / sin(fovRadiansY / 2) * margin;
+    final distance = radius / libm.sin(fovRadiansY / 2) * margin;
     final dir = (direction ?? Vector3(0, 0, -1)).normalized();
     return PerspectiveCamera(
       fovRadiansY: fovRadiansY,

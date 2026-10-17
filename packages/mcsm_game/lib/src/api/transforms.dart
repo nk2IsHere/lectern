@@ -2,8 +2,8 @@
 // node at once and no property; getters read the world through the parents.
 // A bone-node parent places the child at that bone as posed now
 // (GameAgent.world); a node argument (FindNode) reads the bones' rest pose.
-import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -206,8 +206,8 @@ void bindTransformApi(LuaContext ctx) {
     final (wp, wq) = a.world;
     final d = wq.conj.rotate(target - (wp + offset));
     final n = d.normalized();
-    L.push(f32(f32(math.atan2(n.x, n.z)) * radToDeg));
-    L.push(f32(-f32(math.asin(n.y)) * radToDeg));
+    L.push(f32(f32(libm.atan2(n.x, n.z)) * radToDeg));
+    L.push(f32(-f32(libm.asin(n.y)) * radToDeg));
     return 2;
   });
   // AgentGetLookAtPosition (0x756800): "Look-at Target Node Name", else

@@ -33,6 +33,8 @@ dependencies:
     path: ../../packages/mcsm_lua_native
   mcsm_look:
     path: ../../packages/mcsm_look
+  mcsm_math:
+    path: ../../packages/mcsm_math
   mcsm_look_scene:
     path: ../../packages/mcsm_look_scene
   mcsm_particles:
