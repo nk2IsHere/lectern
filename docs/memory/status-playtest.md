@@ -74,6 +74,11 @@ The user played Ep101 to its end on sp4 (run `data/runs/20261016-105005`): TheEn
 - **Branches:** `sp4` fast-forwarded into `main`; the agent's `fix-port` branch deleted from origin.
 - **Next content:** S1 Episode 2 (Ep102), not Season 2 (the user's correction).
 
+## User decisions (2026-10-17, afternoon)
+
+- **The patched engine becomes the default** for play.sh (arm64, fast); universal apps only through `apps/mcsm_player/tool/universal_app.sh` when sharing; `.env` can turn it off.
+- **Built engines are published as GitHub release assets** on the private repo (nk2IsHere/mcsm), with a fetch script so other machines download instead of building.
+
 ## Waiting on the user
 
 - **The live slice swap:** the reslice with the logic-item fix (41b80c6, dump 58: Jesse can't walk in the temple hub) is in `data/work/slice-ui/slices/ep101`; moving it into `converted/s1/slices/ep101` is blocked for agents (shared data), so the user does it.
