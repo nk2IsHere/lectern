@@ -25,6 +25,9 @@ This repository holds no game content. You need your own copy of the game, and e
   ```
   To use a Flutter you already have, set `MCSM_FLUTTER` in `.env` (see below). It must be 3.47 or newer.
 - **Disk space:** about 2 GB per converted episode, plus about 2–7 GB for the build.
+- **Optional, a faster engine:** the GitHub CLI (`gh`), logged in, to download mcsm's patched Flutter engine. See [Faster engine (optional)](#faster-engine-optional).
+
+The player runs on macOS only for now. Windows and Linux versions aren't built yet.
 
 ## Setup
 
@@ -65,6 +68,7 @@ apps/mcsm_player/tool/play.sh
 ```
 
 - The first run builds the app, which takes a few minutes. Later runs build only what changed.
+- It builds on mcsm's patched Flutter engine when you have one, which draws much faster; otherwise on Flutter's own. It prints which: `mcsm: building on the …`. See [Faster engine (optional)](#faster-engine-optional).
 - It plays Episode 1 and opens the launcher, where you can start a new game, continue from your latest checkpoint, or load a save.
 - The game saves its checkpoints as the original does, in `data/saves/default`.
 
@@ -94,6 +98,22 @@ Episode 2 reads your Episode 1 choices. The launcher lets you start it with the 
 | P | Pause |
 
 If something looks or sounds wrong, press F12 at that moment. The dump it writes can replay your game exactly to that point, which makes bugs much easier to fix.
+
+## Faster engine (optional)
+
+mcsm draws a lot, and a patched Flutter engine makes each draw about 7× cheaper on the CPU. The game looks exactly the same; it only runs smoother in busy scenes. Without it everything still works on Flutter's own engine.
+
+**On a Mac, download it once:**
+```
+gh auth login                              # once, if you haven't
+third_party/flutter_engine/fetch.sh
+```
+From then on `play.sh` builds on it by itself. It's about 15 MB, unpacked into `data/engine/`.
+
+- **To go back** to Flutter's engine: put `MCSM_LOCAL_ENGINE=off` in `.env`.
+- **The app it builds** is for your Mac's chip only. To give someone a version that runs on both chip types, see `apps/mcsm_player/tool/universal_app.sh`.
+
+**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in [third_party/flutter_engine/README.md](third_party/flutter_engine/README.md). It takes about an hour and 20–30 GB of disk. On Windows and Linux the engine is only for development and testing for now (`tools/gpu_smoke`), until those players exist.
 
 ## Troubleshooting
 

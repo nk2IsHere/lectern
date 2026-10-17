@@ -421,6 +421,12 @@ Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full 
 - `MCSM_LOCAL_ENGINE_NAME` picks the x86_64 engine; `universal_app.sh` makes a universal player.
 - What's left before it becomes the default: plan, "Cross-platform".
 
+**Default and release (2026-10-17, user: "yes", "release to github assets").** `play.sh` builds on the patched engine whenever one is in `$MCSM_DATA/engine`: fetched at `engine/macos-arm64|macos-x64/src`, or built at `engine/flutter/engine/src`. `.env` `MCSM_LOCAL_ENGINE=off` (or empty) means stock; a path means that engine. `MCSM_LOCAL_ENGINE_NAME` picks `host_release_arm64` or `host_release`.
+- **Release:** the private repo's GitHub release `engine-deb287481e3c-mcsm5` holds all six targets as `.tar.xz` (14–21 MB each), with SHA-256 files and `SHA256SUMS`.
+- **Fetching:** `third_party/flutter_engine/fetch.sh` or `fetch.ps1` downloads, checks and unpacks a target and links its dart-sdk; `package.sh` and `package.ps1` make the archives.
+- **Checks:** the macOS packages built the player (arm64 and x86_64), and the Linux and Windows x64 ones built gpu_smoke, each from the unpacked archive. A fresh fetch followed by `play.sh` played on it.
+- **The guide** for every OS is `third_party/flutter_engine/README.md`; README.md has "Faster engine (optional)"
+
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap` and `loop.lag` per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
