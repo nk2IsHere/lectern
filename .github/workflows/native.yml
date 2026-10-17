@@ -1,7 +1,14 @@
 # The native libraries (Rust, docs/memory/decision-native-rust.md) on macOS,
-# Windows and Linux: build, unit tests, clippy's SAFETY-comment rule, the
-# mixer's parity with the Dart engine on a made-up slice (no game data is in
-# git), the Lua compiler through its Dart build hook; Miri on Linux.
+# Windows and Linux, x86-64 and arm64: build, unit tests, clippy's
+# SAFETY-comment and no-platform-maths rules, the mixer's parity with the
+# Dart engine on a made-up slice (no game data is in git), the Lua compiler
+# through its Dart build hook; Miri on Linux.
+#
+# Every machine must compute the same bits
+# (docs/memory/decision-portable-float.md): the decoders' test files decode
+# to fixed checksums (cargo test: tests/decode_checksum.rs), the Rust and
+# Dart maths to one sweep checksum (dmath.rs, test/libm_test.dart), and the
+# synthetic session renders to SYNTH_RENDER below.
 name: native
 
 on:
@@ -34,6 +41,10 @@ env:
   CARGO_TERM_COLOR: always
   MIXER: packages/mcsm_audio_out/native/mixer
   LUAC: packages/mcsm_lua_native/native
+  # The synthetic session's render (native_parity.dart's checksum), the same
+  # on every OS and architecture. A deliberate change to the mixer's maths
+  # or to the synthetic slice changes it: update it from the tool's output.
+  SYNTH_RENDER: fe6c3c7f00e40fb4
 
 jobs:
   build:
@@ -41,7 +52,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # x86-64 and arm64 of each OS.
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-15-intel
+          - windows-latest
+          - windows-11-arm
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -81,12 +99,14 @@ jobs:
           cargo clippy --all-targets --manifest-path $LUAC/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
 
       - run: dart pub get
+      - name: Dart maths = the Rust libm crate, bit for bit
+        run: dart test packages/mcsm_audio/test/libm_test.dart
       # Debug build: the render runs under assert_no_alloc, so an allocation
       # or free inside it aborts the replay and fails the job.
-      - name: mixer parity (synthetic slice; no allocation in the render)
+      - name: mixer parity (synthetic slice; no allocation in the render; the same render everywhere)
         run: |
           dart run packages/mcsm_audio/tool/synthetic_slice.dart "$RUNNER_TEMP/synth"
-          dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm"
+          dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm" --expect=$SYNTH_RENDER
           cargo run --example parity --manifest-path $MIXER/Cargo.toml -- "$RUNNER_TEMP/session"
           diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
       - name: Lua compiler through its build hook (mcsm_cargo)

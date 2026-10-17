@@ -7,7 +7,11 @@
 ///
 /// usage: `dart run tool/native_parity.dart <slice> <out dir>`
 /// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir] [--spatial]`
-/// (--spatial: only events whose sound depends on their 3D position).
+/// `[--expect=<checksum>]`
+/// (--spatial: only events whose sound depends on their 3D position;
+/// --expect: fail unless the render's checksum, FNV-1a 64 of its float32
+/// bytes, is this one: CI's synthetic session has one checksum on every
+/// platform, docs/memory/decision-portable-float.md).
 /// Waveforms and voice lines ending in `.f32` are raw float32 PCM, used as
 /// they are (tool/synthetic_slice.dart writes such a slice for CI).
 library;
@@ -215,15 +219,27 @@ void main(List<String> args) {
 
   sw.reset();
   final f = File('$out/dart.f32').openSync(mode: FileMode.write);
+  var sum = 0xcbf29ce484222325;
   while (engine.position < total) {
     final n = math.min(1024, total - engine.position);
     final b = engine.render(n);
-    f.writeFromSync(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
+    final bytes = b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes);
+    for (final x in bytes) {
+      sum = (sum ^ x) * 0x100000001b3;
+    }
+    f.writeFromSync(bytes);
   }
   f.closeSync();
+  String hex32(int v) => v.toRadixString(16).padLeft(8, '0');
+  final checksum = hex32(sum >>> 32) + hex32(sum & 0xffffffff);
   stdout.writeln(
-    'dart render: ${(total / 48000).toStringAsFixed(1)} s in ${sw.elapsedMilliseconds} ms; $k events, ${script.length} commands',
+    'dart render: ${(total / 48000).toStringAsFixed(1)} s in ${sw.elapsedMilliseconds} ms; $k events, ${script.length} commands; checksum $checksum',
   );
+  final expect = _opt(args, 'expect');
+  if (expect != null && expect != checksum) {
+    stderr.writeln('render checksum $checksum, expected $expect');
+    exitCode = 1;
+  }
   File('$out/pcm.tsv').writeAsStringSync(
     [
       for (final MapEntry(:key, value: (file, ch, r)) in pcm.entries)

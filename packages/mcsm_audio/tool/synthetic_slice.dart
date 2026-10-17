@@ -4,6 +4,9 @@
 /// a 3D panner and distance, and a mixer graph with buses, a return, a
 /// sidechain and every DSP type; the waveforms and voice lines are raw
 /// 48 kHz float32 files (`.f32`, read as they are by tool/native_parity.dart).
+/// The waveforms use lib/src/libm.dart's `sin`, so every platform writes the
+/// same files and the session's render has one checksum everywhere
+/// (.github/workflows/native.yml).
 ///
 /// usage: `dart run tool/synthetic_slice.dart <out dir>`, then
 /// `dart run tool/native_parity.dart <out dir> <session dir>`
@@ -13,6 +16,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:mcsm_audio/src/libm.dart' as libm;
 
 import '../test/support/event_json.dart';
 
@@ -49,20 +54,20 @@ void main(List<String> args) {
     '$bank/tone.f32',
     96000,
     1,
-    (i, _) => 0.5 * math.sin(2 * math.pi * 440 * i / 48000),
+    (i, _) => 0.5 * libm.sin(2 * math.pi * 440 * i / 48000),
   );
   pcm(
     '$bank/chord.f32',
     72000,
     2,
-    (i, c) => 0.3 * math.sin(2 * math.pi * (c == 0 ? 330 : 495) * i / 48000),
+    (i, c) => 0.3 * libm.sin(2 * math.pi * (c == 0 ? 330 : 495) * i / 48000),
   );
   pcm('$bank/noise.f32', 48000, 2, (i, c) => 0.25 * noise());
   pcm('$bank/click.f32', 4800, 1, (i, _) => i < 480 ? 1 - i / 480 : 0);
   for (var v = 0; v < 3; v++) {
     pcm('$voice/line$v.f32', 36000 + v * 12000, 1, (i, _) {
       final t = i / 48000;
-      return 0.6 * math.sin(2 * math.pi * (200 + 150 * v + 300 * t) * t);
+      return 0.6 * libm.sin(2 * math.pi * (200 + 150 * v + 300 * t) * t);
     });
   }
 
