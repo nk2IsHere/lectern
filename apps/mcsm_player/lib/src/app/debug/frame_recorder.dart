@@ -466,8 +466,11 @@ Map<String, Object?> lookFrameRecord({
         'eye': v5(camera.position.storage),
         'forward': v5(camera.forward.storage),
         'up': v5(camera.up.storage),
-        if (camera.projection case final PerspectiveProjection p)
+        if (camera.projection case final PerspectiveProjection p) ...{
           'fovY': r5(p.fovRadiansY * radians2Degrees),
+          'near': r5(p.near),
+          'far': r5(p.far),
+        },
       },
     },
     if (look != null) ...{

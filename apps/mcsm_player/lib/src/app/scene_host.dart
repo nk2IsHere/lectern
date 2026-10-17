@@ -247,8 +247,19 @@ class SceneHost {
     // the 3D host and every UI scene share one in-flight count; at 1 the 3D
     // view repeated its last image on 54 % of frames (animation and camera
     // visibly stepping at a fraction of the frame rate).
+    // Depth as S1 rasterizes it: the standard mapping (near 0, far 1) of the
+    // camera's own clip planes (0x5f4320), into a 24-bit depth buffer. A
+    // float buffer holds [0.5, 1) — everything past twice the near plane — in
+    // steps of 2^-24, the D24 step, so it keeps what the exe keeps and drops
+    // what it drops. flutter_scene's defaults (reversed float depth, a near
+    // plane fitted to the content each frame) resolve surfaces far closer
+    // together: two meshes' coplanar block faces, whose depths differ only by
+    // their transforms' rounding, flickered against each other (the Nether's
+    // lava walls and netherrack, Ep102 run 20261017-144809 dumps 8, 9, 11, 14).
     final scene = Scene()
-      ..maxGpuFramesInFlight = a.capture != null ? 0 : _framesInFlight;
+      ..maxGpuFramesInFlight = a.capture != null ? 0 : _framesInFlight
+      ..reversedDepth = false
+      ..fitNearPlane = false;
     final stem = sceneFile.toLowerCase().endsWith('.scene')
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;
