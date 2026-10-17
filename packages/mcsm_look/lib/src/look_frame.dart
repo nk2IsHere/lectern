@@ -131,6 +131,16 @@ class LookFrame {
   int _lightsVersion = 0;
   bool _solveReady = false;
 
+  /// Each light group's lights this frame, in [lights] order (filled as
+  /// [solve] asks; cleared by [beginSolve]).
+  final _byGroup = <String, List<TtLight>>{};
+
+  /// Each light agent's property version when it was last read ([refresh]).
+  final _lightVersions = <String, int>{};
+
+  /// [_groupKeys] per groups set: a light keeps its set until it is re-read.
+  final _groupKeyCache = Expando<List<double>>();
+
   /// Call once the lights' positions and directions are set for the frame:
   /// a changed light or scene-lighting state invalidates every object's
   /// cached lighting. Until it is called after a [refresh], [solve] reuses
@@ -158,7 +168,7 @@ class LookFrame {
         l.keyLight ? 1 : 0,
         // The groups themselves: Lua can swap a light's groups (review I1).
         l.groups.length.toDouble(),
-        ..._groupKeys(l.groups),
+        ...(_groupKeyCache[l.groups] ??= _groupKeys(l.groups).toList()),
       ],
       ...scene.ambient.storage,
       scene.lightEnvEnabled ? 1 : 0,
@@ -170,6 +180,7 @@ class LookFrame {
       _lightState = s;
       _lightsVersion++;
     }
+    _byGroup.clear();
     _solveReady = true;
   }
 
@@ -211,7 +222,16 @@ class LookFrame {
   /// cs_treeHouse_1; fog and Render Diffuse Color in other treehouse chores).
   void refresh() {
     _solveReady = false;
+    _byGroup.clear();
+    // A light whose properties didn't move since it was last read keeps
+    // what it read (the same keys give the same values).
+    final lv = versionOf;
     for (final l in lights) {
+      if (lv != null) {
+        final v = lv(l.name);
+        if (_lightVersions[l.name] == v) continue;
+        _lightVersions[l.name] = v;
+      }
       refreshLight(l, (k) => valueOf(l.name, k));
     }
     // This frame's own scene agent: an episode slice holds several, and the
@@ -284,7 +304,10 @@ class LookFrame {
       return o._cached!;
     }
     final r = lightObject(
-      lights: lights.where((l) => l.groups.contains(o.group)),
+      lights: _byGroup[o.group] ??= [
+        for (final l in lights)
+          if (l.groups.contains(o.group)) l,
+      ],
       center: o.center,
       radius: math.max(o.radius, 0),
       lightmapped: o.lightmapped,

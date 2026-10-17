@@ -120,7 +120,9 @@ class _Draw {
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
     visibleKey = look.textureVisible(tt.diffuseTexture);
     instanceKeys = look.textureInstance(tt.diffuseTexture);
-    emissiveKey = look.emissiveIntensity(tt.emissive == null ? null : _file(tt.emissive!));
+    emissiveKey = look.emissiveIntensity(
+      tt.emissive == null ? null : _file(tt.emissive!),
+    );
     lookTexture =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
   }
@@ -156,6 +158,10 @@ class _Object {
   /// The material constants' inputs last frame (fog, colours, alpha,
   /// exposure).
   List<Object?>? inputs;
+
+  /// The agent look and the draw count [inputs] were built from.
+  AgentLook? inputsLook;
+  int inputsDraws = -1;
 
   /// This object's lighting constants last packed (reused while its
   /// lighting is unchanged; per object — a re-created runtime agent of the
@@ -283,7 +289,11 @@ class LookBinding {
   /// may switch it to (opaque, blend, blend with depth write, add), once
   /// per vertex shader and culling. Nothing it draws reaches a shown frame:
   /// its region is smaller than any view, so no paced frame re-presents it.
-  Future<void> prewarm(Scene scene, {double width = 0, double height = 0}) async {
+  Future<void> prewarm(
+    Scene scene, {
+    double width = 0,
+    double height = 0,
+  }) async {
     final byMaterial = Map<Material, _Draw>.identity();
     for (final o in _objects) {
       for (final d in o.draws) {
@@ -365,8 +375,7 @@ class LookBinding {
     final m = await loadTtMaterial(
       blend: asset != ttMeshMaterialAsset(blend: false),
       additive: asset == ttMeshMaterialAsset(blend: true, additive: true),
-      depthWrite:
-          asset == ttMeshMaterialAsset(blend: true, depthWrite: true),
+      depthWrite: asset == ttMeshMaterialAsset(blend: true, depthWrite: true),
     );
     m.doubleSided = doubleSided;
     return m;
@@ -954,7 +963,10 @@ class LookBinding {
         if (g.type != 5) continue;
         final tex = g.spotTexture;
         if (tex == null) continue;
-        final stem = tex.replaceAll(RegExp(r'\.d3dtx$', caseSensitive: false), '');
+        final stem = tex.replaceAll(
+          RegExp(r'\.d3dtx$', caseSensitive: false),
+          '',
+        );
         final png = File('$slice/textures/$stem.png');
         if (!png.existsSync()) {
           warn('look: projector ${g.name}: no textures/$stem.png in the slice');
@@ -1403,6 +1415,22 @@ class LookBinding {
     // The frame's light state is final: unchanged objects reuse their
     // lighting (perf spec R3 A2).
     frame.beginSolve();
+    // The frame-wide material inputs (scene fog, exposure, FX Color plane):
+    // when they equal the last update's, an object whose agent look is the
+    // same instance has the same inputs as then (an AgentLook is immutable
+    // and re-read only when the agent's properties move; its draws' keys
+    // come from it), so its list isn't rebuilt.
+    final sc0 = frame.scene;
+    final frameInputs = <Object?>[
+      sc0.fogEnabled,
+      sc0.fogNear,
+      sc0.fogFar,
+      sc0.fogColor,
+      _exposure,
+      plane,
+    ];
+    final frameSame = _sameInputs(_frameInputs, frameInputs);
+    _frameInputs = frameInputs;
     lap(1);
     final boundFrame = ++_boundFrame;
     for (final o in _objects) {
@@ -1433,38 +1461,52 @@ class LookBinding {
       // are rebuilt only when one of their inputs changed.
       final look = frame.agent(o.look.agent);
       final sc = frame.scene;
-      final inputs = [
-        sc.fogEnabled,
-        sc.fogNear,
-        sc.fogFar,
-        sc.fogColor,
-        look.fogOverride,
-        look.fogMeshEnabled,
-        look.fogMeshNear,
-        look.fogMeshFar,
-        look.fogMeshColor,
-        look.diffuseColor,
-        look.emissionColor,
-        look.alphaRef,
-        look.vertexAlpha,
-        look.specularColor,
-        look.specularIntensity,
-        _exposure,
-        plane,
-        look.renderFxColorEnabled,
-        look.renderColorCorrection,
-        // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack)
-        // and its Light Color Diffuse (the heart outline's hit flash).
-        for (final d in o.draws) (d..readKeys(look)).uvKeys,
-        for (final d in o.draws) d.tintKeys,
-        // The texture instance's draw keys and the alpha mode they give.
-        for (final d in o.draws) d.instanceKeys,
-        for (final d in o.draws) d.emissiveKey,
-        look.alphaForced,
-        look.blendDepthWrite,
-      ];
-      final rebuild = !_sameInputs(o.inputs, inputs);
-      o.inputs = inputs;
+      final bool rebuild;
+      if (frameSame &&
+          o.inputs != null &&
+          identical(o.inputsLook, look) &&
+          o.inputsDraws == o.draws.length) {
+        for (final d in o.draws) {
+          d.readKeys(look);
+        }
+        rebuild = false;
+      } else {
+        final inputs = [
+          sc.fogEnabled,
+          sc.fogNear,
+          sc.fogFar,
+          sc.fogColor,
+          look.fogOverride,
+          look.fogMeshEnabled,
+          look.fogMeshNear,
+          look.fogMeshFar,
+          look.fogMeshColor,
+          look.diffuseColor,
+          look.emissionColor,
+          look.alphaRef,
+          look.vertexAlpha,
+          look.specularColor,
+          look.specularIntensity,
+          _exposure,
+          plane,
+          look.renderFxColorEnabled,
+          look.renderColorCorrection,
+          // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack)
+          // and its Light Color Diffuse (the heart outline's hit flash).
+          for (final d in o.draws) (d..readKeys(look)).uvKeys,
+          for (final d in o.draws) d.tintKeys,
+          // The texture instance's draw keys and the alpha mode they give.
+          for (final d in o.draws) d.instanceKeys,
+          for (final d in o.draws) d.emissiveKey,
+          look.alphaForced,
+          look.blendDepthWrite,
+        ];
+        rebuild = !_sameInputs(o.inputs, inputs);
+        o
+          ..inputs = inputs
+          ..inputsLook = look
+          ..inputsDraws = o.draws.length;
+      }
       for (final d in o.draws) {
         if (rebuild) {
           // The alpha path follows the instance's Alpha Mode and forced
@@ -1629,6 +1671,9 @@ class LookBinding {
       ..bloomIntensity = sc.bloomIntensity
       ..enabled = glowEnabled(sc.afterEffectsEnabled, visible);
   }
+
+  /// The last update's frame-wide material inputs.
+  List<Object?>? _frameInputs;
 
   static bool _sameInputs(List<Object?>? a, List<Object?> b) {
     if (a == null || a.length != b.length) return false;

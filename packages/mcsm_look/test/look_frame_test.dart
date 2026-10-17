@@ -230,8 +230,15 @@ void main() {
       ],
     });
     final slice = SliceIndex(fx.path);
-    // The agent's keys never change (a constant version), as in the player.
-    final cached = LookFrame(slice, slice.agentValue, versionOf: (_) => 1);
+    // The agent's keys never change (a constant version), as in the player;
+    // the lights' versions move every frame (Lua swaps a group below), so
+    // they are re-read as the fresh frame re-reads them.
+    var lightVersion = 0;
+    final cached = LookFrame(
+      slice,
+      slice.agentValue,
+      versionOf: (name) => name.startsWith('p') ? lightVersion : 1,
+    );
     final fresh = LookFrame(slice, slice.agentValue);
     void place(LookFrame f) {
       for (var i = 0; i < 6; i++) {
@@ -248,6 +255,7 @@ void main() {
       ],
     ];
     for (final (n, at) in path.indexed) {
+      lightVersion = n;
       for (final (f, o) in [(cached, oc), (fresh, of)]) {
         f.refresh();
         place(f);
@@ -264,6 +272,34 @@ void main() {
     }
   });
 
+  // A light whose properties didn't move keeps what it read; one whose
+  // version moved is read again (Light Dimmer keyed by a chore).
+  test('refresh re-reads a light only when its property version moved', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    var reads = 0;
+    var version = 1;
+    Object? value(String agent, String key) {
+      if (agent == 'key') reads++;
+      return slice.agentValue(agent, key);
+    }
+
+    final frame = LookFrame(slice, value, versionOf: (_) => version);
+    final key = frame.lights.firstWhere((l) => l.name == 'key');
+    frame.refresh();
+    final r = reads;
+    expect(r, greaterThan(0));
+    // Not a key change: a local edit stands until the version moves.
+    key.dimmer = 0.25;
+    frame.refresh();
+    expect(reads, r);
+    expect(key.dimmer, 0.25);
+    version = 2;
+    frame.refresh();
+    expect(reads, greaterThan(r));
+    expect(key.dimmer, 1);
+  });
+
   // Review B-minor-6: groups normally hold 16-hex Symbols, but a plain name
   // must not throw in the light-state fingerprint.
   test('beginSolve accepts a light group that is not a 16-hex Symbol', () {
@@ -276,4 +312,3 @@ void main() {
     frame.beginSolve();
   });
 }
-

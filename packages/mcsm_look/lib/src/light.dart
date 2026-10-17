@@ -114,10 +114,41 @@ class TtLight {
   /// `rgb = (dark + (colour − dark)·dimmer)·intensity`, `a = colour
   /// correction` (0x6bc670).
   Vector4 get finalColor {
-    final rgb =
-        (colorDark.xyz + (color.xyz - colorDark.xyz) * dimmer) * intensity;
-    return Vector4(rgb.x, rgb.y, rgb.z, colorCorrection);
+    final c = color, d = colorDark;
+    final k = _finalKey;
+    if (_same(k[0], c.x) &&
+        _same(k[1], c.y) &&
+        _same(k[2], c.z) &&
+        _same(k[3], d.x) &&
+        _same(k[4], d.y) &&
+        _same(k[5], d.z) &&
+        _same(k[6], dimmer) &&
+        _same(k[7], intensity) &&
+        _same(k[8], colorCorrection)) {
+      return _final!;
+    }
+    final rgb = (d.xyz + (c.xyz - d.xyz) * dimmer) * intensity;
+    k
+      ..[0] = c.x
+      ..[1] = c.y
+      ..[2] = c.z
+      ..[3] = d.x
+      ..[4] = d.y
+      ..[5] = d.z
+      ..[6] = dimmer
+      ..[7] = intensity
+      ..[8] = colorCorrection;
+    return _final = Vector4(rgb.x, rgb.y, rgb.z, colorCorrection);
   }
+
+  /// [finalColor]'s inputs when it was last computed (NaN: never, and a
+  /// NaN input never matches) and its value: callers only read it.
+  final _finalKey = List<double>.filled(9, double.nan);
+  Vector4? _final;
+
+  /// The same double, a zero's sign included.
+  static bool _same(double a, double b) =>
+      a == b && (a != 0 || a.isNegative == b.isNegative);
 
   /// The selection brightness B on the raw colour (0x6b8ee0).
   double get selectionBrightness =>
