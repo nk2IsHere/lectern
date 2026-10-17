@@ -205,7 +205,9 @@ void main() {
       seconds: 120,
     );
     final s = tester.widget<PlayerApp>(find.byType(PlayerApp)).session;
-    await until(() => s.runtime.time > 2, 'game time 2 s');
+    // Long enough that music streams are open (their feeder thread freed
+    // arena memory after the engine's teardown: 2026-10-17's crash).
+    await until(() => s.runtime.time > 25, 'game time 25 s', seconds: 120);
     await tester.sendKeyEvent(LogicalKeyboardKey.f1);
     await until(
       () => find.byType(DebugPanel).evaluate().isNotEmpty,

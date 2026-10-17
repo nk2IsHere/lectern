@@ -18,18 +18,19 @@
 //! has no pointer that allows both (the caller's covers only the payload;
 //! the region's conflicts with a `Box`'s protector while it is freed).
 //!
-//! The arena's invariant: its allocator state is only touched by the one
-//! thread inside it at a time — the render thread (the device's callback,
-//! or the lockstep caller under the engine's lock) — or, once the render
-//! has stopped, by the thread tearing the engine down. Blocks of the arena
-//! never leave the render: everything the render hands to other threads
-//! (records, problems) is plain data, and sources are allocated by the
-//! posters.
+//! Blocks of an arena can be freed by other threads (a stream's state the
+//! feeder thread drops last, an engine's teardown), so the allocator state
+//! is behind a spin lock: uncontended in the render (one atomic swap), held
+//! only for a TLSF call. An arena whose box is dropped while blocks are
+//! still live stays registered and is freed with its last block, so a late
+//! free never reaches the system allocator with an arena address (the
+//! 2026-10-17 "pointer being freed was not allocated" crash on the
+//! mcsm-stream-feeder thread after "Launcher").
 
 use std::alloc::{GlobalAlloc, Layout};
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::{null_mut, NonNull};
-use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
 
 /// The system allocator; in debug builds behind `assert_no_alloc`'s check.
 #[cfg(debug_assertions)]
@@ -46,8 +47,11 @@ const REGION_ALIGN: usize = 4096;
 pub struct Arena {
     base: NonNull<u8>,
     cap: usize,
-    /// Only its one thread touches it (the invariant).
+    /// Touched only under [lock].
     tlsf: UnsafeCell<Tlsf>,
+    lock: AtomicBool,
+    /// The box was dropped with blocks still live: the last free frees it.
+    orphaned: AtomicBool,
     /// Bytes handed out and not freed (as asked for).
     live: AtomicUsize,
     /// System allocator calls made inside the render (allocations the arena
@@ -61,19 +65,24 @@ impl Arena {
         p >= b && p < b + self.cap
     }
 
-    /// Runs [f] on the allocator state.
+    /// Runs [f] on the allocator state, under the lock.
     ///
     /// # Safety
-    /// The caller is the arena's one thread (the module's invariant).
+    /// [f] doesn't allocate through the global allocator (it is TLSF's own
+    /// code), so it can't re-enter the lock.
     unsafe fn with<T>(&self, f: impl FnOnce(&mut Tlsf) -> T) -> T {
-        // SAFETY: the caller's contract: no other reference to the state
-        // while `f` runs (`f` is the allocator's own code, which doesn't
-        // allocate through the global allocator).
-        f(unsafe { &mut *self.tlsf.get() })
+        while self.lock.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+            std::hint::spin_loop();
+        }
+        // SAFETY: the lock is held: no other reference to the state while
+        // `f` runs.
+        let r = f(unsafe { &mut *self.tlsf.get() });
+        self.lock.store(false, Ordering::Release);
+        r
     }
 
     /// # Safety
-    /// The caller is the arena's one thread.
+    /// The arena is alive (registered or entered).
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: the caller's contract.
         match unsafe { self.with(|t| t.allocate(layout)) } {
@@ -86,14 +95,19 @@ impl Arena {
     }
 
     /// # Safety
-    /// [p] came from this arena with [layout] and is freed once; the caller
-    /// is the arena's one thread.
+    /// [p] came from this arena with [layout] and is freed once.
     unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
         let p = NonNull::new(p).expect("a live block");
         // SAFETY: the caller's contract: a live block of this arena's TLSF,
-        // allocated with this alignment, on its one thread.
+        // allocated with this alignment.
         unsafe { self.with(|t| t.deallocate(p, layout.align())) };
-        self.live.fetch_sub(layout.size(), Ordering::Relaxed);
+        let before = self.live.fetch_sub(layout.size(), Ordering::AcqRel);
+        if before == layout.size() && self.orphaned.swap(false, Ordering::AcqRel) {
+            // The last block of an arena whose box is gone.
+            // SAFETY: orphaned and empty: nothing refers to it any more, and
+            // the swap made this the one call that frees it.
+            unsafe { free_arena(NonNull::from(self).as_ptr()) };
+        }
     }
 
     /// Grows or shrinks [p] inside the arena (in place when TLSF can); null
@@ -121,7 +135,7 @@ impl Arena {
 pub struct ArenaBox(NonNull<Arena>);
 
 // SAFETY: the arena's allocator state is only touched under the module's
-// invariant (one thread inside at a time); what other threads read through
+// lock (`Arena::with`); what other threads read through
 // the box (`live`, `system`) is atomic.
 unsafe impl Send for ArenaBox {}
 // SAFETY: as for Send.
@@ -142,6 +156,8 @@ impl ArenaBox {
             base,
             cap,
             tlsf: UnsafeCell::new(tlsf),
+            lock: AtomicBool::new(false),
+            orphaned: AtomicBool::new(false),
             live: AtomicUsize::new(0),
             system: AtomicUsize::new(0),
         });
@@ -169,14 +185,30 @@ impl ArenaBox {
 
 impl Drop for ArenaBox {
     fn drop(&mut self) {
-        unregister(self.0.as_ptr());
-        // SAFETY: the box made the arena with Box and its region with this
-        // layout; nothing allocates from it any more (whoever entered it
-        // held the box), and it is unregistered.
-        unsafe {
-            let a = Box::from_raw(self.0.as_ptr());
-            SYSTEM.dealloc(a.base.as_ptr(), Layout::from_size_align_unchecked(a.cap, REGION_ALIGN));
+        let a = self.get();
+        // Blocks still live (freed later by other threads): the arena stays
+        // registered and its last free frees it. Re-checked after marking, so
+        // a free racing this drop can't leave it orphaned and empty.
+        a.orphaned.store(true, Ordering::Release);
+        if a.live.load(Ordering::Acquire) != 0 || !a.orphaned.swap(false, Ordering::AcqRel) {
+            return;
         }
+        // SAFETY: empty, and the swap made this the one call that frees it.
+        unsafe { free_arena(self.0.as_ptr()) };
+    }
+}
+
+/// Unregisters and frees arena [a] with its region.
+///
+/// # Safety
+/// [a] was made by `ArenaBox::new`, has no live blocks, and is freed once.
+unsafe fn free_arena(a: *mut Arena) {
+    unregister(a);
+    // SAFETY: the caller's contract: made with Box, its region with this
+    // layout, and nothing refers to either any more.
+    unsafe {
+        let a = Box::from_raw(a);
+        SYSTEM.dealloc(a.base.as_ptr(), Layout::from_size_align_unchecked(a.cap, REGION_ALIGN));
     }
 }
 
@@ -261,7 +293,8 @@ unsafe impl GlobalAlloc for MixAlloc {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: used within this call, on the entered thread.
         if let Some(a) = unsafe { entered() } {
-            // SAFETY: this thread is the arena's one thread (the invariant).
+            // SAFETY: the entered arena is alive while its guard is; its
+            // state is behind its lock.
             let p = unsafe { a.alloc(layout) };
             if !p.is_null() {
                 return p;
@@ -275,7 +308,7 @@ unsafe impl GlobalAlloc for MixAlloc {
     unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
         match owner(p) {
             // SAFETY: `p` is a block of arena `a` (by address) with this
-            // layout, freed once (the caller's contract), on its one thread
+            // layout, freed once (the caller's contract); its state is behind its lock
             // (the invariant).
             Some(a) => unsafe { a.dealloc(p, layout) },
             None => {
@@ -296,7 +329,7 @@ unsafe impl GlobalAlloc for MixAlloc {
         let new_layout = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
         if let Some(a) = owner(p) {
             // SAFETY: `p` is a live block of arena `a` with `layout`, on
-            // its one thread.
+            // its state behind its lock.
             let q = unsafe { a.realloc(p, layout, new_layout) };
             if !q.is_null() {
                 return q;
