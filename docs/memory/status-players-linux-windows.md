@@ -1,0 +1,23 @@
+---
+name: status-players-linux-windows
+description: The player builds and runs on Linux x64 and Windows x64 (runners, GLES shader bundles, unattended windows, play scripts, CI incl. arm64 build-only); an Ep101 replay's events and audio are bit-identical Mac/Linux/Windows; the game sim's maths go through mcsm_math (portable libm); how to run on the workstation container and the Windows VM
+type: project
+---
+
+Branch `fix-players` (2026-10-17). Spec `docs/superpowers/specs/2026-10-17-players-linux-windows-design.md` (R1–R8), plan with results `docs/superpowers/plans/2026-10-17-players-linux-windows.md`.
+
+- **Runners:** `apps/mcsm_player/linux` (GTK) and `windows` (Win32) from `flutter create` + Flutter GPU/Impeller, the unattended window (`--capture`, `--background=on`, `MCSM_BACKGROUND=1`; 480×270 or `--window=WxH`, bottom-right, never focused), the `mcsm/cursor` warp channel, Windows `MCSM_LOG_FILE`.
+- **Scripts:** `tool/linux/play.sh`, `tool/windows/play.ps1` (own mirror `$MCSM_DATA/work/mcsm-linux|windows`, patched engine when fetched/built, `--build-only`/`-BuildOnly`). CI `.github/workflows/player.yml` builds them on ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm and runs the player's unit tests + mcsm_math's sweeps.
+- **GLES:** every shader bundle at GLSL ES 3.00 (mcsm_look_scene's hook). Captures/F12/F6 read back through a Picture and work; `asImage().toByteData()` on a raw Flutter GPU texture gives zeros on GLES.
+- **Cross-platform result:** treehouse D1 and an Ep101 replay (1,446 s, 15,179 events) give identical `events.jsonl` and `audio.wav` on Mac arm64, Linux x64 (llvmpipe) and Windows x64 (WARP); the full Ep101 `route_bench` fingerprint is identical Mac/Linux. Frames differ only by GPU rounding/edges (D1 10.53 s: Linux 25.8 % px, Windows 7.7 % px differ, nearly all by ≤ 2 levels). The placeholder overlay (treehouse-only slice) uses the OS default font.
+- **mcsm_math** (standalone path package, no `resolution: workspace`): libm.dart (moved from mcsm_audio) + tan/asin/acos, `SIM_SWEEP`. Used by the game sim, look, Lua runtime, flutter_scene P9, luac's `^` folding. Mac D1 and Ep101 fingerprint unchanged by the switch.
+- **Converting on Linux** gives a byte-identical Ep101 slice (35,082 files) after two fixes: symbols.json's order followed a directory listing (sorted now), and mcsm_convert's bone_adjust used dart:math (now mcsm_math). **Re-slicing on an arm64 Mac changes 1,742 Ep101 animation clips by an ulp** (Apple's libm was the odd one out); the live slices still carry the old bits until re-sliced.
+- **No sound device** (the VM): the player plays on silent with a warning instead of stopping (the Dart-mixer fallback's flutter_soloud also fails there: path_provider has no Windows implementation registered). `MCSM_LOG_FILE` is written by the player's `log` on every OS.
+- **Fixed on the way:** captures waited for runtime agents and texts but not texture swaps (Reuben's black eye at TownFairHall 1130 s missing in a Mac capture): `settleTextures`. Windows paths (`C:\…` scene name, `/C:/` joins). robocopy following `.plugin_symlinks` emptied the pub cache's flutter_soloud. path_provider_android held at 2.2 (jni_flutter breaks the Windows build).
+
+**How to run (agents):**
+- **Linux:** workstation `/mnt/storagelinux/mcsm/players` (src, data with ep101 + treehouse slices and the 20261015 save snapshot, routes/ep101-user.jsonl with rewritten header). Image `mcsm-linux-player` from `apps/mcsm_player/tool/linux/Dockerfile` (Rust 1.88, GTK, Xvfb, Mesa, PulseAudio null sink); `in-docker.sh <cmd>` runs in it, `cap.sh <name> <timeout> <player args>` runs the player under xvfb-run with PulseAudio started. ALSA's `null` device is unpaced: don't use it for real-time audio.
+- **Windows VM:** `C:\mcsm\players` (src from a tar, data, `vm-build.ps1` via task `mcsm-players-build`, GUI runs via task `mcsm-players-cap` = `cap-job.ps1` → `vm-cap.ps1` (`/it`, stdout/stderr redirected to `cap\<name>.out/.err`)). Rust via rustup in the VM. A run over plain SSH has no desktop: ANGLE can't make a swap chain ("Unable to retrieve the Impeller context").
+- A route from the Mac needs its header's `slice` and `store` paths rewritten and the store snapshot copied.
+
+**Open:** not played by hand on either OS; no real GPU run (the workstation's RTX 4060 Ti needs the user's display session); arm64 build-only; WASAPI output not heard (the VM has no sound device); the Dart-mixer fallback on Windows (flutter_soloud's path_provider); the placeholder overlay font; sources copied into the VM by tar keep old timestamps (touch them, or MSBuild skips the runner).

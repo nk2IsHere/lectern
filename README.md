@@ -6,15 +6,29 @@ This repository holds no game content. You need your own copy of the game, and e
 
 ## What works today
 
-- **Platform:** macOS 12 or later (Apple Silicon or Intel). Windows and Linux builds are in progress.
+- **Platforms:**
+
+  | | Plays | Checked on |
+  |---|---|---|
+  | macOS 12 or later, Apple Silicon or Intel | yes | played through Ep101 |
+  | Linux x64 (GTK, X11) | yes | Ubuntu 24.04, software rendering (Mesa llvmpipe): captures and an Ep101 replay; not yet played by hand |
+  | Windows 10/11 x64 | yes | Windows 11 VM, software rendering (WARP): captures and an Ep101 replay; not yet played by hand |
+  | Linux and Windows on arm64 | builds | CI only; no arm64 machine to play on yet |
+
+  The game computes the same on every platform: an Ep101 replay gives the same event log and the same sound, bit for bit, on all of them. Pictures differ slightly between graphics drivers (edges, rounding), not in what they show.
 - **Season 1, Episode 1** plays from start to end. **Episode 2** runs, but hasn't been fully play-tested yet.
 - **Game version:** the GOG release of Season 1 (`GameApp.exe`, build "101 2015-RC 2016.05.17"). Other releases are untested.
 
 ## What you need
 
 - **The game:** Minecraft: Story Mode – Season One, installed from GOG. You need the install folder, the one with `Archives/` in it (about 6 GB). Install it on any computer and copy that folder to your Mac.
-- **Xcode** from the App Store, with its command-line tools (`xcode-select --install`).
-- **Rust** via [rustup](https://rustup.rs), plus both Mac targets, because the app builds for both chip types:
+- **On a Mac:** Xcode from the App Store, with its command-line tools (`xcode-select --install`).
+- **On Linux:** Flutter's Linux desktop packages and ALSA's headers, e.g. on Ubuntu:
+  ```
+  sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libasound2-dev
+  ```
+- **On Windows:** Visual Studio 2022 (or its Build Tools) with "Desktop development with C++", and Git.
+- **Rust** via [rustup](https://rustup.rs). On a Mac also both Mac targets, because the app builds for both chip types:
   ```
   rustup target add aarch64-apple-darwin x86_64-apple-darwin
   ```
@@ -26,8 +40,6 @@ This repository holds no game content. You need your own copy of the game, and e
   To use a Flutter you already have, set `MCSM_FLUTTER` in `.env` (see below). It must be 3.47 or newer.
 - **Disk space:** about 2 GB per converted episode, plus about 2–7 GB for the build.
 - **Optional, a faster engine:** the GitHub CLI (`gh`), logged in, to download mcsm's patched Flutter engine. See [Faster engine (optional)](#faster-engine-optional).
-
-The player runs on macOS only for now. Windows and Linux versions aren't built yet.
 
 ## Setup
 
@@ -64,13 +76,16 @@ dart run tools/mcsm/bin/mcsm.dart verify s1
 ## Play
 
 ```
-apps/mcsm_player/tool/play.sh
+apps/mcsm_player/tool/play.sh                     # macOS
+apps/mcsm_player/tool/linux/play.sh               # Linux
+powershell -ExecutionPolicy Bypass -File apps\mcsm_player\tool\windows\play.ps1   # Windows
 ```
 
 - The first run builds the app, which takes a few minutes. Later runs build only what changed.
 - It builds on mcsm's patched Flutter engine when you have one, which draws much faster; otherwise on Flutter's own. It prints which: `mcsm: building on the …`. See [Faster engine (optional)](#faster-engine-optional).
 - It plays Episode 1 and opens the launcher, where you can start a new game, continue from your latest checkpoint, or load a save.
 - The game saves its checkpoints as the original does, in `data/saves/default`.
+- **Linux and Windows:** the scripts build the checkout they are in, in their own build folder (`data/work/mcsm-linux`, `data/work/mcsm-windows`). Add `--build-only` (Linux) or `-BuildOnly` (Windows) to only build. On Windows, set `MCSM_LOG_FILE=<file>` to keep the game's log, since a Windows program started from Explorer has no console. Converting ("slicing") the episodes was checked on macOS and Linux; you can also copy `data/converted` from another computer.
 
 **Episode 2:**
 ```
@@ -103,17 +118,18 @@ If something looks or sounds wrong, press F12 at that moment. The dump it writes
 
 mcsm draws a lot, and a patched Flutter engine makes each draw about 7× cheaper on the CPU. The game looks exactly the same; it only runs smoother in busy scenes. Without it everything still works on Flutter's own engine.
 
-**On a Mac, download it once:**
+**Download it once:**
 ```
 gh auth login                              # once, if you haven't
-third_party/flutter_engine/fetch.sh
+third_party/flutter_engine/fetch.sh        # macOS or Linux
+powershell -ExecutionPolicy Bypass -File third_party\flutter_engine\fetch.ps1   # Windows
 ```
-From then on `play.sh` builds on it by itself. It's about 15 MB, unpacked into `data/engine/`.
+From then on the play scripts build on it by themselves. It's about 15 MB, unpacked into `data/engine/`.
 
 - **To go back** to Flutter's engine: put `MCSM_LOCAL_ENGINE=off` in `.env`.
 - **The app it builds** is for your Mac's chip only. To give someone a version that runs on both chip types, see `apps/mcsm_player/tool/universal_app.sh`.
 
-**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in [third_party/flutter_engine/README.md](third_party/flutter_engine/README.md). It takes about an hour and 20–30 GB of disk. On Windows and Linux the engine is only for development and testing for now (`tools/gpu_smoke`), until those players exist.
+**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in [third_party/flutter_engine/README.md](third_party/flutter_engine/README.md). It takes about an hour and 20–30 GB of disk.
 
 ## Troubleshooting
 
