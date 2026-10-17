@@ -19,6 +19,7 @@ on:
       - packages/mcsm_audio_out/native/**
       - packages/mcsm_audio_out/third_party/**
       - packages/mcsm_audio/**
+      - packages/mcsm_math/**
       - packages/mcsm_lua_native/**
       - packages/mcsm_lua/**
       - packages/mcsm_cargo/**
@@ -28,6 +29,7 @@ on:
       - packages/mcsm_audio_out/native/**
       - packages/mcsm_audio_out/third_party/**
       - packages/mcsm_audio/**
+      - packages/mcsm_math/**
       - packages/mcsm_lua_native/**
       - packages/mcsm_lua/**
       - packages/mcsm_cargo/**
@@ -100,7 +102,8 @@ jobs:
 
       - run: dart pub get
       - name: Dart maths = the Rust libm crate, bit for bit
-        run: dart test packages/mcsm_audio/test/libm_test.dart
+        working-directory: packages/mcsm_math
+        run: dart pub get && dart test
       # Debug build: the render runs under assert_no_alloc, so an allocation
       # or free inside it aborts the replay and fails the job.
       - name: mixer parity (synthetic slice; no allocation in the render; the same render everywhere)

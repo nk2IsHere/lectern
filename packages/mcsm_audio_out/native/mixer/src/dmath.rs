@@ -260,6 +260,35 @@ mod tests {
         h
     }
 
+    /// The checksum of mcsm_math's test/libm_test.dart over the functions
+    /// only the game simulation uses (tan, asin, acos, atan): the mixer
+    /// doesn't call them, but the libm crate is the reference for both.
+    pub const SIM_SWEEP: u64 = 0xaa1d_d63e_80aa_a7f4;
+
+    pub fn sim_sweep() -> u64 {
+        let mut r = Rng(0xD1B5_4A32_D192_ED03);
+        let mut h = 0xcbf29ce484222325u64;
+        for _ in 0..100_000 {
+            let x = r.any();
+            for v in [libm::tan(x), libm::asin(x), libm::acos(x), libm::atan(x)] {
+                fnv(&mut h, v);
+            }
+            let a = r.range(-10.0, 10.0);
+            let w = r.range(-1e6, 1e6);
+            let u = r.range(-1.1, 1.1);
+            for v in [libm::tan(a), libm::tan(w), libm::asin(u), libm::acos(u), libm::atan(a), libm::atan(w)] {
+                fnv(&mut h, v);
+            }
+        }
+        h
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn sim_sweep_is_stable() {
+        assert_eq!(sim_sweep(), SIM_SWEEP, "{:016x}", sim_sweep());
+    }
+
     #[test]
     #[cfg_attr(miri, ignore)]
     fn libm_sweep_is_stable() {

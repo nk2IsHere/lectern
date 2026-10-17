@@ -1,13 +1,17 @@
-// lib/src/libm.dart against the Rust libm crate the native mixer uses: the
-// same sweep as native/mixer/src/dmath.rs's libm_sweep_is_stable, the same
-// checksum (docs/memory/decision-portable-float.md).
+// lib/libm.dart against the Rust libm crate the native mixer uses: the same
+// sweeps as mcsm_audio_out's native/mixer/src/dmath.rs libm_sweep_is_stable
+// and sim_sweep_is_stable, the same checksums
+// (docs/memory/decision-portable-float.md).
 import 'dart:typed_data';
 
-import 'package:mcsm_audio/src/libm.dart' as libm;
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:test/test.dart';
 
 /// native/mixer/src/dmath.rs LIBM_SWEEP.
 const libmSweep = 0x06f90047c6d9745b;
+
+/// native/mixer/src/dmath.rs SIM_SWEEP (tan, asin, acos, atan).
+const simSweep = 0xaa1dd63e80aaa7f4;
 
 final _b = ByteData(8);
 
@@ -81,7 +85,33 @@ int sweep() {
   return _h;
 }
 
+int simSweepOf() {
+  final r = _Rng(0xD1B54A32D192ED03);
+  _h = 0xcbf29ce484222325;
+  for (var i = 0; i < 100000; i++) {
+    final x = r.any();
+    _fnv(libm.tan(x));
+    _fnv(libm.asin(x));
+    _fnv(libm.acos(x));
+    _fnv(libm.atan(x));
+    final a = r.range(-10, 10);
+    final w = r.range(-1e6, 1e6);
+    final u = r.range(-1.1, 1.1);
+    _fnv(libm.tan(a));
+    _fnv(libm.tan(w));
+    _fnv(libm.asin(u));
+    _fnv(libm.acos(u));
+    _fnv(libm.atan(a));
+    _fnv(libm.atan(w));
+  }
+  return _h;
+}
+
 void main() {
+  test('tan, asin, acos and atan match the Rust libm crate', () {
+    final h = simSweepOf();
+    expect(h, simSweep, reason: h.toUnsigned(64).toRadixString(16));
+  });
   test('libm.dart matches the Rust libm crate bit for bit', () {
     final h = sweep();
     expect(h, libmSweep, reason: h.toUnsigned(64).toRadixString(16));
