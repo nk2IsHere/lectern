@@ -1048,7 +1048,11 @@ SliceResult runSlice({
       for (final d in const ['json', 'flows']) {
         final dd = Directory('$dir/$d');
         if (!dd.existsSync()) continue;
-        for (final f in dd.listSync(recursive: true).whereType<File>()) {
+        // In path order: a listing's order is the file system's (ext4 and
+        // APFS differ), and it decided the order of symbols.json's keys.
+        final files = dd.listSync(recursive: true).whereType<File>().toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+        for (final f in files) {
           for (final m in re.allMatches(f.readAsStringSync())) {
             crcs.add(_hexToInt(m[1]!));
           }

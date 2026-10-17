@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:telltale/telltale.dart';
 
 /// `q * v` for unit quaternion q = (x, y, z, w): v + w·t + u×t with t = 2·(u×v)
@@ -38,9 +39,9 @@ class BoneAdjust {
     final cz = m[0] * n[1] - m[1] * n[0];
     final cl = sqrt(cx * cx + cy * cy + cz * cz);
     if (!(dot < 1) || cl < 1e-12) return BoneAdjust(l, _identity);
-    final half = acos(min(dot, 1.0)) / 2;
-    final s = sin(half) / cl;
-    return BoneAdjust(l, [cx * s, cy * s, cz * s, cos(half)]);
+    final half = libm.acos(min(dot, 1.0)) / 2;
+    final s = libm.sin(half) / cl;
+    return BoneAdjust(l, [cx * s, cy * s, cz * s, libm.cos(half)]);
   }
 
   static const _identity = [0.0, 0.0, 0.0, 1.0];
