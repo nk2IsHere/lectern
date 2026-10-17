@@ -59,6 +59,26 @@ class _Candidate {
   bool get key => light.keyLight;
 }
 
+/// Sphere merge as 0x999ff0 does it (float32 in the exe): [c]/[r] grow to
+/// hold the sphere ([c2], [r2]). A render object's light-group state sphere
+/// (state +0x98 centre, +0xa4 radius: the light gather's C and r) is its
+/// sets' mBoundingSpheres merged this way in order, from an empty one
+/// (0x69d9c0 → 0x69bf00, 0x69b0c0). An empty sphere (radius 0) takes the other
+/// one; a sphere that holds the other (with 1.0001 slack) keeps itself.
+/// Returns the new radius; [c] is updated in place.
+double mergeSphere(Vector3 c, double r, Vector3 c2, double r2) {
+  final dx = c2.x - c.x, dy = c2.y - c.y, dz = c2.z - c.z;
+  final l = math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (r == 0 || r2 * 1.0001 >= l + r) {
+    c.setFrom(c2);
+    return r2;
+  }
+  if (r2 == 0 || r * 1.0001 >= l + r2) return r;
+  final t = (r2 + l - r) * 0.5 / l;
+  c.setValues(c.x + dx * t, c.y + dy * t, c.z + dz * t);
+  return (r + l + r2) * 0.5;
+}
+
 /// Gathers, ranks, slots and folds [lights] (one group's set) for an object
 /// at [center] with [radius], as 0x6b8ee0 → 0x688350 → 0x980f10/0x9f3070 do
 /// (REPORT-look-re §3.1–3.3).

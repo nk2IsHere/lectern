@@ -191,4 +191,61 @@ void main() {
       expect([c.x, c.y, c.z].every((v) => v.isFinite), isTrue);
     }
   });
+
+  test('mergeSphere: 0x999ff0 (empty, contained, grown)', () {
+    final c = Vector3.zero();
+    var r = mergeSphere(c, 0, Vector3(1, 2, 3), 4);
+    expect((c, r), (Vector3(1, 2, 3), 4.0));
+    // Inside (with the 1.0001 slack): unchanged.
+    r = mergeSphere(c, r, Vector3(2, 2, 3), 3);
+    expect((c, r), (Vector3(1, 2, 3), 4.0));
+    // An empty sphere adds nothing; a larger one that holds it replaces it.
+    r = mergeSphere(c, r, Vector3(100, 0, 0), 0);
+    expect(r, 4.0);
+    r = mergeSphere(c, r, Vector3(1, 2, 0), 20);
+    expect((c, r), (Vector3(1, 2, 0), 20.0));
+    // Disjoint: the smallest sphere through both far ends.
+    final d = Vector3(0, 0, 0);
+    final rd = mergeSphere(
+      d,
+      mergeSphere(d, 0, Vector3.zero(), 1),
+      Vector3(10, 0, 0),
+      1,
+    );
+    expect(d.x, closeTo(5, 1e-12));
+    expect(rd, closeTo(6, 1e-12));
+  });
+
+  test('a Local Ambient Falloff light far from a large object adds nothing '
+      '(TownFairDestroyed: the Wither colour suck and the town terrain)', () {
+    // adv_townFairDestroyed_meshesJ's 12 sets merged in order (state sphere)
+    // and light_char_witherstorm_colorsuck (type 8, −2, Min 16, Max 32) on
+    // the Wither's root. The mean-of-centres sphere the port used before
+    // ((−175.2, 3.6, 47.8), r 742.5) put the light inside it and darkened
+    // the whole mesh by −1 (the bridge and streets black, the far hills a
+    // flat fog-blue band).
+    final suck = light(
+      'suck',
+      type: 8,
+      minD: 16,
+      maxD: 32,
+      intensity: -2,
+      color: Vector4(1, 0.956863, 0.352941, 1),
+      at: Vector3(-119.65, 50.75, -0.5),
+    );
+    final merged = lightObject(
+      lights: [suck],
+      center: Vector3(-440.733, -0.686, 160.869),
+      radius: 454.015,
+      lightmapped: false,
+    );
+    expect(merged.sh[0], Vector3.zero());
+    final mean = lightObject(
+      lights: [suck],
+      center: Vector3(-175.188, 3.608, 47.809),
+      radius: 742.503,
+      lightmapped: false,
+    );
+    expect(mean.sh[0].x, closeTo(-1, 1e-6));
+  });
 }

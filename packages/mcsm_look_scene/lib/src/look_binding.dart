@@ -161,11 +161,26 @@ class _Object {
   /// same name has its own materials to fill).
   Map<String, Vector4>? packed;
 
-  /// [LookBinding._bound]'s scratch: each draw's sphere center, their mean
-  /// and one difference.
-  final boundCenters = <Vector3>[];
-  final boundMid = Vector3.zero();
-  final boundDelta = Vector3.zero();
+  /// The light-group state whose sphere this object lights by (shared with
+  /// the agent's other object of the same group, lightmapped or not).
+  late final _GroupBound bound;
+}
+
+/// A render object's light-group state's bounding sphere (state +0x98
+/// centre, +0xa4 radius): every triangle set of the agent in that light
+/// group, lightmapped or not. 0x69d9c0 zeroes it and merges each
+/// material's sphere into it with 0x999ff0 (the material's own sphere is its
+/// sets' merged by 0x69b0c0); 0x688350 then places the centre by the agent's
+/// transform for the light gather (0x6b8ee0). We merge the sets in set order,
+/// which is the same when each set has its own material.
+class _GroupBound {
+  final draws = <_Draw>[];
+
+  /// The frame [center]/[radius] were last merged for.
+  int frame = -1;
+  final center = Vector3.zero();
+  double radius = 0;
+  final _c = Vector3.zero();
 }
 
 /// One look object (agent × light group × lightmapped) as the frame
@@ -464,6 +479,9 @@ class LookBinding {
 
   final LookFrame frame;
   final List<_Object> _objects;
+
+  /// Counts look updates: each group's sphere is merged once per update.
+  int _boundFrame = 0;
   final Map<String, Node> _nodes;
   double _exposure = 1;
 
@@ -552,6 +570,7 @@ class LookBinding {
     skinned.addAll(sk);
     final nodes = <String, Node>{};
     final objects = <String, _Object>{};
+    final groupBounds = <String, _GroupBound>{};
     final agentGroups = <String, Set<String>>{};
     final receiving =
         <(String, PreprocessedMaterial, TtMaterial, AgentLook, String)>[];
@@ -683,9 +702,12 @@ class LookBinding {
           // (a menu's clones on reopening) gets its own object.
           final o = objects.putIfAbsent(
             '$agent|$group|$lightmapped|${identityHashCode(agentNode)}',
-            () =>
-                _Object(LookObject(agent!, group, lightmapped: lightmapped))
-                  ..agentNode = agentNode,
+            () => _Object(LookObject(agent!, group, lightmapped: lightmapped))
+              ..agentNode = agentNode
+              ..bound = groupBounds.putIfAbsent(
+                '$agent|$group|${identityHashCode(agentNode)}',
+                _GroupBound.new,
+              ),
           );
           // The alpha path writes depth when the agent's effDWA says so
           // (ui_mask; REPORT-ui-traces (c)), fixed at attach. Alpha modes 5
@@ -750,14 +772,24 @@ class LookBinding {
           }
           m.doubleSided = old.doubleSided;
           prim.material = m;
-          o.draws.add(
-            _Draw(dn, m, tt, p, spec, agent: agent, group: group, asset: asset)
-              ..emissiveMap = emissiveMap
-              ..diffuseMap = diffuseMap
-              ..lightMap = lightMap
-              ..diffuseSampler = diffuseSampler
-              ..prim = prim,
-          );
+          final draw =
+              _Draw(
+                  dn,
+                  m,
+                  tt,
+                  p,
+                  spec,
+                  agent: agent,
+                  group: group,
+                  asset: asset,
+                )
+                ..emissiveMap = emissiveMap
+                ..diffuseMap = diffuseMap
+                ..lightMap = lightMap
+                ..diffuseSampler = diffuseSampler
+                ..prim = prim;
+          o.draws.add(draw);
+          o.bound.draws.add(draw);
           if (kind == DrawBlend.opaque) {
             receiving.add((agent, m, tt, look, group));
           }
@@ -1366,8 +1398,9 @@ class LookBinding {
     // lighting (perf spec R3 A2).
     frame.beginSolve();
     lap(1);
+    final boundFrame = ++_boundFrame;
     for (final o in _objects) {
-      _bound(o);
+      _bound(o, boundFrame);
       final env = o.lightEnvNode ?? o.agentNode;
       final p = env == null
           ? null
@@ -1699,41 +1732,33 @@ class LookBinding {
     );
   }
 
-  /// The object's bounding sphere this frame (Telltale frame): one sphere
-  /// around its batches' mBoundingSpheres (ruling: REPORT-look-re "Still
-  /// open" 3 — the exe's state +0x98/+0xa4 are presumably the mesh bound).
-  void _bound(_Object o) {
-    final draws = o.draws;
-    if (draws.isEmpty) return;
-    // Per-object scratch (no allocation per frame); the same float32 steps
-    // as Vector3's operators: each center (c.x, c.y, −c.z) transformed in
-    // place and mirrored back, their running sum, × 1/n, then the radius.
-    final centers = o.boundCenters;
-    while (centers.length < draws.length) {
-      centers.add(Vector3.zero());
+  /// The object's bounding sphere this frame (Telltale frame): its light
+  /// group state's sphere ([_GroupBound]), the sets' mBoundingSpheres merged
+  /// in set order (0x69d9c0 → 0x69bf00 → 0x999ff0). Each set's centre is
+  /// placed by its node (the agent's transform; the exe merges in mesh space
+  /// and places the merged centre, the same under a rigid transform); radii
+  /// are not scaled (0x688350 scales only by its 1.0/1.1 factor).
+  void _bound(_Object o, int frame) {
+    final b = o.bound;
+    if (b.frame != frame) {
+      b.frame = frame;
+      final c = b.center..setZero();
+      var r = 0.0;
+      final v = b._c;
+      for (final d in b.draws) {
+        final s = d.tt.sphereCenter;
+        v.setValues(s.x, s.y, -s.z);
+        d.node.globalTransform.transform3(v);
+        v.setValues(v.x, v.y, -v.z);
+        r = mergeSphere(c, r, v, d.tt.sphereRadius);
+      }
+      b.radius = r;
     }
-    final sum = o.boundMid..setZero();
-    for (var i = 0; i < draws.length; i++) {
-      final d = draws[i];
-      final c = d.tt.sphereCenter;
-      final v = centers[i]..setValues(c.x, c.y, -c.z);
-      d.node.globalTransform.transform3(v);
-      v.setValues(v.x, v.y, -v.z);
-      sum.add(v);
-    }
-    sum.scale(1.0 / draws.length.toDouble());
-    final delta = o.boundDelta;
-    var r = 0.0;
-    for (var i = 0; i < draws.length; i++) {
-      delta
-        ..setFrom(centers[i])
-        ..sub(sum);
-      r = math.max(r, delta.length + draws[i].tt.sphereRadius);
-    }
+    if (o.draws.isEmpty) return;
     // A fresh center each frame: the look keeps the last one to compare.
     o.look
-      ..center = sum.clone()
-      ..radius = r;
+      ..center = b.center.clone()
+      ..radius = b.radius;
   }
 }
 
