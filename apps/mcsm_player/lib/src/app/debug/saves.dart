@@ -125,17 +125,19 @@ Directory writeDebugSave(
 List<DebugSave> debugSaves(String runsRoot, {int limit = 40}) {
   final root = Directory(runsRoot);
   if (!root.existsSync()) return const [];
+  // Paths joined by name with '/' (as writeDebugSave joins them): a listing
+  // on Windows joins with a backslash, and a save must have one path.
+  String name(FileSystemEntity e) =>
+      e.uri.pathSegments.where((p) => p.isNotEmpty).last;
   final runs = [
     for (final d in root.listSync().whereType<Directory>())
-      if (Directory('${d.path}/saves').existsSync()) d.path,
+      if (Directory('${d.path}/saves').existsSync()) '$runsRoot/${name(d)}',
   ]..sort((a, b) => b.compareTo(a));
   final out = <DebugSave>[];
   for (final run in runs) {
     final saves = [
       for (final d in Directory('$run/saves').listSync().whereType<Directory>())
-        if (int.tryParse(d.uri.pathSegments.where((p) => p.isNotEmpty).last)
-            case final n?)
-          (n, d.path),
+        if (int.tryParse(name(d)) case final n?) (n, '$run/saves/$n'),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
     for (final (_, dir) in saves) {
       final f = File('$dir/save.json');
