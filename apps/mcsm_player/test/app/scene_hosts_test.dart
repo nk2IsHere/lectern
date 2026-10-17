@@ -64,6 +64,37 @@ void main() {
     expect(disposed, ['host:a.scene', 'host:c.scene', 'host:b.scene']);
   });
 
+  test('a scene added over an open one, or uncovered, ages no preload '
+      '(the Ep102 recap)', () async {
+    Future<void> show(String s, Set<String> open) async {
+      final f = hosts.show(s, open: open);
+      if (pending[s] case final c? when !c.isCompleted) finish(s);
+      await f;
+      hosts.retain(open);
+    }
+
+    await show('p.scene', {'p.scene'});
+    hosts.preload('c.scene');
+    finish('c.scene');
+    // SceneLoader adds a copy over p, removes it, adds the next.
+    await show('a.scene', {'p.scene', 'a.scene'});
+    await show('p.scene', {'p.scene'});
+    await show('b.scene', {'p.scene', 'b.scene'});
+    await show('p.scene', {'p.scene'});
+    expect(disposed, ['host:a.scene', 'host:b.scene']);
+    // c is still the preload, loaded once; shown, it is an open host.
+    await show('c.scene', {'p.scene', 'c.scene'});
+    expect(loads.where((l) => l == 'c.scene'), hasLength(1));
+    // A SceneOpen replaces everything: c goes with p.
+    await show('n.scene', {'n.scene'});
+    expect(disposed, [
+      'host:a.scene',
+      'host:b.scene',
+      'host:p.scene',
+      'host:c.scene',
+    ]);
+  });
+
   test('show(null) leaves no current host', () async {
     final a = hosts.show('a.scene');
     finish('a.scene');

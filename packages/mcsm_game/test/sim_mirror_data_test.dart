@@ -71,7 +71,7 @@ void _mirror(
       // A frame asked for ahead predicts the host the player will show.
       final req = _request(g);
       final predicted = x.extractDraw(
-        DrawRequest(null, req.uiHosts, predictShown: true),
+        DrawRequest(null, req.hosts, predictShown: true),
       );
       expect(predicted.shownCamera?.agent, v.shownCamera?.agent);
       expect(predicted.shownHidden, v.shownHidden);

@@ -63,23 +63,20 @@ class Session {
   }
 
   /// Whether [sceneFile] is a 3D scene the player hosts.
-  bool _is3d(String sceneFile) {
-    final lower = sceneFile.toLowerCase();
-    if (!episode) return lower == view.slice.sceneName?.toLowerCase();
-    return view.slice.sceneList.any(
-      (s) => s.kind == '3d' && s.name.toLowerCase() == lower,
-    );
-  }
+  bool _is3d(String sceneFile) => isHosted3d(view.slice, sceneFile);
 
-  /// The 3D scene to show: the first active one (a single-scene slice
-  /// always shows its main scene).
-  String? _target() {
-    if (!episode) return view.slice.sceneName;
-    for (final s in view.active) {
-      if (_is3d(s.name)) return s.name;
-    }
-    return null;
-  }
+  /// The 3D scene to show: the first one the exe draws (a single-scene
+  /// slice always shows its main scene).
+  String? _target() => firstDrawn3dScene(view.slice, [
+    for (final s in view.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ]);
+
+  /// The other 3D scenes drawn this frame (active, not hidden, besides the
+  /// shown one; the exe draws every scene record: the Ep102 recap's
+  /// `adv_previouslyOnMC102` over the Ep101 copy it added), as of the last
+  /// [syncHosts].
+  var _over3d = <SceneHost>[];
 
   /// After a game tick: preloads the scenes the game asked for, shows the
   /// current one (loading it now when no preload covered it: the game's
@@ -97,7 +94,13 @@ class Session {
     final target = _target();
     final shown = hosts.current;
     final sw = Stopwatch()..start();
-    final h = await hosts.show(target);
+    final h = await hosts.show(
+      target,
+      open: {
+        for (final s in view.active)
+          if (_is3d(s.name)) s.name.toLowerCase(),
+      },
+    );
     // A switch waits for the host's load when no preload finished it.
     if (!identical(h, shown)) {
       onTiming?.call('load.host', sw.elapsedMicroseconds / 1000);
@@ -108,6 +111,17 @@ class Session {
     if (episode && h != null && !identical(h, shown)) {
       runtime.log.add(runtime.time, 'host', {'scene': h.sceneFile});
     }
+    // The other drawn 3D scenes: SceneLoader preloaded them, else they
+    // load now (the game's sounds wait for them: switchesShown).
+    final over = <SceneHost>[];
+    for (final s in view.active) {
+      if (s.hidden || !_is3d(s.name)) continue;
+      if (s.name.toLowerCase() == target?.toLowerCase()) continue;
+      final o = await hosts.ensure(s.name);
+      if (_args.prewarm) await _prewarm(o);
+      over.add(o);
+    }
+    _over3d = over;
     hosts.retain({
       for (final s in view.active)
         if (_is3d(s.name)) s.name,
@@ -208,7 +222,7 @@ class Session {
   /// (capture frames).
   Future<bool> settleRuntimeAgents() async {
     var any = false;
-    for (final h in [?hosts.current, ..._ui.values]) {
+    for (final h in [?hosts.current, ..._over3d, ..._ui.values]) {
       if (await h.settleRuntimeAgents(view, _args.slice)) any = true;
     }
     return any;
@@ -258,13 +272,14 @@ class Session {
   /// Capture frames: every text pass finished for this frame's state.
   Future<void> settleTexts() async {
     await worldText?.settle();
-    for (final h in _ui.values) {
+    for (final h in [..._over3d, ..._ui.values]) {
       await h.worldText.settle();
     }
   }
 
-  /// This frame's UI draws, in scene order (set by [apply]).
-  var _uiDraws = <(Scene, Camera)>[];
+  /// This frame's draws over the shown scene (UI scenes, other 3D scenes),
+  /// in the exe's scene order (set by [apply]): the 3D ones with their look.
+  var _uiDraws = <(Scene, Camera, LookBinding?)>[];
 
   /// The current host's scene (rendered), else an empty one.
   Scene get scene => hosts.current?.scene ?? _blank;
@@ -509,6 +524,9 @@ class Session {
     }
     final sw = Stopwatch()..start();
     particles?.step(f.dt);
+    for (final h in _over3d) {
+      h.particles.step(f.dt);
+    }
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     // A frame that changed the shown scene held its bridge and draw until
     // the host is shown (loaded, warmed up): the game's sounds start with
@@ -554,6 +572,9 @@ class Session {
     final sw = Stopwatch()..start();
     // On the raw frame dt, paused or not (REPORT-particles §4).
     particles?.step(dt);
+    for (final h in _over3d) {
+      h.particles.step(dt);
+    }
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     final pendingAfter = sim.after(trace: traceDraw);
     final after = pendingAfter is AfterFrame
@@ -569,7 +590,11 @@ class Session {
   /// What the player draws: the shown host and the UI hosts.
   DrawRequest get drawRequest => DrawRequest(
     hosts.current?.sceneFile,
-    {for (final k in _ui.keys) k},
+    {
+      ..._ui.keys,
+      for (final k in hosts.keys)
+        if (k != hosts.current?.sceneFile.toLowerCase()) k,
+    },
     texts: view.liveText == null,
     // A frame asked for ahead shows the host its own scene list picks.
     predictShown: pipelined && episode,
@@ -619,12 +644,19 @@ class Session {
     // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
     hosts.current?.look?.afterRender();
     // The UI scenes over the 3D frame, each with its own camera.
-    for (final (i, (scene, camera)) in _uiDraws.indexed) {
+    for (final (i, (scene, camera, look)) in _uiDraws.indexed) {
       // As the 3D painter does: update right before the render, so meshes
       // the text passes built since apply() are drawn.
       scene.update(_dt);
       final paced = scene.pacedFrameCount;
+      // Another 3D scene: its shadow maps and view culling, as the shown
+      // scene's (beforeRender).
+      look?.beforeRender(
+        scene,
+        viewProjection: camera.getViewTransform(rect.size),
+      );
       scene.render(camera, canvas, viewport: rect);
+      look?.afterRender();
       if (scene.pacedFrameCount != paced) onTiming?.call('paced.ui', 1);
       onUiRendered?.call(scene, i);
     }
@@ -685,15 +717,17 @@ class Session {
   /// Draw the session cursor (real time; the OS pointer is hidden).
   bool showCursor = false;
 
-  /// Applies each active UI host (its binding and look, its own camera) and
-  /// orders the draws as the exe's frame loop does (0x482ba0: by Scene
-  /// Render Layer, then render priority, then activation; hidden scenes are
-  /// skipped).
+  /// Applies each active UI host and each other drawn 3D host (its binding
+  /// and look, its own camera) and orders the draws as the exe's frame loop
+  /// does (0x482ba0: by Scene Render Layer, then render priority, then
+  /// activation; hidden scenes are skipped).
   void _applyUi() {
     final rt = runtime;
-    final draws = <(int, int, int, Scene, Camera)>[];
+    final draws = <(int, int, int, Scene, Camera, LookBinding?)>[];
+    final over = {for (final h in _over3d) h.sceneFile.toLowerCase(): h};
     for (final (i, sc) in view.active.indexed) {
-      final h = _ui[sc.name.toLowerCase()];
+      final o = over[sc.name.toLowerCase()];
+      final h = o ?? _ui[sc.name.toLowerCase()];
       if (h == null || sc.hidden) continue;
       h.binding.apply(
         rt.states,
@@ -720,15 +754,10 @@ class Session {
       }
       h.binding.faceCamera(camera);
       h.look?.update(activeCamera: view0.agent, dt: _dt, camera: camera);
+      if (o != null) o.particles.apply(camera);
       h.worldText.apply(camera: camera);
-      final layer = switch (view.slice.agentValue(
-        sc.name,
-        'Scene Render Layer',
-      )) {
-        final num n => n.toInt(),
-        _ => 0,
-      };
-      draws.add((layer, sc.renderPriority, i, h.scene, camera));
+      final layer = sceneRenderLayer(view.slice, sc.name);
+      draws.add((layer, sc.renderPriority, i, h.scene, camera, o?.look));
     }
     draws.sort((a, b) {
       final l = a.$1.compareTo(b.$1);
@@ -736,7 +765,7 @@ class Session {
       final p = a.$2.compareTo(b.$2);
       return p != 0 ? p : a.$3.compareTo(b.$3);
     });
-    _uiDraws = [for (final d in draws) (d.$4, d.$5)];
+    _uiDraws = [for (final d in draws) (d.$4, d.$5, d.$6)];
   }
 
   /// Writes the latest chore output into the scene and returns the camera to
@@ -790,7 +819,7 @@ class Session {
     if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
-    if (uiAssets) _applyUi();
+    if (uiAssets || _over3d.isNotEmpty) _applyUi();
     view.visibilityChanged.clear();
     particles?.apply(camera is PerspectiveCamera ? camera : null);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);

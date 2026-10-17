@@ -75,18 +75,14 @@ class SimAudioPreload {
     scene(shown);
   }
 
-  /// The first active 3D scene (the player's shown scene).
-  String? _shownScene() {
-    final list = game.slice.sceneList;
-    for (final s in game.scenes.active) {
-      final l = s.name.toLowerCase();
-      if (!game.slice.isEpisode) return s.name;
-      if (list.any((e) => e.kind == '3d' && e.name.toLowerCase() == l)) {
-        return s.name;
-      }
-    }
-    return null;
-  }
+  /// The player's shown scene (firstDrawn3dScene; a single-scene slice:
+  /// the first active scene).
+  String? _shownScene() => !game.slice.isEpisode
+      ? game.scenes.active.firstOrNull?.name
+      : firstDrawn3dScene(game.slice, [
+          for (final s in game.scenes.active)
+            (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+        ]);
 
   static const _modules = {
     'module_soundevent_emitter.prop',

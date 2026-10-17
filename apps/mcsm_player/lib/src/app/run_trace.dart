@@ -109,16 +109,11 @@ List<double>? _v(Vec? v) => v == null
         for (final x in [v.x, v.y, v.z]) double.parse(x.toStringAsFixed(3)),
       ];
 
-/// The 3D scene the player shows: an episode's first active 3D scene, else
-/// the main scene.
-GameScene? _shownScene(GameSession g) {
-  if (!g.slice.isEpisode) return g.scenes.scene(g.slice.sceneName!);
-  for (final s in g.scenes.active) {
-    if (g.slice.sceneList.any(
-      (x) => x.kind == '3d' && x.name.toLowerCase() == s.name.toLowerCase(),
-    )) {
-      return s;
-    }
-  }
-  return null;
-}
+/// The 3D scene the player shows first (firstDrawn3dScene).
+GameScene? _shownScene(GameSession g) => switch (firstDrawn3dScene(g.slice, [
+  for (final s in g.scenes.active)
+    (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+])) {
+  final name? => g.scenes.scene(name),
+  null => null,
+};

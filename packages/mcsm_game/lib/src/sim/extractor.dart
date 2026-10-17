@@ -39,27 +39,30 @@ class FrameExtractor {
   SliceIndex get _slice => game.slice;
   bool get _episode => _slice.isEpisode;
 
-  /// The 3D scene the player shows after its host sync: the first active
-  /// 3D scene (a single-scene slice's main scene).
-  String? get _target {
-    if (!_episode) return _slice.sceneName;
-    for (final s in game.scenes.active) {
-      final lower = s.name.toLowerCase();
-      if (_slice.sceneList.any(
-        (x) => x.kind == '3d' && x.name.toLowerCase() == lower,
-      )) {
-        return s.name;
-      }
-    }
-    return null;
-  }
+  /// The 3D scene the player shows after its host sync: the first 3D
+  /// scene in the exe's draw order (a single-scene slice's main scene).
+  String? get _target => firstDrawn3dScene(_slice, [
+    for (final s in game.scenes.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ]);
 
   /// Whether the player's host sync after this frame shows another 3D scene
-  /// than the one it showed when it asked ([req], asked ahead): the player
-  /// may have to load that scene's host first, and the game's audio and
-  /// draw answers wait for it (as one isolate ran them: after the sync).
-  bool switchesShown(DrawRequest req) =>
-      req.predictShown && _target?.toLowerCase() != req.shown?.toLowerCase();
+  /// than the one it showed when it asked ([req], asked ahead), or draws a
+  /// 3D scene it has no host for yet (one SceneAdd put over or under it):
+  /// the player may have to load that scene's host first, and the game's
+  /// audio and draw answers wait for it (as one isolate ran them: after the
+  /// sync).
+  bool switchesShown(DrawRequest req) {
+    if (!req.predictShown) return false;
+    final target = _target?.toLowerCase();
+    if (target != req.shown?.toLowerCase()) return true;
+    for (final s in game.scenes.active) {
+      final key = s.name.toLowerCase();
+      if (s.hidden || key == target || req.hosts.contains(key)) continue;
+      if (isHosted3d(_slice, s.name)) return true;
+    }
+    return false;
+  }
 
   CameraView? _view(GameAgent? cam) {
     if (cam == null) return null;
@@ -242,10 +245,11 @@ class FrameExtractor {
   }
 
   /// What the player draws, for the hosts it has ([req]): the cameras of
-  /// the shown scene and of each drawn UI scene (unhidden, with a host),
-  /// then the world texts of those UI scenes and of the shown scene, the
-  /// cursor and the overlay — read in the order the player read them in one
-  /// isolate (a scene's camera and a text's resolve change the game).
+  /// the shown scene and of each other drawn scene (unhidden, with a host:
+  /// UI scenes, other 3D scenes), then the world texts of those scenes and
+  /// of the shown scene, the cursor and the overlay — read in the order the
+  /// player read them in one isolate (a scene's camera and a text's resolve
+  /// change the game).
   DrawFrame extractDraw(
     DrawRequest req, {
     List<(String, double)> timings = const [],
@@ -255,9 +259,10 @@ class FrameExtractor {
     final shownCamera = _view(shown?.camera);
     final cameras = <String, CameraView?>{};
     final drawn = <String>[];
+    final shownKey = shownName?.toLowerCase();
     for (final s in game.scenes.active) {
       final key = s.name.toLowerCase();
-      if (s.hidden || !req.uiHosts.contains(key)) continue;
+      if (s.hidden || key == shownKey || !req.hosts.contains(key)) continue;
       final cam = s.camera;
       cameras[key] = _view(cam);
       if (cam != null) drawn.add(s.name);
@@ -265,7 +270,7 @@ class FrameExtractor {
     final texts = <int, String>{};
     if (req.texts) {
       for (final name in drawn) {
-        _textsOf(name, true, texts);
+        _textsOf(name, name.toLowerCase().startsWith('ui_'), texts);
       }
       if (shownName case final sh?) {
         _textsOf(sh, sh.toLowerCase().startsWith('ui_'), texts);

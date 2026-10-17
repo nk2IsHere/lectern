@@ -9,6 +9,65 @@ import '../overlay.dart';
 import '../scenes.dart' show GameAgent;
 import '../session.dart' show CursorLook, TextureOverrides;
 
+/// Whether [scene] is a 3D scene the player hosts (a single-scene slice:
+/// its main scene).
+bool isHosted3d(SliceIndex slice, String scene) {
+  final lower = scene.toLowerCase();
+  if (!slice.isEpisode) return lower == slice.sceneName?.toLowerCase();
+  return slice.sceneList.any(
+    (s) => s.kind == '3d' && s.name.toLowerCase() == lower,
+  );
+}
+
+/// The scene's "Scene Render Layer" (0 when unset).
+int sceneRenderLayer(SliceIndex slice, String scene) =>
+    switch (slice.agentValue(scene, 'Scene Render Layer')) {
+      final num n => n.toInt(),
+      _ => 0,
+    };
+
+/// The exe's scene draw order (the frame render 0x482ba0): the active
+/// scenes that aren't hidden, by Scene Render Layer, then render priority,
+/// then activation (their order in [active]). Indices into [active].
+List<int> sceneDrawOrder(
+  SliceIndex slice,
+  List<({String name, bool hidden, int renderPriority})> active,
+) {
+  final order = [
+    for (final (i, s) in active.indexed)
+      if (!s.hidden) (sceneRenderLayer(slice, s.name), s.renderPriority, i),
+  ];
+  order.sort((a, b) {
+    final l = a.$1.compareTo(b.$1);
+    if (l != 0) return l;
+    final p = a.$2.compareTo(b.$2);
+    return p != 0 ? p : a.$3.compareTo(b.$3);
+  });
+  return [for (final o in order) o.$3];
+}
+
+/// The 3D scene the player draws first (the exe's first scene record, the
+/// one with the full pass chain): the first 3D scene in [sceneDrawOrder];
+/// when every active 3D scene is hidden, the first of them (drawn hidden:
+/// only the UI scenes show). A single-scene slice shows its main scene.
+///
+/// The recap of Ep102 holds two: `adv_previouslyOnMC102` (layer 1, only
+/// the hidden Narrator and a camera) and the Ep101 copy SceneLoader added
+/// (layer 0), which is drawn first.
+String? firstDrawn3dScene(
+  SliceIndex slice,
+  List<({String name, bool hidden, int renderPriority})> active,
+) {
+  if (!slice.isEpisode) return slice.sceneName;
+  for (final i in sceneDrawOrder(slice, active)) {
+    if (isHosted3d(slice, active[i].name)) return active[i].name;
+  }
+  for (final s in active) {
+    if (isHosted3d(slice, s.name)) return s.name;
+  }
+  return null;
+}
+
 /// An active scene as the player reads it.
 final class SceneFrame {
   const SceneFrame(
@@ -124,7 +183,7 @@ final class FrameSnapshot {
 final class DrawRequest {
   const DrawRequest(
     this.shown,
-    this.uiHosts, {
+    this.hosts, {
     this.texts = true,
     this.predictShown = false,
   });
@@ -132,12 +191,13 @@ final class DrawRequest {
   /// The shown 3D host's scene file (null: none).
   final String? shown;
 
-  /// The UI scenes with a host (lower-cased files).
-  final Set<String> uiHosts;
+  /// The other scenes with a host (lower-cased files): the UI scenes and
+  /// the 3D scenes besides [shown] (drawn over it in the exe's order).
+  final Set<String> hosts;
 
   /// The shown scene is the one the player will show after this frame's
-  /// host sync — the first active 3D scene (a single-scene slice's main
-  /// scene) — not [shown] (a frame asked for ahead, before that sync).
+  /// host sync — [firstDrawn3dScene] — not [shown] (a frame asked for
+  /// ahead, before that sync).
   final bool predictShown;
 
   /// Resolve and send the hosts' world texts (across isolates). One isolate
@@ -163,7 +223,7 @@ final class DrawFrame {
   final CameraView? shownCamera;
   final bool shownHidden;
 
-  /// Each drawn UI scene's camera view (null: no camera), by lower-cased
+  /// Each other drawn scene's camera view (null: no camera), by lower-cased
   /// file.
   final Map<String, CameraView?> cameras;
 

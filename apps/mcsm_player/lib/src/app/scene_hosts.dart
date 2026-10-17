@@ -32,6 +32,16 @@ class SceneHosts<H> {
     });
   }
 
+  /// [scene]'s host if it is loaded.
+  H? loaded(String scene) => _hosts[scene.toLowerCase()];
+
+  /// The loaded hosts' scenes (lower-cased files).
+  Iterable<String> get keys => _hosts.keys;
+
+  /// [scene]'s host, loaded (or awaited) as needed, without making it
+  /// current or a preload (a scene drawn besides the current one).
+  Future<H> ensure(String scene) => _get(scene.toLowerCase(), scene);
+
   /// Starts loading [scene]'s host; the caller may leave it running.
   Future<H> preload(String scene) {
     final key = scene.toLowerCase();
@@ -39,17 +49,34 @@ class SceneHosts<H> {
     return _get(key, scene);
   }
 
+  /// The 3D scenes open at the last [retain] (lower-cased).
+  var _lastOpen = <String>{};
+
   /// [scene]'s host, loaded (or awaited) as needed, made current; null
-  /// shows nothing.
-  Future<H?> show(String? scene) async {
+  /// shows nothing. [open]: the 3D scenes open now (lower-cased).
+  ///
+  /// Preloads age when the shown scene is replaced (the old one closed, the
+  /// new one not open beside it: a SceneOpen), not when a scene added over
+  /// another covers or uncovers it: the Ep102 recap adds each Ep101 copy
+  /// over `adv_previouslyOnMC102` a frame after removing the last one, and
+  /// SceneLoader preloads two chains ahead. A preload ends once its scene
+  /// is shown (it is an open scene's host then).
+  Future<H?> show(String? scene, {Set<String> open = const {}}) async {
     if (scene == null) {
       _current = null;
       return null;
     }
     final key = scene.toLowerCase();
     if (key != _current) {
-      _previous = _fresh;
-      _fresh = {};
+      final replaced =
+          (_current == null || !open.contains(_current)) &&
+          !_lastOpen.contains(key);
+      if (replaced) {
+        _previous = _fresh;
+        _fresh = {};
+      }
+      _fresh.remove(key);
+      _previous.remove(key);
     }
     final h = await _get(key, scene);
     _current = key;
@@ -59,6 +86,7 @@ class SceneHosts<H> {
   /// Disposes every loaded host but [open]'s, the current one's and recent
   /// preloads'.
   void retain(Set<String> open) {
+    _lastOpen = {for (final s in open) s.toLowerCase()};
     final keep = {
       for (final s in open) s.toLowerCase(),
       ..._previous,
