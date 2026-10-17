@@ -39,7 +39,7 @@ Spec: `docs/superpowers/specs/2026-10-17-players-linux-windows-design.md`. Branc
 
 ### Readback
 
-`--capture`, F12 and the F6 recorder all work on GLES: they draw the Flutter GPU texture into a `Picture` and read that. `Texture.asImage().toByteData()` straight on a Flutter GPU texture returns zeros on GLES (stock and patched engines alike); gpu_smoke now reads back through a picture.
+`--capture`, F12 and the F6 recorder all work on GLES: they draw the Flutter GPU texture into a `Picture` and read that. `Texture.asImage().toByteData()` straight on a Flutter GPU texture returns zeros on GLES (stock and patched engines alike); gpu_smoke now reads back through a picture and gets its pixel right on Linux (llvmpipe, stock engine: `SMOKE pixel [10, 200, 30, 255] ok`).
 
 ### Converting on Linux
 
