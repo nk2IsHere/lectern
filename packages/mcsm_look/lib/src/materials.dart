@@ -319,14 +319,15 @@ bool modeHasVarAlpha(int mode) => switch (mode) {
 bool modeAlphaTests(int mode) => mode >= 2 && mode <= 4;
 
 String _stem(String path) {
-  final f = path.split('/').last;
+  final f = path.split(RegExp(r'[/\\]')).last;
   final dot = f.lastIndexOf('.');
   return dot < 0 ? f : f.substring(0, dot);
 }
 
 /// [rel] against [dir], with `..` collapsed.
 String _join(String dir, String rel) {
-  final parts = [...dir.split('/'), ...rel.split('/')];
+  final sep = RegExp(r'[/\\]');
+  final parts = [...dir.split(sep), ...rel.split(sep)];
   final out = <String>[];
   for (final p in parts) {
     if (p == '..' && out.isNotEmpty && out.last != '..') {

@@ -253,7 +253,7 @@ class Clip {
   /// A missing or malformed clip is a [FormatException] naming the file.
   static Clip load(String path) {
     final side = File('${path.substring(0, path.length - 4)}.json');
-    final base = path.split('/').last;
+    final base = path.split(RegExp(r'[/\\]')).last;
     try {
       return Clip.parse(
         File(path).readAsBytesSync(),

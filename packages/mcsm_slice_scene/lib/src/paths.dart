@@ -1,15 +1,25 @@
 import 'package:scene/scene.dart';
 
 String dirOf(String path) {
-  final slash = path.lastIndexOf('/');
+  final slash = path.lastIndexOf(_sep);
   return slash < 0 ? '.' : path.substring(0, slash);
 }
 
+/// Either separator: Windows paths can carry backslashes.
+final _sep = RegExp(r'[/\\]');
+
+/// A Windows drive root (`C:`), which a joined path keeps instead of a
+/// leading '/'.
+final _drive = RegExp(r'^[A-Za-z]:$');
+
 /// Joins [rel] onto [dir], resolving `.` and `..`. An absolute [rel] wins.
+/// The result uses '/' (Windows takes it too).
 String joinPath(String dir, String rel) {
-  if (rel.startsWith('/')) return rel;
+  if (rel.startsWith('/') || _drive.hasMatch(rel.split(_sep).first)) {
+    return rel.replaceAll('\\', '/');
+  }
   final out = <String>[];
-  for (final s in [...dir.split('/'), ...rel.split('/')]) {
+  for (final s in [...dir.split(_sep), ...rel.split(_sep)]) {
     if (s.isEmpty || s == '.') continue;
     if (s == '..') {
       if (out.isNotEmpty) out.removeLast();
@@ -17,6 +27,7 @@ String joinPath(String dir, String rel) {
     }
     out.add(s);
   }
+  if (out.isNotEmpty && _drive.hasMatch(out.first)) return out.join('/');
   return '/${out.join('/')}';
 }
 

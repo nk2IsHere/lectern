@@ -13,7 +13,9 @@ library;
 import 'dart:io';
 
 /// The data root.
-String mcsmData() => _cached ??= resolveMcsmData();
+/// On Windows with forward slashes: Dart's file APIs take them, and mcsm
+/// joins and splits paths on '/'.
+String mcsmData() => _cached ??= _slashes(resolveMcsmData());
 String? _cached;
 
 /// [relative] under the data root.
@@ -32,7 +34,7 @@ String resolveMcsmData({String? from, Map<String, String>? environment}) {
     if (dotEnv.existsSync()) {
       final v = _fromDotEnv(dotEnv);
       if (v != null) {
-        return v.startsWith('/') ? v : '${_real(dir)}/$v';
+        return File(v).isAbsolute ? v : '${_real(dir)}/$v';
       }
     }
     final pubspec = File('${dir.path}/pubspec.yaml');
@@ -55,6 +57,8 @@ String resolveMcsmData({String? from, Map<String, String>? environment}) {
 }
 
 String _real(Directory d) => d.resolveSymbolicLinksSync();
+
+String _slashes(String p) => Platform.isWindows ? p.replaceAll(r'\\', '/') : p;
 
 String? _fromDotEnv(File f) {
   for (var line in f.readAsLinesSync()) {

@@ -84,7 +84,8 @@ class PlayerApp extends StatefulWidget {
   State<PlayerApp> createState() => _PlayerAppState();
 }
 
-/// The macOS runner's pointer warp (MainFlutterWindow.swift).
+/// The runners' pointer warp (macOS MainFlutterWindow.swift, Linux
+/// my_application.cc, Windows flutter_window.cpp).
 const _cursorChannel = MethodChannel('mcsm/cursor');
 
 class _PlayerAppState extends State<PlayerApp>

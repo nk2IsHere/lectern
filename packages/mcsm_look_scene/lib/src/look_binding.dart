@@ -125,7 +125,7 @@ class _Draw {
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
   }
 
-  static String _file(String path) => path.split('/').last;
+  static String _file(String path) => path.split(RegExp(r'[/\\]')).last;
 
   /// The set's glow this frame: the instance's Glow Intensity when ≥ 0, else
   /// mGlowIntensity (0x6a1fd0), × sVertexAlpha (the agent's × the

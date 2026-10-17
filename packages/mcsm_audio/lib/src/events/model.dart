@@ -32,7 +32,7 @@ class EventBank {
         jsonDecode(File('$dir/events.json').readAsStringSync()) as Json;
     return EventBank.fromJson(
       json,
-      name: dir.split('/').where((s) => s.isNotEmpty).last,
+      name: dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last,
       dir: dir,
     );
   }

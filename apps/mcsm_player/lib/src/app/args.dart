@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A bad command line (exit 64).
@@ -259,6 +261,23 @@ class PlayerArgs {
         throw UsageError('unknown option --${m[1]}');
       }
       opts[m[1]!] = m[2]!;
+    }
+    // Windows: paths with forward slashes. Dart's file APIs take them, and the
+    // player and the game join and split paths on '/' (a backslash path
+    // passed as --slice became the scene name whole).
+    if (Platform.isWindows) {
+      for (final k in const [
+        'slice',
+        'capture',
+        'input',
+        'route',
+        'routes',
+        'profile',
+        'saves',
+        'load',
+      ]) {
+        if (opts[k] case final v?) opts[k] = v.replaceAll(r'\', '/');
+      }
     }
     final slice = opts['slice'] ?? (throw UsageError('--slice is required'));
     final trimmed = slice.endsWith('/')
