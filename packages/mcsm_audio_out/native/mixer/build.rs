@@ -15,6 +15,7 @@ fn main() {
         return;
     }
     let mut mp3 = cc::Build::new();
+    no_contract(&mut mp3);
     // A header: compiled as C, with its implementation switched on.
     let as_c = if mp3.get_compiler().is_like_msvc() { "/TC" } else { "-xc" };
     mp3.file(third.join("minimp3/minimp3_ex.h"))
@@ -24,11 +25,25 @@ fn main() {
         .opt_level(3)
         .warnings(false)
         .compile("mcsm_minimp3");
-    cc::Build::new()
-        .file(third.join("stb/stb_vorbis.c"))
+    let mut ogg = cc::Build::new();
+    no_contract(&mut ogg);
+    for f in ["sin", "cos", "exp", "log", "pow"] {
+        ogg.define(f, Some(format!("mcsm_vorbis_{f}").as_str()));
+    }
+    ogg.file(third.join("stb/stb_vorbis.c"))
         .define("STB_VORBIS_NO_PUSHDATA_API", None)
         .define("STB_VORBIS_NO_STDIO", None)
         .opt_level(3)
         .warnings(false)
         .compile("mcsm_stb_vorbis");
+}
+
+/// No fused multiply-adds: each multiply and add rounds on its own, as on
+/// x86-64 without FMA, so every target computes the same floats.
+fn no_contract(b: &mut cc::Build) {
+    if b.get_compiler().is_like_msvc() {
+        b.flag("/fp:precise");
+    } else {
+        b.flag("-ffp-contract=off");
+    }
 }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'biquad.dart';
 import 'dsp.dart';
+import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_HIGHPASS (5): cutoff Hz (0), resonance (1). One RBJ
 /// high-pass biquad with Q = resonance (O: an impulse matches to 16-bit at
@@ -199,7 +200,7 @@ class Flange extends Dsp {
     final inc = _f32(params[2] / mixRate);
     var p = _phase;
     for (var i = 0; i < frames; i++) {
-      final d = _max / 2 * (1 - math.cos(2 * math.pi * p));
+      final d = _max / 2 * (1 - libm.cos(2 * math.pi * p));
       final k = d.floor();
       final fr = d - k;
       var loud = false;

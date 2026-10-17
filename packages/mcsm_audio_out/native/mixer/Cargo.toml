@@ -20,6 +20,10 @@ cpal = "0.18"
 # collector instead of freeing there (sources, event and snapshot
 # instances).
 basedrop = "0.1"
+# sin, cos, exp, log and pow in portable Rust (musl's fdlibm code): the same
+# bits on every target, where the platform's C maths differ. Pinned: the
+# Dart engine's lib/src/libm.dart is a port of this version, bit for bit.
+libm = { version = "=0.2.16", default-features = false }
 # Debug builds check that the render never allocates or frees.
 assert_no_alloc = "1.1"
 
@@ -49,3 +53,5 @@ strip = "none"
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
+# clippy.toml: no platform maths (sin, exp, powf, …) and no mul_add.
+disallowed_methods = "deny"

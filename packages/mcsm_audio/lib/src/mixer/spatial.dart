@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import '../libm.dart' as libm;
 
 /// FMOD 1.06's 3D panning on a stereo output, as the PAN DSP (27) in
 /// surround mode does it with a 3D pan blend (docs/formats/fmod-bank.md
@@ -59,12 +60,12 @@ abstract final class Spatial {
   /// [O: exact to 0.001° over 42 low-level cases; the 180° speaker pair's
   /// law 0x100fb540].
   static (double, double) mono(double direction, double extent) {
-    var s = math.sin(direction * math.pi / 180);
+    var s = libm.sin(direction * math.pi / 180);
     if (extent >= 360) {
       s = 0;
     } else if (extent > 0) {
       final h = extent * math.pi / 360;
-      s = s * (math.sin(h) / h);
+      s = s * (libm.sin(h) / h);
     }
     final g = math.sqrt(2 - s * s);
     return ((g - s) * 0.5, (g + s) * 0.5);

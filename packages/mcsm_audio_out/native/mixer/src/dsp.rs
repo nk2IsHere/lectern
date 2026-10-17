@@ -37,8 +37,8 @@ impl Biquad {
     fn set(&mut self, fc: f64, q: f64, high: bool) {
         let f = dclamp(fc, 1.0, (RATE / 2) as f64 - 1.0);
         let w = 2.0 * PI * f / RATE_F;
-        let c = w.cos();
-        let al = w.sin() / (2.0 * q);
+        let c = cos(w);
+        let al = sin(w) / (2.0 * q);
         let a0 = 1.0 + al;
         let b = if high { (1.0 + c) / 2.0 } else { (1.0 - c) / 2.0 };
         self.b0 = b / a0;
@@ -51,8 +51,8 @@ impl Biquad {
     fn peaking(&mut self, fc: f64, bandwidth: f64, gain_db: f64) {
         let f = dclamp(fc, 1.0, (RATE / 2) as f64 - 1.0);
         let w = 2.0 * PI * f / RATE_F;
-        let c = w.cos();
-        let al = w.sin() * dmax(bandwidth, 1e-3) / 2.0;
+        let c = cos(w);
+        let al = sin(w) * dmax(bandwidth, 1e-3) / 2.0;
         let a = dpow(10.0, gain_db / 20.0);
         let a0 = 1.0 + al / a;
         self.b0 = (1.0 + al * a) / a0;
@@ -75,7 +75,7 @@ impl Biquad {
 
 fn butterworth4(k: usize) -> f64 {
     let a = if k == 0 { PI / 8.0 } else { 3.0 * PI / 8.0 };
-    1.0 / (2.0 * opaque(a).cos())
+    1.0 / (2.0 * cos(opaque(a)))
 }
 
 fn comp_smooth() -> f64 {
@@ -168,8 +168,8 @@ impl Shelf {
         }
         let a = dpow(10.0, db / 40.0);
         let w = 2.0 * PI * dclamp(f, 20.0, 1000.0) / RATE_F;
-        let c = w.cos();
-        let al = w.sin() / 2.0 * SQRT2;
+        let c = cos(w);
+        let al = sin(w) / 2.0 * SQRT2;
         let sq = 2.0 * a.sqrt() * al;
         let a0 = (a + 1.0) + (a - 1.0) * c + sq;
         self.b0 = a * ((a + 1.0) - (a - 1.0) * c + sq) / a0;
@@ -219,14 +219,14 @@ struct Reverb {
 fn rv_excess(t60: f64) -> f64 {
     const PX: [f64; 5] = [0.17, 0.5, 1.5, 3.0, 6.0];
     const PY: [f64; 5] = [0.2, 1.25, 2.15, 2.5, 2.75];
-    let x = t60.ln();
-    if x <= opaque(PX[0]).ln() {
+    let x = log(t60);
+    if x <= log(opaque(PX[0])) {
         return PY[0];
     }
     for i in 1..5 {
-        let x1 = opaque(PX[i]).ln();
+        let x1 = log(opaque(PX[i]));
         if x <= x1 {
-            let x0 = opaque(PX[i - 1]).ln();
+            let x0 = log(opaque(PX[i - 1]));
             return PY[i - 1] + (PY[i] - PY[i - 1]) * (x - x0) / (x1 - x0);
         }
     }
@@ -237,7 +237,7 @@ fn rv_solve_damp(rho: f64, w: f64) -> f64 {
     if rho >= 0.9999 {
         return 0.0;
     }
-    let c0 = w.cos();
+    let c0 = cos(w);
     let r2 = rho * rho;
     let a = r2 - 1.0;
     let b = 2.0 - 2.0 * r2 * c0;
@@ -546,7 +546,7 @@ impl Dsp {
             }
             State::Limiter { g, fresh } => {
                 *fresh = false;
-                let up = (frames as f64 / (dmax(p[0], 0.01) * 1e-3 * RATE_F)).exp();
+                let up = exp(frames as f64 / (dmax(p[0], 0.01) * 1e-3 * RATE_F));
                 for gg in g.iter_mut() {
                     *gg = dmin(1.0, *gg * up);
                 }
@@ -611,7 +611,7 @@ impl Dsp {
             State::Pan { az, dist } => {
                 let th = (dclamp(p[1], -100.0, 100.0) + 100.0) / 200.0 * PI / 2.0;
                 let k = if mono { 1.0 } else { SQRT2 };
-                let (l, r) = (k * th.cos(), k * th.sin());
+                let (l, r) = (k * cos(th), k * sin(th));
                 let blend = p[17];
                 if p[0] != 2.0 || blend <= 0.0 {
                     for i in 0..frames {
@@ -689,7 +689,7 @@ impl Dsp {
                         }
                     };
                     e_v += (e - e_v) * (if e > e_v { aa } else { ar });
-                    let lvl = 10.0 * (e_v + 1e-30).ln() / LN10;
+                    let lvl = 10.0 * log(e_v + 1e-30) / LN10;
                     let g_r = if lvl > thr { s * (lvl - thr) } else { 0.0 };
                     g_v += (g_r - g_v) * smooth;
                     let g = dpow(10.0, (makeup - g_v) / 20.0);
@@ -703,7 +703,7 @@ impl Dsp {
             State::Limiter { g, fresh } => {
                 *fresh = false;
                 let c = db_gain(p[1]);
-                let up = (1.0 / (dmax(p[0], 0.01) * 1e-3 * RATE_F)).exp();
+                let up = exp(1.0 / (dmax(p[0], 0.01) * 1e-3 * RATE_F));
                 let pre = db_gain(p[2]);
                 let linked = p[3] >= 0.5;
                 for i in 0..frames {
@@ -762,7 +762,7 @@ impl Dsp {
                 let inc = (p[2] / RATE_F) as f32 as f64;
                 let mut ph = *phase;
                 for i in 0..frames {
-                    let dl = (960 / 2) as f64 * (1.0 - (2.0 * PI * ph).cos());
+                    let dl = (960 / 2) as f64 * (1.0 - cos(2.0 * PI * ph));
                     let k = dfloor(dl);
                     let fr = dl - k as f64;
                     let mut loud = false;
@@ -815,7 +815,7 @@ fn trem_lfo(p: &[f64], pp: f64) -> f64 {
     } else {
         0.0
     };
-    let sine = 0.5 - 0.5 * (PI * v).cos();
+    let sine = 0.5 - 0.5 * cos(PI * v);
     v += (sine - v) * dclamp(p[2], 0.0, 1.0);
     let sq = dclamp(p[5], 0.0, 1.0);
     if sq > 0.0 {
@@ -839,7 +839,7 @@ fn rv_update(r: &mut Reverb, p: &[f64]) {
         r.damp[i] = rv_solve_damp(rho, w);
     }
     r.shelf.set(p[7], p[8]);
-    r.cut_a = 1.0 - (-2.0 * PI * dclamp(p[9], 20.0, 20000.0) / RATE_F).exp();
+    r.cut_a = 1.0 - exp(-2.0 * PI * dclamp(p[9], 20.0, 20000.0) / RATE_F);
     let mut e = 0.0;
     for g in r.gain {
         e += g * g / (1.0 - g * g) / RV_LINES as f64;
@@ -857,8 +857,8 @@ fn rv_update(r: &mut Reverb, p: &[f64]) {
 fn rv_process(r: &mut Reverb, p: &[f64], buf: &mut [f32], frames: usize) {
     let (wet, dry) = (db_gain(p[11]), db_gain(p[12]));
     let mix = dclamp(p[10], 0.0, 100.0) / 100.0;
-    let ge = (mix * PI / 2.0).cos() * r.early_norm * wet;
-    let gl = (mix * PI / 2.0).sin() * r.late_norm * wet;
+    let ge = cos(mix * PI / 2.0) * r.early_norm * wet;
+    let gl = sin(mix * PI / 2.0) * r.late_norm * wet;
     let early = dround(dclamp(p[1], 0.0, 300.0) * RATE_F / 1000.0);
     let shortest = *r.line_len.iter().min().unwrap();
     let late = (early + dround(dclamp(p[2], 0.0, 100.0) * RATE_F / 1000.0) - shortest).max(0);

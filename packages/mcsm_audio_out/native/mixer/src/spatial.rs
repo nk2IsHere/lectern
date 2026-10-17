@@ -3,6 +3,8 @@
 
 use std::f64::consts::PI;
 
+use crate::dmath::sin;
+
 /// FMOD_DSP_PAN_3D_ROLLOFF `rolloff` at distance `d` (fmod.dll 0x100fb120).
 pub fn attenuation(rolloff: i64, d: f64, min: f64, max: f64) -> f64 {
     if min >= d {
@@ -56,12 +58,12 @@ pub fn extent(mode: i64, d: f64, min: f64, size: f64, min_extent: f64) -> f64 {
 
 /// A mono source at `direction` spread over `extent`: (left, right).
 pub fn mono(direction: f64, extent: f64) -> (f64, f64) {
-    let mut s = (direction * PI / 180.0).sin();
+    let mut s = sin(direction * PI / 180.0);
     if extent >= 360.0 {
         s = 0.0;
     } else if extent > 0.0 {
         let h = extent * PI / 360.0;
-        s *= h.sin() / h;
+        s *= sin(h) / h;
     }
     let g = (2.0 - s * s).sqrt();
     ((g - s) * 0.5, (g + s) * 0.5)

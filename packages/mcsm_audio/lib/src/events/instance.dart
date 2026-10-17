@@ -8,6 +8,7 @@ import 'model.dart';
 import 'player.dart';
 import 'rng.dart';
 import 'voice.dart';
+import '../libm.dart' as libm;
 
 /// Quantized transitions take a grid point only when their condition holds at
 /// least this long before it (O: 0.459–0.502 s on `mus_autoChickenFarm`).
@@ -315,7 +316,7 @@ class EventInstance implements StripSink {
       _renderRaw(out, frames);
       return;
     }
-    final pt = _pitched ??= _Pitched(math.pow(2, _pitch / 12).toDouble());
+    final pt = _pitched ??= _Pitched(libm.dpow(2, _pitch / 12));
     pt.render(this, out, frames);
   }
 
@@ -561,7 +562,7 @@ class EventInstance implements StripSink {
       _Voice(
         SourceReader(src),
         bus,
-        rate: src.sampleRate / timelineRate * math.pow(2, pitch / 12),
+        rate: src.sampleRate / timelineRate * libm.dpow(2, pitch / 12),
         gain: dbToGain(volume),
         loop: loop,
         cutoff: cutoff,
@@ -628,7 +629,7 @@ class EventInstance implements StripSink {
     final p = (a.abs() <= 90 ? a : (a > 0 ? 180 - a : -180 - a)) / 90;
     final g = 0.5 * (dist <= 1 ? 1.0 : 1 / math.min(dist, 20));
     final th = (p + 1) * math.pi / 4;
-    return (math.cos(th) * g, math.sin(th) * g);
+    return (libm.cos(th) * g, libm.sin(th) * g);
   }
 
   /// A multi's next entry: weighted random, never the previous pick when
@@ -883,7 +884,7 @@ class EventInstance implements StripSink {
     return _Locked(
       SourceReader(src),
       _strips[inst.outputBus] ?? _master,
-      src.sampleRate / timelineRate * math.pow(2, pitch / 12),
+      src.sampleRate / timelineRate * libm.dpow(2, pitch / 12),
       dbToGain(volume + _modulation(inst, 0)),
     );
   }

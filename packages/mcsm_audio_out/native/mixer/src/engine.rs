@@ -246,7 +246,7 @@ fn shape(t: f64, s: f64) -> f64 {
     if k.abs() < 1e-6 {
         return t;
     }
-    ((k * t).exp() - 1.0) / (k.exp() - 1.0)
+    (exp(k * t) - 1.0) / (exp(k) - 1.0)
 }
 
 fn curve_at(c: &Curve, x: f64) -> f64 {
@@ -1852,7 +1852,7 @@ impl Inst {
         }) / 90.0;
         let g = 0.5 * (if dist <= 1.0 { 1.0 } else { 1.0 / dmin(dist, 20.0) });
         let th = (p + 1.0) * PI / 4.0;
-        Some((th.cos() * g, th.sin() * g))
+        Some((cos(th) * g, sin(th) * g))
     }
 
     /// A scatterer's spawn, owned by [owner] (its live spawns are the
@@ -2654,7 +2654,7 @@ impl Sink for GraphSink<'_, '_> {
                 let from = v.or(ps.base).unwrap_or(en.value);
                 if (index == 0 && ps.volume_type) || ps.gain_type {
                     let g = db_gain(from) + (db_gain(en.value) - db_gain(from)) * k;
-                    v = Some(if g <= 0.0 { -80.0 } else { 20.0 * g.ln() / LN10 });
+                    v = Some(if g <= 0.0 { -80.0 } else { 20.0 * log(g) / LN10 });
                 } else {
                     v = Some(from + (en.value - from) * k);
                 }

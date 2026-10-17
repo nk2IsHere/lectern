@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
+import '../libm.dart' as libm;
 
 /// The mixer rate.
 const mixRate = 48000;
@@ -38,8 +38,8 @@ abstract class Dsp {
 }
 
 /// dB → amplitude; −80 dB and below is silence.
-double dbGain(double db) => db <= -80 ? 0 : math.pow(10, db / 20).toDouble();
+double dbGain(double db) => db <= -80 ? 0 : libm.dpow(10, db / 20);
 
 /// A one-pole smoothing coefficient for time constant [ms].
 double onePole(double ms) =>
-    ms <= 0 ? 1 : 1 - math.exp(-1 / (ms * 1e-3 * mixRate));
+    ms <= 0 ? 1 : 1 - libm.exp(-1 / (ms * 1e-3 * mixRate));

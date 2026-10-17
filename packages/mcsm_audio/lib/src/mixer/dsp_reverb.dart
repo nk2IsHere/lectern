@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'dsp.dart';
+import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_SFXREVERB (19), I3DL2-style: decay ms (0), early delay ms
 /// (1), late delay ms (2), HF reference Hz (3), HF decay ratio % (4),
@@ -58,16 +59,16 @@ class SfxReverb extends Dsp {
     for (var i = 0; i < _lines; i++) {
       final len = (_base[i] * (0.6 + 0.4 * density)).round();
       _lineLen[i] = len;
-      final g = math.pow(10, -3 * len / (t60 * mixRate)).toDouble();
+      final g = libm.dpow(10, -3 * len / (t60 * mixRate));
       _gain[i] = g;
       // A one-pole low-pass in the loop: |H(ω_ref)| / |H(0)| = g_ref / g.
-      final gRef = math.pow(10, -3 * len / (t60 * ratio * mixRate)).toDouble();
+      final gRef = libm.dpow(10, -3 * len / (t60 * ratio * mixRate));
       final rho = (gRef / g).clamp(0.0, 1.0);
       _damp[i] = _solveDamp(rho, w);
     }
     _shelf.set(params[7], params[8]);
     // The high cut is gentle: a one-pole low-pass (O: band energies).
-    _cutA = 1 - math.exp(-2 * math.pi * params[9].clamp(20, 20000) / mixRate);
+    _cutA = 1 - libm.exp(-2 * math.pi * params[9].clamp(20, 20000) / mixRate);
     // The network's tail energy is mean(g²/(1 − g²)) per unit input (an
     // orthogonal feedback matrix keeps energy; each pass scales line i by
     // gᵢ); FMOD's tail carries a fixed energy whatever the decay time.
@@ -93,12 +94,12 @@ class SfxReverb extends Dsp {
       (3.0, 2.5),
       (6.0, 2.75),
     ];
-    final x = math.log(t60);
-    if (x <= math.log(pts.first.$1)) return pts.first.$2;
+    final x = libm.log(t60);
+    if (x <= libm.log(pts.first.$1)) return pts.first.$2;
     for (var i = 1; i < pts.length; i++) {
-      final x1 = math.log(pts[i].$1);
+      final x1 = libm.log(pts[i].$1);
       if (x <= x1) {
-        final x0 = math.log(pts[i - 1].$1);
+        final x0 = libm.log(pts[i - 1].$1);
         return pts[i - 1].$2 +
             (pts[i].$2 - pts[i - 1].$2) * (x - x0) / (x1 - x0);
       }
@@ -107,13 +108,13 @@ class SfxReverb extends Dsp {
   }
 
   /// +4.5 dB.
-  static final _target = math.pow(10, 0.45).toDouble();
+  static final _target = libm.dpow(10, 0.45);
 
   /// d for a one-pole (1 − d)/(1 − d·z⁻¹) whose gain at ω is [rho].
   static double _solveDamp(double rho, double w) {
     if (rho >= 0.9999) return 0;
     // ρ² (1 − 2d cos ω + d²) = (1 − d)²  →  a d² + b d + c = 0.
-    final c0 = math.cos(w), r2 = rho * rho;
+    final c0 = libm.cos(w), r2 = rho * rho;
     final a = r2 - 1, b = 2 - 2 * r2 * c0, c = r2 - 1;
     final disc = b * b - 4 * a * c;
     if (disc < 0 || a == 0) return 0;
@@ -138,7 +139,7 @@ class SfxReverb extends Dsp {
     const perBin = 8;
     final taps = <(double, double, double)>[(0, 0.4, 0.4)];
     for (final (k, db) in _earlyEnvelope.indexed) {
-      final a = math.sqrt(math.pow(10, db / 10) / perBin);
+      final a = math.sqrt(libm.dpow(10, db / 10) / perBin);
       for (var j = 0; j < perBin; j++) {
         taps.add((
           k * 10 + rnd.nextDouble() * 10,
@@ -156,8 +157,8 @@ class SfxReverb extends Dsp {
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final wet = dbGain(params[11]), dry = dbGain(params[12]);
     final mix = params[10].clamp(0, 100) / 100;
-    final ge = math.cos(mix * math.pi / 2) * _earlyNorm * wet;
-    final gl = math.sin(mix * math.pi / 2) * _lateNorm * wet;
+    final ge = libm.cos(mix * math.pi / 2) * _earlyNorm * wet;
+    final gl = libm.sin(mix * math.pi / 2) * _lateNorm * wet;
     final early = (params[1].clamp(0, 300) * mixRate / 1000).round();
     // The network's shortest line delays the tail once more.
     final late = math.max(
@@ -242,9 +243,9 @@ class _Shelf {
   void set(double f, double db) {
     _flat = db.abs() < 1e-6;
     if (_flat) return;
-    final a = math.pow(10, db / 40).toDouble();
+    final a = libm.dpow(10, db / 40);
     final w = 2 * math.pi * f.clamp(20, 1000) / mixRate;
-    final c = math.cos(w), al = math.sin(w) / 2 * math.sqrt2;
+    final c = libm.cos(w), al = libm.sin(w) / 2 * math.sqrt2;
     final sq = 2 * math.sqrt(a) * al;
     final a0 = (a + 1) + (a - 1) * c + sq;
     _b0 = a * ((a + 1) - (a - 1) * c + sq) / a0;

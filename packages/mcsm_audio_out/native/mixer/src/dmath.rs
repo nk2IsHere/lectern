@@ -1,8 +1,12 @@
 //! Dart's double semantics where they differ from Rust's (the Dart VM's
 //! `pow` fast paths, `clamp`, `min`/`max`, `%`), so the mixer computes the
 //! same bits as mcsm_audio's Dart code. Rust never fuses multiply-adds and
-//! has no fast-math; `exp`, `ln`, `sin`, `cos` and `powf` call the system
-//! libm, as the Dart VM does.
+//! has no fast-math. `sin`, `cos`, `exp`, `log` and `pow` are the `libm`
+//! crate's (musl's fdlibm code), not the platform's C library, so every
+//! target computes the same bits; mcsm_audio's lib/src/libm.dart is the same
+//! code in Dart (docs/memory/decision-portable-float.md). clippy.toml
+//! forbids f64's own `sin`/`cos`/`exp`/`ln`/`powf` and the rest of the
+//! platform maths in this crate.
 
 pub const RATE: i64 = 48000;
 pub const RATE_F: f64 = 48000.0;
@@ -12,7 +16,10 @@ pub const LN10: f64 = std::f64::consts::LN_10;
 pub const PI: f64 = std::f64::consts::PI;
 pub const SQRT2: f64 = std::f64::consts::SQRT_2;
 
-/// The Dart VM's double pow: its inlined fast paths, then libm's pow.
+pub use libm::{cos, exp, log, sin};
+
+/// The Dart VM's double pow: its inlined fast paths, then libm's pow (as
+/// mcsm_audio's `dpow`).
 #[inline]
 pub fn dpow(b: f64, e: f64) -> f64 {
     if e == 0.0 {
@@ -44,7 +51,7 @@ pub fn dpow(b: f64, e: f64) -> f64 {
         }
         return b.sqrt();
     }
-    b.powf(e)
+    libm::pow(b, e)
 }
 
 /// double.compareTo.
@@ -175,13 +182,87 @@ pub fn one_pole(ms: f64) -> f64 {
     if ms <= 0.0 {
         1.0
     } else {
-        1.0 - (-1.0 / (ms * 1e-3 * RATE_F)).exp()
+        1.0 - exp(-1.0 / (ms * 1e-3 * RATE_F))
     }
 }
 
-/// A value the optimizer can't see, so a libm call on a constant runs at run
-/// time (as Dart's does) rather than being folded at compile time.
+/// A value the optimizer can't see, so a maths call on a constant runs at
+/// run time (as Dart's does) rather than being folded at compile time.
 #[inline]
 pub fn opaque(x: f64) -> f64 {
     std::hint::black_box(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The checksum mcsm_audio's test/libm_test.dart computes over the same
+    /// inputs with lib/src/libm.dart: the two must stay bit-identical, on
+    /// every platform.
+    pub const LIBM_SWEEP: u64 = 0x06f9_0047_c6d9_745b;
+
+    fn fnv(h: &mut u64, v: f64) {
+        // NaN's bits depend on the CPU (x86 and ARM make different default
+        // NaNs): every NaN counts as one.
+        let b = if v.is_nan() { 0x7ff8_0000_0000_0000 } else { v.to_bits() };
+        for byte in b.to_le_bytes() {
+            *h ^= byte as u64;
+            *h = h.wrapping_mul(0x100000001b3);
+        }
+    }
+
+    /// xorshift64*: the sweep's inputs (libm_test.dart has the same).
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545F4914F6CDD1D)
+        }
+        /// Any double (every exponent, NaN and infinities too).
+        fn any(&mut self) -> f64 {
+            f64::from_bits(self.next())
+        }
+        /// Uniform in [lo, hi).
+        fn range(&mut self, lo: f64, hi: f64) -> f64 {
+            lo + (hi - lo) * ((self.next() >> 11) as f64 / (1u64 << 53) as f64)
+        }
+    }
+
+    pub fn sweep() -> u64 {
+        let mut r = Rng(0x9E37_79B9_7F4A_7C15);
+        let mut h = 0xcbf29ce484222325u64;
+        let n = 100_000;
+        for _ in 0..n {
+            let x = r.any();
+            for v in [sin(x), cos(x), exp(x), log(x)] {
+                fnv(&mut h, v);
+            }
+            let y = r.any();
+            fnv(&mut h, libm::pow(x, y));
+            fnv(&mut h, libm::atan2(x, y));
+        }
+        for _ in 0..n {
+            let a = r.range(-10.0, 10.0);
+            let w = r.range(-1e6, 1e6);
+            for v in [sin(a), cos(a), sin(w), cos(w), exp(a * 70.0), log(a.abs()), log(w.abs())] {
+                fnv(&mut h, v);
+            }
+            let b = r.range(0.0, 100.0);
+            let e = r.range(-40.0, 40.0);
+            fnv(&mut h, dpow(b, e));
+            fnv(&mut h, dpow(10.0, e));
+            fnv(&mut h, dpow(-b, e.round()));
+            fnv(&mut h, libm::atan2(a, r.range(-10.0, 10.0)));
+        }
+        h
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn libm_sweep_is_stable() {
+        assert_eq!(sweep(), LIBM_SWEEP, "{:016x}", sweep());
+    }
 }

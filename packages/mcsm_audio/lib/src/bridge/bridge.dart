@@ -6,6 +6,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../engine.dart';
 import '../events/model.dart';
+import '../libm.dart' as libm;
 
 /// The host's scenes, for the pause rules (research/2026-10-13/
 /// REPORT-pause-audio.md): an agent's scene, a scene's time scale and the
@@ -399,7 +400,7 @@ class AudioBridge {
         curve('volume', 1) *
         curve('LangRes Volume', 1);
     if (r.properties['Sound Data: Volume dB'] case final num db) {
-      vol *= math.pow(10, db / 20);
+      vol *= libm.dpow(10, db / 20);
     }
     if (vol < 0.01) vol = 0;
     if (ch.snapshot) {
@@ -709,7 +710,7 @@ class AudioBridge {
       }
       if (s.channel case final ch?) {
         _spatial(ch, null, now);
-        var vol = gain * math.pow(10, s.db / 20);
+        var vol = gain * libm.dpow(10, s.db / 20);
         if (vol < 0.01) vol = 0;
         if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
           ch.volume = vol.toDouble();
@@ -902,7 +903,7 @@ class AudioBridge {
     final dist = math.sqrt(x * x + y * y + z * z);
     // 0x100ed5c0: the direction only changes when the source is off the
     // listener's vertical axis.
-    final az = x != 0 || z != 0 ? math.atan2(x, z) * 180 / math.pi : ch.azimuth;
+    final az = x != 0 || z != 0 ? libm.atan2(x, z) * 180 / math.pi : ch.azimuth;
     if (az == ch.azimuth && dist == ch.distance) return;
     ch
       ..azimuth = az

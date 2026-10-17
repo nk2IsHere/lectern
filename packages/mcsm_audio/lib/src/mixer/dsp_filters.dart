@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'biquad.dart';
 import 'dsp.dart';
 import 'spatial.dart';
+import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_LOWPASS (3): cutoff Hz (0), resonance (1). A 4th-order
 /// Butterworth: two RBJ biquads, each Q × resonance (O: exact to 16-bit).
@@ -106,7 +107,7 @@ class Pan extends Dsp {
   bool process(Float32List buf, int frames, {bool mono = false}) {
     final th = (params[1].clamp(-100, 100) + 100) / 200 * math.pi / 2;
     final k = mono ? 1.0 : math.sqrt2;
-    final l = k * math.cos(th), r = k * math.sin(th);
+    final l = k * libm.cos(th), r = k * libm.sin(th);
     final blend = params[17];
     if (params[0] != 2 || blend <= 0) {
       for (var i = 0; i < frames; i++) {

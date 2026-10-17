@@ -75,6 +75,29 @@ extern "C" {
     fn free(p: *mut c_void);
 }
 
+// stb_vorbis's maths (build.rs renames its calls): the libm crate's, the same
+// bits on every target.
+#[no_mangle]
+extern "C" fn mcsm_vorbis_sin(x: f64) -> f64 {
+    libm::sin(x)
+}
+#[no_mangle]
+extern "C" fn mcsm_vorbis_cos(x: f64) -> f64 {
+    libm::cos(x)
+}
+#[no_mangle]
+extern "C" fn mcsm_vorbis_exp(x: f64) -> f64 {
+    libm::exp(x)
+}
+#[no_mangle]
+extern "C" fn mcsm_vorbis_log(x: f64) -> f64 {
+    libm::log(x)
+}
+#[no_mangle]
+extern "C" fn mcsm_vorbis_pow(x: f64, y: f64) -> f64 {
+    libm::pow(x, y)
+}
+
 /// mcsm_mp3_decode: the whole file, or None.
 pub fn decode_mp3(data: &[u8]) -> Option<Pcm> {
     let mut dec = Box::new(Mp3Dec {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'dsp.dart';
+import '../libm.dart' as libm;
 
 /// An RBJ biquad (direct form I) with stereo state.
 class Biquad {
@@ -16,9 +17,9 @@ class Biquad {
   void peaking(double fc, double bandwidth, double gainDb) {
     final f = fc.clamp(1.0, mixRate / 2 - 1).toDouble();
     final w = 2 * math.pi * f / mixRate;
-    final c = math.cos(w);
-    final al = math.sin(w) * math.max(bandwidth, 1e-3) / 2;
-    final a = math.pow(10, gainDb / 20).toDouble();
+    final c = libm.cos(w);
+    final al = libm.sin(w) * math.max(bandwidth, 1e-3) / 2;
+    final a = libm.dpow(10, gainDb / 20);
     final a0 = 1 + al / a;
     _b0 = (1 + al * a) / a0;
     _b1 = -2 * c / a0;
@@ -30,7 +31,7 @@ class Biquad {
   void _set(double fc, double q, bool high) {
     final f = fc.clamp(1.0, mixRate / 2 - 1).toDouble();
     final w = 2 * math.pi * f / mixRate;
-    final c = math.cos(w), al = math.sin(w) / (2 * q);
+    final c = libm.cos(w), al = libm.sin(w) / (2 * q);
     final a0 = 1 + al;
     final b = high ? (1 + c) / 2 : (1 - c) / 2;
     _b0 = b / a0;
@@ -53,6 +54,6 @@ class Biquad {
 
 /// The Butterworth Qs of a 4th-order section pair.
 final butterworth4 = [
-  1 / (2 * math.cos(math.pi / 8)),
-  1 / (2 * math.cos(3 * math.pi / 8)),
+  1 / (2 * libm.cos(math.pi / 8)),
+  1 / (2 * libm.cos(3 * math.pi / 8)),
 ];

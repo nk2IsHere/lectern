@@ -6,6 +6,7 @@ import 'dsp.dart';
 import 'dsp_dynamics.dart';
 import 'snapshot.dart';
 import 'strip.dart';
+import '../libm.dart' as libm;
 
 /// The Master Bank mixer (events.json `mixer`): buses with their effect
 /// chains, sends into returns, sidechain taps into compressors, snapshots
@@ -153,7 +154,7 @@ class MixerGraph implements StripSink {
             if ((index == 0 && _volumeType.contains(owner)) ||
                 _gainType.contains((owner, index))) {
               final g = dbGain(from) + (dbGain(value) - dbGain(from)) * k;
-              v = g <= 0 ? -80 : 20 * math.log(g) / math.ln10;
+              v = g <= 0 ? -80 : 20 * libm.log(g) / math.ln10;
             } else {
               v = from + (value - from) * k;
             }

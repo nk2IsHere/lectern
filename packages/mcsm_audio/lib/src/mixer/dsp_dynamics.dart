@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'dsp.dart';
+import '../libm.dart' as libm;
 
 /// FMOD_DSP_TYPE_COMPRESSOR (18): threshold dB (0), ratio (1), attack ms (2),
 /// release ms (3), make-up gain dB (4), sidechain (5, data: enable).
@@ -27,8 +28,8 @@ class Compressor extends Dsp {
   @override
   void idle(int frames) {
     if (useSidechain && sidechain != null) return;
-    _env *= math.pow(1 - onePole(params[3] / 2), frames);
-    _gr *= math.pow(1 - _smooth, frames);
+    _env *= libm.dpow(1 - onePole(params[3] / 2), frames.toDouble());
+    _gr *= libm.dpow(1 - _smooth, frames.toDouble());
     sidechain = null;
   }
 
@@ -48,10 +49,10 @@ class Compressor extends Dsp {
         e = identical(key, buf) && mono ? l * l : l * l + r * r;
       }
       _env += (e - _env) * (e > _env ? aa : ar);
-      final lvl = 10 * math.log(_env + 1e-30) / math.ln10;
+      final lvl = 10 * libm.log(_env + 1e-30) / math.ln10;
       final gr = lvl > thr ? s * (lvl - thr) : 0.0;
       _gr += (gr - _gr) * _smooth;
-      final g = math.pow(10, (makeup - _gr) / 20).toDouble();
+      final g = libm.dpow(10, (makeup - _gr) / 20);
       buf[i * 2] *= g;
       buf[i * 2 + 1] *= g;
     }
@@ -75,7 +76,7 @@ class Limiter extends Dsp {
   @override
   void idle(int frames) {
     _fresh = false;
-    final up = math.exp(frames / (math.max(params[0], 0.01) * 1e-3 * mixRate));
+    final up = libm.exp(frames / (math.max(params[0], 0.01) * 1e-3 * mixRate));
     for (var ch = 0; ch < 2; ch++) {
       _g[ch] = math.min(1, _g[ch] * up);
     }
@@ -90,7 +91,7 @@ class Limiter extends Dsp {
   bool process(Float32List buf, int frames, {bool mono = false}) {
     _fresh = false;
     final c = dbGain(params[1]);
-    final up = math.exp(1 / (math.max(params[0], 0.01) * 1e-3 * mixRate));
+    final up = libm.exp(1 / (math.max(params[0], 0.01) * 1e-3 * mixRate));
     final pre = dbGain(params[2]);
     final linked = params[3] >= 0.5;
     for (var i = 0; i < frames; i++) {
@@ -134,7 +135,7 @@ class Tremolo extends Dsp {
     } else {
       v = p < d ? p / d : (p < 2 * d ? (2 * d - p) / d : 0.0);
     }
-    final sine = 0.5 - 0.5 * math.cos(math.pi * v);
+    final sine = 0.5 - 0.5 * libm.cos(math.pi * v);
     v += (sine - v) * params[2].clamp(0, 1);
     final sq = params[5].clamp(0, 1);
     if (sq > 0) v += ((v < 0.5 ? 0.0 : 1.0) - v) * sq;

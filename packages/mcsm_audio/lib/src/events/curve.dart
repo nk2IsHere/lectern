@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import '../libm.dart' as libm;
 
 /// An automation curve (CURV): points sorted by x; ends hold. A point's shape
 /// s bends the segment it starts: y0 + (y1 − y0)·(e^(k·s·t) − 1)/(e^(k·s) − 1)
@@ -43,7 +43,7 @@ class Curve {
   static double shape(double t, double s) {
     final k = shapeK * s;
     if (k.abs() < 1e-6) return t;
-    return (math.exp(k * t) - 1) / (math.exp(k) - 1);
+    return (libm.exp(k * t) - 1) / (libm.exp(k) - 1);
   }
 }
 
@@ -92,4 +92,4 @@ extension PiecewiseMapUi on PiecewiseMap {
 }
 
 /// dB → linear gain; at or below −80 dB, silence (the fader's floor).
-double dbToGain(double db) => db <= -80 ? 0 : math.pow(10, db / 20).toDouble();
+double dbToGain(double db) => db <= -80 ? 0 : libm.dpow(10, db / 20);
