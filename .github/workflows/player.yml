@@ -1,0 +1,97 @@
+# The game player (apps/mcsm_player) on Linux and Windows, x86-64 and arm64:
+# the release build through the same scripts a user runs
+# (tool/linux/play.sh, tool/windows/play.ps1 with --build-only / -BuildOnly)
+# on Flutter's stock engine, then the player's unit tests (the ones that need
+# a slice skip: no game data is in git) and the portable maths' checksums.
+# docs/superpowers/specs/2026-10-17-players-linux-windows-design.md R8.
+name: player
+
+on:
+  push:
+    branches: [main, sp4]
+    paths:
+      - .github/workflows/player.yml
+      - apps/mcsm_player/**
+      - packages/**
+      - third_party/flutter_scene/**
+      - third_party/flutter_gpu/**
+  pull_request:
+    paths:
+      - .github/workflows/player.yml
+      - apps/mcsm_player/**
+      - packages/**
+      - third_party/flutter_scene/**
+      - third_party/flutter_gpu/**
+  workflow_dispatch:
+
+concurrency:
+  group: player-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.7"
+  MCSM_LOCAL_ENGINE: "off"
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev libasound2-dev xvfb
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.88.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            packages/mcsm_audio_out/native/mixer
+            packages/mcsm_lua_native/native
+      # The project's Flutter (README: 3.47.7 stable) where the scripts look
+      # for it, data/flutter.
+      - name: Flutter
+        run: git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git data/flutter
+      - name: Flutter on PATH
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH (Join-Path $PWD 'data/flutter/bin')
+      - shell: pwsh
+        run: |
+          flutter config --no-analytics --no-cli-animations
+          flutter --version
+
+      - name: build (Linux)
+        if: runner.os == 'Linux'
+        run: apps/mcsm_player/tool/linux/play.sh --build-only
+      - name: build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File apps\mcsm_player\tool\windows\play.ps1 -BuildOnly
+
+      - name: player unit tests (Linux)
+        if: runner.os == 'Linux'
+        working-directory: data/work/mcsm-linux/apps/mcsm_player
+        run: xvfb-run -a flutter test
+      - name: player unit tests (Windows)
+        if: runner.os == 'Windows'
+        working-directory: data/work/mcsm-windows/apps/mcsm_player
+        shell: pwsh
+        run: flutter test
+      - name: portable maths = the Rust libm crate, bit for bit
+        working-directory: packages/mcsm_math
+        shell: pwsh
+        run: |
+          dart pub get
+          dart test
