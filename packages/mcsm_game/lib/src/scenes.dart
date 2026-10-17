@@ -334,6 +334,14 @@ class SceneManager {
 
   void remove(String name) => _removes.add(name);
 
+  /// Drops the queued opens, adds and removes (a boot's menu steps stand in
+  /// for menu frames that would have processed them before its reset).
+  void discardRequests() {
+    _open = null;
+    _adds.clear();
+    _removes.clear();
+  }
+
   /// The first active scene that isn't hidden.
   GameScene? get bottomScene {
     for (final s in active) {

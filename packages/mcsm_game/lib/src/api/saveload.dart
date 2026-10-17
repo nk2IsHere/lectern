@@ -419,6 +419,12 @@ void bindSaveLoadApi(LuaContext ctx) {
     } else if (s.resourceName(lower) == null) {
       s.createdResources.add(lower);
     }
+    // An event store (SaveLoad.lua's copyLog): its events too.
+    if (src.endsWith('.estore')) {
+      if (s.events.store(src) case final from?) {
+        s.events.putStore(lower, from.copy(dst));
+      }
+    }
     s.registerResource(dst, dstAddress);
     L.push(true);
     return 1;
@@ -438,6 +444,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final created = s.createdResources.remove(f);
     final known = bundle || created;
     s.saveGames.remove(f);
+    if (f.endsWith('.estore') && created) s.events.removeStore(f);
     s.bundleChildren.remove(f);
     s.resourceLocations.remove(f);
     L.push(known);

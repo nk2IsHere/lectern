@@ -142,6 +142,9 @@ class DlgInstance {
   /// 0x7ceb50: runs nodes until one relinquishes control (false) or the
   /// chain ends (true).
   bool update() {
+    // The "Executing Dialog Node" event is open (status 1 to the first
+    // step's end).
+    var eventOpen = false;
     while (true) {
       final cur = current;
       if (cur == null) {
@@ -156,6 +159,8 @@ class DlgInstance {
           continue;
         }
         if (ctx.mode == 1) {
+          m.onNodeEventBegin?.call(n.id);
+          eventOpen = true;
           m.callbacks.fireNode(
             m.host,
             begin: true,
@@ -189,6 +194,11 @@ class DlgInstance {
         );
         retire();
         return finished = true;
+      } finally {
+        if (eventOpen) {
+          eventOpen = false;
+          m.onNodeEventEnd?.call();
+        }
       }
       cur.status = s;
       if (s == 2) return false;

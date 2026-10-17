@@ -10,12 +10,14 @@ import 'dart:io';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import 'api/saveload.dart';
+import 'event_log.dart';
 import 'lua/objects.dart' show hex64;
 import 'session.dart';
 
 /// A user store directory: `store.json` (the created resources, bundle
-/// locations and sub-bundles), `bundles/<bundle>.json` and
-/// `props/<name>.json`.
+/// locations and sub-bundles), `bundles/<bundle>.json`,
+/// `props/<name>.json` and `estores/<name>.json` (event stores: the save
+/// slot's event log).
 class UserStore {
   UserStore(this.dir, {this.writable = true});
   final String dir;
@@ -48,6 +50,15 @@ class UserStore {
             e.key as String: _set(s, 'bundle:$name/${e.key}', e.value as Map),
         };
         if (j['save'] case final Map save) s.saveGames[name] = _save(save);
+      }
+    }
+    final estores = Directory('$dir/estores');
+    if (estores.existsSync()) {
+      for (final f in estores.listSync().whereType<File>()) {
+        final j = _read(f.path);
+        if (j == null) continue;
+        final store = EventStore.fromJson(j);
+        s.events.putStore(store.name, store);
       }
     }
     final props = Directory('$dir/props');
@@ -89,6 +100,11 @@ class UserStore {
         'name': lower,
         'set': propSetJson(set, parents: false),
       });
+    } else if (lower.endsWith('.estore')) {
+      // An event store (EventLog_Save): its events, ids and last id.
+      final store = s.events.store(lower);
+      if (store == null) return false;
+      _write('$dir/estores/${_file(lower)}.json', store.toJson());
     } else {
       return false;
     }

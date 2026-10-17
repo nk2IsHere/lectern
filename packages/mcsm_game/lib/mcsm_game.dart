@@ -33,6 +33,7 @@ export 'src/session.dart';
 export 'src/session_flow_host.dart';
 export 'src/subtitles.dart';
 export 'src/user_store.dart';
+export 'src/event_log.dart';
 export 'src/walk_boxes.dart';
 export 'src/preloader.dart';
 export 'src/sim/extractor.dart';

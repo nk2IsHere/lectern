@@ -50,7 +50,7 @@ void _boot(GameSession g, Map<String, Object?> start) {
         start['command'] as String?,
       );
     case 'episode':
-      g.bootEpisode(set);
+      g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
     default:
       g.boot();
   }

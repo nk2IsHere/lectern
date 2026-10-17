@@ -101,24 +101,6 @@ void bindRestApi(LuaContext ctx) {
     return 1;
   });
 
-  // --- Event logs (C8): an in-memory set of names --------------------------
-  b('EventLogActive', (L) {
-    final name = L.toStr(1) ?? '';
-    L.setTop(0);
-    L.push(s.eventLogs.contains(name.toLowerCase()));
-    return 1;
-  });
-  b('EventLogCreate', (L) {
-    s.eventLogs.add((L.toStr(1) ?? '').toLowerCase());
-    L.setTop(0);
-    return 0;
-  });
-  b('QueryEventLog', (L) {
-    L.setTop(0);
-    L.push(LuaTable());
-    return 1;
-  });
-
   // --- Symbols and types (C5) -------------------------------------------------
   b('CRCToSymbol', (L) {
     final text = (L.toStr(1) ?? '').trimLeft();

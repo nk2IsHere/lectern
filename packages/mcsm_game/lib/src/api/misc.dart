@@ -66,7 +66,6 @@ void bindMiscApi(LuaContext ctx) {
     'TextRenderEmptyChars',
     'ProjectSetID',
     'Print',
-    'CreateEventLogEvent',
     'PlatformReportIncrementChoiceMade',
     'TextAdvancePage',
     'ShaderSetLightGroup',

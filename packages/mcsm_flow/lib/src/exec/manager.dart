@@ -75,6 +75,13 @@ class DlgManager {
   final onChoiceTaken =
       <void Function(int id, ChoiceRegistration reg, int index)>[];
 
+  /// The engine's "Executing Dialog Node" event (0x7cecdd–0x7ced6e): a
+  /// visible new node of a normal run (mode 1) opens an event with the
+  /// node's id before its begin callback; it ends after the node's first
+  /// update. The host logs it (the event log).
+  void Function(int nodeId)? onNodeEventBegin;
+  void Function()? onNodeEventEnd;
+
   /// The top-level executor's flags: jump and stop-after (0x55a93d).
   static const topFlags = 1 | 2;
 

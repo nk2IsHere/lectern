@@ -7,6 +7,7 @@
 // dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
 //     [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
 //     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
+//     [--choices=random|A|B|save]
 //
 // --scene: Episode.lua's debug-menu entry (DebugMenu_OnPressButton: the
 // button's LogicSet command, OnDebugMenuLoadScript's `Script - Previous` =
@@ -34,7 +35,9 @@ void main(List<String> args) {
   final scene = opt('scene');
   final set = s.slice.episodeSet ?? 'Minecraft101';
   if (scene == null) {
-    s.bootEpisode(set);
+    // --choices: the earlier episodes' choices a later episode reads
+    // (GameSession.bootEpisode).
+    s.bootEpisode(set, choices: opt('choices') ?? 'random');
   } else {
     final logic = <String, Object>{
       for (final kv
@@ -147,6 +150,14 @@ void main(List<String> args) {
   );
   if (watch != null) {
     File('$out/watch.txt').writeAsStringSync(watched.join('\n'));
+  }
+  // The event stores the run wrote to (the save slot's log), as the user
+  // store keeps them.
+  for (final st in s.events.stores) {
+    if (st.name.toLowerCase().startsWith('generatedlog')) continue;
+    File('$out/estores/${st.name}.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(st.toJson()));
   }
   if (args.contains('--lines')) {
     // Every runtime log line as JSON (debugging a route).

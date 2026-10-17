@@ -24,6 +24,7 @@ import 'api/engine_misc.dart';
 import 'api/frame.dart';
 import 'api/idle.dart';
 import 'api/lifecycle.dart';
+import 'api/event_log.dart';
 import 'api/math.dart';
 import 'api/misc.dart';
 import 'api/properties.dart';
@@ -41,6 +42,7 @@ import 'lua/objects.dart';
 import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
 import 'dialogs.dart';
+import 'event_log.dart';
 import 'input.dart';
 import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
@@ -130,6 +132,7 @@ class LuaContext {
     bindPathingApi(this);
     bindCombatApi(this);
     bindEngineMiscApi(this);
+    bindEventLogApi(this);
     bindSaveLoadApi(this);
     // ScriptManager_Init's five init chunks (0x51c9af–0x51ca0f).
     for (final chunk in _initChunks) {
@@ -461,7 +464,13 @@ class GameSession implements SceneHooks {
         }
       };
     }
-    dlg = DlgManager(SessionFlowHost(this));
+    dlg = DlgManager(SessionFlowHost(this))
+      ..onNodeEventBegin = (id) {
+        events
+          ..begin()
+          ..add(_executingDialogNode, LoggedValue.symbol(id));
+      }
+      ..onNodeEventEnd = () => events.end(frame: frame);
     // Chores' enabled rules (`Chore Resource- Enabled Rule`,
     // `mAgentEnabledRule`) test as the dialog rules do (Rule::TestConditions
     // 0x845c40, from AddResources 0x6ed262 / CreateAgents 0x7dd646).
@@ -994,8 +1003,10 @@ class GameSession implements SceneHooks {
   int saveDepth = 0;
   String saveFinished = '';
 
-  /// Event logs by name (`EventLogCreate`).
-  final eventLogs = <String>{};
+  static final _executingDialogNode = symbolOfLua('Executing Dialog Node');
+
+  /// The engine's event logger, its logs and stores (event_log.dart).
+  late final events = EventLogger(sliceRoot: slice.root);
 
   /// The render target (a 16:9 window equal to it, REPORT-api-rest D0 1).
   int renderWidth = 1920, renderHeight = 1080;
@@ -1327,6 +1338,10 @@ class GameSession implements SceneHooks {
       return slice.chore(name) == null ? null : name;
     }
     if (lower.endsWith('.dlog')) return dialogs.byName(name)?.dlog;
+    // The shipped choice logs (estores/); user stores are created ones.
+    if (lower.endsWith('.estore')) {
+      return events.store(name) == null ? null : name;
+    }
     if (lower.endsWith('.wbox')) {
       return walkBoxesNamed(name) == null ? null : name;
     }
@@ -1723,10 +1738,131 @@ class GameSession implements SceneHooks {
   /// `Menu_StartEpisode` → `SubProject_StartEpisode` → `SubProject_Switch`
   /// with the set's "Episode - First Script" → `ResetGame` of that script.
   /// Only the menu's state is seeded; the episode's own Lua makes the rest.
-  void bootEpisode(String episodeSet) {
+  ///
+  /// Before the reset, the menu's own steps run in a system script state
+  /// ([_menuStartEpisode]): the save slot's event log starts and logs
+  /// "Begin Episode" (the Ep101 choices Ep102 reads are logged into it),
+  /// and for a later episode [choices] picks the earlier episodes' choices:
+  /// `random` (the menu's Generated Choices ID, RandomInt(1, 2)), `A` or
+  /// `B` (that ID set first: generatedLog10<n>A/B.estore), or `save` (no
+  /// randomising: the slot's own log). Returns what the game will read:
+  /// `A`, `B`, `save`, or null for Ep101.
+  String? bootEpisode(String episodeSet, {String choices = 'random'}) {
     initEngine();
     _seedMenuState(episodeSet);
+    final used = _menuStartEpisode(episodeSet, choices);
+    // The menu's ResetGame (SubProject_Switch): the menu state's scenes
+    // (and the adds its scripts queued: the menu's frames would have run
+    // them), controllers, dialogs and Lua go before the first script.
+    scenes.discardRequests();
+    _teardown();
     _startEpisode(episodeSet);
+    return used;
+  }
+
+  /// The episode number of [episodeSet] (`Episode - Number` % 100: 102 →
+  /// 2), else its trailing digit.
+  int episodeNumber(String episodeSet) {
+    final v = runtime.props
+        .resource('$episodeSet.prop')
+        ?.get(symbolOfLua('Episode - Number'))
+        ?.value;
+    if (v is num) return v.toInt() % 100;
+    final m = RegExp(r'(\d)$').firstMatch(episodeSet);
+    return m == null ? 1 : int.parse(m[1]!);
+  }
+
+  /// What the menu does between Episode Select and the episode's reset,
+  /// in a system script state as the menu's (docs/formats/
+  /// lua-and-resdesc.md "Episode boot"): for a later episode, unless
+  /// [choices] is `save`, Menu_EpisodeSelect_GenerateChoices(n)
+  /// (Menu_EpisodeSelect.lua; [choices] `A`/`B` first set the slot's
+  /// Generated Choices ID to 1/2, which it keeps); then
+  /// Menu_EpisodeSelect_StartEpisode(n)'s CheckSkipped and SetEpisode, and
+  /// Menu_StartEpisode(n)'s EventLog_Start and "Begin Episode" (Menu_Main
+  /// .lua). The UI steps (diorama chores, scene hides) are left out.
+  String? _menuStartEpisode(String episodeSet, String choices) {
+    final n = episodeNumber(episodeSet);
+    final mode = switch (choices.toLowerCase()) {
+      'a' => 'A',
+      'b' => 'B',
+      'save' => 'save',
+      _ => 'random',
+    };
+    _init(system: true, engine: true, loaded: false);
+    final r = lua.sm.doString('''
+      require("SaveLoad.lua")
+      local n, mode = $n, "$mode"
+      if n > 1 and mode ~= "save" then
+        if mode == "A" then SaveLoad_SetSlotValue("Generated Choices ID", 1) end
+        if mode == "B" then SaveLoad_SetSlotValue("Generated Choices ID", 2) end
+        -- Menu_EpisodeSelect_GenerateChoices(n)
+        CreateEventLogEvent("Randomized Choices", "true")
+        local episodesSkipped = ""
+        local finishedEpisodes = {}
+        local log = FileSetExtension(EventLog_GetLogName(), "estore")
+        if ResourceExists(log) then
+          local logdata = QueryEventLog(log, {{tag = "End Episode"}})
+          if logdata then
+            for i, v in ipairs(logdata) do
+              table.insert(finishedEpisodes, v.data)
+            end
+          end
+        end
+        for i = 1, n - 1 do
+          local finished = false
+          for j, v in ipairs(finishedEpisodes) do
+            if v == i then
+              finished = true
+              break
+            end
+          end
+          if not finished then
+            episodesSkipped = episodesSkipped .. "," .. i
+          end
+        end
+        SaveLoad_SetSlotValue("Episodes Skipped", episodesSkipped)
+        local path = SaveLoad_GetSlotValue("Generated Choices ID")
+        if path == nil or path == 0 then
+          SaveLoad_SetSlotValue("Generated Choices ID", RandomInt(1, 2))
+        end
+      end
+      -- Menu_EpisodeSelect_StartEpisode(n): CheckSkipped, SetEpisode
+      local episodeSkipped = SaveLoad_GetSlotValue("Episodes Skipped") or ""
+      if n == 1 and string.match(episodeSkipped, 1) then
+        SaveLoad_SetSlotValue("Episodes Skipped", "")
+        SaveLoad_SetSlotValue("Generated Choices ID", 0)
+      elseif string.match(episodeSkipped, n) then
+        SaveLoad_SetSlotValue("Episodes Skipped",
+          string.sub(episodeSkipped, 1, string.find(episodeSkipped, ",?" .. n) - 1))
+      end
+      if PropertyGet("user.prop", "Licensed") then
+        SaveLoad_SetEpisode(n)
+      end
+      -- Menu_StartEpisode(n)
+      local slot = SaveLoad_GetSlot()
+      EventLog_Start(slot)
+      EventLog_SetNonPurgable(slot, true)
+      CreateEventLogEvent("Begin Episode", "Minecraft10" .. n, true)
+      return tostring(SaveLoad_GetSlotValue("Episodes Skipped") or ""),
+        tostring(SaveLoad_GetSlotValue("Generated Choices ID") or 0)
+    ''');
+    if (n <= 1) return null;
+    final skipped = r.isNotEmpty ? r[0] : '';
+    final id = r.length > 1 ? double.tryParse(r[1])?.toInt() ?? 0 : 0;
+    // ChoiceStats reads the shipped log only for skipped episodes; with
+    // none skipped (the slot finished the earlier ones) it reads the
+    // slot's own log.
+    final used = skipped.isEmpty
+        ? 'save'
+        : id == 2
+        ? 'B'
+        : 'A';
+    log(
+      'episode start: $episodeSet, choices $choices → $used '
+      '(Episodes Skipped "$skipped", Generated Choices ID $id)',
+    );
+    return used;
   }
 
   /// Continue as the main menu does (save/load spec R2): the menu's state
