@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../errors.dart';
 import '../hash/crc64.dart';
+import '../container/container.dart';
 import '../io/byte_source.dart';
 import 'meta_header.dart';
 import 'meta_reader.dart';
@@ -77,9 +78,28 @@ class MetaFile {
 
   /// The debug section as a list of length-prefixed strings (symbol and handle
   /// names, e.g. LanguageDB `<id>.lang`/anm/wav), or null if it isn't that shape.
+  ///
+  /// A compressed section (header debug size flag 0x80000000, e.g. event
+  /// pages) is a ZCTT container: its chunks are inflated first and the
+  /// final chunk's zero padding (empty strings at the end) is dropped.
   List<String>? get debugStrings {
     if (debug.isEmpty) return const [];
-    final r = MetaReader(debug, _reg, source: 'debug');
+    var bytes = debug;
+    final zctt =
+        bytes.length > 4 &&
+        bytes[0] == 0x5a &&
+        bytes[1] == 0x43 &&
+        bytes[2] == 0x54 &&
+        bytes[3] == 0x54;
+    if (zctt) {
+      try {
+        final c = openContainer(MemoryByteSource(bytes, name: 'debug'));
+        bytes = c.read(0, c.length);
+      } on TelltaleFormatError {
+        return null;
+      }
+    }
+    final r = MetaReader(bytes, _reg, source: 'debug');
     final out = <String>[];
     try {
       while (r.pos < r.end) {
@@ -87,6 +107,11 @@ class MetaFile {
       }
     } on TelltaleFormatError {
       return null;
+    }
+    if (zctt) {
+      while (out.isNotEmpty && out.last.isEmpty) {
+        out.removeLast();
+      }
     }
     return out;
   }

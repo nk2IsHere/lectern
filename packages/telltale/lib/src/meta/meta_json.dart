@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../hash/crc64.dart';
+import 'codecs.dart' show EventEntry, EventValue;
 import 'symbol_names.dart';
 import 'meta_file.dart';
 import 'value.dart';
@@ -71,6 +72,14 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
         };
       case Uint8List b:
         return {r'$bytes': b.length};
+      case EventEntry e:
+        return {
+          'flags': e.flags,
+          'key': go(e.key),
+          'values': [for (final v in e.values) go(v)],
+        };
+      case EventValue v:
+        return {'kind': v.kind, 'value': go(v.value), 'level': v.level};
       case List l:
         return [for (final e in l) go(e)];
       case (Object?, Object?) r:
