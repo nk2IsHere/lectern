@@ -368,6 +368,14 @@ The stall at the dump itself (392.9 s) is the user's pause: the game clock stand
 - **Equivalence:** captures are byte-identical to base: the treehouse D1 (10.53/40 s frames, events, audio) and run 170934's TownFair switch (466/470/478 s, events, audio). A capture awaits a `ScenePreload`'s host in the frame that asked (the load is no longer all synchronous, and its look warnings landed three seconds later in the event log). Route replays are unaffected (UI-isolate work only).
 - **Tools:** `tools/profiler` raw samples now carry their timestamps (`PROFILE_RAW`: `times`), to find one long synchronous chunk; the host load logs its phases (`loaded …: realize (textures, geometry, nodes)`, `look …: (ms)`).
 
+### Picture and sound in step at scene switches (2026-10-17): done
+
+The user heard the destroyed town hall before it showed (run `20261017-103705`, debug entry TownFairDestroyed). **Cause:** with the sim on its own isolate (C2), one `frame` request ran the tick and then the audio bridge, so the frame that opened a scene started its emitters, ambience and music in the native mixer at once, while the player then spent 4.6–5.1 s loading that scene's host (the run trace's `audible` jumps 2.9 → 9.0 s across that frame, `t` stays at 0.083). In one isolate (and in the exe, whose scene load blocks its frame) the bridge runs only after the host sync. The same happened on the first frame after every `--start-at` fast-forward (all of the scene's sounds started under its load).
+
+**Fix** (`isolate_sim.dart`, `session.dart`, `FrameExtractor.switchesShown`): a frame whose first active 3D scene isn't the host the player showed when it asked comes back without its bridge and draw answers; the player syncs its hosts (load, warm-up) and then asks `present` for them, before the next frame (the sim serves in order). The game doesn't tick meanwhile (as before: the next frame is asked for after the sync). Background `ScenePreload`s stay paced. The player logs `scene switch at <t>: <scene> shown after <ms>; the game's sounds start now`.
+
+**Checked** (release, `--audio=mute`): TownFairDestroyed debug start (held 4.6 s), Continue (4.8 s), a new game's TheEnd (1.8 s) and TheEnd → treehouse (preloaded, 73 ms), run 170934 from 368 s (wildernessMine after the fast-forward 2.5 s; the preloaded TownFair 63 ms). The hitch wins stay: 170934's bridge cut 370–392 s has 3 frames > 50 ms (82, 62, 52 ms). Captures run the sim inline (unchanged path).
+
 ## Patched Flutter engine, perf E (2026-10-17): done, opt-in
 
 Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full numbers in `docs/superpowers/plans/2026-10-16-perf-e-engine.md`. Tooling: `third_party/flutter_engine/` (`build.sh`, `README.md`, `patches/0001–0003`) and `third_party/flutter_gpu/` (Dart side, `PATCHES.md` G1–G3).
