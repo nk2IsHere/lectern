@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'debug_state.dart';
 import 'game_info.dart';
+import 'profiler.dart' show UiWork;
 import 'saves.dart';
 
 /// What the panel shows of the running game.
@@ -144,8 +145,24 @@ class _DebugPanelState extends State<DebugPanel> {
   }
 
   /// Cutscene and environment chores first, then the rest; each group by
-  /// name.
+  /// name. Kept until the filter or the list changes: the panel rebuilds
+  /// 4 times a second and the slice holds thousands of chores.
   List<String> _chores() {
+    final key = (_choreFilter.text, widget.chores);
+    if (_choresKey case (
+      final f,
+      final c,
+    ) when f == key.$1 && identical(c, key.$2)) {
+      return _choresList;
+    }
+    _choresKey = key;
+    return _choresList = _filterChores();
+  }
+
+  (String, List<String>)? _choresKey;
+  List<String> _choresList = const [];
+
+  List<String> _filterChores() {
     final words = _choreFilter.text
         .toLowerCase()
         .split(RegExp(r'\s+'))
@@ -172,6 +189,18 @@ class _DebugPanelState extends State<DebugPanel> {
 
   @override
   Widget build(BuildContext context) {
+    // The panel's own build (`panel.build`; its layout and paint are
+    // Flutter's, untimed).
+    final sw = Stopwatch()..start();
+    final w = _build(context);
+    final ms = sw.elapsedMicroseconds / 1000;
+    UiWork.add(ms);
+    widget.state.profiler?.add('panel.build', ms);
+    widget.state.openFrame?.add('panel.build', ms);
+    return w;
+  }
+
+  Widget _build(BuildContext context) {
     final d = widget.state;
     final st = widget.status;
     final text = Theme.of(context).textTheme;
@@ -773,7 +802,10 @@ class _GraphPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y(ms)), Offset(size.width, y(ms)), _line);
     }
     // The graph's own cost (`--profile --panel=on`).
-    state.profiler?.add('panel.graph', _sw.elapsedMicroseconds / 1000);
+    final ms = _sw.elapsedMicroseconds / 1000;
+    UiWork.add(ms, paint: true);
+    state.profiler?.add('panel.graph', ms);
+    state.openFrame?.add('panel.graph', ms);
   }
 
   @override

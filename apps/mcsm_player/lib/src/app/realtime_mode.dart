@@ -20,6 +20,7 @@ import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/frame_recorder.dart';
 import 'debug/game_info.dart';
+import 'debug/profiler.dart' show UiWork;
 import 'debug/saves.dart' show DebugSave, debugSaves;
 import 'input_map.dart';
 import 'run_trace.dart';
@@ -156,6 +157,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// A timed section into the profiler and the frame graph's open frame
   /// (the tick's and then its paint's).
   void _section(String section, double ms) {
+    if (section.startsWith('paint.')) UiWork.add(ms, paint: true);
     widget.debug.profiler?.add(section, ms);
     final f = widget.debug.openFrame;
     if (f == null) return;
@@ -723,6 +725,9 @@ class _PlayerAppState extends State<PlayerApp>
       );
     }
     final tickMs = (_clock.elapsedMicroseconds - tickStart) / 1000;
+    // The tick's own work: its wall time less the wait for the sim's frame
+    // (a paint that ran meanwhile counted itself).
+    UiWork.add(tickMs - s.awaitedMs);
     prof?.add('tick.total', tickMs);
     sample.tick = tickMs;
     // Open until the next tick: the paint's sections land in it too.

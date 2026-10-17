@@ -40,22 +40,11 @@ class FrameProfiler {
         }),
       );
     };
-    // The event loop's lag: a 5 ms timer's lateness, the worst per frame. A
-    // long frame gap with lag means the isolate was busy (CPU, GC); without
-    // lag, frames weren't scheduled (vsync, the engine).
-    _lagClock.start();
-    _lagTimer = Timer.periodic(const Duration(milliseconds: 5), (_) {
-      final now = _lagClock.elapsedMicroseconds;
-      final late = (now - _lagLast - 5000) / 1000;
-      _lagLast = now;
-      if (late > _lagMax) _lagMax = late;
-    });
   }
 
-  final _lagClock = Stopwatch();
-  int _lagLast = 0;
-  double _lagMax = 0;
-  Timer? _lagTimer;
+  /// `loop.lag` (the longest the event loop was held, our sections
+  /// included) and `loop.untimed` (held outside them) per frame.
+  final _loop = LoopMonitor();
 
   static String _made(String dir) {
     Directory(dir).createSync(recursive: true);
@@ -75,13 +64,14 @@ class FrameProfiler {
   /// Starts a frame (the previous one is written).
   void beginFrame({required double t, required double dt}) {
     _flush();
+    final (lag, untimed) = _loop.take();
     _cur = {
       't': t,
       'dt': dt,
-      'loop.lag': _lagMax,
+      'loop.lag': lag,
+      'loop.untimed': untimed,
       'wall': DateTime.now().microsecondsSinceEpoch,
     };
-    _lagMax = 0;
     if (_n++ % 30 == 0) _cur!['rss'] = ProcessInfo.currentRss;
   }
 
@@ -120,11 +110,67 @@ class FrameProfiler {
     if (_closed) return;
     _flush();
     _closed = true;
-    _lagTimer?.cancel();
+    _loop.cancel();
     PipelineStalls.onStall = null;
     await Future.wait([_frames.close(), _timings.close(), _stalls.close()]);
     File('$dir/summary.txt').writeAsStringSync(summarize(_all, profileWindows));
   }
+}
+
+/// The UI isolate's own timed work (µs so far): the tick less its waits for
+/// the sim, the paint's sections and the panel's graph. [LoopMonitor] takes
+/// it out of the event loop's lateness.
+abstract final class UiWork {
+  static int micros = 0;
+
+  /// Of [micros], the paint's and the graph's: they can run while the tick
+  /// awaits the sim (a Flutter frame between the request and the reply).
+  static int paintMicros = 0;
+
+  static void add(double ms, {bool paint = false}) {
+    final us = (ms * 1000).round();
+    micros += us;
+    if (paint) paintMicros += us;
+  }
+}
+
+/// The event loop's lateness, measured by a 1 ms timer: [take] gives, since
+/// the last take, the longest the loop was held (`loop.lag`: our own
+/// sections included, so it is about the longest synchronous section) and
+/// the time it was held outside our timed UI work ([UiWork]): a GC pause of
+/// the isolate group (the sim's allocation stops this isolate too), Flutter's
+/// own build, layout and compositing (the panel's rebuilds), timers and port
+/// messages, or the thread not scheduled by the OS while work was due.
+/// Lateness under 0.5 ms a tick is timer jitter, not counted.
+class LoopMonitor {
+  LoopMonitor() {
+    _clock.start();
+    _own = UiWork.micros;
+    _timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
+      final now = _clock.elapsedMicroseconds;
+      final late = now - _last - 1000;
+      _last = now;
+      final own = UiWork.micros - _own;
+      _own = UiWork.micros;
+      if (late > _lagMax) _lagMax = late;
+      final untimed = late - own;
+      if (untimed > 500) _untimed += untimed;
+    });
+  }
+
+  final _clock = Stopwatch();
+  int _last = 0, _own = 0, _lagMax = 0, _untimed = 0;
+  Timer? _timer;
+
+  /// (lag, untimed) in ms since the last take.
+  (double, double) take() {
+    final r = (_lagMax / 1000, _untimed / 1000);
+    _lagMax = 0;
+    _untimed = 0;
+    return r;
+  }
+
+  void cancel() => _timer?.cancel();
 }
 
 double _pct(List<double> v, double p) =>

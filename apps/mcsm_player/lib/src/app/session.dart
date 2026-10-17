@@ -24,6 +24,7 @@ import '../sim/sim_client.dart';
 import '../sim/sim_host.dart';
 import 'args.dart';
 import 'debug/fast_forward.dart';
+import 'debug/profiler.dart' show UiWork;
 import 'scene_host.dart';
 import 'scene_hosts.dart';
 
@@ -519,9 +520,15 @@ class Session {
   Future<void> _stepIsolate(double dt) async {
     final sim = this.sim as IsolateSim;
     final wait = Stopwatch()..start();
+    final painted = UiWork.paintMicros;
     final f = await (_next ?? sim.frame(dt, drawRequest, trace: traceDraw));
-    // The UI isolate waited this long for the sim (idle, not its work).
-    onTiming?.call('sim.wait', wait.elapsedMicroseconds / 1000);
+    // The UI isolate waited this long for the sim (idle, not its work); a
+    // Flutter frame painted meanwhile is its own sections, not the wait.
+    awaitedMs = wait.elapsedMicroseconds / 1000;
+    onTiming?.call(
+      'sim.wait',
+      awaitedMs - (UiWork.paintMicros - painted) / 1000,
+    );
     _next = null;
     _dt = f.dt;
     view.apply(f.core);
@@ -560,9 +567,13 @@ class Session {
     trace = after.trace;
   }
 
+  /// The last step's wall time awaiting the sim's frame (ms; 0 inline).
+  double awaitedMs = 0;
+
   /// One runtime frame, then the audio bridge (and, in capture, the audio up
   /// to the new runtime time).
   Future<void> step(double dt) async {
+    awaitedMs = 0;
     if (!sim.inline) {
       final done = Completer<void>();
       _stepping = done.future;
@@ -834,10 +845,14 @@ class Session {
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets || _over3d.isNotEmpty) _applyUi();
+    onTiming?.call('ui.apply', sw.elapsedMicroseconds / 1000);
+    sw.reset();
     view.visibilityChanged.clear();
     particles?.apply(camera is PerspectiveCamera ? camera : null);
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+    sw.reset();
     worldText?.apply(camera: camera is PerspectiveCamera ? camera : null);
+    onTiming?.call('worldText', sw.elapsedMicroseconds / 1000);
     presenting = shown;
     return camera;
   }

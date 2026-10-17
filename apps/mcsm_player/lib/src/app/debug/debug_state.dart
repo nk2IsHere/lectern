@@ -2,7 +2,6 @@
 // 2026-10-13-player-debug-tools-design.md R2, R3, R9): pause, step and speed
 // over the exe's frame dt, per-frame timings folded into graph groups, and
 // the tracer's ring of log lines.
-import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
@@ -92,7 +91,8 @@ enum FrameGroup {
   sceneRender('scene render'),
   glow('glow'),
 
-  /// The UI scenes and the overlay.
+  /// The UI scenes (their state in the tick, `ui.apply`, and their paint),
+  /// the overlay, and the debug panel's build and this graph's paint.
   overlay('overlay'),
 
   /// First-use pipeline builds (`load.pipe.build`, `load.pipe.draw`: taken
@@ -100,9 +100,11 @@ enum FrameGroup {
   /// (`load.prewarm`).
   pipelines('pipelines'),
 
-  /// The isolate busy outside every timed section (a GC, Flutter's own
-  /// build and layout): the event loop's lag, at most the frame gap not
-  /// covered by the tick and the paint.
+  /// The UI isolate held outside every timed section ([LoopMonitor]): a GC
+  /// pause of the isolate group, Flutter's own build and layout (the panel's
+  /// rebuilds), timers, port messages, or the OS not running the thread.
+  /// The rest of a frame's gap past its bars is idle: waiting for the sim,
+  /// the display's next refresh or the GPU.
   unaccounted('unaccounted');
 
   const FrameGroup(this.label);
@@ -134,7 +136,7 @@ class FrameSample {
   /// Every section as reported (name, ms), in order.
   final sections = <(String, double)>[];
 
-  double _paint = 0, _uiTimed = 0, _pipePending = 0;
+  double _uiTimed = 0, _pipePending = 0;
 
   void _put(FrameGroup g, double v) => ms[g] = (ms[g] ?? 0) + v;
 
@@ -155,6 +157,14 @@ class FrameSample {
       case 'particles' || 'binding' || 'look':
         _put(FrameGroup.values.byName(section), v);
         _uiTimed += v;
+      case 'worldText':
+        // The world texts' binding.
+        _put(FrameGroup.binding, v);
+        _uiTimed += v;
+      case 'ui.apply':
+        // The UI scenes' state, in the tick.
+        _put(FrameGroup.overlay, v);
+        _uiTimed += v;
       case 'bridge' || 'audio.preload':
         _put(FrameGroup.audio, v);
       case 'sim.extract':
@@ -167,20 +177,20 @@ class FrameSample {
         _uiTimed += v;
       case 'paint.sceneUpdate':
         _put(FrameGroup.sceneUpdate, _lessPipes(v));
-        _paint += v;
       case 'paint.shadows':
         _put(FrameGroup.shadows, _lessPipes(v));
-        _paint += v;
       case 'paint.sceneRender':
         _put(FrameGroup.sceneRender, _lessPipes(v));
-        _paint += v;
       case 'r.TtGlow':
         // Encoded inside paint.sceneRender.
         _put(FrameGroup.glow, v);
         _put(FrameGroup.sceneRender, -v);
       case 'paint.overlay':
         _put(FrameGroup.overlay, _lessPipes(v));
-        _paint += v;
+      case 'panel.graph' || 'panel.build':
+        // This graph's paint and the panel's build (their layout and paint
+        // are Flutter's: unaccounted).
+        _put(FrameGroup.overlay, v);
       case _ when section.startsWith('load.pipe'):
         _put(FrameGroup.pipelines, v);
         _pipePending += v;
@@ -197,10 +207,15 @@ class FrameSample {
     }
   }
 
-  /// Closes the frame once the next one starts: [gap] its wall time, [lag]
-  /// the event loop's worst lateness in it; [inline] when the game ran on
-  /// the UI isolate (its phases are inside the tick).
-  void finish({required double gap, required double lag, bool inline = false}) {
+  /// Closes the frame once the next one starts: [gap] its wall time,
+  /// [untimed] the time the event loop was held outside our timed work
+  /// ([LoopMonitor]); [inline] when the game ran on the UI isolate (its
+  /// phases are inside the tick).
+  void finish({
+    required double gap,
+    required double untimed,
+    bool inline = false,
+  }) {
     this.gap = gap;
     var timed = _uiTimed;
     if (inline) {
@@ -209,8 +224,7 @@ class FrameSample {
       }
     }
     if (tick > timed) _put(FrameGroup.uiOther, tick - timed);
-    final free = gap - tick - _paint;
-    final u = lag < free ? lag : free;
+    final u = untimed < gap ? untimed : gap;
     if (u > 0) _put(FrameGroup.unaccounted, u);
   }
 
@@ -266,7 +280,11 @@ class DebugState {
   FrameSample beginFrame() {
     final now = _wall.elapsedMicroseconds;
     if (_open case final f?) {
-      f.finish(gap: (now - _openUs) / 1000, lag: _takeLag(), inline: simInline);
+      f.finish(
+        gap: (now - _openUs) / 1000,
+        untimed: _loop?.take().$2 ?? 0,
+        inline: simInline,
+      );
       _push(f);
     }
     _openUs = now;
@@ -294,31 +312,14 @@ class DebugState {
     graph.value++;
   }
 
-  // The event loop's lag (as the profiler's): a 5 ms timer's lateness, the
-  // worst per frame; only while the panel shows.
-  Timer? _lagTimer;
-  int _lagLast = 0;
-  double _lagMax = 0;
+  // The event loop held outside our timed work (as the profiler's), only
+  // while the panel shows.
+  LoopMonitor? _loop;
 
   void measureLag(bool on) {
-    if (on == (_lagTimer != null)) return;
-    _lagTimer?.cancel();
-    _lagTimer = null;
-    _lagMax = 0;
-    if (!on) return;
-    _lagLast = _wall.elapsedMicroseconds;
-    _lagTimer = Timer.periodic(const Duration(milliseconds: 5), (_) {
-      final now = _wall.elapsedMicroseconds;
-      final late = (now - _lagLast - 5000) / 1000;
-      _lagLast = now;
-      if (late > _lagMax) _lagMax = late;
-    });
-  }
-
-  double _takeLag() {
-    final l = _lagMax;
-    _lagMax = 0;
-    return l;
+    if (on == (_loop != null)) return;
+    _loop?.cancel();
+    _loop = on ? LoopMonitor() : null;
   }
 
   static const _lines = 2000;
