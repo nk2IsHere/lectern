@@ -822,6 +822,9 @@ class BackendShader {
       ).vTableGetNullable(_bc, _bcOffset, 12);
   List<int>? get shader =>
       const fb.Uint8ListReader().vTableGetNullable(_bc, _bcOffset, 14);
+  // mcsm P8: the shader compiled at build time (a .metallib for Metal).
+  List<int>? get compiled =>
+      const fb.Uint8ListReader().vTableGetNullable(_bc, _bcOffset, 16);
 
   @override
   String toString() {
@@ -888,6 +891,8 @@ class BackendShaderObjectBuilder extends fb.ObjectBuilder {
   final List<ShaderUniformStructObjectBuilder>? _uniformStructs;
   final List<ShaderUniformTextureObjectBuilder>? _uniformTextures;
   final List<int>? _shader;
+  // mcsm P8
+  final List<int>? _compiled;
 
   BackendShaderObjectBuilder({
     ShaderStage? stage,
@@ -896,12 +901,14 @@ class BackendShaderObjectBuilder extends fb.ObjectBuilder {
     List<ShaderUniformStructObjectBuilder>? uniformStructs,
     List<ShaderUniformTextureObjectBuilder>? uniformTextures,
     List<int>? shader,
+    List<int>? compiled,
   }) : _stage = stage,
        _entrypoint = entrypoint,
        _inputs = inputs,
        _uniformStructs = uniformStructs,
        _uniformTextures = uniformTextures,
-       _shader = shader;
+       _shader = shader,
+       _compiled = compiled;
 
   /// Finish building, and store into the [fbBuilder].
   @override
@@ -931,13 +938,19 @@ class BackendShaderObjectBuilder extends fb.ObjectBuilder {
     final int? shaderOffset = _shader == null
         ? null
         : fbBuilder.writeListUint8(_shader!);
-    fbBuilder.startTable(6);
+    // mcsm P8: field 6 only when there is a compiled shader, so a bundle
+    // without one is written exactly as before.
+    final int? compiledOffset = _compiled == null
+        ? null
+        : fbBuilder.writeListUint8(_compiled!);
+    fbBuilder.startTable(_compiled == null ? 6 : 7);
     fbBuilder.addInt8(0, _stage?.value);
     fbBuilder.addOffset(1, entrypointOffset);
     fbBuilder.addOffset(2, inputsOffset);
     fbBuilder.addOffset(3, uniformStructsOffset);
     fbBuilder.addOffset(4, uniformTexturesOffset);
     fbBuilder.addOffset(5, shaderOffset);
+    if (compiledOffset != null) fbBuilder.addOffset(6, compiledOffset);
     return fbBuilder.endTable();
   }
 

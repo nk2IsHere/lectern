@@ -107,10 +107,19 @@ Future<void> buildTargetShaderBundleJson({
     glesLanguageVersion: glesLanguageVersion,
   );
   final output = File.fromUri(result.outputFile);
-  final bytes = trimShaderBundle(
-    output.readAsBytesSync(),
-    shaderBundleBackendsForBuild(buildInput),
-  );
+  final backends = shaderBundleBackendsForBuild(buildInput);
+  var bytes = trimShaderBundle(output.readAsBytesSync(), backends);
+  // mcsm P8: Metal libraries compiled now, so the engine loads them instead
+  // of compiling the source at run time (third_party/flutter_engine patch
+  // 0004; an engine without it keeps compiling the source).
+  if (backends.contains(ShaderBundleBackend.metalDesktop)) {
+    bytes = await precompileMetalShaderBundle(
+      bytes,
+      scratch: Directory.fromUri(
+        buildInput.outputDirectory.resolve('metal_precompile/'),
+      ),
+    );
+  }
   output.writeAsBytesSync(bytes);
 
   if (!copyToGeneratedTree) return;
@@ -227,7 +236,96 @@ String? _targetOSName(BuildInput buildInput) {
 /// even when every shader source is untouched. [what] names the bundle.
 Future<String> shaderBundleStamp(BuildInput buildInput, String what) async =>
     'rev=$buildCacheRevision $what target=${shaderBundleTargetKey(buildInput)} '
-    '${await engineIdentity()}';
+    '${await engineIdentity()}'
+    // mcsm P8: the Metal compiler that precompiled the bundle's libraries.
+    '${shaderBundleBackendsForBuild(buildInput).contains(ShaderBundleBackend.metalDesktop) ? ' metal=${await metalCompilerIdentity()}' : ''}';
+
+/// mcsm P8: the flags of the precompile. No `-std` or `-mmacosx-version-min`:
+/// the toolchain's defaults (the SDK's macOS and newest language) generate
+/// what the run-time compile (`newLibraryWithSource`, default options, the
+/// newest language) generates, pixel for pixel; targeting the app's minimum
+/// macOS (12.0, AIR v24) didn't (a few pixels moved). A library newer than the
+/// running macOS fails to load, and the engine then compiles the source
+/// (patch 0004), so older systems still work.
+const List<String> metalPrecompileFlags = [];
+
+String? _metalCompilerIdentity;
+
+/// mcsm P8: `xcrun metal --version` (first line), or `none` when the Metal
+/// toolchain isn't installed (bundles then carry source only).
+Future<String> metalCompilerIdentity() async {
+  if (_metalCompilerIdentity != null) return _metalCompilerIdentity!;
+  var id = 'none';
+  if (Platform.isMacOS) {
+    try {
+      final r = await Process.run('xcrun', ['-sdk', 'macosx', 'metal', '--version']);
+      if (r.exitCode == 0) {
+        id =
+            '${(r.stdout as String).split('\n').first.trim().replaceAll(' ', '_')}'
+            '[${metalPrecompileFlags.join(',')}]';
+      }
+    } on ProcessException {
+      // No Xcode: source only.
+    }
+  }
+  return _metalCompilerIdentity = id;
+}
+
+/// mcsm P8: [bytes] with each metal_desktop shader's MSL source also compiled
+/// to a Metal library (`xcrun metal` → .metallib) in the backend's `compiled`
+/// field. The source stays, so an engine without patch 0004 still works. Without
+/// the Metal toolchain (or off macOS) the bundle is returned unchanged.
+Future<Uint8List> precompileMetalShaderBundle(
+  Uint8List bytes, {
+  required Directory scratch,
+}) async {
+  if (await metalCompilerIdentity() == 'none') return bytes;
+  final bundle = fb.ShaderBundle(bytes);
+  final shaders = bundle.shaders;
+  if (shaders == null) return bytes;
+  scratch.createSync(recursive: true);
+  final compiled = await Future.wait([
+    for (var i = 0; i < shaders.length; i++)
+      _compileMetal(shaders[i].metalDesktop?.shader, scratch, i),
+  ]);
+  return fb.ShaderBundleObjectBuilder(
+    formatVersion: bundle.formatVersion,
+    shaders: [
+      for (var i = 0; i < shaders.length; i++)
+        _copyShader(shaders[i], ShaderBundleBackend.values.toSet(),
+            metalDesktopCompiled: compiled[i]),
+    ],
+  ).toBytes('IPSB');
+}
+
+Future<List<int>?> _compileMetal(
+  List<int>? source,
+  Directory scratch,
+  int index,
+) async {
+  if (source == null || source.isEmpty) return null;
+  final src = File('${scratch.path}/shader_$index.metal')
+    ..writeAsBytesSync(source);
+  final lib = File('${scratch.path}/shader_$index.metallib');
+  final r = await Process.run('xcrun', [
+    '-sdk',
+    'macosx',
+    'metal',
+    ...metalPrecompileFlags,
+    '-o',
+    lib.path,
+    src.path,
+  ]);
+  if (r.exitCode != 0) {
+    throw Exception(
+      'xcrun metal failed for shader $index:\n${r.stdout}\n${r.stderr}',
+    );
+  }
+  final out = lib.readAsBytesSync();
+  src.deleteSync();
+  lib.deleteSync();
+  return out;
+}
 
 /// Stable build-cache key for the selected shader backends. Recorded on every
 /// output that is only valid for them, and matched against
@@ -250,14 +348,15 @@ Uint8List trimShaderBundle(Uint8List bytes, Set<ShaderBundleBackend> backends) {
 
 fb.ShaderObjectBuilder _copyShader(
   fb.Shader shader,
-  Set<ShaderBundleBackend> backends,
-) => fb.ShaderObjectBuilder(
+  Set<ShaderBundleBackend> backends, {
+  List<int>? metalDesktopCompiled,
+}) => fb.ShaderObjectBuilder(
   name: shader.name,
   metalIos: backends.contains(ShaderBundleBackend.metalIos)
       ? _copyBackend(shader.metalIos)
       : null,
   metalDesktop: backends.contains(ShaderBundleBackend.metalDesktop)
-      ? _copyBackend(shader.metalDesktop)
+      ? _copyBackend(shader.metalDesktop, compiled: metalDesktopCompiled)
       : null,
   openglEs: backends.contains(ShaderBundleBackend.openglEs)
       ? _copyBackend(shader.openglEs)
@@ -267,9 +366,13 @@ fb.ShaderObjectBuilder _copyShader(
       : null,
 );
 
-fb.BackendShaderObjectBuilder? _copyBackend(fb.BackendShader? shader) {
+fb.BackendShaderObjectBuilder? _copyBackend(
+  fb.BackendShader? shader, {
+  List<int>? compiled,
+}) {
   if (shader == null) return null;
   return fb.BackendShaderObjectBuilder(
+    compiled: compiled ?? shader.compiled,
     stage: shader.stage,
     entrypoint: shader.entrypoint,
     inputs: shader.inputs?.map(_copyInput).toList(),

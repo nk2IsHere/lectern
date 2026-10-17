@@ -82,3 +82,22 @@ The warm-up draws only into its own discarded frame. The player runs it in real 
 ## P7: mip chains on long-lived workers
 
 `lib/src/texture/mipmap_async.dart`. `generateMipChainAsync` sends each chain to one of four worker isolates spawned once, instead of a `compute` isolate per texture. A scene's realize asks for all its textures at once (`ResourceRealizer.preload`); a few hundred isolate spawns together held the UI isolate on the isolate group's locks for 100–300 ms at a time (the player's TownFair host, 2026-10-16). The chain is the same function on the same pixels, so the textures are identical.
+
+## P8: Metal libraries compiled at build time
+
+Files: `fmat/target_shader_bundle.dart` (`precompileMetalShaderBundle`, `metalCompilerIdentity`, `metalPrecompileFlags`, the stamp) and `gpu/web/shader_bundle_generated.dart` (`BackendShader.compiled`, flatbuffer field 6, written only when present).
+
+**What it does:**
+- Every bundle a build makes goes through `buildTargetShaderBundleJson`: flutter_scene's engine shaders (`base`), the `.fmat` materials, and mcsm_look_scene's `tt_*` bundles.
+- For a macOS target, after trimming, each `metal_desktop` shader's MSL source is compiled with `xcrun -sdk macosx metal` into a `.metallib`, which goes into the new `compiled` field. The source stays.
+- **With third_party/flutter_engine patch 0004**, the engine loads that library (`newLibraryWithData`) instead of compiling the source at run time (`newLibraryWithSource`). Engines without the patch ignore the field.
+- **Without Xcode's Metal Toolchain** (`xcodebuild -downloadComponent MetalToolchain`), bundles carry source only, as before.
+- **Recompiles:** the bundle stamp includes the Metal compiler's version and flags, so a toolchain update recompiles.
+
+**Flags:** none, which means the toolchain's defaults: the SDK's macOS (AIR v29 on the macOS 27 SDK) and the newest language.
+- That matches the run-time compile pixel for pixel. Captures with the precompiled libraries are byte-identical to the stock engine's source compile.
+- Targeting the app's minimum macOS (`-mmacosx-version-min=12.0`, AIR v24) moved 4–20 pixels a frame.
+- A library newer than the running macOS fails to load, and the engine then compiles the source.
+
+**Cost:** the app grows ~2.8 MB; the bundle build is ~1 min slower the first time.
+
