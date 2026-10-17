@@ -17,7 +17,7 @@ User, 2026-10-16: "do native bindings in rust. it will be safer this way." It st
 **How:**
 - Each Rust crate lives in the repo next to its package.
 - The package's Dart build hook runs `cargo build --release` for the target and ships the library as a code asset. We write the hook ourselves ([[feedback-own-the-tooling]]).
-- **Float determinism:** no fast-math, no FMA contraction (Rust's default), the same op order as the Dart reference, so captures stay byte-identical.
+- **Float determinism:** no fast-math, no FMA contraction (Rust's default; vendored C built with `-ffp-contract=off`), the same op order as the Dart reference, and no platform maths (the `libm` crate, mirrored in Dart), so captures stay byte-identical on every target ([[decision-portable-float]]).
 - **Real-time threads:** no allocation or locks; lock-free queues.
 
 **Unsafe code (user, 2026-10-16: "why do we have so much unsafe code in rust?"):** the first mixer had 111 `unsafe` uses in 5,735 lines, a direct port of C-style code (raw shared pointers with hand-written reference counts, `&mut` handed out from `&self`, a hand-written lock-free ring, manual `Send`/`Sync`).
