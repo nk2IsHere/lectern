@@ -31,6 +31,10 @@ export PATH=$MCSM_FLUTTER/bin:$PATH PUB_CACHE=${PUB_CACHE_MCSM:-$mcsm_repo/data/
 mcsm_engine_args=()
 if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   export MCSM_LOCAL_ENGINE
+  # MCSM_LOCAL_ENGINE_NAME picks the out dir: host_release_arm64 (default,
+  # an arm64 app) or host_release (x86_64). The Flutter tool builds a
+  # local-engine macOS app for that one architecture only.
+  : ${MCSM_LOCAL_ENGINE_NAME:=host_release_arm64}
   mcsm_engine_args=(--local-engine-src-path=$MCSM_LOCAL_ENGINE
-    --local-engine=host_release_arm64 --local-engine-host=host_release_arm64)
+    --local-engine=$MCSM_LOCAL_ENGINE_NAME --local-engine-host=$MCSM_LOCAL_ENGINE_NAME)
 fi
