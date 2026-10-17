@@ -74,10 +74,47 @@ Vector3? lookAtDirection(
   final p = world
       .worldOf(target.name, joint: node)
       .transformed3(spec.targetOffset);
-  final host = world.worldOf(
-    agent,
-    joint: spec.hostNode,
-    pose: world.pose(agent, absolute: spec.stage != 2),
-  );
+  final host = spec.rotateHostNode
+      ? _unrotatedHost(world, agent, spec)
+      : world.worldOf(
+          agent,
+          joint: spec.hostNode,
+          pose: world.pose(agent, absolute: spec.stage != 2),
+        );
   return (host..invert()).transformed3(p);
+}
+
+/// Rotate Host Node's frame (0x82881f..0x828b3e): the host node's world from
+/// the last (final) pose with its local rotation set to identity for the
+/// measure, whatever the Compute Stage. With Use Private Node the host is
+/// the private node, at zero translation under the host's parent: the
+/// parent's world. Without it, the parent's world moved by the host's
+/// local translation.
+Matrix4 _unrotatedHost(AgentWorld world, String agent, LookAtSpec spec) {
+  final slice = world.slice;
+  final stem = slice.agent(agent)?.skeleton;
+  final sk = stem == null ? null : slice.skeleton(stem);
+  final pose = world.pose(agent);
+  int? host;
+  if (sk != null) {
+    for (final (i, j) in sk.joints.indexed) {
+      if (j.name == spec.hostNode ||
+          j.name == symbolOf(spec.hostNode) ||
+          symbolOf(j.name) == spec.hostNode) {
+        host = i;
+        break;
+      }
+    }
+  }
+  if (sk == null || host == null) {
+    return world.worldOf(agent, joint: spec.hostNode, pose: pose);
+  }
+  final parent = sk.joints[host].parent;
+  final m = parent < 0
+      ? world.worldOf(agent)
+      : world.worldOf(agent, joint: sk.joints[parent].name, pose: pose);
+  if (spec.usePrivateNode) return m;
+  final h = sk.joints[host];
+  final t = (pose?[h.name] ?? h.rest).translation;
+  return m..translateByVector3(t);
 }

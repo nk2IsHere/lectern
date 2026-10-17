@@ -1686,7 +1686,11 @@ void main() {
   group('look-at resources (Procedural_LookAt, REPORT-lookat §2.3)', () {
     // An additive head clip: +1 at t = 0 → 0 at t = 1 (length 1), played by
     // the X axis chore; the eyes chore holds the look-at (LR ±45).
-    void setUpLookAt({String host = 'head', bool rotateHost = false}) {
+    void setUpLookAt({
+      String host = 'head',
+      bool rotateHost = false,
+      bool privateNode = true,
+    }) {
       fx.clip(
         'look',
         additive: true,
@@ -1735,6 +1739,7 @@ void main() {
                 prop('Host Agent Node', 'String', host),
                 prop('Maximum Per Second Angle Increment', 'float', 0.0),
                 prop('Rotate Host Node', 'bool', rotateHost),
+                prop('Use Private Node', 'bool', privateNode),
                 prop(
                   'Compute Stage',
                   'Procedural_LookAt::EnumLookAtComputeStage',
@@ -1839,9 +1844,71 @@ void main() {
       );
     });
 
-    test('Rotate Host Node (0x822fc0) is named as unsupported; the axis '
-        'chores still play', () {
+    // Rotate Host Node with Use Private Node (0x829650, 0x825450): the host
+    // turns under a private node by qY(yawC)·qX(−pitchC); the axis chores
+    // still play; the absolute pose (stage 0's source) doesn't see it.
+    test('Rotate Host Node turns the host under its private node', () {
+      setUpLookAt();
+      final plain = playTo(
+        engine()..lookAtInput = (_, _) => Vector3(-1, 0.5, 1),
+        'eyes.chore',
+        0.1,
+      )['Jesse']!;
       setUpLookAt(rotateHost: true);
+      final e = engine()..lookAtInput = (_, _) => Vector3(-1, 0.5, 1);
+      final s = playTo(e, 'eyes.chore', 0.1)['Jesse']!;
+      expect(e.problems.where((p) => p.contains('Rotate Host')), isEmpty);
+      final sol = e.lookAtSolutions['Jesse']![2]!;
+      expect(sol.yawC, closeTo(-45, 1e-4));
+      expect(sol.pitchC, closeTo(19.4712, 1e-3));
+      final q = lookAtHostRotation(sol);
+      final p = Quaternion(q[0], q[1], q[2], q[3]);
+      final want = p * plain.pose['head']!.rotation;
+      final got = s.pose['head']!.rotation;
+      for (final (a, b) in [
+        (got.x, want.x),
+        (got.y, want.y),
+        (got.z, want.z),
+        (got.w, want.w),
+      ]) {
+        expect(a, closeTo(b, 1e-6));
+      }
+      final t = JointOps.rotate(p, plain.pose['head']!.translation);
+      expect(
+        (s.pose['head']!.translation - t).length,
+        closeTo(0, 1e-6),
+      );
+      expect(
+        s.absolutePose['head']!.rotation.w,
+        plain.absolutePose['head']!.rotation.w,
+      );
+    });
+
+    test('a Rotate Host Node look-at that fails to solve posts identity '
+        '(0x82959f)', () {
+      setUpLookAt(rotateHost: true);
+      Vector3? input = Vector3(-1, 0, 1);
+      final e = engine()..lookAtInput = (_, _) => input;
+      final turned = playTo(e, 'eyes.chore', 0.1)['Jesse']!;
+      expect(turned.pose['head']!.rotation.y, isNot(closeTo(0, 1e-3)));
+      input = null;
+      e.advance(1 / 30);
+      final s = e.evaluate()['Jesse']!;
+      expect(s.pose['head']!.rotation.y, closeTo(0, 1e-9));
+    });
+
+    test('the private rotation is qY(yaw)·qX(−pitch) (SetEuler 0x675c90)', () {
+      final q = lookAtHostRotation(const LookAtSolution(0, 0, 90, 0, 1, 0));
+      expect(q[1], closeTo(math.sqrt1_2, 1e-7));
+      expect(q[3], closeTo(math.sqrt1_2, 1e-7));
+      final up = lookAtHostRotation(const LookAtSolution(0, 0, 0, 90, 0, 1));
+      // Pitching up turns +Z toward +Y: a rotation about −X.
+      expect(up[0], closeTo(-math.sqrt1_2, 1e-7));
+    });
+
+    test('Rotate Host Node without a private node is named as unsupported; '
+        'the axis chores still play', () {
+      setUpLookAt(rotateHost: true, privateNode: false);
       final e = engine()..lookAtInput = (_, _) => Vector3(-1, 0, 1);
       final s = playTo(e, 'eyes.chore', 0.1)['Jesse']!;
       expect(

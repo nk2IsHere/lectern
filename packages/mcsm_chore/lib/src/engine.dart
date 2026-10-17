@@ -424,8 +424,26 @@ class ChoreEngine {
     return {for (final a in _driven) a: _finish(a, perAgent[a])};
   }
 
-  /// Whether each skeleton has a look-at host node, by host (perf).
-  final _hosts = <SkeletonData, Map<String, bool>>{};
+  /// Each skeleton's look-at host joint index, by host; null: none (perf).
+  final _hosts = <SkeletonData, Map<String, int?>>{};
+
+  int? _hostIndex(SkeletonData sk, String host) {
+    final byHost = _hosts[sk] ??= {};
+    if (byHost.containsKey(host)) return byHost[host];
+    for (final (i, j) in sk.joints.indexed) {
+      if (j.name == host ||
+          j.name == symbolOf(host) ||
+          symbolOf(j.name) == host) {
+        return byHost[host] = i;
+      }
+    }
+    return byHost[host] = null;
+  }
+
+  /// Each private node's local rotation as its values last set it: a node no
+  /// value drives keeps it, and a partly covered one blends from it (the
+  /// SklNode hold rule, 0x68cf70; INFERRED for these plain nodes).
+  final _privateHeld = <String, Map<int, JointValue>>{};
 
   /// [groupMask] per resource include and skeleton (both immutable; perf).
   final _groupMasks = <Map<String, double>, Map<SkeletonData?, GroupMask>>{};
@@ -437,24 +455,17 @@ class ChoreEngine {
 
   /// 0x826c50 for [la]: the host node must exist (else named once); a
   /// missing input keeps the last axis times (0x8299b0).
-  void _solveLookAt(
+  /// Returns whether it solved this frame (Solve's result).
+  bool _solveLookAt(
     ChoreAgentInst ai,
     SkeletonData? sk,
     LookAtAxes la,
     LookAtSpec spec,
   ) {
     final host = spec.hostNode;
-    final hasHost =
-        sk != null &&
-        ((_hosts[sk] ??= {})[host] ??= sk.joints.any(
-          (j) =>
-              j.name == host ||
-              j.name == symbolOf(host) ||
-              symbolOf(j.name) == host,
-        ));
-    if (!hasHost) {
+    if (sk == null || _hostIndex(sk, host) == null) {
       problems.add('look-at host ${ai.sceneAgent} has no $host node');
-      return;
+      return false;
     }
     // The Target Agent goes through the chore's remap (0x826e05), before
     // the camera test (0x826e4c).
@@ -473,7 +484,7 @@ class ChoreEngine {
           'its axes hold',
         );
       }
-      return;
+      return false;
     }
     final sol = solveLookAt(
       d,
@@ -488,6 +499,7 @@ class ChoreEngine {
     if (la.y case (_, final c)?) c.setTime(axisTime(sol.y, c.length));
     la.xFraction = (sol.x + 1) / 2;
     la.yFraction = (sol.y + 1) / 2;
+    return true;
   }
 
   /// The resource's targeted-blocking frame T at its chore's time, when it
@@ -874,6 +886,37 @@ class ChoreEngine {
   void forgetAgent(String agent) {
     _current.remove(lowerName(agent));
     _moverRotation.remove(lowerName(agent));
+    _privateHeld.remove(lowerName(agent));
+  }
+
+  /// The private look-at nodes of [agent] onto its [posed] joints: node
+  /// `<host>:procedural look` sits between the host and its parent with a
+  /// zero translation, so the host's local becomes (P·Q, P·T). The absolute
+  /// pose (stage 0's source, bones only, 0x824e00) doesn't see it.
+  void _applyPrivateLooks(
+    String agent,
+    _Parts? parts,
+    void Function(int joint, JointValue Function(JointValue) f) update,
+  ) {
+    final key = lowerName(agent);
+    final posted = parts?.private ?? const {};
+    var held = _privateHeld[key];
+    if (posted.isNotEmpty) {
+      held ??= _privateHeld[key] = {};
+      for (final MapEntry(key: j, value: mix) in posted.entries) {
+        held[j] = finishMix(
+          mix,
+          held[j] ?? JointValue.identity(),
+          const JointOps(),
+        );
+      }
+    }
+    if (held == null) return;
+    for (final MapEntry(key: j, value: p) in held.entries) {
+      final r = p.rotation;
+      if (r.x == 0 && r.y == 0 && r.z == 0) continue;
+      update(j, (v) => _compose(p, v));
+    }
   }
 
   AgentState _finish(String agent, _Layer? layer) {
@@ -908,6 +951,7 @@ class ChoreEngine {
         absolutes[j] = main;
         values[j] = main;
       }
+      _applyPrivateLooks(agent, parts, (j, f) => posed[j] = f(posed[j]));
       pose = _JointMap(sk, posed);
       absolute = _JointMap(sk, absolutes);
     } else {
@@ -926,6 +970,10 @@ class ChoreEngine {
             ? base
             : finishMain(p, base, sk.jointOps[j]);
       }
+      _applyPrivateLooks(agent, parts, (j, f) {
+        final name = sk.joints[j].name;
+        if (p0[name] case final v?) p0[name] = f(v);
+      });
       pose = p0;
       absolute = a0;
     }
@@ -1027,14 +1075,43 @@ class ChoreEngine {
           final spec = la.spec ??= LookAtSpec.read(r.properties, [
             for (final p in r.propertyParents) slice.prop(p) ?? const {},
           ]);
-          if (spec.rotateHostNode && spec.targetAgent.isNotEmpty) {
+          if (spec.rotateHostNode &&
+              !spec.usePrivateNode &&
+              spec.targetAgent.isNotEmpty) {
             problems.add(
-              'look-at on ${ai.sceneAgent}: Rotate Host Node '
-              '(Procedural_LookAt_Value, 0x822fc0) is not supported; only '
-              'its axis chores play',
+              'look-at on ${ai.sceneAgent}: Rotate Host Node without Use '
+              'Private Node (the host joint value, 0x829775) is not '
+              'supported; only its axis chores play',
             );
           }
-          _solveLookAt(ai, sk, la, spec);
+          final solved = _solveLookAt(ai, sk, la, spec);
+          // Rotate Host Node with Use Private Node (AddToChoreInst
+          // 0x825a94): a Procedural_LookAt_Value on the private node,
+          // qY(yawC)·qX(−pitchC) when Solve succeeds, else identity
+          // (0x82959f). Without a world (no input) nothing is posted.
+          if (spec.rotateHostNode &&
+              spec.usePrivateNode &&
+              lookAtInput != null &&
+              sk != null) {
+            final j = _hostIndex(sk, spec.hostNode);
+            if (j != null) {
+              final q = solved && la.last != null
+                  ? lookAtHostRotation(la.last!)
+                  : const [0.0, 0.0, 0.0, 1.0];
+              layer.private
+                  .putIfAbsent(j, () => [])
+                  .add(
+                    MixEntry(
+                      JointValue(
+                        Quaternion(q[0], q[1], q[2], q[3]),
+                        Vector3.zero(),
+                      ),
+                      priority: rc.priority,
+                      weight: w,
+                    ),
+                  );
+            }
+          }
           // Until a first solution the layer stays out (a target-less
           // look-at has no effect).
           if (la.last == null) break;
@@ -1463,6 +1540,12 @@ class _Layer {
   /// [mover] through nesting, merged into the agent's mover at the top.
   final path = <MixEntry<JointValue>>[];
 
+  /// Rotate Host Node values (0x829650, Use Private Node) by host joint
+  /// index: the private node `<host>:procedural look` (0x825450 inserts it
+  /// between the host and its parent) is a plain node with its own mixer, so
+  /// its entries nest like the other non-skeletal values.
+  final private = <int, List<MixEntry<JointValue>>>{};
+
   List<MixEntry<JointValue>> joint(int j) {
     if (j >= joints.length) joints.length = j + 1;
     return joints[j] ??= [];
@@ -1526,6 +1609,10 @@ class _Layer {
     path.isEmpty ? null : mixParts(path, const JointOps()),
     relative.isEmpty ? null : mixParts(relative, const JointOps()),
     transient.isEmpty ? null : mixParts(transient, const JointOps()),
+    {
+      for (final MapEntry(:key, :value) in private.entries)
+        key: mixParts(value, const JointOps()),
+    },
   );
 
   /// A nested (or chore-level) mixer's output entering this layer at
@@ -1561,6 +1648,13 @@ class _Layer {
         propOps[key] ??= p.propOps[key]!;
         value.addEntriesTo(
           props.putIfAbsent(key, () => []),
+          priority: priority,
+          additiveMix: additiveMix,
+        );
+      }
+      for (final MapEntry(:key, :value) in p.private.entries) {
+        value.addEntriesTo(
+          private.putIfAbsent(key, () => []),
           priority: priority,
           additiveMix: additiveMix,
         );
@@ -1606,6 +1700,7 @@ class _Parts {
     this.path, [
     this.relative,
     this.transient,
+    this.private = const {},
   ]);
 
   /// Per joint index, its mix; null where the layer has no entries list.
@@ -1613,6 +1708,9 @@ class _Parts {
   final Map<String, MixParts<Object?>> props;
   final Map<String, MixOps<Object?>> propOps;
   final MixParts<JointValue>? mover, path, relative, transient;
+
+  /// [_Layer.private] mixed, by host joint index.
+  final Map<int, MixParts<JointValue>> private;
 }
 
 /// Float properties through [FloatOps], as Object? values.

@@ -76,6 +76,7 @@ class LookAtSpec {
     this.constraints = const [],
     this.maxPerSecond = 300,
     this.rotateHostNode = true,
+    this.usePrivateNode = true,
     this.xAxis,
     this.yAxis,
   }) : _offset = targetOffset;
@@ -93,6 +94,7 @@ class LookAtSpec {
     constraints: constraints,
     maxPerSecond: maxPerSecond,
     rotateHostNode: rotateHostNode,
+    usePrivateNode: usePrivateNode,
     xAxis: xAxis,
     yAxis: yAxis,
   );
@@ -106,6 +108,11 @@ class LookAtSpec {
   /// "Maximum Per Second Angle Increment" (0: no rate limit).
   final double maxPerSecond;
   final bool rotateHostNode;
+
+  /// "Use Private Node" (+0x70, default true): with [rotateHostNode], the
+  /// rotation goes to a node `<host>:procedural look` the look-at inserts
+  /// between the host and its parent (0x825450), not to the host joint.
+  final bool usePrivateNode;
   final AxisSource? xAxis, yAxis;
 
   /// [own] is the resource's property map (keys by name, or Symbol when the
@@ -151,6 +158,7 @@ class LookAtSpec {
       ],
       maxPerSecond: num0('Maximum Per Second Angle Increment', 300),
       rotateHostNode: flag('Rotate Host Node', true),
+      usePrivateNode: flag('Use Private Node', true),
       xAxis: AxisSource.fromJson(v('X Axis Chore')),
       yAxis: AxisSource.fromJson(v('Y Axis Chore')),
     );
@@ -249,6 +257,18 @@ LookAtSolution solveLookAt(
     norm(yawC, minLR, maxLR),
     norm(pitchC, minUp, maxUp),
   );
+}
+
+/// The Rotate Host Node value's rotation (0x829410): `Quaternion::SetEuler`
+/// (0x675c90) of X = −pitchC, Y = yawC, Z = 0 (degrees → radians by
+/// ±0.0174532924), i.e. qY(yawC)·qX(−pitchC), as `[x, y, z, w]`.
+List<double> lookAtHostRotation(LookAtSolution s) {
+  final bx = -s.pitchC * 0.0174532924 / 2, hy = s.yawC * 0.0174532924 / 2;
+  final sx = math.sin(bx), cx = math.cos(bx);
+  final sy = math.sin(hy), cy = math.cos(hy);
+  final q = [cy * sx, sy * cx, -sy * sx, cy * cx];
+  final n = math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+  return [for (final v in q) v / n];
 }
 
 /// An axis chore's time for position [x]: (x + 1)/2 of its length.
