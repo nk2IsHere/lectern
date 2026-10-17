@@ -10,8 +10,31 @@ import 'src/app/debug/gpu_bench.dart';
 import 'src/app/player_host.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().
-// ignore: avoid_print
-void log(String message) => print('mcsm_player: $message');
+void log(String message) {
+  final line = 'mcsm_player: $message';
+  // ignore: avoid_print
+  print(line);
+  try {
+    _logFile?.writeStringSync('$line\n');
+  } on FileSystemException {
+    // The console still has it.
+  }
+}
+
+/// `MCSM_LOG_FILE=<file>`: the player's log lines also go there, written at
+/// once (so they survive exit()). A Windows GUI program started from
+/// Explorer, a scheduled task or SSH has no console for its output.
+final RandomAccessFile? _logFile = () {
+  final path = Platform.environment['MCSM_LOG_FILE'];
+  if (path == null || path.isEmpty) return null;
+  try {
+    // Append: each isolate that logs opens it (the sim, the recorder's
+    // encoders), and a truncating open emptied what the others wrote.
+    return File(path).openSync(mode: FileMode.append);
+  } on FileSystemException {
+    return null;
+  }
+}();
 
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();

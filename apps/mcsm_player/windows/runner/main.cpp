@@ -1,10 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <flutter_windows.h>
-#include <io.h>
 #include <windows.h>
-
-#include <iostream>
 
 #include <cstdio>
 #include <cstdlib>
@@ -51,24 +48,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-
-  // MCSM_LOG_FILE=<file>: the app's stdout and stderr (Dart's print) go to
-  // that file. A GUI program started from a scheduled task or an SSH session
-  // has no console to write to.
-  if (const std::wstring log = EnvVar(L"MCSM_LOG_FILE"); !log.empty()) {
-    FILE* unused;
-    if (_wfreopen_s(&unused, log.c_str(), L"w", stdout) == 0) {
-      _dup2(_fileno(stdout), 2);
-      setvbuf(stdout, nullptr, _IONBF, 0);
-      // The engine's own C runtime (flutter_windows.dll) re-opens its
-      // streams from the process's standard handles.
-      const HANDLE file = reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stdout)));
-      ::SetStdHandle(STD_OUTPUT_HANDLE, file);
-      ::SetStdHandle(STD_ERROR_HANDLE, file);
-      std::ios::sync_with_stdio();
-      FlutterDesktopResyncOutputStreams();
-    }
-  }
 
   flutter::DartProject project(L"data");
   project.set_enable_flutter_gpu(true);

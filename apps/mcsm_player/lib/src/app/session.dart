@@ -448,15 +448,21 @@ class Session {
         log('warning at ${runtime.time.toStringAsFixed(2)} s: $m');
       }
 
-      s.output = await AudioOutput.start(
-        a.slice,
-        log: warn,
-        // The render isolate's trace with the profile (FrameProfiler).
-        trace: a.profile == null ? null : '${a.profile}/audio.jsonl',
-        cached: a.preload,
-        muted: a.audioMuted,
-        native: a.mixer == 'native',
-      );
+      try {
+        s.output = await AudioOutput.start(
+          a.slice,
+          log: warn,
+          // The render isolate's trace with the profile (FrameProfiler).
+          trace: a.profile == null ? null : '${a.profile}/audio.jsonl',
+          cached: a.preload,
+          muted: a.audioMuted,
+          native: a.mixer == 'native',
+        );
+      } catch (e) {
+        // No sound device at all (a VM, a container, a headless box): the
+        // game plays on, silent, instead of stopping at its first frame.
+        warn('no audio output ($e); playing without sound');
+      }
     }
     // Across isolates the bridge sends to the render isolate itself.
     sim.startAudio(sim.inline ? s.output : s.output?.remote);

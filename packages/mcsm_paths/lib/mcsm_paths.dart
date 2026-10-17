@@ -58,7 +58,7 @@ String resolveMcsmData({String? from, Map<String, String>? environment}) {
 
 String _real(Directory d) => d.resolveSymbolicLinksSync();
 
-String _slashes(String p) => Platform.isWindows ? p.replaceAll(r'\\', '/') : p;
+String _slashes(String p) => Platform.isWindows ? p.replaceAll(r'\', '/') : p;
 
 String? _fromDotEnv(File f) {
   for (var line in f.readAsLinesSync()) {
