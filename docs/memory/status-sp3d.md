@@ -10,7 +10,7 @@ As of 2026-10-11 on branch `sp3-runtime` (final review fixed: C1 EQ High snapsho
   - the Master Bank mixer with DSPs rebuilt from oracle measurements (lowpass, three-EQ, pan, limiter and tremolo exact; compressor and reverb statistical);
   - `AudioEngine` (commands at exact frames), `LockstepAudio`, `AudioClock`, `WavWriter`;
   - `AudioBridge`: GameApp.exe's sound rules over `mcsm_runtime` (research/2026-10-10/sp3d/REPORT-bridge.md).
-- **`packages/mcsm_audio_out`** (Flutter): native decoders, `SliceSamples`, `RenderIsolate`, `AudioOutput` (flutter_soloud push stream).
+- **`packages/mcsm_audio_out`** (Flutter): native decoders, `SliceSamples`, `RenderIsolate`, `AudioOutput` (flutter_soloud push stream; since fix-wincifix `PcmPushStream`, a ring into the native crate's cpal device).
 - **`apps/mcsm_player`:**
   - capture writes `audio.wav` in lockstep;
   - real time paces the runtime by the audible clock and hears each command FMOD 1.06's default ring (4096 frames, 85.3 ms) after its runtime time, as the original does;
