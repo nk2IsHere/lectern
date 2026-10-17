@@ -7,12 +7,18 @@
 #              unattended — it never activates, takes focus or the pointer
 #              (MainFlutterWindow.swift), so test runs don't disturb a player in
 #              use; tool/play.sh clears it for the user's own window.
-#   MCSM_LOCAL_ENGINE  unset (default): apps build with Flutter's prebuilt engine.
-#              Set (in .env) to a patched engine checkout's engine/src
-#              (docs/superpowers/plans/2026-10-16-perf-e-engine.md, e.g.
-#              $MCSM_DATA/engine/flutter/engine/src): release builds then use
-#              its out/host_release_arm64 (mcsm_engine_args; the app becomes
-#              arm64-only). Profile and debug builds stay on the prebuilt engine.
+#   MCSM_LOCAL_ENGINE  the patched Flutter engine for release builds
+#              (third_party/flutter_engine/README.md). Unset (default): used
+#              when one is there — $MCSM_DATA/engine/<target>/src (fetched by
+#              third_party/flutter_engine/fetch.sh) or
+#              $MCSM_DATA/engine/flutter/engine/src (built by build.sh) — else
+#              Flutter's stock engine. `off` or empty: always the stock engine.
+#              A path: that engine checkout's (or package's) engine/src.
+#   MCSM_LOCAL_ENGINE_NAME  its out dir: host_release_arm64 on an arm64 Mac
+#              (default there), host_release on an Intel Mac. The app is then
+#              built for that one architecture (a universal one only through
+#              apps/mcsm_player/tool/universal_app.sh). Profile and debug
+#              builds always use the stock engine.
 #   PATH, PUB_CACHE  the project's own Flutter (data/flutter, 3.47.7 stable) and pub
 #              cache; update the SDK with `$MCSM_FLUTTER/bin/flutter upgrade`.
 mcsm_repo=${${(%):-%x}:A:h:h:h}
@@ -27,14 +33,32 @@ fi
 export MCSM_DATA MCSM_FLUTTER
 export MCSM_BACKGROUND=${MCSM_BACKGROUND-1}
 export PATH=$MCSM_FLUTTER/bin:$PATH PUB_CACHE=${PUB_CACHE_MCSM:-$mcsm_repo/data/pub-cache}
-# Flags for a release `flutter build macos` (empty with the prebuilt engine).
+# Flags for a release `flutter build macos` (empty on the stock engine), and
+# a one-line description of the engine for the scripts to print.
 mcsm_engine_args=()
-if [[ -n $MCSM_LOCAL_ENGINE ]]; then
-  export MCSM_LOCAL_ENGINE
-  # MCSM_LOCAL_ENGINE_NAME picks the out dir: host_release_arm64 (default,
-  # an arm64 app) or host_release (x86_64). The Flutter tool builds a
-  # local-engine macOS app for that one architecture only.
+mcsm_engine_desc='stock Flutter engine'
+if [[ $(uname -m) == arm64 ]]; then
   : ${MCSM_LOCAL_ENGINE_NAME:=host_release_arm64}
+  mcsm_engine_target=macos-arm64
+else
+  : ${MCSM_LOCAL_ENGINE_NAME:=host_release}
+  mcsm_engine_target=macos-x64
+fi
+if [[ ${MCSM_LOCAL_ENGINE-auto} == auto ]]; then
+  MCSM_LOCAL_ENGINE=
+  for c in $MCSM_DATA/engine/$mcsm_engine_target/src $MCSM_DATA/engine/flutter/engine/src; do
+    if [[ -e $c/out/$MCSM_LOCAL_ENGINE_NAME/flutter_patched_sdk_product &&
+          -d $c/out/$MCSM_LOCAL_ENGINE_NAME/FlutterMacOS.xcframework ]]; then
+      MCSM_LOCAL_ENGINE=$c
+      break
+    fi
+  done
+elif [[ $MCSM_LOCAL_ENGINE == off ]]; then
+  MCSM_LOCAL_ENGINE=
+fi
+export MCSM_LOCAL_ENGINE MCSM_LOCAL_ENGINE_NAME
+if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   mcsm_engine_args=(--local-engine-src-path=$MCSM_LOCAL_ENGINE
     --local-engine=$MCSM_LOCAL_ENGINE_NAME --local-engine-host=$MCSM_LOCAL_ENGINE_NAME)
+  mcsm_engine_desc="patched engine $MCSM_LOCAL_ENGINE_NAME ($MCSM_LOCAL_ENGINE)"
 fi

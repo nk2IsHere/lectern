@@ -61,6 +61,9 @@ else
   app=$(MCSM_SYNC_SRC=$src MCSM_SYNC_WORK=$repo/data/work/mcsm-head ${0:A:h}/sync.sh)
   echo "mcsm: playing $(git -C $repo log -1 --format='%h %s' | cut -c1-72)"
 fi
+# The patched engine when it's there (fetched or built; MCSM_LOCAL_ENGINE=off
+# in .env for the stock one): tools/toolchain/env.sh.
+echo "mcsm: building on the $mcsm_engine_desc"
 (cd $app && flutter build macos --release $mcsm_engine_args > /dev/null)
 exec $app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player \
   --slice=$MCSM_DATA/converted/s1/slices/ep101 \
