@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_scene/fscene.dart' show ForeignComponent;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart' show renderScale;
@@ -44,6 +46,43 @@ class _AgentNodes {
 
   Matrix4 scaled(Matrix4 m) =>
       renderScale == Vector3(1, 1, 1) ? m : Matrix4.diagonal3(renderScale) * m;
+}
+
+/// A joint node's last write ([SceneBinding.apply]): the value (rotation
+/// x, y, z, w, translation x, y, z) and a copy of the matrix written, plus
+/// the matrix the binding put on the node, rewritten in place while the node
+/// still holds it.
+final class _JointWrite {
+  final value = Float32List(7);
+  bool valid = false;
+  final written = Matrix4.zero();
+  Matrix4? own;
+
+  /// Whether [v] equals the value last written (as `==` on its components).
+  bool holds(JointValue v) {
+    if (!valid) return false;
+    final q = v.rotation, t = v.translation;
+    return value[4] == t.x &&
+        value[5] == t.y &&
+        value[6] == t.z &&
+        value[0] == q.x &&
+        value[1] == q.y &&
+        value[2] == q.z &&
+        value[3] == q.w;
+  }
+
+  void hold(JointValue v) {
+    final q = v.rotation, t = v.translation;
+    value
+      ..[0] = q.x
+      ..[1] = q.y
+      ..[2] = q.z
+      ..[3] = q.w
+      ..[4] = t.x
+      ..[5] = t.y
+      ..[6] = t.z;
+    valid = true;
+  }
 }
 
 /// Applies chore output to the composed scene: joint local transforms, the
@@ -275,11 +314,22 @@ class SceneBinding {
     scale,
   );
 
+  static final _t = Vector3.zero();
+  static final _q = Quaternion.identity();
+
+  /// [_mirrored] written into [m].
+  static void _setMirrored(Matrix4 m, JointValue v, Vector3 scale) {
+    final t = v.translation, q = v.rotation;
+    _t.setValues(t.x, t.y, -t.z);
+    _q.setValues(-q.x, -q.y, q.z, q.w);
+    m.setFromTranslationRotationScale(_t, _q, scale);
+  }
+
   /// Writes [states]; visibility and mouths come from [props] for those agents
   /// and any in [propertyAgents].
-  /// Joint values last written per node, and the matrix written.
-  final _lastJoint = Expando<JointValue>('last joint');
-  final _lastWritten = Expando<Matrix4>('last joint matrix');
+  /// Each joint node's last write: the value and the matrix written, kept
+  /// in place (no per-frame objects that outlive the frame).
+  final _writes = Expando<_JointWrite>('joint write');
 
   /// Joint transforms written so far (diagnostics, tests).
   int jointWrites = 0;
@@ -311,39 +361,36 @@ class SceneBinding {
         }
         continue;
       }
-      for (final MapEntry(key: joint, value: v) in state.pose.entries) {
+      state.pose.forEach((joint, v) {
         final n = a.joints[joint];
         if (n == null) {
           _once('$agent: no joint node $joint');
-          continue;
+          return;
         }
         // An unchanged value on a node still holding the last write is
         // skipped (perf spec R3 A3).
-        final lastV = _lastJoint[n], lastW = _lastWritten[n];
-        if (lastV != null &&
-            lastW != null &&
-            lastV.translation == v.translation &&
-            lastV.rotation.x == v.rotation.x &&
-            lastV.rotation.y == v.rotation.y &&
-            lastV.rotation.z == v.rotation.z &&
-            lastV.rotation.w == v.rotation.w &&
-            n.localTransform == lastW) {
-          continue;
-        }
-        final m = _mirrored(v, a.scales[joint]!);
+        final w = _writes[n];
+        if (w != null && w.holds(v) && n.localTransform == w.written) return;
+        final scale = a.scales[joint]!;
+        final slot = w ?? (_writes[n] = _JointWrite());
         if (identical(n.parent, a.node)) {
+          final m = _mirrored(v, scale);
           a.base[n] = m;
           n.localTransform = a.scaled(m);
+        } else if (slot.own case final own?
+            when identical(n.localTransform, own)) {
+          // The node still holds the matrix this binding gave it: written
+          // in place, then assigned again (the setter marks it stale).
+          _setMirrored(own, v, scale);
+          n.localTransform = own;
         } else {
-          n.localTransform = m;
+          n.localTransform = slot.own = _mirrored(v, scale);
         }
-        _lastJoint[n] = JointValue(
-          Quaternion.copy(v.rotation),
-          Vector3.copy(v.translation),
-        );
-        _lastWritten[n] = n.localTransform.clone();
+        slot
+          ..hold(v)
+          ..written.setFrom(n.localTransform);
         jointWrites++;
-      }
+      });
     }
     // Every agent's node takes its placement from the world model each
     // frame (one node per agent: chore movers, AgentSetPos, the path mover,
