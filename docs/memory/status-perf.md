@@ -1,6 +1,6 @@
 ---
 name: status-perf
-description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split; TownFairDestroyed: the graph's unaccounted now measures the loop held outside our timed work (it was mostly idle time), the panel's 4 Hz rebuild no longer sorts every chore, the look's overhead around the Wither's per-frame re-solve cut (look 6.5–9 → 4.8 ms); GC halved there (young-collection time 126 → 67 ms/s, survivors 5.5 → 2.8 MB: packed poses across the isolates, the binding's joints and the look's constants written in place, flutter_scene P10, fewer mixer temporaries)
+description: Performance sub-project — A (hot paths) and B (job pool + preloading) done: 25 → 60 fps median, in-play load spikes gone; TownFair chore phase 7.9 → 3.7 ms; TownFair render 22 → 34 fps (exact skinned culling), then D (per-draw cost, vendored flutter_scene) 34 → 40 fps, CPU 27.4 → 21.7 ms; C2 (the game on its own isolate, a replica runtime on the UI) 39 → 46 fps, UI tick 9.0 → 4.5 ms, captures byte-identical; pipeline prewarm at scene switches (first-use Metal compiles out of play); how to profile without disturbing the user; hitches at cuts: a dialog lookahead (every branch ahead, a choice's untaken outcomes freed), prop and lip-sync clips chained, the F1 graph per frame with "other" split; TownFairDestroyed: the graph's unaccounted now measures the loop held outside our timed work (it was mostly idle time), the panel's 4 Hz rebuild no longer sorts every chore, the look's overhead around the Wither's per-frame re-solve cut (look 6.5–9 → 4.8 ms); GC halved there (young-collection time 126 → 67 ms/s, survivors 5.5 → 2.8 MB: packed poses across the isolates, the binding's joints and the look's constants written in place, flutter_scene P10, fewer mixer temporaries); QTE starts (QuickTimeEvent.lua slows a scene for good when GetFrameTime > 34 ms): the binding matches the exe (0x5ab110), the timer chores and UI chores the preloader missed are prefetched (lookahead out of child chains, Logic-named nodes, UI scene chores), the rest is steady-state cost (Wilderness/magnusCourtyard look.apply)
 type: project
 ---
 
@@ -549,12 +549,81 @@ The machine was shared (round 1 ran beside a test suite), so fps moves ±10–15
 - The sim allocates ~10 MB a frame, mostly short-lived mixer and clip values; the UI side's allocation sites can't be traced in an AOT or Flutter debug build (above).
 - The look's solve still keeps a new `_SolveKey` and `ObjectLighting` per re-solved object each frame.
 
+## QTE starts and `GetFrameTime` (2026-10-18): preload gaps fixed; steady-state cost left
+
+**Why it matters:** QuickTimeEvent.lua slows the scene toward 0.9 when a QTE prompt starts on a frame whose `GetFrameTime()` is over 34 ms, and never restores it for the rest of the scene (engine-api.md "QTE slow motion"). So a long frame at a QTE start makes the rest of that scene play about 5 % slow.
+
+**The binding is faithful.** The exe's `GetFrameTime` (0x74eb00) pushes the frame tick's dt (0x5ab110): the wall gap since the last frame, 0 above 5 s, at most 0.1 s. Its one-frame override and fixed dt are never written, and S1 never calls the engine-wide `SetTimeScale`. Our `frameDt` is the same rule, so nothing to change there (engine-api.md "The frame dt").
+
+**Probe:** `MCSM_TRACE_QTE=1` (`qteProbe`, through `GameSession.onFrameTime`) logs each `GetFrameTime` call made by PlayerSucks: game time, dt, caller, scenes. route_bench also logs each scene time-scale change; the player logs `qte:` lines. The prompt-start calls come `from=null:719`; `ExecuteAction:572` calls are button checks that never change the scale. The frame the test measures is the one *before* the prompt, usually the frame that started the QTE's timer exchange. Match the start's `t` against `--profile` frames.jsonl: the last frame with `t` below it has the `gap`, and the frame before that did the work.
+
+**What made the frames long:**
+- **Ep102:** the QTE timer chores loaded in place (8.8 / 7.7 ms in our real time, inside a 54 / 51 ms frame).
+  - `timer_runJesseRun_1` sits after the end of a Conditional case: cs_arrival's case → Wait → Jump. The lookahead only walked forward from the leaf node.
+  - `timer_shootBow_1` sits in `cs_killedGhastWithArrow`, which CombatGhastAI.lua runs by name. A Logic node in cs_startCombat names it in "Combat Enemy - Dialog On Death By Damage".
+- **QTE UI chores** (`ui_action_promptShowKeyboard*`, `ui_action_arrowCurvedShow`) load on the prompt's first frame (up to 11 ms headless).
+- **Steady state, not spikes.** In wildernessTile and magnusCourtyard, frames run 30–40 ms with `look.apply` at 12–20 ms (it is 1–2 ms in TownFair). In TownFairHall, the sim's chore phase has bursts of about 5 frames at 25–30 ms every ~0.5 s, at different game times run to run, plus a few 50–80 ms bursts.
+
+**What changed** (real time only; captures and headless runs never preload):
+- **The lookahead climbs out of child chains** (`Preloader.lookAhead`). It also walks the `next` of each node that owns the leaf's chain (`parentOf`, now exported from mcsm_flow).
+- **Logic nodes that name a dialog node** (a String value equal to a node name of the same dialog): the lookahead walks to that node, and when the Logic node runs (`DlgManager.onLogicRan` → `Preloader.logicRan`) its first 8 nodes are preloaded as a DlgPreload would. This covers "Combat … Dialog", "QTE - On … Play Dialog" and "Script - Dialog Node".
+- **An added UI scene prefetches its own chores** (`Preloader.uiScene`: the slice's `<stem>_*.chore`, at most 64; `SliceIndex.choresWithPrefix`). ui_action is 31 chores, 608 KB.
+- **Diagnostics:** the look reports `count.look.rebuilt` (objects whose material inputs changed) and `count.look.frameChanged` (the frame-wide fog, exposure or FX plane changed) to `--profile`.
+
+**Measured.**
+
+Headless `preload_check`, misses within 0.15 s before a QTE start:
+- Ep102 (144809): 2 timer chores (8.7 + 12.0 ms) → none.
+- Ep101 (185315 to 2300 s): ui_action chores at 244.97, 1446.19 and 1468.28 s (up to 10.9 ms) → none. Left: the `ui_action_arrowCurved` skeleton, 0.3–1 ms.
+- Unused prefetches are about the same: Ep102 peak 50.0 → 52.8 MB.
+
+Real time (release, `--audio=mute`, unattended, exact replays). The machine was shared: load average 8–27, other agents' players at 100 % CPU, and the user playing during the "before" Ep102 run. Columns are ms at each prompt start: the user's own run → ours before → ours after.
+
+| Ep102 144809 | User | Before | After |
+|---|---|---|---|
+| NetherTransition 119.21 | 18 | 54.5 | 12.0 |
+| NetherTransition 119.97 | 16 | 10.6 | 13.3 |
+| NetherTransition 149.46 | 24 | 15.5 | 12.4 |
+| NetherTransition 161.29 | 19 | 51.2 | 38.9 (no load left: the chore start and the ui_combat close) |
+| magnusCourtyard 262.41 | 19 | 57.5 | 33.4 |
+| magnusCourtyard 265.42 | 24 | 32.7 | 34.0 |
+| magnusCourtyard 271.07 | 31 | 34.4 | 37.5 |
+
+- In the before run, magnusCourtyard's median gap was 64 ms while the user played alongside; in the after run it was 35 ms.
+- `count.look.frameChanged` is set on **every** magnusCourtyard frame (264 objects rebuilt each frame, `look.apply` 17 ms). One of the frame-wide inputs (fog, exposure or FX plane) changes every frame there. Which one, and whether it really changes (or is NaN or a new object each frame), is the next lead for the look.
+
+| Ep101 185315 | User | Before | After |
+|---|---|---|---|
+| TownFair 244.97 / 245.87 / 249.36 | 29 / 30 / 26 | 23 / 32 / 18 | (unchanged path) |
+| TownFairHall 1126.55 | 43 | 79 | 63 |
+| TownFairHall 1131.24 | 38 | 65 | 42 |
+| TownFairHall 1173.82 | 33 | 22 | 25 |
+| TownFairDestroyed 1367.76 | 47 | 33 | 33 |
+| TownFairDestroyed 1446.19 | 33 | 27 | 48 |
+| wildernessTile 1468.28 – 1687.50 (14 starts) | 28–58, 10 over 34 | 27–61, 10 over 34 | 27–58, 7 over 34 |
+
+- Not in the windows: TownFairHallBackstage (771–989 s: 13–18 ms in the user's run), NetherArrival, the train, the temple (13–28 ms).
+- **Scene time scale after each QTE scene**, from the replays of the user's runs:
+  - 185315: TownFairHall closed at 0.9512 and wildernessTile at 0.9492. Every other scene stayed at 1, including TownFairDestroyed: its slow start at 1367.76 happened with no scale change, since the scene was already eased or the agent has timed buttons.
+  - 144809: every scene stayed at 1.
+- In our real time, the first slow start of a scene would ease it the same way. After the fix those are: TownFairHall, TownFairDestroyed and wildernessTile (Ep101), and NetherTransition and magnusCourtyard (Ep102), all from steady-state cost.
+
+**Left (not loads):**
+- **wildernessTile and magnusCourtyard `look.apply`:**
+  - per-object work over every draw each frame, about 15 ms with only ~77 rebuilt in the Wilderness;
+  - magnusCourtyard's frame-wide input changes every frame.
+- **TownFairHall's chore-phase bursts.** They look like GC or contention: they don't repeat at the same game times.
+- **The cost of a dialog's chore-start frame:** a new exchange, the agents' idle chores, a UI scene closing; 18 ms of sim at NetherTransition 161.29.
+
+Until these are under ~30 ms on this Mac, QTE starts in those scenes will still trip the 34 ms test on some runs.
+
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap`, `loop.lag` (the longest the loop was held, our sections included) and `loop.untimed` (held outside our timed work, `LoopMonitor`) per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
 - `packages/mcsm_game/tool/sim_gc_bench.dart <route.jsonl> [--from= --until= --inline --stats]`: the sim on its own isolate sending snapshots to a GameView, headless; run under `dart --verbose_gc` for allocation, survivors and pauses without the UI.
 - `packages/mcsm_game/tool/preload_check.dart <route.jsonl> [--from= --until= --min=<ms> --keep --budget-mb=<n>]`: preload coverage along a route (each load no preload signal reached a frame ahead), the prefetched-but-unused peak and what the lookahead freed. Build it AOT (`dart build cli`).
+- `MCSM_TRACE_QTE=1` (route_bench, preload_check, the player): each QTE prompt start's `GetFrameTime` and, in route_bench, every scene time-scale change ("QTE starts" above).
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:
   - no focus, no Dock icon, no pointer warps;
