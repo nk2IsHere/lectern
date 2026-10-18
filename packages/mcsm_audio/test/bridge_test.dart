@@ -616,6 +616,62 @@ void main() {
     expect(r.of<StopChannel>().single.id, r.of<StartEvent>().first.id);
   });
 
+  // FadeOut(Fade Time, linear) on the old track's controller (0x5fd110,
+  // step 0x5fd520): its volume falls with the contribution to 0, then the
+  // channel stops.
+  test('music: with a Fade Time the old track fades out linearly, then '
+      'stops', () async {
+    manifest([
+      {
+        'name': 'audio_music_interface_x',
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {
+          'Sound Music - Event Name': eventName('dddd000000000002'),
+          'Sound Music - Play': true,
+          'Sound Music - Volume': 0.5,
+          'Sound Music - Fade Time': 0.5,
+        },
+        'props': ['module_sound_music_interface.prop'],
+      },
+    ]);
+    fx.chore(
+      'm.chore',
+      chore(
+        'm.chore',
+        3,
+        [
+          resource(
+            resName: '5555000000000002',
+            agentResource: true,
+            flags: 0x8,
+            values: [
+              kv('SoundEventName<0>', 'Sound Music - Event Name', [
+                sample(0, eventName('dddd000000000002'), 1),
+                sample(1, eventName('dddd000000000003'), 1),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('audio_music_interface_x', [0]),
+        ],
+      ),
+    );
+    final (rt, b, r) = setup();
+    rt.playChore('m.chore');
+    await run(rt, b, 1.25);
+    final a = r.of<StartEvent>().first.id;
+    expect(r.of<StopChannel>(), isEmpty);
+    // A quarter second into the half-second fade: half the volume.
+    final mid = r.log
+        .where((e) => e.$2 is SetVolume && (e.$2 as SetVolume).id == a)
+        .last;
+    expect((mid.$2 as SetVolume).volume, closeTo(0.25, 0.02));
+    await run(rt, b, 0.5);
+    expect(r.of<StopChannel>().single.id, a);
+  });
+
   test('ambience: Play + Definition start each context on its first timer; '
       'Volume is the gain', () async {
     fx.json('json/ambience/x.ambience.json', {

@@ -179,6 +179,7 @@ class AudioBridge {
     final dt = _last == null ? 0.0 : now - _last!;
     _last = now;
     _updateListener(dt);
+    _updateFades(dt, now);
     for (final e in _emitters) {
       _updateEmitter(e, now);
     }
@@ -586,6 +587,44 @@ class AudioBridge {
 
   // --- music (§5) ---------------------------------------------------------------
 
+  /// Music channels fading out: their controller's contribution falls
+  /// linearly to 0 over the Fade Time.
+  final _fades = <_Fade>[];
+
+  /// A track the manager lets go (a new desired event, or its scene gone
+  /// with Don't Drift): `PlaybackController::FadeOut(Fade Time, 0)`
+  /// (0x5fd110; 0x798e41, 0x7998fb) when Fade Time > 0 (0xc2c7f8), else
+  /// `StopChannel` at once.
+  void _fadeOrStop(_Channel ch, double fadeTime, double now) {
+    if (fadeTime > 0) {
+      _fades.add(_Fade(ch, ch.volume ?? 1, fadeTime));
+    } else {
+      _stop(ch, now);
+    }
+  }
+
+  /// The fade step (0x5fd520, linear mode 0, in PlaybackController::Update
+  /// on the unscaled frame dt): contribution += (0 − start) / time × dt,
+  /// clamped to [0, 1]; the channel's volume follows it (the channel update
+  /// reads the controller's contribution, 0x9d69d0), 0 below 0.01. At 0 the
+  /// fade-out ends the controller (flag 8), which stops the channel.
+  void _updateFades(double dt, double now) {
+    for (final f in [..._fades]) {
+      f.contribution = (f.contribution - f.start / f.time * dt).clamp(0, 1);
+      var vol = f.volume * f.contribution;
+      if (vol < 0.01) vol = 0;
+      final ch = f.channel;
+      if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
+        ch.volume = vol;
+        sink.command(SetVolume(ch.id, vol), at: now);
+      }
+      if (f.contribution <= 0) {
+        _fades.remove(f);
+        _stop(ch, now);
+      }
+    }
+  }
+
   void _updateMusic(_Music m, double now) {
     const pre = 'Sound Music - ';
     if (!_live(m.agent)) {
@@ -594,12 +633,16 @@ class AudioBridge {
       // orphan in its pause state.
       if (m.channel case final ch?) {
         if (_bool(m.agent, "${pre}Don't Drift Across Scene Loads")) {
-          if ((_float(m.agent, '${pre}Fade Time') ?? 0) > 0) {
-            problem('music fade-out is not modelled (StopChannel instead)');
-          }
-          _stop(ch, now);
+          _fadeOrStop(ch, _float(m.agent, '${pre}Fade Time') ?? 0, now);
         } else {
-          _orphans.add(_Orphan(m.path!, ch, m.paused));
+          _orphans.add(
+            _Orphan(
+              m.path!,
+              ch,
+              m.paused,
+              _float(m.agent, '${pre}Fade Time') ?? 0,
+            ),
+          );
         }
       }
       m
@@ -615,10 +658,7 @@ class AudioBridge {
         : null;
     if (desired != m.path) {
       if (m.channel case final old?) {
-        if ((_float(m.agent, '${pre}Fade Time') ?? 0) > 0) {
-          problem('music fade-out is not modelled (StopChannel instead)');
-        }
-        _stop(old, now);
+        _fadeOrStop(old, _float(m.agent, '${pre}Fade Time') ?? 0, now);
       }
       m
         ..path = desired
@@ -639,14 +679,19 @@ class AudioBridge {
             ..paused = o.paused
             ..adopted = true;
         } else {
-          // A new channel stops every orphan (0x799085–0x7990d8).
+          // A new channel fades or stops every orphan with its own Fade
+          // Time (0x799085–0x7990d8).
           for (final o in _orphans) {
-            _stop(o.channel, now);
+            _fadeOrStop(o.channel, o.fadeTime, now);
           }
           _orphans.clear();
           for (final other in _music) {
             if (!other.adopted || other.channel == null) continue;
-            _stop(other.channel, now);
+            _fadeOrStop(
+              other.channel!,
+              _float(other.agent, '${pre}Fade Time') ?? 0,
+              now,
+            );
             other
               ..channel = null
               ..adopted = false;
@@ -1075,12 +1120,23 @@ class _Music {
   bool paused = false, adopted = false;
 }
 
+/// A music channel fading out (PlaybackController +0x5c..+0x6c: start
+/// contribution, time; the channel's last volume).
+class _Fade {
+  _Fade(this.channel, this.volume, this.time);
+  final _Channel channel;
+  final double volume, time;
+  final double start = 1;
+  double contribution = 1;
+}
+
 /// A music channel left behind by its scene (track +0x3d).
 class _Orphan {
-  _Orphan(this.path, this.channel, this.paused);
+  _Orphan(this.path, this.channel, this.paused, this.fadeTime);
   final String path;
   final _Channel channel;
   final bool paused;
+  final double fadeTime;
 }
 
 class _Ambience {
