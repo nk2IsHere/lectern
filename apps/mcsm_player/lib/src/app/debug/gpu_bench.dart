@@ -5,9 +5,9 @@
 // bind call, and of a pipeline switch. Prints a table and exits.
 import 'dart:typed_data';
 
-import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/gpu.dart' as bundles;
 import 'package:flutter_scene/scene.dart' show Scene, baseShaderLibrary;
+import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:vector_math/vector_math.dart';
 
 /// One timed configuration: [setup] once per pass, [draw] per draw.

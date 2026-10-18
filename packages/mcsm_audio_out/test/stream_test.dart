@@ -20,6 +20,14 @@ void main() {
   test('the 12 MB music file opens fast and streams sample-exactly, '
       'including a loop back to its start', () async {
     final whole = decodeAudioFile(file);
+    // The first open loads the native library and starts the feeder (5–11 ms
+    // on a loaded machine): time a later one, as in play.
+    StreamingPcmSource.open(
+      file,
+      channels: whole.channels,
+      sampleRate: whole.sampleRate,
+      frames: whole.frames,
+    ).close();
     final sw = Stopwatch()..start();
     final s = StreamingPcmSource.open(
       file,
