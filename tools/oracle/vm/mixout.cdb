@@ -1,0 +1,5 @@
+.printf "MIXOUT out=%p caller=%p\n", @$t6, poi(@ebp+4)
+df @$t6 L13
+bc 9
+r $t7=0
+gc

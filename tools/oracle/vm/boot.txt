@@ -1,0 +1,15 @@
+sleep 1000
+focus
+movewin -8 -31
+sleep 500
+click 510 545
+sleep 6000
+click 705 648
+sleep 6000
+key 70
+sleep 3000
+click 507 714
+sleep 3000
+click 507 104
+sleep 8000
+movewin -8 -31
