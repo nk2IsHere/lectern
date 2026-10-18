@@ -133,7 +133,7 @@ class JointOps extends MixOps<JointValue> {
     for (final (v, w) in items) {
       _accumulate(q, t, first, v, w);
     }
-    return JointValue(q..normalize(), t);
+    return JointValue(_unit(q), t);
   }
 
   /// One item of [weightedSum].
@@ -156,7 +156,7 @@ class JointOps extends MixOps<JointValue> {
     final q = Quaternion(0, 0, 0, 0);
     final t = Vector3.zero();
     _accumulate(q, t, v.rotation, v, w);
-    return JointValue(q..normalize(), t);
+    return JointValue(_unit(q), t);
   }
 
   // The intermediate of [weighted1Twice]: float32 storage like any
@@ -171,7 +171,7 @@ class JointOps extends MixOps<JointValue> {
     _q1.setValues(0, 0, 0, 0);
     _t1.setZero();
     _accumulate(_q1, _t1, v.rotation, v, w1);
-    _q1.normalize();
+    _unit(_q1);
     return weighted1(_v1, w2);
   }
 
@@ -181,7 +181,18 @@ class JointOps extends MixOps<JointValue> {
     final t = Vector3.zero();
     _accumulate(q, t, a.rotation, a, wa);
     _accumulate(q, t, a.rotation, b, wb);
-    return JointValue(q..normalize(), t);
+    return JointValue(_unit(q), t);
+  }
+
+  /// The mixer's output rotation, normalised (0x9ed610). A zero rotation
+  /// (a zero-rotation targeted-blocking T over an absolute clip mover)
+  /// comes out as exactly identity, never a degenerate matrix; vector_math's
+  /// normalize leaves it at zero [ORACLE 2026-10-18, narrative.md].
+  static Quaternion _unit(Quaternion q) {
+    if (q.x == 0 && q.y == 0 && q.z == 0 && q.w == 0) {
+      return q..setValues(0, 0, 0, 1);
+    }
+    return q..normalize();
   }
 
   /// a.T + (b.T − a.T)·t, each step rounded to float32 as Vector3's
