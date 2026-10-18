@@ -54,7 +54,11 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
 - `movev.cdb` (+ `mv.cdb`) logs every `<texture> - Move V` write (0x69e510: instance, old and new value bits, tick). Flipbook instances are told apart by their time windows against the shots. Lava and water flipbooks write too: over 100 instances in the Nether.
 - Reference frames and the Move V log: `data/reference/oracle/ep102-axel/` (gitignored).
 
-**Next questions for the oracle:**
+**Render Quality (2026-10-18, `fix-renderquality`)**
+- `rq.cdb` dumps the render quality state with no breakpoints and detaches: the level (`[0xdec370]+0x68`), the feature masks, the platform masks, the caps word `[0xdd9060]`, the AA prefs (`[0xdd3d74]`, `[0xdd3d78]`), the render-target records around the DOF targets (0xe1fbe0) and the post chain's source target (0xe04bd4). The scheduled task sometimes doesn't start on the first `schtasks /run`; run the steps of `run.sh` by hand and check `rq.log`. A detached cdb stays at `NoTarget>`; stopping that one (it is no longer attached) is safe.
+- To run the game at another Render Quality: `tools/oracle/setpref.dart` writes a copy of the VM's prefs.prop with the key set; back up `Documents\Telltale Games\s1\prefs.prop` (kept as `C:\mcsm\oracle\prefs_orig.prop`), copy the new one over it, `boot.sh`, and restore the original afterwards (the game rewrites prefs.prop at start). The VM's prefs are back to the original (level 0).
+
+
 - What moves Jesse and Zombie01 2–4 ticks after the second Wilderness release (no Location Info callback): combat Lua or ChoredMovement.
 - KeyframedValue<Transform> interpolation from a zero key (`cs_enterIvor_1`, Backstage after free walk).
 - Mixer group weights (0x9ecb30) with several groups below full weight.

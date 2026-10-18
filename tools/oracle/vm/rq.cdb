@@ -1,0 +1,17 @@
+.logopen /a C:\mcsm\oracle\rq.log
+.echo LEVEL
+dd poi(0xdec370)+0x68 L2
+.echo MASKS
+dd poi(0xdec370) L3
+.echo PLATMASKS
+dd poi(0xdec370)+0x70 L0xe
+.echo CAPS
+dd 0xdd9060 L1
+.echo AA
+db 0xdd3d74 L4
+dd 0xdd3d78 L2
+.echo RT
+dd 0xe1fbe0 L0xa0
+.echo POSTSRC
+dd 0xe04bd4 L4
+bc *; .echo DETACH; .logclose; .detach
