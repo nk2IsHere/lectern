@@ -17,6 +17,9 @@ usage: python render_poly.py <out.wav> <seconds> <event path> <bank>...
            [--chanlog]              print the low-level channels (index,
                                     position ms, audibility) whenever a
                                     channel starts or ends
+           [--poslog]               print every playing low-level channel's
+                                    position in PCM samples after each update
+                                    (a pitch's playback rate is its slope)
 States: 0 playing, 1 sustaining, 2 stopped, 3 starting, 4 stopping.
 """
 import ctypes, os, sys, time
@@ -127,6 +130,18 @@ def main(argv):
             n = c_int(0)
             low.FMOD_System_GetChannelsPlaying(ll, byref(n))
             print(f"   channels playing {n.value}")
+        if "--poslog" in argv:
+            row = []
+            for c in range(maxch):
+                ch, playing = c_void_p(), c_int(0)
+                if low.FMOD_System_GetChannel(ll, c_int(c), byref(ch)) != 0:
+                    continue
+                if low.FMOD_Channel_IsPlaying(ch, byref(playing)) != 0 or not playing.value:
+                    continue
+                pos = c_uint(0)
+                low.FMOD_Channel_GetPosition(ch, byref(pos), c_uint(2))
+                row.append(f"{c}:{pos.value}")
+            print(f"pos t={t:.4f} {' '.join(row)}")
         if "--chanlog" in argv:
             now = {}
             for c in range(maxch):
