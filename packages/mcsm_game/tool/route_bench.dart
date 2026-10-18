@@ -217,6 +217,7 @@ Future<void> main(List<String> args) async {
     }
     final t = g.runtime.time;
     if (t >= from) frames.add((t, cur));
+    if (_trace.isNotEmpty && t >= from) _traceFrame(g, t);
     sink?.writeln('{"t": $t}');
     if (fp != null) {
       fp.writeln(
@@ -294,3 +295,33 @@ Future<void> main(List<String> args) async {
 /// `MCSM_FP_AGENTS=1`: the fingerprint's 5 s placement lines also list every
 /// live agent's world position (which agents a difference is in).
 final _agentLines = Platform.environment['MCSM_FP_AGENTS'] == '1';
+
+/// `MCSM_TRACE=<agent>,<agent>…`: from --from on, prints each frame's game
+/// time, the times of the playing chores whose names contain
+/// `MCSM_TRACE_CHORE` (default `cs_`) and the listed agents' world transforms.
+final _trace = [
+  for (final a in (Platform.environment['MCSM_TRACE'] ?? '').split(','))
+    if (a.isNotEmpty) a,
+];
+final _traceChore = Platform.environment['MCSM_TRACE_CHORE'] ?? 'cs_';
+
+void _traceFrame(GameSession g, double t) {
+  final b = StringBuffer('T ${t.toStringAsFixed(4)}');
+  for (final c in g.runtime.engine.playing) {
+    if (c.data.name.contains(_traceChore)) {
+      b.write(' [${c.data.name} ${c.controller.time.toStringAsFixed(4)}]');
+    }
+  }
+  String f(double v) => v.toStringAsFixed(4);
+  for (final s in g.scenes.active) {
+    for (final a in s.agents) {
+      if (!a.alive || !_trace.contains(a.name)) continue;
+      final (p, q) = a.world;
+      b.write(
+        ' ${a.name} t(${f(p.x)} ${f(p.y)} ${f(p.z)}) '
+        'q(${f(q.x)} ${f(q.y)} ${f(q.z)} ${f(q.w)})',
+      );
+    }
+  }
+  stdout.writeln(b);
+}
