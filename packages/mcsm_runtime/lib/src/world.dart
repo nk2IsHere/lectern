@@ -273,7 +273,11 @@ class AgentWorld {
     for (final m in [..._movers.values]) {
       if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
     }
-    for (final agent in {...states.keys, ...propertyAgents}) {
+    final agents = _scan..clear();
+    agents
+      ..addAll(states.keys)
+      ..addAll(propertyAgents);
+    for (final agent in agents) {
       var li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) continue;
       // An attachment agent that doesn't exist: 0x6d8de0 finds no node and
@@ -300,6 +304,9 @@ class AgentWorld {
       );
     }
   }
+
+  /// [update]'s agents (reused: thousands a frame in an episode).
+  final _scan = <String>{};
 
   void _move(String agent, AgentState? s, double dt) {
     final key = lowerName(agent);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 
@@ -533,20 +534,52 @@ class Runtime {
   /// 0xdd5968). The order decides which key callbacks the next flush runs
   /// first [EXE; ORACLE 2026-10-18, Ep102 NetherTransition].
   void applyChoreProperties({int Function(String agent)? order}) {
-    var entries = states.entries;
-    if (order != null) {
-      // Stable: equal ranks keep the chores' order.
-      final ranked = [
-        for (final (i, e) in states.entries.indexed) (order(e.key), i, e),
-      ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2 - b.$2);
-      entries = [for (final r in ranked) r.$3];
+    if (order == null) {
+      for (final MapEntry(:key, :value) in states.entries) {
+        properties(
+          key,
+        ).applyChoreOutput(value.properties, value.transientProperties);
+      }
+      return;
     }
-    for (final MapEntry(:key, :value) in entries) {
+    // Stable: equal ranks keep the chores' order. The agents and their
+    // ranks rarely change between frames, so last frame's order is kept
+    // while both are the same (perf: the sort was ~2 ms a frame with ~800
+    // agents).
+    final entries = states.entries.toList(growable: false);
+    final n = entries.length;
+    var same = n == _orderKeys.length;
+    final ranks = Int64List(n);
+    for (var i = 0; i < n; i++) {
+      final key = entries[i].key;
+      final r = ranks[i] = order(key);
+      if (same && (_orderKeys[i] != key || _orderRanks[i] != r)) same = false;
+    }
+    if (!same) {
+      _orderKeys = [for (final e in entries) e.key];
+      _orderRanks = ranks;
+      _orderPerm = Int32List(n);
+      for (var i = 0; i < n; i++) {
+        _orderPerm[i] = i;
+      }
+      _orderPerm.sort((a, b) {
+        final ra = ranks[a], rb = ranks[b];
+        return ra != rb ? ra.compareTo(rb) : a - b;
+      });
+    }
+    for (final i in _orderPerm) {
+      final MapEntry(:key, :value) = entries[i];
       properties(
         key,
       ).applyChoreOutput(value.properties, value.transientProperties);
     }
   }
+
+  /// [applyChoreProperties]' last order: the agents in the states' order,
+  /// their ranks, and the permutation that sorts them.
+  List<String> _orderKeys = const [];
+  Int64List _orderRanks = Int64List(0);
+  Int32List _orderPerm = Int32List(0);
 
   /// Agent placement and the camera (render side).
   /// The world after the chores: movers (their relativeNode velocities
