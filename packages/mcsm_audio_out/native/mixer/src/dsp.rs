@@ -15,6 +15,7 @@ pub const REVERB: i32 = 8;
 pub const TREMOLO: i32 = 9;
 pub const PAN: i32 = 10;
 pub const THREEEQ: i32 = 11;
+pub const CHORUS: i32 = 12;
 
 #[derive(Clone, Copy, Default)]
 struct Biquad {
@@ -269,6 +270,7 @@ enum State {
     Tremolo { t: f64 },
     Echo { line: Line, d: i64, quiet: i64 },
     Flange { line: Line, phase: f64, quiet: i64 },
+    Chorus(Box<crate::chorus::Chorus>),
     Reverb(Box<Reverb>),
 }
 
@@ -308,6 +310,7 @@ fn defaults(kind: i32) -> Option<&'static [f64]> {
         TREMOLO => D_TREMOLO,
         PAN => D_PAN,
         THREEEQ => D_EQ3,
+        CHORUS => crate::chorus::DEFAULTS,
         _ => return None,
     })
 }
@@ -357,6 +360,7 @@ impl Dsp {
         let st = match kind {
             ECHO => State::Echo { line: Line::with_room(echo_frames), d: 1, quiet: 1 << 30 },
             FLANGE => State::Flange { line: Line::with_room(960 + 2), phase: 0.0, quiet: 1 << 30 },
+            CHORUS => State::Chorus(Box::new(crate::chorus::Chorus::new(crate::chorus::DEFAULTS))),
             REVERB => State::Reverb(Box::new(Reverb {
                 pre: vec![0.0; RV_PRE],
                 pre_pos: 0,
@@ -399,6 +403,7 @@ impl Dsp {
                 *phase = 0.0;
                 *quiet = 1 << 30;
             }
+            State::Chorus(c) => c.renew(dflt),
             State::Reverb(r) => {
                 r.pre.fill(0.0);
                 r.pre_pos = 0;
@@ -527,6 +532,7 @@ impl Dsp {
         match &self.st {
             State::Echo { d, quiet, .. } => quiet < d,
             State::Flange { quiet, .. } => *quiet < 960 + 2,
+            State::Chorus(c) => c.ringing(),
             _ => false,
         }
     }
@@ -553,6 +559,7 @@ impl Dsp {
             }
             State::Tremolo { t } => *t += frames as f64 / RATE_F,
             State::Echo { quiet, .. } => *quiet += frames,
+            State::Chorus(c) => c.idle(p, frames),
             State::Flange { quiet, phase, .. } => {
                 *quiet += frames;
                 let inc = (p[2] / RATE_F) as f32 as f64;
@@ -785,6 +792,7 @@ impl Dsp {
                 *phase = ph;
                 mono
             }
+            State::Chorus(c) => c.process(p, buf, frames, mono),
             State::Reverb(r) => {
                 rv_process(r, p, buf, frames);
                 false
@@ -952,7 +960,7 @@ mod tests {
     fn reset_is_new() {
         static TAPS: [f64; 64] = [0.0; 64];
         let taps: &'static [f64] = &TAPS;
-        for kind in [LOWPASS, HIGHPASS, ECHO, FLANGE, DISTORTION, PARAMEQ, LIMITER, COMPRESSOR, TREMOLO, PAN, THREEEQ] {
+        for kind in [LOWPASS, HIGHPASS, ECHO, FLANGE, DISTORTION, PARAMEQ, LIMITER, COMPRESSOR, TREMOLO, PAN, THREEEQ, CHORUS] {
             let mut fresh = Dsp::new(kind, taps, 48000).unwrap();
             fresh.set(0, fresh.p[0] * 0.5);
             let a = run(&mut fresh, 1);

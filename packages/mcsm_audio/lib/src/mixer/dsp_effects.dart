@@ -220,3 +220,213 @@ class Flange extends Dsp {
     return mono;
   }
 }
+
+/// FMOD_DSP_TYPE_CHORUS (14): mix % (0), rate Hz (1), depth (2), defaults
+/// 100 / 0.8 / 3 (O). A transcription of fmod.dll 1.06.02's chorus (create
+/// 0x1005af50, reset 0x1005a6f0, read 0x1005a860; docs/formats/fmod-bank.md
+/// "Chorus"), operation for operation: float32 where the exe uses SSE, the
+/// read position in double (x87 at 53 bits), the delay line in 16 bits.
+///
+/// - Gains: dry = 200/(mix + 200); channel c (of 1 or 2) takes tap c, whose
+///   weight is clamp(mix·2, 0, 100)/100 (tap 0) or clamp(mix·4 − 200, 0,
+///   100)/100 (tap 1), × dry.
+/// - The delay swings between 0 and D = 48000·depth²·1e-5 samples: tap c
+///   reads at (write position) − D·(1 − cos 2π(φ + offset))/2, offsets 0
+///   and 0.25, with linear interpolation; φ steps by rate/48000 a frame.
+///   cos comes from an 8,192-entry quarter-cosine table.
+/// - D does not jump: a depth change moves the live D by 1/32 of a sample a
+///   frame toward the new one. Reset sets it outright; FMOD resets the
+///   effect when it starts playing, after its stored parameters are set (O:
+///   the first impulse already sits at the full delay), so the first block
+///   resets here.
+/// - Parameter changes are taken at the start of a read (a 1,024-frame
+///   block).
+class Chorus extends Dsp {
+  Chorus() : super([100, 0.8, 3]) {
+    _reset();
+  }
+
+  /// fmod.dll: (trunc(rate·120)/1000 / 1024 + 1)·1024 frames (6,144 at
+  /// 48 kHz with the 1,024-frame DSP block).
+  static const lineFrames = 6144;
+  static final Float32List table = _table();
+  static Float32List _table() {
+    final t = Float32List(8192);
+    for (var i = 0; i < 8192; i++) {
+      // cosf(f32(i·f32(π/2))·2^-13), the CRT's SSE2 cosf: cos in double,
+      // rounded once.
+      t[i] = libm.cos(_f32(_f32(i * _halfPi) * (1 / 8192)));
+    }
+    return t;
+  }
+
+  static final double _halfPi = _f32(math.pi / 2);
+  static final double _c01 = _f32(0.01);
+  static final double _c1e4 = _f32(1e-4);
+  static final double _c1e3 = _f32(1e-3);
+  static const _offsets = [0.0, 0.25, 0.5];
+
+  final _line = Int16List(lineFrames * 2);
+  bool _fresh = true;
+  int _pos = 0;
+  double _phase = 0, _inc = 0;
+  double _dry = 0, _target = 0, _cur = 0;
+  final _w = Float64List(3);
+  double _lastMix = 0, _lastRate = 0, _lastDepth = 0;
+
+  /// Frames since the line last took in sound.
+  int _quiet = 1 << 30;
+
+  static final _bits = Float32List(1);
+  static double _f32(double v) {
+    _bits[0] = v;
+    return _bits[0];
+  }
+
+  static double _clamp100(double v) => v < 0 ? 0 : (v > 100 ? 100 : v);
+
+  /// The mix's gains (+0x140..+0x14c).
+  void _gains(double mix) {
+    _dry = _f32(200 / _f32(mix + 200));
+    _w[0] = _f32(_f32(_clamp100(_f32(mix * 2)) * _c01) * _dry);
+    final m4 = _f32(mix * 4);
+    _w[1] = _f32(_f32(_clamp100(_f32(m4 - 200)) * _c01) * _dry);
+    _w[2] = _f32(_f32(_clamp100(_f32(m4 - 300)) * _c01) * _dry);
+  }
+
+  double _depthFrames(double depth) => _f32(
+    _f32(
+          _f32(_f32(_f32(mixRate * depth) * depth) * _c1e4) * _c1e3,
+        ) *
+        100,
+  );
+
+  void _reset() {
+    _phase = 0;
+    _pos = 0;
+    _line.fillRange(0, _line.length, 0);
+    _lastMix = _f32(params[0]);
+    _gains(_lastMix);
+    _lastRate = _f32(params[1]);
+    _lastDepth = _f32(params[2]);
+    _target = _cur = _depthFrames(_lastDepth);
+    _inc = _f32(_lastRate / mixRate);
+  }
+
+  /// The read's parameter check (0x1005a88c).
+  void _take() {
+    final mix = _f32(params[0]), rate = _f32(params[1]);
+    final depth = _f32(params[2]);
+    if (depth == _lastDepth && mix == _lastMix && rate == _lastRate) return;
+    final old = _lastDepth;
+    _gains(mix);
+    _lastDepth = depth;
+    _lastMix = mix;
+    _lastRate = rate;
+    if (depth != old) _target = _depthFrames(depth);
+    _inc = _f32(rate / mixRate);
+  }
+
+  @override
+  bool get ringing => _quiet < lineFrames;
+
+  /// One frame's glide of the live depth toward its target.
+  void _glide() {
+    final t = _target, c = _cur;
+    if (_f32(t - 0.03125) > c) {
+      _cur = _f32(c + 0.03125);
+    } else if (c > _f32(t + 0.03125)) {
+      _cur = _f32(c - 0.03125);
+    } else {
+      _cur = t;
+    }
+  }
+
+  void _step() {
+    final p = _f32(_phase + _inc);
+    _phase = p > 1 ? _f32(p - 1) : p;
+    if (++_pos == lineFrames) _pos = 0;
+  }
+
+  void _start() {
+    if (!_fresh) return;
+    _fresh = false;
+    _reset();
+  }
+
+  @override
+  void idle(int frames) {
+    _start();
+    for (var i = 0; i < frames; i++) {
+      if ((_pos & 1023) == 0) _take();
+      _glide();
+      _line[_pos * 2] = 0;
+      _line[_pos * 2 + 1] = 0;
+      _step();
+    }
+    _quiet += frames;
+  }
+
+  /// The cosine LFO at phase [x] (one period over 0..1).
+  static double _lfo(double x) {
+    var i = _f32(x * 32768).truncate();
+    if (i < 0) i = -i;
+    i &= 0x7fff;
+    return switch (i >> 13) {
+      0 => table[i],
+      1 => -table[0x3fff - i],
+      2 => -table[i - 0x4000],
+      _ => table[0x7fff - i],
+    };
+  }
+
+  @override
+  bool process(Float32List buf, int frames, {bool mono = false}) {
+    _start();
+    final nch = mono ? 1 : 2;
+    const n = lineFrames;
+    for (var i = 0; i < frames; i++) {
+      // FMOD reads in 1,024-frame blocks from the effect's start (the line
+      // is six of them): a block takes the parameters, and the read
+      // position adds the block's start and the frame within it.
+      final j = _pos & 1023;
+      if (j == 0) _take();
+      _glide();
+      var loud = false;
+      for (var c = 0; c < nch; c++) {
+        final x = buf[i * 2 + c];
+        // cvttss2si into a 16-bit store: truncated and wrapped.
+        _line[_pos * 2 + c] = _f32(x * 16384).truncate().toSigned(16);
+        if (x != 0) loud = true;
+      }
+      for (var c = 0; c < nch; c++) {
+        final v = _lfo(_f32(_offsets[c] + _phase));
+        final d = _cur;
+        final r = (((v + 1) * 0.5 * d - d) + (_pos - j)) + j;
+        var rf = _f32(r);
+        if (r < 0) {
+          rf = _f32(rf + n);
+        } else if (rf >= n) {
+          rf = _f32(rf - n);
+        }
+        var r1 = _f32(rf + 1);
+        if (r1 < 0) {
+          r1 = _f32(r1 + n);
+        } else if (r1 >= n) {
+          r1 = _f32(r1 - n);
+        }
+        final i0 = rf.truncate(), i1 = r1.truncate();
+        final fr = _f32(rf - i0);
+        final s0 = _line[(i0 % n) * 2 + c], s1 = _line[(i1 % n) * 2 + c];
+        final a = _f32(_f32(s0 * (1 / 16384)) * _f32(1 - fr));
+        final b = _f32(_f32(s1 * (1 / 16384)) * fr);
+        final dry = _f32(buf[i * 2 + c] * _dry);
+        buf[i * 2 + c] = _f32(_f32(_f32(a + b) * _w[c]) + dry);
+      }
+      if (mono) buf[i * 2 + 1] = buf[i * 2];
+      _quiet = loud ? 0 : _quiet + 1;
+      _step();
+    }
+    return mono;
+  }
+}

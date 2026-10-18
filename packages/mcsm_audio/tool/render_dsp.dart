@@ -3,7 +3,7 @@
 /// on the same input), for sample comparisons. Dev only.
 ///
 /// usage: `dart run tool/render_dsp.dart out.wav in.wav dspType`
-/// `[--f=index:value]...`
+/// `[--f=index:value]...` (a mono WAV plays as a mono signal)
 library;
 
 import 'dart:io';
@@ -12,11 +12,14 @@ import 'dart:typed_data';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio/mixer.dart';
 
+var _inMono = false;
+
 Float32List _readWav(String path) {
   final b = File(path).readAsBytesSync();
   final d = ByteData.sublistView(b);
   final fmt = d.getUint16(20, Endian.little);
   final ch = d.getUint16(22, Endian.little);
+  _inMono = ch == 1;
   var i = 12;
   while (i < b.length) {
     final id = String.fromCharCodes(b.sublist(i, i + 4));
@@ -61,7 +64,7 @@ void main(List<String> args) {
   for (var at = 0; at < input.length; at += 2048) {
     final n = ((input.length - at) ~/ 2).clamp(0, 1024);
     final block = Float32List.fromList(input.sublist(at, at + n * 2));
-    dsp.process(block, n);
+    dsp.process(block, n, mono: _inMono);
     w.add(block);
   }
   w.close();

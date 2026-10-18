@@ -21,6 +21,7 @@
 //! (docs/memory/decision-native-rust.md).
 
 pub mod decode;
+pub mod chorus;
 pub mod device;
 pub mod dmath;
 pub mod dsp;

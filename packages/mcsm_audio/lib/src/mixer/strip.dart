@@ -239,6 +239,7 @@ Dsp? createDsp(Map<String, Object?> fx) {
       5 => Highpass(),
       6 => Echo(),
       8 => Flange(),
+      14 => Chorus(),
       9 => Distortion(),
       12 => ParamEq(),
       11 => Limiter(),
