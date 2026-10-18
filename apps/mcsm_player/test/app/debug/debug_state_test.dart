@@ -67,7 +67,7 @@ void main() {
       ..add('draws.r.TtGlow', 900)
       ..add('paint.overlay', 1)
       ..tick = 12;
-    f.finish(gap: 40, lag: 30);
+    f.finish(gap: 40, untimed: 8.5);
     expect(f.ms[FrameGroup.simWait], 3);
     expect(f.ms[FrameGroup.pipelines], 10); // 6 warm-up + 4 in the shadows
     expect(f.ms[FrameGroup.shadows], 6);
@@ -75,8 +75,8 @@ void main() {
     expect(f.ms[FrameGroup.glow], 3);
     expect(f.ms[FrameGroup.overlay], 1);
     expect(f.ms[FrameGroup.uiOther], 1); // 12 − (3 + 2 + 6)
-    // The gap not covered by the tick and the paint (40 − 12 − 19.5), at
-    // most the loop's lag.
+    // The event loop held outside our timed work (LoopMonitor's untimed
+    // time), at most the gap.
     expect(f.ms[FrameGroup.unaccounted], 8.5);
     expect(f.total, closeTo(12 + 19.5 + 8.5, 1e-9));
   });
