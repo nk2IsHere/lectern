@@ -1,0 +1,22 @@
+{
+  // Keep VS Code out of the game data, build mirrors, engine checkouts and the
+  // game installs: hundreds of thousands of files and symlinks. Its npm
+  // package.json scan ran ripgrep with --no-ignore --follow over all of data/
+  // for hours at 600 % CPU (2026-10-18).
+  "npm.autoDetect": "off",
+  "search.followSymlinks": false,
+  "search.exclude": {
+    "data/**": true,
+    "s1/**": true,
+    "s2/**": true,
+    "**/build/**": true,
+    "**/.dart_tool/**": true
+  },
+  "files.watcherExclude": {
+    "data/**": true,
+    "s1/**": true,
+    "s2/**": true,
+    "**/build/**": true,
+    "**/.dart_tool/**": true
+  }
+}

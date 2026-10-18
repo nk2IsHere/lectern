@@ -1451,7 +1451,7 @@ class GameSession implements SceneHooks {
     _step('chores');
     runtime.updateChores();
     _step('apply');
-    runtime.applyChoreProperties();
+    runtime.applyChoreProperties(order: _creationRank);
     _step('flush5');
     flush();
     _checkCameras();
@@ -1507,6 +1507,11 @@ class GameSession implements SceneHooks {
     if (renderDelay > 0) renderDelay--;
     phase = '';
   }
+
+  /// An agent's creation rank for the chore-value apply (agents that
+  /// aren't live go last, in the chores' order: the sort is stable).
+  int _creationRank(String agent) =>
+      scenes.findAgent(agent)?.serial ?? 0x7fffffff;
 
   /// A property-callback flush (0x42d460): Lua callbacks run as new threads
   /// with the key Symbol and the value re-read now.

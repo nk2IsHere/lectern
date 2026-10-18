@@ -17,6 +17,12 @@ class GameAgent {
   final SliceAgent data;
   final GameScene scene;
 
+  /// Creation order across scenes: the AnimationManager the agent's setup
+  /// creates joins the engine's global list at its tail (0x95f1b0), and
+  /// the chore-value apply walks that list from the head (0x960530).
+  final int serial = _nextSerial++;
+  static int _nextSerial = 0;
+
   /// The key callbacks the engine bound on this agent's props (WalkAnimator,
   /// visibility, Location Info, camera push, NavCam, Text2, Style): they go
   /// when the agent does, so a revisited scene's agent doesn't pile them up
