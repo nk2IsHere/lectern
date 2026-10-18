@@ -48,6 +48,12 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
 - narrative.md "Measured mover handovers": the getinCart cart jump and the Witherstorm path in saveGabriel both play at the data's chore times, frame for frame as the port does (the first reading, "0.35 s / 1.4 s later than the port", came from the wrong time base).
 - Combat input: left click attacks and right click switches weapon (`do.sh "click x y"` / `"rclick x y"`). Waiting out the Ep102 ghast fight kills Jesse ("You died!").
 
+**Ep102 Axel branch (2026-10-18, `fix-axel`)**
+- The debug button "Nether Transition w/Axel" does play the Axel branch (it sets `Episode 101 - Chose Ellie` false: Axel in the cart, the "Stay focused, Axel" choice, cs_axelArrival, netherAxel_1/2, exitAxel_9). Jesse stays female: the "Jesse: Female 1" button calls `PlayerChoice_Switch`, which returns at once because `IsDebugBuild()` is false in the GOG build. Jesse's look doesn't matter for scenery checks.
+- `seq.sh <n>` takes n shots one at a time (about 2.3 s apart) named by the VM's TickCount, so they line up with a cdb log's ticks. Fetch them through the workstation with scp.
+- `movev.cdb` (+ `mv.cdb`) logs every `<texture> - Move V` write (0x69e510: instance, old and new value bits, tick). Flipbook instances are told apart by their time windows against the shots. Lava and water flipbooks write too: over 100 instances in the Nether.
+- Reference frames and the Move V log: `data/reference/oracle/ep102-axel/` (gitignored).
+
 **Next questions for the oracle:**
 - What moves Jesse and Zombie01 2–4 ticks after the second Wilderness release (no Location Info callback): combat Lua or ChoredMovement.
 - KeyframedValue<Transform> interpolation from a zero key (`cs_enterIvor_1`, Backstage after free walk).
