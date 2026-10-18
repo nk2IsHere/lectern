@@ -4,7 +4,7 @@
 // for the golden route.
 //
 //   dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
-//       [--fingerprint=<file>] [--slice=<dir>]
+//       [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
 //
 // `seed` instead of a route boots the slice's seed scene as a capture does
 // (seed 0, focused, 1/60 s frames, no input), e.g. the treehouse opening:
@@ -139,6 +139,9 @@ Future<void> main(List<String> args) async {
         : UserStore(replay.start!['store']! as String, writable: false),
     dt: replay == null ? 1 / 60 : 1 / 30,
     log: (m) => fp?.writeln('LOG ${g.runtime.time.toStringAsFixed(3)} $m'),
+    // --preload: the real-time player's worker-isolate preloading (its
+    // scene preloads keep the next scenes open, as in real time).
+    preload: args.contains('--preload'),
   );
   if (fp != null) {
     g.runtime.log.listen((l) => fp.writeln('EV ${jsonEncode(l)}'));
@@ -150,6 +153,7 @@ Future<void> main(List<String> args) async {
   } else {
     _boot(g, replay.start!);
   }
+  final allProps = args.contains('--all-props');
   final mirrorEvery = int.tryParse(_opt(args, 'mirror') ?? '');
   FrameExtractor? extractor;
   GameView? view;
@@ -187,6 +191,16 @@ Future<void> main(List<String> args) async {
   while (g.sliceEnded == null && g.runtime.time < until) {
     final dt = replay == null ? 1 / 60 : replay.beforeTick(g);
     if (dt == null) break;
+    // --all-props: every agent of every scene gets a property view, as the
+    // real-time player's extraction gives them (the world then scans them
+    // all each frame).
+    if (allProps) {
+      for (final sc in g.scenes.scenes) {
+        for (final a in sc.agents) {
+          g.runtime.properties(a.name, entry: a.data);
+        }
+      }
+    }
     cur = {};
     final t0 = sw.elapsedMicroseconds;
     mark = t0;
@@ -282,7 +296,8 @@ Future<void> main(List<String> args) async {
     '== route $routePath'
     ' t ${from.toStringAsFixed(1)}–${g.runtime.time.toStringAsFixed(1)}:'
     ' ${frames.length} frames, chores ${g.runtime.engine.playing.length},'
-    ' states ${g.runtime.states.length}'
+    ' states ${g.runtime.states.length},'
+    ' property agents ${g.runtime.propertyAgents.length}'
     '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}',
   );
   final keys = {for (final (_, f) in frames) ...f.keys}.toList()..sort();
