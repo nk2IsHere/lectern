@@ -24,6 +24,7 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-14-save-l
 - **Launcher** (a plain real-time start; `PlayerArgs.launcher`; the panel's "Launcher" button goes back to it): New game, Continue, the store's game saves, recent debug saves, and the shipped debug menu.
   - The debug menu is listed from the game's own Lua (`GameSession.debugMenuEntries`: EpisodeSystem in a system script state, collecting Episode_Init's DebugMenu_AddButton calls).
   - Pressing a button works as DebugMenu_OnPressButton does (`bootDebugEntry`): the logic scene opens first, then the command runs via DoString, then Callback_DebugMenuLoadScript, then LoadScript. Run start kind `debug` records the script and command.
+- **Save speed** (2026-10-18, `fix-ghastqte`): SaveGameToBundle and the load restore find a bundle's entries through a Symbol index built once per call. They used to CRC every entry for every saved set, which took 1.0 s in one Lua resume at Ep102's autosave after the runJesseRun QTE (the frame froze 1.4 s on the old shot before "Why does it hate us so much?!") and again at Magnus courtyard's dashAxel QTE; now 10–14 ms, plus about 26 ms to write the bundle when the store is on disk. A replay of run 20261018-205331 to 342 s has no Lua resume over 50 ms after the opening.
 - **Open:** the main menu's own save UI (Menu_Saves); old snapshots are never pruned; the untraced items in REPORT-saveload.
 
 Related: [[status-debug-tools]], [[status-episode]].
