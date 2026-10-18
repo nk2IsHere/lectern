@@ -636,6 +636,48 @@ void main() {
     expect(r.of<SetSnapshotParameter>().first.value, closeTo(30, 1e-6));
   });
 
+  test('reverb: an episode has a reverb interface per scene and only the '
+      'bottom scene\'s plays (0x791b60 reads the bottom scene\'s +0x3c8); a '
+      'new bottom scene swaps the snapshot', () async {
+    Map<String, Object?> verb(String name, String sym) => {
+      'name': name,
+      'kind': 'other',
+      'skeleton': null,
+      'keys': {'Sound Reverb - Snapshot': eventName(sym)},
+      'props': ['module_sound_reverb_interface.prop'],
+    };
+    manifest([
+      verb('audio_reverb_interface_a', 'eeee000000000001'),
+      verb('audio_reverb_interface_b', 'eeee000000000002'),
+    ]);
+    final rt = Runtime(SliceIndex(fx.path));
+    final r = Recorder();
+    final sc = FakeScenes()
+      ..of['audio_reverb_interface_a'] = 'adv_a.scene'
+      ..of['audio_reverb_interface_b'] = 'adv_b.scene'
+      ..bottom = 'adv_b.scene';
+    final b = AudioBridge(
+      rt,
+      banks(),
+      r,
+      symbols: {...symbols, 'eeee000000000002': 'snapshot:/Verb'},
+      scenes: sc,
+    );
+    await run(rt, b, 0.2);
+    expect([for (final s in r.of<StartSnapshot>()) s.path], ['snapshot:/Verb']);
+    sc.bottom = 'adv_a.scene';
+    await run(rt, b, 0.2);
+    expect(
+      [for (final s in r.of<StartSnapshot>()) s.path],
+      ['snapshot:/Verb', 'snapshot:/Room'],
+    );
+    expect(r.of<StopSnapshot>(), hasLength(1));
+    // No reverb interface in the bottom scene: none plays.
+    sc.bottom = 'ui_menu.scene';
+    await run(rt, b, 0.2);
+    expect(r.of<StopSnapshot>(), hasLength(2));
+  });
+
   test('a snapshot emitter whose scene sets its event starts with Intensity '
       '= 100 × Sound Snapshot - Intensity; one that is Active with no event '
       'is a problem naming the agent (3d review C1)', () async {

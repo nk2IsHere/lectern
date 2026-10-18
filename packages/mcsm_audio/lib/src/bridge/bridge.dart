@@ -70,7 +70,7 @@ class AudioBridge {
       } else if (props.contains('module_sound_ambience_interface.prop')) {
         _ambience.add(_Ambience(id));
       } else if (props.contains('module_sound_reverb_interface.prop')) {
-        _reverb ??= _Reverb(id);
+        _reverbs.add(id);
       } else if (props.contains('module_sound_listener_interface.prop')) {
         _listeners.add(id);
       }
@@ -153,7 +153,10 @@ class AudioBridge {
   final _emitters = <_Emitter>[];
   final _music = <_Music>[];
   final _ambience = <_Ambience>[];
-  _Reverb? _reverb;
+
+  /// The scenes' `audio_reverb_interface_*` modules (by module id).
+  final _reverbs = <String>[];
+  final _reverb = _Reverb();
 
   /// The scenes' `audio_listener_interface_*` modules (by module id).
   final _listeners = <String>[];
@@ -186,7 +189,7 @@ class AudioBridge {
       _updateMusic(m, now);
     }
     _updateChoreSounds(now);
-    if (_reverb case final r?) _updateReverb(r, now);
+    _updateReverb(_reverb, now);
   }
 
   // --- values ----------------------------------------------------------------
@@ -922,14 +925,27 @@ class AudioBridge {
 
   // --- reverb (§5, rule 12) -------------------------------------------------------
 
+  /// The bottom scene's reverb interface module (the scene's +0x3c8,
+  /// 0x791b60; the same scene the listener comes from): an episode has one
+  /// per scene, and only the bottom scene's plays.
+  String? _reverbModule() {
+    final bottom = scenes?.bottom?.toLowerCase();
+    for (final id in _reverbs) {
+      if (!_live(id)) continue;
+      if (bottom == null || _sceneOf(id)?.toLowerCase() == bottom) return id;
+    }
+    return null;
+  }
+
   void _updateReverb(_Reverb r, double now) {
     const pre = 'Sound Reverb - ';
+    final module = _reverbModule();
     Object? name;
     if (rt.camera.current?.agent case final cam?) {
       final o = _value(cam, 'Audio Reverb Event Snapshot Override');
       if (_eventSym(o) != null) name = o;
     }
-    name ??= _value(r.agent, '${pre}Snapshot');
+    if (module != null) name ??= _value(module, '${pre}Snapshot');
     final path = _eventSym(name) == null ? null : _eventPath(name);
     if (path != r.path) {
       if (r.channel case final old?) _stop(old, now);
@@ -944,7 +960,8 @@ class AudioBridge {
       }
     }
     if (r.channel case final ch?) {
-      _snapshotIntensity(ch, _float(r.agent, '${pre}Intensity') ?? 1, now);
+      final v = module == null ? null : _float(module, '${pre}Intensity');
+      _snapshotIntensity(ch, v ?? 1, now);
     }
   }
 
@@ -1052,8 +1069,6 @@ class _Slot {
 }
 
 class _Reverb {
-  _Reverb(this.agent);
-  final String agent;
   String? path;
   _Channel? channel;
 }
