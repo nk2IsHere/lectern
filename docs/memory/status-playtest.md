@@ -83,6 +83,8 @@ The user played Ep101 to its end on sp4 (run `data/runs/20261016-105005`): TheEn
 
 Depth of field has two exe paths (top Render Quality; lower: half blur step, smaller far blur — `MCSM_DOF_QUALITY=1`). The top one matches the real game at the PC's top quality; the YouTube footage matches the lower one. The user chose "a setting, like the original's Render Quality option": the game's own options menu sets it, it persists with the game's preferences, and the renderer applies every switch the exe ties to it (traced); default top.
 
+Done on `fix-renderquality` ([[status-render-quality]]): traced and oracle-checked. S1's own menus have **no** Render Quality control (only prefs.prop; S2 added one), so the setting is the F1 panel's control (saved with the prefs) and `--render-quality`; the level comes from S1's Project.lua as in the exe. The look applies the DOF switches; with the exe's level-1 target sizes the DOF blur is nearly the same at both levels, so the footage's weaker blur is not Render Quality. Level 1 changes much more in the exe (no G-buffer, shadows as their own pass, 512² maps, own shaders, FXAA instead of SMAA) — not ported. Decisions for the user: a menu entry (S2-style) or not; port level 1 or not; SMAA (the PC default at top quality).
+
 ## Waiting on the user
 
 - **The live slice swap:** the reslice with the logic-item fix (41b80c6, dump 58: Jesse can't walk in the temple hub) is in `data/work/slice-ui/slices/ep101`; moving it into `converted/s1/slices/ep101` is blocked for agents (shared data), so the user does it.

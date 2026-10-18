@@ -101,12 +101,13 @@ Episode 2 reads your Episode 1 choices. The launcher lets you start it with the 
 | `--saves=<folder>` | Keep saves somewhere else, for example one folder per episode |
 | `--audio=off` | Play without sound |
 | `--autopilot=on` | Quick-time events and struggles play themselves |
+| `--render-quality=<1-9>` | Draw at this Render Quality for this run only, without changing your setting. 7–9 is the original's top quality (the default), 1–6 its lower one. To change your setting for good, use the Render Quality control in the F1 panel; it is saved with the game's preferences |
 
 **Keys:** the game uses its own controls (mouse, WASD, Space). There are also some debug keys:
 
 | Key | What it does |
 |---|---|
-| F1 | Debug panel: pause, step, speed, frame graph, jump to a scene, back to the launcher |
+| F1 | Debug panel: pause, step, speed, frame graph, jump to a scene, back to the launcher, Render Quality |
 | F12 | Bug report: saves a screenshot, the game state and your exact input under `data/runs/` |
 | F5 | Debug save |
 | F6 | Records the next few seconds of frames |
