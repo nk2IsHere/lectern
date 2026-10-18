@@ -95,12 +95,6 @@ String runtimeSetName(GameSession s, PropSet set) {
   return '"$agent:$scene" Runtime Properties';
 }
 
-/// [bundle]'s entry named [name] (by Symbol), or null.
-MapEntry<String, PropSet>? _entry(Map<String, PropSet> bundle, String name) {
-  final crc = symbolOfLua(name);
-  return bundle.entries.where((e) => symbolOfLua(e.key) == crc).firstOrNull;
-}
-
 /// The live agent a Location Info attaches to and the node, or null when it
 /// attaches to nothing live (0x6d8de0).
 (GameAgent, String)? _resolve(GameSession s, LocationInfo? li) {
@@ -191,6 +185,13 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       );
     }
   }
+  // The bundle's entries by Symbol (one CRC per entry, not one scan of
+  // every entry per saved set: that was O(sets × entries) CRCs, a second
+  // or more per save in an episode's late scenes).
+  final byCrc = <int, String>{};
+  for (final k in entries.keys) {
+    byCrc.putIfAbsent(symbolOfLua(k), () => k);
+  }
   // The job over every runtime-created set (0x55bd20): saveable, with own
   // keys, and not just a "Runtime: Visible" equal to the start visibility;
   // copied into the bundle and listed in default.save.
@@ -206,9 +207,10 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       }
     }
     final name = runtimeSetName(s, set);
-    final old = _entry(entries, name);
-    if (old != null) entries.remove(old.key);
+    final crc = symbolOfLua(name);
+    if (byCrc.remove(crc) case final oldKey?) entries.remove(oldKey);
     entries[name] = _clone(s, 'bundle:$bundle/$name', set);
+    byCrc[crc] = name;
     save.runtimeSets[name] = set.name;
   }
   // PostSave (0x55bb40).
@@ -225,8 +227,12 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
     ..clear()
     ..addAll(save.locations);
   final entries = s.bundles[bundle] ?? const {};
+  final byCrc = <int, PropSet>{};
+  for (final e in entries.entries) {
+    byCrc.putIfAbsent(symbolOfLua(e.key), () => e.value);
+  }
   for (final MapEntry(key: name, value: setName) in save.runtimeSets.entries) {
-    final src = _entry(entries, name)?.value;
+    final src = byCrc[symbolOfLua(name)];
     if (src == null) {
       s.log('ScriptError: LoadGame: $bundle has no $name');
       continue;
