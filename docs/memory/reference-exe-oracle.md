@@ -36,12 +36,13 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
 - Debug-menu buttons plus input. The Ep102 ghast fight is won by right click (sword), then a click every 0.45 s; that reaches `cs_getinCart`.
 - **Skip ahead by patching a dialog jump in memory.** Once the scene is running, find the target node name's crc64 (from the slice's flow JSON) with `s -q 10000000 L?10000000 <crc>` in a non-invasive cdb (`cdb -pv`). The jump nodes are the hits followed by `00000001'00000001`; the node's own name is followed by `...00000004`. Then `eq <hit> <crc of the node you want>`. The jump must execute after the patch: the dlog is reloaded (new addresses) on every scene start, and a patch to freed memory crashed the game once.
 - Loose files do **not** override archive contents. A patched `.dlog` dropped in `Archives\` was ignored.
+- **Wall ticks are not chore time.** Calibrate on events the data fixes (a contribution step, a blocking key reached, a clip's end), not on an attach callback: property keys hold their first value before it, so a `Scene: Location Info` keyed at 1.3 s fires when the chore starts. Frames under the debugger take 47–94 ms, which makes QuickTimeEvent.lua slow the scene to about 0.9 after any QTE (engine-api.md "QTE slow motion"); the per-frame step of a mover at known speed gives the game's dt.
 - `ctl_*.cdb` per-frame scripts must not dereference a null pointer: the error aborts the script before `gc`, and the game freezes at PeekMessageW. Guard every `poi()` chain with `.if`/`.for`.
 
 **Answered so far** (docs/formats):
 - narrative.md: BlockingValue T only touches the absolute slot, so a zero-rotation T on an additive mover is inert. The mixer normalises the absolute rotation; (0,0,0,0) becomes identity (injection experiment).
 - engine-api.md: a released transient Location Info snaps to the fallback's `mInitialLocalTransform`, and Jesse and Zombie01 hold that snap in the frames after Wilderness `cs_firstHit_1`.
-- narrative.md "Measured mover handovers": the getinCart cart jump (the exe jumps too) and the Witherstorm hold-then-linear in saveGabriel.
+- narrative.md "Measured mover handovers": the getinCart cart jump and the Witherstorm path in saveGabriel both play at the data's chore times, frame for frame as the port does (the first reading, "0.35 s / 1.4 s later than the port", came from the wrong time base).
 - Combat input: left click attacks and right click switches weapon (`do.sh "click x y"` / `"rclick x y"`). Waiting out the Ep102 ghast fight kills Jesse ("You died!").
 
 **Next questions for the oracle:**
