@@ -34,9 +34,9 @@ Each task follows the standing rules: fix the general cause, sweep the episodes 
 
 | Item | Approach |
 |---|---|
-| Voice stealing / polyphony | FMOD 1.06's event `max_polyphony` and `polyphony_limit_behavior` (steal oldest/quietest/none), virtualisation by audibility; in both mixers, bit-identical; pools keep their limits but steal as FMOD does instead of refusing |
-| Chorus | Measured partly in fmod-bank.md; finish against the oracle (Ep104/107) |
-| AHDSR on instrument pitch, the random modulator on property 9, the event cone parameter, snapshot event instruments | Implement as FMOD 1.06 does, oracle-checked |
+| Voice stealing / polyphony | **Done (fix-fmod2).** Oracle with patched banks: event behaviour 0 fails a start, 2 cuts the oldest one block later (1 silences the quietest, 3 no limit: unused in S1); instrument limits count per event instance; scatterer spawn behaviour 0 skips, 2 stops the oldest spawn. Both mixers, bit-identical (Ep101/Ep102/spatial/synthetic sessions; new synthetic cases). Native pools unchanged: steals happen inside them. Low-level virtualisation past 64 channels not modelled; `peakChannels` measures it |
+| Chorus | **Measured, not built.** Gains (dry 1/(1 + mix/200), tap weights), delay range (∝ depth²) and the right tap's phase measured; fmod.dll addresses for the read loop (0x1005a860) in fmod-bank.md. Next: transcribe the read loop |
+| AHDSR on instrument pitch, the random modulator on property 9, the event cone parameter, snapshot event instruments | **Cone angle done** (oracle: angle from the default +z forward to the listener; bridge → `SetSpatial` → type 2 parameters, both mixers). **Property 9 measured as a start offset, law not found; AHDSR pitch and snapshot instruments not started** (data in fmod-bank.md "Still unknown") |
 
 ## Order
 
