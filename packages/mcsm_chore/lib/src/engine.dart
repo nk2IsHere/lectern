@@ -1550,10 +1550,15 @@ class ChoreEngine {
 
   /// Voice/sound/snapshot resources start when their contribution rises above
   /// 0 (or their time wraps back while playing) and end when it falls to 0 or
-  /// their chore stops.
+  /// their chore stops. The exe's block watcher (0x7b1650) starts a sound
+  /// when the chore's time enters a block; a chore played backwards
+  /// (ControllerSetTimeScale −1: the bow draw released early, WeaponRanged's
+  /// AttackRelease) runs back through the block it is in without entering
+  /// it, so falling time is a wrap only while the chore plays forwards.
   void _emitEvents() {
     final seen = <ResourceBinding>{};
     void walk(ChoreInst root, ChoreInst ci) {
+      final forwards = root.controller.timeScale >= 0;
       for (final b in ci.bindings) {
         if (b.nested case final n?) walk(root, n);
         final k = b.resource.kind;
@@ -1565,7 +1570,7 @@ class ChoreEngine {
         seen.add(b);
         final on = b.contribution > 0;
         final prev = _active[b];
-        if (prev != null && (!on || b.time < prev.$2 - 1e-6)) {
+        if (prev != null && (!on || (forwards && b.time < prev.$2 - 1e-6))) {
           _end(b, prev.$1);
           _active.remove(b);
         }
