@@ -1,0 +1,2 @@
+.if (((dwo(@ebp-0x40) & 0xffff0000) == 0x3ed30000) & (dwo(@esi+0x40) == 0x3f800000) & (@$t17 < 0n200)) { r $t17=@$t17+1; .printf "BV tick=%d n=%d edi=%p wabs=%08x\n", dwo(0x7ffe0320), @$t17, @edi, dwo(@esi+0x40); df @ebp-0x44 L7; df @esi L8; df @ebp-0x84 L7; .if ((@$t17 > 0n10) & (@$t17 <= 0n40)) { ed @ebp-0x84 0 0x3e5339c1 0 0xbee93309; .echo HALVED }; .if (@$t7 == 0) { r $t7=1; r $t6=poi(poi(@ebp)+0xc); bp9 poi(poi(@ebp)+4) "$$>< C:\\mcsm\\oracle\\mixout3.cdb" } }
+gc

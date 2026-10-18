@@ -1,0 +1,6 @@
+.printf "MIXOUT out=%p tick=%d\n", @$t6, dwo(0x7ffe0320)
+df @$t6 L13
+.if (@$t3 != 0) { .printf "JNODE node=%p parent=%p\n", @$t3, poi(@$t3+0x64); df @$t3+0x1c L8 }
+bc 9
+r $t7=0
+gc

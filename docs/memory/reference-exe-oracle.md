@@ -20,14 +20,25 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
 - Harness scripts in `vm/`:
   - `blocking.cdb` (+ `bv3.cdb`, `mixout.cdb`): logs every BlockingValue compose at 0x9e5426 whose T rotation is (0,0,0,0): T, the 0x4c mixer entry with its weights, and the composed value. When the absolute weight is > 0 it follows that mixer (0x9ed610) to its return and dumps the output.
   - `locinfo.cdb` (+ `loc.cdb`): every Location Info callback 0x4ebfa0 — agent, node, old/new parent, the LocationInfo (agent name, transform), and the node's local transform before and after.
+  - `zq.cdb` (+ `bv4.cdb`, `mixout2.cdb`): like `blocking.cdb`, but catches any T rotation shorter than unit (all |components| < 0.5, so zero and interpolated-from-zero T's too).
+  - `zexp.cdb` / `zexp2.cdb` (+ `bv5.cdb` / `bv6.cdb`, `mixout3.cdb`): injection experiments. They overwrite one BlockingValue's composed rotation for 30 frames (zero, or halved) and log its mixer output.
+  - `firsthit.cdb` (+ `locfh.cdb`, `ctl_frame.cdb`): follows the two agents a chore attaches to a named node (`obj_Zombie01_combatAnchor` here) through attach and release, and dumps their local transforms and parents every frame after the release. The per-frame dump runs from the PeekMessageW hook: after attaching, copy `ctl_frame.cdb` over `ctl.cdb`.
 
 **Rules learned the hard way**
 - **Never kill cdb while it is attached.** Its int3 bytes stay in the game's code, and the game crashes later (we saw `hlt` at 0x9e542d). Detach by copying `ctl_stop.cdb` over `ctl.cdb`: a breakpoint on `user32!PeekMessageW` runs `ctl.cdb` every frame, and the stop version does `bc *; .logclose; .detach`. `run.sh` does this. DebugBreakProcess plus stdin did not work.
 - cdb scripts run via `$$><` are joined into one line with `;`. A trailing `qd;` is a syntax error, so use `.detach` on the last line. Nested quotes break when PowerShell passes them to a native exe, so put cdb commands in script files (`-cf`), never on the command line.
 - Only one debugger can attach. If an old cdb is stuck, the game is tainted: kill both (VM PIDs only) and `boot.sh`.
-- Floats: `df addr Ln`. The tick counter at `dwo(0x7ffe0320)` counts 15.6 ms ticks, not ms.
+- **cdb numbers are hex by default**: in `.if (@$t1 > 40)` the 40 is 0x40 = 64. Write decimal as `0n40`.
+- Floats: `df addr Ln`. Write a float with `ed addr <hex bits>`. The tick counter at `dwo(0x7ffe0320)` counts 15.6 ms ticks, not ms.
 - The game window resets to its default position on an episode switch, so run `movewin -8 -31` again before clicking by coordinates.
 
-**Answered so far** (docs/formats): BlockingValue T only touches the absolute slot, so a zero-rotation T on an additive mover is inert (narrative.md); a released transient Location Info snaps to the fallback's `mInitialLocalTransform` (engine-api.md).
+**Answered so far** (docs/formats):
+- narrative.md: BlockingValue T only touches the absolute slot, so a zero-rotation T on an additive mover is inert. The mixer normalises the absolute rotation; (0,0,0,0) becomes identity (injection experiment).
+- engine-api.md: a released transient Location Info snaps to the fallback's `mInitialLocalTransform`, and Jesse and Zombie01 hold that snap in the frames after Wilderness `cs_firstHit_1`.
+- Combat input: left click attacks and right click switches weapon (`do.sh "click x y"` / `"rclick x y"`). Waiting out the Ep102 ghast fight kills Jesse ("You died!").
 
-**Next questions for the oracle:** a zero-rotation T over a non-additive clip (Ep102 Nether Transition `gameplay_chooseWeapon_5`: the weapon prompt needs the right input); Jesse/Zombie01 after the firstHit release in Wilderness (does a Mover or chore move them away from the snap?); per-frame values for any INFERRED rule (look-at, mixer group weights 0x9ecb30, walk animator).
+**Next questions for the oracle:**
+- What moves Jesse and Zombie01 2–4 ticks after the second Wilderness release (no Location Info callback): combat Lua or ChoredMovement.
+- KeyframedValue<Transform> interpolation from a zero key (`cs_enterIvor_1`, Backstage after free walk).
+- Mixer group weights (0x9ecb30) with several groups below full weight.
+- Per-frame values for any remaining INFERRED rule (look-at, walk animator).

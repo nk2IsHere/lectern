@@ -1,0 +1,9 @@
+.logopen /a C:\mcsm\oracle\zexp.log
+r $t5=0
+r $t7=0
+r $t16=0
+r $t17=0
+bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
+bp1 0x9e5426 "$$>< C:\\mcsm\\oracle\\bv5.cdb"
+.echo ARMED
+g
