@@ -117,6 +117,11 @@ class Runtime {
   /// Landb ids of the voice lines playing now.
   final activeLines = <int>{};
 
+  /// The footsteps the game's Footsteps2 monitors fired this frame
+  /// (0x804940), for the sound system to play after the tick. The game
+  /// clears it at the start of each frame.
+  final footsteps = <FootstepSound>[];
+
   /// The latest agent states.
   Map<String, AgentState> states = const {};
 
@@ -635,4 +640,22 @@ class Runtime {
       default:
     }
   }
+}
+
+/// One footstep (Footsteps2's play, 0x8046a0): [event] (a SoundEventName's
+/// 16-hex Symbol) at the foot's world [position], at [volume]
+/// (`Footsteps2 - Volume`), for [agent] in [scene].
+final class FootstepSound {
+  const FootstepSound(
+    this.agent,
+    this.scene,
+    this.event,
+    this.position,
+    this.volume,
+  );
+  final String agent;
+  final String scene;
+  final String event;
+  final List<double> position;
+  final double volume;
 }

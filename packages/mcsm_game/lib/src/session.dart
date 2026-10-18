@@ -44,6 +44,7 @@ import 'lua/script_manager.dart';
 import 'lua/slice_host.dart';
 import 'dialogs.dart';
 import 'event_log.dart';
+import 'footsteps.dart';
 import 'input.dart';
 import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
@@ -1486,6 +1487,8 @@ class GameSession implements SceneHooks {
   void tick([double? step]) {
     if (step != null) dt = step;
     onTick?.call(dt);
+    // Last frame's footsteps went to the sound system after that frame.
+    runtime.footsteps.clear();
     frame++;
     // Past the boot frames, a synchronous load is a hitch (a frame waited).
     if (frame == 3) slice.warm = true;
@@ -2390,7 +2393,13 @@ class GameSession implements SceneHooks {
       }
     });
     // AgentModules_Setup (0x56e950): the module components, before the Lua
-    // setup callbacks.
+    // setup callbacks. Footsteps2 (0x805810, 0x56ea89) comes just before the
+    // WalkAnimator; a Periodic, prepended to the list (newest first).
+    final fs2 = runtime.props.resource('module_footsteps2.prop');
+    if (fs2 != null && propsOf(a).isOrInherits(fs2)) {
+      final f = Footsteps2(this, a);
+      periodics.insert(0, f.update);
+    }
     final wam = runtime.props.resource('module_walk_animator.prop');
     if (wam != null && propsOf(a).isOrInherits(wam)) {
       walkAnimators[a] ??= WalkAnimator(this, a);

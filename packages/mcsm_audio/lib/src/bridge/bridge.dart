@@ -189,7 +189,29 @@ class AudioBridge {
       _updateMusic(m, now);
     }
     _updateChoreSounds(now);
+    _playFootsteps(now);
     _updateReverb(_reverb, now);
+  }
+
+  /// The footsteps the game's Footsteps2 monitors fired this frame
+  /// (0x804940): each a one-shot of its bank's event at the foot's world
+  /// position (play params +0x18; 3D only when the event is) with the
+  /// module's volume (+0x24), released at once (the handle is dropped,
+  /// 0x8048e1), so nothing stops it.
+  void _playFootsteps(double now) {
+    for (final f in rt.footsteps) {
+      final path = _eventPath(f.event);
+      final def = path == null ? null : _events[path];
+      if (path != null && def == null) problem('no event $path');
+      if (def == null) continue;
+      final ch = _Channel(_id(), def, snapshot: false);
+      sink.command(StartEvent(ch.id, path!), at: now);
+      final vol = f.volume;
+      ch.volume = vol;
+      sink.command(SetVolume(ch.id, vol), at: now);
+      _spatialAt(ch, f.position, now);
+    }
+    rt.footsteps.clear();
   }
 
   // --- values ----------------------------------------------------------------
@@ -884,8 +906,19 @@ class AudioBridge {
   /// of a listener facing +z with up +y plays left].
   void _spatial(_Channel ch, String? agent, double now) {
     if (!spatial || ch.snapshot || !ch.def.spatial) return;
+    _spatialAt(
+      ch,
+      agent == null ? const [0.0, 0.0, 0.0] : _pose(agent).$1,
+      now,
+    );
+  }
+
+  /// [_spatial] for a channel at the world position [at] (a record with an
+  /// explicit position: params +0x74 flag, +0x60).
+  void _spatialAt(_Channel ch, List<double> at, double now) {
+    if (!spatial || ch.snapshot || !ch.def.spatial) return;
     final l = _listener;
-    var p = agent == null ? const [0.0, 0.0, 0.0] : _pose(agent).$1;
+    var p = at;
     if (l.hasOrigin && !ch.def.ignorePlayerOrigin) {
       final o = l.origin, c = l.position;
       final dist = math.sqrt(_dist2(o, p));

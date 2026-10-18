@@ -1,0 +1,5 @@
+.logopen /a C:\mcsm\oracle\fs.log
+bp0 user32!PeekMessageW "$$>< C:\\mcsm\\oracle\\ctl.cdb"
+bp1 0x804f74 "$$>< C:\\mcsm\\oracle\\fsp.cdb"
+.echo ARMED
+g

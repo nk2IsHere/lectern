@@ -489,6 +489,44 @@ void main() {
     });
   }
 
+  // Footsteps2 (0x804940 → 0x8046a0): the game queues a footstep; the
+  // bridge plays its bank's event once at the foot's position with the
+  // module's volume and never stops it (the handle is dropped).
+  test('a footstep plays its event once at the foot with its volume', () async {
+    manifest([
+      {
+        'name': 'ear',
+        'kind': 'other',
+        'skeleton': null,
+        'translation': [0, 0, 0],
+      },
+      {
+        'name': 'audio_listener_interface_adv_x',
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {'Sound Listener - Listener Agent': 'ear'},
+        'props': ['module_sound_listener_interface.prop'],
+      },
+    ]);
+    final (rt, b, r) = setup();
+    await run(rt, b, 0.05);
+    rt.footsteps.add(
+      const FootstepSound('Jesse', 'adv_x', 'dddd000000000004', [3, 0, 0], 0.5),
+    );
+    b.update();
+    expect(rt.footsteps, isEmpty);
+    final s = r.of<StartEvent>().single;
+    expect(s.path, 'event:/torch');
+    expect(r.of<SetVolume>().single.volume, 0.5);
+    final p = r.of<SetSpatial>().single;
+    expect(p.id, s.id);
+    expect(p.azimuth, closeTo(-90, 1e-9));
+    expect(p.distance, closeTo(3, 1e-9));
+    await run(rt, b, 1);
+    expect(r.of<StartEvent>(), hasLength(1));
+    expect(r.of<StopChannel>(), isEmpty);
+  });
+
   test('modules of agents not in an open scene play nothing; the scene '
       'opening starts them; closing leaves music an orphan (Don\'t Drift '
       'false, REPORT-pause-audio)', () async {
