@@ -1,0 +1,7 @@
+r $t4=poi(@esp+4)
+r $t13=poi(@ecx+0x50)
+.if (dwo(@$t4+0x14) >= 0x10) { r $t14=poi(@$t4) } .else { r $t14=@$t4 }
+r $t15=0
+.if ((dwo(@$t14)==0x5f6a626f) & (dwo(@$t14+4)==0x626d6f5a) & (dwo(@$t14+8)==0x31306569) & (dwo(@$t14+0xc)==0x6d6f635f)) { r $t15=1; r $t12=40; .if (@$t10 == 0) { r $t10=@$t13 } .elsif ((@$t13 != @$t10) & (@$t11 == 0)) { r $t11=@$t13 } }
+.if ((@$t13 == @$t10) | (@$t13 == @$t11)) { .printf "LOC tick=%d node=%p oldparent=%p anchor=%d agent=%p\n", dwo(0x7ffe0320), @$t13, poi(@$t13+0x64), @$t15, @ecx; da @$t14; df @$t4+0x28 L8; df @$t13+0x1c L8; .if (@$t15 == 0) { r $t12=400 } }
+gc

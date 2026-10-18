@@ -1,0 +1,2 @@
+.if (@$t12 > 0) { r $t12=@$t12-1; .printf "FRAME tick=%d A=%p pa=%p B=%p pb=%p\n", dwo(0x7ffe0320), @$t10, poi(@$t10+0x64), @$t11, poi(@$t11+0x64); df @$t10+0x1c L7; df @$t11+0x1c L7; df poi(@$t10+0x64)+0x1c L7; df poi(@$t11+0x64)+0x1c L7 }
+gc
