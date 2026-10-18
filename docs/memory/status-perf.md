@@ -617,12 +617,44 @@ Real time (release, `--audio=mute`, unattended, exact replays). The machine was 
 
 Until these are under ~30 ms on this Mac, QTE starts in those scenes will still trip the 34 ms test on some runs.
 
+## Look inputs, triggers and the recap (2026-10-18): done
+
+Follows "QTE starts" (its "Left" list). Branch `fix-lookperf`.
+
+**magnusCourtyard: the FX Color plane.** `MCSM_TRACE_LOOK=1` (route_bench) shows the frame-wide input that changes is the plane's opacity: the camera's FX Color is keyed by a chore and pulses on every frame (4,834 of 4,836 frames). Elsewhere only the recap's `adv_templeHubInterior101` copy fades it (199 frames); fog and exposure never move per frame in either run, the camera only at cuts. It is a real change, not NaN or a fresh object. In the exe the plane is one scene constant (BufferScene `sColorPlaneColor`); the port made it one of the frame-wide inputs, so all 257 objects rebuilt every frame. Now a plane change only rewrites `color_plane` where it differs.
+
+**wildernessTile: UV keys.** ~77 objects rebuilt every frame: the burning trees and fire blocks key `fx_mcFireLarge - Move V` and `fx_mcFireLargeBottom - Move V` (the fire flipbooks; found with `MCSM_TRACE_PROPS=wilderness`, names from the CRCs). Those keys only feed `uv_xform`, now written alone. Objects without LightEnv no longer decompose their node's transform each frame (the solve reads that point only with probes and LightEnv on).
+
+**The recap: triggers.** In the Ep102 recap the sim's trigger step took 80–90 ms in the slow frames (17 ms headless): the recap loads whole Ep101 scenes, and every trigger with no target name tests every Selectable of its scene each frame (72 % of agents are Selectables). The port re-hashed the key names, walked each agent's property chain twice per pair and built both oriented boxes for every pair. Now the symbols are hashed once, an agent's box is kept while its chain's deep version holds, its placement is kept for the step (recomputed after any trigger callback runs Lua), and the exe's sphere reject (0x9b9330) skips pairs whose spheres are apart by more than a rounding margin. Headless recap 20–33 s: 17.4 → 1.5 ms. `route_bench --fingerprint` is identical over run 185315 to 1700 s, run 144809 and run 153222. The empty `adv_previouslyOnMC102` base scene costs under 1 ms (`paint.overlay` 0.65 ms), so it is left as is.
+
+**TownFairHall's chore bursts: not our work.** Headless, the same frames run a steady 6–7 ms `g.chores` (JIT) with no bursts. In unattended player runs the bursts (4 Hz, ~50 % of frames) slow every section of both isolates at once (chores 2.5–3×, look and binding 1.3–1.5×, `loop.untimed` 4×) and grow with the machine's load (chores p50 13.8 ms at load ~11, 21 ms at ~14). The user's own run (185315) shows steady ~28 ms frames there with an occasional 45–60 ms one, not the 4 Hz pattern. So it is CPU contention (other agents' jobs; an unattended window may also get lower scheduling priority), not a code path. Not changed.
+
+**Measured** (release, patched engine, `--audio=mute`, unattended, exact replays, the same session; load average 9–14 throughout, the VS Code ripgrep gone after the first round). fps, gap p50 / p95 (ms), frames over 34 ms, `look` and `look.apply` p50 (ms), objects rebuilt a frame (base → after look fix → all fixes):
+
+| Window | fps | gap p50 / p95 | > 34 ms | look / apply | rebuilt |
+|---|---|---|---|---|---|
+| magnusCourtyard 252–275 s (run 144809) | 18.6 → 18.7 → 28.3 | 41 / 105 → 41 / 125 → 28 / 66 | 83 % → 60 % → 39 % | 20.8 / 18.7 → 5.6 / 2.6 → 4.4 / 2.2 | 257 → 1 |
+| wildernessTile 1604–1640 s (run 185315) | 22.6 → 40.4 → 18.9* | 40 / 71 → 22 / 38 → 34 / 154* | 72 % → 8 % → 49 %* | 20.5 / 16.4 → 8.0 / 4.3 → 11.0 / 6.5* | 77 → 1 |
+| TownFairHall 1122–1180 s (185315) | 30.0 → 25.2 → 34.0 | 28 / 64 → 35 / 84 → 24 / 50 | 37 % → 51 % → 32 % | 5.0 / 1.9 → 6.2 / 2.5 → 4.6 / 1.8 | 2.6 → 1 |
+| Ep102 recap 5–75 s (run 153222) | 24.4 → 38.2 → 58.3 | 26 / 131 → 18 / 64 → 14 / 32 | 35 % → 18 % → 4 % | 2.6 / 0.8 → 2.4 / 0.8 → 1.9 / 0.6 | 30 → 1.4 |
+
+On the merged branch (sp4 45745c5 merged in), at a quieter load of 5–8: wildernessTile 42.9 fps, gap p50 / p95 22.0 / 33.7 ms, 5 % over 34 ms, look 7.8 ms; magnusCourtyard 40.3 fps, 21.0 / 33.2 ms, 3 % over 34 ms, look 3.7 ms.
+
+\* that round ran at load 17 (its `sim.tick` p50 21 ms against 10 in the round before); the look's sections there are noise, the rebuilt count is not. The sim's `sim.tick` p50 is 10–30 ms in these runs and dominates what is left: it moves with the machine's load far more than with our changes.
+
+QTE prompt starts in magnusCourtyard (the frame before each): 262.41 / 265.42 / 271.07 s: 32.5 / 47.7 / 55.6 ms → 29.1 / 22.2 / 17.2 ms.
+
+**Equivalence:** captures byte-identical to base (sp4 dbe0a8b) — the treehouse D1 at 10.53/40 s with events and `audio.wav`, magnusCourtyard at 258/262.3 s, the recap at 24/31 s, wildernessTile at 1607/1611.5 s; fingerprints as above; mcsm_game trigger and Selectable tests pass.
+
+**Left:** the sim's frame under load (chore phase, render step); the look's outline hulls rebuild their constants map every frame.
+
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap`, `loop.lag` (the longest the loop was held, our sections included) and `loop.untimed` (held outside our timed work, `LoopMonitor`) per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.
 - `packages/mcsm_game/tool/bench.dart`: headless game phases.
 - `packages/mcsm_game/tool/sim_gc_bench.dart <route.jsonl> [--from= --until= --inline --stats]`: the sim on its own isolate sending snapshots to a GameView, headless; run under `dart --verbose_gc` for allocation, survivors and pauses without the UI.
 - `packages/mcsm_game/tool/preload_check.dart <route.jsonl> [--from= --until= --min=<ms> --keep --budget-mb=<n>]`: preload coverage along a route (each load no preload signal reached a frame ahead), the prefetched-but-unused peak and what the lookahead freed. Build it AOT (`dart build cli`).
+- route_bench `MCSM_TRACE_LOOK=1` (each 3D scene's frame-wide look inputs whenever one changes, a per-scene count at the end; `MCSM_TRACE_LOOK_QUIET=1` only the counts), `MCSM_TRACE_PROPS=<scene substring>` (frames each agent's chore-driven property changed, by key), `MCSM_BENCH_PERFRAME=1` (each frame's phases).
 - `MCSM_TRACE_QTE=1` (route_bench, preload_check, the player): each QTE prompt start's `GetFrameTime` and, in route_bench, every scene time-scale change ("QTE starts" above).
 - `packages/mcsm_game/tool/route_bench.dart <route.jsonl> [--from= --until= --fingerprint=<file>]`: replays a run's or dump's route headless and times the phases (`group.chores` = controllers + chores + apply, as the F1 graph groups them). `--fingerprint` writes the per-frame chore-output hash, the event log and agent placement: `cmp` two builds' files to prove an optimisation changes nothing. Build it AOT with `dart build cli -t tool/route_bench.dart` (the native Lua compiler is a code asset); `BENCH_FRAMES=<file>` lets `tools/profiler` window a `dart --observe` run on game time.
 - **Unattended runs** (`tool/run.sh`, which adds `--background=on`) need nothing from the user:
