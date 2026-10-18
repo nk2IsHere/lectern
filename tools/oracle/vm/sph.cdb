@@ -1,0 +1,5 @@
+r $t9=@$t9+1
+.printf "SPH n=%d edi=%p esi=%p ro=%p b324=%x d324=%x\n", @$t9, @edi, @esi, poi(@ebp-0x100), by(@edi+0x324), dwo(@edi+0x324)
+df @edi+0x31c L6
+.if (@$t9 >= 0n60) { bc 1 }
+gc
