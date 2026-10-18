@@ -838,8 +838,13 @@ class GameSession implements SceneHooks {
   /// inherit module_trigger; in creation order.
   final triggers = <Trigger>[];
 
+  /// The triggers' placement epoch: agents' placed boxes are computed once
+  /// per value (bumped at the step and whenever a trigger runs Lua).
+  int placeStamp = 0;
+
   /// The trigger update (0x6d83a0, frame step 18, after the NavCams).
   void updateTriggers() {
+    placeStamp++;
     for (final t in [...triggers]) {
       if (t.agent.alive) t.update();
     }

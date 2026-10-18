@@ -26,6 +26,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 String? _opt(List<String> args, String name) {
@@ -218,8 +219,17 @@ Future<void> main(List<String> args) async {
     }
     final t = g.runtime.time;
     if (t >= from) frames.add((t, cur));
+    if (_perFrame && t >= from) {
+      stdout.writeln(
+        'PF ${t.toStringAsFixed(4)} '
+        '${[for (final MapEntry(:key, :value) in cur.entries)
+          if (value >= 0.5) '$key=${value.toStringAsFixed(1)}'].join(' ')}',
+      );
+    }
     if (_trace.isNotEmpty && t >= from) _traceFrame(g, t);
     if (_traceQte) _traceScales(g, t);
+    if (_traceLook && t >= from) _traceLookInputs(g, t);
+    if (_traceProps != null && t >= from) _tracePropChanges(g);
     sink?.writeln('{"t": $t}');
     if (fp != null) {
       fp.writeln(
@@ -266,6 +276,8 @@ Future<void> main(List<String> args) async {
   }
   await sink?.close();
   await fp?.close();
+  if (_traceLook) _lookSummary();
+  if (_traceProps != null) _propSummary();
   stdout.writeln(
     '== route $routePath'
     ' t ${from.toStringAsFixed(1)}–${g.runtime.time.toStringAsFixed(1)}:'
@@ -358,4 +370,115 @@ void _traceFrame(GameSession g, double t) {
     }
   }
   stdout.writeln(b);
+}
+
+/// `MCSM_BENCH_PERFRAME=1`: prints each frame's phases of 0.5 ms or more.
+final _perFrame = Platform.environment['MCSM_BENCH_PERFRAME'] == '1';
+
+/// `MCSM_TRACE_LOOK=1`: from --from on, prints each 3D scene's frame-wide
+/// look inputs (fog, the camera's exposure, the FX Color plane) whenever one
+/// differs from the last frame's, as the look binding compares them.
+final _traceLook = Platform.environment['MCSM_TRACE_LOOK'] == '1';
+final _lookLast = <String, List<Object?>>{};
+final _lookQuiet = Platform.environment['MCSM_TRACE_LOOK_QUIET'] == '1';
+
+/// Per scene: frames each input changed (fog on, near, far, colour, camera,
+/// exposure, plane) and the frames seen.
+final _lookCounts = <String, List<int>>{};
+void _lookSummary() {
+  stdout.writeln('LOOKSUM scene frames fogOn near far color camera exp plane');
+  for (final MapEntry(:key, :value) in _lookCounts.entries) {
+    stdout.writeln('LOOKSUM $key ${value[7]} ${value.take(7).join(' ')}');
+  }
+}
+
+void _traceLookInputs(GameSession g, double t) {
+  for (final s in g.scenes.active) {
+    if (s.name.toLowerCase().startsWith('ui_')) continue;
+    Object? valueOf(String agent, String key) {
+      final e = g.slice.agent(agent, scene: s.name);
+      final v = g.runtime.properties(agent, entry: e);
+      if (v.has(key)) return v[key];
+      final sym = symbolOf(key);
+      if (v.has(sym)) return v[sym];
+      return e == null
+          ? g.slice.agentValue(agent, key)
+          : g.slice.agentValueOf(e, key);
+    }
+
+    final sc = SceneLook.read(g.slice, valueOf, scene: s.name);
+    final cam = s.camera?.name;
+    final exp = cam == null ? null : valueOf(cam, 'Exposure');
+    final fx = cam == null ? null : CameraFxColor.read(valueOf, cam);
+    final plane = colorPlane(sc, camera: fx);
+    final now = <Object?>[
+      sc.fogEnabled,
+      sc.fogNear,
+      sc.fogFar,
+      sc.fogColor,
+      cam,
+      exp,
+      plane,
+    ];
+    final was = _lookLast[s.name];
+    _lookLast[s.name] = now;
+    final c = _lookCounts.putIfAbsent(s.name, () => List.filled(8, 0));
+    c[7]++;
+    if (was == null) continue;
+    for (var i = 0; i < now.length; i++) {
+      if (was[i] != now[i]) c[i]++;
+    }
+    if (_lookQuiet) continue;
+    final diff = [
+      for (var i = 0; i < now.length; i++)
+        if (was[i] != now[i]) '#$i ${was[i]} -> ${now[i]}',
+    ];
+    if (diff.isNotEmpty) {
+      stdout.writeln('LOOK t=${t.toStringAsFixed(4)} ${s.name} $diff');
+    }
+  }
+}
+
+/// `MCSM_TRACE_PROPS=<scene substring>`: counts, per agent and key, the
+/// frames a chore-driven property's value changed (the agent's state's
+/// properties and transient properties), for the agents of matching scenes.
+final _traceProps = Platform.environment['MCSM_TRACE_PROPS'];
+final _propLast = <String, Map<Object?, String>>{};
+final _propCounts = <String, int>{};
+var _propFrames = 0;
+void _tracePropChanges(GameSession g) {
+  var any = false;
+  for (final s in g.scenes.active) {
+    if (!s.name.toLowerCase().contains(_traceProps!.toLowerCase())) continue;
+    any = true;
+    for (final a in s.agents) {
+      final st = g.runtime.states[a.name];
+      if (st == null) continue;
+      final now = <Object?, String>{
+        for (final MapEntry(:key, :value) in st.properties.entries)
+          key: '$value',
+        for (final MapEntry(:key, :value) in st.transientProperties.entries)
+          'E:$key': '$value',
+      };
+      final was = _propLast[a.name];
+      _propLast[a.name] = now;
+      if (was == null) continue;
+      for (final MapEntry(:key, :value) in now.entries) {
+        if (was[key] != value) {
+          final k = '${a.name} | $key';
+          _propCounts[k] = (_propCounts[k] ?? 0) + 1;
+        }
+      }
+    }
+  }
+  if (any) _propFrames++;
+}
+
+void _propSummary() {
+  stdout.writeln('PROPSUM frames $_propFrames');
+  final e = _propCounts.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  for (final x in e.take(80)) {
+    stdout.writeln('PROPSUM ${x.value} ${x.key}');
+  }
 }

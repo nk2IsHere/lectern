@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 import '../lua/objects.dart';
 import '../math3d.dart';
@@ -13,19 +14,41 @@ import '../session.dart';
 import 'math.dart' show luaToVec;
 import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
 
+// Key symbols, hashed once (the triggers ask every agent each frame).
+final _extentsMin = symbolOfLua('Extents Min');
+final _extentsMax = symbolOfLua('Extents Max');
+
 /// An agent's Selectable box (local min, max). The component comes with
 /// module_selectable, whose keys "Extents Min" / "Extents Max" feed it; an
 /// agent whose chain has neither key has no Selectable.
 (Vec, Vec)? selectableBox(GameSession s, GameAgent a) {
   final p = s.propsOf(a);
-  Vec? key(String k) {
-    final v = p.get(symbolOfLua(k))?.value;
+  // The answer holds while nothing in the agent's property chain changed
+  // (its deep version): the triggers ask about every agent of their scene
+  // each frame, and most have no Selectable (perf: Ep102's recap loads
+  // whole Ep101 scenes, 10+ ms a frame of misses walking the chains).
+  final version = p.deepVersion;
+  if (a.selectableBoxCache case (
+    final set,
+    final v,
+    final box,
+  ) when identical(set, p) && v == version) {
+    return box;
+  }
+  final box = _readBox(p);
+  a.selectableBoxCache = (p, version, box);
+  return box;
+}
+
+(Vec, Vec)? _readBox(PropSet p) {
+  Vec? key(int k) {
+    final v = p.get(k)?.value;
     if (v is! List || v.length < 3) return null;
     double c(int i) => f32((v[i] as num).toDouble());
     return Vec(c(0), c(1), c(2));
   }
 
-  final lo0 = key('Extents Min'), hi0 = key('Extents Max');
+  final lo0 = key(_extentsMin), hi0 = key(_extentsMax);
   if (lo0 == null && hi0 == null) return null;
   final lo = lo0 ?? Vec.zero, h = hi0 ?? Vec.zero;
   // Setup keeps the box non-flat: max = max(max, min + 0.001) per axis.
@@ -78,8 +101,8 @@ bool boxOnScreen(GameSession s, GameAgent cam, List<Vec> corners) {
 /// Oriented boxes in world space: centre, half extents, axes.
 typedef _Obb = (Vec, List<double>, List<Vec>);
 
-_Obb _obb(GameAgent a, (Vec, Vec) box) {
-  final (p, q) = a.world;
+_Obb _obb((Vec, Quat) world, (Vec, Vec) box) {
+  final (p, q) = world;
   final (lo, hi) = box;
   return (
     p + q.rotate(boxCentre(box)),
@@ -127,8 +150,66 @@ bool _obbOverlap(_Obb a, _Obb b) {
 
 /// Whether [a]'s box [ba] and [c]'s box [bc] overlap in their world
 /// transforms (0x9b9330: a sphere reject, then the separating axes).
-bool boxesOverlap(GameAgent a, (Vec, Vec) ba, GameAgent c, (Vec, Vec) bc) =>
-    _obbOverlap(_obb(a, ba), _obb(c, bc));
+/// [stamp]: the caller's placement epoch (the triggers' step, bumped
+/// whenever Lua ran): an agent's placed box is computed once per stamp.
+bool boxesOverlap(
+  GameAgent a,
+  (Vec, Vec) ba,
+  GameAgent c,
+  (Vec, Vec) bc, {
+  int? stamp,
+}) {
+  final pa = _place(a, ba, stamp), pc = _place(c, bc, stamp);
+  // The sphere reject (perf: the triggers test every Selectable of their
+  // scene each frame): only pairs apart by more than a margin over the
+  // float rounding of the separating-axis test are rejected, so the answer
+  // is always the one that test gives.
+  final dx = pc.cx - pa.cx, dy = pc.cy - pa.cy, dz = pc.cz - pa.cz;
+  final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+  final r = pa.radius + pc.radius;
+  if (d > r + 1e-2 + 1e-4 * (pa.scale + pc.scale + r)) return false;
+  return _obbOverlap(_obb(pa.world, ba), _obb(pc.world, bc));
+}
+
+/// An agent's Selectable box placed in the world: its transform, and the
+/// bounding sphere (centre, half diagonal; a non-unit rotation scales by
+/// |q|²) with the magnitude of its centre.
+final class PlacedBox {
+  int stamp = -1;
+  (Vec, Vec)? box;
+  (Vec, Quat) world = (Vec.zero, Quat.identity);
+  double cx = 0, cy = 0, cz = 0, radius = 0, scale = 0;
+}
+
+PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
+  final cached = a.placedBox;
+  if (stamp != null &&
+      cached != null &&
+      cached.stamp == stamp &&
+      identical(cached.box, box)) {
+    return cached;
+  }
+  final p = stamp == null ? PlacedBox() : (cached ?? PlacedBox());
+  final w = a.world;
+  final (lo, hi) = box;
+  final c = w.$1 + w.$2.rotate(boxCentre(box));
+  final q = w.$2;
+  final x = hi.x - lo.x, y = hi.y - lo.y, z = hi.z - lo.z;
+  p
+    ..stamp = stamp ?? -1
+    ..box = box
+    ..world = w
+    ..cx = c.x
+    ..cy = c.y
+    ..cz = c.z
+    ..radius =
+        0.5 *
+        math.sqrt(x * x + y * y + z * z) *
+        math.max(1.0, q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
+    ..scale = c.x.abs() + c.y.abs() + c.z.abs();
+  if (stamp != null) a.placedBox = p;
+  return p;
+}
 
 /// Ray against a box in the agent's frame: the entry distance (0 when the
 /// origin is inside), or null on a miss.

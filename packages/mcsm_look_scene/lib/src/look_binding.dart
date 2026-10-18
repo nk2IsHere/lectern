@@ -114,6 +114,9 @@ class _Draw {
   late TextureInstanceKeys instanceKeys;
   late double emissiveKey;
 
+  /// [readKeys] read new keys since the update last looked.
+  bool keysRead = false;
+
   /// `<stem> - Texture` on the look (null: the set's own or its Shader*
   /// override, [overrideTexture], which changes on its own).
   String? lookTexture;
@@ -122,6 +125,7 @@ class _Draw {
   void readKeys(AgentLook look) {
     if (identical(keysOf, look)) return;
     keysOf = look;
+    keysRead = true;
     uvKeys = look.textureTransform(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
     visibleKey = look.textureVisible(tt.diffuseTexture);
@@ -1552,11 +1556,11 @@ class LookBinding {
     // The frame's light state is final: unchanged objects reuse their
     // lighting (perf spec R3 A2).
     frame.beginSolve();
-    // The frame-wide material inputs (scene fog, exposure, FX Color plane):
-    // when they equal the last update's, an object whose agent look is the
-    // same instance has the same inputs as then (an AgentLook is immutable
-    // and re-read only when the agent's properties move; its draws' keys
-    // come from it), so its list isn't rebuilt.
+    // The frame-wide material inputs (scene fog, exposure): when they equal
+    // the last update's, an object whose agent look is the same instance has
+    // the same inputs as then (an AgentLook is immutable and re-read only
+    // when the agent's properties move; its draws' keys come from it), so
+    // its list isn't rebuilt.
     final sc0 = frame.scene;
     final frameInputs = <Object?>[
       sc0.fogEnabled,
@@ -1564,19 +1568,30 @@ class LookBinding {
       sc0.fogFar,
       sc0.fogColor,
       _exposure,
-      plane,
     ];
     final frameSame = _sameInputs(_frameInputs, frameInputs);
     _frameInputs = frameInputs;
+    // The FX Color plane is one scene-wide constant (BufferScene's
+    // sColorPlaneColor) that only `color_plane` reads: chores fade it every
+    // frame (magnusCourtyard's camera pulses its opacity), so a change of it
+    // alone rewrites that constant and rebuilds nothing.
+    final planeSame = _lastPlane == plane;
+    if (!planeSame) _lastPlane.setFrom(plane);
     var rebuilt = 0;
     lap(1);
     final boundFrame = ++_boundFrame;
     for (final o in _objects) {
       _bound(o, boundFrame);
+      // The LightEnv point (Telltale frame) only where the solve samples
+      // the probes; it reads no point otherwise.
       final env = o.lightEnvNode ?? o.agentNode;
-      final p = env == null
+      final p =
+          env == null ||
+              frame.probes == null ||
+              !frame.scene.lightEnvEnabled ||
+              !frame.agent(o.look.agent).lightEnv
           ? null
-          : telltaleTransform(env.globalTransform).position;
+          : mirrorTransform(env.globalTransform).getTranslation();
       final lighting = frame.solve(o.look, lightEnvPoint: p);
       final id = o.id;
       final last = o.packed;
@@ -1622,6 +1637,9 @@ class LookBinding {
         }
         rebuild = false;
       } else {
+        for (final d in o.draws) {
+          d.readKeys(look);
+        }
         final inputs = [
           sc.fogEnabled,
           sc.fogNear,
@@ -1639,12 +1657,12 @@ class LookBinding {
           look.specularColor,
           look.specularIntensity,
           _exposure,
-          plane,
           look.renderFxColorEnabled,
           look.renderColorCorrection,
-          // Chores key the diffuse texture's Move/Scale (fx_blockBreak's crack)
-          // and its Light Color Diffuse (the heart outline's hit flash).
-          for (final d in o.draws) (d..readKeys(look)).uvKeys,
+          // Chores key the diffuse texture's Light Color Diffuse (the heart
+          // outline's hit flash). Its Move/Scale keys (fx_blockBreak's crack,
+          // the burning trees' fire flipbooks every frame) feed `uv_xform`
+          // alone: written below without a rebuild.
           for (final d in o.draws) d.tintKeys,
           // The texture instance's draw keys and the alpha mode they give.
           for (final d in o.draws) d.instanceKeys,
@@ -1677,7 +1695,30 @@ class LookBinding {
         for (final k in changed) {
           d.material.parameters.setVec4(k, packed[k]!);
         }
-        if (rebuild) d.spec = _spec(d.tt, look);
+        final keysRead = d.keysRead;
+        d.keysRead = false;
+        if (rebuild) {
+          d.spec = _spec(d.tt, look);
+        } else {
+          // As materialParams writes them: the texture's UV keys (new only
+          // when the keys were re-read), and the plane unless the agent
+          // opts out.
+          if (keysRead) {
+            final uv = d.statics['uv_xform'];
+            if (uv != null && uv != d.uvKeys) {
+              uv.setFrom(d.uvKeys);
+              d.material.parameters.setVec4('uv_xform', uv);
+            }
+          }
+          if (!planeSame) {
+            final want = look.renderFxColorEnabled ? plane : _zero4;
+            final was = d.statics['color_plane'];
+            if (was != null && was != want) {
+              was.setFrom(want);
+              d.material.parameters.setVec4('color_plane', was);
+            }
+          }
+        }
         // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
         d.prim?.visible = !d.textureHidden && d.visibleKey;
         // `<stem> - Texture` (0x6a4790): chores swap the texture.
@@ -1830,6 +1871,10 @@ class LookBinding {
 
   /// The last update's frame-wide material inputs.
   List<Object?>? _frameInputs;
+
+  /// The FX Color plane the materials' `color_plane` was last written from.
+  final _lastPlane = Vector4.zero();
+  static final _zero4 = Vector4.zero();
 
   static bool _sameInputs(List<Object?>? a, List<Object?> b) {
     if (a == null || a.length != b.length) return false;

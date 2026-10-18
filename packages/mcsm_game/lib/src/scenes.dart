@@ -3,6 +3,7 @@
 // Scene_RemoveAll 0x49bf00).
 import 'package:mcsm_chore/mcsm_chore.dart';
 
+import 'api/selectable.dart' show PlacedBox;
 import 'math3d.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle;
 
@@ -31,6 +32,14 @@ class GameAgent {
   /// The name as stored (original case).
   String get name => data.name;
   bool alive = true;
+
+  /// [selectableBox]'s last answer: the props set, its deep version then,
+  /// and the box.
+  (Object, int, (Vec, Vec)?)? selectableBoxCache;
+
+  /// Its Selectable box placed in the world for the triggers' current
+  /// stamp (boxesOverlap).
+  PlacedBox? placedBox;
 
   /// The hidden flag (+0xb0): `AgentHide`, `Runtime: Visible`.
   bool hidden;
