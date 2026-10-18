@@ -16,6 +16,7 @@ void bindThreadApi(
   ScriptManager sm, {
   required double Function() frameTime,
   void Function(String name, LuaCFunction fn)? bind,
+  void Function(LuaThread L)? onFrameTime,
 }) {
   final b = bind ?? (String n, LuaCFunction f) => _set(vm, n, f);
   b('Yield', sm.yieldPlain);
@@ -84,6 +85,7 @@ void bindThreadApi(
   b('ThreadSleepAll', (L) => 0);
   b('ThreadWakeAll', (L) => 0);
   b('GetFrameTime', (L) {
+    onFrameTime?.call(L);
     L.push(frameTime());
     return 1;
   });

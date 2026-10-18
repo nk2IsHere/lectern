@@ -75,6 +75,10 @@ class DlgManager {
   final onChoiceTaken =
       <void Function(int id, ChoiceRegistration reg, int index)>[];
 
+  /// A Logic node of [dlg] applied its actions (the preloader follows the
+  /// dialog nodes they name).
+  final onLogicRan = <void Function(FlowDoc dlg, LogicNode node)>[];
+
   /// The engine's "Executing Dialog Node" event (0x7cecdd–0x7ced6e): a
   /// visible new node of a normal run (mode 1) opens an event with the
   /// node's id before its begin callback; it ends after the node's first

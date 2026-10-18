@@ -179,6 +179,7 @@ Future<void> main(List<String> args) async {
     close();
     phase = p;
   };
+  g.onFrameTime = qteProbe(g);
   var nextPlace = 0.0;
   final wall = Stopwatch()..start();
   var n = 0;
@@ -218,6 +219,7 @@ Future<void> main(List<String> args) async {
     final t = g.runtime.time;
     if (t >= from) frames.add((t, cur));
     if (_trace.isNotEmpty && t >= from) _traceFrame(g, t);
+    if (_traceQte) _traceScales(g, t);
     sink?.writeln('{"t": $t}');
     if (fp != null) {
       fp.writeln(
@@ -289,6 +291,38 @@ Future<void> main(List<String> args) async {
       '  p95 ${q(.95).toStringAsFixed(2).padLeft(7)}'
       '  max ${v.last.toStringAsFixed(2).padLeft(8)}',
     );
+  }
+}
+
+/// `MCSM_TRACE_QTE=1`: prints each `GetFrameTime` call QuickTimeEvent.lua's
+/// PlayerSucks makes (a QTE prompt's start or a timed-button check: the
+/// frame's dt against its 0.034 s test, the caller's line, the scene) and
+/// every change of a scene's time scale.
+final _traceQte = Platform.environment['MCSM_TRACE_QTE'] == '1';
+
+final _scales = <String, double>{};
+void _traceScales(GameSession g, double t) {
+  final seen = <String>{};
+  for (final s in g.scenes.active) {
+    seen.add(s.name);
+    final was = _scales[s.name] ?? 1;
+    if (s.timeScale != was) {
+      stdout.writeln(
+        'SCALE t=${t.toStringAsFixed(3)} ${s.name} '
+        '${s.timeScale.toStringAsFixed(4)}',
+      );
+    }
+    _scales[s.name] = s.timeScale;
+  }
+  for (final n in [..._scales.keys]) {
+    if (seen.contains(n)) continue;
+    if (_scales[n] != 1) {
+      stdout.writeln(
+        'SCALE t=${t.toStringAsFixed(3)} $n closed at '
+        '${_scales[n]!.toStringAsFixed(4)}',
+      );
+    }
+    _scales.remove(n);
   }
 }
 

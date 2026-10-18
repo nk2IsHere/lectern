@@ -164,6 +164,7 @@ class SimHost {
       // the synchronous loads.
       preload: a.capture == null,
     );
+    game.onFrameTime = qteProbe(game, (m) => log('qte: $m'));
     // The sim boundary tracks the game's properties from the start.
     final extractor = FrameExtractor(game, shareLog: shareLog);
     // Boot after the assignment: RandomSeed reads os.time (the closure

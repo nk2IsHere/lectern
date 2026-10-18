@@ -715,6 +715,20 @@ class SliceIndex {
 
   final _dirIndex = <String, Map<String, String>>{};
 
+  /// The slice's chore files (`x.chore`) whose lower-case names start with
+  /// [prefix] (lower case), from the folder's listing (read once).
+  List<String> choresWithPrefix(String prefix) {
+    _find('json/chore', '');
+    return [
+      for (final MapEntry(:key, :value) in _dirIndex['json/chore']!.entries)
+        if (key.startsWith(prefix) && key.endsWith('.chore.json'))
+          File(value).uri.pathSegments.last.replaceFirst(
+            RegExp(r'\.json$', caseSensitive: false),
+            '',
+          ),
+    ];
+  }
+
   static int _bytes(String path) {
     try {
       return File(path).lengthSync();

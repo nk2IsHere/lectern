@@ -60,6 +60,7 @@ Future<void> main(List<String> args) async {
     preload: true,
     log: (_) {},
   );
+  g.onFrameTime = qteProbe(g);
   _boot(g, replay.start!);
   if (_opt(args, 'budget-mb') case final String mb) {
     g.preloader!.lookAheadBytes = int.parse(mb) << 20;

@@ -9,6 +9,8 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 
+import 'lua/objects.dart' show symbolOfLua;
+
 class Preloader {
   Preloader(
     this.slice,
@@ -73,11 +75,14 @@ class Preloader {
     FlowNode? node,
     FlowChild? child,
     int limit,
-    void Function(String file) visit,
-  ) {
+    void Function(String file) visit, {
+    List<int> then = const [],
+    bool namedByLogic = false,
+  }) {
     final queue = <int>[];
     if (node != null) queue.add(node.id);
     if (child != null && !child.link.isNull) queue.add(child.link.id);
+    queue.addAll(then);
     final seen = <int>{};
     while (queue.isNotEmpty && seen.length < limit) {
       final id = queue.removeAt(0);
@@ -102,6 +107,16 @@ class Preloader {
           queue.add(t.id);
         }
       }
+      // A Logic node that sets a key to the name of a node in this dialog
+      // (`Combat Enemy - Dialog On Death By Damage`, `QTE - On Failure
+      // Play Dialog`, `Script - Dialog Node`): the scripts run that node by
+      // name when the event comes (Game_RunDialog), often in the frame the
+      // key is read, too late for a signal then.
+      if (namedByLogic && n is LogicNode) {
+        for (final crc in _logicNames[n] ??= _ruleStrings(n.rule)) {
+          if (doc.nodesNamed(crc).firstOrNull case final t?) queue.add(t.id);
+        }
+      }
     }
   }
 
@@ -115,16 +130,71 @@ class Preloader {
   ///
   /// Within [lookAheadBytes]; past it, the farther chores wait for a later
   /// node. A choice's outcomes not taken are freed again ([choiceTaken]).
+  ///
+  /// A [node] inside a child chain (a case, a choice, a sequence element)
+  /// also reaches what follows its owners: when the chain ends, the owner
+  /// moves on to its `next` (a cutscene's last case runs into a Wait and a
+  /// Jump to the QTE's timer, Ep102 cs_arrival → timer_runJesseRun).
   void lookAhead(int id, FlowDoc doc, FlowNode node, {int limit = 32}) {
     final want = <String>{};
     var bytes = 0;
-    _walk(doc, node, null, limit, (file) {
-      final key = file.toLowerCase();
-      if (bytes >= lookAheadBytes || !want.add(key)) return;
-      bytes += _bytes[key] ??= _sizeOf(file);
-      choreFile(file, pin: false);
-    });
+    _walk(
+      doc,
+      node,
+      null,
+      limit,
+      (file) {
+        final key = file.toLowerCase();
+        if (bytes >= lookAheadBytes || !want.add(key)) return;
+        bytes += _bytes[key] ??= _sizeOf(file);
+        choreFile(file, pin: false);
+      },
+      then: _continuations(doc, node),
+      namedByLogic: true,
+    );
     _ahead[id] = want;
+  }
+
+  /// A UI scene ([scene], `ui_*.scene`) was added: its own chores (the
+  /// slice's `<stem>_*.chore`, at most [limit]), which its scripts play by
+  /// names they build when the moment comes (QuickTimeEvent_UI.lua's
+  /// `ui_action_promptShowKeyboardDown` on a QTE's first frame).
+  void uiScene(String scene, {int limit = 64}) {
+    final name = scene.toLowerCase();
+    if (!name.startsWith('ui_') || !name.endsWith('.scene')) return;
+    final stem = name.substring(0, name.length - '.scene'.length);
+    final files = slice.choresWithPrefix('${stem}_');
+    if (files.length > limit) return;
+    for (final f in files) {
+      choreFile(f);
+    }
+  }
+
+  /// A Logic node of [doc] ran (DlgManager.onLogicRan): the nodes of [doc]
+  /// its actions name by a String value (`Combat Enemy - Dialog On Death
+  /// By Damage`, `QTE - On Failure Play Dialog`, `Script - Dialog Node`),
+  /// which the scripts run by name when the event comes (Game_RunDialog),
+  /// are preloaded as DlgPreload would ([limit] nodes each). Ep102's
+  /// cs_killedGhastWithArrow starts the next QTE's timer chore.
+  void logicRan(FlowDoc doc, LogicNode node, {int limit = 8}) {
+    for (final crc in _logicNames[node] ??= _ruleStrings(node.rule)) {
+      if (doc.nodesNamed(crc).firstOrNull case final t?) {
+        dialog(doc, t, null, limit: limit);
+      }
+    }
+  }
+
+  /// The `next` of each node owning [node]'s chain, innermost first.
+  static List<int> _continuations(FlowDoc doc, FlowNode node) {
+    final out = <int>[];
+    var n = node;
+    for (var depth = 0; depth < 8; depth++) {
+      final p = parentOf(doc, n);
+      if (p == null) break;
+      if (!p.next.isNull) out.add(p.next.id);
+      n = p;
+    }
+    return out;
   }
 
   /// Instance [id]'s choice pass took [choices]' [taken]
@@ -402,6 +472,27 @@ class Preloader {
   }
 
   static final _logicChores = Expando<List<String>>('logic node chores');
+  static final _logicNames = Expando<List<int>>('logic node string values');
+
+  /// The symbols of the non-empty String values a rule's actions set.
+  static List<int> _ruleStrings(FlowRule rule) {
+    final out = <int>[];
+    void group(LogicGroup g) {
+      for (final i in g.items) {
+        for (final p in i.props.props) {
+          if (p.value case final String v
+              when p.type == 'String' && v.isNotEmpty) {
+            out.add(symbolOfLua(v));
+          }
+        }
+      }
+      g.groups.forEach(group);
+    }
+
+    group(rule.actions);
+    group(rule.elseActions);
+    return out;
+  }
 
   static List<String> _ruleChores(FlowRule rule) {
     final out = <String>[];

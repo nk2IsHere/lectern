@@ -40,6 +40,11 @@ void main() {
           ], []),
         );
         fx.chore(
+          'ui_action_promptShow.chore',
+          chore('ui_action_promptShow.chore', 1, [], []),
+        );
+        fx.chore('ui_actionBar.chore', chore('ui_actionBar.chore', 1, [], []));
+        fx.chore(
           'voiced.chore',
           chore('voiced.chore', 1, [
             resource(resName: 'cccccccccccccccc', typeCrc: TypeCrc.languageRes),
@@ -104,6 +109,17 @@ void main() {
       'bbbbbbbbbbbbbbbb',
       'cccccccccccccccc',
     });
+  });
+
+  // QuickTimeEvent_UI.lua builds its prompt chores' names on the QTE's
+  // first frame; the UI scene's own chores are parsed when it is added.
+  test('an added UI scene prefetches its own chores', () async {
+    f.session.preloader!.uiScene('ui_action.scene');
+    final loads = await loadsAfterIdle((s) {
+      expect(s.chore('ui_action_promptShow.chore'), isNotNull);
+      s.chore('ui_actionBar.chore');
+    });
+    expect(loads, ['chore ui_actionbar.chore'], reason: 'another scene\'s');
   });
 
   test('a chore parsed before the preloader reached it still reports its '
@@ -211,6 +227,47 @@ void main() {
       expect(s.unusedBytes, 0);
     });
 
+    // Ep102 cs_arrival: the last shot sits in a Conditional's case; when
+    // the case ends, the Conditional's next runs (a Wait, then a Jump to
+    // the QTE timer). The chain's owners' continuations are ahead too.
+    test(
+      'a node inside a child chain reaches what follows its owner',
+      () async {
+        final base = testFlow();
+        final nested = FlowDoc.fromJson(
+          base.toJson()
+            ..['nodes'] = [
+              for (final n in base.nodes)
+                if (n.id == 31)
+                  TextNode(
+                    NodeHeader(
+                      id: 31,
+                      prev: FlowLink(0x51, 2),
+                      props: FlowObjectProps.none,
+                    ),
+                    langId: 1,
+                  ).toJson()
+                else if (n.id == 12)
+                  ExchangeNode(
+                    NodeHeader(
+                      id: 12,
+                      next: FlowLink(nullDlgObjId, 1),
+                      props: FlowObjectProps.none,
+                    ),
+                    priority: 9900.7,
+                    chore: FlowHandle(symbolOfLua('long.chore'), 'long.chore'),
+                    entries: const [],
+                  ).toJson()
+                else
+                  n.toJson(),
+            ],
+        );
+        p.lookAhead(1, nested, nested.node(31)!);
+        final loads = await loadsAfterIdle((s) => s.chore('long.chore'));
+        expect(loads, isEmpty, reason: 'the Choices node 21 goes on to 12');
+      },
+    );
+
     test('past its budget it asks for nothing more', () async {
       p.lookAheadBytes = 0;
       p.lookAhead(1, doc, doc.node(21)!);
@@ -274,6 +331,61 @@ void main() {
       final loads = await loadsAfterIdle((s) => s.chore('short.chore'));
       expect(loads, isEmpty);
     });
+
+    // Ep102 NetherTransition: a Logic node sets the Ghast's "Combat Enemy -
+    // Dialog On Death By Damage" to cs_killedGhastWithArrow, which
+    // CombatGhastAI.lua runs by name when the ghast dies.
+    test(
+      'a Logic node that names a node of the dialog reaches its chores',
+      () async {
+        final logic = LogicNode(
+          NodeHeader(
+            id: 60,
+            next: FlowLink(nullDlgObjId, 1),
+            props: FlowObjectProps.none,
+          ),
+          rule: FlowRule(
+            name: '',
+            runtimePropName: '',
+            flags: 0,
+            agentCategory: '',
+            conditions: _group(const []),
+            actions: _group([
+              LogicItem(
+                agent: 'Ghast',
+                name: 'Ghast',
+                props: FlowPropertySet(
+                  props: [
+                    FlowProp(
+                      FlowSym(
+                        symbolOfLua('Combat Enemy - Dialog On Death By Damage'),
+                        'Combat Enemy - Dialog On Death By Damage',
+                      ),
+                      'String',
+                      'go',
+                    ),
+                  ],
+                ),
+                negate: const [],
+                comparison: const [],
+                action: const [],
+              ),
+            ]),
+            elseActions: _group(const []),
+          ),
+        );
+        final d = FlowDoc.fromJson(
+          testFlow().toJson()
+            ..['nodes'] = [
+              for (final n in testFlow().nodes) n.toJson(),
+              logic.toJson(),
+            ],
+        );
+        p.lookAhead(1, d, d.node(60)!);
+        final loads = await loadsAfterIdle((s) => s.chore('long.chore'));
+        expect(loads, isEmpty, reason: 'node "go" plays long.chore');
+      },
+    );
   });
 
   test('without preload a session has no pool (headless runs as before)', () {

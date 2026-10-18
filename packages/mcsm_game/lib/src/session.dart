@@ -112,7 +112,13 @@ class LuaContext {
       calls: session.apiCalls,
       bound: session.apiBound,
     )..registerAll(session.engineNames);
-    bindThreadApi(vm, sm, frameTime: () => session.dt, bind: api.bind);
+    bindThreadApi(
+      vm,
+      sm,
+      frameTime: () => session.dt,
+      bind: api.bind,
+      onFrameTime: (L) => session.onFrameTime?.call(L),
+    );
     bindSceneApi(this);
     bindFrameApi(this);
     bindAgentApi(this);
@@ -558,6 +564,9 @@ class GameSession implements SceneHooks {
           for (final c in reg.choices) c.child,
         ], i),
       );
+      // A Logic node that names a node of its dialog (a death or QTE
+      // outcome the scripts run by name later) preloads that node.
+      dlg.onLogicRan.add(p.logicRan);
     }
     runtime.engine.events.listen(subtitles.onEvent);
     // A chore's attachment writes the agent's Location Info, whose engine
@@ -723,6 +732,10 @@ class GameSession implements SceneHooks {
 
   /// Each frame's dt as [tick] starts it (the input recorder).
   void Function(double dt)? onTick;
+
+  /// Each script call of `GetFrameTime`, with the calling thread (a probe:
+  /// route_bench's `MCSM_TRACE_QTE` finds QuickTimeEvent.lua's PlayerSucks).
+  void Function(LuaThread L)? onFrameTime;
 
   /// Enqueue (0x56f820): platform codes fan out through the remap; nothing
   /// is queued while the gate is closed.
@@ -2468,6 +2481,7 @@ class GameSession implements SceneHooks {
   @override
   void sceneAddFinished(GameScene s) {
     runtime.log.add(runtime.time, 'scene_open', {'scene': s.name, 'add': true});
+    preloader?.uiScene(s.name);
     _hook('EngineOnSceneAddFinished', s);
   }
 

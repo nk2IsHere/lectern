@@ -139,6 +139,9 @@ class _Logic extends NodeInstance {
     if (status == 1) {
       count();
       m.rules.execute((node as LogicNode).rule);
+      for (final f in m.onLogicRan) {
+        f(dlg, node as LogicNode);
+      }
     }
     return 3;
   }
