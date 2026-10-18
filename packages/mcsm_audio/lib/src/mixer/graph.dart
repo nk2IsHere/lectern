@@ -99,6 +99,11 @@ class MixerGraph implements StripSink {
       problem('unknown snapshot $path');
       return null;
     }
+    return startSnapshotDef(d);
+  }
+
+  /// A snapshot instance of [d] (an event instrument's snapshot).
+  SnapshotInstance startSnapshotDef(EventDef d) {
     final s = SnapshotInstance(d, _started++);
     _active.add(s);
     return s;

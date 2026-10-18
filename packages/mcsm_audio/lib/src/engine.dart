@@ -133,7 +133,9 @@ class AudioEngine implements AudioRenderer {
     this.voices,
     int seed = 0,
     void Function(String)? log,
-  }) : player = EventPlayer(banks, samples, seed: seed, log: log);
+  }) : player = EventPlayer(banks, samples, seed: seed, log: log) {
+    player.startSnapshot = mixer.startSnapshotDef;
+  }
 
   final EventPlayer player;
   final MixerGraph mixer;

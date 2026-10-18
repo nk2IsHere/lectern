@@ -169,6 +169,8 @@ pub struct Cx<'a> {
     slots: &'a mut Vec<Option<SrcRef>>,
     /// Where voices read their sources' samples.
     chunk: &'a mut [f32],
+    /// The last key given to a snapshot an event instrument started.
+    snap_key: &'a mut i64,
 }
 
 impl Cx<'_> {
@@ -941,14 +943,76 @@ enum Body {
     Empty,
     /// [fade_from]: a stolen voice's declick starts at this pass frame (then
     /// at 0 in later passes); [faded]: frames of it done.
-    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)>, fade_from: Option<i64>, faded: i64 },
+    /// [bend]: semitones on top of [rate] this block (a scatterer's pitch
+    /// envelope moving its spawn).
+    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)>, fade_from: Option<i64>, faded: i64, bend: f64 },
     /// A nested event: an instance from its instrument's pool, back there
     /// when the sound goes.
     Nested { event: Owned<Inst>, inst: &'static crate::model::Inst },
     /// Its live spawns are the sounds it owns ([spawn_owner]) that haven't
     /// ended.
-    Scatter { inst: &'static crate::model::Inst, spawned: i64, stopped: bool },
+    Scatter { inst: &'static crate::model::Inst, spawned: i64, stopped: bool, env: Option<ScatEnv> },
+    /// An event instrument on a snapshot (Dart `_SnapshotSound`): [key]
+    /// names its snapshot in the mixer once started; [at] the 3D position
+    /// last sent to it.
+    Snapshot { inst: &'static crate::model::Inst, key: i64, at: Option<(f64, f64)> },
 }
+
+/// A scatterer's pitch AHDSR (Dart `_Scatter.env` and its state): the
+/// pitch it was played at, seconds since it started and into its release
+/// (−1: not releasing), the release's starting level, and scatterer-time
+/// frames to the next spawn (−1: not started).
+#[derive(Clone, Copy)]
+struct ScatEnv {
+    m: &'static crate::model::Mod,
+    prop: &'static Prop,
+    s0: f64,
+    age: f64,
+    released: f64,
+    from: f64,
+    clock: f64,
+}
+
+impl ScatEnv {
+    fn level(&self) -> f64 {
+        if self.released < 0.0 {
+            env_level(self.m, self.age)
+        } else {
+            self.from * (1.0 - self.released / self.m.release)
+        }
+    }
+
+    /// Leaving its region: true when it stops now (no release).
+    fn untrigger(&mut self) -> bool {
+        if self.m.release > 0.0 {
+            if self.released < 0.0 {
+                self.from = self.level();
+                self.released = 0.0;
+            }
+            return false;
+        }
+        true
+    }
+}
+
+/// What an instance's snapshot instruments ask of the mixer's snapshots,
+/// applied after the instance renders (in order).
+pub enum SnapOp {
+    Start(Owned<Snap>),
+    Set { key: i64, guid: i32, value: f64 },
+    Auto { key: i64, dist: f64, cone: f64 },
+    Stop(i64),
+}
+
+/// Snapshot instances an instance's snapshot instruments can start: two
+/// each, built with it.
+struct SnapPool {
+    inst: &'static crate::model::Inst,
+    free: Vec<Owned<Snap>>,
+}
+
+const SNAP_POOL: usize = 2;
+const SNAP_OPS: usize = 32;
 
 struct Sound {
     /// The instance's count of sounds when it started (names a scatterer's
@@ -981,6 +1045,8 @@ struct Locked {
     bus: usize,
     rate: f64,
     gain: f64,
+    /// The start offset in source frames (property 9).
+    seek: f64,
 }
 
 /// A pitched instance's resampler, built with the instance (when its pitch
@@ -1152,6 +1218,10 @@ pub struct Inst {
     cap: usize,
     /// The nested events it can start.
     nested: Vec<Pool>,
+    /// The snapshots its snapshot instruments can start, and their asks
+    /// this pass (its nested events' come up into it).
+    snaps: Vec<SnapPool>,
+    snap_out: Vec<SnapOp>,
     /// Effects the mixer doesn't have (reported when it starts).
     unsupported: Vec<&'static Fx>,
     /// A pass's send scratch, fade gains, and (as a nested event) the
@@ -1234,6 +1304,16 @@ impl Vals<'_> {
             }
         }
     }
+}
+
+/// A start offset of [ms] into [src], in its frames: past the end wraps
+/// (EventInstance `_seekFrames`).
+fn seek_frames(src: &SrcRef, ms: f64) -> f64 {
+    let frames = src.frames();
+    if ms <= 0.0 || frames <= 0 {
+        return 0.0;
+    }
+    dmod(ms * src.rate() as f64 / 1000.0, frames as f64)
 }
 
 fn ui_offset(p: &Prop, pct: f64) -> f64 {
@@ -1338,10 +1418,18 @@ impl Inst {
         let input_bus = def.input_bus.as_ref().map(|bus| Strip::build(b, bus, cap, &def.keys, &mut unsupported));
         // The nested events it can start, each instrument's pool built.
         let mut nested: Vec<Pool> = Vec::new();
+        let mut snaps: Vec<SnapPool> = Vec::new();
         let mut multis = 0;
         {
             let mut add = |i: &'static crate::model::Inst, p: f64, n: usize| {
                 let Some(d) = i.nested.as_deref() else { return };
+                if d.snapshot {
+                    if !snaps.iter().any(|q| std::ptr::eq(q.inst, i)) {
+                        let free = (0..SNAP_POOL).map(|_| Owned::new(b.garbage, Snap::build(d))).collect();
+                        snaps.push(SnapPool { inst: i, free });
+                    }
+                    return;
+                }
                 if nested.iter().any(|q| std::ptr::eq(q.inst, i)) {
                     return;
                 }
@@ -1426,6 +1514,8 @@ impl Inst {
             outer,
             cap,
             nested,
+            snap_out: Vec::with_capacity(if snaps.is_empty() { 0 } else { SNAP_OPS }),
+            snaps,
             unsupported,
             scratch: vec![0.0; cap * 2],
             gains: vec![0.0; cap],
@@ -1671,8 +1761,14 @@ impl Inst {
     /// A sound that goes: a nested event's instance back to its pool (its
     /// own sounds let go), anything else to the collector.
     fn release(&mut self, s: Sound) {
+        if let Body::Snapshot { key, .. } = s.body {
+            if key >= 0 {
+                self.snap_ask(SnapOp::Stop(key));
+            }
+        }
         if let Body::Nested { mut event, inst } = s.body {
             event.clear_sounds();
+            self.snap_up(&mut event);
             event.programmer = None;
             event.locked.fill_with(|| None);
             if let Some(p) = self.nested.iter_mut().find(|p| std::ptr::eq(p.inst, inst)) {
@@ -1733,7 +1829,7 @@ impl Inst {
             }
             Body::Nested { event, .. } => event.stop(false),
             Body::Scatter { stopped, .. } => *stopped = true,
-            Body::Empty => s.ended = true,
+            Body::Empty | Body::Snapshot { .. } => s.ended = true,
         }
     }
 
@@ -1781,8 +1877,12 @@ impl Inst {
                         event.stop(true);
                     }
                 }
-                Body::Scatter { stopped, .. } => *stopped = true,
-                Body::Voice { .. } => {
+                Body::Scatter { stopped, env, .. } => {
+                    if env.as_mut().is_none_or(|e| e.untrigger()) {
+                        *stopped = true;
+                    }
+                }
+                Body::Voice { .. } | Body::Snapshot { .. } => {
                     if cutoff {
                         s.ended = true;
                     }
@@ -1797,6 +1897,9 @@ impl Inst {
         let Some(p) = inst.prop(index) else { return 0.0 };
         let mut sum = 0.0;
         for m in &p.mods {
+            if m.kind == MOD_AHDSR && index == 1 && inst.kind == INST_SCATTERER {
+                continue; // render_scatter_env plays it
+            }
             if m.kind != MOD_RANDOM {
                 problem!(cx, "unsupported modulator {} in {}", cx.s(m.type_str), cx.s(self.def.path));
                 continue;
@@ -1805,6 +1908,31 @@ impl Inst {
             sum += if index == 0 { u } else { u / 100.0 * 48.0 };
         }
         sum
+    }
+
+    /// The start offset (property 9) of [inst] in ms (EventInstance
+    /// `_startOffset`).
+    fn start_offset(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst) -> f64 {
+        let base = inst.seek;
+        let Some(p) = inst.prop(9) else { return base };
+        if p.mods.is_empty() {
+            return base;
+        }
+        let mut ui = match &p.map {
+            Some(m) => map_unmap(m, base),
+            None => base,
+        };
+        for m in &p.mods {
+            if m.kind != MOD_RANDOM {
+                problem!(cx, "unsupported modulator {} in {}", cx.s(m.type_str), cx.s(self.def.path));
+                continue;
+            }
+            ui += self.rng.range(m.min, m.max) / 100.0 * p.map.as_ref().map_or(1.0, map_span);
+        }
+        match &p.map {
+            Some(m) => map_map(m, ui),
+            None => dmax(0.0, ui),
+        }
     }
 
     fn pick(&mut self, multi: &'static crate::model::Inst) -> Option<&'static crate::model::Inst> {
@@ -1859,7 +1987,7 @@ impl Inst {
             at += dround(ms * RATE_F / 1000.0);
         }
         let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
-        self.play(cx, inst, at, owner, bus, inst.flags & 1 != 0, 0.0, 0.0, None, false, NO_VIA);
+        self.play(cx, inst, at, owner, bus, inst.flags & 1 != 0, 0.0, 0.0, None, false, 0.0, NO_VIA);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1875,6 +2003,7 @@ impl Inst {
         mut pitch: f64,
         pan: Option<(f64, f64)>,
         lp: bool,
+        mut seek_ms: f64,
         via: Via,
     ) {
         if inst.poly > 0 && !self.admit(cx, inst, at) {
@@ -1883,20 +2012,31 @@ impl Inst {
         let via = via.with(inst);
         volume += inst.volume + self.modulation(cx, inst, 0);
         pitch += inst.pitch + self.modulation(cx, inst, 1);
+        seek_ms += self.start_offset(cx, inst);
         let lp = lp || inst.loop_count == -1;
         match inst.kind {
             INST_MULTI => {
                 if let Some(e) = self.pick(inst) {
-                    self.play(cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp, via);
+                    self.play(cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp, seek_ms, via);
                 }
                 return;
             }
             INST_SCATTERER => {
-                self.add_sound(cx, owner, false, bus, at, Body::Scatter { inst, spawned: 0, stopped: false }, via);
+                let mut env = None;
+                if let Some(pp) = inst.prop(1) {
+                    for m in &pp.mods {
+                        if m.kind == MOD_AHDSR {
+                            env = Some(ScatEnv { m, prop: pp, s0: pitch, age: 0.0, released: -1.0, from: 0.0, clock: -1.0 });
+                        }
+                    }
+                }
+                self.add_sound(cx, owner, false, bus, at, Body::Scatter { inst, spawned: 0, stopped: false, env }, via);
                 return;
             }
             INST_EVENT => {
-                if inst.nested.is_none() {
+                let Some(nd) = inst.nested.as_deref() else { return };
+                if nd.snapshot {
+                    self.add_sound(cx, owner, cutoff, bus, at, Body::Snapshot { inst, key: -1, at: None }, via);
                     return;
                 }
                 let rng = Rng::new(dfloor(self.rng.next() * 4294967296.0));
@@ -1937,8 +2077,8 @@ impl Inst {
             }
         };
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
-        let body =
-            Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos: 0.0, pan, fade_from: None, faded: 0 };
+        let pos = seek_frames(&src, seek_ms);
+        let body = Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos, pan, fade_from: None, faded: 0, bend: 0.0 };
         self.add_sound(cx, owner, cutoff, bus, at, body, via);
     }
 
@@ -1984,7 +2124,7 @@ impl Inst {
         let vol = sc_inst.volume + self.modulation(cx, sc_inst, 0);
         let pit = sc_inst.pitch + self.modulation(cx, sc_inst, 1);
         let pan = self.position(e);
-        self.play(cx, e, at, owner, sc_bus, false, vol, pit, pan, false, NO_VIA);
+        self.play(cx, e, at, owner, sc_bus, false, vol, pit, pan, false, 0.0, NO_VIA);
     }
 
     // --- sounds ------------------------------------------------------------
@@ -1998,7 +2138,9 @@ impl Inst {
             Body::Empty => false,
             Body::Voice { .. } => self.render_voice(cx, s, frames),
             Body::Nested { .. } => self.render_nested(cx, s, frames),
-            Body::Scatter { inst, spawned, stopped } => {
+            Body::Snapshot { .. } => self.render_snapshot(cx, s, frames),
+            Body::Scatter { env: Some(_), .. } => self.render_scatter_env(cx, s, frames),
+            Body::Scatter { inst, spawned, stopped, env: None } => {
                 // The scatterer spawns into this instance while it renders.
                 let owner = spawn_owner(s.serial);
                 let (mut spawned, mut delay) = (spawned, s.delay);
@@ -2032,16 +2174,150 @@ impl Inst {
                     }
                 }
                 s.delay = delay;
-                s.body = Body::Scatter { inst, spawned, stopped: stop };
+                s.body = Body::Scatter { inst, spawned, stopped: stop, env: None };
                 alive
             }
         }
     }
 
+    /// A snapshot ask (dropped, with a problem later, when full: the pool
+    /// is sized for S1's few snapshot instruments).
+    fn snap_ask(&mut self, op: SnapOp) {
+        if self.snap_out.len() < self.snap_out.capacity() {
+            self.snap_out.push(op);
+        }
+    }
+
+    /// A nested event's snapshot asks, up into this instance's.
+    fn snap_up(&mut self, event: &mut Inst) {
+        let mut out = std::mem::take(&mut event.snap_out);
+        for op in out.drain(..) {
+            self.snap_ask(op);
+        }
+        event.snap_out = out;
+    }
+
+    /// An event instrument on a snapshot (Dart `_SnapshotSound.render`).
+    fn render_snapshot(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
+        if s.delay >= frames {
+            s.delay -= frames;
+            return true;
+        }
+        s.delay = 0;
+        let Body::Snapshot { inst, key, at } = &mut s.body else { unreachable!() };
+        let inst: &'static crate::model::Inst = inst;
+        if *key < 0 {
+            let snap = self.snaps.iter_mut().find(|p| std::ptr::eq(p.inst, inst)).and_then(|p| p.free.pop());
+            let Some(mut snap) = snap else {
+                problem!(cx, "snapshot instrument pool of {} empty: one refused", cx.s(self.def.path));
+                return false;
+            };
+            *cx.snap_key += 1;
+            *key = *cx.snap_key;
+            snap.key = *key;
+            snap.scale = inst.snap_intensity / 100.0;
+            for st in &inst.stubs {
+                snap.set_guid(st.guid, st.initial);
+            }
+            if let Some((_, d, c)) = self.spatial {
+                snap.set_auto(d, c);
+                *at = Some((d, c));
+            }
+            let k = *key;
+            self.snap_ask(SnapOp::Start(snap));
+            self.snap_stubs(inst, k);
+            return true;
+        }
+        let k = *key;
+        if let Some((_, d, c)) = self.spatial {
+            if *at != Some((d, c)) {
+                *at = Some((d, c));
+                self.snap_ask(SnapOp::Auto { key: k, dist: d, cone: c });
+            }
+        }
+        self.snap_stubs(inst, k);
+        true
+    }
+
+    /// The stubs' automation onto snapshot [key].
+    fn snap_stubs(&mut self, inst: &'static crate::model::Inst, key: i64) {
+        for st in &inst.stubs {
+            if let Some(v) = self.vals().automated(inst.prop(st.index), None) {
+                self.snap_ask(SnapOp::Set { key, guid: st.guid, value: v });
+            }
+        }
+    }
+
+    /// A scatterer with a pitch AHDSR (Dart `_Scatter._renderEnv`).
+    fn render_scatter_env(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
+        let Body::Scatter { inst, mut spawned, stopped, env: Some(mut e) } = s.body else { unreachable!() };
+        if stopped {
+            return false;
+        }
+        let owner = spawn_owner(s.serial);
+        let stop = |s: &mut Sound, spawned: i64, e: ScatEnv| {
+            s.body = Body::Scatter { inst, spawned, stopped: true, env: Some(e) };
+            false
+        };
+        if e.released >= 0.0 && e.released >= e.m.release {
+            return stop(s, spawned, e);
+        }
+        let p = e.prop;
+        let mut st = e.s0 + ui_offset(p, e.level());
+        if let Some(m) = &p.map {
+            if !m.y.is_empty() {
+                st = dclamp(st, m.y[0], m.y[m.y.len() - 1]);
+            }
+        }
+        let bend = st - e.s0;
+        let rate = dpow(2.0, st / 12.0);
+        if s.delay >= frames && e.clock < 0.0 {
+            s.delay -= frames;
+            return true;
+        }
+        let mut c = if e.clock < 0.0 { s.delay as f64 * rate } else { e.clock };
+        let avail = frames as f64 * rate;
+        while c < avail {
+            if inst.spawn_count > 0 && spawned >= inst.spawn_count {
+                return stop(s, spawned, e);
+            }
+            let at = dfloor(c / rate);
+            let mut live = self.voices.iter().filter(|v| v.owner == owner && !v.ended && !v.stolen).count() as i64;
+            let max = inst.max_poly;
+            if max > 0 && live >= max && inst.spawn_behavior == 2 {
+                if let Some(k) = self.voices.iter().position(|v| v.owner == owner && !v.ended && !v.stolen) {
+                    self.steal_sound(k, at);
+                    live -= 1;
+                }
+            }
+            if max <= 0 || live < max {
+                spawned += 1;
+                self.spawn(cx, inst, owner, s.bus, at);
+            }
+            let sec = self.rng.range(inst.spawn_min, inst.spawn_max);
+            c += dround(sec * RATE_F).max(1) as f64;
+        }
+        e.clock = c - avail;
+        for v in self.voices.iter_mut() {
+            if v.owner == owner && !v.ended {
+                if let Body::Voice { bend: b, .. } = &mut v.body {
+                    *b = bend;
+                }
+            }
+        }
+        if e.released < 0.0 {
+            e.age += frames as f64 / RATE_F;
+        } else {
+            e.released += frames as f64 / RATE_F;
+        }
+        s.body = Body::Scatter { inst, spawned, stopped: false, env: Some(e) };
+        true
+    }
+
     fn render_voice(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
         let bus = s.bus;
         let Sound { delay, body, .. } = s;
-        let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded } = body else { unreachable!() };
+        let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded, bend } = body else { unreachable!() };
         let src = &reader.src;
         if !src.ready() {
             *delay = (*delay - frames).max(0);
@@ -2053,6 +2329,7 @@ impl Inst {
             *delay = at - frames;
             return true;
         }
+        let r = if *bend == 0.0 { *rate } else { *rate * dpow(2.0, *bend / 12.0) };
         let bus_mono = self.strips[bus].mono;
         let (mut k, down) = src_format(src, bus_mono);
         let (mut gl, mut gr) = (1.0, 1.0);
@@ -2080,7 +2357,7 @@ impl Inst {
                     at,
                     f0 - at,
                     &mut p,
-                    *rate,
+                    r,
                     *gain * k,
                     *gain * k,
                     None,
@@ -2104,7 +2381,7 @@ impl Inst {
                 f0,
                 n,
                 &mut p,
-                *rate,
+                r,
                 g0,
                 g1,
                 None,
@@ -2129,7 +2406,7 @@ impl Inst {
             at,
             frames - at,
             &mut p,
-            *rate,
+            r,
             *gain * k,
             *gain * k,
             None,
@@ -2169,6 +2446,15 @@ impl Inst {
         let buf = &mut whole[..n * 2];
         buf.fill(0.0);
         event.render(cx, buf, n as i64);
+        if !event.snap_out.is_empty() {
+            let mut out = std::mem::take(&mut event.snap_out);
+            for op in out.drain(..) {
+                if self.snap_out.len() < self.snap_out.capacity() {
+                    self.snap_out.push(op);
+                }
+            }
+            event.snap_out = out;
+        }
         let at = at as usize;
         let strip = &mut self.strips[bus];
         let input = &mut strip.input;
@@ -2214,7 +2500,8 @@ impl Inst {
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let reader = Reader::new(src);
         let gain = db_gain(volume + self.modulation(cx, inst, 0));
-        Some(Locked { reader, bus, rate, gain })
+        let seek = seek_frames(&reader.src, self.start_offset(cx, inst));
+        Some(Locked { reader, bus, rate, gain, seek })
     }
 
     fn grid(&self, t: &Trans, x: f64) -> i64 {
@@ -2333,7 +2620,7 @@ impl Inst {
             }
             let bus_mono = self.strips[s.bus].mono;
             let (fk, down) = src_format(&s.reader.src, bus_mono);
-            let mut pos = (lo - p.start) as f64 * s.rate;
+            let mut pos = (lo - p.start) as f64 * s.rate + s.seek;
             let (rate, g) = (s.rate, s.gain * fk);
             let bus = s.bus;
             reader_add(
@@ -2747,6 +3034,10 @@ pub struct Snap {
     priority: i64,
     stopped: bool,
     values: Vec<f64>,
+    /// Started by an event instrument: its snapshot intensity (0–1), and
+    /// the key its asks use (−1 for a game's snapshot).
+    scale: f64,
+    key: i64,
 }
 
 impl Snap {
@@ -2759,6 +3050,30 @@ impl Snap {
             priority: def.priority,
             stopped: false,
             values: def.snap_params.iter().map(|sp| def.params[sp.1].def).collect(),
+            scale: 1.0,
+            key: -1,
+        }
+    }
+
+    /// SnapshotInstance.setParameterGuid.
+    fn set_guid(&mut self, guid: i32, value: f64) {
+        let d = self.def;
+        if let Some(i) = d.snap_params.iter().position(|sp| d.params[sp.1].guid == guid) {
+            let p = &d.params[d.snap_params[i].1];
+            self.values[i] = dclamp(value, p.min, p.max);
+        }
+    }
+
+    /// SnapshotInstance.setAuto.
+    fn set_auto(&mut self, dist: f64, cone: f64) {
+        let d = self.def;
+        for (i, sp) in d.snap_params.iter().enumerate() {
+            let p = &d.params[sp.1];
+            if p.kind == 1 {
+                self.values[i] = dclamp(dist, p.min, p.max);
+            } else if p.kind == 2 {
+                self.values[i] = dclamp(cone, p.min, p.max);
+            }
         }
     }
 
@@ -2775,7 +3090,7 @@ impl Snap {
                 v = curve_at(&a.curve, x);
             }
         }
-        dclamp(v * d.intensity, 0.0, 1.0)
+        dclamp(v * d.intensity * self.scale, 0.0, 1.0)
     }
 }
 
@@ -3114,6 +3429,7 @@ pub struct Core {
     seed: i64,
     started: i64,
     snap_started: i64,
+    snap_key: i64,
     insts: Vec<Owned<Inst>>,
     /// Command ids → the instance's serial.
     live: Vec<(i32, i64)>,
@@ -3176,18 +3492,54 @@ fn input_keys(m: &Model) -> usize {
     k.len()
 }
 
+/// An instance's snapshot ask, onto the mixer's snapshots (Dart: the
+/// SnapshotInstance an event instrument holds).
+fn snap_op(graph: &mut Graph, started: &mut i64, cx: &mut Cx, op: SnapOp) {
+    fn find(g: &mut Graph, key: i64) -> Option<&mut Snap> {
+        g.active.iter_mut().find(|s| s.key == key && !s.stopped).map(|s| &mut **s)
+    }
+    match op {
+        SnapOp::Start(mut s) => {
+            if graph.active.len() == graph.active.capacity() {
+                problem!(cx, "more than {} snapshots: {} refused", MAX_SNAPSHOTS, cx.s(s.def.path));
+                return;
+            }
+            s.order = *started;
+            *started += 1;
+            graph.active.push(s);
+        }
+        SnapOp::Set { key, guid, value } => {
+            if let Some(s) = find(graph, key) {
+                s.set_guid(guid, value);
+            }
+        }
+        SnapOp::Auto { key, dist, cone } => {
+            if let Some(s) = find(graph, key) {
+                s.set_auto(dist, cone);
+            }
+        }
+        SnapOp::Stop(key) => {
+            if let Some(s) = find(graph, key) {
+                s.stopped = true;
+            }
+        }
+    }
+}
+
 impl Core {
     pub fn new(sh: &Shared, seed: i64) -> Core {
         let mut seen = vec![0u32; 4096];
         let mut slots: Vec<Option<SrcRef>> = (0..sh.m.waves.len()).map(|_| None).collect();
         let mut chunk = vec![0.0; CHUNK];
-        let mut cx = Cx { m: sh.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk };
+        let mut snap_key = 0;
+        let mut cx = Cx { m: sh.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk, snap_key: &mut snap_key };
         let graph = Graph::new(&mut cx);
         Core {
             m: sh.m,
             seed,
             started: 0,
             snap_started: 0,
+            snap_key: 0,
             insts: Vec::with_capacity(MAX_INSTANCES),
             live: Vec::with_capacity(MAX_INSTANCES),
             ended: vec![i64::MIN; ENDED],
@@ -3441,6 +3793,14 @@ impl Core {
                 continue;
             };
             e.render(cx, buf, frames);
+            if !e.snap_out.is_empty() {
+                let mut out = std::mem::take(&mut e.snap_out);
+                for op in out.drain(..) {
+                    snap_op(&mut self.graph, &mut self.snap_started, cx, op);
+                }
+                self.insts[i].snap_out = out;
+            }
+            let e = &mut self.insts[i];
             for k in 0..e.send_out.n {
                 let (key, len) = (e.send_out.e[k].0, e.send_out.e[k].2);
                 let Some(o) = inputs.put(key, fu * 2) else {
@@ -3461,7 +3821,8 @@ impl Core {
         let mut seen = std::mem::take(&mut self.seen);
         let mut slots = std::mem::take(&mut self.slots);
         let mut chunk = std::mem::take(&mut self.chunk);
-        let mut cx = Cx { m: self.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk };
+        let mut snap_key = self.snap_key;
+        let mut cx = Cx { m: self.m, sh, seen: &mut seen, slots: &mut slots, chunk: &mut chunk, snap_key: &mut snap_key };
         while let Some(c) = sh.ring.pop() {
             if c.at < 0 || c.op == OP_FORGET || c.op == OP_BIND {
                 self.apply(&mut cx, c);
@@ -3516,6 +3877,7 @@ impl Core {
         self.chunk = chunk;
         self.seen = seen;
         self.slots = slots;
+        self.snap_key = snap_key;
         sh.position.store(self.position, Ordering::Release);
     }
 }

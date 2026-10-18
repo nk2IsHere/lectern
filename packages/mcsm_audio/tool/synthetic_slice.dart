@@ -135,6 +135,35 @@ void main(List<String> args) {
     'properties': <Object?>[],
   };
   final level = parameter('level');
+  // A snapshot (top level, as banks list theirs) that an event instrument
+  // starts: −20 dB on the music bus by its 'amount' parameter.
+  final duck = {
+    ...event('snapshot:/Synth/Duck', parameters: [parameter('amount')]),
+    'guid': 'snap-duck',
+    'kind': 'snapshot',
+    'inputBus': null,
+    'snapshot': {
+      'priority': 1,
+      'entries': [
+        {'id': 1, 'target': 'bus-music', 'propertyIndex': 0, 'value': -20.0},
+      ],
+      'blending': false,
+      'resolutionMethod': 3,
+      'intensity': 100.0,
+      'properties': [
+        prop(
+          3,
+          mapping: [
+            [0, 0],
+            [1, 100],
+          ],
+          automation: [
+            byParameter('amount', [curvePoint(0, 0), curvePoint(1, 1)]),
+          ],
+        ),
+      ],
+    },
+  };
   final events = [
     event(
       'event:/Synth/Tone',
@@ -280,6 +309,163 @@ void main(List<String> args) {
       ],
       parameters: [parameter('cone', maximum: 180)..['type'] = 2],
     ),
+    // The chorus (DSP 14) on a stereo and a mono master track, the mono
+    // one's depth automated (its glide).
+    event(
+      'event:/Synth/ChorusStereo',
+      outputPath: 'bus:/Music',
+      placements: [
+        placed(
+          stereo(single('chord.f32', frames: 72000)),
+          start: 0,
+          length: 72000,
+        ),
+      ],
+      masterEffects: [
+        dsp('fx-chorus-st', 14, {0: 70.5, 1: 4.6, 2: 67.5}, 3),
+      ],
+    ),
+    event(
+      'event:/Synth/ChorusMono',
+      outputPath: 'bus:/SFX',
+      masterLayout: 2,
+      placements: [
+        placed(single('tone.f32', frames: 96000), start: 0, length: 96000),
+      ],
+      masterEffects: [
+        {
+          ...dsp('fx-chorus-mo', 14, {0: 83, 1: 0.07, 2: 70}, 3),
+          'properties': [
+            prop(
+              1002,
+              automation: [
+                byParameter('level', [curvePoint(0, 20), curvePoint(1, 90)]),
+              ],
+            ),
+          ],
+        },
+      ],
+      parameters: [level],
+    ),
+    // Property 9 (start offset, ms): a random modulator on a multi, and an
+    // initial seek position on a timelocked single.
+    event(
+      'event:/Synth/Seek',
+      outputPath: 'bus:/SFX',
+      placements: [
+        placed(
+          {
+            ...multi([single('tone.f32', frames: 96000), single('chord.f32')]),
+            'guid': 'multi-seek',
+            'properties': [
+              prop(
+                9,
+                mapping: [
+                  [0, 0],
+                  [1, 10000],
+                ],
+                modulators: [
+                  {'type': 'random', 'minimum': -15.25, 'maximum': 15.25},
+                ],
+              ),
+            ],
+          },
+          start: 0,
+          length: 48000,
+          timelocked: false,
+        ),
+        placed(
+          single('noise.f32')..['initialSeekPosition'] = 250.0,
+          start: 4800,
+          length: 48000,
+        ),
+      ],
+    ),
+    // A scatterer with an AHDSR on its pitch, left (released) and re-entered
+    // by a loop.
+    event(
+      'event:/Synth/PitchScatter',
+      outputPath: 'bus:/SFX',
+      placements: [
+        placed(
+          {
+            ...multi([single('chord.f32', frames: 72000)]),
+            'guid': 'scatter-pitch',
+            'kind': 'scatterer',
+            'pitch': 0.4,
+            'playMode': 0,
+            'spawnIntervalMin': 0.4,
+            'spawnIntervalMax': 0.9,
+            'spawnCount': 0,
+            'maxSpawnPolyphony': 4,
+            'spawnPolyphonyLimitBehavior': 0,
+            'properties': [
+              prop(
+                1,
+                mapping: [
+                  [-1, -24],
+                  [0, 0],
+                  [1, 24],
+                ],
+                modulators: [
+                  {'type': 'random', 'minimum': -4.0, 'maximum': 4.0},
+                  {
+                    'type': 'ahdsr',
+                    'initial': -100.0, 'peak': 22.2, 'sustain': 51.1, //
+                    'attack': 0.2, 'hold': 0.1, 'decay': 2.0,
+                    'release': 0.4,
+                  },
+                ],
+              ),
+            ],
+          },
+          start: 0,
+          length: 19200,
+          timelocked: false,
+        ),
+        placed(single('click.f32', frames: 4800), start: 24000, length: 4800),
+      ],
+      transitions: [
+        transition(kind: 'loop', start: 33600, end: 33600, destination: 0),
+      ],
+    ),
+    // An event instrument on a snapshot (107's InVR): it ducks the music
+    // bus while it plays, its stub automated by a parameter.
+    event(
+      'event:/Synth/SnapInst',
+      outputPath: 'bus:/SFX',
+      placements: [
+        placed(single('tone.f32', frames: 96000), start: 0, length: 96000),
+        placed(
+          {
+            'guid': 'evi-snap',
+            'kind': 'event',
+            'volume': 0.0,
+            'pitch': 0.0,
+            'loopCount': -1,
+            'flags': 1,
+            'output': {'bus': master, 'channelLayout': 0, 'channelMask': 0},
+            'snapshotIntensity': 80.0,
+            'parameterStubs': [
+              {'stubIndex': 77, 'parameter': 'p-amount', 'initialValue': 0.5},
+            ],
+            'properties': [
+              prop(
+                77,
+                automation: [
+                  byParameter('level', [curvePoint(0, 0.2), curvePoint(1, 1)]),
+                ],
+              ),
+            ],
+            'event': duck,
+          },
+          start: 0,
+          length: 72000,
+          timelocked: false,
+        ),
+      ],
+      parameters: [level],
+    ),
     for (final path in [
       'event:/Langs/Character 2D',
       'event:/Langs/Character 2D_Side',
@@ -321,9 +507,12 @@ void main(List<String> args) {
       bus('bus-verb', 'RBUS', 'bus-master', [dsp('fx-verb', 19)]),
     ],
   };
-  File(
-    '$bank/events.json',
-  ).writeAsStringSync(jsonEncode({'events': events, 'mixer': mixer}));
+  File('$bank/events.json').writeAsStringSync(
+    jsonEncode({
+      'events': [...events, duck],
+      'mixer': mixer,
+    }),
+  );
   File('$out/audio/events.json').writeAsStringSync(
     jsonEncode({
       'bus-master': 'bus:/',

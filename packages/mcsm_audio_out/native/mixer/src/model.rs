@@ -124,6 +124,10 @@ pub struct Inst {
     pub delay_min: f64,
     pub delay_max: f64,
     pub offset3d: f64,
+    /// The start offset in ms (the base of property 9).
+    pub seek: f64,
+    /// An event instrument on a snapshot: the snapshot's intensity, percent.
+    pub snap_intensity: f64,
     pub spawn_min: f64,
     pub spawn_max: f64,
     pub spawn_count: i64,
@@ -200,6 +204,8 @@ pub struct SnapEntry {
 pub struct Event {
     pub guid: i32,
     pub path: i32,
+    /// A snapshot (an event instrument on it applies it).
+    pub snapshot: bool,
     pub oneshot: bool,
     /// Instances that may play at once (0: no limit) and what a start past
     /// it does (0 fails, 2 stops the oldest).
@@ -436,6 +442,8 @@ impl<'a> Rd<'a> {
             delay_min: self.f64(),
             delay_max: self.f64(),
             offset3d: self.f64(),
+            seek: self.f64(),
+            snap_intensity: self.f64(),
             spawn_min: self.f64(),
             spawn_max: self.f64(),
             spawn_count: self.i64(),
@@ -454,6 +462,7 @@ impl<'a> Rd<'a> {
         let guid = self.i32();
         let path = self.i32();
         let _kind = self.i32();
+        let snapshot = self.b();
         let oneshot = self.b();
         let poly = self.i64();
         let poly_behavior = self.i64();
@@ -495,6 +504,7 @@ impl<'a> Rd<'a> {
         let mut e = Box::new(Event {
             guid,
             path,
+            snapshot,
             oneshot,
             poly,
             poly_behavior,

@@ -47,13 +47,7 @@ pub struct Chorus {
 }
 
 fn clamp100(v: f64) -> f64 {
-    if v < 0.0 {
-        0.0
-    } else if v > 100.0 {
-        100.0
-    } else {
-        v
-    }
+    v.clamp(0.0, 100.0)
 }
 
 fn depth_frames(depth: f64) -> f64 {

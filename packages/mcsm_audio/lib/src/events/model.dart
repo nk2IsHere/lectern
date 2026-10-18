@@ -266,6 +266,8 @@ class InstrumentDef {
       triggerDelayMin = _d(j['triggerDelayMin']),
       triggerDelayMax = _d(j['triggerDelayMax']),
       offset3dDistance = _d(j['offset3dDistance']),
+      initialSeekPosition = _d(j['initialSeekPosition']),
+      snapshotIntensity = _d(j['snapshotIntensity'], 100),
       spawnIntervalMin = _d(j['spawnIntervalMin']),
       spawnIntervalMax = _d(j['spawnIntervalMax']),
       spawnCount = _i(j['spawnCount']),
@@ -320,6 +322,12 @@ class InstrumentDef {
 
   /// The instrument's 3D offset distance (the base of property 7).
   final double offset3dDistance;
+
+  /// The start offset in ms (the base of property 9).
+  final double initialSeekPosition;
+
+  /// An event instrument on a snapshot: the snapshot's intensity, percent.
+  final double snapshotIntensity;
 
   /// Scatterer: seconds between spawns (uniform), spawns per trigger (0:
   /// no limit), live spawned sounds at most.

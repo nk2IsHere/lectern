@@ -36,6 +36,9 @@ class SnapshotInstance {
   final _params = <String, (ParameterDef, double)>{};
   bool stopped = false;
 
+  /// Started by an event instrument: its snapshot intensity (0..1).
+  double scale = 1;
+
   String get path => def.path ?? def.guid;
 
   bool setParameter(String name, double value) {
@@ -46,6 +49,29 @@ class SnapshotInstance {
       value.clamp(p.$1.minimum, p.$1.maximum).toDouble(),
     );
     return true;
+  }
+
+  /// A parameter by GUID (an event instrument's stub); false when the
+  /// snapshot lacks it.
+  bool setParameterGuid(String guid, double value) {
+    for (final MapEntry(:key, value: (p, _)) in _params.entries) {
+      if (p.guid != guid) continue;
+      _params[key] = (p, value.clamp(p.minimum, p.maximum).toDouble());
+      return true;
+    }
+    return false;
+  }
+
+  /// Its automatic parameters from its 3D position (an event instrument's:
+  /// its event's): distance (type 1) and cone angle (type 2).
+  void setAuto(double distance, double cone) {
+    for (final MapEntry(:key, value: (p, _)) in _params.entries.toList()) {
+      if (p.type == 1) {
+        _params[key] = (p, distance.clamp(p.minimum, p.maximum).toDouble());
+      } else if (p.type == 2) {
+        _params[key] = (p, cone.clamp(p.minimum, p.maximum).toDouble());
+      }
+    }
   }
 
   void stop() => stopped = true;
@@ -63,6 +89,6 @@ class SnapshotInstance {
           0;
       v = a.curve.at(x);
     }
-    return (v * master).clamp(0.0, 1.0).toDouble();
+    return (v * master * scale).clamp(0.0, 1.0).toDouble();
   }
 }

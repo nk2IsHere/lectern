@@ -272,6 +272,8 @@ class _Writer {
     f64(d.triggerDelayMin);
     f64(d.triggerDelayMax);
     f64(d.offset3dDistance);
+    f64(d.initialSeekPosition);
+    f64(d.snapshotIntensity);
     f64(d.spawnIntervalMin);
     f64(d.spawnIntervalMax);
     i64(d.spawnCount);
@@ -298,6 +300,7 @@ class _Writer {
     s(d.guid);
     s(d.path);
     s(d.kind);
+    u8(d.kind == 'snapshot');
     u8(d.isOneshot);
     i64(polyphonyLimited(d.maxPolyphony) ? d.maxPolyphony : 0);
     i64(d.polyphonyBehavior);

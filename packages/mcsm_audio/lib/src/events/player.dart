@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../mixer/snapshot.dart';
 import '../pcm_source.dart';
 import 'instance.dart';
 import 'model.dart';
@@ -37,6 +38,10 @@ class EventPlayer {
   /// FMOD 1.06 virtualises the quietest past 64 (GameApp.exe initializes
   /// Studio with 128 channels and keeps the 64 software ones; 0x7a6120).
   int peakChannels = 0;
+
+  /// Starts a snapshot on the mixer (an event instrument on a snapshot);
+  /// null when there is no mixer.
+  SnapshotInstance? Function(EventDef def)? startSnapshot;
 
   /// Live instances, in start order.
   final instances = <EventInstance>[];

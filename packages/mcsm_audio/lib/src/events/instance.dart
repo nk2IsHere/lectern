@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../mixer/snapshot.dart';
 import '../mixer/strip.dart';
 import '../pcm_source.dart';
 import 'curve.dart';
@@ -280,6 +281,7 @@ class EventInstance implements StripSink {
     }
     for (final v in _voices) {
       if (v is _Nested) v.event.setSpatial(azimuth, distance, cone);
+      if (v is _SnapshotSound) v.snap?.setAuto(distance, cone);
     }
   }
 
@@ -312,8 +314,12 @@ class EventInstance implements StripSink {
 
   /// The AHDSR's level (UI units) [t] seconds after the start, before any
   /// release.
-  double _envLevel(double t) {
-    final e = _env!;
+  double _envLevel(double t) => ahdsrLevel(_env!, t);
+
+  /// An AHDSR's level (UI units) [t] seconds after its start, before any
+  /// release: linear segments (O: FMOD 1.06 ignores the attack shape; a
+  /// pitch envelope's ramp is linear to 0.05 st).
+  static double ahdsrLevel(ModulatorDef e, double t) {
     if (t < e.attack) return e.initial + (e.peak - e.initial) * t / e.attack;
     t -= e.attack;
     if (t < e.hold) return e.peak;
@@ -455,6 +461,9 @@ class EventInstance implements StripSink {
 
   void _finish() {
     _done = true;
+    for (final v in _voices) {
+      v.dispose();
+    }
     _voices.clear();
   }
 
@@ -577,12 +586,14 @@ class EventInstance implements StripSink {
     double pitch = 0,
     (double, double)? pan,
     bool loop = false,
+    double seekMs = 0,
     List<InstrumentDef> via = const [],
   }) {
     if (polyphonyLimited(inst.maxPolyphony) && !_admit(inst, at)) return;
     via = [...via, inst];
     volume += inst.volume + _modulation(inst, 0);
     pitch += inst.pitch + _modulation(inst, 1);
+    seekMs += _startOffset(inst);
     loop = loop || inst.loopCount == -1;
     switch (inst.kind) {
       case 'multi':
@@ -598,15 +609,38 @@ class EventInstance implements StripSink {
           pitch: pitch,
           pan: pan,
           loop: loop,
+          seekMs: seekMs,
           via: via,
         );
         return;
       case 'scatterer':
-        _voices.add(_Scatter(inst, bus, owner: owner, delay: at)..via = via);
+        final sc = _Scatter(inst, bus, owner: owner, delay: at)..via = via;
+        final pp = inst.property(1);
+        for (final m in pp?.modulators ?? const <ModulatorDef>[]) {
+          if (m.type == 'ahdsr') {
+            sc
+              ..env = m
+              ..pitchProp = pp
+              ..s0 = pitch;
+          }
+        }
+        _voices.add(sc);
         return;
       case 'event':
         final nested = inst.nested;
         if (nested == null) return;
+        if (nested.kind == 'snapshot') {
+          _voices.add(
+            _SnapshotSound(
+              inst,
+              nested,
+              owner: owner,
+              cutoff: cutoff,
+              delay: at,
+            )..via = via,
+          );
+          return;
+        }
         final child = EventInstance(
           player,
           bank,
@@ -644,17 +678,47 @@ class EventInstance implements StripSink {
     }
     _voices.add(
       _Voice(
-        SourceReader(src),
-        bus,
-        rate: src.sampleRate / timelineRate * libm.dpow(2, pitch / 12),
-        gain: dbToGain(volume),
-        loop: loop,
-        cutoff: cutoff,
-        owner: owner,
-        delay: at,
-        pan: pan,
-      )..via = via,
+          SourceReader(src),
+          bus,
+          rate: src.sampleRate / timelineRate * libm.dpow(2, pitch / 12),
+          gain: dbToGain(volume),
+          loop: loop,
+          cutoff: cutoff,
+          owner: owner,
+          delay: at,
+          pan: pan,
+        )
+        ..via = via
+        ..pos = _seekFrames(src, seekMs),
     );
+  }
+
+  /// The start offset (property 9) of [inst] in ms: its initial seek
+  /// position, moved by its random modulators by percent of the UI span (O:
+  /// `SFX_Building_Explosions`' ricochet multi with the modulator fixed at
+  /// 30, 45 and 60 starts its take 144,000, 216,000 and 288,000 samples in,
+  /// modulo the take's length; −10 clamps to 0).
+  double _startOffset(InstrumentDef inst) {
+    final base = inst.initialSeekPosition;
+    final p = inst.property(9);
+    if (p == null || p.modulators.isEmpty) return base;
+    final m = p.mapping;
+    var ui = m?.unmap(base) ?? base;
+    for (final mod in p.modulators) {
+      if (mod.type != 'random') {
+        player.problem('unsupported modulator ${mod.type} in ${def.path}');
+        continue;
+      }
+      ui += _rng.range(mod.minimum, mod.maximum) / 100 * (m?.span ?? 1);
+    }
+    return m?.map(ui) ?? math.max(0, ui);
+  }
+
+  /// A start offset of [ms] into [src], in its frames: seeking past the
+  /// end wraps (O).
+  static double _seekFrames(PcmSource src, double ms) {
+    if (ms <= 0 || src.frames <= 0) return 0;
+    return (ms * src.sampleRate / 1000) % src.frames;
   }
 
   /// One scatterer spawn at block frame [at]: the scatterer's playlist entry
@@ -752,6 +816,9 @@ class EventInstance implements StripSink {
     if (p == null) return 0;
     var sum = 0.0;
     for (final m in p.modulators) {
+      if (m.type == 'ahdsr' && index == 1 && inst.kind == 'scatterer') {
+        continue; // _Scatter plays it
+      }
       if (m.type != 'random') {
         player.problem('unsupported modulator ${m.type} in ${def.path}');
         continue;
@@ -943,7 +1010,7 @@ class EventInstance implements StripSink {
         s.bus.input,
         at + lo - c,
         n,
-        (lo - p.start) * s.rate,
+        (lo - p.start) * s.rate + s.seek,
         s.rate,
         g0: s.gain * fk,
         g1: s.gain * fk,
@@ -965,11 +1032,13 @@ class EventInstance implements StripSink {
     if (src == null) return null;
     final pitch = inst.pitch + _modulation(inst, 1);
     final volume = _automated(inst.property(0)) ?? inst.volume;
+    final gain = dbToGain(volume + _modulation(inst, 0));
     return _Locked(
       SourceReader(src),
       _strips[inst.outputBus] ?? _master,
       src.sampleRate / timelineRate * libm.dpow(2, pitch / 12),
-      dbToGain(volume + _modulation(inst, 0)),
+      gain,
+      _seekFrames(src, _startOffset(inst)),
     );
   }
 }
@@ -984,10 +1053,13 @@ class EventInstance implements StripSink {
 }
 
 class _Locked {
-  _Locked(this.reader, this.bus, this.rate, this.gain);
+  _Locked(this.reader, this.bus, this.rate, this.gain, this.seek);
   final SourceReader reader;
   final BusStrip bus;
   final double rate, gain;
+
+  /// The start offset in source frames (property 9).
+  final double seek;
 }
 
 /// Something an instrument trigger started: a sample voice, a nested event
@@ -1012,6 +1084,9 @@ abstract class _Sound {
 
   /// Renders this block; false once finished.
   bool render(EventInstance i, int frames);
+
+  /// Its instance finished.
+  void dispose() {}
 
   /// Its trigger region was left.
   void untrigger() {
@@ -1043,6 +1118,10 @@ class _Voice extends _Sound {
   int delay;
   double pos = 0;
 
+  /// Semitones on top of [rate] this block: a scatterer's pitch envelope
+  /// moving its spawn.
+  double bend = 0;
+
   /// A stolen voice's declick: the pass frame it starts at (this pass or,
   /// once rendered, the next one's start) and the frames of it done.
   int? fadeFrom;
@@ -1073,6 +1152,7 @@ class _Voice extends _Sound {
       delay = at - frames;
       return true;
     }
+    final r = bend == 0 ? rate : rate * libm.dpow(2, bend / 12);
     var (k, down) = _format(reader.source, bus);
     var gl = 1.0, gr = 1.0;
     if (pan case (final l, final r)) {
@@ -1098,7 +1178,7 @@ class _Voice extends _Sound {
           at,
           f0 - at,
           pos,
-          rate,
+          r,
           g0: gain * k,
           g1: gain * k,
           loop: loop,
@@ -1115,7 +1195,7 @@ class _Voice extends _Sound {
         f0,
         n,
         pos,
-        rate,
+        r,
         g0: gain * k * (1 - faded / _declick),
         g1: gain * k * (1 - (faded + n) / _declick),
         loop: loop,
@@ -1134,7 +1214,7 @@ class _Voice extends _Sound {
       at,
       frames - at,
       pos,
-      rate,
+      r,
       g0: gain * k,
       g1: gain * k,
       loop: loop,
@@ -1226,6 +1306,73 @@ class _Nested extends _Sound {
 /// on when it stops (O: `SFX_Bat_Scatter` respawns at once each time its
 /// loop re-enters it; `Pig_Idle_Multi_Close` spawns 2.9–4.3 s apart for a
 /// 2.8–4.6 s interval).
+/// An event instrument on a snapshot: the snapshot applies to the mixer
+/// while the instrument plays, at the instrument's snapshot intensity, with
+/// its stubs (initial values, then their automation) and its automatic
+/// parameters from the event's 3D position; it stops when the instrument
+/// is cut or its event ends (107's InVR/OutOfVR, docs/formats/fmod-bank.md
+/// "Snapshot instruments").
+class _SnapshotSound extends _Sound {
+  _SnapshotSound(
+    this.inst,
+    this.def, {
+    required Object owner,
+    required bool cutoff,
+    required this.delay,
+  }) : super(owner, cutoff: cutoff);
+  final InstrumentDef inst;
+  final EventDef def;
+  int delay;
+  SnapshotInstance? snap;
+
+  void _end() {
+    ended = true;
+    snap?.stop();
+  }
+
+  @override
+  void untrigger() {
+    if (cutoff) _end();
+  }
+
+  @override
+  void steal(EventInstance i, int at) {
+    stolen = true;
+    _end();
+  }
+
+  @override
+  void dispose() => snap?.stop();
+
+  @override
+  bool render(EventInstance i, int frames) {
+    if (ended) {
+      snap?.stop();
+      return false;
+    }
+    if (delay >= frames) {
+      delay -= frames;
+      return true;
+    }
+    delay = 0;
+    var s = snap;
+    if (s == null) {
+      s = snap = i.player.startSnapshot?.call(def);
+      if (s == null) return false;
+      s.scale = inst.snapshotIntensity / 100;
+      for (final (_, guid, initial) in inst.parameterStubs) {
+        s.setParameterGuid(guid, initial);
+      }
+      if (i.spatial case (_, final d, final c)) s.setAuto(d, c);
+    }
+    for (final (index, guid, _) in inst.parameterStubs) {
+      final v = i._automated(inst.property(index));
+      if (v != null) s.setParameterGuid(guid, v);
+    }
+    return true;
+  }
+}
+
 class _Scatter extends _Sound {
   _Scatter(this.inst, this.bus, {required Object owner, required this.delay})
     : super(owner, cutoff: false);
@@ -1238,8 +1385,34 @@ class _Scatter extends _Sound {
   int spawned = 0;
   bool stopped = false;
 
+  /// An AHDSR on its pitch (`amb_Wool`), its property and the pitch it was
+  /// played at (semitones); seconds since it started and into its release
+  /// (null: not releasing), the level the release started from, and
+  /// scatterer-time frames to the next spawn (null: not started).
+  ModulatorDef? env;
+  PropertyDef? pitchProp;
+  double s0 = 0, age = 0, releaseFrom = 0;
+  double? released, clock;
+
+  /// The envelope's level now (percent of the pitch's UI span).
+  double get _level {
+    final e = env!, r = released;
+    if (r == null) return EventInstance.ahdsrLevel(e, age);
+    return releaseFrom * (1 - r / e.release);
+  }
+
   @override
-  void untrigger() => stopped = true;
+  void untrigger() {
+    final e = env;
+    if (e != null && e.release > 0) {
+      if (released == null) {
+        releaseFrom = _level;
+        released = 0;
+      }
+      return;
+    }
+    stopped = true;
+  }
 
   @override
   void steal(EventInstance i, int at) => stolen = stopped = true;
@@ -1247,6 +1420,7 @@ class _Scatter extends _Sound {
   @override
   bool render(EventInstance i, int frames) {
     if (stopped) return false;
+    if (env != null) return _renderEnv(i, frames);
     while (delay < frames) {
       if (inst.spawnCount > 0 && spawned >= inst.spawnCount) {
         stopped = true;
@@ -1267,6 +1441,63 @@ class _Scatter extends _Sound {
       delay += math.max(1, (s * timelineRate).round());
     }
     delay -= frames;
+    return true;
+  }
+
+  /// With a pitch AHDSR (O, the oracle's `amb_Wool` with the envelope
+  /// patched: per-block playback positions): the level is percent of the
+  /// pitch's UI span (−50 → −24 st), linear; it adds to the pitch the
+  /// scatterer played at and the sum stays within the property's range
+  /// (±24 st); it moves the live spawns as they play; the spawn clock runs
+  /// at that pitch (spawns 7.2–9.6 s apart came 3.8–4.6 s apart at +11 st);
+  /// leaving its region releases it from its level to 0 over the release
+  /// time, spawning on, then it stops.
+  bool _renderEnv(EventInstance i, int frames) {
+    final e = env!;
+    final r = released;
+    if (r != null && r >= e.release) {
+      stopped = true;
+      return false;
+    }
+    final p = pitchProp!;
+    final pts = p.mapping?.points ?? const <(double, double)>[];
+    var st = s0 + EventInstance._uiOffset(p, _level);
+    if (pts.isNotEmpty) st = st.clamp(pts.first.$2, pts.last.$2).toDouble();
+    final bend = st - s0;
+    final rate = libm.dpow(2, st / 12);
+    if (delay >= frames && clock == null) {
+      delay -= frames;
+      return true;
+    }
+    var c = clock ?? delay * rate;
+    final avail = frames * rate;
+    while (c < avail) {
+      if (inst.spawnCount > 0 && spawned >= inst.spawnCount) {
+        stopped = true;
+        return false;
+      }
+      final at = (c / rate).floor();
+      live.removeWhere((v) => v.ended || v.stolen);
+      final max = inst.maxSpawnPolyphony;
+      if (max > 0 && live.length >= max && inst.spawnPolyphonyBehavior == 2) {
+        live.removeAt(0).steal(i, at);
+      }
+      if (max <= 0 || live.length < max) {
+        spawned++;
+        i._spawn(this, at);
+      }
+      final s = i._rng.range(inst.spawnIntervalMin, inst.spawnIntervalMax);
+      c += math.max(1, (s * timelineRate).round());
+    }
+    clock = c - avail;
+    for (final v in i._voices) {
+      if (v is _Voice && v.owner == this && !v.ended) v.bend = bend;
+    }
+    if (r == null) {
+      age += frames / timelineRate;
+    } else {
+      released = r + frames / timelineRate;
+    }
     return true;
   }
 }
