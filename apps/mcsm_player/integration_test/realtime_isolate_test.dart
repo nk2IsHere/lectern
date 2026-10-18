@@ -172,6 +172,39 @@ void main() {
       seconds: 10,
     );
 
+    // The god mode switch takes at once, paused or not: the panel shows
+    // what was asked until the sim's next frame echoes the game's value
+    // (it used to show the view's old value, for good while paused).
+    DebugPanel panel() => tester.widget<DebugPanel>(find.byType(DebugPanel));
+    panel().onPause(true);
+    await tester.pump(const Duration(milliseconds: 100));
+    final pausedAt = s.runtime.time;
+    expect(panel().godMode, isFalse);
+    panel().onGodMode!(true);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(panel().godMode, isTrue, reason: 'switched on while paused');
+    panel().onGodMode!(false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(panel().godMode, isFalse, reason: 'switched off while paused');
+    panel().onGodMode!(true);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(panel().godMode, isTrue);
+    expect(s.runtime.time, pausedAt, reason: 'still paused');
+    panel().onPause(false);
+    // The game takes it with its next frames (the route records it).
+    await until(
+      () => s.view.godMode && s.runtime.time > pausedAt,
+      'god mode in the game',
+      seconds: 10,
+    );
+    expect(panel().godMode, isTrue);
+    // Off while running: shown at once, then the game's own echo.
+    panel().onGodMode!(false);
+    await tester.pump();
+    expect(panel().godMode, isFalse);
+    await until(() => !s.view.godMode, 'god mode off in the game');
+    expect(panel().godMode, isFalse);
+
     // F12: a dump from the sim, with the screenshot from this isolate.
     await pressKey(tester, LogicalKeyboardKey.f12);
     await until(() => logs.any((l) => l.startsWith('dump: ')), 'the dump');

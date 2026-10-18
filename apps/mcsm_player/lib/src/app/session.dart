@@ -313,9 +313,27 @@ class Session {
 
   bool _autopilot = false;
 
-  /// God mode (no combat damage, struggles mashed).
-  set godMode(bool on) => sim.post(FlagOp('godMode', on));
-  bool get godMode => view.godMode;
+  /// God mode (no combat damage, struggles mashed). The game's own value
+  /// comes back in the frame snapshots, so a switch reading only the view
+  /// showed the old value until the op had gone through the sim (two frames
+  /// with the pipelined isolate) — and for good while paused, where the op
+  /// waits for the next frame: the switch seemed not to take. The asked
+  /// value is shown until the game's echoes it, or a few frames have passed
+  /// without (a replaying route keeps its own).
+  set godMode(bool on) {
+    _godAsked = (on, view.frame);
+    sim.post(FlagOp('godMode', on));
+  }
+
+  bool get godMode {
+    if (_godAsked case (final on, final frame)) {
+      if (view.godMode != on && view.frame <= frame + 3) return on;
+      _godAsked = null;
+    }
+    return view.godMode;
+  }
+
+  (bool, int)? _godAsked;
 
   /// The prefs' Render Quality and its level (the sim's echo); setting a
   /// value writes the prefs, saves them and applies the level.
