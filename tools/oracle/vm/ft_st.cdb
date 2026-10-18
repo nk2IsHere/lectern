@@ -1,0 +1,2 @@
+.printf "ST %d inst=%p esi=%p ret=%p\n", dwo(0x7ffe0320), poi(@esp+4), @esi, poi(@esp)
+gc

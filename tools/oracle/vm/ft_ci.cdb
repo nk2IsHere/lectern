@@ -1,0 +1,2 @@
+.printf "CI %d desc=%p out=%p ret=%p\n", dwo(0x7ffe0320), poi(@esp+4), poi(@esp+8), poi(@esp)
+gc

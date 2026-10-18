@@ -1,0 +1,2 @@
+.printf "SV %d p=%p v=%08x ret=%p\n", dwo(0x7ffe0320), poi(@esp+4), dwo(@esp+8), poi(@esp)
+gc

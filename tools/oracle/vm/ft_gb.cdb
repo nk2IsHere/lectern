@@ -1,0 +1,2 @@
+.printf "GB %d out=%p g=%08x %08x %08x %08x\n", dwo(0x7ffe0320), poi(@esp+0xc), dwo(poi(@esp+8)), dwo(poi(@esp+8)+4), dwo(poi(@esp+8)+8), dwo(poi(@esp+8)+0xc)
+gc
