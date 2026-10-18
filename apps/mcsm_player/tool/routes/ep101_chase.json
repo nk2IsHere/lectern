@@ -2,6 +2,7 @@
   {"scene": "adv_townFairDestroyed", "at": 43.0, "hold": ["0x57", 6.6]},
   {"scene": "adv_townFairDestroyed", "at": 83.4, "aim": "Petra"},
   {"scene": "adv_townFairDestroyed", "at": 83.9, "key": "0x1080"},
+  {"scene": "adv_wildernessTile", "at": 36.0, "hold": ["0x44", 1.5]},
   {"scene": "adv_wildernessTile", "at": 95.7, "aim": "obj_logicalPortal"},
   {"scene": "adv_wildernessTile", "at": 96.1, "key": "0x1080"},
   {"scene": "adv_wildernessTile", "at": 210.6, "aim": "Gabriel"},
