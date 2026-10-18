@@ -219,6 +219,20 @@ void main() {
     );
   });
 
+  test('--render-quality: 1 to 9, else a usage error; none by default', () {
+    expect(PlayerArgs.parse(['--slice=/s']).renderQuality, isNull);
+    expect(
+      PlayerArgs.parse(['--slice=/s', '--render-quality=6']).renderQuality,
+      6,
+    );
+    for (final bad in ['0', '10', 'top']) {
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', '--render-quality=$bad']),
+        throwsA(isA<UsageError>()),
+      );
+    }
+  });
+
   // Save/load spec R2–R4.
   test('start: continue; saves: real time uses <data>/saves/default, '
       'captures none, --saves=off none, --saves=<dir> that dir; --load', () {

@@ -48,6 +48,8 @@ class DebugPanel extends StatefulWidget {
     this.onAutopilot,
     this.godMode = false,
     this.onGodMode,
+    this.renderQuality,
+    this.onRenderQuality,
     this.info = const [],
     this.debugSaves = const [],
     this.gameSaves = const [],
@@ -83,6 +85,12 @@ class DebugPanel extends StatefulWidget {
   /// God mode (GameSession.godMode): no combat damage, struggles mashed.
   final bool godMode;
   final void Function(bool on)? onGodMode;
+
+  /// The prefs' Render Quality (1–9) and the level it gives (0 top, 1 the
+  /// lower one): S1 keeps it in its prefs and its menus have no control for
+  /// it, so the panel sets it (saved with the prefs, applied at once).
+  final ({int pref, int level})? renderQuality;
+  final void Function(int value)? onRenderQuality;
 
   final DebugState state;
   final DebugStatus status;
@@ -480,6 +488,34 @@ class _DebugPanelState extends State<DebugPanel> {
                     ),
                   ],
                 ),
+                if (widget.renderQuality case final rq?)
+                  Row(
+                    children: [
+                      DropdownButton<int>(
+                        key: const Key('renderQuality'),
+                        value: rq.pref.clamp(1, 9),
+                        isDense: true,
+                        style: small,
+                        items: [
+                          for (var v = 9; v >= 1; v--)
+                            DropdownMenuItem(value: v, child: Text('$v')),
+                        ],
+                        onChanged: widget.onRenderQuality == null
+                            ? null
+                            : (v) {
+                                if (v != null) widget.onRenderQuality!(v);
+                              },
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Render Quality (prefs; 7–9 top, 1–6 lower): '
+                          '${rq.level == 0 ? 'top' : 'lower'}',
+                          style: small,
+                        ),
+                      ),
+                    ],
+                  ),
                 if (st.lastDump case final p?)
                   SelectableText('dump: $p', style: small),
                 if (widget.frames case final f?)

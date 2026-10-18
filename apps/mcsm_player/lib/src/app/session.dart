@@ -317,6 +317,12 @@ class Session {
   set godMode(bool on) => sim.post(FlagOp('godMode', on));
   bool get godMode => view.godMode;
 
+  /// The prefs' Render Quality and its level (the sim's echo); setting a
+  /// value writes the prefs, saves them and applies the level.
+  ({int pref, int level}) get renderQuality =>
+      (pref: view.renderQualityPref, level: view.renderQuality);
+  set renderQualityPref(int value) => sim.post(RenderQualityOp(value));
+
   /// The game's phases of the last tick (ms), for the frame graph.
   void Function(List<(String, double)> phases)? onPhases;
 
@@ -778,7 +784,9 @@ class Session {
         continue;
       }
       h.binding.faceCamera(camera);
-      h.look?.update(activeCamera: view0.agent, dt: _dt, camera: camera);
+      h.look
+        ?..renderQuality = view.renderQuality
+        ..update(activeCamera: view0.agent, dt: _dt, camera: camera);
       if (o != null) o.particles.apply(camera);
       h.worldText.apply(camera: camera);
       final layer = sceneRenderLayer(view.slice, sc.name);
@@ -837,6 +845,8 @@ class Session {
     host.applied = true;
     binding.faceCamera(camera is PerspectiveCamera ? camera : null);
     if (look case final l?) {
+      // The game's Render Quality level (the look applies the DOF switches).
+      l.renderQuality = view.renderQuality;
       l.update(activeCamera: camView?.agent, dt: _dt, camera: camera);
     }
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a

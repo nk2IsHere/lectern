@@ -11,7 +11,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--window=WxH]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--window=WxH] [--render-quality=<1-9>]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -49,7 +49,15 @@ class PlayerArgs {
     this.uiPreload = false,
     this.audioMuted = false,
     this.mixer = 'native',
+    this.renderQuality,
   });
+
+  /// `--render-quality=<1-9>`: the value S1's Project.lua passes to
+  /// `RenderSetCurQualityLevel` in place of the prefs' "Render Quality"
+  /// (7–9 the top level, 1–6 the lower one; docs/formats/visual.md "Render
+  /// Quality"), without touching the prefs. Null: the prefs decide (the
+  /// store's value, else 7), so captures without a store draw the top level.
+  final int? renderQuality;
 
   /// `--mixer=native|dart` (spec 2026-10-16-native-mixer-design.md): the
   /// audio renders in the native mixer (default: off the Dart heap, in the
@@ -255,6 +263,7 @@ class PlayerArgs {
         'mixer',
         'prewarm',
         'ui-preload',
+        'render-quality',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
       }.contains(m[1])) {
@@ -437,6 +446,13 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--prewarm wants on or off, got "$v"'),
+      },
+      renderQuality: switch (opts['render-quality']) {
+        null => null,
+        final v => switch (int.tryParse(v)) {
+          final n? when n >= 1 && n <= 9 => n,
+          _ => throw UsageError('--render-quality wants 1 to 9, got "$v"'),
+        },
       },
       uiPreload: switch (opts['ui-preload'] ??
           (opts['capture'] == null ? 'on' : 'off')) {

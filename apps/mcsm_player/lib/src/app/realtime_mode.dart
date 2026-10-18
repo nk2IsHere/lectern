@@ -972,6 +972,8 @@ class _PlayerAppState extends State<PlayerApp>
           // A failed QTE kills too: the autopilot takes them.
           if (on) s2.autopilotLive = true;
         }),
+        renderQuality: s2.renderQuality,
+        onRenderQuality: (v) => _panelSet(() => s2.renderQualityPref = v),
         onRestart: _restart,
         onLauncher: widget.onLauncher,
         info: _gameInfo(),

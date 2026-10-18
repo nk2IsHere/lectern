@@ -273,4 +273,43 @@ void main() {
     await tester.tap(sw);
     expect(god, isTrue);
   });
+
+  testWidgets('the Render Quality control shows the prefs value and level '
+      'and reaches its callback', (tester) async {
+    tester.view.physicalSize = const Size(380, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    int? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(useMaterial3: true),
+        home: DebugPanel(
+          state: DebugState(),
+          status: const DebugStatus(time: 1, frame: 30),
+          chores: const [],
+          onPause: (_) {},
+          onStep: () {},
+          onSpeed: (_) {},
+          onDump: () {},
+          onSkip: (_) {},
+          onRestart: (_, _) {},
+          renderQuality: (pref: 7, level: 0),
+          onRenderQuality: (v) => picked = v,
+        ),
+      ),
+    );
+    final dd = find.byKey(const Key('renderQuality'));
+    await tester.scrollUntilVisible(
+      dd,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('7–9 top, 1–6 lower): top'), findsOneWidget);
+    await tester.tap(dd);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('6').last);
+    await tester.pumpAndSettle();
+    expect(picked, 6);
+    expect(tester.takeException(), isNull);
+  });
 }

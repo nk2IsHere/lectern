@@ -165,6 +165,12 @@ class SimHost {
       preload: a.capture == null,
     );
     game.onFrameTime = qteProbe(game, (m) => log('qte: $m'));
+    // --render-quality pins what Project.lua passes (RenderSetCurQualityLevel).
+    if (a.renderQuality case final q?) {
+      game
+        ..renderQualityPin = q
+        ..setRenderQuality(q);
+    }
     // The sim boundary tracks the game's properties from the start.
     final extractor = FrameExtractor(game, shareLog: shareLog);
     // Boot after the assignment: RandomSeed reads os.time (the closure

@@ -475,6 +475,8 @@ Map<String, Object?> lookFrameRecord({
     },
     if (look != null) ...{
       'exposure': r5(look.exposure),
+      // The game's Render Quality level as the look drew it (0 top).
+      'renderQuality': look.renderQuality,
       'lights': [for (final l in look.frame.lights) lightRecord(l)],
     },
     'objects': objects,
