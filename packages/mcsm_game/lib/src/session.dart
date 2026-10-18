@@ -652,6 +652,61 @@ class GameSession implements SceneHooks {
     }
   }
 
+  /// The exe's render quality level (`[0xdec370]+0x68`, 0x46d100): 0 is
+  /// PC's top level (the first one its platform mask allows, 0x46d2d0), 1
+  /// the lower one. Project.lua sets it once per process from the prefs'
+  /// "Render Quality" (1–9, default 7 in project_settings.prop) through
+  /// `RenderSetCurQualityLevel`: values below 7 give 1. The player's look
+  /// applies it (docs/formats/visual.md "Render Quality").
+  int renderQuality = 0;
+
+  /// A prefs-scale Render Quality that `RenderSetCurQualityLevel` uses in
+  /// place of the value Lua passes (`--render-quality`, so tests and
+  /// captures pin it without touching the prefs).
+  num? renderQualityPin;
+
+  /// The prefs key S1 keeps the setting in.
+  static final renderQualityKey = symbolOfLua('Render Quality');
+
+  /// `RenderSetCurQualityLevel(value)` (0x72d080): ftol(value) < 7 → 1.
+  void setRenderQuality(num value) {
+    renderQuality = renderQualityLevelOf(value);
+  }
+
+  /// The level a prefs-scale value selects (0x72d098–0x72d0ac).
+  static int renderQualityLevelOf(num value) =>
+      (value.isFinite ? value.truncate() : 0) < 7 ? 1 : 0;
+
+  /// The prefs' Render Quality (the parent's 7 unless the store holds one).
+  int get renderQualityPref => switch (prefs.get(renderQualityKey)?.value) {
+    final num n => n.toInt(),
+    _ => 7,
+  };
+
+  /// The player's Render Quality control (S1 has none in its menus; S2's
+  /// graphics menu writes the same pref, saves the prefs and applies the
+  /// level at once): writes [value] to the prefs as a local key, saves
+  /// them to the user store (`SavePrefs`; nothing without a writable
+  /// store) and applies the level now. Clears [renderQualityPin].
+  void changeRenderQuality(int value) {
+    if (prefs.has(renderQualityKey)) {
+      lua.writeProp(prefs, renderQualityKey, value.toDouble());
+    } else {
+      prefs.setLocal(renderQualityKey, 'int32', value);
+    }
+    savePrefs();
+    renderQualityPin = null;
+    setRenderQuality(value);
+  }
+
+  /// `SavePrefs()` (0x743c10 → 0x408260): writes `prefs.prop` to the user
+  /// store; true (the in-memory store keeps it). The debug god mode's own
+  /// write of "Enable God Mode" is left out while it is on.
+  bool savePrefs() {
+    store?.save(this, 'prefs.prop');
+    return true;
+  }
+
   /// `time(NULL)` (`RandomSeed(0)`); capture runs fix it.
   final int Function() time;
 

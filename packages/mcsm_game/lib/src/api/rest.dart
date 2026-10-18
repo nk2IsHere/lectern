@@ -660,7 +660,13 @@ void bindRestApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('ResourceGetURLAsLocal', null);
-  constant('SavePrefs', true);
+  // SavePrefs() (0x743c10 → 0x408260): writes the prefs (ttcache:prefs.prop)
+  // and returns whether it did; Settings_Commit (the options menus) calls it.
+  b('SavePrefs', (L) {
+    L.setTop(0);
+    L.push(s.savePrefs());
+    return 1;
+  });
   constant('Execute', -1.0);
   for (final n in [
     'PlatformOpenURL',

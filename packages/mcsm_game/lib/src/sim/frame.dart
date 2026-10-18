@@ -112,6 +112,8 @@ final class FrameSnapshot {
     this.sliceEnded,
     this.focused = false,
     this.godMode = false,
+    this.renderQuality = 0,
+    this.renderQualityPref = 7,
     this.textureVersion = 0,
     this.textures,
     this.cursorSets = const [],
@@ -164,6 +166,10 @@ final class FrameSnapshot {
 
   /// The input gate and god mode, echoed.
   final bool focused, godMode;
+
+  /// The exe's render quality level ([GameSession.renderQuality]) and the
+  /// prefs' Render Quality (1–9).
+  final int renderQuality, renderQualityPref;
 
   /// The texture-override version and, when it changed, every agent's
   /// overrides by entry index.
@@ -304,6 +310,13 @@ final class LogOp extends InputOp {
 }
 
 /// Toggles from the player: god mode, the autopilot.
+/// The player's Render Quality control: [value] (1–9) to the prefs, saved,
+/// applied ([GameSession.changeRenderQuality]).
+final class RenderQualityOp extends InputOp {
+  const RenderQualityOp(this.value);
+  final int value;
+}
+
 final class FlagOp extends InputOp {
   const FlagOp(this.name, this.value);
   final String name;

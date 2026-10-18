@@ -51,6 +51,10 @@ class GameView {
   bool rendered = true;
   String? sliceEnded;
   bool focused = false, godMode = false;
+
+  /// The exe's render quality level and the prefs' Render Quality, echoed
+  /// from the sim.
+  int renderQuality = 0, renderQualityPref = 7;
   ({double x, double y}) cursor = (x: 0, y: 0);
   bool cursorHidden = false;
   CursorLook? cursorLook;
@@ -127,6 +131,8 @@ class GameView {
     sliceEnded = f.sliceEnded;
     focused = f.focused;
     godMode = f.godMode;
+    renderQuality = f.renderQuality;
+    renderQualityPref = f.renderQualityPref;
     active = f.scenes;
     propertyAgents.addAll(f.propertyAgents);
     visibilityChanged.addAll(f.visibilityChanged);

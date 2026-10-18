@@ -267,6 +267,8 @@ class FrameExtractor {
       sliceEnded: game.sliceEnded,
       focused: game.focused,
       godMode: game.godMode,
+      renderQuality: game.renderQuality,
+      renderQualityPref: game.renderQualityPref,
       textureVersion: game.textureOverrideVersion,
       textures: textures,
       cursorSets: cursorSets,
@@ -344,6 +346,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
             : rt.agentSet(agent, entry: e);
       case LogOp(:final t, :final type, :final fields):
         rt.log.add(t, type, fields);
+      case RenderQualityOp(:final value):
+        game.changeRenderQuality(value);
       case FlagOp(:final name, :final value):
         if (name == 'godMode') {
           game.godMode = value;

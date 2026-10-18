@@ -11,7 +11,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import 'api/saveload.dart';
 import 'event_log.dart';
-import 'lua/objects.dart' show hex64;
+import 'lua/objects.dart' show hex64, symbolOfLua;
 import 'session.dart';
 
 /// A user store directory: `store.json` (the created resources, bundle
@@ -96,10 +96,15 @@ class UserStore {
           ? s.prefs
           : s.runtime.props.resource(lower);
       if (set == null) return false;
-      _write('$dir/props/${_file(lower)}.json', {
-        'name': lower,
-        'set': propSetJson(set, parents: false),
-      });
+      final json = propSetJson(set, parents: false);
+      if (identical(set, s.prefs) && s.godMode) {
+        // The debug god mode's own "Enable God Mode" write stays out.
+        final god = hex64(symbolOfLua('Enable God Mode'));
+        (json['props'] as List).removeWhere(
+          (p) => ((p as Map)['key'] as Map)[r'$sym'] == god,
+        );
+      }
+      _write('$dir/props/${_file(lower)}.json', {'name': lower, 'set': json});
     } else if (lower.endsWith('.estore')) {
       // An event store (EventLog_Save): its events, ids and last id.
       final store = s.events.store(lower);

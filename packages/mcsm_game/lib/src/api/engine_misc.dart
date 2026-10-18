@@ -155,6 +155,22 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.push(t);
     return 1;
   });
+  // RenderSetCurQualityLevel(n) (0x72d080): the level is ftol(n) < 7 ? 1 : 0
+  // (0x46d120; a change rebuilds the render targets and post table,
+  // 0x66c930). Project.lua passes the prefs' "Render Quality" once per
+  // process; `--render-quality` pins the value Lua passes.
+  b('RenderSetCurQualityLevel', (L) {
+    final v = L.arg(1);
+    L.setTop(0);
+    s.setRenderQuality(s.renderQualityPin ?? (v is num ? v : 0));
+    return 0;
+  });
+  // RenderGetCurQualityLevel() (0x72d010): 9 at level 0, else 1.
+  b('RenderGetCurQualityLevel', (L) {
+    L.setTop(0);
+    L.push(s.renderQuality == 0 ? 9.0 : 1.0);
+    return 1;
+  });
   // RenderGetDeviceResolution() (0x72d340): the device size [0xdd3d60] as a
   // {x, y} table (0x511bc0). The port's device is the window, which is also
   // the render area (D0 1).

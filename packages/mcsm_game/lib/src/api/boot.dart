@@ -79,9 +79,11 @@ void bindBootApi(LuaContext ctx) {
     L.push(ctx.objects.symbols.push(symbolOfLua(v)));
     return 1;
   });
+  // RenderAfterEffectsOnOff (0x72d4a0) and RenderSetFXShadowsRenderingQuality
+  // (0x72d470) read their argument and do nothing in the PC exe, though
+  // Project.lua calls both by Render Quality.
   for (final n in [
     'ScriptEnumSetValues',
-    'RenderSetCurQualityLevel',
     'RenderAfterEffectsOnOff',
     'RenderSetFXShadowsRenderingQuality',
     'RenderSetAspectRatio',
