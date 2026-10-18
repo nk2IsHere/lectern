@@ -648,6 +648,14 @@ QTE prompt starts in magnusCourtyard (the frame before each): 262.41 / 265.42 / 
 
 **Left:** the sim's frame under load (chore phase, render step); the look's outline hulls rebuild their constants map every frame.
 
+## magnusCourtyard at the user's 15 fps (2026-10-18): mostly machine load; the chore apply's sort
+
+Branch `fix-magnus`. The user's Ep102 run 20261018-205331 dropped from 36 fps (260–280 s) to 15 fps (300–333 s, free walk) while the landing gate and two agents ran (load average ~18).
+- **Our replay of the same frames** (exact route, real time, the user's 1800×1040 window with the F1 panel open, `--audio=mute`, load average 5–11): 300–333 s runs 40–46 fps (gap p50 20–21 ms), 250–270 s 38–42 fps. So most of the user's drop was the machine, not the game.
+- **What bounds a frame there now:** the UI isolate (`tick.total` ~13 ms: binding 2.2, look 3.7, ui.apply 1.7, particles 2.2, the rest the snapshot's apply; then the paint ~8 ms: sceneRender 3.3, shadows 1.8). The sim isolate's tick (~11 ms) overlaps it.
+- **Fixed: the chore apply's sort.** `Runtime.applyChoreProperties` sorted the ~800 agent states by creation rank every frame (records and a closure: 2.4 ms headless, 3–4 ms in the player's sim isolate). It now keeps last frame's permutation while the agents and their ranks are the same: `g.apply` 3.4 → 0.5 ms in the player, `sim.tick` 15 → 11 ms. `route_bench --fingerprint` identical (Ep102 run 20261018-205331 0–342 s, Ep101 run 20261015-185315 0–1700 s).
+- **Left: the world's attachment scan.** `AgentWorld.update` reads `Scene: Location Info` of every agent with a property view each frame. The player has ~5,500 (every agent of every hosted and preloaded scene gets a view through the extraction) against ~1,900 headless, so `g.render` is ~4 ms in the player against 0.5 ms headless. Most of it is name resolution (`SliceIndex.agent`: the live resolver, `_isThreeD`) and prop-chain walks for agents that have no Location Info (80 %). A memo on the set's deep version was slower (the walk is the cost). An exact fix needs change tracking for that key (the exe handles it with a key callback, 0x4ebfa0). `route_bench --preload --all-props` reproduces the player's agent count headless.
+
 ## Tools
 
 - `--profile=<dir>`: writes `stalls.jsonl` (first-use pipeline compiles, P5), `frames.jsonl` (each section, `load.*`, the raw `gap`, `loop.lag` (the longest the loop was held, our sections included) and `loop.untimed` (held outside our timed work, `LoopMonitor`) per frame; the paint's `shadows.*`, `r.<pass>` and `draws.*` counts), `timings.jsonl` and `summary.txt`. `--panel=on` profiles with the F1 panel open; `--window=WxH` (points) sizes an unattended window.

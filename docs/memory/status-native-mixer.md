@@ -19,6 +19,7 @@ As of 2026-10-16 on branch `fix-mixer`. Spec `docs/superpowers/specs/2026-10-16-
 **How to apply:**
 - A change to the Dart render (mcsm_audio events/mixer) must be made in the Rust mixer too, in the same float order; run the parity test (and `examples/parity.rs` for breadth).
 - New Rust crates use `mcsm_cargo` from their package's hook ([[decision-native-rust]]).
+- **Checking a mix against FMOD** (2026-10-18, fix-magnus): a capture with `MCSM_AUDIO_SESSION=1` writes the bridge's commands by frame to `audio_session.jsonl`; `mcsm_audio/tool/session_levels.dart` replays it (levels per window, per bus, per event and send; `--solo`/`--mute`), and `research/2026-10-18/session-oracle/render_session.py` replays the same session through the game's FMOD 1.06 in the CrossOver bottle (`data/work/oracle-audio`). Ep102 magnusCourtyard 242–333 s: within 0.5 dB per 5 s window (voices left out). A level that is wrong while this agrees is the bridge's (what Telltale sends): compare with `tools/oracle/vm/fmodcalls.cdb` on the exe.
 - Bug-compatible on purpose: a sidechain tap hands one buffer to every target compressor without a key, so a second tap adds into it once per target (Voice/Langs and Langs_Side both duck `bus:/SFX`); the parity sessions cover it.
 - Open: stream reads still take the stream's mutex (shared with its feeder only); Windows and Linux are built and tested in CI but not yet played on (no Flutter Windows/Linux runner in the repo yet).
 
