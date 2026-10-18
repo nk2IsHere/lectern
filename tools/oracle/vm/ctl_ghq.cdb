@@ -1,0 +1,2 @@
+.if (@$t12 > 0) { r $t12=@$t12-1; .printf "F %d\n", dwo(0x7ffe0320); .if (@$t10 != 0) { r $t18=@$t10; .printf "A %p\n", @$t18; df @$t18+0x1c L7 }; .if (@$t11 != 0) { r $t18=@$t11; .printf "B %p\n", @$t18; df @$t18+0x1c L7 } }
+gc
