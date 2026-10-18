@@ -1,0 +1,11 @@
+r $t9=@$t9+1
+r $t8=poi(@ecx+0x50)
+r $t4=poi(@esp+4)
+.printf "LOC n=%d tick=%d agent=%p node=%p oldparent=%p li=%p\n", @$t9, dwo(0x7ffe0320), @ecx, @$t8, poi(@$t8+0x64), @$t4
+dda @ecx L6
+.if (dwo(@$t4+0x14) >= 0x10) { da poi(@$t4) } .else { da @$t4 }
+dd @$t4+0x18 L2
+df @$t4+0x28 L8
+df @$t8+0x1c L8
+bp8 /1 poi(@esp) ".printf \"LOCEND node=%p parent=%p\\n\", @$t8, poi(@$t8+0x64); df @$t8+0x1c L8; gc"
+gc
