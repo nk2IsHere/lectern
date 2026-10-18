@@ -4,6 +4,7 @@
 //
 //   dart run tool/dof_probe.dart <route.jsonl> --from=<s> --until=<s>
 //       [--every=<s>] [--slice=<dir>]
+//   dart run tool/dof_probe.dart seed --slice=<treehouse slice> ...
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -35,17 +36,20 @@ void main(List<String> args) {
   final from = double.parse(_opt(args, 'from') ?? '0');
   final until = double.parse(_opt(args, 'until') ?? '1e9');
   final every = double.parse(_opt(args, 'every') ?? '0.1');
-  final replay = InputReplay.file(routePath);
+  // `seed` boots the slice's own entry (the treehouse D1) at 1/60 s.
+  final replay = routePath == 'seed' ? null : InputReplay.file(routePath);
   final slice = _opt(args, 'slice') ??
-      (replay.start?['slice'] as String?) ??
+      (replay?.start?['slice'] as String?) ??
       mcsmPath('converted/s1/slices/ep101');
   var now = 0.0;
   late final GameSession g;
   g = GameSession(
     slice,
-    time: () => replay.seed + g.clock.floor(),
-    store: UserStore(replay.start!['store']! as String, writable: false),
-    dt: 1 / 30,
+    time: () => replay == null ? 0 : replay.seed + g.clock.floor(),
+    store: replay == null
+        ? null
+        : UserStore(replay.start!['store']! as String, writable: false),
+    dt: replay == null ? 1 / 60 : 1 / 30,
     onNewLua: (ctx) => ctx.vm.globals.set(
       'rec',
       LuaNative((L) {
@@ -58,12 +62,19 @@ void main(List<String> args) {
       }, 'rec'),
     ),
   );
-  final start = replay.start!;
-  g.bootEpisode(g.slice.episodeSet ?? 'Minecraft101',
-      choices: start['choices'] as String? ?? 'random');
+  if (replay == null) {
+    g
+      ..boot()
+      ..focused = true;
+  } else {
+    g.bootEpisode(
+      g.slice.episodeSet ?? 'Minecraft101',
+      choices: replay.start!['choices'] as String? ?? 'random',
+    );
+  }
   var next = from;
   while (g.sliceEnded == null && g.runtime.time < until) {
-    final dt = replay.beforeTick(g);
+    final dt = replay == null ? 1 / 60 : replay.beforeTick(g);
     if (dt == null) break;
     g.tick(dt);
     now = g.runtime.time;

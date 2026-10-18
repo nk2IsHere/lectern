@@ -76,6 +76,12 @@ class TtDepthOfField extends CustomRenderPass {
   /// `MCSM_DOF=off` in the environment turns the pass off (A/B checks).
   static final _off = Platform.environment['MCSM_DOF'] == 'off';
 
+  /// The exe's render quality level for the DOF constants (0x46d100): 0 is
+  /// PC at its top Render Quality (the default); `MCSM_DOF_QUALITY=1` gives
+  /// the lower levels' half-step blurs and the 2×2 far blur (A/B checks).
+  static final _quality =
+      int.tryParse(Platform.environment['MCSM_DOF_QUALITY'] ?? '') ?? 0;
+
   DofParams? _params;
   ByteData? _info;
   _Targets? _targets;
@@ -166,7 +172,9 @@ class TtDepthOfField extends CustomRenderPass {
   }
 
   static final _nearWeights = dofGaussianWeights(5);
-  static final _farWeights = dofGaussianWeights(DofParams.farBlurRadius);
+  static final _farWeights = dofGaussianWeights(
+    DofParams.farBlurRadiusAt(_quality),
+  );
 
   static ByteData _blurInfo(
     double sx,
@@ -210,7 +218,7 @@ class TtDepthOfField extends CustomRenderPass {
     _draw(t.half, _copy, textures: {'source_image': t.full});
     // Passes 42/43: steps are the target's texel × sDofResolutionFraction
     // (sBackbufferParams is 1/size of the pass's own target).
-    const rf = DofParams.resolutionFraction;
+    final rf = DofParams.resolutionFractionAt(_quality);
     final hx = rf / t.nearH.width, vy = rf / t.nearV.height;
     _draw(
       t.nearH,
@@ -240,8 +248,8 @@ class TtDepthOfField extends CustomRenderPass {
     // composite weighs them by 0 otherwise.
     var farV2 = t.farV;
     if (p == null || p.farTwice) {
-      const ff = DofParams.farResolutionFraction;
-      const r = DofParams.farBlurRadius;
+      final ff = DofParams.farResolutionFractionAt(_quality);
+      final r = DofParams.farBlurRadiusAt(_quality);
       _draw(
         t.farH2,
         _blur,

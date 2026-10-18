@@ -119,6 +119,13 @@ class DofParams {
   /// DOF_FAR_BLUR_4x programs (effects 62/63, post passes 46/47) run.
   static const farBlurRadius = 4;
 
+  /// The three per quality level (0x46d100 ≠ 0: 0.5, 1 and radius 2 with
+  /// the DOF_FAR_BLUR_2x programs, effects 60/61, post passes 44/45).
+  static double resolutionFractionAt(int quality) => quality == 0 ? 1 : 0.5;
+  static double farResolutionFractionAt(int quality) =>
+      quality == 0 ? 0.5 : 1;
+  static int farBlurRadiusAt(int quality) => quality == 0 ? 4 : 2;
+
   /// Whether the far 2× passes run: `Depth Of Field Max - Far` > 0.5
   /// (0x66e367); FX_PostColor then mixes them in by 2·(FarMax − 0.5).
   bool get farTwice => farMax > 0.5;
