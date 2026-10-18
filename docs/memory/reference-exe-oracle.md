@@ -24,9 +24,12 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
   - `zexp.cdb` / `zexp2.cdb` (+ `bv5.cdb` / `bv6.cdb`, `mixout3.cdb`): injection experiments. They overwrite one BlockingValue's composed rotation for 30 frames (zero, or halved) and log its mixer output.
   - `firsthit.cdb` (+ `locfh.cdb`, `ctl_frame.cdb`): follows the two agents a chore attaches to a named node (`obj_Zombie01_combatAnchor` here) through attach and release, and dumps their local transforms and parents every frame after the release. The per-frame dump runs from the PeekMessageW hook: after attaching, copy `ctl_frame.cdb` over `ctl.cdb`.
 
+  - `vis.cdb` (+ `visah.cdb`, `vissv.cdb`): logs every `Agent::SetVisible` (0x4edb90: agent name, the value, a short return-address chain; callbacks come from the flush 0x42d460, AgentHide's from 0x7838fa) and AgentHide's hidden test (0x7838e9: agent name, `hide`, the agent's +0xb0). Reached the Ep102 tunnel end with "Nether Transition w/Axel" from a fresh `boot.sh` (a "Ghast Fight" button sets `1Nether Transition - Fight started`, which persists until a reboot).
+
 **Rules learned the hard way**
 - **Never kill cdb while it is attached.** Its int3 bytes stay in the game's code, and the game crashes later (we saw `hlt` at 0x9e542d). Detach by copying `ctl_stop.cdb` over `ctl.cdb`: a breakpoint on `user32!PeekMessageW` runs `ctl.cdb` every frame, and the stop version does `bc *; .logclose; .detach`. `run.sh` does this. DebugBreakProcess plus stdin did not work.
 - cdb scripts run via `$$><` are joined into one line with `;`. A trailing `qd;` is a syntax error, so use `.detach` on the last line. Nested quotes break when PowerShell passes them to a native exe, so put cdb commands in script files (`-cf`), never on the command line.
+- **Windows Defender quarantines a PowerShell screenshot loop** (CopyFromScreen in a loop, flagged as `HackTool:PowerShell/EmpireGetScreenshot`; it also deletes the scheduled task). Take shots with `shot.ps1` one at a time (about one every 2.4 s through `schtasks`); don't try to get around the scanner.
 - Only one debugger can attach. If an old cdb is stuck, the game is tainted: kill both (VM PIDs only) and `boot.sh`.
 - **cdb numbers are hex by default**: in `.if (@$t1 > 40)` the 40 is 0x40 = 64. Write decimal as `0n40`.
 - Floats: `df addr Ln`. Write a float with `ed addr <hex bits>`. The tick counter at `dwo(0x7ffe0320)` counts 15.6 ms ticks, not ms.
