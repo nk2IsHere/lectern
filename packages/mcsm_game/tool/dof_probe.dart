@@ -1,0 +1,75 @@
+// DOF probe: replays a route headless (as route_bench does) and prints the
+// scene camera's depth-of-field keys (the ones CameraLens.lua / AutoFocuser.lua
+// set and the render view reads) every --every seconds in [--from, --until].
+//
+//   dart run tool/dof_probe.dart <route.jsonl> --from=<s> --until=<s>
+//       [--every=<s>] [--slice=<dir>]
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+String? _opt(List<String> args, String name) {
+  for (final a in args) {
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+  }
+  return null;
+}
+
+const _lua = r'''
+local cam = nil
+local sc = Game_GetScene and Game_GetScene()
+if sc then cam = SceneGetCamera(sc) end
+if not cam then rec('nocam') return end
+local function g(k) if AgentHasProperty(cam, k) then return tostring(AgentGetProperty(cam, k)) end return '-' end
+rec(AgentGetName(cam), 'en=' .. g('Depth Of Field Enabled'), 'near=' .. g('Depth Of Field - Near'),
+  'far=' .. g('Depth Of Field - Far'), 'fon=' .. g('Depth Of Field Fall Off - Near'),
+  'fof=' .. g('Depth Of Field Fall Off - Far'), 'maxn=' .. g('Depth Of Field Max - Near'),
+  'maxf=' .. g('Depth Of Field Max - Far'), 'cov=' .. g('Depth Of Field Coverage Boost'),
+  'focus=' .. g('Lens - Focus Distance'), 'lens=' .. g('Lens - Current Lens'),
+  'fl=' .. g('Lens - Focal Length'), 'ap=' .. g('Lens - Aperture'),
+  'af=' .. g('Lens - Auto Focus Enabled'), 'fov=' .. g('Field of View'))
+''';
+
+void main(List<String> args) {
+  final routePath = args.firstWhere((a) => !a.startsWith('--'));
+  final from = double.parse(_opt(args, 'from') ?? '0');
+  final until = double.parse(_opt(args, 'until') ?? '1e9');
+  final every = double.parse(_opt(args, 'every') ?? '0.1');
+  final replay = InputReplay.file(routePath);
+  final slice = _opt(args, 'slice') ??
+      (replay.start?['slice'] as String?) ??
+      mcsmPath('converted/s1/slices/ep101');
+  var now = 0.0;
+  late final GameSession g;
+  g = GameSession(
+    slice,
+    time: () => replay.seed + g.clock.floor(),
+    store: UserStore(replay.start!['store']! as String, writable: false),
+    dt: 1 / 30,
+    onNewLua: (ctx) => ctx.vm.globals.set(
+      'rec',
+      LuaNative((L) {
+        final n = L.getTop();
+        print([
+          now.toStringAsFixed(3),
+          for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil',
+        ].join('\t'));
+        return 0;
+      }, 'rec'),
+    ),
+  );
+  final start = replay.start!;
+  g.bootEpisode(g.slice.episodeSet ?? 'Minecraft101',
+      choices: start['choices'] as String? ?? 'random');
+  var next = from;
+  while (g.sliceEnded == null && g.runtime.time < until) {
+    final dt = replay.beforeTick(g);
+    if (dt == null) break;
+    g.tick(dt);
+    now = g.runtime.time;
+    if (now >= next) {
+      next = now + every;
+      g.runMain(_lua);
+    }
+  }
+}

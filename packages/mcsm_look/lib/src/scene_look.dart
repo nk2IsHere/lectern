@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'depth_of_field.dart';
 import 'light.dart';
 
 /// An agent's effective property value: the runtime's overlay (chore output,
@@ -90,6 +91,8 @@ class SceneLook {
     required this.fxColorTint,
     required this.fxColorOpacity,
     required this.post,
+    required this.dof,
+    required this.dofVignetteMax,
   });
 
   /// [scene]: the scene agent of that scene (an episode slice has one per
@@ -118,6 +121,8 @@ class SceneLook {
       fxColorTint: _color(k('FX Color Tint'), Vector4(1, 0, 0, 1)),
       fxColorOpacity: _num(k('FX Color Opacity'), 0.5),
       post: PostKeys.read(k),
+      dof: DofKeys.scene(v, name),
+      dofVignetteMax: _num(k('FX DOF Vignette Max'), 1),
     );
   }
 
@@ -142,6 +147,11 @@ class SceneLook {
 
   /// The FX_PostColor keys (levels, tonemap, RGB tonemap, vignette).
   final PostKeys post;
+
+  /// The scene's `FX DOF *` keys (used when the render camera has DOF off)
+  /// and `FX DOF Vignette Max` (always the scene's, 0x659e74).
+  final DofKeys dof;
+  final double dofVignetteMax;
 }
 
 /// The active camera's FX Color keys (module_camera.prop: false, (1, 0, 0,

@@ -32,6 +32,14 @@ void main(List<String> args) async {
       manifestFileName: 'tt_display.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
+    // S1's depth of field (lib/src/depth_of_field.dart).
+    await buildTargetShaderBundleJson(
+      buildInput: input,
+      buildOutput: output,
+      manifestFileName: 'tt_dof.shaderbundle.json',
+      glesLanguageVersion: _gles,
+      includeDirectories: [input.packageRoot.resolve('shaders/')],
+    );
     // S1's FX_PostColor (lib/src/post_color.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,

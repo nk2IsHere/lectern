@@ -21,6 +21,7 @@ import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
 import 'package:vector_math/vector_math.dart';
 
 import 'agent_bounds.dart';
+import 'depth_of_field.dart';
 import 'display_space.dart';
 import 'glow.dart';
 import 'gobo_color.dart';
@@ -344,6 +345,7 @@ class LookBinding {
     // FX_PostColor runs once the scene's first update gives it a pass.
     final post = postColor;
     final postWas = post?.warm();
+    final dofWas = dof?.warm();
     PipelineWarm.alternates = alternates;
     try {
       await scene.warmUp(
@@ -360,6 +362,7 @@ class LookBinding {
     } finally {
       PipelineWarm.alternates = null;
       if (post != null && postWas == false) post.enabled = false;
+      if (dofWas == false) dof!.enabled = false;
     }
   }
 
@@ -490,6 +493,10 @@ class LookBinding {
     _screenHeight = height;
     shadows?.setScreen(width, height);
   }
+
+  /// S1's depth of field (registered after [glow] on the 3D scene; null
+  /// without one). [update] sets it from the render camera's / scene's keys.
+  TtDepthOfField? dof;
 
   /// S1's glow pass, registered on the scene when any material glows (null
   /// otherwise, or without a scene).
@@ -1112,6 +1119,7 @@ class LookBinding {
       }
     }
     TtGlow? glow;
+    TtDepthOfField? dofPass;
     if (scene != null) {
       glow = await TtGlow.load(scene);
       glow.blended.addAll([
@@ -1120,6 +1128,9 @@ class LookBinding {
             if (!_isOpaqueAsset(d.asset)) d.material,
       ]);
       scene.addRenderPass(glow);
+      // S1's DOF runs after the glow combine (0x66e040 after 0x66dfc0).
+      dofPass = await TtDepthOfField.load();
+      scene.addRenderPass(dofPass);
       // Within a frame LookBinding.beforeRender opened (its boxes are this
       // frame's).
       glow.viewCulled = (item, frustum) {
@@ -1143,7 +1154,8 @@ class LookBinding {
       ..warn = warn
       .._randomLookup = randomLookup
       .._attachMore = attachMore
-      .._attachUnder = attachUnder;
+      .._attachUnder = attachUnder
+      ..dof = dofPass;
   }
 
   /// The Shader* texture calls (docs/formats/visual.md): each set's slot-0
@@ -1513,6 +1525,30 @@ class LookBinding {
     // pass follow the frame's keys (chores fade them: duskToNight).
     final plane = colorPlaneNow = colorPlane(frame.scene, camera: cameraFx);
     postColor?.set(postColorFor(frame.scene));
+    // Depth of field: the render camera's keys when it has DOF on, else the
+    // scene's FX DOF keys (0x659a28, 0x66e176).
+    final d = dof;
+    if (d != null) {
+      final sc = frame.scene;
+      d.set(
+        dofFor(
+          afterEffects: sc.afterEffectsEnabled,
+          camera: activeCamera == null
+              ? null
+              : DofKeys.camera(frame.valueOf, activeCamera),
+          scene: sc.dof,
+          vignetteMax: sc.dofVignetteMax,
+          clipFar: switch (activeCamera == null
+              ? null
+              : frame.valueOf(activeCamera, 'Clip Plane - Far')) {
+            final num n => n.toDouble(),
+            _ => 600,
+          },
+          width: _screenWidth.round(),
+          height: _screenHeight.round(),
+        ),
+      );
+    }
     // The frame's light state is final: unchanged objects reuse their
     // lighting (perf spec R3 A2).
     frame.beginSolve();

@@ -1,0 +1,18 @@
+{
+  "TtDofPrepareFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_dof_prepare.frag"
+  },
+  "TtDofCopyFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_dof_copy.frag"
+  },
+  "TtDofBlurFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_dof_blur.frag"
+  },
+  "TtDofCompositeFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_dof_composite.frag"
+  }
+}
