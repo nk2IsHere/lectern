@@ -953,9 +953,9 @@ enum Body {
     /// ended.
     Scatter { inst: &'static crate::model::Inst, spawned: i64, stopped: bool, env: Option<ScatEnv> },
     /// An event instrument on a snapshot (Dart `_SnapshotSound`): [key]
-    /// names its snapshot in the mixer once started; [at] the 3D position
-    /// last sent to it.
-    Snapshot { inst: &'static crate::model::Inst, key: i64, at: Option<(f64, f64)> },
+    /// names its snapshot in the mixer once started; [at] the instance's
+    /// 3D position change it last sent (Inst::spatial_gen).
+    Snapshot { inst: &'static crate::model::Inst, key: i64, at: u64 },
 }
 
 /// A scatterer's pitch AHDSR (Dart `_Scatter.env` and its state): the
@@ -1210,8 +1210,10 @@ pub struct Inst {
     volume: f64,
     vol_prev: Option<f64>,
     programmer_started: bool,
-    /// The relative position (azimuth, distance, cone angle), once set.
+    /// The relative position (azimuth, distance, cone angle), once set, and
+    /// how many times it was set.
     spatial: Option<(f64, f64, f64)>,
+    spatial_gen: u64,
     /// The most frames one render() is asked for, and one raw pass (more
     /// when its pitch can rise).
     outer: usize,
@@ -1470,6 +1472,9 @@ impl Inst {
                 sends: OutMap::with(keys, outer * 2),
             })
         });
+        // Room for its snapshot asks and its nested events' (theirs come up).
+        let nested_asks = nested.iter().any(|p| p.free.first().is_some_and(|c| c.snap_out.capacity() > 0));
+        let snap_room = if snaps.is_empty() && !nested_asks { 0 } else { SNAP_OPS };
         Inst {
             def,
             rng: Rng(0),
@@ -1511,10 +1516,11 @@ impl Inst {
             vol_prev: None,
             programmer_started: false,
             spatial: None,
+            spatial_gen: 0,
             outer,
             cap,
             nested,
-            snap_out: Vec::with_capacity(if snaps.is_empty() { 0 } else { SNAP_OPS }),
+            snap_out: Vec::with_capacity(snap_room),
             snaps,
             unsupported,
             scratch: vec![0.0; cap * 2],
@@ -1664,6 +1670,7 @@ impl Inst {
     /// DSPs, nested events.
     pub fn set_spatial(&mut self, azimuth: f64, distance: f64, cone: f64) {
         self.spatial = Some((azimuth, distance, cone));
+        self.spatial_gen += 1;
         for (i, p) in self.def.params.iter().enumerate() {
             if p.kind == 1 {
                 self.values[self.slot[i]] = dclamp(distance, p.min, p.max);
@@ -2036,7 +2043,7 @@ impl Inst {
             INST_EVENT => {
                 let Some(nd) = inst.nested.as_deref() else { return };
                 if nd.snapshot {
-                    self.add_sound(cx, owner, cutoff, bus, at, Body::Snapshot { inst, key: -1, at: None }, via);
+                    self.add_sound(cx, owner, cutoff, bus, at, Body::Snapshot { inst, key: -1, at: 0 }, via);
                     return;
                 }
                 let rng = Rng::new(dfloor(self.rng.next() * 4294967296.0));
@@ -2221,8 +2228,8 @@ impl Inst {
             }
             if let Some((_, d, c)) = self.spatial {
                 snap.set_auto(d, c);
-                *at = Some((d, c));
             }
+            *at = self.spatial_gen;
             let k = *key;
             self.snap_ask(SnapOp::Start(snap));
             self.snap_stubs(inst, k);
@@ -2230,8 +2237,8 @@ impl Inst {
         }
         let k = *key;
         if let Some((_, d, c)) = self.spatial {
-            if *at != Some((d, c)) {
-                *at = Some((d, c));
+            if *at != self.spatial_gen {
+                *at = self.spatial_gen;
                 self.snap_ask(SnapOp::Auto { key: k, dist: d, cone: c });
             }
         }

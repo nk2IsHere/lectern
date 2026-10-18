@@ -136,9 +136,13 @@ void main(List<String> args) {
   };
   final level = parameter('level');
   // A snapshot (top level, as banks list theirs) that an event instrument
-  // starts: −20 dB on the music bus by its 'amount' parameter.
+  // starts: −20 dB on the music bus, full near, none 30 m off (its own
+  // automatic distance, as 107's InVR).
   final duck = {
-    ...event('snapshot:/Synth/Duck', parameters: [parameter('amount')]),
+    ...event(
+      'snapshot:/Synth/Duck',
+      parameters: [parameter('distance', maximum: 30)..['type'] = 1],
+    ),
     'guid': 'snap-duck',
     'kind': 'snapshot',
     'inputBus': null,
@@ -158,7 +162,7 @@ void main(List<String> args) {
             [1, 100],
           ],
           automation: [
-            byParameter('amount', [curvePoint(0, 0), curvePoint(1, 1)]),
+            byParameter('distance', [curvePoint(0, 1), curvePoint(30, 0)]),
           ],
         ),
       ],
@@ -447,13 +451,13 @@ void main(List<String> args) {
             'output': {'bus': master, 'channelLayout': 0, 'channelMask': 0},
             'snapshotIntensity': 80.0,
             'parameterStubs': [
-              {'stubIndex': 77, 'parameter': 'p-amount', 'initialValue': 0.5},
+              {'stubIndex': 77, 'parameter': 'p-distance', 'initialValue': 3},
             ],
             'properties': [
               prop(
                 77,
                 automation: [
-                  byParameter('level', [curvePoint(0, 0.2), curvePoint(1, 1)]),
+                  byParameter('level', [curvePoint(0, 20), curvePoint(1, 2)]),
                 ],
               ),
             ],
@@ -464,7 +468,7 @@ void main(List<String> args) {
           timelocked: false,
         ),
       ],
-      parameters: [level],
+      parameters: [level, parameter('distance', maximum: 30)..['type'] = 1],
     ),
     for (final path in [
       'event:/Langs/Character 2D',
