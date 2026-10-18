@@ -25,18 +25,52 @@ import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 
-/// The chain's RGBA8 targets at one viewport size (eRenderTargetID 29–36:
-/// every one RGBA8, sizes trunc(W·fraction), 0x983230).
+/// The chain's RGBA8 targets at one viewport size and render quality level
+/// (eRenderTargetID 29–36: every one RGBA8, sizes trunc(W·fraction),
+/// 0x983230; the blurs' fractions change with the level, DofParams).
 class _Targets {
-  _Targets(this.width, this.height)
+  _Targets(this.width, this.height, this.quality)
     : full = _color(width, height),
       half = _color(width ~/ 2, height ~/ 2),
-      nearH = _color(width ~/ 2, height ~/ 2),
-      farH = _color(width ~/ 2, height ~/ 2),
-      nearV = _color(width ~/ 2, height ~/ 2),
-      farV = _color(width ~/ 2, height ~/ 2),
-      farH2 = _color(width ~/ 4, height ~/ 2),
-      farV2 = _color(width ~/ 4, height ~/ 4);
+      nearH = _sized(
+        width,
+        height,
+        DofParams.blurWidthsAt(quality).nearH,
+        DofParams.blurHeightsAt(quality).nearH,
+      ),
+      farH = _sized(
+        width,
+        height,
+        DofParams.blurWidthsAt(quality).farH,
+        DofParams.blurHeightsAt(quality).farH,
+      ),
+      nearV = _sized(
+        width,
+        height,
+        DofParams.blurWidthsAt(quality).nearV,
+        DofParams.blurHeightsAt(quality).nearV,
+      ),
+      farV = _sized(
+        width,
+        height,
+        DofParams.blurWidthsAt(quality).farV,
+        DofParams.blurHeightsAt(quality).farV,
+      ),
+      farH2 = _sized(
+        width,
+        height,
+        DofParams.far2At(quality).hw,
+        DofParams.far2At(quality).hh,
+      ),
+      farV2 = _sized(
+        width,
+        height,
+        DofParams.far2At(quality).vw,
+        DofParams.far2At(quality).vh,
+      );
+
+  static gpu.Texture _sized(int w, int h, double fw, double fh) =>
+      _color((w * fw).toInt(), (h * fh).toInt());
 
   static gpu.Texture _color(int w, int h) => gpu.gpuContext.createTexture(
     gpu.StorageMode.devicePrivate,
@@ -47,7 +81,7 @@ class _Targets {
     enableShaderReadUsage: true,
   );
 
-  final int width, height;
+  final int width, height, quality;
   final gpu.Texture full, half, nearH, farH, nearV, farV, farH2, farV2;
 }
 
@@ -65,7 +99,10 @@ class TtDepthOfField extends CustomRenderPass {
   /// Loads the chain's shaders (this package's `tt_dof` bundle).
   static Future<TtDepthOfField> load() async {
     final lib = await gpu.loadShaderLibraryAsync(
-      await bundles.resolveShaderBundleKey('tt_dof', package: 'mcsm_look_scene'),
+      await bundles.resolveShaderBundleKey(
+        'tt_dof',
+        package: 'mcsm_look_scene',
+      ),
     );
     if (lib == null) throw StateError('TtDepthOfField: no tt_dof bundle');
     return TtDepthOfField._(lib);
@@ -76,11 +113,11 @@ class TtDepthOfField extends CustomRenderPass {
   /// `MCSM_DOF=off` in the environment turns the pass off (A/B checks).
   static final _off = Platform.environment['MCSM_DOF'] == 'off';
 
-  /// The exe's render quality level for the DOF constants (0x46d100): 0 is
-  /// PC at its top Render Quality (the default); `MCSM_DOF_QUALITY=1` gives
-  /// the lower levels' half-step blurs and the 2×2 far blur (A/B checks).
-  static final _quality =
-      int.tryParse(Platform.environment['MCSM_DOF_QUALITY'] ?? '') ?? 0;
+  /// The exe's render quality level (0x46d100; the player sets it from the
+  /// game's Render Quality): 0, PC's top level, is the default; the lower
+  /// level (1) halves the blur step on quarter-wide targets and runs the
+  /// 2×2 far blur (0x659c21, 0x66e381, 0x98456b).
+  int quality = 0;
 
   DofParams? _params;
   ByteData? _info;
@@ -172,9 +209,10 @@ class TtDepthOfField extends CustomRenderPass {
   }
 
   static final _nearWeights = dofGaussianWeights(5);
-  static final _farWeights = dofGaussianWeights(
-    DofParams.farBlurRadiusAt(_quality),
-  );
+  static final _farWeightsAt = [
+    dofGaussianWeights(DofParams.farBlurRadiusAt(0)),
+    dofGaussianWeights(DofParams.farBlurRadiusAt(1)),
+  ];
 
   static ByteData _blurInfo(
     double sx,
@@ -202,8 +240,9 @@ class TtDepthOfField extends CustomRenderPass {
     final p = _params;
     final w = ctx.dimensions.width.toInt(), h = ctx.dimensions.height.toInt();
     var t = _targets;
-    if (t == null || t.width != w || t.height != h) {
-      t = _targets = _Targets(w, h);
+    final q = quality == 0 ? 0 : 1;
+    if (t == null || t.width != w || t.height != h || t.quality != q) {
+      t = _targets = _Targets(w, h, q);
     }
     final u = {'DofInfo': info};
     // Pass 39: colour + coc at full size (depth read at the pixel).
@@ -218,7 +257,7 @@ class TtDepthOfField extends CustomRenderPass {
     _draw(t.half, _copy, textures: {'source_image': t.full});
     // Passes 42/43: steps are the target's texel × sDofResolutionFraction
     // (sBackbufferParams is 1/size of the pass's own target).
-    final rf = DofParams.resolutionFractionAt(_quality);
+    final rf = DofParams.resolutionFractionAt(q);
     final hx = rf / t.nearH.width, vy = rf / t.nearV.height;
     _draw(
       t.nearH,
@@ -248,15 +287,21 @@ class TtDepthOfField extends CustomRenderPass {
     // composite weighs them by 0 otherwise.
     var farV2 = t.farV;
     if (p == null || p.farTwice) {
-      final ff = DofParams.farResolutionFractionAt(_quality);
-      final r = DofParams.farBlurRadiusAt(_quality);
+      final ff = DofParams.farResolutionFractionAt(q);
+      final r = DofParams.farBlurRadiusAt(q);
       _draw(
         t.farH2,
         _blur,
         textures: {'source_image': t.farV},
         uniforms: {
           ...u,
-          'DofBlurInfo': _blurInfo(ff / t.farH2.width, 0, 1, r, _farWeights),
+          'DofBlurInfo': _blurInfo(
+            ff / t.farH2.width,
+            0,
+            1,
+            r,
+            _farWeightsAt[q],
+          ),
         },
       );
       _draw(
@@ -265,7 +310,13 @@ class TtDepthOfField extends CustomRenderPass {
         textures: {'source_image': t.farH2},
         uniforms: {
           ...u,
-          'DofBlurInfo': _blurInfo(0, ff / t.farV2.height, 1, r, _farWeights),
+          'DofBlurInfo': _blurInfo(
+            0,
+            ff / t.farV2.height,
+            1,
+            r,
+            _farWeightsAt[q],
+          ),
         },
       );
       farV2 = t.farV2;

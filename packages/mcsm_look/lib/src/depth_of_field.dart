@@ -122,9 +122,37 @@ class DofParams {
   /// The three per quality level (0x46d100 ≠ 0: 0.5, 1 and radius 2 with
   /// the DOF_FAR_BLUR_2x programs, effects 60/61, post passes 44/45).
   static double resolutionFractionAt(int quality) => quality == 0 ? 1 : 0.5;
-  static double farResolutionFractionAt(int quality) =>
-      quality == 0 ? 0.5 : 1;
+  static double farResolutionFractionAt(int quality) => quality == 0 ? 0.5 : 1;
   static int farBlurRadiusAt(int quality) => quality == 0 ? 4 : 2;
+
+  /// The chain's target sizes as fractions of the back buffer (width,
+  /// height), rebuilt by the quality change 0x66c930 → 0x983230: the
+  /// prepare target is full size and the half copy 1/2 at every level; the
+  /// blurs are 1/2 at level 0 and a quarter wide at the lower one (the
+  /// 0.25 from 0x983d97 replaces 0.5 at 0x98456b), so with the half step
+  /// they reach as far on screen at lower resolution. Checked in the exe at
+  /// both levels (2026-10-18, the record table at 0xe1fce8).
+  static ({double nearH, double nearV, double farH, double farV}) blurWidthsAt(
+    int quality,
+  ) => quality == 0
+      ? (nearH: 0.5, nearV: 0.5, farH: 0.5, farV: 0.5)
+      : (nearH: 0.25, nearV: 0.25, farH: 0.25, farV: 0.25);
+
+  /// The blur targets' heights (same order as [blurWidthsAt]); the H passes
+  /// keep 1/2 at the lower level.
+  static ({double nearH, double nearV, double farH, double farV}) blurHeightsAt(
+    int quality,
+  ) => quality == 0
+      ? (nearH: 0.5, nearV: 0.5, farH: 0.5, farV: 0.5)
+      : (nearH: 0.5, nearV: 0.25, farH: 0.5, farV: 0.25);
+
+  /// The far 2× targets (eRenderTargetID_NewDofFarH2x / V2x) as (width,
+  /// height) fractions: H 1/4 × 1/2 and V 1/4 × 1/4 at level 0; both
+  /// 1/4 × 1/4 at the lower level.
+  static ({double hw, double hh, double vw, double vh}) far2At(int quality) =>
+      quality == 0
+      ? (hw: 0.25, hh: 0.5, vw: 0.25, vh: 0.25)
+      : (hw: 0.25, hh: 0.25, vw: 0.25, vh: 0.25);
 
   /// Whether the far 2× passes run: `Depth Of Field Max - Far` > 0.5
   /// (0x66e367); FX_PostColor then mixes them in by 2·(FarMax − 0.5).

@@ -502,6 +502,14 @@ class LookBinding {
   /// without one). [update] sets it from the render camera's / scene's keys.
   TtDepthOfField? dof;
 
+  /// The exe's render quality level (0x46d100: 0 top, 1 the lower levels;
+  /// docs/formats/visual.md "Render Quality"). The look applies the switches
+  /// it models: the DOF chain's constants and target sizes.
+  int get renderQuality => dof?.quality ?? 0;
+  set renderQuality(int level) {
+    dof?.quality = level;
+  }
+
   /// S1's glow pass, registered on the scene when any material glows (null
   /// otherwise, or without a scene).
   final TtGlow? glow;
