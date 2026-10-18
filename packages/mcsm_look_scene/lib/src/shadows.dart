@@ -145,6 +145,12 @@ class TtShadows {
   final void Function(String)? warn;
   final _warnedDegenerate = <String>{};
   final _casters = <AgentBody>[];
+
+  /// The geometry of triangle sets without CastShadows (mFlags 0x100): a
+  /// caster's pass skips them (0x6a3cfa..0x6a3d8a adds a set to the caster
+  /// step only with the object's Cast Shadow and the set's 0x100). The
+  /// geometry, not the material: a material swap keeps it.
+  final nonCasting = Set<Object>.identity();
   final _receivers = <_Receiver>[];
   Vector4? _lastShadow;
   Vector3? _lastToward;
@@ -552,6 +558,7 @@ class TtShadows {
       final items = [
         for (final it in c.items)
           if (!it.primitiveVisible ||
+              nonCasting.contains(it.geometry) ||
               (it.sourceNode is Node && !_visible(it.sourceNode! as Node)))
             ...const <RenderItem>[]
           else

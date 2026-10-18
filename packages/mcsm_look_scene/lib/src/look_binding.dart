@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:mcsm_math/libm.dart' as libm;
@@ -22,6 +23,7 @@ import 'package:vector_math/vector_math.dart';
 import 'agent_bounds.dart';
 import 'display_space.dart';
 import 'glow.dart';
+import 'gobo_color.dart';
 import 'glow_mask.dart';
 import 'materials.dart';
 import 'outline.dart';
@@ -86,6 +88,9 @@ class _Draw {
   /// The emissive and diffuse maps (the glow mask's emissive variants), and
   /// the lightmap (a material swap binds them again).
   gpu.Texture? emissiveMap, diffuseMap, lightMap;
+
+  /// The environment or normal map (TtMesh's `aux_map`).
+  gpu.Texture? auxMap;
 
   /// The diffuse sampler, and the texture stem the Shader* calls put on
   /// this set's instance (null: its own).
@@ -188,6 +193,13 @@ class _GroupBound {
   final center = Vector3.zero();
   double radius = 0;
   final _c = Vector3.zero();
+
+  /// The render object holds a skinned mesh (render object +0x334, set by
+  /// 0x69c080 when any of its meshes has D3DMesh flag 0x800000, which
+  /// 0x6a0ce4 copies to the mesh entry's +0x197): 0x688350 then scales the
+  /// radius by 1.1f (0x6acb9c–0x6acbfc) [ORACLE: 35 of the first 60 TownFair
+  /// spheres have it].
+  bool deformable = false;
 }
 
 /// One look object (agent × light group × lightmapped) as the frame
@@ -793,6 +805,11 @@ class LookBinding {
               sampler: _emissiveSampler,
             );
           }
+          gpu.Texture? auxMap;
+          if (tt.environment ?? tt.normalMap case final path?) {
+            auxMap = await file(path);
+            m.parameters.setTexture('aux_map', auxMap, sampler: _auxSampler);
+          }
           m.doubleSided = old.doubleSided;
           prim.material = m;
           final draw =
@@ -809,6 +826,7 @@ class LookBinding {
                 ..emissiveMap = emissiveMap
                 ..diffuseMap = diffuseMap
                 ..lightMap = lightMap
+                ..auxMap = auxMap
                 ..diffuseSampler = diffuseSampler
                 ..prim = prim;
           o.draws.add(draw);
@@ -826,6 +844,15 @@ class LookBinding {
     }
 
     await walk(root, null, null);
+    // Render object +0x334: the agent has a skinned mesh (see _GroupBound).
+    final skinnedAgents = <Object?>{
+      for (final o in objects.values)
+        for (final d in o.draws)
+          if (d.tt.family == Family.skinned) o.agentNode,
+    };
+    for (final o in objects.values) {
+      if (skinnedAgents.contains(o.agentNode)) o.bound.deformable = true;
+    }
     for (final o in objects.values) {
       final name = frame.agent(o.look.agent).lightEnvNode;
       o.lightEnvNode = _findLightEnvNode(o.agentNode, name);
@@ -895,7 +922,6 @@ class LookBinding {
 
     for (final MapEntry(:key, :value) in unsupported.entries) {
       final why = switch (key) {
-        'normal map' => 'not drawn: the normal-map maths is untraced (S2 §5)',
         _ => 'not drawn',
       };
       warn('look: $key on ${value.length} materials: $why');
@@ -993,6 +1019,15 @@ class LookBinding {
         );
         if (bit != null) gobos[g] = bit;
       }
+      // Sets without CastShadows (mFlags 0x100) stay out of every caster
+      // map (0x6a3d18). No Ep101/102 set of a casting agent lacks it.
+      for (final o in objects.values) {
+        for (final d in o.draws) {
+          if (d.tt.flags & 0x100 == 0 && d.prim != null) {
+            s.nonCasting.add(d.prim!.geometry);
+          }
+        }
+      }
       // Receivers (S2 §1d): Receive Shadows (or Decal) and the light in the
       // material's group (or the receive group); opaque materials only.
       // Every opaque TtMesh surface draws into the occlusion buffer. A
@@ -1036,6 +1071,46 @@ class LookBinding {
           if (_glows(d, frame.agent(o.look.agent)))
             (o.look.agent, d..inGlow = true),
     ];
+    // Type-6 projectors (Gobo Color, 0x682760): a colour pass per light
+    // whose spot texture loads, after the scene and before the glow (the
+    // exe draws them after Main_Alpha, before Glow). Ep101/102 have none
+    // (their texture is not in the install).
+    if (scene != null) {
+      final primOf = Map<Object, MeshPrimitive>.identity();
+      for (final o in objects.values) {
+        for (final d in o.draws) {
+          if (d.prim case final p?) primOf[d.material] = p;
+        }
+      }
+      for (final g in frame.lights) {
+        if (g.type != 6) continue;
+        final tex = g.spotTexture;
+        if (tex == null) continue;
+        final stem = tex.replaceAll(
+          RegExp(r'\.d3dtx$', caseSensitive: false),
+          '',
+        );
+        final png = File('$slice/textures/$stem.png');
+        if (!png.existsSync()) {
+          warn('look: projector ${g.name}: no textures/$stem.png in the slice');
+          continue;
+        }
+        final takes = Set<MeshPrimitive>.identity(),
+            inBuffer = Set<MeshPrimitive>.identity();
+        for (final (_, m, _, look, group) in receiving) {
+          final p = primOf[m];
+          if (p == null) continue;
+          inBuffer.add(p);
+          if (receivesFor(look, g, group)) takes.add(p);
+        }
+        bool any(Object n, Set<MeshPrimitive> s) =>
+            n is Node && (n.mesh?.primitives.any(s.contains) ?? false);
+        final pass = await TtGoboColor.load(g, await file(png.path))
+          ..receives = ((n) => any(n, takes))
+          ..opaque = ((n) => any(n, inBuffer));
+        scene.addRenderPass(pass);
+      }
+    }
     TtGlow? glow;
     if (scene != null) {
       glow = await TtGlow.load(scene);
@@ -1213,6 +1288,16 @@ class LookBinding {
     magFilter: gpu.MinMagFilter.nearest,
   );
 
+  /// The environment and normal maps: point sampled and wrapping like the
+  /// diffuse (every Ep101/102 one is a nearest, repeat T3Texture).
+  static final _auxSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.nearest,
+    magFilter: gpu.MinMagFilter.nearest,
+    mipFilter: gpu.MipFilter.nearest,
+    widthAddressMode: gpu.SamplerAddressMode.repeat,
+    heightAddressMode: gpu.SamplerAddressMode.repeat,
+  );
+
   /// The alpha mode [tt] draws with under [look]'s keys now.
   static int _modeOf(TtMaterial tt, AgentLook look) => drawAlphaMode(
     tt,
@@ -1322,6 +1407,9 @@ class LookBinding {
     }
     if (d.emissiveMap case final t?) {
       to.setTexture('emissive_map', t, sampler: _emissiveSampler);
+    }
+    if (d.auxMap case final t?) {
+      to.setTexture('aux_map', t, sampler: _auxSampler);
     }
     final old = d.material;
     glow?.glow.remove(old);
@@ -1762,8 +1850,10 @@ class LookBinding {
       emissiveKey,
     );
     final c = spec.color;
-    // A specular variant lights per pixel, skinned or not (S2 §2).
-    if (specOn) m['mode']!.y = 1;
+    // A specular variant lights per pixel, skinned or not (S2 §2); so does
+    // BUMP_TEXTURE (ps 295: the lights take the bumped normal).
+    if (specOn || tt.normalMap != null) m['mode']!.y = 1;
+    m['aux'] = surfaceMapParams(tt);
     m['spec'] = Vector4(spec.a, spec.b, spec.intensity, specOn ? 1 : 0);
     m['spec_color'] = Vector4(c.x, c.y, c.z, 0);
     return m;
@@ -1829,7 +1919,8 @@ class LookBinding {
         v.setValues(v.x, v.y, -v.z);
         r = mergeSphere(c, r, v, d.tt.sphereRadius);
       }
-      b.radius = r;
+      // 1.1f (0xc4b194) for a render object with a skinned mesh, else 1.0.
+      b.radius = b.deformable ? _f32(_f32(r) * _f32(1.1)) : r;
     }
     if (o.draws.isEmpty) return;
     // A fresh center each frame: the look keeps the last one to compare.
@@ -1875,3 +1966,5 @@ List<String> _glbFiles(String slice, Iterable<String>? glbs) => glbs != null
             for (final f in Directory('$slice/$d').listSync())
               if (f.path.endsWith('.glb')) f.path,
       ];
+
+double _f32(double x) => (Float32List(1)..[0] = x)[0];

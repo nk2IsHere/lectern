@@ -49,7 +49,24 @@ class TtMaterial {
     required this.outline,
     required this.outlineHull,
     this.diffuseTextureAlphaMode = -1,
+    this.environment,
+    this.normalMap,
+    this.bumpHeight = 0,
   });
+
+  /// The environment map (mesh texture slot 3, absolute PNG path): ENV_TEXTURE
+  /// binds it to sampler slot 20 sReflectionMap and adds
+  /// `env(R.xy·(0.5, −0.5) + 0.5).rgb · env(uv).a · sMaterialSpecularIntensity`
+  /// (programs 1360–1504, ps 645/655/716/723, 2720+ lightmapped).
+  final String? environment;
+
+  /// The normal map (slot 2, absolute PNG path; BUMP_TEXTURE, sampler slot 16
+  /// sNormalMap), drawn only when the set has tangents (vs 294).
+  final String? normalMap;
+
+  /// mfBumpHeight (sMaterialBumpDepth = mfBumpHeight × the instance's +0xac
+  /// (1) × 2.6, S2 §5).
+  final double bumpHeight;
 
   /// The diffuse T3Texture's mAlphaMode (the slice sidecar's `alphaMode`;
   /// −1 unknown, 0 eTxNoAlpha): with 0, modes 1–3 draw opaque unless the
@@ -255,14 +272,19 @@ class TtMaterial {
       ),
       outlineHull: tt['outlineHull'] == true,
       diffuseTextureAlphaMode: diffuseAlpha,
+      environment: abs(tx['environment']),
+      normalMap: attrs.contains('TANGENT') ? abs(tx['normal']) : null,
+      bumpHeight: (tt['mfBumpHeight'] as num?)?.toDouble() ?? 0,
       unsupported: [
         if (alphaMode < 0 || (alphaMode > 5 && alphaMode != 8))
           'alpha mode $alphaMode',
         if (lightmapTexture != null && lightmapUvSet == null)
           'lightmap without lightmap UVs',
-        if (tx.containsKey('normal')) 'normal map',
+        if (tx.containsKey('normal') && !attrs.contains('TANGENT'))
+          'normal map without tangents',
+        if (tx.containsKey('normal') && tx.containsKey('environment'))
+          'normal and environment maps together (no such S1 program)',
         if (tx.containsKey('detail')) 'detail map',
-        if (tx.containsKey('environment')) 'environment map',
       ],
     );
   }

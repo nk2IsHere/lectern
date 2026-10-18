@@ -11,6 +11,7 @@ export 'src/pack.dart';
 export 'src/frames.dart';
 export 'src/look_frame.dart';
 export 'src/specular.dart';
+export 'src/surface_maps.dart';
 export 'src/shadows.dart';
 export 'src/gobo.dart';
 export 'src/skinned_bounds.dart';

@@ -45,6 +45,7 @@ TtLight gobo({int type = 5, bool on = true, String? texture = 'g.d3dtx'}) =>
 }
 
 void main() {
+  goboColorTests();
   test('a projector pass needs a type 5/6 light that is on with a texture '
       '(0x682f50, 0x6827f1)', () {
     expect(goboDrawn(gobo()), isTrue);
@@ -94,5 +95,56 @@ void main() {
     final p = dir * 5;
     expect(project(l, Vector3(p.x, p.y, -p.z)).$1, isTrue);
     expect(project(l, Vector3(-p.x, -p.y, p.z)).$1, isFalse);
+  });
+}
+
+// Gobo Color (type 6, ps 5633): the colour, gutter and blend of the pass.
+void goboColorTests() {
+  test('Gobo Color: colour = final colour with Light Spot Alpha, gutter 1 '
+      'only for the multiply modes, blends from Light Spot Alpha Mode', () {
+    final l = gobo(type: 6)
+      ..color = Vector4(1, 0.5, 0.25, 1)
+      ..colorDark = Vector4(0.2, 0.2, 0.2, 1)
+      ..dimmer = 0.5
+      ..intensity = 2
+      ..spotAlpha = 0.75;
+    final c = goboColor(l);
+    // (dark + (colour − dark)·dimmer)·intensity, no ×0.5 (0x6839e6).
+    expect(c.x, closeTo((0.2 + 0.8 * 0.5) * 2, 1e-6));
+    expect(c.y, closeTo((0.2 + 0.3 * 0.5) * 2, 1e-6));
+    expect(c.z, closeTo((0.2 + 0.05 * 0.5) * 2, 1e-6));
+    expect(c.w, 0.75);
+    for (final m in [6, 13, 14]) {
+      expect(goboColorGutter(m), 1);
+      expect(goboColorBlend(m), GoboBlend.multiply);
+    }
+    for (final m in [5, 8, 11, 12]) {
+      expect(goboColorGutter(m), 0);
+      expect(goboColorBlend(m), GoboBlend.add);
+    }
+    expect(goboColorBlend(1), GoboBlend.alpha);
+    expect(goboColorBlend(7), GoboBlend.invSrcColor);
+    expect(goboColorBlend(0), GoboBlend.none);
+    // The gutter leaves the colour as it is under every blend that has one.
+    final d = Vector3(0.3, 0.6, 0.9);
+    final mul = goboColorComposite(d, Vector4.all(1), GoboBlend.multiply);
+    final add = goboColorComposite(d, Vector4.zero(), GoboBlend.add);
+    for (var i = 0; i < 3; i++) {
+      expect(mul[i], closeTo(d[i], 1e-6));
+      expect(add[i], closeTo(d[i], 1e-6));
+    }
+    final a = goboColorComposite(d, Vector4(1, 0, 0, 0.5), GoboBlend.alpha);
+    expect(a.x, closeTo(0.65, 1e-6));
+    expect(a.z, closeTo(0.45, 1e-6));
+  });
+
+  test('Gobo Color uniforms: rows, texture matrix, colour, (gutter, blend)', () {
+    final l = gobo(type: 6)..spotAlphaMode = 6;
+    final u = goboColorUniforms(l);
+    expect(u, hasLength(28));
+    final rows = goboClipRows(l);
+    expect(u.sublist(0, 4), [for (final v in [rows[0].x, rows[0].y, rows[0].z, rows[0].w]) closeTo(v, 1e-6)]);
+    expect(u[24], 1);
+    expect(u[25], GoboBlend.multiply.index);
   });
 }

@@ -96,3 +96,64 @@ Float32List goboTextureMatrix(GoboTextureKeys k) {
 }
 
 double _f32(double x) => (Float32List(1)..[0] = x)[0];
+
+/// Gobo Color's blend from `Light Spot Alpha Mode` through 0x4f67a0 (no
+/// alpha test): 5, 8, 11, 12 SRCALPHA/ONE; 6, 13, 14 DESTCOLOR/ZERO; 7
+/// ZERO/INVSRCCOLOR; 1 SRCALPHA/INVSRCALPHA; any other mode draws unblended
+/// (INFERRED from the table's other entries; no S1 light uses one).
+enum GoboBlend { none, alpha, add, multiply, invSrcColor }
+
+GoboBlend goboColorBlend(int mode) => switch (mode) {
+  1 => GoboBlend.alpha,
+  5 || 8 || 11 || 12 => GoboBlend.add,
+  6 || 13 || 14 => GoboBlend.multiply,
+  7 => GoboBlend.invSrcColor,
+  _ => GoboBlend.none,
+};
+
+/// sShadowGutterColor for a Gobo Color pass: 1 for the multiply modes (6,
+/// 13, 14), else 0 (0x682d8d): outside the frustum the pass leaves the
+/// colour as it is under those blends and adds nothing under the others.
+double goboColorGutter(int mode) =>
+    mode == 6 || mode == 13 || mode == 14 ? 1 : 0;
+
+/// sShadowLightColor for a Gobo Color pass: rgb = (dark + (colour −
+/// dark)·dimmer)·intensity (no ×0.5 for types 5/6, 0x6839e6), a = `Light
+/// Spot Alpha`.
+Vector4 goboColor(TtLight l) {
+  final f = l.finalColor;
+  return Vector4(f.x, f.y, f.z, l.spotAlpha);
+}
+
+/// The pass's `GoboColorInfo` block (shaders/tt_gobo_color.frag): the clip
+/// rows, the texture matrix, the colour, then (gutter, blend).
+Float32List goboColorUniforms(TtLight l) {
+  final rows = goboClipRows(l);
+  final t = goboTextureMatrix(l.spotTextureKeys);
+  final c = goboColor(l);
+  return Float32List.fromList([
+    for (final r in rows) ...[r.x, r.y, r.z, r.w],
+    t[0], t[1], t[2], t[3], //
+    t[4], t[5], 0, 0,
+    c.x, c.y, c.z, c.w,
+    goboColorGutter(l.spotAlphaMode),
+    goboColorBlend(l.spotAlphaMode).index.toDouble(), 0, 0,
+  ]);
+}
+
+/// One display pixel [dst] after a Gobo Color pass whose output there is
+/// [src] (gobo × colour inside, the gutter outside), saturated as the RGBA8
+/// target stores it.
+Vector3 goboColorComposite(Vector3 dst, Vector4 src, GoboBlend blend) {
+  double sat(double v) => v.clamp(0.0, 1.0);
+  final s = Vector4(sat(src.x), sat(src.y), sat(src.z), sat(src.w));
+  Vector3 c(double Function(double d, double s) f) =>
+      Vector3(sat(f(dst.x, s.x)), sat(f(dst.y, s.y)), sat(f(dst.z, s.z)));
+  return switch (blend) {
+    GoboBlend.alpha => c((d, x) => x * s.w + d * (1 - s.w)),
+    GoboBlend.add => c((d, x) => x * s.w + d),
+    GoboBlend.multiply => c((d, x) => d * x),
+    GoboBlend.invSrcColor => c((d, x) => d * (1 - x)),
+    GoboBlend.none => c((d, x) => x),
+  };
+}

@@ -260,7 +260,10 @@ void main() {
     });
     final n = m['n.d3dmesh#0']!;
     expect(n.lightmapUvSet, 0);
-    expect(n.unsupported, contains('normal map'));
+    // A normal map is drawn since fix-llook, but only with tangents (vs 294).
+    expect(n.unsupported, contains('normal map without tangents'));
+    expect(n.normalMap, isNull);
+    expect(n.bumpHeight, 0);
     // The outline is drawn since plan 3g (its hull primitive).
     expect(n.unsupported, isNot(contains('outline')));
     // Glow is drawn since plan 3g (TtGlow): the material carries its g.

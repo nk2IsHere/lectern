@@ -2,5 +2,9 @@
   "TtPostColorFragment": {
     "type": "fragment",
     "file": "shaders/tt_post_color.frag"
+  },
+  "TtGoboColorFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_gobo_color.frag"
   }
 }

@@ -62,9 +62,15 @@ material {
     { type: vec4, name: spec, default: [1, 0, 0, 0] },
     // rgb: sat(sMaterialSpecularColor·0.765625 − 0.015625)
     { type: vec4, name: spec_color, default: [0, 0, 0, 0] },
+    // Environment and normal maps (docs/formats/visual.md): x: 1 = ENV_TEXTURE,
+    // y: 1 = BUMP_TEXTURE, z: sMaterialBumpDepth (mfBumpHeight × 2.6)
+    { type: vec4, name: aux, default: [0, 0, 0, 0] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: light_map, hint: default_black },
     { type: sampler2d, name: emissive_map, hint: default_black },
+    // The environment map (sReflectionMap) or the normal map (sNormalMap):
+    // no S1 program has both (aux.x / aux.y say which).
+    { type: sampler2d, name: aux_map, hint: default_black },
   ],
 }
 
@@ -226,16 +232,35 @@ fragment {
   // fog after lighting, then exposure; the gamma-space result goes into the
   // scene buffer as is (S1 blends in display space; installTtLook decodes it
   // before tone mapping).
+  // BUMP_TEXTURE's normal (vs 294 / ps 295), Telltale frame: the vertex
+  // shader normalises (world tangent, w) as a 4-vector (unit tangent, |w| = 1:
+  // T/√2, and the bitangent (N × T)·w gets 1/2), then
+  // n = b·B·(2a − 1) + b·T·(2z − 1) + N·(2g − 1), normalised.
+  vec3 TtBumpNormal(vec3 n, vec4 nm) {
+    vec4 t = GetWorldTangent();
+    vec3 tt = TtFrame(t.xyz);
+    vec3 bt = TtFrame(cross(GetWorldNormal(), t.xyz) * t.w);
+    float b = material_params.aux.z;
+    return normalize(bt * (0.5 * b * (2.0 * nm.a - 1.0)) +
+                     tt * (0.70710678 * b * (2.0 * nm.b - 1.0)) + n * (2.0 * nm.g - 1.0));
+  }
+
   void Surface(inout MaterialInputs material) {
-    vec4 d = texture(diffuse_map, GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw);
+    vec2 uv = GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw;
+    vec4 d = texture(diffuse_map, uv);
     vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
     float a = d.a * vc.a * material_params.lm.z;
     if (material_params.mode.z > 0.5 && a <= material_params.lm.y) {
       discard;
     }
+    vec3 n = normalize(TtFrame(GetWorldNormal()));
+    // The normal map is read at the diffuse UV (ps 295: v0 = sTextureMatrix · uv).
+    bool bump = material_params.aux.y > 0.5;
+    vec4 nm = bump ? texture(aux_map, uv) : vec4(1.0);
+    vec3 nb = bump ? TtBumpNormal(n, nm) : n;
     vec4 lit4 = v_tt_light;
     if (material_params.mode.y > 0.5) {
-      lit4 = TtLit(TtFrame(GetWorldPosition()), normalize(TtFrame(GetWorldNormal())), vc.rgb);
+      lit4 = TtLit(TtFrame(GetWorldPosition()), nb, vc.rgb);
     }
     vec3 lit = lit4.rgb;
     vec3 alb = d.rgb * material_params.diffuse_color.rgb;
@@ -243,7 +268,15 @@ fragment {
     if (material_params.mode.x > 0.5) {
       vec4 lm = texture(light_map, material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
       vec3 l = lm.rgb * material_params.lm.x * lm.a;
-      col = (l * l + lit) * alb;
+      // With a normal map the lightmap is × sat(dot(0.57735, normalize(the
+      // tangent-space normal))) (ps 1175).
+      float lb = 1.0;
+      if (bump) {
+        float bd = material_params.aux.z;
+        vec3 ts = normalize(vec3(2.0 * bd * nm.a - bd, 2.0 * bd * nm.b - bd, 2.0 * nm.g - 1.0));
+        lb = clamp((ts.x + ts.y + ts.z) * 0.57735, 0.0, 1.0);
+      }
+      col = (l * l * lb + lit) * alb;
     } else {
       col = lit * alb;
     }
@@ -251,8 +284,18 @@ fragment {
     if (material_params.spec.w > 0.5) {
       // V = camera − vertex (interpolated; the exe doesn't renormalise per
       // pixel, we do).
-      col += TtSpec(TtFrame(GetWorldPosition()), normalize(TtFrame(GetWorldNormal())),
-                    normalize(TtFrame(v_viewvector)));
+      // With a normal map: the bumped normal, × the map's red (ps 299).
+      col += TtSpec(TtFrame(GetWorldPosition()), nb, normalize(TtFrame(v_viewvector))) *
+             (bump ? nm.r : 1.0);
+    }
+    if (material_params.aux.x > 0.5) {
+      // ENV_TEXTURE (ps 655): R = 2(N·V)N − V, env(R.xy·(0.5, −0.5) + 0.5).rgb
+      // × env(uv).a × sMaterialSpecularIntensity; added before the shadow
+      // lerp, which scales it like the rest (ps 1413).
+      vec3 v = normalize(TtFrame(v_viewvector));
+      vec3 r = 2.0 * dot(n, v) * n - v;
+      vec3 env = texture(aux_map, r.xy * vec2(0.5, -0.5) + 0.5).rgb;
+      col += env * texture(aux_map, uv).a * material_params.spec.z;
     }
     float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
     float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
