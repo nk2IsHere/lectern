@@ -120,6 +120,8 @@ void main(List<String> args) {
   // 3D events move around the listener (their own generator, so the rest of
   // the script stays as it was).
   final rnd3 = math.Random(seed + 11);
+  // Cone angles from their own generator too.
+  final rnd4 = math.Random(seed + 13);
   final script = <(int, AudioCommand)>[];
   const step = 12000;
   var k = 0, t = 0;
@@ -148,7 +150,12 @@ void main(List<String> args) {
       for (final dt in [0, 9600, 28800, 43200]) {
         script.add((
           t + dt,
-          SetSpatial(k, rnd3.nextDouble() * 360 - 180, rnd3.nextDouble() * 30),
+          SetSpatial(
+            k,
+            rnd3.nextDouble() * 360 - 180,
+            rnd3.nextDouble() * 30,
+            rnd4.nextDouble() * 180,
+          ),
         ));
       }
     }
@@ -208,7 +215,26 @@ void main(List<String> args) {
     }
     t = at;
   }
-  script.sort((a, b) => a.$1.compareTo(b.$1));
+  // Polyphony: every event with a limit started two past it, 0.1 s apart.
+  if (!args.contains('--spatial')) {
+    var id = 3000000;
+    var at = t;
+    for (final MapEntry(key: path, value: def) in paths) {
+      if (!polyphonyLimited(def.maxPolyphony)) continue;
+      for (var n = 0; n < def.maxPolyphony + 2; n++) {
+        script.add((at + n * 4800, StartEvent(id++, path)));
+      }
+      at += 4800 * (def.maxPolyphony + 2) + 96000;
+    }
+    t = at;
+  }
+  // In time order; commands at the same frame keep their order (a start
+  // before its first 3D position).
+  final order = {for (final (i, c) in script.indexed) c: i};
+  script.sort((a, b) {
+    final k = a.$1.compareTo(b.$1);
+    return k != 0 ? k : order[a]!.compareTo(order[b]!);
+  });
   final total = math.max(t, st) + 4 * 48000;
   final lines = StringBuffer();
   for (final (at, c) in script) {
@@ -298,10 +324,11 @@ String _line(int at, AudioCommand c, String voiceDir) {
       name: name.toLowerCase(),
     ),
     StopSnapshot() => row(9),
-    SetSpatial(:final azimuth, :final distance) => row(
+    SetSpatial(:final azimuth, :final distance, :final cone) => row(
       12,
       value: azimuth,
       seek: distance,
+      resync: cone,
     ),
   };
 }

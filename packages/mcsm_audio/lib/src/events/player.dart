@@ -33,6 +33,11 @@ class EventPlayer {
   final _samples = <String, PcmSource?>{};
   int _started = 0;
 
+  /// The most low-level channels played at once so far (after a block):
+  /// FMOD 1.06 virtualises the quietest past 64 (GameApp.exe initializes
+  /// Studio with 128 channels and keeps the 64 software ones; 0x7a6120).
+  int peakChannels = 0;
+
   /// Live instances, in start order.
   final instances = <EventInstance>[];
 
@@ -55,6 +60,7 @@ class EventPlayer {
       problem('unknown event $path');
       return null;
     }
+    if (!_admit(hit.$2)) return null;
     final i = EventInstance(
       this,
       hit.$1,
@@ -65,6 +71,35 @@ class EventPlayer {
     );
     instances.add(i);
     return i;
+  }
+
+  /// FMOD's event polyphony (O, fmod.dll 1.06.02 with patched banks;
+  /// docs/formats/fmod-bank.md "Polyphony"): with [EventDef.maxPolyphony]
+  /// instances live, a new start fails (behaviour 0: the instance reports
+  /// stopped and plays nothing) or stops the oldest (2: it is cut one mix
+  /// block later). Instances already cut don't count. False: refused.
+  bool _admit(EventDef d) {
+    if (!polyphonyLimited(d.maxPolyphony)) return true;
+    EventInstance? oldest;
+    var live = 0;
+    for (final i in instances) {
+      if (!identical(i.def, d) || i.isDone || i.isStolen) continue;
+      oldest ??= i;
+      live++;
+    }
+    if (live < d.maxPolyphony) return true;
+    switch (d.polyphonyBehavior) {
+      case 0:
+        return false;
+      case 2:
+        oldest!.steal();
+        return true;
+      default:
+        problem(
+          'unsupported polyphony behaviour ${d.polyphonyBehavior} in ${d.path}',
+        );
+        return true;
+    }
   }
 
   /// [w]'s samples, loaded once.
@@ -97,6 +132,11 @@ class EventPlayer {
       }
       if (i.isDone) instances.remove(i);
     }
+    var channels = 0;
+    for (final i in instances) {
+      channels += i.channels;
+    }
+    if (channels > peakChannels) peakChannels = channels;
     return out;
   }
 }

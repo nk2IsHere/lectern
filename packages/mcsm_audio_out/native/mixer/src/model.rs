@@ -128,6 +128,12 @@ pub struct Inst {
     pub spawn_max: f64,
     pub spawn_count: i64,
     pub max_poly: i64,
+    /// What a spawn past [max_poly] does: 0 skipped, 2 the oldest stopped.
+    pub spawn_behavior: i64,
+    /// The instrument's polyphony per event instance (0: none) and what a
+    /// trigger past it does (0 fails, 2 stops the oldest).
+    pub poly: i64,
+    pub poly_behavior: i64,
     pub play_mode: i64,
     pub nested: Option<Box<Event>>,
     pub stubs: Vec<Stub>,
@@ -195,6 +201,10 @@ pub struct Event {
     pub guid: i32,
     pub path: i32,
     pub oneshot: bool,
+    /// Instances that may play at once (0: no limit) and what a start past
+    /// it does (0 fails, 2 stops the oldest).
+    pub poly: i64,
+    pub poly_behavior: i64,
     pub input_bus: Option<Bus>,
     pub master: Bus,
     pub tracks: Vec<Bus>,
@@ -430,6 +440,9 @@ impl<'a> Rd<'a> {
             spawn_max: self.f64(),
             spawn_count: self.i64(),
             max_poly: self.i64(),
+            spawn_behavior: self.i64(),
+            poly: self.i64(),
+            poly_behavior: self.i64(),
             play_mode: self.i64(),
             nested: if self.b() { Some(self.event()) } else { None },
             stubs: self.list(|r| Stub { index: r.i64(), guid: r.i32(), initial: r.f64() }),
@@ -442,6 +455,8 @@ impl<'a> Rd<'a> {
         let path = self.i32();
         let _kind = self.i32();
         let oneshot = self.b();
+        let poly = self.i64();
+        let poly_behavior = self.i64();
         let input_bus = if self.b() { Some(self.bus()) } else { None };
         let master = self.bus();
         let tracks = self.list(|r| r.bus());
@@ -481,6 +496,8 @@ impl<'a> Rd<'a> {
             guid,
             path,
             oneshot,
+            poly,
+            poly_behavior,
             input_bus,
             master,
             tracks,

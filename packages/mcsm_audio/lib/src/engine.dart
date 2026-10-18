@@ -69,11 +69,12 @@ class StopEvent extends AudioCommand {
 }
 
 /// FMOD Studio's 3D attributes, as the event's position relative to the
-/// listener: [azimuth] degrees (0 ahead, +90 right) and [distance] (the
-/// bridge computes them from Telltale's positions; see [Listener3D]).
+/// listener: [azimuth] degrees (0 ahead, +90 right) and [distance], and
+/// the event cone angle [cone] (degrees between the event's forward and
+/// the listener; the bridge computes them from Telltale's positions).
 class SetSpatial extends AudioCommand {
-  const SetSpatial(super.id, this.azimuth, this.distance);
-  final double azimuth, distance;
+  const SetSpatial(super.id, this.azimuth, this.distance, [this.cone = 0]);
+  final double azimuth, distance, cone;
 }
 
 class StartSnapshot extends AudioCommand {
@@ -201,7 +202,12 @@ class AudioEngine implements AudioRenderer {
         // still plays from its start (oracle: FMOD 1.06 plays the whole
         // line after setTimelinePosition on `Character 2D`).
         final i = player.start(path, seek: seek, programmer: prog);
-        if (i != null) _events[id] = i;
+        if (i != null) {
+          _events[id] = i;
+        } else if (player.has(path)) {
+          // Refused by its polyphony: it plays nothing, quietly.
+          _ended.add(id);
+        }
       case SetParameter(:final id, :final name, :final value):
         _event(id)?.setParameter(name, value);
       case SetVolume(:final id, :final volume):
@@ -214,8 +220,8 @@ class AudioEngine implements AudioRenderer {
             (i.def.timeline.length - i.cursor) / timelineRate;
         if (i.def.isOneshot && left < 0.5) return;
         if (!i.setParameter('Stop Trigger', 1)) i.stop();
-      case SetSpatial(:final id, :final azimuth, :final distance):
-        _event(id)?.setSpatial(azimuth, distance);
+      case SetSpatial(:final id, :final azimuth, :final distance, :final cone):
+        _event(id)?.setSpatial(azimuth, distance, cone);
       case SetPaused(:final id, :final paused):
         _event(id)?.paused = paused;
       case StopEvent(:final id, :final fade):

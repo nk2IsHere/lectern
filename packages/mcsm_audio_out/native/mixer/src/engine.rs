@@ -939,7 +939,9 @@ fn src_format(src: &Src, bus_mono: bool) -> (f64, bool) {
 enum Body {
     /// A slot's stand-in while its sound renders.
     Empty,
-    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)> },
+    /// [fade_from]: a stolen voice's declick starts at this pass frame (then
+    /// at 0 in later passes); [faded]: frames of it done.
+    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)>, fade_from: Option<i64>, faded: i64 },
     /// A nested event: an instance from its instrument's pool, back there
     /// when the sound goes.
     Nested { event: Owned<Inst>, inst: &'static crate::model::Inst },
@@ -958,9 +960,15 @@ struct Sound {
     bus: usize,
     delay: i64,
     body: Body,
+    via: Via,
+    /// Stopped by a polyphony limit (no longer counted), and the raw pass it
+    /// last rendered in.
+    stolen: bool,
+    pass: u64,
 }
 
-const EMPTY: Sound = Sound { serial: 0, owner: 0, cutoff: false, ended: true, bus: 0, delay: 0, body: Body::Empty };
+const EMPTY: Sound =
+    Sound { serial: 0, owner: 0, cutoff: false, ended: true, bus: 0, delay: 0, body: Body::Empty, via: NO_VIA, stolen: false, pass: 0 };
 
 /// The owner of a scatterer's spawns (placements and sheets own theirs by
 /// address, which never has the top bit set).
@@ -1061,6 +1069,34 @@ fn nested_insts(i: &'static crate::model::Inst, pitch: f64, poly: usize, f: &mut
 
 const KEY_MAIN: i32 = -2;
 
+/// A stolen instance plays on for one FMOD mix block, then is cut
+/// (Dart `_stealDelay`).
+const STEAL_DELAY: i64 = 1024;
+
+/// The instruments a sound was played through (a multi, then its entry…),
+/// by address, for their polyphony (Dart `_Sound.via`).
+#[derive(Clone, Copy)]
+struct Via {
+    a: [usize; 4],
+    n: usize,
+}
+
+const NO_VIA: Via = Via { a: [0; 4], n: 0 };
+
+impl Via {
+    fn with(mut self, inst: &crate::model::Inst) -> Via {
+        if self.n < self.a.len() {
+            self.a[self.n] = std::ptr::from_ref(inst) as usize;
+            self.n += 1;
+        }
+        self
+    }
+    fn has(&self, inst: &crate::model::Inst) -> bool {
+        let k = std::ptr::from_ref(inst) as usize;
+        self.a[..self.n].contains(&k)
+    }
+}
+
 pub struct Inst {
     def: &'static Event,
     rng: Rng,
@@ -1071,9 +1107,14 @@ pub struct Inst {
     paused: bool,
     stopping: bool,
     done: bool,
+    /// Cut by its event's polyphony.
+    stolen: bool,
     releasing: bool,
     cursor: i64,
+    /// Frames into the declick (negative: frames before it starts).
     stop_at: i64,
+    /// Raw passes rendered.
+    pass: u64,
     pending: Option<(&'static Trans, i64)>,
     values: Vec<f64>,
     slot: Vec<usize>,
@@ -1103,8 +1144,8 @@ pub struct Inst {
     volume: f64,
     vol_prev: Option<f64>,
     programmer_started: bool,
-    /// The relative position (azimuth, distance), once set.
-    spatial: Option<(f64, f64)>,
+    /// The relative position (azimuth, distance, cone angle), once set.
+    spatial: Option<(f64, f64, f64)>,
     /// The most frames one render() is asked for, and one raw pass (more
     /// when its pitch can rise).
     outer: usize,
@@ -1349,9 +1390,11 @@ impl Inst {
             paused: false,
             stopping: false,
             done: false,
+            stolen: false,
             releasing: false,
             cursor: 0,
             stop_at: 0,
+            pass: 0,
             pending: None,
             values: vec![0.0; np],
             slot,
@@ -1401,9 +1444,11 @@ impl Inst {
         self.paused = false;
         self.stopping = false;
         self.done = false;
+        self.stolen = false;
         self.releasing = false;
         self.cursor = dround(dmax(0.0, seek) * RATE_F);
         self.stop_at = 0;
+        self.pass = 0;
         self.pending = None;
         self.values.fill(0.0);
         for i in 0..def.params.len() {
@@ -1527,11 +1572,13 @@ impl Inst {
     /// FMOD Studio's 3D attributes as the relative position (mcsm_audio
     /// `EventInstance.setSpatial`): automatic distance parameters, PAN
     /// DSPs, nested events.
-    pub fn set_spatial(&mut self, azimuth: f64, distance: f64) {
-        self.spatial = Some((azimuth, distance));
+    pub fn set_spatial(&mut self, azimuth: f64, distance: f64, cone: f64) {
+        self.spatial = Some((azimuth, distance, cone));
         for (i, p) in self.def.params.iter().enumerate() {
             if p.kind == 1 {
                 self.values[self.slot[i]] = dclamp(distance, p.min, p.max);
+            } else if p.kind == 2 {
+                self.values[self.slot[i]] = dclamp(cone, p.min, p.max);
             }
         }
         for &o in &self.order {
@@ -1542,7 +1589,7 @@ impl Inst {
         }
         for v in self.voices.iter_mut() {
             if let Body::Nested { event, .. } = &mut v.body {
-                event.set_spatial(azimuth, distance);
+                event.set_spatial(azimuth, distance, cone);
             }
         }
     }
@@ -1568,6 +1615,20 @@ impl Inst {
         }
         self.stopping = true;
         self.stop_at = 0;
+    }
+
+    /// Stopped by a newer instance past its event's polyphony: one mix block
+    /// later it is cut with the declick (Dart `steal`).
+    fn steal(&mut self) {
+        if self.done || self.stolen {
+            return;
+        }
+        self.stolen = true;
+        if self.stopping {
+            return;
+        }
+        self.stopping = true;
+        self.stop_at = -STEAL_DELAY;
     }
 
     fn env_gain(&self, dt: f64) -> f64 {
@@ -1643,14 +1704,69 @@ impl Inst {
 
     /// Starts sound [body]; refused (a problem) when the instance plays its
     /// most sounds already.
-    fn add_sound(&mut self, cx: &mut Cx, owner: usize, cutoff: bool, bus: usize, delay: i64, body: Body) {
+    #[allow(clippy::too_many_arguments)]
+    fn add_sound(&mut self, cx: &mut Cx, owner: usize, cutoff: bool, bus: usize, delay: i64, body: Body, via: Via) {
         if self.voices.len() == self.voices.capacity() {
             problem!(cx, "more than {} sounds at once in {}: one refused", MAX_SOUNDS, cx.s(self.def.path));
             self.release(Sound { body, ..EMPTY });
             return;
         }
         self.sounds += 1;
-        self.voices.push(Sound { serial: self.sounds, owner, cutoff, ended: false, bus, delay, body });
+        self.voices.push(Sound { serial: self.sounds, owner, cutoff, ended: false, bus, delay, body, via, stolen: false, pass: 0 });
+    }
+
+    /// Stops sound [k] for a polyphony limit at block frame [at] (Dart
+    /// `_Sound.steal`): a voice fades out (one not started yet never
+    /// sounds), a nested event stops at once, a scatterer stops spawning.
+    fn steal_sound(&mut self, k: usize, at: i64) {
+        let pass = self.pass;
+        let s = &mut self.voices[k];
+        s.stolen = true;
+        let rendered = s.pass == pass;
+        match &mut s.body {
+            Body::Voice { reader, fade_from, .. } => {
+                if s.delay > at || !reader.src.ready() {
+                    s.ended = true;
+                } else {
+                    *fade_from = Some(if rendered { 0 } else { at });
+                }
+            }
+            Body::Nested { event, .. } => event.stop(false),
+            Body::Scatter { stopped, .. } => *stopped = true,
+            Body::Empty => s.ended = true,
+        }
+    }
+
+    /// FMOD's instrument polyphony per event instance (Dart `_admit`):
+    /// false when [inst] may not play now.
+    fn admit(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, at: i64) -> bool {
+        let mut oldest = None;
+        let mut live = 0;
+        for (k, v) in self.voices.iter().enumerate() {
+            if v.ended || v.stolen || !v.via.has(inst) {
+                continue;
+            }
+            if oldest.is_none() {
+                oldest = Some(k);
+            }
+            live += 1;
+        }
+        if live < inst.poly {
+            return true;
+        }
+        match inst.poly_behavior {
+            0 => false,
+            2 => {
+                if let Some(k) = oldest {
+                    self.steal_sound(k, at);
+                }
+                true
+            }
+            b => {
+                problem!(cx, "unsupported polyphony behaviour {} in {}", b, cx.s(self.def.path));
+                true
+            }
+        }
     }
 
     fn cut(&mut self, owner: usize) {
@@ -1743,7 +1859,7 @@ impl Inst {
             at += dround(ms * RATE_F / 1000.0);
         }
         let bus = self.strip_of(inst.output_bus).unwrap_or(self.master);
-        self.play(cx, inst, at, owner, bus, inst.flags & 1 != 0, 0.0, 0.0, None, false);
+        self.play(cx, inst, at, owner, bus, inst.flags & 1 != 0, 0.0, 0.0, None, false, NO_VIA);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1759,19 +1875,24 @@ impl Inst {
         mut pitch: f64,
         pan: Option<(f64, f64)>,
         lp: bool,
+        via: Via,
     ) {
+        if inst.poly > 0 && !self.admit(cx, inst, at) {
+            return;
+        }
+        let via = via.with(inst);
         volume += inst.volume + self.modulation(cx, inst, 0);
         pitch += inst.pitch + self.modulation(cx, inst, 1);
         let lp = lp || inst.loop_count == -1;
         match inst.kind {
             INST_MULTI => {
                 if let Some(e) = self.pick(inst) {
-                    self.play(cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp);
+                    self.play(cx, e, at, owner, bus, cutoff, volume, pitch, pan, lp, via);
                 }
                 return;
             }
             INST_SCATTERER => {
-                self.add_sound(cx, owner, false, bus, at, Body::Scatter { inst, spawned: 0, stopped: false });
+                self.add_sound(cx, owner, false, bus, at, Body::Scatter { inst, spawned: 0, stopped: false }, via);
                 return;
             }
             INST_EVENT => {
@@ -1790,10 +1911,10 @@ impl Inst {
                 for st in &inst.stubs {
                     child.set_param_guid(st.guid, st.initial);
                 }
-                if let Some((a, d)) = self.spatial {
-                    child.set_spatial(a, d);
+                if let Some((a, d, c)) = self.spatial {
+                    child.set_spatial(a, d, c);
                 }
-                self.add_sound(cx, owner, cutoff, bus, at, Body::Nested { event: child, inst });
+                self.add_sound(cx, owner, cutoff, bus, at, Body::Nested { event: child, inst }, via);
                 return;
             }
             INST_SINGLE | INST_PROGRAMMER => {}
@@ -1816,8 +1937,9 @@ impl Inst {
             }
         };
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
-        let body = Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos: 0.0, pan };
-        self.add_sound(cx, owner, cutoff, bus, at, body);
+        let body =
+            Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos: 0.0, pan, fade_from: None, faded: 0 };
+        self.add_sound(cx, owner, cutoff, bus, at, body, via);
     }
 
     fn position(&mut self, inst: &crate::model::Inst) -> Option<(f64, f64)> {
@@ -1862,7 +1984,7 @@ impl Inst {
         let vol = sc_inst.volume + self.modulation(cx, sc_inst, 0);
         let pit = sc_inst.pitch + self.modulation(cx, sc_inst, 1);
         let pan = self.position(e);
-        self.play(cx, e, at, owner, sc_bus, false, vol, pit, pan, false);
+        self.play(cx, e, at, owner, sc_bus, false, vol, pit, pan, false, NO_VIA);
     }
 
     // --- sounds ------------------------------------------------------------
@@ -1889,8 +2011,16 @@ impl Inst {
                             alive = false;
                             break;
                         }
-                        let live = self.voices.iter().filter(|v| v.owner == owner && !v.ended).count();
-                        if inst.max_poly <= 0 || (live as i64) < inst.max_poly {
+                        let mut live = self.voices.iter().filter(|v| v.owner == owner && !v.ended && !v.stolen).count() as i64;
+                        let max = inst.max_poly;
+                        if max > 0 && live >= max && inst.spawn_behavior == 2 {
+                            // The oldest live spawn is stopped (Dart: O).
+                            if let Some(k) = self.voices.iter().position(|v| v.owner == owner && !v.ended && !v.stolen) {
+                                self.steal_sound(k, delay);
+                                live -= 1;
+                            }
+                        }
+                        if max <= 0 || live < max {
                             spawned += 1;
                             self.spawn(cx, inst, owner, s.bus, delay);
                         }
@@ -1911,7 +2041,7 @@ impl Inst {
     fn render_voice(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
         let bus = s.bus;
         let Sound { delay, body, .. } = s;
-        let Body::Voice { reader, rate, gain, lp, pos, pan } = body else { unreachable!() };
+        let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded } = body else { unreachable!() };
         let src = &reader.src;
         if !src.ready() {
             *delay = (*delay - frames).max(0);
@@ -1937,6 +2067,60 @@ impl Inst {
             }
         }
         let mut p = *pos;
+        if let Some(from) = *fade_from {
+            // A stolen voice: full gain up to the fade, then 64 frames down
+            // to silence (Dart `_Voice.render`).
+            let f0 = at.max(from);
+            if f0 > at {
+                let more = reader_add(
+                    cx.sh,
+                    &mut *cx.chunk,
+                    reader,
+                    &mut self.strips[bus].input,
+                    at,
+                    f0 - at,
+                    &mut p,
+                    *rate,
+                    *gain * k,
+                    *gain * k,
+                    None,
+                    *lp,
+                    down,
+                    gl,
+                    gr,
+                );
+                if !more {
+                    return false;
+                }
+            }
+            let n = (frames - f0).min(64 - *faded);
+            let g0 = *gain * k * (1.0 - *faded as f64 / 64.0);
+            let g1 = *gain * k * (1.0 - (*faded + n) as f64 / 64.0);
+            let more = reader_add(
+                cx.sh,
+                &mut *cx.chunk,
+                reader,
+                &mut self.strips[bus].input,
+                f0,
+                n,
+                &mut p,
+                *rate,
+                g0,
+                g1,
+                None,
+                *lp,
+                down,
+                gl,
+                gr,
+            );
+            *faded += n;
+            *fade_from = Some(0);
+            if !more || *faded >= 64 {
+                return false;
+            }
+            *pos = p;
+            return true;
+        }
         let more = reader_add(
             cx.sh,
             &mut *cx.chunk,
@@ -2312,6 +2496,7 @@ impl Inst {
         if self.done {
             return;
         }
+        self.pass += 1;
         let fu = frames as usize;
         if fu > self.cap {
             problem!(cx, "audio pass of {} frames in {}: built for {}", fu, cx.s(self.def.path), self.cap);
@@ -2330,6 +2515,7 @@ impl Inst {
         let mut k = 0;
         while k < self.voices.len() {
             let mut s = std::mem::replace(&mut self.voices[k], EMPTY);
+            s.pass = self.pass;
             if !self.render_sound(cx, &mut s, frames) {
                 s.ended = true;
             }
@@ -2370,7 +2556,13 @@ impl Inst {
             let mut kk = up * (v0 + (v1 - v0) * (i as f64 / frames as f64));
             if self.stopping {
                 let left = 64 - self.stop_at - i as i64;
-                kk *= if left <= 0 { 0.0 } else { left as f64 / 64.0 };
+                kk *= if left <= 0 {
+                    0.0
+                } else if left >= 64 {
+                    1.0
+                } else {
+                    left as f64 / 64.0
+                };
             }
             out[i * 2] = (out[i * 2] as f64 + m[i * 2] as f64 * kk) as f32;
             out[i * 2 + 1] = (out[i * 2 + 1] as f64 + m[i * 2 + 1] as f64 * kk) as f32;
@@ -3076,6 +3268,11 @@ impl Core {
             }
             seek = if c.resync >= len || 0.1 >= seek { 0.0 } else { dmax(past, 0.0) };
         }
+        if def.poly > 0 && !self.admit(cx, def) {
+            // Refused by its polyphony: it plays nothing, quietly.
+            self.ended_add(c.id);
+            return;
+        }
         self.started += 1;
         let rng = Rng::new(self.seed.wrapping_mul(0x9e3779b1).wrapping_add(self.started));
         if self.insts.len() == self.insts.capacity() {
@@ -3092,6 +3289,38 @@ impl Core {
             self.live.push((c.id, serial));
         } else {
             problem!(cx, "more than {} event ids", MAX_INSTANCES);
+        }
+    }
+
+    /// FMOD's event polyphony (Dart `EventPlayer._admit`): with [Event::poly]
+    /// instances live, a start fails (0) or stops the oldest (2).
+    fn admit(&mut self, cx: &mut Cx, def: &'static Event) -> bool {
+        let mut oldest = None;
+        let mut live = 0;
+        for (k, e) in self.insts.iter().enumerate() {
+            if !std::ptr::eq(e.def, def) || e.done || e.stolen {
+                continue;
+            }
+            if oldest.is_none() {
+                oldest = Some(k);
+            }
+            live += 1;
+        }
+        if live < def.poly {
+            return true;
+        }
+        match def.poly_behavior {
+            0 => false,
+            2 => {
+                if let Some(k) = oldest {
+                    self.insts[k].steal();
+                }
+                true
+            }
+            b => {
+                problem!(cx, "unsupported polyphony behaviour {} in {}", b, cx.s(def.path));
+                true
+            }
         }
     }
 
@@ -3130,7 +3359,7 @@ impl Core {
             }
             OP_SET_SPATIAL => {
                 if let Some(e) = self.event(cx, c.id, true) {
-                    e.set_spatial(c.value, c.seek);
+                    e.set_spatial(c.value, c.seek, c.resync);
                 }
             }
             OP_STOP_EVENT => {

@@ -204,6 +204,82 @@ void main(List<String> args) {
       ],
       masterEffects: [dsp('fx-eq', 12), dsp('fx-echo', 6)],
     ),
+    // Polyphony (docs/formats/fmod-bank.md "Polyphony"): an event that
+    // steals its oldest instance and one that refuses past two; a
+    // scatterer stealing its oldest spawn; an async multi re-triggered by a
+    // loop past its own polyphony (stealing, then refusing).
+    for (final (name, behaviour) in [('PolySteal', 2), ('PolyFail', 0)])
+      event(
+          'event:/Synth/$name',
+          outputPath: 'bus:/SFX',
+          placements: [
+            placed(single('chord.f32', frames: 72000), start: 0, length: 72000),
+          ],
+        )
+        ..['maxPolyphony'] = 2
+        ..['polyphonyLimitBehavior'] = behaviour,
+    event(
+      'event:/Synth/SpawnSteal',
+      outputPath: 'bus:/SFX',
+      placements: [
+        placed(
+          {
+            ...multi([single('chord.f32', frames: 72000)]),
+            'guid': 'scatter-steal',
+            'kind': 'scatterer',
+            'playMode': 0,
+            'spawnIntervalMin': 0.15,
+            'spawnIntervalMax': 0.3,
+            'spawnCount': 0,
+            'maxSpawnPolyphony': 1,
+            'spawnPolyphonyLimitBehavior': 2,
+          },
+          start: 0,
+          length: 96000,
+          timelocked: false,
+        ),
+      ],
+    ),
+    for (final (name, behaviour) in [('InstSteal', 2), ('InstFail', 0)])
+      event(
+        'event:/Synth/$name',
+        outputPath: 'bus:/Music',
+        placements: [
+          placed(
+            {
+              ...multi([single('tone.f32', frames: 96000)]),
+              'guid': 'multi-$name',
+              'maxPolyphony': 1,
+              'polyphonyLimitBehavior': behaviour,
+            },
+            start: 0,
+            length: 4800,
+            timelocked: false,
+          ),
+          placed(single('click.f32', frames: 4800), start: 9600, length: 2400),
+        ],
+        transitions: [
+          transition(kind: 'loop', start: 12000, end: 12000, destination: 0),
+        ],
+      ),
+    // The event cone angle (an automatic parameter, type 2) on the volume.
+    event(
+      'event:/Synth/Cone',
+      outputPath: 'bus:/SFX',
+      placements: [
+        placed(single('tone.f32', frames: 96000), start: 0, length: 96000),
+      ],
+      masterProperties: [
+        prop(
+          0,
+          mapping: volumeMap,
+          automation: [
+            byParameter('cone', [curvePoint(0, 0), curvePoint(180, -30)]),
+          ],
+        ),
+      ],
+      parameters: [parameter('cone', maximum: 180)..['type'] = 2],
+    ),
     for (final path in [
       'event:/Langs/Character 2D',
       'event:/Langs/Character 2D_Side',

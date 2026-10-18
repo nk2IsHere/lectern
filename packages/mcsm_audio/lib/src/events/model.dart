@@ -69,6 +69,8 @@ class EventDef {
       timeline = j['timeline'] == null
           ? TimelineDef.empty
           : TimelineDef.fromJson((j['timeline'] as Map).cast()),
+      maxPolyphony = _i(j['maxPolyphony']),
+      polyphonyBehavior = _i(j['polyphonyLimitBehavior']),
       json = j;
 
   final String guid;
@@ -83,6 +85,11 @@ class EventDef {
   final List<ParameterDef> parameters;
   final TimelineDef timeline;
   final Json json;
+
+  /// Instances that may play at once (FMOD's "max instances"; 0 or
+  /// 2147483647: no limit) and what a start past it does: 0 fails, 2 stops
+  /// the oldest (O: docs/formats/fmod-bank.md "Polyphony").
+  final int maxPolyphony, polyphonyBehavior;
 
   /// The event's user property `IgnorePlayerOrigin` is set: Telltale plays
   /// it at its own position, not moved by the listener's player origin
@@ -263,6 +270,9 @@ class InstrumentDef {
       spawnIntervalMax = _d(j['spawnIntervalMax']),
       spawnCount = _i(j['spawnCount']),
       maxSpawnPolyphony = _i(j['maxSpawnPolyphony']),
+      spawnPolyphonyBehavior = _i(j['spawnPolyphonyLimitBehavior']),
+      maxPolyphony = _i(j['maxPolyphony']),
+      polyphonyBehavior = _i(j['polyphonyLimitBehavior']),
       nested = j['event'] is Map && (j['event'] as Map)['masterTrack'] != null
           ? EventDef.fromJson((j['event'] as Map).cast())
           : null,
@@ -316,6 +326,15 @@ class InstrumentDef {
   final double spawnIntervalMin, spawnIntervalMax;
   final int spawnCount, maxSpawnPolyphony;
 
+  /// What a spawn past [maxSpawnPolyphony] does: 0 is skipped, 2 stops the
+  /// oldest live spawn (O).
+  final int spawnPolyphonyBehavior;
+
+  /// Sounds this instrument may play at once in one event instance (0 or
+  /// 2147483647: no limit; FMOD counts per instance, O) and what a trigger
+  /// past it does (0 fails, 2 stops the oldest, as for events [I]).
+  final int maxPolyphony, polyphonyBehavior;
+
   /// Event instrument: the nested event, and its parameter stubs (property
   /// index on this instrument, the nested parameter's GUID, initial value).
   final EventDef? nested;
@@ -325,6 +344,9 @@ class InstrumentDef {
   PropertyDef? property(int index) =>
       properties.where((p) => p.index == index).firstOrNull;
 }
+
+/// A polyphony limit that limits: FMOD stores "none" as 2147483647.
+bool polyphonyLimited(int max) => max > 0 && max < 0x7fffffff;
 
 /// An instrument on the timeline: [start]/[length] in timeline samples.
 class Placement {

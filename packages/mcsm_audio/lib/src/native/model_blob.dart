@@ -27,7 +27,8 @@ class _Writer {
   final _waveOut = BytesBuilder();
   EventBank? _bank;
 
-  int str(String? s) => s == null ? -1 : _strings.putIfAbsent(s, () => _strings.length);
+  int str(String? s) =>
+      s == null ? -1 : _strings.putIfAbsent(s, () => _strings.length);
 
   void i32(int v, [BytesBuilder? b]) {
     _scratch.setInt32(0, v, Endian.little);
@@ -90,7 +91,8 @@ class _Writer {
       _bank = b;
       event(d);
     }
-    final buses = (audio.mixerBank?.mixer?['buses'] as List? ?? const []).cast<Map>();
+    final buses = (audio.mixerBank?.mixer?['buses'] as List? ?? const [])
+        .cast<Map>();
     i32(buses.length);
     for (final j in buses) {
       final def = BusDef.fromJson(j.cast());
@@ -273,6 +275,9 @@ class _Writer {
     f64(d.spawnIntervalMax);
     i64(d.spawnCount);
     i64(d.maxSpawnPolyphony);
+    i64(d.spawnPolyphonyBehavior);
+    i64(polyphonyLimited(d.maxPolyphony) ? d.maxPolyphony : 0);
+    i64(d.polyphonyBehavior);
     i64(d.playMode);
     final n = d.nested;
     u8(n != null);
@@ -293,6 +298,8 @@ class _Writer {
     s(d.path);
     s(d.kind);
     u8(d.isOneshot);
+    i64(polyphonyLimited(d.maxPolyphony) ? d.maxPolyphony : 0);
+    i64(d.polyphonyBehavior);
     final ib = d.inputBus;
     u8(ib != null);
     if (ib != null) bus(ib);
@@ -340,7 +347,8 @@ class _Writer {
       i64(t.multiplier);
     });
     // SnapshotInstance's view (empty for events).
-    final snap = (d.json['snapshot'] as Map?)?.cast<String, Object?>() ?? const {};
+    final snap =
+        (d.json['snapshot'] as Map?)?.cast<String, Object?>() ?? const {};
     i64((snap['priority'] as num?)?.toInt() ?? 0);
     f64(((snap['intensity'] as num?)?.toDouble() ?? 100) / 100);
     list((snap['entries'] as List? ?? const []).cast<Map>(), (e) {

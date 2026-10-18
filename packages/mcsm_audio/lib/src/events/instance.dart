@@ -20,6 +20,11 @@ const _pitchSpan = 48.0;
 
 const _declick = 64;
 
+/// A stolen instance plays on for one FMOD mix block, then is cut (O: the
+/// oldest of `Destr_Wood_LightDebris_01` at max 2 ends at the block after
+/// the new start's).
+const _stealDelay = 1024;
+
 /// A playing event (FMOD Studio EventInstance): a 48 kHz timeline cursor,
 /// parameters, voices, and the event's tracks (with their effects, automation
 /// and sends) into its master track and input bus.
@@ -150,7 +155,9 @@ class EventInstance implements StripSink {
 
   /// The timeline position in 48 kHz samples.
   int cursor;
-  bool _stopping = false, _done = false;
+  bool _stopping = false, _done = false, _stolen = false;
+
+  /// Frames into the declick (negative: frames before it starts).
   int _stopAt = 0;
 
   final _params = <String, double>{};
@@ -185,6 +192,10 @@ class EventInstance implements StripSink {
   final _locked = <_Locked?>[];
   final _sheetInside = <SheetPlacement>{};
   final _playlists = <String, int>{};
+
+  /// Raw passes rendered (a stolen sound knows whether it has rendered
+  /// this one).
+  int _pass = 0;
   (TransitionDef, int)? _pending;
 
   String get outputPath => def.inputBus?.outputPath ?? 'bus:/';
@@ -193,6 +204,37 @@ class EventInstance implements StripSink {
   double volume = 1;
   double? _volume;
   bool get isDone => _done;
+
+  /// The low-level channels it plays now (FMOD 1.06 has 64 real ones, the
+  /// rest go virtual by audibility: not modelled, measured with
+  /// [EventPlayer.peakChannels]): started sample voices, timelocked sounds
+  /// under the cursor, and its nested events' channels.
+  int get channels {
+    if (_done) return 0;
+    var n = 0;
+    for (final l in _locked) {
+      if (l != null) n++;
+    }
+    for (final v in _voices) {
+      if (v.ended) continue;
+      if (v is _Voice && v.delay == 0) n++;
+      if (v is _Nested) n += v.event.channels;
+    }
+    return n;
+  }
+
+  /// Cut by its event's polyphony (it no longer counts against it).
+  bool get isStolen => _stolen;
+
+  /// Stopped by a newer instance past its event's polyphony: one mix block
+  /// later it is cut with the declick.
+  void steal() {
+    if (_done || _stolen) return;
+    _stolen = true;
+    if (_stopping) return;
+    _stopping = true;
+    _stopAt = -_stealDelay;
+  }
 
   /// Seconds left on the programmer sound (a dialog channel's length and
   /// position are its sound's: REPORT-bridge §2): its whole length before it
@@ -212,18 +254,21 @@ class EventInstance implements StripSink {
 
   /// The event's position relative to the listener (FMOD Studio's 3D
   /// attributes, recomputed each update): direction in degrees (0 ahead,
-  /// +90 right) and distance; null until set.
-  (double, double)? spatial;
+  /// +90 right), distance and cone angle; null until set.
+  (double, double, double)? spatial;
 
   /// Sets the event's relative position: its automatic distance parameters
   /// (type 1, clamped to their range; O: `sfx_TempleInt_Torch_lp` reads 0.5,
-  /// 1, …, 8 then 10 for distances 0.5–30 on [0, 10]), its PAN DSPs, and
-  /// its nested events (they play where their parent does).
-  void setSpatial(double azimuth, double distance) {
-    spatial = (azimuth, distance);
+  /// 1, …, 8 then 10 for distances 0.5–30 on [0, 10]) and cone-angle
+  /// parameters (type 2, the same way; O: `SFX_furnaceFire_3D`), its PAN
+  /// DSPs, and its nested events (they play where their parent does).
+  void setSpatial(double azimuth, double distance, [double cone = 0]) {
+    spatial = (azimuth, distance, cone);
     for (final p in def.parameters) {
       if (p.type == 1) {
         _params[p.guid] = distance.clamp(p.minimum, p.maximum).toDouble();
+      } else if (p.type == 2) {
+        _params[p.guid] = cone.clamp(p.minimum, p.maximum).toDouble();
       }
     }
     for (final st in [..._order, ?_inputBus]) {
@@ -234,7 +279,7 @@ class EventInstance implements StripSink {
       }
     }
     for (final v in _voices) {
-      if (v is _Nested) v.event.setSpatial(azimuth, distance);
+      if (v is _Nested) v.event.setSpatial(azimuth, distance, cone);
     }
   }
 
@@ -323,6 +368,7 @@ class EventInstance implements StripSink {
   void _renderRaw(Float32List out, int frames) {
     sendOutputs.clear();
     if (_done) return;
+    _pass++;
     for (final b in _strips.values) {
       b.begin(frames);
     }
@@ -331,7 +377,9 @@ class EventInstance implements StripSink {
     _timeline(frames);
     // Sounds started while rendering (scatterer spawns) render this block.
     for (var k = 0; k < _voices.length; k++) {
-      if (!_voices[k].render(this, frames)) _voices[k].ended = true;
+      final v = _voices[k];
+      v.pass = _pass;
+      if (!v.render(this, frames)) v.ended = true;
     }
     _voices.removeWhere((v) => v.ended);
     for (final st in _order) {
@@ -357,7 +405,7 @@ class EventInstance implements StripSink {
       var k = up * (v0 + (v1 - v0) * (i / frames));
       if (_stopping) {
         final left = _declick - _stopAt - i;
-        k *= left <= 0 ? 0 : left / _declick;
+        k *= left <= 0 ? 0 : (left >= _declick ? 1 : left / _declick);
       }
       out[i * 2] += m[i * 2] * k;
       out[i * 2 + 1] += m[i * 2 + 1] * k;
@@ -485,6 +533,37 @@ class EventInstance implements StripSink {
     );
   }
 
+  /// FMOD's instrument polyphony, counted per event instance (O: a limit
+  /// on `Destr_Wood_LightDebris_01`'s instrument doesn't limit four
+  /// instances): with [InstrumentDef.maxPolyphony] of its sounds live, a
+  /// trigger fails (behaviour 0) or stops the oldest at block frame [at]
+  /// (2) [I: as events and scatterer spawns do]. False: refused.
+  bool _admit(InstrumentDef inst, int at) {
+    _Sound? oldest;
+    var live = 0;
+    for (final v in _voices) {
+      if (v.ended || v.stolen || !v.via.any((d) => identical(d, inst))) {
+        continue;
+      }
+      oldest ??= v;
+      live++;
+    }
+    if (live < inst.maxPolyphony) return true;
+    switch (inst.polyphonyBehavior) {
+      case 0:
+        return false;
+      case 2:
+        oldest!.steal(this, at);
+        return true;
+      default:
+        player.problem(
+          'unsupported polyphony behaviour ${inst.polyphonyBehavior} '
+          'in ${def.path}',
+        );
+        return true;
+    }
+  }
+
   /// Plays [inst] (single, programmer, multi, event or scatterer) into
   /// [bus] at block frame [at], with [volume] dB and [pitch] semitones from
   /// the instruments around it (a multi's or a scatterer's).
@@ -498,7 +577,10 @@ class EventInstance implements StripSink {
     double pitch = 0,
     (double, double)? pan,
     bool loop = false,
+    List<InstrumentDef> via = const [],
   }) {
+    if (polyphonyLimited(inst.maxPolyphony) && !_admit(inst, at)) return;
+    via = [...via, inst];
     volume += inst.volume + _modulation(inst, 0);
     pitch += inst.pitch + _modulation(inst, 1);
     loop = loop || inst.loopCount == -1;
@@ -516,10 +598,11 @@ class EventInstance implements StripSink {
           pitch: pitch,
           pan: pan,
           loop: loop,
+          via: via,
         );
         return;
       case 'scatterer':
-        _voices.add(_Scatter(inst, bus, owner: owner, delay: at));
+        _voices.add(_Scatter(inst, bus, owner: owner, delay: at)..via = via);
         return;
       case 'event':
         final nested = inst.nested;
@@ -535,9 +618,10 @@ class EventInstance implements StripSink {
         for (final (_, guid, initial) in inst.parameterStubs) {
           child.setParameterGuid(guid, initial);
         }
-        if (spatial case (final a, final d)) child.setSpatial(a, d);
+        if (spatial case (final a, final d, final c)) child.setSpatial(a, d, c);
         _voices.add(
-          _Nested(child, inst, bus, owner: owner, cutoff: cutoff, delay: at),
+          _Nested(child, inst, bus, owner: owner, cutoff: cutoff, delay: at)
+            ..via = via,
         );
         return;
       case 'single' || 'programmer':
@@ -569,7 +653,7 @@ class EventInstance implements StripSink {
         owner: owner,
         delay: at,
         pan: pan,
-      ),
+      )..via = via,
     );
   }
 
@@ -914,6 +998,18 @@ abstract class _Sound {
   final bool cutoff;
   bool ended = false;
 
+  /// The instruments it was played through (a multi, then its entry…), for
+  /// their polyphony.
+  List<InstrumentDef> via = const [];
+
+  /// Stopped by a polyphony limit (no longer counted), and the instance's
+  /// raw pass it last rendered in.
+  bool stolen = false;
+  int pass = 0;
+
+  /// Stopped by a polyphony limit at block frame [at] of [i]'s pass.
+  void steal(EventInstance i, int at) => stolen = ended = true;
+
   /// Renders this block; false once finished.
   bool render(EventInstance i, int frames);
 
@@ -947,6 +1043,22 @@ class _Voice extends _Sound {
   int delay;
   double pos = 0;
 
+  /// A stolen voice's declick: the pass frame it starts at (this pass or,
+  /// once rendered, the next one's start) and the frames of it done.
+  int? fadeFrom;
+  int faded = 0;
+
+  @override
+  void steal(EventInstance i, int at) {
+    stolen = true;
+    // Not started yet: it never sounds.
+    if (delay > at || !pcmReady(reader.source)) {
+      ended = true;
+      return;
+    }
+    fadeFrom = pass == i._pass ? 0 : at;
+  }
+
   @override
   bool render(EventInstance i, int frames) {
     if (ended) return false;
@@ -974,6 +1086,48 @@ class _Voice extends _Sound {
         gl = l * s;
         gr = r * s;
       }
+    }
+    final from = fadeFrom;
+    if (from != null) {
+      // Up to the fade at full gain, then 64 frames down to silence (O:
+      // FMOD's stolen spawns fade within ~2–3 ms) [I: linear].
+      final f0 = math.max(at, from);
+      if (f0 > at) {
+        final next = reader.addInto(
+          bus.input,
+          at,
+          f0 - at,
+          pos,
+          rate,
+          g0: gain * k,
+          g1: gain * k,
+          loop: loop,
+          downmix: down,
+          panL: gl,
+          panR: gr,
+        );
+        if (next == null) return false;
+        pos = next;
+      }
+      final n = math.min(frames - f0, _declick - faded);
+      final next = reader.addInto(
+        bus.input,
+        f0,
+        n,
+        pos,
+        rate,
+        g0: gain * k * (1 - faded / _declick),
+        g1: gain * k * (1 - (faded + n) / _declick),
+        loop: loop,
+        downmix: down,
+        panL: gl,
+        panR: gr,
+      );
+      faded += n;
+      fadeFrom = 0;
+      if (next == null || faded >= _declick) return false;
+      pos = next;
+      return true;
     }
     final next = reader.addInto(
       bus.input,
@@ -1015,6 +1169,12 @@ class _Nested extends _Sound {
   void untrigger() {
     // [I] an event instrument left with cutoff stops its event (fading).
     if (cutoff) event.stop();
+  }
+
+  @override
+  void steal(EventInstance i, int at) {
+    stolen = true;
+    event.stop(fade: false);
   }
 
   @override
@@ -1082,6 +1242,9 @@ class _Scatter extends _Sound {
   void untrigger() => stopped = true;
 
   @override
+  void steal(EventInstance i, int at) => stolen = stopped = true;
+
+  @override
   bool render(EventInstance i, int frames) {
     if (stopped) return false;
     while (delay < frames) {
@@ -1089,8 +1252,14 @@ class _Scatter extends _Sound {
         stopped = true;
         return false;
       }
-      live.removeWhere((v) => v.ended);
-      if (inst.maxSpawnPolyphony <= 0 || live.length < inst.maxSpawnPolyphony) {
+      live.removeWhere((v) => v.ended || v.stolen);
+      final max = inst.maxSpawnPolyphony;
+      if (max > 0 && live.length >= max && inst.spawnPolyphonyBehavior == 2) {
+        // O: `WLA_Crowd_Laugh_soft_disperse` at max 1 cuts the older
+        // spawn as the new one starts (behaviour 0 skips the new one).
+        live.removeAt(0).steal(i, delay);
+      }
+      if (max <= 0 || live.length < max) {
         spawned++;
         i._spawn(this, delay);
       }

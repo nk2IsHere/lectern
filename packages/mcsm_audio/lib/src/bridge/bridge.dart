@@ -904,11 +904,20 @@ class AudioBridge {
     // 0x100ed5c0: the direction only changes when the source is off the
     // listener's vertical axis.
     final az = x != 0 || z != 0 ? libm.atan2(x, z) * 180 / math.pi : ch.azimuth;
-    if (az == ch.azimuth && dist == ch.distance) return;
+    // The event cone angle: between the event's forward and its direction
+    // to the listener. GameApp.exe sends a zero forward, which FMOD reads as
+    // its default +z [O: `SFX_furnaceFire_3D` reads 180 for an event at
+    // +3 z of the listener, 90 at +3 x, 0 at −3 z, the same with a unit
+    // forward]; 0 when the event sits on the listener [I].
+    final cone = dist > 0
+        ? libm.acos((-d[2] / dist).clamp(-1.0, 1.0)) * 180 / math.pi
+        : 0.0;
+    if (az == ch.azimuth && dist == ch.distance && cone == ch.cone) return;
     ch
       ..azimuth = az
-      ..distance = dist;
-    sink.command(SetSpatial(ch.id, az, dist), at: now);
+      ..distance = dist
+      ..cone = cone;
+    sink.command(SetSpatial(ch.id, az, dist, cone), at: now);
   }
 
   // --- reverb (§5, rule 12) -------------------------------------------------------
@@ -960,6 +969,7 @@ class _Channel {
 
   /// The 3D attributes last sent (relative direction and distance).
   double azimuth = 0;
+  double cone = 0;
   double? distance;
 }
 

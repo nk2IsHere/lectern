@@ -47,7 +47,7 @@ env:
   # The synthetic session's render (native_parity.dart's checksum), the same
   # on every OS and architecture. A deliberate change to the mixer's maths
   # or to the synthetic slice changes it: update it from the tool's output.
-  SYNTH_RENDER: fe6c3c7f00e40fb4
+  SYNTH_RENDER: 86182e83d3a2d50d
 
 jobs:
   build:

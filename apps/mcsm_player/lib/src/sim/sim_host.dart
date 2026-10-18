@@ -503,6 +503,10 @@ class SimHost {
       out.add(
         'audio.wav: ${l.wav!.frames} frames (${(l.wav!.frames / 48000).toStringAsFixed(3)} s); audio problems: ${l.engine.problems}',
       );
+      // FMOD 1.06 has 64 real channels (more go virtual, not modelled).
+      if (l.engine case final AudioEngine e) {
+        out.add('audio channels at most: ${e.player.peakChannels}');
+      }
     }
     final g = game;
     // The coverage report: every engine name the Lua called, bound or stub.

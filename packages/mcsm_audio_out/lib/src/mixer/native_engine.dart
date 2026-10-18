@@ -59,7 +59,7 @@ class NativeMixerPort {
       StartSnapshot(:final path) => send(7, name: path),
       SetSnapshotParameter(:final name, :final value) => send(8, value: value, name: name.toLowerCase()),
       StopSnapshot() => send(9),
-      SetSpatial(:final azimuth, :final distance) => send(12, value: azimuth, seek: distance),
+      SetSpatial(:final azimuth, :final distance, :final cone) => send(12, value: azimuth, seek: distance, resync: cone),
     };
     return r == 0;
   });
