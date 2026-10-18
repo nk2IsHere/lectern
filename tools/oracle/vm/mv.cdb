@@ -1,0 +1,2 @@
+.printf "MV tick=%d inst=%p old=%08x new=%08x\n", dwo(0x7ffe0320), @ecx, dwo(@ecx+0x70), dwo(@esp+4)
+gc

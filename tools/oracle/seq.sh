@@ -1,0 +1,4 @@
+#!/bin/bash
+# seq.sh <n> : take n VM screenshots one at a time through the oracle-shot task (about one per 2.3 s; never a capture loop inside one PowerShell, Defender quarantines that), into C:\mcsm\oracle\seq\s_<k>_<TickCount ms>.png; the TickCount lines up with cdb logs (tick x 15.625 ms)
+D=$(cd "$(dirname "$0")" && pwd)
+"$D/vm.sh" "New-Item -ItemType Directory -Force C:\mcsm\oracle\seq | Out-Null; Remove-Item C:\mcsm\oracle\seq\*.png -EA SilentlyContinue; \$t0=Get-Date; for(\$k=1;\$k -le $1;\$k++){ Remove-Item C:\mcsm\oracle\shot.png -EA SilentlyContinue; schtasks /run /tn oracle-shot | Out-Null; for(\$i=0;\$i -lt 40 -and -not (Test-Path C:\mcsm\oracle\shot.png);\$i++){Start-Sleep -m 100}; Start-Sleep -m 300; \$ms=[int]((Get-Date)-\$t0).TotalMilliseconds; Move-Item C:\mcsm\oracle\shot.png (\"C:\mcsm\oracle\seq\s_{0:D3}_{1}.png\" -f \$k,[Environment]::TickCount) -EA SilentlyContinue }; 'seq done'"
