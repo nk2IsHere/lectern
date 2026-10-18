@@ -2,6 +2,7 @@
 // slice, its input (script, route, recorder, autopilot) and its audio bridge.
 // The player's UI side reads it only through FrameSnapshot / DrawFrame
 // (mcsm_game's sim boundary); in real time it runs on its own isolate.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
@@ -272,9 +273,22 @@ class SimHost {
           );
         }
         Directory(a.capture!).createSync(recursive: true);
+        // MCSM_AUDIO_SESSION=1: every command the bridge sends, with its
+        // frame, to audio_session.jsonl (mcsm_audio tool/session_levels.dart
+        // replays it offline).
+        final session = Platform.environment['MCSM_AUDIO_SESSION'] == '1'
+            ? File(
+                '${a.capture}/audio_session.jsonl',
+              ).openSync(mode: FileMode.write)
+            : null;
         sink = s.lockstep = LockstepAudio(
           engine,
           wav: WavWriter('${a.capture}/audio.wav'),
+          record: session == null
+              ? null
+              : (f, c) => session.writeStringSync(
+                  '${jsonEncode({'f': f, 'c': commandToJson(c)})}\n',
+                ),
         );
       }
       // Real time decodes ahead what the game's preload signals reach (the

@@ -12,6 +12,7 @@ export 'src/clock.dart';
 export 'src/engine.dart';
 export 'src/wav.dart';
 export 'src/lockstep.dart';
+export 'src/session.dart';
 export 'src/bridge/bridge.dart';
 export 'src/prefetch.dart';
 export 'src/native/model_blob.dart';
