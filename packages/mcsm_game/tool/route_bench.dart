@@ -239,6 +239,12 @@ Future<void> main(List<String> args) async {
             h.d(q.y);
             h.d(q.z);
             h.d(q.w);
+            if (_agentLines) {
+              fp.writeln(
+                'A ${t.toStringAsFixed(4)} ${s.name} ${a.name} '
+                '${a.hidden ? 1 : 0} ${[p.x, p.y, p.z].map((v) => v.toStringAsFixed(3)).join(' ')}',
+              );
+            }
           }
         }
         fp.writeln(
@@ -284,3 +290,7 @@ Future<void> main(List<String> args) async {
     );
   }
 }
+
+/// `MCSM_FP_AGENTS=1`: the fingerprint's 5 s placement lines also list every
+/// live agent's world position (which agents a difference is in).
+final _agentLines = Platform.environment['MCSM_FP_AGENTS'] == '1';

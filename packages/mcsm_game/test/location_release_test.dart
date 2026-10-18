@@ -1,8 +1,8 @@
 // A chore's transient `Scene: Location Info` (an attach for the cut) released
-// at the chore's end: the agent is detached where the cut left it, not put
-// back at its scene placement (Wilderness cs_firstHit: Jesse and Zombie01
-// stay at the zombie's combat anchor, as the footage shows; INFERRED — the
-// exe's flush of the erased key is untraced).
+// at the chore's end: the Location Info callback (0x4ebfa0) runs with the
+// fallback (the stored value, else the scene file's) and the node snaps to
+// that placement; no world transform is kept [ORACLE 2026-10-18: Ep102
+// NetherTransition obj_medallionOrder and Axel's releases from the cart].
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -19,12 +19,15 @@ Map<String, Object?> _attach(String to, List<double> t) => {
 };
 
 void main() {
-  test('a released transient attach keeps the world transform', () {
+  test('a released transient attach snaps to the fallback placement', () {
     final f = SessionFixture();
     addTearDown(f.close);
     final s = f.session;
     final other = s.scenes.findAgent('Panel')!;
     final hero = s.scenes.findAgent('Hero')!;
+    f.tick();
+    final placedParent = other.parent;
+    final (placed, _) = other.world;
     s.runtime.properties('Panel').applyChoreOutput(const {}, {
       'Scene: Location Info': _attach('Hero', [0.0, 0.0, 5.0]),
     });
@@ -35,8 +38,9 @@ void main() {
     // The chore ends: nothing drives the key any more.
     s.runtime.properties('Panel').applyChoreOutput(const {}, const {});
     f.tick();
-    expect(other.parent, isNull);
+    expect(identical(other.parent, placedParent), isTrue);
     final (after, _) = other.world;
-    expect([after.x, after.y, after.z], [1.0, 2.0, 8.0]);
+    expect([after.x, after.y, after.z], [placed.x, placed.y, placed.z]);
+    expect([after.x, after.y, after.z], isNot([1.0, 2.0, 8.0]));
   });
 }

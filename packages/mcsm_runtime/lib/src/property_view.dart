@@ -31,14 +31,7 @@ class PropertyView {
     this.set,
     this._onChange, {
     this.transient,
-    this.onLocationReleased,
   });
-
-  /// A chore's transient `Scene: Location Info` attach was released (the
-  /// key left E and the fallback attaches elsewhere): the game keeps the
-  /// agent's world transform (Wilderness cs_firstHit; INFERRED, the exe's
-  /// flush of the erased key is untraced).
-  final void Function(String agent)? onLocationReleased;
 
   /// The scene agent's own name.
   final String agent;
@@ -114,18 +107,7 @@ class PropertyView {
       final key = _held.remove(crc)!;
       final before = set.get(crc);
       e.removeKey(crc);
-      if (key == 'Scene: Location Info' &&
-          _attachedTo(before?.value).isNotEmpty &&
-          _attachedTo(set.get(crc)?.value).toLowerCase() !=
-              _attachedTo(before?.value).toLowerCase()) {
-        onLocationReleased?.call(agent);
-      }
       _notify(key, before, crc);
     }
   }
 }
-
-String _attachedTo(Object? locationInfo) => switch (locationInfo) {
-  {'mAttachmentAgent': final String a} => a,
-  _ => '',
-};

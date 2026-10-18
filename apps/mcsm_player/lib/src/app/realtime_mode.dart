@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -183,6 +184,9 @@ class _PlayerAppState extends State<PlayerApp>
   }();
   final _gameFocus = FocusNode();
 
+  /// The 3D view's layer (the dump's screenshot of a held frame).
+  final _sceneKey = GlobalKey();
+
   void _timings(List<FrameTiming> ts) {
     if (ts.isNotEmpty) _raster = ts.last.rasterDuration.inMicroseconds / 1000;
     widget.debug.profiler?.timings(ts);
@@ -200,7 +204,17 @@ class _PlayerAppState extends State<PlayerApp>
     final dir = _trace?.dir;
     if (dir == null) return;
     List<int>? png;
-    if (cam != null) {
+    if (!s.presenting) {
+      // A held frame (RenderDelay) shows the last presented image; the scene
+      // already holds the next shot's poses, which the old camera would show
+      // from the wrong side. The screenshot is what the window shows.
+      final boundary =
+          _sceneKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      final image = await boundary?.toImage();
+      final bytes = await image?.toByteData(format: ui.ImageByteFormat.png);
+      png = bytes?.buffer.asUint8List();
+    } else if (cam != null) {
       final image = await renderOffscreen(
         s.shownScene,
         cam,
@@ -789,10 +803,12 @@ class _PlayerAppState extends State<PlayerApp>
             // The scene repaints every frame; its own layer keeps the rest
             // (the F1 panel) from repainting with it.
             child: RepaintBoundary(
+              key: _sceneKey,
               child: CustomPaint(
                 painter: _ScenePainter(
                   s.shownScene,
                   _camera,
+                  held: !s.presenting,
                   beforeRender: s.beforeRender,
                   onSize: s.setScreen,
                   afterRender: s.drawOverlay,
@@ -985,6 +1001,7 @@ class _ScenePainter extends CustomPainter {
   _ScenePainter(
     this.scene,
     this.camera, {
+    this.held = false,
     this.beforeRender,
     this.onSize,
     this.afterRender,
@@ -992,6 +1009,14 @@ class _ScenePainter extends CustomPainter {
     this.onRendered,
   });
   final Scene scene;
+
+  /// Whether the game holds this frame (RenderDelay, a popped "Chore" camera
+  /// layer): the exe draws nothing, so the previous image stays. The scene
+  /// graph already has the held frame's state (the next shot's poses and
+  /// blocking), so a rebuild meanwhile (a pause, a panel action, a dump)
+  /// keeps the last painted layer instead of drawing that state through the
+  /// last presented camera.
+  final bool held;
 
   /// The frame recorder's hook after the scene rendered (null when it isn't
   /// recording): [paced] when flutter_scene re-presented the last image.
@@ -1066,5 +1091,5 @@ class _ScenePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => !held;
 }

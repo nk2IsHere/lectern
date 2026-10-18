@@ -94,6 +94,27 @@ void main() {
     expect(r.rotation.z, closeTo(q.z, 1e-6));
   });
 
+  test('a zero rotation leaves the mixer as identity, its translation kept '
+      '(0x9ed610; ORACLE 2026-10-18)', () {
+    for (final w in [1.0, 0.5]) {
+      final r = mixValues(
+        [
+          MixEntry(
+            JointValue(Quaternion(0, 0, 0, 0), Vector3(1, 2, 3)),
+            weight: w,
+          ),
+        ],
+        JointValue.identity(),
+        const JointOps(),
+      );
+      expect(
+        [r.rotation.x, r.rotation.y, r.rotation.z, r.rotation.w],
+        [0, 0, 0, 1],
+      );
+      expect(r.translation.x, isNot(isNaN));
+    }
+  });
+
   test('additive joints compose in stored space: T + Q·Ta, Q ⊗ Qa', () {
     final q = Quaternion.axisAngle(Vector3(0, 0, 1), math.pi / 2);
     final qa = Quaternion.axisAngle(Vector3(1, 0, 0), 0.4);
