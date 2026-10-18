@@ -2,7 +2,7 @@
 the event and the listener through a list of segments, and writes a WAV.
 
 usage: python render_3d.py <out.wav> <event path> <segments file> [--fwd=zero|unit]
-           [--seconds=per-segment] [--realtime]
+           [--seconds=per-segment] [--realtime] [--banks=a.bank;b.bank]
 
 segments file: one line per segment, 'ex ey ez  lx ly lz  fx fy fz  ux uy uz' (event
 position, listener position, listener forward, listener up). Each segment lasts
@@ -59,7 +59,8 @@ def main(argv):
     check(low.FMOD_System_SetOutput(ll, c_int(5)), "out")
     check(low.FMOD_System_SetSoftwareFormat(ll, c_int(RATE), c_int(3), c_int(0)), "fmt")
     check(studio.FMOD_Studio_System_Initialize(system, c_int(256), c_uint(6), c_uint(4), c_char_p(out.encode())), "init")
-    for b in BANKS:
+    banks = opt(argv, "banks", "")
+    for b in banks.split(";") if banks else BANKS:
         bank = c_void_p()
         check(studio.FMOD_Studio_System_LoadBankFile(system, c_char_p(os.path.join(HERE, "banks", b).encode()), c_uint(0), byref(bank)), b)
     desc = c_void_p()

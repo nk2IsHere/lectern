@@ -121,7 +121,11 @@ void main(List<String> args) {
         use('instrument initial seek', who);
       }
       if (((i['maxPolyphony'] as num?) ?? 0) > 0) {
-        use('instrument max polyphony', who);
+        use(
+          'instrument max polyphony ${i['maxPolyphony']}'
+          ' behaviour ${i['polyphonyLimitBehavior']}',
+          who,
+        );
       }
       final lc = i['loopCount'] as int? ?? 0;
       if (lc != 0) use('instrument loopCount $lc', who);
@@ -156,6 +160,11 @@ void main(List<String> args) {
 
     void Function(Map, String) ev = (_, _) {};
     ev = (Map d, String who) {
+      use(
+        'event max polyphony ${d['maxPolyphony']}'
+        ' behaviour ${d['polyphonyLimitBehavior']}',
+        who,
+      );
       for (final k in const ['masterTrack', 'inputBus']) {
         if (d[k] case final Map b) effects(b, who);
       }
