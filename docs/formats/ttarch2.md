@@ -1,6 +1,6 @@
 # `.ttarch2` archives (MCSM S1 + S2)
 
-Tags: **[LOCAL]** = confirmed against our `s1/`/`s2/` files. **[SRC]** = reference only. Sources are listed at the end.
+Tags: **[LOCAL]** = confirmed against our `s1/`/`s2/` files. **[SRC]** = reference only. **[ORACLE]** = measured in the running game (GameApp.exe under cdb in the Windows VM, docs/memory/reference-exe-oracle.md; or the game's FMOD under CrossOver). Sources are listed at the end.
 
 ## Container
 
