@@ -526,9 +526,22 @@ class Runtime {
   void updateChores() => states = engine.evaluate();
 
   /// Frame step 16 (AnimationManager 0x960530): the mixed property values
-  /// are written into the agents' sets (equality-guarded).
-  void applyChoreProperties() {
-    for (final MapEntry(:key, :value) in states.entries) {
+  /// are written into the agents' sets (equality-guarded). With [order]
+  /// (the agent's creation rank) the agents go in that order, as the exe
+  /// walks its AnimationManagers: one per agent, kept in a global list in
+  /// creation order (ctor 0x95f1b0 appends at 0xdd596c; 0x960530 walks from
+  /// 0xdd5968). The order decides which key callbacks the next flush runs
+  /// first [EXE; ORACLE 2026-10-18, Ep102 NetherTransition].
+  void applyChoreProperties({int Function(String agent)? order}) {
+    var entries = states.entries;
+    if (order != null) {
+      // Stable: equal ranks keep the chores' order.
+      final ranked = [
+        for (final (i, e) in states.entries.indexed) (order(e.key), i, e),
+      ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2 - b.$2);
+      entries = [for (final r in ranked) r.$3];
+    }
+    for (final MapEntry(:key, :value) in entries) {
       properties(
         key,
       ).applyChoreOutput(value.properties, value.transientProperties);
