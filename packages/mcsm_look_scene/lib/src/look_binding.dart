@@ -1532,6 +1532,7 @@ class LookBinding {
     ];
     final frameSame = _sameInputs(_frameInputs, frameInputs);
     _frameInputs = frameInputs;
+    var rebuilt = 0;
     lap(1);
     final boundFrame = ++_boundFrame;
     for (final o in _objects) {
@@ -1616,6 +1617,7 @@ class LookBinding {
           look.blendDepthWrite,
         ];
         rebuild = !_sameInputs(o.inputs, inputs);
+        if (rebuild) rebuilt++;
         o
           ..inputs = inputs
           ..inputsLook = look
@@ -1675,6 +1677,10 @@ class LookBinding {
       for (var i = 0; i < 4; i++) {
         f(_lapNames[i], laps[i] / 1000);
       }
+      // Diagnostics (perf): objects whose material inputs changed, and
+      // whether the frame-wide ones did.
+      f('count.look.rebuilt', rebuilt.toDouble());
+      if (!frameSame) f('count.look.frameChanged', 1);
     }
   }
 
