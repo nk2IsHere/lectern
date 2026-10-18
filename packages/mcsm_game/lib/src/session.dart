@@ -2261,9 +2261,6 @@ class GameSession implements SceneHooks {
       if (!a.alive) return;
       final v = set.get(key)?.value;
       if (v is! Map) return;
-      // A chore's transient attach released (the cut ended): taken first, so
-      // an early return doesn't leave it set for a later write.
-      final keepWorld = runtime.world.keepWorld.remove(a.name.toLowerCase());
       final to = v['mAttachmentAgent'] as String? ?? '';
       final p = to.isEmpty ? null : scenes.findAgent(to);
       final node = switch (p == null ? null : v['mAttachmentNode']) {
@@ -2272,27 +2269,10 @@ class GameSession implements SceneHooks {
               int.parse(h.substring(8), radix: 16),
         _ => 0,
       };
-      // Re-parent (to the fallback's agent and node) but keep the world
-      // transform, not the fallback's placement (INFERRED: matches footage
-      // and data; the exe's flush of the erased key is untraced — research
-      // note in docs/formats/engine-api.md).
-      if (keepWorld) {
-        final (wp, wq) = a.world;
-        a
-          ..attachTo(p, node: node)
-          ..localPos = Vec(0, 0, 0)
-          ..localQuat = Quat(0, 0, 0, 1);
-        // The parent frame (its bone included) is the world at identity.
-        final (fp, fq) = a.world;
-        final inv = Quat(-fq.x, -fq.y, -fq.z, fq.w);
-        a
-          ..localPos = inv.rotate(wp - fp)
-          ..localQuat = inv * wq;
-        if (LocationInfo.parse(v) case final li?) {
-          runtime.world.noteLocation(a.name, p == null ? li.detached : li);
-        }
-        return;
-      }
+      // A chore's transient attach released (the cut ended) lands here too,
+      // with the fallback's value (the stored Location Info, else the scene
+      // file's): the node snaps to that placement; no world transform is
+      // kept [ORACLE 2026-10-18, 0x4ebfa0].
       final t = v['mInitialLocalTransform'];
       List<double> l(Object? x) => [
         for (final e in (x as List? ?? const [])) (e as num).toDouble(),
