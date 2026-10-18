@@ -20,6 +20,7 @@ foreach ($l in Get-Content C:\mcsm\oracle\input.txt) {
     "move"  { [In]::SetCursorPos([int]$a[1], [int]$a[2]) | Out-Null }
     "click" { [In]::SetCursorPos([int]$a[1], [int]$a[2]) | Out-Null; Start-Sleep -m 80; [In]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -m 80; [In]::mouse_event(4,0,0,0,[IntPtr]::Zero) }
     "rclick" { [In]::SetCursorPos([int]$a[1], [int]$a[2]) | Out-Null; Start-Sleep -m 80; [In]::mouse_event(8,0,0,0,[IntPtr]::Zero); Start-Sleep -m 80; [In]::mouse_event(0x10,0,0,0,[IntPtr]::Zero) }
+    "lhold" { [In]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -m ([int]$a[1]); [In]::mouse_event(4,0,0,0,[IntPtr]::Zero) }
     "keydown" { $vk=[byte][Convert]::ToInt32($a[1],16); [In]::keybd_event($vk,[byte][In]::MapVirtualKey($vk,0),0,[IntPtr]::Zero) }
     "keyup" { $vk=[byte][Convert]::ToInt32($a[1],16); [In]::keybd_event($vk,[byte][In]::MapVirtualKey($vk,0),2,[IntPtr]::Zero) }
     "key"   { $vk=[byte][Convert]::ToInt32($a[1],16); $sc=[byte][In]::MapVirtualKey($vk,0); [In]::keybd_event($vk,$sc,0,[IntPtr]::Zero); Start-Sleep -m 80; [In]::keybd_event($vk,$sc,2,[IntPtr]::Zero) }

@@ -1,0 +1,4 @@
+r $t4=poi(@esp+4)
+.if (dwo(@$t4+0x14) >= 0x10) { r $t14=poi(@$t4) } .else { r $t14=@$t4 }
+.if ((dwo(@$t14) != 0x615f6975) & (@$t9 < 0n400)) { r $t9=@$t9+1; .printf "L %d node=%p par=%p tx=%08x ", dwo(0x7ffe0320), poi(@ecx+0x50), poi(poi(@ecx+0x50)+0x64), dwo(@$t4+0x38); da @$t14 }
+gc

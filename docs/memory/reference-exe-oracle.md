@@ -32,9 +32,16 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
 - Floats: `df addr Ln`. Write a float with `ed addr <hex bits>`. The tick counter at `dwo(0x7ffe0320)` counts 15.6 ms ticks, not ms.
 - The game window resets to its default position on an episode switch, so run `movewin -8 -31` again before clicking by coordinates.
 
+**Reaching a moment**
+- Debug-menu buttons plus input. The Ep102 ghast fight is won by right click (sword), then a click every 0.45 s; that reaches `cs_getinCart`.
+- **Skip ahead by patching a dialog jump in memory.** Once the scene is running, find the target node name's crc64 (from the slice's flow JSON) with `s -q 10000000 L?10000000 <crc>` in a non-invasive cdb (`cdb -pv`). The jump nodes are the hits followed by `00000001'00000001`; the node's own name is followed by `...00000004`. Then `eq <hit> <crc of the node you want>`. The jump must execute after the patch: the dlog is reloaded (new addresses) on every scene start, and a patch to freed memory crashed the game once.
+- Loose files do **not** override archive contents. A patched `.dlog` dropped in `Archives\` was ignored.
+- `ctl_*.cdb` per-frame scripts must not dereference a null pointer: the error aborts the script before `gc`, and the game freezes at PeekMessageW. Guard every `poi()` chain with `.if`/`.for`.
+
 **Answered so far** (docs/formats):
 - narrative.md: BlockingValue T only touches the absolute slot, so a zero-rotation T on an additive mover is inert. The mixer normalises the absolute rotation; (0,0,0,0) becomes identity (injection experiment).
 - engine-api.md: a released transient Location Info snaps to the fallback's `mInitialLocalTransform`, and Jesse and Zombie01 hold that snap in the frames after Wilderness `cs_firstHit_1`.
+- narrative.md "Measured mover handovers": the getinCart cart jump (the exe jumps too) and the Witherstorm hold-then-linear in saveGabriel.
 - Combat input: left click attacks and right click switches weapon (`do.sh "click x y"` / `"rclick x y"`). Waiting out the Ep102 ghast fight kills Jesse ("You died!").
 
 **Next questions for the oracle:**

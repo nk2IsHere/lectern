@@ -1,0 +1,4 @@
+r $t4=poi(@esp+4)
+.if (dwo(@$t4+0x14) >= 0x10) { r $t14=poi(@$t4) } .else { r $t14=@$t4 }
+.if (dwo(@$t14) == 0x68746957) { .printf "LOCW tick=%d node=%p ", dwo(0x7ffe0320), poi(@ecx+0x50); da @$t14; df @$t4+0x28 L8; r $t13=poi(@ecx+0x50); bp8 /1 poi(@esp) ".printf \"ATTW parent=%p\\n\", poi(@$t13+0x64); r $t10=poi(@$t13+0x64); gc" }
+gc
