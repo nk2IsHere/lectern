@@ -43,3 +43,14 @@ Each task follows the standing rules: fix the general cause, sweep the episodes 
 1. Task A (gameplay-visible) — starts now.
 2. Task B, then Task C, as slots free.
 3. The oracle answers questions from A–C as they come up.
+
+## Task D: Render Quality as a setting (`renderquality`)
+
+The user, 2026-10-18: "we do settings - A setting, like the original's Render Quality option." Depth of field has a top and a lower exe path (the lower one: `MCSM_DOF_QUALITY=1`, branch at 0x659c21); the setting replaces that env switch.
+
+| Step | Approach |
+|---|---|
+| Trace | Where S1 keeps Render Quality (the prefs key, its levels and default), how its options menu Lua sets it, and every exe path that reads it (DOF, and any others: shadow map sizes, glow, particles, LOD). Oracle where static reading is unsure |
+| Menu | The game's own options menu shows and changes it in our player (UI from the game's assets, S1's menu Lua) |
+| Persist | Saved with the game's preferences, read at startup |
+| Apply | The look applies every traced switch; `--render-quality=` for tests and captures (captures pin a value so they stay deterministic); default top |
