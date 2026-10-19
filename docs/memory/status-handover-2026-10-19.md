@@ -1,0 +1,35 @@
+---
+name: status-handover-2026-10-19
+description: Coordinator handover 2026-10-19 — what landed, the three agents stopped by the spend limit (sweep102, smaa, bow) with their branches, saved patches, VMs and next steps, the coordinator tools, user decisions, the queue
+type: project
+---
+
+The coordinating session ran out of its org spend limit on 2026-10-19 (around 01:40 Europe/Warsaw reset). Its three background agents stopped mid-task. A new session can't resume them by ID: restart each task with a fresh agent, pointing it at its branch and saved patch below.
+
+## Landed on sp4 = main (2026-10-18/19)
+
+FMOD leftovers (chorus, property 9 start offsets, scatterer pitch AHDSR, snapshot instruments; f7d7ecf), the Axel-branch Nether re-check (all matched the exe, docs only), Render Quality (F1 dropdown, `--render-quality=`, S1's Project.lua sets the level, menu settings now persisted; 5812630), the per-scene reverb (the bottom scene's reverb interface, all episodes) and the chore-apply sort (c8a6a21), the save freeze fix (SaveGameToBundle indexed: 1.4 s → ~10–40 ms) and the F1 god mode switch (b7da2bf), gpu_bench analyzer errors and a flaky stream test (df2f0e2), the oracle VM per agent (da3e0e5, d9c2601).
+
+Judged faithful by the exe (not changed): the double runJesseRun QTE prompt (Dialog_TransitionToTime race, same four ChorePlays in the exe), the middle minecart (obj_mineCart2 measured every frame), the Ep102 far tunnel / fog / portal on the Axel branch, the ghast-reveal DOF.
+
+## Stopped agents (restart these)
+
+Each has a worktree `data/work/src-<name>` (branch `fix-<name>` in the scratch clone `data/work/c2-src`, based on sp4) and a build mirror `data/work/mcsm-<name>`, both marked `.in-use` so `tools/toolchain/clean-work.sh` keeps them. Uncommitted work was also saved to `data/work/coordinator/patches/<name>.patch` plus `<name>.untracked.tar` (untracked files).
+
+1. **sweep102** (overnight order item 1: Ep102 headless sweep; oracle VM 3). Committed: 070cbd4 footsteps — Footsteps2 as the exe runs it (traced 0x804b10/0x804940/0x8046a0; no footsteps played anywhere before; checked on VM 3), 3d06f51 music fade-out with the track's Fade Time (FadeOut 0x5fd110). Uncommitted: slicer changes (`slice_walk.dart`, `slice_job.dart`) and `episode_probe.dart` — unknown state, read the patch. It was adding a fade-out variant test when it stopped. Still to do: the rest of the sweep (every Ep102 scene to the end, choice sets A and B, warnings/unbound names/missing clips/stuck states), the Ep101 sweep for the same causes, a report table; say whether the live ep102 slice needs a reslice.
+2. **smaa** (item 2: SMAA as the shipped PC game; oracle VM 2). Nothing committed yet. Uncommitted: SMAA passes in mcsm_look_scene (`smaa.dart`, `tt_smaa_edges/weights/blend.frag`, `tt_smaa.shaderbundle.json`), `mcsm_look/lib/src/anti_aliasing.dart`, a `look_smaa_test.dart`, and plumbing in the player/game (args, session, frame, game_view, extractor). It stopped while opening the exe's debug menu for Town Fair reference frames. Facts so far: docs/formats/visual.md "Render Quality" and its AA correction (SMAA by default at level 0 via the `FX anti-aliasing` pref, 0x66c8f0).
+3. **bow** (Ep102 dump 10 draw, dump 4 aim at the ghast; oracle VM 1). Committed: 7761246 oracle tools (`dt.sh` fixed-dt slow motion via the float at 0xdd3d00, `peek.sh`, `findagent.sh`, `chain.sh`, Agent/Node layout in engine-api.md, the bow-phase route). Untracked: `packages/mcsm_game/tool/bow_probe.dart` (ours: contributions, joints, overrides). Finding: the "Ghast Fight w/Axel" debug start gives Jesse no arrows, so WeaponRanged.lua makes the bow melee and the exe comparison so far is invalid. Next: give the exe arrows (set Ep101 "Crafted Bow"/"Crafted Arrows" or `Inventory - Arrow` via Lua or memory, or use a save that crafted the bow), then chain.sh the bow and arm/spine bones in the ranged idle and a held draw, compare with bow_probe, fix what differs (ours: the bow idle already holds the bow at the face, the draw barely moves it, so no visible aim). VM 1's game is running with dialog jumps patched: boot.sh first.
+
+## Coordinator tools (persisted from the session scratchpad)
+
+`data/work/coordinator/`: `AGENT_BRIEF.md` (the shared agent brief: worktrees, mirrors, heavy steps, verification rules, fix proactively, same-branch footage, disk), `heavy.sh` (2 machine-wide slots, nice 15 unless `HEAVY_FG=1`), `vmlock.sh` (only needed if two agents share a VM), `land-gate.sh <mirror>` (landing checks for `data/work/land`: `GATE_DART="packages/… …"` package tests run from each package's folder, cargo test (debug), audio_out flutter tests, `flutter analyze --no-fatal-infos`, player tests, release build with the local engine, the realtime isolate integration test), `QUEUE.md`. Landing: worktree `data/work/land` from sp4, cherry-pick the branch (`--empty=drop`; skip a cherry-picked sp4 commit), strip any Claude trailer, run the gate, `git merge --ff-only land`, push sp4, `git fetch . sp4:main`, push main, refresh c2-src's sp4.
+
+Oracle VMs: one per agent — [[reference-exe-oracle]] (VM 1 mcsm-win 2222, VM 2 mcsm-win2 2223, VM 3 mcsm-win3 2224; `MCSM_VM=n`).
+
+## User decisions (2026-10-18)
+
+Up to 3 agents at a time. Render Quality stays in the F1 panel ([[goal-s2-menus]]); the full low-quality frame isn't ported. Overnight order: Ep102 headless sweep, SMAA, slice Ep103. The double QTE prompt stays as the exe has it (not asked to remove).
+
+## Queue after the three above
+
+Slice Ep103 to Ep102's level (needs disk: ~39 GB free on 2026-10-19 after Arq released its snapshot; Arq snapshots can hold deleted files, so frees may not show at once). Then: why the YouTube footage blurs less than ours (not Render Quality; maybe resolution), the Location Info scan cost in the player (status-perf), the UI isolate's ~21 ms frame (the look's CPU side).
