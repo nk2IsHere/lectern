@@ -1,0 +1,11 @@
+---
+name: goal-60fps
+description: Hard performance target — at least 60 fps on the user's machine (M2 Pro, 16 GB) in every scene, not an average
+type: project
+---
+
+User, 2026-10-20: "performance target is at least 60fps on my machine. its a hard target. and every scene should show it."
+
+**Why:** the game had felt laggy through many play-tests (run 20261020-002116: 27–48 fps with 100 ms spikes in Ep102), and earlier perf work stopped at averages over chosen stretches.
+
+**How to apply:** a change counts as done for performance only when every scene of every sliced episode holds frame time ≤ 16.7 ms (p99 and max, not p50) on the user's M2 Pro, measured on a quiet machine with the per-scene benchmark (the `perf` agent builds it; see [[status-perf]]). Check new work against it, and say plainly when a scene is still below 60 and what blocks it.
