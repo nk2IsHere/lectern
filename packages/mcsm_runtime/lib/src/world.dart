@@ -200,7 +200,7 @@ class AgentWorld {
   /// same-named agent (another scene's) starts from its own scene data.
   void forget(String agent) {
     final key = lowerName(agent);
-    _locationEdits++;
+    _rescan(key);
     _movers.remove(key);
     _location.remove(key);
     _poses.remove(key);
@@ -212,8 +212,9 @@ class AgentWorld {
   /// [update] doesn't apply the same info again over later moves.
 
   void noteLocation(String agent, LocationInfo info) {
-    _locationEdits++;
-    _location[lowerName(agent)] = info;
+    final key = lowerName(agent);
+    _rescan(key);
+    _location[key] = info;
   }
 
   /// The agent's current attachment (runtime, else the scene's).
@@ -268,6 +269,7 @@ class AgentWorld {
     Iterable<String> propertyAgents = const [],
     double dt = 0,
     Object? Function()? scanStamp,
+    Iterable<String> Function()? written,
   }) {
     for (final MapEntry(key: agent, value: s) in states.entries) {
       _poses[lowerName(agent)] = s.pose;
@@ -278,21 +280,33 @@ class AgentWorld {
     for (final m in [..._movers.values]) {
       if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
     }
-    // The attachment scan reads every agent's Location Info. [scanStamp]
-    // (the store's clocks for that key and its parent lists, the live
-    // agents' version) unchanged since the end of the last scan, and no
-    // attachment recorded or forgotten meanwhile, every agent scanned then
-    // reads the same value against the same attachment: only agents new to
-    // the scan are read (the exe applies a change in the key's callback,
-    // 0x4ebfa0, instead of polling).
+    // The attachment scan reads every agent's Location Info. With
+    // [scanStamp] (the store's parent-list clock and the live agents'
+    // version: which agent a name resolves to, whether an attachment target
+    // exists) unchanged since the end of the last scan, an agent scanned
+    // then reads the same value against the same attachment unless the key
+    // was written in its property chain ([written]) or its attachment was
+    // recorded or forgotten here: only those and agents new to the scan are
+    // read (the exe applies a change in the key's callback, 0x4ebfa0,
+    // instead of polling). Agents don't affect each other's result.
     final stamp = scanStamp?.call();
     final full =
         stamp == null ||
+        written == null ||
         stamp != _scanStampEnd ||
         _locationEdits != _locationEditsEnd;
     final scanned = _scanned;
-    if (full) scanned.clear();
+    if (full) {
+      scanned.clear();
+      _scanKeys.clear();
+      written?.call();
+    } else {
+      for (final a in written()) {
+        _rescan(lowerName(a));
+      }
+    }
     void scan(String agent) {
+      (_scanKeys[lowerName(agent)] ??= []).add(agent);
       var li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
       if (li == null) return;
       // An attachment agent that doesn't exist: 0x6d8de0 finds no node and
@@ -337,6 +351,19 @@ class AgentWorld {
 
   /// The agents the attachment scan has read since its last full pass.
   final _scanned = <String>{};
+
+  /// [_scanned]'s names by lower-cased name (a state's and a view's spelling
+  /// of one agent can differ).
+  final _scanKeys = <String, List<String>>{};
+
+  /// [key]'s agent is read again by the next scan.
+  void _rescan(String key) {
+    final names = _scanKeys.remove(key);
+    if (names == null) return;
+    for (final n in names) {
+      _scanned.remove(n);
+    }
+  }
   Object? _scanStampEnd;
   int _locationEdits = 0, _locationEditsEnd = -1;
 

@@ -236,7 +236,7 @@ class PropSet {
 
   void _writeLocal(int crc, String type, Object? value) {
     _keys[crc] = PropValue(type, value);
-    store._touch(crc);
+    store._touch(crc, this);
     _noteKey(crc);
     _bump();
     _mark(crc);
@@ -366,7 +366,7 @@ class PropSet {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
     t._keys[crc] = PropValue(type, value);
-    store._touch(crc);
+    store._touch(crc, t);
     t._noteKey(crc);
     t._bump();
   }
@@ -383,7 +383,7 @@ class PropSet {
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) {
     _keys[crc] = v;
-    store._touch(crc);
+    store._touch(crc, this);
     _noteKey(crc);
     _bump();
   }
@@ -408,7 +408,7 @@ class PropSet {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
     _keys.remove(crc);
-    store._touch(crc);
+    store._touch(crc, this);
     _noteKey(crc);
     _bump();
     return true;
@@ -550,7 +550,7 @@ class PropertyStore {
         structClock++;
       }
       for (final (j, k) in c.keys.indexed) {
-        _touch(k);
+        _touch(k, s);
         final v = c.values[j];
         if (v == null) {
           s._keys.remove(k);
@@ -603,10 +603,32 @@ class PropertyStore {
   /// The writes of a watched [crc] so far (null when it isn't watched).
   int? keyClock(int crc) => _watched[crc];
 
-  void _touch(int crc) {
+  void _touch(int crc, PropSet set) {
     if (_watched.isEmpty) return;
     final c = _watched[crc];
-    if (c != null) _watched[crc] = c + 1;
+    if (c == null) return;
+    _watched[crc] = c + 1;
+    (_watchedSets[crc] ??= Set.identity()).add(set);
+  }
+
+  final _watchedSets = <int, Set<PropSet>>{};
+
+  /// The sets a watched [crc] was written or removed in since the last
+  /// call, and every set that inherits from one of them (their resolved
+  /// value may have changed); then forgets them.
+  Set<PropSet> takeWritten(int crc) {
+    final written = _watchedSets.remove(crc);
+    final out = Set<PropSet>.identity();
+    if (written == null) return out;
+    void walk(PropSet s) {
+      if (!out.add(s)) return;
+      for (final c in s._children) {
+        walk(c);
+      }
+    }
+
+    written.forEach(walk);
+    return out;
   }
 
   /// An embedded set value → the embedded value its unnamed parent handle

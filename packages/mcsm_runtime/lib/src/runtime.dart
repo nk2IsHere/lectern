@@ -167,7 +167,10 @@ class Runtime {
         _viewing = outer;
       }
     });
-    if (made) onTouch?.call('view', agent, entry);
+    if (made) {
+      (_setAgents[view.set] ??= []).add(view.agent);
+      onTouch?.call('view', agent, entry);
+    }
     if (a != null) {
       _viewOf[a] = view;
     } else {
@@ -596,6 +599,7 @@ class Runtime {
       propertyAgents: propertyAgents,
       dt: dt,
       scanStamp: _scanStamp,
+      written: _locationWritten,
     );
     camera.update();
   }
@@ -607,8 +611,18 @@ class Runtime {
   Object? _scanStamp() {
     final live = liveVersion?.call();
     if (live == null) return null;
-    return (props.keyClock(_locationKey), props.structClock, live);
+    props.keyClock(_locationKey);
+    return (props.structClock, live);
   }
+
+  /// The agents whose view's set saw a Location Info write (in it or a set
+  /// it inherits from) since the last call.
+  Iterable<String> _locationWritten() => [
+    for (final s in props.takeWritten(_locationKey)) ...?_setAgents[s],
+  ];
+
+  /// The agents whose property views read each set.
+  final _setAgents = Expando<List<String>>('agents of a property set');
 
   late final int _locationKey = () {
     final k = keyOf('Scene: Location Info');
