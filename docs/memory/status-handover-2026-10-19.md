@@ -4,7 +4,7 @@ description: Coordinator handover 2026-10-19 — what landed, the three agents s
 type: project
 ---
 
-The coordinating session ran out of its org spend limit on 2026-10-19 (around 01:40 Europe/Warsaw reset). Its three background agents stopped mid-task. A new session can't resume them by ID: restart each task with a fresh agent, pointing it at its branch and saved patch below.
+The coordinating session ran out of its org spend limit on 2026-10-19. Its three background agents stopped mid-task and **will not be restarted**. Their full requests (verbatim), findings, where each stopped and how to carry on are in docs/superpowers/plans/2026-10-19-handover-agents.md. Their code is on the branches `wip/sweep102`, `wip/smaa`, `wip/bow` (main repo and origin; uncommitted work committed as a final WIP commit); their scratch files are in `data/work/coordinator/agents/<name>/`.
 
 ## Landed on sp4 = main (2026-10-18/19)
 
