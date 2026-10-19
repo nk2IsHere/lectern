@@ -18,8 +18,10 @@
 // --freewalk[=s]: when nothing has progressed for s seconds (default 8),
 // select the next untried registered choice of a running dialog directly
 // (DlgSelectChoice, as Reticle_OnChoicesAvailable does after the walk-to
-// and use; an untimed dialog choice on screen takes the least-tried option):
+// and use, or walks into the least-tried enabled dialog trigger; an
+// untimed dialog choice on screen takes the least-tried option):
 // free-walk hubs and untimed choices advance without a route.
+// Chored movement: W, D, S or A held in turn until the chore advances.
 // --all-events: also write the whole runtime event log (events.jsonl) and
 // the log in order with game times (log_timed.txt).
 //
@@ -129,6 +131,9 @@ void main(List<String> args) {
     final a => double.parse(a.substring(11)),
   };
   final tried = <String, int>{};
+  int? heldKey;
+  var moveKey = 0;
+  var heldSince = 0.0, heldAt = 0.0;
   var choicesUp = false;
   final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
@@ -150,6 +155,39 @@ void main(List<String> args) {
       pilot.beforeTick();
       release.forEach(s.post);
       release.clear();
+      // Chored movement (ChoredMovement.lua: Jesse moves along a chore
+      // while a direction relative to the camera is held): hold W, D, S or
+      // A in turn until the chore's time advances.
+      if (freewalk != null) {
+        final r = s.lua.sm.doString(
+          'local c = ChoredMovement_IsActive() and Game_IsPlayMode() '
+          'and ChoredMovement_GetController() '
+          'if c then return tostring(ControllerGetTime(c)) end return ""',
+        );
+        final cm = r.isEmpty ? null : double.tryParse(r.first.toString());
+        final t = s.runtime.time;
+        if (cm == null) {
+          if (heldKey case final k?) {
+            s.keysDown.remove(k);
+            s.post(InputEvent(k, 1));
+            heldKey = null;
+          }
+        } else if (heldKey == null || t - heldSince > 1.0) {
+          if (heldKey != null && cm <= heldAt + 0.01) {
+            s.keysDown.remove(heldKey);
+            s.post(InputEvent(heldKey, 1));
+            moveKey = (moveKey + 1) % 4;
+            heldKey = null;
+          }
+          if (heldKey == null) {
+            heldKey = const [0x57, 0x44, 0x53, 0x41][moveKey];
+            s.keysDown.add(heldKey);
+            s.post(InputEvent(heldKey, 0));
+          }
+          heldSince = t;
+          heldAt = cm;
+        }
+      }
       if (combat) {
         final r = s.lua.sm.doString(
           'return tostring(SceneIsActive("ui_combat"))',
@@ -290,6 +328,9 @@ void main(List<String> args) {
               if n > 0 then
                 table.insert(out, AgentGetName(a) .. "=" .. n)
               end
+            elseif a.mProps["Trigger Enabled"]
+                and string.find(AgentGetName(a), "^trigger_dialog") then
+              table.insert(out, AgentGetName(a) .. "=0")
             end
           end
           ReticleVerbs_BuildVerbData(nil)
@@ -299,7 +340,10 @@ void main(List<String> args) {
         for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
           final i = c.lastIndexOf('=');
           if (i < 0) continue;
-          for (var k = 1; k <= int.parse(c.substring(i + 1)); k++) {
+          final n = int.parse(c.substring(i + 1));
+          // A dialog trigger (n 0): walk into it.
+          if (n == 0) cands.add('${c.substring(0, i)}#0');
+          for (var k = 1; k <= n; k++) {
             cands.add('${c.substring(0, i)}#$k');
           }
         }
@@ -317,7 +361,13 @@ void main(List<String> args) {
           final h = pick.lastIndexOf('#');
           final name = pick.substring(0, h), k = pick.substring(h + 1);
           marks.add('${t.toStringAsFixed(1)} freewalk use $pick');
-          s.lua.sm.doString('''
+          if (k == '0') {
+            s.lua.sm.doString('''
+              local a = AgentFind("$name")
+              ThreadStart(function() AgentPathToAgent(Game_GetPlayer(), a) end)
+            ''');
+          } else {
+            s.lua.sm.doString('''
             local a = AgentFind("$name")
             ReticleVerbs_BuildVerbData(a)
             local v = ReticleVerbs_GetAvailableVerbs()[$k]
@@ -326,6 +376,7 @@ void main(List<String> args) {
               ThreadStart(function() Navigate_PathToAndUseAgent(a) end)
             end
           ''');
+          }
         }
       }
     }
