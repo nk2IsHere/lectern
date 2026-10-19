@@ -968,6 +968,39 @@ void main() {
       expect(r.of<StopChannel>().single.id, menu);
     });
 
+    // 0x799085–0x7990d8 with FadeOut (0x5fd110): an orphan left with a
+    // Fade Time fades over it (its own, read when it was left), then stops.
+    test('a new music channel fades an orphan over its own Fade Time, then '
+        'stops it', () async {
+      manifest([
+        {
+          ...music('audio_music_interface_menu', 'dddd000000000003'),
+          'keys': {
+            'Sound Music - Event Name': eventName('dddd000000000003'),
+            'Sound Music - Play': true,
+            'Sound Music - Fade Time': 1.0,
+          },
+        },
+        music('audio_music_interface_y', 'dddd000000000002'),
+      ]);
+      final (rt, b, r, sc, live) = pauseSetup();
+      live['audio_music_interface_y'] = false;
+      await run(rt, b, 0.2);
+      final menu = r.of<StartEvent>().single.id;
+      live['audio_music_interface_menu'] = false;
+      await run(rt, b, 0.2);
+      live['audio_music_interface_y'] = true;
+      await run(rt, b, 0.5);
+      // Half way through the one-second fade: about half the volume.
+      expect(r.of<StopChannel>(), isEmpty);
+      final v = r.log
+          .where((e) => e.$2 is SetVolume && (e.$2 as SetVolume).id == menu)
+          .last;
+      expect((v.$2 as SetVolume).volume, closeTo(0.5, 0.05));
+      await run(rt, b, 0.6);
+      expect(r.of<StopChannel>().single.id, menu);
+    });
+
     test('ambience pauses with its scene; its timers freeze', () async {
       fx.json('json/ambience/x.ambience.json', {
         'root': {
