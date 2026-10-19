@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
@@ -819,6 +820,46 @@ class Session {
     _uiDraws = [for (final d in draws) (d.$4, d.$5, d.$6)];
   }
 
+  /// The frame's final anti-aliasing (docs/formats/visual.md
+  /// "Anti-aliasing"): the game's choice (0x66c8f0: SMAA at the top render
+  /// quality level with the prefs' "FX anti-aliasing" on, FXAA below it,
+  /// none with it off) or `--aa`. The exe runs it once, on the back buffer,
+  /// after the last scene of the first unbroken run (in draw order) of
+  /// scenes that take it (0x482dd3, 0x4854ac: a scene runs it when the next
+  /// one does not take it), so the scenes drawn after it (the UI) are not
+  /// anti-aliased. Our scenes draw as separate layers, so each scene of
+  /// that run gets the pass on its own layer.
+  void _assignAntiAliasing(bool shownHasCamera) {
+    final mode = switch (_args.aa) {
+      'smaa' => FinalAntiAliasing.smaa,
+      'fxaa' => FinalAntiAliasing.fxaa,
+      'off' => FinalAntiAliasing.none,
+      _ => view.antiAliasing,
+    };
+    final cur = hosts.current;
+    final byScene = {
+      for (final h in [..._over3d, ..._ui.values]) h.scene: h,
+    };
+    // Draw order: the shown 3D scene, then the UI and other 3D scenes in
+    // the exe's order.
+    final drawn = <(SceneHost, bool)>[
+      if (cur != null && drawScene) (cur, shownHasCamera),
+      for (final (scene, _, _) in _uiDraws)
+        if (byScene[scene] case final h?) (h, true),
+    ];
+    final takers = <SceneHost>{};
+    for (final (h, hasCamera) in drawn) {
+      if (h.takesAntiAliasing(hasCamera: hasCamera)) {
+        takers.add(h);
+      } else if (takers.isNotEmpty) {
+        break;
+      }
+    }
+    for (final h in [?cur, ..._over3d, ..._ui.values]) {
+      h.setAntiAliasing(takers.contains(h) ? mode : FinalAntiAliasing.none);
+    }
+  }
+
   /// Writes the latest chore output into the scene and returns the camera to
   /// render with (null before any camera is active).
   Camera? apply() {
@@ -873,6 +914,7 @@ class Session {
     onTiming?.call('look', sw.elapsedMicroseconds / 1000);
     sw.reset();
     if (uiAssets || _over3d.isNotEmpty) _applyUi();
+    _assignAntiAliasing(camera != null);
     onTiming?.call('ui.apply', sw.elapsedMicroseconds / 1000);
     sw.reset();
     view.visibilityChanged.clear();

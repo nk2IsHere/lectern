@@ -23,12 +23,65 @@ class SceneHost {
     this.scene,
     this.binding, {
     required this.look,
+    required this.smaa,
+    required bool sliceFxAntiAliasing,
+    required bool sliceAfterEffects,
     required this.particles,
     required this.worldText,
     required SliceAgent? Function(String agent) entryOf,
     required void Function(String) log,
   }) : _entryOf = entryOf,
-       _log = log;
+       _log = log,
+       _sliceFxAntiAliasing = sliceFxAntiAliasing,
+       _sliceAfterEffects = sliceAfterEffects;
+
+  /// S1's SMAA pass on [scene] (null without the Telltale look or when the
+  /// slice lacks the lookups).
+  final TtSmaa? smaa;
+
+  /// The scene keys as sliced (hosts without a look read these).
+  final bool _sliceFxAntiAliasing, _sliceAfterEffects;
+
+  /// Whether this scene takes the frame's anti-aliasing (its render
+  /// record's +0x25, 0x48297e–0x4829a6): a camera and After Effects
+  /// Enabled, or the scene key "FX anti-aliasing".
+  bool takesAntiAliasing({required bool hasCamera}) {
+    final sc = look?.frame.scene;
+    return sceneTakesAntiAliasing(
+      hasCamera: hasCamera,
+      afterEffectsEnabled: sc?.afterEffectsEnabled ?? _sliceAfterEffects,
+      fxAntiAliasing: sc?.fxAntiAliasing ?? _sliceFxAntiAliasing,
+    );
+  }
+
+  FinalAntiAliasing _aa = FinalAntiAliasing.none;
+  bool _aaFallbackNoted = false;
+
+  /// This frame's anti-aliasing for [scene]: S1's SMAA pass, FXAA
+  /// (flutter_scene's; S1's level-1 FXAA shader is not ported) or none.
+  void setAntiAliasing(FinalAntiAliasing mode) {
+    if (mode == _aa) return;
+    _aa = mode;
+    final s = smaa;
+    s?.enabled = mode == FinalAntiAliasing.smaa;
+    var flutter = switch (mode) {
+      FinalAntiAliasing.fxaa => AntiAliasingMode.fxaa,
+      _ => AntiAliasingMode.none,
+    };
+    if (mode == FinalAntiAliasing.smaa && s == null) {
+      // A slice from before the lookups: flutter_scene's SMAA (2.8, luma
+      // edges) stands in.
+      flutter = AntiAliasingMode.smaa;
+      if (!_aaFallbackNoted) {
+        _aaFallbackNoted = true;
+        _log(
+          '$sceneFile: no S1 SMAA lookups in the slice; '
+          "flutter_scene's SMAA stands in",
+        );
+      }
+    }
+    if (scene.antiAliasingMode != flutter) scene.antiAliasingMode = flutter;
+  }
 
   final void Function(String) _log;
 
@@ -276,22 +329,22 @@ class SceneHost {
     SliceAgent? entryOf(String agent) =>
         episode ? slice.agent(agent, scene: sceneFile) : null;
     // S1 renders without multisampling (a deferred D3D9 frame); its only
-    // anti-aliasing is the FXAA post effect (ScreenSpaceFX/FullScreenFXAA.fx)
-    // when the scene's "FX anti-aliasing" is on (module_scene.prop: off; on
-    // in a few UI key-art scenes). flutter_scene's default MSAA shades edge
-    // pixels at centres outside the triangle, so a flipbook quad's edge read
-    // the neighbouring frame's row: rows of dashes along the fire block's
-    // quad tops (the "rain"/"grid" at the templeHubNight camp).
+    // anti-aliasing is the frame's last post entry, SMAA or FXAA, which the
+    // session assigns per frame ([setAntiAliasing]). flutter_scene's default
+    // MSAA shades edge pixels at centres outside the triangle, so a
+    // flipbook quad's edge read the neighbouring frame's row: rows of dashes
+    // along the fire block's quad tops (the "rain"/"grid" at the
+    // templeHubNight camp).
     final sceneEntry = entryOf(sceneFile) ?? slice.agent(sceneFile);
-    scene.antiAliasingMode =
-        (sceneEntry == null
-                ? null
-                : slice.agentValueOf(sceneEntry, 'FX anti-aliasing')) ==
-            true
-        ? AntiAliasingMode.fxaa
-        : AntiAliasingMode.none;
+    scene.antiAliasingMode = AntiAliasingMode.none;
+    bool sliceKey(String key) =>
+        (sceneEntry == null ? null : slice.agentValueOf(sceneEntry, key)) ==
+        true;
+    final fxAntiAliasing = sliceKey('FX anti-aliasing');
+    final afterEffects = sliceKey('After Effects Enabled');
 
     LookBinding? look;
+    TtSmaa? smaa;
     if (a.telltaleLook) {
       // The overlay (chores, driver), then the slice's keys and prop chain.
       // The slice never changes, so its answers (and the key Symbols) are
@@ -345,6 +398,9 @@ class SceneHost {
       );
       // S1 blends in display space; the decode runs before tone mapping.
       await installTtLook(scene);
+      // S1's SMAA, the last pass of the frame; enabled per frame.
+      smaa = await TtSmaa.load(a.slice, warn: log);
+      if (smaa != null) scene.addRenderPass(smaa..enabled = false);
       if (loadPace() case final p?) await p;
       log(
         'look $sceneFile: ${look.draws} draws in ${look.objects} objects '
@@ -398,6 +454,9 @@ class SceneHost {
       scene,
       binding,
       look: look,
+      smaa: smaa,
+      sliceFxAntiAliasing: fxAntiAliasing,
+      sliceAfterEffects: afterEffects,
       particles: particles,
       worldText: WorldTextBinding(
         game,
