@@ -499,9 +499,14 @@ SliceResult runSlice({
     // Textures (also gives meshes their sampler state).
     final texInfo = <String, TextureInfo>{};
     // Engine textures the look samples whatever the scene references: the
-    // shadow apply's sRandomLookup (plan 3e2, S2 §1c).
+    // shadow apply's sRandomLookup (plan 3e2, S2 §1c) and the SMAA lookups
+    // (sSMAAAreaLookup, sSMAASearchLookup; loaded by 0x4763a5/0x4764e5).
     final textures = {...?g.files['d3dtx']};
-    for (final t in const ['random_lookup.d3dtx']) {
+    for (final t in const [
+      'random_lookup.d3dtx',
+      'smaa_area_lookup.d3dtx',
+      'smaa_search_lookup.d3dtx',
+    ]) {
       if (input.vfs.resolve(t) != null) textures.add(t);
     }
     for (final t in textures.toList()..sort()) {
