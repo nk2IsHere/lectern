@@ -358,19 +358,33 @@ void _traceScales(GameSession g, double t) {
 final _agentLines = Platform.environment['MCSM_FP_AGENTS'] == '1';
 
 /// `MCSM_TRACE=<agent>,<agent>…`: from --from on, prints each frame's game
-/// time, the times of the playing chores whose names contain
-/// `MCSM_TRACE_CHORE` (default `cs_`) and the listed agents' world transforms.
+/// time, the playing chores whose names contain `MCSM_TRACE_CHORE` (default
+/// `cs_`) with their time, priority and contribution, and the listed agents'
+/// world transforms. `MCSM_TRACE_JOINTS=<agent>:<joint>,<joint>…` adds a
+/// `J` line per listed joint (its symbol as hex, e.g. `06c7ec4a9b429359`) of
+/// that agent's evaluated pose (local rotation and translation; the
+/// oracle's `tools/oracle/chain.sh` logs the same locals in the exe).
 final _trace = [
   for (final a in (Platform.environment['MCSM_TRACE'] ?? '').split(','))
     if (a.isNotEmpty) a,
 ];
 final _traceChore = Platform.environment['MCSM_TRACE_CHORE'] ?? 'cs_';
+final _traceJoints = switch (Platform.environment['MCSM_TRACE_JOINTS']?.split(
+  ':',
+)) {
+  [final agent, final joints] => (agent, joints.split(',')),
+  _ => null,
+};
 
 void _traceFrame(GameSession g, double t) {
   final b = StringBuffer('T ${t.toStringAsFixed(4)}');
   for (final c in g.runtime.engine.playing) {
     if (c.data.name.contains(_traceChore)) {
-      b.write(' [${c.data.name} ${c.controller.time.toStringAsFixed(4)}]');
+      b.write(
+        ' [${c.data.name} ${c.controller.time.toStringAsFixed(4)}'
+        ' p=${c.controller.priority}'
+        ' c=${c.controller.contribution.toStringAsFixed(3)}]',
+      );
     }
   }
   String f(double v) => v.toStringAsFixed(4);
@@ -385,6 +399,18 @@ void _traceFrame(GameSession g, double t) {
     }
   }
   stdout.writeln(b);
+  if (_traceJoints case (final agent, final joints)) {
+    final pose = g.runtime.states[agent]?.pose;
+    for (final j in joints) {
+      final v = pose?[j];
+      if (v == null) continue;
+      final q = v.rotation, p = v.translation;
+      stdout.writeln(
+        'J $agent $j q(${f(q.x)} ${f(q.y)} ${f(q.z)} ${f(q.w)}) '
+        't(${f(p.x)} ${f(p.y)} ${f(p.z)})',
+      );
+    }
+  }
 }
 
 /// `MCSM_BENCH_PERFRAME=1`: prints each frame's phases of 0.5 ms or more.
