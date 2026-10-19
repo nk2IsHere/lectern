@@ -1176,10 +1176,12 @@ class SliceWalk {
     // (ui_action_arrowCurved.anm). The exe matches an animation's values
     // to the agent's joints by name at play time. Each such animation binds
     // to the skeleton it was made for: of the Lua's props' and the slice's
-    // agents' skeletons, the one whose joints it covers best, then the one
-    // whose name shares the longest start with the animation's
-    // (ui_cubeStat_barPercentage → ui_cubeStat_bar). The gap stays listed
-    // for `default`; the clip is there for the skeleton.
+    // agents' skeletons that it moves a joint of, the one whose name shares
+    // the longest start with the animation's (ui_cubeStat_barPercentage →
+    // ui_cubeStat_bar; Telltale names an animation after its rig), then the
+    // one whose joints it covers best (a shared root joint alone would pick
+    // any 1-joint prop: Ep101's obj_beamBeaconTownFair). The gap stays
+    // listed for `default`; the clip is there for the skeleton.
     if (animCover != null) {
       final skeletons = <String>{
         for (final r in extraRoots)
@@ -1213,12 +1215,12 @@ class SliceWalk {
 
       final sorted = skeletons.toList()..sort();
       for (final anm in wanted.toList()..sort()) {
-        var best = (0.0, 0);
+        var best = (0, 0.0);
         var at = <String>[];
         for (final skl in sorted) {
           final c = animCover(anm, skl);
           if (c <= 0) continue;
-          final score = (c, shared(anm, skl));
+          final score = (shared(anm, skl), c);
           final cmp = score.$1 != best.$1
               ? score.$1.compareTo(best.$1)
               : score.$2.compareTo(best.$2);
