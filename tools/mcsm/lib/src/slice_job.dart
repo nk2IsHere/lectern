@@ -442,6 +442,7 @@ SliceResult runSlice({
           ],
           extraRoots: luaProps,
           luaCallbacks: luaCallbacks,
+          animCover: (anm, skl) => _animCover(input, anm, skl),
         );
     final assets = <Map<String, Object?>>[];
 
@@ -1276,3 +1277,28 @@ String _fscenePath(String scene) =>
 int _hexToInt(String h) =>
     (int.parse(h.substring(0, 8), radix: 16) << 32) |
     int.parse(h.substring(8), radix: 16);
+
+/// The share of [skl]'s joints [anm] moves: a skeletal pose's bones (0 pads
+/// the bone lists) and keyed transforms named like a joint, matched by name
+/// as the exe binds an animation to an agent's skeleton at play time.
+double _animCover(VfsSliceInput input, String anm, String skl) {
+  try {
+    final a = input.file(anm), k = input.file(skl);
+    if (a == null || k == null) return 0;
+    final anim = AnimationS1.fromMeta(a);
+    final sk = SkeletonInfo.fromMeta(k);
+    if (sk.joints.isEmpty) return 0;
+    final moved = <int>{};
+    for (final v in anim.values) {
+      for (final b in v.skeletal?.bones ?? const <int>[]) {
+        if (b != 0 && sk.indexOf(b) != null) moved.add(b);
+      }
+      if (v.transformKeys != null && sk.indexOf(v.name) != null) {
+        moved.add(v.name);
+      }
+    }
+    return moved.length / sk.joints.length;
+  } on TelltaleFormatError {
+    return 0;
+  }
+}

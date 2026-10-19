@@ -400,6 +400,10 @@ class SliceWalk {
   /// (CombatZombieAI.lua: `ChorePlay(kHitReactChore, 70, "default",
   /// agentName)`): each such chore with a `default` agent is walked with
   /// `default` bound to it, instead of once with `default` runtime-only.
+  ///
+  /// [animCover] (the share of a skeleton's joints an animation moves) lets
+  /// agents the Lua picks at run time bind their clips: see "Agents the Lua
+  /// picks" below.
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
@@ -409,6 +413,7 @@ class SliceWalk {
     Map<String, String> dialogScenes = const {},
     Map<String, List<String>> dialogChainScenes = const {},
     Map<String, Set<String>> luaCallbacks = const {},
+    double Function(String animation, String skeleton)? animCover,
   }) {
     final tagged = sceneSet.isNotEmpty;
     final threeD = [
@@ -1159,6 +1164,75 @@ class SliceWalk {
                 process(c, n, {'default': agentName}, const {}, scene);
               }
           }
+        }
+      }
+    }
+
+    // Agents the Lua picks: a chore the Lua plays onto an agent it names at
+    // run time (`ChorePlay(chore, p, "default", agent)`: the arrows
+    // QuickTimeEvent_UI creates from ui_action_arrowCurved.prop, the stat
+    // bars Menu_Stats fills) has a `default` agent no scene holds, and
+    // PlayAnimation plays an animation the Lua names on such an agent
+    // (ui_action_arrowCurved.anm). The exe matches an animation's values
+    // to the agent's joints by name at play time. Each such animation binds
+    // to the skeleton it was made for: of the Lua's props' and the slice's
+    // agents' skeletons, the one whose joints it covers best, then the one
+    // whose name shares the longest start with the animation's
+    // (ui_cubeStat_barPercentage → ui_cubeStat_bar). The gap stays listed
+    // for `default`; the clip is there for the skeleton.
+    if (animCover != null) {
+      final skeletons = <String>{
+        for (final r in extraRoots)
+          if (_ext(r) == 'prop')
+            if (loadProp(crc64OfName(r)) case final MetaPropertySet ps)
+              ?fileOf(chain.lookup(ps, 'Skeleton File')?.value),
+        for (final a in agents) ?a.skeleton,
+        for (final b in bindings) ?b.skeleton,
+      };
+      final wanted = <String>{
+        for (final x in gaps)
+          if (x.reason.contains('runtime-only') &&
+              x.agent.toLowerCase() == 'default')
+            x.animation,
+        for (final r in extraRoots)
+          if (_ext(r) == 'anm') r,
+      };
+      final have = {
+        for (final b in bindings)
+          if (b.skeleton != null)
+            '${b.animation.toLowerCase()}|${b.skeleton!.toLowerCase()}',
+      };
+      int shared(String a, String b) {
+        final x = _stem(a).toLowerCase(), y = _stem(b).toLowerCase();
+        var n = 0;
+        while (n < x.length && n < y.length && x[n] == y[n]) {
+          n++;
+        }
+        return n;
+      }
+
+      final sorted = skeletons.toList()..sort();
+      for (final anm in wanted.toList()..sort()) {
+        var best = (0.0, 0);
+        var at = <String>[];
+        for (final skl in sorted) {
+          final c = animCover(anm, skl);
+          if (c <= 0) continue;
+          final score = (c, shared(anm, skl));
+          final cmp = score.$1 != best.$1
+              ? score.$1.compareTo(best.$1)
+              : score.$2.compareTo(best.$2);
+          if (cmp < 0) continue;
+          if (cmp > 0) at = [];
+          best = score;
+          at.add(skl);
+        }
+        for (final skl in at) {
+          if (have.contains('${anm.toLowerCase()}|${skl.toLowerCase()}')) {
+            continue;
+          }
+          attempted.add(anm.toLowerCase());
+          bindings.add(AnimBinding(anm, skl, '', 'lua-agent:$skl'));
         }
       }
     }
