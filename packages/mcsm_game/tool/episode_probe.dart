@@ -7,7 +7,20 @@
 // dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
 //     [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
 //     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
-//     [--choices=random|A|B|save]
+//     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
+//     [--freewalk[=s]] [--all-events]
+//
+// --route: replay a recorded run (its start, store and frames) first, then
+// carry on with the route script and the autopilot. --god: the debug god
+// mode. --combat: while ui_combat is up, a 1.5 s left-button hold every
+// 2 s (a bow shot or a sword swing), and a right click (weapon switch)
+// every 20 s of the same fight.
+// --freewalk[=s]: when nothing has progressed for s seconds (default 8),
+// select the next untried registered choice of a running dialog directly
+// (DlgSelectChoice, as Reticle_OnChoicesAvailable does after the walk-to
+// and use): free-walk hubs and untimed choices advance without a route.
+// --all-events: also write the whole runtime event log (events.jsonl) and
+// the log in order with game times (log_timed.txt).
 //
 // --scene: Episode.lua's debug-menu entry (DebugMenu_OnPressButton: the
 // button's LogicSet command, OnDebugMenuLoadScript's `Script - Previous` =
@@ -17,6 +30,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_flow/mcsm_flow.dart' show DlgChoiceEntry;
 import 'package:mcsm_game/mcsm_game.dart';
 
 void main(List<String> args) {
@@ -30,11 +44,41 @@ void main(List<String> args) {
   ].firstOrNull;
   final slice = positional[0], out = positional[2];
   final limit = positional.length > 3 ? double.parse(positional[3]) : 7200.0;
-  final log = <String>[];
-  final s = GameSession(slice, log: log.add, time: () => 0);
+  final log = <String>[], timedLog = <String>[];
+  final allEvents = args.contains('--all-events');
+  final replay = switch (opt('route')) {
+    final String p => InputReplay.file(p),
+    _ => null,
+  };
+  late final GameSession s;
+  s = GameSession(
+    slice,
+    log: (m) {
+      log.add(m);
+      if (allEvents) timedLog.add('${s.runtime.time.toStringAsFixed(2)} $m');
+    },
+    time: replay == null ? () => 0 : () => replay.seed + s.clock.floor(),
+    store: replay == null
+        ? null
+        : UserStore(replay.start!['store']! as String, writable: false),
+  );
   final scene = opt('scene');
   final set = s.slice.episodeSet ?? 'Minecraft101';
-  if (scene == null) {
+  if (replay != null) {
+    final start = replay.start!;
+    switch (start['kind']) {
+      case 'debug':
+        s.bootDebugEntry(
+          set,
+          start['script']! as String,
+          start['command'] as String?,
+        );
+      case 'continue':
+        s.bootContinue(set, save: start['save'] as String?);
+      default:
+        s.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
+    }
+  } else if (scene == null) {
     // --choices: the earlier episodes' choices a later episode reads
     // (GameSession.bootEpisode).
     s.bootEpisode(set, choices: opt('choices') ?? 'random');
@@ -70,10 +114,74 @@ void main(List<String> args) {
   final watchEvery = double.parse(opt('watch-every') ?? '0.5');
   final watched = <String>[];
   var nextWatch = watchFrom;
+  final god = args.contains('--god'), combat = args.contains('--combat');
+  var replaying = replay != null;
+  var combatSince = -1.0, lastSwitch = -1e9;
+  var nextClick = 0;
+  final release = <InputEvent>[];
+  final freewalk = switch ([
+    for (final a in args)
+      if (a == '--freewalk' || a.startsWith('--freewalk=')) a,
+  ].firstOrNull) {
+    null => null,
+    '--freewalk' => 8.0,
+    final a => double.parse(a.substring(11)),
+  };
+  final tried = <String, int>{};
+  var lastPick = -1e9;
   while (s.runtime.time < limit && s.sliceEnded == null) {
-    script.beforeTick();
-    pilot.beforeTick();
-    s.tick(1 / 30);
+    double? dt;
+    if (replaying) {
+      dt = replay!.beforeTick(s);
+      if (dt == null) {
+        replaying = false;
+        marks.add('${s.runtime.time.toStringAsFixed(1)} route ended');
+        s.hostCursor = null;
+        s.keysDown.clear();
+      }
+    }
+    if (!replaying) {
+      if (god) s.godMode = true;
+      s.focused = true;
+      script.beforeTick();
+      pilot.beforeTick();
+      release.forEach(s.post);
+      release.clear();
+      if (combat) {
+        final r = s.lua.sm.doString(
+          'return tostring(SceneIsActive("ui_combat"))',
+        );
+        final t = s.runtime.time;
+        if (r.isNotEmpty && r.first == 'true') {
+          if (combatSince < 0) {
+            combatSince = t;
+            nextClick = 0;
+          }
+          // A 1.5 s hold, then 0.5 s up: the bow fires on release only
+          // once its charge chore end-pauses (WeaponRanged:AttackRelease;
+          // a short click rewinds it), the sword swings on the press.
+          const cycle = [(0.0, 0), (1.5, 1)];
+          const period = 2.0;
+          // nextClick counts the cycle's events played so far.
+          while (true) {
+            final (at, type) = cycle[nextClick % cycle.length];
+            if (t - combatSince < (nextClick ~/ cycle.length) * period + at) {
+              break;
+            }
+            nextClick++;
+            s.post(InputEvent(0x1080, type, x: 0.5, y: 0.5));
+          }
+          if (t - combatSince > 20 && t - lastSwitch > 20) {
+            lastSwitch = t;
+            s.post(InputEvent(0x1081, 0, x: 0.5, y: 0.5));
+            release.add(InputEvent(0x1081, 1, x: 0.5, y: 0.5));
+          }
+        } else {
+          combatSince = -1;
+        }
+      }
+    }
+    s.tick(dt ?? 1 / 30);
     final t = s.runtime.time;
     if (watch != null && t >= nextWatch) {
       nextWatch = t + watchEvery;
@@ -102,6 +210,84 @@ void main(List<String> args) {
       }
     }
     seen = lines.length;
+    if (freewalk != null &&
+        !replaying &&
+        t - progress > freewalk &&
+        t - lastPick > freewalk) {
+      // The least-tried registered choice of any running dialog.
+      (int, DlgChoiceEntry)? best;
+      var bestN = 1 << 30;
+      for (final (id, _) in [...s.dlg.instances]) {
+        for (final e in s.dlg.choices(id)) {
+          if (e.choiceId == null) continue;
+          final n = tried['${e.dlg.dlog}/${e.child.name}'] ?? 0;
+          if (n < bestN) {
+            bestN = n;
+            best = (id, e);
+          }
+        }
+      }
+      if (best case (final id, final e)) {
+        lastPick = t;
+        final key = '${e.dlg.dlog}/${e.child.name}';
+        tried[key] = bestN + 1;
+        marks.add('${t.toStringAsFixed(1)} freewalk pick $key');
+        s.dlg.selectChoice(id, e.choiceId!);
+      } else {
+        // A free walk: the selectable, useable agents of the game scene
+        // with their reticle verbs; the least-tried (agent, verb) is
+        // used as the reticle does (ReticleVerbs_SetActiveVerb, then
+        // Navigate_PathToAndUseAgent: Jesse walks there and uses it).
+        final r = s.lua.sm.doString(r'''
+          if not Game_IsPlayMode() then return "" end
+          local out = {}
+          for _, a in ipairs(SceneGetAgents(Game_GetScene())) do
+            if a.mProps["Game Selectable"]
+                and Game_GetUseNodeName(a) then
+              ReticleVerbs_BuildVerbData(a)
+              local n = table.getn(ReticleVerbs_GetAvailableVerbs())
+              if n > 0 then
+                table.insert(out, AgentGetName(a) .. "=" .. n)
+              end
+            end
+          end
+          ReticleVerbs_BuildVerbData(nil)
+          return table.concat(out, ",")
+        ''');
+        final cands = <String>[];
+        for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
+          final i = c.lastIndexOf('=');
+          if (i < 0) continue;
+          for (var k = 1; k <= int.parse(c.substring(i + 1)); k++) {
+            cands.add('${c.substring(0, i)}#$k');
+          }
+        }
+        String? pick;
+        for (final c in cands) {
+          final n = tried[c] ?? 0;
+          if (n < bestN) {
+            bestN = n;
+            pick = c;
+          }
+        }
+        if (pick != null) {
+          lastPick = t;
+          tried[pick] = bestN + 1;
+          final h = pick.lastIndexOf('#');
+          final name = pick.substring(0, h), k = pick.substring(h + 1);
+          marks.add('${t.toStringAsFixed(1)} freewalk use $pick');
+          s.lua.sm.doString('''
+            local a = AgentFind("$name")
+            ReticleVerbs_BuildVerbData(a)
+            local v = ReticleVerbs_GetAvailableVerbs()[$k]
+            if v then
+              ReticleVerbs_SetActiveVerb(v)
+              ThreadStart(function() Navigate_PathToAndUseAgent(a) end)
+            end
+          ''');
+        }
+      }
+    }
     if (!stalled && t - progress > 60) {
       stalled = true;
       final r = s.lua.sm.doString(
@@ -113,6 +299,14 @@ void main(List<String> args) {
         '${t.toStringAsFixed(1)} STALL since ${progress.toStringAsFixed(1)}: '
         'playmode|dialog|script = ${r.isEmpty ? '?' : r.first}',
       );
+      for (final (id, _) in [...s.dlg.instances]) {
+        final n = s.dlg.currentNode(id);
+        marks.add(
+          '    dlg $id ${s.dlg.currentDialog(id)?.dlog} '
+          'node ${n?.header.name} (${n?.runtimeType}), choices '
+          '${[for (final e in s.dlg.choices(id)) e.child.name]}',
+        );
+      }
     }
     if (stalled && t - progress > 300) break;
   }
@@ -148,6 +342,12 @@ void main(List<String> args) {
               '${l['scene'] ?? l['file'] ?? l['what'] ?? l['node'] ?? ''}',
     ].join('\n'),
   );
+  if (allEvents) {
+    File('$out/log_timed.txt').writeAsStringSync(timedLog.join('\n'));
+    File('$out/events.jsonl').writeAsStringSync(
+      [for (final l in s.runtime.log.lines) jsonEncode(l)].join('\n'),
+    );
+  }
   if (watch != null) {
     File('$out/watch.txt').writeAsStringSync(watched.join('\n'));
   }
