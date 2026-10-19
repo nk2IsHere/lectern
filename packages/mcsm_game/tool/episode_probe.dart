@@ -135,6 +135,7 @@ void main(List<String> args) {
   var moveKey = 0;
   var heldSince = 0.0, heldAt = 0.0;
   var choicesUp = false;
+  var lastChoices = <String>[];
   final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
   while (s.runtime.time < limit && s.sliceEnded == null) {
@@ -235,7 +236,13 @@ void main(List<String> args) {
       final l = lines[i];
       final type = l['type'];
       // An untimed choice on screen (choices shown, none taken yet).
-      if (type == 'choices') choicesUp = true;
+      if (type == 'choices') {
+        choicesUp = true;
+        lastChoices = [
+          for (final c in (l['choices'] as List? ?? const []))
+            '${(c as Map)['text']}',
+        ];
+      }
       if (type == 'choice') choicesUp = false;
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         marks.add(
@@ -294,6 +301,30 @@ void main(List<String> args) {
         !exchangePlaying() &&
         !qteShowing() &&
         (choicesUp || playMode())) {
+      // An untimed dialog choice on screen: the least-tried option through
+      // the choice UI (GameDialog.lua Dialog_ActivateChoice), which tears
+      // the UI down and leaves the Dialog mode as a click does.
+      final inDialog = s.lua.sm.doString(
+        'return tostring(Game_GetMode() == eModeDialog)',
+      );
+      if (choicesUp &&
+          lastChoices.isNotEmpty &&
+          inDialog.isNotEmpty &&
+          inDialog.first == 'true') {
+        var k = 0, n = 1 << 30;
+        for (var i = 0; i < lastChoices.length; i++) {
+          final c = tried['choice:${lastChoices[i]}'] ?? 0;
+          if (c < n) {
+            n = c;
+            k = i;
+          }
+        }
+        tried['choice:${lastChoices[k]}'] = n + 1;
+        lastPick = t;
+        marks.add('${t.toStringAsFixed(1)} choice ${k + 1} ${lastChoices[k]}');
+        s.lua.sm.doString('Dialog_ActivateChoice(${k + 1})');
+        continue;
+      }
       // The least-tried registered choice of any running dialog.
       (int, DlgChoiceEntry)? best;
       var bestN = 1 << 30;
