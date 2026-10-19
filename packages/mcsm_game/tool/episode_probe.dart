@@ -128,6 +128,8 @@ void main(List<String> args) {
     final a => double.parse(a.substring(11)),
   };
   final tried = <String, int>{};
+  final exchanges = <String>{};
+  final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
   while (s.runtime.time < limit && s.sliceEnded == null) {
     double? dt;
@@ -192,6 +194,13 @@ void main(List<String> args) {
     for (var i = seen; i < lines.length; i++) {
       final l = lines[i];
       final type = l['type'];
+      // The dialog chores (env_<scene>_…) playing now: an exchange that
+      // runs is not a free walk waiting for the player.
+      if (type == 'chore_start' && '${l['file']}'.startsWith('env_')) {
+        exchanges.add('${l['file']}');
+      } else if (type == 'chore_end') {
+        exchanges.remove('${l['file']}');
+      }
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         marks.add(
           '${t.toStringAsFixed(1)} OPEN ${l['scene']} '
@@ -210,10 +219,33 @@ void main(List<String> args) {
       }
     }
     seen = lines.length;
+    // A QTE showing a prompt is the autopilot's (an agent prompt waits for
+    // the reticle to select the agent): the free-walk driver keeps off.
+    bool qteShowing() {
+      for (final sc in s.scenes.active) {
+        for (final a in sc.agents) {
+          if (a.alive && s.propsOf(a).get(qteShowingKey)?.value == true) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // Free walk only: a timed beat (a QTE timer's exchanges, a struggle)
+    // runs with play mode off, and a pick there would cut it short.
+    bool playMode() {
+      final r = s.lua.sm.doString('return tostring(Game_IsPlayMode())');
+      return r.isNotEmpty && r.first == 'true';
+    }
+
     if (freewalk != null &&
         !replaying &&
         t - progress > freewalk &&
-        t - lastPick > freewalk) {
+        t - lastPick > freewalk &&
+        exchanges.isEmpty &&
+        !qteShowing() &&
+        playMode()) {
       // The least-tried registered choice of any running dialog.
       (int, DlgChoiceEntry)? best;
       var bestN = 1 << 30;
