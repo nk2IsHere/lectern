@@ -60,8 +60,11 @@ class WorldTextBinding {
         a,
   ];
 
-  void _report(String m) {
-    if (_reported.add(m)) log?.call('world text: $m');
+  /// Logs [m] once per [key] (default: the message itself). Messages that
+  /// carry per-frame values (alpha, depth, anchor) pass a key without them,
+  /// so a moving reticle reports once, not every frame.
+  void _report(String m, {String? key}) {
+    if (_reported.add(key ?? m)) log?.call('world text: $m');
   }
 
   bool _busy = false;
@@ -172,6 +175,7 @@ class WorldTextBinding {
         _report(
           '${a.name}: hidden (scene hidden $sceneHidden, visible '
           '${v('Runtime: Visible')}, font $fontFile, alpha ${color.w * alphaMul})',
+          key: '${a.name}: hidden',
         );
       }
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
@@ -251,7 +255,10 @@ class WorldTextBinding {
       final up = fwd.cross(right)..normalize();
       final d = (mirror(anchor) - cam.position).dot(fwd);
       if (d <= 1e-6) {
-        _report('${a.name}: behind the camera (d $d)');
+        _report(
+          '${a.name}: behind the camera (d $d)',
+          key: '${a.name}: behind the camera',
+        );
         w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
         return;
       }
@@ -262,6 +269,7 @@ class WorldTextBinding {
         'fwd ${fwd.storage.map((x) => x.toStringAsFixed(2)).toList()}, '
         'up ${up.storage.map((x) => x.toStringAsFixed(2)).toList()}, '
         'fov ${(cam.fovRadiansY * 57.2958).toStringAsFixed(1)}',
+        key: '${a.name}: screen text',
       );
       final refH = v.vec2('Text Reference Screen Size', (800, 600)).$2;
       final k =
