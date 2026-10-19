@@ -202,9 +202,13 @@ class ExchangeInstance extends NodeInstance {
       // cvttss2si: truncation toward zero (0x96e329).
       controller = host.playExchange(n, n.priority.truncate());
       if (controller == null) {
-        host.warn(
-          'exchange ${n.id.toRadixString(16)} played nothing (${n.chore})',
-        );
+        // An exchange with neither a chore nor a line plays nothing in the
+        // exe either (0x96e1e3, 0x96ddc0).
+        if (!n.chore.isNull || n.entries.any((e) => e.type == 1)) {
+          host.warn(
+            'exchange ${n.id.toRadixString(16)} played nothing (${n.chore})',
+          );
+        }
         return 3;
       }
       inst.ctx.controller = controller;

@@ -63,7 +63,13 @@ class SessionFlowHost implements FlowHost {
   FlowController? playExchange(ExchangeNode node, int priority) {
     final file = node.chore.file;
     if (node.chore.isNull || file == null || file.isEmpty) {
-      warn('Exchange-generated chores are not supported (${node.id})');
+      // The exe sets the node done (status 3, 0x96e1e3) before it looks for
+      // a chore, and builds an "Exchange-generated chore" only from the
+      // exchange's lines (0x96ddc0 returns nothing without one): an empty
+      // exchange plays nothing and is done at once.
+      if (node.entries.any((e) => e.type == 1)) {
+        warn('Exchange-generated chores are not supported (${node.id})');
+      }
       return null;
     }
     final c = session.playChore(file, priority: priority);
