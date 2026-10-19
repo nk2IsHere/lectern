@@ -2,6 +2,7 @@
 // frame (FrameSnapshot) and what the player sends the game before one
 // (FrameInput). Plain data: in one isolate the objects are shared; across
 // isolates a SendPort copies them.
+import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../input.dart';
@@ -114,6 +115,7 @@ final class FrameSnapshot {
     this.godMode = false,
     this.renderQuality = 0,
     this.renderQualityPref = 7,
+    this.antiAliasing = FinalAntiAliasing.smaa,
     this.textureVersion = 0,
     this.textures,
     this.cursorSets = const [],
@@ -170,6 +172,9 @@ final class FrameSnapshot {
   /// The exe's render quality level ([GameSession.renderQuality]) and the
   /// prefs' Render Quality (1–9).
   final int renderQuality, renderQualityPref;
+
+  /// The frame's final anti-aliasing ([GameSession.finalAntiAliasing]).
+  final FinalAntiAliasing antiAliasing;
 
   /// The texture-override version and, when it changed, every agent's
   /// overrides by entry index.

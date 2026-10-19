@@ -269,6 +269,7 @@ class FrameExtractor {
       godMode: game.godMode,
       renderQuality: game.renderQuality,
       renderQualityPref: game.renderQualityPref,
+      antiAliasing: game.finalAntiAliasing,
       textureVersion: game.textureOverrideVersion,
       textures: textures,
       cursorSets: cursorSets,

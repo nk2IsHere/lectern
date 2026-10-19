@@ -9,7 +9,8 @@ import 'dart:typed_data';
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_look/mcsm_look.dart' show TextFont;
+import 'package:mcsm_look/mcsm_look.dart'
+    show FinalAntiAliasing, TextFont, finalAntiAliasingFor;
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
@@ -682,6 +683,29 @@ class GameSession implements SceneHooks {
     final num n => n.toInt(),
     _ => 7,
   };
+
+  /// The prefs keys of the final anti-aliasing (docs/formats/visual.md
+  /// "Anti-aliasing"): `FX anti-aliasing` (default true in
+  /// project_gamewindow.prop; the Graphics menu's "aa" toggle; setter
+  /// 0x47f600 → `[0xdd3d74]`) and `FX anti-aliasing Type` (default 0;
+  /// 0x47f610 → `[0xdd3d78]`).
+  static final fxAntiAliasingKey = symbolOfLua('FX anti-aliasing');
+  static final fxAntiAliasingTypeKey = symbolOfLua('FX anti-aliasing Type');
+
+  /// The frame's final anti-aliasing as 0x66c8f0 picks its post entry:
+  /// with the prefs' `FX anti-aliasing` on, SMAA (entry 0x11) at level 0
+  /// with type 0, else FXAA (0x12); off, a plain copy (0x13).
+  FinalAntiAliasing get finalAntiAliasing => finalAntiAliasingFor(
+    prefOn: switch (prefs.get(fxAntiAliasingKey)?.value) {
+      final bool b => b,
+      _ => true,
+    },
+    type: switch (prefs.get(fxAntiAliasingTypeKey)?.value) {
+      final num n => n.toInt(),
+      _ => 0,
+    },
+    level: renderQuality,
+  );
 
   /// The player's Render Quality control (S1 has none in its menus; S2's
   /// graphics menu writes the same pref, saves the prefs and applies the

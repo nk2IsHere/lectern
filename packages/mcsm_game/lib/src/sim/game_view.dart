@@ -3,6 +3,7 @@
 // is a replica Runtime over the player's own SliceIndex: properties, agent
 // states, placement and the event log; the rest (scenes, cameras, texts,
 // cursor, overlay) is the snapshot's.
+import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../overlay.dart';
@@ -55,6 +56,9 @@ class GameView {
   /// The exe's render quality level and the prefs' Render Quality, echoed
   /// from the sim.
   int renderQuality = 0, renderQualityPref = 7;
+
+  /// The frame's final anti-aliasing (prefs and level, 0x66c8f0).
+  FinalAntiAliasing antiAliasing = FinalAntiAliasing.smaa;
   ({double x, double y}) cursor = (x: 0, y: 0);
   bool cursorHidden = false;
   CursorLook? cursorLook;
@@ -133,6 +137,7 @@ class GameView {
     godMode = f.godMode;
     renderQuality = f.renderQuality;
     renderQualityPref = f.renderQualityPref;
+    antiAliasing = f.antiAliasing;
     active = f.scenes;
     propertyAgents.addAll(f.propertyAgents);
     visibilityChanged.addAll(f.visibilityChanged);
