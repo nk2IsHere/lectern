@@ -161,6 +161,7 @@ void main(List<String> args) {
       if (freewalk != null) {
         final r = s.lua.sm.doString(
           'local c = ChoredMovement_IsActive() and Game_IsPlayMode() '
+          'and not SceneIsActive("ui_combat") '
           'and ChoredMovement_GetController() '
           'if c then return tostring(ControllerGetTime(c)) end return ""',
         );
