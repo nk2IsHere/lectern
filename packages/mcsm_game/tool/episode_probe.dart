@@ -239,9 +239,12 @@ void main(List<String> args) {
     }
 
     // Free walk only: a timed beat (a QTE timer's exchanges, a struggle)
-    // runs with play mode off, and a pick there would cut it short.
+    // runs with play mode off, and a pick there would cut it short; nor
+    // while Jesse still walks to the last pick (a new pick stops the path).
     bool playMode() {
-      final r = s.lua.sm.doString('return tostring(Game_IsPlayMode())');
+      final r = s.lua.sm.doString(
+        'return tostring(Game_IsPlayMode() and not Navigate_IsPathing())',
+      );
       return r.isNotEmpty && r.first == 'true';
     }
 
