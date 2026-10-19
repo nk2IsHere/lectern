@@ -174,6 +174,7 @@ class AgentWorld {
   /// Applies a sim world's delta (this world is its replica; its [nodes]
   /// are a [MapAgentNodes]).
   void applyDelta(WorldDelta d) {
+    _locationEdits++;
     d.locations.forEach((k, v) => _location[k] = v);
     for (final k in d.removedLocations) {
       _location.remove(k);
@@ -199,6 +200,7 @@ class AgentWorld {
   /// same-named agent (another scene's) starts from its own scene data.
   void forget(String agent) {
     final key = lowerName(agent);
+    _locationEdits++;
     _movers.remove(key);
     _location.remove(key);
     _poses.remove(key);
@@ -209,8 +211,10 @@ class AgentWorld {
   /// callback, 0x4ebfa0, ran): recorded as the current attachment so
   /// [update] doesn't apply the same info again over later moves.
 
-  void noteLocation(String agent, LocationInfo info) =>
-      _location[lowerName(agent)] = info;
+  void noteLocation(String agent, LocationInfo info) {
+    _locationEdits++;
+    _location[lowerName(agent)] = info;
+  }
 
   /// The agent's current attachment (runtime, else the scene's).
   LocationInfo? parentOf(String agent) {
@@ -263,6 +267,7 @@ class AgentWorld {
     PropertyRead props, {
     Iterable<String> propertyAgents = const [],
     double dt = 0,
+    Object? Function()? scanStamp,
   }) {
     for (final MapEntry(key: agent, value: s) in states.entries) {
       _poses[lowerName(agent)] = s.pose;
@@ -273,13 +278,23 @@ class AgentWorld {
     for (final m in [..._movers.values]) {
       if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
     }
-    final agents = _scan..clear();
-    agents
-      ..addAll(states.keys)
-      ..addAll(propertyAgents);
-    for (final agent in agents) {
+    // The attachment scan reads every agent's Location Info. [scanStamp]
+    // (the store's clocks for that key and its parent lists, the live
+    // agents' version) unchanged since the end of the last scan, and no
+    // attachment recorded or forgotten meanwhile, every agent scanned then
+    // reads the same value against the same attachment: only agents new to
+    // the scan are read (the exe applies a change in the key's callback,
+    // 0x4ebfa0, instead of polling).
+    final stamp = scanStamp?.call();
+    final full =
+        stamp == null ||
+        stamp != _scanStampEnd ||
+        _locationEdits != _locationEditsEnd;
+    final scanned = _scanned;
+    if (full) scanned.clear();
+    void scan(String agent) {
       var li = LocationInfo.parse(props(agent, 'Scene: Location Info'));
-      if (li == null) continue;
+      if (li == null) return;
       // An attachment agent that doesn't exist: 0x6d8de0 finds no node and
       // 0x4ebfa0 detaches the node to the scene root (0x6b1fd0) with the
       // info's transform.
@@ -288,7 +303,7 @@ class AgentWorld {
       final was = _location.containsKey(key)
           ? _location[key]
           : _sceneLocation(agent);
-      if (li == was) continue;
+      if (li == was) return;
       _location[key] = li;
       nodes.setAnchor(
         agent,
@@ -303,10 +318,27 @@ class AgentWorld {
         ),
       );
     }
+
+    // The agents as they are now: a read can make a view, which the next
+    // frame scans.
+    final viewed = propertyAgents.toList(growable: false);
+    for (final agent in states.keys) {
+      if (scanned.add(agent)) scan(agent);
+    }
+    for (final agent in viewed) {
+      if (scanned.add(agent)) scan(agent);
+    }
+    // Reads can make sets (a new view) and so move the clocks: the next
+    // frame trusts this scan only if nothing moved while it ran.
+    final end = scanStamp?.call();
+    _scanStampEnd = end == stamp ? end : null;
+    _locationEditsEnd = _locationEdits;
   }
 
-  /// [update]'s agents (reused: thousands a frame in an episode).
-  final _scan = <String>{};
+  /// The agents the attachment scan has read since its last full pass.
+  final _scanned = <String>{};
+  Object? _scanStampEnd;
+  int _locationEdits = 0, _locationEditsEnd = -1;
 
   void _move(String agent, AgentState? s, double dt) {
     final key = lowerName(agent);

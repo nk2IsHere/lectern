@@ -441,6 +441,9 @@ class GameSession implements SceneHooks {
       ..camera.logChanges = false;
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
+    // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
+    // Location Info scan re-reads every agent only when they change.
+    runtime.liveVersion = () => scenes.liveVersion;
     // The Mover's dtS: the frame dt × the agent's scene time scale (0x7daf10).
     runtime.world.timeScaleOf = (a) =>
         scenes.findAgent(a)?.scene.timeScale ?? 1;

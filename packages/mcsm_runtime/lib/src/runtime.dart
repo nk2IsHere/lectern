@@ -595,9 +595,30 @@ class Runtime {
       (a, k) => properties(a)[k],
       propertyAgents: propertyAgents,
       dt: dt,
+      scanStamp: _scanStamp,
     );
     camera.update();
   }
+
+  /// What the world's Location Info scan depends on besides its own
+  /// attachments: writes of the key anywhere, parent-list changes, and
+  /// (through [liveVersion]) which agent a name resolves to and whether an
+  /// attachment target exists. Null: no live-agent version, scan in full.
+  Object? _scanStamp() {
+    final live = liveVersion?.call();
+    if (live == null) return null;
+    return (props.keyClock(_locationKey), props.structClock, live);
+  }
+
+  late final int _locationKey = () {
+    final k = keyOf('Scene: Location Info');
+    props.watchKey(k);
+    return k;
+  }();
+
+  /// The live agents' version (agents created or destroyed: the game
+  /// session's scenes); null when the runtime has no live agents of its own.
+  int Function()? liveVersion;
 
   void _onProperty(String agent, String key, Object? value) {
     camera.onProperty(agent, key, value);

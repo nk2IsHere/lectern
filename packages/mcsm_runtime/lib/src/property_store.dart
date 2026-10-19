@@ -236,6 +236,7 @@ class PropSet {
 
   void _writeLocal(int crc, String type, Object? value) {
     _keys[crc] = PropValue(type, value);
+    store._touch(crc);
     _noteKey(crc);
     _bump();
     _mark(crc);
@@ -312,6 +313,7 @@ class PropSet {
     if (identical(p, this) || parents.contains(p)) return;
     parents.add(p);
     p._children.add(this);
+    store.structClock++;
     _noteStruct();
     _bump();
   }
@@ -364,6 +366,7 @@ class PropSet {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
     t._keys[crc] = PropValue(type, value);
+    store._touch(crc);
     t._noteKey(crc);
     t._bump();
   }
@@ -380,6 +383,7 @@ class PropSet {
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) {
     _keys[crc] = v;
+    store._touch(crc);
     _noteKey(crc);
     _bump();
   }
@@ -387,6 +391,7 @@ class PropSet {
   /// `ResetGame`'s runtime-set reset (0x42e8e0): the local keys go.
   void clearLocal() {
     _keys.clear();
+    store.structClock++;
     if (store._tracking) _noteAll();
     _bump();
   }
@@ -403,6 +408,7 @@ class PropSet {
     if (!_keys.containsKey(crc)) return false;
     _mark(crc);
     _keys.remove(crc);
+    store._touch(crc);
     _noteKey(crc);
     _bump();
     return true;
@@ -539,8 +545,12 @@ class PropertyStore {
     }
     for (final (i, c) in delta.sets.indexed) {
       final s = sets[i];
-      if (c.full) s._keys.clear();
+      if (c.full) {
+        s._keys.clear();
+        structClock++;
+      }
       for (final (j, k) in c.keys.indexed) {
+        _touch(k);
         final v = c.values[j];
         if (v == null) {
           s._keys.remove(k);
@@ -549,6 +559,7 @@ class PropertyStore {
         }
       }
       if (c.parents case final ps?) {
+        structClock++;
         for (final p in s.parents) {
           p._children.remove(s);
         }
@@ -575,6 +586,28 @@ class PropertyStore {
 
   /// The sets' change clock ([PropSet.version]).
   int clock = 0;
+
+  /// Bumped whenever any set's parent list changes or a set's keys are
+  /// cleared wholesale: every inherited value may have moved.
+  int structClock = 0;
+
+  /// Per watched key Symbol: bumped by every write or removal of that key
+  /// in any set. With [structClock] unchanged, a set's resolved value of a
+  /// watched key is the same as when both clocks last read the same
+  /// (the world's Location Info scan, the exe's key callback 0x4ebfa0).
+  final _watched = <int, int>{};
+
+  /// Starts counting writes of [crc] ([keyClock]).
+  void watchKey(int crc) => _watched.putIfAbsent(crc, () => 0);
+
+  /// The writes of a watched [crc] so far (null when it isn't watched).
+  int? keyClock(int crc) => _watched[crc];
+
+  void _touch(int crc) {
+    if (_watched.isEmpty) return;
+    final c = _watched[crc];
+    if (c != null) _watched[crc] = c + 1;
+  }
 
   /// An embedded set value → the embedded value its unnamed parent handle
   /// stands for.
