@@ -374,6 +374,8 @@ The user heard the destroyed town hall before it showed (run `20261017-103705`, 
 
 **Fix** (`isolate_sim.dart`, `session.dart`, `FrameExtractor.switchesShown`): a frame whose first active 3D scene isn't the host the player showed when it asked comes back without its bridge and draw answers; the player syncs its hosts (load, warm-up) and then asks `present` for them, before the next frame (the sim serves in order). The game doesn't tick meanwhile (as before: the next frame is asked for after the sync). Background `ScenePreload`s stay paced. The player logs `scene switch at <t>: <scene> shown after <ms>; the game's sounds start now`.
 
+**Follow-up (2026-10-20, fix-sweep102):** the user still heard each next scene's first sounds before its picture at every recap swap (run `20261020-002116` dump 1). The bridge ran in `present` right after the host sync, but the new host's first paint can block the UI isolate for most of a second (the user's trace: the audio clock ran 0.73–0.79 s ahead in the frame after each swap, game dt capped at 0.1). The switch frame is now drawn with its new host from a `draw` answer, without the bridge; `present` (the sounds) runs at the next step, once that picture was painted. The game doesn't tick in that step.
+
 **Checked** (release, `--audio=mute`): TownFairDestroyed debug start (held 4.6 s), Continue (4.8 s), a new game's TheEnd (1.8 s) and TheEnd → treehouse (preloaded, 73 ms), run 170934 from 368 s (wildernessMine after the fast-forward 2.5 s; the preloaded TownFair 63 ms). The hitch wins stay: 170934's bridge cut 370–392 s has 3 frames > 50 ms (82, 62, 52 ms). Captures run the sim inline (unchanged path).
 
 ## Patched Flutter engine, perf E (2026-10-17): done, opt-in

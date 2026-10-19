@@ -529,6 +529,9 @@ class Session {
     for (var s = _stepping; s != null; s = _stepping) {
       await s;
     }
+    // A switch whose sounds were due with the next step: skipped like a
+    // held frame's (a fast-forward or close follows).
+    _presentDue = false;
     final next = _next;
     if (next == null) return;
     _next = null;
@@ -539,11 +542,37 @@ class Session {
     if (f.draw case final d?) view.applyDraw(d);
   }
 
+  /// A frame that switched the shown scene was drawn with its new host but
+  /// without the game's sounds: they start (`present`) at the next step.
+  bool _presentDue = false;
+
   /// One frame across isolates: the frame asked for last (pipelined) or now,
   /// applied as [step] applies one; pipelined, the next is asked for once the
   /// hosts synced, so its tick runs while this frame is drawn.
   Future<void> _stepIsolate(double dt) async {
     final sim = this.sim as IsolateSim;
+    if (_presentDue) {
+      // The step after a switch: the new host's first picture was painted
+      // (its first draw can block for most of a second: textures, shadow
+      // maps), so the game's sounds start now, with it on screen, as the
+      // exe's blocking scene load starts them after the load. The game
+      // doesn't tick in this step.
+      _presentDue = false;
+      final (after, draw) = await sim.present(drawRequest, trace: traceDraw);
+      _log(
+        'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
+        '${hosts.current?.sceneFile ?? 'no 3D scene'} on screen; the '
+        "game's sounds start now",
+      );
+      if (pipelined) {
+        (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+      }
+      view.applyDraw(draw);
+      _timings(after.timings);
+      _timings(draw.timings);
+      trace = after.trace;
+      return;
+    }
     final wait = Stopwatch()..start();
     final painted = UiWork.paintMicros;
     final f = await (_next ?? sim.frame(dt, drawRequest, trace: traceDraw));
@@ -565,8 +594,22 @@ class Session {
       _log(
         'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
         '${hosts.current?.sceneFile ?? 'no 3D scene'} shown after '
-        '${held.elapsedMilliseconds} ms; the game\'s sounds start now',
+        "${held.elapsedMilliseconds} ms; the game's sounds start with the "
+        'next step',
       );
+      // Drawn now without the bridge (the game's sounds); `present` runs
+      // them at the next step, once this picture was painted.
+      final sw = Stopwatch()..start();
+      particles?.step(f.dt);
+      for (final h in _over3d) {
+        h.particles.step(f.dt);
+      }
+      onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+      final draw = await sim.draw(drawRequest);
+      view.applyDraw(draw);
+      _timings(draw.timings);
+      _presentDue = true;
+      return;
     }
     final sw = Stopwatch()..start();
     particles?.step(f.dt);
@@ -574,18 +617,12 @@ class Session {
       h.particles.step(f.dt);
     }
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    // A frame that changed the shown scene held its bridge and draw until
-    // the host is shown (loaded, warmed up): the game's sounds start with
-    // the picture, not while the host loads. Asked before the next frame.
-    final rest = f.after == null
-        ? sim.present(drawRequest, trace: traceDraw)
-        : null;
     if (pipelined) {
       // Awaited by the next step; a sim crash before then must not be an
       // uncaught error (the zone would end the app): the step shows it.
       (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
     }
-    final (after, draw) = rest == null ? (f.after!, f.draw!) : await rest;
+    final (after, draw) = (f.after!, f.draw!);
     view.applyDraw(draw);
     _timings(after.timings);
     _timings(draw.timings);
