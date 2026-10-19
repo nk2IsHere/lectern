@@ -47,6 +47,13 @@ void main(List<String> args) async {
       manifestFileName: 'tt_post.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
+    // S1's SMAA (lib/src/smaa.dart).
+    await buildTargetShaderBundleJson(
+      buildInput: input,
+      buildOutput: output,
+      manifestFileName: 'tt_smaa.shaderbundle.json',
+      glesLanguageVersion: _gles,
+    );
     // S1's caster pass with its slope-scaled bias (lib/src/materials.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,

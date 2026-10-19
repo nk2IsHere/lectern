@@ -1,0 +1,14 @@
+{
+  "TtSmaaEdgesFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_smaa_edges.frag"
+  },
+  "TtSmaaWeightsFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_smaa_weights.frag"
+  },
+  "TtSmaaBlendFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_smaa_blend.frag"
+  }
+}
