@@ -1,2 +1,2 @@
-.if (@$t10 != 0) { .printf "F frame=%d dt=%x tick=%d\n", dwo(0xdd3ce8), dwo(0xdd3cec), dwo(0x7ffe0320); r $t1=poi(@$t10+0x50); .for (r $t2=0; (@$t2 < 14) & (@$t1 > 0x10000); r $t2=@$t2+1) { .printf "N%d %p fl=%x\n", @$t2, @$t1, dwo(@$t1+0x18); df @$t1+0x3c L7; df @$t1+0x1c L7; r $t1=poi(@$t1+0x64) } }
+.if (@$t10 != 0) { .printf "F frame=%d dt=%x tick=%d\n", dwo(0xdd3ce8), dwo(0xdd3cec), dwo(0x7ffe0320); r $t1=poi(@$t10+0x50); .for (r $t2=0; (@$t2 < 14) & (@$t1 > 0x10000); r $t2=@$t2+1) { .printf "N%d %p fl=%x\n", @$t2, @$t1, dwo(@$t1+0x18); df @$t1+0x3c L7; df @$t1+0x1c L7; r $t1=poi(@$t1+0x64) }; .if (@$t11 != 0) { r $t1=poi(@$t11+0x50); .if (@$t1 > 0x10000) { .printf "G %p fl=%x\n", @$t1, dwo(@$t1+0x18); df @$t1+0x3c L7 } } }
 gc
