@@ -18,7 +18,8 @@
 // --freewalk[=s]: when nothing has progressed for s seconds (default 8),
 // select the next untried registered choice of a running dialog directly
 // (DlgSelectChoice, as Reticle_OnChoicesAvailable does after the walk-to
-// and use): free-walk hubs and untimed choices advance without a route.
+// and use; an untimed dialog choice on screen takes the least-tried option):
+// free-walk hubs and untimed choices advance without a route.
 // --all-events: also write the whole runtime event log (events.jsonl) and
 // the log in order with game times (log_timed.txt).
 //
@@ -30,7 +31,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_flow/mcsm_flow.dart' show DlgChoiceEntry;
+import 'package:mcsm_flow/mcsm_flow.dart' show DlgChoiceEntry, ExchangeNode;
 import 'package:mcsm_game/mcsm_game.dart';
 
 void main(List<String> args) {
@@ -128,7 +129,7 @@ void main(List<String> args) {
     final a => double.parse(a.substring(11)),
   };
   final tried = <String, int>{};
-  final exchanges = <String>{};
+  var choicesUp = false;
   final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
   while (s.runtime.time < limit && s.sliceEnded == null) {
@@ -194,13 +195,9 @@ void main(List<String> args) {
     for (var i = seen; i < lines.length; i++) {
       final l = lines[i];
       final type = l['type'];
-      // The dialog chores (env_<scene>_…) playing now: an exchange that
-      // runs is not a free walk waiting for the player.
-      if (type == 'chore_start' && '${l['file']}'.startsWith('env_')) {
-        exchanges.add('${l['file']}');
-      } else if (type == 'chore_end') {
-        exchanges.remove('${l['file']}');
-      }
+      // An untimed choice on screen (choices shown, none taken yet).
+      if (type == 'choices') choicesUp = true;
+      if (type == 'choice') choicesUp = false;
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         marks.add(
           '${t.toStringAsFixed(1)} OPEN ${l['scene']} '
@@ -232,6 +229,15 @@ void main(List<String> args) {
       return false;
     }
 
+    // A dialog exchange still playing (its node stays current until its
+    // chore ends) is not a free walk waiting for the player.
+    bool exchangePlaying() {
+      for (final (id, _) in [...s.dlg.instances]) {
+        if (s.dlg.currentNode(id) is ExchangeNode) return true;
+      }
+      return false;
+    }
+
     // Free walk only: a timed beat (a QTE timer's exchanges, a struggle)
     // runs with play mode off, and a pick there would cut it short.
     bool playMode() {
@@ -243,9 +249,9 @@ void main(List<String> args) {
         !replaying &&
         t - progress > freewalk &&
         t - lastPick > freewalk &&
-        exchanges.isEmpty &&
+        !exchangePlaying() &&
         !qteShowing() &&
-        playMode()) {
+        (choicesUp || playMode())) {
       // The least-tried registered choice of any running dialog.
       (int, DlgChoiceEntry)? best;
       var bestN = 1 << 30;
