@@ -4,7 +4,7 @@ description: Coordinator handover 2026-10-19 — what landed, the three agents s
 type: project
 ---
 
-The coordinating session ran out of its org spend limit on 2026-10-19. Its three background agents stopped mid-task and **will not be restarted**. Their full requests (verbatim), findings, where each stopped and how to carry on are in docs/superpowers/plans/2026-10-19-handover-agents.md. Their code is on the branches `wip/sweep102`, `wip/smaa`, `wip/bow` (main repo and origin; uncommitted work committed as a final WIP commit); their scratch files are in `data/work/coordinator/agents/<name>/`.
+The coordinating session ran out of its org spend limit on 2026-10-19. Its three background agents stopped mid-task and **will not be restarted**. Their full requests (verbatim), findings, where each stopped and how to carry on are in docs/superpowers/plans/2026-10-19-handover-agents.md. **Update (2026-10-19 evening):** a new coordinator session took the three tasks back up with fresh agents of the same names, each continuing on its own worktree, mirror, branch and VM (sweep102 → VM 3, smaa → VM 2, bow → VM 1). Disk was at 77 GB free then, and the brief was updated to match (base sp4, stop under 10 GB). Their code is on the branches `wip/sweep102`, `wip/smaa`, `wip/bow` (main repo and origin; uncommitted work committed as a final WIP commit); their scratch files are in `data/work/coordinator/agents/<name>/`.
 
 ## Landed on sp4 = main (2026-10-18/19)
 
@@ -12,7 +12,7 @@ FMOD leftovers (chorus, property 9 start offsets, scatterer pitch AHDSR, snapsho
 
 Judged faithful by the exe (not changed): the double runJesseRun QTE prompt (Dialog_TransitionToTime race, same four ChorePlays in the exe), the middle minecart (obj_mineCart2 measured every frame), the Ep102 far tunnel / fog / portal on the Axel branch, the ghast-reveal DOF.
 
-## Stopped agents (restart these)
+## The three tasks (taken back up 2026-10-19 evening)
 
 Each has a worktree `data/work/src-<name>` (branch `fix-<name>` in the scratch clone `data/work/c2-src`, based on sp4) and a build mirror `data/work/mcsm-<name>`, both marked `.in-use` so `tools/toolchain/clean-work.sh` keeps them. Uncommitted work was also saved to `data/work/coordinator/patches/<name>.patch` plus `<name>.untracked.tar` (untracked files).
 
