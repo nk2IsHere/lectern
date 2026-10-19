@@ -85,6 +85,7 @@ class SceneLook {
     required this.lightEnvTint,
     required this.probeFile,
     required this.afterEffectsEnabled,
+    this.fxAntiAliasing = false,
     required this.bloomThreshold,
     required this.bloomIntensity,
     required this.fxColorEnabled,
@@ -115,6 +116,7 @@ class SceneLook {
       lightEnvTint: _color(k('LightEnv Tint'), Vector4(1, 1, 1, 1)).xyz,
       probeFile: probe is Map ? probe['file'] as String? : null,
       afterEffectsEnabled: _bool(k('After Effects Enabled'), false),
+      fxAntiAliasing: _bool(k('FX anti-aliasing'), false),
       bloomThreshold: _num(k('FX Bloom Threshold'), 1),
       bloomIntensity: _num(k('FX Bloom Intensity'), 0),
       fxColorEnabled: _bool(k('FX Color Enabled'), false),
@@ -135,6 +137,11 @@ class SceneLook {
   /// The post chain's gate (glow included, REPORT-glow §3.1) and the
   /// GlowPrepare bloom term's keys (§3.4).
   final bool afterEffectsEnabled;
+
+  /// The scene key `FX anti-aliasing` (+0x17c, setter 0x4935d0): a scene
+  /// without After Effects still takes the frame's anti-aliasing
+  /// ([sceneTakesAntiAliasing]); the prefs key of the same name picks which.
+  final bool fxAntiAliasing;
   final double bloomThreshold, bloomIntensity;
 
   /// FX Color (scene +0x17d, +0x180, +0x190; setters 0x4961c0, 0x496210,

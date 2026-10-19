@@ -19,6 +19,7 @@ export 'src/occlusion_filter.dart';
 export 'src/glow.dart';
 export 'src/post_color.dart';
 export 'src/depth_of_field.dart';
+export 'src/anti_aliasing.dart';
 export 'src/outline.dart';
 export 'src/text_layout.dart';
 export 'src/text2_params.dart';
