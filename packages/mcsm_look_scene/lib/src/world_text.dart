@@ -20,6 +20,7 @@ class WorldTextDraw {
   WorldTextDraw(
     this.name, {
     required this.pagePath,
+    this.imagePath,
     this.onMaterial,
     this.screen = false,
   });
@@ -33,11 +34,15 @@ class WorldTextDraw {
   /// The PNG of font page i (the text's font).
   String Function(int page) pagePath;
 
+  /// The PNG of an inline image's texture (`<name.d3dtx:dy>` markup), null
+  /// when the slice lacks it; no callback draws no images.
+  String? Function(String texture)? imagePath;
+
   /// Each new material (the caller keeps it out of the glow mask).
   final void Function(Material m)? onMaterial;
 
   late final node = Node(name: name);
-  final _meshes = <(int, bool), _PageMesh>{};
+  final _meshes = <(int, bool, String?), _PageMesh>{};
   _BoxMesh? _box;
 
   /// The text's Render Layer: Text2 sorts after the alpha meshes of its
@@ -80,17 +85,20 @@ class WorldTextDraw {
 
   /// Rebuilds the meshes from [layout] placed by [model].
   Future<void> set(TextLayout layout, Matrix4 model) async {
-    final groups = <(int, bool), List<TextQuad>>{};
+    final groups = <(int, bool, String?), List<TextQuad>>{};
     for (final q in layout.quads) {
-      (groups[(q.page, q.shadow)] ??= []).add(q);
+      if (q.image != null && imagePath == null) continue;
+      (groups[(q.page, q.shadow, q.image?.toLowerCase())] ??= []).add(q);
     }
     for (final m in _meshes.values) {
       m.node.visible = false;
     }
     for (final MapEntry(key: k, value: quads) in groups.entries) {
+      final png = k.$3 == null ? pagePath(k.$1) : imagePath!(k.$3!);
+      if (png == null) continue;
       final m = _meshes[k] ??= await _PageMesh.create(
-        '$name:${k.$1}${k.$2 ? ':shadow' : ''}',
-        pagePath(k.$1),
+        '$name:${k.$3 ?? k.$1}${k.$2 ? ':shadow' : ''}',
+        png,
         shadow: k.$2,
         onMaterial: onMaterial,
         screen: screen,

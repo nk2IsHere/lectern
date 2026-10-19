@@ -968,6 +968,22 @@ class GameSession implements SceneHooks {
   });
   final _fonts = <String, TextFont?>{};
 
+  /// A slice texture's size in texels (`textures/<stem>.json`), null when
+  /// missing: Text2's inline images take it.
+  (double, double)? textureSize(String file) =>
+      _textureSizes.putIfAbsent(file.toLowerCase(), () {
+        final dot = file.lastIndexOf('.');
+        final stem = dot < 0 ? file : file.substring(0, dot);
+        final f = File('${slice.root}/textures/$stem.json');
+        if (!f.existsSync()) return null;
+        final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+        return (
+          (j['width'] as num? ?? 0).toDouble(),
+          (j['height'] as num? ?? 0).toDouble(),
+        );
+      });
+  final _textureSizes = <String, (double, double)?>{};
+
   /// The Style component of each styled agent (REPORT-style).
   late final style = StyleSystem(this);
 

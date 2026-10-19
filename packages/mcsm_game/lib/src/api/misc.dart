@@ -161,7 +161,7 @@ void bindMiscApi(LuaContext ctx) {
           latin1.encode(s.textOf(a)),
           allowMalformed: true,
         );
-        e = p.extents(p.layout(text, font));
+        e = p.extents(p.layout(text, font, imageSize: s.textureSize));
       }
     }
     L.setTop(0);

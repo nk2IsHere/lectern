@@ -209,4 +209,37 @@ void main() {
       expect(l.lines, hasLength(2));
     });
   });
+
+  // research/2026-10-13/REPORT-text2-render.md §3 and 0xa05240/0xa05380:
+  // an image element is texture size × Image Scale, sits at the baseline +
+  // dy × scale, takes room like a glyph and stays out of the line metrics.
+  test('an inline image: its own quad, sized, offset, advancing', () {
+    final l = layoutText(
+      'AB^imageScale:0.5^<icon.d3dtx:-20> AB',
+      _font(),
+      _style(),
+      hAlign: 1,
+      vAlign: 1,
+      imageSize: (t) => t == 'icon.d3dtx' ? (64.0, 80.0) : null,
+    );
+    final img = l.quads.where((q) => q.image != null).single;
+    expect(img.image, 'icon.d3dtx');
+    expect(img.page, -1);
+    // x after "AB" (2 × 37); width 64 × 0.5.
+    expect(img.left, 74);
+    expect(img.right, 106);
+    expect(img.topY - img.bottomY, 40);
+    // The line (top 0, height 74, descent 9): baseline at −65; dy −20 × 0.5.
+    expect(img.bottomY, closeTo(-65 - 10, 1e-9));
+    // The next word starts after the image and the space.
+    final glyphs = l.quads.where((q) => q.image == null).toList();
+    expect(glyphs[2].left, 106 + 37 + 4);
+    expect(l.lines.single.height, 74);
+  });
+
+  test('an image with no known size takes no room and draws nothing', () {
+    final l = layoutText('A<missing.d3dtx:0>B', _font(), _style());
+    expect(l.quads.where((q) => q.image != null), isEmpty);
+    expect(l.quads[1].left - l.quads[0].left, 37);
+  });
 }

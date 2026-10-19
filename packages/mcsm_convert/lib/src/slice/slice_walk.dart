@@ -493,6 +493,14 @@ class SliceWalk {
           add(n, name);
         }
       }
+      if (ext == 'landb' && r is MetaObject) {
+        // Text2 inline images (`<texture.d3dtx:dy>`, markup 0x9f9ad0) in
+        // the lines' text: the button glyphs of the UI prompts.
+        for (final t in landbTextImages(r)) {
+          final n = input.nameOf(crc64OfName(t));
+          if (n != null) add(n, name);
+        }
+      }
       if (ext == 'dlog') {
         // Files its script and visibility texts name by string (ChorePlay
         // "x" → x.chore; sp4g gap 5): the Lua resolves them by name.
@@ -1443,4 +1451,29 @@ class SliceWalk {
       scene: overlay,
     );
   }
+}
+
+/// The textures a language DB's lines name in Text2 image markup
+/// (`<name.d3dtx:dy>`; research/2026-10-13/REPORT-text2-render.md §3).
+Set<String> landbTextImages(MetaObject landb) {
+  final out = <String>{};
+  final map = landb['mLanguageResources'];
+  if (map is! MetaMap) return out;
+  final re = RegExp(r'<\s*([^<>:]+?\.d3dtx)\s*[:>]', caseSensitive: false);
+  void scan(Object? o) {
+    if (o is String) {
+      for (final m in re.allMatches(o)) {
+        out.add(m.group(1)!.trim());
+      }
+    } else if (o is MetaObject) {
+      o.fields.values.forEach(scan);
+    } else if (o is List) {
+      o.forEach(scan);
+    }
+  }
+
+  for (final (_, res) in map.entries) {
+    scan(res);
+  }
+  return out;
 }

@@ -84,10 +84,17 @@ class TextLayoutStyle {
     this.skew = 0,
     this.shadowHeight = 0,
     this.glyphScale = 1,
-  });
+    Vector4? imageColor,
+    this.imageScale = 1,
+  }) : imageColor = imageColor ?? Vector4(1, 1, 1, 1);
 
   Vector4 color, shadowColor;
   double kerning, leading, skew, shadowHeight, glyphScale;
+
+  /// Text Image Color (style +0x14) and Text Image Scale (+0x48): the
+  /// inline images' tint and size factor.
+  Vector4 imageColor;
+  double imageScale;
 
   TextLayoutStyle copy() => TextLayoutStyle(
     color: color.clone(),
@@ -97,6 +104,8 @@ class TextLayoutStyle {
     skew: skew,
     shadowHeight: shadowHeight,
     glyphScale: glyphScale,
+    imageColor: imageColor.clone(),
+    imageScale: imageScale,
   );
 }
 
@@ -111,9 +120,15 @@ class TextQuad {
     this.v0,
     this.u1,
     this.v1,
-    this.color,
-  );
+    this.color, {
+    this.image,
+  });
+
+  /// A font page, or -1 for an inline image.
   final int page;
+
+  /// The inline image's texture (`<name.d3dtx:dy>` markup), else null.
+  final String? image;
   final bool shadow;
   final List<double> corners;
   final double u0, v0, u1, v1;
@@ -152,9 +167,14 @@ class TextLayout {
 
 /// Markup units: a code point and the style it was set in.
 class _Unit {
-  _Unit(this.cp, this.style);
+  _Unit(this.cp, this.style, {this.image, this.dy = 0});
   final int cp;
   final TextLayoutStyle style;
+
+  /// An image element (cp −1): the texture and its vertical offset.
+  final String? image;
+  final double dy;
+  bool get isImage => image != null;
   bool get isNewline => cp == 0x0a || cp == 0x0d;
   bool get isSpace => cp == 0x20 || cp == 0x09;
 }
@@ -172,8 +192,10 @@ class _Word {
 /// Lays out [text] (code points) in [font] from [style]. [width] is the wrap
 /// width in pixels (Text Width × 100; ≤ 0: no wrapping). [hAlign]: 0 None,
 /// 1 Left, 2 Centered, 3 Right; [vAlign]: 0 None, 1 Top, 2 Middle, 3 Bottom.
-/// Not modelled: the CJK break rules, `<image:dy>` markup (skipped), the
-/// `font` tag, Max Lines pages and Percent To Display (everything shows).
+/// [imageSize]: an inline image texture's size in texels (null: unknown, the
+/// image takes no room and draws nothing).
+/// Not modelled: the CJK break rules, the `font` tag, Max Lines pages and
+/// Percent To Display (everything shows).
 TextLayout layoutText(
   String text,
   TextFont font,
@@ -182,9 +204,13 @@ TextLayout layoutText(
   int hAlign = 1,
   int vAlign = 2,
   int maxLines = 0,
+  (double, double)? Function(String texture)? imageSize,
 }) {
   final units = _markup(text, style);
+  // An image element (0xa05240): width = texture width × Image Scale.
+  (double, double)? size(_Unit u) => imageSize?.call(u.image!);
   double adv(_Unit u) {
+    if (u.isImage) return (size(u)?.$1 ?? 0) * u.style.imageScale;
     final g = font.glyph(u.cp);
     if (u.isNewline || g == null || g.width <= 0) return 0;
     return g.advance * u.style.glyphScale * u.style.kerning;
@@ -273,22 +299,29 @@ TextLayout layoutText(
     for (final e in line) {
       w += e.width;
     }
+    // An image element's descent is −1 (0xa05c30): it stays out of the
+    // line metrics; a word's metrics come from its first glyph.
+    _Unit? first(_Word e) => e.units.where((u) => !u.isImage).firstOrNull;
     double descent(_Word e) =>
-        (font.height - font.base) * e.units.first.style.glyphScale;
-    double height(_Word e) => font.height * e.units.first.style.glyphScale;
+        (font.height - font.base) * first(e)!.style.glyphScale;
+    double height(_Word e) => font.height * first(e)!.style.glyphScale;
+    final glyphWords = [
+      for (final e in line)
+        if (first(e) != null) e,
+    ];
     var d = 0;
     final ds = [
-      for (final e in line)
+      for (final e in glyphWords)
         if (descent(e) >= 0) descent(e).truncate(),
     ]..sort();
     if (ds.isNotEmpty) d = ds.first;
     var above = 0.0, below = 0.0;
-    for (final e in line) {
+    for (final e in glyphWords) {
       final lower = math.max(descent(e) - d, 0.0);
       above = math.max(above, height(e) - lower);
       below = math.min(below, -lower);
     }
-    if (line.isEmpty) {
+    if (glyphWords.isEmpty) {
       above = font.height * style.glyphScale;
     }
     metrics.add((
@@ -326,11 +359,52 @@ TextLayout layoutText(
     for (final e in lines[li]) {
       minX = math.min(minX, x);
       maxX = math.max(maxX, x + e.width);
-      final s0 = e.units.first.style;
+      final s0 =
+          (e.units.where((u) => !u.isImage).firstOrNull ?? e.units.first).style;
       final v = math.max((font.height - font.base) * s0.glyphScale - m.d, 0.0);
       final by = y + m.base - v;
       for (final u in e.units) {
         if (u.isNewline) continue;
+        if (u.isImage) {
+          // The image element's draw (0xa05380 → 0x9fa7a0): bottom at the
+          // line's baseline (y + d) + dy × Image Scale, texture size × Image
+          // Scale, Image Color; a drop shadow like the glyphs'.
+          final sz = size(u);
+          final st = u.style;
+          if (sz != null) {
+            final sc = st.imageScale;
+            TextQuad img(double qx, double qy, Vector4 c, bool shadow) {
+              final bottom = qy, top = qy + sz.$2 * sc;
+              final xr = qx + sz.$1 * sc;
+              return TextQuad(
+                -1,
+                shadow,
+                [qx, top, qx, bottom, xr, bottom, xr, top],
+                0,
+                0,
+                1,
+                1,
+                c,
+                image: u.image,
+              );
+            }
+
+            final iy = y + m.base + m.d + u.dy * st.imageScale;
+            if (st.shadowHeight > 0) {
+              shadows.add(
+                img(
+                  x + st.shadowHeight,
+                  iy - st.shadowHeight,
+                  st.shadowColor,
+                  true,
+                ),
+              );
+            }
+            main.add(img(x, iy, st.imageColor, false));
+          }
+          x += adv(u);
+          continue;
+        }
         final g = font.glyph(u.cp);
         if (g == null || g.width <= 0) continue;
         final st = u.style;
@@ -434,7 +508,7 @@ TextLayout layoutText(
 }
 
 /// The markup pass (0x9f9520): `\` escapes, `^name:value^` sets,
-/// `^name^` resets one field, `^^` resets all; `<…>` images are skipped.
+/// `^name^` resets one field, `^^` resets all; `<texture:dy>` is an image.
 List<_Unit> _markup(String text, TextLayoutStyle base) {
   final cps = text.runes.toList();
   final out = <_Unit>[];
@@ -456,7 +530,16 @@ List<_Unit> _markup(String text, TextLayoutStyle base) {
     if (c == 0x3c) {
       final end = cps.indexOf(0x3e, i + 1);
       if (end >= 0) {
+        // `<texture:dy>` (0x9f9ad0): the number (CRT atof) offsets the
+        // image vertically.
+        final body = String.fromCharCodes(cps.sublist(i + 1, end)).trim();
+        final colon = body.lastIndexOf(':');
+        final name = (colon < 0 ? body : body.substring(0, colon)).trim();
+        final dy = colon < 0
+            ? 0.0
+            : double.tryParse(body.substring(colon + 1).trim()) ?? 0.0;
         i = end;
+        if (name.isNotEmpty) out.add(_Unit(-1, cur, image: name, dy: dy));
         continue;
       }
     }
@@ -489,6 +572,10 @@ TextLayoutStyle _applyTag(
       s.shadowHeight = value == null ? base.shadowHeight : num(value);
     case 'glyphScale':
       s.glyphScale = value == null ? base.glyphScale : num(value);
+    case 'imageScale':
+      s.imageScale = value == null ? base.imageScale : num(value);
+    case 'imageColor':
+      s.imageColor = value == null ? base.imageColor.clone() : _color(value);
   }
   return s;
 }

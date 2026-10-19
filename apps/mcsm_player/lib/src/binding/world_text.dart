@@ -129,6 +129,20 @@ class WorldTextBinding {
     }
   }
 
+  /// A slice texture's size in texels (its sidecar), for Text2's inline
+  /// images; null when the slice lacks it.
+  (double, double)? _textureSize(String t) =>
+      _textureSizes.putIfAbsent(t.toLowerCase(), () {
+        final f = File('$_slice/textures/${_stem(t)}.json');
+        if (!f.existsSync()) return null;
+        final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+        return (
+          (j['width'] as num? ?? 0).toDouble(),
+          (j['height'] as num? ?? 0).toDouble(),
+        );
+      });
+  final _textureSizes = <String, (double, double)?>{};
+
   Future<void> _update(ViewAgent a, _WorldText w) async {
     final v = w.values;
     final orientation = v.enumOf('Text Orientation', 0);
@@ -200,6 +214,8 @@ class WorldTextBinding {
       skew: v.number('Text Skew', 0),
       shadowHeight: shadowHeight,
       glyphScale: v.number('Text Glyph Scale', 1),
+      imageColor: v.vec4('Text Image Color', Vector4(1, 1, 1, 1)),
+      imageScale: v.number('Text Image Scale', 1),
     );
     // The WorldXYZ transform (0x6d3c80): Text Offset (+ the Selectable
     // extents snap for any vertical alignment), rotated, unscaled; the mesh
@@ -285,6 +301,8 @@ class WorldTextBinding {
       style.skew,
       style.shadowHeight,
       style.glyphScale,
+      style.imageScale,
+      style.imageColor.storage.join(','),
       color.storage.join(','),
       style.shadowColor.storage.join(','),
       model.storage.join(','),
@@ -304,8 +322,13 @@ class WorldTextBinding {
         hAlign: hAlign,
         vAlign: vAlign,
         maxLines: maxLines,
+        imageSize: _textureSize,
       );
       w.draw.pagePath = (i) => '$_slice/fonts/${_stem(fontFile)}/$i.png';
+      w.draw.imagePath = (t) {
+        final f = File('$_slice/textures/${_stem(t)}.png');
+        return f.existsSync() ? f.path : null;
+      };
       await w.draw.set(layout, model);
       await w.draw.setBox(
         background

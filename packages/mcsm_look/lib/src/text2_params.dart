@@ -80,6 +80,8 @@ class Text2Params {
         skew: number('Text Skew', 0),
         shadowHeight: shadowHeight,
         glyphScale: number('Text Glyph Scale', 1),
+        imageColor: vec4('Text Image Color', Vector4(1, 1, 1, 1)),
+        imageScale: number('Text Image Scale', 1),
       ),
       hAlign: enumOf('Text Alignment Horizontal', 1),
       vAlign: enumOf('Text Alignment Vertical', 2),
@@ -118,7 +120,11 @@ class Text2Params {
   final Vector3 nonProportional;
 
   /// [text] laid out in [font] with these keys.
-  TextLayout layout(String text, TextFont font) => layoutText(
+  TextLayout layout(
+    String text,
+    TextFont font, {
+    (double, double)? Function(String texture)? imageSize,
+  }) => layoutText(
     text,
     font,
     style,
@@ -126,6 +132,7 @@ class Text2Params {
     hAlign: hAlign,
     vAlign: vAlign,
     maxLines: maxLines,
+    imageSize: imageSize,
   );
 
   /// `TextGetExtents` (0x732f00 → 0x6d2670): the laid-out box R+0xc4..0xd0
@@ -133,15 +140,8 @@ class Text2Params {
   /// (the cull box 0x9be8e0 stores), else the layout's extents (INFERRED for
   /// that case) — times Non-Proportional · Text Scale, and over Pixels Per
   /// World Unit for WorldXYZ (R+0xa0 bit 0x1000).
-  ({double minX, double minY, double maxX, double maxY}) extents(
-    TextLayout l,
-  ) {
-    var (minX, minY, maxX, maxY) = (
-      l.boxMinX,
-      l.boxMinY,
-      l.boxMaxX,
-      l.boxMaxY,
-    );
+  ({double minX, double minY, double maxX, double maxY}) extents(TextLayout l) {
+    var (minX, minY, maxX, maxY) = (l.boxMinX, l.boxMinY, l.boxMaxX, l.boxMaxY);
     if (background) {
       final v = textBackgroundBox(
         l,
