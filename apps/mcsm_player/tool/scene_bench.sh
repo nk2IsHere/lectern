@@ -22,4 +22,11 @@ if [[ -z $bin ]]; then
   (cd $app && flutter build macos --release $mcsm_engine_args > /dev/null)
   bin=$app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player
 fi
-cd $repo && exec dart run tools/profiler/bin/scene_bench.dart --player=$bin "$@"
+# The bench in its own process group, killed whole on exit, INT or TERM (it
+# kills its players' groups itself; this covers a bench killed hard).
+cd $repo
+perl -e 'setpgrp(0, 0); exec @ARGV' -- dart run tools/profiler/bin/scene_bench.dart \
+  --player=$bin "$@" & pg=$!
+trap 'kill -TERM -- -$pg 2>/dev/null; true' EXIT
+trap 'exit 130' INT TERM
+wait $pg

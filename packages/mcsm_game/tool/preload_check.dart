@@ -143,4 +143,8 @@ Future<void> main(List<String> args) async {
       '${q(.1).toStringAsFixed(2)} s, p50 ${q(.5).toStringAsFixed(2)} s',
     );
   }
+  // Done: exit explicitly, so worker isolates, pools or open ports (the
+  // preloader's job pool, a VM service) can't keep the process alive.
+  await stdout.flush();
+  exit(0);
 }

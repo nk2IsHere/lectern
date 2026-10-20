@@ -123,7 +123,21 @@ Future<void> main(List<String> args) async {
       '${out.path}/$name.json',
     ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(result));
   }
+  // An observed VM pauses its isolates at exit by default: resume any that
+  // are paused so the target can end (run targets with
+  // --no-pause-isolates-on-exit too; tools/profiler/observe.sh does).
+  try {
+    for (final iso in (await vm.getVM()).isolates ?? const <IsolateRef>[]) {
+      final kind = (await vm.getIsolate(iso.id!)).pauseEvent?.kind;
+      if (kind == EventKind.kPauseExit || kind == EventKind.kPauseStart) {
+        await vm.resume(iso.id!);
+      }
+    }
+  } on Object {
+    // The target is gone already.
+  }
   await vm.dispose();
+  exit(0);
 }
 
 Future<Map<String, Object?>> _isolate(

@@ -321,6 +321,10 @@ Future<void> main(List<String> args) async {
       '  max ${v.last.toStringAsFixed(2).padLeft(8)}',
     );
   }
+  // Done: exit explicitly, so worker isolates, pools or open ports (the
+  // preloader's job pool, a VM service) can't keep the process alive.
+  await stdout.flush();
+  exit(0);
 }
 
 /// `MCSM_TRACE_QTE=1`: prints each `GetFrameTime` call QuickTimeEvent.lua's

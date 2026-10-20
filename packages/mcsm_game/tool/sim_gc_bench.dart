@@ -157,4 +157,8 @@ Future<void> main(List<String> args) async {
     'view: $frames frames, apply ${(applyUs / frames / 1000).toStringAsFixed(3)} ms/frame, '
     'states ${view?.runtime.states.length}',
   );
+  // Done: exit explicitly, so worker isolates, pools or open ports (the
+  // preloader's job pool, a VM service) can't keep the process alive.
+  await stdout.flush();
+  exit(0);
 }

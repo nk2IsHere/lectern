@@ -59,7 +59,18 @@ double _pct(List<double> sorted, double p) => sorted.isEmpty
     ? 0
     : sorted[((sorted.length - 1) * p).round().clamp(0, sorted.length - 1)];
 
+/// The player running now: killed when the bench is interrupted.
+Process? _current;
+
 Future<void> main(List<String> args) async {
+  // INT or TERM (a timeout, a killed wrapper): the running player goes
+  // with the bench.
+  for (final s in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
+    s.watch().listen((_) {
+      _current?.kill(ProcessSignal.sigkill);
+      exit(130);
+    });
+  }
   final repo = File.fromUri(Platform.script).parent.parent.parent.parent.path;
   final manifestPath =
       _opt(args, 'manifest') ?? '$repo/tools/profiler/scene_bench.json';
@@ -141,17 +152,26 @@ Future<void> main(List<String> args) async {
     stdout.writeln('== $name (load $load0)');
     final sw = Stopwatch()..start();
     final p = await Process.start(player, argv);
+    _current = p;
     final log = File('$dir/stdout.txt').openWrite();
     final done = Future.wait([p.stdout.pipe(log), p.stderr.drain<void>()]);
     // Generous: the boot, the UI preload, a fast-forward at ~8x.
     final limit = Duration(seconds: (60 + until - from + from / 4).ceil() + 60);
     final code = await p.exitCode.timeout(
       limit,
-      onTimeout: () {
+      onTimeout: () async {
         p.kill();
-        return -1;
+        // A player that ignores TERM goes too.
+        return p.exitCode.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () {
+            p.kill(ProcessSignal.sigkill);
+            return -1;
+          },
+        );
       },
     );
+    _current = null;
     await done;
     final load1 = _loadAverage();
     final r = summarize(
@@ -198,6 +218,8 @@ Future<void> main(List<String> args) async {
   }
   stdout.write(table);
   File('$out/table.md').writeAsStringSync(table.toString());
+  await stdout.flush();
+  exit(0);
 }
 
 String _f(Object? v) => v is num ? v.toStringAsFixed(1) : '-';
