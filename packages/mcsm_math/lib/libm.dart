@@ -19,31 +19,49 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-final _bits = ByteData(8);
+// A double's two 32-bit words through views of one 8-byte buffer (perf: the
+// ByteData accessors with an explicit endianness were a call each in the
+// AOT code). Every target is little-endian: word 0 is the low half; a
+// big-endian host would read the words swapped, so it is refused.
+final _f64 = Float64List(1);
+final _w32 = () {
+  if (Endian.host != Endian.little) {
+    throw UnsupportedError('mcsm_math libm: a little-endian host is assumed');
+  }
+  return Uint32List.view(_f64.buffer);
+}();
 
+@pragma('vm:prefer-inline')
 int _hi(double x) {
-  _bits.setFloat64(0, x, Endian.little);
-  return _bits.getUint32(4, Endian.little);
+  _f64[0] = x;
+  return _w32[1];
 }
 
+@pragma('vm:prefer-inline')
 int _lo(double x) {
-  _bits.setFloat64(0, x, Endian.little);
-  return _bits.getUint32(0, Endian.little);
+  _f64[0] = x;
+  return _w32[0];
 }
 
+@pragma('vm:prefer-inline')
 double _fromWords(int hi, int lo) {
-  _bits.setUint32(4, hi & 0xffffffff, Endian.little);
-  _bits.setUint32(0, lo & 0xffffffff, Endian.little);
-  return _bits.getFloat64(0, Endian.little);
+  _w32[1] = hi & 0xffffffff;
+  _w32[0] = lo & 0xffffffff;
+  return _f64[0];
 }
 
+@pragma('vm:prefer-inline')
 double _withHi(double x, int hi) => _fromWords(hi, _lo(x));
+@pragma('vm:prefer-inline')
 double _withLo(double x, int lo) => _fromWords(_hi(x), lo);
 
+@pragma('vm:prefer-inline')
 int _i32(int v) => v.toSigned(32);
+@pragma('vm:prefer-inline')
 int _u32(int v) => v.toUnsigned(32);
 
 /// 2^e for a biased exponent e in 1..2046.
+@pragma('vm:prefer-inline')
 double _pow2(int biased) => _fromWords(biased << 20, 0);
 
 // ------------------------------------------------------------------ scalbn
@@ -925,6 +943,7 @@ const _tanT = [
 const _pio4 = 7.85398163397448278999e-01;
 const _pio4Lo = 3.06161699786838301793e-17;
 
+@pragma('vm:prefer-inline')
 double _zeroLow(double x) => _withLo(x, 0);
 
 /// libm's k_tan.
