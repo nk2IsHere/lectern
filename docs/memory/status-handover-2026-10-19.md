@@ -28,7 +28,7 @@ Oracle VMs: one per agent — [[reference-exe-oracle]] (VM 1 mcsm-win 2222, VM 2
 
 ## User decisions (2026-10-18)
 
-Up to 3 agents at a time. Render Quality stays in the F1 panel ([[goal-s2-menus]]); the full low-quality frame isn't ported. Overnight order: Ep102 headless sweep, SMAA, slice Ep103. The double QTE prompt stays as the exe has it (not asked to remove).
+Up to 3 agents at a time (2 from 2026-10-20, after ep103). Render Quality stays in the F1 panel ([[goal-s2-menus]]); the full low-quality frame isn't ported. Overnight order: Ep102 headless sweep, SMAA, slice Ep103. The double QTE prompt stays as the exe has it (not asked to remove).
 
 ## Queue after the three above
 

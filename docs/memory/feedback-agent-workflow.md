@@ -38,4 +38,4 @@ Lessons from the 2026-10-14/15 play-test sessions, where several agents worked i
   - The Bash safety check refuses `rm -rf $var` and `rm` inside `-c` scripts, so leave mirror cleanup to the user.
 
 Related: [[feedback-no-pkill]], [[feedback-autonomy]], [[status-playtest]].
-- **How many agents:** up to 3 background agents at a time (the user, 2026-10-18; before that 2, to save usage). Heavy steps run at nice 15 below the user's game (they play while agents work); a landing gate or agent load can halve the user's frame rate, so check the machine load before blaming the game for a slow stretch.
+- **How many agents:** up to 2 background agents at a time (the user, 2026-10-20, once ep103 finished: "limit agent slots to 2 so that session limit is hit less"; it was 3 from 2026-10-18, 2 before that). Heavy steps run at nice 15 below the user's game (they play while agents work); a landing gate or agent load can halve the user's frame rate, so check the machine load before blaming the game for a slow stretch.
