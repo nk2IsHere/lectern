@@ -1,0 +1,370 @@
+{
+ "window": "1800x1039",
+ "seconds": 30,
+ "skip": 4,
+ "entries": [
+  {
+   "name": "ep101/TheEnd",
+   "slice": "ep101",
+   "debug": {
+    "script": "TheEnd"
+   }
+  },
+  {
+   "name": "ep101/ForestTreehouse",
+   "slice": "ep101",
+   "debug": {
+    "script": "ForestTreehouse"
+   }
+  },
+  {
+   "name": "ep101/TreehouseMontage",
+   "slice": "ep101",
+   "debug": {
+    "script": "ForestTreehouse",
+    "command": "LogicSet( \"1 - Build Choice\", 1 );"
+   }
+  },
+  {
+   "name": "ep101/ForestStage",
+   "slice": "ep101",
+   "debug": {
+    "script": "ForestStage"
+   }
+  },
+  {
+   "name": "ep101/Wilderness",
+   "slice": "ep101",
+   "debug": {
+    "script": "Wilderness"
+   }
+  },
+  {
+   "name": "ep101/WildernessCombat",
+   "slice": "ep101",
+   "debug": {
+    "script": "Wilderness",
+    "command": "LogicSet( \"1 - Told Reuben to Run\", true );"
+   }
+  },
+  {
+   "name": "ep101/WildernessMine",
+   "slice": "ep101",
+   "debug": {
+    "script": "WildernessMine"
+   }
+  },
+  {
+   "name": "ep101/TownFair",
+   "slice": "ep101",
+   "debug": {
+    "script": "TownFair",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep101/Backstage",
+   "slice": "ep101",
+   "debug": {
+    "script": "TownFairHallBackstage",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep101/TownFairHall",
+   "slice": "ep101",
+   "debug": {
+    "script": "TownFairHall",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep101/BackstageRedux",
+   "slice": "ep101",
+   "debug": {
+    "script": "TownFairHallBackstage",
+    "command": "LogicSet( kAct, 2 ); LogicSet( \"2 - Went Back for Lukas\", true );"
+   }
+  },
+  {
+   "name": "ep101/TownFairHallRedux",
+   "slice": "ep101",
+   "debug": {
+    "script": "TownFairHall",
+    "command": "LogicSet( kAct, 2 ); LogicSet( \"2 - Went Back for Lukas\", true );"
+   }
+  },
+  {
+   "name": "ep101/TownFairDestroyed",
+   "slice": "ep101",
+   "debug": {
+    "script": "TownFairDestroyed",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep101/WildernessTile",
+   "slice": "ep101",
+   "debug": {
+    "script": "WildernessTile",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep101/WildernessTileTower",
+   "slice": "ep101",
+   "debug": {
+    "script": "WildernessTile",
+    "command": "LogicSet( kAct, 2 ); LogicSet( \"2 - Reached Tower\", true );"
+   }
+  },
+  {
+   "name": "ep101/NetherArrival",
+   "slice": "ep101",
+   "debug": {
+    "script": "NetherArrival",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep101/NetherTrain",
+   "slice": "ep101",
+   "debug": {
+    "script": "NetherTrain",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep101/NetherStation",
+   "slice": "ep101",
+   "debug": {
+    "script": "NetherStation",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep101/TempleHubNight",
+   "slice": "ep101",
+   "debug": {
+    "script": "TempleHubNight",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep101/TempleHub",
+   "slice": "ep101",
+   "debug": {
+    "script": "TempleHub",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep101/TempleHubInterior",
+   "slice": "ep101",
+   "debug": {
+    "script": "TempleHubInterior",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep101/HubInteriorMapRoom",
+   "slice": "ep101",
+   "debug": {
+    "script": "TempleHubInterior",
+    "command": "LogicSet( kAct, 3 ); LogicSet( \"3 - Gave Lukas Cookie\", true );"
+   }
+  },
+  {
+   "name": "ep101/NextTimeOn",
+   "slice": "ep101",
+   "debug": {
+    "script": "NextTimeOn"
+   }
+  },
+  {
+   "name": "ep102/PreviouslyOn",
+   "slice": "ep102",
+   "debug": {
+    "script": "PreviouslyOn"
+   }
+  },
+  {
+   "name": "ep102/NetherTransitionWOlivia",
+   "slice": "ep102",
+   "debug": {
+    "script": "NetherTransition",
+    "command": "LogicSet( \"Episode 101 - Chose Ellie\", true );"
+   }
+  },
+  {
+   "name": "ep102/NetherTransitionWAxel",
+   "slice": "ep102",
+   "debug": {
+    "script": "NetherTransition",
+    "command": "LogicSet( \"Episode 101 - Chose Ellie\", false );"
+   }
+  },
+  {
+   "name": "ep102/GhastFightWOlivia",
+   "slice": "ep102",
+   "debug": {
+    "script": "NetherTransition",
+    "command": "LogicSet( \"Episode 101 - Chose Ellie\", true ); LogicSet( \"1Nether Transition - Fight started\", true );"
+   }
+  },
+  {
+   "name": "ep102/GhastFightWAxel",
+   "slice": "ep102",
+   "debug": {
+    "script": "NetherTransition",
+    "command": "LogicSet( \"Episode 101 - Chose Ellie\", false ); LogicSet ( \"1Nether Transition - Fight started\", true );"
+   }
+  },
+  {
+   "name": "ep102/MagnusCourtyard",
+   "slice": "ep102",
+   "debug": {
+    "script": "MagnusCourtyard",
+    "command": "LogicSet( \"2 - Went To Magnus With Axel\", true );"
+   }
+  },
+  {
+   "name": "ep102/MagnusCourtyardChase",
+   "slice": "ep102",
+   "debug": {
+    "script": "MagnusCourtyard",
+    "command": "LogicSet( \"2 - Magnus Courtyard Chase Started\", true );"
+   }
+  },
+  {
+   "name": "ep102/MagnusInterior",
+   "slice": "ep102",
+   "debug": {
+    "script": "MagnusInterior",
+    "command": "LogicSet( \"2 - Went To Magnus With Axel\", false );"
+   }
+  },
+  {
+   "name": "ep102/MagnusInteriorDuel",
+   "slice": "ep102",
+   "debug": {
+    "script": "MagnusInterior",
+    "command": "LogicSet( \"2 - Magnus Interior Duel Started\", true );"
+   }
+  },
+  {
+   "name": "ep102/EllieCourtyard",
+   "slice": "ep102",
+   "debug": {
+    "script": "EllieCourtyard",
+    "command": "LogicSet( \"2 - Went To Ellie With Olivia\", true );"
+   }
+  },
+  {
+   "name": "ep102/EllieInterior",
+   "slice": "ep102",
+   "debug": {
+    "script": "EllieInterior",
+    "command": "LogicSet( \"2 - Went To Ellie With Olivia\", true );"
+   }
+  },
+  {
+   "name": "ep102/MeetEllie",
+   "slice": "ep102",
+   "debug": {
+    "script": "EllieInterior",
+    "command": "LogicSet( \"2 - Went To Ellie With Olivia\", true );LogicSet( \"2 - Ellie Interior - Meet Ellie Debug\", true );"
+   }
+  },
+  {
+   "name": "ep102/EscapeFromRedstonia",
+   "slice": "ep102",
+   "debug": {
+    "script": "EllieInterior",
+    "command": "LogicSet( \"2 - Went To Ellie With Olivia\", true );LogicSet('2 - Ellie Interior - Escape Started', true)"
+   }
+  },
+  {
+   "name": "ep102/EllieWitherstorm",
+   "slice": "ep102",
+   "debug": {
+    "script": "EllieCourtyard",
+    "command": "LogicSet('2 - Recently Recruited Member', 'ellie')"
+   }
+  },
+  {
+   "name": "ep102/TempleHubMagnus",
+   "slice": "ep102",
+   "debug": {
+    "script": "TempleHubDusk",
+    "command": "LogicSet('2 - Recently Recruited Member', 'magnus')"
+   }
+  },
+  {
+   "name": "ep102/TempleHubEllie",
+   "slice": "ep102",
+   "debug": {
+    "script": "TempleHubDusk",
+    "command": "LogicSet('2 - Recently Recruited Member', 'ellie')"
+   }
+  },
+  {
+   "name": "ep102/Forest",
+   "slice": "ep102",
+   "debug": {
+    "script": "ForestTile"
+   }
+  },
+  {
+   "name": "ep102/SorenCourtyard",
+   "slice": "ep102",
+   "debug": {
+    "script": "SorenCourtyard"
+   }
+  },
+  {
+   "name": "ep102/SorenCourtyardCombat",
+   "slice": "ep102",
+   "debug": {
+    "script": "SorenCourtyard",
+    "command": "LogicSet( \"3 - Soren Combat Started\", true );"
+   }
+  },
+  {
+   "name": "ep102/SorenInterior",
+   "slice": "ep102",
+   "debug": {
+    "script": "SorenInterior"
+   }
+  },
+  {
+   "name": "ep102/SorenInteriorFight",
+   "slice": "ep102",
+   "debug": {
+    "script": "SorenInterior",
+    "command": "LogicSet('3 - Debug to Ivor',true)"
+   }
+  },
+  {
+   "name": "ep102/NextTimeOn",
+   "slice": "ep102",
+   "debug": {
+    "script": "NextTimeOn"
+   }
+  },
+  {
+   "name": "run/ep102-recap",
+   "slice": "ep102",
+   "route": "runs/20261020-002116/route.jsonl",
+   "from": 0,
+   "until": 73
+  },
+  {
+   "name": "run/ep102-netherTransition",
+   "slice": "ep102",
+   "route": "runs/20261020-002116/route.jsonl",
+   "from": 160,
+   "until": 220
+  }
+ ]
+}
