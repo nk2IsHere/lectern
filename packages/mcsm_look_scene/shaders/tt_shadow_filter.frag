@@ -31,19 +31,17 @@ info;
 in vec2 v_uv;
 out vec4 frag_color;
 
-// One texel (nearest, clamped to the edge): texture() at its centre (the
-// bundle's legacy GLSL targets have no texel fetch).
+// One texel: texture() at its centre (the bundle's legacy GLSL targets have
+// no texel fetch); the LINEAR sampler returns the texel itself there.
 vec4 Texel(vec2 p) {
-  vec2 c = clamp(p, vec2(0.0), info.size.xy - 1.0);
-  return texture(occlusion_in, (c + 0.5) * info.size.zw);
+  return texture(occlusion_in, (p + 0.5) * info.size.zw);
 }
 
-// A LINEAR read at pixel position p (texel centres at whole numbers).
+// A LINEAR read at pixel position p (texel centres at whole numbers), CLAMP:
+// the hardware's bilinear tap, as the exe's sampler takes it (one fetch, not
+// four; at whole-pixel steps, most pixels, it is the texel itself).
 vec4 Bilinear(vec2 p) {
-  vec2 b = floor(p);
-  vec2 f = p - b;
-  return mix(mix(Texel(b), Texel(b + vec2(1.0, 0.0)), f.x),
-             mix(Texel(b + vec2(0.0, 1.0)), Texel(b + vec2(1.0, 1.0)), f.x), f.y);
+  return texture(occlusion_in, (p + 0.5) * info.size.zw);
 }
 
 float Q8(float x) { return floor(clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 255.0; }

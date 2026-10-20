@@ -419,6 +419,14 @@ class TtShadows {
 
   static final _defaultSampler = gpu.SamplerOptions();
 
+  /// The filter's taps: LINEAR, CLAMP (FX_OcclusionFilter's sampler).
+  static final _linearClamp = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.linear,
+    magFilter: gpu.MinMagFilter.linear,
+    widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+    heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+  );
+
   static final _nearestClamp = gpu.SamplerOptions(
     minFilter: gpu.MinMagFilter.nearest,
     magFilter: gpu.MinMagFilter.nearest,
@@ -859,7 +867,7 @@ class TtShadows {
         1 / target.width,
         1 / target.height,
       ])
-      ..setTexture('occlusion_in', source, sampler: _nearestClamp);
+      ..setTexture('occlusion_in', source, sampler: _linearClamp);
     b.bind(pass, fragment, uniformTransients);
     drawCompat(pass, 6);
     rendererSubmissions.submit(cb);
