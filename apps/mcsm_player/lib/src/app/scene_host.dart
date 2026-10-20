@@ -357,17 +357,19 @@ class SceneHost {
       // The slice never changes, so its answers (and the key Symbols) are
       // memoized; the overlay is read live every frame. An episode host
       // reads its own scene's entries, live or not (a preload).
-      final symbols = <String, String>{};
-      final fromSlice = <(String, String), Object?>{};
+      final symbols = <String, int>{};
+      final fromSlice = <String, Map<String, Object?>>{};
       Object? valueOf(String agent, String key) {
         final e = entryOf(agent);
-        final v = runtime.properties(agent, entry: e);
-        if (v.has(key)) return v[key];
-        final sym = symbols[key] ??= symbolOf(key);
-        if (v.has(sym)) return v[sym];
-        final k = (agent, key);
-        if (fromSlice.containsKey(k)) return fromSlice[k];
-        return fromSlice[k] = e == null
+        final set = runtime.properties(agent, entry: e).set;
+        // One walk of the set's chain per form of the key (has, then the
+        // value, walked it twice).
+        if (set.get(keyOf(key)) case final pv?) return pv.value;
+        final sym = symbols[key] ??= keyOf(symbolOf(key));
+        if (set.get(sym) case final pv?) return pv.value;
+        final byKey = fromSlice[agent] ??= {};
+        if (byKey.containsKey(key)) return byKey[key];
+        return byKey[key] = e == null
             ? slice.agentValue(agent, key)
             : slice.agentValueOf(e, key);
       }

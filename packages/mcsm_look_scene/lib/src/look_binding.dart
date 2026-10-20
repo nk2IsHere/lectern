@@ -1756,6 +1756,7 @@ class LookBinding {
       // Diagnostics (perf): objects whose material inputs changed, and
       // whether the frame-wide ones did.
       f('count.look.rebuilt', rebuilt.toDouble());
+      f('count.look.agentsReread', frame.agentsDropped.toDouble());
       if (!frameSame) f('count.look.frameChanged', 1);
     }
   }

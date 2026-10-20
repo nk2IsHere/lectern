@@ -113,6 +113,10 @@ class LookFrame {
   /// re-read each frame.
   final int Function(String agent)? versionOf;
   final _versions = <String, int>{};
+  /// Agent looks [refresh] dropped (their properties moved) last frame.
+  int agentsDropped = 0;
+  String? _sceneAgent;
+  int? _sceneVersion;
 
   final SliceIndex slice;
   final ValueOf valueOf;
@@ -235,8 +239,15 @@ class LookFrame {
       refreshLight(l, (k) => valueOf(l.name, k));
     }
     // This frame's own scene agent: an episode slice holds several, and the
-    // first one isn't this frame's.
-    scene = SceneLook.read(slice, valueOf, scene: sceneName);
+    // first one isn't this frame's. Its keys are re-read only when its
+    // properties moved (the slice's values are fixed), as the lights' are.
+    final sceneAgent = _sceneAgent ??=
+        sceneName ?? slice.agents.firstWhere((a) => a.kind == 'scene').name;
+    final sceneVersion = lv?.call(sceneAgent);
+    if (sceneVersion == null || sceneVersion != _sceneVersion) {
+      _sceneVersion = sceneVersion;
+      scene = SceneLook.read(slice, valueOf, scene: sceneName);
+    }
     // Agents' render keys too (fog override, colours, constant alpha, alpha
     // ref, LightEnv): chores key them. With versions, only the agents whose
     // properties changed are re-read.
@@ -244,7 +255,9 @@ class LookFrame {
     if (v == null) {
       _agents.clear();
     } else {
+      final before = _agents.length;
       _agents.removeWhere((name, _) => v(name) != _versions[name]);
+      agentsDropped = before - _agents.length;
     }
   }
 
