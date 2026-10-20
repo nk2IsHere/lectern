@@ -3,6 +3,8 @@
 // A bone-node parent places the child at that bone as posed now
 // (GameAgent.world); a node argument (FindNode) reads the bones' rest pose.
 
+import 'dart:math' as math;
+
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
@@ -84,6 +86,22 @@ void bindTransformApi(LuaContext ctx) {
     final r = nodeOffset(s, a, node);
     if (r == null) s.log('ScriptError: AgentGetWorldPos: no node $node');
     return pushV(L, r == null ? null : wp + wq.rotate(r));
+  });
+  // AgentDistanceToAgent (0x7856e0): both agents' world positions (each
+  // node's world transform brought up to date first), then sqrtss of
+  // (dy² + dx²) + dz² of the first minus the second, in float32; 0 when
+  // either agent is missing. Ep103's CombatCreeperAI.lua is the caller.
+  b('AgentDistanceToAgent', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final c = ctx.toAgent(L.arg(2));
+    L.setTop(0);
+    if (a == null || c == null) {
+      L.push(0.0);
+      return 1;
+    }
+    final d = a.world.$1 - c.world.$1;
+    L.push(f32(math.sqrt(d.lengthSqYx)));
+    return 1;
   });
   b('AgentSetWorldPos', (L) {
     final a = agent(L);
