@@ -1064,19 +1064,28 @@ class ChoreEngine {
           continue;
         }
         // The main mix once: finishMix is finishMain plus the additive part
-        // (it lerped the same values a second time). Kept out of the frame's
-        // arena; one copy where both are the one value.
+        // (it lerped the same values a second time). Out of the frame's
+        // arena into the agent's own values (_Current.mainA/B, posedA/B):
+        // the one of each pair the latest state does not hold.
         final ops = sk.jointOps[j];
         final main = finishMain(p, base, ops);
         final mixed = p.hasAdditive
             ? ops.applyAdditive(main, p.additive!)
             : main;
-        final keptMain = main.kept;
-        posed[j] = identical(mixed, main) ? keptMain : mixed.kept;
+        final keptMain = _keepInto(
+          main,
+          identical(base, current.mainA[j])
+              ? current.mainB[j]
+              : current.mainA[j],
+        );
+        posed[j] = identical(mixed, main)
+            ? keptMain
+            : _keepInto(mixed, current.posedOut(j));
         absolutes[j] = keptMain;
         values[j] = keptMain;
       }
       _applyPrivateLooks(agent, parts, (j, f) => posed[j] = f(posed[j]));
+      current.lastPosed = posed;
       pose = _JointMap(sk, posed);
       absolute = _JointMap(sk, absolutes);
     } else {
@@ -1953,8 +1962,40 @@ class _ColorValues extends MixOps<Object?> {
 /// An agent's current joint values (SklNode's stored values) by name, as
 /// a list over the skeleton it was last finished with plus the names that
 /// skeleton lacks (perf: no map per joint; the same name → value mapping).
+/// [v], or a copy of a [JointValue.scratch] [v] in [out] (the same float32
+/// bits as [JointValue.kept]).
+JointValue _keepInto(JointValue v, JointValue out) {
+  if (!v.scratch) return v;
+  out.rotation.setFrom(v.rotation);
+  out.translation.setFrom(v.translation);
+  return out;
+}
+
 class _Current {
   SkeletonData? _sk;
+
+  /// The agent's own per-joint values the unique-name path of
+  /// [ChoreEngine._finish] copies each frame's results into (perf: no new
+  /// value per joint per frame): two per joint for the main (absolute)
+  /// value and, made when first needed, two for a posed value that differs
+  /// from it. A frame writes the one of each pair its latest state does not
+  /// hold, so that state stays intact while it is the latest, the only one
+  /// anything keeps (the world, the runtime's states, the replica, [idle]).
+  List<JointValue> mainA = const [], mainB = const [];
+  List<JointValue?> _posedA = const [], _posedB = const [];
+
+  /// The latest state's posed values by joint (the unique-name path).
+  List<JointValue> lastPosed = const [];
+
+  /// The value of [_posedA]/[_posedB] at joint [j] that [lastPosed] does not
+  /// hold.
+  JointValue posedOut(int j) {
+    final a = _posedA[j] ??= _owned(), b = _posedB[j] ??= _owned();
+    return j < lastPosed.length && identical(lastPosed[j], a) ? b : a;
+  }
+
+  static JointValue _owned() =>
+      JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
 
   /// Per joint of the bound skeleton; null where never written.
   List<JointValue?> values = const [];
@@ -1980,6 +2021,12 @@ class _Current {
     values = sk == null
         ? const []
         : [for (final j in sk.joints) others.remove(j.name)];
+    final n = sk?.joints.length ?? 0;
+    mainA = [for (var j = 0; j < n; j++) _owned()];
+    mainB = [for (var j = 0; j < n; j++) _owned()];
+    _posedA = List.filled(n, null);
+    _posedB = List.filled(n, null);
+    lastPosed = const [];
   }
 }
 
