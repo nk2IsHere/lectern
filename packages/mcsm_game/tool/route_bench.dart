@@ -5,6 +5,13 @@
 //
 //   dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
 //       [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
+//       [--realtime]
+//
+// --realtime paces the frames to game time on the wall clock and lets the
+// event loop run between them, as the player does: with --preload, the
+// worker isolates' prefetches then land as they would in real time (without
+// it, a replay runs many times faster than real time and never yields, so
+// nothing prefetched lands and every load is synchronous).
 //
 // `seed` instead of a route boots the slice's seed scene as a capture does
 // (seed 0, focused, 1/60 s frames, no input), e.g. the treehouse opening:
@@ -200,8 +207,16 @@ Future<void> main(List<String> args) async {
   };
   var nextPlace = 0.0;
   final wall = Stopwatch()..start();
+  final realtime = args.contains('--realtime');
+  double? paceFrom;
   var n = 0;
   while (g.sliceEnded == null && g.runtime.time < until) {
+    if (realtime) {
+      // Game time since the first frame against the wall clock.
+      final game = g.runtime.time - (paceFrom ??= g.runtime.time);
+      final ahead = (game * 1e6).round() - wall.elapsedMicroseconds;
+      await Future<void>.delayed(Duration(microseconds: ahead > 0 ? ahead : 0));
+    }
     final dt = replay == null ? 1 / 60 : replay.beforeTick(g);
     if (dt == null) break;
     // --all-props: every agent of every scene gets a property view, as the
