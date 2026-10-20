@@ -1,6 +1,7 @@
 // Engine functions the episode's Lua calls that we don't bind: every
 // registered name (engine_api) unbound in a session, with its call sites in
-// the slice's script views (scripts/view/*.lua).
+// the slice's script views (scripts/view/*.lua) and dialog flows
+// (flows/*.flow.json: Script nodes, visibility scripts).
 //
 // dart run tool/unbound_census.dart <slice>
 import 'dart:io';
@@ -15,8 +16,16 @@ void main(List<String> args) {
   };
   final call = RegExp(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*\(');
   final sites = <String, Map<String, int>>{};
-  for (final f in Directory('${args[0]}/scripts/view').listSync()) {
-    if (!f.path.endsWith('.lua')) continue;
+  // The Lua views, and the dialogs' script and visibility texts (a
+  // dialog's Script node calls engine functions too).
+  for (final f in [
+    ...Directory('${args[0]}/scripts/view').listSync(),
+    if (Directory('${args[0]}/flows').existsSync())
+      ...Directory('${args[0]}/flows').listSync(),
+  ]) {
+    if (!f.path.endsWith('.lua') && !f.path.endsWith('.flow.json')) {
+      continue;
+    }
     final name = f.uri.pathSegments.last;
     for (final m in call.allMatches(File(f.path).readAsStringSync())) {
       final fn = m[1]!;
