@@ -187,6 +187,17 @@ Future<void> main(List<String> args) async {
     phase = p;
   };
   g.onFrameTime = qteProbe(g);
+  // The slice's lazy loads, as the player's profiler records them (inside
+  // the phase that asked).
+  g.slice.onLoad = (kind, name, ms) {
+    cur['load.$kind'] = (cur['load.$kind'] ?? 0) + ms;
+    if (_perFrameLoads && ms >= 1) {
+      stdout.writeln(
+        'LOAD ${g.runtime.time.toStringAsFixed(4)} $kind $name '
+        '${ms.toStringAsFixed(1)}',
+      );
+    }
+  };
   var nextPlace = 0.0;
   final wall = Stopwatch()..start();
   var n = 0;
@@ -419,8 +430,12 @@ void _traceFrame(GameSession g, double t) {
   }
 }
 
-/// `MCSM_BENCH_PERFRAME=1`: prints each frame's phases of 0.5 ms or more.
-final _perFrame = Platform.environment['MCSM_BENCH_PERFRAME'] == '1';
+/// `MCSM_BENCH_PERFRAME=1`: prints each frame's phases (and lazy loads,
+/// `load.<kind>`) of 0.5 ms or more.
+final _perFrame = Platform.environment['MCSM_BENCH_PERFRAME'] != null;
+
+/// `MCSM_BENCH_PERFRAME=loads`: also each lazy load of 1 ms or more, named.
+final _perFrameLoads = Platform.environment['MCSM_BENCH_PERFRAME'] == 'loads';
 
 /// `MCSM_TRACE_LOOK=1`: from --from on, prints each 3D scene's frame-wide
 /// look inputs (fog, the camera's exposure, the FX Color plane) whenever one
