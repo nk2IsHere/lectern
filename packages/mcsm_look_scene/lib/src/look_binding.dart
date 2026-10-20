@@ -150,10 +150,15 @@ class _Draw {
 
 /// A triangle set's outline hull (converter 3g-r2) and its material.
 class _Outline {
-  _Outline(this.agent, this.material, this.tt);
+  _Outline(this.agent, this.material, this.tt, this.prim);
   final String agent;
   final PreprocessedMaterial material;
   final TtMaterial tt;
+
+  /// The hull's primitive: hidden while the outline isn't drawn (perf: its
+  /// vertex stage then collapses every vertex behind the camera, so it drew
+  /// nothing, in every pass that took it).
+  final MeshPrimitive prim;
 }
 
 class _Object {
@@ -733,7 +738,7 @@ class LookBinding {
             // targeted (outlined) zombie took a dark band along its arm and
             // body from its own hull, popping as the target changed.
             prim.castsShadow = false;
-            outlines.add(_Outline(agent, m, tt));
+            outlines.add(_Outline(agent, m, tt, prim));
             final look = frame.agent(agent);
             if (!tt.blend) {
               receiving.add((
@@ -1791,6 +1796,7 @@ class LookBinding {
       );
       if (on) drawn++;
       final shown = on && camera is PerspectiveCamera;
+      o.prim.visible = shown;
       setOutlineBuffer(
         o.material,
         outlineBuffer(

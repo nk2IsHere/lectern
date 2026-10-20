@@ -574,16 +574,24 @@ class TtShadows {
     // pass is submitted: the occlusion pass draws skinned non-casters too
     // (grass, characters outside the cast group). Call [render] only for
     // frames that draw ([sceneHoldsFrame]).
-    final cb = gpu.gpuContext.createCommandBuffer();
-    final pass = cb.createRenderPass(
-      gpu.RenderTarget.singleColor(
-        gpu.ColorAttachment(texture: atlas, clearValue: Vector4(1, 1, 1, 1)),
-        depthStencilAttachment: gpu.DepthStencilAttachment(
-          texture: _depth,
-          depthClearValue: 1.0,
-        ),
-      ),
-    );
+    // The atlas pass opens with the first map drawn: a frame with none
+    // leaves the atlas as it was (perf: a 3072² clear and store), unread
+    // with a caster count of 0.
+    gpu.CommandBuffer? cb;
+    gpu.RenderPass? atlasPass;
+    gpu.RenderPass passOf() => atlasPass ??=
+        (cb = gpu.gpuContext.createCommandBuffer()).createRenderPass(
+          gpu.RenderTarget.singleColor(
+            gpu.ColorAttachment(
+              texture: atlas,
+              clearValue: Vector4(1, 1, 1, 1),
+            ),
+            depthStencilAttachment: gpu.DepthStencilAttachment(
+              texture: _depth,
+              depthClearValue: 1.0,
+            ),
+          ),
+        );
     // The light's travel direction (its rotation·(0,0,1), S2 §1a step 2).
     final travel = light.direction;
     // The exe takes casters from the frame's render list (0x680450): Cast
@@ -646,6 +654,7 @@ class TtShadows {
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
         ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
       final tx = count % tiles, ty = count ~/ tiles;
+      final pass = passOf();
       // The map is drawn by a viewport of texels [1, 1023)² (sp3e3 Q4): the
       // 1-texel gutter keeps the clear depth, so a saturated tap past the box
       // reads lit even where a neighbouring caster crosses the box edge.
@@ -702,7 +711,7 @@ class TtShadows {
     // may start casting later), so each caster pipeline builds now.
     if (PipelineWarm.active) {
       final enc = ShadowEncoder(
-        pass,
+        passOf(),
         uniformTransients,
         Matrix4.identity(),
         Vector3.zero(),
@@ -720,7 +729,7 @@ class TtShadows {
       enc.flush();
     }
     // A tracked submit: the transient arenas upload their staged blocks first.
-    rendererSubmissions.submit(cb);
+    if (cb case final c?) rendererSubmissions.submit(c);
     _lap('maps');
     final camera = viewProjection == null
         ? null
