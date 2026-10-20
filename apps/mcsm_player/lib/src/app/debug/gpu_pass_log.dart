@@ -14,25 +14,13 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions;
 
 void installGpuPassLog(String path) {
+  // Written line by line (a capture exits without a last frame callback).
   final out = File(path).openSync(mode: FileMode.write);
-  final buf = StringBuffer();
-  void flush() {
-    if (buf.isEmpty) return;
-    out.writeStringSync(buf.toString());
-    buf.clear();
-  }
-
   rendererSubmissions.debugOnSubmit = (id) {
-    buf.writeln('S $id ${Timeline.now} ${_pass(StackTrace.current)}');
+    out.writeStringSync('S $id ${Timeline.now} ${_pass(StackTrace.current)}\n');
   };
   SchedulerBinding.instance.addPersistentFrameCallback((_) {
-    buf.writeln('F ${Timeline.now}');
-    if (buf.length > 1 << 16) flush();
-  });
-  ProcessSignal.sigterm.watch().listen((_) {
-    flush();
-    out.closeSync();
-    exit(0);
+    out.writeStringSync('F ${Timeline.now}\n');
   });
 }
 

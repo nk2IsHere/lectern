@@ -684,6 +684,18 @@ base class Scene implements SceneGraph {
   /// {@category Rendering}
   int maxGpuFramesInFlight = 1;
 
+  /// mcsm P15: draws the depth prepass in its place when it returns true
+  /// ([DepthPrepassOverride]).
+  DepthPrepassOverride? depthPrepassOverride;
+
+  /// mcsm P15: whether an enabled custom pass asks for scene depth, which
+  /// makes the next render run the depth prepass (unless a debug view is
+  /// active or the projection is invalid; other engine features that want
+  /// the prepass are not counted).
+  bool get customPassesWantDepth => _renderPasses.any(
+    (pass) => pass.enabled && pass.inputs.contains(RenderInput.depth),
+  );
+
   // The frame's shared spot and point shadow tiles while render() runs.
   SharedShadowAtlas? _sharedShadowAtlas;
   RenderView? _sharedShadowAnchor;
@@ -3668,6 +3680,7 @@ base class Scene implements SceneGraph {
             cullingPlanes: view.cullingPlanes,
             cameraTransform: currentJitteredViewProjection,
             primaryView: viewIndex >= 0,
+            override: depthPrepassOverride,
           ),
         );
       }

@@ -665,6 +665,10 @@ class _PlayerAppState extends State<PlayerApp>
             '${(sh.timedUs / sh.timedFrames / 1000).toStringAsFixed(2)} ms '
             '(${sh.casters} casters)',
           );
+          widget.log?.call(
+            'occlusion pass with the depth prepass: ${sh.mergedFrames} '
+            'frames; apart: ${sh.mergeMisses}',
+          );
         }
         if (s.look case final l? when l.timedFrames > 0) {
           widget.log?.call(

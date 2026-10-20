@@ -69,7 +69,9 @@ class DepthPrepass extends RenderGraphPass {
     List<Plane> cullingPlanes = const [],
     Matrix4? cameraTransform,
     bool primaryView = false,
-  }) : _primaryView = primaryView,
+    DepthPrepassOverride? override,
+  }) : _override = override,
+       _primaryView = primaryView,
        _camera = camera,
        _renderScene = renderScene,
        _dimensions = dimensions,
@@ -85,6 +87,9 @@ class DepthPrepass extends RenderGraphPass {
 
   final Matrix4? _cameraTransform;
   final bool _primaryView;
+
+  // mcsm P15: draws the prepass in its place this frame when it returns true.
+  final DepthPrepassOverride? _override;
 
   final Camera _camera;
   final RenderScene _renderScene;
@@ -114,6 +119,9 @@ class DepthPrepass extends RenderGraphPass {
 
   @override
   void execute(RenderGraphContext context) {
+    if (_override case final o? when !_writeNormals) {
+      if (o(DepthPrepassRun._(this, context))) return;
+    }
     final width = _dimensions.width.toInt();
     final height = _dimensions.height.toInt();
 
@@ -203,6 +211,115 @@ class DepthPrepass extends RenderGraphPass {
     context.blackboard.set(kLinearDepthBlackboardKey, linearDepth);
     if (_keepDepthStencil) {
       context.blackboard.set(kPrepassDepthStencilBlackboardKey, depth);
+    }
+  }
+}
+
+/// mcsm P15: draws this frame's depth prepass in place of [DepthPrepass]'s
+/// own pass (it returns true), for an app that renders another geometry
+/// pass of the same items anyway and can write the linear depth from it
+/// (mcsm's shadow occlusion pass, as the exe's G-buffer holds the linear
+/// depth). It must leave the blackboard as the prepass would
+/// ([DepthPrepassRun.publish]); returning false runs the prepass as usual.
+/// Not called when the prepass writes normals.
+typedef DepthPrepassOverride = bool Function(DepthPrepassRun run);
+
+/// One frame's depth prepass, as a [DepthPrepassOverride] sees it: the
+/// prepass's own camera, targets and encoder.
+final class DepthPrepassRun {
+  DepthPrepassRun._(this._pass, this.context);
+  final DepthPrepass _pass;
+  final RenderGraphContext context;
+
+  int get width => _pass._dimensions.width.toInt();
+  int get height => _pass._dimensions.height.toInt();
+  bool get keepDepthStencil => _pass._keepDepthStencil;
+  Vector3 get cameraPosition => _pass._camera.position;
+  Vector3 get cameraForward => _pass._cameraForward;
+
+  /// The view-projection the prepass draws with.
+  Matrix4 get viewProjection =>
+      _pass._cameraTransform ??
+      rasterViewTransformOf(_pass._camera, _pass._dimensions);
+
+  /// The linear depth target's clear value (the far plane, as nothing drawn
+  /// reads) and the depth-stencil's.
+  Vector4 get linearDepthClear => Vector4(_pass._farDepth, 0.0, 0.0, 1.0);
+  double get depthClear => depthRasterOf(_pass._camera).clearDepth;
+
+  /// The prepass's depth compare (nearer or equal).
+  gpu.CompareFunction get depthCompare =>
+      depthRasterOf(_pass._camera).nearerOrEqual;
+
+  /// Whether the prepass's encoder takes [item] before its frustum test:
+  /// drawn, in the layer mask, prepass-participating.
+  bool takes(RenderItem item) =>
+      item.drawsColor &&
+      (item.layers & _pass._layerMask) != 0 &&
+      item.material.depthPrepassParticipates;
+
+  /// A linear depth target of [format] from the prepass's pool (an
+  /// override that writes it through a multi-target pass may need the other
+  /// targets' format; readers use only red, and the prepass writes
+  /// (depth, 0, 0, 1)).
+  gpu.Texture acquireLinearDepth(gpu.PixelFormat format) =>
+      context.texturePool.acquire(
+        TransientTextureDescriptor.color(
+          width: width,
+          height: height,
+          format: format,
+          debugName: 'linear_depth',
+          attachmentKey: 'depth_override',
+        ),
+      );
+
+  /// A stored (device-private) depth-stencil in the prepass's format.
+  gpu.Texture acquireDepthStencil() => context.texturePool.acquire(
+    TransientTextureDescriptor(
+      width: width,
+      height: height,
+      format: depthRasterOf(_pass._camera).depthStencilFormat,
+      enableShaderReadUsage: false,
+      debugName: 'depth_prepass_depth',
+    ),
+  );
+
+  /// Encodes the prepass's own draws into [renderPass] (its states, its
+  /// cull and sort), leaving out the items [skip] accepts.
+  void encode(gpu.RenderPass renderPass, {bool Function(RenderItem)? skip}) {
+    final p = _pass;
+    final encoder = _DepthPrepassEncoder(
+      renderPass,
+      context.transientsBuffer,
+      viewProjection,
+      cullingFrustumOf(p._camera, p._dimensions),
+      depthRasterOf(p._camera),
+      p._camera.position,
+      p._cameraForward,
+      p._layerMask,
+      p._cullingPlanes,
+      writeNormals: false,
+      cameraRight: p._cameraRight,
+      cameraUp: p._cameraUp,
+      primaryView: p._primaryView,
+    );
+    p._renderScene.cull(
+      encoder.frustum,
+      skip == null
+          ? encoder.submit
+          : (item) {
+              if (!skip(item)) encoder.submit(item);
+            },
+      additionalPlanes: p._cullingPlanes,
+    );
+    encoder.flush();
+  }
+
+  /// Publishes the results as the prepass does.
+  void publish(gpu.Texture linearDepth, gpu.Texture depthStencil) {
+    context.blackboard.set(kLinearDepthBlackboardKey, linearDepth);
+    if (_pass._keepDepthStencil) {
+      context.blackboard.set(kPrepassDepthStencilBlackboardKey, depthStencil);
     }
   }
 }

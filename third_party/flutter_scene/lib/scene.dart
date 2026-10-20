@@ -24,6 +24,8 @@
 library;
 
 export 'src/animation.dart' show Animation, AnimationClip, AnimationPlayer;
+// mcsm P15.
+export 'src/render/depth_prepass.dart' show DepthPrepassOverride, DepthPrepassRun;
 
 export 'src/geometry/billboard_geometry.dart'
     show BillboardFacing, BillboardGeometry;

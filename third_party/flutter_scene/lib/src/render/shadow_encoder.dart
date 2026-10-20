@@ -163,6 +163,11 @@ class ShadowEncoder {
   // See SceneEncoder._batchPool: refilled per group, read-only downstream.
   final InstanceDataBatchPool _batchPool = InstanceDataBatchPool();
 
+  /// The items recorded since the last flush, in submission order (mcsm
+  /// P15: the merged occlusion and depth prepass leaves them out of the
+  /// prepass's own draws).
+  List<RenderItem> get recordedItems => _records;
+
   /// Records [item]'s depth, unless it is hidden, translucent (no shadow),
   /// or culled by the light frustum.
   void submit(RenderItem item) => _submit(item, false);

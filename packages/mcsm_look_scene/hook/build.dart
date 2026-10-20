@@ -60,6 +60,7 @@ void main(List<String> args) async {
       buildOutput: output,
       manifestFileName: 'tt_shadow.shaderbundle.json',
       glesLanguageVersion: _gles,
+      includeDirectories: [input.packageRoot.resolve('shaders/')],
     );
   });
 }

@@ -143,3 +143,7 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P14: a submission hook for the GPU pass log
 
 `render/frame_transients.dart`: `GpuSubmissionTracker.debugOnSubmit`, called with each submission's id as it is submitted. The player's `MCSM_GPU_PASS_LOG` (apps/mcsm_player `debug/gpu_pass_log.dart`) names each command buffer by its submitting pass, so the command buffers of a Metal System Trace (one render pass each, ids in submission order) can be read pass by pass. Unset, nothing changes.
+
+## P15: a depth prepass override
+
+`render/depth_prepass.dart`, `scene.dart`: `Scene.depthPrepassOverride` (a `DepthPrepassOverride`) is called in the depth prepass's place each frame it runs (not when it writes normals); returning true means it drew the prepass's outputs itself through `DepthPrepassRun` (the prepass's camera, view-projection, clears, item filter `takes`, pool targets, its encoder `encode(pass, skip:)` and `publish`). `Scene.customPassesWantDepth` says whether an enabled custom pass asks for depth (the prepass's trigger in mcsm). mcsm's shadow occlusion pass draws the opaque TtMesh items anyway, so it writes their linear depth as a second target and the prepass encodes only the rest (as the exe's G-buffer holds the linear depth). Unset, nothing changes.

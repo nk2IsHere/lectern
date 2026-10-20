@@ -16,8 +16,7 @@ import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 import 'package:flutter_scene/src/render/viewport_camera.dart'
     show cullingFrustum;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
-    show loadPace;
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show loadPace;
 import 'package:vector_math/vector_math.dart';
 
 import 'agent_bounds.dart';
@@ -280,7 +279,14 @@ class LookBinding {
       f('look.viewCull', sw.elapsedMicroseconds / 1000);
       f('count.viewCulled', _viewCulled.length.toDouble());
     }
-    shadows?.render(scene, viewProjection: viewProjection);
+    if (shadows case final s?) {
+      // With the depth prepass running this frame (depth of field), the
+      // occlusion pass draws the prepass's linear depth too (flutter_scene
+      // P15), as the exe's G-buffer holds it.
+      scene.depthPrepassOverride ??= s.prepassOverride;
+      s.mergeWithPrepass = scene.customPassesWantDepth;
+      s.render(scene, viewProjection: viewProjection);
+    }
   }
 
   /// The items [beforeRender] took out of the colour pass get their layers

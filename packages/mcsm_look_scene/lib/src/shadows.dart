@@ -1,6 +1,7 @@
 // The occlusion pass swaps TtMesh's shadow depth surface through
 // flutter_scene's internals (0.24.3 is pinned), as materials.dart does.
 // ignore_for_file: invalid_use_of_internal_member
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -27,7 +28,7 @@ import 'package:flutter_scene/src/render/render_stats.dart'
     show activeRenderCounters;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/shadow_encoder.dart'
-    show ShadowEncoder;
+    show ShadowCasterFilter, ShadowEncoder, shadowCasterAccepted;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/uniform_slots.dart';
 // ignore: implementation_imports
@@ -189,7 +190,13 @@ class TtShadows {
         PreprocessedMaterial,
         (Map<DepthSurfaceKind, gpu.Shader>, Map<DepthSurfaceKind, gpu.Shader>)
       >{};
+
+  /// [_opaque]'s materials with the merged pass's occlusion shader
+  /// ([ttShadowOcclusionDepth]) in the shadow slot.
+  final _opaqueDepth =
+      <PreprocessedMaterial, Map<DepthSurfaceKind, gpu.Shader>>{};
   gpu.Shader? _casterShader, _occlusionShader, _filterShader;
+  gpu.Shader? _occlusionDepthShader;
 
   /// The occlusion buffer at the render size: the pass's output (A), the
   /// horizontal filter's (B) and the vertical one's (C, what receivers read).
@@ -378,9 +385,16 @@ class TtShadows {
     gpu.Shader fragment,
     TransientWriter transients,
   ) {
-    if (!identical(fragment, _occlusionShader)) return false;
+    final merged = identical(fragment, _occlusionDepthShader);
+    if (!merged && !identical(fragment, _occlusionShader)) return false;
     final m = item.material as PreprocessedMaterial;
     _bindDepthCommon(m, pass, fragment, transients);
+    if (merged) {
+      pass.bindUniform(
+        fragment.cachedUniformSlot('TtPrepassInfo'),
+        transients.emplace(ByteData.sublistView(_prepassForward)),
+      );
+    }
     final receives = _receiving.contains(m);
     pass
       ..bindTexture(
@@ -441,6 +455,11 @@ class TtShadows {
     _casterShader = await ttShadowCaster();
     _occlusionShader = await ttShadowOcclusion();
     _filterShader = await ttShadowFilter();
+    // The merged pass needs multiple render targets, which Metal has
+    // (Impeller's GLES backend binds only the first).
+    if (Platform.isMacOS) {
+      _occlusionDepthShader = await ttShadowOcclusionDepth();
+    }
   }
 
   /// Registers an opaque material that draws into the occlusion buffer: a
@@ -459,6 +478,9 @@ class TtShadows {
         kind: ?m.depthSurfaceShader(kind),
     };
     _opaque[m] = (own, {...own, DepthSurfaceKind.shadow: occlusion});
+    if (_occlusionDepthShader case final d?) {
+      _opaqueDepth[m] = {...own, DepthSurfaceKind.shadow: d};
+    }
   }
 
   /// The render size: sRandomLookup is read at screen pixel × 20 / size.
@@ -508,6 +530,7 @@ class TtShadows {
     // The look opens the frame (LookBinding.beforeRender); called on its
     // own (tests, or bounds of its own) this render opens it.
     if (_ownsBounds || !bounds.live) bounds.beginFrame(scene.renderScene);
+    _checkPending();
     try {
       _render(scene, viewProjection, cullToView);
     } finally {
@@ -742,12 +765,222 @@ class TtShadows {
     _lap('push');
     occlusionDrawn = false;
     if (camera != null && (count > 0 || goboOn || PipelineWarm.active)) {
+      // With the depth prepass running this frame, the occlusion pass is
+      // drawn in its place, writing the prepass's linear depth too
+      // ([prepassOverride]).
+      if (mergeWithPrepass &&
+          !_mergeBroken &&
+          _occlusionDepthShader != null &&
+          !PipelineWarm.active) {
+        _pending = (scene, camera);
+        return;
+      }
       _occlusion(scene, camera);
     }
     // Without this frame's buffer (no render camera, no render size or no
     // shaders), receivers take no shadow rather than a stale one.
     if (!occlusionDrawn && (count > 0 || goboOn)) _push(drawn: false);
   }
+
+  /// Whether the scene runs the depth prepass the next render (the look
+  /// sets it before [render]: `Scene.customPassesWantDepth`); the
+  /// occlusion pass then waits for [prepassOverride].
+  bool mergeWithPrepass = false;
+
+  /// The frame's occlusion pass, waiting for the depth prepass.
+  (Scene, ScreenCamera)? _pending;
+
+  /// A frame deferred its occlusion pass and the prepass never came: the
+  /// prediction is wrong for this scene, so the pass is no longer deferred.
+  bool _mergeBroken = false;
+
+  /// flutter_scene P15's depth prepass override (`Scene.depthPrepassOverride`):
+  /// the occlusion pass [render] deferred, drawn with the prepass's linear
+  /// depth as a second target, then the prepass's own draws of the items
+  /// it didn't draw (hulls, other opaque materials). Where it can't match
+  /// the prepass exactly (another size, camera or item set) the occlusion
+  /// pass and the prepass run apart as before.
+  bool prepassOverride(DepthPrepassRun run) {
+    final p = _pending;
+    _pending = null;
+    if (p == null) {
+      _miss('no occlusion pass this frame');
+      return false;
+    }
+    final (scene, camera) = p;
+    if (_occlusionMerged(scene, camera, run)) {
+      mergedFrames++;
+      return true;
+    }
+    _occlusion(scene, camera);
+    if (!occlusionDrawn && (count > 0 || _goboOn)) _push(drawn: false);
+    return false;
+  }
+
+  /// Called before each render: a deferral the last render never took up
+  /// stops deferring (and that frame's receivers read last frame's buffer).
+  void _checkPending() {
+    if (_pending == null) return;
+    _pending = null;
+    _mergeBroken = true;
+    warn?.call(
+      'look: the shadow occlusion pass waited for a depth prepass that did '
+      'not run; it is drawn on its own from now on',
+    );
+  }
+
+  /// Frames the occlusion pass drew the prepass's depth, and why the
+  /// others didn't (the player's run log).
+  int mergedFrames = 0;
+  final mergeMisses = <String, int>{};
+  void _miss(String why) => mergeMisses[why] = (mergeMisses[why] ?? 0) + 1;
+
+  static bool _sameMatrix(Matrix4 a, Matrix4 b) {
+    final x = a.storage, y = b.storage;
+    for (var i = 0; i < 16; i++) {
+      if (x[i] != y[i]) return false;
+    }
+    return true;
+  }
+
+  final _mergedItems = Set<RenderItem>.identity();
+
+  bool _occlusionMerged(Scene scene, ScreenCamera camera, DepthPrepassRun run) {
+    final o = _occ;
+    final filter = _filterShader;
+    final depthShader = _occlusionDepthShader;
+    if (o == null || filter == null || depthShader == null || _opaque.isEmpty) {
+      _miss('no targets or shaders');
+      return false;
+    }
+    // One depth buffer for both: the same size, view, clear and compare.
+    if (o.width != run.width ||
+        o.height != run.height ||
+        run.depthClear != 1.0 ||
+        run.depthCompare != gpu.CompareFunction.lessEqual ||
+        !_sameMatrix(run.viewProjection, camera.viewProjection)) {
+      _miss(
+        o.width != run.width || o.height != run.height
+            ? 'size ${o.width}x${o.height} vs ${run.width}x${run.height}'
+            : !_sameMatrix(run.viewProjection, camera.viewProjection)
+            ? 'view-projection'
+            : 'depth clear or compare',
+      );
+      return false;
+    }
+    // Every item the occlusion pass may draw must be one the prepass takes,
+    // or its depth would hide the prepass's items behind it.
+    // (Agents wholly out of view are left out by both: their boxes.)
+    final frustum = Frustum.matrix(camera.viewProjection);
+    for (final it in scene.renderScene.items) {
+      if (!it.primitiveVisible || !_opaque.containsKey(it.material)) continue;
+      if (bounds.ownerOf(it) case final ob? when bounds.outside(ob, frustum)) {
+        continue;
+      }
+      // What ShadowEncoder.submit takes before its frustum test.
+      if (!shadowCasterAccepted(it, ShadowCasterFilter.all, 0xFF) ||
+          !it.material.isOpaque() ||
+          it.material.displayReferred) {
+        continue;
+      }
+      if (!run.takes(it)) {
+        _miss(
+          'an item the prepass does not take '
+          '(drawsColor ${it.drawsColor}, layers ${it.layers}, '
+          'participates ${it.material.depthPrepassParticipates})',
+        );
+        return false;
+      }
+    }
+    final linearDepth = run.acquireLinearDepth(
+      // Flutter GPU builds a pass's pipelines with its first target's
+      // format for every target, so both are RGBA32F.
+      gpu.PixelFormat.r32g32b32a32Float,
+    );
+    final depthStencil = run.acquireDepthStencil();
+    final cb = gpu.gpuContext.createCommandBuffer();
+    final pass = cb.createRenderPass(
+      gpu.RenderTarget(
+        colorAttachments: [
+          gpu.ColorAttachment(texture: o.a, clearValue: Vector4.zero()),
+          gpu.ColorAttachment(
+            texture: linearDepth,
+            clearValue: run.linearDepthClear,
+          ),
+        ],
+        depthStencilAttachment: gpu.DepthStencilAttachment(
+          texture: depthStencil,
+          depthClearValue: run.depthClear,
+          depthStoreAction: gpu.StoreAction.store,
+        ),
+      ),
+    );
+    pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
+    for (final MapEntry(key: m, value: occ) in _opaqueDepth.entries) {
+      m.setDepthSurfaceShaders(occ);
+    }
+    _prepassForward
+      ..[0] = run.cameraForward.x
+      ..[1] = run.cameraForward.y
+      ..[2] = run.cameraForward.z;
+    _mergedItems.clear();
+    try {
+      final enc = ShadowEncoder(
+        pass,
+        uniformTransients,
+        camera.viewProjection,
+        // The prepass's camera position: the linear depth reads
+        // v_viewvector (the occlusion doesn't).
+        run.cameraPosition,
+        ShadowCasterFaces.front,
+        surfaceBinder: _bindOcclusionSurface,
+        engineVertexFor: (item, f) => identical(f, depthShader),
+      );
+      for (final it in scene.renderScene.items) {
+        if (it.primitiveVisible && _opaque.containsKey(it.material)) {
+          if (bounds.ownerOf(it) case final ob?
+              when bounds.outside(ob, enc.frustum)) {
+            continue;
+          }
+          enc.submit(it);
+        }
+      }
+      _mergedItems.addAll(enc.recordedItems);
+      enc.flush();
+    } finally {
+      for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
+        m.setDepthSurfaceShaders(own);
+      }
+    }
+    rendererSubmissions.submit(cb);
+    _lap('occlusion');
+    // The prepass's draws of everything else, over the same targets.
+    final cb2 = gpu.gpuContext.createCommandBuffer();
+    final pass2 = cb2.createRenderPass(
+      gpu.RenderTarget.singleColor(
+        gpu.ColorAttachment(
+          texture: linearDepth,
+          loadAction: gpu.LoadAction.load,
+        ),
+        depthStencilAttachment: gpu.DepthStencilAttachment(
+          texture: depthStencil,
+          depthLoadAction: gpu.LoadAction.load,
+          depthStoreAction: run.keepDepthStencil
+              ? gpu.StoreAction.store
+              : gpu.StoreAction.dontCare,
+        ),
+      ),
+    );
+    run.encode(pass2, skip: _mergedItems.contains);
+    rendererSubmissions.submit(cb2);
+    run.publish(linearDepth, depthStencil);
+    _filterPasses(o, filter, camera);
+    _lap('filter');
+    occlusionDrawn = true;
+    return true;
+  }
+
+  final _prepassForward = Float32List(4);
 
   /// The occlusion buffer for this frame's maps, seen by [camera]: every
   /// opaque TtMesh item's occlusion (receivers) or clear value (the rest)
@@ -803,6 +1036,17 @@ class TtShadows {
     }
     rendererSubmissions.submit(cb);
     _lap('occlusion');
+    _filterPasses(o, filter, camera);
+    _lap('filter');
+    occlusionDrawn = true;
+  }
+
+  /// FX_OcclusionFilter over [o]'s pass output.
+  void _filterPasses(
+    _OcclusionTargets o,
+    gpu.Shader filter,
+    ScreenCamera camera,
+  ) {
     // Post pass 22: horizontal (ps 5556) into B, vertical (ps 5557) into C.
     final w = o.width.toDouble(), h = o.height.toDouble();
     _filter(
@@ -821,8 +1065,6 @@ class TtShadows {
       1,
       occlusionFilterScale(h, camera.p11, camera.far),
     );
-    _lap('filter');
-    occlusionDrawn = true;
   }
 
   static final gpu.Shader _fullscreen = baseShaderLibrary['FullscreenVertex']!;

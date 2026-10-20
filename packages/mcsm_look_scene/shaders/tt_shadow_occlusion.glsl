@@ -1,0 +1,230 @@
+// The body of tt_shadow_occlusion.frag and tt_shadow_occlusion_depth.frag.
+
+// S1's shadow occlusion buffer for TtMesh surfaces (RT10 "Occlusion", RGBA8,
+// full size [EXE 0x9836dc..0x983708]), as the G-buffer (effect 9) and the
+// per-caster apply passes (effect 48 DirectionalLightShadow_High, program
+// 41425 = VAR_PCF_SAMPLE, ps 5610) leave it, drawn forward per pixel from the
+// render camera before the colour pass (TtShadows):
+//   r, g = the linear depth (view depth / far) packed: x = frc(d) − frc(255d)/255,
+//          y = frc(255d), both UNORM8 (a tap reads x + y/255);
+//   b    = the view-space vertex normal's x (UNORM8: negatives store 0);
+//   a    = occ = MAX over the casters (BLENDOPALPHA MAX) of
+//          0.25·Σ(1 − lit_i)·sat(N·L + doublesided)·Light Intensity, UNORM8.
+// Type-5 projectors (Gobo Shadows: effect 49 ProjectedTextureShadow, ps 5630,
+// one apply pass per light after the shadow light's in the scene's light
+// order, same blend) then write, at their receivers' pixels: inside the
+// light's frustum r, g = the G-buffer's encoded normal (s0.xy), b = a =
+// gobo.r·Light Intensity; outside it 0 (alpha MAX keeps the rest).
+// Non-receivers (and receivers on frames with no casters) keep the clear value
+// for g, b, a ("Clear occlusion"); r carries the unpacked depth for every
+// drawn pixel, the filter's centre depth (sLinearDepthMap, RT1 of the
+// G-buffer). The target is RGBA32F: the stored values are the RGBA8 ones (q8
+// below) and a linear read of the packed pair equals one of x + y/255.
+// FX_OcclusionFilter (tt_shadow_filter.frag) then blurs a; receivers read the
+// result at their own pixel (program 22, ps 19).
+//
+// Installed as TtMesh's shadow depth surface for that pass only (TtShadows),
+// which binds its inputs: TtDepthParams and the diffuse map from the
+// material, and for a receiver the atlas, tt_shadow_info (the caster rows
+// plus the render camera) and sRandomLookup (other materials: the
+// placeholders the material would bind).
+
+precision highp float;
+
+in highp vec3 v_position;
+in vec3 v_normal;
+in highp vec3 v_viewvector;
+in highp vec2 v_texture_coords;
+in highp vec2 v_texture_coords_1;
+in vec4 v_color;
+in vec4 v_tangent;
+
+#ifdef TT_OCCLUSION_DEPTH
+// The depth prepass's target as a second output (TtShadows' merged pass,
+// flutter_scene P15): the linear depth exactly as the prepass's
+// TtMesh surface writes it.
+layout(location = 0) out vec4 frag_color;
+layout(location = 1) out vec4 frag_depth;
+uniform TtPrepassInfo {
+  vec4 camera_forward;  // xyz: the prepass's camera forward
+}
+prepass_info;
+#else
+out vec4 frag_color;
+#endif
+
+// The members of tt_mesh.fmat's parameter block this pass reads, gathered
+// from the material's block per draw (TtShadows, perf plan D).
+uniform TtDepthParams {
+  vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
+  vec4 lm;             // y: alpha ref, z: vertex alpha
+  vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
+  vec4 shadow;         // x: 1 = the buffer is drawn, y: 1 = receives the
+                       // shadow light, 2 = only projectors, z: Light
+                       // Intensity, w: doublesided
+  vec4 shadow_light;   // xyz: toward the light (Telltale frame)
+  vec4 shadow_screen;  // xy: 20 / screen size, z: tile texels (1024),
+                       // w: the projectors received (bit i = projector i)
+}
+material_params;
+
+uniform sampler2D diffuse_map;
+uniform sampler2D tt_shadow_atlas;
+uniform sampler2D tt_shadow_info;
+uniform sampler2D random_lookup;
+uniform sampler2D tt_gobo_map;
+
+// The render camera in tt_shadow_info's row 15: texel 0 = screen right (xyz),
+// texel 1 = the planar view depth row, texel 2 = (1/far, casters drawn),
+// texel 3 = screen up (xyz).
+const int kCameraRow = 15;
+
+// Projector i in rows 16 + 2i and 17 + 2i: texels 0..2 = the flutter_scene
+// world → light clip x, y, w rows, texel 3 = (Light Intensity, 1 = drawn this
+// frame, 1 = after the shadow light in the light list); then the texture
+// matrix (m00, m01, m10, m11) and (m30, m31).
+const int kGoboRow = 16;
+const int kMaxGobos = 8;
+
+// One texel of tt_shadow_info (4 × 32, nearest): texture() at its centre (the
+// bundle's legacy GLSL targets have no texel fetch).
+vec4 Info(int x, int y) {
+  return texture(tt_shadow_info, (vec2(float(x), float(y)) + 0.5) / vec2(4.0, 32.0));
+}
+
+// F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
+vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
+
+// D3D9 UNORM8 store.
+float Q8(float x) { return floor(clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 255.0; }
+
+// One texel of a caster's map (clamped to the tile, as the exe's own
+// texture clamps).
+float TtShadowDepth(vec2 tileXY, vec2 texel) {
+  float n = material_params.shadow_screen.z;
+  vec2 c = clamp(texel, vec2(0.0), vec2(n - 1.0));
+  return texture(tt_shadow_atlas, (tileXY + (c + 0.5) / n) / 3.0).r;
+}
+
+// D24X8 hardware PCF (VAR_PCF_SAMPLE): a bilinear-weighted 2×2 compare at the
+// saturated tap coordinate.
+float TtTapLit(vec2 t, vec2 tileXY, float z) {
+  float n = material_params.shadow_screen.z;
+  vec2 tex = clamp(t, 0.0, 1.0) * n - 0.5;
+  vec2 b = floor(tex);
+  vec2 f = tex - b;
+  float s00 = TtShadowDepth(tileXY, b) >= z ? 1.0 : 0.0;
+  float s10 = TtShadowDepth(tileXY, b + vec2(1.0, 0.0)) >= z ? 1.0 : 0.0;
+  float s01 = TtShadowDepth(tileXY, b + vec2(0.0, 1.0)) >= z ? 1.0 : 0.0;
+  float s11 = TtShadowDepth(tileXY, b + vec2(1.0, 1.0)) >= z ? 1.0 : 0.0;
+  return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+}
+
+// One caster's occlusion: 4 taps rotated by sRandomLookup with the kernel
+// k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1).
+float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
+  vec3 s = vec3(dot(Info(0, i), p1),
+                dot(Info(1, i), p1),
+                dot(Info(2, i), p1));
+  // A pixel whose four taps all leave the tile on one axis (the kernel
+  // reaches 1.5/1024) reads only the gutter, which keeps the clear depth 1:
+  // every tap is lit, and what the caster adds is 0 (at most a rounding
+  // residue far below the 8-bit store's half step). Skipped (perf: most
+  // pixels are outside most casters' maps).
+  float m = 2.0 / material_params.shadow_screen.z;
+  if (s.x < -m || s.x > 1.0 + m || s.y < -m || s.y > 1.0 + m) {
+    return 0.0;
+  }
+  vec2 tileXY = Info(3, i).xy;
+  float z = clamp(s.z, 0.0, 1.0);
+  float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
+              TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
+              TtTapLit(s.xy + (-1.125 / 1024.0) * rnd.zw, tileXY, z) +
+              TtTapLit(s.xy + (1.5 / 1024.0) * rnd.xy, tileXY, z);
+  return 0.25 * (4.0 - lit) * ndl * material_params.shadow.z;
+}
+
+void main() {
+  vec4 d = texture(diffuse_map, v_texture_coords * material_params.uv_xform.xy +
+                                    material_params.uv_xform.zw);
+  float va = material_params.mode.w > 0.5 ? v_color.a : 1.0;
+  float a = d.a * va * material_params.lm.z;
+  if (material_params.mode.z > 0.5 && a <= material_params.lm.y) {
+    discard;
+  }
+#ifdef TT_OCCLUSION_DEPTH
+  float view_depth = -dot(v_viewvector, prepass_info.camera_forward.xyz);
+  frag_depth = vec4(view_depth, 0.0, 0.0, 1.0);
+#endif
+  vec4 p1 = vec4(v_position, 1.0);
+  vec4 cam = Info(2, kCameraRow);
+  float invFar = cam.x;
+  float casters = cam.y;
+  vec4 depthRow = Info(1, kCameraRow);
+  float depth = dot(depthRow, p1) * invFar;
+  frag_color = vec4(depth, 0.0, 0.0, 0.0);
+  vec3 n = normalize(v_normal);
+  bool shadowPass = material_params.shadow.y > 0.5 &&
+                    material_params.shadow.y < 1.5 && casters > 0.5;
+  if (shadowPass) {
+    // The apply pass's N·L: the G-buffer's interpolated vertex normal.
+    float ndl = clamp(dot(TtFrame(n), material_params.shadow_light.xyz) +
+                          material_params.shadow.w,
+                      0.0, 1.0);
+    vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) *
+                   2.0 - 1.0;
+    float occ = 0.0;
+    for (int i = 0; i < 9; i++) {
+      if (float(i) >= casters) {
+        break;
+      }
+      occ = max(occ, TtCasterOcc(i, p1, ndl, rnd));
+    }
+    float hi = fract(depth), lo = fract(255.0 * depth);
+    vec3 right = Info(0, kCameraRow).xyz;
+    frag_color = vec4(depth, Q8(hi - lo / 255.0) + Q8(lo) / 255.0, Q8(dot(n, right)), Q8(occ));
+  }
+  float mask = material_params.shadow_screen.w;
+  if (mask > 0.5) {
+    // SceneGBuffer's normal (effect 9): the view-space vertex normal,
+    // spheremap-encoded, xy = n.xy / sqrt(8·n.z + 8) + 0.5.
+    vec3 nv = vec3(dot(n, Info(0, kCameraRow).xyz), dot(n, Info(3, kCameraRow).xyz),
+                   -dot(n, depthRow.xyz));
+    vec2 enc = nv.xy / sqrt(8.0 * nv.z + 8.0) + 0.5;
+    float encPacked = Q8(enc.x) + Q8(enc.y) / 255.0;
+    for (int i = 0; i < kMaxGobos; i++) {
+      if (mod(floor(mask / exp2(float(i))), 2.0) < 0.5) {
+        continue;
+      }
+      int row = kGoboRow + 2 * i;
+      vec4 st = Info(3, row);
+      if (st.y < 0.5) {
+        continue;
+      }
+      float cx = dot(Info(0, row), p1);
+      float cy = dot(Info(1, row), p1);
+      float cw = dot(Info(2, row), p1);
+      // ps 5630: inside iff x − w, y − w, −x − w, −y − w are all ≥ 0 (w < 0
+      // in front of the light); else 0.
+      bool inside = cx - cw >= 0.0 && cy - cw >= 0.0 && -cx - cw >= 0.0 &&
+                    -cy - cw >= 0.0;
+      float g = 0.0, rg = 0.0;
+      if (inside) {
+        vec4 m0 = Info(0, row + 1);
+        vec2 m1 = Info(1, row + 1).xy;
+        vec2 uv = vec2(cx * m0.x + cy * m0.z + m1.x * cw,
+                       cx * m0.y + cy * m0.w + m1.y * cw) / cw;
+        g = Q8(texture(tt_gobo_map, uv).r * st.x);
+        rg = encPacked;
+      }
+      // RGB is written ONE/ZERO by every apply pass: the last pass at the
+      // pixel wins (a projector before the shadow light in the light list
+      // is overwritten by the shadow light's passes); alpha is MAX.
+      if (!(shadowPass && st.z < 0.5)) {
+        frag_color.g = rg;
+        frag_color.b = g;
+      }
+      frag_color.a = max(frag_color.a, g);
+    }
+  }
+}

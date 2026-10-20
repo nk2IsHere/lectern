@@ -95,6 +95,12 @@ Future<gpu.Shader> ttShadowCaster() =>
 Future<gpu.Shader> ttShadowOcclusion() =>
     _ttShadowShader('TtShadowOcclusionFragment');
 
+/// [ttShadowOcclusion] that also writes the depth prepass's linear depth as
+/// a second output (`shaders/tt_shadow_occlusion_depth.frag`; TtShadows'
+/// merged pass).
+Future<gpu.Shader> ttShadowOcclusionDepth() =>
+    _ttShadowShader('TtShadowOcclusionDepthFragment');
+
 /// FX_OcclusionFilter, one direction (`shaders/tt_shadow_filter.frag`).
 Future<gpu.Shader> ttShadowFilter() =>
     _ttShadowShader('TtShadowFilterFragment');
