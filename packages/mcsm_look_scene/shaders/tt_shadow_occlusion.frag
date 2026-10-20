@@ -114,6 +114,15 @@ float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
   vec3 s = vec3(dot(Info(0, i), p1),
                 dot(Info(1, i), p1),
                 dot(Info(2, i), p1));
+  // A pixel whose four taps all leave the tile on one axis (the kernel
+  // reaches 1.5/1024) reads only the gutter, which keeps the clear depth 1:
+  // every tap is lit, and what the caster adds is 0 (at most a rounding
+  // residue far below the 8-bit store's half step). Skipped (perf: most
+  // pixels are outside most casters' maps).
+  float m = 2.0 / material_params.shadow_screen.z;
+  if (s.x < -m || s.x > 1.0 + m || s.y < -m || s.y > 1.0 + m) {
+    return 0.0;
+  }
   vec2 tileXY = Info(3, i).xy;
   float z = clamp(s.z, 0.0, 1.0);
   float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
