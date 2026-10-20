@@ -417,7 +417,10 @@ class JointOps extends MixOps<JointValue> {
     final neg = q.w < 0;
     final rx = neg ? -q.x : q.x, ry = neg ? -q.y : q.y;
     final rz = neg ? -q.z : q.z, rw = neg ? -q.w : q.w;
-    final angle = 2 * libm.acos(rw.clamp(-1.0, 1.0));
+    // rw.clamp(-1.0, 1.0) without the call: double.clamp compares through
+    // compareTo, so NaN (greater than everything there) gives the upper bound.
+    final c = rw.isNaN ? 1.0 : (rw < -1.0 ? -1.0 : (rw > 1.0 ? 1.0 : rw));
+    final angle = 2 * libm.acos(c);
     final sinHalf = math.sqrt(math.max(0, 1 - rw * rw));
     if (sinHalf < 1e-7) return out..setValues(0, 0, 0, 1);
     final axis = _axis

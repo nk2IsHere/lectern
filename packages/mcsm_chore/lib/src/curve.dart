@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// One `KeyframedValue` sample: [tangent] is Telltale's mode (1 stepped, 2 linear,
 /// 3 smooth, 4 flat).
 class Key<T> {
@@ -11,6 +13,11 @@ class Key<T> {
 class Curve<T> {
   Curve(List<Key<T>> keys) : keys = List.unmodifiable(keys);
   final List<Key<T>> keys;
+
+  // A float curve's keys as flat lists, made at its first evaluation
+  // ([FloatCurve.evalFloat]; perf: no Key objects or boxed values per read).
+  Float64List? _times, _values;
+  Int8List? _tangents;
 
   bool get isEmpty => keys.isEmpty;
 
@@ -55,23 +62,44 @@ extension FloatCurve on Curve<double> {
   /// (0x568c80), so an empty `Time` holds its resource at t = 0 and an empty
   /// `contribution` mutes it.
   double evalFloat(double t) {
-    if (keys.isEmpty) return 0;
-    final i = _at(t);
-    if (i < 0) return keys.first.value;
-    if (i >= keys.length - 1) return keys.last.value;
-    final k0 = keys[i], k1 = keys[i + 1];
-    final span = k1.time - k0.time;
-    if (span <= 0) return k1.value;
-    final v0 = k0.value, v1 = k1.value;
-    if (k0.tangent == 1) return v0;
-    final s = (t - k0.time) / span;
-    final p0 = switch (k0.tangent) {
-      3 => i > 0 ? keys[i - 1].value : v0,
+    final times = _times ??= Float64List.fromList([
+      for (final k in keys) k.time,
+    ]);
+    final values = _values ??= Float64List.fromList([
+      for (final k in keys) k.value,
+    ]);
+    final tangents = _tangents ??= Int8List.fromList([
+      for (final k in keys) k.tangent,
+    ]);
+    final n = times.length;
+    if (n == 0) return 0;
+    // [_at]: the last key with time ≤ t, −1 before the first.
+    var lo = 0, hi = n - 1, i = -1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (times[mid] <= t) {
+        i = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (i < 0) return values[0];
+    if (i >= n - 1) return values[n - 1];
+    final t0 = times[i], t1 = times[i + 1];
+    final span = t1 - t0;
+    final v0 = values[i], v1 = values[i + 1];
+    if (span <= 0) return v1;
+    final tan0 = tangents[i];
+    if (tan0 == 1) return v0;
+    final s = (t - t0) / span;
+    final p0 = switch (tan0) {
+      3 => i > 0 ? values[i - 1] : v0,
       4 => v1,
       _ => 2 * v0 - v1,
     };
-    final p3 = switch (k1.tangent) {
-      3 => i + 2 < keys.length ? keys[i + 2].value : v1,
+    final p3 = switch (tangents[i + 1]) {
+      3 => i + 2 < n ? values[i + 2] : v1,
       4 => v0,
       _ => 2 * v1 - v0,
     };
@@ -82,4 +110,5 @@ extension FloatCurve on Curve<double> {
             (2 * p0 - 5 * v0 + 4 * v1 - p3) * s2 +
             (-p0 + 3 * v0 - 3 * v1 + p3) * s3);
   }
+
 }
