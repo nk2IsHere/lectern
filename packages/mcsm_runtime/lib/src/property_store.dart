@@ -597,8 +597,19 @@ class PropertyStore {
   /// (the world's Location Info scan, the exe's key callback 0x4ebfa0).
   final _watched = <int, int>{};
 
-  /// Starts counting writes of [crc] ([keyClock]).
-  void watchKey(int crc) => _watched.putIfAbsent(crc, () => 0);
+  /// Starts counting writes of [crc] ([keyClock]) and recording the sets
+  /// they land in ([takeWritten]).
+  void watchKey(int crc) {
+    _watched.putIfAbsent(crc, () => 0);
+    _setsOf.add(crc);
+  }
+
+  /// Starts counting writes of [crc] ([keyClock]) only (perf: a memo of a
+  /// key's resolved value, the look's valueOf).
+  void countKey(int crc) => _watched.putIfAbsent(crc, () => 0);
+
+  /// The watched keys whose writes record their sets.
+  final _setsOf = <int>{};
 
   /// The writes of a watched [crc] so far (null when it isn't watched).
   int? keyClock(int crc) => _watched[crc];
@@ -608,7 +619,9 @@ class PropertyStore {
     final c = _watched[crc];
     if (c == null) return;
     _watched[crc] = c + 1;
-    (_watchedSets[crc] ??= Set.identity()).add(set);
+    if (_setsOf.contains(crc)) {
+      (_watchedSets[crc] ??= Set.identity()).add(set);
+    }
   }
 
   final _watchedSets = <int, Set<PropSet>>{};

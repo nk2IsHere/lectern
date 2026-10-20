@@ -359,19 +359,54 @@ class SceneHost {
       // reads its own scene's entries, live or not (a preload).
       final symbols = <String, int>{};
       final fromSlice = <String, Map<String, Object?>>{};
+      // Each (agent, key)'s answer, kept while nothing could have changed it
+      // (perf: an agent's look is re-read whenever any of its properties
+      // moves, and most of the keys it reads are absent, two walks of the
+      // set's chain each): the same set, no parent list changed (the
+      // store's structClock) and no write or removal of either form of the
+      // key in any set (its keyClock).
+      final memo = <String, Map<String, _ValueMemo>>{};
       Object? valueOf(String agent, String key) {
         final e = entryOf(agent);
         final set = runtime.properties(agent, entry: e).set;
+        final store = set.store;
+        final k = keyOf(key);
+        final sym = symbols[key] ??= keyOf(symbolOf(key));
+        final byAgent = memo[agent] ??= {};
+        final m = byAgent[key];
+        if (m != null &&
+            identical(m.set, set) &&
+            m.structClock == store.structClock &&
+            m.keyClock == store.keyClock(k) &&
+            m.symClock == store.keyClock(sym)) {
+          return m.value;
+        }
+        store
+          ..countKey(k)
+          ..countKey(sym);
+        final Object? v;
         // One walk of the set's chain per form of the key (has, then the
         // value, walked it twice).
-        if (set.get(keyOf(key)) case final pv?) return pv.value;
-        final sym = symbols[key] ??= keyOf(symbolOf(key));
-        if (set.get(sym) case final pv?) return pv.value;
-        final byKey = fromSlice[agent] ??= {};
-        if (byKey.containsKey(key)) return byKey[key];
-        return byKey[key] = e == null
-            ? slice.agentValue(agent, key)
-            : slice.agentValueOf(e, key);
+        if (set.get(k) case final pv?) {
+          v = pv.value;
+        } else if (set.get(sym) case final pv?) {
+          v = pv.value;
+        } else {
+          final byKey = fromSlice[agent] ??= {};
+          v = byKey.containsKey(key)
+              ? byKey[key]
+              : byKey[key] = e == null
+                    ? slice.agentValue(agent, key)
+                    : slice.agentValueOf(e, key);
+        }
+        byAgent[key] = _ValueMemo(
+          set,
+          store.structClock,
+          store.keyClock(k)!,
+          store.keyClock(sym)!,
+          v,
+        );
+        return v;
       }
 
       final sceneName = episode ? sceneFile : null;
@@ -553,3 +588,18 @@ const _framesInFlight = 2;
 /// agent's own (episode).
 int propertyVersion(Runtime rt, String agent, [SliceAgent? entry]) =>
     rt.agentSet(agent, entry: entry).deepVersion;
+
+/// One memoized answer of a look's valueOf (SceneHost): valid while the set,
+/// the store's structClock and both key forms' keyClocks are as recorded.
+final class _ValueMemo {
+  _ValueMemo(
+    this.set,
+    this.structClock,
+    this.keyClock,
+    this.symClock,
+    this.value,
+  );
+  final PropSet set;
+  final int structClock, keyClock, symClock;
+  final Object? value;
+}
