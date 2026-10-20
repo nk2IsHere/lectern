@@ -178,6 +178,7 @@ final class JointArena {
 JointArena? jointArena;
 
 /// A value to write a result into: the arena's when one is active, else new.
+@pragma('vm:prefer-inline')
 JointValue freshJoint() =>
     jointArena?.take() ??
     JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
@@ -226,6 +227,7 @@ class JointOps extends MixOps<JointValue> {
   }
 
   /// One item of [weightedSum].
+  @pragma('vm:prefer-inline')
   static void _accumulate(
     Quaternion q,
     Vector3 t,
@@ -241,7 +243,12 @@ class JointOps extends MixOps<JointValue> {
   }
 
   @override
-  JointValue weighted1(JointValue v, double w) {
+  JointValue weighted1(JointValue v, double w) => _w1(v, w);
+
+  // The overrides' bodies as non-overriding members (perf: a call through
+  // these takes no generic covariance check; the specialised joint mixer
+  // calls them).
+  static JointValue _w1(JointValue v, double w) {
     final out = freshJoint();
     final q = out.rotation..setValues(0, 0, 0, 0);
     final t = out.translation..setZero();
@@ -258,16 +265,22 @@ class JointOps extends MixOps<JointValue> {
   static final _d = Vector3.zero();
 
   @override
-  JointValue weighted1Twice(JointValue v, double w1, double w2) {
+  JointValue weighted1Twice(JointValue v, double w1, double w2) =>
+      _w1Twice(v, w1, w2);
+
+  static JointValue _w1Twice(JointValue v, double w1, double w2) {
     _q1.setValues(0, 0, 0, 0);
     _t1.setZero();
     _accumulate(_q1, _t1, v.rotation, v, w1);
     _unit(_q1);
-    return weighted1(_v1, w2);
+    return _w1(_v1, w2);
   }
 
   @override
-  JointValue weighted2(JointValue a, double wa, JointValue b, double wb) {
+  JointValue weighted2(JointValue a, double wa, JointValue b, double wb) =>
+      _w2(a, wa, b, wb);
+
+  static JointValue _w2(JointValue a, double wa, JointValue b, double wb) {
     final out = freshJoint();
     final q = out.rotation..setValues(0, 0, 0, 0);
     final t = out.translation..setZero();
@@ -313,7 +326,9 @@ class JointOps extends MixOps<JointValue> {
 
   /// Qa ← slerp(identity, Qa, w), Ta ← w·Ta (0x83c310).
   @override
-  JointValue scaleAdditive(JointValue d, double w) {
+  JointValue scaleAdditive(JointValue d, double w) => _scaleAdd(d, w);
+
+  static JointValue _scaleAdd(JointValue d, double w) {
     final out = freshJoint();
     _slerpFromIdentityInto(out.rotation, d.rotation, w);
     out.translation
@@ -324,7 +339,10 @@ class JointOps extends MixOps<JointValue> {
 
   /// INFERRED: deltas stack in priority order.
   @override
-  JointValue combineAdditive(JointValue acc, JointValue d) {
+  JointValue combineAdditive(JointValue acc, JointValue d) =>
+      _combineAdd(acc, d);
+
+  static JointValue _combineAdd(JointValue acc, JointValue d) {
     final out = freshJoint();
     _mulInto(out.rotation, acc.rotation, d.rotation);
     out.translation
@@ -336,7 +354,11 @@ class JointOps extends MixOps<JointValue> {
   /// T' = T + Q·Ta, Q' = Q ⊗ Qa in stored space (0x68c960); on a local pose
   /// the delta is scaled into it: T' = T + R·(S·(Q·Ta)) (INFERRED order).
   @override
-  JointValue applyAdditive(JointValue base, JointValue acc) {
+  JointValue applyAdditive(JointValue base, JointValue acc) =>
+      applyAdditiveTo(base, acc);
+
+  /// [applyAdditive] without the override's covariance check.
+  JointValue applyAdditiveTo(JointValue base, JointValue acc) {
     final d = _rotateInto(_ad, base.rotation, acc.translation)..scale(scale);
     final out = freshJoint();
     _mulInto(out.rotation, base.rotation, acc.rotation);
@@ -386,6 +408,7 @@ class JointOps extends MixOps<JointValue> {
   static final _ru = Vector3.zero(), _rt = Vector3.zero();
   static final _rs = Vector3.zero();
 
+  @pragma('vm:prefer-inline')
   static double _dot(Quaternion a, Quaternion b) =>
       a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 
@@ -897,6 +920,7 @@ final class JointMixPool {
 JointMixPool? jointMixPool;
 
 /// `MixEntry<JointValue>(...)` (from the pool when one is active).
+@pragma('vm:prefer-inline')
 MixEntry<JointValue> jointEntry(
   JointValue value, {
   int priority = 0,
@@ -926,6 +950,7 @@ MixEntry<JointValue> jointEntry(
   );
 }
 
+@pragma('vm:prefer-inline')
 MixParts<JointValue> _jointParts(
   bool hasMain,
   JointValue? main,
@@ -962,7 +987,7 @@ void addJointEntriesTo(
   if (p.hasMain && p.coverage * mask >= 1e-5) {
     out.add(
       jointEntry(
-        p._main as JointValue,
+        p._main!,
         priority: priority,
         weight: p.coverage * mask,
         additiveMix: additiveMix * p.additiveMix,
@@ -973,7 +998,7 @@ void addJointEntriesTo(
   if (p.hasAdditive && mask >= 1e-5) {
     out.add(
       jointEntry(
-        p._additive as JointValue,
+        p._additive!,
         priority: priority,
         weight: mask,
         additiveMix: additiveMix * p.additiveMix,
@@ -997,9 +1022,9 @@ MixParts<JointValue> mixJointParts(
         null,
         0.0,
         true,
-        ops.combineAdditive(
-          ops.additiveIdentity,
-          ops.scaleAdditive(e.value, e.weight * 1.0),
+        JointOps._combineAdd(
+          JointOps._identity,
+          JointOps._scaleAdd(e.value, e.weight * 1.0),
         ),
         1.0 * mask,
       );
@@ -1009,7 +1034,7 @@ MixParts<JointValue> mixJointParts(
     final coverage = 0.0 + 1.0 * w;
     return _jointParts(
       true,
-      ops.weighted1Twice(e.value, e.weight / sum, (1.0 * w) / coverage),
+      JointOps._w1Twice(e.value, e.weight / sum, (1.0 * w) / coverage),
       coverage,
       false,
       null,
@@ -1083,7 +1108,7 @@ MixParts<JointValue> _mixJointGeneral(
     final w = math.min(1.0, top);
     shownV.add(
       count == 1
-          ? ops.weighted1(only!.value, only.weight / sum)
+          ? JointOps._w1(only!.value, only.weight / sum)
           : ops.weightedSumOf(sorted, start, end, sum),
     );
     if (shownN == _shownWeights.length) {
@@ -1095,15 +1120,15 @@ MixParts<JointValue> _mixJointGeneral(
   }
   JointValue? mixed;
   if (shownN > 0) {
-    var out = ops.weighted1(shownV[shownN - 1], 1.0);
+    var out = JointOps._w1(shownV[shownN - 1], 1.0);
     for (var k = shownN - 2; k >= 0; k--) {
       final a = _shownWeights[k] / math.max(maxW, 1e-6);
-      out = ops.weighted2(out, 1 - a, shownV[k], a);
+      out = JointOps._w2(out, 1 - a, shownV[k], a);
     }
     mixed = out;
   }
   final coverage = maxW;
-  var acc = ops.additiveIdentity;
+  var acc = JointOps._identity;
   var any = false;
   var remA = 1.0;
   var mask = 1.0;
@@ -1114,9 +1139,9 @@ MixParts<JointValue> _mixJointGeneral(
       mask = 1.0;
     }
     if (e.additive) {
-      acc = ops.combineAdditive(
+      acc = JointOps._combineAdd(
         acc,
-        ops.scaleAdditive(e.value, e.weight * remA),
+        JointOps._scaleAdd(e.value, e.weight * remA),
       );
       any = true;
     }
