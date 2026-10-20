@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
+import 'joint_frame.dart';
 import 'mirror.dart';
 import 'mixer.dart';
 import 'model.dart';
@@ -84,6 +86,39 @@ class _Sampler {
         a3 * (1 - f) + b3 * g,
       )
       ..normalize();
+  }
+
+  /// [vec3Into] into [out][o..o+2] (a [JointFrame] slot's translation).
+  void vec3At(Float32List out, int o, double t) {
+    _span(t);
+    final a = _a, b = _b, f = _f, v = values;
+    // Vector3.setValues stores z, y, x.
+    out[o + 2] = v[a + 2] + (v[b + 2] - v[a + 2]) * f;
+    out[o + 1] = v[a + 1] + (v[b + 1] - v[a + 1]) * f;
+    out[o] = v[a] + (v[b] - v[a]) * f;
+  }
+
+  /// [quatInto] into [out][o..o+3] (a [JointFrame] slot's rotation): the
+  /// same values stored, then Quaternion.normalize on them.
+  void quatAt(Float32List out, int o, double t) {
+    _span(t);
+    final a = _a, b = _b, f = _f, v = values;
+    final a0 = v[a], a1 = v[a + 1], a2 = v[a + 2], a3 = v[a + 3];
+    final b0 = v[b], b1 = v[b + 1], b2 = v[b + 2], b3 = v[b + 3];
+    final dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
+    final g = dot < 0 ? -f : f;
+    out[o] = a0 * (1 - f) + b0 * g;
+    out[o + 1] = a1 * (1 - f) + b1 * g;
+    out[o + 2] = a2 * (1 - f) + b2 * g;
+    out[o + 3] = a3 * (1 - f) + b3 * g;
+    final x = out[o], y = out[o + 1], z = out[o + 2], w = out[o + 3];
+    final l = math.sqrt((x * x) + (y * y) + (z * z) + (w * w));
+    if (l == 0.0) return;
+    final d = 1.0 / l;
+    out[o] = out[o] * d;
+    out[o + 1] = out[o + 1] * d;
+    out[o + 2] = out[o + 2] * d;
+    out[o + 3] = out[o + 3] * d;
   }
 }
 
@@ -218,6 +253,41 @@ class Clip {
   /// [sample] for a bound joint ([bind]): the same value, no lookups.
   JointValue sampleJoint(ClipJoint j, double t, {bool additive = false}) =>
       _sample(j.track, j.node, t, additive);
+
+  /// [sampleJoint] into a new slot of [f] (perf: the chore engine's joint
+  /// values are struct-of-arrays); the same float32 bits.
+  int sampleJointSlot(ClipJoint j, double t, bool additive, JointFrame f) {
+    final s = f.slot();
+    final v = f.v, o = s * 8;
+    final track = j.track;
+    if (track._rotation case final r?) {
+      r.quatAt(v, o, t);
+    } else if (additive) {
+      v[o] = 0;
+      v[o + 1] = 0;
+      v[o + 2] = 0;
+      v[o + 3] = 1;
+    } else {
+      final q = _rest[j.node].rotation.storage;
+      v[o] = q[0];
+      v[o + 1] = q[1];
+      v[o + 2] = q[2];
+      v[o + 3] = q[3];
+    }
+    if (track._translation case final tr?) {
+      tr.vec3At(v, o + 4, t);
+    } else if (additive) {
+      v[o + 4] = 0;
+      v[o + 5] = 0;
+      v[o + 6] = 0;
+    } else {
+      final p = _rest[j.node].translation.storage;
+      v[o + 4] = p[0];
+      v[o + 5] = p[1];
+      v[o + 6] = p[2];
+    }
+    return s;
+  }
 
   JointValue _sample(JointTrack track, int i, double t, bool additive) {
     // Into the chore engine's arena while one is active (perf).

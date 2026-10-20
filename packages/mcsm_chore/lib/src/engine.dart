@@ -9,6 +9,7 @@ import 'clip.dart';
 import 'controller.dart';
 import 'curve.dart';
 import 'groups.dart';
+import 'joint_frame.dart';
 import 'location_info.dart';
 import 'lookat.dart';
 import 'mirror.dart';
@@ -354,6 +355,7 @@ class ChoreEngine {
   Map<String, AgentState> evaluate() {
     _arena.reset();
     _mixPool.reset();
+    _frame.reset();
     final outer = jointArena, outerPool = jointMixPool;
     jointArena = _arena;
     jointMixPool = _mixPool;
@@ -370,6 +372,14 @@ class ChoreEngine {
   final _mixPool = JointMixPool()
     ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
 
+  /// The frame's joint values and mix entries, struct-of-arrays (perf;
+  /// [JointFrame]): recycled at the start of each [evaluate].
+  final _frame = JointFrame()
+    ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
+
+  _Layer _layer(SkeletonData? sk) =>
+      _Layer(_frame, _frame.layer(sk?.joints.length ?? 0));
+
   Map<String, AgentState> _evaluate() {
     for (final r in _roots) {
       r.update();
@@ -381,12 +391,12 @@ class ChoreEngine {
     for (final r in _roots) {
       for (final ai in r.agents) {
         final sk = _skeleton(ai.sceneAgent);
-        final parts = _gather(ai, sk).parts(sk, this);
+        final parts = _gather(ai, sk).parts();
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
         // the agent's Mover mixer +0x70 under the chore controller
         // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
         perAgent
-            .putIfAbsent(ai.sceneAgent, () => _Layer(sk))
+            .putIfAbsent(ai.sceneAgent, () => _layer(sk))
             .addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
@@ -397,7 +407,7 @@ class ChoreEngine {
     for (final l in [...clipLayers]) {
       if (_clipLayerParts(l) case (final p, final pri)) {
         perAgent
-            .putIfAbsent(l.agent, () => _Layer(_skeleton(l.agent)))
+            .putIfAbsent(l.agent, () => _layer(_skeleton(l.agent)))
             .addParts(p, priority: pri);
       }
     }
@@ -416,22 +426,25 @@ class ChoreEngine {
     final clip = _clipFor(l.agent, l.anm);
     if (clip == null) return null;
     final sk = _skeleton(l.agent);
-    final layer = _Layer(sk);
+    final layer = _layer(sk);
     if (sk != null) {
       final (pose, add) = clip.bind(sk, sk.indexOf);
+      final f = _frame, jl = layer.joints;
       for (var k = 0; k < 2; k++) {
         final additive = k == 1;
-        for (final cj in additive ? add : pose) {
-          layer
-              .joint(cj.joint)
-              .add(
-                jointEntry(
-                  clip.sampleJoint(cj, c.time, additive: additive),
-                  priority: c.priority,
-                  weight: w,
-                  additive: additive,
-                ),
-              );
+        final cjs = additive ? add : pose;
+        for (var i = 0; i < cjs.length; i++) {
+          final cj = cjs[i];
+          f.add(
+            jl,
+            cj.joint,
+            clip.sampleJointSlot(cj, c.time, additive, f),
+            c.priority,
+            w,
+            1,
+            additive,
+            w,
+          );
         }
       }
     }
@@ -459,7 +472,7 @@ class ChoreEngine {
         }
       }
     }
-    return (layer.parts(sk, this), c.priority);
+    return (layer.parts(), c.priority);
   }
 
   /// The targeted-blocking gate (0x9e4e90) runs when the Mover pulls its
@@ -491,12 +504,12 @@ class ChoreEngine {
           }
         }
         final sk = _skeleton(agent);
-        final layer = _Layer(sk);
+        final layer = _layer(sk);
         for (final r in _roots) {
           for (final ai in r.agents) {
             if (ai.sceneAgent != agent) continue;
             layer.addParts(
-              _gather(ai, sk).parts(sk, this),
+              _gather(ai, sk).parts(),
               priority: r.controller.priority,
               mergePath: true,
             );
@@ -508,7 +521,7 @@ class ChoreEngine {
             layer.addParts(p, priority: pri);
           }
         }
-        states[agent] = _withMovers(st, agent, layer.parts(sk, this));
+        states[agent] = _withMovers(st, agent, layer.parts());
       } finally {
         _gateOverride.remove(key);
       }
@@ -1034,7 +1047,7 @@ class ChoreEngine {
 
   AgentState _finish(String agent, _Layer? layer) {
     final sk = _skeleton(agent);
-    final parts = layer?.parts(sk, this);
+    final parts = layer?.parts();
     final Map<String, JointValue> pose, absolute;
     _Current? unique;
     if (sk == null) {
@@ -1053,34 +1066,44 @@ class ChoreEngine {
       if (layer == null && current.idle != null) return current.idle!;
       final values = current.values;
       final js = parts?.joints;
+      final f = _frame;
       final n = sk.joints.length;
       final posed = List<JointValue>.filled(n, _rest0);
       final absolutes = List<JointValue>.filled(n, _rest0);
       for (var j = 0; j < n; j++) {
-        final p = js != null && j < js.length ? js[j] : null;
         final base = values[j] ?? sk.joints[j].rest;
-        if (p == null) {
+        if (js == null || !js.has(j)) {
           posed[j] = absolutes[j] = values[j] = base;
           continue;
         }
-        // The main mix once: finishMix is finishMain plus the additive part
-        // (it lerped the same values a second time). Out of the frame's
-        // arena into the agent's own values (_Current.mainA/B, posedA/B):
-        // the one of each pair the latest state does not hold.
-        final ops = sk.jointOps[j];
-        final main = finishMain(p, base, ops);
-        final mixed = p.hasAdditive
-            ? ops.applyAdditive(main, p.additive!)
-            : main;
-        final keptMain = _keepInto(
-          main,
-          identical(base, current.mainA[j])
-              ? current.mainB[j]
-              : current.mainA[j],
-        );
-        posed[j] = identical(mixed, main)
-            ? keptMain
-            : _keepInto(mixed, current.posedOut(j));
+        // The main mix once (finishMain), then the additive part (finishMix
+        // is finishMain plus it). Out of the frame into the agent's own
+        // values (_Current.mainA/B, posedA/B): the one of each pair the
+        // latest state does not hold.
+        f.mix(js, j);
+        final main = _finishMainSlot(f, base);
+        final keptMain = main < 0
+            ? base
+            : f.store(
+                main,
+                identical(base, current.mainA[j])
+                    ? current.mainB[j]
+                    : current.mainA[j],
+              );
+        if (f.hasAdditive) {
+          final ops = sk.jointOps[j];
+          posed[j] = f.store(
+            f.applyAdditive(
+              main < 0 ? f.load(base) : main,
+              f.additive,
+              ops.scale,
+              ops.adjust,
+            ),
+            current.posedOut(j),
+          );
+        } else {
+          posed[j] = keptMain;
+        }
         absolutes[j] = keptMain;
         values[j] = keptMain;
       }
@@ -1095,21 +1118,30 @@ class ChoreEngine {
         _Current.new,
       )..bind(null)).others;
       final p0 = <String, JointValue>{}, a0 = <String, JointValue>{};
+      final js = parts?.joints;
+      final f = _frame;
       for (final (j, joint) in sk.joints.indexed) {
-        final js = parts?.joints;
-        final p = js != null && j < js.length ? js[j] : null;
         final base = current[joint.name] ?? joint.rest;
-        if (p == null) {
+        if (js == null || !js.has(j)) {
           p0[joint.name] = a0[joint.name] = current[joint.name] = base;
           continue;
         }
-        final ops = sk.jointOps[j];
-        final main = finishMain(p, base, ops);
-        final mixed = p.hasAdditive
-            ? ops.applyAdditive(main, p.additive!)
-            : main;
-        final keptMain = main.kept;
-        p0[joint.name] = identical(mixed, main) ? keptMain : mixed.kept;
+        f.mix(js, j);
+        final main = _finishMainSlot(f, base);
+        final keptMain = main < 0 ? base : f.toValue(main);
+        if (f.hasAdditive) {
+          final ops = sk.jointOps[j];
+          p0[joint.name] = f.toValue(
+            f.applyAdditive(
+              main < 0 ? f.load(base) : main,
+              f.additive,
+              ops.scale,
+              ops.adjust,
+            ),
+          );
+        } else {
+          p0[joint.name] = keptMain;
+        }
         a0[joint.name] = current[joint.name] = keptMain;
       }
       _applyPrivateLooks(agent, parts, (j, f) {
@@ -1136,6 +1168,14 @@ class ChoreEngine {
     );
     unique?.idle = layer == null ? state : null;
     return state;
+  }
+
+  /// [finishMain] of the frame's last mix over [base]: the slot of the
+  /// blended absolute value, or −1 when it is [base] itself (no main).
+  static int _finishMainSlot(JointFrame f, JointValue base) {
+    if (!f.hasMain) return -1;
+    if (f.coverage >= 1 - 1e-5) return f.main;
+    return f.lerp(f.load(base), f.main, f.coverage);
   }
 
   /// [st] with the movers of [parts] (the Mover's mixers), updating the
@@ -1179,7 +1219,8 @@ class ChoreEngine {
   /// every non-additive mover entry of this (nested) agent (REPORT-blocking-
   /// movers §2 S5).
   _Layer _gather(ChoreAgentInst ai, SkeletonData? sk, {JointValue? frame}) {
-    final layer = _Layer(sk);
+    final layer = _layer(sk);
+    final f = _frame, jl = layer.joints;
     final stem = slice.agent(ai.sceneAgent)?.skeleton;
     // Kind-4 values of the resource (and nested mixes) are dropped on
     // mFlags & 1 of the resource (0x569bc7) or the receiving chore agent
@@ -1278,7 +1319,7 @@ class ChoreEngine {
             ci.update();
             for (final nai in ci.agents) {
               layer.addParts(
-                _gather(nai, sk, frame: frame).parts(sk, this),
+                _gather(nai, sk, frame: frame).parts(),
                 priority: rc.priority,
                 mask: gm,
                 dropMover: true,
@@ -1287,7 +1328,7 @@ class ChoreEngine {
               );
             }
           }
-          for (final (src, f) in [
+          for (final (src, fr) in [
             (la.xSource, la.xFraction),
             (la.ySource, la.yFraction),
           ]) {
@@ -1305,17 +1346,17 @@ class ChoreEngine {
                 final j = cj.joint;
                 final mw = gm.weights?[j] ?? 1;
                 if (mw <= 0) continue;
-                layer
-                    .joint(j)
-                    .add(
-                      jointEntry(
-                        ac.sampleJoint(cj, f * ac.length, additive: additive),
-                        priority: rc.priority,
-                        weight: w * mw,
-                        additiveMix: b.additiveMix,
-                        additive: additive,
-                      ),
-                    );
+                final ew = w * mw;
+                f.add(
+                  jl,
+                  j,
+                  ac.sampleJointSlot(cj, fr * ac.length, additive, f),
+                  rc.priority,
+                  ew,
+                  b.additiveMix,
+                  additive,
+                  ew,
+                );
               }
             }
           }
@@ -1324,11 +1365,7 @@ class ChoreEngine {
           if (n != null) {
             for (final nai in n.agents) {
               layer.addParts(
-                _gather(
-                  nai,
-                  sk,
-                  frame: _composeOrNull(frame, target),
-                ).parts(sk, this),
+                _gather(nai, sk, frame: _composeOrNull(frame, target)).parts(),
                 priority: rc.priority,
                 mask: gm,
                 dropMover: r.flags & 1 != 0 || agentDrops,
@@ -1352,38 +1389,36 @@ class ChoreEngine {
         }
         if (!gm.drop && sk != null) {
           final (clipPose, clipAdd) = clip.bind(sk, sk.indexOf);
+          final weights = gm.weights;
+          final t = b.time, pri = rc.priority, am = b.additiveMix;
           for (var k = 0; k < 2; k++) {
             final additive = k == 1;
-            for (final cj in additive ? clipAdd : clipPose) {
+            final cjs = additive ? clipAdd : clipPose;
+            for (var i = 0; i < cjs.length; i++) {
+              final cj = cjs[i];
               var j = cj.joint;
-              final JointValue? v;
+              final int slot;
               if (mirror != null && cj.mirrors) {
                 j = mirror[j];
                 // −1: no mirror bone in this skeleton, the value is dropped.
                 if (j < 0 || j >= sk.joints.length) continue;
-                v = clip.sampleMirrored(
+                final v = clip.sampleMirrored(
                   cj.name,
                   sk.joints[j].name,
-                  b.time,
+                  t,
                   additive: additive,
                 );
+                if (v == null) continue;
+                final mw = weights?[j] ?? 1;
+                if (mw <= 0) continue;
+                slot = f.load(v);
               } else {
-                v = clip.sampleJoint(cj, b.time, additive: additive);
+                final mw = weights?[j] ?? 1;
+                if (mw <= 0) continue;
+                slot = clip.sampleJointSlot(cj, t, additive, f);
               }
-              if (v == null) continue;
-              final mw = gm.weights?[j] ?? 1;
-              if (mw <= 0) continue;
-              layer
-                  .joint(j)
-                  .add(
-                    jointEntry(
-                      v,
-                      priority: rc.priority,
-                      weight: w * mw,
-                      additiveMix: b.additiveMix,
-                      additive: additive,
-                    ),
-                  );
+              final ew = w * (weights?[j] ?? 1);
+              f.add(jl, j, slot, pri, ew, am, additive, ew);
             }
           }
         }
@@ -1585,17 +1620,16 @@ class ChoreEngine {
               final a = sk.joints[j].animTranslationScale;
               jv = JointValue(q, Vector3(ts.x * a.x, ts.y * a.y, ts.z * a.z));
             }
-            layer
-                .joint(j)
-                .add(
-                  jointEntry(
-                    jv,
-                    priority: rc.priority,
-                    weight: w * mw,
-                    additiveMix: b.additiveMix,
-                    additive: p.additive,
-                  ),
-                );
+            f.add(
+              jl,
+              j,
+              f.load(jv),
+              rc.priority,
+              w * mw,
+              b.additiveMix,
+              p.additive,
+              w * mw,
+            );
           }
         }
       }
@@ -1692,38 +1726,41 @@ const _transientMark = '#transient';
 /// Mixer inputs for one agent at one level: per joint, per property (by
 /// Symbol), and the mover.
 class _Layer {
-  /// [sk]: the skeleton the joint indices are of, if known (the list's
-  /// starting size).
-  _Layer([SkeletonData? sk])
-    : joints = List.filled(sk?.joints.length ?? 0, null, growable: true);
+  /// [joints]: the joint entries, in [frame] (sized to the skeleton the
+  /// joint indices are of).
+  _Layer(this.frame, this.joints);
 
-  /// Per joint index, its entries; null where nothing touched the joint
-  /// (a list by index rather than a map: perf).
-  final List<List<MixEntry<JointValue>>?> joints;
-  final props = <String, List<MixEntry<Object?>>>{};
-  final propOps = <String, MixOps<Object?>>{};
-  final mover = <MixEntry<JointValue>>[];
+  final JointFrame frame;
+
+  /// Per joint index, its entries (struct-of-arrays in [frame]; perf).
+  final JointLayer joints;
+
+  // The other mixers' entries, made when first written (perf: most layers
+  // have none).
+  Map<String, List<MixEntry<Object?>>>? _props;
+  Map<String, MixOps<Object?>>? _propOps;
+  List<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
+  Map<int, List<MixEntry<JointValue>>>? _private;
+
+  Map<String, List<MixEntry<Object?>>> get props => _props ??= {};
+  Map<String, MixOps<Object?>> get propOps => _propOps ??= {};
+  List<MixEntry<JointValue>> get mover => _mover ??= [];
 
   /// The `relativeNode` mixer's entries (the Mover's velocity mixer +0x78).
-  final relative = <MixEntry<JointValue>>[];
+  List<MixEntry<JointValue>> get relative => _relative ??= [];
 
   /// Transient kind-4 entries (flag 0x100000; the Mover's mixer +0x74).
-  final transient = <MixEntry<JointValue>>[];
+  List<MixEntry<JointValue>> get transient => _transient ??= [];
 
   /// The `pathDistanceNode` mixer's entries (walk paths): mixed apart from
   /// [mover] through nesting, merged into the agent's mover at the top.
-  final path = <MixEntry<JointValue>>[];
+  List<MixEntry<JointValue>> get path => _path ??= [];
 
   /// Rotate Host Node values (0x829650, Use Private Node) by host joint
   /// index: the private node `<host>:procedural look` (0x825450 inserts it
   /// between the host and its parent) is a plain node with its own mixer, so
   /// its entries nest like the other non-skeletal values.
-  final private = <int, List<MixEntry<JointValue>>>{};
-
-  List<MixEntry<JointValue>> joint(int j) {
-    if (j >= joints.length) joints.length = j + 1;
-    return joints[j] ??= [];
-  }
+  Map<int, List<MixEntry<JointValue>>> get private => _private ??= {};
 
   void prop(
     String key,
@@ -1761,31 +1798,27 @@ class _Layer {
         );
   }
 
-  _Parts parts(SkeletonData? sk, ChoreEngine e) => _Parts(
-    [
-      for (var j = 0; j < joints.length; j++)
-        if (joints[j] case final value?)
-          mixJointParts(
-            value,
-            sk != null && j < sk.jointOps.length
-                ? sk.jointOps[j]
-                : const JointOps(),
-          )
-        else
-          null,
-    ],
+  static MixParts<JointValue>? _mixed(List<MixEntry<JointValue>>? l) =>
+      l == null || l.isEmpty ? null : mixJointParts(l, const JointOps());
+
+  /// The layer's mixes; the joints are mixed where the parts are used
+  /// ([addParts], [ChoreEngine._finish]).
+  _Parts parts() => _Parts(
+    joints,
     {
-      for (final MapEntry(:key, :value) in props.entries)
-        key: mixParts(value, propOps[key]!),
+      if (_props case final props?)
+        for (final MapEntry(:key, :value) in props.entries)
+          key: mixParts(value, _propOps![key]!),
     },
-    propOps,
-    mover.isEmpty ? null : mixJointParts(mover, const JointOps()),
-    path.isEmpty ? null : mixJointParts(path, const JointOps()),
-    relative.isEmpty ? null : mixJointParts(relative, const JointOps()),
-    transient.isEmpty ? null : mixJointParts(transient, const JointOps()),
+    _propOps ?? const {},
+    _mixed(_mover),
+    _mixed(_path),
+    _mixed(_relative),
+    _mixed(_transient),
     {
-      for (final MapEntry(:key, :value) in private.entries)
-        key: mixJointParts(value, const JointOps()),
+      if (_private case final private?)
+        for (final MapEntry(:key, :value) in private.entries)
+          key: mixJointParts(value, const JointOps()),
     },
   );
 
@@ -1803,20 +1836,13 @@ class _Layer {
     bool mergePath = false,
   }) {
     if (!mask.drop) {
-      final pj = p.joints;
-      for (var j = 0; j < pj.length; j++) {
-        final value = pj[j];
-        if (value == null) continue;
-        final m = mask.weights?[j] ?? 1;
-        if (m <= 0) continue;
-        addJointEntriesTo(
-          value,
-          joint(j),
-          priority: priority,
-          mask: m,
-          additiveMix: additiveMix,
-        );
-      }
+      frame.addMixed(
+        p.joints,
+        joints,
+        priority,
+        mask: mask.weights,
+        outerAdditiveMix: additiveMix,
+      );
     }
     if (!dropProps) {
       for (final MapEntry(:key, :value) in p.props.entries) {
@@ -1883,8 +1909,8 @@ class _Parts {
     this.private = const {},
   ]);
 
-  /// Per joint index, its mix; null where the layer has no entries list.
-  final List<MixParts<JointValue>?> joints;
+  /// The joint entries, not yet mixed ([JointFrame.mix] per joint).
+  final JointLayer joints;
   final Map<String, MixParts<Object?>> props;
   final Map<String, MixOps<Object?>> propOps;
   final MixParts<JointValue>? mover, path, relative, transient;
@@ -1962,15 +1988,6 @@ class _ColorValues extends MixOps<Object?> {
 /// An agent's current joint values (SklNode's stored values) by name, as
 /// a list over the skeleton it was last finished with plus the names that
 /// skeleton lacks (perf: no map per joint; the same name → value mapping).
-/// [v], or a copy of a [JointValue.scratch] [v] in [out] (the same float32
-/// bits as [JointValue.kept]).
-JointValue _keepInto(JointValue v, JointValue out) {
-  if (!v.scratch) return v;
-  out.rotation.setFrom(v.rotation);
-  out.translation.setFrom(v.translation);
-  return out;
-}
-
 class _Current {
   SkeletonData? _sk;
 

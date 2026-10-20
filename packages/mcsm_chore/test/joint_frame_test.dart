@@ -1,0 +1,149 @@
+// The struct-of-arrays joint mixer (JointFrame) against the object mixer
+// (mixJointParts, JointOps) it replaces in the chore engine: bit for bit.
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_chore/src/joint_frame.dart';
+import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
+
+final _bits = ByteData(4);
+int _f32(double x) {
+  _bits.setFloat32(0, x);
+  return _bits.getUint32(0);
+}
+
+int _f64(double x) {
+  final b = ByteData(8)..setFloat64(0, x);
+  return b.getUint64(0);
+}
+
+List<int> _jv(JointValue v) => [
+  for (final x in v.rotation.storage) _f32(x),
+  for (final x in v.translation.storage) _f32(x),
+];
+
+void main() {
+  final rnd = Random(1234);
+  double r(double a, double b) => a + rnd.nextDouble() * (b - a);
+
+  JointValue randomValue({bool unit = true}) {
+    final q = Quaternion(r(-1, 1), r(-1, 1), r(-1, 1), r(-1, 1));
+    if (unit) q.normalize();
+    if (rnd.nextInt(20) == 0) q.setValues(0, 0, 0, 1);
+    return JointValue(q, Vector3(r(-2, 2), r(-2, 2), r(-2, 2)));
+  }
+
+  double weight() => switch (rnd.nextInt(12)) {
+    0 => 0.0,
+    1 => 1.0,
+    2 => 1e-6,
+    3 => r(1, 1.5),
+    4 => double.nan,
+    _ => r(0, 1),
+  };
+
+  test('mix matches mixJointParts bit for bit', () {
+    final f = JointFrame();
+    for (var round = 0; round < 20000; round++) {
+      f.reset();
+      final n = 1 + rnd.nextInt(rnd.nextBool() ? 2 : 7);
+      final entries = <MixEntry<JointValue>>[];
+      final layer = f.layer(4);
+      for (var i = 0; i < n; i++) {
+        final v = randomValue();
+        final w = weight();
+        final mw = rnd.nextBool() ? w : weight();
+        final am = rnd.nextInt(3) == 0 ? r(0, 1) : 1.0;
+        final pri = rnd.nextInt(4) * 100;
+        final add = rnd.nextInt(3) == 0;
+        entries.add(
+          MixEntry(
+            v,
+            priority: pri,
+            weight: w,
+            additiveMix: am,
+            additive: add,
+            maskWeight: mw,
+          ),
+        );
+        f.add(layer, 2, f.load(v), pri, w, am, add, mw);
+      }
+      final p = mixJointParts(entries, const JointOps());
+      f.mix(layer, 2);
+      expect(f.hasMain, p.hasMain, reason: 'round $round');
+      expect(f.hasAdditive, p.hasAdditive, reason: 'round $round');
+      expect(_f64(f.coverage), _f64(p.coverage), reason: 'round $round');
+      expect(_f64(f.additiveMix), _f64(p.additiveMix), reason: 'round $round');
+      if (p.hasMain) {
+        expect(_jv(f.toValue(f.main)), _jv(p.main!), reason: 'round $round');
+      }
+      if (p.hasAdditive) {
+        expect(
+          _jv(f.toValue(f.additive)),
+          _jv(p.additive!),
+          reason: 'round $round',
+        );
+      }
+    }
+  });
+
+  test('lerp and applyAdditive match JointOps bit for bit', () {
+    final f = JointFrame();
+    for (var round = 0; round < 20000; round++) {
+      f.reset();
+      final a = randomValue(), b = randomValue();
+      final t = rnd.nextInt(5) == 0 ? weight() : r(0, 1);
+      expect(
+        _jv(f.toValue(f.lerp(f.load(a), f.load(b), t))),
+        _jv(const JointOps().lerp(a, b, t)),
+      );
+      final scale = rnd.nextBool() ? 1.0 : r(0.01, 3);
+      final adjust = rnd.nextBool()
+          ? null
+          : (Quaternion(r(-1, 1), r(-1, 1), r(-1, 1), r(-1, 1))..normalize());
+      final ops = JointOps(scale: scale, adjust: adjust);
+      expect(
+        _jv(f.toValue(f.applyAdditive(f.load(a), f.load(b), scale, adjust))),
+        _jv(ops.applyAdditive(a, b)),
+      );
+    }
+  });
+
+  test('addMixed adds what addJointEntriesTo adds', () {
+    final f = JointFrame();
+    for (var round = 0; round < 5000; round++) {
+      f.reset();
+      final from = f.layer(3), to = f.layer(3);
+      final ref = <MixEntry<JointValue>>[];
+      final v = randomValue();
+      final w = weight();
+      final add = rnd.nextBool();
+      f.add(from, 1, f.load(v), 100, w, 1, add, w);
+      final p = mixJointParts([
+        MixEntry(v, priority: 100, weight: w, additive: add),
+      ], const JointOps());
+      final m = rnd.nextBool() ? 1.0 : r(-0.2, 1);
+      final am = r(0, 1);
+      if (m > 0) {
+        addJointEntriesTo(p, ref, priority: 7, mask: m, additiveMix: am);
+      }
+      f.addMixed(from, to, 7, mask: [1, m, 1], outerAdditiveMix: am);
+      final got = <int>[];
+      for (var e = to.has(1) ? to.head[1] : -1; e >= 0; e = f.eNext[e]) {
+        got.add(e);
+      }
+      expect(got.length, ref.length);
+      for (var i = 0; i < got.length; i++) {
+        final e = got[i];
+        expect(f.ePri[e], ref[i].priority);
+        expect(_f64(f.eW[e]), _f64(ref[i].weight));
+        expect(_f64(f.eMaskW[e]), _f64(ref[i].maskWeight));
+        expect(_f64(f.eAddMix[e]), _f64(ref[i].additiveMix));
+        expect(f.eAdd[e] != 0, ref[i].additive);
+        expect(_jv(f.toValue(f.eSlot[e])), _jv(ref[i].value));
+      }
+    }
+  });
+}
