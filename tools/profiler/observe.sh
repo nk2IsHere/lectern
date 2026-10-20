@@ -16,6 +16,8 @@ script=${1:?script}; shift
 source ${0:A:h:h:h}/tools/toolchain/env.sh
 mkdir -p $out
 export BENCH_FRAMES=${BENCH_FRAMES:-$out/frames.jsonl}
+# A previous run's frames would end the windows at once.
+rm -f $BENCH_FRAMES
 # perl's setpgrp makes the target a process-group leader (macOS has no setsid).
 perl -e 'setpgrp(0, 0); exec @ARGV' -- dart ${=OBSERVE_DART_FLAGS} \
   --no-pause-isolates-on-exit run --observe=0 --disable-service-auth-codes \
