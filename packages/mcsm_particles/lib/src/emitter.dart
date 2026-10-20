@@ -419,6 +419,10 @@ class ParticleEmitter {
   final _depths = <double>[];
   final _order = <int>[];
   final _idx = <int>[];
+
+  // Each kept particle's curve sample (12 floats, as [_sample]), taken once
+  // for its position and used again for its quad (perf).
+  Float32List _samples = Float32List(0);
   final _t = Vector3.zero(), _w = Vector3.zero(), _vel = Vector3.zero();
   final _dir = Vector3.zero(), _toCam = Vector3.zero();
   final _side = Vector3.zero(), _axisY = Vector3.zero();
@@ -450,6 +454,12 @@ class ParticleEmitter {
           _sample,
         );
         pos.add(_t..setValues(_sample[0], _sample[1], _sample[2]));
+        final at = order.length * 12;
+        if (_samples.length < at + 12) {
+          _samples = Float32List(math.max(at + 12, _samples.length * 2))
+            ..setAll(0, _samples);
+        }
+        _samples.setRange(at, at + 12, _sample);
       }
       if (p.localSpace) _world.transform3(pos);
       final d =
@@ -490,10 +500,9 @@ class ParticleEmitter {
       final pos = wp[idx[k]];
       final d = depths[idx[k]];
       if (curveRows.isNotEmpty) {
-        curveRows[q.animation.clamp(0, curveRows.length - 1)].sample(
-          q.age / q.life,
-          _sample,
-        );
+        // The sample the first loop took (the same particle, age and life).
+        final at = idx[k] * 12;
+        _sample.setRange(0, 12, _samples, at);
       } else {
         _sample
           ..fillRange(0, 12, 0)

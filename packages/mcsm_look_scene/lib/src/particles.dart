@@ -60,6 +60,7 @@ class ParticleDraw {
   final MeshGeometry _geometry;
   final PreprocessedMaterial material;
   Float32List _normals = Float32List(0);
+  Float32List _positions = Float32List(0);
 
   /// Uploads [quads] (or hides the node when there are none or [visible] is
   /// false) with this frame's exposure and scene fog.
@@ -72,25 +73,37 @@ class ParticleDraw {
     final n = quads.count * 6;
     node.visible = visible && n > 0;
     if (!node.visible) return;
-    final positions = Float32List(n * 3);
+    if (_positions.length < n * 3) _positions = Float32List(n * 3 * 2);
+    final positions = Float32List.sublistView(_positions, 0, n * 3);
     for (var i = 0; i < n; i++) {
       // Telltale → flutter_scene: z mirrored.
       positions[i * 3] = quads.positions[i * 3];
       positions[i * 3 + 1] = quads.positions[i * 3 + 1];
       positions[i * 3 + 2] = -quads.positions[i * 3 + 2];
     }
-    if (_normals.length != n * 3) {
-      _normals = Float32List(n * 3);
-      for (var i = 0; i < n; i++) {
-        _normals[i * 3 + 2] = 1;
+    final texCoords = Float32List.sublistView(quads.uvs, 0, n * 2);
+    final colors = Float32List.sublistView(quads.colors, 0, n * 4);
+    if (_geometry.vertexCount == n) {
+      // The same count as last frame: only the streams that move are
+      // uploaded (the normals stay; perf: a rebuild re-uploads all six).
+      _geometry
+        ..updatePositions(positions)
+        ..updateTexCoords(texCoords)
+        ..updateColors(colors);
+    } else {
+      if (_normals.length != n * 3) {
+        _normals = Float32List(n * 3);
+        for (var i = 0; i < n; i++) {
+          _normals[i * 3 + 2] = 1;
+        }
       }
+      _geometry.rebuild(
+        positions: positions,
+        normals: _normals,
+        texCoords: texCoords,
+        colors: colors,
+      );
     }
-    _geometry.rebuild(
-      positions: positions,
-      normals: _normals,
-      texCoords: Float32List.sublistView(quads.uvs, 0, n * 2),
-      colors: Float32List.sublistView(quads.colors, 0, n * 4),
-    );
     final range = fog.far - fog.near;
     material.parameters
       ..setVec4('misc', Vector4(exposure, fog.enabled ? 1 : 0, 0, 0))
