@@ -50,7 +50,7 @@ class Trigger {
     }
     final lower = name.toLowerCase();
     final t = agent.scene.agents
-        .where((a) => a.alive && a.name.toLowerCase() == lower)
+        .where((a) => a.alive && a.nameLower == lower)
         .firstOrNull;
     if (t == null) return;
     if (selectableBox(s, t) case final tb?) _test(box, t, tb, named: true);

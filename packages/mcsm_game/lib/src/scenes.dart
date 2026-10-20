@@ -31,6 +31,10 @@ class GameAgent {
 
   /// The name as stored (original case).
   String get name => data.name;
+
+  /// [name] lower-cased (made once: the scans that compare names case-
+  /// insensitively run per agent of a scene, e.g. at each scene's setup).
+  late final String nameLower = name.toLowerCase();
   bool alive = true;
 
   /// [selectableBox]'s last answer: the props set, its deep version then,
@@ -125,6 +129,9 @@ class GameAgent {
 class GameScene {
   GameScene(this.name, this.renderPriority, this.agentData);
   final String name;
+
+  /// [name] lower-cased (made once).
+  late final String nameLower = name.toLowerCase();
   int renderPriority;
 
   /// The scene agent first, then the AgentInfos in file order.
@@ -285,7 +292,8 @@ class SceneManager {
         ((a.json['scene'] as String?) ?? main)?.toLowerCase() ==
         scene.toLowerCase();
     final list = slice.allAgents.where(mine).toList();
-    final self = list.where((a) => a.name.toLowerCase() == scene.toLowerCase());
+    final lower = scene.toLowerCase();
+    final self = list.where((a) => lowerName(a.name) == lower);
     return [
       ...self,
       for (final a in list)
@@ -376,7 +384,7 @@ class SceneManager {
   GameAgent createAgent(GameScene s, SliceAgent data) {
     final a = GameAgent(data, s);
     s.agents.add(a);
-    _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+    _agents.putIfAbsent(a.nameLower, () => []).add(a);
     liveVersion++;
     hooks.initAgent(a);
     return a;
@@ -402,7 +410,7 @@ class SceneManager {
     hooks.releaseRuntimeProps(a, excluded: ex);
     a.alive = false;
     liveVersion++;
-    _agents[a.name.toLowerCase()]?.remove(a);
+    _agents[a.nameLower]?.remove(a);
     a.scene.agents.remove(a);
     for (final c in [...a.children]) {
       c.attachTo(null);
@@ -473,7 +481,7 @@ class SceneManager {
     liveVersion++;
     for (final a in created) {
       s.agents.add(a);
-      _agents.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
+      _agents.putIfAbsent(a.nameLower, () => []).add(a);
       hooks.initAgent(a);
     }
     s.active = true;

@@ -109,7 +109,7 @@ String runtimeSetName(GameSession s, PropSet set) {
 bool _excluded(GameSession s, GameScene scene) {
   final lower = scene.name.toLowerCase();
   final agent = scene.agents
-      .where((a) => a.alive && a.name.toLowerCase() == lower)
+      .where((a) => a.alive && a.nameLower == lower)
       .firstOrNull;
   return agent != null && s.propsOf(agent).get(_excludeKey)?.value == true;
 }

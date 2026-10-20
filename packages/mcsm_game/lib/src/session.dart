@@ -1358,7 +1358,7 @@ class GameSession implements SceneHooks {
     } else {
       final scene = s.name.toLowerCase();
       sceneAgent = s.agents
-          .where((a) => a.alive && a.name.toLowerCase() == scene)
+          .where((a) => a.alive && a.nameLower == scene)
           .firstOrNull;
     }
     if (sceneAgent == null) {
@@ -1382,7 +1382,7 @@ class GameSession implements SceneHooks {
     if (name != null) {
       final lower = name.toLowerCase();
       camera = s.agents
-          .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
+          .where((a) => a.alive && a.isCamera && a.nameLower == lower)
           .firstOrNull;
     }
     _choreCameraMemo[s] = (
@@ -2374,7 +2374,7 @@ class GameSession implements SceneHooks {
   void setVisible(GameAgent a, bool visible) {
     if (a.hidden == visible) visibilityChanged.add(a.name);
     a.hidden = !visible;
-    if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
+    if (a.nameLower == a.scene.nameLower) {
       a.scene.hidden = !visible;
     }
   }
@@ -2514,7 +2514,7 @@ class GameSession implements SceneHooks {
     }
     // A scene agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches
     // its scene at the property flush (0x494be0).
-    if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
+    if (a.nameLower == a.scene.nameLower) {
       final key = symbolOfLua('Scene Time Scale');
       final scene = a.scene;
       void apply() {
@@ -2539,7 +2539,7 @@ class GameSession implements SceneHooks {
   bool sceneExcluded(GameScene scene) {
     final lower = scene.name.toLowerCase();
     final agent = scene.agents
-        .where((a) => a.alive && a.name.toLowerCase() == lower)
+        .where((a) => a.alive && a.nameLower == lower)
         .firstOrNull;
     return agent != null &&
         propsOf(agent).get(symbolOfLua('Exclude From Save Games'))?.value ==

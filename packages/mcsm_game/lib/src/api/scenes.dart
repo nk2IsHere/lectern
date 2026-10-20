@@ -125,8 +125,11 @@ void bindSceneApi(LuaContext ctx) {
   b('SceneGetSceneAgent', (L) {
     final sc = ctx.toScene(L.arg(1));
     GameAgent? agent;
-    for (final a in sc?.agents ?? const <GameAgent>[]) {
-      if (a.name.toLowerCase() == sc!.name.toLowerCase()) agent = a;
+    if (sc != null) {
+      final lower = sc.nameLower;
+      for (final a in sc.agents) {
+        if (a.nameLower == lower) agent = a;
+      }
     }
     L.push(agent == null ? null : ctx.agentTable(agent));
     return 1;

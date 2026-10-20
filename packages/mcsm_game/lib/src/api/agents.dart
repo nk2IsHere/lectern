@@ -181,7 +181,7 @@ void bindAgentApi(LuaContext ctx) {
     if (a.hidden != h) {
       a.hidden = h;
       s.visibilityChanged.add(a.name);
-      if (a.name.toLowerCase() == a.scene.name.toLowerCase()) {
+      if (a.nameLower == a.scene.nameLower) {
         a.scene.hidden = h;
       }
       s.runtime
