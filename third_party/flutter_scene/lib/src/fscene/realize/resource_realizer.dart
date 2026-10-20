@@ -434,27 +434,32 @@ class ResourceRealizer {
   ) async {
     final direct = await gpuTextureFromEncodedBytes(bytes, content: content);
     if (direct != null) return direct;
-    return _mippedTextureFromImage(await imageFromBytes(bytes), content);
+    return _mippedTextureFromImage(
+      await imageFromBytes(bytes),
+      content,
+      dispose: true,
+    );
   }
 
   // Decodes [image] to straight-alpha RGBA and uploads it with a mip chain
   // built off the main isolate.
   Future<gpu.Texture> _mippedTextureFromImage(
     ui.Image image,
-    TextureContent content,
-  ) async {
+    TextureContent content, {
+    bool dispose = false,
+  }) async {
     final bytes = await image.toByteData(
       format: ui.ImageByteFormat.rawStraightRgba,
     );
+    final width = image.width, height = image.height;
+    // mcsm P12: the realizer's own decode (a GPU texture of its own) is done
+    // with once its pixels are read; an image from [textureLoader] is the
+    // loader's.
+    if (dispose) image.dispose();
     if (bytes == null) {
       throw FsceneFormatException('Failed to read RGBA data from an image');
     }
-    return _mippedTexture(
-      bytes.buffer.asUint8List(),
-      image.width,
-      image.height,
-      content,
-    );
+    return _mippedTexture(bytes.buffer.asUint8List(), width, height, content);
   }
 
   Future<gpu.Texture> _mippedTexture(
