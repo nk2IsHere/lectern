@@ -1199,6 +1199,13 @@ class SliceWalk {
         for (final a in agents) ?a.skeleton,
         for (final b in bindings) ?b.skeleton,
       };
+      // An animation a chore already binds to a skeleton is played there;
+      // only one with no skeleton binding at all waits for an agent the Lua
+      // picks.
+      final boundToSkeleton = {
+        for (final b in bindings)
+          if (b.skeleton != null) b.animation.toLowerCase(),
+      };
       final wanted = <String>{
         for (final x in gaps)
           if (x.reason.contains('runtime-only') &&
@@ -1206,7 +1213,7 @@ class SliceWalk {
             x.animation,
         for (final r in extraRoots)
           if (_ext(r) == 'anm') r,
-      };
+      }..removeWhere((a) => boundToSkeleton.contains(a.toLowerCase()));
       final have = {
         for (final b in bindings)
           if (b.skeleton != null)
