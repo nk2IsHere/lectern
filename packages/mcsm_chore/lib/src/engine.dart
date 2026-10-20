@@ -1063,10 +1063,12 @@ class ChoreEngine {
           posed[j] = absolutes[j] = values[j] = base;
           continue;
         }
-        // Kept out of the frame's arena; one copy where both were the one
-        // value (a full cover without an additive part).
-        final mixed = finishMix(p, base, sk.jointOps[j]);
-        final main = finishMain(p, base, sk.jointOps[j]);
+        // The main mix once: finishMix is finishMain plus the additive part
+        // (it lerped the same values a second time). Kept out of the frame's
+        // arena; one copy where both are the one value.
+        final ops = sk.jointOps[j];
+        final main = finishMain(p, base, ops);
+        final mixed = p.hasAdditive ? ops.applyAdditive(main, p.additive!) : main;
         final keptMain = main.kept;
         posed[j] = identical(mixed, main) ? keptMain : mixed.kept;
         absolutes[j] = keptMain;
@@ -1090,8 +1092,9 @@ class ChoreEngine {
           p0[joint.name] = a0[joint.name] = current[joint.name] = base;
           continue;
         }
-        final mixed = finishMix(p, base, sk.jointOps[j]);
-        final main = finishMain(p, base, sk.jointOps[j]);
+        final ops = sk.jointOps[j];
+        final main = finishMain(p, base, ops);
+        final mixed = p.hasAdditive ? ops.applyAdditive(main, p.additive!) : main;
         final keptMain = main.kept;
         p0[joint.name] = identical(mixed, main) ? keptMain : mixed.kept;
         a0[joint.name] = current[joint.name] = keptMain;

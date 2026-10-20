@@ -1346,18 +1346,60 @@ class GameSession implements SceneHooks {
   @override
   GameAgent? choreCamera(GameScene s) {
     if (!choreLayer(s)) return null;
-    final sceneAgent = s.agents
-        .where((a) => a.alive && a.name.toLowerCase() == s.name.toLowerCase())
-        .firstOrNull;
-    if (sceneAgent == null) return null;
-    final key = symbolOfLua('Active Camera');
-    final name = cameraAgentName(propsOf(sceneAgent).get(key)?.value);
-    if (name == null) return null;
-    final lower = name.toLowerCase();
-    return s.agents
-        .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
-        .firstOrNull;
+    // Memoized while the scene's agents (made or destroyed: liveVersion)
+    // and the scene agent's Active Camera value (a write replaces the
+    // PropValue) are the same: the look-at asks once per look-at a frame,
+    // and each answer scanned the scene's agents twice (perf).
+    final live = scenes.liveVersion;
+    final memo = _choreCameraMemo[s];
+    final GameAgent? sceneAgent;
+    if (memo != null && memo.live == live) {
+      sceneAgent = memo.sceneAgent;
+    } else {
+      final scene = s.name.toLowerCase();
+      sceneAgent = s.agents
+          .where((a) => a.alive && a.name.toLowerCase() == scene)
+          .firstOrNull;
+    }
+    if (sceneAgent == null) {
+      _choreCameraMemo[s] = (
+        live: live,
+        sceneAgent: null,
+        value: null,
+        camera: null,
+      );
+      return null;
+    }
+    final value = propsOf(sceneAgent).get(_activeCameraKey);
+    if (memo != null &&
+        memo.live == live &&
+        identical(memo.sceneAgent, sceneAgent) &&
+        identical(memo.value, value)) {
+      return memo.camera;
+    }
+    final name = cameraAgentName(value?.value);
+    GameAgent? camera;
+    if (name != null) {
+      final lower = name.toLowerCase();
+      camera = s.agents
+          .where((a) => a.alive && a.isCamera && a.name.toLowerCase() == lower)
+          .firstOrNull;
+    }
+    _choreCameraMemo[s] = (
+      live: live,
+      sceneAgent: sceneAgent,
+      value: value,
+      camera: camera,
+    );
+    return camera;
   }
+
+  static final _activeCameraKey = symbolOfLua('Active Camera');
+  final _choreCameraMemo =
+      <
+        GameScene,
+        ({int live, GameAgent? sceneAgent, PropValue? value, GameAgent? camera})
+      >{};
 
   /// Each scene's "Chore" layer as of the last check, and whether the scene
   /// camera then was the layer's.
