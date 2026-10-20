@@ -11,6 +11,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/gpu_bench.dart';
+import 'src/app/debug/gpu_pass_log.dart';
 import 'src/app/player_host.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().
@@ -47,6 +48,10 @@ Future<void> main(List<String> argv) async {
     (await runGpuBench()).forEach(log);
     exit(0);
   }
+  // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
+  // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
+  final passLog = Platform.environment['MCSM_GPU_PASS_LOG'];
+  if (passLog != null && passLog.isNotEmpty) installGpuPassLog(passLog);
   final PlayerArgs args;
   try {
     args = PlayerArgs.parse(argv, env: Platform.environment);

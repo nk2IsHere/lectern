@@ -85,9 +85,15 @@ class GpuSubmissionTracker {
     return count;
   }
 
+  /// mcsm P14: debug, called with each submission's id as it is submitted
+  /// (the player's GPU pass log, `MCSM_GPU_PASS_LOG`: which pass each
+  /// command buffer in a Metal System Trace is).
+  void Function(int id)? debugOnSubmit;
+
   /// Submits [commandBuffer] and records it for completion tracking.
   void submit(gpu.CommandBuffer commandBuffer) {
     final int id = record();
+    debugOnSubmit?.call(id);
     try {
       commandBuffer.submit(completionCallback: (_) => complete(id));
     } catch (_) {

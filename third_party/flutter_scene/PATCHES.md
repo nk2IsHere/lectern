@@ -139,3 +139,7 @@ File: `fscene/realize/resource_realizer.dart`.
 **Before:** each realizer decoded and uploaded every texture it realized, so scenes using the same image (the recap's eight Ep101 copies share their characters, the UI scenes their atlases) each held a copy.
 
 **Now** (`ResourceRealizer.shareAssetTextures`, off by default; the player turns it on): an asset-backed texture resource is shared by its asset key and content across realizers (a file path with mcsm's file bundle); loads in flight are joined and results are held weakly. A realized texture is never written after its upload. Captures as P11.
+
+## P14: a submission hook for the GPU pass log
+
+`render/frame_transients.dart`: `GpuSubmissionTracker.debugOnSubmit`, called with each submission's id as it is submitted. The player's `MCSM_GPU_PASS_LOG` (apps/mcsm_player `debug/gpu_pass_log.dart`) names each command buffer by its submitting pass, so the command buffers of a Metal System Trace (one render pass each, ids in submission order) can be read pass by pass. Unset, nothing changes.
