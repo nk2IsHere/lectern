@@ -392,18 +392,17 @@ class AgentLook {
   /// applied.
   Vector4 textureTransform(String? texture) {
     if (texture == null) return Vector4(1, 1, 0, 0);
-    final dot = texture.lastIndexOf('.');
-    final stem = dot < 0 ? texture : texture.substring(0, dot);
+    final stem = _stem(texture);
     return _uv.putIfAbsent(stem, () {
-      final su = _num(_v(agent, '$stem - Scale U'), 1);
-      final sv = _num(_v(agent, '$stem - Scale V'), 1);
-      final ou = _num(_v(agent, '$stem - Scale Origin U'), 0);
-      final ov = _num(_v(agent, '$stem - Scale Origin V'), 0);
+      final su = _num(_v(agent, _k(stem, ' - Scale U')), 1);
+      final sv = _num(_v(agent, _k(stem, ' - Scale V')), 1);
+      final ou = _num(_v(agent, _k(stem, ' - Scale Origin U')), 0);
+      final ov = _num(_v(agent, _k(stem, ' - Scale Origin V')), 0);
       return Vector4(
         su,
         sv,
-        _num(_v(agent, '$stem - Move U'), 0) + ou * (1 - su),
-        _num(_v(agent, '$stem - Move V'), 0) + ov * (1 - sv),
+        _num(_v(agent, _k(stem, ' - Move U')), 0) + ou * (1 - su),
+        _num(_v(agent, _k(stem, ' - Move V')), 0) + ov * (1 - sv),
       );
     }).clone();
   }
@@ -418,10 +417,9 @@ class AgentLook {
   /// The QTE key icons show one layer at a time this way.
   bool textureVisible(String? texture) {
     if (texture == null) return true;
-    final dot = texture.lastIndexOf('.');
-    final stem = dot < 0 ? texture : texture.substring(0, dot);
+    final stem = _stem(texture);
     return _visible[stem] ??=
-        _v(agent, '$stem - Visible') != false &&
+        _v(agent, _k(stem, ' - Visible')) != false &&
         textureOverrides[stem.toLowerCase()] != '';
   }
 
@@ -438,7 +436,7 @@ class AgentLook {
     if (texture == null) return Vector3.all(1);
     final stem = _stem(texture);
     return _tint.putIfAbsent(stem, () {
-      final v = _v(agent, '$stem - Light Color Diffuse');
+      final v = _v(agent, _k(stem, ' - Light Color Diffuse'));
       return switch (v) {
         [final num r, final num g, final num b, ...] => Vector3(
           r.toDouble(),
@@ -467,17 +465,17 @@ class AgentLook {
     if (texture == null) return TextureInstanceKeys.none;
     final stem = _stem(texture);
     return _instance.putIfAbsent(stem, () {
-      final mode = switch (_v(agent, '$stem - Alpha Mode')) {
+      final mode = switch (_v(agent, _k(stem, ' - Alpha Mode'))) {
         {'mVal': final num m} => m.toInt(),
         final num m => m.toInt(),
         _ => -1,
       };
       return TextureInstanceKeys(
         alphaMode: mode,
-        alpha: _num(_v(agent, '$stem - Alpha'), 1),
-        alphaRef: _num(_v(agent, '$stem - Alpha Ref'), -1),
-        glow: _num(_v(agent, '$stem - Glow Intensity'), -1),
-        lightIntensity: _num(_v(agent, '$stem - Light Intensity'), 1),
+        alpha: _num(_v(agent, _k(stem, ' - Alpha')), 1),
+        alphaRef: _num(_v(agent, _k(stem, ' - Alpha Ref')), -1),
+        glow: _num(_v(agent, _k(stem, ' - Glow Intensity')), -1),
+        lightIntensity: _num(_v(agent, _k(stem, ' - Light Intensity')), 1),
       );
     });
   }
@@ -491,7 +489,7 @@ class AgentLook {
     if (texture == null) return 1;
     final stem = _stem(texture);
     return _emissive[stem] ??= _num(
-      _v(agent, '$stem - Light Intensity Emissive'),
+      _v(agent, _k(stem, ' - Light Intensity Emissive')),
       1,
     );
   }
@@ -508,7 +506,7 @@ class AgentLook {
     if (texture == null) return null;
     final stem = _stem(texture);
     return _swap.putIfAbsent(stem, () {
-      final v = _v(agent, '$stem - Texture');
+      final v = _v(agent, _k(stem, ' - Texture'));
       final file = switch (v) {
         final String f => f,
         {'file': final String f} => f,
@@ -549,10 +547,21 @@ class AgentLook {
     return out;
   }();
 
-  static String _stem(String file) {
+  // The stems and per-texture key names, made once (perf: a re-read agent
+  // look reads a dozen keys per texture, and building and hashing fresh
+  // strings for each was most of the look's per-frame cost).
+  static String _stem(String file) => _stems[file] ??= () {
     final dot = file.lastIndexOf('.');
     return dot < 0 ? file : file.substring(0, dot);
-  }
+  }();
+
+  static final _stems = <String, String>{};
+
+  /// `<stem><suffix>`, one string object per pair.
+  static String _k(String stem, String suffix) =>
+      (_keyNames[stem] ??= {})[suffix] ??= '$stem$suffix';
+
+  static final _keyNames = <String, Map<String, String>>{};
 
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;
