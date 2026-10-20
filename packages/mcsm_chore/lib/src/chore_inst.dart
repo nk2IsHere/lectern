@@ -212,6 +212,7 @@ class ChoreInst {
     final t = _test;
     return t == null || t(rule);
   }
+
   final int _depth;
 
   /// {chore agent name → outer name}, case-sensitive (0x7dd140).
@@ -227,8 +228,13 @@ class ChoreInst {
   /// Sets every resource controller from the curves at the chore's eval time
   /// (`ChoreAgentInst::Update`, 0x7de590), then the nested chores.
   void update() {
-    for (final b in bindings) {
-      b.update(controller.time);
+    // Indexed loops rather than [bindings]' expand iterator (perf).
+    final t = controller.time;
+    for (var i = 0; i < agents.length; i++) {
+      final bs = agents[i].bindings;
+      for (var k = 0; k < bs.length; k++) {
+        bs[k].update(t);
+      }
     }
   }
 

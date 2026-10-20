@@ -1068,7 +1068,9 @@ class ChoreEngine {
         // arena; one copy where both are the one value.
         final ops = sk.jointOps[j];
         final main = finishMain(p, base, ops);
-        final mixed = p.hasAdditive ? ops.applyAdditive(main, p.additive!) : main;
+        final mixed = p.hasAdditive
+            ? ops.applyAdditive(main, p.additive!)
+            : main;
         final keptMain = main.kept;
         posed[j] = identical(mixed, main) ? keptMain : mixed.kept;
         absolutes[j] = keptMain;
@@ -1094,7 +1096,9 @@ class ChoreEngine {
         }
         final ops = sk.jointOps[j];
         final main = finishMain(p, base, ops);
-        final mixed = p.hasAdditive ? ops.applyAdditive(main, p.additive!) : main;
+        final mixed = p.hasAdditive
+            ? ops.applyAdditive(main, p.additive!)
+            : main;
         final keptMain = main.kept;
         p0[joint.name] = identical(mixed, main) ? keptMain : mixed.kept;
         a0[joint.name] = current[joint.name] = keptMain;
@@ -1420,7 +1424,11 @@ class ChoreEngine {
             if (!c.additive) {
               if (c.transformAt(b.time) case final v?) {
                 to.add(
-                  jointEntry(framed(_joint(v)), priority: rc.priority, weight: w),
+                  jointEntry(
+                    framed(_joint(v)),
+                    priority: rc.priority,
+                    weight: w,
+                  ),
                 );
               }
               continue;
@@ -1599,51 +1607,62 @@ class ChoreEngine {
   /// AttackRelease) runs back through the block it is in without entering
   /// it, so falling time is a wrap only while the chore plays forwards.
   void _emitEvents() {
-    final seen = <ResourceBinding>{};
+    final seen = _seen..clear();
     void walk(ChoreInst root, ChoreInst ci) {
       final forwards = root.controller.timeScale >= 0;
-      for (final b in ci.bindings) {
-        if (b.nested case final n?) walk(root, n);
-        final k = b.resource.kind;
-        if (k != ResourceKind.languageRes &&
-            k != ResourceKind.soundEvent &&
-            k != ResourceKind.soundSnapshot) {
-          continue;
+      // Indexed loops rather than ci.bindings' expand iterator (perf).
+      for (var i = 0; i < ci.agents.length; i++) {
+        final bs = ci.agents[i].bindings;
+        for (var bi = 0; bi < bs.length; bi++) {
+          final b = bs[bi];
+          if (b.nested case final n?) walk(root, n);
+          final k = b.resource.kind;
+          if (k != ResourceKind.languageRes &&
+              k != ResourceKind.soundEvent &&
+              k != ResourceKind.soundSnapshot) {
+            continue;
+          }
+          seen.add(b);
+          final on = b.contribution > 0;
+          final prev = _active[b];
+          if (prev != null && (!on || (forwards && b.time < prev.$2 - 1e-6))) {
+            _end(b, prev.$1);
+            _active.remove(b);
+          }
+          if (on && !_active.containsKey(b)) {
+            _events.add(
+              ResourceStarted(
+                b,
+                ci.data.name,
+                b.agentInst.sceneAgent,
+                b.resource.nameCrc,
+                k,
+                root.controller.time,
+                b.time,
+              ),
+            );
+          }
+          if (on) _active[b] = (root, b.time);
         }
-        seen.add(b);
-        final on = b.contribution > 0;
-        final prev = _active[b];
-        if (prev != null && (!on || (forwards && b.time < prev.$2 - 1e-6))) {
-          _end(b, prev.$1);
-          _active.remove(b);
-        }
-        if (on && !_active.containsKey(b)) {
-          _events.add(
-            ResourceStarted(
-              b,
-              ci.data.name,
-              b.agentInst.sceneAgent,
-              b.resource.nameCrc,
-              k,
-              root.controller.time,
-              b.time,
-            ),
-          );
-        }
-        if (on) _active[b] = (root, b.time);
       }
     }
 
     for (final r in _roots) {
       walk(r, r);
     }
-    for (final b in [..._active.keys]) {
-      if (!seen.contains(b)) {
-        _end(b, _active[b]!.$1);
-        _active.remove(b);
-      }
+    final ended = _ended..clear();
+    for (final b in _active.keys) {
+      if (!seen.contains(b)) ended.add(b);
+    }
+    for (final b in ended) {
+      _end(b, _active[b]!.$1);
+      _active.remove(b);
     }
   }
+
+  // _emitEvents' scratch, reused each frame (perf).
+  final _seen = <ResourceBinding>{};
+  final _ended = <ResourceBinding>[];
 
   void _end(ResourceBinding b, ChoreInst root) => _events.add(
     ResourceEnded(

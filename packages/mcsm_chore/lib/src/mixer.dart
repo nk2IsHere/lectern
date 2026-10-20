@@ -444,7 +444,10 @@ class JointOps extends MixOps<JointValue> {
     // compareTo, so NaN (greater than everything there) gives the upper bound.
     final c = rw.isNaN ? 1.0 : (rw < -1.0 ? -1.0 : (rw > 1.0 ? 1.0 : rw));
     final angle = 2 * libm.acos(c);
-    final sinHalf = math.sqrt(math.max(0, 1 - rw * rw));
+    // math.max(0, h) without the int/double compare (int 0 only when h < 0,
+    // and sqrt of 0 and 0.0 agree; NaN passes through either way).
+    final h = 1 - rw * rw;
+    final sinHalf = math.sqrt(h < 0 ? 0.0 : h);
     if (sinHalf < 1e-7) return out..setValues(0, 0, 0, 1);
     final axis = _axis
       ..setValues(rx, ry, rz)
