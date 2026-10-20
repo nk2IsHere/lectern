@@ -33,3 +33,7 @@ Up to 3 agents at a time (2 from 2026-10-20, after ep103). Render Quality stays 
 ## Queue after the three above
 
 Slice Ep103 to Ep102's level (needs disk: ~39 GB free on 2026-10-19 after Arq released its snapshot; Arq snapshots can hold deleted files, so frees may not show at once). Then: why the YouTube footage blurs less than ours (not Render Quality; maybe resolution), the Location Info scan cost in the player (status-perf), the UI isolate's ~21 ms frame (the look's CPU side).
+
+## 2026-10-20 (new coordinator)
+
+Landed: smaa (1eb875d, standard SMAA), bow (b7d4efa, faithful: no code change), ep103 (875c6ff, slice live), sweep102 (0371bdf: footsteps, music fade, inline-image glyphs, scene-switch sound timing, UI clips, walk-box names), perf batch 1 (8e0539d: ~3× faster on the user's Ep102 route, peak memory 8.9 → 5.9 GB). ep101/ep102/ep103 resliced live at 0371bdf (old kept as `.prev`). `perf` is paused (user moving): resume it on the chore engine first. Its WIP commit 3169e0e is not landed. Open user decision: 3D render resolution. Coordinator notes: data/work/coordinator/QUEUE.md.
