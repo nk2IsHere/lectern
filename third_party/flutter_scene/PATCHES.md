@@ -116,3 +116,25 @@ File: `material/material_parameters.dart` (`_assignCopy`, `copyStateFrom`).
 **Before:** `setVec2`/`setVec3`/`setVec4`/`setMat4` stored a fresh copy of the value in the parameter record (`assignedValues`) on every call. mcsm's look sets a few dozen constants per material each frame while lights move (TownFairDestroyed's Wither), and each copy lived until the next set: an old map pointing at a new object each time, so every young collection copied them and rescanned the maps (part of the 13 % of wall time GC took there).
 
 **Now:** a name that already holds a vector or matrix of the same type has that copy rewritten in place (`setFrom`); a new name or another type still stores a fresh copy. `copyStateFrom` copies vectors and matrices instead of sharing them, so no two materials hold one record. The uniform bytes written are unchanged; `assignedValues` still returns the values as last set.
+
+## P11: one set of intermediate render targets for every scene
+
+Files: `surface.dart`, `render/render_graph.dart`, `render/depth_prepass.dart`.
+
+**Before:** every `Scene` had its own `Surface`, each view of it a `TransientTexturePool` with a ring of 2 textures per descriptor, kept for as long as the scene lived. mcsm keeps a scene per game scene (72 UI scenes loaded at startup, the shown 3D scene, preloads, the Ep102 recap's copies), each rendering at the full window (3600 × 2026 px at a Retina 1800-point window): HDR scene colour and the display decode in RGBA16F, linear depth in RGBA32F, one RGBA8 target per display step, twice over, plus a swapchain ring of 2. The user's Ep102 run held 3.1–4.1 GB of render targets.
+
+**Now** (`Surface.shareTransients`, off by default; the player turns it on):
+- Every surface's views take their intermediates from one process-wide pool (`Surface.sharedTransients`) with one texture per descriptor. The scenes render one after another on one GPU queue, Metal tracks the hazards between them (no heap, default tracking), and no pass reads an attachment a previous frame wrote, so one set serves them all, as one set of render targets serves every scene in a D3D9 engine.
+- `Surface.endDisplayFrame()` (once per display frame): shared attachments no frame used for 120 frames go, and so do the swapchain rings and pools of surfaces that rendered nothing for 120 frames (a hidden UI scene); a later frame allocates them again.
+- `TransientTexturePool.stamp` / `evictIdle` back the eviction.
+- Linear depth is `r32Float` when the prepass writes no normals (the depth-only shader writes (z, 0, 0, 1); samplers read an R32F target's g, b, a as 0, 0, 1). It was RGBA32F only because Flutter GPU lacked r32Float (the TODO there).
+
+**Checked:** captures byte-identical to before: the treehouse D1 (10.53/40 s, events, audio) and the Ep102 recap (run 20261020-002116 at 24, 31, 45 s: two 3D scenes and the UI scenes, events, audio).
+
+## P12: one GPU copy of each texture file
+
+File: `fscene/realize/resource_realizer.dart`.
+
+**Before:** each realizer decoded and uploaded every texture it realized, so scenes using the same image (the recap's eight Ep101 copies share their characters, the UI scenes their atlases) each held a copy.
+
+**Now** (`ResourceRealizer.shareAssetTextures`, off by default; the player turns it on): an asset-backed texture resource is shared by its asset key and content across realizers (a file path with mcsm's file bundle); loads in flight are joined and results are held weakly. A realized texture is never written after its upload. Captures as P11.

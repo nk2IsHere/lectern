@@ -127,7 +127,13 @@ class DepthPrepass extends RenderGraphPass {
       TransientTextureDescriptor.color(
         width: width,
         height: height,
-        format: gpu.PixelFormat.r32g32b32a32Float,
+        // mcsm P11: one channel when no normals ride along. Samplers read
+        // an R32F target's g, b, a as 0, 0, 1: what the depth-only shader
+        // writes there, so readers see the same values at a quarter of the
+        // memory and bandwidth.
+        format: _writeNormals
+            ? gpu.PixelFormat.r32g32b32a32Float
+            : gpu.PixelFormat.r32Float,
         debugName: 'linear_depth',
         // The kept and transient depth attachments below are different
         // textures, so the color target gets a ring per setup.

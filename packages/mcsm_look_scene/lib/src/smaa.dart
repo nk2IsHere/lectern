@@ -25,6 +25,7 @@ import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 import 'package:vector_math/vector_math.dart' show Vector4;
+import 'shared_targets.dart';
 
 /// The SMAA chain as the last render pass of the frame (after the
 /// after-tone-mapping effects, so after FX_PostColor as in S1). [enabled]
@@ -113,7 +114,8 @@ class TtSmaa extends CustomRenderPass {
   );
 
   gpu.Texture? _edgesRt, _blendRt;
-  int _w = 0, _h = 0;
+  static final _targets =
+      SharedBySize<(int, int), (gpu.Texture, gpu.Texture)>();
 
   static final gpu.Shader _vertex = baseShaderLibrary['FullscreenVertex']!;
   static final gpu.BufferView _quad = gpu.BufferView(
@@ -172,12 +174,13 @@ class TtSmaa extends CustomRenderPass {
   /// The edges and weights passes for a [w] × [h] frame; returns the
   /// shaders' `SmaaInfo` (c8 = 1/w, 1/h of the pass's target).
   ByteData _edgesAndWeights(gpu.Texture color, int w, int h) {
-    if (_edgesRt == null || w != _w || h != _h) {
-      _edgesRt = _target(w, h);
-      _blendRt = _target(w, h);
-      _w = w;
-      _h = h;
-    }
+    // One pair per size for every host (shared_targets.dart).
+    final (edges, blend) = _targets.get((
+      w,
+      h,
+    ), () => (_target(w, h), _target(w, h)));
+    _edgesRt = edges;
+    _blendRt = blend;
     final info = ByteData.sublistView(
       Float32List.fromList([1 / w, 1 / h, w.toDouble(), h.toDouble()]),
     );

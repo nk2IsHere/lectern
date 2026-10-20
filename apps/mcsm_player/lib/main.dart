@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/surface.dart' show Surface;
+import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
 
 import 'src/app/args.dart';
@@ -49,6 +53,17 @@ Future<void> main(List<String> argv) async {
   } on UsageError catch (e) {
     log('error: $e');
     exit(64);
+  }
+  // One set of intermediate render targets for every scene (flutter_scene
+  // P11), and the targets of scenes that stopped drawing released
+  // (`--shared-targets=off` keeps one set per scene).
+  if (args.sharedTargets) {
+    Surface.shareTransients = true;
+    // And one GPU copy of each texture file for every scene (P12).
+    ResourceRealizer.shareAssetTextures = true;
+    SchedulerBinding.instance.addPersistentFrameCallback(
+      (_) => Surface.endDisplayFrame(),
+    );
   }
   runZonedGuarded(
     () async {

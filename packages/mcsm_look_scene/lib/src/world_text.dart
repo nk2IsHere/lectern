@@ -4,8 +4,8 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 import 'package:vector_math/vector_math.dart';
+import 'shared_targets.dart';
 
 /// A world-space Text2 (WorldXYZ) on the GPU (research/2026-10-13/
 /// REPORT-text2-render.md §4–5): per font page a shadow mesh and a glyph
@@ -143,12 +143,7 @@ class _PageMesh {
           : 'assets/materials/tt_text.fmat',
       package: 'mcsm_look_scene',
     );
-    final t = (await Texture2D.fromAsset(
-      png,
-      content: TextureContent.data,
-      sampling: const TextureSampling(mipmaps: false),
-      bundle: FileAssetBundle(),
-    )).sampledTexture!;
+    final t = await sharedFileTexture(png);
     // Sampler word 0x11: wrap, point-sampled (the noFilter font).
     material.parameters.setTexture(
       'diffuse_map',

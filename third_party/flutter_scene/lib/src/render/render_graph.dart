@@ -259,6 +259,21 @@ class TransientTexturePool {
   final Map<TransientTextureDescriptor, List<gpu.Texture?>> _rings = {};
   int _frame = 0;
 
+  /// mcsm P11: the display frame [acquire] stamps a descriptor with, so
+  /// [evictIdle] can drop the ones no frame asked for lately.
+  int stamp = 0;
+  final Map<TransientTextureDescriptor, int> _lastUse = {};
+
+  /// mcsm P11: drops the textures of descriptors last acquired more than
+  /// [idleFrames] stamps ago.
+  void evictIdle(int idleFrames) {
+    _lastUse.removeWhere((d, used) {
+      if (stamp - used <= idleFrames) return false;
+      _rings.remove(d);
+      return true;
+    });
+  }
+
   /// Textures every [TransientTexturePool] has created. For tests that check
   /// steady-state rendering allocates nothing.
   @visibleForTesting
@@ -273,6 +288,7 @@ class TransientTexturePool {
   /// Returns a texture matching [descriptor] from the pool for the
   /// current frame, allocating it on first use.
   gpu.Texture acquire(TransientTextureDescriptor descriptor) {
+    _lastUse[descriptor] = stamp;
     final ring = _rings.putIfAbsent(
       descriptor,
       () => List<gpu.Texture?>.filled(framesInFlight, null),
@@ -300,7 +316,10 @@ class TransientTexturePool {
   ///
   /// Safe at any point in a frame, since a pass that has already acquired a
   /// texture holds its own reference and this releases only the pool's claim.
-  void clear() => _rings.clear();
+  void clear() {
+    _rings.clear();
+    _lastUse.clear();
+  }
 
   /// Resident bytes of every texture the pool holds, summed across mip chains.
   int get residentBytes {

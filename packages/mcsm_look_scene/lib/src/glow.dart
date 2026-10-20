@@ -23,6 +23,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'glow_mask.dart';
 import 'materials.dart' show isTtMeshMaterial;
+import 'shared_targets.dart';
 
 /// The chain's targets at one viewport size (REPORT-glow §5.1).
 class _Targets {
@@ -107,7 +108,7 @@ class TtGlow extends CustomRenderPass {
   /// The scene's `FX Bloom Threshold` / `FX Bloom Intensity` (§3.4).
   double bloomThreshold = 1, bloomIntensity = 0;
 
-  _Targets? _targets;
+  static final _shared = SharedBySize<(int, int), _Targets>();
 
   /// Items to leave out of the mask because they draw no pixel in the view
   /// whose culling [frustum] is given (skinned agents wholly out of it,
@@ -175,10 +176,8 @@ class TtGlow extends CustomRenderPass {
     final w = ctx.dimensions.width.toInt(), h = ctx.dimensions.height.toInt();
     // No early out: as the last display step this pass's destination is the
     // frame itself, so it always composites (levels clamp to 1 px).
-    var t = _targets;
-    if (t == null || t.width != w || t.height != h) {
-      t = _targets = _Targets(w, h);
-    }
+    // One chain per size for every host (shared_targets.dart).
+    final t = _shared.get((w, h), () => _Targets(w, h));
     // S0: every opaque and alpha-tested surface writes its g (0 off glow
     // materials) over its own depth, cut to its coverage; the nearest wins.
     renderGlowMask(

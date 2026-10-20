@@ -1,0 +1,55 @@
+// The look passes' intermediate targets, shared by every scene host.
+//
+// The glow chain, the DOF chain, SMAA's edges and weights and the shadow
+// occlusion buffer are written and read within one scene's frame, never
+// across frames, and the hosts render one after another on one GPU queue
+// (Metal orders and tracks the uses), as one set of render targets serves
+// every scene in the exe (D3D9 render targets 0–39). One set per size, not
+// one per host: a host per scene (72 UI scenes are loaded at startup) each
+// holding its own full-screen chain cost gigabytes at a Retina window.
+
+import 'package:flutter_scene/gpu.dart' as gpu;
+import 'package:flutter_scene/scene.dart';
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
+
+/// The [keep] most recently used values by key (a size), made on demand.
+class SharedBySize<K, V> {
+  SharedBySize({this.keep = 2});
+
+  final int keep;
+  final _byKey = <K, V>{};
+
+  V get(K key, V Function() make) {
+    final v = _byKey.remove(key) ?? make();
+    _byKey[key] = v;
+    while (_byKey.length > keep) {
+      _byKey.remove(_byKey.keys.first);
+    }
+    return v;
+  }
+}
+
+/// A texture file (straight from the slice: data content, no mips) shared
+/// by every host, particle and text that draws it: one GPU copy per file
+/// while anything holds it (in-flight loads are joined).
+Future<gpu.Texture> sharedFileTexture(String path) async {
+  if (_liveFiles[path]?.target case final t?) return t;
+  final pending = _filesInFlight[path] ??= () async {
+    return (await Texture2D.fromAsset(
+      path,
+      content: TextureContent.data,
+      sampling: const TextureSampling(mipmaps: false),
+      bundle: FileAssetBundle(),
+    )).sampledTexture!;
+  }();
+  try {
+    final t = await pending;
+    _liveFiles[path] = WeakReference(t);
+    return t;
+  } finally {
+    if (identical(_filesInFlight[path], pending)) _filesInFlight.remove(path);
+  }
+}
+
+final _filesInFlight = <String, Future<gpu.Texture>>{};
+final _liveFiles = <String, WeakReference<gpu.Texture>>{};

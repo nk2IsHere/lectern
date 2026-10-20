@@ -4,10 +4,10 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:mcsm_particles/mcsm_particles.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'world_text.dart' show warmQuad;
+import 'shared_targets.dart';
 
 /// One emitter's bucket on the GPU: a node with an updatable mesh rebuilt
 /// from each frame's fill (Telltale-frame quads mirrored into flutter_scene's
@@ -31,12 +31,7 @@ class ParticleDraw {
       package: 'mcsm_look_scene',
     );
     if (texture != null) {
-      final t = (await Texture2D.fromAsset(
-        texture,
-        content: TextureContent.data,
-        sampling: const TextureSampling(mipmaps: false),
-        bundle: FileAssetBundle(),
-      )).sampledTexture!;
+      final t = await sharedFileTexture(texture);
       // Point-sampled, as the footage's square texels (§5 target 4).
       material.parameters.setTexture(
         'diffuse_map',
@@ -65,7 +60,6 @@ class ParticleDraw {
   final MeshGeometry _geometry;
   final PreprocessedMaterial material;
   Float32List _normals = Float32List(0);
-
 
   /// Uploads [quads] (or hides the node when there are none or [visible] is
   /// false) with this frame's exposure and scene fog.
@@ -121,12 +115,7 @@ Future<List<Node>> particleWarmNodes({
   ]) {
     final m = await loadFmatMaterial(asset, package: 'mcsm_look_scene');
     onMaterial?.call(m);
-    nodes.add(
-      Node(
-        name: 'warm:$asset',
-        mesh: Mesh(warmQuad(), m),
-      ),
-    );
+    nodes.add(Node(name: 'warm:$asset', mesh: Mesh(warmQuad(), m)));
   }
   return nodes;
 }

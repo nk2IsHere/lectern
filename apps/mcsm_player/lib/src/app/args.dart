@@ -11,7 +11,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -47,6 +47,7 @@ class PlayerArgs {
     this.preload = true,
     this.prewarm = false,
     this.uiPreload = false,
+    this.sharedTargets = true,
     this.audioMuted = false,
     this.mixer = 'native',
     this.renderQuality,
@@ -84,6 +85,11 @@ class PlayerArgs {
   /// the game opens the scene, mid-play. Real time's default is on; a
   /// capture loads hosts as the game opens them.
   final bool uiPreload;
+
+  /// One set of intermediate render targets shared by every scene, and the
+  /// targets of a scene that stopped drawing released (`--shared-targets`,
+  /// default on; flutter_scene P11, mcsm_look_scene shared_targets.dart).
+  final bool sharedTargets;
 
   /// `--audio=mute`: real-time audio rendered and paced as `on`, at volume 0
   /// (measuring the audio path in an unattended run without sound).
@@ -270,6 +276,7 @@ class PlayerArgs {
         'mixer',
         'prewarm',
         'ui-preload',
+        'shared-targets',
         'render-quality',
         'aa',
         // Read by MainFlutterWindow.swift (an unattended window's size).
@@ -472,6 +479,13 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--ui-preload wants on or off, got "$v"'),
+      },
+      sharedTargets: switch (opts['shared-targets'] ?? 'on') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError(
+          '--shared-targets wants on or off, got "$v"',
+        ),
       },
     );
   }

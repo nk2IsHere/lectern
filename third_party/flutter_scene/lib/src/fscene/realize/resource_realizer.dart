@@ -358,7 +358,37 @@ class ResourceRealizer {
     }
   }
 
+  /// mcsm P12: realizers share the GPU texture of an asset-backed texture
+  /// resource by its asset key and content (the key is a file path when the
+  /// bundle serves files), so scenes that use the same image hold one copy.
+  /// Off by default. A realized texture is never written after its upload.
+  static bool shareAssetTextures = false;
+  static final _sharedInFlight = <String, Future<gpu.Texture>>{};
+  static final _sharedLive = <String, WeakReference<gpu.Texture>>{};
+
   Future<gpu.Texture> _loadTextureAsync(TextureResource res) async {
+    final asset = res.asset;
+    if (shareAssetTextures && asset != null && textureLoader == null) {
+      final key = '${res.content}|${asset.key}';
+      if (_sharedLive[key]?.target case final t?) return t;
+      final pending = _sharedInFlight[key] ??= _loadTextureUnshared(res);
+      try {
+        final t = await pending;
+        _sharedLive[key] = WeakReference(t);
+        if (_sharedLive.length > 4096) {
+          _sharedLive.removeWhere((_, w) => w.target == null);
+        }
+        return t;
+      } finally {
+        if (identical(_sharedInFlight[key], pending)) {
+          _sharedInFlight.remove(key);
+        }
+      }
+    }
+    return _loadTextureUnshared(res);
+  }
+
+  Future<gpu.Texture> _loadTextureUnshared(TextureResource res) async {
     final content = textureContentFromName(res.content);
     final asset = res.asset;
     if (asset != null) {

@@ -39,6 +39,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'agent_bounds.dart';
 import 'materials.dart';
+import 'shared_targets.dart';
 
 /// A receiving TtMesh material and its static shadow constants: whether it
 /// receives the shadow light ([shadowLight]) and which projectors
@@ -193,6 +194,7 @@ class TtShadows {
   /// The occlusion buffer at the render size: the pass's output (A), the
   /// horizontal filter's (B) and the vertical one's (C, what receivers read).
   _OcclusionTargets? _occ;
+  static final _sharedOcclusion = SharedBySize<(int, int), _OcclusionTargets>();
 
   /// Whether the last [render] drew the occlusion buffer (tests).
   bool occlusionDrawn = false;
@@ -263,7 +265,9 @@ class TtShadows {
     required bool afterShadow,
   }) {
     if (_gobos.length == maxGobos) {
-      warn?.call('look: more than $maxGobos projectors; ${l.name} is not drawn');
+      warn?.call(
+        'look: more than $maxGobos projectors; ${l.name} is not drawn',
+      );
       return null;
     }
     if (_goboTexture != null &&
@@ -340,7 +344,11 @@ class TtShadows {
       fragment.cachedUniformSlot('TtDepthParams'),
       transients.emplace(_depthBlock),
     );
-    p.bindSampler(pass, fragment.cachedUniformSlot('diffuse_map'), 'diffuse_map');
+    p.bindSampler(
+      pass,
+      fragment.cachedUniformSlot('diffuse_map'),
+      'diffuse_map',
+    );
   }
 
   /// tt_shadow_caster.frag's inputs (the maps); other surfaces (not TtMesh)
@@ -449,7 +457,12 @@ class TtShadows {
   void setScreen(double width, double height) {
     final w = width.round(), h = height.round();
     if (w > 0 && h > 0 && (_occ?.width != w || _occ?.height != h)) {
-      final o = _occ = _OcclusionTargets(w, h);
+      // One buffer per size for every host (shared_targets.dart): the
+      // receivers bind its filtered target.
+      final o = _occ = _sharedOcclusion.get((
+        w,
+        h,
+      ), () => _OcclusionTargets(w, h));
       for (final r in _receivers) {
         r.material.parameters.setTexture(
           'tt_occlusion',

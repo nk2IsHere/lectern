@@ -24,6 +24,7 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
+import 'shared_targets.dart';
 
 /// The chain's RGBA8 targets at one viewport size and render quality level
 /// (eRenderTargetID 29–36: every one RGBA8, sizes trunc(W·fraction),
@@ -121,7 +122,7 @@ class TtDepthOfField extends CustomRenderPass {
 
   DofParams? _params;
   ByteData? _info;
-  _Targets? _targets;
+  static final _shared = SharedBySize<(int, int, int), _Targets>();
 
   /// This frame's DOF (mcsm_look `dofFor`); null disables the pass.
   void set(DofParams? p) {
@@ -239,11 +240,9 @@ class TtDepthOfField extends CustomRenderPass {
     if (info == null || depth == null) return;
     final p = _params;
     final w = ctx.dimensions.width.toInt(), h = ctx.dimensions.height.toInt();
-    var t = _targets;
     final q = quality == 0 ? 0 : 1;
-    if (t == null || t.width != w || t.height != h || t.quality != q) {
-      t = _targets = _Targets(w, h, q);
-    }
+    // One chain per size and level for every host (shared_targets.dart).
+    final t = _shared.get((w, h, q), () => _Targets(w, h, q));
     final u = {'DofInfo': info};
     // Pass 39: colour + coc at full size (depth read at the pixel).
     _draw(

@@ -63,7 +63,42 @@ class Surface {
   /// views in a frame never share an attachment.
   @internal
   TransientTexturePool transientTexturePool([int viewIndex = 0]) =>
-      _view(viewIndex).pool;
+      shareTransients ? sharedTransients : _view(viewIndex).pool;
+
+  /// mcsm P11: every surface's views take their intermediate attachments
+  /// (HDR scene color, linear depth, the post-process chain) from one
+  /// process-wide pool instead of one pool per view and size. Scenes render
+  /// one after another on one GPU queue and no pass reads an attachment a
+  /// previous frame wrote, so one set serves them all, as one set of render
+  /// targets serves every scene in a D3D9 engine. Off by default.
+  static bool shareTransients = false;
+
+  /// mcsm P11: the shared pool (one texture per descriptor: the queue
+  /// orders the scenes' uses, and Metal tracks the hazards between them).
+  static final TransientTexturePool sharedTransients = TransientTexturePool(
+    framesInFlight: 1,
+  );
+
+  /// mcsm P11: display frames counted by [endDisplayFrame].
+  static int _displayFrame = 0;
+  int _lastRendered = 0;
+
+  /// mcsm P11: call once per display frame. Shared attachments no scene
+  /// used for [idleFrames] frames go, and so do the targets (swapchain ring
+  /// and pools) of every surface that rendered nothing for that long (a
+  /// hidden UI scene); a later frame allocates them again.
+  static void endDisplayFrame({int idleFrames = 120}) {
+    _displayFrame++;
+    sharedTransients
+      ..stamp = _displayFrame
+      ..evictIdle(idleFrames);
+    if (_displayFrame % 30 != 0) return;
+    _forEachLive((s) {
+      if (s._views.isNotEmpty && _displayFrame - s._lastRendered > idleFrames) {
+        s.dispose();
+      }
+    });
+  }
 
   /// Returns the next 8-bit swapchain color texture for view [viewIndex] at
   /// [size], advancing that view's frame. A new [size] gets its own ring and
@@ -72,7 +107,10 @@ class Surface {
     Size size, [
     int viewIndex = 0,
     gpu.PixelFormat? format,
-  ]) => _view(viewIndex).nextSwapchainColor(size, format);
+  ]) {
+    _lastRendered = _displayFrame;
+    return _view(viewIndex).nextSwapchainColor(size, format);
+  }
 
   /// The color texture most recently issued for [viewIndex] (the previous
   /// frame's output once the next frame begins), or null before the first

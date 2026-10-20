@@ -17,7 +17,7 @@ import 'package:flutter_scene/src/render/viewport_camera.dart'
     show cullingFrustum;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
-    show FileAssetBundle, loadPace;
+    show loadPace;
 import 'package:vector_math/vector_math.dart';
 
 import 'agent_bounds.dart';
@@ -30,6 +30,7 @@ import 'materials.dart';
 import 'outline.dart';
 import 'post_color.dart';
 import 'shadows.dart';
+import 'shared_targets.dart';
 
 /// A mesh node's alpha sort data: the sub field (set index + 2), whether it
 /// draws a blended set, and whether it is a set split off its mesh.
@@ -633,15 +634,10 @@ class LookBinding {
     final outlines = <_Outline>[];
     final layered = <String, List<Node>>{};
     var kept = 0;
-    final bundle = FileAssetBundle();
     final textures = <String, gpu.Texture>{};
+    // One GPU copy per file across hosts (shared_targets.dart).
     Future<gpu.Texture> file(String path) async =>
-        textures[path] ??= (await Texture2D.fromAsset(
-          path,
-          content: TextureContent.data,
-          sampling: const TextureSampling(mipmaps: false),
-          bundle: bundle,
-        )).sampledTexture!;
+        textures[path] ??= await sharedFileTexture(path);
 
     Future<void> walk(Node n, String? agent, Node? agentNode) async {
       // A set split off below (already set up).
@@ -1252,12 +1248,7 @@ class LookBinding {
     final path = '${frame.slice.root}/textures/$stem.png';
     (_swapped[stem.toLowerCase()] ??= () async {
       if (!File(path).existsSync()) return null;
-      return (await Texture2D.fromAsset(
-        path,
-        content: TextureContent.data,
-        sampling: const TextureSampling(mipmaps: false),
-        bundle: FileAssetBundle(),
-      )).sampledTexture;
+      return sharedFileTexture(path);
     }()).then((t) {
       // A later call may have moved the set on meanwhile.
       if (d.shownTexture != stem) return;
