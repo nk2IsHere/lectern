@@ -70,16 +70,33 @@ class RunTrace {
     _pending.clear();
   }
 
-  /// `events.jsonl`, rewritten every 10 s of game time ([t]) from [lines].
-  void maybeWriteEvents(double t, String Function() lines) {
+  /// `events.jsonl` brought up to date every 10 s of game time ([t]) from
+  /// [lines]: the lines since the last time are appended through a sink (it
+  /// was rewritten whole and in place, a growing synchronous write on the UI
+  /// thread every 10 s).
+  void maybeWriteEvents(double t, List<Map<String, Object?>> lines) {
     if (_closed || t - _lastEvents < 10) return;
     _lastEvents = t;
-    File('${dir.path}/events.jsonl').writeAsStringSync(lines());
+    if (lines.length < _eventsWritten) {
+      // A new log (a restart): start the file again.
+      _events?.close().ignore();
+      _events = null;
+      _eventsWritten = 0;
+    }
+    final sink = _events ??= File('${dir.path}/events.jsonl').openWrite();
+    for (var i = _eventsWritten; i < lines.length; i++) {
+      sink.write('${jsonEncode(lines[i])}\n');
+    }
+    _eventsWritten = lines.length;
   }
+
+  IOSink? _events;
+  int _eventsWritten = 0;
 
   Future<void> close(String events) async {
     if (_closed) return;
     _closed = true;
+    await _events?.close();
     File('${dir.path}/events.jsonl').writeAsStringSync(events);
     await _sink.flush();
     await _sink.close();

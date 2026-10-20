@@ -587,11 +587,14 @@ class Session {
     );
     _next = null;
     _dt = f.dt;
+    final applySw = Stopwatch()..start();
     view.apply(f.core);
+    onTiming?.call('view.apply', applySw.elapsedMicroseconds / 1000);
     onPhases?.call(f.core.phases);
     _timings(f.core.timings);
     final held = Stopwatch()..start();
     if (episode) await syncHosts();
+    onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);
     if (f.after == null) {
       _log(
         'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
@@ -625,7 +628,9 @@ class Session {
       (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
     }
     final (after, draw) = (f.after!, f.draw!);
+    final drawSw = Stopwatch()..start();
     view.applyDraw(draw);
+    onTiming?.call('view.applyDraw', drawSw.elapsedMicroseconds / 1000);
     _timings(after.timings);
     _timings(draw.timings);
     trace = after.trace;
@@ -727,8 +732,6 @@ class Session {
   /// UI layers).
   void Function(Scene scene, int index)? onUiRendered;
 
-  /// Draws the UI overlay over the scene in [rect]: with a game session its
-  /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   /// Whether any of [scene]'s render items is visible (its node chain and
   /// its primitive), as of the scene's last update.
   static bool _drawsAnything(Scene scene) {
@@ -738,6 +741,8 @@ class Session {
     return false;
   }
 
+  /// Draws the UI overlay over the scene in [rect]: with a game session its
+  /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
   void drawOverlay(Canvas canvas, Rect rect) {
     // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
     hosts.current?.look?.afterRender();

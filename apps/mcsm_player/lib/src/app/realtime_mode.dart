@@ -714,6 +714,7 @@ class _PlayerAppState extends State<PlayerApp>
         _cursorSet(x, y);
       }
     }
+    final traceSw = Stopwatch()..start();
     if (_trace case final t?) {
       final fields = s.trace;
       if (fields != null) {
@@ -727,8 +728,9 @@ class _PlayerAppState extends State<PlayerApp>
           window: (_size.width, _size.height),
         );
       }
-      t.maybeWriteEvents(s.runtime.time, s.runtime.log.toJsonLines);
+      t.maybeWriteEvents(s.runtime.time, s.runtime.log.lines);
     }
+    prof?.add('trace', traceSw.elapsedMicroseconds / 1000);
     final camera = s.apply();
     if (widget.recordFrames case final r?
         when !_autoRecorded && s.runtime.time >= r.at) {
