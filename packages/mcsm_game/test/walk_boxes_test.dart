@@ -110,4 +110,36 @@ void main() {
       expect(strip.validate(p.end), isTrue);
     },
   );
+
+  // WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent (0x72f130,
+  // 0x72f530 → 0x6c12e0): tris overlapping the agent's box in its frame.
+  test('setArea disables the tris a placed box overlaps, and enables them', () {
+    // A small box over tri 1's corner (1.8, 0, 0.2), placed by a translation.
+    wb.setArea(
+      const Vec(-0.1, -1, -0.1),
+      const Vec(0.1, 1, 0.1),
+      Quat.identity,
+      const Vec(1.8, 0, 0.2),
+      disable: true,
+    );
+    expect(wb.validate(const Vec(1.8, 0, 0.2)), isFalse);
+    expect(wb.validate(const Vec(0.2, 0, 0.8)), isTrue);
+    wb.setArea(
+      const Vec(-0.1, -1, -0.1),
+      const Vec(0.1, 1, 0.1),
+      Quat.identity,
+      const Vec(1.8, 0, 0.2),
+      disable: false,
+    );
+    expect(wb.validate(const Vec(1.8, 0, 0.2)), isTrue);
+    // A box far above the floor touches nothing.
+    wb.setArea(
+      const Vec(-5, -0.1, -5),
+      const Vec(5, 0.1, 5),
+      Quat.identity,
+      const Vec(0, 3, 0),
+      disable: true,
+    );
+    expect(wb.validate(const Vec(1.8, 0, 0.2)), isTrue);
+  });
 }

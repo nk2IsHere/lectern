@@ -5,7 +5,7 @@
 // SampleAtDist 0x6e8ed0. Positions are world space.
 import 'dart:math' as math;
 
-import 'math3d.dart' show Vec;
+import 'math3d.dart' show Quat, Vec;
 
 const _epsIn = 1e-5; // 0xc46dac
 const _slopeMax = 0.009999; // 0xc4c0e0
@@ -489,6 +489,19 @@ class WalkBoxes {
     }
   }
 
+  /// WalkBoxesDisableAreaAroundAgent / EnableAreaAroundAgent's sweep
+  /// (0x6c12e0): each tri whose corners, taken into the box's frame
+  /// (conj(q)·(v − t), 0x675a00), overlap the box [lo]..[hi] (0x6bb060) is
+  /// script-disabled (flag 0x20) or enabled again.
+  void setArea(Vec lo, Vec hi, Quat q, Vec t, {required bool disable}) {
+    final inv = q.conj;
+    for (final tri in _t) {
+      final c = [for (final i in tri.v.take(3)) inv.rotate(_v[i] - t)];
+      if (!_triBoxOverlap(c, lo, hi)) continue;
+      disable ? tri.flags |= 0x20 : tri.flags &= ~0x20;
+    }
+  }
+
   /// WalkBoxesValidatePosition: in a tri that isn't script-disabled.
   bool validate(Vec p) {
     final i = findTri(p);
@@ -496,4 +509,51 @@ class WalkBoxes {
   }
 
   bool triBlocked(int i) => !_usable(i);
+}
+
+/// Whether triangle [c] (three points) overlaps the box [lo]..[hi]: the
+/// separating-axis test over the box faces, the triangle's plane and the
+/// nine edge cross products (Akenine-Möller). The exe's 0x6bb060 starts
+/// from outcodes; the answer is the same but for touching contacts
+/// [INFERRED].
+bool _triBoxOverlap(List<Vec> c, Vec lo, Vec hi) {
+  final centre = Vec((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
+  final h = [(hi.x - lo.x) / 2, (hi.y - lo.y) / 2, (hi.z - lo.z) / 2];
+  final v = [for (final p in c) p - centre];
+  List<double> xyz(Vec p) => [p.x, p.y, p.z];
+  final pts = [for (final p in v) xyz(p)];
+  // The box's face normals.
+  for (var k = 0; k < 3; k++) {
+    final mn = math.min(pts[0][k], math.min(pts[1][k], pts[2][k]));
+    final mx = math.max(pts[0][k], math.max(pts[1][k], pts[2][k]));
+    if (mn > h[k] || mx < -h[k]) return false;
+  }
+  bool separated(List<double> axis) {
+    var r = 0.0;
+    for (var k = 0; k < 3; k++) {
+      r += h[k] * axis[k].abs();
+    }
+    var mn = double.infinity, mx = -double.infinity;
+    for (final p in pts) {
+      final d = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+      mn = math.min(mn, d);
+      mx = math.max(mx, d);
+    }
+    return mn > r || mx < -r;
+  }
+
+  final e = [for (var i = 0; i < 3; i++) v[(i + 1) % 3] - v[i]];
+  // The triangle's plane.
+  final n = e[0].cross(e[1]);
+  if (separated(xyz(n))) return false;
+  // The edge × box axis products.
+  const axes = [Vec(1, 0, 0), Vec(0, 1, 0), Vec(0, 0, 1)];
+  for (final ed in e) {
+    for (final a in axes) {
+      final x = ed.cross(a);
+      if (x.x == 0 && x.y == 0 && x.z == 0) continue;
+      if (separated(xyz(x))) return false;
+    }
+  }
+  return true;
 }

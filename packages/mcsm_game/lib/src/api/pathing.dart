@@ -11,6 +11,7 @@ import 'chores.dart' show waitOnController;
 import '../session.dart';
 import '../walk_boxes.dart';
 import 'math.dart' show luaToVec;
+import 'selectable.dart' show selectableBox;
 
 void bindPathingApi(LuaContext ctx) {
   final s = ctx.session;
@@ -60,6 +61,44 @@ void bindPathingApi(LuaContext ctx) {
     final on = n < 3 || (L.arg(3) != null && L.arg(3) != false);
     L.setTop(0);
     wb?.disableTri(i, on);
+    return 0;
+  });
+  // WalkBoxesDisableAreaAroundAgent(wb, agent [, pad]) (0x72f130): the
+  // tris under the agent's Selectable box, grown on every side by pad (a
+  // number for all axes, or a vector per axis), in the agent's world frame
+  // (rotation and position), are script-disabled (0x6c12e0, flag 0). No
+  // Selectable, no agent or no boxes: nothing.
+  // WalkBoxesEnableAreaAroundAgent(wb, agent) (0x72f530): the same sweep
+  // over the unpadded box, enabling (flag 1).
+  void area(LuaThread L, {required bool disable}) {
+    final n = L.getTop();
+    final wb = boxesArg(L.arg(1));
+    final a = ctx.toAgent(L.arg(2));
+    var pad = Vec.zero;
+    if (disable && n > 2) {
+      final p3 = L.arg(3);
+      if (p3 is num) {
+        final p = p3.toDouble();
+        pad = Vec(p, p, p);
+      } else {
+        pad = luaToVec(o, p3) ?? Vec.zero;
+      }
+    }
+    L.setTop(0);
+    if (wb == null || a == null) return;
+    final box = selectableBox(s, a);
+    if (box == null) return;
+    final (lo, hi) = box;
+    final (t, q) = a.world;
+    wb.setArea(lo - pad, hi + pad, q, t, disable: disable);
+  }
+
+  b('WalkBoxesDisableAreaAroundAgent', (L) {
+    area(L, disable: true);
+    return 0;
+  });
+  b('WalkBoxesEnableAreaAroundAgent', (L) {
+    area(L, disable: false);
     return 0;
   });
   b('WalkBoxesEnableAll', (L) {
