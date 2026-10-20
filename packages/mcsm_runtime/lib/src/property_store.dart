@@ -272,12 +272,13 @@ class PropSet {
     }
 
     walk(this);
-    return out.toList()..sort(
-      (a, b) => BigInt.from(
-        a,
-      ).toUnsigned(64).compareTo(BigInt.from(b).toUnsigned(64)),
-    );
+    // Unsigned order is the signed order with the sign bit flipped (perf:
+    // was two BigInts per comparison; S1's agent-setup callbacks ask this
+    // for every agent of a scene).
+    return out.toList()..sort((a, b) => (a ^ _sign).compareTo(b ^ _sign));
   }
+
+  static const _sign = -0x8000000000000000;
 
   /// `FindKeyOwner` (0x42ab50): the set holding [crc]'s effective value —
   /// this one, else the parents depth first — or null.
