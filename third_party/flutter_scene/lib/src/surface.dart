@@ -79,6 +79,14 @@ class Surface {
     framesInFlight: 1,
   );
 
+  /// mcsm P11: the scene drew nothing this frame (the app skipped its
+  /// render): GPU pacing must not re-present an older image for it later.
+  void forgetLastImage() {
+    for (final view in _views) {
+      view._lastIssued = null;
+    }
+  }
+
   /// mcsm P11: display frames counted by [endDisplayFrame].
   static int _displayFrame = 0;
   int _lastRendered = 0;

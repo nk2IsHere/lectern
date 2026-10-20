@@ -273,6 +273,9 @@ class SceneHost {
   /// The scene's file (`adv_forestStage.scene`).
   final String sceneFile;
   final Scene scene;
+
+  /// The look's render size per window pixel ([Scene.renderScale]).
+  double get renderScale => scene.renderScale;
   final SceneBinding binding;
   final LookBinding? look;
   final ParticleBinding particles;
@@ -309,10 +312,14 @@ class SceneHost {
     // together: two meshes' coplanar block faces, whose depths differ only by
     // their transforms' rounding, flickered against each other (the Nether's
     // lava walls and netherrack, Ep102 run 20261017-144809 dumps 8, 9, 11, 14).
+    final threeD = slice.sceneList.any(
+      (s) => s.kind == '3d' && s.name.toLowerCase() == sceneFile.toLowerCase(),
+    );
     final scene = Scene()
       ..maxGpuFramesInFlight = a.capture != null ? 0 : _framesInFlight
       ..reversedDepth = false
-      ..fitNearPlane = false;
+      ..fitNearPlane = false
+      ..renderScale = threeD ? a.renderScale : 1;
     final stem = sceneFile.toLowerCase().endsWith('.scene')
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;

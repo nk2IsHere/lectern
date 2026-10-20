@@ -48,6 +48,7 @@ class PlayerArgs {
     this.prewarm = false,
     this.uiPreload = false,
     this.sharedTargets = true,
+    this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
     this.renderQuality,
@@ -90,6 +91,11 @@ class PlayerArgs {
   /// targets of a scene that stopped drawing released (`--shared-targets`,
   /// default on; flutter_scene P11, mcsm_look_scene shared_targets.dart).
   final bool sharedTargets;
+
+  /// The 3D scenes' render resolution as a fraction of the window's pixels
+  /// (`--render-scale=<0.25-1>`, default 1: the window's pixels, as the exe
+  /// renders at its back buffer's). The UI scenes stay at the window's.
+  final double renderScale;
 
   /// `--audio=mute`: real-time audio rendered and paced as `on`, at volume 0
   /// (measuring the audio path in an unattended run without sound).
@@ -277,6 +283,7 @@ class PlayerArgs {
         'prewarm',
         'ui-preload',
         'shared-targets',
+        'render-scale',
         'render-quality',
         'aa',
         // Read by MainFlutterWindow.swift (an unattended window's size).
@@ -479,6 +486,10 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--ui-preload wants on or off, got "$v"'),
+      },
+      renderScale: switch (double.tryParse(opts['render-scale'] ?? '1')) {
+        final v? when v >= 0.25 && v <= 1 => v,
+        _ => throw UsageError('--render-scale wants 0.25 to 1'),
       },
       sharedTargets: switch (opts['shared-targets'] ?? 'on') {
         'on' => true,

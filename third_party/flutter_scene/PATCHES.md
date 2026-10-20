@@ -127,6 +127,7 @@ Files: `surface.dart`, `render/render_graph.dart`, `render/depth_prepass.dart`.
 - Every surface's views take their intermediates from one process-wide pool (`Surface.sharedTransients`) with one texture per descriptor. The scenes render one after another on one GPU queue, Metal tracks the hazards between them (no heap, default tracking), and no pass reads an attachment a previous frame wrote, so one set serves them all, as one set of render targets serves every scene in a D3D9 engine.
 - `Surface.endDisplayFrame()` (once per display frame): shared attachments no frame used for 120 frames go, and so do the swapchain rings and pools of surfaces that rendered nothing for 120 frames (a hidden UI scene); a later frame allocates them again.
 - `TransientTexturePool.stamp` / `evictIdle` back the eviction.
+- `Surface.forgetLastImage()`: the app skipped a scene's render (it would draw nothing), so GPU pacing must not re-present an older image for it later.
 - Linear depth is `r32Float` when the prepass writes no normals (the depth-only shader writes (z, 0, 0, 1); samplers read an R32F target's g, b, a as 0, 0, 1). It was RGBA32F only because Flutter GPU lacked r32Float (the TODO there).
 
 **Checked:** captures byte-identical to before: the treehouse D1 (10.53/40 s, events, audio) and the Ep102 recap (run 20261020-002116 at 24, 31, 45 s: two 3D scenes and the UI scenes, events, audio).

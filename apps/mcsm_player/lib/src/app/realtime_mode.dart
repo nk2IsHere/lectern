@@ -433,8 +433,21 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
-    widget.session.onUiRendered = (scene, i) =>
-        _frames.paintedLayer(scene, 'ui$i');
+    widget.session.onUiRendered = (scene, i) {
+      _frames.paintedLayer(scene, 'ui$i');
+      // --profile: the UI and other scenes drawn over the 3D frame, and
+      // their draw calls.
+      final p = widget.debug.profiler;
+      if (p == null) return;
+      p.add('count.ui', 1);
+      num draws = 0;
+      for (final v in scene.renderStats.latest?.views ?? const []) {
+        for (final pass in v.passes) {
+          draws += pass.counters.draws;
+        }
+      }
+      p.add('draws.ui', draws.toDouble());
+    };
     if (widget.keepTicking) {
       _watchdog = Timer.periodic(const Duration(milliseconds: 16), (_) {
         final last = _lastUs;

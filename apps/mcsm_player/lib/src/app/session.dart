@@ -60,7 +60,9 @@ class Session {
     );
     h.look?.onLap = (name, ms) => onTiming?.call(name, ms);
     h.look?.shadows?.onLap = (name, ms) => onTiming?.call(name, ms);
-    if (_screen case (final w, final hh)) h.look?.setScreen(w, hh);
+    if (_screen case (final w, final hh)) {
+      h.look?.setScreen(w * h.renderScale, hh * h.renderScale);
+    }
     return h;
   }
 
@@ -393,7 +395,7 @@ class Session {
     if (_screen == (width, height)) return;
     _screen = (width, height);
     for (final h in [...hosts.all, ..._ui.values]) {
-      h.look?.setScreen(width, height);
+      h.look?.setScreen(width * h.renderScale, height * h.renderScale);
     }
   }
 
@@ -727,6 +729,15 @@ class Session {
 
   /// Draws the UI overlay over the scene in [rect]: with a game session its
   /// overlay model (texts, timer, fade, cursor); else `ui_overlay`'s fade.
+  /// Whether any of [scene]'s render items is visible (its node chain and
+  /// its primitive), as of the scene's last update.
+  static bool _drawsAnything(Scene scene) {
+    for (final i in scene.renderScene.items) {
+      if (i.visible && i.primitiveVisible) return true;
+    }
+    return false;
+  }
+
   void drawOverlay(Canvas canvas, Rect rect) {
     // The 3D scene rendered: its view culling ends (LookBinding.afterRender).
     hosts.current?.look?.afterRender();
@@ -735,6 +746,13 @@ class Session {
       // As the 3D painter does: update right before the render, so meshes
       // the text passes built since apply() are drawn.
       scene.update(_dt);
+      // A UI scene with nothing visible would draw a transparent frame: it
+      // isn't rendered (five or more UI scenes are active in play, most
+      // empty, each a full-window pass chain).
+      if (look == null && !_drawsAnything(scene)) {
+        scene.surface.forgetLastImage();
+        continue;
+      }
       final paced = scene.pacedFrameCount;
       // Another 3D scene: its shadow maps and view culling, as the shown
       // scene's (beforeRender).
