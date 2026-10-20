@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show Platform;
 
 import 'package:vector_math/vector_math.dart';
 
@@ -344,7 +345,24 @@ class ChoreEngine {
 
   /// Updates every chore's resources, emits voice/sound events and mixes each
   /// agent. Agents driven once stay in the result (at rest when released).
+  /// The frame's intermediate joint values (perf; [JointArena]): recycled
+  /// at the start of each [evaluate]. What outlives the frame is kept
+  /// (copied) in [_finish], [_applyPrivateLooks] and [_withMovers].
+  final _arena = JointArena()
+    ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
+
   Map<String, AgentState> evaluate() {
+    _arena.reset();
+    final outer = jointArena;
+    jointArena = _arena;
+    try {
+      return _evaluate();
+    } finally {
+      jointArena = outer;
+    }
+  }
+
+  Map<String, AgentState> _evaluate() {
     for (final r in _roots) {
       r.update();
     }
@@ -995,7 +1013,7 @@ class ChoreEngine {
           mix,
           held[j] ?? JointValue.identity(),
           const JointOps(),
-        );
+        ).kept;
       }
     }
     if (held == null) return;
@@ -1033,10 +1051,18 @@ class ChoreEngine {
       for (var j = 0; j < n; j++) {
         final p = js != null && j < js.length ? js[j] : null;
         final base = values[j] ?? sk.joints[j].rest;
-        posed[j] = p == null ? base : finishMix(p, base, sk.jointOps[j]);
-        final main = p == null ? base : finishMain(p, base, sk.jointOps[j]);
-        absolutes[j] = main;
-        values[j] = main;
+        if (p == null) {
+          posed[j] = absolutes[j] = values[j] = base;
+          continue;
+        }
+        // Kept out of the frame's arena; one copy where both were the one
+        // value (a full cover without an additive part).
+        final mixed = finishMix(p, base, sk.jointOps[j]);
+        final main = finishMain(p, base, sk.jointOps[j]);
+        final keptMain = main.kept;
+        posed[j] = identical(mixed, main) ? keptMain : mixed.kept;
+        absolutes[j] = keptMain;
+        values[j] = keptMain;
       }
       _applyPrivateLooks(agent, parts, (j, f) => posed[j] = f(posed[j]));
       pose = _JointMap(sk, posed);
@@ -1052,10 +1078,15 @@ class ChoreEngine {
         final js = parts?.joints;
         final p = js != null && j < js.length ? js[j] : null;
         final base = current[joint.name] ?? joint.rest;
-        p0[joint.name] = p == null ? base : finishMix(p, base, sk.jointOps[j]);
-        a0[joint.name] = current[joint.name] = p == null
-            ? base
-            : finishMain(p, base, sk.jointOps[j]);
+        if (p == null) {
+          p0[joint.name] = a0[joint.name] = current[joint.name] = base;
+          continue;
+        }
+        final mixed = finishMix(p, base, sk.jointOps[j]);
+        final main = finishMain(p, base, sk.jointOps[j]);
+        final keptMain = main.kept;
+        p0[joint.name] = identical(mixed, main) ? keptMain : mixed.kept;
+        a0[joint.name] = current[joint.name] = keptMain;
       }
       _applyPrivateLooks(agent, parts, (j, f) {
         final name = sk.joints[j].name;
@@ -1100,19 +1131,20 @@ class ChoreEngine {
           ? mix
           : qslerp(prev, mix, m.coverage);
     }
+    // Kept out of the frame's arena.
     return AgentState(
       st.pose,
       st.properties,
-      driven ? m.main : null,
+      driven ? m.main!.kept : null,
       driven ? m.coverage : 0,
-      m != null && m.hasAdditive ? m.additive : null,
+      m != null && m.hasAdditive ? m.additive!.kept : null,
       st.absolutePose,
       st.transientProperties,
-      rel != null && rel.hasMain ? rel.main : null,
+      rel != null && rel.hasMain ? rel.main!.kept : null,
       rel != null && rel.hasMain ? rel.coverage : 0,
-      tr != null && tr.hasMain ? tr.main : null,
+      tr != null && tr.hasMain ? tr.main!.kept : null,
       tr != null && tr.hasMain ? tr.coverage : 0,
-      tr != null && tr.hasAdditive ? tr.additive : null,
+      tr != null && tr.hasAdditive ? tr.additive!.kept : null,
     );
   }
 

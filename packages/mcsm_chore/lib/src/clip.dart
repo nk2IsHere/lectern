@@ -51,10 +51,13 @@ class _Sampler {
     }
   }
 
-  Vector3 vec3(double t) {
+  Vector3 vec3(double t) => vec3Into(Vector3.zero(), t);
+
+  /// [vec3] into [out].
+  Vector3 vec3Into(Vector3 out, double t) {
     _span(t);
     final a = _a, b = _b, f = _f, v = values;
-    return Vector3(
+    return out..setValues(
       v[a] + (v[b] - v[a]) * f,
       v[a + 1] + (v[b + 1] - v[a + 1]) * f,
       v[a + 2] + (v[b + 2] - v[a + 2]) * f,
@@ -63,19 +66,24 @@ class _Sampler {
 
   /// nlerp with a hemisphere check: what the engine does between keys
   /// (0x843910 decodes and lerps/nlerps).
-  Quaternion quat(double t) {
+  Quaternion quat(double t) => quatInto(Quaternion(0, 0, 0, 0), t);
+
+  /// [quat] into [out].
+  Quaternion quatInto(Quaternion out, double t) {
     _span(t);
     final a = _a, b = _b, f = _f, v = values;
     final a0 = v[a], a1 = v[a + 1], a2 = v[a + 2], a3 = v[a + 3];
     final b0 = v[b], b1 = v[b + 1], b2 = v[b + 2], b3 = v[b + 3];
     final dot = a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
     final g = dot < 0 ? -f : f;
-    return Quaternion(
-      a0 * (1 - f) + b0 * g,
-      a1 * (1 - f) + b1 * g,
-      a2 * (1 - f) + b2 * g,
-      a3 * (1 - f) + b3 * g,
-    )..normalize();
+    return out
+      ..setValues(
+        a0 * (1 - f) + b0 * g,
+        a1 * (1 - f) + b1 * g,
+        a2 * (1 - f) + b2 * g,
+        a3 * (1 - f) + b3 * g,
+      )
+      ..normalize();
   }
 }
 
@@ -211,13 +219,25 @@ class Clip {
   JointValue sampleJoint(ClipJoint j, double t, {bool additive = false}) =>
       _sample(j.track, j.node, t, additive);
 
-  JointValue _sample(JointTrack track, int i, double t, bool additive) =>
-      JointValue(
-        track._rotation?.quat(t) ??
-            (additive ? Quaternion.identity() : _rest[i].rotation.clone()),
-        track._translation?.vec3(t) ??
-            (additive ? Vector3.zero() : _rest[i].translation.clone()),
-      );
+  JointValue _sample(JointTrack track, int i, double t, bool additive) {
+    // Into the chore engine's arena while one is active (perf).
+    final out = freshJoint();
+    if (track._rotation case final r?) {
+      r.quatInto(out.rotation, t);
+    } else if (additive) {
+      out.rotation.setValues(0, 0, 0, 1);
+    } else {
+      out.rotation.setFrom(_rest[i].rotation);
+    }
+    if (track._translation case final tr?) {
+      tr.vec3Into(out.translation, t);
+    } else if (additive) {
+      out.translation.setZero();
+    } else {
+      out.translation.setFrom(_rest[i].translation);
+    }
+    return out;
+  }
 
   final _bound = <Object, (List<ClipJoint>, List<ClipJoint>)>{};
 

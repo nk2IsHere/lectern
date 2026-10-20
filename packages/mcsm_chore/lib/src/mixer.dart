@@ -109,13 +109,77 @@ class StepOps<T> extends MixOps<T> {
 
 /// A joint's rotation and translation in the skeleton's stored space.
 class JointValue {
-  JointValue(this.rotation, this.translation);
+  JointValue(this.rotation, this.translation) : scratch = false;
   JointValue.identity()
     : rotation = Quaternion.identity(),
-      translation = Vector3.zero();
+      translation = Vector3.zero(),
+      scratch = false;
+  JointValue._scratch()
+    : rotation = Quaternion(0, 0, 0, 0),
+      translation = Vector3.zero(),
+      scratch = true;
   final Quaternion rotation;
   final Vector3 translation;
+
+  /// A [JointArena] value: valid until the arena's next reset (the chore
+  /// engine's next frame); [kept] copies it out.
+  final bool scratch;
+
+  /// This value, or an owned copy of it when it is a [scratch] one (the same
+  /// float32 bits).
+  JointValue get kept => scratch
+      ? JointValue(Quaternion.copy(rotation), Vector3.copy(translation))
+      : this;
 }
+
+/// One frame's intermediate joint values (perf: the chore engine made
+/// ~43,000 a frame in TownFairHall, each a JointValue, a Quaternion and a
+/// Vector3 with their Float32Lists, nearly all dead by the frame's end).
+/// While an arena is [jointArena], [JointOps] and clip sampling write their
+/// results into its values instead of new ones; [reset] recycles them all,
+/// so a value must be [JointValue.kept] where it outlives the frame.
+final class JointArena {
+  final _values = <JointValue>[];
+  int _next = 0;
+
+  /// Debug: [reset] overwrites every handed-out value with NaN, so a read
+  /// of a recycled value shows in the output (fingerprints).
+  bool poison = false;
+
+  JointValue take() {
+    if (_next < _values.length) return _values[_next++];
+    final v = JointValue._scratch();
+    _values.add(v);
+    _next++;
+    return v;
+  }
+
+  /// Every value handed out since the last reset is free again.
+  void reset() {
+    if (poison) {
+      for (var i = 0; i < _next; i++) {
+        _values[i].rotation.setValues(
+          double.nan,
+          double.nan,
+          double.nan,
+          double.nan,
+        );
+        _values[i].translation.setValues(double.nan, double.nan, double.nan);
+      }
+    }
+    _next = 0;
+  }
+
+  int get used => _next;
+}
+
+/// The arena [JointOps] and clip sampling write into (null: new values).
+JointArena? jointArena;
+
+/// A value to write a result into: the arena's when one is active, else new.
+JointValue freshJoint() =>
+    jointArena?.take() ??
+    JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
 
 class JointOps extends MixOps<JointValue> {
   /// [scale] and [adjust] are the bone's S and R (visual.md "Animation → bone
@@ -128,12 +192,14 @@ class JointOps extends MixOps<JointValue> {
   @override
   JointValue weightedSum(List<(JointValue, double)> items) {
     final first = items.first.$1.rotation;
-    final q = Quaternion(0, 0, 0, 0);
-    final t = Vector3.zero();
+    final out = freshJoint();
+    final q = out.rotation..setValues(0, 0, 0, 0);
+    final t = out.translation..setZero();
     for (final (v, w) in items) {
       _accumulate(q, t, first, v, w);
     }
-    return JointValue(_unit(q), t);
+    _unit(q);
+    return out;
   }
 
   /// One item of [weightedSum].
@@ -153,10 +219,12 @@ class JointOps extends MixOps<JointValue> {
 
   @override
   JointValue weighted1(JointValue v, double w) {
-    final q = Quaternion(0, 0, 0, 0);
-    final t = Vector3.zero();
+    final out = freshJoint();
+    final q = out.rotation..setValues(0, 0, 0, 0);
+    final t = out.translation..setZero();
     _accumulate(q, t, v.rotation, v, w);
-    return JointValue(_unit(q), t);
+    _unit(q);
+    return out;
   }
 
   // The intermediate of [weighted1Twice]: float32 storage like any
@@ -177,11 +245,13 @@ class JointOps extends MixOps<JointValue> {
 
   @override
   JointValue weighted2(JointValue a, double wa, JointValue b, double wb) {
-    final q = Quaternion(0, 0, 0, 0);
-    final t = Vector3.zero();
+    final out = freshJoint();
+    final q = out.rotation..setValues(0, 0, 0, 0);
+    final t = out.translation..setZero();
     _accumulate(q, t, a.rotation, a, wa);
     _accumulate(q, t, a.rotation, b, wb);
-    return JointValue(_unit(q), t);
+    _unit(q);
+    return out;
   }
 
   /// The mixer's output rotation, normalised (0x9ed610). A zero rotation
@@ -198,15 +268,19 @@ class JointOps extends MixOps<JointValue> {
   /// a.T + (b.T − a.T)·t, each step rounded to float32 as Vector3's
   /// operators do, without their temporaries.
   @override
-  JointValue lerp(JointValue a, JointValue b, double t) => JointValue(
-    _nlerp(a.rotation, b.rotation, t),
-    a.translation.clone()..add(
-      _d
-        ..setFrom(b.translation)
-        ..sub(a.translation)
-        ..scale(t),
-    ),
-  );
+  JointValue lerp(JointValue a, JointValue b, double t) {
+    final out = freshJoint();
+    _nlerpInto(out.rotation, a.rotation, b.rotation, t);
+    out.translation
+      ..setFrom(a.translation)
+      ..add(
+        _d
+          ..setFrom(b.translation)
+          ..sub(a.translation)
+          ..scale(t),
+      );
+    return out;
+  }
 
   /// One shared identity: the mixer only reads it (combineAdditive makes a
   /// new value), so it needs no copy per mix.
@@ -216,44 +290,68 @@ class JointOps extends MixOps<JointValue> {
 
   /// Qa ← slerp(identity, Qa, w), Ta ← w·Ta (0x83c310).
   @override
-  JointValue scaleAdditive(JointValue d, double w) =>
-      JointValue(_slerpFromIdentity(d.rotation, w), d.translation * w);
+  JointValue scaleAdditive(JointValue d, double w) {
+    final out = freshJoint();
+    _slerpFromIdentityInto(out.rotation, d.rotation, w);
+    out.translation
+      ..setFrom(d.translation)
+      ..scale(w);
+    return out;
+  }
 
   /// INFERRED: deltas stack in priority order.
   @override
-  JointValue combineAdditive(JointValue acc, JointValue d) => JointValue(
-    mul(acc.rotation, d.rotation),
-    acc.translation + d.translation,
-  );
+  JointValue combineAdditive(JointValue acc, JointValue d) {
+    final out = freshJoint();
+    _mulInto(out.rotation, acc.rotation, d.rotation);
+    out.translation
+      ..setFrom(acc.translation)
+      ..add(d.translation);
+    return out;
+  }
 
   /// T' = T + Q·Ta, Q' = Q ⊗ Qa in stored space (0x68c960); on a local pose
   /// the delta is scaled into it: T' = T + R·(S·(Q·Ta)) (INFERRED order).
   @override
   JointValue applyAdditive(JointValue base, JointValue acc) {
-    final d = rotate(base.rotation, acc.translation)..scale(scale);
-    return JointValue(
-      mul(base.rotation, acc.rotation),
-      base.translation + (adjust == null ? d : rotate(adjust!, d)),
-    );
+    final d = _rotateInto(_ad, base.rotation, acc.translation)..scale(scale);
+    final out = freshJoint();
+    _mulInto(out.rotation, base.rotation, acc.rotation);
+    out.translation
+      ..setFrom(base.translation)
+      ..add(adjust == null ? d : _rotateInto(_ad2, adjust!, d));
+    return out;
   }
 
+  static final _ad = Vector3.zero(), _ad2 = Vector3.zero();
+
   /// The Hamilton product a ⊗ b.
-  static Quaternion mul(Quaternion a, Quaternion b) => Quaternion(
-    a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-    a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-    a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-    a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-  );
+  static Quaternion mul(Quaternion a, Quaternion b) =>
+      _mulInto(Quaternion(0, 0, 0, 0), a, b);
+
+  /// [mul] into [out] ([out] must be neither [a] nor [b]).
+  static Quaternion _mulInto(Quaternion out, Quaternion a, Quaternion b) =>
+      out..setValues(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+      );
 
   /// The active rotation q·v·q⁻¹ (vector_math's `rotated` applies the
   /// conjugate).
   ///
   /// v + t·w + u × t with t = 2·(u × v), each step rounded to float32 as
   /// Vector3's operators do; only the result is a new vector.
-  static Vector3 rotate(Quaternion q, Vector3 v) {
+  static Vector3 rotate(Quaternion q, Vector3 v) =>
+      _rotateInto(Vector3.zero(), q, v);
+
+  /// [rotate] into [out] ([out] must not be [v]).
+  static Vector3 _rotateInto(Vector3 out, Quaternion q, Vector3 v) {
     final u = _ru..setValues(q.x, q.y, q.z);
     final t = u.crossInto(v, _rt)..scale(2);
-    final out = v.clone()
+    out
+      ..setFrom(v)
       ..add(
         _rs
           ..setFrom(t)
@@ -268,24 +366,44 @@ class JointOps extends MixOps<JointValue> {
   static double _dot(Quaternion a, Quaternion b) =>
       a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 
-  static Quaternion _nlerp(Quaternion a, Quaternion b, double t) {
+  static Quaternion _nlerpInto(
+    Quaternion out,
+    Quaternion a,
+    Quaternion b,
+    double t,
+  ) {
     final s = _dot(a, b) < 0 ? -t : t;
-    return Quaternion(
-      a.x * (1 - t) + b.x * s,
-      a.y * (1 - t) + b.y * s,
-      a.z * (1 - t) + b.z * s,
-      a.w * (1 - t) + b.w * s,
-    )..normalize();
+    return out
+      ..setValues(
+        a.x * (1 - t) + b.x * s,
+        a.y * (1 - t) + b.y * s,
+        a.z * (1 - t) + b.z * s,
+        a.w * (1 - t) + b.w * s,
+      )
+      ..normalize();
   }
 
-  static Quaternion _slerpFromIdentity(Quaternion q, double w) {
-    final r = q.w < 0 ? -q : q.clone();
-    final angle = 2 * libm.acos(r.w.clamp(-1.0, 1.0));
-    final sinHalf = math.sqrt(math.max(0, 1 - r.w * r.w));
-    if (sinHalf < 1e-7) return Quaternion.identity();
-    final axis = Vector3(r.x, r.y, r.z) / sinHalf;
-    return quatAxisAngle(axis, angle * w);
+  /// slerp(identity, q, w) into [out] ([out] must not be [q]): r = q in the
+  /// w ≥ 0 hemisphere (negation is exact), the axis r.xyz / sin(half) as
+  /// float32, then [quatAxisAngle]'s arithmetic.
+  static Quaternion _slerpFromIdentityInto(
+    Quaternion out,
+    Quaternion q,
+    double w,
+  ) {
+    final neg = q.w < 0;
+    final rx = neg ? -q.x : q.x, ry = neg ? -q.y : q.y;
+    final rz = neg ? -q.z : q.z, rw = neg ? -q.w : q.w;
+    final angle = 2 * libm.acos(rw.clamp(-1.0, 1.0));
+    final sinHalf = math.sqrt(math.max(0, 1 - rw * rw));
+    if (sinHalf < 1e-7) return out..setValues(0, 0, 0, 1);
+    final axis = _axis
+      ..setValues(rx, ry, rz)
+      ..scale(1.0 / sinHalf);
+    return _axisAngleInto(out, axis, angle * w);
   }
+
+  static final _axis = Vector3.zero();
 }
 
 /// A mixer's output before it meets a base value: the shown layers' value
@@ -636,11 +754,14 @@ List<JointValue> mixPose(List<PoseEntry> entries, List<JointValue> rest) => [
 
 /// vector_math's `Quaternion.axisAngle`, with sin and cos from mcsm_math (the
 /// same bits on every platform).
-Quaternion quatAxisAngle(Vector3 axis, double radians) {
+Quaternion quatAxisAngle(Vector3 axis, double radians) =>
+    _axisAngleInto(Quaternion(0, 0, 0, 0), axis, radians);
+
+Quaternion _axisAngleInto(Quaternion out, Vector3 axis, double radians) {
   final len = axis.length;
-  if (len == 0.0) return Quaternion(0, 0, 0, 0);
+  if (len == 0.0) return out..setValues(0, 0, 0, 0);
   final halfSin = libm.sin(radians * 0.5) / len;
-  return Quaternion(
+  return out..setValues(
     axis.x * halfSin,
     axis.y * halfSin,
     axis.z * halfSin,
