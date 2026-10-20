@@ -410,6 +410,21 @@ class ParticleEmitter {
 
   final _sample = Float32List(12);
 
+  // [fill]'s scratch, reused from call to call (perf: it made several
+  // vectors per particle and per vertex). Every in-place step is the
+  // operator it stands for (vector_math's `a + b` is clone()..add(b),
+  // `a * s` clone()..scale(s)), so the values are the same float32s.
+  final _wp = <Vector3>[];
+  final _keys = <double>[];
+  final _depths = <double>[];
+  final _order = <int>[];
+  final _idx = <int>[];
+  final _t = Vector3.zero(), _w = Vector3.zero(), _vel = Vector3.zero();
+  final _dir = Vector3.zero(), _toCam = Vector3.zero();
+  final _side = Vector3.zero(), _axisY = Vector3.zero();
+
+  static double _byte(double v) => (v * 0.5).clamp(0.0, 1.0) * 2;
+
   /// The vertex fill for [camera]: sorted, faded and expanded quads.
   ParticleQuads fill(ParticleCamera camera, [ParticleQuads? into]) {
     final out = into ?? ParticleQuads();
@@ -420,27 +435,31 @@ class ParticleEmitter {
     if (p.cameraAngleAlpha != 0) unsupported.add('camera angle alpha');
     if (p.animationSmooth) unsupported.add('smooth sprite animation');
     final streak = p.geometry == ParticleGeometry.streak || p.faceDirection;
-    final wp = <Vector3>[];
-    final keys = <double>[];
-    final depths = <double>[];
-    final order = <int>[];
+    final wp = _wp;
+    final keys = _keys..clear();
+    final depths = _depths..clear();
+    final order = _order..clear();
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
     for (var i = 0; i < particles.length; i++) {
       final q = particles[i];
-      var pos = q.position.clone();
+      if (wp.length == order.length) wp.add(Vector3.zero());
+      final pos = wp[order.length]..setFrom(q.position);
       if (curveRows.isNotEmpty) {
         curveRows[q.animation.clamp(0, curveRows.length - 1)].sample(
           q.age / q.life,
           _sample,
         );
-        pos += Vector3(_sample[0], _sample[1], _sample[2]);
+        pos.add(_t..setValues(_sample[0], _sample[1], _sample[2]));
       }
-      if (p.localSpace) pos = _world.transformed3(pos);
-      final d = (pos - camera.position).dot(camera.forward);
+      if (p.localSpace) _world.transform3(pos);
+      final d =
+          (_t
+                ..setFrom(pos)
+                ..sub(camera.position))
+              .dot(camera.forward);
       // Culled at or inside the near end and at or past the far end.
       if (d <= p.fadeNearEnd || d >= p.fadeFarEnd) continue;
       order.add(i);
-      wp.add(pos);
       depths.add(d);
       keys.add(switch (p.sort) {
         ParticleSort.byDistance => d,
@@ -450,18 +469,22 @@ class ParticleEmitter {
       });
     }
     // Sorted descending (0x9a9730); stable so None keeps bucket order.
-    final idx = List<int>.generate(order.length, (k) => k);
+    final idx = _idx..clear();
+    for (var k = 0; k < order.length; k++) {
+      idx.add(k);
+    }
     if (p.sort != ParticleSort.none) {
       mergeSort(idx, compare: (a, b) => keys[b].compareTo(keys[a]));
     }
     out
       .._reserve(idx.length)
-      ..count = idx.length
-      ..ages = []
-      ..lives = []
-      ..frames = [];
+      ..count = idx.length;
+    out.ages.clear();
+    out.lives.clear();
+    out.frames.clear();
     final nx = sprite?.columns ?? 1, ny = sprite?.rows ?? 1;
     final rotWorld = _world.getRotation();
+    final positions = out.positions, uvs = out.uvs, colors = out.colors;
     for (var k = 0; k < idx.length; k++) {
       final q = particles[order[idx[k]]];
       final pos = wp[idx[k]];
@@ -493,12 +516,11 @@ class ParticleEmitter {
               0.0,
               1.0,
             );
-      double byte(double v) => (v * 0.5).clamp(0.0, 1.0) * 2;
-      final r = byte(q.color.x * p.tint.x) * _sample[8];
-      final g = byte(q.color.y * p.tint.y) * _sample[9];
-      final b = byte(q.color.z * p.tint.z) * _sample[10];
+      final r = _byte(q.color.x * p.tint.x) * _sample[8];
+      final g = _byte(q.color.y * p.tint.y) * _sample[9];
+      final b = _byte(q.color.z * p.tint.z) * _sample[10];
       final a =
-          byte(q.color.w * p.tint.w * p.globalAlpha * fadeNear * fadeFar) *
+          _byte(q.color.w * p.tint.w * p.globalAlpha * fadeNear * fadeFar) *
           _sample[11];
       // Frame: x = fmod(rate·age, count) below count − 0.01.
       var x = q.frameCount <= 0 ? 0.0 : (q.frameRate * q.age) % q.frameCount;
@@ -509,47 +531,74 @@ class ParticleEmitter {
       final angle = p.geometryRotation + (streak ? 0 : q.rotation);
       final c = libm.cos(angle), s = libm.sin(angle);
       final sx = q.size.x, sy = q.size.y;
-      final v1 = streak
-          ? (c * sx, s * sy, s * sx, -c * sy)
-          : (c * sx, -s * sy, s * sx, c * sy);
+      final double v11, v12, v13, v14;
+      if (streak) {
+        v11 = c * sx;
+        v12 = s * sy;
+        v13 = s * sx;
+        v14 = -c * sy;
+      } else {
+        v11 = c * sx;
+        v12 = -s * sy;
+        v13 = s * sx;
+        v14 = c * sy;
+      }
       Vector3 axisX, axisY;
       var stretch = 1.0;
       if (streak) {
-        final vel = p.localSpace
-            ? rotWorld.transformed(q.velocity)
-            : q.velocity.clone();
-        final dir = vel.length2 > 0 ? vel.normalized() : camera.up.clone();
-        final toCam = (camera.position - pos)..normalize();
-        final side = dir.cross(toCam);
+        final vel = _vel..setFrom(q.velocity);
+        if (p.localSpace) rotWorld.transform(vel);
+        final dir = vel.length2 > 0
+            ? (_dir
+                ..setFrom(vel)
+                ..normalize())
+            : (_dir..setFrom(camera.up));
+        final toCam = _toCam
+          ..setFrom(camera.position)
+          ..sub(pos)
+          ..normalize();
+        final side = dir.crossInto(toCam, _side);
         axisX = dir;
-        axisY = side.length2 > 0 ? side.normalized() : camera.right.clone();
+        axisY = side.length2 > 0
+            ? (_axisY
+                ..setFrom(side)
+                ..normalize())
+            : (_axisY..setFrom(camera.right));
         stretch = 1 + vel.length * p.scaleBySpeed;
       } else {
         axisX = camera.right;
         axisY = camera.up;
       }
-      const corners = [
-        (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), //
-        (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0),
-      ];
       for (var v = 0; v < 6; v++) {
-        final (cx, cy) = corners[v];
-        final aa = cx * v1.$1 + cy * v1.$3;
-        final bb = cx * v1.$2 + cy * v1.$4;
+        final cx = _cornerX[v], cy = _cornerY[v];
+        final aa = cx * v11 + cy * v13;
+        final bb = cx * v12 + cy * v14;
         var xx = aa * o0 + bb * o2;
         var yy = aa * o1 + bb * o3;
         xx += xx.abs() * p.pivotX;
         yy += yy.abs() * p.pivotY;
         final at = (k * 6 + v);
-        final world = pos + axisX * (xx * stretch) + axisY * yy;
-        out.positions
+        // pos + axisX·(xx·stretch) + axisY·yy, step by step.
+        final world = _w
+          ..setFrom(pos)
+          ..add(
+            _t
+              ..setFrom(axisX)
+              ..scale(xx * stretch),
+          )
+          ..add(
+            _t
+              ..setFrom(axisY)
+              ..scale(yy),
+          );
+        positions
           ..[at * 3] = world.x
           ..[at * 3 + 1] = world.y
           ..[at * 3 + 2] = world.z;
-        out.uvs
+        uvs
           ..[at * 2] = (col + (1 + cx) / 2) / nx
           ..[at * 2 + 1] = (row + (1 - cy) / 2) / ny;
-        out.colors
+        colors
           ..[at * 4] = r
           ..[at * 4 + 1] = g
           ..[at * 4 + 2] = b
@@ -561,6 +610,9 @@ class ParticleEmitter {
     }
     return out;
   }
+
+  static const _cornerX = [-1.0, 1.0, 1.0, -1.0, 1.0, -1.0];
+  static const _cornerY = [-1.0, -1.0, 1.0, -1.0, 1.0, 1.0];
 }
 
 /// A stable merge sort (List.sort isn't stable).
