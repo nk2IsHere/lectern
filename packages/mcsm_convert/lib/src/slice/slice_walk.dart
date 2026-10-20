@@ -723,13 +723,33 @@ class SliceWalk {
       String choreName,
       Map<String, String> remap,
       Map<int, (MetaObject, MetaObject)> scope,
-      String? scene,
-    ) {
+      String? scene, {
+      ({String parent, String agent})? nestedFrom,
+    }) {
       final sig =
-          '${choreName.toLowerCase()}|${(remap.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}|${scene?.toLowerCase()}';
+          '${choreName.toLowerCase()}|${(remap.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}|${scene?.toLowerCase()}'
+          '|${nestedFrom?.parent.toLowerCase()}=${nestedFrom?.agent.toLowerCase()}';
       if (!visited.add(sig)) return;
       final resources = (chore.extra['resources'] as List? ?? const [])
           .cast<MetaObject>();
+      final agents = (chore.extra['agents'] as List? ?? const [])
+          .cast<MetaObject>();
+      // A nested chore played by a parent chore agent instantiates exactly
+      // one of its agents (narrative.md "Nested chores", 0x6ee1b6; mcsm_chore
+      // ChoreInst): the parent's name through the resource's `Chore- Agent
+      // Name Remap`, else the nested `default`. It drives the parent's agent.
+      MetaObject? only;
+      if (nestedFrom != null) {
+        MetaObject? find(String n) {
+          final low = n.toLowerCase();
+          for (final a in agents) {
+            if ((a['mAgentName'] as String).toLowerCase() == low) return a;
+          }
+          return null;
+        }
+
+        only = find(nestedFrom.parent) ?? find('default');
+      }
       // This level's embedded chores by name CRC: siblings play each other by it.
       final local = <int, (MetaObject, MetaObject)>{};
       for (final res in resources) {
@@ -746,10 +766,14 @@ class SliceWalk {
       final walked = <int>{};
       String embeddedName(int crc) => '$choreName#${hex64(crc)}';
 
-      for (final ca
-          in (chore.extra['agents'] as List? ?? const []).cast<MetaObject>()) {
+      for (final ca in agents) {
+        if (nestedFrom != null && !identical(ca, only)) continue;
         final raw = ca['mAgentName'] as String;
-        final agentName = remap[raw] ?? raw;
+        final agentName = nestedFrom?.agent ?? remap[raw] ?? raw;
+        // This agent's nested chores: their agent named by this level's
+        // name through the resource's remap.
+        ({String parent, String agent}) from(MetaObject res) =>
+            (parent: _nestedName(res, raw, chain), agent: agentName);
         for (final idx in (ca['mResources'] as List? ?? const []).cast<int>()) {
           if (idx < 0 || idx >= resources.length) continue;
           final res = resources[idx];
@@ -811,7 +835,14 @@ class SliceWalk {
           }
           final own = local[crc];
           if (own != null && identical(own.$1, res)) {
-            process(own.$2, embeddedName(crc), child, inScope, scene);
+            process(
+              own.$2,
+              embeddedName(crc),
+              child,
+              inScope,
+              scene,
+              nestedFrom: from(res),
+            );
             walked.add(crc);
             continue;
           }
@@ -824,7 +855,14 @@ class SliceWalk {
           if (n == null) {
             final sibling = inScope[crc];
             if (sibling != null) {
-              process(sibling.$2, embeddedName(crc), child, inScope, scene);
+              process(
+                sibling.$2,
+                embeddedName(crc),
+                child,
+                inScope,
+                scene,
+                nestedFrom: from(res),
+              );
               walked.add(crc);
             }
             continue; // otherwise listed as an unnamed handle
@@ -834,7 +872,9 @@ class SliceWalk {
               bind(n, agentName, via, scene);
             case 'chore':
               final c = roots[n.toLowerCase()];
-              if (c is MetaObject) process(c, n, child, const {}, scene);
+              if (c is MetaObject) {
+                process(c, n, child, const {}, scene, nestedFrom: from(res));
+              }
           }
         }
       }
@@ -1191,6 +1231,22 @@ class SliceWalk {
     } on TelltaleFormatError {
       return null;
     }
+  }
+
+  /// The nested agent a parent chore agent named [parent] plays: [parent]
+  /// through the resource's `Chore- Agent Name Remap` (parent → nested).
+  String _nestedName(MetaObject res, String parent, PropChain chain) {
+    final props = res['mResourceProperties'];
+    final m = props is MetaPropertySet
+        ? chain.lookupCrc(props, _remapKey)?.value
+        : null;
+    if (m is MetaMap) {
+      // A String-keyed map: an exact key (as mcsm_chore's lookup).
+      for (final (p, nested) in m.entries) {
+        if (p == parent && nested is String) return nested;
+      }
+    }
+    return parent;
   }
 
   /// The nested chore's agent names mapped back to this level's (then through [remap]).

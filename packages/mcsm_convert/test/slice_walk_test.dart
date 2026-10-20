@@ -255,14 +255,48 @@ void main() {
       containsAll([
         ('wave.anm', 'skM1_jesse.skl', 'Jesse'),
         ('jump.anm', 'skM1_jesse.skl', 'Jesse'),
-        ('nod.anm', 'skM1_olivia.skl', 'Olivia'),
       ]),
     );
+    // The parent's Jesse instantiates only the nested GM (narrative.md
+    // "Nested chores"): the nested Olivia track never plays.
+    expect(b.where((x) => x.$1 == 'nod.anm'), isEmpty);
     expect(
       g.unresolved.where((u) => u.ref == 'GM'),
       isEmpty,
       reason: 'nested chore is not a root',
     );
+  });
+
+  test('a nested chore without the parent\'s name plays its default', () {
+    final g = SliceWalk(
+      MemSource(
+        world(
+          files: {
+            'a.dlog': dlog(['root.chore']),
+            'root.chore': chore(
+              agents: [
+                ('Olivia', [0]),
+              ],
+              resources: [('nested.chore', null)],
+            ),
+            'nested.chore': chore(
+              agents: [
+                ('default', [0]),
+                ('Jesse', [1]),
+              ],
+              resources: [('point.anm', null), ('jump.anm', null)],
+            ),
+          },
+        ),
+        extraNames: [...skls, 'point.anm', 'jump.anm'],
+      ),
+    ).walk('a.scene');
+    final b = {
+      for (final a in g.animations) (a.animation, a.skeleton, a.agent),
+    };
+    expect(b, contains(('point.anm', 'skM1_olivia.skl', 'Olivia')));
+    expect(b.where((x) => x.$1 == 'jump.anm'), isEmpty);
+    expect(g.unresolved.where((u) => u.ref == 'default'), isEmpty);
   });
 
   test('an animation on two characters binds to both skeletons', () {
