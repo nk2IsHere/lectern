@@ -3,6 +3,8 @@
 // requests and receives each frame's snapshot, so the game's tick overlaps
 // the UI's paint (real time runs one frame ahead, `pipelined`).
 import 'dart:async';
+import 'dart:ffi';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -259,6 +261,11 @@ class IsolateSim implements SimClient {
         final Object? value;
         switch (kind) {
           case 'frame':
+            // The game's frame is the player's frame: its thread runs at the
+            // UI's QoS (Dart may run the isolate on any pool thread, so it is
+            // set per frame). At the default QoS a busy machine can put it on
+            // the efficiency cores.
+            raiseThreadQos();
             final (dt, ops, req, trace) =
                 arg! as (double, List<InputOp>, DrawRequest, bool);
             host.input(ops);
@@ -338,3 +345,23 @@ class IsolateSim implements SimClient {
     }
   }
 }
+
+/// Sets the calling thread's QoS class to user-interactive (macOS;
+/// `pthread_set_qos_class_self_np`). A no-op elsewhere.
+void raiseThreadQos() {
+  final f = _setQos;
+  if (f == null) return;
+  f(0x21, 0); // QOS_CLASS_USER_INTERACTIVE, relative priority 0
+}
+
+final int Function(int, int)? _setQos = () {
+  if (!Platform.isMacOS) return null;
+  try {
+    return DynamicLibrary.process()
+        .lookupFunction<Int32 Function(Uint32, Int32), int Function(int, int)>(
+          'pthread_set_qos_class_self_np',
+        );
+  } on Object {
+    return null;
+  }
+}();
