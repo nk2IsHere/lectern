@@ -29,21 +29,31 @@ Future<void> installTtLook(Scene scene) async {
   applyTtLook(scene);
 }
 
-/// Sets [scene] up for S1's look: linear tone mapping at exposure 1, no
-/// environment, the display-space decode before tone mapping and the
-/// (disabled) FX_PostColor pass after it, which `LookBinding` drives. Every
-/// scene drawn with the Tt materials needs it.
+/// Whether the resolve writes the scene buffer's display-space colour as it
+/// is (flutter_scene P16's `ToneMappingMode.display`: clamped, no sRGB
+/// encode), as the exe's back buffer holds it (D3D9 with Gamma Correct
+/// off). Off: a full-window pass decodes it to linear and the resolve
+/// encodes it back (a pass per scene, and the RGBA16F linear values round
+/// some bytes a level off).
+bool displayPassthrough = true;
+
+/// Sets [scene] up for S1's look: exposure 1, no environment, the scene
+/// buffer's display-space colour resolved as it is ([displayPassthrough]),
+/// and the (disabled) FX_PostColor pass after tone mapping, which
+/// `LookBinding` drives. Every scene drawn with the Tt materials needs it.
 void applyTtLook(Scene scene) {
   final shader = _decode, post = _post;
   if (shader == null || post == null) {
     throw StateError('applyTtLook before loadTtLook');
   }
   scene
-    ..toneMapping = ToneMappingMode.linear
+    ..toneMapping = displayPassthrough
+        ? ToneMappingMode.display
+        : ToneMappingMode.linear
     ..exposure = 1
     ..environment = EnvironmentMap.empty();
   final effects = scene.postProcess.customEffects;
-  if (!effects.any((e) => e is TtDisplayDecode)) {
+  if (!displayPassthrough && !effects.any((e) => e is TtDisplayDecode)) {
     effects.insert(0, TtDisplayDecode._(shader));
   }
   if (!effects.any((e) => e is TtPostColor)) effects.add(TtPostColor(post));

@@ -24,4 +24,10 @@ enum ToneMappingMode {
   /// AgX filmic tone mapping. Preserves bright hues while smoothly rolling
   /// highlights into the display range.
   agx,
+
+  /// mcsm P16: the scene buffer already holds display-encoded colour (an
+  /// engine that blends in gamma space, as D3D9 without Gamma Correct
+  /// does): exposed and clamped to `[0, 1]` like [linear], and written
+  /// without the sRGB encode.
+  display,
 }

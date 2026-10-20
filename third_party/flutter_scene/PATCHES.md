@@ -147,3 +147,7 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P15: a depth prepass override
 
 `render/depth_prepass.dart`, `scene.dart`: `Scene.depthPrepassOverride` (a `DepthPrepassOverride`) is called in the depth prepass's place each frame it runs (not when it writes normals); returning true means it drew the prepass's outputs itself through `DepthPrepassRun` (the prepass's camera, view-projection, clears, item filter `takes`, pool targets, its encoder `encode(pass, skip:)` and `publish`). `Scene.customPassesWantDepth` says whether an enabled custom pass asks for depth (the prepass's trigger in mcsm). mcsm's shadow occlusion pass draws the opaque TtMesh items anyway, so it writes their linear depth as a second target and the prepass encodes only the rest (as the exe's G-buffer holds the linear depth). Unset, nothing changes.
+
+## P16: display-referred tone mapping
+
+`tone_mapping.dart`, `shaders/flutter_scene_resolve.frag`: `ToneMappingMode.display` (index 5) exposes and clamps like `linear` and writes the colour without the sRGB encode, for a scene buffer that already holds display-encoded colour. mcsm's Tt look blends in display space as the exe does (D3D9, Gamma Correct off), so its scenes resolve this way instead of decoding to linear in a pass of their own and encoding back.

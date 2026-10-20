@@ -221,8 +221,11 @@ void main() {
     mapped = ReinhardToneMapping(color);
   } else if (resolve_info.tone_mapping_mode < 3.5) {
     mapped = clamp(color, 0.0, 1.0);
-  } else {
+  } else if (resolve_info.tone_mapping_mode < 4.5) {
     mapped = AgXToneMapping(color, resolve_info.agx_params);
+  } else {
+    // mcsm P16 (ToneMappingMode.display): already display-encoded.
+    mapped = clamp(color, 0.0, 1.0);
   }
 
   // Vignette: darken toward the edges of the screen.
@@ -244,7 +247,9 @@ void main() {
 
   // The swapchain texture is a plain UNorm render target, so encode the
   // resolved linear color before handing it to Texture.asImage().
-  mapped = LinearToSRGB(mapped);
+  if (resolve_info.tone_mapping_mode < 4.5) {
+    mapped = LinearToSRGB(mapped);
+  }
 
   // Film-look LUT on the display-encoded color, matching how grading tools
   // author display-referred .cube looks.

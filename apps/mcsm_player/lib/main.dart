@@ -6,7 +6,8 @@ import 'package:flutter/widgets.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart'
+    show AgentBounds, displayPassthrough;
 
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
@@ -52,6 +53,12 @@ Future<void> main(List<String> argv) async {
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   final passLog = Platform.environment['MCSM_GPU_PASS_LOG'];
   if (passLog != null && passLog.isNotEmpty) installGpuPassLog(passLog);
+  // MCSM_DISPLAY_DECODE=1: the Tt look's former resolve (a decode pass to
+  // linear, the resolve's sRGB encode back) instead of the display-space
+  // passthrough (comparisons).
+  if (Platform.environment['MCSM_DISPLAY_DECODE'] == '1') {
+    displayPassthrough = false;
+  }
   final PlayerArgs args;
   try {
     args = PlayerArgs.parse(argv, env: Platform.environment);
