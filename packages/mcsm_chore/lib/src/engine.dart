@@ -353,14 +353,22 @@ class ChoreEngine {
 
   Map<String, AgentState> evaluate() {
     _arena.reset();
-    final outer = jointArena;
+    _mixPool.reset();
+    final outer = jointArena, outerPool = jointMixPool;
     jointArena = _arena;
+    jointMixPool = _mixPool;
     try {
       return _evaluate();
     } finally {
       jointArena = outer;
+      jointMixPool = outerPool;
     }
   }
+
+  /// The frame's joint mix entries and parts (perf; [JointMixPool]): none
+  /// outlives [evaluate] (only values do, kept).
+  final _mixPool = JointMixPool()
+    ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
 
   Map<String, AgentState> _evaluate() {
     for (final r in _roots) {
@@ -417,7 +425,7 @@ class ChoreEngine {
           layer
               .joint(cj.joint)
               .add(
-                MixEntry(
+                jointEntry(
                   clip.sampleJoint(cj, c.time, additive: additive),
                   priority: c.priority,
                   weight: w,
@@ -441,7 +449,7 @@ class ChoreEngine {
                   ? layer.transient
                   : layer.mover)
               .add(
-                MixEntry(
+                jointEntry(
                   _joint(v),
                   priority: c.priority,
                   weight: w,
@@ -941,7 +949,7 @@ class ChoreEngine {
         final v = c.transformAt(b.time);
         if (v == null) return;
         out.add(
-          MixEntry(
+          jointEntry(
             _joint(v),
             priority: b.controller.priority,
             weight: w,
@@ -960,16 +968,16 @@ class ChoreEngine {
         for (final nai in n.agents) {
           final p = _relativeMix(nai, root);
           if (p == null) continue;
-          out.addAll(
-            p.entries(
-              priority: b.controller.priority,
-              additiveMix: b.additiveMix,
-            ),
+          addJointEntriesTo(
+            p,
+            out,
+            priority: b.controller.priority,
+            additiveMix: b.additiveMix,
           );
         }
       }
     }
-    return out.isEmpty ? null : mixParts(out, const JointOps());
+    return out.isEmpty ? null : mixJointParts(out, const JointOps());
   }
 
   SkeletonData? _skeleton(String agent) {
@@ -1231,7 +1239,7 @@ class ChoreEngine {
               layer.private
                   .putIfAbsent(j, () => [])
                   .add(
-                    MixEntry(
+                    jointEntry(
                       JointValue(
                         Quaternion(q[0], q[1], q[2], q[3]),
                         Vector3.zero(),
@@ -1284,7 +1292,7 @@ class ChoreEngine {
                 layer
                     .joint(j)
                     .add(
-                      MixEntry(
+                      jointEntry(
                         ac.sampleJoint(cj, f * ac.length, additive: additive),
                         priority: rc.priority,
                         weight: w * mw,
@@ -1352,7 +1360,7 @@ class ChoreEngine {
               layer
                   .joint(j)
                   .add(
-                    MixEntry(
+                    jointEntry(
                       v,
                       priority: rc.priority,
                       weight: w * mw,
@@ -1394,7 +1402,7 @@ class ChoreEngine {
             if (_isRelativeNode(c) || r.flags & 0x20000 != 0) {
               if (c.transformAt(b.time) case final v?) {
                 layer.relative.add(
-                  MixEntry(
+                  jointEntry(
                     _joint(v),
                     priority: rc.priority,
                     weight: w,
@@ -1409,14 +1417,14 @@ class ChoreEngine {
             if (!c.additive) {
               if (c.transformAt(b.time) case final v?) {
                 to.add(
-                  MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
+                  jointEntry(framed(_joint(v)), priority: rc.priority, weight: w),
                 );
               }
               continue;
             }
             if (c.transformAt(b.time) case final v?) {
               to.add(
-                MixEntry(
+                jointEntry(
                   _joint(v),
                   priority: rc.priority,
                   weight: w,
@@ -1446,7 +1454,7 @@ class ChoreEngine {
             if (_isRelativeNode(c) || r.flags & 0x20000 != 0) {
               if (c.transformAt(b.time) case final v?) {
                 layer.relative.add(
-                  MixEntry(
+                  jointEntry(
                     _joint(v),
                     priority: rc.priority,
                     weight: w,
@@ -1460,7 +1468,7 @@ class ChoreEngine {
             // Flag 0x100000: the transient mixer +0x74 (0x7da99a).
             if (c.transformAt(b.time) case final v?) {
               (_isTransient(c) ? layer.transient : layer.mover).add(
-                MixEntry(framed(_joint(v)), priority: rc.priority, weight: w),
+                jointEntry(framed(_joint(v)), priority: rc.priority, weight: w),
               );
             }
           case _kindProperty when !dropProps:
@@ -1482,7 +1490,7 @@ class ChoreEngine {
           // Flag 0x100000 routes it to the transient mixer (0x7da99a; no
           // S1 walk path has it).
           (p.flags & 0x100000 != 0 ? layer.transient : layer.path).add(
-            MixEntry(v, priority: rc.priority, weight: w),
+            jointEntry(v, priority: rc.priority, weight: w),
           );
         }
       }
@@ -1560,7 +1568,7 @@ class ChoreEngine {
             layer
                 .joint(j)
                 .add(
-                  MixEntry(
+                  jointEntry(
                     jv,
                     priority: rc.priority,
                     weight: w * mw,
@@ -1726,7 +1734,7 @@ class _Layer {
     [
       for (var j = 0; j < joints.length; j++)
         if (joints[j] case final value?)
-          mixParts(
+          mixJointParts(
             value,
             sk != null && j < sk.jointOps.length
                 ? sk.jointOps[j]
@@ -1740,13 +1748,13 @@ class _Layer {
         key: mixParts(value, propOps[key]!),
     },
     propOps,
-    mover.isEmpty ? null : mixParts(mover, const JointOps()),
-    path.isEmpty ? null : mixParts(path, const JointOps()),
-    relative.isEmpty ? null : mixParts(relative, const JointOps()),
-    transient.isEmpty ? null : mixParts(transient, const JointOps()),
+    mover.isEmpty ? null : mixJointParts(mover, const JointOps()),
+    path.isEmpty ? null : mixJointParts(path, const JointOps()),
+    relative.isEmpty ? null : mixJointParts(relative, const JointOps()),
+    transient.isEmpty ? null : mixJointParts(transient, const JointOps()),
     {
       for (final MapEntry(:key, :value) in private.entries)
-        key: mixParts(value, const JointOps()),
+        key: mixJointParts(value, const JointOps()),
     },
   );
 
@@ -1770,7 +1778,8 @@ class _Layer {
         if (value == null) continue;
         final m = mask.weights?[j] ?? 1;
         if (m <= 0) continue;
-        value.addEntriesTo(
+        addJointEntriesTo(
+          value,
           joint(j),
           priority: priority,
           mask: m,
@@ -1788,7 +1797,8 @@ class _Layer {
         );
       }
       for (final MapEntry(:key, :value) in p.private.entries) {
-        value.addEntriesTo(
+        addJointEntriesTo(
+          value,
           private.putIfAbsent(key, () => []),
           priority: priority,
           additiveMix: additiveMix,
@@ -1796,28 +1806,32 @@ class _Layer {
       }
     }
     if (!dropMover && p.mover != null) {
-      p.mover!.addEntriesTo(
+      addJointEntriesTo(
+        p.mover!,
         mover,
         priority: priority,
         additiveMix: additiveMix,
       );
     }
     if (!dropMover && p.path != null) {
-      p.path!.addEntriesTo(
+      addJointEntriesTo(
+        p.path!,
         mergePath ? mover : path,
         priority: priority,
         additiveMix: additiveMix,
       );
     }
     if (!dropMover && p.relative != null) {
-      p.relative!.addEntriesTo(
+      addJointEntriesTo(
+        p.relative!,
         relative,
         priority: priority,
         additiveMix: additiveMix,
       );
     }
     if (!dropMover && p.transient != null) {
-      p.transient!.addEntriesTo(
+      addJointEntriesTo(
+        p.transient!,
         transient,
         priority: priority,
         additiveMix: additiveMix,
