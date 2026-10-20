@@ -336,6 +336,7 @@ class MaterialParameters {
     _blockName = newBlockName;
     _block = newBlock;
     _layout = newLayout;
+    _fastVec4.clear();
     _samplers = newSamplers;
     _defaults = Map.of(newDefaults);
     _overridden.removeWhere(
@@ -360,6 +361,7 @@ class MaterialParameters {
     _overridden
       ..clear()
       ..addAll(other._overridden);
+    _fastVec4.clear();
     // mcsm P10: own copies (sets rewrite them in place).
     _assigned.clear();
     other._assigned.forEach((name, value) {
@@ -381,6 +383,7 @@ class MaterialParameters {
 
   void setFloat(String name, double value) {
     _overridden.add(name);
+    _fastVec4.remove(name);
     _assigned[name] = value;
     _block.setFloat32(
       _slot(name, FmatType.float_).offsetBytes,
@@ -391,6 +394,7 @@ class MaterialParameters {
 
   void setInt(String name, int value) {
     _overridden.add(name);
+    _fastVec4.remove(name);
     _assigned[name] = value;
     _block.setInt32(_slot(name, FmatType.int_).offsetBytes, value, Endian.host);
   }
@@ -408,10 +412,26 @@ class MaterialParameters {
   }
 
   void setVec4(String name, Vector4 value) {
+    // mcsm P17: a name already set as a vec4 goes straight to its offset
+    // and its kept copy (an identity lookup: the names are parsed strings,
+    // the callers' literals other objects, so each set compared them).
+    if (_fastVec4[name] case (final offset, final kept)) {
+      kept.setFrom(value);
+      _writeFloats(offset, value.storage);
+      return;
+    }
     _overridden.add(name);
     _assignCopy(name, value);
-    _writeFloats(_slot(name, FmatType.vec4).offsetBytes, value.storage);
+    final offset = _slot(name, FmatType.vec4).offsetBytes;
+    _writeFloats(offset, value.storage);
+    if (_assigned[name] case final Vector4 kept) {
+      _fastVec4[name] = (offset, kept);
+    }
   }
+
+  // mcsm P17: [setVec4]'s per-name offsets and kept copies (forgotten
+  // whenever the layout, the block or that name's record changes).
+  final _fastVec4 = Map<String, (int, Vector4)>.identity();
 
   void setMat4(String name, Matrix4 value) {
     _overridden.add(name);
@@ -424,6 +444,7 @@ class MaterialParameters {
   /// the shader's `SRGBToLinear`); alpha is written as-is.
   void setColor(String name, Color color) {
     _overridden.add(name);
+    _fastVec4.remove(name);
     _assigned[name] = color;
     final slot = _slot(name, FmatType.vec4);
     var r = color.r, g = color.g, b = color.b;

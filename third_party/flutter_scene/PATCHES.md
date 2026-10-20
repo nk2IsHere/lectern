@@ -151,3 +151,7 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P16: display-referred tone mapping
 
 `tone_mapping.dart`, `shaders/flutter_scene_resolve.frag`: `ToneMappingMode.display` (index 5) exposes and clamps like `linear` and writes the colour without the sRGB encode, for a scene buffer that already holds display-encoded colour. mcsm's Tt look blends in display space as the exe does (D3D9, Gamma Correct off), so its scenes resolve this way instead of decoding to linear in a pass of their own and encoding back.
+
+## P17: vec4 parameter sets by identity
+
+`material/material_parameters.dart`: `setVec4` keeps, per name already set as a vec4, its block offset and its kept copy in an identity map, so a repeated set writes them directly. The layout's names are parsed strings and callers pass literals (other objects), so each set compared the strings in three lookups (`_overridden`, `_assigned`, `_layout`); mcsm's look sets thousands a frame. The map is cleared with the layout or the copied state, and a name leaves it when set as another type.
