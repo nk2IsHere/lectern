@@ -819,8 +819,8 @@ class Session {
       h.binding.apply(
         rt.states,
         (agent, key) => rt.properties(agent)[key],
+        viewAgents: view.propertyAgents,
         propertyAgents: [
-          ...view.propertyAgents,
           ...view.visibilityChanged,
           if (!h.applied) ...h.binding.agentNames,
         ],
@@ -911,13 +911,13 @@ class Session {
     // Agents whose visibility the game changed (AgentHide reaches no runtime
     // property view) are re-applied too.
     final changed = [
-      ...view.propertyAgents,
       ...view.visibilityChanged,
       if (episode && !host.applied) ...binding.agentNames,
     ];
     binding.apply(
       rt.states,
       (agent, key) => rt.properties(agent)[key],
+      viewAgents: view.propertyAgents,
       propertyAgents: changed,
       versionOf: (agent) => propertyVersion(rt, agent),
     );

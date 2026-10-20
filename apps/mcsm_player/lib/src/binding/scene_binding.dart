@@ -254,6 +254,7 @@ class SceneBinding {
     final lower = lowerName(agent);
     _agentNames.add(lower);
     _nodes[lower] = node;
+    _nodesVersion++;
     _meshes[lower] = meshes;
     _agents.remove(lower);
     _seenVersion.remove(lower);
@@ -294,6 +295,7 @@ class SceneBinding {
     final lower = lowerName(agent);
     if (!identical(_nodes[lower], node)) return;
     _nodes.remove(lower);
+    _nodesVersion++;
     _meshes.remove(lower);
     _agents.remove(lower);
     _seenVersion.remove(lower);
@@ -345,9 +347,38 @@ class SceneBinding {
     return true;
   }
 
+  /// Bumped when [_nodes] changes after the walk (runtime agents).
+  int _nodesVersion = 0;
+
+  /// Of [apply]'s growing `viewAgents` list (the game's property agents,
+  /// thousands in an episode, appended to and never dropped), the ones this
+  /// binding has a node for, in the list's order, and how much of the list
+  /// was read for it. Rebuilt when the list or [_nodes] changes.
+  List<String>? _viewAgents;
+  int _viewRead = 0, _viewNodesVersion = -1;
+  final _viewHere = <String>[];
+
+  Iterable<String> _viewAgentsHere(List<String> all) {
+    if (!identical(all, _viewAgents) ||
+        all.length < _viewRead ||
+        _viewNodesVersion != _nodesVersion) {
+      _viewAgents = all;
+      _viewRead = 0;
+      _viewNodesVersion = _nodesVersion;
+      _viewHere.clear();
+    }
+    for (var i = _viewRead; i < all.length; i++) {
+      final a = all[i];
+      if (_nodes.containsKey(lowerName(a))) _viewHere.add(a);
+    }
+    _viewRead = all.length;
+    return _viewHere;
+  }
+
   void apply(
     Map<String, AgentState> states,
     PropertyLookup props, {
+    List<String> viewAgents = const [],
     Iterable<String> propertyAgents = const [],
     int Function(String agent)? versionOf,
   }) {
@@ -435,6 +466,8 @@ class SceneBinding {
     }
 
     states.keys.forEach(consider);
+    // The view agents without a node here are what consider skips anyway.
+    _viewAgentsHere(viewAgents).forEach(consider);
     propertyAgents.forEach(consider);
     _added
       ..forEach(consider)
