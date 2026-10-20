@@ -14,11 +14,16 @@ for d in "$@"; do
   mkdir -p "$work/$d"
   # flutter_scene_generated/ holds build-hook outputs on the image only: keep
   # them (the repo has just the .gitignore files), or the hook sees itself as
-  # fresh and the app ships without its .fmat materials.
+  # fresh and the app ships without its .fmat materials. Nor copy a source
+  # tree's own (a worktree a test or build ran in has them): rsync would
+  # overwrite the hook's newer output with them, and a build whose hook
+  # didn't re-run then shipped those stale shader bundles.
   # pubspec.yaml is mirrored separately (below): rewriting it on every sync
   # bumped its mtime, which made each build re-resolve and recompile (~85 s).
   rsync -a --delete --exclude build/ --exclude .dart_tool/ --exclude pubspec.lock \
-    --exclude .flutter-plugins-dependencies --filter 'P flutter_scene_generated/**' \
+    --exclude .flutter-plugins-dependencies \
+    --include 'flutter_scene_generated/**/' --include 'flutter_scene_generated/**/.gitignore' \
+    --exclude 'flutter_scene_generated/**' \
     --exclude /pubspec.yaml --filter 'P /pubspec.yaml' \
     "$repo/$d/" "$work/$d/"
   if [[ -f "$repo/$d/pubspec.yaml" ]]; then
