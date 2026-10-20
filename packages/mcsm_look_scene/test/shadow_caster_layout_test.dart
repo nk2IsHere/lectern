@@ -20,6 +20,13 @@ List<String> blockMembers(String glsl, String block) {
   ];
 }
 
+/// [path]'s source as impellerc compiles it: each `#include <…>` (resolved
+/// from the package root, the manifest's directory) inlined.
+String source(String path) => File(path).readAsStringSync().replaceAllMapped(
+  RegExp(r'^#include <([^>]+)>', multiLine: true),
+  (m) => source(m[1]!),
+);
+
 Set<String> samplers(String glsl) => {
   for (final m in RegExp(r'uniform sampler2D (\w+)').allMatches(glsl)) m[1]!,
 };
@@ -43,14 +50,19 @@ void main() {
       'random_lookup',
       'tt_gobo_map',
     },
+    // The merged pass's variant (the same body, plus the prepass's depth).
+    'shaders/tt_shadow_occlusion_depth.frag': {
+      'diffuse_map',
+      'tt_shadow_atlas',
+      'tt_shadow_info',
+      'random_lookup',
+      'tt_gobo_map',
+    },
   };
   for (final MapEntry(key: surface, value: own) in surfaces.entries) {
     test('$surface declares TtDepthParams as TtShadows gathers it (vec4 '
         'members of TtMesh\'s MaterialParams, in order)', () {
-      final ours = blockMembers(
-        File(surface).readAsStringSync(),
-        'TtDepthParams',
-      );
+      final ours = blockMembers(source(surface), 'TtDepthParams');
       expect(ours, [for (final n in TtShadows.depthParams) 'vec4 $n']);
       final material = {
         for (final m in blockMembers(tt(), 'MaterialParams'))
@@ -60,7 +72,7 @@ void main() {
     });
 
     test('$surface takes only its own inputs', () {
-      final glsl = File(surface).readAsStringSync();
+      final glsl = source(surface);
       expect(samplers(glsl), own);
       expect(blockMembers(glsl, 'MaterialParams'), isEmpty);
       expect(glsl.contains('FragmentKeepAlive'), isFalse);
