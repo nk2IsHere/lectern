@@ -238,8 +238,9 @@ class SliceIndex {
   bool warm = false;
   void Function(String kind, String name, double ms)? onHitch;
 
-  /// A prefetch stored its result: [chore] for a chore (its children are
-  /// next; the preloader chains them at the same [priority]).
+  /// A prefetch stored its result, or found a synchronous load had stored
+  /// it first: [chore] for a chore (its children are next; the preloader
+  /// chains them at the same [priority]).
   void Function(
     String kind,
     String name,
@@ -389,7 +390,21 @@ class SliceIndex {
             // A pool replaced or closed since (the session went), or
             // evicted while in flight: drop it.
             if (_dropped.remove(id)) return;
-            if (!identical(jobs, pool) || cache.containsKey(key)) return;
+            if (!identical(jobs, pool)) return;
+            if (cache.containsKey(key)) {
+              // A synchronous load won the race: the game holds that entry
+              // (never unused), but what it chains is still due, as if the
+              // prefetch had stored it (perf: a recap chore Lua read early
+              // never chained its nested chores, loaded at its play).
+              final have = cache[key];
+              onPrefetched?.call(
+                kind,
+                key,
+                have is ChoreData ? have : null,
+                priority,
+              );
+              return;
+            }
             cache[key] = r;
             final bytes = _bytes(path);
             _unused[id] = bytes;
