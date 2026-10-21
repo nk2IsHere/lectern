@@ -19,6 +19,12 @@ class Curve<T> {
   Float64List? _times, _values;
   Int8List? _tangents;
 
+  /// The key times never decrease (and none is NaN).
+  bool _sorted = false;
+
+  /// The segment the last evaluation found.
+  int _hint = 0;
+
   bool get isEmpty => keys.isEmpty;
 
   /// Index of the last key with time ≤ [t]; −1 before the first key. With equal
@@ -49,6 +55,20 @@ class Curve<T> {
 }
 
 extension FloatCurve on Curve<double> {
+  Float64List _flatten() {
+    final times = _times = Float64List.fromList([for (final k in keys) k.time]);
+    _values = Float64List.fromList([for (final k in keys) k.value]);
+    _tangents = Int8List.fromList([for (final k in keys) k.tangent]);
+    var sorted = true;
+    for (var k = 0; k < times.length; k++) {
+      if (times[k].isNaN || (k > 0 && !(times[k - 1] <= times[k]))) {
+        sorted = false;
+      }
+    }
+    _sorted = sorted;
+    return times;
+  }
+
   /// Evaluates a float curve. The value holds before the first and after the last
   /// key. Inside a segment it's Catmull-Rom with one control point per side:
   /// - smooth (3): the neighbouring key's value (the segment's own end value at
@@ -62,30 +82,37 @@ extension FloatCurve on Curve<double> {
   /// (0x568c80), so an empty `Time` holds its resource at t = 0 and an empty
   /// `contribution` mutes it.
   double evalFloat(double t) {
-    final times = _times ??= Float64List.fromList([
-      for (final k in keys) k.time,
-    ]);
-    final values = _values ??= Float64List.fromList([
-      for (final k in keys) k.value,
-    ]);
-    final tangents = _tangents ??= Int8List.fromList([
-      for (final k in keys) k.tangent,
-    ]);
+    final times = _times ?? _flatten();
+    final values = _values!;
+    final tangents = _tangents!;
     final n = times.length;
     if (n == 0) return 0;
-    // [_at]: the last key with time ≤ t, −1 before the first.
-    var lo = 0, hi = n - 1, i = -1;
-    while (lo <= hi) {
-      final mid = (lo + hi) >> 1;
-      if (times[mid] <= t) {
-        i = mid;
-        lo = mid + 1;
-      } else {
-        hi = mid - 1;
-      }
+    // [_at]: the last key with time ≤ t, −1 before the first. On keys in
+    // time order, past the ends and the segment of the last call are the
+    // binary search's answers without it (perf: bindings evaluate their
+    // Time/contribution/additive curves every frame); NaN takes the search.
+    var i = -1;
+    if (_sorted) {
+      if (t >= times[n - 1]) return values[n - 1];
+      if (t < times[0]) return values[0];
+      final h = _hint;
+      if (h < n - 1 && times[h] <= t && t < times[h + 1]) i = h;
     }
-    if (i < 0) return values[0];
-    if (i >= n - 1) return values[n - 1];
+    if (i < 0) {
+      var lo = 0, hi = n - 1;
+      while (lo <= hi) {
+        final mid = (lo + hi) >> 1;
+        if (times[mid] <= t) {
+          i = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      if (i < 0) return values[0];
+      if (i >= n - 1) return values[n - 1];
+      _hint = i;
+    }
     final t0 = times[i], t1 = times[i + 1];
     final span = t1 - t0;
     final v0 = values[i], v1 = values[i + 1];
@@ -110,5 +137,4 @@ extension FloatCurve on Curve<double> {
             (2 * p0 - 5 * v0 + 4 * v1 - p3) * s2 +
             (-p0 + 3 * v0 - 3 * v1 + p3) * s3);
   }
-
 }
