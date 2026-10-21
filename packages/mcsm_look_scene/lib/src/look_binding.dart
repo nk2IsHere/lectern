@@ -1747,7 +1747,12 @@ class LookBinding {
   bool preApply(Duration budget) {
     if (_preDone) return true;
     final sw = Stopwatch()..start();
-    frame.refresh();
+    // The looks and lights are read once, at the first slice: a re-read in
+    // every slice cost tens of ms in one frame (a hidden host's agents keep
+    // moving; the recap). What later slices compute from them is a cache
+    // the first update re-checks (it refreshes, and an object it skips must
+    // match its record, which a slice doesn't leave).
+    if (_preCursor == 0) frame.refresh();
     for (final l in frame.lights) {
       final n = _nodes[l.name.toLowerCase()];
       if (n == null) continue;
