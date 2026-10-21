@@ -45,6 +45,8 @@ Built 2026-10-18 (user: "you can try doing something on workstation"). The real 
 - **cdb numbers are hex by default**: in `.if (@$t1 > 40)` the 40 is 0x40 = 64. Write decimal as `0n40`.
 - Floats: `df addr Ln`. Write a float with `ed addr <hex bits>`. The tick counter at `dwo(0x7ffe0320)` counts 15.6 ms ticks, not ms.
 - The game window resets to its default position on an episode switch, so run `movewin -8 -31` again before clicking by coordinates.
+- `do.sh` key codes are **hex** VKs (`key 70` is F1, `57` is W, `27` is the right arrow, not Escape); `keydown 57;sleep 15000;keyup 57` holds W. `boot.sh` ends on the **Ep101** page; for Ep102 click Projects (507, 630), then Minecraft102 (507, 165). (2026-10-21, fix-looks)
+- Start each Ep102 debug button from a fresh `boot.sh`: a second button pressed from inside a running scene (F1 → page → button) left the new scene frozen on its first shot (frames counted, chores stalled). The Magnus Courtyard button stalls on its opening credits shot even from a fresh boot (as with patchjump on 2026-10-19), so the courtyard's free walk and the amulet locate can't be reached that way yet. Temple Hub (Magnus) and Magnus Interior Duel play. (2026-10-21, fix-looks)
 
 **Reaching a moment**
 - Debug-menu buttons plus input. The Ep102 ghast fight is won by right click (sword), then a click every 0.45 s; that reaches `cs_getinCart`.
