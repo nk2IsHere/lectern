@@ -13,6 +13,8 @@ dependencies:
   flutter_scene:
     path: ../../third_party/flutter_scene
   hooks: ^2.0.0
+  mcsm_jobs:
+    path: ../mcsm_jobs
   mcsm_look:
     path: ../mcsm_look
   mcsm_particles:

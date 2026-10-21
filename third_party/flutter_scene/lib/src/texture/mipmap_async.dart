@@ -3,6 +3,8 @@
 // VM where `package:flutter` (and so `dart:ui`) cannot be resolved.
 
 import 'dart:async';
+import 'dart:ffi';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -98,13 +100,47 @@ class _MipWorkers {
     final jobs = RawReceivePort((Object? message) {
       final (int id, _MipJob job) = message as (int, _MipJob);
       Object result;
+      // mcsm P22: at utility QoS (macOS), on the efficiency cores while the
+      // game plays on the performance ones; the pool thread's class is put
+      // back after the job.
+      // (Unspecified can't be set back: default is what such a thread runs
+      // at, as mcsm_jobs' restoreThreadQos does.)
+      final now = _qosSelf?.call();
+      final was = now == null || now == _qosUtility
+          ? null
+          : (now == 0 ? _qosDefault : now);
+      if (was != null) _setQosSelf!(_qosUtility, 0);
       try {
         result = _generateMipChain(job);
       } catch (e) {
         result = '$e';
+      } finally {
+        if (was != null) _setQosSelf!(was, 0);
       }
       replies.send((id, result));
     }, 'mip jobs');
     ready.send(jobs.sendPort);
+  }
+}
+
+const _qosUtility = 0x11, _qosDefault = 0x15; // QOS_CLASS_UTILITY, _DEFAULT
+
+final int Function()? _qosSelf = _qosLookup(
+  () => DynamicLibrary.process()
+      .lookupFunction<Uint32 Function(), int Function()>('qos_class_self'),
+);
+final int Function(int, int)? _setQosSelf = _qosLookup(
+  () => DynamicLibrary.process()
+      .lookupFunction<Int32 Function(Uint32, Int32), int Function(int, int)>(
+        'pthread_set_qos_class_self_np',
+      ),
+);
+
+T? _qosLookup<T>(T Function() f) {
+  if (!Platform.isMacOS) return null;
+  try {
+    return f();
+  } on Object {
+    return null;
   }
 }

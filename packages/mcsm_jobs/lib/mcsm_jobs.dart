@@ -2,3 +2,4 @@
 library;
 
 export 'src/job_pool.dart';
+export 'src/thread_qos.dart';

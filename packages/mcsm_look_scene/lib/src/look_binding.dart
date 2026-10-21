@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/gpu.dart' as gpu;
@@ -1784,14 +1785,7 @@ class LookBinding {
       // Done ahead with this moment's inputs: the first update redoes it
       // rather than skip it against an older record.
       final o = _objects[_preCursor++]..last = null;
-      _updateObject(
-        o,
-        boundFrame,
-        frameSame,
-        planeSame,
-        plane,
-        null,
-      );
+      _updateObject(o, boundFrame, frameSame, planeSame, plane, null);
     }
     return _preDone = _preCursor == _objects.length;
   }
@@ -2243,15 +2237,22 @@ Future<
   )
 >
 _readGlbsOnWorker(List<String> files) => Isolate.run(() {
-  final mats = <String, TtMaterial>{};
-  final bounds = <String, MeshBounds>{};
-  final skinned = <String, SkinnedMeshBounds>{};
-  for (final f in files) {
-    mats.addAll(TtMaterial.readGlb(f));
-    bounds.addAll(MeshBounds.readGlb(f));
-    skinned.addAll(SkinnedMeshBounds.readGlb(f));
+  // At utility QoS: a scene preloaded during play reads them on the
+  // efficiency cores.
+  final qos = lowerThreadQos();
+  try {
+    final mats = <String, TtMaterial>{};
+    final bounds = <String, MeshBounds>{};
+    final skinned = <String, SkinnedMeshBounds>{};
+    for (final f in files) {
+      mats.addAll(TtMaterial.readGlb(f));
+      bounds.addAll(MeshBounds.readGlb(f));
+      skinned.addAll(SkinnedMeshBounds.readGlb(f));
+    }
+    return (mats, bounds, skinned);
+  } finally {
+    restoreThreadQos(qos);
   }
-  return (mats, bounds, skinned);
 }, debugName: 'look glbs');
 
 /// The GLB files a look reads: [glbs] (slice-relative) that exist, or every

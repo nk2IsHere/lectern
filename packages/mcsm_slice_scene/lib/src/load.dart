@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math' show Random;
 import 'dart:typed_data' show Endian;
 
+import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/fscene.dart';
@@ -188,7 +189,16 @@ Future<Node> loadSlice(
 /// [_compose] on a worker isolate. Its own function: the closure sent must
 /// capture nothing but the path.
 Future<(SceneDocument, int)> _composeOnWorker(String fscenePath) =>
-    Isolate.run(() => _compose(fscenePath), debugName: 'fscene compose');
+    // At utility QoS: a scene preloaded during play parses on the
+    // efficiency cores.
+    Isolate.run(() async {
+      final qos = lowerThreadQos();
+      try {
+        return await _compose(fscenePath);
+      } finally {
+        restoreThreadQos(qos);
+      }
+    }, debugName: 'fscene compose');
 
 /// [fscenePath]'s document with every prefab instance composed from its
 /// GLB, and the number of prefab GLBs loaded. A missing texture is an error
