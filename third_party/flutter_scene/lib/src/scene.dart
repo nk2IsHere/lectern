@@ -4196,7 +4196,10 @@ base class Scene implements SceneGraph {
                 width: width,
                 height: height,
                 format: outputColor.format,
-                debugName: 'display_step_$i',
+                // mcsm P19: two targets in turn. Each step reads only the
+                // display colour the step before it wrote, so a third is
+                // never needed (a full-size RGBA8 each).
+                debugName: 'display_step_${i % 2}',
               ),
             );
       graph.addPass(displaySteps[i](output));

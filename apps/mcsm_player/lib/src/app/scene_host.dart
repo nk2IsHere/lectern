@@ -320,6 +320,8 @@ class SceneHost {
       ..reversedDepth = false
       ..fitNearPlane = false
       ..renderScale = threeD ? a.renderScale : 1;
+    // Its render targets' name in a memory report (flutter_scene P18).
+    scene.surface.debugLabel = sceneFile;
     final stem = sceneFile.toLowerCase().endsWith('.scene')
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;

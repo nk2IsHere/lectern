@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 
 import 'package:flutter_scene/src/render/render_graph.dart';
+import 'package:flutter_scene/src/texture/texture_registry.dart'
+    show gpuTextureBytes;
 
 /// Manages the swapchain color textures a [Scene] composites onto the
 /// Flutter canvas, plus the pools of transient render-graph attachments.
@@ -180,6 +182,40 @@ class Surface {
   /// [visit] must not construct a [Surface]: the list is being mutated as it
   /// walks, and registering one mid-walk would throw. Nothing that calls this
   /// allocates.
+  /// mcsm P18: every live surface's render targets in bytes, for a memory
+  /// report: the shared pool by descriptor, then each surface's swapchain
+  /// ring and own pools (named by [debugLabel]).
+  static Map<String, int> debugMemoryReport() {
+    final out = <String, int>{};
+    for (final MapEntry(:key, :value)
+        in sharedTransients.debugResidentByDescriptor.entries) {
+      out['shared $key'] = value;
+    }
+    var i = 0;
+    _forEachLive((s) {
+      final label = s.debugLabel ?? 'surface ${i++}';
+      for (final v in s._views) {
+        for (final sized in v._sizes) {
+          final swap = sized.swapchainColors.fold(
+            0,
+            (b, t) => b + gpuTextureBytes(t),
+          );
+          if (swap > 0) {
+            out['$label swapchain x${sized.swapchainColors.length} '
+                    '${sized.size.width.toInt()}x${sized.size.height.toInt()}'] =
+                (out['$label swapchain'] ?? 0) + swap;
+          }
+          final pool = sized.pool.residentBytes;
+          if (pool > 0) out['$label pool'] = (out['$label pool'] ?? 0) + pool;
+        }
+      }
+    });
+    return out;
+  }
+
+  /// mcsm P18: a name for [debugMemoryReport] (the app's scene name).
+  String? debugLabel;
+
   static void _forEachLive(void Function(Surface surface) visit) {
     _live.removeWhere((ref) {
       final surface = ref.target;

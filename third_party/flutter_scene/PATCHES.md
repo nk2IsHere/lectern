@@ -155,3 +155,11 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P17: vec4 parameter sets by identity
 
 `material/material_parameters.dart`: `setVec4` keeps, per name already set as a vec4, its block offset and its kept copy in an identity map, so a repeated set writes them directly. The layout's names are parsed strings and callers pass literals (other objects), so each set compared the strings in three lookups (`_overridden`, `_assigned`, `_layout`); mcsm's look sets thousands a frame. The map is cleared with the layout or the copied state, and a name leaves it when set as another type.
+
+## P18: a render target memory report
+
+`surface.dart`, `render/render_graph.dart`: `Surface.debugMemoryReport()` lists the shared transient pool's textures by descriptor and each live surface's swapchain ring and own pools in bytes (`Surface.debugLabel` names a surface); `TransientTexturePool.debugResidentByDescriptor`. The player logs it at the end of a bounded run.
+
+## P19: two display-step targets in turn
+
+`scene.dart`: the display chain's intermediate outputs alternate between `display_step_0` and `display_step_1` instead of one target per step. Each step reads only the display colour the previous step published (`kDisplayColorBlackboardKey`), so a third target was never read while another step wrote it; mcsm's chain (resolve, glow, depth of field, post colour, SMAA) held four full-size RGBA8 targets, now two.

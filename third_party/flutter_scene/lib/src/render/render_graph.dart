@@ -336,6 +336,15 @@ class TransientTexturePool {
   @internal
   int get heldTextureCount =>
       _rings.values.fold(0, (count, ring) => count + ring.nonNulls.length);
+
+  /// mcsm P18: the pool's textures by descriptor ("name WxH format"), in
+  /// bytes (a memory report).
+  Map<String, int> get debugResidentByDescriptor => {
+    for (final MapEntry(key: d, value: ring) in _rings.entries)
+      '${d.debugName ?? '?'} ${d.width}x${d.height} ${d.format.name}': ring
+          .nonNulls
+          .fold(0, (b, t) => b + gpuTextureBytes(t)),
+  };
 }
 
 /// Per-frame state handed to every [RenderGraphPass] when the graph

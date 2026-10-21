@@ -670,6 +670,14 @@ class _PlayerAppState extends State<PlayerApp>
             'frames; apart: ${sh.mergeMisses}',
           );
         }
+        // The render targets held now (flutter_scene P18), largest first.
+        final rt = Surface.debugMemoryReport().entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        final total = rt.fold(0, (t, e) => t + e.value);
+        widget.log?.call(
+          'render targets: ${(total / 1048576).toStringAsFixed(0)} MB: '
+          '${[for (final e in rt.take(24)) '${e.key} ${(e.value / 1048576).toStringAsFixed(1)}'].join('; ')}',
+        );
         if (s.look case final l? when l.timedFrames > 0) {
           widget.log?.call(
             'look update per frame (refresh, lights, solve, apply): '
