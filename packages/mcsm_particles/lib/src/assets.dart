@@ -12,6 +12,23 @@ class CurveAnimation {
 
   static const _count = 1024;
 
+  /// Each of the 12 channels' least and greatest sample: every [sample] lies
+  /// between them (it is linear between samples). Made on first use.
+  late final Float32List range = () {
+    final r = Float32List(24);
+    for (var i = 0; i < 12; i++) {
+      var lo = double.infinity, hi = double.negativeInfinity;
+      for (var k = 0; k < _count; k++) {
+        final v = samples[k * 12 + i];
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      r[i] = lo;
+      r[12 + i] = hi;
+    }
+    return r;
+  }();
+
   /// The 12 floats at normalised life [t] (0–1), linear between samples.
   void sample(double t, Float32List out) {
     final x = t.clamp(0.0, 1.0) * (_count - 1);

@@ -429,6 +429,122 @@ class ParticleEmitter {
 
   static double _byte(double v) => (v * 0.5).clamp(0.0, 1.0) * 2;
 
+  /// A world box (Telltale frame: min x, y, z, max x, y, z) that holds every
+  /// vertex [fill] can make now, or null when there is no particle. Cheap
+  /// (no curve sampling): the particles' positions, widened by the curves'
+  /// offset ranges, the world transform for a local-space emitter, then the
+  /// largest quad's reach (sizes, the curves' 2x2 ranges, pivots and the
+  /// streak's stretch), with a margin. A camera whose view misses it gets
+  /// no pixel from the fill (perf: [fill] can be skipped).
+  Float64List? bounds() {
+    if (particles.isEmpty) return null;
+    final p = params;
+    final rows = curves?.animations ?? const <CurveAnimation>[];
+    var x0 = double.infinity, y0 = double.infinity, z0 = double.infinity;
+    var x1 = double.negativeInfinity,
+        y1 = double.negativeInfinity,
+        z1 = double.negativeInfinity;
+    var size = 0.0, speed = 0.0;
+    for (final q in particles) {
+      final v = q.position;
+      if (v.x < x0) x0 = v.x;
+      if (v.y < y0) y0 = v.y;
+      if (v.z < z0) z0 = v.z;
+      if (v.x > x1) x1 = v.x;
+      if (v.y > y1) y1 = v.y;
+      if (v.z > z1) z1 = v.z;
+      final sz = math.max(q.size.x.abs(), q.size.y.abs());
+      if (sz > size) size = sz;
+      final l = q.velocity.length;
+      if (l > speed) speed = l;
+    }
+    // The curves' position offsets (channels 0-2) and 2x2 (channels 4-7).
+    var o = rows.isEmpty ? 1.0 : 0.0;
+    if (rows.isNotEmpty) {
+      var ox0 = double.infinity, oy0 = double.infinity, oz0 = double.infinity;
+      var ox1 = double.negativeInfinity,
+          oy1 = double.negativeInfinity,
+          oz1 = double.negativeInfinity;
+      for (final c in rows) {
+        final r = c.range;
+        ox0 = math.min(ox0, r[0]);
+        oy0 = math.min(oy0, r[1]);
+        oz0 = math.min(oz0, r[2]);
+        ox1 = math.max(ox1, r[12]);
+        oy1 = math.max(oy1, r[13]);
+        oz1 = math.max(oz1, r[14]);
+        for (var i = 4; i < 8; i++) {
+          o = math.max(o, math.max(r[i].abs(), r[12 + i].abs()));
+        }
+      }
+      x0 += ox0;
+      y0 += oy0;
+      z0 += oz0;
+      x1 += ox1;
+      y1 += oy1;
+      z1 += oz1;
+    }
+    if (p.localSpace) {
+      var wx0 = double.infinity, wy0 = double.infinity, wz0 = double.infinity;
+      var wx1 = double.negativeInfinity,
+          wy1 = double.negativeInfinity,
+          wz1 = double.negativeInfinity;
+      final c = _boundsCorner;
+      for (var i = 0; i < 8; i++) {
+        c.setValues(
+          i & 1 == 0 ? x0 : x1,
+          i & 2 == 0 ? y0 : y1,
+          i & 4 == 0 ? z0 : z1,
+        );
+        _world.transform3(c);
+        wx0 = math.min(wx0, c.x);
+        wy0 = math.min(wy0, c.y);
+        wz0 = math.min(wz0, c.z);
+        wx1 = math.max(wx1, c.x);
+        wy1 = math.max(wy1, c.y);
+        wz1 = math.max(wz1, c.z);
+      }
+      x0 = wx0;
+      y0 = wy0;
+      z0 = wz0;
+      x1 = wx1;
+      y1 = wy1;
+      z1 = wz1;
+    }
+    // A corner's offset from its particle: |aa|, |bb| <= 2·size; |xx|, |yy|
+    // <= (|aa| + |bb|)·o, then × (1 + |pivot|); xx × the streak's stretch.
+    final pivot = 1 + math.max(p.pivotX.abs(), p.pivotY.abs());
+    // A local-space emitter's velocities go through the world's 3x3 (its
+    // Frobenius norm bounds how much it lengthens them).
+    if (p.localSpace) {
+      final m = _world.storage;
+      var f = 0.0;
+      for (final i in const [0, 1, 2, 4, 5, 6, 8, 9, 10]) {
+        f += m[i] * m[i];
+      }
+      speed *= math.sqrt(f);
+    }
+    final stretch = 1 + speed * p.scaleBySpeed.abs();
+    var reach = 4 * size * o * pivot * (stretch + 1);
+    final extent = math.max(
+      math.max((x1 - x0).abs(), (y1 - y0).abs()),
+      (z1 - z0).abs(),
+    );
+    // Float rounding (float32 positions and vertices): a margin.
+    reach += 1e-3 + 1e-4 * (extent + reach);
+    if (!reach.isFinite || !extent.isFinite) return null;
+    return Float64List.fromList([
+      x0 - reach,
+      y0 - reach,
+      z0 - reach,
+      x1 + reach,
+      y1 + reach,
+      z1 + reach,
+    ]);
+  }
+
+  static final _boundsCorner = Vector3.zero();
+
   /// The vertex fill for [camera]: sorted, faded and expanded quads.
   ParticleQuads fill(ParticleCamera camera, [ParticleQuads? into]) {
     final out = into ?? ParticleQuads();

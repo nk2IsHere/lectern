@@ -978,7 +978,14 @@ class Session {
     onTiming?.call('ui.apply', sw.elapsedMicroseconds / 1000);
     sw.reset();
     view.visibilityChanged.clear();
-    particles?.apply(camera is PerspectiveCamera ? camera : null);
+    particles?.apply(
+      camera is PerspectiveCamera ? camera : null,
+      viewProjection: switch ((_screen, camera)) {
+        ((final w, final hh), final Camera c) when w > 0 && hh > 0 =>
+          c.getViewTransform(Size(w, hh)),
+        _ => null,
+      },
+    );
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
     sw.reset();
     worldText?.apply(camera: camera is PerspectiveCamera ? camera : null);

@@ -122,7 +122,13 @@ class ParticleBinding {
   }
 
   /// Fills and uploads every bucket toward [camera] (null: nothing drawn).
-  void apply(PerspectiveCamera? camera) {
+  /// With [viewProjection] (the camera's over the render size), a bucket
+  /// whose bounds ([ParticleEmitter.bounds]) the view misses isn't filled:
+  /// none of its quads would reach a pixel.
+  void apply(PerspectiveCamera? camera, {Matrix4? viewProjection}) {
+    final frustum = viewProjection == null
+        ? null
+        : Frustum.matrix(viewProjection);
     final look = _look;
     final exposure = look?.exposure ?? 1;
     final fog =
@@ -141,6 +147,24 @@ class ParticleBinding {
         );
         continue;
       }
+      if (frustum != null) {
+        final b = e.emitter.bounds();
+        // Telltale → flutter_scene: z mirrored.
+        if (b == null ||
+            !frustum.intersectsWithAabb3(
+              _box
+                ..min.setValues(b[0], b[1], -b[5])
+                ..max.setValues(b[3], b[4], -b[2]),
+            )) {
+          e.draw.apply(
+            _quads..count = 0,
+            visible: false,
+            exposure: exposure,
+            fog: fog,
+          );
+          continue;
+        }
+      }
       e.draw.apply(
         e.emitter.fill(cam, _quads),
         visible: true,
@@ -149,6 +173,8 @@ class ParticleBinding {
       );
     }
   }
+
+  static final _box = Aabb3();
 
   /// flutter_scene's camera in the Telltale frame (z mirrored).
   static ParticleCamera _telltaleCamera(PerspectiveCamera c) {
