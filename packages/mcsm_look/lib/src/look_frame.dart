@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:vector_math/vector_math.dart';
@@ -29,6 +30,12 @@ class LookObject {
   /// inputs were unchanged; perf spec R3 A2).
   bool reused = false;
   _SolveKey? _key;
+
+  // LookFrame.lightingVersion's record: the frame it was taken, what each
+  // light of the group contributed, and the version.
+  int _relFrame = -1;
+  Int64List? _relSeq;
+  int _relVersion = -1;
   ObjectLighting? _cached;
 
   /// The lighting the last [LookFrame.solve] returned (null before one).
@@ -98,8 +105,13 @@ abstract interface class LookReads {
 
   /// Whether a value [agent]'s look read since its [begin] can have changed:
   /// none, only texture UV keys ([AgentLook.isTextureTransformKey], which
-  /// the record then takes as read now), or others.
+  /// the record then takes as read now; their stems in [movedStems]), or
+  /// others.
   LookReadsChange changed(String agent);
+
+  /// The texture stems whose UV keys moved, as of the last [changed] that
+  /// answered [LookReadsChange.textureTransforms].
+  Iterable<String> get movedStems;
 }
 
 enum LookReadsChange { none, textureTransforms, other }
@@ -206,8 +218,28 @@ class LookFrame {
       ...scene.lightEnvTint.storage,
     ];
     _byGroup.clear();
-    _groupNow.clear();
     _solveReady = true;
+    _solveFrame++;
+    if (_lightIndex.length != lights.length) {
+      _lightIndex.clear();
+      for (var i = 0; i < lights.length; i++) {
+        _lightIndex[lights[i]] = i;
+      }
+    }
+    while (_lastPrints.length < prints.length) {
+      _lastPrints.add(const []);
+      _lightVersions2.add(++_versionCounter);
+    }
+    for (var i = 0; i < prints.length; i++) {
+      if (!_sameList(prints[i], _lastPrints[i])) {
+        _lastPrints[i] = prints[i];
+        _lightVersions2[i] = ++_versionCounter;
+      }
+    }
+    if (!_sameList(_scenePrint, _lastScenePrint)) {
+      _lastScenePrint = _scenePrint;
+      _sceneVersion2 = ++_versionCounter;
+    }
   }
 
   // Each light's fingerprint this frame (as [beginSolve] lists them) and the
@@ -215,33 +247,70 @@ class LookFrame {
   final _lightPrints = <List<double>>[];
   List<double> _scenePrint = const [];
 
-  // Per light group: the fingerprint of what lights its objects (its
-  // lights' prints in order, then the scene's) when its version was taken,
-  // the version, and this frame's version once asked.
-  final _groupPrint = <String, List<double>>{};
-  final _groupVersion = <String, int>{};
-  final _groupNow = <String, int>{};
   int _versionCounter = 0;
 
-  /// [group]'s lighting version: it moves only when a light of that group
-  /// or the scene-wide lighting changed (perf: a light keyed by a chore
-  /// re-solved every object of every group, 47 ms in the recap).
-  int _versionOf(String group) => _groupNow[group] ??= () {
-    // Outside a [beginSolve]'d frame there are no prints: a version of its
-    // own, which no later key matches.
-    if (_lightPrints.length != lights.length) return ++_versionCounter;
-    final print = <double>[
-      for (var i = 0; i < lights.length; i++)
-        if (lights[i].groups.contains(group)) ..._lightPrints[i],
-      ..._scenePrint,
-    ];
-    final was = _groupPrint[group];
-    if (was == null || !_sameList(print, was)) {
-      _groupPrint[group] = print;
-      _groupVersion[group] = ++_versionCounter;
+  /// [o]'s lighting version this frame: it moves only when a light of its
+  /// group that can reach it, a non-point light of its group, whether a
+  /// point light of its group is in reach, or the scene-wide lighting
+  /// changed (inside a [beginSolve]'d frame; [o]'s centre and radius as
+  /// set). A point or other light out of reach of the sphere, or off, adds
+  /// nothing to [lightObject]'s result, so its own changes don't count
+  /// (perf: flickering torches re-solved every object of their group).
+  int lightingVersion(LookObject o) {
+    if (o._relFrame == _solveFrame && _solveReady) return o._relVersion;
+    o._relFrame = _solveFrame;
+    if (_lightPrints.length != lights.length) {
+      return o._relVersion = ++_versionCounter;
     }
-    return _groupVersion[group]!;
-  }();
+    final group = _byGroup[o.group] ??= [
+      for (final l in lights)
+        if (l.groups.contains(o.group)) l,
+    ];
+    final n = group.length + 1;
+    var same = o._relSeq != null && o._relSeq!.length == n;
+    final seq = same ? o._relSeq! : (o._relSeq = Int64List(n));
+    final radius = math.max(o.radius, 0);
+    for (var i = 0; i < group.length; i++) {
+      final l = group[i];
+      final int v;
+      switch (l.kind) {
+        case LightKind.point || LightKind.other:
+          final f = l.finalColor;
+          if (!l.on || (f.x == 0 && f.y == 0 && f.z == 0 && f.w == 0)) {
+            v = -1;
+          } else if ((o.center - l.position).length - radius >
+              l.maxDistance) {
+            v = -2;
+          } else {
+            v = _lightVersions2[_lightIndex[l]!];
+          }
+        case LightKind.ignored:
+          v = -3;
+        default:
+          v = _lightVersions2[_lightIndex[l]!];
+      }
+      if (seq[i] != v) {
+        seq[i] = v;
+        same = false;
+      }
+    }
+    if (seq[group.length] != _sceneVersion2) {
+      seq[group.length] = _sceneVersion2;
+      same = false;
+    }
+    if (!same || o._relVersion < 0) o._relVersion = ++_versionCounter;
+    return o._relVersion;
+  }
+
+  // Per light (by index in [lights]): its print's version, bumped when its
+  // print differs from the last frame's; the scene print's likewise.
+  final _lastPrints = <List<double>>[];
+  final _lightVersions2 = <int>[];
+  final _lightIndex = Map<TtLight, int>.identity();
+  List<double> _lastScenePrint = const [];
+  int _sceneVersion2 = 0;
+  int _solveFrame = 0;
+
 
   /// A light's groups as numbers for the fingerprint: each Symbol's two
   /// 32-bit halves (exact as doubles), in sorted order; a name that isn't 16
@@ -282,8 +351,6 @@ class LookFrame {
   void refresh() {
     _solveReady = false;
     _byGroup.clear();
-    // Until the next beginSolve, no group has this frame's version.
-    _groupNow.clear();
     _lightPrints.clear();
     // A light whose properties didn't move since it was last read keeps
     // what it read (the same keys give the same values).
@@ -326,7 +393,7 @@ class LookFrame {
             // Only its flipbooks moved (the fire's Move V every frame):
             // the look stays, its UV keys are read again.
             _versions[name] = now;
-            _agents[name]!.dropTextureTransforms();
+            _agents[name]!.dropTextureTransforms(r!.movedStems);
             return false;
           case LookReadsChange.other || null:
             return true;
@@ -380,7 +447,7 @@ class LookFrame {
       );
     }
     final key = _SolveKey(
-      _versionOf(o.group),
+      lightingVersion(o),
       o.center.clone(),
       o.radius,
       env,

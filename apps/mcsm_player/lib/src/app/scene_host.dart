@@ -682,6 +682,7 @@ final class _LookReads implements LookReads {
     final store = set.store;
     final structSame = store.structClock == r.structClock;
     var uvMoved = false;
+    _moved.clear();
     for (final kr in r.reads.values) {
       final kc = store.keyClock(kr.k)!, sc = store.keyClock(kr.sym)!;
       if (structSame && kc == kr.kClock && sc == kr.symClock) continue;
@@ -691,13 +692,19 @@ final class _LookReads implements LookReads {
         ..symClock = sc;
       if (_same(now, kr.value)) continue;
       if (!kr.uv) return LookReadsChange.other;
-      // The look reads its UV keys again (dropTextureTransforms).
+      // The look reads this texture's UV keys again (dropTextureTransforms).
       uvMoved = true;
       kr.value = now;
+      _moved.add(AgentLook.textureTransformStem(kr.key)!);
     }
     r.structClock = store.structClock;
     return uvMoved ? LookReadsChange.textureTransforms : LookReadsChange.none;
   }
+
+  final _moved = <String>{};
+
+  @override
+  Iterable<String> get movedStems => _moved;
 
   /// Whether a property value read now is the one read before: numbers of
   /// the same type comparing equal (−0.0 apart from 0.0), equal strings and

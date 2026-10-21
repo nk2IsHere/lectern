@@ -379,22 +379,38 @@ class AgentLook {
   final ValueOf _v;
   final _uv = <String, Vector4>{};
 
-  /// Forgets the [textureTransform]s read so far (their keys moved; nothing
-  /// else this look read did: LookFrame.refresh).
-  void dropTextureTransforms() {
-    _uv.clear();
-    textureTransformEpoch++;
+  /// Forgets the [textureTransform]s of [stems] read so far (their keys
+  /// moved; nothing else this look read did: LookFrame.refresh).
+  void dropTextureTransforms(Iterable<String> stems) {
+    for (final stem in stems) {
+      _uv.remove(stem);
+      _uvEpochs[stem] = ++_uvCounter;
+    }
   }
 
-  /// Bumped by [dropTextureTransforms]: a reader that kept a
-  /// [textureTransform] reads it again.
-  int textureTransformEpoch = 0;
+  final _uvEpochs = <String, int>{};
+  int _uvCounter = 0;
+
+  /// Bumped for [texture]'s stem by [dropTextureTransforms]: a reader that
+  /// kept its [textureTransform] reads it again.
+  int textureTransformEpochOf(String? texture) =>
+      texture == null || _uvEpochs.isEmpty ? 0 : _uvEpochs[_stem(texture)] ?? 0;
 
   /// Whether [key] is one [textureTransform] reads (`<stem> - Move U/V`,
   /// `- Scale U/V`, `- Scale Origin U/V`) and nothing else of the look does.
   static bool isTextureTransformKey(String key) =>
-      _uvKey[key] ??= _uvSuffixes.any(key.endsWith);
-  static final _uvKey = <String, bool>{};
+      textureTransformStem(key) != null;
+
+  /// The texture stem a [textureTransform] key is for, or null for another
+  /// key.
+  static String? textureTransformStem(String key) =>
+      _uvStem.putIfAbsent(key, () {
+        for (final s in _uvSuffixes) {
+          if (key.endsWith(s)) return key.substring(0, key.length - s.length);
+        }
+        return null;
+      });
+  static final _uvStem = <String, String?>{};
   static const _uvSuffixes = [
     ' - Move U',
     ' - Move V',

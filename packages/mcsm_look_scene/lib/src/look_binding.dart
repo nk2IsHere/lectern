@@ -125,15 +125,16 @@ class _Draw {
   /// Reads [look]'s texture keys for this set unless they were read from it.
   void readKeys(AgentLook look) {
     if (identical(keysOf, look)) {
-      // The look stayed but its UV keys moved (LookFrame.refresh).
-      if (uvEpoch == look.textureTransformEpoch) return;
-      uvEpoch = look.textureTransformEpoch;
+      // The look stayed but this texture's UV keys moved (LookFrame.refresh).
+      final epoch = look.textureTransformEpochOf(tt.diffuseTexture);
+      if (uvEpoch == epoch) return;
+      uvEpoch = epoch;
       keysRead = true;
       uvKeys = look.textureTransform(tt.diffuseTexture);
       return;
     }
     keysOf = look;
-    uvEpoch = look.textureTransformEpoch;
+    uvEpoch = look.textureTransformEpochOf(tt.diffuseTexture);
     keysRead = true;
     uvKeys = look.textureTransform(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
@@ -195,6 +196,16 @@ class _Object {
   /// The light-group state whose sphere this object lights by (shared with
   /// the agent's other object of the same group, lightmapped or not).
   late final _GroupBound bound;
+
+  /// What its last update read (LookBinding._unchanged).
+  _ObjectInputs? last;
+}
+
+class _ObjectInputs {
+  AgentLook? look;
+  SceneLook? scene;
+  int textures = -1, group = -1;
+  Int64List versions = Int64List(0);
 }
 
 /// A render object's light-group state's bounding sphere (state +0x98
@@ -1223,6 +1234,7 @@ class LookBinding {
     String Function(String agent, String stem) textureOf,
     bool Function(String agent, String stem) hidden,
   ) {
+    _textureVersion++;
     for (final o in _objects) {
       final agent = o.look.agent;
       for (final d in o.draws) {
@@ -1628,8 +1640,14 @@ class LookBinding {
     _rebuilt = 0;
     lap(1);
     final boundFrame = ++_boundFrame;
+    var skipped = 0;
     for (final o in _objects) {
+      if (_unchanged(o, frameSame, planeSame)) {
+        skipped++;
+        continue;
+      }
       _updateObject(o, boundFrame, frameSame, planeSame, plane, lap);
+      _recordInputs(o);
     }
     _updateGlow();
     _updateOutlines(camera);
@@ -1640,12 +1658,75 @@ class LookBinding {
       // Diagnostics (perf): objects whose material inputs changed, and
       // whether the frame-wide ones did.
       f('count.look.rebuilt', _rebuilt.toDouble());
+      f('count.look.skipped', skipped.toDouble());
       f('count.look.agentsReread', frame.agentsDropped.toDouble());
       if (!frameSame) f('count.look.frameChanged', 1);
     }
   }
 
   var _rebuilt = 0;
+
+  /// Bumped by [applyTextures] (it moves sets' texture overrides and
+  /// visibility, which [_updateObject] applies).
+  int _textureVersion = 0;
+
+  /// Whether nothing [_updateObject] reads for [o] moved since it last ran
+  /// for it: the frame-wide inputs and FX plane, the scene look, the agent
+  /// look (and its sets' UV keys), the texture overrides, its lighting
+  /// version (LookFrame.lightingVersion), no variant waiting, and the world transforms of every node
+  /// its group's sphere and LightEnv point come from. Then it would write
+  /// nothing: most objects are static between camera cuts (perf).
+  bool _unchanged(_Object o, bool frameSame, bool planeSame) {
+    final last = o.last;
+    if (last == null || !frameSame || !planeSame) return false;
+    final look = frame.agent(o.look.agent);
+    if (!identical(look, last.look) ||
+        !identical(o.inputsLook, look) ||
+        o.inputsDraws != o.draws.length ||
+        !identical(frame.scene, last.scene) ||
+        last.textures != _textureVersion) {
+      return false;
+    }
+    for (final d in o.draws) {
+      if (d.variantLoaded ||
+          d.uvEpoch != look.textureTransformEpochOf(d.tt.diffuseTexture)) {
+        return false;
+      }
+    }
+    final v = last.versions;
+    final draws = o.bound.draws;
+    if (v.length != draws.length + 1) return false;
+    for (var i = 0; i < draws.length; i++) {
+      // ignore: invalid_use_of_internal_member
+      if (draws[i].node.worldTransformVersion != v[i]) return false;
+    }
+    final env = o.lightEnvNode ?? o.agentNode;
+    // ignore: invalid_use_of_internal_member
+    if ((env?.worldTransformVersion ?? -1) != v[draws.length]) return false;
+    // Last: the sphere is the one its last update placed (the transforms
+    // didn't move), which the lights' reach is taken against.
+    return last.group == frame.lightingVersion(o.look);
+  }
+
+  void _recordInputs(_Object o) {
+    final draws = o.bound.draws;
+    final last = o.last ??= _ObjectInputs();
+    final v = last.versions.length == draws.length + 1
+        ? last.versions
+        : last.versions = Int64List(draws.length + 1);
+    for (var i = 0; i < draws.length; i++) {
+      // ignore: invalid_use_of_internal_member
+      v[i] = draws[i].node.worldTransformVersion;
+    }
+    final env = o.lightEnvNode ?? o.agentNode;
+    // ignore: invalid_use_of_internal_member
+    v[draws.length] = env?.worldTransformVersion ?? -1;
+    last
+      ..look = frame.agent(o.look.agent)
+      ..scene = frame.scene
+      ..textures = _textureVersion
+      ..group = frame.lightingVersion(o.look);
+  }
 
   /// [preApply]'s next object, and whether it finished.
   int _preCursor = 0;
@@ -1692,14 +1773,19 @@ class LookBinding {
     if ((!frameSame || !planeSame) && _preCursor > 0) {
       // The objects done so far took the old frame-wide inputs: redone.
       for (var i = 0; i < _preCursor; i++) {
-        _objects[i].inputs = null;
+        _objects[i]
+          ..inputs = null
+          ..last = null;
       }
       _preCursor = 0;
     }
     final boundFrame = ++_boundFrame;
     while (_preCursor < _objects.length && sw.elapsed < budget) {
+      // Done ahead with this moment's inputs: the first update redoes it
+      // rather than skip it against an older record.
+      final o = _objects[_preCursor++]..last = null;
       _updateObject(
-        _objects[_preCursor++],
+        o,
         boundFrame,
         frameSame,
         planeSame,
