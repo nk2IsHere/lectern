@@ -24,7 +24,9 @@
 // log and the agents' placement are bit-identical along the route.
 // --mirror=<n> (perf plan C2) feeds each frame's FrameSnapshot into a
 // GameView (a replica log, as across isolates) and checks it against the
-// game every n frames (mirrorDiff), exiting 1 at the first difference.
+// game every n frames (mirrorDiff), exiting 1 at the first difference;
+// mirror.versions times the player's per-frame version check (every
+// property agent's set and deepVersion on the replica).
 // BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
 // tools/profiler can attach (dart --observe) and window on game time.
 import 'dart:convert';
@@ -243,7 +245,14 @@ Future<void> main(List<String> args) async {
       view.apply(snap);
       view.applyDraw(extractor.extractDraw(DrawRequest(g.slice.sceneName, {})));
       cur['mirror.extract'] = (m1 - m0) / 1000;
-      cur['mirror.apply'] = (sw.elapsedMicroseconds - m1) / 1000;
+      final m2 = sw.elapsedMicroseconds;
+      cur['mirror.apply'] = (m2 - m1) / 1000;
+      // The player's per-frame change check: every property agent's
+      // version, as the binding's versionOf reads it.
+      for (final a in view.propertyAgents) {
+        view.runtime.agentSet(a).deepVersion;
+      }
+      cur['mirror.versions'] = (sw.elapsedMicroseconds - m2) / 1000;
       if (n % mirrorEvery! == 0) {
         mirrorChecks++;
         final d = mirrorDiff(g, view);
