@@ -336,6 +336,10 @@ class SceneManager {
   /// [liveAgents] then, perf plan C2).
   int liveVersion = 0;
 
+  /// Called after each change of the live agents by name (an agent created,
+  /// activated or destroyed): [findAgent]'s answers may differ from here.
+  void Function()? onLiveChanged;
+
   /// Every live agent, by name in [findAgent]'s order (the first of a name
   /// wins).
   Iterable<GameAgent> get liveAgents => _agents.values.expand((l) => l);
@@ -400,6 +404,7 @@ class SceneManager {
     s.agents.add(a);
     _agents.putIfAbsent(a.nameLower, () => []).add(a);
     liveVersion++;
+    onLiveChanged?.call();
     hooks.initAgent(a);
     return a;
   }
@@ -425,6 +430,7 @@ class SceneManager {
     a.alive = false;
     liveVersion++;
     _agents[a.nameLower]?.remove(a);
+    onLiveChanged?.call();
     a.scene.agents.remove(a);
     for (final c in [...a.children]) {
       c.attachTo(null);
@@ -496,6 +502,7 @@ class SceneManager {
     for (final a in created) {
       s.agents.add(a);
       _agents.putIfAbsent(a.nameLower, () => []).add(a);
+      onLiveChanged?.call();
       hooks.initAgent(a);
     }
     s.active = true;

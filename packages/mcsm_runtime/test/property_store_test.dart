@@ -321,14 +321,35 @@ void main() {
         return seed % n;
       }
 
-      for (var step = 0; step < 4000; step++) {
+      List<int> expectedKeys(PropSet x) {
+        final out = <int>{};
+        void walk(PropSet s) {
+          out.addAll(s.ownKeys);
+          s.parents.forEach(walk);
+        }
+
+        walk(x);
+        BigInt u(int k) => BigInt.from(k).toUnsigned(64);
+        return out.toList()..sort((a, b) => u(a).compareTo(u(b)));
+      }
+
+      // Keys on both sides of the sign bit (the unsigned order).
+      const keyPool = [kA, kB, kA + 1, -0x7000000000000000, -2, 0x7fff0000];
+      for (var step = 0; step < 6000; step++) {
         final i = next(sets.length);
-        switch (next(4)) {
+        switch (next(6)) {
           case 0 when i > 0:
             // Parents have lower numbers: no cycles.
             sets[i].addParent(sets[next(i)]);
           case 1:
-            sets[i].put(kA + next(3), PropValue('int32', step));
+            sets[i].put(
+              keyPool[next(keyPool.length)],
+              PropValue('int32', step),
+            );
+          case 2:
+            sets[i].removeKey(keyPool[next(keyPool.length)]);
+          case 3:
+            expect(sets[i].keys(), expectedKeys(sets[i]), reason: 'step $step');
           default:
             expect(
               sets[i].deepVersion,

@@ -282,7 +282,17 @@ class PropSet {
 
   /// The keys here, and with [parents] in the parents too, unique, in
   /// unsigned CRC order (`PropSet_GetKeys` 0x429a30).
+  ///
+  /// The list is not to be modified. With [parents], each set keeps its
+  /// answer until it or an ancestor changes ([deepVersion]), and a set's
+  /// answer merges its own keys into its parents' (perf: S1's agent-setup
+  /// callbacks ask this for every agent of a scene; the class `.prop` sets
+  /// below them hold most of the keys and rarely change).
   List<int> keys({bool parents = true}) {
+    if (parents) {
+      final k = _sortedKeys(++_keysWalk);
+      if (k != null) return UnmodifiableListView(k);
+    }
     final out = <int>{};
     final seen = <PropSet>{};
     void walk(PropSet s) {
@@ -293,12 +303,61 @@ class PropSet {
 
     walk(this);
     // Unsigned order is the signed order with the sign bit flipped (perf:
-    // was two BigInts per comparison; S1's agent-setup callbacks ask this
-    // for every agent of a scene).
-    return out.toList()..sort((a, b) => (a ^ _sign).compareTo(b ^ _sign));
+    // was two BigInts per comparison).
+    return out.toList()..sort(_unsigned);
   }
 
+  static int _unsigned(int a, int b) => (a ^ _sign).compareTo(b ^ _sign);
   static const _sign = -0x8000000000000000;
+
+  // [keys] with parents, memoized; null on a parent cycle (the walk above
+  // answers then).
+  List<int>? _sortedKeys(int walk) {
+    final v = deepVersion;
+    if (_keysAt == v) return _keysMemo;
+    if (_keysVisit == walk) return null;
+    _keysVisit = walk;
+    var out = _keys.keys.toList()..sort(_unsigned);
+    for (final p in parents) {
+      final pk = p._sortedKeys(walk);
+      if (pk == null) return null;
+      out = _mergeUnsigned(out, pk);
+    }
+    _keysAt = v;
+    _keysMemo = out;
+    return out;
+  }
+
+  /// [a] and [b] (each sorted unsigned, without repeats) as one such list.
+  static List<int> _mergeUnsigned(List<int> a, List<int> b) {
+    if (a.isEmpty) return b;
+    if (b.isEmpty) return a;
+    final out = <int>[];
+    var i = 0, j = 0;
+    while (i < a.length && j < b.length) {
+      final x = a[i] ^ _sign, y = b[j] ^ _sign;
+      if (x < y) {
+        out.add(a[i++]);
+      } else if (y < x) {
+        out.add(b[j++]);
+      } else {
+        out.add(a[i++]);
+        j++;
+      }
+    }
+    while (i < a.length) {
+      out.add(a[i++]);
+    }
+    while (j < b.length) {
+      out.add(b[j++]);
+    }
+    return out;
+  }
+
+  List<int>? _keysMemo;
+  int _keysAt = -1;
+  int _keysVisit = 0;
+  static int _keysWalk = 0;
 
   /// `FindKeyOwner` (0x42ab50): the set holding [crc]'s effective value —
   /// this one, else the parents depth first — or null.

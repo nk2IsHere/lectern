@@ -468,6 +468,28 @@ class SliceIndex {
   /// an episode slice: `Agent::Find` sees live agents only, so a 3D agent
   /// whose scene isn't open is nothing by name.
   SliceAgent? agent(String name, {String? scene}) {
+    // By name, one lookup by the caller's string while names resolve the
+    // same ([namesCacheable], [agentEpoch]; perf: the chore engine, the
+    // world and the look-ats ask per agent per frame).
+    if (scene == null && namesCacheable) {
+      if (_byExactEpoch != agentEpoch) {
+        _byExact.clear();
+        _byExactEpoch = agentEpoch;
+      }
+      final hit = _byExact[name];
+      if (hit != null) return identical(hit, _noAgent) ? null : hit;
+      final a = _agent(name, null);
+      _byExact[name] = a ?? _noAgent;
+      return a;
+    }
+    return _agent(name, scene);
+  }
+
+  final _byExact = <String, SliceAgent>{};
+  int _byExactEpoch = -1;
+  static final _noAgent = SliceAgent('', '', null, const {});
+
+  SliceAgent? _agent(String name, String? scene) {
     final n = lowerName(name);
     if (scene != null) {
       final s = _byScene[lowerName(scene)]?[n];

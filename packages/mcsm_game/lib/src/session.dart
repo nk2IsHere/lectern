@@ -600,6 +600,9 @@ class GameSession implements SceneHooks {
     // Agents are (name, scene) (episode M0 R2): a name resolves to the live
     // agent's own entry first.
     slice.liveAgent = (n) => scenes.findAgent(n)?.data;
+    // The scenes report each change, so names may be cached per epoch.
+    slice.liveAgentReportsChanges = true;
+    scenes.onLiveChanged = slice.liveAgentsChanged;
     lua = _newLua();
   }
 
