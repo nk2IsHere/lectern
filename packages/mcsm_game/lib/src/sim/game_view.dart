@@ -147,6 +147,10 @@ class GameView {
     cursorSets = f.cursorSets;
     textureOverrideVersion = f.textureVersion;
     if (f.textures case final t?) _textures = t;
+    // The replica no longer names what this snapshot replaced: those pose
+    // blocks go back to the sim with the next request (the binding reads
+    // this frame's, which stay held).
+    onInput?.call(ReleaseOp(f.frame));
   }
 
   /// Takes the game's answers for drawing this frame.

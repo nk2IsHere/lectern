@@ -5,6 +5,7 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  ffi: ^2.2.0
   mcsm_math:
     path: ../mcsm_math
   mcsm_chore:

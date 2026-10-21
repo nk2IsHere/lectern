@@ -1,0 +1,174 @@
+// Poses in native memory both isolates address (spec
+// 2026-10-21-zero-copy-poses-design): the sim writes each packed pose into a
+// block it owns, the snapshot names the block (address and length, plain
+// ints), the UI reads it in place, and the block comes back to the sim once
+// the UI has released the frame that stopped using it. One writer at a time
+// per block; the handover is the snapshot's message, the return is the UI's
+// ReleaseOp in its next request (message passing orders both).
+import 'dart:ffi';
+import 'dart:io' show Platform;
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart' show malloc;
+import 'package:mcsm_chore/mcsm_chore.dart' show JointValue;
+
+/// Floats per joint: rotation x, y, z, w and translation x, y, z.
+const poseFloatsPerJoint = 7;
+
+// Blocks are a multiple of a cache line (128 B on Apple Silicon, 64 on
+// x86: 128 covers both) and start on one, so two blocks never share a line.
+const _line = 128;
+
+final class _Block {
+  _Block(this.raw, this.address, this.capacity);
+
+  /// The allocation (freed with [malloc.free]) and its first aligned byte.
+  final Pointer<Uint8> raw;
+  final int address;
+
+  /// Floats it holds.
+  final int capacity;
+
+  /// Snapshot slots (a state's pose, the world's pose of an agent…) whose
+  /// last sent value names it.
+  int refs = 0;
+
+  /// The frame whose snapshot dropped the last of those (-1: in use, or
+  /// never sent).
+  int droppedAt = -1;
+
+  /// In [PoseStore._dropped].
+  bool waiting = false;
+
+  Float32List? _view;
+  Float32List get view =>
+      _view ??= Pointer<Float>.fromAddress(address).asTypedList(capacity);
+}
+
+/// The sim side: blocks, the slots that hold them, and the UI's releases.
+final class PoseStore {
+  PoseStore({bool? poison})
+    : poison = poison ?? Platform.environment['MCSM_POSE_POISON'] == '1';
+
+  /// Debug: a block coming back is filled with NaN, so a read of a
+  /// released pose shows (captures, fingerprints, `--mirror`).
+  final bool poison;
+
+  final _blocks = <int, _Block>{};
+
+  /// Free blocks by capacity.
+  final _free = <int, List<_Block>>{};
+
+  /// Each snapshot slot's last sent block address.
+  final _slots = <String, int>{};
+
+  /// Blocks dropped from every slot, waiting for the UI's release.
+  final _dropped = <_Block>[];
+
+  /// The UI's latest released frame.
+  int released = -1;
+
+  int get blocks => _blocks.length;
+  int get freeBlocks => _free.values.fold(0, (n, l) => n + l.length);
+
+  /// [joints]' values in a block of their own: its address and float count.
+  (int address, int floats) write(List<JointValue> joints) {
+    final n = joints.length * poseFloatsPerJoint;
+    final b = _take(n);
+    final d = b.view;
+    for (var i = 0, o = 0; i < joints.length; i++, o += poseFloatsPerJoint) {
+      final q = joints[i].rotation.storage, t = joints[i].translation.storage;
+      d
+        ..[o] = q[0]
+        ..[o + 1] = q[1]
+        ..[o + 2] = q[2]
+        ..[o + 3] = q[3]
+        ..[o + 4] = t[0]
+        ..[o + 5] = t[1]
+        ..[o + 6] = t[2];
+    }
+    return (b.address, n);
+  }
+
+  _Block _take(int floats) {
+    // Capacity in whole cache lines.
+    final cap = ((floats * 4 + _line - 1) ~/ _line) * _line ~/ 4;
+    final pool = _free[cap];
+    if (pool != null && pool.isNotEmpty) return pool.removeLast();
+    final raw = malloc<Uint8>(cap * 4 + _line);
+    final aligned = (raw.address + _line - 1) & ~(_line - 1);
+    final b = _Block(raw, aligned, cap);
+    _blocks[aligned] = b;
+    return b;
+  }
+
+  /// Snapshot slot [slot] now names [address] (0: no block) in the
+  /// snapshot of [frame]; the block it named before is dropped by it.
+  void hold(String slot, int address, int frame) {
+    final prev = _slots[slot];
+    if (prev == address) return;
+    if (prev != null) {
+      final b = _blocks[prev]!;
+      if (--b.refs == 0) {
+        b.droppedAt = frame;
+        if (!b.waiting) {
+          b.waiting = true;
+          _dropped.add(b);
+        }
+      }
+    }
+    if (address == 0) {
+      _slots.remove(slot);
+      return;
+    }
+    _slots[slot] = address;
+    final b = _blocks[address]!;
+    if (b.refs++ == 0) b.droppedAt = -1;
+  }
+
+  /// A block written this frame that no slot took (a pose packed but not
+  /// sent): back to the pool at once.
+  void discardUnheld(int address) {
+    final b = _blocks[address];
+    if (b == null || b.refs > 0 || b.droppedAt >= 0) return;
+    _recycle(b);
+  }
+
+  /// The UI applied the snapshot of [frame] and no longer reads what it
+  /// replaced: blocks dropped by that frame or earlier come back.
+  void release(int frame) {
+    if (frame <= released) return;
+    released = frame;
+    var keep = 0;
+    for (var i = 0; i < _dropped.length; i++) {
+      final b = _dropped[i];
+      if (b.refs > 0) {
+        // Held again since it was dropped: it stays with its slots.
+        b.waiting = false;
+      } else if (b.droppedAt <= frame) {
+        b.waiting = false;
+        _recycle(b);
+      } else {
+        _dropped[keep++] = b;
+      }
+    }
+    _dropped.length = keep;
+  }
+
+  void _recycle(_Block b) {
+    b.droppedAt = -1;
+    if (poison) b.view.fillRange(0, b.capacity, double.nan);
+    (_free[b.capacity] ??= []).add(b);
+  }
+
+  /// Frees every block (the session is over and the UI holds none).
+  void dispose() {
+    for (final b in _blocks.values) {
+      malloc.free(b.raw);
+    }
+    _blocks.clear();
+    _free.clear();
+    _slots.clear();
+    _dropped.clear();
+  }
+}

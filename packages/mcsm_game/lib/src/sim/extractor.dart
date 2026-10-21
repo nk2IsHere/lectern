@@ -1,6 +1,8 @@
 // The sim side of the boundary (perf plan C2): after each game tick, what
 // the player reads of the game, as a FrameSnapshot of changes; before the
 // next tick, the player's FrameInput applied in order.
+import 'dart:io' show Platform;
+
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -11,6 +13,7 @@ import '../session.dart';
 import '../text2.dart' show AgentText;
 import 'frame.dart';
 import 'packed_pose.dart';
+import 'pose_store.dart';
 
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
 /// tracks from now on).
@@ -20,19 +23,38 @@ import 'packed_pose.dart';
 /// isolate: each drawn scene's camera (`Scene::GetCamera` caches its answer)
 /// and each world text's dialog text (`AgentText.resolve`).
 class FrameExtractor {
-  FrameExtractor(this.game, {this.shareLog = false, bool? packPoses})
-    : _packer = (packPoses ?? !shareLog) ? PosePacker() : null {
+  FrameExtractor(
+    this.game, {
+    this.shareLog = false,
+    bool packPoses = true,
+    bool? poseStore,
+  }) : _packer = packPoses
+           ? PosePacker(
+               store:
+                   (poseStore ??
+                       Platform.environment['MCSM_POSE_STORE'] != 'off')
+                   ? PoseStore()
+                   : null,
+             )
+           : null {
     game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
+    // The player's release of a frame (ReleaseOp): its poses' blocks that
+    // later frames replaced come back.
+    game.onPoseRelease = (frame) => _packer?.store?.release(frame);
   }
+
+  /// The snapshot's poses' blocks (null: poses as lists of their own, or
+  /// the engine's maps).
+  PoseStore? get poseStore => _packer?.store;
 
   final GameSession game;
 
   /// One isolate: the player reads the sim's own event log (no tail sent).
   final bool shareLog;
 
-  /// Packs the snapshot's poses (default: across isolates, without
-  /// [shareLog]); null sends the engine's own maps.
+  /// Packs the snapshot's poses (into [poseStore]'s blocks unless
+  /// `MCSM_POSE_STORE=off`); null sends the engine's own maps.
   final PosePacker? _packer;
 
   final _cursorSets = <(double, double)>[];
@@ -176,6 +198,25 @@ class FrameExtractor {
       }
     }
     final order = orderChanged ? [...rt.states.keys] : null;
+    final store = _packer?.store;
+    if (store != null) {
+      // The blocks each state slot of the replica names after this frame.
+      final f = game.frame;
+      for (final MapEntry(:key, :value) in changed.entries) {
+        store
+          ..hold('s:$key', _blockOf(value.pose), f)
+          ..hold('a:$key', _blockOf(value.absolutePose), f);
+      }
+      if (order != null) {
+        final now = order.toSet();
+        for (final k in _order) {
+          if (now.contains(k)) continue;
+          store
+            ..hold('s:$k', 0, f)
+            ..hold('a:$k', 0, f);
+        }
+      }
+    }
     if (order != null) _order = order;
     _sentStates = rt.states;
 
@@ -243,6 +284,15 @@ class FrameExtractor {
         anchors: world.anchors,
         removedLocations: world.removedLocations,
       );
+      if (packer.store case final store?) {
+        final f = game.frame;
+        for (final MapEntry(:key, :value) in world.poses.entries) {
+          store.hold('w:$key', _blockOf(value), f);
+        }
+        for (final MapEntry(:key, :value) in world.absolutePoses.entries) {
+          store.hold('wa:$key', _blockOf(value), f);
+        }
+      }
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();
     }
@@ -340,6 +390,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
         game.hostCursor = (x: x, y: y);
       case FocusOp(:final focused):
         game.focused = focused;
+      case ReleaseOp(:final frame):
+        game.onPoseRelease?.call(frame);
       case TouchOp(:final kind, :final agent, :final entry):
         final e = entry == null ? null : game.slice.agentAt(entry);
         kind == 'view'
@@ -359,3 +411,7 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
   }
   return flags;
 }
+
+/// The [PoseStore] block [pose] names (0: none).
+int _blockOf(Map<String, JointValue>? pose) =>
+    pose is PackedPose && pose.native ? pose.address : 0;

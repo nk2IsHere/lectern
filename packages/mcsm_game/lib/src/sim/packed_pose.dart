@@ -6,10 +6,13 @@
 // are float32 already: vector_math's storage) and a skeleton id; the
 // replica binds it to that skeleton's joint names, sent once.
 import 'dart:collection';
+import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:vector_math/vector_math.dart';
+
+import 'pose_store.dart';
 
 /// A skeleton's joint names in order and their index.
 final class PoseKeys {
@@ -24,7 +27,16 @@ final class PoseKeys {
 /// It crosses the boundary unbound ([skeleton] is the sim's id) and is bound
 /// on the replica ([bind]) before anything reads it.
 final class PackedPose extends MapBase<String, JointValue> {
-  PackedPose(this.skeleton, this.data);
+  /// A pose over its own list.
+  PackedPose(this.skeleton, Float32List data)
+    : address = 0,
+      floats = data.length,
+      _view = data;
+
+  /// A pose in a [PoseStore] block: [address] and [floats] cross the
+  /// boundary as ints; [data] is a view of the block, valid until the UI
+  /// releases the frame that replaced this pose.
+  PackedPose.at(this.skeleton, this.address, this.floats);
 
   /// Packs [joints] (an engine pose's values) for skeleton [skeleton].
   factory PackedPose.of(int skeleton, List<JointValue> joints) {
@@ -44,7 +56,22 @@ final class PackedPose extends MapBase<String, JointValue> {
   }
 
   final int skeleton;
-  final Float32List data;
+
+  /// The [PoseStore] block's address (0: the pose owns its list).
+  final int address;
+
+  /// Floats in the pose (7 a joint).
+  final int floats;
+
+  /// The floats: the owned list, or a view of the block (made where it is
+  /// read; a view isn't made on the sim before the pose is sent).
+  Float32List get data =>
+      _view ??= Pointer<Float>.fromAddress(address).asTypedList(floats);
+  Float32List? _view;
+
+  /// Whether the floats live in a [PoseStore] block.
+  bool get native => address != 0;
+
   PoseKeys? _keys;
 
   void bind(PoseKeys keys) => _keys = keys;
@@ -81,13 +108,13 @@ final class PackedPose extends MapBase<String, JointValue> {
   Iterable<JointValue> get values => [for (var i = 0; i < length; i++) _at(i)];
 
   @override
-  int get length => data.length ~/ 7;
+  int get length => floats ~/ 7;
 
   @override
-  bool get isEmpty => data.isEmpty;
+  bool get isEmpty => floats == 0;
 
   @override
-  bool get isNotEmpty => data.isNotEmpty;
+  bool get isNotEmpty => floats != 0;
 
   @override
   Iterable<MapEntry<String, JointValue>> get entries => [
@@ -117,6 +144,11 @@ final class PackedPose extends MapBase<String, JointValue> {
 /// The sim side: packs each frame's poses, numbering skeletons as it meets
 /// them (their names go to the replica once, [takeNewSkeletons]).
 final class PosePacker {
+  /// [store]: poses go into its blocks (zero-copy); null: each into a list
+  /// of its own.
+  PosePacker({this.store});
+
+  final PoseStore? store;
   final _ids = Map<SkeletonData, int>.identity();
   final _new = <(int, List<String>)>[];
 
@@ -129,13 +161,17 @@ final class PosePacker {
   /// a shared empty map when empty, else itself.
   Map<String, JointValue> pack(Map<String, JointValue> pose) =>
       _frame[pose] ??= switch (poseJoints(pose)) {
-        (final sk, final joints) => PackedPose.of(
-          _ids[sk] ??= _register(sk),
-          joints,
-        ),
+        (final sk, final joints) => _packed(_ids[sk] ??= _register(sk), joints),
         _ when pose.isEmpty => const <String, JointValue>{},
         _ => pose,
       };
+
+  PackedPose _packed(int skeleton, List<JointValue> joints) {
+    final st = store;
+    if (st == null) return PackedPose.of(skeleton, joints);
+    final (address, floats) = st.write(joints);
+    return PackedPose.at(skeleton, address, floats);
+  }
 
   int _register(SkeletonData sk) {
     final id = _ids.length;

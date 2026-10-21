@@ -291,6 +291,14 @@ final class HostCursorOp extends InputOp {
   final double x, y;
 }
 
+/// The player applied the snapshot of [frame] and read its poses: the
+/// pose blocks that snapshot (or an earlier one) replaced are the sim's
+/// again ([PoseStore.release]).
+final class ReleaseOp extends InputOp {
+  const ReleaseOp(this.frame);
+  final int frame;
+}
+
 /// The window's focus (the input gate).
 final class FocusOp extends InputOp {
   const FocusOp(this.focused);

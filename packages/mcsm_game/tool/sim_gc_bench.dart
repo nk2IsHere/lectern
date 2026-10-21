@@ -105,8 +105,12 @@ Future<void> _sim(_Job job) async {
     }
     if (stats && measuring) _measure(snap);
     out.send(('frame', snap, draw, measuring));
-    // One frame in flight, as the player's pipeline.
-    if (n++ > 0) await it.moveNext();
+    // One frame in flight, as the player's pipeline; the view's release of
+    // the frame it applied comes back with its acknowledgement.
+    if (n++ > 0) {
+      await it.moveNext();
+      if (it.current case final int frame) g.onPoseRelease?.call(frame);
+    }
   }
   stdout.writeln('MEASURE-END');
   if (stats) {
@@ -162,7 +166,7 @@ Future<void> main(List<String> args) async {
           applyUs += sw.elapsedMicroseconds - t0;
           frames++;
         }
-        ack!.send(null);
+        ack!.send(s.frame);
       case ('done',):
         port.close();
     }

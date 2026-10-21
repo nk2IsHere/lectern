@@ -1091,6 +1091,10 @@ class GameSession implements SceneHooks {
   String phase = '';
   void Function(String phase)? onPhase;
 
+  /// The player released the snapshot of a frame ([ReleaseOp]; the frame
+  /// extractor's pose store).
+  void Function(int frame)? onPoseRelease;
+
   /// Engine API calls by name over every Lua state (the coverage report).
   final apiCalls = ApiCallCounts();
   final apiBound = <String>{};

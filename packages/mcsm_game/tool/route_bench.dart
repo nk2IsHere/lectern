@@ -342,7 +342,11 @@ Future<void> main(List<String> args) async {
     ' ${frames.length} frames, chores ${g.runtime.engine.playing.length},'
     ' states ${g.runtime.states.length},'
     ' property agents ${g.runtime.propertyAgents.length}'
-    '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}',
+    '${view == null ? '' : ', mirror checks $mirrorChecks: no difference'}'
+    '${switch (extractor?.poseStore) {
+      final s? => ', pose blocks ${s.blocks} (${s.freeBlocks} free)',
+      _ => '',
+    }}',
   );
   final keys = {for (final (_, f) in frames) ...f.keys}.toList()..sort();
   final chores = [
