@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_particles/mcsm_particles.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -38,22 +40,24 @@ class ParticleBinding {
       final params = EmitterParams.read(values.call);
       ParticleCurves? curves;
       if (params.properties case final f?) {
-        final file = File('$slice/particles/$f.json');
-        if (file.existsSync()) {
-          curves = ParticleCurves.fromJson(
-            jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
-          );
+        final path = '$slice/particles/$f.json';
+        if (File(path).existsSync()) {
+          curves = await (_curves[path] ??= _onWorker(
+            path,
+            ParticleCurves.fromJson,
+          ));
         } else {
           log?.call('particles: ${a.name}: no $f in the slice');
         }
       }
       SpriteDef? sprite;
       if (params.sprite case final f?) {
-        final file = File('$slice/json/sprite/$f.json');
-        if (file.existsSync()) {
-          sprite = SpriteDef.fromJson(
-            jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
-          );
+        final path = '$slice/json/sprite/$f.json';
+        if (File(path).existsSync()) {
+          sprite = await (_sprites[path] ??= _onWorker(
+            path,
+            SpriteDef.fromJson,
+          ));
         } else {
           log?.call('particles: ${a.name}: no $f in the slice');
         }
@@ -85,6 +89,27 @@ class ParticleBinding {
     log?.call('particles: ${emitters.length} emitters');
     return ParticleBinding._(game, look, emitters)..log = log;
   }
+
+  // Each particle and sprite file parsed once per process (they're
+  // immutable; the recap's Ep101 copies and the UI scenes share them), on a
+  // worker isolate at utility QoS: a host built during play parsed them on
+  // the UI isolate (the recap's switches: ~100 ms at a time).
+  static final _curves = <String, Future<ParticleCurves>>{};
+  static final _sprites = <String, Future<SpriteDef>>{};
+
+  static Future<T> _onWorker<T>(
+    String path,
+    T Function(Map<String, Object?> json) parse,
+  ) => Isolate.run(() {
+    final qos = lowerThreadQos();
+    try {
+      return parse(
+        jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
+      );
+    } finally {
+      restoreThreadQos(qos);
+    }
+  }, debugName: 'particles');
 
   final GameView _game;
   final LookBinding? _look;

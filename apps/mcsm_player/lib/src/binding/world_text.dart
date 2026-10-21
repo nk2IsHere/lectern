@@ -44,7 +44,10 @@ class WorldTextBinding {
   final void Function(String message)? log;
 
   final _texts = <String, _WorldText>{};
-  final _fonts = <String, TextFont?>{};
+  // Fonts and texture sizes read once per process (they're immutable; every
+  // host's texts share them), by slice and name: a host shown for the first
+  // time parsed its fonts in its first frame (perf).
+  static final _fonts = <String, TextFont?>{};
   final _reported = <String>{};
 
   /// A Text2 agent the game created at run time (a cloned menu label, a
@@ -136,7 +139,7 @@ class WorldTextBinding {
   /// A slice texture's size in texels (its sidecar), for Text2's inline
   /// images; null when the slice lacks it.
   (double, double)? _textureSize(String t) =>
-      _textureSizes.putIfAbsent(t.toLowerCase(), () {
+      _textureSizes.putIfAbsent('$_slice|${t.toLowerCase()}', () {
         final f = File('$_slice/textures/${_stem(t)}.json');
         if (!f.existsSync()) return null;
         final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
@@ -145,7 +148,7 @@ class WorldTextBinding {
           (j['height'] as num? ?? 0).toDouble(),
         );
       });
-  final _textureSizes = <String, (double, double)?>{};
+  static final _textureSizes = <String, (double, double)?>{};
 
   /// The numbers a text's meshes are built from, this pass ([_update]),
   /// and their bits.
@@ -204,7 +207,7 @@ class WorldTextBinding {
     if (!screen && v('Text Depth Test') == false) {
       _report('${a.name}: Depth Test false is drawn depth-tested');
     }
-    final font = _fonts.putIfAbsent(fontFile, () {
+    final font = _fonts.putIfAbsent('$_slice|$fontFile', () {
       final f = File('$_slice/fonts/${_stem(fontFile)}.json');
       if (!f.existsSync()) {
         _report('no font $fontFile in the slice');
