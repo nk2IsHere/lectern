@@ -186,21 +186,26 @@ int _randomseedGameApp(LuaThread L) {
 }
 
 /// `luaopen_math` into [t] (`mathlib` order, then pi and huge).
+///
+/// The libm functions are called from closures, never torn off: a tear-off
+/// keeps the compiler from passing their double argument unboxed at every
+/// other call site (the chore engine's slerps called them with a boxed
+/// double each; perf).
 LuaTable openMath(LuaTable t, {required bool gameApp}) {
   for (final (name, f) in <(String, LuaCFunction)>[
     ('abs', _f1((x) => x.abs())),
-    ('acos', _f1(libm.acos)),
-    ('asin', _f1(libm.asin)),
+    ('acos', _f1((x) => libm.acos(x))),
+    ('asin', _f1((x) => libm.asin(x))),
     ('atan2', (L) {
       L.push(f32(libm.atan2(L.checkNumber(1), L.checkNumber(2))));
       return 1;
     }),
-    ('atan', _f1(libm.atan)),
+    ('atan', _f1((x) => libm.atan(x))),
     ('ceil', _f1((x) => x.ceilToDouble())),
     ('cosh', _f1(_cosh)),
-    ('cos', _f1(libm.cos)),
+    ('cos', _f1((x) => libm.cos(x))),
     ('deg', _deg),
-    ('exp', _f1(libm.exp)),
+    ('exp', _f1((x) => libm.exp(x))),
     ('floor', _f1((x) => x.floorToDouble())),
     ('fmod', _fmodN),
     ('frexp', _frexp),
@@ -214,10 +219,10 @@ LuaTable openMath(LuaTable t, {required bool gameApp}) {
     ('random', gameApp ? _randomGameApp : _randomStock),
     ('randomseed', gameApp ? _randomseedGameApp : _randomseedStock),
     ('sinh', _f1(_sinh)),
-    ('sin', _f1(libm.sin)),
+    ('sin', _f1((x) => libm.sin(x))),
     ('sqrt', _f1(m.sqrt)),
     ('tanh', _f1(_tanh)),
-    ('tan', _f1(libm.tan)),
+    ('tan', _f1((x) => libm.tan(x))),
   ]) {
     t.set(name, LuaNative(f, name));
   }
