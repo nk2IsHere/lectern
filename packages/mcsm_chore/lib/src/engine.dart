@@ -352,20 +352,67 @@ class ChoreEngine {
   final _arena = JointArena()
     ..poison = Platform.environment['MCSM_ARENA_POISON'] != null;
 
-  Map<String, AgentState> evaluate() {
+  Map<String, AgentState> evaluate() => evaluatePoses(evaluateValues());
+
+  /// The first half of [evaluate], at the frame's `ChoreInst::UpdateAll`
+  /// (step 15): the resources update, voice/sound events go out, and each
+  /// agent's property and Mover values mix. The skeleton poses are not
+  /// mixed here: the exe computes a SkeletonInstance's pose lazily, once
+  /// per frame, when something first needs it (0x6939c0 / 0x693970,
+  /// guarded by the frame counter `[0xdd3ce8]`): a walking character's
+  /// Footsteps2 periodic reading its foot nodes, else the render (the render
+  /// objects' submit 0x6aa970 → 0x6ab854); the frame's AnimationManager
+  /// pass skips it (0x960530 is called with −2, so bit 0, the skeleton
+  /// update at 0x9605ef, is off). Both come after `Mover::UpdateAll`, so
+  /// the look-ats, which are values of the pose mixer, solve after the
+  /// frame's Movers have placed the camera and the targets
+  /// ([evaluatePoses]). The states carry each agent's previous pose until
+  /// then.
+  Map<String, AgentState> evaluateValues() {
     _arena.reset();
     _mixPool.reset();
     _frame.reset();
+    return _inArena(() {
+      _pass = _Pass.nonJoints;
+      try {
+        return _evaluate();
+      } finally {
+        _pass = _Pass.all;
+      }
+    });
+  }
+
+  /// The second half of [evaluate]: every agent of [values]' pose mixes
+  /// (look-ats solved now, from the world as it stands), and the states
+  /// come back with their poses. [values] is what [evaluateValues]
+  /// returned this frame.
+  Map<String, AgentState> evaluatePoses(Map<String, AgentState> values) =>
+      _inArena(() {
+        _pass = _Pass.joints;
+        try {
+          return _evaluatePoses(values);
+        } finally {
+          _pass = _Pass.all;
+        }
+      });
+
+  T _inArena<T>(T Function() f) {
     final outer = jointArena, outerPool = jointMixPool;
     jointArena = _arena;
     jointMixPool = _mixPool;
     try {
-      return _evaluate();
+      return f();
     } finally {
       jointArena = outer;
       jointMixPool = outerPool;
     }
   }
+
+  /// Which values [_gather] collects: the pose mixer's (joints, look-ats,
+  /// kind-8 bone poses) or the rest (properties, movers, paths), or both.
+  _Pass _pass = _Pass.all;
+  bool get _wantJoints => _pass != _Pass.nonJoints;
+  bool get _wantValues => _pass != _Pass.joints;
 
   /// The frame's joint mix entries and parts (perf; [JointMixPool]): none
   /// outlives [evaluate] (only values do, kept).
@@ -417,6 +464,31 @@ class ChoreEngine {
     return states;
   }
 
+  /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
+  Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
+    final perAgent = <String, _Layer>{};
+    for (final r in _roots) {
+      for (final ai in r.agents) {
+        final sk = _skeleton(ai.sceneAgent);
+        final parts = _gather(ai, sk).parts();
+        perAgent
+            .putIfAbsent(ai.sceneAgent, () => _layer(sk))
+            .addParts(parts, priority: r.controller.priority, mergePath: true);
+      }
+    }
+    for (final l in [...clipLayers]) {
+      if (_clipLayerParts(l) case (final p, final pri)) {
+        perAgent
+            .putIfAbsent(l.agent, () => _layer(_skeleton(l.agent)))
+            .addParts(p, priority: pri);
+      }
+    }
+    return {
+      for (final MapEntry(key: a, value: v) in values.entries)
+        a: _finishPose(a, perAgent[a], v),
+    };
+  }
+
   /// A clip layer's parts and priority this frame, or null when it adds
   /// nothing.
   (_Parts, int)? _clipLayerParts(ClipLayer l) {
@@ -427,7 +499,7 @@ class ChoreEngine {
     if (clip == null) return null;
     final sk = _skeleton(l.agent);
     final layer = _layer(sk);
-    if (sk != null) {
+    if (_wantJoints && sk != null) {
       final (pose, add) = clip.bind(sk, sk.indexOf);
       final f = _frame, jl = layer.joints;
       for (var k = 0; k < 2; k++) {
@@ -448,11 +520,11 @@ class ChoreEngine {
         }
       }
     }
-    for (final pc in clip.properties.values) {
+    for (final pc in _wantValues ? clip.properties.values : const <Control>[]) {
       if (pc.disabled || pc.kind != _kindProperty) continue;
       layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
     }
-    if (l.mover) {
+    if (_wantValues && l.mover) {
       for (final mc in clip.movers) {
         if (mc.disabled || mc.kind != _kindMover) continue;
         if (mc.transformAt(c.time) case final v?) {
@@ -1011,6 +1083,7 @@ class ChoreEngine {
   /// The agent was destroyed: a new agent of that name starts at rest.
   void forgetAgent(String agent) {
     _current.remove(lowerName(agent));
+    _last.removeWhere((k, _) => lowerName(k) == lowerName(agent));
     _moverRotation.remove(lowerName(agent));
     _privateHeld.remove(lowerName(agent));
   }
@@ -1045,7 +1118,47 @@ class ChoreEngine {
     }
   }
 
+  /// An agent's values of the frame ([evaluateValues]): its properties
+  /// and Mover mixes, with its previous pose (an undriven agent's idle
+  /// state as it stands).
   AgentState _finish(String agent, _Layer? layer) {
+    final parts = layer?.parts();
+    if (layer == null) {
+      // Undriven again: every joint holds its current value, so the state
+      // is the one the last undriven frame made (nothing wrote since).
+      final c = _current[lowerName(agent)];
+      if (c != null && identical(c._sk, _skeleton(agent)) && c.idle != null) {
+        return c.idle!;
+      }
+    }
+    final prev = _last[agent];
+    final pose = prev?.pose ?? const <String, JointValue>{};
+    final absolute = prev?.absolutePose ?? pose;
+    final props = <String, Object?>{}, transient = <String, Object?>{};
+    for (final MapEntry(:key, :value) in (parts?.props ?? const {}).entries) {
+      if (!value.hasMain) continue;
+      if (key.endsWith(_transientMark)) {
+        final crc = key.substring(0, key.length - _transientMark.length);
+        transient[_names[crc] ?? crc] = value.main;
+      } else {
+        props[_names[key] ?? key] = value.main;
+      }
+    }
+    return _withMovers(
+      AgentState(pose, props, null, 0, null, absolute, transient),
+      agent,
+      parts,
+    );
+  }
+
+  /// The latest state with a pose, by agent ([_finishPose]).
+  final _last = <String, AgentState>{};
+
+  /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
+  AgentState _finishPose(String agent, _Layer? layer, AgentState v) {
+    if (layer == null && identical(v, _current[lowerName(agent)]?.idle)) {
+      return v;
+    }
     final sk = _skeleton(agent);
     final parts = layer?.parts();
     final Map<String, JointValue> pose, absolute;
@@ -1061,9 +1174,6 @@ class ChoreEngine {
         lowerName(agent),
         _Current.new,
       )..bind(sk);
-      // Undriven again: every joint holds its current value, so the state
-      // is the one the last undriven frame made (nothing wrote since).
-      if (layer == null && current.idle != null) return current.idle!;
       final values = current.values;
       final js = parts?.joints;
       final f = _frame;
@@ -1151,22 +1261,22 @@ class ChoreEngine {
       pose = p0;
       absolute = a0;
     }
-    final props = <String, Object?>{}, transient = <String, Object?>{};
-    for (final MapEntry(:key, :value) in (parts?.props ?? const {}).entries) {
-      if (!value.hasMain) continue;
-      if (key.endsWith(_transientMark)) {
-        final crc = key.substring(0, key.length - _transientMark.length);
-        transient[_names[crc] ?? crc] = value.main;
-      } else {
-        props[_names[key] ?? key] = value.main;
-      }
-    }
-    final state = _withMovers(
-      AgentState(pose, props, null, 0, null, absolute, transient),
-      agent,
-      parts,
+    final state = AgentState(
+      pose,
+      v.properties,
+      v.mover,
+      v.moverWeight,
+      v.moverAdditive,
+      absolute,
+      v.transientProperties,
+      v.relative,
+      v.relativeWeight,
+      v.moverTransient,
+      v.moverTransientWeight,
+      v.moverTransientAdditive,
     );
     unique?.idle = layer == null ? state : null;
+    _last[agent] = state;
     return state;
   }
 
@@ -1231,7 +1341,8 @@ class ChoreEngine {
       if (w < 1e-5) continue;
       final r = b.resource;
       final rc = b.controller;
-      final target = _target(ai, b);
+      // The targeted-blocking frame wraps movers only (values pass).
+      final target = _wantValues ? _target(ai, b) : null;
       // A non-additive mover value: T (this resource's), then the outer frame.
       JointValue framed(JointValue v) => _compose(frame, _compose(target, v));
       final gm = _groupMask(r.groupInclude, sk);
@@ -1266,7 +1377,8 @@ class ChoreEngine {
           }
         case ResourceKind.lookAt:
           final la = b.lookAt;
-          if (la == null) break;
+          // A pose mixer value: solved with the poses (evaluatePoses).
+          if (la == null || !_wantJoints) break;
           final spec = la.spec ??= LookAtSpec.read(r.properties, [
             for (final p in r.propertyParents) slice.prop(p) ?? const {},
           ]);
@@ -1387,7 +1499,7 @@ class ChoreEngine {
             'mirrored resource ${r.file ?? r.nameCrc} played unmirrored',
           );
         }
-        if (!gm.drop && sk != null) {
+        if (_wantJoints && !gm.drop && sk != null) {
           final (clipPose, clipAdd) = clip.bind(sk, sk.indexOf);
           final weights = gm.weights;
           final t = b.time, pri = rc.priority, am = b.additiveMix;
@@ -1422,7 +1534,7 @@ class ChoreEngine {
             }
           }
         }
-        if (!dropProps) {
+        if (_wantValues && !dropProps) {
           for (final c in clip.properties.values) {
             if (c.disabled || c.kind != _kindProperty) continue;
             layer.prop(
@@ -1445,7 +1557,7 @@ class ChoreEngine {
         // non-additive ones are absolute in the parent's space, wrapped by
         // the resource's targeted-blocking T when it applies (T ∘ clip,
         // BlockingValue 0x9e5110), with the clip's weight.
-        if (r.flags & 1 == 0 && !agentDrops) {
+        if (_wantValues && r.flags & 1 == 0 && !agentDrops) {
           for (final c in clip.movers) {
             if (c.disabled || c.kind != _kindMover) continue;
             // relativeNode (or any kind-4 value of a relative resource) is
@@ -1496,7 +1608,7 @@ class ChoreEngine {
       // property; Time/contribution/additive, kind-7 targeted absoluteNode and
       // audio parameters (33+) never reach the agent; disabled values are
       // parked (0x6b3710).
-      for (final c in r.controls.values) {
+      for (final c in _wantValues ? r.controls.values : const <Control>[]) {
         if (c.disabled || c.values.isEmpty) continue;
         switch (c.kind) {
           case _kindMover:
@@ -1537,7 +1649,7 @@ class ChoreEngine {
       // Dropped with the other kind-4 values on resource or chore-agent
       // mFlags & 1 (0x569bc7, 0x7df9b1); never wrapped by targeted blocking
       // (0x7e07b2 wraps absoluteNode only). Parked when disabled (0x6b3710).
-      if (r.flags & 1 == 0 && !agentDrops) {
+      if (_wantValues && r.flags & 1 == 0 && !agentDrops) {
         for (final p in r.paths) {
           if (p.disabled || p.isEmpty) continue;
           final v = _path(ai, b, p);
@@ -1557,7 +1669,7 @@ class ChoreEngine {
       // (index −1, 0x83c37c). A mirrored resource (mFlags & 0x10000; none
       // in S1) maps each bone to its mMirrorBoneIndex joint and reflects
       // the stored value (0x83c200, 0x83c310).
-      if (sk != null && !gm.drop) {
+      if (_wantJoints && sk != null && !gm.drop) {
         for (final p in r.poses) {
           if (p.disabled) continue;
           final mirror = r.flags & 0x10000 != 0 ? sk.mirror : null;
@@ -1725,6 +1837,9 @@ const _transientMark = '#transient';
 
 /// Mixer inputs for one agent at one level: per joint, per property (by
 /// Symbol), and the mover.
+/// [ChoreEngine._gather]'s pass: every value, or the frame's two halves.
+enum _Pass { all, nonJoints, joints }
+
 class _Layer {
   /// [joints]: the joint entries, in [frame] (sized to the skeleton the
   /// joint indices are of).

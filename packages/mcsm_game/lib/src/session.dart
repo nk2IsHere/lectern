@@ -1602,14 +1602,25 @@ class GameSession implements SceneHooks {
     _step('flush4');
     flush();
     _step('chores');
-    runtime.updateChores();
+    runtime.updateChoreValues();
     _step('apply');
     runtime.applyChoreProperties(order: _creationRank);
     _step('flush5');
     flush();
     _checkCameras();
-    _step('triggers');
+    _step('navcams');
     updateNavCams();
+    // Mover::UpdateAll (0x7dba80) between the NavCams and the triggers:
+    // the nodes hold this frame's chore placement for everything after
+    // (triggers, dialogs, WalkAnimators, EnginePostUpdate's cut detector).
+    _step('movers');
+    runtime.updateMovers(dt: dt);
+    // The skeleton poses (and the look-ats in them) as the exe's lazy
+    // SkeletonInstance update mixes them at their first use in the frame,
+    // which comes after the Movers: the Footsteps2 periodic's foot nodes
+    // (step 19) for walking characters, else the render.
+    runtime.updatePoses();
+    _step('triggers');
     updateTriggers();
     _step('periodics');
     for (final p in [...periodics]) {
@@ -1643,7 +1654,7 @@ class GameSession implements SceneHooks {
     _step('flush6');
     flush();
     _step('render');
-    runtime.updateWorld(dt: dt);
+    runtime.finishWorld();
     // The layout of drawn texts resolves pending dialog text (0x9bc0e0;
     // the per-frame caller is INFERRED): shown agents of shown UI scenes.
     for (final t in [...texts.values]) {

@@ -197,6 +197,15 @@ class AgentWorld {
     }
   }
 
+  /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
+  /// evaluatePoses], after [update] placed the nodes).
+  void recordPoses(Map<String, AgentState> states) {
+    for (final MapEntry(key: agent, value: s) in states.entries) {
+      _poses[lowerName(agent)] = s.pose;
+      _absolutePoses[lowerName(agent)] = s.absolutePose;
+    }
+  }
+
   /// The agent was destroyed: its pose and runtime attachment go, so a
   /// same-named agent (another scene's) starts from its own scene data.
   void forget(String agent) {
@@ -264,6 +273,7 @@ class AgentWorld {
   /// the transient mix (values flagged 0x100000) on top for this frame only
   /// (step 4), written as the node's local transform. Then attachments: a
   /// changed `Scene: Location Info` restarts the node at its transform.
+  /// With [movers] false only the attachments are scanned.
   void update(
     Map<String, AgentState> states,
     PropertyRead props, {
@@ -271,15 +281,18 @@ class AgentWorld {
     double dt = 0,
     Object? Function()? scanStamp,
     Iterable<String> Function()? written,
+    bool movers = true,
   }) {
-    for (final MapEntry(key: agent, value: s) in states.entries) {
-      _poses[lowerName(agent)] = s.pose;
-      _absolutePoses[lowerName(agent)] = s.absolutePose;
-      _move(agent, s, dt);
-    }
-    // A Mover whose agent left the states still drops its transient mix.
-    for (final m in [..._movers.values]) {
-      if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
+    if (movers) {
+      for (final MapEntry(key: agent, value: s) in states.entries) {
+        _poses[lowerName(agent)] = s.pose;
+        _absolutePoses[lowerName(agent)] = s.absolutePose;
+        _move(agent, s, dt);
+      }
+      // A Mover whose agent left the states still drops its transient mix.
+      for (final m in [..._movers.values]) {
+        if (!states.containsKey(m.agent)) _move(m.agent, null, dt);
+      }
     }
     // The attachment scan reads every agent's Location Info. With
     // [scanStamp] (the store's parent-list clock and the live agents'

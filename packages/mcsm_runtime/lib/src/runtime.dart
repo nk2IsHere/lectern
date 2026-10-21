@@ -551,6 +551,19 @@ class Runtime {
   /// Frame step 15 (`ChoreInst::UpdateAll`): every chore evaluates.
   void updateChores() => states = engine.evaluate();
 
+  /// The game's step 15: every chore's property and Mover values, the
+  /// poses still last frame's ([ChoreEngine.evaluateValues]); [updatePoses]
+  /// mixes the poses later in the frame.
+  void updateChoreValues() => states = engine.evaluateValues();
+
+  /// The frame's poses, mixed after the Movers as the exe's lazy
+  /// SkeletonInstance update does at their first use in the frame: look-ats
+  /// aim from the world as it now stands.
+  void updatePoses() {
+    states = engine.evaluatePoses(states);
+    world.recordPoses(states);
+  }
+
   /// Frame step 16 (AnimationManager 0x960530): the mixed property values
   /// are written into the agents' sets (equality-guarded). With [order]
   /// (the agent's creation rank) the agents go in that order, as the exe
@@ -610,6 +623,18 @@ class Runtime {
   /// The world after the chores: movers (their relativeNode velocities
   /// integrated over [dt]), attachments, then the camera.
   void updateWorld({double dt = 0}) {
+    updateMovers(dt: dt);
+    camera.update();
+  }
+
+  /// Frame step 17, `Mover::UpdateAll` (0x7dba80, called by the frame
+  /// 0x655f90 at 0x656234 right after `NavCam::UpdateAll` and before the
+  /// triggers, the Periodics, the dialogs, the WalkAnimators and
+  /// `EnginePostUpdate`): every agent's Mover writes its node from this
+  /// frame's chore values, then the attachments. So Lua later in the frame
+  /// (CameraCutDetector's `AgentGetWorldPos` of the camera in
+  /// `EnginePostUpdate`) reads this frame's placement.
+  void updateMovers({double dt = 0}) {
     world.update(
       states,
       (a, k) => properties(a)[k],
@@ -617,6 +642,21 @@ class Runtime {
       dt: dt,
       scanStamp: _scanStamp,
       written: _locationWritten,
+    );
+  }
+
+  /// The render side after [updateMovers]: `Scene: Location Info` written
+  /// since (its key callback re-parents the node at the flush that follows
+  /// the write, 0x4ebfa0: flush #6 for the dialogs' chores and
+  /// `EnginePostUpdate`), then the camera.
+  void finishWorld() {
+    world.update(
+      states,
+      (a, k) => properties(a)[k],
+      propertyAgents: propertyAgents,
+      scanStamp: _scanStamp,
+      written: _locationWritten,
+      movers: false,
     );
     camera.update();
   }

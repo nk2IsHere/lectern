@@ -119,6 +119,10 @@ void main() {
       '[chores]',
       '[apply]',
       '[flush5]',
+      '[navcams]',
+      // Mover::UpdateAll (0x7dba80) between NavCam::UpdateAll and the
+      // triggers.
+      '[movers]',
       '[triggers]',
       '[periodics]',
       '[postUpdate]',
@@ -149,7 +153,7 @@ void main() {
       });
       s.runtime.playChore('hide.chore');
       s.tick();
-      expect(between('flush5', 'triggers'), ['cb false']);
+      expect(between('flush5', 'navcams'), ['cb false']);
     },
   );
 
