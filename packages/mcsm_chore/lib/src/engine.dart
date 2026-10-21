@@ -470,6 +470,9 @@ class ChoreEngine {
     for (final r in _roots) {
       for (final ai in r.agents) {
         final sk = _skeleton(ai.sceneAgent);
+        // A skeleton-less agent has no pose (its prop clips and blocking are
+        // values): nothing to gather (perf).
+        if (sk == null) continue;
         final parts = _gather(ai, sk).parts();
         perAgent
             .putIfAbsent(ai.sceneAgent, () => _layer(sk))
@@ -477,15 +480,19 @@ class ChoreEngine {
       }
     }
     for (final l in [...clipLayers]) {
+      final sk = _skeleton(l.agent);
+      if (sk == null) continue;
       if (_clipLayerParts(l) case (final p, final pri)) {
         perAgent
-            .putIfAbsent(l.agent, () => _layer(_skeleton(l.agent)))
+            .putIfAbsent(l.agent, () => _layer(sk))
             .addParts(p, priority: pri);
       }
     }
     return {
       for (final MapEntry(key: a, value: v) in values.entries)
-        a: _finishPose(a, perAgent[a], v),
+        a: _skeleton(a) == null
+            ? _withPose(v, const {}, const {})
+            : _finishPose(a, perAgent[a], v),
     };
   }
 
@@ -1151,6 +1158,26 @@ class ChoreEngine {
     );
   }
 
+  /// [v] with [pose] and [absolute].
+  static AgentState _withPose(
+    AgentState v,
+    Map<String, JointValue> pose,
+    Map<String, JointValue> absolute,
+  ) => AgentState(
+    pose,
+    v.properties,
+    v.mover,
+    v.moverWeight,
+    v.moverAdditive,
+    absolute,
+    v.transientProperties,
+    v.relative,
+    v.relativeWeight,
+    v.moverTransient,
+    v.moverTransientWeight,
+    v.moverTransientAdditive,
+  );
+
   /// The latest state with a pose, by agent ([_finishPose]).
   final _last = <String, AgentState>{};
 
@@ -1261,20 +1288,7 @@ class ChoreEngine {
       pose = p0;
       absolute = a0;
     }
-    final state = AgentState(
-      pose,
-      v.properties,
-      v.mover,
-      v.moverWeight,
-      v.moverAdditive,
-      absolute,
-      v.transientProperties,
-      v.relative,
-      v.relativeWeight,
-      v.moverTransient,
-      v.moverTransientWeight,
-      v.moverTransientAdditive,
-    );
+    final state = _withPose(v, pose, absolute);
     unique?.idle = layer == null ? state : null;
     _last[agent] = state;
     return state;
