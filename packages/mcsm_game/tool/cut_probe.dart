@@ -1,0 +1,147 @@
+// Cut probe: replays a recorded route headless and prints, for every frame
+// inside the given game-time windows, the bottom scene's camera, its world
+// position as the frame's EnginePostUpdate saw it and as the frame ends,
+// the light rig (`lightrig_rig`) and every agent whose world position moved
+// more than 0.25 units in that frame: the frame order at camera cuts.
+//
+//   dart run tool/cut_probe.dart <route.jsonl> <from>:<until>... [--slice=<dir>]
+//       [--agents=<a,b>] [--joints=<agent:joint,...>] [--chore=<name part>]
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+String? _opt(List<String> args, String name) {
+  for (final a in args) {
+    if (a.startsWith('--$name=')) return a.substring(name.length + 3);
+  }
+  return null;
+}
+
+void _boot(GameSession g, Map<String, Object?> start) {
+  final set = g.slice.episodeSet ?? 'Minecraft101';
+  switch (start['kind']) {
+    case 'continue':
+      g.bootContinue(set, save: start['save'] as String?);
+    case 'load':
+      g.bootLoadGame(set, start['bundle']! as String);
+    case 'debug':
+      g.bootDebugEntry(
+        set,
+        start['script']! as String,
+        start['command'] as String?,
+      );
+    case 'episode':
+      g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
+    default:
+      g.boot();
+  }
+}
+
+String _v(Vec v) =>
+    '${v.x.toStringAsFixed(3)},${v.y.toStringAsFixed(3)},${v.z.toStringAsFixed(3)}';
+String _q(Quat q) =>
+    '${q.x.toStringAsFixed(4)},${q.y.toStringAsFixed(4)},${q.z.toStringAsFixed(4)},${q.w.toStringAsFixed(4)}';
+
+Future<void> main(List<String> args) async {
+  final pos = args.where((a) => !a.startsWith('--')).toList();
+  final replay = InputReplay.file(pos.first);
+  final windows = [
+    for (final w in pos.skip(1))
+      (double.parse(w.split(':')[0]), double.parse(w.split(':')[1])),
+  ];
+  final until = windows.map((w) => w.$2).reduce((a, b) => a > b ? a : b);
+  final slice = _opt(args, 'slice') ?? mcsmPath('converted/s1/slices/ep102');
+  late final GameSession g;
+  g = GameSession(
+    slice,
+    time: () => replay.seed + g.clock.floor(),
+    store: UserStore(replay.start!['store']! as String, writable: false),
+    dt: 1 / 60,
+    log: (_) {},
+  );
+  _boot(g, replay.start!);
+  bool inWindow(double t) => windows.any((w) => t >= w.$1 && t <= w.$2);
+  Vec? postCam;
+  g.onPhase = (p) {
+    if (p != 'postUpdate' || !inWindow(g.runtime.time)) return;
+    postCam = g.scenes.bottomScene?.camera?.world.$1;
+  };
+  final last = <GameAgent, Vec>{};
+  final choreFilter = _opt(args, 'chore');
+  while (g.runtime.time < until) {
+    final dt = replay.beforeTick(g);
+    if (dt == null) break;
+    postCam = null;
+    g.tick(dt);
+    final t = g.runtime.time;
+    if (!inWindow(t)) {
+      last.clear();
+      continue;
+    }
+    final sc = g.scenes.bottomScene;
+    final cam = sc?.camera;
+    final b = StringBuffer(
+      '${t.toStringAsFixed(4)} f${g.frame} '
+      '${g.rendered ? '' : 'HELD '}'
+      'cam=${cam?.name} ${cam == null ? '' : _v(cam.world.$1)}'
+      '${postCam == null || cam == null || (postCam! - cam.world.$1).length < 1e-4 ? '' : ' (postUpdate saw ${_v(postCam!)})'}',
+    );
+    if (sc != null) {
+      b.write(' layer=${g.choreLayer(sc)} chorecam=${g.choreCamera(sc)?.name}');
+    }
+    for (final n in (_opt(args, 'agents') ?? '').split(',')) {
+      if (n.isEmpty) continue;
+      final a = g.scenes.findAgent(n);
+      if (a == null || !a.alive) continue;
+      b.write(
+        ' $n=${_v(a.world.$1)}/${_q(a.world.$2)}'
+        ' local=${_v(a.localPos)}/${_q(a.localQuat)} parent=${a.parent?.name}:${a.parentNode.toRadixString(16)}',
+      );
+    }
+    for (final n in (_opt(args, 'joints') ?? '').split(',')) {
+      if (n.isEmpty) continue;
+      final [agent, joint] = n.split(':');
+      final m = g.runtime.world.worldOf(agent, joint: joint);
+      final p = m.getTranslation();
+      b.write(
+        ' $n=${p.x.toStringAsFixed(3)},${p.y.toStringAsFixed(3)},${p.z.toStringAsFixed(3)}',
+      );
+      final la = g.runtime.debugLookAt[agent];
+      if (la != null) {
+        for (final MapEntry(:key, :value) in la.entries) {
+          b.write(
+            ' la$key=${value.x.toStringAsFixed(2)},${value.y.toStringAsFixed(2)}',
+          );
+        }
+      }
+    }
+    final rig = g.scenes.findAgent('lightrig_rig');
+    if (rig != null && rig.alive) b.write(' rig=${_q(rig.world.$2)}');
+    final moved = <String>[];
+    for (final s in g.scenes.active) {
+      for (final a in s.agents) {
+        if (!a.alive) continue;
+        final w = a.world.$1;
+        final p = last[a];
+        last[a] = w;
+        if (p == null || identical(a, cam) || identical(a, rig)) continue;
+        final d = (w - p).length;
+        if (d > 0.25) moved.add('${a.name}:${d.toStringAsFixed(2)}');
+      }
+    }
+    if (choreFilter != null) {
+      for (final i in g.runtime.engine.playing) {
+        if (!i.data.name.contains(choreFilter)) continue;
+        b.write(
+          ' [${i.data.name} ${i.controller.time.toStringAsFixed(3)}'
+          ' x${i.controller.timeScale} s${i.controller.sceneScale}]',
+        );
+      }
+    }
+    if (moved.isNotEmpty) {
+      b.write(' moved[${moved.length}] ${moved.take(8).join(' ')}');
+    }
+    stdout.writeln(b);
+  }
+}
