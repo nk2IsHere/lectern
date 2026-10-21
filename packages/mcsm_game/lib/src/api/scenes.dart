@@ -125,13 +125,7 @@ void bindSceneApi(LuaContext ctx) {
   });
   b('SceneGetSceneAgent', (L) {
     final sc = ctx.toScene(L.arg(1));
-    GameAgent? agent;
-    if (sc != null) {
-      final lower = sc.nameLower;
-      for (final a in sc.agents) {
-        if (a.nameLower == lower) agent = a;
-      }
-    }
+    final agent = sc == null ? null : s.scenes.lastSceneAgent(sc);
     L.push(agent == null ? null : ctx.agentTable(agent));
     return 1;
   });

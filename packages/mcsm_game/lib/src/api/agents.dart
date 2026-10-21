@@ -1,5 +1,4 @@
 // Agent and camera bindings (REPORT-api-engine §A, §B, §D).
-import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../lua/objects.dart';
 import '../math3d.dart';
@@ -151,18 +150,7 @@ void bindAgentApi(LuaContext ctx) {
         : s.runtime.props.resource(
             name.toLowerCase().endsWith('.prop') ? name : '$name.prop',
           );
-    var found = false;
-    if (a != null && target != null) {
-      final seen = <PropSet>{};
-      bool walk(PropSet p) {
-        if (identical(p, target)) return true;
-        if (!seen.add(p)) return false;
-        return p.parents.any(walk);
-      }
-
-      found = walk(s.propsOf(a));
-    }
-    L.push(found);
+    L.push(a != null && target != null && s.propsOf(a).isOrInherits(target));
     return 1;
   });
   b('AgentSetSelectable', (L) {

@@ -163,10 +163,14 @@ class LuaContext {
   final _controllers = <Controller>{};
 
   /// An agent's Lua table: `{__ScriptObject, mProps}`, no metatable.
-  LuaTable agentTable(GameAgent a) => objects.cache.push(
-    a,
-    fields: {'mProps': objects.handleTable(agentPropsRef(a.name))},
-  );
+  LuaTable agentTable(GameAgent a) =>
+      // Made once per agent (its mProps with it); later calls only find it
+      // (perf: S1's 24 agent-setup callbacks each ask for it).
+      objects.cache.tableOf(a) ??
+      objects.cache.push(
+        a,
+        fields: {'mProps': objects.handleTable(agentPropsRef(a.name))},
+      );
 
   /// The agent's props handle (`agent.mProps`; one per set, which
   /// persists across scene closes).
@@ -251,10 +255,9 @@ class LuaContext {
         ? numberToString(v, vm.profile)
         : null;
     if (name == null) return null;
-    final last = name.split('/').last;
-    return session.runtime.props.resource(
-      last.contains('.') ? name : '$name.prop',
-    );
+    // A dot in the last path segment (no list per call; perf).
+    final dotInLast = name.indexOf('.', name.lastIndexOf('/') + 1) >= 0;
+    return session.runtime.props.resource(dotInLast ? name : '$name.prop');
   }
 
   /// `PropHandle_SetKeyFromLua`: an existing key (here or in a parent) takes

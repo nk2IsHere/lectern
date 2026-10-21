@@ -3,6 +3,8 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
+
 /// A typed value: the type name and its typed-mirror JSON value.
 final class PropValue {
   const PropValue(this.type, this.value);
@@ -296,14 +298,22 @@ class PropSet {
 
   /// [p] is this set or one of its ancestors (`IsMyParent`, recursive).
   bool isOrInherits(PropSet p) {
-    final seen = <PropSet>{};
-    bool walk(PropSet s) {
-      if (identical(s, p)) return true;
-      if (!seen.add(s)) return false;
-      return s.parents.any(walk);
-    }
+    // Visited sets marked with a fresh walk epoch, as [get] does (perf: was
+    // a Set and a closure per call; S1's agent-setup callbacks ask this
+    // for every agent of a scene).
+    _epoch++;
+    return _inherits(p, _epoch);
+  }
 
-    return walk(this);
+  bool _inherits(PropSet p, int epoch) {
+    if (identical(this, p)) return true;
+    if (_visit == epoch) return false;
+    _visit = epoch;
+    final ps = parents;
+    for (var i = 0; i < ps.length; i++) {
+      if (ps[i]._inherits(p, epoch)) return true;
+    }
+    return false;
   }
 
   final _children = <PropSet>[];
@@ -655,8 +665,11 @@ class PropertyStore {
   /// The resource set of `.prop` [file] with its parents, or null if the
   /// slice doesn't have it.
   PropSet? resource(String file) {
-    final key = file.toLowerCase();
-    if (_sets.containsKey(key)) return _sets[key];
+    // (lowerName: the cached lower-case name; perf: agent setup asks for
+    // the module props per agent.)
+    final key = lowerName(file);
+    final hit = _sets[key];
+    if (hit != null || _sets.containsKey(key)) return hit;
     final rec = _load(file);
     if (rec == null) return _sets[key] = null;
     final s = _sets[key] = PropSet._(this, key, key);

@@ -345,6 +345,20 @@ class SceneManager {
     return l == null || l.isEmpty ? null : l.first;
   }
 
+  /// The last agent of [sc] named as the scene (case-insensitive), in the
+  /// scene's agent order: the name index holds a scene's live agents in
+  /// that order (both lists gain and lose them together; perf: was a scan
+  /// of the scene per call, and S1's agent-setup callbacks ask it for every
+  /// agent a scene sets up).
+  GameAgent? lastSceneAgent(GameScene sc) {
+    final l = _agents[sc.nameLower];
+    if (l == null) return null;
+    for (var i = l.length - 1; i >= 0; i--) {
+      if (identical(l[i].scene, sc)) return l[i];
+    }
+    return null;
+  }
+
   /// `SceneOpen`: the single slot, last wins.
   void open(String name, String code) => _open = (name, code);
 
