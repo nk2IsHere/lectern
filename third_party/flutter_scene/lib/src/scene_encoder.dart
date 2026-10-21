@@ -73,8 +73,10 @@ base class _OpaqueRecord implements OpaqueBatchRecord {
   Material get material => _material!;
   // LOD cross-fade coverage for this draw (1 when not fading); see
   // [Material.lodFade].
+  // Not late: a late double field is stored boxed, so each reset
+  // allocated (mcsm P21).
   @override
-  late double fade;
+  double fade = 1;
   gpu.RenderPipeline? _pipeline;
   @override
   gpu.RenderPipeline get pipeline => _pipeline!;
@@ -165,10 +167,11 @@ base class _TranslucentRecord {
   Geometry get geometry => _geometry!;
   Material? _material;
   Material get material => _material!;
-  late double fade;
+  // Not late: unboxed (mcsm P21).
+  double fade = 1;
   gpu.RenderPipeline? _pipeline;
   gpu.RenderPipeline get pipeline => _pipeline!;
-  late double depth;
+  double depth = 0;
   late bool windingFlipped;
   // The owning item's punctual-light slice, captured at submit time.
   late int lightListOffset;
@@ -2152,7 +2155,7 @@ base class SceneEncoder {
     final froxelLighting = _lighting.froxels != null;
     final sortWatch = profileRendering ? (Stopwatch()..start()) : null;
     _opaqueRecords.sort((a, b) {
-      final byOrder = a.item.renderOrder.compareTo(b.item.renderOrder);
+      final byOrder = _compareDoubles(a.item.renderOrder, b.item.renderOrder);
       if (byOrder != 0) return byOrder;
       final byPipeline = a.pipelineKey.compareTo(b.pipelineKey);
       if (byPipeline != 0) return byPipeline;
@@ -2174,9 +2177,9 @@ base class SceneEncoder {
         b.item.lightChannelMask,
       );
       if (byChannels != 0) return byChannels;
-      final byFade = a.fade.compareTo(b.fade);
+      final byFade = _compareDoubles(a.fade, b.fade);
       if (byFade != 0) return byFade;
-      return _opaqueDepth(a).compareTo(_opaqueDepth(b));
+      return _compareDoubles(_opaqueDepth(a), _opaqueDepth(b));
     });
     sortWatch?.stop();
     final encodeWatch = profileRendering ? (Stopwatch()..start()) : null;
@@ -2470,8 +2473,8 @@ base class SceneEncoder {
 
   // Render order first, then farthest first.
   static int _backToFront(_TranslucentRecord a, _TranslucentRecord b) {
-    final byOrder = a.item.renderOrder.compareTo(b.item.renderOrder);
-    return byOrder != 0 ? byOrder : b.depth.compareTo(a.depth);
+    final byOrder = _compareDoubles(a.item.renderOrder, b.item.renderOrder);
+    return byOrder != 0 ? byOrder : _compareDoubles(b.depth, a.depth);
   }
 
   void _prepareTranslucent() {
@@ -2812,4 +2815,20 @@ base class SceneEncoder {
     return inputs.contains(RenderInput.opaqueSceneColor) ||
         inputs.contains(RenderInput.filteredSceneColor);
   }
+}
+
+/// `a.compareTo(b)` for doubles without boxing [b] (double.compareTo takes a
+/// num): the sorts' comparators ran it O(n log n) times a frame, each call
+/// allocating (mcsm P21). The same order: −0.0 before 0.0, NaN after
+/// everything and equal to itself.
+@pragma('vm:prefer-inline')
+int _compareDoubles(double a, double b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  if (a == b) {
+    if (a != 0.0) return 0;
+    final na = a.isNegative, nb = b.isNegative;
+    return na == nb ? 0 : (na ? -1 : 1);
+  }
+  return a.compareTo(b);
 }

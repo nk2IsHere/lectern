@@ -167,3 +167,11 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P20: what a surface binder may skip
 
 `render/shadow_encoder.dart`: `ShadowEncoder.bindingsEpoch`, bumped each time the encoder clears the pass's bindings for a new pipeline; bindings persist across the draws in between, so a surface binder can bind the frame's shared inputs once per run of one pipeline. `material/material_parameters.dart`: `resolvedSampler(name)`, the texture and sampler `bindSampler` would bind, for a caller that skips a bind its slot already holds. mcsm's shadow maps and occlusion pass bind the atlas, the caster rows, the random lookup, the projector map and the prepass camera once per pipeline run, and a set's diffuse map only when it differs from the previous set's.
+
+## P21: unboxed sort keys in the scene encoder
+
+`scene_encoder.dart`: the opaque and translucent sorts compare doubles through `_compareDoubles` (the same order as `double.compareTo`, which takes a `num` and so boxed its argument on every comparison), and the records' `fade`/`depth` are plain fields (a `late double` field is stored boxed, so each record reset allocated). The opaque sort was the UI isolate's top allocation site (~470,000 boxed doubles a second in WildernessTile).
+
+## P22: mip-chain workers at utility QoS
+
+`texture/mipmap_async.dart`: each mip-chain job runs with its pool thread at utility QoS on macOS (`pthread_set_qos_class_self_np`; the thread's class is put back after the job), so texture loads during play stay on the efficiency cores and off the sim's and the UI's.
