@@ -6,7 +6,7 @@
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_flow/mcsm_flow.dart';
+import 'package:mcsm_flow/mcsm_flow.dart' hide symbolOf;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Runtime;
 
@@ -173,7 +173,11 @@ class Preloader {
         }
       }
       slice
-          .agentValuesOnWorker(agents, Runtime.baseLayerKeys)
+          .agentValuesOnWorker(agents, const [
+            ...Runtime.baseLayerKeys,
+            // The walk animator's forward, synced at its setup (0x6ddbb0).
+            'Walk Animation - Forward',
+          ])
           ?.then((values) {
             for (var i = 0; i < agents.length && i < values.length; i++) {
               for (final v in values[i]) {
@@ -189,7 +193,7 @@ class Preloader {
 
   /// A base layer's chore or clip for an agent of skeleton [stem]: a chore
   /// plays with `default` remapped to the agent, so its clips are the
-  /// agent's skeleton's (what [_chore]'s chain can't name).
+  /// agent's skeleton's ([_nestedStem]).
   void _baseLayer(Object? value, String? stem) {
     if (Runtime.baseLayerAnim(value) case final anm?) {
       _safely(
@@ -198,21 +202,10 @@ class Preloader {
             : slice.prefetchPropClip(anm),
       );
     } else if (Runtime.baseLayerChore(value) case final file?) {
+      // Its `default` agent is this agent: the chain binds its clips, look-
+      // at axes and nested chores to this skeleton.
+      _nestedStem(file, stem, JobPriority.preload);
       choreFile(file);
-      _safely(
-        () => slice.prefetchChore(file).then((_) {
-          final c = slice.cachedChore(file);
-          for (final r in c?.resources ?? const <ResourceData>[]) {
-            final f = r.file;
-            if (r.kind != ResourceKind.animation || f == null) continue;
-            _safely(
-              () => stem != null
-                  ? slice.prefetchClip(stem, f)
-                  : slice.prefetchPropClip(f),
-            );
-          }
-        }),
-      );
     }
   }
 
@@ -501,6 +494,18 @@ class Preloader {
   /// from, by its lower-case name (perf: its `default` agent's clips).
   final _nestedStems = <String, Set<String?>>{};
 
+  /// Nested chore [file] is reached from an agent of skeleton [stem]: a
+  /// chore parsed already (and so chained already, for other skeletons)
+  /// gets that skeleton's clips now.
+  void _nestedStem(String file, String? stem, JobPriority priority) {
+    if (!(_nestedStems[lowerName(file)] ??= {}).add(stem)) return;
+    final c = slice.cachedChore(file);
+    if (c == null) return;
+    for (final a in c.agents) {
+      if (slice.agent(a.name) == null) _agentClips(c, a, stem, priority);
+    }
+  }
+
   /// The clips agent [a] of [c] binds on skeleton [stem] (null: a prop
   /// clip), and the hints for its nested chores.
   void _agentClips(
@@ -514,7 +519,7 @@ class Preloader {
       final r = c.resources[i];
       final file = r.file;
       if (r.kind == ResourceKind.chore && file != null) {
-        (_nestedStems[lowerName(file)] ??= {}).add(stem);
+        _nestedStem(file, stem, priority);
       }
       switch (r.kind) {
         // The clips the engine binds (ChoreEngine's resource pass): the
@@ -538,6 +543,24 @@ class Preloader {
               priority: priority,
             ),
           );
+        // A Procedural_LookAt's axis chores (their agent drives this agent:
+        // its skeleton's clips) or axis clips (ChoreInst._lookAtAxes).
+        case ResourceKind.lookAt:
+          for (final name in const ['X Axis Chore', 'Y Axis Chore']) {
+            final p = r.properties;
+            final axis = AxisSource.fromJson(p[name] ?? p[symbolOf(name)]);
+            if (axis?.chore case final f?) {
+              _nestedStem(f, stem, priority);
+              choreFile(f, priority: priority);
+            }
+            if (axis?.anim case final anm?) {
+              _safely(
+                () => stem != null
+                    ? slice.prefetchClip(stem, anm, priority: priority)
+                    : slice.prefetchPropClip(anm, priority: priority),
+              );
+            }
+          }
         default:
       }
     }

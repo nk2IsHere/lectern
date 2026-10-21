@@ -198,7 +198,7 @@ Future<void> main(List<String> args) async {
   // the phase that asked).
   g.slice.onLoad = (kind, name, ms) {
     cur['load.$kind'] = (cur['load.$kind'] ?? 0) + ms;
-    if (_perFrameLoads && ms >= 1) {
+    if (_perFrameLoads && ms >= _loadMin) {
       stdout.writeln(
         'LOAD ${g.runtime.time.toStringAsFixed(4)} $kind $name '
         '${ms.toStringAsFixed(1)}',
@@ -449,8 +449,11 @@ void _traceFrame(GameSession g, double t) {
 /// `load.<kind>`) of 0.5 ms or more.
 final _perFrame = Platform.environment['MCSM_BENCH_PERFRAME'] != null;
 
-/// `MCSM_BENCH_PERFRAME=loads`: also each lazy load of 1 ms or more, named.
+/// `MCSM_BENCH_PERFRAME=loads`: also each lazy load of 1 ms or more
+/// (`MCSM_BENCH_LOAD_MIN=<ms>`), named.
 final _perFrameLoads = Platform.environment['MCSM_BENCH_PERFRAME'] == 'loads';
+final _loadMin =
+    double.tryParse(Platform.environment['MCSM_BENCH_LOAD_MIN'] ?? '') ?? 1;
 
 /// `MCSM_TRACE_LOOK=1`: from --from on, prints each 3D scene's frame-wide
 /// look inputs (fog, the camera's exposure, the FX Color plane) whenever one
