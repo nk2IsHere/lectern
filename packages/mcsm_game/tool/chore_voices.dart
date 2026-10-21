@@ -1,6 +1,6 @@
 // Chore voices: a chore's voice-line resources as they play (its master
-// cut): each block's chore-time window, the line id and text, and the
-// voice file's length.
+// cut): each block's chore-time window, the resource length and flags, the
+// line id, voice file and text.
 //
 //   dart run tool/chore_voices.dart <slice dir> <chore file>... [--all]
 // (--all also lists every resource of the played chore with its blocks).
