@@ -368,9 +368,7 @@ class SceneHost {
       // store's structClock) and no write or removal of either form of the
       // key in any set (its keyClock).
       final memo = <String, Map<String, _ValueMemo>>{};
-      final reads = _LookReads(
-        (agent) => runtime.properties(agent, entry: entryOf(agent)).set,
-      );
+      late final _LookReads reads;
       Object? untracked(
         String agent,
         String key,
@@ -424,9 +422,15 @@ class SceneHost {
         final k = keyOf(key);
         final sym = symbols[key] ??= keyOf(symbolOf(key));
         final v = untracked(agent, key, e, set, store, k, sym);
-        reads.read(agent, set, k, sym, AgentLook.isTextureTransformKey(key));
+        reads.read(agent, set, key, k, sym, v);
         return v;
       }
+
+      reads = _LookReads(
+        entryOf,
+        (agent, e) => runtime.properties(agent, entry: e).set,
+        untracked,
+      );
 
       final sceneName = episode ? sceneFile : null;
       final scenePeek = SceneLook.read(slice, valueOf, scene: sceneName);
@@ -610,19 +614,41 @@ int propertyVersion(Runtime rt, String agent, [SliceAgent? entry]) =>
     rt.agentSet(agent, entry: entry).deepVersion;
 
 /// What each agent's look read through a host's valueOf since the look was
-/// last re-read ([LookReads]): its property set, the store's structClock,
-/// and each key form's keyClock when it was read. Unchanged while the set
-/// and structClock are the same and no key it read was written or removed
-/// in any set since (the valueOf memo's own validity, [_ValueMemo]).
+/// last re-read ([LookReads]): its property set and, per key, the value and
+/// both key forms' keyClocks when it was read. A key whose clocks (or the
+/// store's structClock) moved since is resolved again and compared with
+/// what was read: the look is unchanged while every value it read is the
+/// same (an agent's properties move all the time, the keys a look reads
+/// rarely; and a key's clock moves with a write of it in any set).
 final class _LookReads implements LookReads {
-  _LookReads(this._setOf);
-  final PropSet Function(String agent) _setOf;
+  _LookReads(this._entryOf, this._setOf, this._valueNow);
+  final SliceAgent? Function(String agent) _entryOf;
+  final PropSet Function(String agent, SliceAgent? entry) _setOf;
+
+  /// The host's valueOf without the record (its memo's lookup).
+  final Object? Function(
+    String agent,
+    String key,
+    SliceAgent? entry,
+    PropSet set,
+    PropertyStore store,
+    int k,
+    int sym,
+  )
+  _valueNow;
   final _byAgent = <String, _AgentReads>{};
 
   @override
   void begin(String agent) => _byAgent[agent] = _AgentReads();
 
-  void read(String agent, PropSet set, int k, int sym, bool uv) {
+  void read(
+    String agent,
+    PropSet set,
+    String key,
+    int k,
+    int sym,
+    Object? value,
+  ) {
     final r = _byAgent[agent];
     if (r == null) return;
     final store = set.store;
@@ -630,18 +656,20 @@ final class _LookReads implements LookReads {
       r
         ..set = set
         ..structClock = store.structClock;
-    } else if (!identical(r.set, set) || r.structClock != store.structClock) {
+    } else if (!identical(r.set, set)) {
       r.broken = true;
     }
-    // The first read's clock: a later read of a moved key leaves it stale,
-    // and the look is re-read.
-    r.clocks.putIfAbsent(k, () => store.keyClock(k)!);
-    r.clocks.putIfAbsent(sym, () => store.keyClock(sym)!);
-    if (uv) {
-      r.uv
-        ..add(k)
-        ..add(sym);
-    }
+    // The first read: the look keeps what it read then.
+    if (r.reads.containsKey(key)) return;
+    r.reads[key] = _KeyRead(
+      key,
+      k,
+      sym,
+      store.keyClock(k)!,
+      store.keyClock(sym)!,
+      value,
+      AgentLook.isTextureTransformKey(key),
+    );
   }
 
   @override
@@ -649,21 +677,53 @@ final class _LookReads implements LookReads {
     final r = _byAgent[agent];
     final set = r?.set;
     if (r == null || r.broken || set == null) return LookReadsChange.other;
-    if (!identical(_setOf(agent), set)) return LookReadsChange.other;
+    final e = _entryOf(agent);
+    if (!identical(_setOf(agent, e), set)) return LookReadsChange.other;
     final store = set.store;
-    if (store.structClock != r.structClock) return LookReadsChange.other;
+    final structSame = store.structClock == r.structClock;
     var uvMoved = false;
-    for (final MapEntry(:key, :value) in r.clocks.entries) {
-      if (store.keyClock(key) == value) continue;
-      if (!r.uv.contains(key)) return LookReadsChange.other;
+    for (final kr in r.reads.values) {
+      final kc = store.keyClock(kr.k)!, sc = store.keyClock(kr.sym)!;
+      if (structSame && kc == kr.kClock && sc == kr.symClock) continue;
+      final now = _valueNow(agent, kr.key, e, set, store, kr.k, kr.sym);
+      kr
+        ..kClock = kc
+        ..symClock = sc;
+      if (_same(now, kr.value)) continue;
+      if (!kr.uv) return LookReadsChange.other;
+      // The look reads its UV keys again (dropTextureTransforms).
       uvMoved = true;
+      kr.value = now;
     }
-    if (!uvMoved) return LookReadsChange.none;
-    // The look reads its UV keys again: from now.
-    for (final k in r.uv) {
-      r.clocks[k] = store.keyClock(k)!;
+    r.structClock = store.structClock;
+    return uvMoved ? LookReadsChange.textureTransforms : LookReadsChange.none;
+  }
+
+  /// Whether a property value read now is the one read before: numbers of
+  /// the same type comparing equal (−0.0 apart from 0.0), equal strings and
+  /// bools, and maps and lists of such.
+  static bool _same(Object? a, Object? b) {
+    if (identical(a, b)) return true;
+    if (a is num && b is num) {
+      return a.runtimeType == b.runtimeType && a.compareTo(b) == 0;
     }
-    return LookReadsChange.textureTransforms;
+    if (a is String && b is String) return a == b;
+    if (a is bool && b is bool) return a == b;
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_same(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    if (a is Map && b is Map) {
+      if (a.length != b.length) return false;
+      for (final MapEntry(:key, :value) in a.entries) {
+        if (!b.containsKey(key) || !_same(value, b[key])) return false;
+      }
+      return true;
+    }
+    return false;
   }
 }
 
@@ -671,10 +731,26 @@ final class _AgentReads {
   PropSet? set;
   int structClock = 0;
   bool broken = false;
-  final clocks = <int, int>{};
+  final reads = <String, _KeyRead>{};
+}
 
-  /// The keys among [clocks] only texture transforms read.
-  final uv = <int>{};
+final class _KeyRead {
+  _KeyRead(
+    this.key,
+    this.k,
+    this.sym,
+    this.kClock,
+    this.symClock,
+    this.value,
+    this.uv,
+  );
+  final String key;
+  final int k, sym;
+  int kClock, symClock;
+  Object? value;
+
+  /// Only texture transforms read it.
+  final bool uv;
 }
 
 /// One memoized answer of a look's valueOf (SceneHost): valid while the set,
