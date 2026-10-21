@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter_scene/scene.dart';
@@ -92,7 +93,7 @@ class WorldTextBinding {
   /// Diagnostics: each text's last built string.
   Map<String, String?> get debugTexts => {
     for (final MapEntry(:key, :value) in _texts.entries)
-      key: value.key?.split('|').first,
+      key: value.text,
   };
 
   /// Finishes any pass in flight, then runs a complete one (capture frames:
@@ -146,6 +147,11 @@ class WorldTextBinding {
       });
   final _textureSizes = <String, (double, double)?>{};
 
+  /// The numbers a text's meshes are built from, this pass ([_update]),
+  /// and their bits.
+  static final _key = Float64List(43);
+  static final _keyBits = _key.buffer.asUint64List();
+
   Future<void> _update(ViewAgent a, _WorldText w) async {
     final v = w.values;
     final orientation = v.enumOf('Text Orientation', 0);
@@ -154,7 +160,12 @@ class WorldTextBinding {
     final raw = _game.resolveText(a);
     final sceneHidden = _game.activeScene(a.sceneName)?.hidden ?? false;
     // Lua strings are bytes: the dialog text is UTF-8.
-    final text = utf8.decode(latin1.encode(raw), allowMalformed: true);
+    if (raw != w.raw) {
+      w
+        ..raw = raw
+        ..decoded = utf8.decode(latin1.encode(raw), allowMalformed: true);
+    }
+    final text = w.decoded;
     final color = v.vec4('Text Color', Vector4(1, 1, 1, 1));
     final alphaMul = v.number('Text Alpha Multiply', 1);
     // The background box draws on empty text when it has a minimum size, and
@@ -298,30 +309,44 @@ class WorldTextBinding {
       math.max(v.number('Text Extrude X', 2), 0.0),
       math.max(v.number('Text Extrude Y', 2), 0.0),
     );
-    final key = [
-      text,
-      fontFile,
-      hAlign,
-      vAlign,
-      width,
-      style.kerning,
-      style.leading,
-      style.skew,
-      style.shadowHeight,
-      style.glyphScale,
-      style.imageScale,
-      style.imageColor.storage.join(','),
-      color.storage.join(','),
-      style.shadowColor.storage.join(','),
-      model.storage.join(','),
-      maxLines,
-      background,
-      minW,
-      minH,
-      extrude,
-    ].join('|');
-    if (key != w.key) {
-      w.key = key;
+    // What the meshes are built from (compared as bits: the string key it
+    // replaces told values apart by their decimal forms, i.e. the same).
+    final k = _key;
+    var n = 0;
+    k[n++] = hAlign.toDouble();
+    k[n++] = vAlign.toDouble();
+    k[n++] = width;
+    k[n++] = style.kerning;
+    k[n++] = style.leading;
+    k[n++] = style.skew;
+    k[n++] = style.shadowHeight;
+    k[n++] = style.glyphScale;
+    k[n++] = style.imageScale;
+    for (final v in [style.imageColor, color, style.shadowColor]) {
+      for (var j = 0; j < 4; j++) {
+        k[n++] = v.storage[j];
+      }
+    }
+    for (var j = 0; j < 16; j++) {
+      k[n++] = model.storage[j];
+    }
+    k[n++] = maxLines.toDouble();
+    k[n++] = background ? 1 : 0;
+    k[n++] = minW;
+    k[n++] = minH;
+    k[n++] = extrude.$1;
+    k[n++] = extrude.$2;
+    assert(n == k.length);
+    final prev = w.keyBits;
+    var same = text == w.text && fontFile == w.font && prev != null;
+    for (var j = 0; same && j < _keyBits.length; j++) {
+      same = _keyBits[j] == prev![j];
+    }
+    if (!same) {
+      w
+        ..text = text
+        ..font = fontFile
+        ..keyBits = Uint64List.fromList(_keyBits);
       final layout = layoutText(
         text,
         font,
@@ -385,7 +410,16 @@ class _WorldText {
   _WorldText(this.values, this.draw);
   final _AgentValues values;
   final WorldTextDraw draw;
-  String? key;
+
+  /// What the meshes were last built from: the text, its font and the
+  /// layout and placement numbers' bits ([WorldTextBinding._key]).
+  String? text;
+  String? font;
+  Uint64List? keyBits;
+
+  /// The last dialog text (Lua bytes) and its UTF-8 decoding.
+  String? raw;
+  String decoded = '';
 }
 
 /// An agent's property: a chore or direct write, else the scene's value,
