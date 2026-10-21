@@ -20,6 +20,11 @@ class AgentBody {
   final items = <RenderItem>[];
   final skins = <Skin>[];
 
+  // [AgentBounds._collect]: this collect's items, and whether [items] and
+  // what derives from them were built yet.
+  final _fresh = <RenderItem>[];
+  bool _collected = false;
+
   /// Palette bone (name or Symbol hex) → (joint, inverse bind matrix).
   final bones = <String, (Node, Matrix4)>{};
 
@@ -292,79 +297,113 @@ class AgentBounds {
   /// agent), skins, palette bones and cullable skinned items, from the
   /// render layer's [items].
   void _collect(List<RenderItem> items) {
-    final byNode = <Node, AgentBody>{};
-    _owner.clear();
+    final byNode = _byNode ??= {for (final b in bodies) b.node: b};
     for (final b in bodies) {
-      b.items.clear();
-      b.skins.clear();
-      b.bones.clear();
-      b.bounded.clear();
-      b._entries.clear();
-      b._slots.clear();
-      b._cullJoints.clear();
+      b._fresh.clear();
       b._frame = -1;
       b._cullFrame = -1;
       b._outFrame = -1;
-      byNode[b.node] = b;
     }
-    // Per agent: each joint's merged box over its bounded meshes.
-    final merged = <AgentBody, Map<Node, Float64List>>{};
+    // Each item to the agent whose subtree holds it (not under another).
     for (final it in items) {
       var n = it.sourceNode is Node ? it.sourceNode! as Node : null;
-      final source = n;
       while (n != null) {
         if (byNode[n] case final b?) {
-          b.items.add(it);
-          final skin = source?.skin;
-          if (source != null && skin != null && (_cullable?.call(it) ?? true)) {
-            final sb = _skinnedOf?.call('${source.name}.d3dmesh');
-            if (sb != null && _mergeJoints(sb, skin, merged[b] ??= {})) {
-              b.bounded.add(it);
-              _owner[it] = b;
-            }
-          }
+          b._fresh.add(it);
           break;
         }
         if (_agentNodes.contains(n)) break;
         n = n.parent;
       }
     }
-    for (final MapEntry(key: b, value: joints) in merged.entries) {
-      for (final MapEntry(:key, :value) in joints.entries) {
+    _owner.clear();
+    for (final b in bodies) {
+      _freshSkins.clear();
+      _skins(b.node, b.node, _agentNodes, _freshSkins);
+      // A body whose items (in order) and skins are the ones it was built
+      // from keeps what it derived from them: a change elsewhere in the
+      // scene (a world text's rebuilt meshes) re-derives nothing here.
+      if (!b._collected ||
+          !_sameList(b.items, b._fresh) ||
+          !_sameList(b.skins, _freshSkins)) {
+        b._collected = true;
+        _rebuild(b);
+      }
+      for (final it in b.bounded) {
+        _owner[it] = b;
+      }
+    }
+  }
+
+  Map<Node, AgentBody>? _byNode;
+  final _freshSkins = <Skin>[];
+
+  static bool _sameList<T extends Object>(List<T> a, List<T> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  /// [b]'s items ([AgentBody._fresh]), skinned boxes, skins
+  /// ([_freshSkins]), bones and palette entries.
+  void _rebuild(AgentBody b) {
+    b.items
+      ..clear()
+      ..addAll(b._fresh);
+    b.skins.clear();
+    b.bones.clear();
+    b.bounded.clear();
+    b._entries.clear();
+    b._slots.clear();
+    b._cullJoints.clear();
+    // Each joint's merged box over the agent's bounded meshes.
+    Map<Node, Float64List>? merged;
+    for (final it in b.items) {
+      final source = it.sourceNode is Node ? it.sourceNode! as Node : null;
+      final skin = source?.skin;
+      if (source != null && skin != null && (_cullable?.call(it) ?? true)) {
+        final sb = _skinnedOf?.call('${source.name}.d3dmesh');
+        if (sb != null && _mergeJoints(sb, skin, merged ??= {})) {
+          b.bounded.add(it);
+        }
+      }
+    }
+    if (merged != null) {
+      for (final MapEntry(:key, :value) in merged.entries) {
         b._cullJoints.add((key, value));
       }
     }
-    for (final b in bodies) {
-      _skins(b.node, b.node, _agentNodes, b.skins);
-      for (final sk in b.skins) {
-        for (final (i, j) in sk.joints.indexed) {
-          if (j == null) continue;
-          final entry = (j, sk.inverseBindMatrices[i]);
-          b.bones[j.name] = entry;
-          b.bones[symbolOf(j.name)] = entry;
-        }
+    b.skins.addAll(_freshSkins);
+    for (final sk in b.skins) {
+      for (final (i, j) in sk.joints.indexed) {
+        if (j == null) continue;
+        final entry = (j, sk.inverseBindMatrices[i]);
+        b.bones[j.name] = entry;
+        b.bones[symbolOf(j.name)] = entry;
       }
-      // The palette entries (paletteBox's walk: meshes, palettes, entries
-      // with vertices whose bone resolves), each with its bone's slot.
-      final slotOf = Map<Node, List<(Matrix4, int)>>.identity();
-      for (final m in b.meshes) {
-        for (final e in m.palettes) {
-          if (e.verts <= 0) continue;
-          final bone = b.bones[e.bone];
-          if (bone == null) continue;
-          final (joint, inv) = bone;
-          final known = slotOf.putIfAbsent(joint, () => []);
-          var slot = -1;
-          for (final (m, i) in known) {
-            if (identical(m, inv)) slot = i;
-          }
-          if (slot < 0) {
-            slot = b._slots.length;
-            b._slots.add(bone);
-            known.add((inv, slot));
-          }
-          b._entries.add((slot, e, Vector3.all(e.radius)));
+    }
+    // The palette entries (paletteBox's walk: meshes, palettes, entries
+    // with vertices whose bone resolves), each with its bone's slot.
+    final slotOf = Map<Node, List<(Matrix4, int)>>.identity();
+    for (final m in b.meshes) {
+      for (final e in m.palettes) {
+        if (e.verts <= 0) continue;
+        final bone = b.bones[e.bone];
+        if (bone == null) continue;
+        final (joint, inv) = bone;
+        final known = slotOf.putIfAbsent(joint, () => []);
+        var slot = -1;
+        for (final (m, i) in known) {
+          if (identical(m, inv)) slot = i;
         }
+        if (slot < 0) {
+          slot = b._slots.length;
+          b._slots.add(bone);
+          known.add((inv, slot));
+        }
+        b._entries.add((slot, e, Vector3.all(e.radius)));
       }
     }
   }
