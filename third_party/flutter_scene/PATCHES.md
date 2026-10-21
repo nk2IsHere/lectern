@@ -163,3 +163,7 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P19: two display-step targets in turn
 
 `scene.dart`: the display chain's intermediate outputs alternate between `display_step_0` and `display_step_1` instead of one target per step. Each step reads only the display colour the previous step published (`kDisplayColorBlackboardKey`), so a third target was never read while another step wrote it; mcsm's chain (resolve, glow, depth of field, post colour, SMAA) held four full-size RGBA8 targets, now two.
+
+## P20: what a surface binder may skip
+
+`render/shadow_encoder.dart`: `ShadowEncoder.bindingsEpoch`, bumped each time the encoder clears the pass's bindings for a new pipeline; bindings persist across the draws in between, so a surface binder can bind the frame's shared inputs once per run of one pipeline. `material/material_parameters.dart`: `resolvedSampler(name)`, the texture and sampler `bindSampler` would bind, for a caller that skips a bind its slot already holds. mcsm's shadow maps and occlusion pass bind the atlas, the caster rows, the random lookup, the projector map and the prepass camera once per pipeline run, and a set's diffuse map only when it differs from the previous set's.

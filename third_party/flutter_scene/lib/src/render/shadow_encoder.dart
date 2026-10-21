@@ -159,6 +159,12 @@ class ShadowEncoder {
   /// first draw. `clearBindings` leaves the pipeline in place, so
   /// consecutive casters that share one only bind it once.
   gpu.RenderPipeline? _boundPipeline;
+
+  /// Bumped each time this encoder clears the pass's bindings (a new
+  /// pipeline). Bindings persist across draws in between, so a surface
+  /// binder may skip a bind its slot already holds within one epoch.
+  /// (mcsm P20)
+  int bindingsEpoch = 0;
   final List<RenderItem> _records = [];
   // See SceneEncoder._batchPool: refilled per group, read-only downstream.
   final InstanceDataBatchPool _batchPool = InstanceDataBatchPool();
@@ -339,6 +345,7 @@ class ShadowEncoder {
       _renderPass.clearBindings();
       _renderPass.bindPipeline(pipeline);
       _boundPipeline = pipeline;
+      bindingsEpoch++;
     }
     _renderPass.setPrimitiveType(geometry.primitiveType);
     activeDrawRecorder?.setContext(

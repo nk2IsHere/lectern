@@ -661,6 +661,20 @@ class MaterialParameters {
     );
   }
 
+  /// The texture and sampler [bindSampler] would bind for [name], for a
+  /// caller that skips a bind its slot already holds. (mcsm P20)
+  @pragma('vm:prefer-inline')
+  (gpu.Texture, gpu.SamplerOptions) resolvedSampler(String name) {
+    final s = _samplers[name];
+    if (s == null) {
+      throw ArgumentError('Unknown sampler parameter "$name".');
+    }
+    return (
+      s.texture ?? _placeholder(s.defaultPlaceholder),
+      s.sampler ?? _defaultSampler,
+    );
+  }
+
   _ParamSlot _slot(String name, FmatType? expected) {
     final slot = _layout[name];
     if (slot == null) {

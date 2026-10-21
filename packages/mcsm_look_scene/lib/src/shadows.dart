@@ -351,10 +351,16 @@ class TtShadows {
       fragment.cachedUniformSlot('TtDepthParams'),
       transients.emplace(_depthBlock),
     );
-    p.bindSampler(
+    final (texture, sampler) = p.resolvedSampler('diffuse_map');
+    // Consecutive sets often share their diffuse map (the block atlas).
+    _bindShared(
       pass,
-      fragment.cachedUniformSlot('diffuse_map'),
+      fragment,
+      _syncBindCache(),
+      4,
       'diffuse_map',
+      texture,
+      sampler,
     );
   }
 
@@ -389,36 +395,104 @@ class TtShadows {
     if (!merged && !identical(fragment, _occlusionShader)) return false;
     final m = item.material as PreprocessedMaterial;
     _bindDepthCommon(m, pass, fragment, transients);
-    if (merged) {
+    // What the pass's slots hold since the encoder last cleared them (a new
+    // pipeline, flutter_scene P20): the frame's shared inputs are bound once
+    // per pipeline run, not per draw (perf).
+    final epoch = _syncBindCache();
+    if (merged && !_prepassBound) {
       pass.bindUniform(
         fragment.cachedUniformSlot('TtPrepassInfo'),
         transients.emplace(ByteData.sublistView(_prepassForward)),
       );
+      _prepassBound = epoch >= 0;
     }
     final receives = _receiving.contains(m);
-    pass
-      ..bindTexture(
-        fragment.cachedUniformSlot('tt_shadow_atlas'),
-        receives ? atlas : Material.whitePlaceholder(null),
-        sampler: receives ? _atlasSampler : _defaultSampler,
-      )
-      ..bindTexture(
-        fragment.cachedUniformSlot('tt_shadow_info'),
-        receives ? info : Material.getBlackPlaceholderTexture(),
-        sampler: receives ? _infoSampler : _defaultSampler,
-      )
-      ..bindTexture(
-        fragment.cachedUniformSlot('random_lookup'),
-        receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
-        sampler: receives ? _randomSampler : _defaultSampler,
-      )
-      ..bindTexture(
-        fragment.cachedUniformSlot('tt_gobo_map'),
-        receives ? _goboMap ?? whitePlaceholder : whitePlaceholder,
-        sampler: _goboSampler,
-      );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      0,
+      'tt_shadow_atlas',
+      receives ? atlas : Material.whitePlaceholder(null),
+      receives ? _atlasSampler : _defaultSampler,
+    );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      1,
+      'tt_shadow_info',
+      receives ? info : Material.getBlackPlaceholderTexture(),
+      receives ? _infoSampler : _defaultSampler,
+    );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      2,
+      'random_lookup',
+      receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
+      receives ? _randomSampler : _defaultSampler,
+    );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      3,
+      'tt_gobo_map',
+      receives ? _goboMap ?? whitePlaceholder : whitePlaceholder,
+      _goboSampler,
+    );
     return true;
   }
+
+  void _bindShared(
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    int epoch,
+    int i,
+    String name,
+    gpu.Texture texture,
+    gpu.SamplerOptions sampler,
+  ) {
+    if (identical(_boundTextures[i], texture) &&
+        identical(_boundSamplers[i], sampler)) {
+      return;
+    }
+    pass.bindTexture(
+      fragment.cachedUniformSlot(name),
+      texture,
+      sampler: sampler,
+    );
+    if (epoch < 0) return;
+    _boundTextures[i] = texture;
+    _boundSamplers[i] = sampler;
+  }
+
+  /// The current encoder's bindings epoch (-1 without one: nothing is
+  /// cached), the cache cleared when it moved.
+  int _syncBindCache() {
+    final enc = _encoder;
+    final epoch = enc?.bindingsEpoch ?? -1;
+    if (!identical(enc, _boundEncoder) || epoch != _boundEpoch || epoch < 0) {
+      _boundEncoder = enc;
+      _boundEpoch = epoch;
+      _boundTextures.fillRange(0, _boundTextures.length, null);
+      _boundSamplers.fillRange(0, _boundSamplers.length, null);
+      _prepassBound = false;
+    }
+    return epoch;
+  }
+
+  /// The encoder drawing a caster or occlusion pass now (the depth
+  /// surfaces' bind cache), and what it last bound within its current
+  /// bindings epoch.
+  ShadowEncoder? _encoder;
+  ShadowEncoder? _boundEncoder;
+  int _boundEpoch = -1;
+  bool _prepassBound = false;
+  final _boundTextures = List<gpu.Texture?>.filled(5, null);
+  final _boundSamplers = List<gpu.SamplerOptions?>.filled(5, null);
 
   static gpu.Texture get whitePlaceholder => Material.whitePlaceholder(null);
 
@@ -685,6 +759,7 @@ class TtShadows {
         surfaceBinder: _bindCasterSurface,
         engineVertexFor: (item, f) => identical(f, _casterShader),
       );
+      _encoder = enc;
       // The map holds only this caster's own sets. 0x681a00 appends the
       // map's pass to the caster's own render-list entry alone (entry+0x10,
       // 0x681c54), and each render object submits its sets only to the
@@ -697,6 +772,7 @@ class TtShadows {
         enc.submit(it);
       }
       enc.flush();
+      _encoder = null;
       final m = sample * toNdc;
       for (var r = 0; r < 3; r++) {
         final row = m.getRow(r);
@@ -719,6 +795,7 @@ class TtShadows {
         surfaceBinder: _bindCasterSurface,
         engineVertexFor: (item, f) => identical(f, _casterShader),
       );
+      _encoder = enc;
       final seen = <(Object, bool)>{};
       for (final it in scene.renderScene.items) {
         if (_opaque.containsKey(it.material) &&
@@ -727,6 +804,7 @@ class TtShadows {
         }
       }
       enc.flush();
+      _encoder = null;
     }
     // A tracked submit: the transient arenas upload their staged blocks first.
     if (cb case final c?) rendererSubmissions.submit(c);
@@ -945,6 +1023,7 @@ class TtShadows {
         surfaceBinder: _bindOcclusionSurface,
         engineVertexFor: (item, f) => identical(f, depthShader),
       );
+      _encoder = enc;
       for (final it in scene.renderScene.items) {
         if (it.primitiveVisible && _opaque.containsKey(it.material)) {
           if (bounds.ownerOf(it) case final ob?
@@ -957,6 +1036,7 @@ class TtShadows {
       _mergedItems.addAll(enc.recordedItems);
       enc.flush();
     } finally {
+      _encoder = null;
       for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
         m.setDepthSurfaceShaders(own);
       }
@@ -1024,6 +1104,7 @@ class TtShadows {
         surfaceBinder: _bindOcclusionSurface,
         engineVertexFor: (item, f) => identical(f, _occlusionShader),
       );
+      _encoder = enc;
       // The G-buffer holds what the mesh pass draws: hidden sets write no
       // occlusion (they would hide the receivers behind them).
       // A skinned agent wholly outside the view writes no pixel
@@ -1039,6 +1120,7 @@ class TtShadows {
       }
       enc.flush();
     } finally {
+      _encoder = null;
       for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
         m.setDepthSurfaceShaders(own);
       }
