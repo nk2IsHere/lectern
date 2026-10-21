@@ -153,6 +153,16 @@ Future<Node> loadSlice(
       resources: resources,
     );
     nodesMs = nodesSw.elapsedMilliseconds;
+    // Every payload is realized now (textures preloaded, each geometry
+    // built above, skins and the rest by the realize); the document lives
+    // on (each realized object's resource origin holds it), its chunk bytes
+    // need not: the CPU copy of every vertex buffer, index buffer and
+    // embedded image (perf: ~420 MB with the 72 UI scenes loaded). A later
+    // realize from this document would fail loudly (the realizer throws on
+    // a payload without bytes).
+    for (final p in doc.payloads.values) {
+      p.bytes = null;
+    }
   } finally {
     debugPrint = previous;
   }
