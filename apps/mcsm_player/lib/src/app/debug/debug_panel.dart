@@ -40,6 +40,7 @@ class DebugPanel extends StatefulWidget {
     required this.onSpeed,
     required this.onDump,
     this.onRecordFrames,
+    this.onReview,
     this.frames,
     required this.onSkip,
     required this.onRestart,
@@ -105,6 +106,9 @@ class DebugPanel extends StatefulWidget {
   /// The frame recorder (F6): the next ~2 s of frames and their look
   /// inputs; [frames] is its state line (recording, writing, the folder).
   final VoidCallback? onRecordFrames;
+
+  /// The review (F7): scrub the last seconds of frames and mark an issue.
+  final VoidCallback? onReview;
   final String? frames;
 
   /// Fast-forward from now to the target (`chore:`, `line:`, `t:`).
@@ -436,6 +440,10 @@ class _DebugPanelState extends State<DebugPanel> {
                     OutlinedButton(
                       onPressed: widget.onRecordFrames,
                       child: const Text('Record frames (F6)'),
+                    ),
+                    OutlinedButton(
+                      onPressed: widget.onReview,
+                      child: const Text('Review last frames (F7)'),
                     ),
                   ],
                 ),

@@ -11,7 +11,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -40,6 +40,8 @@ class PlayerArgs {
     this.saves,
     this.load,
     this.recordFrames,
+    this.historySeconds = 3,
+    this.reviewAt,
     this.dumpAt,
     this.panel = false,
     this.cull = 'on',
@@ -124,6 +126,14 @@ class PlayerArgs {
   /// `--record-frames=<t>[:<seconds>]`: the frame recorder (F6) starts by
   /// itself once the runtime reaches t, for [seconds] (default 2).
   final ({double at, double seconds})? recordFrames;
+
+  /// `--history=<seconds>`: the shown frames the review (F7) keeps (default
+  /// 3 s; 0 keeps none).
+  final double historySeconds;
+
+  /// `--review-at=<t>[:save]`: the review opens by itself at runtime t;
+  /// with `:save` it marks the frame 10 back and saves (unattended check).
+  final ({double at, bool save})? reviewAt;
 
   /// `--dump-at=<t>`: the sim writes an F12-like dump (state and route, no
   /// screenshot) under the run directory at the frame that reaches t, e.g.
@@ -274,6 +284,8 @@ class PlayerArgs {
         'saves',
         'load',
         'record-frames',
+        'history',
+        'review-at',
         'dump-at',
         'panel',
         'cull',
@@ -434,6 +446,16 @@ class PlayerArgs {
         ),
         _ => throw UsageError('--record-frames wants <t>[:<seconds>]'),
       },
+      historySeconds: switch (opts['history']) {
+        null => 3.0,
+        final v => num(v, '--history'),
+      },
+      reviewAt: switch (opts['review-at']?.split(':')) {
+        null => null,
+        [final t] => (at: num(t, '--review-at'), save: false),
+        [final t, 'save'] => (at: num(t, '--review-at'), save: true),
+        _ => throw UsageError('--review-at wants <t>[:save]'),
+      },
       dumpAt: switch (opts['dump-at']) {
         null => null,
         final t => num(t, '--dump-at'),
@@ -479,7 +501,9 @@ class PlayerArgs {
       aa: switch (opts['aa'] ?? 'game') {
         'game' => null,
         final v when const {'smaa', 'fxaa', 'off'}.contains(v) => v,
-        final v => throw UsageError('--aa wants game, smaa, fxaa or off, got "$v"'),
+        final v => throw UsageError(
+          '--aa wants game, smaa, fxaa or off, got "$v"',
+        ),
       },
       uiPreload: switch (opts['ui-preload'] ??
           (opts['capture'] == null ? 'on' : 'off')) {

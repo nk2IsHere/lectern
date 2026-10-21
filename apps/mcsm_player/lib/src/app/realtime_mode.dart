@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -19,9 +20,12 @@ import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 import 'debug/debug_panel.dart';
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
+import 'debug/frame_history.dart';
 import 'debug/frame_recorder.dart';
 import 'debug/game_info.dart';
+import 'debug/issue.dart';
 import 'debug/profiler.dart' show UiWork;
+import 'debug/review_view.dart';
 import 'debug/saves.dart' show DebugSave, debugSaves;
 import 'input_map.dart';
 import 'run_trace.dart';
@@ -43,6 +47,8 @@ class PlayerApp extends StatefulWidget {
     this.keepTicking = false,
     this.recordFrames,
     this.panel = false,
+    this.historySeconds = 3,
+    this.reviewAt,
   });
   final Session session;
 
@@ -51,6 +57,14 @@ class PlayerApp extends StatefulWidget {
 
   /// `--record-frames`: the frame recorder starts by itself at this runtime.
   final ({double at, double seconds})? recordFrames;
+
+  /// `--history=<s>`: how many seconds of shown frames the review (F7) can
+  /// go back over (0: none kept).
+  final double historySeconds;
+
+  /// `--review-at=<t>[:save]`: the review opens by itself at this runtime
+  /// (with save: a test mark, then saved; an unattended check).
+  final ({double at, bool save})? reviewAt;
 
   /// An unattended run (`--background=on`): when the OS stops sending frames
   /// (an occluded or off-Space window), frames are forced so the run goes on.
@@ -403,6 +417,8 @@ class _PlayerAppState extends State<PlayerApp>
         _saveHere();
       case DebugKey.recordFrames:
         _recordFrames();
+      case DebugKey.review:
+        _reviewing ? _closeReview() : _openReview();
     }
     return true;
   }
@@ -429,12 +445,84 @@ class _PlayerAppState extends State<PlayerApp>
   /// `--record-frames` fired already.
   bool _autoRecorded = false;
 
+  // --- The frame history and the review (F7) --------------------------------
+  late final _history = FrameHistory(seconds: widget.historySeconds);
+  bool _reviewing = false;
+  bool _reviewSaves = false;
+  bool _reviewWasPaused = false;
+  double _reviewOpenedAt = 0;
+
+  /// `--review-at` fired already.
+  bool _autoReviewed = false;
+
+  /// Pauses the game and opens the review over the kept frames.
+  void _openReview({bool autoSave = false}) {
+    if (_reviewing) return;
+    if (!_history.enabled || _history.length == 0) {
+      widget.log?.call('review: no frames kept (--history=0?)');
+      return;
+    }
+    _reviewWasPaused = widget.debug.paused;
+    _setPaused(true);
+    _history.frozen = true;
+    setState(() {
+      _reviewing = true;
+      _reviewSaves = autoSave;
+      _reviewOpenedAt = widget.session.runtime.time;
+    });
+  }
+
+  void _closeReview() {
+    if (!_reviewing) return;
+    _history.frozen = false;
+    setState(() => _reviewing = false);
+    if (!_reviewWasPaused) _setPaused(false);
+    _gameFocus.requestFocus();
+  }
+
+  /// Writes the issue: the F12 dump (state, route, the first marked frame
+  /// as its screenshot), then its frames, `issue.json` and the README's
+  /// replay lines (spec R3).
+  Future<String?> _saveIssue(
+    Issue issue,
+    Map<String, Uint8List> files,
+    Uint8List? screenshot,
+  ) async {
+    final dir = _trace?.dir;
+    if (dir == null) {
+      widget.log?.call('issue: no run folder');
+      return null;
+    }
+    final out = await widget.session.sim.dump(
+      dir.path,
+      screenshot: screenshot,
+      notes: [
+        'issue (review): ${issue.note.isEmpty ? '(no note)' : issue.note}',
+        'debug-paused',
+      ],
+    );
+    for (final MapEntry(:key, :value) in files.entries) {
+      File('$out/$key').writeAsBytesSync(value);
+    }
+    File('$out/issue.json').writeAsStringSync(
+      const JsonEncoder.withIndent(' ').convert(issue.toJson()),
+    );
+    File('$out/README').writeAsStringSync(
+      '${issue.readme(out).join('\n')}\n',
+      mode: FileMode.append,
+    );
+    widget.log?.call('issue: $out');
+    if (mounted) _panelSet(() => _lastDump = out);
+    return out;
+  }
+
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
     widget.session.onUiRendered = (scene, i) {
       _frames.paintedLayer(scene, 'ui$i');
+      _history.paintedLayer(scene);
       // --profile: the UI and other scenes drawn over the 3D frame, and
       // their draw calls.
       final p = widget.debug.profiler;
@@ -588,6 +676,8 @@ class _PlayerAppState extends State<PlayerApp>
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e)) return KeyEventResult.handled;
+    // The review has the keyboard; nothing reaches the game meanwhile.
+    if (_reviewing) return KeyEventResult.handled;
     final sim = widget.session.sim;
     if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f3) {
       setState(() => _showLog = !_showLog);
@@ -749,6 +839,14 @@ class _PlayerAppState extends State<PlayerApp>
       _autoRecorded = true;
       _recordFrames(seconds: r.seconds);
     }
+    if (widget.reviewAt case final r?
+        when !_autoReviewed && s.runtime.time >= r.at) {
+      _autoReviewed = true;
+      // After this frame paints (so the ring holds it).
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _openReview(autoSave: r.save),
+      );
+    }
     if (_frames.recording) {
       _frames.tick(
         () => lookFrameRecord(
@@ -840,13 +938,33 @@ class _PlayerAppState extends State<PlayerApp>
                   onSize: s.setScreen,
                   afterRender: s.drawOverlay,
                   onTiming: _section,
-                  onRendered: _frames.recording
-                      ? (scene, paced) => _frames.painted(
-                          scene,
-                          paced: paced,
-                          shadow: () => shadowRecord(s.look),
-                        )
-                      : null,
+                  onRendered: (scene, paced) {
+                    if (_frames.recording) {
+                      _frames.painted(
+                        scene,
+                        paced: paced,
+                        shadow: () => shadowRecord(s.look),
+                      );
+                    }
+                    // A new frame for the review's history: not a repeat
+                    // (paced, held), nor while paused or reviewing.
+                    final keep =
+                        !paced &&
+                        s.presenting &&
+                        !widget.debug.paused &&
+                        !_reviewing;
+                    _history.painted(
+                      scene,
+                      keep
+                          ? HistoryMeta(
+                              frame: s.view.frame,
+                              time: s.runtime.time,
+                              wall: _clock.elapsedMicroseconds / 1e6,
+                              scene: s.view.bottomScene,
+                            )
+                          : null,
+                    );
+                  },
                 ),
               ),
             ),
@@ -929,7 +1047,23 @@ class _PlayerAppState extends State<PlayerApp>
           _debugKey(e) ? KeyEventResult.handled : KeyEventResult.ignored,
       child: Row(
         children: [
-          Expanded(child: game),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(child: game),
+                if (_reviewing)
+                  Positioned.fill(
+                    child: ReviewView(
+                      history: _history,
+                      openedAt: _reviewOpenedAt,
+                      onSave: _saveIssue,
+                      onClose: _closeReview,
+                      autoSave: _reviewSaves,
+                    ),
+                  ),
+              ],
+            ),
+          ),
           if (_panel)
             MouseRegion(
               cursor: SystemMouseCursors.resizeLeftRight,
@@ -982,6 +1116,7 @@ class _PlayerAppState extends State<PlayerApp>
         onSpeed: (v) => _panelSet(() => widget.debug.speed = v),
         onDump: _dump,
         onRecordFrames: _recordFrames,
+        onReview: _openReview,
         frames: _frames.recording
             ? 'recording frames…'
             : _frames.writing

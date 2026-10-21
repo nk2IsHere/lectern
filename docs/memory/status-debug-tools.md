@@ -1,6 +1,6 @@
 ---
 name: status-debug-tools
-description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F6 frame recorder (PNGs + per-frame look inputs), exact per-run input recordings, --start-at/--route fast-forward; real-time clock is the exe's wall-clock dt (audio follows)
+description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F7 review (frame history ring, marks, issues), F6 frame recorder (PNGs + per-frame look inputs), exact per-run input recordings, --start-at/--route fast-forward; real-time clock is the exe's wall-clock dt (audio follows)
 type: project
 ---
 
@@ -41,6 +41,16 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - Cost while recording: a full-size GPU copy per frame. Wilderness at 1800×1039, unattended: median frame 26.7 ms (31.0 ms without recording), p95 89 ms (39 ms without). The spikes are presumably the per-frame copy texture allocations (INFERRED).
   - The status line shows in the panel only. A rebuild of the player repaints the scene, so during a RenderDelay hold it would show the held frame.
   - Analysis helpers are not in the repo; frames.jsonl is plain JSON.
+- **Frame history and review** (2026-10-21; spec `docs/superpowers/specs/2026-10-21-frame-history-review-design.md`; `debug/frame_history.dart`, `debug/review_view.dart`, `debug/issue.dart`):
+  - **The ring:** always on. It keeps the last 3 s of shown frames (`--history=<s>`, `0` off) on the GPU: up to 120 entries a second (the player draws a new frame per display refresh), 640×360, ~0.9 MB each, textures made as it fills (~330 MB at most).
+  - **What goes in it:** each entry is the 3D image with every UI scene blended over it (FullscreenVertex + CopyFragment blits after the render). Nothing is read back while playing. Repeats (paced or held frames), paused frames and frames during the review are skipped.
+  - **Cost:** paint.overlay +0.02–0.03 ms (p50 and p95, treehouse, measure.sh).
+  - **The review:** F7 (or the panel's "Review last frames (F7)") pauses the game and opens it.
+    - Scrub with the strip, ←/→ (Shift: 10 frames).
+    - Mark with point, arrow, pen or box (keys 1–4), add a note, undo with ⌘Z.
+    - Save (⌘S) writes an F12 dump plus `issue.json` (marks as 0–1 fractions of the 16:9 frame), `frame_<n>.png` / `frame_<n>.marked.png` per marked frame, and README lines that re-render each marked frame at full quality (`--capture --at`) and write its state (`--dump-at`) by exact replay.
+    - While it's open, keys and clicks don't reach the game.
+  - **Checks:** `--review-at=<t>[:save]` opens it by itself (`:save` marks the frame 10 back and saves). Checked on the treehouse and on Ep102 dump 2 (the prompt with its icon and the subtitle are in the ring image).
 - **Profiling** (perf spec R2): `--profile=<dir>` (per-frame sections, `load.*`, `gap`, `loop.lag`, summary.txt); `tool/run.sh` runs are unattended (`--background=on`: no focus or pointer, near-invisible floating window, no App Nap, forced frames); `packages/mcsm_game/tool/bench.dart` headless. See [[status-perf]].
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.
 - **Open:**

@@ -49,13 +49,14 @@ PlayerKey? playerKeyOf(LogicalKeyboardKey key) {
 /// The player's function keys, handled even while a panel field has the
 /// keyboard (no S1 input map binds them: Debug.imap and UI.imap bind F1/F2,
 /// which the player takes over): F1 the panel, F5 a debug save, F6 the
-/// frame recorder, F12 a dump.
-enum DebugKey { panel, save, recordFrames, dump }
+/// frame recorder, F7 the review of the last frames, F12 a dump.
+enum DebugKey { panel, save, recordFrames, review, dump }
 
 DebugKey? debugKeyOf(LogicalKeyboardKey key) => switch (key) {
   LogicalKeyboardKey.f1 => DebugKey.panel,
   LogicalKeyboardKey.f5 => DebugKey.save,
   LogicalKeyboardKey.f6 => DebugKey.recordFrames,
+  LogicalKeyboardKey.f7 => DebugKey.review,
   LogicalKeyboardKey.f12 => DebugKey.dump,
   _ => null,
 };
