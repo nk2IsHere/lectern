@@ -46,11 +46,13 @@ Map<String, Object?> gcSummary(
 }
 
 /// The [n] classes that allocated the most bytes in the window, with MB/s
-/// over [seconds].
+/// over [seconds] (and the instance count, when given: the mean size tells
+/// many small allocations from a few large ones).
 List<Map<String, Object?>> allocTop(
   List<(String, int)> bytesByClass,
   double seconds, {
   int n = 40,
+  Map<String, int> instances = const {},
 }) {
   final s = [...bytesByClass]..sort((a, b) => b.$2.compareTo(a.$2));
   return [
@@ -59,6 +61,10 @@ List<Map<String, Object?>> allocTop(
         'class': name,
         'bytes': bytes,
         'mbPerSecond': seconds > 0 ? bytes / seconds / 1e6 : 0.0,
+        if (instances[name] case final i? when i > 0) ...{
+          'instances': i,
+          'meanBytes': bytes / i,
+        },
       },
   ];
 }

@@ -36,7 +36,8 @@ double? lastT(String path) {
 Future<void> main(List<String> args) async {
   final vm = await vmServiceConnectUri(args[0]);
   // PROFILE_TRACE=ClassA,ClassB: per-allocation stacks for those classes on
-  // the main isolate (counts per class and the code that allocated them).
+  // every isolate (counts per class and the code that allocated them; the
+  // allocation profile is the isolate group's, so it can't tell them apart).
   final traced = (Platform.environment['PROFILE_TRACE'] ?? '')
       .split(',')
       .where((c) => c.isNotEmpty)
@@ -70,8 +71,14 @@ Future<void> main(List<String> args) async {
       for (final c in classes.classes ?? const <ClassRef>[]) {
         if (traced.contains(c.name)) classIds[c.name!] = c.id!;
       }
-      for (final id in classIds.values) {
-        await vm.setTraceClassAllocation(main.id!, id, true);
+      for (final iso in isolates) {
+        for (final id in classIds.values) {
+          try {
+            await vm.setTraceClassAllocation(iso.id!, id, true);
+          } on Object {
+            // A worker isolate that has exited.
+          }
+        }
       }
     }
     await vm.clearVMTimeline();
@@ -92,16 +99,18 @@ Future<void> main(List<String> args) async {
       }
     }
     if (classIds.isNotEmpty) {
-      result['traces'] = await _traces(
-        vm,
-        main,
-        classIds,
-        origin,
-        end - origin,
-      );
-      for (final id in classIds.values) {
-        await vm.setTraceClassAllocation(main.id!, id, false);
+      final traces = <String, Object?>{};
+      for (final iso in (await vm.getVM()).isolates ?? const <IsolateRef>[]) {
+        try {
+          traces[iso.name!] = await _traces(vm, iso, classIds);
+          for (final id in classIds.values) {
+            await vm.setTraceClassAllocation(iso.id!, id, false);
+          }
+        } on Object catch (e) {
+          traces[iso.name!] = {'error': '$e'};
+        }
       }
+      result['traces'] = traces;
     }
     final tl = await vm.getVMTimeline(
       timeOriginMicros: origin,
@@ -228,11 +237,18 @@ Future<Map<String, Object?>> _isolate(
           ...describe(e.key.$2, e.value),
         },
     ],
-    'alloc': allocTop([
-      for (final m in alloc.members ?? const <ClassHeapStats>[])
-        if ((m.accumulatedSize ?? 0) > 0)
-          (m.classRef?.name ?? '?', m.accumulatedSize!),
-    ], extent / 1e6),
+    'alloc': allocTop(
+      [
+        for (final m in alloc.members ?? const <ClassHeapStats>[])
+          if ((m.accumulatedSize ?? 0) > 0)
+            (m.classRef?.name ?? '?', m.accumulatedSize!),
+      ],
+      extent / 1e6,
+      instances: {
+        for (final m in alloc.members ?? const <ClassHeapStats>[])
+          m.classRef?.name ?? '?': m.instancesAccumulated ?? 0,
+      },
+    ),
   };
 }
 
@@ -242,22 +258,19 @@ Future<Map<String, Object?>> _traces(
   VmService vm,
   IsolateRef iso,
   Map<String, String> classIds,
-  int origin,
-  int extent,
 ) async {
   final out = <String, Object?>{};
   for (final MapEntry(key: name, value: id) in classIds.entries) {
-    final t = await vm.getAllocationTraces(
-      iso.id!,
-      timeOriginMicros: origin,
-      timeExtentMicros: extent,
-      classId: id,
-    );
+    // Every sample since tracing was enabled for this window (the
+    // profiler's clock is not the timeline's).
+    final t = await vm.getAllocationTraces(iso.id!, classId: id);
     final fns = t.functions ?? const <ProfileFunction>[];
     final sites = <String, int>{};
     final samples = t.samples ?? const <CpuSample>[];
     for (final s in samples) {
-      String? site;
+      // The first three frames in our code (the repo's packages, the
+      // vendored flutter_scene / flutter_gpu), innermost first.
+      final ours = <String>[];
       for (final i in s.stack ?? const <int>[]) {
         final url = fns[i].resolvedUrl ?? '';
         // Not the pub cache (it lives under the repo's data/, whose path
@@ -268,20 +281,24 @@ Future<Map<String, Object?>> _traces(
           final fn = f is FuncRef
               ? '${(f.owner is ClassRef) ? '${(f.owner as ClassRef).name}.' : ''}${f.name}'
               : '$f';
-          site = '$fn  ${url.split('/').last}';
-          break;
+          ours.add('$fn (${url.split('/').last})');
+          if (ours.length == 3) break;
         }
       }
+      String? site = ours.isEmpty ? null : ours.join(' < ');
       site ??= '(core)';
       sites[site] = (sites[site] ?? 0) + 1;
     }
+    final times = [for (final s in samples) s.timestamp ?? 0]..sort();
     out[name] = {
       'count': samples.length,
-      'perSecond': extent > 0 ? samples.length / (extent / 1e6) : 0,
+      // The samples' time span (the profiler's sample buffer is a ring: a
+      // span shorter than the window means older allocations were dropped).
+      if (times.isNotEmpty) 'spanSeconds': (times.last - times.first) / 1e6,
       'sites': [
         for (final e
             in (sites.entries.toList()..sort((a, b) => b.value - a.value)).take(
-              12,
+              25,
             ))
           {'site': e.key, 'n': e.value},
       ],
