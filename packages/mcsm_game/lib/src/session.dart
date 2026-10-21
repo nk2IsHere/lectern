@@ -1086,7 +1086,7 @@ class GameSession implements SceneHooks {
   void Function(String phase)? onPhase;
 
   /// Engine API calls by name over every Lua state (the coverage report).
-  final apiCalls = <String, int>{};
+  final apiCalls = ApiCallCounts();
   final apiBound = <String>{};
 
   /// `GameSetName`/`GameGetName`.

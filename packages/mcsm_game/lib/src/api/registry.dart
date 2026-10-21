@@ -1,8 +1,39 @@
 // The engine's Lua functions: all registered names, bound or stubbed, with a
 // coverage count (spec "Engine API", success criterion 4).
+import 'dart:collection';
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/script_manager.dart';
+
+/// Engine API calls by name: a count cell per name, which each binding
+/// increments directly (perf: was two string-keyed map operations per call,
+/// thousands of calls a frame). Reads as a map of name → count.
+final class ApiCallCounts extends MapBase<String, int> {
+  final _cells = <String, ApiCallCount>{};
+
+  /// [name]'s cell (made at 0).
+  ApiCallCount cell(String name) => _cells[name] ??= ApiCallCount();
+
+  @override
+  int? operator [](Object? key) => _cells[key]?.n;
+
+  @override
+  void operator []=(String key, int value) => cell(key).n = value;
+
+  @override
+  Iterable<String> get keys => _cells.keys;
+
+  @override
+  int? remove(Object? key) => _cells.remove(key)?.n;
+
+  @override
+  void clear() => _cells.clear();
+}
+
+final class ApiCallCount {
+  int n = 0;
+}
 
 /// Every engine name exists as an ordinary global (scripts wrap and reassign
 /// them). An unbound name is a stub: it returns no values, is logged once
@@ -14,42 +45,41 @@ class EngineApi {
     this.vm,
     this.scripts, {
     void Function(String)? log,
-    Map<String, int>? calls,
+    ApiCallCounts? calls,
     Set<String>? bound,
   }) : _log = log ?? ((_) {}),
-       _calls = calls ?? {},
+       _calls = calls ?? ApiCallCounts(),
        _bound = bound ?? {};
 
   final LuaVm vm;
   final ScriptManager scripts;
   final void Function(String) _log;
-  final Map<String, int> _calls;
+  final ApiCallCounts _calls;
   final Set<String> _bound;
 
   /// Registers each of [names] as a stub (bound names keep their binding).
   void registerAll(Iterable<String> names) {
     for (final n in names) {
       if (_bound.contains(n)) continue;
+      final count = _calls.cell(n);
       vm.globals.set(
         n,
         LuaNative((L) {
-          final c = _calls[n] = (_calls[n] ?? 0) + 1;
-          if (c == 1) _log('ScriptError: $n not implemented');
+          if (++count.n == 1) _log('ScriptError: $n not implemented');
           return 0;
         }, n),
       );
-      _calls.putIfAbsent(n, () => 0);
     }
   }
 
   /// Binds [name] to [fn], counting its calls.
   void bind(String name, LuaCFunction fn) {
     _bound.add(name);
-    _calls.putIfAbsent(name, () => 0);
+    final count = _calls.cell(name);
     vm.globals.set(
       name,
       LuaNative((L) {
-        _calls[name] = _calls[name]! + 1;
+        count.n++;
         try {
           return fn(L);
         } catch (e, st) {
