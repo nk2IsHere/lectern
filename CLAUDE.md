@@ -76,4 +76,5 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Decision: SMAA standard](docs/memory/decision-smaa-standard.md): AA is the standard SMAA 1x (pref + Render Quality pick it), not an exact exe trace — user prefers working over exact here; fidelity rule unchanged elsewhere
 - [Goal: 60 fps](docs/memory/goal-60fps.md): hard target — ≥ 60 fps (p99/max ≤ 16.7 ms) in every scene on the user's M2 Pro, checked per scene on a quiet machine
 - [Decision: main only](docs/memory/decision-main-only.md): one long-lived branch (main); agents branch from main, land by cherry-pick + gate + ff, branches deleted after landing; sp4/wip retired after the 2026-10-20 perf pass
+- [Status: CI paused](docs/memory/status-ci-paused.md): GitHub Actions disabled 2026-10-21 (minutes used up); landings rely on the local macOS gate; re-enable only on the user's word
 - [Status: handover 2026-10-19](docs/memory/status-handover-2026-10-19.md): read first when taking over — the 3 stopped agents (sweep102, smaa, bow: branches, saved patches, VMs, next steps), coordinator tools in data/work/coordinator, what landed, user decisions, queue
