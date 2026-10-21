@@ -360,20 +360,18 @@ class LookBinding {
     // build: its warm-up frame would only encode (perf: tens of ms at each
     // scene switch, the recap's Ep101 copies sharing their materials).
     scene.update(0.0);
-    final keys = <(Object, Object?, bool, Object, bool, bool)>{
-      for (final it in scene.renderScene.items)
-        (
-          it.geometry.vertexShader,
-          // ignore: invalid_use_of_internal_member
-          it.geometry.materialVertexVariant,
-          it.material.doubleSided,
-          byMaterial.containsKey(it.material)
-              ? _ttAssets
-              : it.material.fragmentShader,
-          it.material.isOpaque(),
-          it.instanceTransforms != null,
-        ),
-    };
+    (Object, Object?, bool, Object, bool, bool) keyOf(RenderItem it) => (
+      it.geometry.vertexShader,
+      // ignore: invalid_use_of_internal_member
+      it.geometry.materialVertexVariant,
+      it.material.doubleSided,
+      byMaterial.containsKey(it.material)
+          ? _ttAssets
+          : it.material.fragmentShader,
+      it.material.isOpaque(),
+      it.instanceTransforms != null,
+    );
+    final keys = {for (final it in scene.renderScene.items) keyOf(it)};
     final camera = PerspectiveCamera();
     final size = ui.Size(width > 0 ? width : 1280, height > 0 ? height : 720);
     // The occlusion buffer's targets come with the first render size.
@@ -389,6 +387,11 @@ class LookBinding {
         [RenderView(camera: camera)],
         includeOffscreen: true,
         beforeRender: () {
+          // Only the items with pipelines no warm-up built yet draw (the
+          // frame's update refreshed the items; the next one restores them).
+          for (final it in scene.renderScene.items) {
+            if (_warmedKeys.contains(keyOf(it))) it.primitiveVisible = false;
+          }
           shadows?.render(
             scene,
             viewProjection: camera.getViewTransform(size),
