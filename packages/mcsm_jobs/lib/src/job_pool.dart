@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:isolate';
 
+import 'thread_qos.dart';
+
 /// Who waits on a job: a frame needs it now, a preload soon, a background
 /// warm-up eventually.
 enum JobPriority { frame, preload, background }
@@ -65,7 +67,12 @@ class _Job<T> extends _Queued {
     final sw = Stopwatch()..start();
     var ok = true;
     try {
-      completer.complete(await Isolate.run(fn, debugName: label));
+      completer.complete(
+        await Isolate.run(
+          priority == JobPriority.frame ? fn : _background(fn),
+          debugName: label,
+        ),
+      );
     } catch (e, st) {
       ok = false;
       completer.completeError(e, st);
@@ -188,3 +195,16 @@ class JobPool {
     }
   }
 }
+
+/// [fn] on a worker at a background QoS (macOS utility: the E cores and
+/// their own cache, away from the frame's threads; perf, thread ownership),
+/// the thread's QoS restored after its synchronous part (pool threads serve
+/// other isolates next). A frame job keeps the caller's.
+FutureOr<T> Function() _background<T>(FutureOr<T> Function() fn) => () {
+  final prev = lowerThreadQos();
+  try {
+    return fn();
+  } finally {
+    restoreThreadQos(prev);
+  }
+};
