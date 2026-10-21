@@ -88,12 +88,40 @@ Started 2026-10-21 by perfsim, after the user's direction in [goal-60fps](goal-6
 - **Linux/Windows:** affinity works. The SMT sibling is the worst neighbour (2.4×). Pin the sim to a physical core whose sibling stays free, and keep the UI and raster threads on other cores. The L3 is shared on a single-CCD Ryzen, so large streams elsewhere still cost +40 % or more.
 - A Dart isolate isn't bound to one OS thread (pool threads, which other isolates reuse), so affinity has to be set at each sim message and restored after.
 
+## Zero-copy poses (2026-10-21, approved by the user: "we can try")
+
+- Spec: `docs/superpowers/specs/2026-10-21-zero-copy-poses-design.md`. As built, the design is refined from the spec's "copies per stream" to blocks per packed pose with slot reference counts. That's safe however states and world poses share or replace pose maps.
+- `mcsm_game` `sim/pose_store.dart`:
+  - A PoseStore of malloc'd, 128 B-aligned blocks (package:ffi), pooled by size.
+  - The extractor writes each packed pose into a block. `PackedPose.at(skeleton, address, floats)` crosses the boundary as ints, and `data` is a `Pointer.asTypedList` view made where it's read.
+  - The extractor `hold`s each replica slot's block: `s:`/`a:` per state's pose and absolute pose, `w:`/`wa:` per world pose. A dropped state or world pose drops its slot.
+  - GameView.apply posts `ReleaseOp(frame)` through its onInput. In isolate mode the op travels with the next request; inline it applies at once. Blocks dropped at or before that frame come back.
+  - `MCSM_POSE_POISON=1` fills returned blocks with NaN. `MCSM_POSE_STORE=off` packs into owned lists, as before.
+  - Inline mode now packs too, into the same store.
+  - No session.dart change: the release comes from GameView.
+- Checked so far:
+  - Unit tests (`test/pose_store_test.dart`).
+  - sim_mirror_data_test with poisoning.
+  - route_bench `--mirror=1` with poisoning: no difference on TownFairHall 0–34 s and the treehouse seed 0–60 s. Blocks stable: TownFairHall 244 (122 free) at 10 s and at 34 s.
+  - Fingerprints identical on 4 routes.
+  - Captures and the before/after bench at the end of the session: see the final report.
+
 ## Done and next
 
 - Done 2026-10-21:
   - The mixer's cross-thread atomics are on separate cache lines (393415e4).
   - mcsm_jobs' preload and background jobs run at utility QoS on macOS (d41a5b44). Player sim IPC: TownFairHall 2.28–2.31 → 2.32–2.41; recap 2.06–2.10 → 2.13–2.18.
+- Done since: a container value changed in place now queues its keys for the replica (de067572).
 - Next:
-  - Affinity for the sim isolate's thread on Linux and Windows (per message).
-  - The sim's allocation and working set.
-  - The zero-copy handover is waiting for the user's decision.
+  - **Linux affinity (written, not measured; a WIP commit).** mcsm_jobs `thread_affinity.dart`:
+    - `linuxCpuPlan`: the last physical core for the sim, its SMT sibling unused, the rest for everything else; `MCSM_SIM_CPU=<n>|off`.
+    - `setThreadCpus` and `setProcessThreadsCpus` through `/proc/self/task`.
+    - `JobPool.workerCpus`.
+    - The sim isolate (`isolate_sim.dart`) pins itself per request and restores after.
+    - Also in the WIP: thread CPU time on Linux.
+    - To measure: the Linux player in the workstation container (`agents/perfsim/runplayer.sh`, `buildplayer.sh`), with `MCSM_SIM_CPU=off` against on. Windows isn't done (SetThreadAffinityMask).
+  - **Zero-copy, still to do:**
+    - The measured before/after (sim IPC, garbage per frame, p95/p99): agents/perfsim benchZ-c16-* against benchZ-c17-*.
+    - Writing the engine's final poses straight into the blocks (today the extractor copies them in once).
+  - **The sim's allocation and working set** (~3 MB a frame headless): the chore gather, the props MixEntry lists, Lua.
+  - Windows affinity.
