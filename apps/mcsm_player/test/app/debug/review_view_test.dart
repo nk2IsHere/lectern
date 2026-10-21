@@ -76,4 +76,20 @@ void main() {
       expect(r, isNot(KeyEventResult.handled));
     },
   );
+
+  testWidgets('the note box asks about the shown frame', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReviewView(
+            history: FrameHistory(seconds: 0),
+            openedAt: 0,
+            onSave: (_, _, _) async => null,
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('What is wrong on this frame?'), findsOneWidget);
+  });
 }

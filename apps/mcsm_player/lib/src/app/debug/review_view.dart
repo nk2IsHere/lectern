@@ -58,6 +58,14 @@ class _ReviewViewState extends State<ReviewView> {
   /// Marks by game frame number (a mark belongs to the frame it's drawn on).
   final _marks = <int, List<Mark>>{};
 
+  /// Notes by game frame number: the note box edits the shown frame's.
+  final _notes = <int, String>{};
+
+  /// Whether frame [frame] carries an issue (marks or a note).
+  bool _isMarked(int frame) =>
+      (_marks[frame] ?? const []).isNotEmpty ||
+      (_notes[frame] ?? '').trim().isNotEmpty;
+
   /// The stroke being drawn (fractions of the frame).
   List<(double, double)>? _stroke;
   String? _status;
@@ -96,8 +104,11 @@ class _ReviewViewState extends State<ReviewView> {
     return _image;
   }
 
-  void _go(int back) =>
-      setState(() => _back = back.clamp(0, math.max(0, _count - 1)));
+  /// Shows the frame [back] frames before the newest, with its own note.
+  void _go(int back) => setState(() {
+    _back = back.clamp(0, math.max(0, _count - 1));
+    if (_count > 0) _note.text = _notes[_meta.frame] ?? '';
+  });
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
@@ -206,7 +217,7 @@ class _ReviewViewState extends State<ReviewView> {
     // The marked frames, oldest first; the shown frame when none is marked.
     final backs = <int>[
       for (var b = _count - 1; b >= 0; b--)
-        if ((_marks[_h.metaAt(b).frame] ?? const []).isNotEmpty) b,
+        if (_isMarked(_h.metaAt(b).frame)) b,
     ];
     if (backs.isEmpty) backs.add(_back);
     final frames = <IssueFrame>[];
@@ -215,13 +226,17 @@ class _ReviewViewState extends State<ReviewView> {
     for (final b in backs) {
       final meta = _h.metaAt(b);
       final marks = List<Mark>.of(_marks[meta.frame] ?? const []);
-      frames.add(
-        IssueFrame(meta: meta, offset: meta.wall - newestWall, marks: marks),
+      final frame = IssueFrame(
+        meta: meta,
+        offset: meta.wall - newestWall,
+        marks: marks,
+        note: (_notes[meta.frame] ?? '').trim(),
       );
+      frames.add(frame);
       final image = _h.imageAt(b);
       try {
         files['frame_${meta.frame}.png'] = await _png(image, const []);
-        final marked = await _png(image, marks);
+        final marked = await _png(image, marks, caption: _caption(frame));
         files['frame_${meta.frame}.marked.png'] = marked;
         screenshot ??= marked;
       } finally {
@@ -229,7 +244,6 @@ class _ReviewViewState extends State<ReviewView> {
       }
     }
     final issue = Issue(
-      note: _note.text.trim(),
       frames: frames,
       width: _h.width,
       height: _h.height,
@@ -249,13 +263,18 @@ class _ReviewViewState extends State<ReviewView> {
 
   /// [image] with [marks] drawn, as a PNG (read back through a Picture,
   /// which works on GLES too; encoded on a worker isolate).
-  Future<Uint8List> _png(ui.Image image, List<Mark> marks) async {
+  Future<Uint8List> _png(
+    ui.Image image,
+    List<Mark> marks, {
+    String? caption,
+  }) async {
     final (w, h) = (image.width, image.height);
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
     final size = Size(w.toDouble(), h.toDouble());
     canvas.drawImage(image, Offset.zero, Paint());
     paintMarks(canvas, size, marks);
+    if (caption != null) paintCaption(canvas, size, caption);
     final pic = rec.endRecording();
     final out = await pic.toImage(w, h);
     pic.dispose();
@@ -267,13 +286,19 @@ class _ReviewViewState extends State<ReviewView> {
     );
   }
 
+  /// The marked PNG's caption: the frame's time code and its note.
+  static String _caption(IssueFrame f) =>
+      't ${f.meta.time.toStringAsFixed(2)} s · frame ${f.meta.frame} · '
+      '${f.offset.toStringAsFixed(2)} s'
+      '${f.note.isEmpty ? '' : ' — ${f.note}'}';
+
   Future<void> _autoSave() async {
     if (_count == 0) return;
     _go(math.min(10, _count - 1));
     _frameMarks
       ..add(Mark(MarkTool.point, [(0.5, 0.5)], label: '1'))
       ..add(Mark(MarkTool.box, [(0.25, 0.25), (0.75, 0.75)]));
-    _note.text = 'review self-test (--review-at …:save)';
+    _notes[_meta.frame] = _note.text = 'review self-test (--review-at …:save)';
     await _save();
   }
 
@@ -286,7 +311,7 @@ class _ReviewViewState extends State<ReviewView> {
     const small = TextStyle(color: Colors.white70, fontSize: 12);
     final marked = {
       for (var b = 0; b < _count; b++)
-        if ((_marks[_h.metaAt(b).frame] ?? const []).isNotEmpty) b,
+        if (_isMarked(_h.metaAt(b).frame)) b,
     };
     return Focus(
       focusNode: _focus,
@@ -404,13 +429,22 @@ class _ReviewViewState extends State<ReviewView> {
                           child: TextField(
                             controller: _note,
                             focusNode: _noteFocus,
+                            onChanged: (v) {
+                              if (_count == 0) return;
+                              final was = _isMarked(_meta.frame);
+                              _notes[_meta.frame] = v;
+                              // The strip's dot comes and goes with it.
+                              if (was != _isMarked(_meta.frame)) {
+                                setState(() {});
+                              }
+                            },
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
                             ),
                             decoration: const InputDecoration(
                               isDense: true,
-                              hintText: 'What is wrong? (note)',
+                              hintText: 'What is wrong on this frame?',
                               hintStyle: TextStyle(color: Colors.white38),
                             ),
                             onSubmitted: (_) => _save(),
@@ -633,4 +667,25 @@ void paintMarks(Canvas canvas, Size size, List<Mark> marks) {
         }
     }
   }
+}
+
+/// A caption strip along the bottom of a [size] frame: [text] (the frame's
+/// time code and note) on a dark band, so a saved frame explains itself.
+void paintCaption(Canvas canvas, Size size, String text) {
+  final unit = size.width / 800;
+  final tp = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(color: const Color(0xFFFFFFFF), fontSize: 13 * unit),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 3,
+    ellipsis: '…',
+  )..layout(maxWidth: size.width - 16 * unit);
+  final band = tp.height + 10 * unit;
+  canvas.drawRect(
+    Rect.fromLTWH(0, size.height - band, size.width, band),
+    Paint()..color = const Color(0xB0000000),
+  );
+  tp.paint(canvas, Offset(8 * unit, size.height - band + 5 * unit));
 }

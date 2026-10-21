@@ -95,9 +95,13 @@ class IssueFrame {
     required this.meta,
     required this.offset,
     required this.marks,
+    this.note = '',
   });
 
   final HistoryMeta meta;
+
+  /// What is wrong on this frame (its marks and its time code).
+  final String note;
 
   /// Seconds before the review opened (≤ 0).
   final double offset;
@@ -109,6 +113,7 @@ class IssueFrame {
     'wall': _r(meta.wall),
     'offset': _r(offset),
     if (meta.scene != null) 'scene': meta.scene,
+    if (note.isNotEmpty) 'note': note,
     'image': 'frame_${meta.frame}.png',
     'marked': 'frame_${meta.frame}.marked.png',
     'marks': [for (final m in marks) m.toJson()],
@@ -118,14 +123,17 @@ class IssueFrame {
 /// An issue as the review saves it next to a dump.
 class Issue {
   const Issue({
-    required this.note,
     required this.frames,
     required this.width,
     required this.height,
     required this.openedAt,
   });
 
-  final String note;
+  /// The frames' notes, oldest first (each note belongs to its frame).
+  String get note => [
+    for (final f in frames)
+      if (f.note.isNotEmpty) f.note,
+  ].join('; ');
 
   /// The marked frames, oldest first (the shown frame when none is marked).
   final List<IssueFrame> frames;
@@ -155,6 +163,7 @@ class Issue {
           '(${f.offset.toStringAsFixed(2)} s before the review, '
           '${f.marks.length} mark${f.marks.length == 1 ? '' : 's'}): '
           'frame_${f.meta.frame}.marked.png',
+      if (f.note.isNotEmpty) '  note: ${f.note}',
       '  full quality: apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
           '--start-at=t:${_lead(f.meta.time)} --capture=$dir/full '
           '--at=${f.meta.time.toStringAsFixed(3)}',
