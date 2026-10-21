@@ -13,6 +13,7 @@
 //! without advancing the clock and waits until [REFILL] frames are queued
 //! again (soloud's `bufferingTimeNeeds: 0.05`), counting an underrun.
 
+use crossbeam_utils::CachePadded;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -27,12 +28,14 @@ pub const REFILL: usize = 2400;
 /// The ring's room: two seconds, far beyond the render-ahead (~65 ms).
 const CAPACITY_FRAMES: usize = 96000;
 
+/// The reader (device callback) writes consumed and underruns, the Dart
+/// side paused and muted: each writer's on its own cache line.
 #[derive(Default)]
 struct Shared {
-    consumed: AtomicI64,
-    paused: AtomicBool,
-    muted: AtomicBool,
+    consumed: CachePadded<AtomicI64>,
     underruns: AtomicI64,
+    paused: CachePadded<AtomicBool>,
+    muted: AtomicBool,
 }
 
 /// The device's side.

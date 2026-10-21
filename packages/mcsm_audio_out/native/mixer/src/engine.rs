@@ -14,6 +14,7 @@ use crate::dsp::{Dsp, Keys};
 use crate::model::*;
 use crate::source::{Kind, Src, SrcRef};
 use crossbeam_queue::ArrayQueue;
+use crossbeam_utils::CachePadded;
 
 use basedrop::Owned;
 
@@ -143,7 +144,8 @@ pub struct Shared {
     pub streaming: bool,
     /// Commands from any thread to the render thread.
     pub ring: ArrayQueue<Cmd>,
-    pub gen: std::sync::atomic::AtomicI64,
+    /// Written by the posters (one per instance start).
+    pub gen: CachePadded<std::sync::atomic::AtomicI64>,
     /// Sources are made with this handle: their last drop queues them for
     /// the engine's collector (source.rs).
     pub garbage: basedrop::Handle,
@@ -154,10 +156,13 @@ pub struct Shared {
     pub requests: ArrayQueue<(SrcRef, usize)>,
     pub problems: ArrayQueue<[u8; PROBLEM_LEN]>,
     pub stats: ArrayQueue<Stat>,
-    pub position: std::sync::atomic::AtomicI64,
-    pub consumed: std::sync::atomic::AtomicI64,
-    pub paused: std::sync::atomic::AtomicBool,
-    pub muted: std::sync::atomic::AtomicBool,
+    /// Written by the render thread each callback, read by the Dart side:
+    /// a line of their own, apart from what the other threads write.
+    pub position: CachePadded<std::sync::atomic::AtomicI64>,
+    pub consumed: CachePadded<std::sync::atomic::AtomicI64>,
+    /// Written by the Dart side, read by the render thread.
+    pub paused: CachePadded<std::sync::atomic::AtomicBool>,
+    pub muted: CachePadded<std::sync::atomic::AtomicBool>,
 }
 
 /// What the render code reaches besides the object it works on.

@@ -39,6 +39,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use crossbeam_queue::ArrayQueue;
+use crossbeam_utils::CachePadded;
 
 use decode::cache::{Held, READY};
 use decode::stream::Stream;
@@ -225,16 +226,16 @@ impl Engine {
             m,
             streaming,
             ring: ArrayQueue::new(4096),
-            gen: AtomicI64::new(0),
+            gen: CachePadded::new(AtomicI64::new(0)),
             garbage: collector.handle(),
             collector: Mutex::new(collector),
             requests: ArrayQueue::new(256),
             problems: ArrayQueue::new(256),
             stats: ArrayQueue::new(8192),
-            position: AtomicI64::new(0),
-            consumed: AtomicI64::new(0),
-            paused: AtomicBool::new(false),
-            muted: AtomicBool::new(false),
+            position: CachePadded::new(AtomicI64::new(0)),
+            consumed: CachePadded::new(AtomicI64::new(0)),
+            paused: CachePadded::new(AtomicBool::new(false)),
+            muted: CachePadded::new(AtomicBool::new(false)),
         });
         let core = Core::new(&sh, seed);
         let r = Renderer { core, sh: sh.clone(), broken: false, start: Instant::now(), last_cb: 0 };

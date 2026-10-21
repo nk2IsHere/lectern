@@ -14,6 +14,8 @@ crate-type = ["cdylib", "rlib"]
 # commands from any isolate (many producers) and the render thread's
 # outgoing records.
 crossbeam-queue = "0.3"
+# CachePadded: each writer's atomics on their own cache line (128 B on Apple Silicon).
+crossbeam-utils = "0.8"
 # The Dart mixer's PCM into the output device (push.rs): a wait-free
 # single-producer single-consumer ring.
 rtrb = "0.3"

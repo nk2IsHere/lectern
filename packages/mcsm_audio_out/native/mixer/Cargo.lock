@@ -348,6 +348,7 @@ dependencies = [
  "cc",
  "cpal",
  "crossbeam-queue",
+ "crossbeam-utils",
  "libm",
  "rtrb",
  "thread-priority",
