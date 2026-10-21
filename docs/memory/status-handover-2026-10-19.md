@@ -47,3 +47,8 @@ Landed: smaa (1eb875d, standard SMAA), bow (b7d4efa, faithful: no code change), 
 - **In flight:** perfsim's zero-copy pose handover (user said "we can try"; spec docs/superpowers/specs/2026-10-21-zero-copy-poses-design.md); the container-mutation replica fix.
 - **Waiting for both agents to finish:** the engine patch + `mcsm6` release (user approved). The list with evidence is in perf's NOTES.md "engine patch (mcsm6)": per-attachment formats, the new-gen size flag in release, glow mask in the scene pass, retained/indirect encoding for static items, profile-build tooling flags.
 - **Rejected by the user:** separate heaps or engines for the sim, any IPC-style boundary. Rules: at most 2 agents, main only, CI paused (Actions minutes used up), Windows VMs paused on the workstation (`docker unpause` when needed).
+- **Wrap-up landed (2026-10-21):**
+  - perf's final commits: particle/world-text files parsed once per process off the UI isolate, preloaded hosts re-reading looks once per pass, two more mcsm6 items (e9f2a62d). perf has nothing left unlanded.
+  - perfsim's: the container-mutation replica fix, the zero-copy pose handover, the ownership note (31cbd1f4). The coordinator checked treehouse D1 captures (10.53/40 s, frames, audio and events, inline and isolate) byte-identical to main before merging.
+  - Not landed: perfsim's WIP f58e5008 on fix-perfsim (Linux sim placement: written, not measured).
+  - Next steps are in perf's NOTES.md and status-perf-thread-ownership.md. Reconcile the remaining work with the user after the session limit resets.
