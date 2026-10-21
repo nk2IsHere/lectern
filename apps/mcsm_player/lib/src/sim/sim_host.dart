@@ -18,6 +18,7 @@ import '../app/debug/game_info.dart';
 import '../app/debug/saves.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
+import 'isolate_sim.dart' show threadCounts, threadCpuNanos, threadQos;
 
 /// The sim's answer after the bridge: sections timed, the run trace's game
 /// fields.
@@ -377,7 +378,25 @@ class SimHost {
       if (autopilotLive) autopilot.beforeTick();
     }
     lastDt = dt;
+    // --profile: the tick's thread CPU, clock and IPC.
+    final counted = args.profile != null;
+    final cpu0 = counted ? threadCpuNanos() : null;
+    final counts0 = counted ? threadCounts() : null;
     game.tick(dt);
+    if (cpu0 != null) {
+      // The tick's own CPU time: against sim.tick, whether the thread ran
+      // slowly or waited; its clock and IPC, which core and how stalled
+      // (perf).
+      final cpu = threadCpuNanos()! - cpu0;
+      _time('sim.tickCpu', cpu / 1e6);
+      if (threadQos() case final q? when q != 0x21) _time('sim.qosLow', 1);
+      final counts1 = threadCounts();
+      if (counts0 != null && counts1 != null && cpu > 0) {
+        final cycles = counts1.$2 - counts0.$2;
+        _time('sim.tickGHz', cycles / cpu);
+        if (cycles > 0) _time('sim.tickIPC', (counts1.$1 - counts0.$1) / cycles);
+      }
+    }
     if (dumpAt case final at? when game.runtime.time >= at) {
       dumpAt = null;
       if (_runDir case final dir?) {

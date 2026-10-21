@@ -365,3 +365,80 @@ final int Function(int, int)? _setQos = () {
     return null;
   }
 }();
+
+/// The calling thread's CPU time in nanoseconds (macOS
+/// `clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)`), or null elsewhere. With the wall time of the same span it tells
+/// a thread that ran slowly from one that waited (perf: the player's sim).
+int? threadCpuNanos() {
+  final f = _threadCpu;
+  return f == null ? null : f();
+}
+
+final int Function()? _threadCpu = () {
+  try {
+    if (Platform.isMacOS) {
+      final f = DynamicLibrary.process()
+          .lookupFunction<Uint64 Function(Int32), int Function(int)>(
+            'clock_gettime_nsec_np',
+          );
+      return () => f(16); // CLOCK_THREAD_CPUTIME_ID
+    }
+  } on Object {
+    return null;
+  }
+  return null;
+}();
+
+/// The calling thread's QoS class (macOS `qos_class_self`), or null.
+int? threadQos() {
+  final f = _qosSelf;
+  return f == null ? null : f();
+}
+
+final int Function()? _qosSelf = () {
+  if (!Platform.isMacOS) return null;
+  try {
+    return DynamicLibrary.process()
+        .lookupFunction<Uint32 Function(), int Function()>('qos_class_self');
+  } on Object {
+    return null;
+  }
+}();
+
+/// The calling thread's retired instructions and cycles so far (macOS
+/// `thread_selfcounts`), or null elsewhere. Cycles over CPU time are the
+/// core's clock (a P core ~3.3 GHz, an E core under 2.5); instructions over
+/// cycles show memory stalls (perf: the player's sim).
+(int, int)? threadCounts() {
+  final f = _selfCounts;
+  final b = _countsBuf;
+  if (f == null || b == null || f(1, b, 16) != 0) return null;
+  return (b[0], b[1]);
+}
+
+final int Function(int, Pointer<Uint64>, int)? _selfCounts = () {
+  if (!Platform.isMacOS) return null;
+  try {
+    return DynamicLibrary.process().lookupFunction<
+      Int32 Function(Int32, Pointer<Uint64>, IntPtr),
+      int Function(int, Pointer<Uint64>, int)
+    >('thread_selfcounts');
+  } on Object {
+    return null;
+  }
+}();
+
+// One process-lifetime buffer per isolate (libc malloc; never freed).
+final Pointer<Uint64>? _countsBuf = () {
+  if (!Platform.isMacOS) return null;
+  try {
+    return DynamicLibrary.process()
+        .lookupFunction<
+          Pointer<Uint64> Function(IntPtr),
+          Pointer<Uint64> Function(int)
+        >('malloc')(16);
+  } on Object {
+    return null;
+  }
+}();
+
