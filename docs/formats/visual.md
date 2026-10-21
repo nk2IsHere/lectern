@@ -378,7 +378,7 @@ S1 renders its 3D frame deferred on D3D9, without multisampling. Its only anti-a
 - `ui_heartContainer`'s background (set 0), outline (1) and fill (2) stack this way. With no per-set order, flutter_scene drew them reversed (dark hearts).
 - Port (`LookBinding`):
   - an unskinned mesh with a blended set gets one child node per set;
-  - each blended node's renderOrder = Render Layer + 0.4·(n·1024 + sub)/2²², where n = ⌊(1 − clamp(d, 0, 200)·0.005)·4095⌋ and d is the camera's distance to the node's bounds centre (INFERRED: +0x6c is untraced);
+  - each blended node's renderOrder = Render Layer + 0.4·(n·1024 + sub)/2²², where n = ⌊(1 − clamp(d, 0, 200)·0.005)·4095⌋ and d is the camera's distance to the centre of the agent's world bounds (all its mesh nodes), one depth per agent as the exe's key takes the render object's depth (INFERRED: +0x6c is untraced). Until 2026-10-21 d was each node's own bounds centre, so a split mesh's sets (obj_blockSlime's outer and inner cubes, the hearts) could swap order whenever the camera crossed a quantization step between their two centres;
   - flutter_scene's depth only breaks exact ties, and Text2's +0.45/0.5/0.6 still sorts after.
 
 ### Blending in display space and alpha modes [EXE: research/2026-10-13/REPORT-crack-alpha.md]

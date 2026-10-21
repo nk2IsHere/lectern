@@ -1516,6 +1516,40 @@ class LookBinding {
     }
   }
 
+  /// The camera's distance from [eye] to the centre of [nodes]' world
+  /// bounds (an agent's mesh nodes), clamped to the alpha key's 0–200 units.
+  static double _agentDepth(List<Node> nodes, Vector3 eye) {
+    var lo = Vector3.all(double.infinity),
+        hi = Vector3.all(double.negativeInfinity);
+    var any = false;
+    for (final n in nodes) {
+      final m = n.globalTransform;
+      for (final p in n.mesh?.primitives ?? const <MeshPrimitive>[]) {
+        final b = p.geometry.localBounds;
+        if (b == null) continue;
+        for (var i = 0; i < 8; i++) {
+          final c = m.transformed3(
+            Vector3(
+              i & 1 == 0 ? b.min.x : b.max.x,
+              i & 2 == 0 ? b.min.y : b.max.y,
+              i & 4 == 0 ? b.min.z : b.max.z,
+            ),
+          );
+          Vector3.min(lo, c, lo);
+          Vector3.max(hi, c, hi);
+          any = true;
+        }
+      }
+    }
+    if (!any) {
+      if (nodes.isEmpty) return 0;
+      lo = nodes.first.globalTransform.getTranslation();
+      hi = lo;
+    }
+    final c = (lo + hi)..scale(0.5);
+    return (c - eye).length.clamp(0.0, 200.0);
+  }
+
   /// Microseconds spent in [update] phases (refresh, lights,
   /// solve, apply) and the frames counted.
   final timing = List<int>.filled(4, 0);
@@ -1546,23 +1580,22 @@ class LookBinding {
     // The alpha sort key (0x67a990: layer, then depth quantized to 12 bits,
     // then the set's sub field; ascending, back to front): a blended node's
     // renderOrder is its layer plus that fraction, so flutter_scene's own
-    // depth only breaks exact ties. The depth is the camera's distance to
-    // the node's bounds centre, quantized over 0–200 units (INFERRED: the
-    // view entry +0x6c the exe reads is untraced).
+    // depth only breaks exact ties. The depth is the render object's (the
+    // per-view entry +0x6c), one per agent: every set of the agent shares
+    // it, so its blended sets keep their set order (0x6a4704 passes the set
+    // index + 2 as sub). Here it is the camera's distance to the centre of
+    // the agent's nodes' bounds, quantized over 0–200 units (INFERRED: +0x6c
+    // is untraced). Per node, a split mesh's sets (obj_blockSlime's outer
+    // and inner cubes) could swap order whenever the camera crossed a
+    // quantization step between their two centres.
     final eye = camera?.position;
     for (final MapEntry(key: agent, value: nodes) in _layered.entries) {
       final layer = frame.agent(agent).renderLayer.toDouble();
+      double? agentDepth;
       for (final n in nodes) {
         var order = layer;
         if (_sortKey[n] case (final sub, true, _)) {
-          var d = 0.0;
-          if (eye != null) {
-            final b = n.mesh?.primitives.firstOrNull?.geometry.localBounds;
-            final c = n.globalTransform.transformed3(
-              b == null ? Vector3.zero() : b.center,
-            );
-            d = (c - eye).length.clamp(0.0, 200.0);
-          }
+          final d = agentDepth ??= eye == null ? 0.0 : _agentDepth(nodes, eye);
           final q = ((1 - d * 0.005) * 4095).floor();
           order = layer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
         }
