@@ -439,15 +439,23 @@ int numberToUnsigned(double n) {
 
 /// C `frexp`: (m, e) with [x] = m·2^e and 0.5 ≤ |m| < 1 (m = x for 0,
 /// inf and NaN, with e = 0).
+@pragma('vm:prefer-inline')
 (double, int) frexp(double x) {
   if (x == 0 || !x.isFinite) return (x, 0);
-  final b = ByteData(8)..setFloat64(0, x);
-  final bits = b.getUint64(0);
+  // The double's bits through one shared 8-byte buffer (perf: a ByteData
+  // per call; Lua hashes every number key with it).
+  _frexpF[0] = x;
+  final bits = _frexpBits[0];
   final exp = (bits >> 52) & 0x7FF;
-  if (exp == 0) {
-    final (m, e) = frexp(x * 18014398509481984.0); // 2^54
-    return (m, e - 54);
-  }
-  b.setUint64(0, (bits & ~(0x7FF << 52)) | (1022 << 52));
-  return (b.getFloat64(0), exp - 1022);
+  if (exp == 0) return _frexpSubnormal(x);
+  _frexpBits[0] = (bits & ~(0x7FF << 52)) | (1022 << 52);
+  return (_frexpF[0], exp - 1022);
 }
+
+(double, int) _frexpSubnormal(double x) {
+  final (m, e) = frexp(x * 18014398509481984.0); // 2^54
+  return (m, e - 54);
+}
+
+final _frexpF = Float64List(1);
+final _frexpBits = Int64List.view(_frexpF.buffer);

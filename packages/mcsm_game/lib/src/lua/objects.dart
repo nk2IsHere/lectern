@@ -58,7 +58,14 @@ int _parseHex64(String s) =>
     int.parse(s.substring(8), radix: 16);
 
 /// A Dart (UTF-16) string as a Lua byte string (its UTF-8 bytes).
-String luaString(String s) => latin1.decode(utf8.encode(s));
+String luaString(String s) {
+  // ASCII is its own UTF-8, read as Latin-1 (perf: the scene and agent
+  // names pass here every frame; two new objects per call).
+  for (var i = 0; i < s.length; i++) {
+    if (s.codeUnitAt(i) >= 0x80) return latin1.decode(utf8.encode(s));
+  }
+  return s;
+}
 
 /// A Symbol userdata's payload.
 final class SymbolValue {
