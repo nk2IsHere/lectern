@@ -6,6 +6,7 @@
 //
 //   dart run tool/cut_probe.dart <route.jsonl> <from>:<until>... [--slice=<dir>]
 //       [--agents=<a,b>] [--joints=<agent:joint,...>] [--chore=<name part>]
+//       [--cuts]
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -69,12 +70,68 @@ Future<void> main(List<String> args) async {
   };
   final last = <GameAgent, Vec>{};
   final choreFilter = _opt(args, 'chore');
+  // --cuts: only a line per camera cut (another camera agent, or the same one
+  // jumping more than a unit), saying whether the light rig turned in the cut
+  // frame or the next, and whether the cut frame was drawn; then the totals.
+  final cutsOnly = args.contains('--cuts');
+  (String?, Vec?, Quat?)? prev;
+  (double, int, bool, bool)? pending; // a cut: t, frame, drawn, rig turned
+  var cuts = 0, rigSame = 0, rigLate = 0, staleDrawn = 0;
   while (g.runtime.time < until) {
     final dt = replay.beforeTick(g);
     if (dt == null) break;
     postCam = null;
     g.tick(dt);
     final t = g.runtime.time;
+    if (cutsOnly) {
+      if (!inWindow(t)) {
+        prev = null;
+        pending = null;
+        continue;
+      }
+      final cam = g.scenes.bottomScene?.camera;
+      final rig = g.scenes.findAgent('lightrig_rig');
+      final now = (
+        cam?.name,
+        cam?.world.$1,
+        rig != null && rig.alive ? rig.world.$2 : null,
+      );
+      bool turned(Quat? a, Quat? b) =>
+          a != null &&
+          b != null &&
+          ((a.x - b.x).abs() +
+                  (a.y - b.y).abs() +
+                  (a.z - b.z).abs() +
+                  (a.w - b.w).abs()) >
+              1e-4;
+      if (pending case (final ct, final cf, final drawn, final same)?) {
+        final late = !same && turned(prev?.$3, now.$3);
+        if (same) rigSame++;
+        if (late) {
+          rigLate++;
+          if (drawn) staleDrawn++;
+        }
+        stdout.writeln(
+          'cut ${ct.toStringAsFixed(4)} f$cf ${drawn ? 'drawn' : 'held'} '
+          'rig ${same
+              ? 'same frame'
+              : late
+              ? 'NEXT FRAME'
+              : 'unchanged'}',
+        );
+        pending = null;
+      }
+      final p = prev;
+      if (p != null && now.$2 != null && p.$2 != null) {
+        final jump = now.$1 != p.$1 || (now.$2! - p.$2!).length > 1.0;
+        if (jump) {
+          cuts++;
+          pending = (t, g.frame, g.rendered, turned(p.$3, now.$3));
+        }
+      }
+      prev = now;
+      continue;
+    }
     if (!inWindow(t)) {
       last.clear();
       continue;
@@ -143,5 +200,11 @@ Future<void> main(List<String> args) async {
       b.write(' moved[${moved.length}] ${moved.take(8).join(' ')}');
     }
     stdout.writeln(b);
+  }
+  if (cutsOnly) {
+    stdout.writeln(
+      'cuts $cuts: rig turned in the cut frame $rigSame, the next frame '
+      '$rigLate ($staleDrawn of them with the cut frame drawn)',
+    );
   }
 }
