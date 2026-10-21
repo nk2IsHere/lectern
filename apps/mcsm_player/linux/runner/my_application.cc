@@ -148,6 +148,14 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_enable_flutter_gpu(project, TRUE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // Dart's UI isolate on its own thread, not GTK's main thread (the
+  // embedder's default): the frame's Dart work then runs beside GTK's own
+  // (event handling, presenting the last frame) instead of after it.
+  // MCSM_UI_THREAD=platform keeps the default (comparisons).
+  if (g_strcmp0(g_getenv("MCSM_UI_THREAD"), "platform") != 0) {
+    fl_dart_project_set_ui_thread_policy(
+        project, FL_UI_THREAD_POLICY_RUN_ON_SEPARATE_THREAD);
+  }
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
