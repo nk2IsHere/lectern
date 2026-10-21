@@ -113,6 +113,7 @@ class LookFrame {
   /// re-read each frame.
   final int Function(String agent)? versionOf;
   final _versions = <String, int>{};
+
   /// Agent looks [refresh] dropped (their properties moved) last frame.
   int agentsDropped = 0;
   String? _sceneAgent;
@@ -131,8 +132,6 @@ class LookFrame {
     return AgentLook.read(name, valueOf);
   });
 
-  List<double> _lightState = const [];
-  int _lightsVersion = 0;
   bool _solveReady = false;
 
   /// Each light group's lights this frame, in [lights] order (filled as
@@ -150,8 +149,9 @@ class LookFrame {
   /// cached lighting. Until it is called after a [refresh], [solve] reuses
   /// nothing.
   void beginSolve() {
-    final s = <double>[
-      for (final l in lights) ...[
+    final prints = _lightPrints..clear();
+    for (final l in lights) {
+      prints.add(<double>[
         l.type.toDouble(),
         l.on ? 1 : 0,
         ...l.color.storage,
@@ -173,20 +173,52 @@ class LookFrame {
         // The groups themselves: Lua can swap a light's groups (review I1).
         l.groups.length.toDouble(),
         ...(_groupKeyCache[l.groups] ??= _groupKeys(l.groups).toList()),
-      ],
+      ]);
+    }
+    _scenePrint = <double>[
       ...scene.ambient.storage,
       scene.lightEnvEnabled ? 1 : 0,
       scene.lightEnvIntensity,
       scene.lightEnvSaturation,
       ...scene.lightEnvTint.storage,
     ];
-    if (!_sameList(s, _lightState)) {
-      _lightState = s;
-      _lightsVersion++;
-    }
     _byGroup.clear();
+    _groupNow.clear();
     _solveReady = true;
   }
+
+  // Each light's fingerprint this frame (as [beginSolve] lists them) and the
+  // scene-wide lighting's.
+  final _lightPrints = <List<double>>[];
+  List<double> _scenePrint = const [];
+
+  // Per light group: the fingerprint of what lights its objects (its
+  // lights' prints in order, then the scene's) when its version was taken,
+  // the version, and this frame's version once asked.
+  final _groupPrint = <String, List<double>>{};
+  final _groupVersion = <String, int>{};
+  final _groupNow = <String, int>{};
+  int _versionCounter = 0;
+
+  /// [group]'s lighting version: it moves only when a light of that group
+  /// or the scene-wide lighting changed (perf: a light keyed by a chore
+  /// re-solved every object of every group, 47 ms in the recap).
+  int _versionOf(String group) => _groupNow[group] ??= () {
+    // Outside a [beginSolve]'d frame there are no prints: a version of its
+    // own, which no later key matches.
+    if (_lightPrints.length != lights.length) return ++_versionCounter;
+    final print = <double>[
+      for (var i = 0; i < lights.length; i++)
+        if (lights[i].groups.contains(group)) ..._lightPrints[i],
+      ..._scenePrint,
+    ];
+    final was = _groupPrint[group];
+    if (was == null || !_sameList(print, was)) {
+      _groupPrint[group] = print;
+      _groupVersion[group] = ++_versionCounter;
+    }
+    return _groupVersion[group]!;
+  }();
 
   /// A light's groups as numbers for the fingerprint: each Symbol's two
   /// 32-bit halves (exact as doubles), in sorted order; a name that isn't 16
@@ -227,6 +259,9 @@ class LookFrame {
   void refresh() {
     _solveReady = false;
     _byGroup.clear();
+    // Until the next beginSolve, no group has this frame's version.
+    _groupNow.clear();
+    _lightPrints.clear();
     // A light whose properties didn't move since it was last read keeps
     // what it read (the same keys give the same values).
     final lv = versionOf;
@@ -305,7 +340,7 @@ class LookFrame {
       );
     }
     final key = _SolveKey(
-      _lightsVersion,
+      _versionOf(o.group),
       o.center.clone(),
       o.radius,
       env,
