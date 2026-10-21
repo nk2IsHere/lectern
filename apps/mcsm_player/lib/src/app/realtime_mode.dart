@@ -28,6 +28,7 @@ import 'debug/profiler.dart' show UiWork;
 import 'debug/review_view.dart';
 import 'debug/saves.dart' show DebugSave, debugSaves;
 import 'input_map.dart';
+import 'os_cursor.dart';
 import 'run_trace.dart';
 import 'session.dart';
 import 'viewport.dart';
@@ -101,7 +102,8 @@ class PlayerApp extends StatefulWidget {
 }
 
 /// The runners' pointer warp (macOS MainFlutterWindow.swift, Linux
-/// my_application.cc, Windows flutter_window.cpp).
+/// my_application.cc, Windows flutter_window.cpp), and on macOS the OS
+/// cursor's hiding over the game area ([OsCursorHider]).
 const _cursorChannel = MethodChannel('mcsm/cursor');
 
 class _PlayerAppState extends State<PlayerApp>
@@ -465,6 +467,7 @@ class _PlayerAppState extends State<PlayerApp>
     _reviewWasPaused = widget.debug.paused;
     _setPaused(true);
     _history.frozen = true;
+    _osCursor.reviewing = true;
     setState(() {
       _reviewing = true;
       _reviewSaves = autoSave;
@@ -475,6 +478,7 @@ class _PlayerAppState extends State<PlayerApp>
   void _closeReview() {
     if (!_reviewing) return;
     _history.frozen = false;
+    _osCursor.reviewing = false;
     setState(() => _reviewing = false);
     if (!_reviewWasPaused) _setPaused(false);
     _gameFocus.requestFocus();
@@ -616,6 +620,14 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The pointer left the render area since its last event there.
   bool _outside = true;
+
+  /// The OS cursor is hidden while the pointer is over the game area (macOS:
+  /// the runner's NSCursor hide, so "shake to locate" has nothing to
+  /// enlarge); the panel and the review show it.
+  final _osCursor = OsCursorHider((hidden) {
+    if (!Platform.isMacOS) return;
+    _cursorChannel.invokeMethod('setHidden', hidden).catchError((_) => null);
+  });
 
   (double, double)? _cursorAt(Offset p) {
     final q = renderAreaPoint(p, viewport169(_size));
@@ -895,6 +907,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    _osCursor.dispose();
     _watchdog?.cancel();
     _trace?.close(widget.session.runtime.log.toJsonLines());
     widget.debug.profiler?.close();
@@ -1016,11 +1029,15 @@ class _PlayerAppState extends State<PlayerApp>
         cursor: SystemMouseCursors.none,
         onExit: (_) {
           _outside = true;
+          _osCursor.over = false;
           s.sim.post(const PostOp(0x310, 1));
         },
         // Out of the game area: the next in-area event re-bases the drawn
         // cursor (reentryOffset).
-        onEnter: (_) => _outside = true,
+        onEnter: (_) {
+          _outside = true;
+          _osCursor.over = true;
+        },
         child: Listener(
           onPointerDown: (e) {
             // A click on the game takes the keyboard back from the panel.

@@ -16,7 +16,18 @@ class MainFlutterWindow: NSWindow {
     CGEventSource(stateID: .combinedSessionState)?.localEventsSuppressionInterval = 0
     let cursor = FlutterMethodChannel(
       name: "mcsm/cursor", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    // setHidden(bool): the game area hides the OS cursor (the game draws
+    // S1's own). Flutter's "none" cursor is only a blank image, which
+    // macOS's shake-to-locate still enlarges; a hidden cursor has nothing to
+    // enlarge. CursorHider keeps NSCursor's hide/unhide paired and shows the
+    // cursor while the app is inactive.
+    let hider = cursorHider
     cursor.setMethodCallHandler { [weak self] call, result in
+      if call.method == "setHidden" {
+        hider.wanted = (call.arguments as? Bool) ?? false
+        result(nil)
+        return
+      }
       guard call.method == "warp", let a = call.arguments as? [Double], a.count == 2,
         let window = self
       else {
@@ -67,6 +78,17 @@ class MainFlutterWindow: NSWindow {
       self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
+    let center = NotificationCenter.default
+    center.addObserver(
+      forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+    ) { _ in hider.active = false }
+    center.addObserver(
+      forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { _ in hider.active = true }
+    center.addObserver(
+      forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+    ) { _ in hider.wanted = false }
+
     super.awakeFromNib()
     if background {
       // Small, in a corner, after setup (restoration and the nib's own
@@ -92,9 +114,47 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
+  /// The OS cursor's hiding over the game area ("mcsm/cursor" setHidden).
+  let cursorHider = CursorHider()
+
   /// Unattended runs never become the key window (no keyboard focus).
   private var background = false
   private var activity: NSObjectProtocol?
   override var canBecomeKey: Bool { background ? false : super.canBecomeKey }
   override var canBecomeMain: Bool { background ? false : super.canBecomeMain }
+}
+
+/// Hides the OS cursor while the game asks for it and the app is active,
+/// keeping NSCursor's counted hide/unhide calls paired: `hidden` is true
+/// exactly while one hide is outstanding.
+final class CursorHider {
+  init(hide: @escaping () -> Void = { NSCursor.hide() },
+       unhide: @escaping () -> Void = { NSCursor.unhide() }) {
+    self.hide = hide
+    self.unhide = unhide
+  }
+
+  private let hide: () -> Void
+  private let unhide: () -> Void
+
+  /// One NSCursor.hide() is outstanding.
+  private(set) var hidden = false
+
+  /// The game area asks for no OS cursor (the pointer is over it).
+  var wanted = false { didSet { apply() } }
+
+  /// The app is active (an inactive app's hidden cursor would stay hidden
+  /// over other apps' windows on some systems; show it meanwhile).
+  var active = true { didSet { apply() } }
+
+  private func apply() {
+    let want = wanted && active
+    if want && !hidden {
+      hide()
+      hidden = true
+    } else if !want && hidden {
+      unhide()
+      hidden = false
+    }
+  }
 }
