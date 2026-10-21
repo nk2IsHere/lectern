@@ -2,6 +2,7 @@
 // flutter_scene's internals (0.24.3 is pinned), as materials.dart does.
 // ignore_for_file: invalid_use_of_internal_member
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -74,7 +75,7 @@ class _Gobo {
 /// S1's per-caster shadow maps (research/2026-10-10/sp3e2/
 /// REPORT-shadows-specular.md §1a–1b): for the type-3 light, one 1024²
 /// orthographic depth map per caster, fitted to that caster's box, rendered
-/// into a tile of a 3×3 r32Float atlas between `Scene.update` and
+/// into a tile of an r32Float atlas between `Scene.update` and
 /// `Scene.render`. [info] holds each caster's flutter_scene world → (tile u,
 /// tile v, light depth − bias′) rows plus its tile, and the render camera.
 ///
@@ -96,22 +97,8 @@ class TtShadows {
        bounds =
            bounds ??
            AgentBounds(casters, agentNodes: agentNodes, scaleOf: scaleOf),
-       atlas = gpu.gpuContext.createTexture(
-         gpu.StorageMode.devicePrivate,
-         tiles * tile,
-         tiles * tile,
-         format: gpu.PixelFormat.r32Float,
-         enableRenderTargetUsage: true,
-         enableShaderReadUsage: true,
-       ),
-       _depth = gpu.gpuContext.createTexture(
-         gpu.StorageMode.deviceTransient,
-         tiles * tile,
-         tiles * tile,
-         format: gpu.gpuContext.defaultDepthStencilFormat,
-         enableRenderTargetUsage: true,
-         enableShaderReadUsage: false,
-       ),
+       atlas = _atlasTexture(minGrid),
+       _depth = _depthTexture(minGrid),
        _ring = [
          for (var i = 0; i < 3; i++)
            gpu.gpuContext.createTexture(
@@ -133,9 +120,54 @@ class TtShadows {
   final AgentBounds bounds;
   final bool _ownsBounds;
 
-  /// The map size (S2 §1a: 1024 at quality level 0) and the atlas grid.
+  /// The map size (S2 §1a: 1024 at quality level 0).
   static const tile = 1024;
-  static const tiles = 3;
+
+  /// The atlas grid, [grid]² tiles: [minGrid]² to start, grown (never
+  /// shrunk) to hold every caster in view, up to [maxGrid]². The exe has no
+  /// caster cap (0x680450 takes every Cast Shadow entry of the frame's render
+  /// list, each with its own 1024² map). Until 2026-10-21 the atlas held 3×3
+  /// and casters past the ninth were dropped in list order, so in a crowd
+  /// (Ep102 magnusInterior's Death Bowl: 12–15 characters in view) a
+  /// griefer's shadow went and came as others entered the frame (run
+  /// 20261021-173527 dump 13 at 1060.00 s: Olivia, Lukas and Nohr took the
+  /// slots of MaleGriefer09/10 and FemaleGriefer09).
+  static const minGrid = 3, maxGrid = 8;
+
+  /// The most casters drawn ([maxGrid]²; tt_shadow_info's caster rows).
+  static const maxCasters = maxGrid * maxGrid;
+  int _grid = minGrid;
+  int get grid => _grid;
+
+  static gpu.Texture _atlasTexture(int grid) => gpu.gpuContext.createTexture(
+    gpu.StorageMode.devicePrivate,
+    grid * tile,
+    grid * tile,
+    format: gpu.PixelFormat.r32Float,
+    enableRenderTargetUsage: true,
+    enableShaderReadUsage: true,
+  );
+
+  static gpu.Texture _depthTexture(int grid) => gpu.gpuContext.createTexture(
+    gpu.StorageMode.deviceTransient,
+    grid * tile,
+    grid * tile,
+    format: gpu.gpuContext.defaultDepthStencilFormat,
+    enableRenderTargetUsage: true,
+    enableShaderReadUsage: false,
+  );
+
+  /// Grows the atlas to hold [casters] maps (up to [maxCasters]).
+  void _ensureGrid(int casters) {
+    var g = _grid;
+    while (g * g < casters && g < maxGrid) {
+      g++;
+    }
+    if (g == _grid) return;
+    _grid = g;
+    atlas = _atlasTexture(g);
+    _depth = _depthTexture(g);
+  }
 
   /// B = Scale(s, s, 1) of the sample matrix: the map fills texels
   /// [1, 1023)² (the viewport's 1-texel gutter, sp3e3 Q4), sampled over
@@ -156,23 +188,23 @@ class TtShadows {
   final _receivers = <_Receiver>[];
   Vector4? _lastShadow;
   Vector3? _lastToward;
-  final gpu.Texture atlas;
-  final gpu.Texture _depth;
+  gpu.Texture atlas;
+  gpu.Texture _depth;
   final List<gpu.Texture> _ring;
   var _cursor = 0;
 
   var _warnedOverflow = false;
   final _rows = Float32List(4 * infoRows * 4);
 
-  /// tt_shadow_info's rows: 0..8 the casters, [cameraRow] the render camera,
-  /// then two per projector from [goboRow].
-  static const infoRows = 32;
+  /// tt_shadow_info's rows: 0..[maxCasters] − 1 the casters, [cameraRow]
+  /// the render camera, then two per projector from [goboRow].
+  static const infoRows = 96;
 
   /// tt_shadow_info's row with the render camera (the occlusion pass).
-  static const cameraRow = 15;
+  static const cameraRow = maxCasters;
 
   /// The first projector row and the most projectors the buffer holds.
-  static const goboRow = 16;
+  static const goboRow = cameraRow + 1;
   static const maxGobos = 8;
 
   /// The type-5 projectors ([addGobo]), in the scene's light order.
@@ -649,7 +681,7 @@ class TtShadows {
     // (grass, characters outside the cast group). Call [render] only for
     // frames that draw ([sceneHoldsFrame]).
     // The atlas pass opens with the first map drawn: a frame with none
-    // leaves the atlas as it was (perf: a 3072² clear and store), unread
+    // leaves the atlas as it was (perf: a 3072²-or-more clear and store), unread
     // with a caster count of 0.
     gpu.CommandBuffer? cb;
     gpu.RenderPass? atlasPass;
@@ -699,14 +731,15 @@ class TtShadows {
       visible.add((c, items));
     }
     _lap('select');
+    if (!PipelineWarm.active) _ensureGrid(math.min(visible.length, maxCasters));
     // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
     // one item per pipeline below.
     for (final (c, items) in PipelineWarm.active ? const <Never>[] : visible) {
-      if (count == tiles * tiles) {
+      if (count == maxCasters) {
         if (!_warnedOverflow) {
           _warnedOverflow = true;
           warn?.call(
-            'look: more than ${tiles * tiles} shadow casters; the '
+            'look: more than $maxCasters shadow casters; the '
             'rest are not drawn',
           );
         }
@@ -727,7 +760,7 @@ class TtShadows {
         ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
         ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
-      final tx = count % tiles, ty = count ~/ tiles;
+      final tx = count % _grid, ty = count ~/ _grid;
       final pass = passOf();
       // The map is drawn by a viewport of texels [1, 1023)² (sp3e3 Q4): the
       // 1-texel gutter keeps the clear depth, so a saturated tap past the box
@@ -778,7 +811,12 @@ class TtShadows {
         final row = m.getRow(r);
         _rows.setAll((count * 4 + r) * 4, [row.x, row.y, row.z, row.w]);
       }
-      _rows.setAll((count * 4 + 3) * 4, [tx.toDouble(), ty.toDouble(), 0, 0]);
+      _rows.setAll((count * 4 + 3) * 4, [
+        tx.toDouble(),
+        ty.toDouble(),
+        _grid.toDouble(),
+        0,
+      ]);
       drawn.add(c.agent);
       count++;
     }

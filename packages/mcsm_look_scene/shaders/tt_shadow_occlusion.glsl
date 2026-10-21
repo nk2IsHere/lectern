@@ -74,22 +74,26 @@ uniform sampler2D tt_shadow_info;
 uniform sampler2D random_lookup;
 uniform sampler2D tt_gobo_map;
 
-// The render camera in tt_shadow_info's row 15: texel 0 = screen right (xyz),
+// Caster i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
+// u, v, z; texel 3 = (tile x, tile y, the atlas grid G: G×G tiles).
+const int kMaxCasters = 64;
+
+// The render camera in tt_shadow_info's row 64: texel 0 = screen right (xyz),
 // texel 1 = the planar view depth row, texel 2 = (1/far, casters drawn),
 // texel 3 = screen up (xyz).
-const int kCameraRow = 15;
+const int kCameraRow = 64;
 
-// Projector i in rows 16 + 2i and 17 + 2i: texels 0..2 = the flutter_scene
+// Projector i in rows 65 + 2i and 66 + 2i: texels 0..2 = the flutter_scene
 // world → light clip x, y, w rows, texel 3 = (Light Intensity, 1 = drawn this
 // frame, 1 = after the shadow light in the light list); then the texture
 // matrix (m00, m01, m10, m11) and (m30, m31).
-const int kGoboRow = 16;
+const int kGoboRow = 65;
 const int kMaxGobos = 8;
 
-// One texel of tt_shadow_info (4 × 32, nearest): texture() at its centre (the
+// One texel of tt_shadow_info (4 × 96, nearest): texture() at its centre (the
 // bundle's legacy GLSL targets have no texel fetch).
 vec4 Info(int x, int y) {
-  return texture(tt_shadow_info, (vec2(float(x), float(y)) + 0.5) / vec2(4.0, 32.0));
+  return texture(tt_shadow_info, (vec2(float(x), float(y)) + 0.5) / vec2(4.0, 96.0));
 }
 
 // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
@@ -99,16 +103,16 @@ vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
 float Q8(float x) { return floor(clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 255.0; }
 
 // One texel of a caster's map (clamped to the tile, as the exe's own
-// texture clamps).
-float TtShadowDepth(vec2 tileXY, vec2 texel) {
+// texture clamps); tile = (x, y, the atlas grid).
+float TtShadowDepth(vec3 tile, vec2 texel) {
   float n = material_params.shadow_screen.z;
   vec2 c = clamp(texel, vec2(0.0), vec2(n - 1.0));
-  return texture(tt_shadow_atlas, (tileXY + (c + 0.5) / n) / 3.0).r;
+  return texture(tt_shadow_atlas, (tile.xy + (c + 0.5) / n) / tile.z).r;
 }
 
 // D24X8 hardware PCF (VAR_PCF_SAMPLE): a bilinear-weighted 2×2 compare at the
 // saturated tap coordinate.
-float TtTapLit(vec2 t, vec2 tileXY, float z) {
+float TtTapLit(vec2 t, vec3 tileXY, float z) {
   float n = material_params.shadow_screen.z;
   vec2 tex = clamp(t, 0.0, 1.0) * n - 0.5;
   vec2 b = floor(tex);
@@ -135,7 +139,7 @@ float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
   if (s.x < -m || s.x > 1.0 + m || s.y < -m || s.y > 1.0 + m) {
     return 0.0;
   }
-  vec2 tileXY = Info(3, i).xy;
+  vec3 tileXY = Info(3, i).xyz;
   float z = clamp(s.z, 0.0, 1.0);
   float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
               TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
@@ -174,7 +178,7 @@ void main() {
     vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) *
                    2.0 - 1.0;
     float occ = 0.0;
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < kMaxCasters; i++) {
       if (float(i) >= casters) {
         break;
       }
