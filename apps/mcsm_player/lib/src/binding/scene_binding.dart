@@ -424,9 +424,13 @@ class SceneBinding {
   final _seenVersion = <String, int>{};
 
   /// Whether [agent]'s property version moved since it was last applied.
-  bool _changed(String agent, int Function(String agent) versionOf) {
+  /// [key]: the agent's lowerName.
+  bool _changed(
+    String agent,
+    String key,
+    int Function(String agent) versionOf,
+  ) {
     final v = versionOf(agent);
-    final key = lowerName(agent);
     if (_seenVersion[key] == v) return false;
     _seenVersion[key] = v;
     return true;
@@ -533,8 +537,11 @@ class SceneBinding {
     // the game holds properties for).
     final touched = <String>{};
     void consider(String agent) {
-      if (!_nodes.containsKey(lowerName(agent))) return;
-      if (versionOf == null || _changed(agent, versionOf)) touched.add(agent);
+      final lower = lowerName(agent);
+      if (!_nodes.containsKey(lower)) return;
+      if (versionOf == null || _changed(agent, lower, versionOf)) {
+        touched.add(agent);
+      }
     }
 
     states.keys.forEach(consider);
