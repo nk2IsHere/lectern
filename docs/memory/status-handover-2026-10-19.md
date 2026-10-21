@@ -52,3 +52,9 @@ Landed: smaa (1eb875d, standard SMAA), bow (b7d4efa, faithful: no code change), 
   - perfsim's: the container-mutation replica fix, the zero-copy pose handover, the ownership note (31cbd1f4). The coordinator checked treehouse D1 captures (10.53/40 s, frames, audio and events, inline and isolate) byte-identical to main before merging.
   - Not landed: perfsim's WIP f58e5008 on fix-perfsim (Linux sim placement: written, not measured).
   - Next steps are in perf's NOTES.md and status-perf-thread-ownership.md. Reconcile the remaining work with the user after the session limit resets.
+
+## 2026-10-21 (night): run 20261021-173527's issues
+
+- **Landed:** looks (a3d80a15: runtime lights so hint dots are lit, macOS NSCursor hidden over the game area, per-agent alpha-sort depth, Ep102 colour checks in visual.md) and cuts (28db3723: Movers at the exe's frame step + lazy poses, so lights and look-ats turn in the cut frame; no shadow-caster cap, atlas up to 8×8; cut_probe/chore_voices tools). Old route recordings drift in interactive stretches since cuts (frame order changed).
+- **Open from that run:** dump 12 glasses (user: red and blue lenses, Xbox footage at data/reference/oracle/ep102-axel/footage_xbox_announcer_glasses.png; ours and the WARP exe draw near grey; suspect vertex colours), dump 22 Magnus self-shadow flicker (exe close-up), dump 4 (arm/box, orange line), the bigger shadow atlas's GPU cost and memory in crowds, user to check macOS shake-to-locate. Floating fire (5) and flying lever (24) are shipped chore data, unconfirmed on the exe (the Magnus Courtyard debug start stalls in the VM).
+- **Running:** `engine` agent (mcsm6: per-attachment formats, release new-gen flag, profile flags, MRT glow, retained encoding; worktree data/work/src-engine, branch fix-engine, VM 2 for Windows builds). The coordinator publishes the GitHub release after landing. Coordinator notes: data/work/coordinator/QUEUE.md.
