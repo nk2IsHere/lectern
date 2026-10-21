@@ -278,7 +278,11 @@ class LookFrame {
           final f = l.finalColor;
           if (!l.on || (f.x == 0 && f.y == 0 && f.z == 0 && f.w == 0)) {
             v = -1;
-          } else if ((o.center - l.position).length - radius >
+          } else if ((_reach
+                        ..setFrom(o.center)
+                        ..sub(l.position))
+                      .length -
+                  radius >
               l.maxDistance) {
             v = -2;
           } else {
@@ -310,7 +314,7 @@ class LookFrame {
   List<double> _lastScenePrint = const [];
   int _sceneVersion2 = 0;
   int _solveFrame = 0;
-
+  static final _reach = Vector3.zero();
 
   /// A light's groups as numbers for the fingerprint: each Symbol's two
   /// 32-bit halves (exact as doubles), in sorted order; a name that isn't 16

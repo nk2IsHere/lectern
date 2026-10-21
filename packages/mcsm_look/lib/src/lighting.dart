@@ -79,6 +79,15 @@ double mergeSphere(Vector3 c, double r, Vector3 c2, double r2) {
   return (r + l + r2) * 0.5;
 }
 
+// [lightObject]'s temporaries, written in place (the same float32 values the
+// vector operators' fresh vectors held: `a - b` is a copy of a less b,
+// `v / n` a copy of v scaled by 1/n, `c.xyz * s` the xyz scaled by s; perf:
+// thousands of vectors a frame). fold reads its direction and colour before
+// the next one is written.
+final _dir = Vector3.zero();
+final _unit = Vector3.zero();
+final _col = Vector3.zero();
+
 /// Gathers, ranks, slots and folds [lights] (one group's set) for an object
 /// at [center] with [radius], as 0x6b8ee0 → 0x688350 → 0x980f10/0x9f3070 do
 /// (REPORT-look-re §3.1–3.3).
@@ -105,7 +114,11 @@ ObjectLighting lightObject({
       case LightKind.directional:
         dirs.add(l);
       case LightKind.localAmbient:
-        final d2 = (l.position - center).length2;
+        final d2 =
+            (_dir
+                  ..setFrom(l.position)
+                  ..sub(center))
+                .length2;
         if (d2 < ambientD2) {
           ambientD2 = d2;
           ambient = l;
@@ -113,7 +126,11 @@ ObjectLighting lightObject({
       case LightKind.shadow:
         shadow = l;
       case LightKind.point || LightKind.other:
-        final d = (center - l.position).length;
+        final d =
+            (_dir
+                  ..setFrom(center)
+                  ..sub(l.position))
+                .length;
         if (d - radius > l.maxDistance) continue;
         final rng = math.max(l.maxDistance - l.minDistance, 0.01);
         final a1 = math.max(
@@ -211,7 +228,9 @@ ObjectLighting lightObject({
     accA[0] += a * k0;
     final len = dir.length;
     if (len < 1e-12) return; // a light at the centre: DC only
-    final d = dir / len;
+    final d = _unit
+      ..setFrom(dir)
+      ..scale(1.0 / len);
     final k1 = 12 / 17 * (2 / 3 - w / 6);
     acc[1].addScaled(c, k1 * d.y);
     acc[2].addScaled(c, k1 * d.z);
@@ -243,16 +262,34 @@ ObjectLighting lightObject({
     if (f < 1 && foldable(c.light)) {
       final s = (1 - f) * c.light.diffuseIntensity * c.att;
       final fc = c.light.finalColor;
-      fold(c.light.position - center, fc.xyz * s, c.light.wrap, fc.w * s);
+      fold(
+        _dir
+          ..setFrom(c.light.position)
+          ..sub(center),
+        _col
+          ..setValues(fc.x, fc.y, fc.z)
+          ..scale(s),
+        c.light.wrap,
+        fc.w * s,
+      );
     }
   }
   for (final c in rest) {
     if (!foldable(c.light)) continue;
     final s = c.att * c.light.diffuseIntensity;
     final fc = c.light.finalColor;
-    final col = fc.xyz * s;
+    final col = _col
+      ..setValues(fc.x, fc.y, fc.z)
+      ..scale(s);
     if (c.light.type == 1 || c.light.type == 7) {
-      fold(c.light.position - center, col, c.light.wrap, fc.w * s);
+      fold(
+        _dir
+          ..setFrom(c.light.position)
+          ..sub(center),
+        col,
+        c.light.wrap,
+        fc.w * s,
+      );
     } else {
       folded = true;
       track(col, fc.w * s);
@@ -265,7 +302,9 @@ ObjectLighting lightObject({
     final fc = l.finalColor;
     fold(
       l.direction,
-      fc.xyz * l.diffuseIntensity,
+      _col
+        ..setValues(fc.x, fc.y, fc.z)
+        ..scale(l.diffuseIntensity),
       l.wrap,
       fc.w * l.diffuseIntensity,
     );
