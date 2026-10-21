@@ -679,6 +679,53 @@ Branch `fix-magnus`. The user's Ep102 run 20261018-205331 dropped from 36 fps (2
 - **Native stacks:** `sample <pid> 10 -file out.txt` on the release player. The engine's symbols come from `data/flutter/bin/cache/artifacts/engine/darwin-x64-release/FlutterMacOS.xcframework/.../dSYMs` (it matches the bundled framework's UUID).
 - **Profile in short windows** with `--start-at=t:<s> --until=<s>` (fast-forward runs at about 8× real time), not the full 430 s run. The user asked not to have to babysit long runs.
 
+## UI, GPU and memory pass (perf agent, 2026-10-20/21; sim side was perfsim's)
+
+Every change kept captures byte-identical. The capture sets: D1, the recap, TownFair, WildernessTile, EllieWitherstorm and MagnusCourtyard.
+
+**GPU**
+- The occlusion pass skips a caster whose taps all fall in the tile gutter.
+- The depth prepass and the occlusion pass are one merged pass (flutter_scene P15).
+- Display passthrough (P16; the intended pixel change was 1.33 %).
+- Hidden outline hulls and the lazy atlas pass draw nothing.
+- At load ~8, EllieWitherstorm's GPU work is ~10 ms a frame. The big scenes are bound by the UI thread, not the GPU.
+- Per-pass GPU durations inflate when the GPU has slack (DVFS). Check how busy the GPU is before trusting a pass's ms.
+- Tool: `MCSM_GPU_PASS_LOG` plus `tools/profiler/gpu_trace.sh` and `gpu_passes.py`.
+
+**Scene switches**
+- Warm-ups are skipped or partial; a preloaded host does its look's first update ahead (`preApply`, 0.8 ms per frame).
+- Lighting is re-solved per light group.
+- A look is kept when the values it read haven't changed. The host's valueOf records each read; flipbook UV keys alone drop only the UVs.
+- Recap switch frames: looks re-read went from 200–340 to 3–4, and look time from 49–102 ms to 18–35 ms.
+- MagnusCourtyard: re-reads per frame 29 → 5. WildernessTile: 46 → 1, look 5.3 → 3.6 ms.
+
+**Steady UI**
+- Particles are filled in place, each emitter samples its curve once, and an emitter outside the view isn't filled.
+- AgentBounds re-collects only the bodies whose own items changed. EllieWitherstorm's moving signposts rebuild their world-text meshes every frame, and the full re-collect was 9 % of UI time.
+- The world-text rebuild key is compared as bits.
+- Packed poses go through one scratch JointValue.
+
+**Memory**
+- A loaded scene drops its payloads' CPU bytes once everything is realized. The 72 preloaded UI scenes kept ~420 MB alive this way.
+- Recap run to 75 s: footprint peak 5.7 → 4.4 GB, at the end 5.2 → 3.4 GB.
+- The render targets are ~430 MB at 3600×2014. RGBA32F occlusion and linear depth need the engine patch (per-attachment formats).
+
+**Linux**
+- The runner gives the Dart UI isolate its own thread. Before, GTK's main thread ran Dart's frame work after GTK's own work: ~73 % busy, frames at 33–42 ms. Now frames are 16.7 or 33.3 ms.
+- Real-GPU A/B runs on the workstation are described in [[status-players-linux-windows]].
+
+**Measurement**
+- Allocation profile (Dart 3.13.5): getAllocationProfile's accumulated equals current, and reset does nothing. Its numbers are heap contents, not allocation rates.
+- Allocation traces (`PROFILE_TRACE`, every isolate) are real, but they miss large typed data, and the sample ring keeps only about the last 2 s.
+
+**Engine-side list for the mcsm6 release** (approved; done after this pass):
+1. **Per-attachment colour formats in Flutter GPU pipelines.** `lib/gpu/render_pass.cc` GetOrCreatePipeline takes attachment 0's format for every target.
+   - Today the merged occlusion and linear-depth targets are both RGBA32F.
+   - With the patch, the exe's RGBA8 occlusion buffer and an R32F linear depth save ~280 MB of render targets and occlusion/filter bandwidth.
+2. **Release builds accept `--new_gen_semi_max_size`.** Today `switches.cc` allows only `--(no-)enable-isolate-groups` under FLUTTER_RELEASE.
+   - Scavenges stop the whole isolate group: EllieWitherstorm runs 22 a second of a 16 MB new space, about 1 ms each.
+3. **Optional tooling:** `--no-inline-alloc` and `--profile_vm` in profile builds, for complete allocation and native-stack profiles.
+
 ## Diagnosing a long frame gap
 
 | Signal | Cause |
