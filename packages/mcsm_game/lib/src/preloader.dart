@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show Runtime;
 
 import 'lua/objects.dart' show symbolOfLua;
 
@@ -153,6 +154,66 @@ class Preloader {
       namedByLogic: true,
     );
     _ahead[id] = want;
+  }
+
+  /// `ScenePreload` ([scene]): what the scene's setup reads, parsed ahead
+  /// (perf: an Ep102 recap scene's setup read ~150 `.prop` records and its
+  /// agents' skeletons from disk in its first frame): each agent's prop
+  /// records (their parents follow as they land), its skeleton, and the
+  /// chores and clips of its base layers (the walk animator's idle, face
+  /// and eyes, as the scene data sets them; resolved on a worker).
+  void scene(String scene) {
+    try {
+      final agents = [...slice.sceneAgents(scene)];
+      for (final a in agents) {
+        if (a.skeleton case final stem?) slice.prefetchSkeleton(stem);
+        final props = a.json['parents'] ?? a.json['props'];
+        for (final p in (props as List? ?? const [])) {
+          if (p is String && p.isNotEmpty) slice.prefetchPropRecord(p);
+        }
+      }
+      slice
+          .agentValuesOnWorker(agents, Runtime.baseLayerKeys)
+          ?.then((values) {
+            for (var i = 0; i < agents.length && i < values.length; i++) {
+              for (final v in values[i]) {
+                _baseLayer(v, agents[i].skeleton);
+              }
+            }
+          })
+          .catchError((Object _) {});
+    } catch (_) {
+      // Best-effort (see [_safely]).
+    }
+  }
+
+  /// A base layer's chore or clip for an agent of skeleton [stem]: a chore
+  /// plays with `default` remapped to the agent, so its clips are the
+  /// agent's skeleton's (what [_chore]'s chain can't name).
+  void _baseLayer(Object? value, String? stem) {
+    if (Runtime.baseLayerAnim(value) case final anm?) {
+      _safely(
+        () => stem != null
+            ? slice.prefetchClip(stem, anm)
+            : slice.prefetchPropClip(anm),
+      );
+    } else if (Runtime.baseLayerChore(value) case final file?) {
+      choreFile(file);
+      _safely(
+        () => slice.prefetchChore(file).then((_) {
+          final c = slice.cachedChore(file);
+          for (final r in c?.resources ?? const <ResourceData>[]) {
+            final f = r.file;
+            if (r.kind != ResourceKind.animation || f == null) continue;
+            _safely(
+              () => stem != null
+                  ? slice.prefetchClip(stem, f)
+                  : slice.prefetchPropClip(f),
+            );
+          }
+        }),
+      );
+    }
   }
 
   /// A UI scene ([scene], `ui_*.scene`) was added: its own chores (the
@@ -424,36 +485,60 @@ class Preloader {
     }
     for (final a in c.agents) {
       final entry = slice.agent(a.name);
-      if (entry == null) continue;
-      final stem = entry.skeleton;
-      for (final i in a.resources) {
-        if (i < 0 || i >= c.resources.length) continue;
-        final r = c.resources[i];
-        final file = r.file;
-        switch (r.kind) {
-          // The clips the engine binds (ChoreEngine's resource pass): the
-          // skeleton's, or a skeleton-less agent's prop clip.
-          case ResourceKind.animation when file != null:
-            _safely(
-              () => stem != null
-                  ? slice.prefetchClip(stem, file, priority: priority)
-                  : slice.prefetchPropClip(file, priority: priority),
-            );
-          // A voice line's lip-sync clip (resource mFlags & 0x402 skip it,
-          // 0x627054).
-          case ResourceKind.languageRes when stem != null:
-            if (r.flags & 0x402 != 0) break;
-            final line = slice.line(r.nameCrc);
-            if (line == null) break;
-            _safely(
-              () => slice.prefetchClip(
-                stem,
-                '${line.clip}.anm',
-                priority: priority,
-              ),
-            );
-          default:
-        }
+      // A nested chore's agent (`default`, or a name through the remap)
+      // drives its parent chore agent's scene agent (ChoreInst._nest): the
+      // skeletons its parents' agents have.
+      final stems = entry != null
+          ? [entry.skeleton]
+          : [...?_nestedStems[lowerName(c.name)]];
+      for (final stem in stems) {
+        _agentClips(c, a, stem, priority);
+      }
+    }
+  }
+
+  /// The skeletons (null: none) of the agents a nested chore was reached
+  /// from, by its lower-case name (perf: its `default` agent's clips).
+  final _nestedStems = <String, Set<String?>>{};
+
+  /// The clips agent [a] of [c] binds on skeleton [stem] (null: a prop
+  /// clip), and the hints for its nested chores.
+  void _agentClips(
+    ChoreData c,
+    AgentData a,
+    String? stem,
+    JobPriority priority,
+  ) {
+    for (final i in a.resources) {
+      if (i < 0 || i >= c.resources.length) continue;
+      final r = c.resources[i];
+      final file = r.file;
+      if (r.kind == ResourceKind.chore && file != null) {
+        (_nestedStems[lowerName(file)] ??= {}).add(stem);
+      }
+      switch (r.kind) {
+        // The clips the engine binds (ChoreEngine's resource pass): the
+        // skeleton's, or a skeleton-less agent's prop clip.
+        case ResourceKind.animation when file != null:
+          _safely(
+            () => stem != null
+                ? slice.prefetchClip(stem, file, priority: priority)
+                : slice.prefetchPropClip(file, priority: priority),
+          );
+        // A voice line's lip-sync clip (resource mFlags & 0x402 skip it,
+        // 0x627054).
+        case ResourceKind.languageRes when stem != null:
+          if (r.flags & 0x402 != 0) break;
+          final line = slice.line(r.nameCrc);
+          if (line == null) break;
+          _safely(
+            () => slice.prefetchClip(
+              stem,
+              '${line.clip}.anm',
+              priority: priority,
+            ),
+          );
+        default:
       }
     }
   }

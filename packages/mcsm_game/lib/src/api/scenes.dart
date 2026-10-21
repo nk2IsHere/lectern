@@ -46,6 +46,7 @@ void bindSceneApi(LuaContext ctx) {
       s.preloadRequests.add(scene.name);
     }
     final p = s.preloader;
+    p?.scene(scene.name);
     final entry = s.slice.agent(scene.name, scene: scene.name);
     if (p == null || entry == null) return 0;
     final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');

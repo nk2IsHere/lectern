@@ -493,8 +493,136 @@ class SliceIndex {
     () => _timed('skeleton', stem, () => _skeleton(stem)),
   );
 
-  SkeletonData? _skeleton(String stem) {
-    final j = _json('skeletons/$stem.json');
+  SkeletonData? _skeleton(String stem) =>
+      _parseSkeleton(_json('skeletons/$stem.json'));
+
+  static SkeletonData? _loadSkeleton(String path) => _parseSkeleton(
+    jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
+  );
+
+  /// The agents of [scene] (its manifest entries and runtime ones).
+  Iterable<SliceAgent> sceneAgents(String scene) =>
+      _byScene[lowerName(scene)]?.values ?? const [];
+
+  /// [stem]'s skeleton parsed on a worker into the skeleton cache (perf: a
+  /// scene's setup asks for its agents' skeletons).
+  void prefetchSkeleton(
+    String stem, {
+    JobPriority priority = JobPriority.preload,
+  }) {
+    if (_skeletons.containsKey(stem)) return;
+    final f = File('$root/skeletons/$stem.json');
+    if (!f.existsSync()) return;
+    _prefetchInto('skeleton $stem', f.path, _loadSkeleton, (r) {
+      _skeletons.putIfAbsent(stem, () => r);
+    }, priority);
+  }
+
+  /// Runs [load] of [path] on the pool and hands its result to [land]
+  /// (nothing when the pool is gone or the load fails: the synchronous
+  /// getter then loads it where the game asks).
+  void _prefetchInto<T>(
+    String id,
+    String path,
+    T? Function(String path) load,
+    void Function(T? r) land,
+    JobPriority priority,
+  ) {
+    final pool = jobs;
+    if (pool == null || _inflight.containsKey(id)) return;
+    final f = pool
+        .run(_job(load, path), priority: priority, label: id)
+        .then<void>((r) {
+          if (identical(jobs, pool)) land(r);
+        }, onError: (Object _) {})
+        .whenComplete(() {
+          _inflight.remove(id);
+        });
+    _inflight[id] = f;
+  }
+
+  /// [agentValueOf] of each of [agents] for each of [keys], computed on a
+  /// worker from the manifest entries and the prop files (perf: what a
+  /// scene's setup will play, known before the game loads its props); null
+  /// without a pool. Values are the slice's JSON, as [agentValueOf] gives.
+  Future<List<List<Object?>>>? agentValuesOnWorker(
+    List<SliceAgent> agents,
+    List<String> keys, {
+    JobPriority priority = JobPriority.preload,
+  }) {
+    final pool = jobs;
+    if (pool == null) return null;
+    final job = _agentValuesJob(
+      root,
+      [
+        for (final a in agents)
+          (
+            (a.json['keys'] as Map?) ?? const {},
+            [...(a.json['props'] as List? ?? const []).whereType<String>()],
+          ),
+      ],
+      [for (final k in keys) (k, symbolOf(k))],
+    );
+    return pool.run(job, priority: priority, label: 'agent values');
+  }
+
+  /// The worker's half of [agentValuesOnWorker] (a static closure: it must
+  /// not capture this index).
+  static List<List<Object?>> Function() _agentValuesJob(
+    String root,
+    List<(Map<Object?, Object?>, List<String>)> agents,
+    List<(String, String)> keys,
+  ) => () {
+    Map<String, String>? listing;
+    final merged = <String, Map<String, Object?>?>{};
+    File? find(String file) {
+      final exact = File('$root/json/prop/$file.json');
+      if (exact.existsSync()) return exact;
+      listing ??= {
+        for (final f in Directory('$root/json/prop').listSync().whereType<File>())
+          f.uri.pathSegments.last.toLowerCase(): f.path,
+      };
+      final path = listing!['$file.json'.toLowerCase()];
+      return path == null ? null : File(path);
+    }
+
+    // [SliceIndex._prop]: the parents' keys, then the file's own.
+    Map<String, Object?>? prop(String file, Set<String> seen) {
+      if (!seen.add(file.toLowerCase())) return null;
+      final f = find(file);
+      if (f == null) return null;
+      final set =
+          (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map? ?? const {};
+      final out = <String, Object?>{};
+      for (final p in (set['parents'] as List? ?? const []).cast<Map>()) {
+        if (p['file'] case final String parent when parent.isNotEmpty) {
+          out.addAll(prop(parent, seen) ?? const {});
+        }
+      }
+      for (final p in (set['props'] as List? ?? const []).cast<Map>()) {
+        out[(p['key'] as Map)[r'$sym'] as String] = p['value'];
+      }
+      return out;
+    }
+
+    return [
+      for (final (own, props) in agents)
+        [
+          for (final (key, sym) in keys)
+            () {
+              if (own.containsKey(key)) return own[key];
+              if (own.containsKey(sym)) return own[sym];
+              for (final file in props) {
+                final p = merged[file.toLowerCase()] ??= prop(file, {});
+                if (p != null && p.containsKey(sym)) return p[sym];
+              }
+              return null;
+            }(),
+        ],
+    ];
+  };
+
+  static SkeletonData? _parseSkeleton(Map<String, Object?>? j) {
     if (j == null) return null;
     List<double> d(Object? v) => [
       for (final x in v as List) (x as num).toDouble(),
@@ -636,8 +764,14 @@ class SliceIndex {
 
   /// The typed record (the PropertySet root: version, flags, parents,
   /// typed props) of `.prop` [file], or null when the slice doesn't have it.
-  Map<String, Object?>? propRecord(String file) =>
-      _timed('prop', lowerName(file), () => _propRecord(file));
+  /// A record [prefetchPropRecord] parsed is handed over (once; the same
+  /// data a read gives).
+  Map<String, Object?>? propRecord(String file) {
+    final key = lowerName(file);
+    _recordsAsked.add(key);
+    if (_records.remove(key) case final r?) return r.cast<String, Object?>();
+    return _timed('prop', key, () => _propRecord(file));
+  }
 
   Map<String, Object?>? _propRecord(String file) {
     final f = _find('json/prop', '$file.json');
@@ -645,6 +779,35 @@ class SliceIndex {
     return (_json(f.path.substring(root.length + 1))!['root'] as Map)
         .cast<String, Object?>();
   }
+
+  /// Records parsed ahead and not asked for yet, and the records asked for.
+  final _records = <String, Map<Object?, Object?>>{};
+  final _recordsAsked = <String>{};
+
+  /// [file]'s record parsed on a worker for [propRecord], then its parents'
+  /// (perf: a scene's setup reads every agent's props).
+  void prefetchPropRecord(
+    String file, {
+    JobPriority priority = JobPriority.preload,
+  }) {
+    final key = lowerName(file);
+    if (_recordsAsked.contains(key) || _records.containsKey(key)) return;
+    final f = _find('json/prop', '$file.json');
+    if (f == null) return;
+    _prefetchInto('prop $key', f.path, _loadPropRecord, (r) {
+      // Asked meanwhile: the game read it itself.
+      if (r == null || _recordsAsked.contains(key)) return;
+      _records[key] = r;
+      for (final p in (r['parents'] as List? ?? const [])) {
+        if (p case {'file': final String parent} when parent.isNotEmpty) {
+          prefetchPropRecord(parent, priority: priority);
+        }
+      }
+    }, priority);
+  }
+
+  static Map<Object?, Object?>? _loadPropRecord(String path) =>
+      (jsonDecode(File(path).readAsStringSync()) as Map)['root'] as Map?;
 
   /// A `.prop`'s values by key Symbol (16 hex), its parents merged under its
   /// own keys; null when the slice doesn't have it. Values are the slice's
