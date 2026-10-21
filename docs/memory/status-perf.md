@@ -729,6 +729,14 @@ Every change kept captures byte-identical. The capture sets: D1, the recap, Town
 2. **Release builds accept `--new_gen_semi_max_size`.** Today `switches.cc` allows only `--(no-)enable-isolate-groups` under FLUTTER_RELEASE.
    - Scavenges stop the whole isolate group: EllieWitherstorm runs 22 a second of a 16 MB new space, about 1 ms each.
 3. **Optional tooling:** `--no-inline-alloc` and `--profile_vm` in profile builds, for complete allocation and native-stack profiles.
+4. **The glow mask drawn by the scene pass as a second target** (needs item 1). The glow mask is ~6 % of the UI thread in WildernessTile: ~350 draws that re-encode every opaque item only to write its glow value (0 for most) over its own depth. The exe writes glow in its G-buffer pass. Expected: one encode pass fewer, ~1–1.5 ms UI and 0.5–2 ms GPU.
+5. **Retained/indirect command encoding for static items** (Metal indirect command buffers or render bundles through Flutter GPU).
+   - Draw encode is ~42 % of the UI thread in the big scenes, at ~5 µs per draw. Dart is ~65 % of the thread; the native draw is ~9 %.
+   - Every item has its own material instance, so instancing can't merge draws.
+   - ~60 % of items are static (WildernessTile: 404 items, 155 skinned).
+   - Expected: 2–3 ms UI.
+
+**Release profiling:** build with `--split-debug-info=<dir>`, run `sample <pid>`, and map each `kDartSnapshotText + offset` to `0x4000 + offset` in `xcrun llvm-nm -n <dir>/app.darwin-arm64.symbols`. The perf agent's scratch scripts samp2/3/4.py (self/callers/callees) do this.
 
 ## Diagnosing a long frame gap
 
