@@ -354,10 +354,31 @@ class LookBinding {
       }
     }
 
+    // A scene whose every item draws through pipelines an earlier warm-up
+    // built (the same vertex stage, variant, culling, and fragment shader;
+    // a TtMesh draw's alternates go with its vertex stage) has nothing to
+    // build: its warm-up frame would only encode (perf: tens of ms at each
+    // scene switch, the recap's Ep101 copies sharing their materials).
+    scene.update(0.0);
+    final keys = <(Object, Object?, bool, Object, bool, bool)>{
+      for (final it in scene.renderScene.items)
+        (
+          it.geometry.vertexShader,
+          // ignore: invalid_use_of_internal_member
+          it.geometry.materialVertexVariant,
+          it.material.doubleSided,
+          byMaterial.containsKey(it.material)
+              ? _ttAssets
+              : it.material.fragmentShader,
+          it.material.isOpaque(),
+          it.instanceTransforms != null,
+        ),
+    };
     final camera = PerspectiveCamera();
     final size = ui.Size(width > 0 ? width : 1280, height > 0 ? height : 720);
     // The occlusion buffer's targets come with the first render size.
     if (_screenWidth <= 0) setScreen(size.width, size.height);
+    if (keys.isNotEmpty && _warmedKeys.containsAll(keys)) return;
     // FX_PostColor runs once the scene's first update gives it a pass.
     final post = postColor;
     final postWas = post?.warm();
@@ -380,7 +401,11 @@ class LookBinding {
       if (post != null && postWas == false) post.enabled = false;
       if (dofWas == false) dof!.enabled = false;
     }
+    _warmedKeys.addAll(keys);
   }
+
+  /// The pipeline keys warm-ups built so far (every look's).
+  static final _warmedKeys = <(Object, Object?, bool, Object, bool, bool)>{};
 
   static final _ttAssets = [
     for (final (blend, additive, depthWrite) in const [
