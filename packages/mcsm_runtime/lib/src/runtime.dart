@@ -190,6 +190,23 @@ class Runtime {
   /// set R. Reads go X → E (transient) → R (runtime, survives LoadScript) →
   /// S (the scene file's AgentInfo keys) → the class `.prop` files.
   PropSet agentSet(String agent, {SliceAgent? entry}) {
+    // By name, where the slice says names resolve the same until its
+    // agentEpoch moves (the player's replica): one lookup by the caller's
+    // string (perf: the binding and look ask per agent per frame).
+    if (entry == null && slice.namesCacheable) {
+      if (_xEpoch != slice.agentEpoch) {
+        _xByExact.clear();
+        _xEpoch = slice.agentEpoch;
+      }
+      return _xByExact[agent] ??= _agentSet(agent, null);
+    }
+    return _agentSet(agent, entry);
+  }
+
+  final _xByExact = <String, PropSet>{};
+  int _xEpoch = -1;
+
+  PropSet _agentSet(String agent, SliceAgent? entry) {
     final a = entry ?? slice.agent(agent);
     // Sets are never dropped, so an agent's is found once (perf, episode:
     // no key strings per frame).

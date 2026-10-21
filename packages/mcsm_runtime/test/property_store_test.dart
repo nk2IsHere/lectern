@@ -99,8 +99,7 @@ void main() {
   // (0x42af50); KeyInfo::SetValue (0x42d160) guards only an existing value.
   test('a write equal to an inherited value creates the local key and calls '
       'back; a second equal write is silent', () {
-    final agent = store.agent('Reuben')
-      ..addParent(store.resource('mid.prop')!);
+    final agent = store.agent('Reuben')..addParent(store.resource('mid.prop')!);
     final inherited = agent.get(kA)!.value;
     agent.addKeyCallback(kA, 'f');
     flush();
@@ -299,6 +298,45 @@ void main() {
       c.create(kB, 'int32', 4);
       expect(a.deepVersion, c.version);
       expect(b.deepVersion, c.version);
+    });
+
+    // perf (the UI's per-agent versions): a memo holds across the clock
+    // until the set or an ancestor changes. Random parents and writes, each
+    // answer checked against the latest version among the set's ancestors.
+    test('memos across clocks match a full walk', () {
+      final s = PropertyStore();
+      final sets = [for (var i = 0; i < 40; i++) s.named('s$i')];
+      int expected(PropSet x) {
+        var v = x.version;
+        for (final p in x.parents) {
+          final pv = expected(p);
+          if (pv > v) v = pv;
+        }
+        return v;
+      }
+
+      var seed = 12345;
+      int next(int n) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed % n;
+      }
+
+      for (var step = 0; step < 4000; step++) {
+        final i = next(sets.length);
+        switch (next(4)) {
+          case 0 when i > 0:
+            // Parents have lower numbers: no cycles.
+            sets[i].addParent(sets[next(i)]);
+          case 1:
+            sets[i].put(kA + next(3), PropValue('int32', step));
+          default:
+            expect(
+              sets[i].deepVersion,
+              expected(sets[i]),
+              reason: 'step $step',
+            );
+        }
+      }
     });
   });
 

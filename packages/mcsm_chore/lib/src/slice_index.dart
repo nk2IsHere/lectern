@@ -216,7 +216,29 @@ class SliceIndex {
 
   /// The game's live agent for a (lower-case) name, when one is active: a
   /// name lookup then answers that agent's own entry (its scene's).
-  SliceAgent? Function(String lowerName)? liveAgent;
+  SliceAgent? Function(String lowerName)? get liveAgent => _liveAgent;
+  set liveAgent(SliceAgent? Function(String lowerName)? f) {
+    _liveAgent = f;
+    liveAgentReportsChanges = false;
+    agentEpoch++;
+  }
+
+  SliceAgent? Function(String lowerName)? _liveAgent;
+
+  /// Set by [liveAgent]'s owner when it calls [liveAgentsChanged] whenever
+  /// its answers may change (the player's game view): name lookups may then
+  /// be cached per [agentEpoch] ([namesCacheable]).
+  bool liveAgentReportsChanges = false;
+
+  /// Bumped when a name may resolve to another entry: [addRuntimeAgent], a
+  /// new [liveAgent], [liveAgentsChanged].
+  int agentEpoch = 0;
+
+  /// [liveAgent]'s answers may have changed.
+  void liveAgentsChanged() => agentEpoch++;
+
+  /// Whether [agent]'s answer for a name holds while [agentEpoch] does.
+  bool get namesCacheable => _liveAgent == null || liveAgentReportsChanges;
 
   final _agents = <String, SliceAgent>{};
   final _unresolved = <String>{};
@@ -451,7 +473,7 @@ class SliceIndex {
       final s = _byScene[lowerName(scene)]?[n];
       if (s != null) return s;
     }
-    final resolver = liveAgent;
+    final resolver = _liveAgent;
     if (resolver == null) return _agents[n];
     final live = resolver(n);
     if (live != null) return live;
@@ -482,6 +504,7 @@ class SliceIndex {
     _manifestCount ??= _all.length;
     _all.add(a..index = _all.length);
     _runtime.add(lowerName(name));
+    agentEpoch++;
     return a;
   }
 

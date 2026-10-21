@@ -98,24 +98,40 @@ class PropSet {
   /// [PropertyStore.clock] at this set's last change (own keys written,
   /// put, removed or cleared; a parent added). Reads don't change it.
   int version = 0;
-  void _bump() => version = ++store.clock;
+  void _bump() {
+    version = ++store.clock;
+    _dirtyDeep();
+  }
+
+  // This set's and every descendant's deepVersion memo is stale. A clean
+  // set's ancestors are clean (a memo is made after its parents' own), so
+  // the walk down stops at a set that is dirty already.
+  void _dirtyDeep() {
+    if (_deepClean) {
+      _deepClean = false;
+      for (final c in _children) {
+        c._dirtyDeep();
+      }
+    }
+  }
 
   /// The latest change here or in any ancestor: parents are shared .prop
   /// sets, so a write to one changes every set that inherits it (perf spec
   /// R3, the look's and the binding's change-only caches).
   int get deepVersion {
     if (parents.isEmpty) return version;
-    if (_deepAt == store.clock) return _deepMemo;
+    if (_deepClean || _deepAt == store.clock) return _deepMemo;
     _epoch++;
     return _deepVersion(_epoch, store.clock);
   }
 
-  // A walk's answer holds until the store's clock moves (every write and
-  // every addParent bumps it), so the shared class props are walked once a
-  // frame, not once per agent (perf, episode). A set whose walk was cut
+  // A walk's answer holds until this set or an ancestor changes (every
+  // write and every parent change bumps the set, which dirties it and its
+  // descendants), so an agent whose chain didn't change answers without a
+  // walk (perf, the UI's per-agent versions). A set whose walk was cut
   // short by a cycle memoizes nothing.
   int _deepVersion(int epoch, int clock) {
-    if (_deepAt == clock) return _deepMemo;
+    if (_deepClean || _deepAt == clock) return _deepMemo;
     if (_visit == epoch) {
       _cuts++;
       return 0;
@@ -130,10 +146,12 @@ class PropSet {
     if (_cuts == cuts) {
       _deepAt = clock;
       _deepMemo = v;
+      _deepClean = true;
     }
     return v;
   }
 
+  bool _deepClean = false;
   int _deepAt = -1;
   int _deepMemo = 0;
   static int _cuts = 0;

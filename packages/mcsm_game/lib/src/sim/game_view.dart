@@ -36,6 +36,7 @@ class GameView {
     runtime.onTouch = (kind, agent, entry) =>
         onInput?.call(TouchOp(kind, agent, entry?.index));
     slice.liveAgent = (n) => _byName[n]?.first.data;
+    slice.liveAgentReportsChanges = true;
   }
 
   /// The player's slice (the same slice on disk as the sim's).
@@ -104,6 +105,7 @@ class GameView {
         _byName.putIfAbsent(a.name.toLowerCase(), () => []).add(a);
         _byEntry[entry] = a;
       }
+      slice.liveAgentsChanged();
     }
     runtime.applyPropDelta(f.props);
     if (f.skeletons.isNotEmpty) _poses.addSkeletons(f.skeletons);
