@@ -2,6 +2,8 @@
 
 import 'dart:typed_data';
 
+import 'table.dart' show luaHashSeed, luaStringHash;
+
 /// An upvalue descriptor: captured from the enclosing function's registers
 /// ([inStack]) or from its upvalues, at [index].
 class UpvalDesc {
@@ -18,6 +20,13 @@ class LocVar {
   final int startPc;
   final int endPc;
 }
+
+/// One String object per distinct constant text across loaded chunks
+/// (perf: a table key and a later lookup by the same constant are then
+/// the same object, so the key compare is an identity test; Lua can't tell
+/// equal strings apart).
+String internConstant(String s) => _interned.putIfAbsent(s, () => s);
+final _interned = <String, String>{};
 
 class LuaProto {
   LuaProto({
@@ -49,6 +58,13 @@ class LuaProto {
 
   /// nil, bool, double (float32 value) or String.
   final List<Object?> constants;
+
+  /// Each String constant's Lua hash (`luaStringHash`, the fixed seed), 0
+  /// for the rest: table reads by a constant key skip hashing it (perf).
+  late final Int32List constHash = Int32List.fromList([
+    for (final k in constants)
+      k is String ? luaStringHash(k, luaHashSeed) : 0,
+  ]);
   final List<LuaProto> protos;
   final List<UpvalDesc> upvalues;
   final String? source;

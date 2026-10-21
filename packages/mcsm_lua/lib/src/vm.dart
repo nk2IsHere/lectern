@@ -319,6 +319,7 @@ void execute(LuaThread L) {
     final cl = ci.cl!;
     final p = cl.p;
     final k = p.constants;
+    final kh = p.constHash;
     final code = p.code;
     final base = ci.base;
     while (true) {
@@ -348,7 +349,9 @@ void execute(LuaThread L) {
           final key = isK(c) ? k[c & 0xFF] : stack[base + c];
           final t = cl.upvals[b].v;
           if (t is LuaTable && key is String) {
-            final v = t.getStr(key);
+            final v = isK(c)
+                ? t.getStrH(key, kh[c & 0xFF])
+                : t.getStr(key);
             if (v != null || fastTM(t.metatable, TM.index) == null) {
               stack[ra] = v;
               continue;
@@ -361,7 +364,9 @@ void execute(LuaThread L) {
           final key = isK(c) ? k[c & 0xFF] : stack[base + c];
           final t = stack[b];
           if (t is LuaTable) {
-            final v = t.get(key);
+            final v = isK(c) && key is String
+                ? t.getStrH(key, kh[c & 0xFF])
+                : t.get(key);
             if (v != null || fastTM(t.metatable, TM.index) == null) {
               stack[ra] = v;
               continue;
@@ -398,7 +403,15 @@ void execute(LuaThread L) {
           final c = argC(i);
           final rb = stack[b];
           stack[ra + 1] = rb;
-          getTable(L, rb, isK(c) ? k[c & 0xFF] : stack[base + c], ra, b);
+          final key = isK(c) ? k[c & 0xFF] : stack[base + c];
+          if (rb is LuaTable && isK(c) && key is String) {
+            final v = rb.getStrH(key, kh[c & 0xFF]);
+            if (v != null || fastTM(rb.metatable, TM.index) == null) {
+              stack[ra] = v;
+              continue;
+            }
+          }
+          getTable(L, rb, key, ra, b);
         case Op.ADD:
         case Op.SUB:
         case Op.MUL:

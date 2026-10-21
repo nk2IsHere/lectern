@@ -159,6 +159,17 @@ class LuaTable extends LuaObject {
   /// `luaH_getstr` (raw).
   Object? getStr(String key) => _load(_slotOfStr(key));
 
+  /// [getStr] with [key]'s [luaStringHash] given ([LuaProto.constHash]).
+  Object? getStrH(String key, int hash) {
+    var n = hash & (_sizeNode - 1);
+    do {
+      final k = _nk[n];
+      if (k is String && (identical(k, key) || k == key)) return _nv[n];
+      n = _nn[n];
+    } while (n >= 0);
+    return null;
+  }
+
   /// `luaH_set` + assignment (raw): creates the key even when [value] is
   /// nil, as `luaV_settable` and `lua_rawset` do. Clears [flags].
   void set(Object? key, Object? value) {

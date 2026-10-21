@@ -103,7 +103,10 @@ class _Loader {
         0 => null,
         1 => byte() != 0,
         3 => number(),
-        4 => string(),
+        4 => switch (string()) {
+          final String s => internConstant(s),
+          null => null,
+        },
         _ => error('corrupted'),
       };
     }
