@@ -47,6 +47,7 @@ class ReviewView extends StatefulWidget {
 class _ReviewViewState extends State<ReviewView> {
   final _focus = FocusNode();
   final _note = TextEditingController();
+  final _noteFocus = FocusNode();
 
   /// The shown frame, frames back from the newest.
   int _back = 0;
@@ -81,6 +82,7 @@ class _ReviewViewState extends State<ReviewView> {
     _image?.dispose();
     _focus.dispose();
     _note.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -105,6 +107,18 @@ class _ReviewViewState extends State<ReviewView> {
     final hw = HardwareKeyboard.instance;
     final step = hw.isShiftPressed ? 10 : 1;
     final cmd = hw.isMetaPressed || hw.isControlPressed;
+    // Typing a note: every key is the text field's (digits, arrows, ⌘Z)
+    // except save, and Escape, which leaves the field for the frame.
+    if (_noteFocus.hasFocus) {
+      if (cmd && k == LogicalKeyboardKey.keyS) {
+        _save();
+      } else if (k == LogicalKeyboardKey.escape) {
+        _focus.requestFocus();
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
     if (k == LogicalKeyboardKey.arrowLeft) {
       _go(_back + step);
     } else if (k == LogicalKeyboardKey.arrowRight) {
@@ -342,8 +356,7 @@ class _ReviewViewState extends State<ReviewView> {
                           icon: const Icon(Icons.chevron_right),
                           color: Colors.white,
                         ),
-                        SizedBox(
-                          width: 300,
+                        Flexible(
                           child: Text(
                             meta == null
                                 ? 'no frames kept (--history=0?)'
@@ -351,11 +364,15 @@ class _ReviewViewState extends State<ReviewView> {
                                       '(${(meta.wall - _h.metaAt(0).wall).toStringAsFixed(2)} s, '
                                       'frame ${meta.frame}, ${_back + 1}/$_count)',
                             style: small,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
-                    Row(
+                    // Tools (wrap on a narrow window: the F1 panel takes
+                    // room), then the note with save and close.
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         for (final (t, label) in const [
                           (MarkTool.point, '1 Point'),
@@ -379,10 +396,14 @@ class _ReviewViewState extends State<ReviewView> {
                           onPressed: () => setState(_frameMarks.clear),
                           child: const Text('Clear frame'),
                         ),
-                        const SizedBox(width: 8),
+                      ],
+                    ),
+                    Row(
+                      children: [
                         Expanded(
                           child: TextField(
                             controller: _note,
+                            focusNode: _noteFocus,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
