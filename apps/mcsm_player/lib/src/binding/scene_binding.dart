@@ -410,16 +410,22 @@ class SceneBinding {
           continue;
         }
       }
-      final v = JointValue(
-        Quaternion(d[o], d[o + 1], d[o + 2], d[o + 3]),
-        Vector3(d[o + 4], d[o + 5], d[o + 6]),
-      );
+      // One scratch value for every joint: _writeJoint reads it and keeps
+      // copies (perf: two Float32Lists and three objects per changed joint).
+      final v = _packedValue;
+      v.rotation.setValues(d[o], d[o + 1], d[o + 2], d[o + 3]);
+      v.translation.setValues(d[o + 4], d[o + 5], d[o + 6]);
       writes[i] = _writeJoint(a, n, a.packedScales[i]!, w, v);
     }
   }
 
   /// Joint transforms written so far (diagnostics, tests).
   int jointWrites = 0;
+
+  static final _packedValue = JointValue(
+    Quaternion(0, 0, 0, 1),
+    Vector3.zero(),
+  );
 
   final _seenVersion = <String, int>{};
 
