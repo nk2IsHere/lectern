@@ -28,8 +28,11 @@
 // mirror.versions times the player's per-frame version check (every
 // property agent's set and deepVersion on the replica).
 // BENCH_FRAMES=<path> writes one {"t": …} line per frame, so
-// tools/profiler can attach (dart --observe) and window on game time.
+// tools/profiler can attach (dart --observe) and window on game time;
+// MCSM_BENCH_TAGS=1 runs each game phase under a UserTag of its name, so a
+// profile's samples can be split by phase.
 import 'dart:convert';
+import 'dart:developer';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -191,9 +194,13 @@ Future<void> main(List<String> args) async {
     mark = now;
   }
 
+  final tags = <String, UserTag>{};
   g.onPhase = (p) {
     close();
     phase = p;
+    if (Platform.environment['MCSM_BENCH_TAGS'] == '1') {
+      (tags[p] ??= UserTag(p)).makeCurrent();
+    }
   };
   g.onFrameTime = qteProbe(g);
   // The slice's lazy loads, as the player's profiler records them (inside

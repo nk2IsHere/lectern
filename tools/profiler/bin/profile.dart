@@ -9,6 +9,8 @@
 //
 // dart run tools/profiler/bin/profile.dart <wsUri> <frames.jsonl> <outDir>
 //     <name>:<t0>:<t1>...
+//
+// PROFILE_PERIOD=<µs> sets the sampling period (default 1000).
 import 'dart:convert';
 import 'dart:io';
 
@@ -48,7 +50,10 @@ Future<void> main(List<String> args) async {
   final frames = args[1];
   final out = Directory(args[2])..createSync(recursive: true);
   await vm.setFlag('profiler', 'true');
-  await vm.setFlag('profile_period', '1000');
+  await vm.setFlag(
+    'profile_period',
+    Platform.environment['PROFILE_PERIOD'] ?? '1000',
+  );
   await vm.setVMTimelineFlags(['GC']);
   for (final w in [for (final a in args.skip(3)) a.split(':')]) {
     final name = w[0];
