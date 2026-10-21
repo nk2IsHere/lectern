@@ -983,7 +983,25 @@ class Session {
     sw.reset();
     worldText?.apply(camera: camera is PerspectiveCamera ? camera : null);
     onTiming?.call('worldText', sw.elapsedMicroseconds / 1000);
+    sw.reset();
+    _preApplyHosts();
+    onTiming?.call('look.preApply', sw.elapsedMicroseconds / 1000);
     presenting = shown;
     return camera;
   }
+
+  /// A preloaded 3D host not shown yet does part of its look's first update
+  /// each frame ([LookBinding.preApply], within [_preApplyBudget]), so the
+  /// frame that shows it applies only what changed since.
+  void _preApplyHosts() {
+    for (final h in hosts.all) {
+      if (h.applied || identical(h, hosts.current)) continue;
+      final l = h.look;
+      if (l == null || l.preApplied) continue;
+      l.preApply(_preApplyBudget);
+      return;
+    }
+  }
+
+  static const _preApplyBudget = Duration(microseconds: 800);
 }

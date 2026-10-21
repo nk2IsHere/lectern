@@ -1509,6 +1509,7 @@ class LookBinding {
     }
 
     timedFrames++;
+    _preDone = true;
     frame.refresh();
     // The alpha sort key (0x67a990: layer, then depth quantized to 12 bits,
     // then the set's sub field; ascending, back to front): a blended node's
@@ -1612,176 +1613,11 @@ class LookBinding {
     // alone rewrites that constant and rebuilds nothing.
     final planeSame = _lastPlane == plane;
     if (!planeSame) _lastPlane.setFrom(plane);
-    var rebuilt = 0;
+    _rebuilt = 0;
     lap(1);
     final boundFrame = ++_boundFrame;
     for (final o in _objects) {
-      _bound(o, boundFrame);
-      // The LightEnv point (Telltale frame) only where the solve samples
-      // the probes; it reads no point otherwise.
-      final env = o.lightEnvNode ?? o.agentNode;
-      final p =
-          env == null ||
-              frame.probes == null ||
-              !frame.scene.lightEnvEnabled ||
-              !frame.agent(o.look.agent).lightEnv
-          ? null
-          : mirrorTransform(env.globalTransform).getTranslation();
-      final lighting = frame.solve(o.look, lightEnvPoint: p);
-      final id = o.id;
-      final last = o.packed;
-      // Reused lighting packs to the same constants: nothing to write.
-      final reuse = o.look.reused && last != null;
-      // Only what changed reaches the materials (most objects are static
-      // between camera cuts; each write costs CPU time per draw). The
-      // object's map is packed once, then rewritten in place: no per-frame
-      // maps that outlive the frame.
-      final changed = _changed..clear();
-      final Map<String, Vector4> packed;
-      if (reuse) {
-        packed = last;
-      } else if (last == null) {
-        packed = o.packed = packLighting(lighting);
-        changed.addAll(packed.keys);
-      } else {
-        packed = last;
-        final now = packLightingInto(_scratch, lighting);
-        for (final k in lightingKeys) {
-          final v = now[k]!;
-          final was = last[k]!;
-          if (was != v) {
-            changed.add(k);
-            was.setFrom(v);
-          }
-        }
-      }
-      _packed[id] = packed;
-      lap(2);
-      // The material constants follow the agent's and the scene's keys each
-      // frame (chores key fog, colours, constant alpha: 3e review I1); they
-      // are rebuilt only when one of their inputs changed.
-      final look = frame.agent(o.look.agent);
-      final sc = frame.scene;
-      final bool rebuild;
-      if (frameSame &&
-          o.inputs != null &&
-          identical(o.inputsLook, look) &&
-          o.inputsDraws == o.draws.length) {
-        for (final d in o.draws) {
-          d.readKeys(look);
-        }
-        rebuild = false;
-      } else {
-        for (final d in o.draws) {
-          d.readKeys(look);
-        }
-        final inputs = [
-          sc.fogEnabled,
-          sc.fogNear,
-          sc.fogFar,
-          sc.fogColor,
-          look.fogOverride,
-          look.fogMeshEnabled,
-          look.fogMeshNear,
-          look.fogMeshFar,
-          look.fogMeshColor,
-          look.diffuseColor,
-          look.emissionColor,
-          look.alphaRef,
-          look.vertexAlpha,
-          look.specularColor,
-          look.specularIntensity,
-          _exposure,
-          look.renderFxColorEnabled,
-          look.renderColorCorrection,
-          // Chores key the diffuse texture's Light Color Diffuse (the heart
-          // outline's hit flash). Its Move/Scale keys (fx_blockBreak's crack,
-          // the burning trees' fire flipbooks every frame) feed `uv_xform`
-          // alone: written below without a rebuild.
-          for (final d in o.draws) d.tintKeys,
-          // The texture instance's draw keys and the alpha mode they give.
-          for (final d in o.draws) d.instanceKeys,
-          for (final d in o.draws) d.emissiveKey,
-          look.alphaForced,
-          look.blendDepthWrite,
-        ];
-        rebuild = !_sameInputs(o.inputs, inputs);
-        if (rebuild) rebuilt++;
-        o
-          ..inputs = inputs
-          ..inputsLook = look
-          ..inputsDraws = o.draws.length;
-      }
-      for (final d in o.draws) {
-        if (rebuild) {
-          // The alpha path follows the instance's Alpha Mode and forced
-          // alpha; a set that starts to glow joins the glow draws.
-          d.mode = _modeOf(d.tt, look);
-          _useVariant(o, d, look, d.mode);
-          if (!d.inGlow && glow != null && _glows(d, look)) {
-            d.inGlow = true;
-            _glowDraws.add((o.look.agent, d));
-          }
-        } else if (d.variantLoaded) {
-          // A variant that finished loading since.
-          d.variantLoaded = false;
-          _useVariant(o, d, look, d.mode);
-        }
-        for (final k in changed) {
-          d.material.parameters.setVec4(k, packed[k]!);
-        }
-        final keysRead = d.keysRead;
-        d.keysRead = false;
-        if (rebuild) {
-          d.spec = _spec(d.tt, look);
-        } else {
-          // As materialParams writes them: the texture's UV keys (new only
-          // when the keys were re-read), and the plane unless the agent
-          // opts out.
-          if (keysRead) {
-            final uv = d.statics['uv_xform'];
-            if (uv != null && uv != d.uvKeys) {
-              uv.setFrom(d.uvKeys);
-              d.material.parameters.setVec4('uv_xform', uv);
-            }
-          }
-          if (!planeSame) {
-            final want = look.renderFxColorEnabled ? plane : _zero4;
-            final was = d.statics['color_plane'];
-            if (was != null && was != want) {
-              was.setFrom(want);
-              d.material.parameters.setVec4('color_plane', was);
-            }
-          }
-        }
-        // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
-        d.prim?.visible = !d.textureHidden && d.visibleKey;
-        // `<stem> - Texture` (0x6a4790): chores swap the texture.
-        _showTexture(d, d.lookTexture ?? d.overrideTexture);
-        // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
-        final specOn = specularOn(d.spec, lighting);
-        if (!rebuild && specOn == d.specOn) continue;
-        d.specOn = specOn;
-        final c = _constantsFor(
-          d.tt,
-          look,
-          sc,
-          _exposure,
-          d.spec,
-          specOn,
-          plane,
-          mode: d.mode,
-          instance: d.instanceKeys,
-          emissiveKey: d.emissiveKey,
-        );
-        for (final MapEntry(:key, :value) in c.entries) {
-          if (d.statics[key] != value) {
-            d.material.parameters.setVec4(key, value);
-          }
-        }
-        d.statics = c;
-      }
-      lap(3);
+      _updateObject(o, boundFrame, frameSame, planeSame, plane, lap);
     }
     _updateGlow();
     _updateOutlines(camera);
@@ -1791,10 +1627,253 @@ class LookBinding {
       }
       // Diagnostics (perf): objects whose material inputs changed, and
       // whether the frame-wide ones did.
-      f('count.look.rebuilt', rebuilt.toDouble());
+      f('count.look.rebuilt', _rebuilt.toDouble());
       f('count.look.agentsReread', frame.agentsDropped.toDouble());
       if (!frameSame) f('count.look.frameChanged', 1);
     }
+  }
+
+  var _rebuilt = 0;
+
+  /// [preApply]'s next object, and whether it finished.
+  int _preCursor = 0;
+  bool _preDone = false;
+
+  /// Whether [preApply] (or an [update]) did the first update's work.
+  bool get preApplied => _preDone;
+
+  /// Before the look's first [update] (a preloaded scene not shown yet):
+  /// spends up to [budget] of that update's per-object work (lighting and
+  /// material constants, read from the frame as it is now), so the first
+  /// shown frame applies only what changed since (perf: a new host's first
+  /// update wrote every constant of every draw, 90 ms at the recap's
+  /// switches). Returns whether it is done; a later [update] makes it so.
+  /// Frame-wide inputs (fog, exposure, the FX Color plane) changing between
+  /// two calls redo the objects done so far.
+  bool preApply(Duration budget) {
+    if (_preDone) return true;
+    final sw = Stopwatch()..start();
+    frame.refresh();
+    for (final l in frame.lights) {
+      final n = _nodes[l.name.toLowerCase()];
+      if (n == null) continue;
+      final t = telltaleTransform(n.globalTransform);
+      l
+        ..position = t.position
+        ..rotation = t.rotation
+        ..direction = exeRotate(t.rotation, Vector3(0, 0, 1));
+    }
+    final plane = colorPlaneNow = colorPlane(frame.scene, camera: cameraFx);
+    frame.beginSolve();
+    final sc0 = frame.scene;
+    final frameInputs = <Object?>[
+      sc0.fogEnabled,
+      sc0.fogNear,
+      sc0.fogFar,
+      sc0.fogColor,
+      _exposure,
+    ];
+    final frameSame = _sameInputs(_frameInputs, frameInputs);
+    _frameInputs = frameInputs;
+    final planeSame = _lastPlane == plane;
+    if (!planeSame) _lastPlane.setFrom(plane);
+    if ((!frameSame || !planeSame) && _preCursor > 0) {
+      // The objects done so far took the old frame-wide inputs: redone.
+      for (var i = 0; i < _preCursor; i++) {
+        _objects[i].inputs = null;
+      }
+      _preCursor = 0;
+    }
+    final boundFrame = ++_boundFrame;
+    while (_preCursor < _objects.length && sw.elapsed < budget) {
+      _updateObject(
+        _objects[_preCursor++],
+        boundFrame,
+        frameSame,
+        planeSame,
+        plane,
+        null,
+      );
+    }
+    return _preDone = _preCursor == _objects.length;
+  }
+
+  /// One object's lighting and material constants for this frame (the body
+  /// of [update]'s loop, also run by [preApply]).
+  void _updateObject(
+    _Object o,
+    int boundFrame,
+    bool frameSame,
+    bool planeSame,
+    Vector4 plane,
+    void Function(int i)? lap,
+  ) {
+    _bound(o, boundFrame);
+    // The LightEnv point (Telltale frame) only where the solve samples
+    // the probes; it reads no point otherwise.
+    final env = o.lightEnvNode ?? o.agentNode;
+    final p =
+        env == null ||
+            frame.probes == null ||
+            !frame.scene.lightEnvEnabled ||
+            !frame.agent(o.look.agent).lightEnv
+        ? null
+        : mirrorTransform(env.globalTransform).getTranslation();
+    final lighting = frame.solve(o.look, lightEnvPoint: p);
+    final id = o.id;
+    final last = o.packed;
+    // Reused lighting packs to the same constants: nothing to write.
+    final reuse = o.look.reused && last != null;
+    // Only what changed reaches the materials (most objects are static
+    // between camera cuts; each write costs CPU time per draw). The
+    // object's map is packed once, then rewritten in place: no per-frame
+    // maps that outlive the frame.
+    final changed = _changed..clear();
+    final Map<String, Vector4> packed;
+    if (reuse) {
+      packed = last;
+    } else if (last == null) {
+      packed = o.packed = packLighting(lighting);
+      changed.addAll(packed.keys);
+    } else {
+      packed = last;
+      final now = packLightingInto(_scratch, lighting);
+      for (final k in lightingKeys) {
+        final v = now[k]!;
+        final was = last[k]!;
+        if (was != v) {
+          changed.add(k);
+          was.setFrom(v);
+        }
+      }
+    }
+    _packed[id] = packed;
+    lap?.call(2);
+    // The material constants follow the agent's and the scene's keys each
+    // frame (chores key fog, colours, constant alpha: 3e review I1); they
+    // are rebuilt only when one of their inputs changed.
+    final look = frame.agent(o.look.agent);
+    final sc = frame.scene;
+    final bool rebuild;
+    if (frameSame &&
+        o.inputs != null &&
+        identical(o.inputsLook, look) &&
+        o.inputsDraws == o.draws.length) {
+      for (final d in o.draws) {
+        d.readKeys(look);
+      }
+      rebuild = false;
+    } else {
+      for (final d in o.draws) {
+        d.readKeys(look);
+      }
+      final inputs = [
+        sc.fogEnabled,
+        sc.fogNear,
+        sc.fogFar,
+        sc.fogColor,
+        look.fogOverride,
+        look.fogMeshEnabled,
+        look.fogMeshNear,
+        look.fogMeshFar,
+        look.fogMeshColor,
+        look.diffuseColor,
+        look.emissionColor,
+        look.alphaRef,
+        look.vertexAlpha,
+        look.specularColor,
+        look.specularIntensity,
+        _exposure,
+        look.renderFxColorEnabled,
+        look.renderColorCorrection,
+        // Chores key the diffuse texture's Light Color Diffuse (the heart
+        // outline's hit flash). Its Move/Scale keys (fx_blockBreak's crack,
+        // the burning trees' fire flipbooks every frame) feed `uv_xform`
+        // alone: written below without a rebuild.
+        for (final d in o.draws) d.tintKeys,
+        // The texture instance's draw keys and the alpha mode they give.
+        for (final d in o.draws) d.instanceKeys,
+        for (final d in o.draws) d.emissiveKey,
+        look.alphaForced,
+        look.blendDepthWrite,
+      ];
+      rebuild = !_sameInputs(o.inputs, inputs);
+      if (rebuild) _rebuilt++;
+      o
+        ..inputs = inputs
+        ..inputsLook = look
+        ..inputsDraws = o.draws.length;
+    }
+    for (final d in o.draws) {
+      if (rebuild) {
+        // The alpha path follows the instance's Alpha Mode and forced
+        // alpha; a set that starts to glow joins the glow draws.
+        d.mode = _modeOf(d.tt, look);
+        _useVariant(o, d, look, d.mode);
+        if (!d.inGlow && glow != null && _glows(d, look)) {
+          d.inGlow = true;
+          _glowDraws.add((o.look.agent, d));
+        }
+      } else if (d.variantLoaded) {
+        // A variant that finished loading since.
+        d.variantLoaded = false;
+        _useVariant(o, d, look, d.mode);
+      }
+      for (final k in changed) {
+        d.material.parameters.setVec4(k, packed[k]!);
+      }
+      final keysRead = d.keysRead;
+      d.keysRead = false;
+      if (rebuild) {
+        d.spec = _spec(d.tt, look);
+      } else {
+        // As materialParams writes them: the texture's UV keys (new only
+        // when the keys were re-read), and the plane unless the agent
+        // opts out.
+        if (keysRead) {
+          final uv = d.statics['uv_xform'];
+          if (uv != null && uv != d.uvKeys) {
+            uv.setFrom(d.uvKeys);
+            d.material.parameters.setVec4('uv_xform', uv);
+          }
+        }
+        if (!planeSame) {
+          final want = look.renderFxColorEnabled ? plane : _zero4;
+          final was = d.statics['color_plane'];
+          if (was != null && was != want) {
+            was.setFrom(want);
+            d.material.parameters.setVec4('color_plane', was);
+          }
+        }
+      }
+      // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
+      d.prim?.visible = !d.textureHidden && d.visibleKey;
+      // `<stem> - Texture` (0x6a4790): chores swap the texture.
+      _showTexture(d, d.lookTexture ?? d.overrideTexture);
+      // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).
+      final specOn = specularOn(d.spec, lighting);
+      if (!rebuild && specOn == d.specOn) continue;
+      d.specOn = specOn;
+      final c = _constantsFor(
+        d.tt,
+        look,
+        sc,
+        _exposure,
+        d.spec,
+        specOn,
+        plane,
+        mode: d.mode,
+        instance: d.instanceKeys,
+        emissiveKey: d.emissiveKey,
+      );
+      for (final MapEntry(:key, :value) in c.entries) {
+        if (d.statics[key] != value) {
+          d.material.parameters.setVec4(key, value);
+        }
+      }
+      d.statics = c;
+    }
+    lap?.call(3);
   }
 
   static const _lapNames = [
