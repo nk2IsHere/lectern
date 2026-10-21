@@ -158,6 +158,39 @@ class LookFrame {
   final ProbeSet? probes;
   final _probeStates = <String, _ProbeState>{};
   final List<TtLight> lights;
+
+  /// A light agent the game created at run time (Lua `AgentCreate` of a
+  /// prop inheriting module_light: ReticleSelection.lua's `light_ui_dots`,
+  /// the Local Ambient Light of the hint dots' group): it joins the scene's
+  /// light list at its end, as the exe appends lights in creation order
+  /// (0x4953f0). Its keys come from [valueOf] like the scene's lights'.
+  void addLight(String name) {
+    final lower = name.toLowerCase();
+    if (lights.any((l) => l.name.toLowerCase() == lower)) return;
+    lights.add(lightFromKeys(name, (k) => valueOf(name, k)));
+    _lightsChanged();
+  }
+
+  /// A runtime light destroyed ([addLight]'s, or any light by [name]).
+  void removeLight(String name) {
+    final lower = name.toLowerCase();
+    final before = lights.length;
+    lights.removeWhere((l) => l.name.toLowerCase() == lower);
+    if (lights.length == before) return;
+    _lightVersions.remove(name);
+    _lightsChanged();
+  }
+
+  /// The light list changed: the per-light caches (indexed by position) are
+  /// rebuilt and every object re-solves.
+  void _lightsChanged() {
+    _lightIndex.clear();
+    _lastPrints.clear();
+    _lightVersions2.clear();
+    _byGroup.clear();
+    _solveReady = false;
+  }
+
   SceneLook scene;
   final _agents = <String, AgentLook>{};
 

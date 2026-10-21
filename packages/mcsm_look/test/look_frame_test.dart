@@ -102,6 +102,44 @@ void main() {
     expect(after, closeTo(before * 0.75, 1e-6));
   });
 
+  test('a light the game creates at run time joins the frame (ReticleSelection '
+      '.lua\'s light_ui_dots: a Local Ambient Light of the dots\' group) and '
+      'leaves it when destroyed', () {
+    manifest({});
+    final slice = SliceIndex(fx.path);
+    // The runtime agent's keys come from the game's property sets, not the
+    // manifest: a Local Ambient Light in group cccc….
+    Object? v(String agent, String key) => agent == 'light_ui_dots'
+        ? switch (key) {
+            'Light Type' => {'mLightType': 2},
+            'Light Groups' => [
+              {r'$sym': 'cccccccccccccccc'},
+            ],
+            _ => null,
+          }
+        : slice.agentValue(agent, key);
+    final frame = LookFrame(slice, v);
+    final dot = LookObject('A', 'cccccccccccccccc', lightmapped: false)
+      ..center = Vector3(40, 3, -7);
+    frame.beginSolve();
+    // Without the light the dot's group is unlit: the DC term is the scene's
+    // ambient alone (black).
+    expect(frame.solve(dot).sh.first, Vector3.zero());
+    frame.addLight('light_ui_dots');
+    frame.addLight('light_ui_dots'); // once only
+    expect(frame.lights.where((l) => l.name == 'light_ui_dots').length, 1);
+    expect(frame.lights.last.name, 'light_ui_dots');
+    frame.refresh();
+    frame.beginSolve();
+    // A local ambient light adds its colour to the DC term at any distance.
+    expect(frame.solve(dot).sh.first, Vector3(1, 1, 1));
+    frame.removeLight('light_ui_dots');
+    frame.refresh();
+    frame.beginSolve();
+    expect(frame.solve(dot).sh.first, Vector3.zero());
+    expect(frame.lights.map((l) => l.name), ['key', 'other']);
+  });
+
   test('agent look keys follow the overlay each frame (3e review I1: a chore '
       'keying Render Constant Alpha or fog must reach the material)', () {
     manifest({});

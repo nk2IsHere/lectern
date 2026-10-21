@@ -92,6 +92,12 @@ void bindLifecycleApi(LuaContext ctx) {
           );
     final camProps = s.runtime.props.resource('module_camera.prop');
     final isCamera = camProps != null && prop.isOrInherits(camProps);
+    // AgentModules_Setup gives props inheriting module_light a Light
+    // (ReticleSelection.lua's light_ui_dots from ui_dotLight.prop): the look
+    // takes `light` agents into its light list, as the slicer kinds them.
+    final lightProps = s.runtime.props.resource('module_light.prop');
+    final isLight =
+        !isCamera && lightProps != null && prop.isOrInherits(lightProps);
     final lower = name.toLowerCase();
     final info = scene.agentData
         .where((d) => lowerName(d.name) == lower)
@@ -107,7 +113,11 @@ void bindLifecycleApi(LuaContext ctx) {
         info ??
         s.slice.addRuntimeAgent(name, {
           // AgentModules_Setup gives props inheriting module_camera a Camera.
-          'kind': isCamera ? 'camera' : 'other',
+          'kind': isCamera
+              ? 'camera'
+              : isLight
+              ? 'light'
+              : 'other',
           'skeleton': null,
           // Its creating scene keys its property sets (`<agent>:<scene>`);
           // a single-scene slice's main scene leaves agents untagged.

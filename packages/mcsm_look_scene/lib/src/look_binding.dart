@@ -500,6 +500,13 @@ class LookBinding {
     _objects.addAll(await more(sub, glbFiles));
   }
 
+  /// A light agent the game created at run time (its node is [attachAgent]'s
+  /// [sub]): it lights its groups' objects from now on (LookFrame.addLight).
+  void addLight(String name) => frame.addLight(name);
+
+  /// A runtime light destroyed.
+  void removeLight(String name) => frame.removeLight(name);
+
   /// A runtime agent destroyed ([sub], as [attachAgent] took it): its
   /// objects, render-order nodes, glow draws and named nodes leave the look.
   void detachAgent(Node sub) {

@@ -146,6 +146,9 @@ class SceneHost {
               '$slice/$m',
           ]);
           ready.add((a, node));
+          // A light (a prop inheriting module_light): the look lights its
+          // groups with it (ReticleSelection.lua's light_ui_dots).
+          if (a.data.kind == 'light') look?.addLight(a.name);
           _log(
             'runtime agent ${a.name} realized in $sceneFile '
             '(${outputs['rig'] ?? outputs['meshes'] ?? 'no meshes'})',
@@ -155,6 +158,7 @@ class SceneHost {
           // Destroyed while the others loaded (a menu closed at once).
           if (!game.isLive(a.data)) {
             look?.detachAgent(node);
+            if (a.data.kind == 'light') look?.removeLight(a.name);
             _runtimeAgents.remove(a.data);
             continue;
           }
@@ -242,6 +246,7 @@ class SceneHost {
       final (name, node) = e.value;
       node.parent?.remove(node);
       look?.detachAgent(node);
+      if (e.key.kind == 'light') look?.removeLight(name);
       binding.removeAgent(name, node);
       _realized.remove(e.key);
       _runtimeAgents.remove(e.key);
