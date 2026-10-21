@@ -50,6 +50,10 @@ final class PackedPose extends MapBase<String, JointValue> {
   void bind(PoseKeys keys) => _keys = keys;
   bool get bound => _keys != null;
 
+  /// The skeleton's joint names this pose is bound to (null: unbound). One
+  /// object per skeleton, so a reader can key per-joint tables by it.
+  PoseKeys? get poseKeys => _keys;
+
   PoseKeys get _k => _keys ?? (throw StateError('an unbound packed pose'));
 
   JointValue _at(int i) {
