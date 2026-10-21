@@ -39,3 +39,11 @@ Slice Ep103 to Ep102's level (needs disk: ~39 GB free on 2026-10-19 after Arq re
 Landed: smaa (1eb875d, standard SMAA), bow (b7d4efa, faithful: no code change), ep103 (875c6ff, slice live), sweep102 (0371bdf: footsteps, music fade, inline-image glyphs, scene-switch sound timing, UI clips, walk-box names), perf batch 1 (8e0539d: ~3× faster on the user's Ep102 route, peak memory 8.9 → 5.9 GB). ep101/ep102/ep103 resliced live at 0371bdf (old kept as `.prev`). `perf` is paused (user moving): resume it on the chore engine first. Its WIP commit 3169e0e is not landed. Open user decision: 3D render resolution. Coordinator notes: data/work/coordinator/QUEUE.md.
 
 **Branches (2026-10-20):** only `main` now ([[decision-main-only]]). The landing steps above that say sp4 / `git fetch . sp4:main` are replaced by that note's landing line.
+
+## 2026-10-21 (late, before the session limit)
+
+- **On main (0ebadf52):** perf batches 1–11, perfsim's batches (chore SoA, scene setup preloaded, lookups, mixer atomics on separate cache lines, jobs at utility QoS, thread-ownership note), the frame history + F7 review (dc73a48d), the audio declick (d039e7f), the Linux runner's separate UI thread.
+- **Agents:** perf (UI/GPU/memory; worktree data/work/src-perf, branch fix-perf, notes in data/work/coordinator/agents/perf/NOTES.md) and perfsim (sim; data/work/src-perfsim, fix-perfsim, status-perf-thread-ownership.md) were asked to wrap up: proper commits ready to land, unfinished work in one labelled WIP commit (not to be landed). Land with `data/work/coordinator/land-gate.sh`: merge only on GATE OK, commit lists as zsh arrays.
+- **In flight:** perfsim's zero-copy pose handover (user said "we can try"; spec docs/superpowers/specs/2026-10-21-zero-copy-poses-design.md); the container-mutation replica fix.
+- **Waiting for both agents to finish:** the engine patch + `mcsm6` release (user approved). The list with evidence is in perf's NOTES.md "engine patch (mcsm6)": per-attachment formats, the new-gen size flag in release, glow mask in the scene pass, retained/indirect encoding for static items, profile-build tooling flags.
+- **Rejected by the user:** separate heaps or engines for the sim, any IPC-style boundary. Rules: at most 2 agents, main only, CI paused (Actions minutes used up), Windows VMs paused on the workstation (`docker unpause` when needed).
