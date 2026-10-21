@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart';
@@ -364,6 +365,7 @@ class AgentWorld {
       _scanned.remove(n);
     }
   }
+
   Object? _scanStampEnd;
   int _locationEdits = 0, _locationEditsEnd = -1;
 
@@ -444,11 +446,13 @@ class AgentWorld {
           li.node == LocationInfo.rootNode || li.node == symbolOf(li.agent)
           ? null
           : li.node;
-      m = worldOf(li.agent, joint: bone, depth: depth + 1) * m;
+      // `parent * m` in place on the fresh parent matrix (the same floats:
+      // operator * is clone()..multiply).
+      m = worldOf(li.agent, joint: bone, depth: depth + 1)..multiply(m);
     }
     if (joint == null) return m;
     final j = jointLocal(agent, joint, pose: pose);
-    return j == null ? m : m * j;
+    return j == null ? m : (m..multiply(j));
   }
 
   /// [agent]'s skeleton joint [joint] (a name or its Symbol) in the agent's
@@ -479,19 +483,38 @@ class AgentWorld {
         ? byName[joint]
         : (byName[joint] = find(joint));
     if (i == null) return null;
-    final chain = <int>[];
-    for (var k = i; k >= 0; k = sk.joints[k].parent) {
-      chain.add(k);
-    }
-    var m = Matrix4.identity();
-    for (final k in chain.reversed) {
+    // The chain from the root joint, per skeleton and joint (perf).
+    final chain = (_chains[sk] ??= {})[i] ??= () {
+      final up = <int>[];
+      for (var k = i; k >= 0; k = sk.joints[k].parent) {
+        up.add(k);
+      }
+      return Int32List.fromList(up.reversed.toList());
+    }();
+    // The engine's pose over this skeleton: its values by joint index (the
+    // same values its name lookup gives).
+    final packed = poseJoints(p);
+    final byIndex = packed != null && identical(packed.$1, sk)
+        ? packed.$2
+        : null;
+    // `m = m * compose(...)` per joint, in place with one scratch matrix
+    // (the same floats).
+    final m = Matrix4.identity();
+    final t = _scratch;
+    for (var c = 0; c < chain.length; c++) {
+      final k = chain[c];
       final j = sk.joints[k];
-      m = m * _matrix(p[j.name] ?? j.rest);
+      final v = byIndex != null ? byIndex[k] : (p[j.name] ?? j.rest);
+      t.setFromTranslationRotationScale(v.translation, v.rotation, _one);
+      m.multiply(t);
     }
     return m;
   }
 
   static final _jointIndex = Expando<Map<String, int?>>('joint index');
+  static final _chains = Expando<Map<int, Int32List>>('joint chains');
+  static final _scratch = Matrix4.zero();
+  static final _one = Vector3(1, 1, 1);
 
   static Matrix4 _matrix(JointValue v) =>
       Matrix4.compose(v.translation, v.rotation, Vector3(1, 1, 1));

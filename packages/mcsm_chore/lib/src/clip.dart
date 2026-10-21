@@ -12,14 +12,34 @@ import 'model.dart';
 
 /// One glTF sampler: key times and flat values (3 or 4 per key).
 class _Sampler {
-  _Sampler(this.times, this.values, this.width, this.step);
+  _Sampler(this.times, this.values, this.width, this.step)
+    : _sorted = _ordered(times);
   final Float32List times, values;
   final int width;
   final bool step;
 
+  /// The key times never decrease (and none is NaN): past the ends and the
+  /// segment of the last call then answer [_at] without its search (perf).
+  final bool _sorted;
+  int _hint = 0;
+
+  static bool _ordered(Float32List t) {
+    for (var k = 0; k < t.length; k++) {
+      if (t[k].isNaN || (k > 0 && !(t[k - 1] <= t[k]))) return false;
+    }
+    return true;
+  }
+
   /// Index of the last key with time ≤ [t] (−1 before the first).
   int _at(double t) {
-    var lo = 0, hi = times.length - 1, found = -1;
+    final n = times.length;
+    if (_sorted && n > 0) {
+      if (t >= times[n - 1]) return n - 1;
+      if (t < times[0]) return -1;
+      final h = _hint;
+      if (h < n - 1 && times[h] <= t && t < times[h + 1]) return h;
+    }
+    var lo = 0, hi = n - 1, found = -1;
     while (lo <= hi) {
       final mid = (lo + hi) >> 1;
       if (times[mid] <= t) {
@@ -29,6 +49,7 @@ class _Sampler {
         hi = mid - 1;
       }
     }
+    if (found >= 0) _hint = found;
     return found;
   }
 
