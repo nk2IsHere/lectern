@@ -1,6 +1,7 @@
 // Container values (DCArray, List, Set, Map) as Lua sees them: a new
 // ScriptObject table over the value in place (REPORT-engine Q4 rule 12,
 // REPORT-api-engine §E).
+import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 /// The template arguments of [type] (`Map<String,int,less<String>>` →
 /// `[String, int, less<String>]`).
@@ -129,6 +130,16 @@ class ContainerRef {
   /// `AddElement` (+0x4c): an array or List appends; a Set inserts in order
   /// and drops a duplicate; a Map sets the key's value (in key order).
   void insert(Object? element, {Object? key}) {
+    _insert(element, key: key);
+    mutated(added: element);
+  }
+
+  /// The value changed in place: the property keys holding it go to the
+  /// replica's next delta ([PropSet.noteValueMutated]).
+  void mutated({Object? added}) =>
+      PropSet.noteValueMutated(value, added: added);
+
+  void _insert(Object? element, {Object? key}) {
     final e = _entries;
     if (keyed) {
       for (final p in e.cast<List>()) {
@@ -163,6 +174,12 @@ class ContainerRef {
   /// Sets the [i]th element or [key]'s value; false when out of range or
   /// missing.
   bool set(Object? element, {int? index, Object? key}) {
+    final done = _set(element, index: index, key: key);
+    if (done) mutated(added: element);
+    return done;
+  }
+
+  bool _set(Object? element, {int? index, Object? key}) {
     final e = _entries;
     if (keyed && key != null) {
       for (final p in e.cast<List>()) {

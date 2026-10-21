@@ -182,6 +182,70 @@ class PropSet {
     store._dirty.add(this);
   }
 
+  // --- Containers changed in place --------------------------------------
+  //
+  // The game's container calls (ContainerInsertElement and the rest, as the
+  // exe) change a container value where it is, with no write to the set: no
+  // version, no callbacks. A replica that holds a copy only sees the change
+  // when the key is sent again, so each container value (and the containers
+  // inside it) knows the keys that hold it, and a change in place queues
+  // those keys for the next delta ([noteValueMutated]).
+
+  static const _containerPrefixes = [
+    'DCArray<',
+    'List<',
+    'Set<',
+    'Map<',
+    'SArray<',
+    'Deque<',
+  ];
+  static final _owners = Expando<List<(PropSet, int, Object)>>(
+    'container value owners',
+  );
+
+  void _ownContainer(int crc, String type, Object? value) {
+    if (value is! List && value is! Map) return;
+    if (!_containerPrefixes.any(type.startsWith)) return;
+    _adopt(value!, [(this, crc, value)]);
+  }
+
+  static void _adopt(Object root, List<(PropSet, int, Object)> by) {
+    void own(Object v) {
+      final list = _owners[v] ??= [];
+      for (final o in by) {
+        if (!list.any(
+          (x) => identical(x.$1, o.$1) && x.$2 == o.$2 && identical(x.$3, o.$3),
+        )) {
+          list.add(o);
+        }
+      }
+      switch (v) {
+        case final List l:
+          for (final e in l) {
+            if (e is List || e is Map) own(e!);
+          }
+        case final Map m:
+          for (final e in m.values) {
+            if (e is List || e is Map) own(e!);
+          }
+      }
+    }
+
+    own(root);
+  }
+
+  /// [value] (a container property value, or one inside it) was changed in
+  /// place: every key still holding it goes into the next delta. [added]:
+  /// an element it now holds (a container inside is held by the same keys).
+  static void noteValueMutated(Object value, {Object? added}) {
+    final owners = _owners[value];
+    if (owners == null) return;
+    if (added is List || added is Map) _adopt(added!, owners);
+    for (final (set, crc, top) in owners) {
+      if (identical(set._keys[crc]?.value, top)) set._noteKey(crc);
+    }
+  }
+
   void _noteKey(int crc) {
     if (!store._tracking || _all) return;
     (_dirtyKeys ??= {}).add(crc);
@@ -256,6 +320,7 @@ class PropSet {
 
   void _writeLocal(int crc, String type, Object? value) {
     _keys[crc] = PropValue(type, value);
+    _ownContainer(crc, type, value);
     store._touch(crc, this);
     _noteKey(crc);
     _bump();
@@ -454,6 +519,7 @@ class PropSet {
     final t = _target(crc);
     if (t._keys.containsKey(crc)) return;
     t._keys[crc] = PropValue(type, value);
+    t._ownContainer(crc, type, value);
     store._touch(crc, t);
     t._noteKey(crc);
     t._bump();
@@ -471,6 +537,7 @@ class PropSet {
   /// Loads a key without callbacks (data, scene setup).
   void put(int crc, PropValue v) {
     _keys[crc] = v;
+    _ownContainer(crc, v.type, v.value);
     store._touch(crc, this);
     _noteKey(crc);
     _bump();

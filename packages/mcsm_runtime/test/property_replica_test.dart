@@ -147,4 +147,101 @@ void main() {
     replica.applyDelta(sim.takeDelta());
     expect(n.deepVersion, greaterThan(v));
   });
+
+  // A replica across isolates gets copies: a container the game changes in
+  // place (ContainerInsertElement and the rest, no write to the set) reaches
+  // it through the keys that hold the container.
+  group('containers changed in place', () {
+    Object? copy(Object? v) => switch (v) {
+      final List l => [for (final x in l) copy(x)],
+      final Map m => {for (final e in m.entries) e.key: copy(e.value)},
+      _ => v,
+    };
+    PropDelta copied(PropDelta d) => PropDelta([
+      for (final c in d.sets)
+        PropSetChange(
+          c.id,
+          c.storeKey,
+          c.name,
+          full: c.full,
+          keys: c.keys,
+          values: [
+            for (final v in c.values)
+              v == null ? null : PropValue(v.type, copy(v.value)),
+          ],
+          parents: c.parents,
+          writeTarget: c.writeTarget,
+          flags: c.flags,
+        ),
+    ]);
+
+    test('a copied replica sees an array grow', () {
+      final sim = _store()..startTracking();
+      final replica = _store();
+      final r = sim.named('agent-runtime:group');
+      final members = <Object?>['a'];
+      r.put(kA, PropValue('DCArray<String>', members));
+      replica.applyDelta(copied(sim.takeDelta()));
+      members.add('b');
+      PropSet.noteValueMutated(members, added: 'b');
+      replica.applyDelta(copied(sim.takeDelta()));
+      expect(replica.byStoreKey(r.storeKey!)!.own(kA)!.value, ['a', 'b']);
+    });
+
+    test('a container inside one, and one added later', () {
+      final sim = _store()..startTracking();
+      final replica = _store();
+      final r = sim.named('agent-runtime:group');
+      final inner = <Object?>[1];
+      final outer = <String, Object?>{
+        r'$map': [
+          ['k', inner],
+        ],
+      };
+      r.put(kB, PropValue('Map<String,DCArray<int>>', outer));
+      replica.applyDelta(copied(sim.takeDelta()));
+      inner.add(2);
+      PropSet.noteValueMutated(inner);
+      replica.applyDelta(copied(sim.takeDelta()));
+      Object? held() => replica.byStoreKey(r.storeKey!)!.own(kB)!.value;
+      expect(held(), {
+        r'$map': [
+          [
+            'k',
+            [1, 2],
+          ],
+        ],
+      });
+      final later = <Object?>[];
+      (outer[r'$map']! as List).add(['l', later]);
+      PropSet.noteValueMutated(outer, added: ['l', later]);
+      later.add(3);
+      PropSet.noteValueMutated(later);
+      replica.applyDelta(copied(sim.takeDelta()));
+      expect(held(), {
+        r'$map': [
+          [
+            'k',
+            [1, 2],
+          ],
+          [
+            'l',
+            [3],
+          ],
+        ],
+      });
+    });
+
+    test('a key that no longer holds the container is not sent', () {
+      final sim = _store()..startTracking();
+      final r = sim.named('agent-runtime:group');
+      final old = <Object?>['a'];
+      r.put(kA, PropValue('DCArray<String>', old));
+      r.put(kA, PropValue('DCArray<String>', <Object?>['z']));
+      sim.takeDelta();
+      old.add('b');
+      PropSet.noteValueMutated(old);
+      expect(sim.takeDelta().sets, isEmpty);
+    });
+  });
 }

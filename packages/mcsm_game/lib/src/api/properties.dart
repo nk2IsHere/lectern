@@ -289,7 +289,11 @@ void bindPropertyApi(LuaContext ctx) {
     return 0;
   });
   b('ContainerClear', (L) {
-    container(L.arg(1))?.entries.clear();
+    final c = container(L.arg(1));
+    if (c != null) {
+      c.entries.clear();
+      c.mutated();
+    }
     L.setTop(0);
     return 0;
   });

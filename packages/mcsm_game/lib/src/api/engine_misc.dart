@@ -462,6 +462,7 @@ void containerRemoveAt(ContainerRef c, int i) {
   } else if (i >= 0 && i < e.length) {
     e.removeAt(i);
   }
+  c.mutated();
 }
 
 /// `LuaToHandle<D3DMesh>` (0x72a7f0): a handle table's file, or a name with
