@@ -108,6 +108,7 @@ class _Draw {
   /// they were: an [AgentLook] is rebuilt when the agent's properties change
   /// and caches each key itself, so for the same look they can't differ.
   AgentLook? keysOf;
+  int uvEpoch = 0;
   late Vector4 uvKeys;
   late Vector3 tintKeys;
   late bool visibleKey;
@@ -123,8 +124,16 @@ class _Draw {
 
   /// Reads [look]'s texture keys for this set unless they were read from it.
   void readKeys(AgentLook look) {
-    if (identical(keysOf, look)) return;
+    if (identical(keysOf, look)) {
+      // The look stayed but its UV keys moved (LookFrame.refresh).
+      if (uvEpoch == look.textureTransformEpoch) return;
+      uvEpoch = look.textureTransformEpoch;
+      keysRead = true;
+      uvKeys = look.textureTransform(tt.diffuseTexture);
+      return;
+    }
     keysOf = look;
+    uvEpoch = look.textureTransformEpoch;
     keysRead = true;
     uvKeys = look.textureTransform(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);

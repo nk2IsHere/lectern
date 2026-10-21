@@ -379,6 +379,31 @@ class AgentLook {
   final ValueOf _v;
   final _uv = <String, Vector4>{};
 
+  /// Forgets the [textureTransform]s read so far (their keys moved; nothing
+  /// else this look read did: LookFrame.refresh).
+  void dropTextureTransforms() {
+    _uv.clear();
+    textureTransformEpoch++;
+  }
+
+  /// Bumped by [dropTextureTransforms]: a reader that kept a
+  /// [textureTransform] reads it again.
+  int textureTransformEpoch = 0;
+
+  /// Whether [key] is one [textureTransform] reads (`<stem> - Move U/V`,
+  /// `- Scale U/V`, `- Scale Origin U/V`) and nothing else of the look does.
+  static bool isTextureTransformKey(String key) =>
+      _uvKey[key] ??= _uvSuffixes.any(key.endsWith);
+  static final _uvKey = <String, bool>{};
+  static const _uvSuffixes = [
+    ' - Move U',
+    ' - Move V',
+    ' - Scale U',
+    ' - Scale V',
+    ' - Scale Origin U',
+    ' - Scale Origin V',
+  ];
+
   /// A texture's animated UV keys on this agent as (Scale U, Scale V, Move U
   /// + Scale Origin U·(1 − Scale U), Move V + Scale Origin V·(1 − Scale V)):
   /// the exe registers `<texture> - Move U/V` (default 0), `- Scale U/V`

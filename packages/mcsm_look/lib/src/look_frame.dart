@@ -89,6 +89,21 @@ class _SolveKey {
   }
 }
 
+/// What an agent's look read through [LookFrame.valueOf], recorded by the
+/// value source: lets [LookFrame.refresh] keep a look whose agent's
+/// properties moved but none of the values it read could have.
+abstract interface class LookReads {
+  /// Starts a new record of what [agent]'s look reads (it is being re-read).
+  void begin(String agent);
+
+  /// Whether a value [agent]'s look read since its [begin] can have changed:
+  /// none, only texture UV keys ([AgentLook.isTextureTransformKey], which
+  /// the record then takes as read now), or others.
+  LookReadsChange changed(String agent);
+}
+
+enum LookReadsChange { none, textureTransforms, other }
+
 /// One frame of S1's per-object lighting over the slice: the scene's light
 /// agents (keys re-read each frame), the scene look, the agents' looks and
 /// the LightEnv probes.
@@ -98,6 +113,7 @@ class LookFrame {
     this.valueOf, {
     this.probes,
     this.versionOf,
+    this.reads,
     this.sceneName,
   }) : lights = readLights(slice, valueOf, scene: sceneName),
        scene = SceneLook.read(slice, valueOf, scene: sceneName);
@@ -114,6 +130,12 @@ class LookFrame {
   final int Function(String agent)? versionOf;
   final _versions = <String, int>{};
 
+  /// With [versionOf]: a look whose agent moved is still kept when none of
+  /// the values it read can have changed (perf: chores key other properties
+  /// of an agent every frame, and a re-read look sends every object of the
+  /// agent down the look's slow path).
+  final LookReads? reads;
+
   /// Agent looks [refresh] dropped (their properties moved) last frame.
   int agentsDropped = 0;
   String? _sceneAgent;
@@ -129,6 +151,7 @@ class LookFrame {
 
   AgentLook agent(String name) => _agents.putIfAbsent(name, () {
     if (versionOf case final v?) _versions[name] = v(name);
+    reads?.begin(name);
     return AgentLook.read(name, valueOf);
   });
 
@@ -291,7 +314,24 @@ class LookFrame {
       _agents.clear();
     } else {
       final before = _agents.length;
-      _agents.removeWhere((name, _) => v(name) != _versions[name]);
+      final r = reads;
+      _agents.removeWhere((name, _) {
+        final now = v(name);
+        if (now == _versions[name]) return false;
+        switch (r?.changed(name)) {
+          case LookReadsChange.none:
+            _versions[name] = now;
+            return false;
+          case LookReadsChange.textureTransforms:
+            // Only its flipbooks moved (the fire's Move V every frame):
+            // the look stays, its UV keys are read again.
+            _versions[name] = now;
+            _agents[name]!.dropTextureTransforms();
+            return false;
+          case LookReadsChange.other || null:
+            return true;
+        }
+      });
       agentsDropped = before - _agents.length;
     }
   }
