@@ -6,7 +6,7 @@
 // tools/profiler) to see the snapshot's share of allocation and survival.
 //
 //   dart run tool/sim_gc_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
-//       [--inline] [--stats]
+//       [--slice=<dir>] [--inline] [--stats]
 //
 // --inline keeps the game on the main isolate (no copy); --stats prints the
 // snapshot's average contents per frame.
@@ -68,17 +68,21 @@ void _measure(FrameSnapshot s) {
   if (s.stateOrder != null) _add('state order sent', 1);
 }
 
-typedef _Job = (SendPort, String, double, double, bool);
+typedef _Job = (SendPort, String, double, double, bool, String?);
 
 Future<void> _sim(_Job job) async {
-  final (out, routePath, from, until, stats) = job;
+  final (out, routePath, from, until, stats, sliceArg) = job;
   final replay = InputReplay.file(routePath);
-  final slice = mcsmPath('converted/s1/slices/ep101');
+  final slice = sliceArg ?? mcsmPath('converted/s1/slices/ep101');
   late final GameSession g;
   g = GameSession(
     slice,
     time: () => replay.seed + g.clock.floor(),
-    store: UserStore(replay.start!['store']! as String, writable: false),
+    // A debug-menu start (the scene bench's routes) records no store.
+    store: switch (replay.start?['store']) {
+      final String store => UserStore(store, writable: false),
+      _ => null,
+    },
     dt: 1 / 30,
   );
   _boot(g, replay.start!);
@@ -124,11 +128,21 @@ Future<void> main(List<String> args) async {
   final until = double.parse(_opt(args, 'until') ?? '1e9');
   final stats = args.contains('--stats');
   final port = ReceivePort();
-  final job = (port.sendPort, route, from, until, stats);
+  final job = (port.sendPort, route, from, until, stats, _opt(args, 'slice'));
   if (args.contains('--inline')) {
     unawaited(_sim(job));
   } else {
-    await Isolate.spawn(_sim, job, debugName: 'mcsm sim');
+    // The sim isolate's failure ends the run (instead of waiting forever).
+    final errors = RawReceivePort((Object? e) {
+      stderr.writeln('sim isolate failed: $e');
+      exit(1);
+    });
+    await Isolate.spawn(
+      _sim,
+      job,
+      debugName: 'mcsm sim',
+      onError: errors.sendPort,
+    );
   }
   GameView? view;
   SendPort? ack;
