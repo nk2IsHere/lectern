@@ -3,6 +3,8 @@
 // chores and clips a frame asks for are already parsed. Loading never
 // changes the game's logic: the synchronous getters serve the same data,
 // and a miss still loads in place (a counted hitch).
+import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
@@ -162,7 +164,9 @@ class Preloader {
   /// records (their parents follow as they land), its skeleton, and the
   /// chores and clips of its base layers (the walk animator's idle, face
   /// and eyes, as the scene data sets them; resolved on a worker).
-  void scene(String scene) {
+  void scene(String scene) => _defer(() => _scene(scene));
+
+  void _scene(String scene) {
     try {
       final agents = [...slice.sceneAgents(scene)];
       for (final a in agents) {
@@ -418,15 +422,54 @@ class Preloader {
   ///
   /// [pin]: the chore was played, or a signal other than the lookahead
   /// reached it ([pinned]); its nested chores are then never freed.
+  ///
+  /// Its sounds are asked for now; the rest of the chain runs from the
+  /// event loop, outside the frame ([_defer]).
   void chore(
     ChoreData c, {
     JobPriority priority = JobPriority.preload,
     bool pin = true,
   }) {
     try {
-      _chore(c, priority, pin);
+      if (onAudio != null) _audio(c, Set.identity());
     } catch (_) {
       // Best-effort (see [_safely]).
+    }
+    _defer(() => _chore(c, priority, pin, audio: false));
+  }
+
+  /// Chain work waiting for the event loop (perf: chaining a played
+  /// chore's nested chores and clips took 13 ms of an Ep102 recap switch
+  /// frame). Preloading only changes what is parsed ahead, never the game,
+  /// so when it runs doesn't matter as long as it runs soon.
+  final _work = Queue<void Function()>();
+  bool _pumping = false;
+
+  /// Whether chain work is waiting ([_defer]).
+  bool get pending => _work.isNotEmpty || _pumping;
+
+  void _defer(void Function() f) {
+    _work.add(f);
+    if (_pumping) return;
+    _pumping = true;
+    Timer.run(_pump);
+  }
+
+  /// Runs queued work for at most ~2 ms, then yields to the event loop
+  /// (the sim isolate's next frame) and goes on.
+  void _pump() {
+    final sw = Stopwatch()..start();
+    while (_work.isNotEmpty && sw.elapsedMicroseconds < 2000) {
+      try {
+        _work.removeFirst()();
+      } catch (_) {
+        // Best-effort (see [_safely]).
+      }
+    }
+    if (_work.isEmpty) {
+      _pumping = false;
+    } else {
+      Timer.run(_pump);
     }
   }
 
@@ -461,13 +504,22 @@ class Preloader {
   /// Whether a signal other than the lookahead asked for [file].
   bool pinned(String file) => _pinned.contains(file.toLowerCase());
 
-  void _chore(ChoreData c, JobPriority priority, bool pin) {
+  void _chore(
+    ChoreData c,
+    JobPriority priority,
+    bool pin, {
+    bool audio = true,
+  }) {
     if (priority == JobPriority.background && _warmBytes >= budgetBytes) {
       return;
     }
     for (final r in c.resources) {
-      if (r.embeddedChore case final e?) _chore(e, priority, pin);
-      if (r.kind case ResourceKind.soundEvent || ResourceKind.languageRes) {
+      if (r.embeddedChore case final e?) {
+        _chore(e, priority, pin, audio: audio);
+      }
+      if (audio &&
+          (r.kind == ResourceKind.soundEvent ||
+              r.kind == ResourceKind.languageRes)) {
         onAudio?.call(r);
       }
       final file = r.file;

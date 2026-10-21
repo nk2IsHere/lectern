@@ -97,9 +97,12 @@ Future<void> main(List<String> args) async {
     final dt = replay.beforeTick(g);
     if (dt == null) break;
     g.tick(dt);
-    // Every prefetch asked for so far lands before the next frame.
-    await pool.idle();
-    await Future<void>.delayed(Duration.zero);
+    // Every prefetch asked for so far lands before the next frame (and the
+    // preloader's queued chain work runs, with what it asks for).
+    do {
+      await pool.idle();
+      await Future<void>.delayed(Duration.zero);
+    } while (g.preloader?.pending ?? false);
     if (g.slice.unusedBytes > peak) {
       peak = g.slice.unusedBytes;
       peakAt = g.runtime.time;
