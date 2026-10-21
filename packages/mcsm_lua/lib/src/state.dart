@@ -622,7 +622,9 @@ class LuaThread extends LuaThreadBase {
     final c = ci;
     c.extra = c.func;
     c.func = top - nresults - 1;
-    throw const _LuaYield();
+    // Control flow, not an error: no stack trace to collect (a plain throw
+    // builds one each yield; the game's threads yield every frame).
+    Error.throwWithStackTrace(const _LuaYield(), StackTrace.empty);
   }
 
   /// `coroutine.status` of this thread as seen from [running].
