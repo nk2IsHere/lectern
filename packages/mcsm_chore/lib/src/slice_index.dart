@@ -190,9 +190,26 @@ class SliceIndex {
     for (final r in (m['references'] as List? ?? const []).cast<Map>()) {
       if (r['event'] case final String e) _events[r['ref'] as String] = e;
     }
+    if (m['files'] case final Map files) {
+      for (final names in files.values) {
+        if (names is! List) continue;
+        for (final n in names) {
+          if (n is String) _files[n.toLowerCase()] = n;
+        }
+      }
+    }
   }
 
   final String root;
+
+  /// Every install file the slice holds (the manifest's `files`, by type:
+  /// scenes, props, chores, meshes, textures, skeletons, clips, …), by
+  /// lower-case name.
+  final _files = <String, String>{};
+
+  /// [file] as the slice names it (any case), or null when the slice
+  /// doesn't hold it.
+  String? fileNamed(String file) => _files[file.toLowerCase()];
 
   /// The main scene (`<name>.scene`), when the manifest names it.
   late final String? sceneName;

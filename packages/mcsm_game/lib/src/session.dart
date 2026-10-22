@@ -1539,7 +1539,12 @@ class GameSession implements SceneHooks {
     if (lower.endsWith('.lua')) {
       return luaHost.readResource(name) == null ? null : name;
     }
-    return null;
+    // Any other file the slice holds: a skeleton, mesh, texture or clip
+    // named by a property handle. ResourceGetName (0x744440) loads the
+    // handle's object and returns its name; Mouth.lua builds its mouth keys
+    // from the "Skeleton File" handle's name, MeshRandomizer.lua and
+    // BlockBuilding.lua read "D3D Mesh List" names, Crafting.lua a texture's.
+    return slice.fileNamed(name);
   }
 
   LuaContext _newLua() {

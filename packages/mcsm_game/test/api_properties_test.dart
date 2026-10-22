@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
@@ -438,4 +441,46 @@ void main() {
       ]);
     },
   );
+
+  group('ResourceGetName of a handle to any slice file (0x744440)', () {
+    test(
+      'a skeleton, mesh or texture handle names its file; a missing one is nil',
+      () {
+        final g = SessionFixture(
+          prepare: (SliceFixture fx) {
+            final m = File('${fx.path}/manifest.json');
+            final j = jsonDecode(m.readAsStringSync()) as Map<String, Object?>;
+            j['files'] = {
+              'skl': ['skM1_x.skl'],
+              'd3dmesh': ['skM1_x_head.d3dmesh'],
+            };
+            m.writeAsStringSync(jsonEncode(j));
+            Map<String, Object?> h(String f) => {
+              r'$handle': hex64(symbolOfLua(f)),
+              'file': f,
+            };
+            fx.json('json/prop/skel_y.prop.json', {
+              'root': {
+                'flags': 0,
+                'parents': [],
+                'props': [
+                  _prop('Skeleton File', 'Handle<Skeleton>', h('skM1_x.skl')),
+                  _prop('Mesh', 'Handle<D3DMesh>', h('SKM1_X_HEAD.d3dmesh')),
+                  _prop('Gone', 'Handle<D3DMesh>', h('nope.d3dmesh')),
+                ],
+              },
+            });
+          },
+        );
+        addTearDown(g.close);
+        // Mouth.lua builds "Mesh <skeleton>_mouth<X> - Visible" from this.
+        g.run('''
+        local p = "skel_y.prop"
+        rec(FileStripExtension(ResourceGetName(PropertyGet(p, "Skeleton File"))))
+        rec(ResourceGetName(PropertyGet(p, "Mesh")), ResourceGetName(PropertyGet(p, "Gone")))
+      ''');
+        expect(g.out, ['skM1_x', 'skM1_x_head.d3dmesh nil']);
+      },
+    );
+  });
 }
