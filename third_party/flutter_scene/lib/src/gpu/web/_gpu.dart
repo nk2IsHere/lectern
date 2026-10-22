@@ -14,5 +14,6 @@ import 'webgl/_webgl.dart' show createWebGlBackend;
 
 part 'backend.dart';
 part 'formats.dart';
+part 'mcsm_engine.dart';
 part 'types.dart';
 part 'vertex_layout.dart';

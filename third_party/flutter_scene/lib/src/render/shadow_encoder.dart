@@ -123,7 +123,7 @@ class ShadowEncoder {
 
   /// The cull mode currently set on the pass; alpha-masked casters switch to
   /// their material's own culling and back (see [submit]).
-  late gpu.CullMode _currentCullMode;
+  gpu.CullMode? _currentCullMode;
 
   /// Frustum of the light-space view-projection, used for per-item
   /// culling.
@@ -215,6 +215,31 @@ class ShadowEncoder {
     return n.x * x + n.y * y + n.z * z + plane.constant < 0;
   }
 
+  /// mcsm P24: retained draws. Called, in this encoder's order, for each
+  /// caster it would draw alone (not merged into an instanced batch, no
+  /// draw selector); returning true means the caller drew it (or queued its
+  /// replay) and the encoder skips it. Returning true also tells the encoder
+  /// the pass's state may have changed under it.
+  bool Function(RenderItem item)? retainedDraw;
+
+  /// mcsm P24: called before each draw of the encoder's own and at the end
+  /// of [flush], so the caller sends what it queued first (the draw order
+  /// stays the encoder's); returns whether it drew anything (the pass's
+  /// state changed).
+  bool Function()? beforeOwnDraw;
+
+  /// mcsm P24: the pass's pipeline, bindings and cull mode may have changed
+  /// outside this encoder: bind and set them again with the next draw.
+  void invalidatePassState() {
+    _boundPipeline = null;
+    _currentCullMode = null;
+    bindingsEpoch++;
+  }
+
+  void _beforeOwnDraw() {
+    if (beforeOwnDraw?.call() ?? false) invalidatePassState();
+  }
+
   /// Emits the accepted casters, merging compatible spatial cells back into
   /// one hardware-instanced draw after culling.
   void flush() {
@@ -233,13 +258,21 @@ class ShadowEncoder {
           _batchPool.addFor(_records[batchIndex], indices: null);
         }
         final batches = _batchPool.batches;
+        _beforeOwnDraw();
         _encode(first, batches: batches);
         index = end;
         continue;
       }
+      if (retainedDraw?.call(first) ?? false) {
+        invalidatePassState();
+        index++;
+        continue;
+      }
+      _beforeOwnDraw();
       _encode(first);
       index++;
     }
+    _beforeOwnDraw();
     _records.clear();
   }
 

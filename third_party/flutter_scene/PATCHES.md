@@ -8,7 +8,7 @@ The engine the port renders with: [flutter_scene](https://github.com/bdero/flutt
 
 **To see every change:** `diff -ru $PUB_CACHE/hosted/pub.dev/flutter_scene-0.24.3/lib third_party/flutter_scene/lib` (the pristine archive is in the project's pub cache, `data/pub-cache`).
 
-Each patch is marked `mcsm P<n>` in the code.
+Each patch is marked `mcsm P<n>` in the code (P23: its own files, `lib/src/gpu/*/mcsm_engine.dart`).
 
 ## P0: a standalone path package
 
@@ -175,3 +175,20 @@ File: `fscene/realize/resource_realizer.dart`.
 ## P22: mip-chain workers at utility QoS
 
 `texture/mipmap_async.dart`: each mip-chain job runs with its pool thread at utility QoS on macOS (`pthread_set_qos_class_self_np`; the thread's class is put back after the job), so texture loads during play stay on the efficiency cores and off the sim's and the UI's.
+
+## P23: the mcsm6 engine's capabilities
+
+Files: `lib/src/gpu/impeller/mcsm_engine.dart` (with `dart:ffi` and `dart:io` imports in `impeller/_gpu.dart`), and stubs in `stub/` and `web/`.
+
+mcsm's patched engine (third_party/flutter_engine, patch 0006) exports `InternalFlutterGpu_McsmFeatures`, a set of bits. This package and its users build against Flutter's own flutter_gpu (the player's vendored copy is only an override), so the capabilities are found by symbol here, through the shim (`gpu.<name>`):
+- `mcsmEngineFeatures`: the bits, 0 on Flutter's prebuilt engine and on mcsm5. `MCSM_ENGINE_FEATURES=<mask>` in the environment keeps only those bits (0 makes every caller take the paths it takes on other engines, for A/B runs and byte-identity checks in one build).
+- `mcsmMixedColorAttachmentFormats` (bit 1): a pass's pipelines take each colour attachment's own format. Flutter's engine builds every attachment with attachment 0's, so a pass whose targets differ in format needs this, and a backend that binds more than one target (Metal; Impeller's GLES binds only the first).
+- `mcsmColorWriteMask` (bit 2) and `mcsmSetColorWriteMask(pass, mask, colorAttachmentIndex:)`: a colour attachment's write mask, part of the pipeline state like the blend.
+
+- `mcsmRetainedDraws` (bit 8, patch 0008) and `McsmDrawList`, `mcsmBeginRecording(pass, list)`, `mcsmEndRecording(pass)`, `mcsmReplay(pass, list, indices, count)`: draws recorded from a pass (everything each sent: pipeline, bindings, vertex and index buffers, counts) and sent again in later passes with the same targets' formats. The buffers and textures stay alive; their contents may change (a caller rewriting a buffer the GPU may still read keeps a copy per frame in flight). `mcsmReplay` passes the indices as a handle: a leaf call taking a typed list's `.address` beside a native-wrapper argument never reached the engine (it returned null) in this Dart.
+
+Nothing in this package changes behaviour with them; mcsm_look_scene's occlusion buffer uses bit 1 (RGBA8 as the exe's, `TtShadows.rgba8Occlusion`) and its occlusion pass bit 8 (retained draws, P24).
+
+## P24: retained draws in the shadow encoder
+
+`render/shadow_encoder.dart`: `ShadowEncoder.retainedDraw` is asked, in the encoder's own order, about each caster it would draw alone (not merged into an instanced batch); returning true means the caller drew it or queued its replay, and the encoder skips it. `beforeOwnDraw` runs before each draw of the encoder's own and at the end of `flush`, so queued replays go first and the draw order stays the encoder's. `invalidatePassState()` makes the encoder bind its pipeline, bindings and cull mode again (and bumps `bindingsEpoch`, P20). Unset, nothing changes. mcsm_look_scene's occlusion pass uses them (`retained_occlusion.dart`).

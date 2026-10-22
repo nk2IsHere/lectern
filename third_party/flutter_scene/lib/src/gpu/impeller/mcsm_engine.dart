@@ -1,0 +1,143 @@
+// P23: the mcsm6 engine's capabilities (mcsm's third_party/flutter_engine
+// patch 0006), found by symbol so this package still builds and runs on
+// Flutter's own engine (and against its flutter_gpu, which has none of this).
+// RenderPass and McsmDrawList pass as native pointers below (they extend
+// NativeFieldWrapperClass1, as flutter_gpu's own exports take them); Flutter's
+// analyzer can't resolve dart:nativewrappers and doesn't see that (the
+// compiler does).
+// ignore_for_file: ffi_native_only_classes_extending_nativefieldwrapperclass1_can_be_pointer, must_be_a_subtype, extends_non_class
+part of '_gpu.dart';
+
+/// The patched engine's feature bits (`InternalFlutterGpu_McsmFeatures`; 0
+/// on Flutter's prebuilt engine and on mcsm5):
+/// 1 = per-attachment colour formats in pipelines, 2 = colour write masks,
+/// 4 = release builds take GC sizing Dart flags, 8 = retained draws
+/// ([McsmDrawList]).
+/// `MCSM_ENGINE_FEATURES=<mask>` in the environment keeps only those bits
+/// (0: every caller takes the paths it takes on other engines; A/B runs in
+/// one build).
+final int mcsmEngineFeatures = () {
+  final lib = DynamicLibrary.process();
+  if (!lib.providesSymbol('InternalFlutterGpu_McsmFeatures')) return 0;
+  final bits = lib.lookupFunction<Int64 Function(), int Function()>(
+    'InternalFlutterGpu_McsmFeatures',
+    isLeaf: true,
+  )();
+  final mask = int.tryParse(
+    io.Platform.environment['MCSM_ENGINE_FEATURES'] ?? '',
+  );
+  return mask == null ? bits : bits & mask;
+}();
+
+/// Whether a render pass's pipelines take each colour attachment's own
+/// format. Flutter's engine builds every attachment with attachment 0's
+/// format, so a pass whose attachments differ in format needs this (and a
+/// backend that binds more than one attachment: Metal, not Impeller's GLES).
+bool get mcsmMixedColorAttachmentFormats => (mcsmEngineFeatures & 1) != 0;
+
+/// Whether [mcsmSetColorWriteMask] is available.
+bool get mcsmColorWriteMask => (mcsmEngineFeatures & 2) != 0;
+
+/// Which channels [pass]'s draws write to colour attachment
+/// [colorAttachmentIndex] (bits 0..3 = r, g, b, a; 0 writes none), part of
+/// the pipeline state like the blend. Needs [mcsmColorWriteMask].
+void mcsmSetColorWriteMask(
+  RenderPass pass,
+  int mask, {
+  int colorAttachmentIndex = 0,
+}) {
+  if (!mcsmColorWriteMask) {
+    throw UnsupportedError('mcsmSetColorWriteMask needs the mcsm6 engine');
+  }
+  _mcsmSetColorWriteMask(pass, colorAttachmentIndex, mask & 0xF);
+}
+
+@Native<Void Function(Pointer<Void>, Int, Int)>(
+  symbol: 'InternalFlutterGpu_RenderPass_SetColorWriteMask',
+)
+external void _mcsmSetColorWriteMask(
+  RenderPass pass,
+  int colorAttachmentIndex,
+  int writeMask,
+);
+
+/// Whether [McsmDrawList] is available (patch 0008).
+bool get mcsmRetainedDraws => (mcsmEngineFeatures & 8) != 0;
+
+/// Draws recorded from a render pass ([mcsmBeginRecording]), everything each
+/// sent to the GPU (pipeline, bindings, vertex and index buffers, counts),
+/// to send again in later passes with the same targets' formats
+/// ([mcsmReplay]). The buffers and textures are kept alive; their contents
+/// may change between replays (a caller that rewrites a buffer the GPU may
+/// still read keeps one per frame in flight). Needs [mcsmRetainedDraws].
+base class McsmDrawList extends NativeFieldWrapperClass1 {
+  McsmDrawList() {
+    if (!mcsmRetainedDraws) {
+      throw UnsupportedError('McsmDrawList needs the mcsm6 engine');
+    }
+    _initialize(this);
+  }
+
+  /// The draws recorded so far.
+  int get length => _length();
+
+  void clear() => _clear();
+
+  @Native<Void Function(Handle)>(
+    symbol: 'InternalFlutterGpu_DrawList_Initialize',
+  )
+  external static void _initialize(McsmDrawList wrapper);
+
+  @Native<Int Function(Pointer<Void>)>(
+    symbol: 'InternalFlutterGpu_DrawList_GetLength',
+    isLeaf: true,
+  )
+  external int _length();
+
+  @Native<Void Function(Pointer<Void>)>(
+    symbol: 'InternalFlutterGpu_DrawList_Clear',
+    isLeaf: true,
+  )
+  external void _clear();
+}
+
+/// From now on every draw on [pass] is also appended to [list].
+void mcsmBeginRecording(RenderPass pass, McsmDrawList list) =>
+    _mcsmBeginRecording(pass, list);
+
+void mcsmEndRecording(RenderPass pass) => _mcsmEndRecording(pass);
+
+/// Sends [list]'s draws at `indices[0, count)`, in that order, on [pass];
+/// the pass's own bindings are sent again with its next draw. False when an
+/// index was out of range or a draw failed.
+bool mcsmReplay(
+  RenderPass pass,
+  McsmDrawList list,
+  Int32List indices,
+  int count,
+) {
+  RangeError.checkValueInInterval(count, 0, indices.length, 'count');
+  return _mcsmReplay(pass, list, indices, count);
+}
+
+@Native<Void Function(Pointer<Void>, Pointer<Void>)>(
+  symbol: 'InternalFlutterGpu_RenderPass_BeginRecording',
+  isLeaf: true,
+)
+external void _mcsmBeginRecording(RenderPass pass, McsmDrawList list);
+
+@Native<Void Function(Pointer<Void>)>(
+  symbol: 'InternalFlutterGpu_RenderPass_EndRecording',
+  isLeaf: true,
+)
+external void _mcsmEndRecording(RenderPass pass);
+
+@Native<Bool Function(Pointer<Void>, Pointer<Void>, Handle, Int)>(
+  symbol: 'InternalFlutterGpu_RenderPass_Replay',
+)
+external bool _mcsmReplay(
+  RenderPass pass,
+  McsmDrawList list,
+  Int32List indices,
+  int count,
+);

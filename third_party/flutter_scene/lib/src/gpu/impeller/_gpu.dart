@@ -1,5 +1,8 @@
 library;
 
+import 'dart:ffi';
+import 'dart:io' as io;
+import 'dart:nativewrappers';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -13,6 +16,7 @@ export 'package:flutter_gpu/gpu.dart';
 
 part 'encoded_image.dart';
 part 'host.dart';
+part 'mcsm_engine.dart';
 part 'present.dart';
 part 'shader_library_inline.dart';
 part 'surface.dart';

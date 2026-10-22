@@ -9,6 +9,7 @@ import '../shared/gpu_capabilities.dart';
 
 part 'encoded_image.dart';
 part 'host.dart';
+part 'mcsm_engine.dart';
 part 'formats.dart';
 part 'present.dart';
 part 'shader_library.dart';
