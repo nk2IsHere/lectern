@@ -305,6 +305,7 @@ class LookBinding {
       f('look.viewCull', sw.elapsedMicroseconds / 1000);
       f('count.viewCulled', _viewCulled.length.toDouble());
     }
+    glow?.beginFrame();
     if (shadows case final s?) {
       // With the depth prepass running this frame (depth of field), the
       // occlusion pass draws the prepass's linear depth too (flutter_scene
@@ -1203,6 +1204,12 @@ class LookBinding {
             if (!_isOpaqueAsset(d.asset)) d.material,
       ]);
       scene.addRenderPass(glow);
+      // The mask over the frame's depth prepass, as the exe draws it over
+      // its G-buffer's, where the occlusion pass draws that prepass.
+      if (TtGlow.maskOverPrepassDefault && Platform.isMacOS && shadows != null) {
+        glow.maskOverPrepass = true;
+        shadows.afterPrepass = glow.onPrepass;
+      }
       // S1's DOF runs after the glow combine (0x66e040 after 0x66dfc0).
       dofPass = await TtDepthOfField.load();
       scene.addRenderPass(dofPass);

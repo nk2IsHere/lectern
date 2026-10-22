@@ -50,8 +50,16 @@ void main() {
       'random_lookup',
       'tt_gobo_map',
     },
-    // The merged pass's variant (the same body, plus the prepass's depth).
-    'shaders/tt_shadow_occlusion_depth.frag': {
+    // The exe's layout (Metal), and its merged pass's variant (the same
+    // body, plus the prepass's depth).
+    'shaders/tt_shadow_occlusion8.frag': {
+      'diffuse_map',
+      'tt_shadow_atlas',
+      'tt_shadow_info',
+      'random_lookup',
+      'tt_gobo_map',
+    },
+    'shaders/tt_shadow_occlusion8_depth.frag': {
       'diffuse_map',
       'tt_shadow_atlas',
       'tt_shadow_info',

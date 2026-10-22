@@ -7,12 +7,20 @@
     "type": "fragment",
     "file": "shaders/tt_shadow_occlusion.frag"
   },
-  "TtShadowOcclusionDepthFragment": {
-    "type": "fragment",
-    "file": "shaders/tt_shadow_occlusion_depth.frag"
-  },
   "TtShadowFilterFragment": {
     "type": "fragment",
     "file": "shaders/tt_shadow_filter.frag"
+  },
+  "TtShadowOcclusion8Fragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_occlusion8.frag"
+  },
+  "TtShadowOcclusion8DepthFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_occlusion8_depth.frag"
+  },
+  "TtShadowFilter8Fragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_filter8.frag"
   }
 }

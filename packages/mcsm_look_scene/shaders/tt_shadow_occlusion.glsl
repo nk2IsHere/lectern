@@ -1,4 +1,5 @@
-// The body of tt_shadow_occlusion.frag and tt_shadow_occlusion_depth.frag.
+// The body of tt_shadow_occlusion.frag, tt_shadow_occlusion8.frag and
+// tt_shadow_occlusion8_depth.frag.
 
 // S1's shadow occlusion buffer for TtMesh surfaces (RT10 "Occlusion", RGBA8,
 // full size [EXE 0x9836dc..0x983708]), as the G-buffer (effect 9) and the
@@ -20,6 +21,12 @@
 // drawn pixel, the filter's centre depth (sLinearDepthMap, RT1 of the
 // G-buffer). The target is RGBA32F: the stored values are the RGBA8 ones (q8
 // below) and a linear read of the packed pair equals one of x + y/255.
+// TT_OCC_RGBA8 (Metal, which binds several targets): the exe's layout, r, g
+// = the packed pair's bytes, and the unpacked depth in a target of its own
+// (frag_centre: the filter's sLinearDepthMap; 0 where nothing is drawn, as
+// the clear). RGBA8 + R32F on the mcsm6 engine; all RGBA32F on Flutter's
+// (it builds every target of a pass with the first one's format), holding
+// the same bytes' values.
 // FX_OcclusionFilter (tt_shadow_filter.frag) then blurs a; receivers read the
 // result at their own pixel (program 22, ps 19).
 //
@@ -45,10 +52,16 @@ in vec4 v_tangent;
 // TtMesh surface writes it.
 layout(location = 0) out vec4 frag_color;
 layout(location = 1) out vec4 frag_depth;
+#ifdef TT_OCC_RGBA8
+layout(location = 2) out vec4 frag_centre;
+#endif
 uniform TtPrepassInfo {
   vec4 camera_forward;  // xyz: the prepass's camera forward
 }
 prepass_info;
+#elif defined(TT_OCC_RGBA8)
+layout(location = 0) out vec4 frag_color;
+layout(location = 1) out vec4 frag_centre;
 #else
 out vec4 frag_color;
 #endif
@@ -166,7 +179,12 @@ void main() {
   float casters = cam.y;
   vec4 depthRow = Info(1, kCameraRow);
   float depth = dot(depthRow, p1) * invFar;
+#ifdef TT_OCC_RGBA8
+  frag_centre = vec4(depth, 0.0, 0.0, 1.0);
+  frag_color = vec4(0.0);
+#else
   frag_color = vec4(depth, 0.0, 0.0, 0.0);
+#endif
   vec3 n = normalize(v_normal);
   bool shadowPass = material_params.shadow.y > 0.5 &&
                     material_params.shadow.y < 1.5 && casters > 0.5;
@@ -186,7 +204,11 @@ void main() {
     }
     float hi = fract(depth), lo = fract(255.0 * depth);
     vec3 right = Info(0, kCameraRow).xyz;
+#ifdef TT_OCC_RGBA8
+    frag_color = vec4(Q8(hi - lo / 255.0), Q8(lo), Q8(dot(n, right)), Q8(occ));
+#else
     frag_color = vec4(depth, Q8(hi - lo / 255.0) + Q8(lo) / 255.0, Q8(dot(n, right)), Q8(occ));
+#endif
   }
   float mask = material_params.shadow_screen.w;
   if (mask > 0.5) {
@@ -195,7 +217,11 @@ void main() {
     vec3 nv = vec3(dot(n, Info(0, kCameraRow).xyz), dot(n, Info(3, kCameraRow).xyz),
                    -dot(n, depthRow.xyz));
     vec2 enc = nv.xy / sqrt(8.0 * nv.z + 8.0) + 0.5;
+#ifdef TT_OCC_RGBA8
+    vec2 encQ = vec2(Q8(enc.x), Q8(enc.y));
+#else
     float encPacked = Q8(enc.x) + Q8(enc.y) / 255.0;
+#endif
     for (int i = 0; i < kMaxGobos; i++) {
       if (mod(floor(mask / exp2(float(i))), 2.0) < 0.5) {
         continue;
@@ -212,20 +238,33 @@ void main() {
       // in front of the light); else 0.
       bool inside = cx - cw >= 0.0 && cy - cw >= 0.0 && -cx - cw >= 0.0 &&
                     -cy - cw >= 0.0;
-      float g = 0.0, rg = 0.0;
+      float g = 0.0;
+#ifdef TT_OCC_RGBA8
+      vec2 rg = vec2(0.0);
+#else
+      float rg = 0.0;
+#endif
       if (inside) {
         vec4 m0 = Info(0, row + 1);
         vec2 m1 = Info(1, row + 1).xy;
         vec2 uv = vec2(cx * m0.x + cy * m0.z + m1.x * cw,
                        cx * m0.y + cy * m0.w + m1.y * cw) / cw;
         g = Q8(texture(tt_gobo_map, uv).r * st.x);
+#ifdef TT_OCC_RGBA8
+        rg = encQ;
+#else
         rg = encPacked;
+#endif
       }
       // RGB is written ONE/ZERO by every apply pass: the last pass at the
       // pixel wins (a projector before the shadow light in the light list
       // is overwritten by the shadow light's passes); alpha is MAX.
       if (!(shadowPass && st.z < 0.5)) {
+#ifdef TT_OCC_RGBA8
+        frag_color.rg = rg;
+#else
         frag_color.g = rg;
+#endif
         frag_color.b = g;
       }
       frag_color.a = max(frag_color.a, g);

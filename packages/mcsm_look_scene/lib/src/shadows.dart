@@ -33,7 +33,17 @@ import 'package:flutter_scene/src/render/shadow_encoder.dart'
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/uniform_slots.dart';
 // ignore: implementation_imports
-import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
+import 'package:flutter_scene/src/render/depth_raster.dart'
+    show clearCurrentDrawDepthOffset;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/instance_packing.dart'
+    show kInstanceRecordFloats, packSingleInstanceData;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/mesh_draw_selection.dart'
+    show hasMeshDrawSelector;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/scene_encoder.dart'
+    show cachedRenderPipeline, drawOrRejectPipeline, resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -42,6 +52,8 @@ import 'package:vector_math/vector_math.dart';
 import 'agent_bounds.dart';
 import 'materials.dart';
 import 'shared_targets.dart';
+
+part 'retained_occlusion.dart';
 
 /// A receiving TtMesh material and its static shadow constants: whether it
 /// receives the shadow light ([shadowLight]) and which projectors
@@ -224,7 +236,7 @@ class TtShadows {
       >{};
 
   /// [_opaque]'s materials with the merged pass's occlusion shader
-  /// ([ttShadowOcclusionDepth]) in the shadow slot.
+  /// ([ttShadowOcclusion8Depth]) in the shadow slot.
   final _opaqueDepth =
       <PreprocessedMaterial, Map<DepthSurfaceKind, gpu.Shader>>{};
   gpu.Shader? _casterShader, _occlusionShader, _filterShader;
@@ -233,7 +245,8 @@ class TtShadows {
   /// The occlusion buffer at the render size: the pass's output (A), the
   /// horizontal filter's (B) and the vertical one's (C, what receivers read).
   _OcclusionTargets? _occ;
-  static final _sharedOcclusion = SharedBySize<(int, int), _OcclusionTargets>();
+  static final _sharedOcclusion =
+      SharedBySize<(int, int, bool, bool), _OcclusionTargets>();
 
   /// Whether the last [render] drew the occlusion buffer (tests).
   bool occlusionDrawn = false;
@@ -364,12 +377,9 @@ class TtShadows {
 
   /// The depth surfaces' TtDepthParams (gathered from [m]'s block) and
   /// diffuse map, as the material would bind them.
-  void _bindDepthCommon(
-    PreprocessedMaterial m,
-    gpu.RenderPass pass,
-    gpu.Shader fragment,
-    TransientWriter transients,
-  ) {
+  /// [m]'s TtDepthParams block, gathered from its MaterialParams (the same
+  /// bytes every call until the next gather).
+  Uint8List _gatherDepthParams(PreprocessedMaterial m) {
     final p = m.parameters;
     final offsets = _depthOffsets[m] ??= [
       for (final n in depthParams) p.offsetOf(n),
@@ -379,6 +389,19 @@ class TtShadows {
     for (var i = 0; i < offsets.length; i++) {
       _depthBytes.setRange(i * 16, i * 16 + 16, src, offsets[i]);
     }
+    return _depthBytes;
+  }
+
+  static final _depthBlockBytes = depthParams.length * 16;
+
+  void _bindDepthCommon(
+    PreprocessedMaterial m,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    _gatherDepthParams(m);
+    final p = m.parameters;
     pass.bindUniform(
       fragment.cachedUniformSlot('TtDepthParams'),
       transients.emplace(_depthBlock),
@@ -478,6 +501,37 @@ class TtShadows {
     return true;
   }
 
+  /// The occlusion surface's shared textures, as [_bindOcclusionSurface]
+  /// binds them, each bound (retained draws record every binding).
+  void _bindOcclusionTextures(
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    bool receives,
+  ) {
+    void bind(String name, gpu.Texture t, gpu.SamplerOptions s) =>
+        pass.bindTexture(fragment.cachedUniformSlot(name), t, sampler: s);
+    bind(
+      'tt_shadow_atlas',
+      receives ? atlas : Material.whitePlaceholder(null),
+      receives ? _atlasSampler : _defaultSampler,
+    );
+    bind(
+      'tt_shadow_info',
+      receives ? info : Material.getBlackPlaceholderTexture(),
+      receives ? _infoSampler : _defaultSampler,
+    );
+    bind(
+      'random_lookup',
+      receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
+      receives ? _randomSampler : _defaultSampler,
+    );
+    bind(
+      'tt_gobo_map',
+      receives ? _goboMap ?? whitePlaceholder : whitePlaceholder,
+      _goboSampler,
+    );
+  }
+
   void _bindShared(
     gpu.RenderPass pass,
     gpu.Shader fragment,
@@ -539,7 +593,8 @@ class TtShadows {
 
   static final _defaultSampler = gpu.SamplerOptions();
 
-  /// The filter's taps: LINEAR, CLAMP (FX_OcclusionFilter's sampler).
+  /// The filter's taps on the RGBA32F layout: LINEAR, CLAMP
+  /// (FX_OcclusionFilter's sampler).
   static final _linearClamp = gpu.SamplerOptions(
     minFilter: gpu.MinMagFilter.linear,
     magFilter: gpu.MinMagFilter.linear,
@@ -559,14 +614,34 @@ class TtShadows {
   /// fail to load) receivers get no shadow.
   Future<void> loadOcclusion() async {
     _casterShader = await ttShadowCaster();
-    _occlusionShader = await ttShadowOcclusion();
-    _filterShader = await ttShadowFilter();
+    // The exe's layout needs several render targets: Metal (Impeller's GLES
+    // backend binds only the first), RGBA8 + R32F on the mcsm6 engine.
+    _exeLayout = Platform.isMacOS;
+    _rgba8 = _exeLayout && gpu.mcsmMixedColorAttachmentFormats;
+    _occlusionShader = await (_exeLayout
+        ? ttShadowOcclusion8()
+        : ttShadowOcclusion());
+    _filterShader = await (_exeLayout ? ttShadowFilter8() : ttShadowFilter());
     // The merged pass needs multiple render targets, which Metal has
     // (Impeller's GLES backend binds only the first).
     if (Platform.isMacOS) {
-      _occlusionDepthShader = await ttShadowOcclusionDepth();
+      _occlusionDepthShader = await ttShadowOcclusion8Depth();
     }
   }
+
+  /// Whether the occlusion buffer has the exe's layout (Metal: the packed
+  /// depth's bytes in r, g, the unpacked depth in a target of its own,
+  /// tt_shadow_occlusion8*.frag, tt_shadow_filter8.frag), else one RGBA32F
+  /// target holding the unpacked depth in r (GLES, tt_shadow_occlusion.frag).
+  bool get exeLayoutOcclusion => _exeLayout;
+  bool _exeLayout = false;
+
+  /// Whether the exe's layout is RGBA8 (+ R32F) as the exe's ([loadOcclusion];
+  /// the mcsm6 engine); else every target RGBA32F holding the same bytes'
+  /// values (Flutter's engine builds every target of a pass with the first
+  /// one's format). The frames are the same.
+  bool get rgba8Occlusion => _rgba8;
+  bool _rgba8 = false;
 
   /// Registers an opaque material that draws into the occlusion buffer: a
   /// TtMesh one (its shadow depth surface is [ttShadowCaster]); others are
@@ -598,7 +673,9 @@ class TtShadows {
       final o = _occ = _sharedOcclusion.get((
         w,
         h,
-      ), () => _OcclusionTargets(w, h));
+        _exeLayout,
+        _rgba8,
+      ), () => _OcclusionTargets(w, h, exeLayout: _exeLayout, rgba8: _rgba8));
       for (final r in _receivers) {
         r.material.parameters.setTexture(
           'tt_occlusion',
@@ -912,6 +989,33 @@ class TtShadows {
   /// occlusion pass then waits for [prepassOverride].
   bool mergeWithPrepass = false;
 
+  /// Retained occlusion draws (the mcsm6 engine's draw lists, patch 0008):
+  /// each static TtMesh item's draw recorded once per info-ring slot and
+  /// replayed after (retained_occlusion.dart). The player's `--retained`.
+  static bool retainedDefault = true;
+
+  _RetainedOcclusion? _retainedMerged, _retainedApart;
+
+  /// Draws recorded and replayed (the run log).
+  int get retainedRecorded =>
+      (_retainedMerged?.recorded ?? 0) + (_retainedApart?.recorded ?? 0);
+  int get retainedReplayed =>
+      (_retainedMerged?.replayed ?? 0) + (_retainedApart?.replayed ?? 0);
+
+  _RetainedOcclusion? _retainedFor({required bool merged}) {
+    if (!retainedDefault || !gpu.mcsmRetainedDraws || PipelineWarm.active) {
+      return null;
+    }
+    return merged
+        ? _retainedMerged ??= _RetainedOcclusion(this, _ring.length)
+        : _retainedApart ??= _RetainedOcclusion(this, _ring.length);
+  }
+
+  /// Called after a frame's merged occlusion pass and prepass ([prepassOverride])
+  /// with their depth (stored for it), as the exe's G-buffer depth: TtGlow
+  /// draws its mask over it.
+  void Function(PrepassDepth depth)? afterPrepass;
+
   /// The frame's occlusion pass, waiting for the depth prepass.
   (Scene, ScreenCamera)? _pending;
 
@@ -1018,9 +1122,10 @@ class TtShadows {
       }
     }
     final linearDepth = run.acquireLinearDepth(
-      // Flutter GPU builds a pass's pipelines with its first target's
-      // format for every target, so both are RGBA32F.
-      gpu.PixelFormat.r32g32b32a32Float,
+      // Flutter's engine builds a pass's pipelines with its first target's
+      // format for every target, so there both are RGBA32F; the mcsm6
+      // engine takes each one's own (the prepass's R32F).
+      _rgba8 ? gpu.PixelFormat.r32Float : gpu.PixelFormat.r32g32b32a32Float,
     );
     final depthStencil = run.acquireDepthStencil();
     final cb = gpu.gpuContext.createCommandBuffer();
@@ -1032,6 +1137,8 @@ class TtShadows {
             texture: linearDepth,
             clearValue: run.linearDepthClear,
           ),
+          if (o.centre case final centre?)
+            gpu.ColorAttachment(texture: centre, clearValue: Vector4.zero()),
         ],
         depthStencilAttachment: gpu.DepthStencilAttachment(
           texture: depthStencil,
@@ -1041,6 +1148,7 @@ class TtShadows {
       ),
     );
     pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
+    if (o.centre != null) pass.setColorBlendEnable(false, colorAttachmentIndex: 2);
     for (final MapEntry(key: m, value: occ) in _opaqueDepth.entries) {
       m.setDepthSurfaceShaders(occ);
     }
@@ -1062,6 +1170,20 @@ class TtShadows {
         engineVertexFor: (item, f) => identical(f, depthShader),
       );
       _encoder = enc;
+      final ret = _retainedFor(merged: true);
+      if (ret != null) {
+        ret.begin(
+          _cursor,
+          pass,
+          depthShader,
+          camera.viewProjection,
+          run.cameraPosition,
+          prepassForward: _prepassForward,
+        );
+        enc
+          ..retainedDraw = ret.draw
+          ..beforeOwnDraw = ret.flush;
+      }
       for (final it in scene.renderScene.items) {
         if (it.primitiveVisible && _opaque.containsKey(it.material)) {
           if (bounds.ownerOf(it) case final ob?
@@ -1073,6 +1195,7 @@ class TtShadows {
       }
       _mergedItems.addAll(enc.recordedItems);
       enc.flush();
+      ret?.end();
     } finally {
       _encoder = null;
       for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
@@ -1092,7 +1215,7 @@ class TtShadows {
         depthStencilAttachment: gpu.DepthStencilAttachment(
           texture: depthStencil,
           depthLoadAction: gpu.LoadAction.load,
-          depthStoreAction: run.keepDepthStencil
+          depthStoreAction: run.keepDepthStencil || afterPrepass != null
               ? gpu.StoreAction.store
               : gpu.StoreAction.dontCare,
         ),
@@ -1101,6 +1224,15 @@ class TtShadows {
     run.encode(pass2, skip: _mergedItems.contains);
     rendererSubmissions.submit(cb2);
     run.publish(linearDepth, depthStencil);
+    afterPrepass?.call(
+      PrepassDepth(
+        depthStencil,
+        run.depthCompare,
+        camera.viewProjection,
+        run.cameraPosition,
+        _mergedItems,
+      ),
+    );
     _filterPasses(o, filter, camera);
     _lap('filter');
     occlusionDrawn = true;
@@ -1117,15 +1249,28 @@ class TtShadows {
     final filter = _filterShader;
     if (o == null || filter == null || _opaque.isEmpty) return;
     final cb = gpu.gpuContext.createCommandBuffer();
-    final pass = cb.createRenderPass(
-      gpu.RenderTarget.singleColor(
-        gpu.ColorAttachment(texture: o.a, clearValue: Vector4.zero()),
-        depthStencilAttachment: gpu.DepthStencilAttachment(
-          texture: o.depth,
-          depthClearValue: 1.0,
-        ),
-      ),
+    final depthStencil = gpu.DepthStencilAttachment(
+      texture: o.depth,
+      depthClearValue: 1.0,
     );
+    final pass = cb.createRenderPass(
+      o.centre == null
+          ? gpu.RenderTarget.singleColor(
+              gpu.ColorAttachment(texture: o.a, clearValue: Vector4.zero()),
+              depthStencilAttachment: depthStencil,
+            )
+          : gpu.RenderTarget(
+              colorAttachments: [
+                gpu.ColorAttachment(texture: o.a, clearValue: Vector4.zero()),
+                gpu.ColorAttachment(
+                  texture: o.centre!,
+                  clearValue: Vector4.zero(),
+                ),
+              ],
+              depthStencilAttachment: depthStencil,
+            ),
+    );
+    if (o.centre != null) pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
     // The encoder draws each item's shadow depth surface with the camera in
     // place of the light, culled by the camera's frustum, with the
     // material's own culling (a depth-surface caster keeps it).
@@ -1143,6 +1288,19 @@ class TtShadows {
         engineVertexFor: (item, f) => identical(f, _occlusionShader),
       );
       _encoder = enc;
+      final ret = _retainedFor(merged: false);
+      if (ret != null) {
+        ret.begin(
+          _cursor,
+          pass,
+          _occlusionShader!,
+          camera.viewProjection,
+          camera.eye,
+        );
+        enc
+          ..retainedDraw = ret.draw
+          ..beforeOwnDraw = ret.flush;
+      }
       // The G-buffer holds what the mesh pass draws: hidden sets write no
       // occlusion (they would hide the receivers behind them).
       // A skinned agent wholly outside the view writes no pixel
@@ -1157,6 +1315,7 @@ class TtShadows {
         }
       }
       enc.flush();
+      ret?.end();
     } finally {
       _encoder = null;
       for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
@@ -1185,6 +1344,7 @@ class TtShadows {
       1,
       0,
       occlusionFilterScale(w, camera.p00, camera.far),
+      o.centre,
     );
     _filter(
       filter,
@@ -1193,6 +1353,7 @@ class TtShadows {
       0,
       1,
       occlusionFilterScale(h, camera.p11, camera.far),
+      o.centre,
     );
   }
 
@@ -1219,6 +1380,7 @@ class TtShadows {
     double ax,
     double ay,
     double scale,
+    gpu.Texture? centre,
   ) {
     final cb = gpu.gpuContext.createCommandBuffer();
     final pass = cb.createRenderPass(
@@ -1238,7 +1400,17 @@ class TtShadows {
         1 / target.width,
         1 / target.height,
       ])
-      ..setTexture('occlusion_in', source, sampler: _linearClamp);
+      // The exe's layout: NEAREST, the shader reads whole texels and does
+      // the bilinear taps itself (tt_shadow_filter.glsl); else LINEAR, CLAMP
+      // (FX_OcclusionFilter's sampler).
+      ..setTexture(
+        'occlusion_in',
+        source,
+        sampler: centre != null ? _nearestClamp : _linearClamp,
+      );
+    if (centre != null) {
+      b.setTexture('centre_depth', centre, sampler: _nearestClamp);
+    }
     b.bind(pass, fragment, uniformTransients);
     drawCompat(pass, 6);
     rendererSubmissions.submit(cb);
@@ -1339,13 +1511,43 @@ class TtShadows {
   final _visibleMemo = Map<Node, bool>.identity();
 }
 
+/// This frame's depth prepass, as the merged occlusion pass left it
+/// ([TtShadows.afterPrepass]): the depth-stencil (stored), its compare, the
+/// camera the occlusion pass drew with, and the items it drew (through the
+/// geometry's vertex stage, no depth offsets).
+class PrepassDepth {
+  PrepassDepth(
+    this.depthStencil,
+    this.depthCompare,
+    this.viewProjection,
+    this.cameraPosition,
+    this.items,
+  );
+  final gpu.Texture depthStencil;
+  final gpu.CompareFunction depthCompare;
+  final Matrix4 viewProjection;
+  final Vector3 cameraPosition;
+  final Set<RenderItem> items;
+}
+
 /// The occlusion buffer's targets at one render size: [a] the pass's output
 /// (RGBA32F: depth, packed depth, n.x, occlusion), [b] the horizontal
 /// filter's, [c] the vertical one's (RT10 as receivers read it: RGBA8).
+/// [exeLayout]: [a] and [b] in the exe's RT10 layout (the packed depth's
+/// bytes in r, g) and [centre] holds the unpacked depth the filter reads at
+/// its centre (the exe's sLinearDepthMap); [rgba8] (the mcsm6 engine): RGBA8
+/// as the exe's and R32F, else RGBA32F.
 class _OcclusionTargets {
-  _OcclusionTargets(this.width, this.height)
-    : a = _target(width, height, gpu.PixelFormat.r32g32b32a32Float),
-      b = _target(width, height, gpu.PixelFormat.r32g32b32a32Float),
+  _OcclusionTargets(
+    this.width,
+    this.height, {
+    required bool exeLayout,
+    required bool rgba8,
+  }) : a = _target(width, height, rgba8 ? _rgba8 : _rgba32f),
+      b = _target(width, height, rgba8 ? _rgba8 : _rgba32f),
+      centre = !exeLayout
+          ? null
+          : _target(width, height, rgba8 ? gpu.PixelFormat.r32Float : _rgba32f),
       c = _target(width, height, gpu.PixelFormat.r8g8b8a8UNormInt),
       depth = gpu.gpuContext.createTexture(
         gpu.StorageMode.deviceTransient,
@@ -1357,6 +1559,10 @@ class _OcclusionTargets {
       );
   final int width, height;
   final gpu.Texture a, b, c, depth;
+  final gpu.Texture? centre;
+
+  static const _rgba8 = gpu.PixelFormat.r8g8b8a8UNormInt;
+  static const _rgba32f = gpu.PixelFormat.r32g32b32a32Float;
 
   static gpu.Texture _target(int w, int h, gpu.PixelFormat f) =>
       gpu.gpuContext.createTexture(

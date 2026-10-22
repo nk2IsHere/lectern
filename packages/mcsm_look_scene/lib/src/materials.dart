@@ -95,12 +95,19 @@ Future<gpu.Shader> ttShadowCaster() =>
 Future<gpu.Shader> ttShadowOcclusion() =>
     _ttShadowShader('TtShadowOcclusionFragment');
 
-/// [ttShadowOcclusion] that also writes the depth prepass's linear depth as
-/// a second output (`shaders/tt_shadow_occlusion_depth.frag`; TtShadows'
-/// merged pass).
-Future<gpu.Shader> ttShadowOcclusionDepth() =>
-    _ttShadowShader('TtShadowOcclusionDepthFragment');
 
 /// FX_OcclusionFilter, one direction (`shaders/tt_shadow_filter.frag`).
 Future<gpu.Shader> ttShadowFilter() =>
     _ttShadowShader('TtShadowFilterFragment');
+
+/// The occlusion buffer in the exe's layout (Metal, several targets):
+/// [ttShadowOcclusion] and [ttShadowFilter] with the packed depth's bytes in
+/// r, g and the unpacked depth in a target of its own, and the occlusion
+/// pass that also writes the depth prepass's linear depth (TtShadows' merged
+/// pass) (`shaders/tt_shadow_occlusion8*.frag`, `tt_shadow_filter8.frag`).
+Future<gpu.Shader> ttShadowOcclusion8() =>
+    _ttShadowShader('TtShadowOcclusion8Fragment');
+Future<gpu.Shader> ttShadowOcclusion8Depth() =>
+    _ttShadowShader('TtShadowOcclusion8DepthFragment');
+Future<gpu.Shader> ttShadowFilter8() =>
+    _ttShadowShader('TtShadowFilter8Fragment');

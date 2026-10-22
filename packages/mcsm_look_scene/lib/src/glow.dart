@@ -15,6 +15,11 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
+import 'package:flutter_scene/src/render/pipeline_warm.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/viewport_camera.dart'
+    show depthRasterOf;
+// ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/shader_uniform_bindings.dart';
@@ -23,6 +28,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'glow_mask.dart';
 import 'materials.dart' show isTtMeshMaterial;
+import 'shadows.dart' show PrepassDepth;
 import 'shared_targets.dart';
 
 /// The chain's targets at one viewport size (REPORT-glow §5.1).
@@ -118,6 +124,64 @@ class TtGlow extends CustomRenderPass {
   @override
   String get name => 'TtGlow';
 
+  /// Whether the mask is drawn as the exe draws it, over the frame's depth
+  /// prepass (the G-buffer's depth: [onPrepass]) with only the glow items,
+  /// on frames whose occlusion pass draws the prepass (TtShadows'
+  /// afterPrepass); other frames draw every opaque item into the mask's own
+  /// depth ([renderGlowMask]). Asks the scene for the prepass.
+  bool maskOverPrepass = false;
+
+  /// [maskOverPrepass] for new looks (the player's `--glow-mask`), where the
+  /// occlusion pass draws the prepass (macOS: Metal binds several targets).
+  static bool maskOverPrepassDefault = false;
+
+  @override
+  Set<RenderInput> get inputs =>
+      maskOverPrepass ? const {RenderInput.depth} : const {};
+
+  /// The size whose mask [onPrepass] drew this frame; cleared by
+  /// [beginFrame] and by [execute].
+  (int, int)? _maskReady;
+
+  /// Mask frames drawn over the prepass and with the mask's own depth (the
+  /// player's run log).
+  int overPrepassFrames = 0, ownDepthFrames = 0;
+
+  /// Before each render (LookBinding.beforeRender).
+  void beginFrame() => _maskReady = null;
+
+  /// TtShadows.afterPrepass: the mask over this frame's prepass depth, as
+  /// the exe's Glow pass draws it over the G-buffer's (REPORT-glow §1.4b).
+  void onPrepass(PrepassDepth d) {
+    if (!enabled || !maskOverPrepass) return;
+
+    final w = d.depthStencil.width, h = d.depthStencil.height;
+    final t = _shared.get((w, h), () => _Targets(w, h));
+    final drawn = renderGlowMaskOverDepth(
+      target: t.mask,
+      depth: d.depthStencil,
+      depthCompare: d.depthCompare,
+      cameraTransform: d.viewProjection,
+      cameraPosition: d.cameraPosition,
+      renderScene: _scene.renderScene,
+      transientsBuffer: uniformTransients,
+      glowOf: (item) => glow[item.material] ?? 0,
+      emissiveOf: (item) => emissive[item.material],
+      include: (item) => !blended.contains(item.material),
+      translucent: (item) => blended.contains(item.material),
+      depthDrawn: d.items.contains,
+      culled: viewCulled,
+      emissiveShader: _emissiveMask,
+      white: Material.whitePlaceholder(null),
+      engineVertex: isTtMeshMaterial,
+    );
+    if (drawn) _maskReady = (w, h);
+  }
+
+  /// A warm-up frame's depth for [renderGlowMaskOverDepth]'s pipelines, in
+  /// the prepass's format.
+  gpu.Texture? _warmDepth;
+
   @override
   RenderStage get stage => RenderStage.afterToneMapping;
 
@@ -178,8 +242,24 @@ class TtGlow extends CustomRenderPass {
     // frame itself, so it always composites (levels clamp to 1 px).
     // One chain per size for every host (shared_targets.dart).
     final t = _shared.get((w, h), () => _Targets(w, h));
-    // S0: every opaque and alpha-tested surface writes its g (0 off glow
-    // materials) over its own depth, cut to its coverage; the nearest wins.
+    // S0 over the prepass ([onPrepass]), or: every opaque and alpha-tested
+    // surface writes its g (0 off glow materials) over its own depth, cut to
+    // its coverage; the nearest wins.
+    final ready = _maskReady == (w, h);
+    _maskReady = null;
+    if (ready) {
+      overPrepassFrames++;
+    } else {
+      ownDepthFrames++;
+      _ownDepthMask(ctx, t);
+    }
+    if (maskOverPrepass && PipelineWarm.active) _warmOverPrepass(ctx, t);
+    _chain(ctx, t);
+  }
+
+
+
+  void _ownDepthMask(RenderPassContext ctx, _Targets t) {
     renderGlowMask(
       target: t.mask,
       depth: t.depth,
@@ -196,6 +276,47 @@ class TtGlow extends CustomRenderPass {
       white: Material.whitePlaceholder(null),
       engineVertex: isTtMeshMaterial,
     );
+  }
+
+  /// A warm-up frame (flutter_scene P6): [onPrepass]'s pipelines too (its
+  /// frames don't run in warm-ups), into this discarded frame's mask.
+  void _warmOverPrepass(RenderPassContext ctx, _Targets t) {
+    final format = depthRasterOf(ctx.camera).depthStencilFormat;
+    var depth = _warmDepth;
+    if (depth == null ||
+        depth.width != t.width ||
+        depth.height != t.height ||
+        depth.format != format) {
+      depth = _warmDepth = gpu.gpuContext.createTexture(
+        gpu.StorageMode.devicePrivate,
+        t.width,
+        t.height,
+        format: format,
+        enableRenderTargetUsage: true,
+        enableShaderReadUsage: false,
+      );
+    }
+    renderGlowMaskOverDepth(
+      target: t.mask,
+      depth: depth,
+      depthCompare: depthRasterOf(ctx.camera).nearerOrEqual,
+      cameraTransform: ctx.camera.getViewTransform(ctx.dimensions),
+      cameraPosition: ctx.camera.position,
+      renderScene: _scene.renderScene,
+      transientsBuffer: uniformTransients,
+      glowOf: (item) => glow[item.material] ?? 0,
+      emissiveOf: (item) => emissive[item.material],
+      include: (item) => !blended.contains(item.material),
+      translucent: (item) => blended.contains(item.material),
+      depthDrawn: (_) => true,
+      emissiveShader: _emissiveMask,
+      white: Material.whitePlaceholder(null),
+      engineVertex: isTtMeshMaterial,
+      warm: true,
+    );
+  }
+
+  void _chain(RenderPassContext ctx, _Targets t) {
     // S1: T2 = E(√C·0.25).
     _draw(t.t2, _rgbm, textures: {'scene_color': ctx.currentColor});
     // S2: L1 at W/2.

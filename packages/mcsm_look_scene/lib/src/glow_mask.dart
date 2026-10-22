@@ -112,6 +112,108 @@ void renderGlowMask({
   rendererSubmissions.submit(commandBuffer);
 }
 
+/// The mask as the exe draws it (REPORT-glow §1.4, §2.1): S1's G-buffer pass
+/// writes alpha 0 on every G-buffer mesh, then the scene "Glow" pass draws
+/// only the glow meshes over the G-buffer's depth (LESSEQUAL, no depth
+/// write). [depth] is this frame's depth prepass (mcsm's occlusion pass draws
+/// it for the opaque TtMesh items, the prepass the rest: hulls, other opaque
+/// materials, as the exe's G-buffer holds them), loaded, with its
+/// [depthCompare]; [target] is cleared to 0. Each glow item draws with the
+/// occlusion pass's camera ([cameraTransform], [cameraPosition]) and no depth
+/// offsets, so an opaque one finds its own depth there: [depthDrawn] must
+/// accept every opaque glow item (drawn by that pass through the same vertex
+/// stage), else nothing is drawn and this returns false (the caller draws
+/// [renderGlowMask] instead). [warm]: a warm-up frame's pipelines only ([depth] cleared).
+/// Opaque glow items overwrite (the last drawn wins where two meet at one
+/// depth, as in [renderGlowMask]); the translucent ones blend as there.
+bool renderGlowMaskOverDepth({
+  required gpu.Texture target,
+  required gpu.Texture depth,
+  required gpu.CompareFunction depthCompare,
+  required Matrix4 cameraTransform,
+  required Vector3 cameraPosition,
+  required RenderScene renderScene,
+  required TransientWriter transientsBuffer,
+  required double Function(RenderItem item) glowOf,
+  required GlowMaskEmissive? Function(RenderItem item) emissiveOf,
+  required bool Function(RenderItem item) include,
+  required bool Function(RenderItem item) translucent,
+  required bool Function(RenderItem item) depthDrawn,
+  bool Function(RenderItem item, Frustum frustum)? culled,
+  required gpu.Shader emissiveShader,
+  required gpu.Texture white,
+  bool Function(Material material)? engineVertex,
+  bool warm = false,
+}) {
+  final frustum = cullingFrustum(cameraTransform);
+  // As [renderGlowMask] takes them: an opaque item with a glow or an
+  // emissive term, a translucent one only with an emissive term.
+  bool emits(RenderItem item) {
+    final e = emissiveOf(item);
+    return e != null && (e.constant > 0 || e.emissiveScale > 0);
+  }
+
+  // The items to draw, before any pass opens: an opaque glow item whose
+  // depth the prepass doesn't hold from the same vertex stage can't be
+  // depth-tested against it.
+  final opaque = <RenderItem>[], blended = <RenderItem>[];
+  var ok = true;
+  void take(RenderItem item) {
+    if (!item.drawsColor) return;
+    final t = translucent(item);
+    if (!t && !include(item)) return;
+    if (!warm && !(t ? emits(item) : glowOf(item) > 0 || emits(item))) return;
+    if (!warm && (culled?.call(item, frustum) ?? false)) return;
+    if (!t && !warm && !depthDrawn(item)) ok = false;
+    (t ? blended : opaque).add(item);
+  }
+
+  if (warm) {
+    renderScene.items.forEach(take);
+  } else {
+    renderScene.cull(frustum, take);
+  }
+  if (!ok) return false;
+  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final renderPass = commandBuffer.createRenderPass(
+    gpu.RenderTarget.singleColor(
+      gpu.ColorAttachment(texture: target, clearValue: Vector4.zero()),
+      depthStencilAttachment: gpu.DepthStencilAttachment(
+        texture: depth,
+        depthLoadAction: warm ? gpu.LoadAction.clear : gpu.LoadAction.load,
+        depthStoreAction: gpu.StoreAction.dontCare,
+      ),
+    ),
+  );
+  final encoder = _GlowMaskEncoder(
+    renderPass,
+    transientsBuffer,
+    cameraTransform,
+    cameraPosition,
+    glowOf,
+    emissiveOf,
+    include,
+    null,
+    emissiveShader,
+    white,
+    frustum,
+    engineVertex,
+    overDepth: depthCompare,
+  );
+  // Opaque glow items overwrite, as [renderGlowMask]'s nearest-wins does
+  // where they meet at one depth (the last drawn wins); then the translucent
+  // phase blends.
+  for (final item in opaque) {
+    warm ? encoder.warmOverDepth(item) : encoder.draw(item);
+  }
+  encoder.beginTranslucent(translucent, depthCompare: depthCompare);
+  for (final item in blended) {
+    warm ? encoder.warmOverDepth(item) : encoder.draw(item);
+  }
+  rendererSubmissions.submit(commandBuffer);
+  return true;
+}
+
 class _GlowMaskEncoder {
   _GlowMaskEncoder(
     this._renderPass,
@@ -125,14 +227,21 @@ class _GlowMaskEncoder {
     this._emissiveShader,
     this._white,
     this.frustum,
-    this._engineVertex,
-  ) {
-    _renderPass.setDepthWriteEnable(true);
+    this._engineVertex, {
+    gpu.CompareFunction? overDepth,
+  }) : _overDepth = overDepth != null {
+    _renderPass.setDepthWriteEnable(overDepth == null);
     _renderPass.setColorBlendEnable(false);
-    _renderPass.setDepthCompareOperation(DepthRaster.standard.nearerOrEqual);
+    _renderPass.setDepthCompareOperation(
+      overDepth ?? DepthRaster.standard.nearerOrEqual,
+    );
     _renderPass.setCullMode(gpu.CullMode.backFace);
     _renderPass.setWindingOrder(gpu.WindingOrder.clockwise);
   }
+
+  /// [renderGlowMaskOverDepth]: no depth offsets or bias (the occlusion
+  /// pass's draws have none), every draw blended.
+  final bool _overDepth;
 
   final gpu.RenderPass _renderPass;
   final TransientWriter _transientsBuffer;
@@ -167,8 +276,12 @@ class _GlowMaskEncoder {
   /// The second phase: only [translucent] items with a glow, blended over
   /// the mask (`g + m − g·m`, MAX's stand-in), depth-tested, no depth
   /// write.
-  void beginTranslucent(bool Function(RenderItem item) translucent) {
+  void beginTranslucent(
+    bool Function(RenderItem item) translucent, {
+    gpu.CompareFunction? depthCompare,
+  }) {
     _translucent = translucent;
+    if (depthCompare != null) _renderPass.setDepthCompareOperation(depthCompare);
     _renderPass.setDepthWriteEnable(false);
     _renderPass.setColorBlendEnable(true);
     _renderPass.setColorBlendEquation(
@@ -203,6 +316,19 @@ class _GlowMaskEncoder {
     }
     if (_culled?.call(item, frustum) ?? false) return;
     _draw(item, _emissiveOf(item));
+  }
+
+  /// [renderGlowMaskOverDepth]'s draw of a glow item (taken by the caller).
+  void draw(RenderItem item) => _draw(item, _emissiveOf(item));
+
+  /// [renderGlowMaskOverDepth]'s warm-up: each item through the fragment
+  /// its glow would take, and once per vertex stage the emissive one.
+  void warmOverDepth(RenderItem item) {
+    final own = _emissiveOf(item);
+    _draw(item, own);
+    final engine = _engineVertex?.call(item.material) ?? false;
+    final key = (true, item.geometry.vertexShader, engine ? null : item.material);
+    if (_warmed.add(key)) _draw(item, own ?? _warmEmissive);
   }
 
   /// A warm-up frame (flutter_scene P6): every item the phase takes, culled
@@ -308,11 +434,15 @@ class _GlowMaskEncoder {
         );
       }
     }
-    setCurrentDrawDepthOffset(
-      DepthRaster.standard,
-      item.material.depthLayer,
-      item.material.tieBreakRank,
-    );
+    if (_overDepth) {
+      clearCurrentDrawDepthOffset();
+    } else {
+      setCurrentDrawDepthOffset(
+        DepthRaster.standard,
+        item.material.depthLayer,
+        item.material.tieBreakRank,
+      );
+    }
 
     void bindDraw(Matrix4 worldTransform) {
       geometry.bind(
@@ -322,7 +452,7 @@ class _GlowMaskEncoder {
         _cameraTransform,
         _cameraPosition,
         shaderOverride: materialVertex,
-        depthBias: item.material.depthBias,
+        depthBias: _overDepth ? 0.0 : item.material.depthBias,
       );
       if (materialVertex != null) {
         item.material.bindVertexStage(
