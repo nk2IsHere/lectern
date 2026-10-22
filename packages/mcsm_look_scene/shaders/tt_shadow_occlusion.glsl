@@ -88,7 +88,7 @@ uniform sampler2D random_lookup;
 uniform sampler2D tt_gobo_map;
 
 // Caster i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
-// u, v, z; texel 3 = (tile x, tile y, the atlas grid G: G×G tiles).
+// u, v, z; texel 3 = (tile x, tile y, the atlas's columns and rows).
 const int kMaxCasters = 64;
 
 // The render camera in tt_shadow_info's row 64: texel 0 = screen right (xyz),
@@ -116,16 +116,16 @@ vec3 TtFrame(vec3 v) { return vec3(v.x, v.y, -v.z); }
 float Q8(float x) { return floor(clamp(x, 0.0, 1.0) * 255.0 + 0.5) / 255.0; }
 
 // One texel of a caster's map (clamped to the tile, as the exe's own
-// texture clamps); tile = (x, y, the atlas grid).
-float TtShadowDepth(vec3 tile, vec2 texel) {
+// texture clamps); tile = (x, y, the atlas's columns, rows).
+float TtShadowDepth(vec4 tile, vec2 texel) {
   float n = material_params.shadow_screen.z;
   vec2 c = clamp(texel, vec2(0.0), vec2(n - 1.0));
-  return texture(tt_shadow_atlas, (tile.xy + (c + 0.5) / n) / tile.z).r;
+  return texture(tt_shadow_atlas, (tile.xy + (c + 0.5) / n) / tile.zw).r;
 }
 
 // D24X8 hardware PCF (VAR_PCF_SAMPLE): a bilinear-weighted 2×2 compare at the
 // saturated tap coordinate.
-float TtTapLit(vec2 t, vec3 tileXY, float z) {
+float TtTapLit(vec2 t, vec4 tileXY, float z) {
   float n = material_params.shadow_screen.z;
   vec2 tex = clamp(t, 0.0, 1.0) * n - 0.5;
   vec2 b = floor(tex);
@@ -152,7 +152,7 @@ float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
   if (s.x < -m || s.x > 1.0 + m || s.y < -m || s.y > 1.0 + m) {
     return 0.0;
   }
-  vec3 tileXY = Info(3, i).xyz;
+  vec4 tileXY = Info(3, i);
   float z = clamp(s.z, 0.0, 1.0);
   float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
               TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +

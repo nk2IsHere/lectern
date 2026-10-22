@@ -768,6 +768,10 @@ class _PlayerAppState extends State<PlayerApp>
             '(${sh.casters} casters)',
           );
           widget.log?.call(
+            'shadow atlas layouts: ${sh.layouts.join(' → ')} (largest '
+            '${sh.largestTiles} tiles, ${sh.largestTiles * 4} MB)',
+          );
+          widget.log?.call(
             'occlusion pass with the depth prepass: ${sh.mergedFrames} '
             'frames; apart: ${sh.mergeMisses}',
           );

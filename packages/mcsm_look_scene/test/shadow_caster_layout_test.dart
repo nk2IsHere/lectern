@@ -102,4 +102,18 @@ void main() {
       containsAll(['shadow', 'shadow_light', 'shadow_screen']),
     );
   });
+
+  test('the atlas layout: 3 × 3 up to 9 maps, else ⌈√n⌉ columns and the '
+      'rows needed, up to 8 × 8', () {
+    expect(TtShadows.layoutFor(0), (3, 3));
+    expect(TtShadows.layoutFor(9), (3, 3));
+    expect(TtShadows.layoutFor(10), (4, 3));
+    expect(TtShadows.layoutFor(13), (4, 4));
+    expect(TtShadows.layoutFor(17), (5, 4));
+    expect(TtShadows.layoutFor(21), (5, 5));
+    expect(TtShadows.layoutFor(26), (6, 5));
+    expect(TtShadows.layoutFor(64), (8, 8));
+    expect(TtShadows.layoutFor(90), (8, 8));
+  });
 }
+
