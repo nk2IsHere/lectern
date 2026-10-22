@@ -4,59 +4,11 @@ import 'dart:math' as math;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_player/src/binding/mouth.dart';
 import 'package:mcsm_player/src/binding/scene_binding.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 
 void main() {
-  // The meshes Olivia's rig has (Sad isn't one of Mouth.lua's 15 shapes).
-  const meshes = {
-    'U', 'Scared', 'SH', 'O', 'None', 'MM', 'LL', 'I', 'Happy', 'FV', 'EE', //
-    'Default', 'AA', 'Sad',
-  };
-
-  group('mouth rule (Mouth.lua, REPORT-mouth-mixing.md §5)', () {
-    test('one of the 15 shapes with a mesh shows itself', () {
-      for (final s in meshes.difference({'Sad'})) {
-        expect(mouthMesh(s, meshes), s);
-      }
-    });
-    test('empty, null, or not one of the 15 shapes → Default', () {
-      expect(mouthMesh('', meshes), 'Default');
-      expect(mouthMesh(null, meshes), 'Default');
-      expect(mouthMesh('Zzz', meshes), 'Default');
-      expect(mouthMesh('Sad', meshes), 'Default');
-    });
-    test(
-      'a shape without a mesh: HappyB/C → Happy, else Default; no re-check',
-      () {
-        expect(mouthMesh('HappyB', meshes), 'Happy');
-        expect(mouthMesh('HappyC', meshes), 'Happy');
-        expect(mouthMesh('HappyB', meshes.difference({'Happy'})), 'Happy');
-        expect(mouthMesh('U', meshes.difference({'U'})), 'Default');
-      },
-    );
-    test(
-      'mouth visibility: exactly the picked mesh, or none when it is missing',
-      () {
-        expect(mouthVisibility('AA', meshes)!['AA'], true);
-        expect(
-          mouthVisibility('AA', meshes)!.values.where((v) => v),
-          hasLength(1),
-        );
-        expect(mouthVisibility('AA', meshes)!.containsKey('Sad'), isFalse);
-        final noHappy = meshes.difference({'Happy'});
-        expect(
-          mouthVisibility('HappyB', noHappy)!.values.where((v) => v),
-          isEmpty,
-        );
-        // No AA mesh: Mouth.lua never registers its callback.
-        expect(mouthVisibility('O', meshes.difference({'AA'})), isNull);
-      },
-    );
-  });
-
   group('scene binding', () {
     late Node root, jesse, a, b, camB, mouthAA, mouthDefault;
     late Directory sliceDir;
@@ -384,7 +336,7 @@ void main() {
     });
 
     test(
-      'the mover sets the agent node; visibility and mouth from properties',
+      'the mover sets the agent node; visibility from properties',
       () {
         final s = binding([]);
         step(
@@ -396,7 +348,6 @@ void main() {
           },
           (agent, key) => switch ((agent, key)) {
             ('Jesse', 'Runtime: Visible') => false,
-            ('Jesse', 'Speaker - Mouth Shape') => 'AA',
             _ => null,
           },
         );
@@ -410,21 +361,57 @@ void main() {
           (false, false, false),
         );
         expect(camB.visible, isTrue);
-        // Shown again: the mouth rule's pick stands.
         step(
           s,
           {},
           (agent, key) => switch ((agent, key)) {
             ('Jesse', 'Runtime: Visible') => true,
-            ('Jesse', 'Speaker - Mouth Shape') => 'AA',
             _ => null,
           },
           propertyAgents: const ['Jesse'],
         );
         expect(
           (b.visible, mouthAA.visible, mouthDefault.visible),
-          (true, true, false),
+          (true, true, true),
         );
+      },
+    );
+
+    test(
+      'mouth meshes follow their Mesh keys (Mouth.lua writes them), not the '
+      'mouth shape: a chore key hiding a mouth wins over the spoken shape',
+      () {
+        final s = SceneBinding(
+          root,
+          localOf: world.local,
+          agents: {'Jesse', 'cam_x'},
+          log: (_) {},
+          meshes: {
+            'Jesse': ['skM1_jesse_mouthAA', 'skM1_jesse_mouthDefault'],
+          },
+        );
+        // The amulet view's chore hides every mouth (transient keys) while
+        // Mouth.lua's shape is AA.
+        step(s, {'Jesse': state()}, (agent, key) => switch ((agent, key)) {
+          ('Jesse', 'Speaker - Mouth Shape') => 'AA',
+          ('Jesse', 'Mesh skM1_jesse_mouthAA - Visible') => false,
+          ('Jesse', 'Mesh skM1_jesse_mouthDefault - Visible') => false,
+          _ => null,
+        });
+        expect((mouthAA.visible, mouthDefault.visible), (false, false));
+        // Mouth.lua's own pick, with no chore key over it.
+        step(
+          s,
+          {},
+          (agent, key) => switch ((agent, key)) {
+            ('Jesse', 'Speaker - Mouth Shape') => 'AA',
+            ('Jesse', 'Mesh skM1_jesse_mouthAA - Visible') => true,
+            ('Jesse', 'Mesh skM1_jesse_mouthDefault - Visible') => false,
+            _ => null,
+          },
+          propertyAgents: const ['Jesse'],
+        );
+        expect((mouthAA.visible, mouthDefault.visible), (true, false));
       },
     );
 

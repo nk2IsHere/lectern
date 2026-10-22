@@ -8,8 +8,6 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:vector_math/vector_math.dart';
 
-import 'mouth.dart';
-
 /// A property read for the binding (the runtime's property overlay).
 typedef PropertyLookup = Object? Function(String agent, String key);
 
@@ -25,7 +23,6 @@ class _AgentNodes {
   List<Node?> packedNodes = const [];
   List<Vector3?> packedScales = const [];
   List<_JointWrite?> packedWrites = const [];
-  final mouths = <String, Node>{};
 
   /// Mesh nodes with their visibility key: (node, name, hash).
   final meshKeys = <(Node, String, String)>[];
@@ -194,8 +191,6 @@ class SceneBinding {
   /// Each agent's placement as last written to its node.
   final _placed = <String, JointValue>{};
 
-  static final _mouth = RegExp(r'_mouth([A-Za-z]+)$');
-
   void _once(String message) {
     if (_logged.add(message)) log(message);
   }
@@ -216,9 +211,6 @@ class SceneBinding {
           a.scales[c.name] = s;
           return c;
         });
-        if (_mouth.firstMatch(c.name) case final m?) {
-          a.mouths[m.group(1)!] = c;
-        }
         final prefix = '${node.name}/';
         if (c.name.startsWith(prefix)) {
           a.meshByStem[c.name.substring(prefix.length).toLowerCase()] = c;
@@ -335,7 +327,7 @@ class SceneBinding {
     m.setFromTranslationRotationScale(_t, _q, scale);
   }
 
-  /// Writes [states]; visibility and mouths come from [props] for those agents
+  /// Writes [states]; visibility comes from [props] for those agents
   /// and any in [propertyAgents].
   /// Each joint node's last write: the value and the matrix written, kept
   /// in place (no per-frame objects that outlive the frame).
@@ -621,15 +613,14 @@ class SceneBinding {
           }
         }
       }
-      final mouth = mouthVisibility(
-        props(agent, 'Speaker - Mouth Shape'),
-        a.mouths.keys.toSet(),
-      );
-      if (mouth != null) {
-        for (final MapEntry(:key, :value) in mouth.entries) {
-          _setOwn(a, a.mouths[key]!, value);
-        }
-      }
+      // The mouth meshes are not set here: S1's Mouth.lua (run by the game)
+      // turns "Speaker - Mouth Shape" into the rig's "Mesh <skeleton>_mouth<X>
+      // - Visible" keys, which the mesh keys above apply, so a chore's
+      // transient key (adv_magnusCourtyard_locateMagnusWithAmulet hides
+      // Jesse's head, face and mouths for the first-person amulet view)
+      // wins over the shape while it plays, as in the exe. Until 2026-10-22
+      // the binding re-derived the shape's mesh itself after the keys, and
+      // the spoken shape's inner mouth box drew in front of that camera.
     }
   }
 
