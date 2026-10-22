@@ -5,7 +5,9 @@
 # ("name:t0:t1 …", game seconds): CPU samples, GC pauses and allocation by
 # class land in <outDir>/<name>.json (perf plan C1). Extra VM flags for the
 # run: MCSM_DART_FLAGS (passed as the engine's dart-flags switch; release and
-# profile builds reject most). PROFILE_MODE=debug builds JIT instead, where
+# profile builds reject most; a self-built mcsm6 profile engine, which this
+# builds on when there is one, also takes --no-inline-alloc and --profile_vm:
+# third_party/flutter_engine/README.md). PROFILE_MODE=debug builds JIT instead, where
 # PROFILE_TRACE (class names) works with MCSM_DART_FLAGS=--no-inline-alloc:
 # per-allocation call sites (timings are then not representative).
 set -e
@@ -13,7 +15,9 @@ out=$1; shift
 source ${0:A:h:h:h:h}/tools/toolchain/env.sh
 app=$(${0:A:h}/sync.sh)
 mode=${PROFILE_MODE:-profile}
-(cd $app && flutter build macos --$mode > /dev/null)
+engine=()
+[[ $mode == profile ]] && engine=($mcsm_engine_profile_args)
+(cd $app && flutter build macos --$mode $engine > /dev/null)
 mkdir -p $out
 bin=$app/build/macos/Build/Products/${(C)mode}/mcsm_player.app/Contents/MacOS/mcsm_player
 if [[ -n "$MCSM_DART_FLAGS" ]]; then

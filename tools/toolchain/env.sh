@@ -62,3 +62,27 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
     --local-engine=$MCSM_LOCAL_ENGINE_NAME --local-engine-host=$MCSM_LOCAL_ENGINE_NAME)
   mcsm_engine_desc="patched engine $MCSM_LOCAL_ENGINE_NAME ($MCSM_LOCAL_ENGINE)"
 fi
+# The same for a profile build (tool/profile.sh): a self-built profile out dir
+# (third_party/flutter_engine/build.sh with MCSM_ENGINE_MODE=profile), which
+# takes the profiling Dart flags (--no-inline-alloc, --profile_vm); empty (the
+# stock engine) when there is none or MCSM_LOCAL_ENGINE is off.
+mcsm_engine_profile_args=()
+if [[ ${MCSM_LOCAL_ENGINE_PROFILE-auto} == auto ]]; then
+  MCSM_LOCAL_ENGINE_PROFILE=
+  if [[ -n $MCSM_LOCAL_ENGINE ]]; then
+    for c in $MCSM_LOCAL_ENGINE $MCSM_DATA/engine/flutter/engine/src; do
+      if [[ -d $c/out/${MCSM_LOCAL_ENGINE_NAME/release/profile}/FlutterMacOS.xcframework ]]; then
+        MCSM_LOCAL_ENGINE_PROFILE=$c
+        break
+      fi
+    done
+  fi
+elif [[ $MCSM_LOCAL_ENGINE_PROFILE == off ]]; then
+  MCSM_LOCAL_ENGINE_PROFILE=
+fi
+if [[ -n $MCSM_LOCAL_ENGINE_PROFILE ]]; then
+  p=${MCSM_LOCAL_ENGINE_NAME/release/profile}
+  mcsm_engine_profile_args=(--local-engine-src-path=$MCSM_LOCAL_ENGINE_PROFILE
+    --local-engine=$p --local-engine-host=$p)
+  unset p
+fi
