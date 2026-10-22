@@ -424,7 +424,16 @@ Spec `docs/superpowers/specs/2026-10-16-perf-e-engine-design.md`; plan and full 
 - What's left before it becomes the default: plan, "Cross-platform".
 
 **Default and release (2026-10-17, user: "yes", "release to github assets").** `play.sh` builds on the patched engine whenever one is in `$MCSM_DATA/engine`: fetched at `engine/macos-arm64|macos-x64/src`, or built at `engine/flutter/engine/src`. `.env` `MCSM_LOCAL_ENGINE=off` (or empty) means stock; a path means that engine. `MCSM_LOCAL_ENGINE_NAME` picks `host_release_arm64` or `host_release`.
-- **Release:** the private repo's GitHub release `engine-deb287481e3c-mcsm5` holds all six targets as `.tar.xz` (14–21 MB each), with SHA-256 files and `SHA256SUMS`.
+- **Release:** the private repo's GitHub release `engine-deb287481e3c-mcsm5` holds all six targets as `.tar.xz` (14–21 MB each), with SHA-256 files and `SHA256SUMS`. mcsm6 (2026-10-22, `RELEASE`) supersedes it once published (see below).
+
+### mcsm6 (2026-10-22, engine agent; branch fix-engine)
+
+Patches 0006–0008 (third_party/flutter_engine/README.md "mcsm6 results" has the numbers):
+- 0006: a pipeline's colour attachments take their own formats; a colour write mask; `InternalFlutterGpu_McsmFeatures` (bits 1/2/4/8), found by flutter_scene P23 and the runners. The occlusion buffer is RGBA8 + R32F as the exe's (WildernessTile render targets −364 MB); on Metal both engines run the same `tt_shadow_*8` shaders, so frames are byte-identical either way (vs mcsm5: 8 px over 19 frames, max 2 levels: the filter's taps are now the hardware bilinear done in the shader with an 8-bit weight).
+- 0007: release builds take `--new_gen_semi_max_size`/`--new_gen_semi_initial_size`/`--verbose_gc` from `FLUTTER_ENGINE_SWITCHES` (dart-flags only; on Windows read with GetEnvironmentVariableA, since flutter_windows.dll's static CRT copies the environment at load); profile builds also `--no-inline-alloc`, `--profile_vm` (`build.sh` with `MCSM_ENGINE_MODE=profile`, used by profile.sh when present). The runners set the new generation to 64 MB (`--new-gen=<MB>`, `MCSM_DART_FLAGS`): scavenge pauses ~41 → ~19 ms/s in five big scenes.
+- 0008: retained draws (DrawList record/replay). The occlusion pass replays each static TtMesh item's draw (mcsm_look_scene `retained_occlusion.dart`, flutter_scene P24, `--retained=on|off`, on by default): byte-identical, −0.22..−0.29 ms a frame. The floor left is Metal's per-draw encoding (~0.9 µs) plus per-item culling/checks (~0.8 µs); bigger wins need indirect command buffers or fewer draws. The scene pass and shadow maps are not retained yet.
+- The glow mask over the depth prepass (`--glow-mask=prepass`, off by default until the user judges it: data/reference/oracle/mcsm6-glow) saves ~0.8 ms of TtGlow; it lets glow through where a glow set and a non-glow set of one mesh share a depth, as the exe's Glow pass does.
+- Tools: `data/work/coordinator/agents/engine/` (capset.sh/capcmp.sh, abx.sh A/B with env/args, gcab.sh + gcstat.py for --verbose_gc).
 - **Fetching:** `third_party/flutter_engine/fetch.sh` or `fetch.ps1` downloads, checks and unpacks a target and links its dart-sdk; `package.sh` and `package.ps1` make the archives.
 - **Checks:** the macOS packages built the player (arm64 and x86_64), and the Linux and Windows x64 ones built gpu_smoke, each from the unpacked archive. A fresh fetch followed by `play.sh` played on it.
 - **The guide** for every OS is `third_party/flutter_engine/README.md`; README.md has "Faster engine (optional)"
