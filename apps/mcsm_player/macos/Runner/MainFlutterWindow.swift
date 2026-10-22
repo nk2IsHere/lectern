@@ -1,8 +1,47 @@
 import Cocoa
 import FlutterMacOS
 
+/// The Dart VM's new-generation size (MB) the player runs with on an engine
+/// that takes GC flags in release builds (the mcsm6 engine's feature bit 4,
+/// third_party/flutter_engine patch 0007). Every scavenge stops the whole
+/// isolate group (sim, workers, UI); a larger new generation means fewer.
+/// 64 MB (2026-10-22, M2 Pro, five big scenes, --verbose_gc): scavenges
+/// ~38/s → ~10/s and their pauses ~41 → ~19 ms per second against the VM's
+/// 16 MB, each ~2 ms instead of ~1.1. The linux and windows runners use the
+/// same default.
+let mcsmDefaultNewGenMB = 64
+
+/// Sets the engine's Dart flags for this run before the engine starts:
+/// `--new_gen_semi_max_size` from `--new-gen=<MB>` (0: the VM's default),
+/// else [mcsmDefaultNewGenMB], plus MCSM_DART_FLAGS (comma-separated, e.g.
+/// `--verbose_gc`). Only on the mcsm6 engine (Flutter's engine and mcsm5
+/// have no InternalFlutterGpu_McsmFeatures; their release builds ignore the
+/// environment's switches, and a stock profile build would refuse the flag).
+/// FLUTTER_ENGINE_SWITCHES already set (tool/profile.sh) wins.
+func mcsmApplyDartFlags() {
+  let env = ProcessInfo.processInfo.environment
+  if env["FLUTTER_ENGINE_SWITCHES"] != nil { return }
+  // RTLD_DEFAULT: every image loaded (FlutterMacOS is, at launch).
+  guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "InternalFlutterGpu_McsmFeatures")
+  else { return }
+  typealias Features = @convention(c) () -> Int64
+  if unsafeBitCast(sym, to: Features.self)() & 4 == 0 { return }
+  var mb = mcsmDefaultNewGenMB
+  if let a = CommandLine.arguments.first(where: { $0.hasPrefix("--new-gen=") }),
+    let v = Int(a.dropFirst("--new-gen=".count))
+  {
+    mb = v
+  }
+  var flags: [String] = mb > 0 ? ["--new_gen_semi_max_size=\(mb)"] : []
+  if let extra = env["MCSM_DART_FLAGS"], !extra.isEmpty { flags.append(extra) }
+  if flags.isEmpty { return }
+  setenv("FLUTTER_ENGINE_SWITCHES", "1", 1)
+  setenv("FLUTTER_ENGINE_SWITCH_1", "dart-flags=" + flags.joined(separator: ","), 1)
+}
+
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
+    mcsmApplyDartFlags()
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
     self.contentViewController = flutterViewController

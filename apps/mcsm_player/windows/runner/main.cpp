@@ -3,10 +3,12 @@
 #include <flutter_windows.h>
 #include <windows.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -33,6 +35,38 @@ std::wstring EnvVar(const wchar_t* name) {
   wchar_t buf[1024];
   const DWORD n = ::GetEnvironmentVariableW(name, buf, 1024);
   return n > 0 && n < 1024 ? std::wstring(buf, n) : std::wstring();
+}
+
+// The Dart VM's new-generation size (MB) on the mcsm6 engine; see
+// macos/Runner/MainFlutterWindow.swift (mcsmApplyDartFlags), which this
+// mirrors: --new-gen=<MB> (0: the VM's default) overrides it, MCSM_DART_FLAGS
+// adds flags, and FLUTTER_ENGINE_SWITCHES already set wins. Set in the
+// process environment (SetEnvironmentVariable), which the mcsm6 engine reads
+// live (patch 0007): flutter_windows.dll links the C runtime statically, and
+// that runtime's getenv works on a copy taken when the DLL loaded.
+constexpr int kDefaultNewGenMB = 64;
+
+void ApplyDartFlags(const std::vector<std::string>& args) {
+  if (!EnvVar(L"FLUTTER_ENGINE_SWITCHES").empty()) return;
+  HMODULE engine = ::GetModuleHandleW(L"flutter_windows.dll");
+  auto features = engine == nullptr
+                      ? nullptr
+                      : reinterpret_cast<int64_t (*)()>(::GetProcAddress(
+                            engine, "InternalFlutterGpu_McsmFeatures"));
+  if (features == nullptr || (features() & 4) == 0) return;
+  int mb = kDefaultNewGenMB;
+  if (const char* v = ArgValue(args, "--new-gen=")) mb = atoi(v);
+  std::wstring flags;
+  if (mb > 0) flags = L"--new_gen_semi_max_size=" + std::to_wstring(mb);
+  const std::wstring extra = EnvVar(L"MCSM_DART_FLAGS");
+  if (!extra.empty()) {
+    if (!flags.empty()) flags += L",";
+    flags += extra;
+  }
+  if (flags.empty()) return;
+  ::SetEnvironmentVariableW(L"FLUTTER_ENGINE_SWITCHES", L"1");
+  ::SetEnvironmentVariableW(L"FLUTTER_ENGINE_SWITCH_1",
+                            (L"dart-flags=" + flags).c_str());
 }
 
 }  // namespace
@@ -89,6 +123,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         static_cast<unsigned>(bottom > h + 12 ? bottom - h - 12 : 0));
   }
 
+  ApplyDartFlags(command_line_arguments);
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);

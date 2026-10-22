@@ -11,7 +11,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -50,6 +50,8 @@ class PlayerArgs {
     this.prewarm = false,
     this.uiPreload = false,
     this.sharedTargets = true,
+    this.glowMaskOverPrepass = false,
+    this.retainedDraws = true,
     this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
@@ -93,6 +95,19 @@ class PlayerArgs {
   /// targets of a scene that stopped drawing released (`--shared-targets`,
   /// default on; flutter_scene P11, mcsm_look_scene shared_targets.dart).
   final bool sharedTargets;
+
+  /// The glow mask as the exe draws it, over the frame's depth prepass with
+  /// only the glow items (`--glow-mask=prepass`; macOS, where the occlusion
+  /// pass draws the prepass), or every opaque item into the mask's own depth
+  /// (`own`, the default until checked against the exe; mcsm_look_scene
+  /// TtGlow.maskOverPrepass).
+  final bool glowMaskOverPrepass;
+
+  /// Retained draws for the shadow occlusion pass (`--retained=on`, the
+  /// default; the mcsm6 engine's draw lists, otherwise ignored): each static
+  /// item's draw recorded once and replayed, byte-identical to encoding it
+  /// (mcsm_look_scene retained_occlusion.dart).
+  final bool retainedDraws;
 
   /// The 3D scenes' render resolution as a fraction of the window's pixels
   /// (`--render-scale=<0.25-1>`, default 1: the window's pixels, as the exe
@@ -295,11 +310,16 @@ class PlayerArgs {
         'prewarm',
         'ui-preload',
         'shared-targets',
+        'glow-mask',
+        'retained',
         'render-scale',
         'render-quality',
         'aa',
         // Read by MainFlutterWindow.swift (an unattended window's size).
         'window',
+        // Read by the runners (the Dart VM's new-generation size, MB; the
+        // mcsm6 engine).
+        'new-gen',
       }.contains(m[1])) {
         throw UsageError('unknown option --${m[1]}');
       }
@@ -520,6 +540,18 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError(
           '--shared-targets wants on or off, got "$v"',
+        ),
+      },
+      retainedDraws: switch (opts['retained'] ?? 'on') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--retained wants on or off, got "$v"'),
+      },
+      glowMaskOverPrepass: switch (opts['glow-mask'] ?? 'own') {
+        'prepass' => true,
+        'own' => false,
+        final v => throw UsageError(
+          '--glow-mask wants prepass or own, got "$v"',
         ),
       },
     );

@@ -771,6 +771,19 @@ class _PlayerAppState extends State<PlayerApp>
             'occlusion pass with the depth prepass: ${sh.mergedFrames} '
             'frames; apart: ${sh.mergeMisses}',
           );
+          if (sh.retainedRecorded > 0) {
+            widget.log?.call(
+              'occlusion draws retained: ${sh.retainedRecorded} recorded, '
+              '${sh.retainedReplayed} replayed',
+            );
+          }
+        }
+        if (s.look?.glow case final g?
+            when g.overPrepassFrames + g.ownDepthFrames > 0) {
+          widget.log?.call(
+            'glow mask over the depth prepass: ${g.overPrepassFrames} '
+            'frames; with its own depth: ${g.ownDepthFrames}',
+          );
         }
         // The render targets held now (flutter_scene P18), largest first.
         final rt = Surface.debugMemoryReport().entries.toList()

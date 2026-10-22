@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
-    show AgentBounds, displayPassthrough;
+    show TtGlow, TtShadows, AgentBounds, displayPassthrough;
 
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
@@ -69,6 +69,8 @@ Future<void> main(List<String> argv) async {
   // One set of intermediate render targets for every scene (flutter_scene
   // P11), and the targets of scenes that stopped drawing released
   // (`--shared-targets=off` keeps one set per scene).
+  TtGlow.maskOverPrepassDefault = args.glowMaskOverPrepass;
+  TtShadows.retainedDefault = args.retainedDraws;
   if (args.sharedTargets) {
     Surface.shareTransients = true;
     // And one GPU copy of each texture file for every scene (P12).
