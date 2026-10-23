@@ -104,7 +104,7 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
 
 ## Results (2026-10-23)
 
-1. `scripts/biome-montage.txt`: from a restart, `debug-start Minecraft104 "Biome Montage"`, 360 frames at 1/30 s, every third saved: 120 frames, regular frame numbers and game times, riders seated (`data/work/coordinator/agents/harness/acc1/biome/`). About a minute in all.
+1. `scripts/biome-montage.txt`: from a restart, `debug-start Minecraft104 "Biome Montage"`, 360 frames at 1/30 s, every third saved: 120 frames, regular frame numbers, game times and master chore times (frames.jsonl `meta`), riders seated — kept as the reference in `data/reference/oracle/ep104-biome-montage/` (f000189 is the user's marked "Telltale Games PRESENTS" shot). About a minute in all.
 2. `scripts/treehouse-choice.txt`: the treehouse's first choice round read back (four choices by button index, the "..." default, node `c336474219ca9542` "Idle" named from the slice), `choose 2`, then the node is the exchange under choice 2 (`eed8e2752099b93f`, prev `a94befc905c1cc83`), `lastChoice` 2, events logged (acc2/).
 3. Ep102 Magnus Courtyard: the "stall" is the courtyard free walk under the opening credits (Navigate mode, `cam_nav_Tripwire`); `input w` walks Jesse (acc3/).
 4. `scripts/biome-state.txt` + `harness_compare.dart`: at the montage master chore time of the user's dump (8.805829 s), 237 of 270 agents within 1 mm and identical quaternions at the dump's 4 decimals; the differing ones are the riders (the open bug: the port leaves them at the origin), their look-at targets, the reticle cursor and the light rig (2 mm) (acc4/compare.txt).

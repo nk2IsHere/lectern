@@ -27,7 +27,8 @@ usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<s
   seek <lua-expr> <target> [dt]         step at dt until the expression (a game time) reaches target exactly
   wait <lua-expr> [timeout-s]           until the expression is truthy (checked after each frame)
   waitframes <n> [timeout-s]            until n more frames ran
-  capture <vm-dir> [every] [count]      save the back buffer at Present to <vm-dir>/f<frame>.png
+  capture <vm-dir> [every] [count|-] [lua]   save each game frame's back buffer to <vm-dir>/f<frame>.png;
+                                        frames.jsonl gets frame, game time and (lua) the chunk's values
   capture-stop | capture-flush
   shot <vm-path.png>                    the next presented frame
   input <key> [press|down|up]           a key/button through the engine's input queue (VK names: w, space, f1, 0x57, lmb)
@@ -405,7 +406,8 @@ Future<bool> runCommand(List<String> a) async {
       out(await h.call('capture', {
         'dir': rest[0],
         if (arg(1) != null) 'every': int.parse(arg(1)!),
-        if (arg(2) != null) 'count': int.parse(arg(2)!),
+        if (arg(2) != null && arg(2) != '-') 'count': int.parse(arg(2)!),
+        'meta': ?arg(3),
       }));
     case 'shot':
       out(await h.call('shot', {'path': rest[0]}, const Duration(seconds: 60)));

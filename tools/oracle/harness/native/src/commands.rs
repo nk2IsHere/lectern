@@ -70,7 +70,7 @@ pub static COMMANDS: &[Command] = &[
     Command { name: "step", on: On::Main, help: "{n=1, dt?} runs n frames (at the fixed dt if given) and holds; answers after the n-th frame (and its capture) is done", run: game::step },
     Command { name: "dt", on: On::Main, help: "{value} sets the fixed frame dt (float at 0xdd3d00; 0 = wall clock); -> the old value", run: game::set_dt },
     Command { name: "wait", on: On::Main, help: "{lua?, frames?, timeout=60} answers once the Lua expression is truthy (checked after each frame) or n frames ran; error on timeout (wall seconds)", run: game::wait },
-    Command { name: "capture", on: On::Main, help: "{dir, every=1, count?, prefix=\"f\", append=false} saves the back buffer at Present as <dir>/<prefix><frame>.png (+ frames.jsonl); count ends it", run: capture::start },
+    Command { name: "capture", on: On::Main, help: "{dir, every=1, count?, prefix=\"f\", append=false, meta?} saves the back buffer at Present as <dir>/<prefix><frame>.png (+ frames.jsonl, with meta = the values of that Lua run at each saved frame); count ends it", run: capture::start },
     Command { name: "capture.stop", on: On::Main, help: "stops a capture; -> frames written", run: capture::stop },
     Command { name: "capture.flush", on: On::Main, help: "answers when every queued PNG is on disk", run: capture::flush },
     Command { name: "shot", on: On::Main, help: "{path} saves the next presented frame; answers when the PNG is written (the game must be running or stepping)", run: capture::shot },

@@ -39,6 +39,9 @@ struct Capture {
     every: u32,
     remaining: Option<u32>,
     taken: u32,
+    /// Lua run on the main thread for each saved frame; its values go into
+    /// frames.jsonl as "meta" (e.g. a chore's time).
+    meta: Option<String>,
 }
 
 enum Dest {
@@ -51,6 +54,7 @@ enum Dest {
 struct Req {
     min_seq: u64,
     frame: u32,
+    meta: Option<Value>,
     dest: Dest,
 }
 
@@ -176,6 +180,7 @@ pub fn start(req: &Value, r: Reply) {
         every: req.get("every").and_then(Value::as_u64).unwrap_or(1).max(1) as u32,
         remaining: req.get("count").and_then(Value::as_u64).map(|n| n as u32),
         taken: 0,
+        meta: req.get("meta").and_then(Value::as_str).map(str::to_string),
     };
     state().capture = Some(c);
     r.ok(json!({"dir": dir.display().to_string(), "frame": exe::frame()}));
@@ -203,7 +208,7 @@ pub fn shot(req: &Value, r: Reply) {
         let _ = fs::create_dir_all(p);
     }
     let min_seq = SUBMIT_SEQ.load(Ordering::SeqCst);
-    state().reqs.push(Req { min_seq, frame: exe::frame(), dest: Dest::Shot(path, r) });
+    state().reqs.push(Req { min_seq, frame: exe::frame(), meta: None, dest: Dest::Shot(path, r) });
 }
 
 /// Main thread, after each game frame the harness runs: when a capture wants
@@ -211,20 +216,22 @@ pub fn shot(req: &Value, r: Reply) {
 pub fn frame_end() {
     let seq = SUBMIT_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let frame = exe::frame();
-    let mut s = state();
-    let want = match s.capture.as_mut() {
+    let want = match state().capture.as_mut() {
         Some(c) if frame % c.every == 0 && c.remaining != Some(0) => {
             c.taken += 1;
             if let Some(n) = c.remaining.as_mut() {
                 *n -= 1;
             }
             let name = format!("{}{:06}.png", c.prefix, frame);
-            Some((c.dir.join(&name), c.dir.join("frames.jsonl")))
+            Some((c.dir.join(&name), c.dir.join("frames.jsonl"), c.meta.clone()))
         }
         _ => None,
     };
-    let Some((path, index)) = want else { return };
-    s.reqs.push(Req { min_seq: seq, frame, dest: Dest::File(path, index) });
+    let Some((path, index, meta_code)) = want else { return };
+    // The frame's own values, read now (main thread, between frames).
+    let meta = meta_code.map(|code| crate::lua::eval(&code).unwrap_or_else(|e| json!({"error": e})));
+    let mut s = state();
+    s.reqs.push(Req { min_seq: seq, frame, meta, dest: Dest::File(path, index) });
     let end = Instant::now() + Duration::from_secs(5);
     while s.served < seq {
         let left = end.saturating_duration_since(Instant::now());
@@ -275,16 +282,18 @@ pub fn on_present(dev: *mut std::ffi::c_void) {
         Ok((w, h, rgb)) => {
             for r in due {
                 top = top.max(r.min_seq);
-                let line = json!({
+                let mut line = json!({
                     "frame": r.frame,
                     "time": exe::read_f32(exe::TOTAL_TIME),
                     "dt": exe::read_f32(exe::FRAME_DT),
                     "fixed_dt": exe::read_f32(exe::FIXED_DT),
                 });
+                if let Some(m) = r.meta {
+                    line["meta"] = m;
+                }
                 QUEUED.fetch_add(1, Ordering::SeqCst);
                 let frame = match r.dest {
                     Dest::File(path, index) => {
-                        let mut line = line;
                         line["file"] = json!(path.file_name().map(|n| n.to_string_lossy().into_owned()));
                         Frame { path, width: w, height: h, rgb: rgb.clone(), meta: Some((index, line)), reply: None }
                     }

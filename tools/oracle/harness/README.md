@@ -34,7 +34,7 @@ $H status                                   # frame, time, dt, fixed dt, input g
 $H debug-start Minecraft104 "Biome Montage" # the debug menu's own Lua: SubProject_Switch, then the button
 $H wait "SceneIsActive('adv_biomeMontage.scene')" 120
 $H pause
-$H capture 'C:\mcsm\oracle\harness\run1' 1  # every game frame from now on
+$H capture 'C:\mcsm\oracle\harness\run1' 1 - "return H.controller_time('Jesse', 'montage')"  # every frame, with a chore's time
 $H step 90 0.033333335                      # 90 frames at 1/30 s, each saved
 $H capture-stop; $H resume 0
 $H fetch 'C:\mcsm\oracle\harness\run1' /tmp/run1
@@ -69,7 +69,7 @@ One JSON object per line, UTF-8, over the socket (the client reaches it with `ss
 | `step` | main | `n`, `dt?`, `flush?` → frame info after the n-th frame (and its capture) |
 | `dt` | main | `value` → old/new fixed dt (float at 0xdd3d00; 0 = wall clock) |
 | `wait` | main | `lua` (expression or chunk) and/or `frames`, `timeout` (wall s) → frame info + value |
-| `capture` / `capture.stop` / `capture.flush` | main | `dir`, `every`, `count?`, `prefix?` → PNGs `<dir>/f<frame>.png` + `frames.jsonl` (frame, game time, dt) |
+| `capture` / `capture.stop` / `capture.flush` | main | `dir`, `every`, `count?`, `prefix?`, `meta?` (Lua run at each saved frame), `append?` → PNGs `<dir>/f<frame>.png` + `frames.jsonl` (frame, game time, dt, meta) |
 | `shot` | main | `path` → the PNG of the current frame (works while paused) |
 | `input` | main | `key` (name, `0x..` VK) or `code`, `action` press/down/up, `x`, `y` → whether the gate let it in |
 | `gate` | main | `open?` → the input gate (window-active flag); closed drops input |
