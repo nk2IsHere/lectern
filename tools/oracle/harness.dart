@@ -31,6 +31,7 @@ usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<s
   capture-stop | capture-flush
   shot <vm-path.png>                    the next presented frame
   input <key> [press|down|up]           a key/button through the engine's input queue (VK names: w, space, f1, 0x57, lmb)
+  click <agent> [left|right] [press|down|up]   a mouse click on an agent (the game's InputMapperQueueEvent)
   gate [open|closed]                    the input gate (window-active flag)
   debug-buttons                         the current project's debug-menu buttons
   debug-start <project> <button>        what the debug menu does: switch project if needed, then press the button (text or index)
@@ -410,6 +411,8 @@ Future<bool> runCommand(List<String> a) async {
       out(await h.call('shot', {'path': rest[0]}, const Duration(seconds: 60)));
     case 'input':
       out(await h.call('input', {'key': rest[0], 'action': arg(1) ?? 'press'}));
+    case 'click':
+      out(await h.call('h', {'fn': 'click', 'args': [rest[0], arg(1) ?? 'left', arg(2) ?? 'press']}));
     case 'gate':
       out(await h.call('gate', {if (arg(0) != null) 'open': arg(0) == 'open'}));
     case 'debug-buttons':

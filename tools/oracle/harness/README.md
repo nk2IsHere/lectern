@@ -24,7 +24,7 @@ tools/oracle/harness/deploy.sh             # builds, kills the VM's GameApp, cop
 tools/oracle/harness/start.sh              # starts the game (no clicks) and waits for the harness
 ```
 
-`MCSM_VM=2|3` picks another VM, as for the other oracle tools. The harness stays in that VM's game folder until `deploy.sh --remove`; the old tools (`boot.sh`, `do.sh`, `run.sh`, cdb scripts) work with it in place.
+`MCSM_VM=2|3` picks another VM, as for the other oracle tools. The harness stays in that VM's game folder until `deploy.sh --remove`; the old tools (`boot.sh`, `do.sh`, `run.sh`, `peek.sh`, `dt.sh`, cdb breakpoint scripts) work with it in place, also breakpoints on the addresses it hooks (they fire before its jump; `u` there shows `e9 …`).
 
 ## Using it
 
@@ -42,6 +42,7 @@ $H lua 'return AgentGetWorldPos("Jesse"), GetFrameNumber()'
 $H state Jesse                              # scenes, camera, dialog, agents matching "Jesse", chores
 $H --slice=$MCSM_DATA/converted/s1/slices/ep101 dialog   # dialog, node (named from the slice), choices on screen
 $H choose 2                                 # the button's own DoString("Dialog_ActivateChoice( 2 );")
+$H click ui_dialog_mouse3                   # or a mouse click on the button agent (InputMapperQueueEvent)
 $H input w down; $H waitframes 60; $H input w up         # keys through the engine's input queue
 $H events 20 /tmp/events.jsonl              # visible, chore_start, sound, line_start/end, scene_open/close
 $H seek "H.controller_time('Jesse', 'montage_choices')" 8.805829   # step to an exact chore time
@@ -63,7 +64,7 @@ One JSON object per line, UTF-8, over the socket (the client reaches it with `ss
 | `ping`, `help`, `status`, `trace` | any thread | — |
 | `lua` | main | `code` → the returned values (JSON; float32 exact with 9 digits). pcall on the main state between frames; `H` is the helper library. No `Yield` there. |
 | `lua.thread` | main | `code` → its returned values as strings, run as the game's `DoString` does (a script thread: `Yield`, `Sleep`, `*AndWait` work) |
-| `h` | main | `fn`, `args` → `H[fn](args…)` (state, scenes, agents, agent, chores, dialog, choices, choose, controller_time, debug_buttons, debug_press, switch, project, upvalue, get, emit) |
+| `h` | main | `fn`, `args` → `H[fn](args…)` (state, scenes, agents, agent, chores, dialog, choices, choose, click, controller_time, debug_buttons, debug_press, switch, project, upvalue, get, emit) |
 | `pause` / `resume` | main | `dt?` → frame info. Paused, the frame isn't run; the window, commands and the render thread keep going |
 | `step` | main | `n`, `dt?`, `flush?` → frame info after the n-th frame (and its capture) |
 | `dt` | main | `value` → old/new fixed dt (float at 0xdd3d00; 0 = wall clock) |
@@ -94,7 +95,7 @@ One JSON object per line, UTF-8, over the socket (the client reaches it with `ss
 
 ## Limits and next
 
-- `input` has no agent argument yet (mouse clicks "on" an agent need the Agent pointer the WndProc's pick gives); use the game's Lua (e.g. `Dialog_ActivateChoice`) or keys meanwhile.
+- `input` sends what the WndProc sends but has no agent; a click on an agent goes through the game's own `InputMapperQueueEvent` (`click <agent>`: 0x330/0x300 at cursor 0 with controller 4, where OS input has −1). Clicking `ui_dialog_mouse3` picked the treehouse's third choice.
 - No `chore_end` event yet; sounds carry the FMOD event GUID (name them with the slice's `events.json`, as `fmodcalls.py` does).
 - Capturing while running free waits for the render thread each saved frame, so the game runs slower meanwhile; captures are exact either way.
 - A native fault inside an engine binding called from `lua` kills the game (no guard yet); `restart` brings it back.

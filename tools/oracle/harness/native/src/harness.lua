@@ -492,6 +492,25 @@ function H.state(opts)
 end
 
 ---------------------------------------------------------------------------
+-- Input with an agent
+---------------------------------------------------------------------------
+
+-- A mouse click "on" an agent, through the game's own InputMapperQueueEvent
+-- (0x75a640: code, type, agent; queued at cursor 0 with controller 4, where
+-- the OS path gives −1). The left button arrives as 0x330 then 0x300, the
+-- right as 0x331 then 0x301, as the enqueue remap fans 0x1080/0x1081 out
+-- [REPORT-input]. action: "press" (begin and end), "down" or "up".
+function H.click(agent, button, action)
+  local codes = (button == "right") and { 0x331, 0x301 } or { 0x330, 0x300 }
+  local kinds = (action == "down") and { 0 } or (action == "up") and { 1 } or { 0, 1 }
+  local q = G("InputMapperQueueEvent")
+  for _, kind in ipairs(kinds) do
+    for _, code in ipairs(codes) do q(code, kind, agent) end
+  end
+  return { agent = agent, codes = codes, kinds = kinds }
+end
+
+---------------------------------------------------------------------------
 -- Events from the Lua side (the DLL drains them after each frame while
 -- events are subscribed or logged, and adds frame and time)
 ---------------------------------------------------------------------------
