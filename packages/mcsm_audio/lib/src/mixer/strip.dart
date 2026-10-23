@@ -53,6 +53,14 @@ class BusStrip {
   bool outputMono = false;
   double? _gain;
 
+  /// A gain ramp the owner applies at the fader this block, on top of the
+  /// bus volume: an event's master track takes the EventInstance volume
+  /// there, so post-fader sends and effects follow it and pre-fader ones
+  /// don't [O: FMOD 1.06, `SFX_Waterfall`'s post-fader reverb send at
+  /// instance volume 0.04 renders 28.0 dB below volume 1 in total;
+  /// `SFX_batSquak_Multi`'s pre-fader send keeps its level].
+  double faderFrom = 1, faderTo = 1;
+
   String get guid => def.guid;
 
   /// The DSP of effect [guid] here, or null.
@@ -159,8 +167,11 @@ class BusStrip {
           final g = dbGain(prop(guid, 0) ?? def.volume);
           final g0 = _gain ?? g;
           _gain = g;
+          final e0 = faderFrom, e1 = faderTo;
           for (var i = 0; i < frames; i++) {
-            final k = g0 + (g - g0) * (i / frames);
+            final k =
+                (g0 + (g - g0) * (i / frames)) *
+                (e0 + (e1 - e0) * (i / frames));
             output[i * 2] *= k;
             output[i * 2 + 1] *= k;
           }

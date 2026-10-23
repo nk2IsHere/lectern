@@ -388,6 +388,13 @@ class EventInstance implements StripSink {
       if (!v.render(this, frames)) v.ended = true;
     }
     _voices.removeWhere((v) => v.ended);
+    // The instance volume (with the master's random volume and AHDSR) is
+    // the master track's fader gain (BusStrip.faderFrom/To).
+    final base = dbToGain(_baseDb);
+    _master
+      ..faderFrom = (_volume ?? volume) * base * _envGain(0)
+      ..faderTo = volume * base * _envGain(frames / timelineRate);
+    _volume = volume;
     for (final st in _order) {
       st.process(frames, _prop, this);
       if (identical(st, _master)) break;
@@ -402,13 +409,9 @@ class EventInstance implements StripSink {
     }
     final m = last.output;
     final up = last.outputMono ? upmixGain : 1.0;
-    final base = dbToGain(_baseDb);
-    final v0 = (_volume ?? volume) * base * _envGain(0);
-    final v1 = volume * base * _envGain(frames / timelineRate);
-    _volume = volume;
     _age += frames / timelineRate;
     for (var i = 0; i < frames; i++) {
-      var k = up * (v0 + (v1 - v0) * (i / frames));
+      var k = up;
       if (_stopping) {
         final left = _declick - _stopAt - i;
         k *= left <= 0 ? 0 : (left >= _declick ? 1 : left / _declick);
@@ -983,7 +986,8 @@ class EventInstance implements StripSink {
   }
 
   /// Timelocked instruments over timeline [c, c + run) at block frame [at]:
-  /// each plays from (position − box start), cut at its box end.
+  /// each plays from (position − box start), its waveform repeating, cut at
+  /// its box end.
   void _renderLocked(int c, int run, int at) {
     if (run <= 0) return;
     for (final (k, p) in def.timeline.placements.indexed) {
@@ -1006,17 +1010,36 @@ class EventInstance implements StripSink {
         }
       }
       final (fk, down) = _format(s.reader.source, s.bus);
-      s.reader.addInto(
-        s.bus.input,
-        at + lo - c,
-        n,
-        (lo - p.start) * s.rate + s.seek,
-        s.rate,
-        g0: s.gain * fk,
-        g1: s.gain * fk,
-        gains: gains,
-        downmix: down,
-      );
+      // The waveform repeats to fill its box (a 3 s loop on a 10.2 s box
+      // plays on without a gap) [O: FMOD 1.06, `SFX_Waterfall` plays
+      // continuously, `SFX_metal_move_1` repeats its 0.41 s sound over its
+      // 1.41 s box; loop_count is 0 on both].
+      final len = s.reader.source.frames;
+      var pos = (lo - p.start) * s.rate + s.seek;
+      var done = 0;
+      while (done < n) {
+        var m = n - done;
+        if (len > 0) {
+          if (pos >= len) pos %= len;
+          final fit = ((len - pos) / s.rate).ceil();
+          if (fit < m) m = fit;
+        }
+        s.reader.addInto(
+          s.bus.input,
+          at + lo - c + done,
+          m,
+          pos,
+          s.rate,
+          g0: s.gain * fk,
+          g1: s.gain * fk,
+          gains: gains == null
+              ? null
+              : Float32List.sublistView(gains, done, done + m),
+          downmix: down,
+        );
+        pos += m * s.rate;
+        done += m;
+      }
     }
   }
 

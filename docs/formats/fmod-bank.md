@@ -287,7 +287,8 @@ Verified byte-exact on S2 `204.bank` and S2 `Master Bank.bank`:
   - In S1, flags=1 only co-occurs with loop −1 (async loopers).
   - In S2, the 39 snapshot event-instruments have flags=1 and loop 0.
   - Salt names this field "Cutoff" (`InstrumentBodyChunk.cs` L14).
-- **I – trimming at 0x3F.** There is no left-trim field. A timelocked waveform plays from offset 0 at box start and is cut at box end: 386 shorter boxes, 71 longer ones (silence after the end).
+- **I – trimming at 0x3F.** There is no left-trim field. A timelocked waveform plays from offset 0 at box start and is cut at box end: 386 shorter boxes, 71 longer ones.
+- **O – a timelocked waveform repeats to fill a longer box** (loop_count 0, no FSB loop chunk; 2026-10-23, `render_session.py`): `104 Common/Com SFX/SFX_Waterfall` (a 3.00 s `Waterfall_lp` on a 10.21 s box with a loop region) renders without a gap at a steady level (1 s windows within 0.4 dB over 15 s); `101 SFX/…/SFX_metal_move_1` repeats its 0.41 s sound 3.4 times over its 1.41 s box, then stops. 50 such placements in the S1 episode slices (ambience beds like `AMB_Wilderness_Forest_Param`, 61 s on a 91 s box; minecart rattles; the Ep104 maze waterfalls). Before 2026-10-23 `mcsm_audio` played them once with silence to the box end.
 
 **Placement lists**
 - **P (S1 only) – the two TLNB lists:**
@@ -376,6 +377,7 @@ Measured by playing our own synthetic signals through the game's `fmod.dll` 1.06
 **Mixer**
 - A bus's `inputChannelLayout` (2 mono, 3 stereo) sets its format. A mono signal into a stereo bus upmixes at 0.7071 per side; the voice chain confirms this.
 - Event outputs and sends land on Master Bank buses by path.
+- **The EventInstance volume is the master track's fader** [O, 2026-10-23, `render_session.py`]: it scales what comes after the fader, post-fader sends included, and not pre-fader sends or a track's own sends. `SFX_Waterfall` (post-fader master send to `bus:/Reverb` at −6 dB) at volume 0.04 renders 28.0 dB under volume 1 in total, every second; `SFX_batSquak_Multi` (pre-fader master send) only 7 dB under; `101 AMB/…/AMB_town_FairStart` (a track send to `bus:/Reverb`) about 24 dB under (ours 24.3–24.9). `mcsm_audio` applied the volume after the master track and the input bus, so a quiet emitter's reverb kept its full level (the Ep104 maze waterfall's reverb at −27 dB RMS, as loud as the rest of the mix, run 20261023-230126). The master's random volume and AHDSR go with it; the stop declick stays on the event's output.
 - **Snapshots:** entries on volume-type targets (bus volume, send level) interpolate in linear gain by the snapshot's intensity. So do dB effect parameters: three-EQ gains measure −6.0 / −7.24 dB on the high band at Intensity 50 / 56.7 of `SFX Mix EQ High` (−78 dB entry; `super_wither_lp_1`, 12–20 kHz) [O]; by the same rule the limiter ceiling/maximizer, compressor threshold/make-up and SFX reverb low-shelf/wet/dry levels [I]. Other parameters interpolate linearly [I]. A snapshot without automation on its intensity property ignores its `Intensity` parameter: `jesseTreehouse` renders bit-identically at 30 and 100 in FMOD and in `mcsm_audio` [O]. The intensity property (index 3) is a curve on its `Intensity` parameter (0..100), times the snapshot's own intensity %. Only non-treehouse snapshots carry an AHDSR on it (1 ms).
 
 **Whole events against `mcsm_audio`**

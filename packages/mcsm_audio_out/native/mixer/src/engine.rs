@@ -416,6 +416,10 @@ pub struct Strip {
     output: Vec<f32>,
     out_mono: bool,
     gain: Option<f64>,
+    /// Dart's BusStrip.faderFrom/To: a gain ramp the owner applies at the
+    /// fader this pass (an event's master track: the instance volume).
+    fader_from: f64,
+    fader_to: f64,
     last_peak: f64,
     end_peak: f64,
 }
@@ -498,6 +502,8 @@ impl Strip {
             output: Vec::new(),
             out_mono: false,
             gain: None,
+            fader_from: 1.0,
+            fader_to: 1.0,
             last_peak: 0.0,
             end_peak: 0.0,
         }
@@ -552,6 +558,8 @@ impl Strip {
             output: vec![0.0; frames * 2],
             out_mono: false,
             gain: None,
+            fader_from: 1.0,
+            fader_to: 1.0,
             last_peak: 0.0,
             end_peak: 0.0,
         }
@@ -561,6 +569,8 @@ impl Strip {
     fn reset(&mut self) {
         self.out_mono = false;
         self.gain = None;
+        self.fader_from = 1.0;
+        self.fader_to = 1.0;
         self.last_peak = 0.0;
         self.end_peak = 0.0;
         for s in self.st.iter_mut() {
@@ -684,9 +694,10 @@ impl Strip {
                     let g = db_gain(sink.prop(self.def.guid, 0).unwrap_or(self.def.volume));
                     let g0 = self.gain.unwrap_or(g);
                     self.gain = Some(g);
+                    let (e0, e1) = (self.fader_from, self.fader_to);
                     let out = &mut self.output;
                     for i in 0..frames {
-                        let kk = g0 + (g - g0) * (i as f64 / frames as f64);
+                        let kk = (g0 + (g - g0) * (i as f64 / frames as f64)) * (e0 + (e1 - e0) * (i as f64 / frames as f64));
                         out[i * 2] = (out[i * 2] as f64 * kk) as f32;
                         out[i * 2 + 1] = (out[i * 2 + 1] as f64 * kk) as f32;
                     }
@@ -2641,23 +2652,41 @@ impl Inst {
             let mut pos = (lo - p.start) as f64 * s.rate + s.seek;
             let (rate, g) = (s.rate, s.gain * fk);
             let bus = s.bus;
-            reader_add(
-                cx.sh,
-                &mut *cx.chunk,
-                &mut s.reader,
-                &mut self.strips[bus].input,
-                at + lo - c,
-                n,
-                &mut pos,
-                rate,
-                g,
-                g,
-                if has_gains { Some(&gains[..n as usize]) } else { None },
-                false,
-                down,
-                1.0,
-                1.0,
-            );
+            // The waveform repeats to fill its box (Dart's _renderLocked).
+            let len = s.reader.src.frames();
+            let mut done = 0i64;
+            while done < n {
+                let mut m = n - done;
+                if len > 0 {
+                    if pos >= len as f64 {
+                        pos = dmod(pos, len as f64);
+                    }
+                    let fit = dceil((len as f64 - pos) / rate);
+                    if fit < m {
+                        m = fit;
+                    }
+                }
+                let mut at_pos = pos;
+                reader_add(
+                    cx.sh,
+                    &mut *cx.chunk,
+                    &mut s.reader,
+                    &mut self.strips[bus].input,
+                    at + lo - c + done,
+                    m,
+                    &mut at_pos,
+                    rate,
+                    g,
+                    g,
+                    if has_gains { Some(&gains[done as usize..(done + m) as usize]) } else { None },
+                    false,
+                    down,
+                    1.0,
+                    1.0,
+                );
+                pos += m as f64 * rate;
+                done += m;
+            }
             self.locked[k] = Some(s);
         }
     }
@@ -2828,6 +2857,15 @@ impl Inst {
             k += 1;
         }
         self.sweep();
+        // The instance volume (with the master's random volume and AHDSR) is
+        // the master track's fader gain (Strip.fader_from/to).
+        let base = db_gain(self.base_db);
+        let v0 = self.vol_prev.unwrap_or(self.volume) * base * self.env_gain(0.0);
+        let v1 = self.volume * base * self.env_gain(frames as f64 / RATE_F);
+        self.vol_prev = Some(self.volume);
+        let master = self.master;
+        self.strips[master].fader_from = v0;
+        self.strips[master].fader_to = v1;
         let mut scratch = std::mem::take(&mut self.scratch);
         for oi in 0..self.order.len() {
             let i = self.order[oi];
@@ -2840,7 +2878,6 @@ impl Inst {
             self.strips[to].add(&src, fu, mono);
             self.strips[i].output = src;
         }
-        let master = self.master;
         if self.input_bus.is_some() {
             let (src, mono) = (std::mem::take(&mut self.strips[master].output), self.strips[master].out_mono);
             self.input_bus.as_mut().unwrap().add(&src, fu, mono);
@@ -2853,12 +2890,9 @@ impl Inst {
             None => &self.strips[master],
         };
         let up = if last.out_mono { UPMIX } else { 1.0 };
-        let base = db_gain(self.base_db);
-        let v0 = self.vol_prev.unwrap_or(self.volume) * base * self.env_gain(0.0);
-        let v1 = self.volume * base * self.env_gain(frames as f64 / RATE_F);
         let m = &last.output;
         for i in 0..fu {
-            let mut kk = up * (v0 + (v1 - v0) * (i as f64 / frames as f64));
+            let mut kk = up;
             if self.stopping {
                 let left = 64 - self.stop_at - i as i64;
                 kk *= if left <= 0 {
@@ -2872,7 +2906,6 @@ impl Inst {
             out[i * 2] = (out[i * 2] as f64 + m[i * 2] as f64 * kk) as f32;
             out[i * 2 + 1] = (out[i * 2 + 1] as f64 + m[i * 2 + 1] as f64 * kk) as f32;
         }
-        self.vol_prev = Some(self.volume);
         self.age += frames as f64 / RATE_F;
         if self.stopping {
             self.stop_at += frames;

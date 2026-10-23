@@ -25,6 +25,26 @@ void main() {
       expect(l.sublist(52800).every((v) => v == 0), isTrue);
     });
 
+    test('a timelocked single shorter than its box repeats to fill it '
+        '(O: SFX_Waterfall, SFX_metal_move_1)', () {
+      final p = player(
+        [
+          event(
+            'event:/fill',
+            placements: [placed(single('r'), start: 0, length: 70000)],
+          ),
+        ],
+        {'r': ramp(30000)},
+      );
+      final l = renderLeft(p.start('event:/fill')!, 80000);
+      expect(l[29999], closeTo(29999 / 30000, 1e-6));
+      expect(l[30000], 0);
+      expect(l[30010], closeTo(10 / 30000, 1e-6));
+      expect(l[60005], closeTo(5 / 30000, 1e-6));
+      expect(l[69999], closeTo(9999 / 30000, 1e-6));
+      expect(l.sublist(70000).every((v) => v == 0), isTrue);
+    });
+
     test('a seek starts timelocked content offset into its sample', () {
       final p = player(
         [
@@ -552,6 +572,43 @@ void main() {
         out['bus:/Reverb']![100],
         closeTo(0.5 * math.pow(10, -6 / 20), 1e-6),
       );
+    });
+  });
+
+  group('instance volume (O: FMOD 1.06, docs/formats/fmod-bank.md)', () {
+    Map<String, Object?> send(String guid, String path, {required bool pre}) =>
+        {
+          'guid': guid,
+          'kind': 'send',
+          'returnBus': 'r-$guid',
+          'returnPath': path,
+          'level': 0.0,
+          'bypass': false,
+          'prefader': pre,
+          'properties': <Object?>[],
+        };
+
+    test('is the master track\'s fader: a post-fader send follows it, a '
+        'pre-fader send keeps its level', () {
+      final p = player(
+        [
+          event(
+            'event:/sends',
+            outputPath: 'bus:/SFX',
+            masterEffects: [
+              send('pre', 'bus:/Pre', pre: true),
+              send('post', 'bus:/Post', pre: false),
+            ],
+            placements: [placed(single('a'), start: 0, length: 48000)],
+          ),
+        ],
+        {'a': constant(0.5, 48000)},
+      );
+      p.start('event:/sends')!.volume = 0.04;
+      final out = p.render(1024);
+      expect(out['bus:/SFX']![100], closeTo(0.02, 1e-6));
+      expect(out['bus:/Post']![100], closeTo(0.02, 1e-6));
+      expect(out['bus:/Pre']![100], closeTo(0.5, 1e-6));
     });
   });
 
