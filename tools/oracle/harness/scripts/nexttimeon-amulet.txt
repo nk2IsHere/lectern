@@ -1,0 +1,20 @@
+# Ep102 adv_nextTimeOnMC102: the amulet's render-to-texture panes and the Order
+# lineup the cutscene camera excludes (run 20261022-111436 dumps 22/23 at the
+# blocker's 20.081 s and 43.09 s). Frames every 0.5 s of the blocker with the
+# five `<pane> - Alpha` keys, then the two dump moments.
+#   OUT=<mac dir> dart tools/oracle/harness.dart run tools/oracle/harness/scripts/nexttimeon-amulet.txt
+restart
+debug-start Minecraft102 "Next Time On"
+wait "SceneIsActive('adv_nextTimeOnMC102.scene')" 180
+wait "H.controller_time('cam_cutscene', 'linearBlocker01')" 300
+pause
+dt 0.033333335
+capture C:\mcsm\oracle\harness\nto 15 - "return H.controller_time('cam_cutscene', 'linearBlocker01'), AgentGetProperty('fx_medallionOrderReflections', 'obj_medallionOrderGlowWhite_rTex - Alpha'), AgentGetProperty('fx_medallionOrderReflections', 'obj_medallionOrderGlowRed_rTex - Alpha')"
+seek "H.controller_time('cam_cutscene', 'linearBlocker01')" 20.081 0.033333335
+state > ${OUT}/exe-state-22.json
+seek "H.controller_time('cam_cutscene', 'linearBlocker01')" 43.09 0.033333335
+state > ${OUT}/exe-state-23.json
+capture-stop
+capture-flush
+resume 0
+fetch C:\mcsm\oracle\harness\nto ${OUT}

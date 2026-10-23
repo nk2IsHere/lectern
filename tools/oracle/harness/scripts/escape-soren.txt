@@ -1,0 +1,28 @@
+# Ep103 theEndMansion escape: the ambient swim to the trapdoor stopped by
+# Dialog_StopBackground at 10.3 s, as in run 20261022-115412 (dump 36). The
+# debug start's dialog is stopped at its first choice so no cutscene moves
+# Soren; then the user's ambient timeline by Lua, Soren's position every third
+# frame, and a shot of him from the port's cutscene camera eye.
+#   OUT=<mac dir> dart tools/oracle/harness.dart run tools/oracle/harness/scripts/escape-soren.txt
+restart
+debug-start Minecraft103 "Mansion - Escape"
+wait "SceneIsActive('adv_theEndMansion.scene')" 300
+wait "#H.choices() > 0" 300
+thread 'DlgStop(Dialog_GetCurrentID())'
+waitframes 90
+pause
+dt 0.033333335
+capture C:\mcsm\oracle\harness\soren 3 - "local p = AgentGetWorldPos('Soren') return p.x, p.y, p.z, AgentIsHidden('Soren'), H.controller_time('Soren', 'theGangSwims')"
+thread 'Dialog_Run("env_theEndMansion_escape.dlog", "amb_gangSwimsToTrapdoor", false)'
+step 91
+thread 'Dialog_Run("env_theEndMansion_escape.dlog", "amb_gabetraNeedsLessons", false)'
+step 220
+thread 'Dialog_StopBackground()'
+step 31
+capture-stop
+state Soren > ${OUT}/exe-soren.json
+lua 'AgentSetWorldPos("cam_jesseDive", Vector(29.088, -23.282, -50.424)) AgentFacePos("cam_jesseDive", Vector(28.35, -21.4, -44.3)) return true'
+step 2 0.000001
+shot C:\mcsm\oracle\harness\soren\soren.png
+resume 0
+fetch C:\mcsm\oracle\harness\soren ${OUT}
