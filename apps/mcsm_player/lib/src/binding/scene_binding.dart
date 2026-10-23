@@ -622,6 +622,67 @@ class SceneBinding {
       // the binding re-derived the shape's mesh itself after the keys, and
       // the spoken shape's inner mouth box drew in front of that camera.
     }
+    if (!_shareScanned) {
+      _shareScanned = true;
+      for (final lower in _agentNames) {
+        if (_nodes[lower] case final n?) _readShare(n.name, props);
+      }
+    } else {
+      for (final agent in touched) {
+        _readShare(agent, props);
+      }
+    }
+    _copySharedPoses();
+  }
+
+  /// `Render Share Skeleton With Agent` (callback 0x69bce0 keeps the name at
+  /// render object +0x370): the render object draws with the named agent's
+  /// SkeletonInstance instead of its own (0x6a84a0: the agent by name,
+  /// 0x4ec9d0, then its SkeletonInstance component; none → its own), so the
+  /// crowd (Ep101 fans, Ep103 endermen, the Ep104 spiders' children) shows
+  /// that agent's pose at its own placement. Sharer (lower-cased) → source.
+  final _shareSource = <String, String>{};
+  bool _shareScanned = false;
+
+  void _readShare(String agent, PropertyLookup props) {
+    final lower = lowerName(agent);
+    if (props(agent, 'Render Share Skeleton With Agent') case final String s
+        when s.isNotEmpty && lowerName(s) != lower) {
+      _shareSource[lower] = s;
+    } else {
+      _shareSource.remove(lower);
+    }
+  }
+
+  /// The matrices this binding gave the sharers' joint nodes.
+  final _shareOwn = Expando<Matrix4>('shared joint');
+
+  /// Each sharer's joints take the source's joint local transforms (same
+  /// skeleton, by joint name); the root joints keep the sharer's own render
+  /// scale. A source without a node here (not in this scene) or without a
+  /// skeleton leaves the sharer on its own pose, as 0x6a84a0 falls back.
+  void _copySharedPoses() {
+    for (final MapEntry(key: sharer, value: source) in _shareSource.entries) {
+      final a = _agent(sharer), s = _agent(source);
+      if (a == null || s == null) continue;
+      for (final MapEntry(key: name, value: dn) in a.joints.entries) {
+        if (dn.mesh != null || name.contains('/')) continue;
+        final sn = s.joints[name];
+        if (sn == null || sn.mesh != null) continue;
+        final Matrix4 want;
+        if (identical(dn.parent, a.node) && identical(sn.parent, s.node)) {
+          final m = s.base[sn] ?? sn.localTransform;
+          a.base[dn] = m.clone();
+          want = a.scaled(m);
+        } else {
+          want = sn.localTransform;
+        }
+        if (dn.localTransform == want) continue;
+        final own = _shareOwn[dn] ??= Matrix4.zero();
+        own.setFrom(want);
+        dn.localTransform = own;
+      }
+    }
   }
 
   /// A node's own visibility (a mesh key, the alt mesh, the mouth rule),
