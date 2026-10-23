@@ -62,7 +62,17 @@ class StyleSystem {
       for (final name in _styleKeys(ai)) {
         if (st.add(c, name)) added = true;
       }
-      if (added) c.onFinished.add(() => st.remove(c));
+      if (added) {
+        // Removal from the AnimationManager (0x95f260) unregisters: a kill
+        // or the end, and a stop too (ControllerStop deactivates the
+        // controller and the animation leaves the agent's manager).
+        // [ORACLE 2026-10-23: Ep103 TheEndMansion, use_axelAndOlivia — its
+        // bg_theEndMansion_axelAndOlivia_keepAlive chore owns Olivia's
+        // style idles and is stopped when the dialog exits; in the exe her
+        // −600 body and mood idles end there and the walk idle shows.]
+        c.onFinished.add(() => st.remove(c));
+        c.onStopped.add(() => st.remove(c));
+      }
     }
   }
 
