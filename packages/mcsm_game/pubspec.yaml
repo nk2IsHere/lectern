@@ -24,6 +24,8 @@ dependencies:
     path: ../mcsm_runtime
   vector_math: ^2.1.4
 dev_dependencies:
+  mcsm_audio:
+    path: ../mcsm_audio
   mcsm_paths:
     path: ../mcsm_paths
   lints: ^6.1.0
