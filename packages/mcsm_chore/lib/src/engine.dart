@@ -1496,6 +1496,11 @@ class ChoreEngine {
                 mask: gm,
                 dropMover: r.flags & 1 != 0 || agentDrops,
                 dropProps: dropProps,
+                // The nested chore's 0x400000 values (clip Location Info)
+                // go with its movers (0x7df9b1): skM5_action_reubenRides
+                // OnHorseExcited's attach to "Horse" under the biome
+                // montage's mFlags-1 resource.
+                dropLocation: r.flags & 1 != 0 || agentDrops,
                 additiveMix: b.additiveMix,
               );
             }
@@ -1861,6 +1866,10 @@ class ChoreEngine {
 /// The mixing-key suffix of a transient (0x100000) property value.
 const _transientMark = '#transient';
 
+/// `Scene: Location Info`'s Symbol: the only property S1's 0x400000 values
+/// key (REPORT-attachments §3.4 census), dropped with the movers.
+final _locationKey = symbolOf('Scene: Location Info');
+
 /// Mixer inputs for one agent at one level: per joint, per property (by
 /// Symbol), and the mover.
 /// [ChoreEngine._gather]'s pass: every value, or the frame's two halves.
@@ -1973,6 +1982,7 @@ class _Layer {
     GroupMask mask = const GroupMask(false, null),
     bool dropMover = false,
     bool dropProps = false,
+    bool dropLocation = false,
     double additiveMix = 1,
     bool mergePath = false,
   }) {
@@ -1987,6 +1997,7 @@ class _Layer {
     }
     if (!dropProps) {
       for (final MapEntry(:key, :value) in p.props.entries) {
+        if (dropLocation && key.startsWith(_locationKey)) continue;
         propOps[key] ??= p.propOps[key]!;
         value.addEntriesTo(
           props.putIfAbsent(key, () => []),
