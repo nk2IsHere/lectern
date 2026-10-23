@@ -1751,9 +1751,10 @@ impl Inst {
         })
     }
 
-    /// The channel's length minus its position (engine.dart `_left`).
+    /// The channel's length minus its position as FMOD reports it, one mix
+    /// block behind the game's start (engine.dart `_left`, `fmodStartLag`).
     fn left(&self) -> f64 {
-        self.programmer_left().unwrap_or((self.def.tl_length - self.cursor) as f64 / RATE_F)
+        self.programmer_left().unwrap_or((self.def.tl_length - self.cursor) as f64 / RATE_F) + 1024.0 / 48000.0
     }
 
     /// programmerLeft.

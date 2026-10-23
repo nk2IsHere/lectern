@@ -246,10 +246,17 @@ class AudioEngine implements AudioRenderer {
     }
   }
 
-  /// A channel's length minus its position (StopChannel 0x9e20f4, the
-  /// volume message 0x9e2373): a voice's are its sound's.
+  /// A channel's length minus its position as FMOD reports it (StopChannel
+  /// 0x9e20f4, the volume message 0x9e2373): a voice's are its sound's. FMOD's
+  /// position trails the game's start by about one 1024-frame mix block (the
+  /// harness at the wall clock, Ep103 `cs_calmBeforeTheWitherstorm_5` killed
+  /// 11 times mid-line: 4–43 ms, mean 22 ms), so that much more is left.
   double _left(EventInstance i) =>
-      i.programmerLeft ?? (i.def.timeline.length - i.cursor) / timelineRate;
+      (i.programmerLeft ?? (i.def.timeline.length - i.cursor) / timelineRate) +
+      fmodStartLag;
+
+  /// The FMOD position lag [_left] adds (one mix block at 48 kHz).
+  static const fmodStartLag = 1024 / 48000;
 
   /// Instances that ran out: later commands to them are dropped quietly.
   final _ended = <int>{};
