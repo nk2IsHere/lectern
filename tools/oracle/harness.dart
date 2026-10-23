@@ -43,13 +43,42 @@ usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<s
 
 class Harness {
   final Process proc;
-  final StreamIterator<String> lines;
   Map<String, dynamic> hello = {};
   int nextId = 1;
   final events = <Map<String, dynamic>>[];
   void Function(Map<String, dynamic>)? onEvent;
+  final _pending = <int, Completer<Map<String, dynamic>>>{};
+  final _hello = Completer<Map<String, dynamic>>();
+  var _closed = false;
 
-  Harness(this.proc, this.lines);
+  Harness(this.proc) {
+    proc.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(_line, onDone: () {
+      _closed = true;
+      for (final c in _pending.values) {
+        if (!c.isCompleted) c.completeError(StateError('connection closed'));
+      }
+      if (!_hello.isCompleted) _hello.completeError(StateError('connection closed'));
+    });
+  }
+
+  void _line(String l) {
+    final Map<String, dynamic> m;
+    try {
+      m = jsonDecode(l) as Map<String, dynamic>;
+    } catch (_) {
+      stderr.writeln('harness: bad line: $l');
+      return;
+    }
+    if (!_hello.isCompleted) {
+      _hello.complete(m);
+    } else if (m.containsKey('ev')) {
+      final e = (m['ev'] as Map).cast<String, dynamic>();
+      events.add(e);
+      onEvent?.call(e);
+    } else if (m['id'] is int) {
+      _pending.remove(m['id'])?.complete(m);
+    }
+  }
 
   static Future<Harness> connect({int vm = 1, int port = 7878}) async {
     final p = 2221 + vm;
@@ -65,55 +94,31 @@ class Harness {
         stderr.writeln('ssh: $l');
       }
     });
-    final it = StreamIterator(proc.stdout.transform(utf8.decoder).transform(const LineSplitter()));
-    final h = Harness(proc, it);
-    if (!await it.moveNext().timeout(const Duration(seconds: 30), onTimeout: () => false)) {
+    final h = Harness(proc);
+    try {
+      h.hello = await h._hello.future.timeout(const Duration(seconds: 30));
+    } catch (_) {
+      proc.kill();
       throw StateError('no greeting from the harness (game not running, DLL not loaded, or VM paused?)');
     }
-    h.hello = jsonDecode(it.current) as Map<String, dynamic>;
     return h;
   }
 
   /// Sends a request and waits for its reply (events seen meanwhile go to onEvent).
   Future<dynamic> call(String cmd, [Map<String, dynamic> args = const {}, Duration? timeout]) async {
+    if (_closed) throw StateError('connection closed');
     final id = nextId++;
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
     proc.stdin.writeln(jsonEncode({'id': id, 'cmd': cmd, ...args}));
     await proc.stdin.flush();
-    final end = timeout == null ? null : DateTime.now().add(timeout);
-    while (true) {
-      final left = end?.difference(DateTime.now());
-      if (left != null && left.isNegative) throw TimeoutException('$cmd: no reply');
-      final ok = await (left == null ? lines.moveNext() : lines.moveNext().timeout(left, onTimeout: () => throw TimeoutException('$cmd: no reply')));
-      if (!ok) throw StateError('connection closed');
-      final m = jsonDecode(lines.current) as Map<String, dynamic>;
-      if (m.containsKey('ev')) {
-        final e = (m['ev'] as Map).cast<String, dynamic>();
-        events.add(e);
-        onEvent?.call(e);
-        continue;
-      }
-      if (m['id'] != id) continue;
-      if (m['ok'] == true) return m['result'];
-      throw HarnessError('$cmd: ${m['error']}');
-    }
+    final m = await (timeout == null ? c.future : c.future.timeout(timeout, onTimeout: () => throw TimeoutException('$cmd: no reply')));
+    if (m['ok'] == true) return m['result'];
+    throw HarnessError('$cmd: ${m['error']}');
   }
 
-  /// Reads event lines for a while (after events.subscribe).
-  Future<void> pump(Duration d) async {
-    final end = DateTime.now().add(d);
-    while (true) {
-      final left = end.difference(DateTime.now());
-      if (left.isNegative) return;
-      final ok = await lines.moveNext().timeout(left, onTimeout: () => false);
-      if (!ok) return;
-      final m = jsonDecode(lines.current) as Map<String, dynamic>;
-      if (m.containsKey('ev')) {
-        final e = (m['ev'] as Map).cast<String, dynamic>();
-        events.add(e);
-        onEvent?.call(e);
-      }
-    }
-  }
+  /// Lets event lines arrive for a while (after events.subscribe).
+  Future<void> pump(Duration d) => Future.delayed(d);
 
   Future<void> close() async {
     await proc.stdin.close();

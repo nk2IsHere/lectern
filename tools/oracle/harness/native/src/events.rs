@@ -5,7 +5,8 @@
 //!
 //! To add an event: hook its address in [`install`] with a `JmpBack` routine
 //! that reads the registers/arguments (as the cdb scripts in tools/oracle/vm do)
-//! and calls [`emit`].
+//! and calls [`emit`] — or, for what Lua can see, queue it in harness.lua
+//! (`H.emit`, `H.drain`), which the DLL drains after each frame.
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
@@ -90,6 +91,29 @@ pub fn log_cmd(req: &Value, r: Reply) {
     update_active(&s);
     drop(s);
     r.ok(json!({"path": path}));
+}
+
+pub fn active() -> bool {
+    ACTIVE.load(Ordering::Relaxed)
+}
+
+/// Main thread, after each frame while events are on: the Lua side's events
+/// (subtitle lines, scene open/close, user `H.emit`) from harness.lua's queue.
+pub fn drain_lua() {
+    if !active() {
+        return;
+    }
+    match crate::lua::call_h("drain", &[]) {
+        Ok(Value::Array(list)) => {
+            for ev in list {
+                if ev.is_object() {
+                    emit(ev);
+                }
+            }
+        }
+        Ok(_) => {}
+        Err(e) => log::line(&format!("events drain: {e}")),
+    }
 }
 
 /// Agent::SetVisible 0x4edb90 (thiscall: ecx = agent, arg 1 = the value byte)

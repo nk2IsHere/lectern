@@ -121,6 +121,7 @@ unsafe extern "cdecl" fn on_frame(_regs: *mut Registers, ori: usize, _user: usiz
 
 fn after_frame() {
     capture::frame_end();
+    crate::events::drain_lua();
     let done = {
         let mut c = ctl();
         if c.paused && c.steps == 0 { c.step_reply.take() } else { None }

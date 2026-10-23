@@ -103,7 +103,7 @@ H.encode = encode
 
 -- A small JSON decoder for command arguments.
 local function decode(s)
-  local i = 1
+  local i, depth = 1, 0
   local function ws() i = string.find(s, "[^ \t\r\n]", i) or (#s + 1) end
   local value
   local function str()
@@ -136,24 +136,36 @@ local function decode(s)
     local c = ssub(s, i, i)
     if c == "{" then
       local t = {}
+      depth = depth + 1
       i = i + 1; ws()
-      if ssub(s, i, i) == "}" then i = i + 1; return t end
+      if ssub(s, i, i) == "}" then i = i + 1; depth = depth - 1; return t end
       while true do
         ws(); local k = str(); ws()
         i = i + 1 -- ':'
         t[k] = value(); ws()
         local d = ssub(s, i, i); i = i + 1
-        if d == "}" then return t end
+        if d == "}" then depth = depth - 1; return t end
       end
     elseif c == "[" then
-      local t = { n = 0 }
+      -- The top-level array (a command's argument list) keeps its length in
+      -- `n`, so nil arguments survive unpacking.
+      local top, t, n = depth == 0, {}, 0
+      depth = depth + 1
       i = i + 1; ws()
-      if ssub(s, i, i) == "]" then i = i + 1; return t end
+      if ssub(s, i, i) == "]" then
+        i = i + 1; depth = depth - 1
+        if top then t.n = 0 end
+        return t
+      end
       while true do
-        t.n = t.n + 1
-        t[t.n] = value(); ws()
+        n = n + 1
+        t[n] = value(); ws()
         local d = ssub(s, i, i); i = i + 1
-        if d == "]" then return t end
+        if d == "]" then
+          depth = depth - 1
+          if top then t.n = n end
+          return t
+        end
       end
     elseif c == '"' then return str()
     elseif ssub(s, i, i + 3) == "true" then i = i + 4; return true
@@ -477,6 +489,60 @@ function H.state(opts)
   if opts.agents ~= false then r.agents = H.agents(opts.scene, opts.pattern) end
   if opts.chores ~= false then r.chores = H.chores(opts.scene) end
   return r
+end
+
+---------------------------------------------------------------------------
+-- Events from the Lua side (the DLL drains them after each frame while
+-- events are subscribed or logged, and adds frame and time)
+---------------------------------------------------------------------------
+
+local queue = {}
+
+-- Queues an event table ({type = ..., ...}); user code may call it too.
+function H.emit(ev)
+  if #queue < 10000 then queue[#queue + 1] = ev end
+end
+
+-- Subtitle lines as the player's events.jsonl has them (line_start/line_end
+-- with id, agent, text). Subtitle.lua registers its callbacks by name
+-- (SubtitleSetCreateCallback("Subtitle_OnCreate"), which resolves the global
+-- at once); while events are on, the harness registers wrappers that log the
+-- line and call the game's own function.
+local function hook_lines()
+  local set_create, set_destroy = G("SubtitleSetCreateCallback"), G("SubtitleSetDestroyCallback")
+  if not set_create or type(rawget(_G, "Subtitle_OnCreate")) ~= "function" then return end
+  if rawget(_G, "mcsm_Subtitle_OnCreate") == nil then
+    rawset(_G, "mcsm_Subtitle_OnCreate", function(id, ...)
+      H.emit({ type = "line_start", id = id, agent = try("SubtitleGetAgentName", id), text = try("SubtitleGetText", id), langres = try("SubtitleGetLangResID", id) })
+      return G("Subtitle_OnCreate")(id, ...)
+    end)
+    rawset(_G, "mcsm_Subtitle_OnDestroy", function(id, ...)
+      H.emit({ type = "line_end", id = id })
+      local f = G("Subtitle_OnDestroy")
+      if f then return f(id, ...) end
+    end)
+  end
+  set_create("mcsm_Subtitle_OnCreate")
+  if set_destroy then set_destroy("mcsm_Subtitle_OnDestroy") end
+end
+
+local last_scenes = {}
+local function scene_events()
+  local now = {}
+  for _, n in ipairs(try("SceneGetActiveSceneNames", true) or {}) do now[n] = true end
+  for n in pairs(now) do if not last_scenes[n] then H.emit({ type = "scene_open", scene = n }) end end
+  for n in pairs(last_scenes) do if not now[n] then H.emit({ type = "scene_close", scene = n }) end end
+  last_scenes = now
+end
+
+-- Called by the DLL after each frame while events are on: the queued events.
+function H.drain()
+  hook_lines()
+  scene_events()
+  if #queue == 0 then return {} end
+  local q = queue
+  queue = {}
+  return q
 end
 
 ---------------------------------------------------------------------------
