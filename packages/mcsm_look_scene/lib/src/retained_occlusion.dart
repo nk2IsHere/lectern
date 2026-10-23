@@ -17,6 +17,13 @@ class _RetainedOcclusion {
   final TtShadows _shadows;
   final List<_RetainedSlot> _slots;
 
+  /// One slot per info-ring texture as the ring grows (TtShadows.reserveViews).
+  void grow(int slots) {
+    while (_slots.length < slots) {
+      _slots.add(_RetainedSlot());
+    }
+  }
+
   _RetainedSlot? _slot;
   gpu.RenderPass? _pass;
   gpu.Shader? _fragment;

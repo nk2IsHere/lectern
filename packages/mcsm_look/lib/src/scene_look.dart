@@ -60,6 +60,11 @@ String? _symName(Object? v) => switch (v) {
   _ => null,
 };
 
+/// Whether a Symbol-valued key's [value] (a name, or Symbol hex when the
+/// slice has no name for it) names [agent].
+bool namesAgent(String value, String agent) =>
+    value.toLowerCase() == agent.toLowerCase() || value == symbolOf(agent);
+
 /// Whether a skeleton node named [nodeName] is the agent's `Render LightEnv
 /// Node` [lightEnvNode]. The exe looks the Symbol up among the agent's
 /// SkeletonInstance joints (0x690710 compares joint +0x70 with the key's
@@ -521,6 +526,67 @@ class AgentLook {
     });
   }
 
+  final _render = <String, TextureRenderKeys?>{};
+
+  /// A texture instance's render-to-texture keys on this agent, or null
+  /// when its `<stem> - Render Camera` is unset: the exe registers
+  /// `- Render Scene` and `- Render Camera` (Symbols), `- Render Size` (int,
+  /// default 512 at 0xc4ac60) and `- Render Clear Color` (default
+  /// (0, 0, 0, 1) at 0xda62c0) per texture instance [EXE 0x698151–0x698231];
+  /// the first non-default value gives the instance a RenderTexture
+  /// (callbacks 0x69e800, 0x69e8d0, 0x69e9a0, 0x69ea70 → 0x684fc0), which the
+  /// frame renders with that camera and samples in place of the texture
+  /// (0x685150). nextTimeOn's amulet shows the Order this way, and
+  /// `ui_splitScreen` cross-fades between two cameras.
+  TextureRenderKeys? textureRender(String? texture) {
+    if (texture == null) return null;
+    final stem = _stem(texture);
+    return _render.putIfAbsent(stem, () {
+      final camera = _symName(_v(agent, _k(stem, ' - Render Camera')));
+      if (camera == null || camera.isEmpty || camera == '0000000000000000') {
+        return null;
+      }
+      final scene = _symName(_v(agent, _k(stem, ' - Render Scene')));
+      return TextureRenderKeys(
+        camera: camera,
+        scene: scene == null || scene.isEmpty || scene == '0000000000000000'
+            ? null
+            : scene,
+        size: _num(_v(agent, _k(stem, ' - Render Size')), 512).toInt(),
+        clearColor: switch (_v(agent, _k(stem, ' - Render Clear Color'))) {
+          {
+            'r': final num r,
+            'g': final num g,
+            'b': final num b,
+            'a': final num a,
+          } =>
+            Vector4(r.toDouble(), g.toDouble(), b.toDouble(), a.toDouble()),
+          final v => _color(v, Vector4(0, 0, 0, 1)),
+        },
+      );
+    });
+  }
+
+  List<String>? _exclude;
+
+  /// A camera agent's `Exclude Agents` (`Set<Symbol>`, module_camera.prop:
+  /// empty) as names or Symbol hex: the agents its views don't draw. The
+  /// exe registers the key when 0x598a80 is ≥ 2 (5 in the shipped game,
+  /// [0xdfa078]); its callback 0x5fa2c0 copies the set to Camera +0x24, and
+  /// 0x481860 appends a view to every render-list entry (one per agent)
+  /// except those 0x5f9d90 finds in it. So the agent alone is left out, not
+  /// what is attached to it, and its own shadow maps are drawn as before.
+  List<String> get excludeAgents =>
+      _exclude ??= switch (_v(agent, 'Exclude Agents')) {
+        final List l => [
+          for (final e in l)
+            if (_symName(e) case final String n
+                when n.isNotEmpty && n != '0000000000000000')
+              n,
+        ],
+        _ => const [],
+      };
+
   final _emissive = <String, double>{};
 
   /// An emissive (slot-11) texture instance's
@@ -717,6 +783,37 @@ class AgentLook {
 /// - [glow] ≥ 0 replaces the set's mGlowIntensity (0x6a1fd0);
 /// - [lightIntensity] multiplies the diffuse colour, all four channels
 ///   (0x6a2211, 0x6a24d6–0x6a2558).
+/// A texture instance's render-to-texture keys ([AgentLook.textureRender]).
+class TextureRenderKeys {
+  const TextureRenderKeys({
+    required this.camera,
+    required this.scene,
+    required this.size,
+    required this.clearColor,
+  });
+
+  /// The camera agent (name, or Symbol hex when the slice has no name).
+  final String camera;
+
+  /// The scene it renders (name or Symbol hex); null: unset.
+  final String? scene;
+
+  /// `Render Size`: the target's width before the exe's clamp to 16..2048.
+  final int size;
+  final Vector4 clearColor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextureRenderKeys &&
+      other.camera == camera &&
+      other.scene == scene &&
+      other.size == size &&
+      other.clearColor == clearColor;
+
+  @override
+  int get hashCode => Object.hash(camera, scene, size, clearColor);
+}
+
 class TextureInstanceKeys {
   const TextureInstanceKeys({
     this.alphaMode = -1,

@@ -382,6 +382,16 @@ class Session {
   /// of [camera]'s view over [viewport] are skipped).
   void beforeRender({Camera? camera, Size? viewport}) {
     if (!drawScene) return;
+    // The frame's render-to-texture targets first (0x4852ed: before the
+    // scene's own views), seeing this tick's state; the window's aspect is
+    // the frame viewport's.
+    if (viewport != null && viewport.width > 0 && viewport.height > 0) {
+      look?.renderTextures(
+        scene,
+        aspect: viewport.width / viewport.height,
+        sceneName: hosts.current?.sceneFile,
+      );
+    }
     look?.beforeRender(
       scene,
       viewProjection: camera == null || viewport == null
@@ -759,8 +769,11 @@ class Session {
         continue;
       }
       final paced = scene.pacedFrameCount;
-      // Another 3D scene: its shadow maps and view culling, as the shown
-      // scene's (beforeRender).
+      // Another 3D scene: its render textures, shadow maps and view
+      // culling, as the shown scene's (beforeRender).
+      if (rect.width > 0 && rect.height > 0) {
+        look?.renderTextures(scene, aspect: rect.width / rect.height);
+      }
       look?.beforeRender(
         scene,
         viewProjection: camera.getViewTransform(rect.size),

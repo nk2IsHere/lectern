@@ -743,6 +743,28 @@ class TtShadows {
   int itemsOf(int i) => _casters[i].items.length;
   int skinsOf(int i) => _casters[i].skins.length;
 
+  /// Makes room for [views] [render] calls a frame (the frame's view and
+  /// its render-to-texture views, LookBinding.renderTextures): each call
+  /// writes the next info-ring texture from the CPU, and a texture must not
+  /// be rewritten while a frame in flight may still read it, so the ring
+  /// holds three per view (as it held three for one view).
+  void reserveViews(int views) {
+    final want = 3 * views;
+    if (_ring.length >= want) return;
+    while (_ring.length < want) {
+      _ring.add(
+        gpu.gpuContext.createTexture(
+          gpu.StorageMode.hostVisible,
+          4,
+          infoRows,
+          format: gpu.PixelFormat.r32g32b32a32Float,
+        ),
+      );
+    }
+    _retainedMerged?.grow(_ring.length);
+    _retainedApart?.grow(_ring.length);
+  }
+
   /// One frame's maps; call after `Scene.update` (transforms and joints are
   /// final) and before `Scene.render`.
   /// CPU microseconds spent in [render] and the frames counted.
@@ -1153,7 +1175,11 @@ class TtShadows {
     // (Agents wholly out of view are left out by both: their boxes.)
     final frustum = Frustum.matrix(camera.viewProjection);
     for (final it in scene.renderScene.items) {
-      if (!it.primitiveVisible || !_opaque.containsKey(it.material)) continue;
+      if (!it.primitiveVisible ||
+          it.layers == 0 ||
+          !_opaque.containsKey(it.material)) {
+        continue;
+      }
       if (bounds.ownerOf(it) case final ob? when bounds.outside(ob, frustum)) {
         continue;
       }
@@ -1236,7 +1262,9 @@ class TtShadows {
           ..beforeOwnDraw = ret.flush;
       }
       for (final it in scene.renderScene.items) {
-        if (it.primitiveVisible && _opaque.containsKey(it.material)) {
+        if (it.primitiveVisible &&
+            it.layers != 0 &&
+            _opaque.containsKey(it.material)) {
           if (bounds.ownerOf(it) case final ob?
               when bounds.outside(ob, enc.frustum)) {
             continue;
@@ -1357,7 +1385,11 @@ class TtShadows {
       // A skinned agent wholly outside the view writes no pixel
       // (AgentBounds).
       for (final it in scene.renderScene.items) {
-        if (it.primitiveVisible && _opaque.containsKey(it.material)) {
+        // An item the view leaves out (its camera's Exclude Agents, or wholly
+        // out of view: LookBinding.beforeRender) isn't in the G-buffer.
+        if (it.primitiveVisible &&
+            it.layers != 0 &&
+            _opaque.containsKey(it.material)) {
           if (bounds.ownerOf(it) case final o?
               when !PipelineWarm.active && bounds.outside(o, enc.frustum)) {
             continue;

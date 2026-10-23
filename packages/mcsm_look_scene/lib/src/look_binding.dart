@@ -17,7 +17,8 @@ import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 import 'package:flutter_scene/src/render/viewport_camera.dart'
     show cullingFrustum;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show loadPace;
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
+    show loadPace, telltaleCamera;
 import 'package:vector_math/vector_math.dart';
 
 import 'agent_bounds.dart';
@@ -31,6 +32,8 @@ import 'outline.dart';
 import 'post_color.dart';
 import 'shadows.dart';
 import 'shared_targets.dart';
+
+part 'render_textures.dart';
 
 /// A mesh node's alpha sort data: the sub field (set index + 2), whether it
 /// draws a blended set, and whether it is a set split off its mesh.
@@ -104,6 +107,10 @@ class _Draw {
 
   /// ShaderHideTexture hid this set's instance.
   bool textureHidden = false;
+
+  /// The render target its texture instance samples this frame
+  /// (LookBinding.renderTextures), or null.
+  RenderTexture? renderTarget;
 
   /// The agent look this set's texture keys were last read from, and what
   /// they were: an [AgentLook] is rebuilt when the agent's properties change
@@ -285,10 +292,19 @@ class LookBinding {
   /// skinned mesh: unculledSkinned; such an agent draws no pixel), then the
   /// shadow maps and the occlusion buffer. Call [afterRender] once the scene
   /// rendered.
-  void beforeRender(Scene scene, {Matrix4? viewProjection}) {
+  ///
+  /// [cameraAgent] is the camera agent the view renders with (default: the
+  /// last [update]'s active camera): the agents in its `Exclude Agents`
+  /// leave the view's passes too (AgentLook.excludeAgents).
+  void beforeRender(
+    Scene scene, {
+    Matrix4? viewProjection,
+    String? cameraAgent,
+  }) {
     final sw = onLap == null ? null : (Stopwatch()..start());
     afterRender();
     bounds.beginFrame(scene.renderScene);
+    _exclude(cameraAgent ?? _activeCamera);
     if (viewProjection != null) {
       final frustum = cullingFrustum(viewProjection);
       for (final b in bounds.bodies) {
@@ -327,6 +343,53 @@ class LookBinding {
   }
 
   final _viewCulled = <(RenderItem, int)>[];
+
+  /// The last [update]'s active camera agent.
+  String? _activeCamera;
+
+  /// The texture instances' render targets by `agent|stem`
+  /// (render_textures.dart).
+  final _renderTargets = <String, _RenderTarget>{};
+  final _renderWarned = <String>{};
+
+  /// Renders this frame's render-to-texture targets (render_textures.dart:
+  /// texture instances with a `Render Camera`), each into its texture
+  /// through this look's passes, and binds them to the sets that sample
+  /// them. Call after `Scene.update` and before the frame's own
+  /// [beforeRender]; [aspect] is the window's (the frame viewport's), the
+  /// exe's default camera aspect; [sceneName] is this look's scene (a target
+  /// naming another scene isn't drawn).
+  void renderTextures(
+    Scene scene, {
+    required double aspect,
+    String? sceneName,
+  }) => _renderTextures(scene, aspect: aspect, sceneName: sceneName);
+
+  /// Takes the agents [camera]'s `Exclude Agents` names out of the view's
+  /// passes until [afterRender] (their items' layers to 0, as the view
+  /// culling does): the exe appends a view to every render-list entry but
+  /// those its camera excludes (0x481860 → 0x5f9d90), one entry per agent.
+  void _exclude(String? camera) {
+    if (camera == null) return;
+    final names = frame.agent(camera).excludeAgents;
+    if (names.isEmpty) return;
+    for (final n in names) {
+      final b = bounds.byAgent[n] ?? _bodyBySymbol(n);
+      if (b == null) continue;
+      for (final it in b.items) {
+        if (it.layers == 0) continue;
+        _viewCulled.add((it, it.layers));
+        it.layers = 0;
+      }
+    }
+  }
+
+  AgentBody? _bodyBySymbol(String name) {
+    for (final b in bounds.bodies) {
+      if (namesAgent(name, b.agent)) return b;
+    }
+    return null;
+  }
 
   /// Builds every render pipeline [scene] (this look's) can draw with
   /// before it is shown: the cost lands at the scene switch, under the
@@ -1206,7 +1269,9 @@ class LookBinding {
       scene.addRenderPass(glow);
       // The mask over the frame's depth prepass, as the exe draws it over
       // its G-buffer's, where the occlusion pass draws that prepass.
-      if (TtGlow.maskOverPrepassDefault && Platform.isMacOS && shadows != null) {
+      if (TtGlow.maskOverPrepassDefault &&
+          Platform.isMacOS &&
+          shadows != null) {
         glow.maskOverPrepass = true;
         shadows.afterPrepass = glow.onPrepass;
       }
@@ -1217,6 +1282,9 @@ class LookBinding {
       // frame's).
       glow.viewCulled = (item, frustum) {
         if (!agentBounds.live) return false;
+        // Left out of the view (LookBinding.beforeRender: its camera's
+        // Exclude Agents).
+        if (item.layers == 0) return true;
         final o = agentBounds.ownerOf(item);
         return o != null && agentBounds.outside(o, frustum);
       };
@@ -1583,6 +1651,7 @@ class LookBinding {
 
     timedFrames++;
     _preDone = true;
+    _activeCamera = activeCamera;
     frame.refresh();
     // The alpha sort key (0x67a990: layer, then depth quantized to 12 bits,
     // then the set's sub field; ascending, back to front): a blended node's
