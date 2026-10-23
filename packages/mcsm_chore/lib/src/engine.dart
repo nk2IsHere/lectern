@@ -1551,6 +1551,14 @@ class ChoreEngine {
         if (_wantValues && !dropProps) {
           for (final c in clip.properties.values) {
             if (c.disabled || c.kind != _kindProperty) continue;
+            // Resource or chore-agent mFlags & 1 drops the values flagged
+            // 0x400000 (clip `Scene: Location Info` keys) with the kind-4
+            // ones (0x569bcd, 0x7df9b1): the biome montage riders' idle
+            // clips key an attach to "skM5_horse", which their resources
+            // (mFlags 1) never apply.
+            if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
+              continue;
+            }
             layer.prop(
               _name(c),
               c,
@@ -1653,6 +1661,10 @@ class ChoreEngine {
               );
             }
           case _kindProperty when !dropProps:
+            // mFlags & 1 drops 0x400000 values too (0x569bcd, 0x7df9b1).
+            if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
+              break;
+            }
             layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
           default:
         }
