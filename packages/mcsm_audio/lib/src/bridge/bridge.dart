@@ -149,6 +149,9 @@ class AudioBridge {
   int _next = 1;
   double? _last;
 
+  /// This frame's dt (the fades step on it).
+  double _dt = 0;
+
   final _watched = <ResourceBinding, _Watch>{};
   final _emitters = <_Emitter>[];
   final _music = <_Music>[];
@@ -178,6 +181,7 @@ class AudioBridge {
     final now = rt.time;
     final dt = _last == null ? 0.0 : now - _last!;
     _last = now;
+    _dt = dt;
     _updateListener(dt);
     _updateFades(dt, now);
     for (final e in _emitters) {
@@ -698,6 +702,18 @@ class AudioBridge {
           }
           m.channel = _Channel(_id(), def, snapshot: false);
           sink.command(StartEvent(m.channel!.id, desired!), at: now);
+          // The new channel's controller fades in over the track's Fade Time
+          // when it is > 0 (`PlaybackController::FadeIn(Fade Time, 0)`
+          // 0x5fd080 at 0x78ea48, else Play 0x5fc2d0): its contribution
+          // rises linearly from 0 (the fade step 0x5fd520, mode 0) and the
+          // channel volume follows it [EXE; ORACLE 2026-10-23: Ep102
+          // cs_reubenFalters_1's mus_actionSuspense3section rises 0 → 0.3
+          // over its 0.667 s Fade Time].
+          final fade = _float(m.agent, '${pre}Fade Time') ?? 0;
+          m
+            ..fadeIn = fade > 0 ? 0 : 1
+            ..fadeTime = fade
+            ..fresh = true;
         }
       }
     }
@@ -711,8 +727,14 @@ class AudioBridge {
       m.paused = paused;
       _setPaused(ch, paused, now);
     }
+    // The fade-in steps from the frame after the channel's start.
+    if (m.fresh) {
+      m.fresh = false;
+    } else if (m.fadeIn < 1) {
+      m.fadeIn = math.min(1, m.fadeIn + _dt / m.fadeTime);
+    }
     // Volume and parameters keep updating while paused (0x78f820).
-    var vol = _float(m.agent, '${pre}Volume') ?? 1;
+    var vol = (_float(m.agent, '${pre}Volume') ?? 1) * m.fadeIn;
     if (vol < 0.01) vol = 0;
     if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
       ch.volume = vol;
@@ -1118,6 +1140,11 @@ class _Music {
   /// The channel is paused (the manager's rule); [adopted]: taken over from
   /// an orphan.
   bool paused = false, adopted = false;
+
+  /// The controller's fade-in contribution (1 when none or done) over
+  /// [fadeTime]; [fresh] on the frame the channel started.
+  double fadeIn = 1, fadeTime = 0;
+  bool fresh = false;
 }
 
 /// A music channel fading out (PlaybackController +0x5c..+0x6c: start

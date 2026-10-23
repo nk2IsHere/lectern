@@ -985,7 +985,8 @@ void main() {
       ]);
       final (rt, b, r, sc, live) = pauseSetup();
       live['audio_music_interface_y'] = false;
-      await run(rt, b, 0.2);
+      // Past its own one-second fade-in (0x78ea48).
+      await run(rt, b, 1.2);
       final menu = r.of<StartEvent>().single.id;
       live['audio_music_interface_menu'] = false;
       await run(rt, b, 0.2);
@@ -999,6 +1000,47 @@ void main() {
       expect((v.$2 as SetVolume).volume, closeTo(0.5, 0.05));
       await run(rt, b, 0.6);
       expect(r.of<StopChannel>().single.id, menu);
+    });
+
+    // 0x78ea29–0x78ea48: a new channel's controller fades in over the
+    // track's Fade Time (FadeIn 0x5fd080), else plays at once.
+    test('a new music channel fades in over its Fade Time', () async {
+      manifest([
+        {
+          ...music('audio_music_interface_y', 'dddd000000000002'),
+          'keys': {
+            'Sound Music - Event Name': eventName('dddd000000000002'),
+            'Sound Music - Play': true,
+            'Sound Music - Volume': 0.5,
+            'Sound Music - Fade Time': 1.0,
+          },
+        },
+      ]);
+      final (rt, b, r, sc, live) = pauseSetup();
+      await run(rt, b, 0.5);
+      final id = r.of<StartEvent>().single.id;
+      double last() =>
+          (r.log
+                      .where(
+                        (e) =>
+                            e.$2 is SetVolume && (e.$2 as SetVolume).id == id,
+                      )
+                      .last
+                      .$2
+                  as SetVolume)
+              .volume;
+      final first =
+          r.log
+                  .firstWhere(
+                    (e) => e.$2 is SetVolume && (e.$2 as SetVolume).id == id,
+                  )
+                  .$2
+              as SetVolume;
+      expect(first.volume, 0);
+      // Half way: about half of the track's 0.5.
+      expect(last(), closeTo(0.25, 0.03));
+      await run(rt, b, 0.7);
+      expect(last(), 0.5);
     });
 
     test('ambience pauses with its scene; its timers freeze', () async {
