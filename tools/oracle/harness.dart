@@ -62,11 +62,13 @@ class Harness {
           onDone: () {
             _closed = true;
             for (final c in _pending.values) {
-              if (!c.isCompleted)
+              if (!c.isCompleted) {
                 c.completeError(StateError('connection closed'));
+              }
             }
-            if (!_hello.isCompleted)
+            if (!_hello.isCompleted) {
               _hello.completeError(StateError('connection closed'));
+            }
           },
         );
   }
@@ -105,8 +107,9 @@ class Harness {
             l.contains('may be vulnerable') ||
             l.contains('upgraded') ||
             l.contains('pq.html') ||
-            l.trim().isEmpty)
+            l.trim().isEmpty) {
           continue;
+        }
         stderr.writeln('ssh: $l');
       }
     });
@@ -304,8 +307,9 @@ Future<void> fetch(String vmDir, String localDir) async {
     'home-workstation',
     'rm -rf $stage && mkdir -p $stage && scp -q -r -o BatchMode=yes -o LogLevel=ERROR -P $p "mcsm@127.0.0.1:$src" $stage/',
   ]);
-  if (r.exitCode != 0)
+  if (r.exitCode != 0) {
     throw HarnessError('fetch (VM → workstation): ${r.stderr}');
+  }
   await Directory(localDir).create(recursive: true);
   r = await Process.run('scp', [
     '-q',
@@ -315,8 +319,9 @@ Future<void> fetch(String vmDir, String localDir) async {
     'home-workstation:$stage/$name',
     localDir,
   ]);
-  if (r.exitCode != 0)
+  if (r.exitCode != 0) {
     throw HarnessError('fetch (workstation → Mac): ${r.stderr}');
+  }
   print('fetched $vmDir -> $localDir/$name');
 }
 
@@ -365,8 +370,9 @@ Future<void> restart() async {
     ],
     environment: {'MCSM_VM': '$vm'},
   );
-  if (!'${r.stdout}'.contains('started'))
+  if (!'${r.stdout}'.contains('started')) {
     throw HarnessError('restart: ${r.stdout}${r.stderr}');
+  }
   final end = DateTime.now().add(const Duration(seconds: 180));
   while (true) {
     await Future.delayed(const Duration(seconds: 3));
@@ -379,8 +385,9 @@ Future<void> restart() async {
       }
       await c.close();
     } catch (_) {
-      if (DateTime.now().isAfter(end))
+      if (DateTime.now().isAfter(end)) {
         throw HarnessError('restart: the harness did not answer in 180 s');
+      }
     }
   }
   out(await (await curH).call('status'));
@@ -479,14 +486,16 @@ Future<bool> runCommand(List<String> a) async {
       var v = await value();
       if (v > target) throw HarnessError('seek: already at $v > $target');
       final n = ((target - v) / dt).floor();
-      if (n > 0)
+      if (n > 0) {
         await h.call('step', {'n': n, 'dt': dt}, const Duration(seconds: 3600));
+      }
       v = await value();
-      if (target - v > 1e-6)
+      if (target - v > 1e-6) {
         await h.call('step', {
           'n': 1,
           'dt': target - v,
         }, const Duration(seconds: 60));
+      }
       await h.call('dt', {'value': dt});
       out({
         'value': await value(),

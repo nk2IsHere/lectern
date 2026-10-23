@@ -14,8 +14,9 @@ Map<String, Map<String, dynamic>> agents(Object? state) {
   final list = (state as Map)['agents'] as List? ?? const [];
   for (final a in list.cast<Map>()) {
     final name = a['name'];
-    if (name is String && !m.containsKey(name))
+    if (name is String && !m.containsKey(name)) {
       m[name] = a.cast<String, dynamic>();
+    }
   }
   return m;
 }
