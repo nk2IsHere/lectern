@@ -28,3 +28,5 @@ As of 2026-10-14 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-14-save-l
 - **Open:** the main menu's own save UI (Menu_Saves); old snapshots are never pruned; the untraced items in REPORT-saveload.
 
 Related: [[status-debug-tools]], [[status-episode]].
+
+**Old saves can carry fixed bugs (2026-10-23).** A save stores agents' runtime `Scene: Location Info`, and Continue restores it as the exe does. Saves written before a3d39b6d (the mFlags & 1 clip-attach drop) hold the bad clip attachments (the Ep104 montage riders on "skM5_horse", forestCave, Ep103 Skeleton3/Skeleton01), so a continue detached the riders again even on the fixed build. The user's saves were repaired on 2026-10-23 (backup `data/saves/default.bak-20261023-repair`) with `data/work/coordinator/repair_saves_missing_attach.py` (drops LocationInfo records whose attachment agent is missing from their scene; `--apply` writes). When a runtime fix changes saved state, check the user's saves for the old state too.
