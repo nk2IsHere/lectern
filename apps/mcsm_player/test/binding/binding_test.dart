@@ -83,8 +83,14 @@ void main() {
           ? 'Jesse'
           : null;
       final pose = {
-        'a': JointValue(Quaternion.axisAngle(Vector3(0, 1, 0), 0.5), Vector3(0, 1, 0)),
-        'b': JointValue(Quaternion.axisAngle(Vector3(1, 0, 0), 0.25), Vector3(0, 0.5, 0)),
+        'a': JointValue(
+          Quaternion.axisAngle(Vector3(0, 1, 0), 0.5),
+          Vector3(0, 1, 0),
+        ),
+        'b': JointValue(
+          Quaternion.axisAngle(Vector3(1, 0, 0), 0.25),
+          Vector3(0, 0.5, 0),
+        ),
       };
       step(s, {'Jesse': state(pose: pose)}, props);
       expect(ra.localTransform, a.localTransform);
