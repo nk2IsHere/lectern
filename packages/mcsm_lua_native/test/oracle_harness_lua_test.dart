@@ -97,6 +97,7 @@ function Dialog_ActivateDefaultChoice() return mDefaultChoice end
   test('drain: scene open and close events, user events', () {
     final first = callH('call', ['drain', '[]'])['result'] as List;
     expect(first.map((e) => e['scene']).toSet(), {'adv_test.scene', 'ui_dialog.scene'});
+    expect(first.every((e) => e['initial'] == true), isTrue);
     vm.call(vm.load(text('SetScenes({ "ui_dialog.scene", "adv_next.scene" })'), '=t'), const []);
     callH('run', ['H.emit({type = "probe", n = 1})']);
     final second = callH('call', ['drain', '[]'])['result'] as List;

@@ -166,6 +166,10 @@ pub fn start(req: &Value, r: Reply) {
     if let Err(e) = fs::create_dir_all(&dir) {
         return r.err(format!("capture: {}: {e}", dir.display()));
     }
+    // A new capture starts a new frames.jsonl unless asked to append.
+    if !req.get("append").and_then(Value::as_bool).unwrap_or(false) {
+        let _ = fs::remove_file(dir.join("frames.jsonl"));
+    }
     let c = Capture {
         dir: dir.clone(),
         prefix: req.get("prefix").and_then(Value::as_str).unwrap_or("f").to_string(),

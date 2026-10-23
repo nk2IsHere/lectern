@@ -545,11 +545,15 @@ local function hook_lines()
   if set_destroy then set_destroy("mcsm_Subtitle_OnDestroy") end
 end
 
-local last_scenes = {}
+-- nil until the first drain in this Lua state: the scenes open then are
+-- reported with initial = true (they were open before events were on).
+local last_scenes
 local function scene_events()
   local now = {}
   for _, n in ipairs(try("SceneGetActiveSceneNames", true) or {}) do now[n] = true end
-  for n in pairs(now) do if not last_scenes[n] then H.emit({ type = "scene_open", scene = n }) end end
+  local initial = last_scenes == nil or nil
+  last_scenes = last_scenes or {}
+  for n in pairs(now) do if not last_scenes[n] then H.emit({ type = "scene_open", scene = n, initial = initial }) end end
   for n in pairs(last_scenes) do if not now[n] then H.emit({ type = "scene_close", scene = n }) end end
   last_scenes = now
 end

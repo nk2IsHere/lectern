@@ -78,6 +78,9 @@ pub fn unsubscribe_cmd(_: &Value, r: Reply) {
 pub fn log_cmd(req: &Value, r: Reply) {
     let path = req.get("path").and_then(Value::as_str);
     let mut s = sinks();
+    if let Some(dir) = path.and_then(|p| std::path::Path::new(p).parent()) {
+        let _ = std::fs::create_dir_all(dir);
+    }
     s.file = match path {
         Some(p) => match OpenOptions::new().create(true).append(true).open(p) {
             Ok(f) => Some(f),
