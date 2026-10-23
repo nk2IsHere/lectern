@@ -171,14 +171,17 @@ void main() {
     f.run(
       'rec(${r('ControllerGetContribution(fwd)')}, ${r('ControllerGetTime(fwd)')})',
     );
-    // 0.122, not 3 × 1/30: the Movers (step 17, 0x7dba80) run before
-    // WalkAnimator::UpdateAll (step 20, 0x6dc1c0), so the measured step
-    // includes the forward chore's own relativeNode velocity of the frame.
-    expect(f.out.last, '1000 122');
+    // 3 × 1/30: the measured step is the scripted one only. The forward's
+    // controller is paused (Update's 0x5fc2f0) and a paused controller's
+    // relativeNode doesn't reach the Mover, so the chore never pushes the
+    // agent itself [ORACLE 2026-10-24: Ep103 SorenInterior, Jesse's
+    // skM1_move_jesseWalkHoldAmulet.chore forward: W held moves her at
+    // exactly the clip's 2.717 m/s and she stops the frame it is released].
+    expect(f.out.last, '1000 100');
     // The chore's resource follows the forward controller's time (the
     // chores evaluate ahead of WalkAnimator::UpdateAll, so the frame's
     // evaluation saw the previous frame's time, as a clip layer does).
-    expect(inst.bindings.single.time, closeTo(0.077778, 1e-6));
+    expect(inst.bindings.single.time, closeTo(2 / 30, 1e-6));
     expect(inst.bindings.single.contribution, greaterThan(0.5));
     // An animation-valued forward again replaces the chore.
     f.session.agentProps('Runner').set(

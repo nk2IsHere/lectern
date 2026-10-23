@@ -532,8 +532,10 @@ class ChoreEngine {
       layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
     }
     if (_wantValues && l.mover) {
+      final pushes = !_pausedChain(c);
       for (final mc in clip.movers) {
         if (mc.disabled || mc.kind != _kindMover) continue;
+        if (_isRelativeNode(mc) && !pushes) continue;
         if (mc.transformAt(c.time) case final v?) {
           (_isRelativeNode(mc)
                   ? layer.relative
@@ -985,6 +987,21 @@ class ChoreEngine {
       return Vector3(v.translation[0], v.translation[1], v.translation[2]);
     }
     return null;
+  }
+
+  /// Whether [c] or a controller above it is paused. A paused controller's
+  /// velocity values don't move the agent, though its pose holds: in the exe
+  /// a playing walk chore pushes Jesse at its relativeNode × contribution
+  /// whatever its time scale (0 too), and stops pushing the frame it is
+  /// paused, also while its time is set by hand each frame. That is the
+  /// WalkAnimator's chore-valued forward (paused by Update 0x5fc2f0, timed by
+  /// SetTime): DirectControl alone moves the player, at the clip's speed
+  /// [ORACLE 2026-10-24, Ep103 SorenInterior, skM1_move_jesseWalkHoldAmulet].
+  static bool _pausedChain(Controller c) {
+    for (Controller? x = c; x != null; x = x.parent) {
+      if (x.paused) return true;
+    }
+    return false;
   }
 
   static final _relativeNodeCrc = symbolOf('relativeNode');
@@ -1588,8 +1605,10 @@ class ChoreEngine {
           for (final c in clip.movers) {
             if (c.disabled || c.kind != _kindMover) continue;
             // relativeNode (or any kind-4 value of a relative resource) is
-            // the Mover's velocity, never absolute (0x7da840).
+            // the Mover's velocity, never absolute (0x7da840). A paused
+            // controller pushes nothing (see [_pausedChain]).
             if (_isRelativeNode(c) || r.flags & 0x20000 != 0) {
+              if (_pausedChain(rc)) continue;
               if (c.transformAt(b.time) case final v?) {
                 layer.relative.add(
                   jointEntry(
@@ -1646,6 +1665,7 @@ class ChoreEngine {
             // from mFlags & 0x20000) and relativeNode go to the Mover's
             // velocity mixer +0x78 (0x7da840).
             if (_isRelativeNode(c) || r.flags & 0x20000 != 0) {
+              if (_pausedChain(rc)) break;
               if (c.transformAt(b.time) case final v?) {
                 layer.relative.add(
                   jointEntry(
