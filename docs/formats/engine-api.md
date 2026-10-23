@@ -18,6 +18,7 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 - Every one of the **1,263** registered names is an ordinary global; scripts wrap and reassign them (Camera.lua wraps `CameraPush`, ToolDialog.lua wraps `DlgEvaluateToNode`).
 - A binding returns `lua_gettop` after `settop(0)` and its pushes. Exceptions return their own arguments: `WalkAnimatorUsePrioritiesVer2`, `WalkAnimatorUseCurrentPriorities`, `DlgClearRuntimeState` (no settop).
 - Errors go to the silent ScriptError channel: Lua sees nil, `""` or nothing, never an exception.
+- Not every binding checks the kind of object it gets: `AgentGetName` given a dialog handle (from `DlgGetCurrentDialog`) crashes the process [ORACLE harness 2026-10-23]. Agents are object tables with no metatable and an `mProps`; resource handles have a metatable.
 
 ## The frame [EXE 0x655f90]
 1. Frame number++, dt (raw elapsed, 0 above 5 s, at most 0.1, × the global time scale).
@@ -37,6 +38,8 @@ Tags: `[EXE 0x…]` is an address in S1 GOG GameApp.exe; [LOCAL] is our data or 
 
 `GetFrameTime` is the frame's dt; `GetTotalTime` is the float32 sum of the dts, never reset.
 - **The frame dt** [EXE 0x5ab110, 0x74eb00]: the binding (0x74eb00) pushes the float at 0xdd3cec, which only the frame tick 0x5ab110 writes: the wall time since the previous frame's start (less a debug sleep, 0 in play), 0 for a gap over 5 s, at most 0.1 s, times the engine time scale 0xd892e4 (the global `SetTimeScale` 0x74fe40; no S1 script calls it, so 1), and 0 while the platform object 0xdd3cc4's +0x64 test is true. A one-frame override (0xd892a4) and a fixed dt (0xdd3d00) exist but nothing writes them. So a load or any long frame shows in the next frame's dt as it is; the exe hides nothing behind a held frame. The port's `frameDt` (apps/mcsm_player input_map.dart) is the same rule, and `GetFrameTime` returns that dt.
+
+- **The main loop, the frame's result and the render thread** [EXE 0x443bf0, 0x443c4c–0x443c62, 0x443e04, 0x443e4a, 0x6563c2–0x6563f6, 0x47cc40, 0x47d7de–0x47d807; ORACLE harness 2026-10-23]: each turn of the main loop 0x443bf0 runs the frame 0x655f90, then the message pump 0x4438c0 (PeekMessage). The frame returns true while its window exists; **false sets `[0xdd3cbe]` and the loop ends** (the game quits cleanly). Drawing happens on **a separate render thread**, which presents on its own clock — about 16 presents a second under WARP at 1024×768, also while the main thread runs no frames — so presents are not one per game frame. The device is **D3D9Ex**: 0x47cc40 does `LoadLibrary("d3d9.dll")` + `GetProcAddress("Direct3DCreate9Ex")`, and the imported `Direct3DCreate9` is only the fallback; `CreateDeviceEx` behaviour flags 0x56.
 
 ## Script threads and waits [EXE 0x51d0d0, 0x6f6030]
 - **ScriptThreads** are a list in creation order. `ThreadStart(fn, …)` appends one and resumes it at once (nested); it returns a handle table (`{co, ud}` with a shared empty metatable).

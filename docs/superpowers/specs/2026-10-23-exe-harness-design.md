@@ -29,6 +29,7 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
 - **Why this one:** no launcher, no remote-thread injection (the classic pattern scanners flag), no change to the exe file beyond the ASLR flag already cleared, and the device the game creates goes through our `Direct3DCreate9`, which is where we need to be for the back buffer anyway. Removing (or renaming) the file turns the harness off.
 - **Alternatives rejected:** a `version.dll`/`dinput8.dll` proxy (would still need to find the device separately); a launcher with `CreateRemoteThread(LoadLibrary)` (another exe to run; looks like malware to scanners); adding an import descriptor to the exe (rewrites the PE).
 - The proxy exports `Direct3DCreate9`, `Direct3DCreate9Ex` and the `D3DPERF_*` set, each forwarding to the real `%SystemRoot%\SysWOW64\d3d9.dll` (loaded by full path).
+- *Found while building:* the game asks for **D3D9Ex** first, by `LoadLibrary("d3d9.dll")` + `GetProcAddress("Direct3DCreate9Ex")` [EXE 0x47cc40]; the module name finds our proxy, so the harness initialises in either export and hooks `CreateDeviceEx` (IDirect3D9Ex slot 20) and `PresentEx` (device slot 121) as well.
 - Only in the VM copy; the install on the Mac and the workstation copy never get it.
 
 ### R2. Rust, cross-built on the Mac for `i686-pc-windows-gnu`
@@ -61,10 +62,13 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
   - after `events.subscribe`, event lines `{"ev":{…}}` arrive on that connection between replies.
 - **Registry:** each command is a Rust entry `{name, help, runs_on: Any | Main, fn}`. `Main` commands are queued to the pump hook and answered from there; `Any` commands are answered on the connection's thread. `help` lists them. A command that waits (`step`, `wait`) answers when its condition is met.
 
-### R6. Frames: the back buffer at Present
+### R6. Frames: the back buffer at Present, synced with the render thread
+
+*Revised while building:* the game draws on **its own render thread**, which presents on its own clock (about 16 a second under WARP, also while the main thread is held), not once per game frame; the first build's captures had gaps and frames labelled one off. So a saved frame is synced: when game frame N ends (main thread, after the frame hook calls the original), the harness asks for a Present whose rendering *began* after that moment — the render thread's first `BeginScene` (device slot 41) after its previous Present — and waits for it (5 s at most) before frame N+1 may run. That image is frame N's. While held, `shot` takes the next Present (the held frame).
+
 
 - The proxy wraps `IDirect3D9::CreateDevice` (vtable slot 16) and, once the device exists, `IDirect3DDevice9::Present` (slot 17) by patching the vtable entries (no code patch inside d3d9.dll).
-- At Present, when a capture is armed for this frame: `GetBackBuffer` → (resolve with `StretchRect` if multisampled) → `GetRenderTargetData` into a system-memory surface → copy → a writer thread encodes the PNG (`<dir>/f<frame>.png`, frame = `[0xdd3ce8]`, game time in a sidecar `frames.jsonl`). No desktop capture, so Defender's screenshot-loop rule is not involved.
+- At that Present (render thread): `GetBackBuffer` → (resolve with `StretchRect` if multisampled) → `GetRenderTargetData` into a system-memory surface → copy → a writer thread encodes the PNG (`<dir>/f<frame>.png`, frame = `[0xdd3ce8]`, game time in a sidecar `frames.jsonl`). No desktop capture, so Defender's screenshot-loop rule is not involved.
 - `capture {dir, every, count}` arms it; with `step` at a fixed dt this gives an exact frame sequence.
 
 ### R7. Input: the engine's queue
@@ -76,7 +80,9 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
 ### R8. Events: mid-function hooks writing the player's event names
 
 - Hooks (ilhook jmp-back, like cdb breakpoints but without a debugger) push events into a queue; subscribers get them as `{"ev":{…}}` lines, and `events.log {path}` also appends them to a file in the VM.
-- First set (each where the address is traced already): `visible` (Agent::SetVisible 0x4edb90), `chore_start` (the Lua ChorePlay binding 0x76bd30's resolved chore and the engine's chore play path), `sound` (the exe's FMOD Studio `EventInstance::start` thunk 0xb4db36 with the event from getEventByID 0x9d9cb0), `scene_open`/`scene_close`, `line_start` (subtitle) where found. Field names follow the player's `events.jsonl` (`t`, `type`, `file`, `agent`, `value`, `scene`, `event`), with `frame` added.
+- Native hooks: `visible` (Agent::SetVisible 0x4edb90: agent, value), `chore_start` (Chore::Play 0x6eda60, which every engine and Lua play goes through: the Chore's `mName` at +0), `sound` (the channel play path's `getEventByID` call 0x9d9cb0: the FMOD event GUID).
+- Lua-side events, queued by harness.lua (`H.emit`) and drained by the DLL after each frame while events are on: `line_start`/`line_end` (Subtitle.lua's create/destroy callbacks are re-registered as wrappers that log the line — id, agent, text, langres — and call the game's own function), `scene_open`/`scene_close` (the active scene list compared frame to frame).
+- Field names follow the player's `events.jsonl` (`t`, `type`, `file`, `agent`, `value`, `scene`, `id`, `text`), with `frame` added. `chore_end` is not there yet.
 
 ### R9. Coexisting with cdb and the old tools
 
@@ -95,6 +101,13 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
 2. Read back the current dialog node and visible choices in a dialog scene; pick a choice by command.
 3. Reach a moment the old tools couldn't (Ep102 Magnus Courtyard free walk) or explain why not.
 4. Dump agents/transforms and chores for one frame and compare values with the player's `state.json` at the same moment.
+
+## Results (2026-10-23)
+
+1. `scripts/biome-montage.txt`: from a restart, `debug-start Minecraft104 "Biome Montage"`, 360 frames at 1/30 s, every third saved: 120 frames, regular frame numbers and game times, riders seated (`data/work/coordinator/agents/harness/acc1/biome/`). About a minute in all.
+2. `scripts/treehouse-choice.txt`: the treehouse's first choice round read back (four choices by button index, the "..." default, node `c336474219ca9542` "Idle" named from the slice), `choose 2`, then the node is the exchange under choice 2 (`eed8e2752099b93f`, prev `a94befc905c1cc83`), `lastChoice` 2, events logged (acc2/).
+3. Ep102 Magnus Courtyard: the "stall" is the courtyard free walk under the opening credits (Navigate mode, `cam_nav_Tripwire`); `input w` walks Jesse (acc3/).
+4. `scripts/biome-state.txt` + `harness_compare.dart`: at the montage master chore time of the user's dump (8.805829 s), 237 of 270 agents within 1 mm and identical quaternions at the dump's 4 decimals; the differing ones are the riders (the open bug: the port leaves them at the origin), their look-at targets, the reticle cursor and the light rig (2 mm) (acc4/compare.txt).
 
 ## Risks
 

@@ -1,0 +1,100 @@
+# The exe harness
+
+Reads and controls the real S1 GameApp.exe in the Windows VM by script: Lua on the game's main thread, state, pause/step at a fixed dt, the game's own frames, input, an event stream. No clicks at screen coordinates, no desktop screenshots, no debugger.
+
+Design: `docs/superpowers/specs/2026-10-23-exe-harness-design.md`. Oracle overview: `docs/memory/reference-exe-oracle.md`.
+
+## Pieces
+
+- `native/` — a Rust `cdylib` built as **`d3d9.dll`**, placed next to the VM copy's `GameApp.exe` (`C:\mcsm\oracle\s1`). The game loads it instead of the system d3d9 (which it forwards to) and creates its D3D9Ex device through it. Inside the game it hooks:
+  - the message pump 0x4438c0 (runs commands between frames) and the frame 0x655f90 (pause/step);
+  - `CreateDevice(Ex)`, `BeginScene`, `Present(Ex)` by vtable (frames from the back buffer, on the game's render thread);
+  - `Agent::SetVisible` 0x4edb90, `Chore::Play` 0x6eda60, the FMOD `getEventByID` call 0x9d9cb0 (events).
+  It listens on `127.0.0.1:7878` inside the VM and writes `C:\mcsm\oracle\harness\harness.log`.
+- `native/src/harness.lua` — the helper library loaded into the game's Lua (JSON, state, dialog, choices, debug menu, Lua-side events). Most new reads are a new `H.<name>` function here.
+- `../harness.dart` — the Mac client. `../harness_compare.dart` — agent transforms, exe vs the player's `state.json`.
+- `build.sh` (Mac cross-build), `deploy.sh` (into VM 1's game folder; `--remove` takes it out), `start.sh` (start the game, wait for the harness), `scripts/` (example sessions).
+
+## Build and deploy
+
+```
+rustup target add i686-pc-windows-gnu      # once
+brew install mingw-w64                     # once (i686-w64-mingw32-gcc)
+tools/oracle/harness/deploy.sh             # builds, kills the VM's GameApp, copies d3d9.dll in
+tools/oracle/harness/start.sh              # starts the game (no clicks) and waits for the harness
+```
+
+`MCSM_VM=2|3` picks another VM, as for the other oracle tools. The harness stays in that VM's game folder until `deploy.sh --remove`; the old tools (`boot.sh`, `do.sh`, `run.sh`, cdb scripts) work with it in place.
+
+## Using it
+
+```
+H="dart tools/oracle/harness.dart"
+$H status                                   # frame, time, dt, fixed dt, input gate, capture
+$H debug-start Minecraft104 "Biome Montage" # the debug menu's own Lua: SubProject_Switch, then the button
+$H wait "SceneIsActive('adv_biomeMontage.scene')" 120
+$H pause
+$H capture 'C:\mcsm\oracle\harness\run1' 1  # every game frame from now on
+$H step 90 0.033333335                      # 90 frames at 1/30 s, each saved
+$H capture-stop; $H resume 0
+$H fetch 'C:\mcsm\oracle\harness\run1' /tmp/run1
+$H lua 'return AgentGetWorldPos("Jesse"), GetFrameNumber()'
+$H state Jesse                              # scenes, camera, dialog, agents matching "Jesse", chores
+$H --slice=$MCSM_DATA/converted/s1/slices/ep101 dialog   # dialog, node (named from the slice), choices on screen
+$H choose 2                                 # the button's own DoString("Dialog_ActivateChoice( 2 );")
+$H input w down; $H waitframes 60; $H input w up         # keys through the engine's input queue
+$H events 20 /tmp/events.jsonl              # visible, chore_start, sound, line_start/end, scene_open/close
+$H seek "H.controller_time('Jesse', 'montage_choices')" 8.805829   # step to an exact chore time
+$H help                                     # the DLL's command list
+```
+
+`dart tools/oracle/harness.dart run <file>` runs a script of these lines over one connection (`#` comments, `${NAME}` from the environment, `<command> > file` saves a result). `restart` restarts the game and reconnects. See `scripts/biome-montage.txt` (frames), `scripts/treehouse-choice.txt` (dialog and choices), `scripts/biome-state.txt` (state at a dump's moment).
+
+## Protocol 1
+
+One JSON object per line, UTF-8, over the socket (the client reaches it with `ssh home-workstation ssh -p 2222 -W 127.0.0.1:7878 mcsm@127.0.0.1`).
+
+- On connect: `{"harness":"mcsm","protocol":1,"build":"0.1.0+<commit>","pid":…,"conn":…,"commands":[…]}`.
+- Request: `{"id":<int>,"cmd":"<name>", …arguments}`. Reply: `{"id":…,"ok":true,"result":…}` or `{"id":…,"ok":false,"error":"…"}`. Replies may come out of order (`step`, `wait`, `shot` answer when done).
+- After `events.subscribe`, `{"ev":{"type":…,"frame":…,"t":…,…}}` lines arrive between replies.
+
+| command | runs on | arguments → result |
+|---|---|---|
+| `ping`, `help`, `status`, `trace` | any thread | — |
+| `lua` | main | `code` → the returned values (JSON; float32 exact with 9 digits). pcall on the main state between frames; `H` is the helper library. No `Yield` there. |
+| `lua.thread` | main | `code` → its returned values as strings, run as the game's `DoString` does (a script thread: `Yield`, `Sleep`, `*AndWait` work) |
+| `h` | main | `fn`, `args` → `H[fn](args…)` (state, scenes, agents, agent, chores, dialog, choices, choose, controller_time, debug_buttons, debug_press, switch, project, upvalue, get, emit) |
+| `pause` / `resume` | main | `dt?` → frame info. Paused, the frame isn't run; the window, commands and the render thread keep going |
+| `step` | main | `n`, `dt?`, `flush?` → frame info after the n-th frame (and its capture) |
+| `dt` | main | `value` → old/new fixed dt (float at 0xdd3d00; 0 = wall clock) |
+| `wait` | main | `lua` (expression or chunk) and/or `frames`, `timeout` (wall s) → frame info + value |
+| `capture` / `capture.stop` / `capture.flush` | main | `dir`, `every`, `count?`, `prefix?` → PNGs `<dir>/f<frame>.png` + `frames.jsonl` (frame, game time, dt) |
+| `shot` | main | `path` → the PNG of the current frame (works while paused) |
+| `input` | main | `key` (name, `0x..` VK) or `code`, `action` press/down/up, `x`, `y` → whether the gate let it in |
+| `gate` | main | `open?` → the input gate (window-active flag); closed drops input |
+| `mem.read` / `mem.write` | any / main | `addr`, `len` / `hex` |
+| `events.subscribe` / `events.unsubscribe` / `events.log` | any | `path?` for a log file in the VM |
+
+### Adding a command
+
+- **A read or action Lua can do:** add `function H.<name>(…)` to `native/src/harness.lua`; call it with `h <name> [json args]`. It runs on the main state between frames; return any Lua value.
+- **Native:** write `fn my_cmd(req: &Value, r: Reply)` in a module, add one `Command { name, on: On::Main | On::Any, help, run }` line to `COMMANDS` in `native/src/commands.rs`. `On::Main` runs between frames on the game's main thread. Answer with `r.ok(json)`/`r.err(text)`, now or later (keep the `Reply`).
+- **An event:** a `JmpBack` hook in `native/src/events.rs` (registers and stack, like a cdb breakpoint script) calling `emit(json!({...}))`, or `H.emit{...}` from Lua.
+- New traced addresses go in `native/src/exe.rs` with their source.
+
+## Facts the harness relies on (and found)
+
+- The game creates its device with **D3D9Ex**: `LoadLibrary("d3d9.dll")` + `GetProcAddress("Direct3DCreate9Ex")` [EXE 0x47cc40]; `Direct3DCreate9` is the fallback.
+- **The frame returns true to keep the main loop going**; false makes the loop quit [EXE 0x443c62, 0x443e4a]. A held frame returns true.
+- **Rendering is on its own thread**, which presents on its own clock (about 16 a second under WARP, also while the main thread is held), not once per game frame. A frame-exact capture waits, after game frame N, for a Present whose rendering began (first `BeginScene` after the previous Present) after frame N ended.
+- `AgentGetName` on anything but an agent (a dialog handle) crashes the game. Agents are `{__ScriptObject}` tables with no metatable and an `mProps`; handles have a metatable.
+- `debug.traceback` returns `""`; `error` doesn't raise (lua-runtime.md). The harness lists frames itself.
+- GameDialog.lua's choices are file locals; the harness reads them as upvalues of its `Dialog_*` functions (`mMappedChoices`, `mDefaultChoice`, `mChoices`, `mScene`, `mChoiceIndex`).
+- Fixed dt overrides the tick's "window inactive → dt 0" test [EXE 0x5ab322–0x5ab342], so a game with a fixed dt runs without focus. The **input gate** still follows focus.
+
+## Limits and next
+
+- `input` has no agent argument yet (mouse clicks "on" an agent need the Agent pointer the WndProc's pick gives); use the game's Lua (e.g. `Dialog_ActivateChoice`) or keys meanwhile.
+- No `chore_end` event yet; sounds carry the FMOD event GUID (name them with the slice's `events.json`, as `fmodcalls.py` does).
+- Capturing while running free waits for the render thread each saved frame, so the game runs slower meanwhile; captures are exact either way.
+- A native fault inside an engine binding called from `lua` kills the game (no guard yet); `restart` brings it back.
