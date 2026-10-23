@@ -495,11 +495,13 @@ class MixParts<T> {
     required int priority,
     double mask = 1,
     double additiveMix = 1,
+    double maskScale = 1,
   }) => addEntriesTo(
     <MixEntry<T>>[],
     priority: priority,
     mask: mask,
     additiveMix: additiveMix,
+    maskScale: maskScale,
   );
 
   /// Appends [entries] to [out] (perf: no list per call); returns [out].

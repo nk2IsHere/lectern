@@ -261,6 +261,34 @@ void main() {
       );
     });
 
+    test('a fading nested chore masks the lower additive layers at its '
+        'resource controller\'s contribution (0x9ed610 w = mask · '
+        'contribution · wParent): Gabriel\'s look-at shows through the '
+        'fading sword lunge', () {
+      final lunge = mixParts([e(3, priority: 5)], const FloatOps());
+      // The outer resource's additive(t) = 1 (ctrl.additiveMix 0) at 0.45
+      // contribution: the main lerps in at 0.45, the lower +2 additive
+      // keeps 1 − 0.45 of itself.
+      expect(
+        mix([
+          e(1),
+          ...lunge.entries(priority: 10, mask: 0.45, additiveMix: 0),
+          e(2, additive: true),
+        ]),
+        closeTo(1 + 0.45 * 2 + 2 * 0.55, 1e-9),
+      );
+      // The mask scale is the controller's own weight; the bone mask stays
+      // 1, so the main lerps in fully while the mask follows the fade.
+      expect(
+        mix([
+          e(1),
+          ...lunge.entries(priority: 10, additiveMix: 0, maskScale: 0.45),
+          e(2, additive: true),
+        ]),
+        closeTo(3 + 2 * 0.55, 1e-9),
+      );
+    });
+
     test('nothing live: no parts', () {
       final p = mixParts([e(3, weight: 0)], const FloatOps());
       expect((p.main, p.coverage, p.additive), (null, 0.0, null));

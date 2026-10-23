@@ -126,10 +126,25 @@ void main() {
       ], const JointOps());
       final m = rnd.nextBool() ? 1.0 : r(-0.2, 1);
       final am = r(0, 1);
+      final ms = rnd.nextBool() ? 1.0 : r(0, 1);
       if (m > 0) {
-        addJointEntriesTo(p, ref, priority: 7, mask: m, additiveMix: am);
+        addJointEntriesTo(
+          p,
+          ref,
+          priority: 7,
+          mask: m,
+          additiveMix: am,
+          maskScale: ms,
+        );
       }
-      f.addMixed(from, to, 7, mask: [1, m, 1], outerAdditiveMix: am);
+      f.addMixed(
+        from,
+        to,
+        7,
+        mask: [1, m, 1],
+        outerAdditiveMix: am,
+        maskScale: ms,
+      );
       final got = <int>[];
       for (var e = to.has(1) ? to.head[1] : -1; e >= 0; e = f.eNext[e]) {
         got.add(e);
