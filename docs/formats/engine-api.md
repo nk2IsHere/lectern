@@ -249,8 +249,9 @@ Each scene has a Lua camera layer (front = top). `CameraPush` pushes a camera th
 - `DlgPause` skips the instance and pauses its Exchange's controller and its Time conditions.
 - **The director's-comments stripper** [0x64a840]: remove `[…]` pairs, then `{…}` pairs, taking the spaces around each beyond one (none kept after a full stop), then trim.
 
-## Subtitles [EXE 0x62f640, 0x6d9fe0]
-- `Chore::Play` makes a Subtitle per LanguageRes resource: ids from 1 (skipping live ones), `dialog_instance` **0 in S1** (so `SubtitleGetDlgInstanceID` never equals a dialog id).
+## Subtitles [EXE 0x626e20, 0x6d9fe0]
+- `Chore::Play` makes a Subtitle per LanguageRes resource (LanguageRes meta-op 3, 0x626e20): ids from 1 (skipping live ones).
+- **Dialog instance** [EXE 0x626ef0, 0x6daa64, 0x72b1f0; ORACLE 2026-10-23]: while an Exchange (0x96e258 → its Chore::Play → 0x96e34d resets; the generated chore 0x96e3d9/0x96e548) or a Chore node (0x96991c/0x9699d2) plays its chore, `DlgManager+0x40` holds the playing instance's id, else −1. A LanguageRes added then tags the chore's controller with a `dialog_instance` property, the subtitle keeps it at +0x28 (−1 without), and `SubtitleGetDlgInstanceID` returns it (nil for −1). So an Exchange's lines answer the id `DlgRun` returned (harness, Ep102 `cs_mapActivated`: 52 = `Dialog_GetCurrentID()`); a Lua `ChorePlay`'s answer nil. GameDialog.lua's `ActivateChoice` uses it: a choice (clicked or timed out) waits while the current subtitle is the running dialog's, unless the choice has `Choice - Interrupt`, so the line finishes before the choice jump retires its Exchange. (The old Dialog System's `[0xdd5b10]` path in 0x62f640 never runs in S1. This corrects REPORT-api-dialog's headline 2, which read the old path and inferred 0.)
 - The Subtitle periodic (ahead of the DlgManager) calls the create callback when the line's window starts and destroy when it ends; destroy also runs synchronously when the chore's controller dies. Hidden lines ("Hide Subtitles", "Is Silent") and lines whose stripped text is empty call nothing.
 - The setters replace their slot with the global resolved now; callbacks are threads with the id. `SubtitleGetText` is stripped; `SubtitleGetLangResID` is a decimal string.
 
