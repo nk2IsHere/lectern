@@ -30,6 +30,9 @@ struct Inner {
     seek_req: i64,
     /// Frames read as silence (not decoded yet).
     missing: i64,
+    /// A prefetch asked for before the stream opened (0: none): the feeder
+    /// starts its ring there after the head.
+    cue_at: i64,
     closed: bool,
     /// 0 opening (on the feeder), 1 open, −1 failed.
     state: i32,
@@ -124,6 +127,11 @@ fn init(f: &mut Fed) -> bool {
     let cap = rate as i64 * 2;
     let ring = vec![0f32; (cap * ch) as usize];
     let mut s = f.s.lock();
+    // A prefetch made while opening: the ring starts there.
+    let start = if s.cue_at > got && s.cue_at < total { s.cue_at } else { got };
+    if start != got {
+        v.seek(start);
+    }
     s.channels = v.channels;
     s.rate = rate;
     s.total = total;
@@ -131,10 +139,10 @@ fn init(f: &mut Fed) -> bool {
     s.head_frames = got;
     s.cap = cap;
     s.ring = ring;
-    s.base = got;
-    s.consumed = got;
+    s.base = start;
+    s.consumed = start;
     drop(s);
-    f.dec_pos = got;
+    f.dec_pos = start;
     f.v = Some(v);
     true
 }
@@ -284,6 +292,26 @@ impl Stream {
         }
         s.missing += lost;
         served
+    }
+
+    /// Asks the feeder to have [frame] decoded before it is read: a timeline
+    /// jump is about to land there (a loop end or a quantized transition,
+    /// up to 0.5 s ahead). Frames in the head or the ring already need
+    /// nothing; else the ring moves there now (or starts there once the
+    /// stream opens), as a read far from it would move it later.
+    pub fn prefetch(&self, frame: i64) {
+        let mut s = self.0.lock();
+        match s.state {
+            0 => s.cue_at = frame,
+            1 => {
+                if frame < s.head_frames || frame >= s.total || (frame >= s.base && frame <= s.base + s.filled) {
+                    return;
+                }
+                s.seek_req = frame;
+                s.consumed = frame;
+            }
+            _ => {}
+        }
     }
 
     /// Frames read as silence so far (cleared by the call).

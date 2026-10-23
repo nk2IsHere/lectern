@@ -805,6 +805,59 @@ fn stream_tap(sh: &Shared, s: &SrcRef, frame: i64) -> usize {
     least
 }
 
+/// Real time: a jump about to land at source frame [frame] of stream [s]
+/// gets a tap of its own with the ring there, so the read after the jump
+/// finds it decoded (FMOD prepares a transition's destination over its
+/// 0.48 s lookahead and plays the jump without a gap; the port's tap seeked
+/// at the jump and read ~1,026 frames of silence: run 20261023-230126 dump
+/// 1, the biome montage's music section change). Takes no allocation: the
+/// tap is opened by the service thread.
+fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
+    if s.kind != Kind::Stream || (frame as f64) < 0.5 * s.rate() as f64 || frame >= s.frames() {
+        return;
+    }
+    let v = &s.view;
+    let g = |a: &std::sync::atomic::AtomicI64| a.load(Ordering::Relaxed);
+    let n = v.ntaps.load(Ordering::Relaxed);
+    for i in 0..n {
+        if frame >= g(&v.tstart[i]) - 2 && frame <= g(&v.tend[i]) + 4096 {
+            return;
+        }
+    }
+    // The tap read last plays now; take another.
+    let mut now = 0;
+    for i in 0..n {
+        if g(&v.tused[i]) > g(&v.tused[now]) {
+            now = i;
+        }
+    }
+    let t = if n < crate::source::TAPS {
+        v.tcue[n].store(frame, Ordering::Relaxed);
+        if sh.requests.push((s.clone(), n)).is_err() {
+            return;
+        }
+        v.ntaps.store(n + 1, Ordering::Relaxed);
+        n
+    } else {
+        let mut least = usize::MAX;
+        for i in 0..n {
+            if i != now && (least == usize::MAX || g(&v.tused[i]) < g(&v.tused[least])) {
+                least = i;
+            }
+        }
+        if least == usize::MAX {
+            return;
+        }
+        if let Some(st) = s.taps[least].get() {
+            st.prefetch(frame);
+        }
+        least
+    };
+    v.tstart[t].store(frame, Ordering::Relaxed);
+    v.tend[t].store(frame, Ordering::Relaxed);
+    v.tused[t].store(g(&v.clock), Ordering::Relaxed);
+}
+
 /// PcmSource.read.
 fn src_read(sh: &Shared, s: &SrcRef, out: &mut [f32], frame: i64, count: i64) -> i64 {
     let ch = s.channels();
@@ -2581,6 +2634,45 @@ impl Inst {
         }
     }
 
+    /// Real time: the timelocked streams a jump in the next 0.5 s lands in
+    /// (a latched transition, a loop end, a transition marker) decode its
+    /// destination now (stream_cue). Reading only: the render is unchanged.
+    fn cue_jumps(&self, cx: &mut Cx) {
+        let d = self.def;
+        let c = self.cursor;
+        let ahead = c + (0.5 * RATE_F) as i64;
+        let cue = |dest: i64| {
+            for (k, p) in d.place.iter().enumerate() {
+                if !p.timelocked || dest < p.start || dest >= p.start + p.length {
+                    continue;
+                }
+                let Some(s) = &self.locked[k] else { continue };
+                let len = s.reader.src.frames();
+                if len <= 0 {
+                    continue;
+                }
+                let mut pos = (dest - p.start) as f64 * s.rate + s.seek;
+                if pos >= len as f64 {
+                    pos = dmod(pos, len as f64);
+                }
+                stream_cue(cx.sh, &s.reader.src, dfloor(pos));
+            }
+        };
+        if let Some((t, _)) = self.pending {
+            cue(t.dest);
+        }
+        for t in &d.trans {
+            let near = if t.is_loop {
+                c < t.end && t.end <= ahead
+            } else {
+                t.is_marker && t.start >= c && t.start <= ahead
+            };
+            if near && self.vals().holds(t.cond, t.cond_min, t.cond_max) {
+                cue(t.dest);
+            }
+        }
+    }
+
     fn enter_async(&mut self, cx: &mut Cx, c: i64, run: i64, at: i64) {
         let d = self.def;
         for (k, p) in d.place.iter().enumerate() {
@@ -2707,6 +2799,9 @@ impl Inst {
             }
         }
         self.evaluate_regions();
+        if cx.sh.streaming {
+            self.cue_jumps(cx);
+        }
         let mut f = 0i64;
         let mut jumps = 0;
         let mut arrived = true;

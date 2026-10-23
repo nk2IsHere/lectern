@@ -44,6 +44,8 @@ pub struct View {
     pub tused: [AtomicI64; TAPS],
     pub ntaps: AtomicUsize,
     pub clock: AtomicI64,
+    /// A tap opened for a prefetch: the frame its ring starts at (0: none).
+    pub tcue: [AtomicI64; TAPS],
 }
 
 pub struct Src {
@@ -76,6 +78,7 @@ impl Src {
                 tused: [const { AtomicI64::new(0) }; TAPS],
                 ntaps: AtomicUsize::new(if kind == Kind::Stream { 1 } else { 0 }),
                 clock: AtomicI64::new(0),
+                tcue: [const { AtomicI64::new(0) }; TAPS],
             },
         }
     }

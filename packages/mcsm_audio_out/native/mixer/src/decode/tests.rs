@@ -75,3 +75,35 @@ fn decoders_reject_garbage() {
     assert!(super::codec::decode_mp3(&[]).is_none());
     assert!(super::codec::decode_ogg(&[0u8; 64]).is_none());
 }
+
+/// A prefetch asked for while the stream opens or once it is open is
+/// served as the whole decode's samples, with nothing read as silence (the
+/// test file is shorter than the ring, so this checks the bookkeeping, not
+/// the timing: the player's montage run checks that).
+#[test]
+#[cfg_attr(miri, ignore)]
+fn stream_prefetch_serves_the_decoded_samples() {
+    use super::stream::Stream;
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/synthetic.ogg");
+    let whole = super::codec::decode_ogg(&std::fs::read(path).unwrap()).unwrap();
+    for before_open in [false, true] {
+        let s = Stream::open(path, 0.1);
+        if before_open {
+            s.prefetch(48000);
+        }
+        let mut n = 0;
+        while s.ready() != 1 {
+            assert!(n < 2000, "stream did not open");
+            n += 1;
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        if !before_open {
+            s.prefetch(48000);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let mut out = vec![0f32; 2048];
+        assert_eq!(s.read(&mut out, 48000, 1024), 1024, "before_open {before_open}");
+        assert_eq!(s.take_missing(), 0, "before_open {before_open}");
+        assert_eq!(&out[..], &whole.samples[48000 * 2..(48000 + 1024) * 2]);
+    }
+}

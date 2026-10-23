@@ -212,7 +212,12 @@ fn collect(sh: &Shared) {
 fn service(sh: Arc<Shared>, run: Arc<AtomicBool>) {
     while run.load(Ordering::Acquire) {
         while let Some((s, tap)) = sh.requests.pop() {
-            let _ = s.taps[tap].set(Stream::open(&s.path, 0.5));
+            let st = Stream::open(&s.path, 0.5);
+            let cue = s.view.tcue[tap].load(Ordering::Relaxed);
+            if cue > 0 {
+                st.prefetch(cue);
+            }
+            let _ = s.taps[tap].set(st);
         }
         collect(&sh);
         std::thread::sleep(Duration::from_millis(2));
