@@ -82,7 +82,8 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
 - Hooks (ilhook jmp-back, like cdb breakpoints but without a debugger) push events into a queue; subscribers get them as `{"ev":{…}}` lines, and `events.log {path}` also appends them to a file in the VM.
 - Native hooks: `visible` (Agent::SetVisible 0x4edb90: agent, value), `chore_start` (Chore::Play 0x6eda60, which every engine and Lua play goes through: the Chore's `mName` at +0), `sound` (the channel play path's `getEventByID` call 0x9d9cb0: the FMOD event GUID).
 - Lua-side events, queued by harness.lua (`H.emit`) and drained by the DLL after each frame while events are on: `line_start`/`line_end` (Subtitle.lua's create/destroy callbacks are re-registered as wrappers that log the line — id, agent, text, langres — and call the game's own function), `scene_open`/`scene_close` (the active scene list compared frame to frame).
-- Field names follow the player's `events.jsonl` (`t`, `type`, `file`, `agent`, `value`, `scene`, `id`, `text`), with `frame` added. `chore_end` is not there yet.
+- `chore_end`: `PlaybackController::Stop` 0x5fc310 / `Kill` 0x5fd710 of a controller that `Chore::Play` started (its 4th argument; the 2nd is the priority, logged with `chore_start`). A chore that runs out without a stop or kill has no end event yet.
+- Field names follow the player's `events.jsonl` (`t`, `type`, `file`, `priority`, `agent`, `value`, `scene`, `id`, `text`), with `frame` added.
 
 ### R9. Coexisting with cdb and the old tools
 

@@ -9,7 +9,7 @@ Design: `docs/superpowers/specs/2026-10-23-exe-harness-design.md`. Oracle overvi
 - `native/` — a Rust `cdylib` built as **`d3d9.dll`**, placed next to the VM copy's `GameApp.exe` (`C:\mcsm\oracle\s1`). The game loads it instead of the system d3d9 (which it forwards to) and creates its D3D9Ex device through it. Inside the game it hooks:
   - the message pump 0x4438c0 (runs commands between frames) and the frame 0x655f90 (pause/step);
   - `CreateDevice(Ex)`, `BeginScene`, `Present(Ex)` by vtable (frames from the back buffer, on the game's render thread);
-  - `Agent::SetVisible` 0x4edb90, `Chore::Play` 0x6eda60, the FMOD `getEventByID` call 0x9d9cb0 (events).
+  - `Agent::SetVisible` 0x4edb90, `Chore::Play` 0x6eda60, `PlaybackController::Stop` 0x5fc310 / `Kill` 0x5fd710, the FMOD `getEventByID` call 0x9d9cb0 (events).
   It listens on `127.0.0.1:7878` inside the VM and writes `C:\mcsm\oracle\harness\harness.log`.
 - `native/src/harness.lua` — the helper library loaded into the game's Lua (JSON, state, dialog, choices, debug menu, Lua-side events). Most new reads are a new `H.<name>` function here.
 - `../harness.dart` — the Mac client. `../harness_compare.dart` — agent transforms, exe vs the player's `state.json`.
@@ -44,7 +44,7 @@ $H --slice=$MCSM_DATA/converted/s1/slices/ep101 dialog   # dialog, node (named f
 $H choose 2                                 # the button's own DoString("Dialog_ActivateChoice( 2 );")
 $H click ui_dialog_mouse3                   # or a mouse click on the button agent (InputMapperQueueEvent)
 $H input w down; $H waitframes 60; $H input w up         # keys through the engine's input queue
-$H events 20 /tmp/events.jsonl              # visible, chore_start, sound, line_start/end, scene_open/close
+$H events 20 /tmp/events.jsonl              # visible, chore_start/end, sound, line_start/end, scene_open/close
 $H seek "H.controller_time('Jesse', 'montage_choices')" 8.805829   # step to an exact chore time
 $H help                                     # the DLL's command list
 ```
@@ -96,6 +96,6 @@ One JSON object per line, UTF-8, over the socket (the client reaches it with `ss
 ## Limits and next
 
 - `input` sends what the WndProc sends but has no agent; a click on an agent goes through the game's own `InputMapperQueueEvent` (`click <agent>`: 0x330/0x300 at cursor 0 with controller 4, where OS input has −1). Clicking `ui_dialog_mouse3` picked the treehouse's third choice.
-- No `chore_end` event yet; sounds carry the FMOD event GUID (name them with the slice's `events.json`, as `fmodcalls.py` does).
+- `chore_end` comes from `Stop`/`Kill` of a controller `Chore::Play` started (`how`: stop/kill); a chore that runs out and is never stopped or killed has none yet. Sounds carry the FMOD event GUID (name them with the slice's `events.json`, as `fmodcalls.py` does), not the port's event symbol.
 - Capturing while running free waits for the render thread each saved frame, so the game runs slower meanwhile; captures are exact either way.
 - A native fault inside an engine binding called from `lua` kills the game (no guard yet); `restart` brings it back.

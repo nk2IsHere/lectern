@@ -138,9 +138,35 @@ unsafe extern "cdecl" fn on_chore_play(regs: *mut Registers, _: usize) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
     }
+    // SAFETY: the hook passes the live register block; at the entry esp
+    // points at the return address, the arguments above it: (out ChoreInst,
+    // priority, remap, controller, …) [REPORT-chore-nesting, 0x6eda8f].
+    let (chore, prio, ctrl) = unsafe { ((*regs).ecx as usize, (*regs).get_arg(2) as i32, (*regs).get_arg(4) as usize) };
+    let file = exe::msvc_string(chore);
+    if let Some(f) = &file {
+        playing().insert(ctrl, f.clone());
+    }
+    emit(json!({"type": "chore_start", "file": file, "priority": prio, "controller": format!("{ctrl:#x}")}));
+}
+
+/// The controllers Chore::Play started, by address, with their chore's name.
+fn playing() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
+    static PLAYING: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> = std::sync::OnceLock::new();
+    PLAYING.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// PlaybackController::Stop 0x5fc310 and ::Kill 0x5fd710 (thiscall, ecx = the
+/// controller) [REPORT-engine Q2]: `chore_end` for a controller Chore::Play
+/// started. A chore that reaches its end and is never stopped or killed
+/// (end-paused, or finished and dropped) has no chore_end here.
+unsafe extern "cdecl" fn on_ctrl_stop(regs: *mut Registers, how: usize) {
+    if !ACTIVE.load(Ordering::Relaxed) {
+        return;
+    }
     // SAFETY: the hook passes the live register block.
-    let chore = unsafe { (*regs).ecx as usize };
-    emit(json!({"type": "chore_start", "file": exe::msvc_string(chore)}));
+    let ctrl = unsafe { (*regs).ecx as usize };
+    let Some(file) = playing().remove(&ctrl) else { return };
+    emit(json!({"type": "chore_end", "file": file, "how": if how == 1 { "kill" } else { "stop" }, "controller": format!("{ctrl:#x}")}));
 }
 
 /// The channel play path's FMOD `getEventByID` call 0x9d9cb0 (GUID pointer at
@@ -169,11 +195,15 @@ pub fn install() {
         (0x6eda60, on_chore_play, "Chore::Play"),
         (0x9d9cb0, on_get_event, "getEventByID call"),
     ];
-    for (addr, f, what) in hooks {
+    let hooks = hooks.into_iter().map(|(a, f, w)| (a, f, w, 0usize)).chain([
+        (0x5fc310usize, on_ctrl_stop as ilhook::x86::JmpBackRoutine, "PlaybackController::Stop", 0usize),
+        (0x5fd710, on_ctrl_stop, "PlaybackController::Kill", 1),
+    ]);
+    for (addr, f, what, user) in hooks {
         // SAFETY: each address is a traced instruction boundary (a function
         // entry or a call instruction) on the main thread's code, hooked
         // before the main loop runs.
-        match unsafe { Hooker::new(addr, HookType::JmpBack(f), CallbackOption::None, 0, HookFlags::empty()).hook() } {
+        match unsafe { Hooker::new(addr, HookType::JmpBack(f), CallbackOption::None, user, HookFlags::empty()).hook() } {
             Ok(h) => {
                 std::mem::forget(h);
                 log::line(&format!("event hook {what} at {addr:#x}"));
