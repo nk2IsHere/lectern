@@ -186,7 +186,107 @@ unsafe extern "cdecl" fn on_get_event(regs: *mut Registers, _: usize) {
         "{d1:08x}-{d2:04x}-{d3:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
         g[8], g[9], g[10], g[11], g[12], g[13], g[14], g[15]
     );
+    chans().insert(chan, guid.clone());
     emit(json!({"type": "sound", "state": "start", "guid": guid, "channel": format!("{chan:#x}")}));
+}
+
+/// Sound channels seen at getEventByID, by address, with their event GUID;
+/// FMOD instances seen at start, with their channel and GUID.
+fn chans() -> MutexGuard<'static, std::collections::HashMap<usize, String>> {
+    static CHANS: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, String>>> = std::sync::OnceLock::new();
+    CHANS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+struct Inst {
+    chan: usize,
+    guid: Option<String>,
+    volume: Option<u32>,
+}
+
+fn insts() -> MutexGuard<'static, std::collections::HashMap<usize, Inst>> {
+    static INSTS: std::sync::OnceLock<Mutex<std::collections::HashMap<usize, Inst>>> = std::sync::OnceLock::new();
+    INSTS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// GameApp.exe's own FMOD Studio import thunks (`jmp [IAT]`, so FMOD's
+/// internal calls to the same exports never come here) [EXE; vm/fmodcalls.cdb]:
+/// 0xb4db36 EventInstance::start (inst at [esp+4]), 0xb4dac4 ::stop (inst, mode: 0 ALLOWFADEOUT,
+/// 1 IMMEDIATE), 0xb4dab8 ::setVolume (inst, float; sent as an event only
+/// when the instance's value changes), 0xb4dabe ::setPaused (inst, bool).
+/// Called on the game's audio thread. Events: `fmod` with `call`, `inst`
+/// and the GUID of the event the channel started (as the `sound` event's).
+unsafe extern "cdecl" fn on_fmod(regs: *mut Registers, call: usize) {
+    if !ACTIVE.load(Ordering::Relaxed) {
+        return;
+    }
+    // SAFETY: the hook passes the live register block; at the thunk esp points
+    // at the caller's return address with the stdcall arguments above it.
+    let (inst, arg, esi, edi, ret) =
+        unsafe { ((*regs).get_arg(1) as usize, (*regs).get_arg(2), (*regs).esi as usize, (*regs).edi as usize, (*regs).get_arg(0) as usize) };
+    // The sound channel whose instance (+0xd8, createInstance's out) this is:
+    // edi in EventChannel::Play 0x9dab80, esi in its Stop 0x9d99a0.
+    let owner = [edi, esi].into_iter().find(|&c| c > 0x10000 && exe::read_u32(c + 0xd8) == Some(inst as u32)).unwrap_or(0);
+    let mut map = insts();
+    match call {
+        0 => {
+            let chan = owner;
+            let guid = chans().get(&chan).cloned();
+            map.insert(inst, Inst { chan, guid: guid.clone(), volume: None });
+            drop(map);
+            emit(json!({"type": "fmod", "call": "start", "inst": format!("{inst:#x}"), "channel": format!("{chan:#x}"), "guid": guid, "ret": format!("{ret:#x}")}));
+        }
+        1 => {
+            let (chan, guid) = map.get(&inst).map(|i| (i.chan, i.guid.clone())).unwrap_or((owner, None));
+            drop(map);
+            emit(json!({"type": "fmod", "call": "stop", "inst": format!("{inst:#x}"), "mode": arg, "channel": format!("{chan:#x}"), "guid": guid, "ret": format!("{ret:#x}")}));
+        }
+        2 => {
+            let Some(i) = map.get_mut(&inst) else { return };
+            if i.volume == Some(arg) {
+                return;
+            }
+            i.volume = Some(arg);
+            let guid = i.guid.clone();
+            drop(map);
+            emit(json!({"type": "fmod", "call": "volume", "inst": format!("{inst:#x}"), "value": f32::from_bits(arg), "guid": guid}));
+        }
+        _ => {
+            let guid = map.get(&inst).and_then(|i| i.guid.clone());
+            drop(map);
+            emit(json!({"type": "fmod", "call": "paused", "inst": format!("{inst:#x}"), "value": arg & 0xff != 0, "guid": guid}));
+        }
+    }
+}
+
+/// The Telltale sound side's StopChannel 0x9e20b0 (audio thread; arg 1 = the
+/// message, its first dword the channel handle) [EXE, REPORT-bridge §2]:
+/// `stop_channel` at the entry (`how`: 0) and at its ring-out decision
+/// 0x9e210b (`how`: 1: esi = the channel, bl = ring out, [ebp+8] = the
+/// position (float bits) when not looping, [esi+0x40] = the resync
+/// tolerance, [esi+0x158] = a dialog channel's sound length, [esi+0x18] the
+/// state). A ring-out skips Stop(false), so no `fmod` stop follows.
+unsafe extern "cdecl" fn on_stop_channel(regs: *mut Registers, how: usize) {
+    if !ACTIVE.load(Ordering::Relaxed) {
+        return;
+    }
+    if how == 0 {
+        // SAFETY: the hook passes the live register block; at the entry the
+        // message pointer is the first stack argument.
+        let msg = unsafe { (*regs).get_arg(1) as usize };
+        let handle = exe::read_u32(msg);
+        emit(json!({"type": "stop_channel", "at": "entry", "handle": handle}));
+        return;
+    }
+    // SAFETY: the hook passes the live register block (ebp is the frame).
+    let (chan, bl, ebp) = unsafe { ((*regs).esi as usize, (*regs).ebx & 0xff, (*regs).ebp as usize) };
+    let guid = chans().get(&chan).cloned();
+    let pos = exe::read_u32(ebp + 8).map(f32::from_bits);
+    let tol = exe::read_f32(chan + 0x40);
+    let len = exe::read_f32(chan + 0x158);
+    let state = exe::read_u32(chan + 0x18);
+    let inst = exe::read_u32(chan + 0xd8);
+    emit(json!({"type": "stop_channel", "at": "decision", "channel": format!("{chan:#x}"), "inst": inst.map(|i| format!("{i:#x}")),
+        "guid": guid, "ring_out": bl != 0, "pos": pos, "tol": tol, "len158": len, "state": state}));
 }
 
 pub fn install() {
@@ -198,6 +298,12 @@ pub fn install() {
     let hooks = hooks.into_iter().map(|(a, f, w)| (a, f, w, 0usize)).chain([
         (0x5fc310usize, on_ctrl_stop as ilhook::x86::JmpBackRoutine, "PlaybackController::Stop", 0usize),
         (0x5fd710, on_ctrl_stop, "PlaybackController::Kill", 1),
+        (0xb4db36, on_fmod, "EventInstance::start thunk", 0),
+        (0xb4dac4, on_fmod, "EventInstance::stop thunk", 1),
+        (0xb4dab8, on_fmod, "EventInstance::setVolume thunk", 2),
+        (0xb4dabe, on_fmod, "EventInstance::setPaused thunk", 3),
+        (0x9e20b0, on_stop_channel, "StopChannel", 0),
+        (0x9e210b, on_stop_channel, "StopChannel ring-out decision", 1),
     ]);
     for (addr, f, what, user) in hooks {
         // SAFETY: each address is a traced instruction boundary (a function

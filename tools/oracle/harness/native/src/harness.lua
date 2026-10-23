@@ -532,7 +532,8 @@ local function hook_lines()
   if not set_create or type(rawget(_G, "Subtitle_OnCreate")) ~= "function" then return end
   if rawget(_G, "mcsm_Subtitle_OnCreate") == nil then
     rawset(_G, "mcsm_Subtitle_OnCreate", function(id, ...)
-      H.emit({ type = "line_start", id = id, agent = try("SubtitleGetAgentName", id), text = try("SubtitleGetText", id), langres = try("SubtitleGetLangResID", id) })
+      H.emit({ type = "line_start", id = id, agent = try("SubtitleGetAgentName", id), text = try("SubtitleGetText", id), langres = try("SubtitleGetLangResID", id),
+        dlg = try("SubtitleGetDlgInstanceID", id), dialog = try("Dialog_GetCurrentID"), ambient = try("Dialog_GetAmbient"), background = try("Dialog_GetBackground") })
       return G("Subtitle_OnCreate")(id, ...)
     end)
     rawset(_G, "mcsm_Subtitle_OnDestroy", function(id, ...)
