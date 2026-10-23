@@ -25,6 +25,10 @@ const _idlesOnKey = 'Style Idles On';
 /// overrides are 0 (instant).
 const _transitionTime = 0.2;
 
+/// A style idle's priority (`[0xc2d438]`); a face change plays one over
+/// the live previous while it fades in, then drops back to this.
+const _basePriority = -600;
+
 /// The session's Style state: the persistent-behaviour flags
 /// (`StyleIdleUsePersistentBehavior`, `[0xe0fcdc..e0]`), manual control
 /// (`[0xe0fce1]`) and each styled agent's component.
@@ -188,6 +192,9 @@ class AgentStyle {
   final GameAgent agent;
   GameSession get s => sys.s;
   final _idleOwner = List<Controller?>.filled(5, null);
+
+  /// The controllers owning "Style Idle"…"Style Idle5" (debug reads).
+  List<Controller?> get idleOwners => List.unmodifiable(_idleOwner);
   final _guideOwner = List<Controller?>.filled(5, null);
   final _slots = List<_Status?>.filled(5, null);
 
@@ -304,7 +311,7 @@ class AgentStyle {
     // Priority (0x61ab22–0x61ab96): −600, the face slot one over a live
     // previous; Fix Pop demotes the body slot's previous to −601.
     final live = prev != null && !prev.controller.finished;
-    var priority = -600;
+    var priority = _basePriority;
     if (live && i == 1) priority = prev.controller.priority + 1;
     if (live && i == 2) prev.controller.priority = -601;
     final h = s.runtime.playChore(
@@ -339,8 +346,20 @@ class AgentStyle {
       ...prev.below,
       prev.controller,
     ]);
+    // The new idle takes the previous one's time (SetTime 0x5fc7b0 with
+    // the previous status's controller +0x18, 0x619f76–0x619f93), so the
+    // two loops cross-fade in step [ORACLE 2026-10-24, Ep102 SorenInterior
+    // cs_potionOfSwiftness_3: Gabriel's WorryA starts at SurpriseA's
+    // 0.768].
+    h.controller.setTime(prev.controller.time);
     h.controller.fadeIn(fade);
-    h.controller.onFadeDone.add(st.killBelow);
+    h.controller.onFadeDone.add(() {
+      // The fade's end (0x6172f0): the new idle goes back to −600
+      // ([0xc2d438] → +0x40, SetPriority 0x5fc660), then the ones under it
+      // go [ORACLE: WorryA −599 → −600 the frame SurpriseA ends].
+      h.controller.priority = _basePriority;
+      st.killBelow();
+    });
   }
 
   static Map<String, Object?>? _class(

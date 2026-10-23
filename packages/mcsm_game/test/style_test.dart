@@ -205,6 +205,31 @@ void main() {
     },
   );
 
+  test(
+    'a crossfade starts the new idle at the old one\'s time, one over it, '
+    'and drops it back to -600 when the fade ends (exe: Gabriel SurpriseA '
+    '0.768 -> WorryA 0.768 at -599, then -600)',
+    () {
+      f.run('ChorePlay("mood.chore")');
+      f.tick(5);
+      double timeOf(String n) => f.session.runtime.engine.playing
+          .singleWhere((i) => i.data.name == n)
+          .controller
+          .time;
+      final sad = timeOf('idle_sad.chore');
+      expect(sad, greaterThan(0.05));
+      f.run('ChorePlay("mood2.chore")');
+      f.tick(1);
+      expect(
+        timeOf('idle_happy.chore'),
+        closeTo(timeOf('idle_sad.chore'), 0.04),
+      );
+      expect(idles(), contains(('idle_happy.chore', -599, true)));
+      f.tick(8);
+      expect(idles(), [('idle_happy.chore', -600, true)]);
+    },
+  );
+
   test('idles going off mid-crossfade stop the whole slot: the idle being '
       'faded out goes too (Jesse kept HappyA after use_reuben)', () {
     f.run('ChorePlay("mood.chore")');
