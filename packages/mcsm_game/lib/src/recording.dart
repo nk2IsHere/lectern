@@ -135,14 +135,60 @@ class InputReplay {
   final List<Map<String, Object?>> _frames;
   int _next = 0;
 
+  /// A verification aid for routes recorded before choices waited for the
+  /// running line (fix-lines, 2026-10-23). `MCSM_ROUTE_HOLD_CHOICES=<the
+  /// recorded run's events.jsonl>` turns it on: when the recording's clock
+  /// passes the time the recorded run took its n-th dialog choice (clicked
+  /// or timed out) and this run hasn't taken it yet, the replay holds (the
+  /// same dt, gate and cursor, no keys or events) until the game takes it,
+  /// then goes on with the recording, so later input keeps its place
+  /// relative to the dialog. Off by default (an exact replay).
+  late final List<double>? _recordedChoices =
+      switch (Platform.environment['MCSM_ROUTE_HOLD_CHOICES']) {
+        final String p when p.isNotEmpty => [
+          for (final l in File(p).readAsLinesSync())
+            if (l.contains('"type":"choice"'))
+              ((jsonDecode(l) as Map)['t'] as num).toDouble(),
+        ],
+        _ => null,
+      };
+  int _choices = 0;
+  bool _listening = false;
+  double _clock = 0, _held = 0;
+
   /// Frames left.
   int get remaining => _frames.length - _next;
+
+  /// Seconds held so far (see [_recordedChoices]).
+  double get heldSeconds => _held;
 
   /// Applies the next frame's host state and posts its events into
   /// [session]; returns its dt, or null when the recording is exhausted.
   double? beforeTick(GameSession session) {
     if (_next >= _frames.length) return null;
+    if (_recordedChoices case final recorded?) {
+      if (!_listening) {
+        _listening = true;
+        _clock = t0;
+        // The choices the event log records (an input choice in the round).
+        session.dlg.onChoiceTaken.add((_, reg, _) {
+          if (reg.choices.any((c) => c.conditions.hasInput)) _choices++;
+        });
+      }
+      if (_next > 0 &&
+          _choices < recorded.length &&
+          _clock >= recorded[_choices] &&
+          _held < 600) {
+        final prev = _frames[_next - 1];
+        final dt = (prev['dt'] as num).toDouble();
+        _held += dt;
+        session.focused = prev['focus'] == true;
+        session.keysDown.clear();
+        return dt;
+      }
+    }
     final f = _frames[_next++];
+    _clock += (f['dt'] as num).toDouble();
     session.focused = f['focus'] == true;
     session.godMode = f['god'] == true;
     session.hostCursor = switch (f['cursor']) {
