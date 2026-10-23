@@ -192,3 +192,12 @@ Nothing in this package changes behaviour with them; mcsm_look_scene's occlusion
 ## P24: retained draws in the shadow encoder
 
 `render/shadow_encoder.dart`: `ShadowEncoder.retainedDraw` is asked, in the encoder's own order, about each caster it would draw alone (not merged into an instanced batch); returning true means the caller drew it or queued its replay, and the encoder skips it. `beforeOwnDraw` runs before each draw of the encoder's own and at the end of `flush`, so queued replays go first and the draw order stays the encoder's. `invalidatePassState()` makes the encoder bind its pipeline, bindings and cull mode again (and bumps `bindingsEpoch`, P20). Unset, nothing changes. mcsm_look_scene's occlusion pass uses them (`retained_occlusion.dart`).
+
+## P25: render-to-texture views for the game's render textures
+
+Files: `render_view.dart`, `render/scene_pass.dart`, `scene.dart`.
+
+- `RenderView.clearColor`: the scene pass clears the view's scene colour to it (null: transparent black, as before). A Telltale render texture clears to its texture instance's `Render Clear Color` (default opaque black).
+- `Scene.renderViews(keepTick: true)`: the call leaves the tick `update` ran for the next call, so the frame's render-to-texture views, rendered before the frame's own view, see the same scene state and the frame's render doesn't tick a second time (a tick refreshes every item's layers from its node, which would undo the look's per-view exclusions).
+
+Unset, nothing changes.

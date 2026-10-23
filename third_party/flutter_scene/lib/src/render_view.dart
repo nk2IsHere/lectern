@@ -4,7 +4,7 @@ import 'package:flutter_scene/src/camera.dart';
 import 'package:flutter_scene/src/render/render_layers.dart';
 import 'package:flutter_scene/src/render_texture.dart';
 import 'package:flutter_scene/src/scene.dart' show AntiAliasingMode, Scene;
-import 'package:vector_math/vector_math.dart' show Plane;
+import 'package:vector_math/vector_math.dart' show Plane, Vector4;
 
 /// One view of a `Scene`: a [camera] plus where and how its image is drawn.
 ///
@@ -27,6 +27,7 @@ class RenderView {
     this.renderScale,
     this.filterQuality,
     this.cullingPlanes = const [],
+    this.clearColor,
   }) : assert(
          renderScale == null || (renderScale.isFinite && renderScale > 0.0),
          'renderScale must be a positive, finite number.',
@@ -94,4 +95,9 @@ class RenderView {
   /// This supports horizon, portal, and application-defined occlusion culling.
   /// Objects with frustum culling disabled ignore these planes.
   List<Plane> cullingPlanes;
+
+  /// The scene colour this view's scene pass clears to (mcsm P25), or null
+  /// for transparent black. A Telltale render-to-texture target clears to
+  /// its texture instance's `Render Clear Color`.
+  Vector4? clearColor;
 }

@@ -2155,11 +2155,17 @@ base class Scene implements SceneGraph {
   ///
   /// The scene is advanced once per call (a single per-frame tick), then
   /// every view is rendered from that shared scene state.
+  ///
+  /// With [keepTick] false (mcsm P25) a call after [update] leaves that
+  /// update's tick for the next call: render-to-texture views rendered
+  /// before the frame's own views see the same scene state, and the frame's
+  /// render ticks no second time.
   void renderViews(
     List<RenderView> views,
     ui.Canvas canvas, {
     ui.Rect? region,
     double? pixelRatio,
+    bool keepTick = false,
   }) {
     _checkNotDisposed('renderViews');
     renderScene.recordRenderedViews(views);
@@ -2282,7 +2288,7 @@ base class Scene implements SceneGraph {
       final lastMillis = _lastTickMillis ?? nowMillis;
       _tick((nowMillis - lastMillis) / 1000.0);
     }
-    _tickedThisFrame = false;
+    if (!keepTick) _tickedThisFrame = false;
 
     // A material waiting on the physical shaders would draw with the wrong
     // one, and one waiting on its interface check would draw a pairing that
@@ -3828,6 +3834,7 @@ base class Scene implements SceneGraph {
         includeOffscreen: _warmUpIncludeOffscreen,
         cameraTransform: currentJitteredViewProjection,
         debugView: debugFrame,
+        clearColor: view.clearColor,
       ),
     );
     if (wantSceneColorHistory) {

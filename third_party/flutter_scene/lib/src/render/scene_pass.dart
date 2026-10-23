@@ -111,7 +111,9 @@ class ScenePass extends RenderGraphPass {
     Matrix4? displayReferredCameraTransform,
     DebugViewFrame? debugView,
     bool primaryView = false,
+    Vector4? clearColor,
   }) : _debugView = debugView,
+       _clearColor = clearColor,
        _primaryView = primaryView,
        _captureOpaqueColor = captureOpaqueColor,
        _displayReferredLayer = displayReferredLayer,
@@ -169,6 +171,9 @@ class ScenePass extends RenderGraphPass {
   final Vector3? _directionalLightDirection;
   final PunctualLighting _punctualLighting;
   final int _layerMask;
+
+  // The scene colour's clear value (mcsm P25; null: transparent black).
+  final Vector4? _clearColor;
   final List<ShadowCascade> _cascades;
   final double _specularOcclusionMode;
   final double _ssaoDirectLightAffect;
@@ -291,7 +296,10 @@ class ScenePass extends RenderGraphPass {
       );
     }
 
-    final colorAttachment = gpu.ColorAttachment(texture: msaaColor ?? hdrColor);
+    final colorAttachment = gpu.ColorAttachment(
+      texture: msaaColor ?? hdrColor,
+      clearValue: _clearColor ?? Vector4.zero(),
+    );
     if (_enableMsaa) {
       colorAttachment.texture = msaaColor!;
       colorAttachment.resolveTexture = hdrColor;
