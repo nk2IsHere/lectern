@@ -67,6 +67,31 @@ void main() {
       JointValue? mover,
     }) => AgentState(pose, const {}, mover);
 
+    test('Render Share Skeleton With Agent: the sharer\'s joints take the '
+        'source\'s pose; its own placement stays', () {
+      final ra = Node(name: 'a');
+      final rb = Node(name: 'b');
+      ra.add(rb);
+      final reuben = Node(
+        name: 'Reuben',
+        localTransform: Matrix4.translationValues(5, 0, 0),
+      )..add(ra);
+      root.add(reuben);
+      final s = binding([]);
+      Object? props(String agent, String key) =>
+          agent == 'Reuben' && key == 'Render Share Skeleton With Agent'
+          ? 'Jesse'
+          : null;
+      final pose = {
+        'a': JointValue(Quaternion.axisAngle(Vector3(0, 1, 0), 0.5), Vector3(0, 1, 0)),
+        'b': JointValue(Quaternion.axisAngle(Vector3(1, 0, 0), 0.25), Vector3(0, 0.5, 0)),
+      };
+      step(s, {'Jesse': state(pose: pose)}, props);
+      expect(ra.localTransform, a.localTransform);
+      expect(rb.localTransform, b.localTransform);
+      expect(reuben.localTransform.getTranslation().x, 5);
+    });
+
     test('a placement the game writes itself (AgentSetPos, the path mover) '
         'moves the node with no chore mover', () {
       final s = binding([]);
