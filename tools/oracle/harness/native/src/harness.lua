@@ -1,0 +1,482 @@
+-- harness.lua: the exe harness's helper library, loaded into the game's own
+-- Lua state (S1 GameApp.exe, Lua 5.2.3 with float32 numbers) by the harness
+-- DLL and kept in the registry under "mcsm.harness" (never a global: the game
+-- errors on global creation). Every entry point answers with one JSON text
+-- {"ok":true,"result":...} or {"ok":false,"error":"..."}.
+--
+-- Add a function H.<name> here and it is callable from the Mac as
+--   dart tools/oracle/harness.dart h <name> [json args...]
+-- It runs on the main state between frames (no Yield); use H.dostring for code
+-- that must run as a script thread, as the game's own DoString does.
+
+local H = {}
+
+local G = function(name) return rawget(_G, name) end
+local sfmt, sbyte, schar, ssub, sgsub = string.format, string.byte, string.char, string.sub, string.gsub
+local tconcat, mfloor, mhuge = table.concat, math.floor, math.huge
+local pack = function(...) return { n = select("#", ...), ... } end
+local unpackn = function(t) return (table.unpack or unpack)(t, 1, t.n or #t) end
+
+---------------------------------------------------------------------------
+-- JSON
+---------------------------------------------------------------------------
+
+local escapes = { ['"'] = '\\"', ["\\"] = "\\\\", ["\b"] = "\\b", ["\f"] = "\\f", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
+local function jstr(s)
+  return '"' .. sgsub(s, '[%c"\\]', function(c) return escapes[c] or sfmt("\\u%04x", sbyte(c)) end) .. '"'
+end
+
+local function jnum(x)
+  if x ~= x then return '"nan"' end
+  if x == mhuge then return '"inf"' end
+  if x == -mhuge then return '"-inf"' end
+  if x == mfloor(x) and x > -1e9 and x < 1e9 then return sfmt("%d", x) end
+  -- 9 significant digits round-trip a float32 exactly.
+  return sfmt("%.9g", x)
+end
+
+local encode
+
+-- Engine objects are tables {__ScriptObject = ud}: agents have no metatable
+-- and carry mProps; handles (chores, dialogs, property sets, ...) have one.
+-- Only ever ask AgentGetName about agents: the engine binding assumes one
+-- (a dialog handle passed to it crashed the game).
+local function object_name(t)
+  if type(t) ~= "table" or rawget(t, "__ScriptObject") == nil then return nil end
+  if getmetatable(t) == nil and rawget(t, "mProps") ~= nil then
+    local ok, n = pcall(G("AgentGetName"), t)
+    if ok and type(n) == "string" then return "agent", n end
+    return "agent", nil
+  end
+  local ok, n = pcall(G("ResourceGetName"), t)
+  if ok and type(n) == "string" then return "resource", n end
+  return "object", nil
+end
+
+-- Engine userdata: Vector3 (x, y, z) or anything with a __tostring.
+local function jud(v)
+  local ok, x, y, z = pcall(function() return v.x, v.y, v.z end)
+  if ok and type(x) == "number" and type(y) == "number" and type(z) == "number" then
+    return sfmt('{"x":%s,"y":%s,"z":%s}', jnum(x), jnum(y), jnum(z))
+  end
+  local oks, s = pcall(tostring, v)
+  return sfmt('{"$userdata":%s}', jstr(oks and s or "?"))
+end
+
+local function jtable(t, depth, seen)
+  if seen[t] then return '"$cycle"' end
+  if rawget(t, "__ScriptObject") ~= nil then
+    local kind, name = object_name(t)
+    if name then return sfmt('{"$%s":%s}', kind, jstr(name)) end
+    return '{"$object":true}'
+  end
+  if depth <= 0 then return '"$table"' end
+  seen[t] = true
+  local n, count = #t, 0
+  for _ in pairs(t) do count = count + 1 end
+  local out = {}
+  if n > 0 and count == n then
+    for i = 1, n do out[i] = encode(rawget(t, i), depth - 1, seen) end
+    seen[t] = nil
+    return "[" .. tconcat(out, ",") .. "]"
+  end
+  for k, v in pairs(t) do
+    local key = type(k) == "string" and k or tostring(k)
+    out[#out + 1] = jstr(key) .. ":" .. encode(v, depth - 1, seen)
+  end
+  seen[t] = nil
+  if #out == 0 then return "[]" end
+  return "{" .. tconcat(out, ",") .. "}"
+end
+
+encode = function(v, depth, seen)
+  local t = type(v)
+  if v == nil then return "null"
+  elseif t == "boolean" then return v and "true" or "false"
+  elseif t == "number" then return jnum(v)
+  elseif t == "string" then return jstr(v)
+  elseif t == "table" then return jtable(v, depth or 4, seen or {})
+  elseif t == "userdata" then return jud(v)
+  else return sfmt('"$%s"', t) end
+end
+H.encode = encode
+
+-- A small JSON decoder for command arguments.
+local function decode(s)
+  local i = 1
+  local function ws() i = string.find(s, "[^ \t\r\n]", i) or (#s + 1) end
+  local value
+  local function str()
+    local out, j = {}, i + 1
+    while true do
+      local c = ssub(s, j, j)
+      if c == '"' then i = j + 1; return tconcat(out) end
+      if c == "" then error("unterminated string") end
+      if c == "\\" then
+        local e = ssub(s, j + 1, j + 1)
+        local map = { b = "\b", f = "\f", n = "\n", r = "\r", t = "\t" }
+        if e == "u" then
+          local code = tonumber(ssub(s, j + 2, j + 5), 16)
+          if code < 128 then out[#out + 1] = schar(code)
+          elseif code < 2048 then out[#out + 1] = schar(192 + mfloor(code / 64), 128 + code % 64)
+          else out[#out + 1] = schar(224 + mfloor(code / 4096), 128 + mfloor(code / 64) % 64, 128 + code % 64) end
+          j = j + 6
+        else
+          out[#out + 1] = map[e] or e
+          j = j + 2
+        end
+      else
+        out[#out + 1] = c
+        j = j + 1
+      end
+    end
+  end
+  value = function()
+    ws()
+    local c = ssub(s, i, i)
+    if c == "{" then
+      local t = {}
+      i = i + 1; ws()
+      if ssub(s, i, i) == "}" then i = i + 1; return t end
+      while true do
+        ws(); local k = str(); ws()
+        i = i + 1 -- ':'
+        t[k] = value(); ws()
+        local d = ssub(s, i, i); i = i + 1
+        if d == "}" then return t end
+      end
+    elseif c == "[" then
+      local t = { n = 0 }
+      i = i + 1; ws()
+      if ssub(s, i, i) == "]" then i = i + 1; return t end
+      while true do
+        t.n = t.n + 1
+        t[t.n] = value(); ws()
+        local d = ssub(s, i, i); i = i + 1
+        if d == "]" then return t end
+      end
+    elseif c == '"' then return str()
+    elseif ssub(s, i, i + 3) == "true" then i = i + 4; return true
+    elseif ssub(s, i, i + 4) == "false" then i = i + 5; return false
+    elseif ssub(s, i, i + 3) == "null" then i = i + 4; return nil
+    else
+      local num = string.match(s, "^-?[%d.]+[eE]?[-+]?%d*", i)
+      i = i + #num
+      return tonumber(num)
+    end
+  end
+  return value()
+end
+H.decode = decode
+
+local function okjson(result, depth)
+  return '{"ok":true,"result":' .. encode(result, depth or 6) .. "}"
+end
+local function errjson(e)
+  return '{"ok":false,"error":' .. jstr(tostring(e)) .. "}"
+end
+local traceback = function(e) return debug.traceback(tostring(e), 2) end
+
+---------------------------------------------------------------------------
+-- Entry points the DLL calls
+---------------------------------------------------------------------------
+
+-- Runs a chunk; the result is the list of its returned values.
+function H.run(code)
+  local f, err = load(code, "=harness", "t")
+  if not f then return errjson(err) end
+  local r = pack(xpcall(f, traceback))
+  if not r[1] then return errjson(r[2]) end
+  local vals = { n = r.n - 1 }
+  for k = 2, r.n do vals[k - 1] = r[k] end
+  local out = {}
+  for k = 1, vals.n do out[k] = encode(vals[k], 6) end
+  return '{"ok":true,"result":[' .. tconcat(out, ",") .. "]}"
+end
+
+-- An expression (or a chunk with its own return): its value, or null when falsy.
+function H.truthy(expr)
+  local f = load("return (" .. expr .. ")", "=wait", "t") or load(expr, "=wait", "t")
+  if not f then return errjson("cannot compile: " .. expr) end
+  local ok, v = xpcall(f, traceback)
+  if not ok then return errjson(v) end
+  if not v then return okjson(nil) end
+  return okjson(v, 3)
+end
+
+-- H[name](args...) with JSON arguments.
+function H.call(name, argsJson)
+  local f = rawget(H, name)
+  if type(f) ~= "function" or name == "call" or name == "run" or name == "truthy" then
+    return errjson("no harness function " .. tostring(name))
+  end
+  local okd, args = pcall(decode, argsJson)
+  if not okd then return errjson("bad arguments: " .. tostring(args)) end
+  local r = pack(xpcall(function() return f(unpackn(args)) end, traceback))
+  if not r[1] then return errjson(r[2]) end
+  return okjson(r[2], 7)
+end
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+
+local function try(fname, ...)
+  local f = G(fname)
+  if type(f) ~= "function" then return nil end
+  local r = pack(pcall(f, ...))
+  if not r[1] then return nil end
+  return select(2, unpackn(r))
+end
+
+local function vec(v)
+  if v == nil then return nil end
+  local ok, x, y, z = pcall(function() return v.x, v.y, v.z end)
+  if ok and type(x) == "number" then return { x, y, z } end
+  return nil
+end
+
+local function quat(q)
+  if q == nil then return nil end
+  local ok, x, y, z, w = pcall(function() return q.x, q.y, q.z, q.w end)
+  if ok and type(x) == "number" then return { x, y, z, w } end
+  return nil
+end
+
+local function name_of(obj)
+  if obj == nil then return nil end
+  if type(obj) == "string" then return obj end
+  local _, n = object_name(obj)
+  return n
+end
+
+-- The game's upvalue `upname` of the global function `fname` (debug library).
+function H.upvalue(fname, upname)
+  local f = G(fname)
+  if type(f) ~= "function" then return nil end
+  for i = 1, 255 do
+    local n, v = debug.getupvalue(f, i)
+    if n == nil then return nil end
+    if n == upname then return v end
+  end
+end
+local upvalue = H.upvalue
+
+-- A global (dotted paths allowed: "Game.mode").
+function H.get(path)
+  local v = _G
+  for part in string.gmatch(path, "[^%.]+") do
+    if type(v) ~= "table" then return nil end
+    v = rawget(v, part)
+  end
+  return v
+end
+
+function H.dostring(code)
+  local ds = G("DoString")
+  return pack(ds(code))
+end
+
+---------------------------------------------------------------------------
+-- State
+---------------------------------------------------------------------------
+
+function H.frame()
+  return { frame = try("GetFrameNumber"), time = try("GetTotalTime"), dt = try("GetFrameTime"), project = try("SubProject_GetCurrent") }
+end
+
+function H.scenes()
+  local out = {}
+  local names = try("SceneGetActiveSceneNames", true) or {}
+  for i, name in ipairs(names) do
+    local cam = try("SceneGetCamera", name)
+    out[#out + 1] = {
+      name = name,
+      hidden = try("SceneIsHidden", name),
+      camera = name_of(cam),
+      timeScale = try("SceneGetTimeScale", name),
+    }
+  end
+  return out
+end
+
+-- The agents of a scene as tables (falls back to names).
+local function scene_agents(scene)
+  local list = try("SceneGetAgents", scene)
+  if type(list) == "table" then
+    local out = {}
+    for _, a in pairs(list) do out[#out + 1] = a end
+    return out
+  end
+  return try("SceneGetAgentNames", scene) or {}
+end
+
+local function agent_row(a, scene)
+  return {
+    name = name_of(a),
+    scene = scene,
+    hidden = try("AgentIsHidden", a),
+    position = vec(try("AgentGetWorldPos", a)),
+    rotation = quat(try("AgentGetWorldRotQuat", a)),
+    localPosition = vec(try("AgentGetPos", a)),
+    parent = name_of(try("AgentGetParent", a)),
+  }
+end
+
+-- agents([scene], [pattern]): every agent of the active scenes (or one),
+-- optionally only names matching a Lua pattern.
+function H.agents(scene, pattern)
+  local out = {}
+  local scenes = scene and { scene } or (try("SceneGetActiveSceneNames", true) or {})
+  for _, s in ipairs(scenes) do
+    for _, a in ipairs(scene_agents(s)) do
+      local n = name_of(a)
+      if not pattern or (n and string.find(n, pattern)) then
+        out[#out + 1] = agent_row(a, s)
+      end
+    end
+  end
+  return out
+end
+
+function H.agent(name)
+  if not try("AgentExists", name) then return nil end
+  local r = agent_row(name, name_of(try("AgentGetScene", name)))
+  r.properties = nil
+  return r
+end
+
+-- Every controller reachable from the agents of the active scenes.
+function H.chores(scene)
+  local seen, out = {}, {}
+  local scenes = scene and { scene } or (try("SceneGetActiveSceneNames", true) or {})
+  for _, s in ipairs(scenes) do
+    for _, a in ipairs(scene_agents(s)) do
+      local an = name_of(a)
+      for _, c in pairs(try("AgentGetControllers", a) or {}) do
+        local row = seen[c]
+        if not row then
+          local chore = try("ControllerGetChore", c)
+          row = {
+            name = name_of(chore),
+            time = try("ControllerGetTime", c),
+            length = try("ControllerGetLength", c),
+            priority = try("ControllerGetPriority", c),
+            contribution = try("ControllerGetContribution", c),
+            playing = try("ControllerIsPlaying", c),
+            paused = try("ControllerIsPaused", c),
+            looping = try("ControllerIsLooping", c),
+            agents = {},
+          }
+          seen[c] = row
+          out[#out + 1] = row
+        end
+        row.agents[#row.agents + 1] = an
+      end
+    end
+  end
+  return out
+end
+
+-- The dialog GameDialog.lua runs, its node, and the choices on screen.
+function H.dialog()
+  local id = try("Dialog_GetCurrentID")
+  local r = { id = id, mode = try("Game_GetMode") }
+  if id then
+    r.running = try("DlgIsRunning", id)
+    r.node = try("DlgGetCurrentNode", id)
+    r.dialog = name_of(try("DlgGetCurrentDialog", id))
+  end
+  r.choices = H.choices()
+  return r
+end
+
+local function choice_text(c)
+  if type(c) ~= "table" then return nil end
+  local t = c["Choice Display Text"]
+  if t == nil or t == "" then t = c["First Line"] end
+  return t
+end
+
+-- The visible choices by button index (GameDialog.lua's mMappedChoices: the
+-- index Dialog_ActivateChoice takes), with their text and ids.
+function H.choices()
+  local mapped = upvalue("Dialog_ActivateChoice", "mMappedChoices")
+  if type(mapped) ~= "table" then return {} end
+  local out = {}
+  for i = 1, 8 do
+    local c = mapped[i]
+    if c then
+      out[#out + 1] = { index = i, text = choice_text(c), id = c["Choice ID"], objectId = c["Choice Object ID"] }
+    end
+  end
+  return out
+end
+
+-- Picks choice button i the way its release does: DoString("Dialog_ActivateChoice( i );").
+function H.choose(i)
+  return H.dostring("Dialog_ActivateChoice( " .. tostring(i) .. " );")
+end
+
+function H.state(opts)
+  opts = opts or {}
+  local r = H.frame()
+  r.scenes = H.scenes()
+  r.bottomScene = name_of(try("SceneGetBottomScene"))
+  if r.bottomScene then r.camera = name_of(try("SceneGetCamera", r.bottomScene)) end
+  r.dialog = H.dialog()
+  if opts.agents ~= false then r.agents = H.agents(opts.scene, opts.pattern) end
+  if opts.chores ~= false then r.chores = H.chores(opts.scene) end
+  return r
+end
+
+---------------------------------------------------------------------------
+-- The shipped debug menu (DebugMenu.lua)
+---------------------------------------------------------------------------
+
+-- The current project's debug buttons (DebugMenu.lua's mButtonInfo).
+function H.debug_buttons()
+  local info = upvalue("DebugMenu_AddButton", "mButtonInfo")
+  local out = {}
+  if type(info) ~= "table" then return out end
+  for i, b in ipairs(info) do
+    out[#out + 1] = { index = i, text = b.Text, script = b.Script, command = type(b.Command) == "string" and b.Command or nil }
+  end
+  return out
+end
+
+-- Presses a debug button (by its text or index) as DebugMenu_OnPressButton
+-- does with the menu open: its command through DoString, then the script.
+function H.debug_press(which)
+  local info = upvalue("DebugMenu_AddButton", "mButtonInfo")
+  if type(info) ~= "table" then error("no debug menu in this state") end
+  local b
+  for i, x in ipairs(info) do
+    if i == which or x.Text == which then b = x break end
+  end
+  if not b then error("no debug button " .. tostring(which)) end
+  local cmd = b.Command
+  if type(cmd) == "function" then cmd()
+  elseif type(cmd) == "string" and cmd ~= "" then G("DoString")(cmd) end
+  local script = b.Script
+  if script and script ~= "" then
+    try("InputMapperDeactivate", "Debug")
+    try("CursorHide", true)
+    local cb = G("Callback_DebugMenuLoadScript")
+    if cb then cb:Run(script) end
+    G("LoadScript")(G("FileSetExtension")(script, "lua"))
+  end
+  return { text = b.Text, script = script, command = type(cmd) == "string" and cmd or nil }
+end
+
+-- Switches project as the debug menu's project buttons do (a ResetGame).
+function H.switch(project)
+  G("SubProject_Switch")(project)
+  return project
+end
+
+function H.project()
+  return try("SubProject_GetCurrent")
+end
+
+return H

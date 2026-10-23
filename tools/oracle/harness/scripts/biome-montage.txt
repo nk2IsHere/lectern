@@ -1,0 +1,20 @@
+# Ep104 adv_biomeMontage, the horses with their riders, as the exe draws them.
+# From a fresh game: the debug menu's "Biome Montage" button (Lua, no clicks),
+# then frames of the game's own back buffer at a fixed 1/30 s.
+#   OUT=<mac dir> dart tools/oracle/harness.dart run tools/oracle/harness/scripts/biome-montage.txt
+restart
+debug-start Minecraft104 "Biome Montage"
+wait "SceneIsActive('adv_biomeMontage.scene')" 120
+pause
+dt 0.033333335
+# The montage's master chore (scene time) at the first saved frame:
+lua "for _, c in pairs(AgentGetControllers('Jesse') or {}) do local n = ResourceGetName(ControllerGetChore(c)) if n and n:find('montage_choices') then return n, ControllerGetTime(c) end end"
+capture C:\mcsm\oracle\harness\biome 3
+# 12 s of game time, every third frame (10 frames a second of game time)
+step 360
+capture-stop
+capture-flush
+lua "for _, c in pairs(AgentGetControllers('Jesse') or {}) do local n = ResourceGetName(ControllerGetChore(c)) if n and n:find('montage_choices') then return n, ControllerGetTime(c) end end"
+state Jesse
+resume 0
+fetch C:\mcsm\oracle\harness\biome ${OUT}
