@@ -1,0 +1,14 @@
+# Ep104 adv_biomeMontage at the moment of the user's F12 dump 10 (run
+# 20261022-152724: the montage master chore at 8.805829 s), for comparing the
+# exe's agents with the player's state.json:
+#   OUT=<mac dir> dart tools/oracle/harness.dart run tools/oracle/harness/scripts/biome-state.txt
+#   dart tools/oracle/harness_compare.dart $OUT/exe-state.json $MCSM_DATA/runs/20261022-152724/dumps/10/state.json
+restart
+debug-start Minecraft104 "Biome Montage"
+wait "SceneIsActive('adv_biomeMontage.scene')" 120
+pause
+seek "H.controller_time('Jesse', 'montage_choices')" 8.805829 0.033333335
+state > ${OUT}/exe-state.json
+shot C:\mcsm\oracle\harness\biome-state\exe.png
+fetch C:\mcsm\oracle\harness\biome-state ${OUT}
+resume 0

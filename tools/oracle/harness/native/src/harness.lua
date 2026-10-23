@@ -175,15 +175,32 @@ end
 local function errjson(e)
   return '{"ok":false,"error":' .. jstr(tostring(e)) .. "}"
 end
-local traceback = function(e) return debug.traceback(tostring(e), 2) end
+-- The game's debug.traceback returns "" (lua-runtime.md, 0x511900), so the
+-- error handler lists the frames itself.
+local traceback = function(e)
+  local where = {}
+  for level = 2, 12 do
+    local ok, info = pcall(debug.getinfo, level, "Sl")
+    if not ok or not info then break end
+    where[#where + 1] = tostring(info.short_src) .. ":" .. tostring(info.currentline)
+  end
+  return tostring(e) .. (#where > 0 and (" [" .. tconcat(where, " < ") .. "]") or "")
+end
 
 ---------------------------------------------------------------------------
 -- Entry points the DLL calls
 ---------------------------------------------------------------------------
 
+-- Chunks from the Mac see the globals plus `H` (this library); globals they
+-- set go to _G as usual.
+local chunk_env = setmetatable({}, {
+  __index = function(_, k) if k == "H" then return H end return _G[k] end,
+  __newindex = _G,
+})
+
 -- Runs a chunk; the result is the list of its returned values.
 function H.run(code)
-  local f, err = load(code, "=harness", "t")
+  local f, err = load(code, "=harness", "t", chunk_env)
   if not f then return errjson(err) end
   local r = pack(xpcall(f, traceback))
   if not r[1] then return errjson(r[2]) end
@@ -196,7 +213,7 @@ end
 
 -- An expression (or a chunk with its own return): its value, or null when falsy.
 function H.truthy(expr)
-  local f = load("return (" .. expr .. ")", "=wait", "t") or load(expr, "=wait", "t")
+  local f = load("return (" .. expr .. ")", "=wait", "t", chunk_env) or load(expr, "=wait", "t", chunk_env)
   if not f then return errjson("cannot compile: " .. expr) end
   local ok, v = xpcall(f, traceback)
   if not ok then return errjson(v) end
@@ -378,6 +395,25 @@ function H.chores(scene)
   return out
 end
 
+-- GameDialog.lua's file locals, found as upvalues of its global functions
+-- (a function only captures the locals it uses).
+local gd_functions = { "Dialog_ActivateChoice", "Dialog_ActivateDefaultChoice", "Dialog_OnRollOn", "Dialog_OnChoicesAvailable", "Dialog_IsChoiceExhausted", "Dialog_GetCurrentID" }
+local function gd(name)
+  for _, f in ipairs(gd_functions) do
+    local v = upvalue(f, name)
+    if v ~= nil then return v end
+  end
+end
+
+-- The time of the first controller on `agent` whose chore name contains
+-- `pattern` (a plain substring), e.g. a master chore's time.
+function H.controller_time(agent, pattern)
+  for _, c in pairs(try("AgentGetControllers", agent) or {}) do
+    local n = name_of(try("ControllerGetChore", c))
+    if n and string.find(n, pattern, 1, true) then return try("ControllerGetTime", c) end
+  end
+end
+
 -- The dialog GameDialog.lua runs, its node, and the choices on screen.
 function H.dialog()
   local id = try("Dialog_GetCurrentID")
@@ -388,6 +424,7 @@ function H.dialog()
     r.dialog = name_of(try("DlgGetCurrentDialog", id))
   end
   r.choices = H.choices()
+  r.lastChoice = gd("mChoiceIndex")
   return r
 end
 
@@ -398,16 +435,28 @@ local function choice_text(c)
   return t
 end
 
--- The visible choices by button index (GameDialog.lua's mMappedChoices: the
--- index Dialog_ActivateChoice takes), with their text and ids.
-function H.choices()
-  local mapped = upvalue("Dialog_ActivateChoice", "mMappedChoices")
+-- The choices on screen by button index (GameDialog.lua's mMappedChoices: the
+-- index Dialog_ActivateChoice takes). mMappedChoices outlives the choice, so a
+-- choice counts as shown only while its button agent (mChoices[i]) is shown.
+function H.choices(all)
+  local mapped = gd("mMappedChoices")
   if type(mapped) ~= "table" then return {} end
+  local default = gd("mDefaultChoice")
+  local buttons = gd("mChoices") or {}
+  local scene = gd("mScene")
+  local sceneShown = scene ~= nil and not try("SceneIsHidden", scene)
   local out = {}
   for i = 1, 8 do
     local c = mapped[i]
     if c then
-      out[#out + 1] = { index = i, text = choice_text(c), id = c["Choice ID"], objectId = c["Choice Object ID"] }
+      local text = choice_text(c)
+      -- GetChoiceText (GameDialog.lua): a default choice without display text shows "...".
+      if c["Choice Display Text"] == nil and c == default then text = "..." end
+      local b = buttons[i]
+      local shown = sceneShown and b ~= nil and try("AgentIsHidden", b) == false
+      if shown or all then
+        out[#out + 1] = { index = i, text = text, default = (c == default) or nil, shown = shown, id = c["Choice ID"], objectId = c["Choice Object ID"] }
+      end
     end
   end
   return out

@@ -11,7 +11,8 @@ import 'dart:convert';
 import 'dart:io';
 
 const usage = '''
-usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] <command> [args...]
+usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<slice dir>] <command> [args...]
+  (--slice names dialog node ids from that slice's flows/*.flow.json)
 
   hello | help | status | ping          greeting / the DLL's command list / frame, dt, gate, capture
   restart                               restart GameApp.exe in the VM (no clicks) and reconnect
@@ -23,6 +24,7 @@ usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] <command> [
   dialog | choices | choose <i>         the dialog, its node, the choices on screen; pick button i
   pause | resume [dt] | step [n] [dt]   hold / run / run n frames and hold (dt = fixed frame dt)
   dt <seconds>                          fixed frame dt (0 = wall clock)
+  seek <lua-expr> <target> [dt]         step at dt until the expression (a game time) reaches target exactly
   wait <lua-expr> [timeout-s]           until the expression is truthy (checked after each frame)
   waitframes <n> [timeout-s]            until n more frames ran
   capture <vm-dir> [every] [count]      save the back buffer at Present to <vm-dir>/f<frame>.png
@@ -36,7 +38,7 @@ usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] <command> [
   fetch <vm-dir> <local-dir>            copy a VM directory to the Mac (scp through the workstation)
   <any DLL command> [key=value...]      e.g. trace, mem.read addr=0xdd3ce8 len=4, events.log path=C:/x.jsonl
   run <script>                          a file of these commands (one per line, # comments, `sleep <s>`, `echo <text>`,
-                                        \${NAME} from the environment)
+                                        \${NAME} from the environment; `<command> > file` saves its result)
 ''';
 
 class Harness {
@@ -128,11 +130,78 @@ class HarnessError implements Exception {
 
 bool pretty = false;
 
+/// `--slice=DIR`: names dialog node ids (`dlg_id: N`, N decimal) from the slice's flows.
+String? slice;
+Map<String, Map<String, dynamic>>? _nodes;
+
+Map<String, Map<String, dynamic>> nodeIndex() {
+  if (_nodes != null) return _nodes!;
+  final m = <String, Map<String, dynamic>>{};
+  final dir = Directory('$slice/flows');
+  for (final f in dir.listSync().whereType<File>().where((f) => f.path.endsWith('.flow.json'))) {
+    final d = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+    final dlog = d['dlog'];
+    void walk(Object? o, String? parent) {
+      if (o is Map) {
+        final id = o['id'];
+        String? me = parent;
+        if (id is String && RegExp(r'^[0-9a-f]{16}$').hasMatch(id)) {
+          final name = o['name'];
+          m[id] = {
+            'dlog': dlog,
+            'kind': ?o['kind'],
+            if (name is Map && name['name'] != null) 'name': name['name'],
+            'in': ?parent,
+            if (o['prev'] is Map && (o['prev'] as Map)['to'] != null) 'prev': (o['prev'] as Map)['to'],
+          };
+          me = id;
+        }
+        for (final v in o.values) {
+          walk(v, me);
+        }
+      } else if (o is List) {
+        for (final v in o) {
+          walk(v, parent);
+        }
+      }
+    }
+
+    walk(d['nodes'], null);
+  }
+  return _nodes = m;
+}
+
+/// Adds `{"fieldInfo": {dlog, kind, name, prev}}` next to every `dlg_id: N` value.
+void annotate(Object? o) {
+  if (o is Map<String, dynamic>) {
+    for (final k in o.keys.toList()) {
+      final v = o[k];
+      if (v is String && v.startsWith('dlg_id: ')) {
+        final dec = BigInt.tryParse(v.substring(8));
+        if (dec != null) {
+          final hex = dec.toRadixString(16).padLeft(16, '0');
+          o['${k}Info'] = {'id': hex, ...?nodeIndex()[hex]};
+        }
+      } else {
+        annotate(v);
+      }
+    }
+  } else if (o is List) {
+    for (final v in o) {
+      annotate(v);
+    }
+  }
+}
+
+/// Where `out` writes: stdout, or the file a trailing `> path` names.
+IOSink? outFile;
+
 void out(Object? v) {
-  if (v is String) {
-    print(v);
+  final text = v is String ? v : (pretty || outFile != null ? const JsonEncoder.withIndent('  ').convert(v) : jsonEncode(v));
+  if (outFile != null) {
+    outFile!.writeln(text);
   } else {
-    print(pretty ? const JsonEncoder.withIndent('  ').convert(v) : jsonEncode(v));
+    print(text);
   }
 }
 
@@ -248,8 +317,20 @@ Future<void> restart() async {
   out(await (await curH).call('status'));
 }
 
-/// Runs one command; returns false for an unknown one.
+/// Runs one command; returns false for an unknown one. A trailing `> path`
+/// writes the command's result to that (local) file instead of stdout.
 Future<bool> runCommand(List<String> a) async {
+  if (a.length >= 3 && a[a.length - 2] == '>') {
+    final f = File(a.last);
+    f.parent.createSync(recursive: true);
+    outFile = f.openWrite();
+    try {
+      return await runCommand(a.sublist(0, a.length - 2));
+    } finally {
+      await outFile!.close();
+      outFile = null;
+    }
+  }
   if (a.isEmpty) return true;
   if (a[0] == 'restart') {
     await restart();
@@ -282,7 +363,9 @@ Future<bool> runCommand(List<String> a) async {
         ],
       }));
     case 'dialog' || 'choices':
-      out(await h.call('h', {'fn': cmd}));
+      final r = await h.call('h', {'fn': cmd});
+      if (slice != null) annotate(r);
+      out(r);
     case 'choose':
       out(await h.call('h', {'fn': 'choose', 'args': [int.parse(rest[0])]}));
     case 'resume':
@@ -291,6 +374,21 @@ Future<bool> runCommand(List<String> a) async {
       out(await h.call('step', {'n': int.parse(arg(0) ?? '1'), if (arg(1) != null) 'dt': parseNum(arg(1))}));
     case 'dt':
       out(await h.call('dt', {'value': parseNum(rest[0])}));
+    case 'seek':
+      // Steps at a fixed dt until a game-time value (a Lua expression, e.g. a
+      // controller's time) reaches the target; the last frame's dt is the remainder.
+      final expr = rest[0];
+      final target = parseNum(rest[1])!.toDouble();
+      final dt = (parseNum(arg(2)) ?? 1 / 30).toDouble();
+      Future<double> value() async => ((await h.call('lua', {'code': 'return $expr'})) as List).first.toDouble();
+      var v = await value();
+      if (v > target) throw HarnessError('seek: already at $v > $target');
+      final n = ((target - v) / dt).floor();
+      if (n > 0) await h.call('step', {'n': n, 'dt': dt}, const Duration(seconds: 3600));
+      v = await value();
+      if (target - v > 1e-6) await h.call('step', {'n': 1, 'dt': target - v}, const Duration(seconds: 60));
+      await h.call('dt', {'value': dt});
+      out({'value': await value(), 'target': target, ...(await h.call('status') as Map)});
     case 'wait':
       final t = parseNum(arg(1)) ?? 60;
       out(await h.call('wait', {'lua': rest[0], 'timeout': t}, Duration(seconds: t.toInt() + 30)));
@@ -358,6 +456,8 @@ Future<void> main(List<String> argv) async {
       vm = int.parse(a.substring(5));
     } else if (a.startsWith('--port=')) {
       port = int.parse(a.substring(7));
+    } else if (a.startsWith('--slice=')) {
+      slice = a.substring(8);
     } else if (a == '--pretty') {
       pretty = true;
     } else {
