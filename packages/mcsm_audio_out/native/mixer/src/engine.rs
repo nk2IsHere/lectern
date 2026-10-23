@@ -3592,6 +3592,8 @@ pub struct Core {
     chunk: Vec<f32>,
     pub position: i64,
     seen: Vec<u32>,
+    /// A scene change's marks: the waveforms still wanted (forget).
+    keep: Vec<bool>,
 }
 
 /// The keys instances' outputs reach the mixer by: the root bus, input
@@ -3699,6 +3701,7 @@ impl Core {
             chunk,
             position: 0,
             seen,
+            keep: vec![false; sh.m.waves.len()],
         }
     }
 
@@ -3907,7 +3910,7 @@ impl Core {
                     self.snaplive.retain(|l| l.0 != c.id);
                 }
             }
-            OP_FORGET => forget(cx, c.gen),
+            OP_FORGET => self.forget(cx, c.gen),
             OP_BIND => {
                 // The binding it replaces goes when no voice reads it.
                 if let Some(slot) = cx.slots.get_mut(c.id as usize) {
@@ -3915,6 +3918,43 @@ impl Core {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// A scene change (OP_FORGET, applied when it arrives): the slots bound
+    /// for an older generation let go of their sources, except those a live
+    /// instance or a queued start can still play. Their sounds take
+    /// waveforms as they go (a multi's next entry, a scatterer's spawn, a
+    /// loop's next pass), and a start's sources are bound when it is posted,
+    /// up to 4,096 frames before it plays: a sound started in the last
+    /// frames before a scene change played with no samples (run
+    /// 20261023-230126: `no sample horse_gallop_steady_3` at the maze
+    /// exterior's open; footsteps, an enderman scream, a spider in other
+    /// runs). Streams stay bound.
+    fn forget(&mut self, cx: &mut Cx, gen: i64) {
+        let keep = &mut self.keep;
+        keep.fill(false);
+        let mut mark = |e: &Event| {
+            for &w in &e.waves {
+                if let Some(k) = keep.get_mut(w as usize) {
+                    *k = true;
+                }
+            }
+        };
+        for e in &self.insts {
+            if !e.done {
+                mark(e.def);
+            }
+        }
+        for c in &self.queue {
+            if c.op == OP_START && c.event >= 0 {
+                mark(&cx.m.events[c.event as usize]);
+            }
+        }
+        for (w, slot) in cx.slots.iter_mut().enumerate() {
+            if !keep.get(w).copied().unwrap_or(false) && slot.as_ref().is_some_and(|s| s.kind != Kind::Stream && s.gen < gen) {
+                *slot = None;
+            }
         }
     }
 
@@ -4032,13 +4072,3 @@ impl Core {
     }
 }
 
-/// A scene change (render thread): bindings of older generations leave
-/// their slots (each goes once no voice reads it); streams stay (the Dart
-/// player keeps them too).
-fn forget(cx: &mut Cx, gen: i64) {
-    for slot in cx.slots.iter_mut() {
-        if slot.as_ref().is_some_and(|s| s.kind != Kind::Stream && s.gen < gen) {
-            *slot = None;
-        }
-    }
-}
