@@ -195,6 +195,45 @@ Iterable<String> dlogScriptLiterals(Object? root) sync* {
   }
 }
 
+/// Every quoted string literal in [root]'s keyframed String values (a
+/// chore's `Script - Command` track holds Lua the chore runs at its keys,
+/// e.g. Ep103 `cs_suitUpRightGlove_1`'s `AgentSetProperty("Jesse",
+/// "skM1_jesse - Texture", PlayerChoice_GetTexture("skM1_jesseEnderman_oneGlove"))`).
+Iterable<String> choreScriptLiterals(Object? root) sync* {
+  final literal = RegExp(
+    '"([^"\\\\]*)"'
+    r"|'([^'\\]*)'",
+  );
+  final texts = <String>[];
+  void visit(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        if (o.type == 'KeyframedValue<String>') {
+          for (final s in (o['mSamples'] as List? ?? const [])) {
+            final text = s is MetaObject ? s['mValue'] : null;
+            if (text is String && text.contains('(')) texts.add(text);
+          }
+        }
+        o.fields.values.forEach(visit);
+        o.extra.values.forEach(visit);
+      case List l:
+        l.forEach(visit);
+      case MetaMap m:
+        for (final (k, val) in m.entries) {
+          visit(k);
+          visit(val);
+        }
+    }
+  }
+
+  visit(root);
+  for (final t in texts) {
+    for (final m in literal.allMatches(t)) {
+      yield m[1] ?? m[2]!;
+    }
+  }
+}
+
 /// Every `LogicGroup::LogicItem` of a dialog's rules (a `LogicGroup`'s
 /// `mItems`, agent name → item) with its property set: the values the rule
 /// tests or sets on that agent.
@@ -499,6 +538,24 @@ class SliceWalk {
         for (final t in landbTextImages(r)) {
           final n = input.nameOf(crc64OfName(t));
           if (n != null) add(n, name);
+        }
+      }
+      if (ext == 'chore') {
+        // Files its Lua key values name by string, as the dialogs' (below);
+        // a texture also as PlayerChoice_GetTexture builds it (PlayerChoice
+        // .lua: the name, or with "A"/"B" for the other Jesse choices).
+        for (final lit in choreScriptLiterals(r)) {
+          for (final cand in [
+            if ([..._luaNamedExts, '.d3dtx'].any(lit.toLowerCase().endsWith))
+              lit,
+            if (!lit.contains('.')) ...[
+              for (final e in _luaNamedExts) '$lit$e',
+              for (final s in const ['', 'A', 'B']) '$lit$s.d3dtx',
+            ],
+          ]) {
+            final n = input.nameOf(crc64OfName(cand));
+            if (n != null) add(n, name);
+          }
         }
       }
       if (ext == 'dlog') {
