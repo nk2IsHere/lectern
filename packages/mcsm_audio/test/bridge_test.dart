@@ -310,6 +310,69 @@ void main() {
     expect(p.value, closeTo(0.8, 1e-6));
   });
 
+  test('a nested chore\'s voice waits for its resource in the parent: '
+      'played after the frame\'s chore update, it starts with its block, not '
+      'with the parent (EXE: Ep104 fightOutro_1 → fightOutro_4)', () async {
+    manifest(const []);
+    final inner = chore(
+      'inner.chore',
+      1.5,
+      [
+        resource(
+          resName: 'bbbb000000000007',
+          typeCrc: TypeCrc.languageRes,
+          resLength: 1.5,
+          blocks: [(0, 1.5)],
+          values: [
+            kv('float', 'contribution', [sample(0, 0), sample(0, 1)]),
+          ],
+        ),
+      ],
+      [
+        ('Jesse', [0]),
+      ],
+    );
+    fx.chore(
+      'outer.chore',
+      chore(
+        'outer.chore',
+        4,
+        [
+          resource(
+            resName: '2222222222222222',
+            typeCrc: TypeCrc.chore,
+            resLength: 1.5,
+            embedded: true,
+            embeddedChore: inner,
+            values: [
+              kv('float', 'Time', [sample(2, 0), sample(3.5, 1)]),
+              kv('float', 'contribution', [
+                sample(2, 0),
+                sample(2, 1),
+                sample(3.5, 1),
+                sample(3.5, 0),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    final (rt, b, r) = setup();
+    await run(rt, b, 0.5);
+    // Played between the frame's chore update and the sound update (a
+    // dialog's chore at step 10).
+    rt.playChore('outer.chore');
+    b.update();
+    expect(r.of<StartEvent>(), isEmpty);
+    await run(rt, b, 1.9);
+    expect(r.of<StartEvent>(), isEmpty);
+    await run(rt, b, 0.2);
+    expect(r.of<StartEvent>().single.voice, '7.mp3');
+  });
+
   test('a chore sound\'s volume takes its controller\'s sound volume '
       '(ControllerSetSoundVolume, rc +0x24 in 0x9d7110): GameDialog\'s '
       'cross-fade clone at 0 is silent', () async {

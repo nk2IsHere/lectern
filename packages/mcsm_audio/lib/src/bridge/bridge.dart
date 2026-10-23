@@ -280,7 +280,14 @@ class AudioBridge {
     final live = <ResourceBinding, ChoreInst>{};
     void walk(ChoreInst inst) {
       for (final b in inst.bindings) {
-        if (b.nested case final n?) walk(n);
+        // A nested chore is watched once its resource in the parent has
+        // been updated: before, its controller holds the defaults
+        // (contribution 1), and a block at its time 0 would start at the
+        // parent's start, though the parent keeps it at contribution 0 until
+        // its block [EXE harness 2026-10-24: Ep104 fightOutro_1 nests
+        // fightOutro_4, whose line "Watch out for her potions!" starts its
+        // channel with the line 3.4 s in, not at fightOutro_1's start].
+        if (b.nested case final n? when b.updated) walk(n);
         if (!b.resource.enabled) continue;
         if (b.resource.kind
             case ResourceKind.soundEvent ||

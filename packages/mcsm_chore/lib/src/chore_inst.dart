@@ -53,8 +53,14 @@ class ResourceBinding {
   /// curves, and its targeted-blocking frame, are evaluated).
   double choreTime = 0;
 
+  /// [update] has run since the chore started: the resource's curves are on
+  /// its controller (a nested chore's controller is still at its defaults,
+  /// contribution 1, before that).
+  bool updated = false;
+
   void update(double choreTime) {
     this.choreTime = choreTime;
+    updated = true;
     if (timeSynced) {
       controller.time = choreTime;
     } else {
