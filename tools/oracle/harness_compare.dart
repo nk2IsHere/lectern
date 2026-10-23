@@ -14,16 +14,20 @@ Map<String, Map<String, dynamic>> agents(Object? state) {
   final list = (state as Map)['agents'] as List? ?? const [];
   for (final a in list.cast<Map>()) {
     final name = a['name'];
-    if (name is String && !m.containsKey(name)) m[name] = a.cast<String, dynamic>();
+    if (name is String && !m.containsKey(name))
+      m[name] = a.cast<String, dynamic>();
   }
   return m;
 }
 
-List<double>? vec(Object? v) => v is List ? v.map((e) => (e as num).toDouble()).toList() : null;
+List<double>? vec(Object? v) =>
+    v is List ? v.map((e) => (e as num).toDouble()).toList() : null;
 
 void main(List<String> args) {
   if (args.length < 2) {
-    stderr.writeln('usage: harness_compare.dart <exe-state.json> <player-state.json> [name-regexp]');
+    stderr.writeln(
+      'usage: harness_compare.dart <exe-state.json> <player-state.json> [name-regexp]',
+    );
     exit(2);
   }
   Object? load(String p) {
@@ -43,17 +47,27 @@ void main(List<String> args) {
     final ep = vec(exe[name]!['position']), pp = vec(p['position']);
     final eq = vec(exe[name]!['rotation']), pq = vec(p['rotation']);
     if (ep == null || pp == null) continue;
-    final dp = sqrt(List.generate(3, (i) => pow(ep[i] - pp[i], 2)).reduce((a, b) => a + b));
+    final dp = sqrt(
+      List.generate(3, (i) => pow(ep[i] - pp[i], 2)).reduce((a, b) => a + b),
+    );
     var da = double.nan;
     if (eq != null && pq != null) {
       // Normalised first: the player's dump rounds to 4 decimals.
-      double norm(List<double> q) => sqrt(q.map((x) => x * x).reduce((a, b) => a + b));
+      double norm(List<double> q) =>
+          sqrt(q.map((x) => x * x).reduce((a, b) => a + b));
       final ne = norm(eq), np = norm(pq);
-      final dot = (List.generate(4, (i) => eq[i] * pq[i]).reduce((a, b) => a + b) / (ne * np)).abs().clamp(0.0, 1.0);
+      final dot =
+          (List.generate(4, (i) => eq[i] * pq[i]).reduce((a, b) => a + b) /
+                  (ne * np))
+              .abs()
+              .clamp(0.0, 1.0);
       da = 2 * acos(dot) * 180 / pi;
     }
     String f(List<double> v) => v.map((x) => x.toStringAsFixed(4)).join(', ');
-    rows.add((dp, '${name.padRight(28)} dpos ${dp.toStringAsFixed(4)} m  drot ${da.toStringAsFixed(2)}°  exe (${f(ep)})  port (${f(pp)})'));
+    rows.add((
+      dp,
+      '${name.padRight(28)} dpos ${dp.toStringAsFixed(4)} m  drot ${da.toStringAsFixed(2)}°  exe (${f(ep)})  port (${f(pp)})',
+    ));
   }
   rows.sort((a, b) => b.$1.compareTo(a.$1));
   for (final r in rows) {

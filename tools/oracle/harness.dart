@@ -54,13 +54,21 @@ class Harness {
   var _closed = false;
 
   Harness(this.proc) {
-    proc.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(_line, onDone: () {
-      _closed = true;
-      for (final c in _pending.values) {
-        if (!c.isCompleted) c.completeError(StateError('connection closed'));
-      }
-      if (!_hello.isCompleted) _hello.completeError(StateError('connection closed'));
-    });
+    proc.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          _line,
+          onDone: () {
+            _closed = true;
+            for (final c in _pending.values) {
+              if (!c.isCompleted)
+                c.completeError(StateError('connection closed'));
+            }
+            if (!_hello.isCompleted)
+              _hello.completeError(StateError('connection closed'));
+          },
+        );
   }
 
   void _line(String l) {
@@ -86,13 +94,19 @@ class Harness {
     final p = 2221 + vm;
     final proc = await Process.start('ssh', [
       '-T',
-      '-o', 'BatchMode=yes',
+      '-o',
+      'BatchMode=yes',
       'home-workstation',
       'ssh -T -o BatchMode=yes -o LogLevel=ERROR -p $p -W 127.0.0.1:$port mcsm@127.0.0.1',
     ]);
     proc.stderr.transform(utf8.decoder).listen((s) {
       for (final l in const LineSplitter().convert(s)) {
-        if (l.contains('post-quantum') || l.contains('may be vulnerable') || l.contains('upgraded') || l.contains('pq.html') || l.trim().isEmpty) continue;
+        if (l.contains('post-quantum') ||
+            l.contains('may be vulnerable') ||
+            l.contains('upgraded') ||
+            l.contains('pq.html') ||
+            l.trim().isEmpty)
+          continue;
         stderr.writeln('ssh: $l');
       }
     });
@@ -101,20 +115,31 @@ class Harness {
       h.hello = await h._hello.future.timeout(const Duration(seconds: 30));
     } catch (_) {
       proc.kill();
-      throw StateError('no greeting from the harness (game not running, DLL not loaded, or VM paused?)');
+      throw StateError(
+        'no greeting from the harness (game not running, DLL not loaded, or VM paused?)',
+      );
     }
     return h;
   }
 
   /// Sends a request and waits for its reply (events seen meanwhile go to onEvent).
-  Future<dynamic> call(String cmd, [Map<String, dynamic> args = const {}, Duration? timeout]) async {
+  Future<dynamic> call(
+    String cmd, [
+    Map<String, dynamic> args = const {},
+    Duration? timeout,
+  ]) async {
     if (_closed) throw StateError('connection closed');
     final id = nextId++;
     final c = Completer<Map<String, dynamic>>();
     _pending[id] = c;
     proc.stdin.writeln(jsonEncode({'id': id, 'cmd': cmd, ...args}));
     await proc.stdin.flush();
-    final m = await (timeout == null ? c.future : c.future.timeout(timeout, onTimeout: () => throw TimeoutException('$cmd: no reply')));
+    final m = await (timeout == null
+        ? c.future
+        : c.future.timeout(
+            timeout,
+            onTimeout: () => throw TimeoutException('$cmd: no reply'),
+          ));
     if (m['ok'] == true) return m['result'];
     throw HarnessError('$cmd: ${m['error']}');
   }
@@ -145,7 +170,9 @@ Map<String, Map<String, dynamic>> nodeIndex() {
   if (_nodes != null) return _nodes!;
   final m = <String, Map<String, dynamic>>{};
   final dir = Directory('$slice/flows');
-  for (final f in dir.listSync().whereType<File>().where((f) => f.path.endsWith('.flow.json'))) {
+  for (final f in dir.listSync().whereType<File>().where(
+    (f) => f.path.endsWith('.flow.json'),
+  )) {
     final d = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
     final dlog = d['dlog'];
     void walk(Object? o, String? parent) {
@@ -159,7 +186,8 @@ Map<String, Map<String, dynamic>> nodeIndex() {
             'kind': ?o['kind'],
             if (name is Map && name['name'] != null) 'name': name['name'],
             'in': ?parent,
-            if (o['prev'] is Map && (o['prev'] as Map)['to'] != null) 'prev': (o['prev'] as Map)['to'],
+            if (o['prev'] is Map && (o['prev'] as Map)['to'] != null)
+              'prev': (o['prev'] as Map)['to'],
           };
           me = id;
         }
@@ -204,7 +232,11 @@ void annotate(Object? o) {
 IOSink? outFile;
 
 void out(Object? v) {
-  final text = v is String ? v : (pretty || outFile != null ? const JsonEncoder.withIndent('  ').convert(v) : jsonEncode(v));
+  final text = v is String
+      ? v
+      : (pretty || outFile != null
+            ? const JsonEncoder.withIndent('  ').convert(v)
+            : jsonEncode(v));
   if (outFile != null) {
     outFile!.writeln(text);
   } else {
@@ -222,7 +254,8 @@ dynamic parseArg(String s) {
 
 num? parseNum(String? s) => s == null ? null : num.tryParse(s);
 
-String luaQuote(String s) => '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"';
+String luaQuote(String s) =>
+    '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"';
 
 /// Splits a script line like a shell: spaces separate, '...' and "..." quote.
 List<String> splitLine(String line) {
@@ -259,18 +292,31 @@ int vm = 1;
 
 Future<void> fetch(String vmDir, String localDir) async {
   final p = 2221 + vm;
-  final w = vm == 1 ? '/mnt/storagelinux/mcsm/oracle' : '/mnt/storagelinux/mcsm/oracle$vm';
+  final w = vm == 1
+      ? '/mnt/storagelinux/mcsm/oracle'
+      : '/mnt/storagelinux/mcsm/oracle$vm';
   final src = vmDir.replaceAll('\\', '/');
   final name = src.split('/').where((s) => s.isNotEmpty).last;
   final stage = '$w/fetch';
   var r = await Process.run('ssh', [
-    '-o', 'BatchMode=yes', 'home-workstation',
+    '-o',
+    'BatchMode=yes',
+    'home-workstation',
     'rm -rf $stage && mkdir -p $stage && scp -q -r -o BatchMode=yes -o LogLevel=ERROR -P $p "mcsm@127.0.0.1:$src" $stage/',
   ]);
-  if (r.exitCode != 0) throw HarnessError('fetch (VM → workstation): ${r.stderr}');
+  if (r.exitCode != 0)
+    throw HarnessError('fetch (VM → workstation): ${r.stderr}');
   await Directory(localDir).create(recursive: true);
-  r = await Process.run('scp', ['-q', '-r', '-o', 'BatchMode=yes', 'home-workstation:$stage/$name', localDir]);
-  if (r.exitCode != 0) throw HarnessError('fetch (workstation → Mac): ${r.stderr}');
+  r = await Process.run('scp', [
+    '-q',
+    '-r',
+    '-o',
+    'BatchMode=yes',
+    'home-workstation:$stage/$name',
+    localDir,
+  ]);
+  if (r.exitCode != 0)
+    throw HarnessError('fetch (workstation → Mac): ${r.stderr}');
   print('fetched $vmDir -> $localDir/$name');
 }
 
@@ -278,23 +324,33 @@ Future<void> debugStart(Harness h, String project, String button) async {
   final cur = await h.call('h', {'fn': 'project'});
   if (cur != project) {
     stderr.writeln('switching project $cur -> $project');
-    await h.call('h', {'fn': 'switch', 'args': [project]});
+    await h.call('h', {
+      'fn': 'switch',
+      'args': [project],
+    });
     // The switch is a ResetGame at the next script update; wait for the new
     // project's debug menu to be registered.
     await h.call('wait', {
-      'lua': 'SubProject_GetCurrent() == ${luaQuote(project)} and DebugMenu_AddButton ~= nil and #((function() for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i); if n == "mButtonInfo" then return v end; if not n then break end end return {} end)()) > 0',
+      'lua':
+          'SubProject_GetCurrent() == ${luaQuote(project)} and DebugMenu_AddButton ~= nil and #((function() for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i); if n == "mButtonInfo" then return v end; if not n then break end end return {} end)()) > 0',
       'timeout': 180,
     }, const Duration(seconds: 200));
   }
   final which = int.tryParse(button) ?? button;
-  out(await h.call('h', {'fn': 'debug_press', 'args': [which]}));
+  out(
+    await h.call('h', {
+      'fn': 'debug_press',
+      'args': [which],
+    }),
+  );
 }
 
 int port = 7878;
 Harness? _cur;
 
 /// The connection, opened on first use (so `restart` works with no game running).
-Future<Harness> get curH async => _cur ??= await Harness.connect(vm: vm, port: port);
+Future<Harness> get curH async =>
+    _cur ??= await Harness.connect(vm: vm, port: port);
 
 /// Restarts GameApp.exe in the VM (kills only the VM's GameApp; no clicks) and
 /// reconnects once the harness in the new process answers.
@@ -302,10 +358,15 @@ Future<void> restart() async {
   await _cur?.close();
   _cur = null;
   final o = File.fromUri(Platform.script).parent.path;
-  final r = await Process.run('$o/vm.sh', [
-    r'Get-Process GameApp -EA SilentlyContinue | % { Stop-Process -Id $_.Id -Force }; Start-Sleep 2; schtasks /run /tn oracle-game | Out-Null; "started"',
-  ], environment: {'MCSM_VM': '$vm'});
-  if (!'${r.stdout}'.contains('started')) throw HarnessError('restart: ${r.stdout}${r.stderr}');
+  final r = await Process.run(
+    '$o/vm.sh',
+    [
+      r'Get-Process GameApp -EA SilentlyContinue | % { Stop-Process -Id $_.Id -Force }; Start-Sleep 2; schtasks /run /tn oracle-game | Out-Null; "started"',
+    ],
+    environment: {'MCSM_VM': '$vm'},
+  );
+  if (!'${r.stdout}'.contains('started'))
+    throw HarnessError('restart: ${r.stdout}${r.stderr}');
   final end = DateTime.now().add(const Duration(seconds: 180));
   while (true) {
     await Future.delayed(const Duration(seconds: 3));
@@ -318,7 +379,8 @@ Future<void> restart() async {
       }
       await c.close();
     } catch (_) {
-      if (DateTime.now().isAfter(end)) throw HarnessError('restart: the harness did not answer in 180 s');
+      if (DateTime.now().isAfter(end))
+        throw HarnessError('restart: the harness did not answer in 180 s');
     }
   }
   out(await (await curH).call('status'));
@@ -351,34 +413,58 @@ Future<bool> runCommand(List<String> a) async {
   switch (cmd) {
     case 'hello':
       out(h.hello);
-    case 'ping' || 'help' || 'status' || 'pause' || 'capture-stop' || 'capture-flush':
+    case 'ping' ||
+        'help' ||
+        'status' ||
+        'pause' ||
+        'capture-stop' ||
+        'capture-flush':
       out(await h.call(cmd.replaceAll('-', '.')));
     case 'call':
-      final extra = rest.length > 1 ? (jsonDecode(rest[1]) as Map).cast<String, dynamic>() : <String, dynamic>{};
+      final extra = rest.length > 1
+          ? (jsonDecode(rest[1]) as Map).cast<String, dynamic>()
+          : <String, dynamic>{};
       out(await h.call(rest[0], extra));
     case 'lua':
       out(await h.call('lua', {'code': rest.join(' ')}));
     case 'thread':
       out(await h.call('lua.thread', {'code': rest.join(' ')}));
     case 'h':
-      out(await h.call('h', {'fn': rest[0], 'args': rest.skip(1).map(parseArg).toList()}));
+      out(
+        await h.call('h', {
+          'fn': rest[0],
+          'args': rest.skip(1).map(parseArg).toList(),
+        }),
+      );
     case 'state':
-      out(await h.call('h', {
-        'fn': 'state',
-        'args': [
-          {if (arg(0) != null) 'pattern': arg(0)},
-        ],
-      }));
+      out(
+        await h.call('h', {
+          'fn': 'state',
+          'args': [
+            {if (arg(0) != null) 'pattern': arg(0)},
+          ],
+        }),
+      );
     case 'dialog' || 'choices':
       final r = await h.call('h', {'fn': cmd});
       if (slice != null) annotate(r);
       out(r);
     case 'choose':
-      out(await h.call('h', {'fn': 'choose', 'args': [int.parse(rest[0])]}));
+      out(
+        await h.call('h', {
+          'fn': 'choose',
+          'args': [int.parse(rest[0])],
+        }),
+      );
     case 'resume':
       out(await h.call('resume', {if (arg(0) != null) 'dt': parseNum(arg(0))}));
     case 'step':
-      out(await h.call('step', {'n': int.parse(arg(0) ?? '1'), if (arg(1) != null) 'dt': parseNum(arg(1))}));
+      out(
+        await h.call('step', {
+          'n': int.parse(arg(0) ?? '1'),
+          if (arg(1) != null) 'dt': parseNum(arg(1)),
+        }),
+      );
     case 'dt':
       out(await h.call('dt', {'value': parseNum(rest[0])}));
     case 'seek':
@@ -387,34 +473,62 @@ Future<bool> runCommand(List<String> a) async {
       final expr = rest[0];
       final target = parseNum(rest[1])!.toDouble();
       final dt = (parseNum(arg(2)) ?? 1 / 30).toDouble();
-      Future<double> value() async => ((await h.call('lua', {'code': 'return $expr'})) as List).first.toDouble();
+      Future<double> value() async =>
+          ((await h.call('lua', {'code': 'return $expr'})) as List).first
+              .toDouble();
       var v = await value();
       if (v > target) throw HarnessError('seek: already at $v > $target');
       final n = ((target - v) / dt).floor();
-      if (n > 0) await h.call('step', {'n': n, 'dt': dt}, const Duration(seconds: 3600));
+      if (n > 0)
+        await h.call('step', {'n': n, 'dt': dt}, const Duration(seconds: 3600));
       v = await value();
-      if (target - v > 1e-6) await h.call('step', {'n': 1, 'dt': target - v}, const Duration(seconds: 60));
+      if (target - v > 1e-6)
+        await h.call('step', {
+          'n': 1,
+          'dt': target - v,
+        }, const Duration(seconds: 60));
       await h.call('dt', {'value': dt});
-      out({'value': await value(), 'target': target, ...(await h.call('status') as Map)});
+      out({
+        'value': await value(),
+        'target': target,
+        ...(await h.call('status') as Map),
+      });
     case 'wait':
       final t = parseNum(arg(1)) ?? 60;
-      out(await h.call('wait', {'lua': rest[0], 'timeout': t}, Duration(seconds: t.toInt() + 30)));
+      out(
+        await h.call('wait', {
+          'lua': rest[0],
+          'timeout': t,
+        }, Duration(seconds: t.toInt() + 30)),
+      );
     case 'waitframes':
       final t = parseNum(arg(1)) ?? 60;
-      out(await h.call('wait', {'frames': int.parse(rest[0]), 'timeout': t}, Duration(seconds: t.toInt() + 30)));
+      out(
+        await h.call('wait', {
+          'frames': int.parse(rest[0]),
+          'timeout': t,
+        }, Duration(seconds: t.toInt() + 30)),
+      );
     case 'capture':
-      out(await h.call('capture', {
-        'dir': rest[0],
-        if (arg(1) != null) 'every': int.parse(arg(1)!),
-        if (arg(2) != null && arg(2) != '-') 'count': int.parse(arg(2)!),
-        'meta': ?arg(3),
-      }));
+      out(
+        await h.call('capture', {
+          'dir': rest[0],
+          if (arg(1) != null) 'every': int.parse(arg(1)!),
+          if (arg(2) != null && arg(2) != '-') 'count': int.parse(arg(2)!),
+          'meta': ?arg(3),
+        }),
+      );
     case 'shot':
       out(await h.call('shot', {'path': rest[0]}, const Duration(seconds: 60)));
     case 'input':
       out(await h.call('input', {'key': rest[0], 'action': arg(1) ?? 'press'}));
     case 'click':
-      out(await h.call('h', {'fn': 'click', 'args': [rest[0], arg(1) ?? 'left', arg(2) ?? 'press']}));
+      out(
+        await h.call('h', {
+          'fn': 'click',
+          'args': [rest[0], arg(1) ?? 'left', arg(2) ?? 'press'],
+        }),
+      );
     case 'gate':
       out(await h.call('gate', {if (arg(0) != null) 'open': arg(0) == 'open'}));
     case 'debug-buttons':
@@ -425,7 +539,8 @@ Future<bool> runCommand(List<String> a) async {
       final secs = parseNum(arg(0)) ?? 10;
       IOSink? sink;
       if (arg(1) != null) sink = File(arg(1)!).openWrite();
-      h.onEvent = (e) => sink != null ? sink.writeln(jsonEncode(e)) : print(jsonEncode(e));
+      h.onEvent = (e) =>
+          sink != null ? sink.writeln(jsonEncode(e)) : print(jsonEncode(e));
       await h.call('events.subscribe');
       await h.pump(Duration(milliseconds: (secs * 1000).toInt()));
       await h.call('events.unsubscribe');
@@ -452,7 +567,9 @@ Future<bool> _local(List<String> a) async {
     case 'fetch':
       await fetch(rest[0], rest[1]);
     case 'sleep':
-      await Future.delayed(Duration(milliseconds: ((parseNum(rest[0]) ?? 1) * 1000).toInt()));
+      await Future.delayed(
+        Duration(milliseconds: ((parseNum(rest[0]) ?? 1) * 1000).toInt()),
+      );
     case 'echo':
       print(rest.join(' '));
   }
@@ -487,7 +604,10 @@ Future<void> main(List<String> argv) async {
         final line = raw.trim();
         if (line.isEmpty || line.startsWith('#')) continue;
         // ${NAME} is replaced from the environment (e.g. an output directory).
-        final expanded = line.replaceAllMapped(RegExp(r'\$\{(\w+)\}'), (m) => Platform.environment[m[1]!] ?? '');
+        final expanded = line.replaceAllMapped(
+          RegExp(r'\$\{(\w+)\}'),
+          (m) => Platform.environment[m[1]!] ?? '',
+        );
         stderr.writeln('> $expanded');
         if (!await runCommand(splitLine(expanded))) {
           throw HarnessError('${args[1]}:${i + 1}: unknown command: $line');
