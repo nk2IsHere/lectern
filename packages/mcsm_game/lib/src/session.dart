@@ -525,6 +525,7 @@ class GameSession implements SceneHooks {
     subtitles = SubtitleManager(
       slice,
       (fn, id) => lua.sm.start(fn, [id.toDouble()]),
+      dialogInstance: () => dlg.lastExchangeInstance ?? -1,
     );
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
     runtime.chorePlayed.add((_, inst) => style.chorePlayed(inst));

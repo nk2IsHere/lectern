@@ -6,15 +6,27 @@ import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
 
 /// One subtitle: its id, the resource binding and line, and its state.
 class Subtitle {
-  Subtitle(this.id, this.binding, this.root, this.line);
+  Subtitle(
+    this.id,
+    this.binding,
+    this.root,
+    this.line, {
+    this.dialogInstance = -1,
+  });
   final int id;
   final ResourceBinding binding;
   final Controller root;
   final VoiceLine? line;
 
-  /// "dialog_instance": `[0xdd5b10]`, 0 in S1 (only the old Dialog System
-  /// writes it).
-  final int dialogInstance = 0;
+  /// The controller's "dialog_instance" (subtitle +0x28, 0x6daa64): the
+  /// dialog instance whose Exchange or Chore node played the chore
+  /// (`DlgManager+0x40` while the LanguageRes was added, 0x626ef0), else −1.
+  /// GameDialog.lua's ActivateChoice waits for the current subtitle when it
+  /// is the running dialog's, so a choice lets the line finish [EXE; ORACLE
+  /// 2026-10-23: Ep102 cs_mapActivated, SubtitleGetDlgInstanceID = the
+  /// dialog's id]. (The old Dialog System's `[0xdd5b10]` path, 0x62f6c9,
+  /// never runs in S1.)
+  final int dialogInstance;
 
   /// The resource's window is active (contribution > 0), and was at the
   /// last update.
@@ -41,8 +53,12 @@ class Subtitle {
 
 /// The subtitles and their four callback slots.
 class SubtitleManager {
-  SubtitleManager(this.slice, this.call);
+  SubtitleManager(this.slice, this.call, {int Function()? dialogInstance})
+    : _dialogInstance = dialogInstance ?? (() => -1);
   final SliceIndex slice;
+
+  /// `DlgManager+0x40` now (−1 outside an Exchange or Chore node's play).
+  final int Function() _dialogInstance;
 
   /// Runs a Lua callback as a new ScriptThread with the subtitle id.
   final void Function(Object fn, int id) call;
@@ -60,6 +76,7 @@ class SubtitleManager {
   /// `Chore::Play` → LanguageRes AddToChoreInst (0x62f640): a subtitle per
   /// LanguageRes resource, ids from 1 skipping live ones.
   void chorePlayed(ChoreInst inst) {
+    final dialog = _dialogInstance();
     for (final b in _bindings(inst)) {
       if (b.resource.kind != ResourceKind.languageRes) continue;
       final s = Subtitle(
@@ -67,6 +84,7 @@ class SubtitleManager {
         b,
         inst.controller,
         slice.line(b.resource.nameCrc),
+        dialogInstance: dialog,
       );
       byId[s.id] = s;
       _order.insert(0, s);

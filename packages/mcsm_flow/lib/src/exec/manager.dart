@@ -98,7 +98,13 @@ class DlgManager {
   bool _inUpdate = false;
   final _deferredStops = <(int, bool)>[];
 
-  /// The instance of the latest Exchange that played (`DlgManager+0x40`).
+  /// `DlgManager+0x40`: the instance whose Exchange or Chore node is
+  /// playing its chore, set only around that Chore::Play (Exchange 0x96e258 /
+  /// 0x96e34d, its generated chore 0x96e3d9 / 0x96e548, Chore 0x96991c /
+  /// 0x9699d2), −1 otherwise. A LanguageRes added to a chore while it holds
+  /// an instance tags the chore's controller with `dialog_instance`
+  /// (0x626ef0), which the line's subtitle keeps (0x6daa64) and
+  /// `SubtitleGetDlgInstanceID` returns [EXE; ORACLE 2026-10-23].
   int? lastExchangeInstance;
 
   /// The context-id generator (`DlgManager+0x28`, from 1): `run` takes one,

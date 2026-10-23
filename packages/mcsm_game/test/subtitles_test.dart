@@ -1,5 +1,7 @@
 import 'package:mcsm_chore/mcsm_chore.dart' show TypeCrc;
 import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_flow/mcsm_flow.dart';
+import 'package:mcsm_game/mcsm_game.dart' show symbolOfLua;
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -18,6 +20,42 @@ Map<String, Object?> lineResource(String nameCrc) => resource(
     ]),
   ],
 );
+
+/// `say`: Start → an Exchange playing line.chore.
+FlowDoc sayFlow() {
+  FlowLink l(int id) => FlowLink(id == 0 ? nullDlgObjId : id, 1);
+  NodeHeader h(int id, int next, {String? name}) => NodeHeader(
+    id: id,
+    name: name == null ? FlowSym.zero : FlowSym(symbolOfLua(name), name),
+    next: l(next),
+    props: FlowObjectProps.none,
+  );
+  return FlowDoc(
+    dlog: 's.dlog',
+    id: 0x77,
+    version: 1,
+    defaultFolder: 0x76,
+    projectId: 175,
+    resourceLocation: FlowSym.zero,
+    chronology: 0,
+    flags: 4,
+    hasToolOnlyData: false,
+    toolFlag: null,
+    taskId: 0,
+    prodReportProps: FlowPropertySet(),
+    extra: const {},
+    folders: const [],
+    nodes: [
+      StartNode(h(1, 2, name: 'say'), prodReportProps: FlowPropertySet()),
+      ExchangeNode(
+        h(2, 0),
+        priority: 9900,
+        chore: FlowHandle(symbolOfLua('line.chore'), 'line.chore'),
+        entries: const [],
+      ),
+    ],
+  );
+}
 
 void main() {
   late SessionFixture f;
@@ -49,6 +87,7 @@ void main() {
             },
           },
         });
+        fx.json('flows/s.flow.json', sayFlow().toJson());
         for (final (name, crc) in [
           ('line.chore', 'bbbb000000000007'),
           ('hidden.chore', 'dddd000000000012'),
@@ -85,11 +124,27 @@ void main() {
       f.run('ChorePlay("line")');
       f.tick(70);
       expect(f.out, [
-        'create 1 periodics Hi. 7 0 JESSE',
+        'create 1 periodics Hi. 7 nil JESSE',
         'destroy 1 periodics',
       ]);
     },
   );
+
+  test("an Exchange's lines carry its dialog's id (DlgManager+0x40 around the "
+      'play, 0x626ef0), so GameDialog waits for them before a choice; a Lua '
+      "play's carry none", () {
+    f.run('id = DlgRun("s", "say")');
+    f.tick(25);
+    f.run('rec("dialog", id)');
+    f.run('ChorePlay("line")');
+    f.tick(25);
+    expect(f.out, [
+      'create 1 periodics Hi. 7 1 JESSE',
+      'dialog 1',
+      'create 2 periodics Hi. 7 nil JESSE',
+      'destroy 1 periodics',
+    ]);
+  });
 
   test('killing the chore mid-line destroys the subtitle at once', () {
     f.run('c = ChorePlay("line")');

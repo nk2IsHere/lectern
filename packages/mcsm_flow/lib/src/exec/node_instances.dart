@@ -199,8 +199,12 @@ class ExchangeInstance extends NodeInstance {
     if (status == 1) {
       count();
       final n = node as ExchangeNode;
-      // cvttss2si: truncation toward zero (0x96e329).
+      // cvttss2si: truncation toward zero (0x96e329). DlgManager+0x40 holds
+      // the instance only around the Chore::Play (0x96e258 / 0x96e34d), so
+      // the chore's lines are tagged with it (LanguageRes 0x626ef0).
+      m.lastExchangeInstance = inst.ctx.id;
       controller = host.playExchange(n, n.priority.truncate());
+      m.lastExchangeInstance = -1;
       if (controller == null) {
         // An exchange with neither a chore nor a line plays nothing in the
         // exe either (0x96e1e3, 0x96ddc0).
@@ -212,7 +216,6 @@ class ExchangeInstance extends NodeInstance {
         return 3;
       }
       inst.ctx.controller = controller;
-      m.lastExchangeInstance = inst.ctx.id;
       return 2;
     }
     return controller!.finished ? 3 : 2;

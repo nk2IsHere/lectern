@@ -310,6 +310,29 @@ void main() {
     });
   });
 
+  group('DlgManager+0x40', () {
+    test('holds the instance only while an Exchange or Chore node plays its '
+        'chore (0x96e258/0x96e34d, 0x96991c/0x9699d2), so its lines are '
+        "tagged with the dialog's id", () {
+      host.manager = m;
+      final id = start(
+        doc([
+          startN(1, 'cs_test', 2),
+          exchangeN(2, 'cs_1.chore', 3),
+          choreN(3, 'bg.chore', 4),
+          markerN(4, 0),
+        ]),
+      );
+      for (var i = 0; i < 90 && m.isRunning(id); i++) {
+        frame();
+      }
+      expect(host.lines('play'), ['play cs_1.chore @9900']);
+      expect(host.lines('chore'), ['chore bg.chore @100']);
+      expect(host.playedInstances, [id, id]);
+      expect(m.lastExchangeInstance, -1);
+    });
+  });
+
   group('Chore', () {
     test('plays at mPriority; the chain waits for the finished flag', () {
       host.lengths['bg.chore'] = 0.1;

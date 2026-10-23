@@ -41,9 +41,11 @@ void bindSubtitleApi(LuaContext ctx) {
     return s;
   }
 
+  // 0x72b1f0: the subtitle's +0x28, nil when missing or −1.
   b('SubtitleGetDlgInstanceID', (L) {
     final s = sub(L);
-    L.push(s?.dialogInstance.toDouble());
+    final id = s?.dialogInstance ?? -1;
+    L.push(id == -1 ? null : id.toDouble());
     return 1;
   });
   b('SubtitleGetText', (L) {

@@ -110,6 +110,10 @@ class FakeHost implements FlowHost {
   final Map<int, FlowDoc> dialogs;
 
   final log = <String>[];
+
+  /// `DlgManager+0x40` as each Exchange/Chore play saw it (with [manager]).
+  DlgManager? manager;
+  final playedInstances = <int?>[];
   final controllers = <FakeController>[];
   final threads = <FakeThread>[];
 
@@ -145,6 +149,7 @@ class FakeHost implements FlowHost {
 
   @override
   FlowController? playExchange(ExchangeNode node, int priority) {
+    playedInstances.add(manager?.lastExchangeInstance);
     final file = node.chore.file ?? node.chore.toString();
     log.add('play $file @$priority');
     final c = FakeController(file, priority, lengths[file] ?? 1);
@@ -154,6 +159,7 @@ class FakeHost implements FlowHost {
 
   @override
   FlowController? playChore(ChoreNode node, int priority) {
+    playedInstances.add(manager?.lastExchangeInstance);
     final file = node.chore.file ?? node.chore.toString();
     log.add('chore $file @$priority${node.looping ? ' loop' : ''}');
     final c = FakeController(
