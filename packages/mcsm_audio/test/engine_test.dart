@@ -297,6 +297,19 @@ void main() {
       expect(b.instance(1), isNotNull, reason: '0.25 s left: rings out');
       expect(b.render(1024)[100], isNot(0));
 
+      // A zero volume (the contribution ending: a block end, a master cut's
+      // next clip) is dropped with less than 0.5 s left (0x9e234b) …
+      final z = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      z.render(4 * 48000 - 12000);
+      z.apply(const SetVolume(1, 0));
+      expect(z.render(1024)[100], isNot(0), reason: '0.25 s left: plays on');
+      // … and mutes the line with more.
+      final y = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      y.render(48000);
+      y.apply(const SetVolume(1, 0));
+      y.render(1024);
+      expect(y.render(1024).every((v) => v == 0), isTrue, reason: '3 s left');
+
       // The start check also takes the sound's length (0x9dbcc3 → slot
       // +0xc = 0x9da200): a desired position past the 4 s line doesn't
       // play (a master cut's next clip entering a line's block after the

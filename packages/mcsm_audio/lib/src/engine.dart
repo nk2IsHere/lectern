@@ -213,14 +213,21 @@ class AudioEngine implements AudioRenderer {
       case SetParameter(:final id, :final name, :final value):
         _event(id)?.setParameter(name, value);
       case SetVolume(:final id, :final volume):
-        _event(id)?.volume = volume;
+        final i = _event(id);
+        if (i == null) return;
+        // 0x9e234b: a zero volume (|v| ≤ 1e-6) for a one-shot with less
+        // than the tolerance left is dropped, so a line whose contribution
+        // ends (a block end, a master cut's next clip) under 0.5 s before
+        // its sound does rings out [EXE; ORACLE 2026-10-23: Ep104
+        // cs_rideOn_1 "Oh, no!" plays on under Lukas's line].
+        if (volume.abs() <= 1e-6 && i.def.isOneshot && _left(i) < 0.5) {
+          return;
+        }
+        i.volume = volume;
       case StopChannel(:final id):
         final i = _events[id];
         if (i == null || i.isDone) return;
-        final left =
-            i.programmerLeft ??
-            (i.def.timeline.length - i.cursor) / timelineRate;
-        if (i.def.isOneshot && left < 0.5) return;
+        if (i.def.isOneshot && _left(i) < 0.5) return;
         if (!i.setParameter('Stop Trigger', 1)) i.stop();
       case SetSpatial(:final id, :final azimuth, :final distance, :final cone):
         _event(id)?.setSpatial(azimuth, distance, cone);
@@ -238,6 +245,11 @@ class AudioEngine implements AudioRenderer {
         _snapshots.remove(id);
     }
   }
+
+  /// A channel's length minus its position (StopChannel 0x9e20f4, the
+  /// volume message 0x9e2373): a voice's are its sound's.
+  double _left(EventInstance i) =>
+      i.programmerLeft ?? (i.def.timeline.length - i.cursor) / timelineRate;
 
   /// Instances that ran out: later commands to them are dropped quietly.
   final _ended = <int>{};

@@ -1751,6 +1751,11 @@ impl Inst {
         })
     }
 
+    /// The channel's length minus its position (engine.dart `_left`).
+    fn left(&self) -> f64 {
+        self.programmer_left().unwrap_or((self.def.tl_length - self.cursor) as f64 / RATE_F)
+    }
+
     /// programmerLeft.
     fn programmer_left(&self) -> Option<f64> {
         let prog = self.programmer.as_ref()?;
@@ -3698,6 +3703,11 @@ impl Core {
             }
             OP_SET_VOLUME => {
                 if let Some(e) = self.event(cx, c.id, true) {
+                    // 0x9e234b: a zero volume for a one-shot with less than
+                    // the tolerance left is dropped (engine.dart SetVolume).
+                    if c.value.abs() <= 1e-6 && e.def.oneshot && e.left() < 0.5 {
+                        return;
+                    }
                     e.volume = c.value;
                 }
             }
@@ -3707,8 +3717,7 @@ impl Core {
                     if e.done {
                         return;
                     }
-                    let left = e.programmer_left().unwrap_or((e.def.tl_length - e.cursor) as f64 / RATE_F);
-                    if e.def.oneshot && left < 0.5 {
+                    if e.def.oneshot && e.left() < 0.5 {
                         return;
                     }
                     if !e.set_param(st, 1.0) {

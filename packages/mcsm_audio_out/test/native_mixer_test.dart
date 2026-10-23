@@ -41,6 +41,8 @@ List<(int, AudioCommand)> script(SliceAudio audio, {int every = 1, int limit = 1
       out.add((t + 14400 + rnd.nextInt(9600), SetParameter(k, p.name, p.minimum + (p.maximum - p.minimum) * rnd.nextDouble())));
     }
     if (k % 3 == 0) out.add((t + 19200, SetVolume(k, 0.5)));
+    // A zero volume, dropped on a one-shot with < 0.5 s left (0x9e234b).
+    if (k % 4 == 1) out.add((t + 60000, SetVolume(k, 0)));
     if (k % 7 == 0) {
       out.add((t + 24000, SetPaused(k, true)));
       out.add((t + 38400, SetPaused(k, false)));
