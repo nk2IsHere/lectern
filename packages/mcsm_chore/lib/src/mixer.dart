@@ -508,6 +508,7 @@ class MixParts<T> {
     required int priority,
     double mask = 1,
     double additiveMix = 1,
+    double maskScale = 1,
   }) {
     if (hasMain && coverage * mask >= 1e-5) {
       out.add(
@@ -516,7 +517,7 @@ class MixParts<T> {
           priority: priority,
           weight: coverage * mask,
           additiveMix: additiveMix * this.additiveMix,
-          maskWeight: mask,
+          maskWeight: mask * maskScale,
         ),
       );
     }
@@ -528,6 +529,7 @@ class MixParts<T> {
           weight: mask,
           additiveMix: additiveMix * this.additiveMix,
           additive: true,
+          maskWeight: mask * maskScale,
         ),
       );
     }
@@ -986,6 +988,7 @@ void addJointEntriesTo(
   required int priority,
   double mask = 1,
   double additiveMix = 1,
+  double maskScale = 1,
 }) {
   if (p.hasMain && p.coverage * mask >= 1e-5) {
     out.add(
@@ -994,7 +997,7 @@ void addJointEntriesTo(
         priority: priority,
         weight: p.coverage * mask,
         additiveMix: additiveMix * p.additiveMix,
-        maskWeight: mask,
+        maskWeight: mask * maskScale,
       ),
     );
   }
@@ -1006,6 +1009,7 @@ void addJointEntriesTo(
         weight: mask,
         additiveMix: additiveMix * p.additiveMix,
         additive: true,
+        maskWeight: mask * maskScale,
       ),
     );
   }

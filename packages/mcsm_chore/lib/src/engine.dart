@@ -1465,6 +1465,7 @@ class ChoreEngine {
                 _gather(nai, sk, frame: frame).parts(),
                 priority: rc.priority,
                 mask: gm,
+                maskScale: w,
                 dropMover: true,
                 dropProps: true,
                 additiveMix: b.additiveMix,
@@ -1511,6 +1512,12 @@ class ChoreEngine {
                 _gather(nai, sk, frame: _composeOrNull(frame, target)).parts(),
                 priority: rc.priority,
                 mask: gm,
+                // The nested mixer's entry masks lower additive layers at its
+                // resource controller's contribution (0x9ed610 w): a fading
+                // nested chore lets the look-at under it through as it fades
+                // [ORACLE 2026-10-24: Ep102 cs_potionOfSwiftness_3, Gabriel's
+                // head turns to his look-at target as the sword lunge fades].
+                maskScale: w,
                 dropMover: r.flags & 1 != 0 || agentDrops,
                 dropProps: dropProps,
                 // The nested chore's 0x400000 values (clip Location Info)
@@ -2005,6 +2012,7 @@ class _Layer {
     bool dropLocation = false,
     double additiveMix = 1,
     bool mergePath = false,
+    double maskScale = 1,
   }) {
     if (!mask.drop) {
       frame.addMixed(
@@ -2013,6 +2021,7 @@ class _Layer {
         priority,
         mask: mask.weights,
         outerAdditiveMix: additiveMix,
+        maskScale: maskScale,
       );
     }
     if (!dropProps) {
@@ -2023,6 +2032,7 @@ class _Layer {
           props.putIfAbsent(key, () => []),
           priority: priority,
           additiveMix: additiveMix,
+          maskScale: maskScale,
         );
       }
       for (final MapEntry(:key, :value) in p.private.entries) {
@@ -2031,6 +2041,7 @@ class _Layer {
           private.putIfAbsent(key, () => []),
           priority: priority,
           additiveMix: additiveMix,
+          maskScale: maskScale,
         );
       }
     }

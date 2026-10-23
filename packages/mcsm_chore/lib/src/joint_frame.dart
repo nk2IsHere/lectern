@@ -354,6 +354,7 @@ final class JointFrame {
     int priority, {
     List<double>? mask,
     double outerAdditiveMix = 1,
+    double maskScale = 1,
   }) {
     final touched = from._touched;
     for (var k = 0; k < from._nTouched; k++) {
@@ -362,11 +363,15 @@ final class JointFrame {
       if (m <= 0) continue;
       mix(from, j);
       final am = outerAdditiveMix * additiveMix;
+      // The entry's mask weight is mask · ctrl contribution · wParent
+      // (0x9ed610: `w = *e.mask · ctrl.effContribution · wParent`), so a
+      // fading nested chore masks the additive layers below it only as far
+      // as it covers them [maskScale].
       if (hasMain && coverage * m >= 1e-5) {
-        add(to, j, main, priority, coverage * m, am, false, m);
+        add(to, j, main, priority, coverage * m, am, false, m * maskScale);
       }
       if (hasAdditive && m >= 1e-5) {
-        add(to, j, additive, priority, m, am, true, m);
+        add(to, j, additive, priority, m, am, true, m * maskScale);
       }
     }
   }
