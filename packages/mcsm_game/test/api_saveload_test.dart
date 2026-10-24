@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:mcsm_chore/testing.dart' show SliceFixture;
+import 'package:mcsm_flow/mcsm_flow.dart' show SequenceElemState, SequenceState;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_game/src/resource_sets.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -21,24 +22,24 @@ void main() {
         ..writeAsStringSync(src);
 
   void prepare(SliceFixture fx) {
-        // The scene script: what Game.lua does with the restored logic —
-        // "loaded" when the logic's current script is this one.
-        script(fx.path, 'level.lua', '''
+    // The scene script: what Game.lua does with the restored logic —
+    // "loaded" when the logic's current script is this one.
+    script(fx.path, 'level.lua', '''
           rec("level", tostring(loaded), ScriptManagerGetCurrentScriptName())
           function a() rec("open a", AgentGetProperty("Hero", "Count")) end
           SceneOpen("a")
         ''');
-        fx.json('resource_sets.json', [
-          for (final (name, enabled) in [('Ep1', true), ('Ep2', false)])
-            {
-              'name': name,
-              'priority': 100,
-              'mode': 'bootable',
-              'location': '<$name>',
-              'enabled': enabled,
-              'files': <String>[],
-            },
-        ]);
+    fx.json('resource_sets.json', [
+      for (final (name, enabled) in [('Ep1', true), ('Ep2', false)])
+        {
+          'name': name,
+          'priority': 100,
+          'mode': 'bootable',
+          'location': '<$name>',
+          'enabled': enabled,
+          'files': <String>[],
+        },
+    ]);
   }
 
   setUp(() => f = SessionFixture(prepare: prepare));
@@ -100,6 +101,50 @@ void main() {
     expect(agent('Hero').position, [4.0, 5.0, 6.0]);
     expect(agent('Other').hidden, isTrue);
     expect(s.pendingLocations, isEmpty);
+  });
+
+  // all_dlg_state.prop is a runtime set like the agents' (0x55a720 →
+  // 0x55d910, +0x4 bit 4), so a save keeps the dialogs' execution counts,
+  // died flags and sequence states and LoadGame restores them: Ep104's maze
+  // vines climb on the second use after a Continue from the checkpoint the
+  // first use reached.
+  test('the dialog state is saved with the game and LoadGame restores it', () {
+    final s = f.session;
+    s.loadScript('level.lua');
+    f.tick(2);
+    final st = s.dlg.state;
+    st.countExecution(0x1234);
+    st.setDied(0x77);
+    st.setDied(-0x65abd0d27df179f); // a high-bit id (9a54…)
+    st.sequences[0x55] = SequenceState()
+      ..index = 1
+      ..usesInCycle = 1
+      ..elems.addAll([SequenceElemState(0xa, 0), SequenceElemState(0xb, -1)]);
+    f.run('''
+      local name = "logical:<User>/c.bundle"
+      Create(name, true)
+      rec(SaveGameToBundle(Load(name)))
+    ''');
+    expect(f.out.last, 'true');
+    expect(
+      s.saveGames['c.bundle']!.runtimeSets,
+      contains('all_dlg_state.prop'),
+    );
+    // Play on: more executions, another sequence step.
+    st.countExecution(0x1234);
+    st.sequences[0x55]!.index = 0;
+    f.run('LoadGame(Load("logical:<User>/c.bundle"))');
+    f.tick();
+    expect(st.executions(0x1234), 1);
+    expect(st.died(0x77), isTrue);
+    expect(st.died(-0x65abd0d27df179f), isTrue);
+    final q = st.sequences[0x55]!;
+    expect(q.index, 1);
+    expect(q.usesInCycle, 1);
+    expect(
+      [for (final e in q.elems) (e.childId, e.remaining)],
+      [(0xa, 0), (0xb, -1)],
+    );
   });
 
   test("default.save: the agents that moved, the runtime sets that aren't "

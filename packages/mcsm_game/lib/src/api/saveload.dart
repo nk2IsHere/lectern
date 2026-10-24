@@ -5,6 +5,7 @@
 // the user-store calls the SaveLoad, SaveBundles, Death and EventLog scripts
 // make. The user store is in memory (session.bundles, saveGames): `Save`
 // writes nothing, as for the prefs.
+import 'package:mcsm_flow/mcsm_flow.dart' show SequenceElemState, SequenceState;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
@@ -79,6 +80,100 @@ PropSet _clone(GameSession s, String name, PropSet set) {
   }
   _copyKeys(set, c);
   return c;
+}
+
+/// The dialogs' global runtime set (`all_dlg_state.prop`, docs/formats
+/// dialog-runtime.md).
+const dlgStateName = 'all_dlg_state.prop';
+final _execKey = symbolOfLua('id_execution_count_map');
+// The exe keys the died flags and each sequence field by
+// crc64(id, "<key>"); our container keeps them under one key each.
+final _diedKey = symbolOfLua('vis died off');
+final _seqKey = symbolOfLua('sequence state');
+
+/// The dialog state as the runtime set a save copies, or null when it has
+/// no keys (the job skips sets without own keys).
+PropSet? _dlgStateSet(GameSession s) {
+  final st = s.dlg.state;
+  if (st.executionCounts.isEmpty &&
+      st.diedOwners.isEmpty &&
+      st.sequences.isEmpty) {
+    return null;
+  }
+  final set = s.runtime.props.detached('bundle:$dlgStateName');
+  if (st.executionCounts.isNotEmpty) {
+    set.put(
+      _execKey,
+      PropValue('Map<DlgObjID,int>', {
+        for (final e in st.executionCounts.entries) hex64(e.key): e.value,
+      }),
+    );
+  }
+  if (st.diedOwners.isNotEmpty) {
+    set.put(
+      _diedKey,
+      PropValue('List<DlgObjID>', [for (final o in st.diedOwners) hex64(o)]),
+    );
+  }
+  if (st.sequences.isNotEmpty) {
+    set.put(
+      _seqKey,
+      PropValue('Map<DlgObjID,Sequence>', {
+        for (final MapEntry(key: id, value: q) in st.sequences.entries)
+          hex64(id): {
+            'complete cycles': q.completeCycles,
+            'cur elem index': q.index,
+            'finished': q.finished,
+            'final shuffle': q.finalShuffle == null
+                ? null
+                : hex64(q.finalShuffle!),
+            'elem uses in cycle': q.usesInCycle,
+            'elem data': [
+              for (final e in q.elems) [hex64(e.childId), e.remaining],
+            ],
+          },
+      }),
+    );
+  }
+  return set;
+}
+
+int _id(Object? v) =>
+    BigInt.parse(v! as String, radix: 16).toSigned(64).toInt();
+
+/// `LoadGame`'s copy of the saved `all_dlg_state.prop` over the live one.
+void _restoreDlgState(GameSession s, PropSet src) {
+  final exec = src.own(_execKey)?.value, died = src.own(_diedKey)?.value;
+  final seq = src.own(_seqKey)?.value;
+  s.dlg.state.restore(
+    executions: {
+      if (exec is Map)
+        for (final e in exec.entries) _id(e.key): (e.value as num).toInt(),
+    },
+    died: [
+      if (died is List)
+        for (final o in died) _id(o),
+    ],
+    sequences: {
+      if (seq is Map)
+        for (final e in seq.entries)
+          _id(e.key): () {
+            final m = e.value as Map;
+            final q = SequenceState()
+              ..completeCycles = (m['complete cycles'] as num).toInt()
+              ..index = (m['cur elem index'] as num).toInt()
+              ..finished = m['finished'] == true
+              ..finalShuffle = m['final shuffle'] == null
+                  ? null
+                  : _id(m['final shuffle'])
+              ..usesInCycle = (m['elem uses in cycle'] as num).toInt();
+            for (final d in (m['elem data'] as List).cast<List>()) {
+              q.elems.add(SequenceElemState(_id(d[0]), (d[1] as num).toInt()));
+            }
+            return q;
+          }(),
+    },
+  );
 }
 
 /// The runtime set's resource name, `"<agent>:<scene>" Runtime Properties`
@@ -213,6 +308,19 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     byCrc[crc] = name;
     save.runtimeSets[name] = set.name;
   }
+  // The dialogs' runtime set (0x55a720 → 0x55d910 makes `all_dlg_state.prop`
+  // in the same runtime location with the same +0x4 bit 4 the job tests):
+  // execution counts, died flags and sequence states are saved too, so a
+  // loaded checkpoint resumes a Sequence where it was (Ep104's maze vines:
+  // the second use climbs).
+  final dlgSet = _dlgStateSet(s);
+  if (dlgSet != null) {
+    final crc = symbolOfLua(dlgStateName);
+    if (byCrc.remove(crc) case final oldKey?) entries.remove(oldKey);
+    entries[dlgStateName] = dlgSet;
+    byCrc[crc] = dlgStateName;
+    save.runtimeSets[dlgStateName] = dlgStateName;
+  }
   // PostSave (0x55bb40).
   if (s.saveDepth > 0 && --s.saveDepth == 0 && s.saveFinished.isNotEmpty) {
     ctx.sm.doString(s.saveFinished);
@@ -235,6 +343,10 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
     final src = byCrc[symbolOfLua(name)];
     if (src == null) {
       s.log('ScriptError: LoadGame: $bundle has no $name');
+      continue;
+    }
+    if (setName == dlgStateName) {
+      _restoreDlgState(s, src);
       continue;
     }
     final live = s.runtime.props.named(setName)..clearLocal();

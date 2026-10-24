@@ -40,6 +40,25 @@ class DlgState {
   /// Its destructor (0x9c6f10).
   void releaseInput(int id) => inputs.remove(id);
 
+  /// The execution counts by node id (`id_execution_count_map`).
+  Map<int, int> get executionCounts => Map.unmodifiable(_executions);
+
+  /// The diesOff owners that died.
+  Set<int> get diedOwners => Set.unmodifiable(_died);
+
+  /// A loaded save's state (`LoadGame` replaces `all_dlg_state.prop`'s keys
+  /// with the saved copy): counts, died flags and sequences.
+  void restore({
+    required Map<int, int> executions,
+    required Iterable<int> died,
+    required Map<int, SequenceState> sequences,
+  }) {
+    clear();
+    _executions.addAll(executions);
+    _died.addAll(died);
+    this.sequences.addAll(sequences);
+  }
+
   /// `DlgClearRuntimeState` (0x709cc0).
   void clear() {
     _executions.clear();
