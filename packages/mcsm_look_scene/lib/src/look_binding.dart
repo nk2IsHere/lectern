@@ -58,6 +58,12 @@ class _Draw {
   final Node node;
   final String agent, group;
 
+  /// The render-to-texture keys of its texture instance under [renderKeysOf]
+  /// (an AgentLook's answers never change; perf: two keyed lookups per draw
+  /// per frame, render_textures.dart).
+  AgentLook? renderKeysOf;
+  TextureRenderKeys? renderKeys;
+
   /// The primitive drawn: hidden while its diffuse texture's `- Visible`
   /// key is false (AgentLook.textureVisible).
   MeshPrimitive? prim;
@@ -116,7 +122,11 @@ class _Draw {
   /// they were: an [AgentLook] is rebuilt when the agent's properties change
   /// and caches each key itself, so for the same look they can't differ.
   AgentLook? keysOf;
-  int uvEpoch = 0;
+  int uvEpoch = 0, instanceEpoch = 0;
+
+  /// [readKeys] read the texture instance's keys again for the same look
+  /// (their epoch moved) since the update last looked.
+  bool instanceRead = false;
   late Vector4 uvKeys;
   late Vector3 tintKeys;
   late bool visibleKey;
@@ -133,16 +143,25 @@ class _Draw {
   /// Reads [look]'s texture keys for this set unless they were read from it.
   void readKeys(AgentLook look) {
     if (identical(keysOf, look)) {
-      // The look stayed but this texture's UV keys moved (LookFrame.refresh).
+      // The look stayed but this texture's UV keys or instance keys moved
+      // (LookFrame.refresh).
       final epoch = look.textureTransformEpochOf(tt.diffuseTexture);
-      if (uvEpoch == epoch) return;
-      uvEpoch = epoch;
-      keysRead = true;
-      uvKeys = look.textureTransform(tt.diffuseTexture);
+      if (uvEpoch != epoch) {
+        uvEpoch = epoch;
+        keysRead = true;
+        uvKeys = look.textureTransform(tt.diffuseTexture);
+      }
+      final ie = look.textureInstanceEpochOf(tt.diffuseTexture);
+      if (instanceEpoch != ie) {
+        instanceEpoch = ie;
+        instanceRead = true;
+        instanceKeys = look.textureInstance(tt.diffuseTexture);
+      }
       return;
     }
     keysOf = look;
     uvEpoch = look.textureTransformEpochOf(tt.diffuseTexture);
+    instanceEpoch = look.textureInstanceEpochOf(tt.diffuseTexture);
     keysRead = true;
     uvKeys = look.textureTransform(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
@@ -155,7 +174,12 @@ class _Draw {
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
   }
 
-  static String _file(String path) => path.split(RegExp(r'[/\\]')).last;
+  // The last `/` or `\` separated part (perf: a split by a RegExp per draw
+  // whenever a look was re-read).
+  static String _file(String path) {
+    final i = math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    return i < 0 ? path : path.substring(i + 1);
+  }
 
   /// The set's glow this frame: the instance's Glow Intensity when ≥ 0, else
   /// mGlowIntensity (0x6a1fd0), × sVertexAlpha (the agent's × the
@@ -167,6 +191,33 @@ class _Draw {
 }
 
 /// A triangle set's outline hull (converter 3g-r2) and its material.
+/// An agent's bounds centre (LookBinding._agentMid) and what it was
+/// computed from: each node's world transform version and mesh.
+class _KeptMid {
+  _KeptMid(List<Node> nodes, this.mid)
+    : versions = Int64List.fromList([
+        // ignore: invalid_use_of_internal_member
+        for (final n in nodes) n.worldTransformVersion,
+      ]),
+      meshes = [for (final n in nodes) n.mesh];
+  final Vector3 mid;
+  final Int64List versions;
+  final List<Mesh?> meshes;
+
+  bool matches(List<Node> nodes) {
+    if (nodes.length != versions.length) return false;
+    for (var i = 0; i < nodes.length; i++) {
+      final n = nodes[i];
+      // ignore: invalid_use_of_internal_member
+      if (n.worldTransformVersion != versions[i] ||
+          !identical(n.mesh, meshes[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
 class _Outline {
   _Outline(this.agent, this.material, this.tt, this.prim);
   final String agent;
@@ -1628,12 +1679,25 @@ class LookBinding {
     }
   }
 
-  /// The view depth (along the camera's [forward] from [eye]) of the centre
-  /// of [nodes]' world bounds (an agent's mesh nodes), clamped to the alpha
-  /// key's 0–200 units.
-  static double _agentDepth(List<Node> nodes, Vector3 eye, Vector3 forward) {
-    var lo = Vector3.all(double.infinity),
-        hi = Vector3.all(double.negativeInfinity);
+  /// The centre of [nodes]' world bounds (an agent's mesh nodes; their
+  /// first node's origin when no mesh is bounded), null without nodes: the
+  /// alpha key's depth is its view depth (along the camera's forward from
+  /// the eye), clamped to 0–200 units.
+  static Vector3? _agentMid(List<Node> nodes) {
+    // The corners go through scratch vectors (the same float32 steps as a
+    // new Vector3 per corner; perf: 8 allocations per primitive per blended
+    // agent each frame).
+    var lo = _depthLo..setValues(
+          double.infinity,
+          double.infinity,
+          double.infinity,
+        ),
+        hi = _depthHi..setValues(
+          double.negativeInfinity,
+          double.negativeInfinity,
+          double.negativeInfinity,
+        );
+    final corner = _depthCorner, c = _depthPoint;
     var any = false;
     for (final n in nodes) {
       final m = n.globalTransform;
@@ -1641,13 +1705,12 @@ class LookBinding {
         final b = p.geometry.localBounds;
         if (b == null) continue;
         for (var i = 0; i < 8; i++) {
-          final c = m.transformed3(
-            Vector3(
-              i & 1 == 0 ? b.min.x : b.max.x,
-              i & 2 == 0 ? b.min.y : b.max.y,
-              i & 4 == 0 ? b.min.z : b.max.z,
-            ),
+          corner.setValues(
+            i & 1 == 0 ? b.min.x : b.max.x,
+            i & 2 == 0 ? b.min.y : b.max.y,
+            i & 4 == 0 ? b.min.z : b.max.z,
           );
+          m.transformed3(corner, c);
           Vector3.min(lo, c, lo);
           Vector3.max(hi, c, hi);
           any = true;
@@ -1655,13 +1718,40 @@ class LookBinding {
       }
     }
     if (!any) {
-      if (nodes.isEmpty) return 0;
+      if (nodes.isEmpty) return null;
       lo = nodes.first.globalTransform.getTranslation();
       hi = lo;
     }
-    final c = (lo + hi)..scale(0.5);
-    return (c - eye).dot(forward).clamp(0.0, 200.0);
+    return (lo + hi)..scale(0.5);
   }
+
+  /// The alpha key's view depth of [nodes] ([_agentMid]), each agent's
+  /// bounds centre kept while its nodes' world transforms and meshes stay
+  /// (perf: eight corner transforms per primitive per blended agent each
+  /// frame; the camera moves, the agents mostly don't). The same centre, so
+  /// the same depth.
+  double _agentDepthKept(
+    String agent,
+    List<Node> nodes,
+    Vector3 eye,
+    Vector3 forward,
+  ) {
+    final k = _depthKept[agent];
+    if (k != null && k.matches(nodes)) {
+      return (k.mid - eye).dot(forward).clamp(0.0, 200.0);
+    }
+    final mid = _agentMid(nodes);
+    if (mid == null) return 0;
+    _depthKept[agent] = _KeptMid(nodes, mid);
+    return (mid - eye).dot(forward).clamp(0.0, 200.0);
+  }
+
+  final _depthKept = <String, _KeptMid>{};
+
+  static final _depthLo = Vector3.zero(),
+      _depthHi = Vector3.zero(),
+      _depthCorner = Vector3.zero(),
+      _depthPoint = Vector3.zero();
 
   /// Microseconds spent in [update] phases (refresh, lights,
   /// solve, apply) and the frames counted.
@@ -1790,7 +1880,7 @@ class LookBinding {
         if (_sortKey[n] case (final sub, true, _)) {
           final d = agentDepth ??= eye == null
               ? 0.0
-              : _agentDepth(nodes, eye, forward!);
+              : _agentDepthKept(agent, nodes, eye, forward!);
           final q = ((1 - d * 0.005) * 4095).floor();
           order = layer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
         }
@@ -1925,7 +2015,8 @@ class LookBinding {
     }
     for (final d in o.draws) {
       if (d.variantLoaded ||
-          d.uvEpoch != look.textureTransformEpochOf(d.tt.diffuseTexture)) {
+          d.uvEpoch != look.textureTransformEpochOf(d.tt.diffuseTexture) ||
+          d.instanceEpoch != look.textureInstanceEpochOf(d.tt.diffuseTexture)) {
         return false;
       }
     }
@@ -2087,18 +2178,24 @@ class LookBinding {
     final look = frame.agent(o.look.agent);
     final sc = frame.scene;
     final bool rebuild;
+    // A texture instance's keys read again for the same look (their epoch
+    // moved: the Wither cube's Glow Intensity pulse) go through the inputs
+    // as a new look's would.
+    var instancesRead = false;
+    for (final d in o.draws) {
+      d.readKeys(look);
+      if (d.instanceRead) {
+        d.instanceRead = false;
+        instancesRead = true;
+      }
+    }
     if (frameSame &&
         o.inputs != null &&
         identical(o.inputsLook, look) &&
-        o.inputsDraws == o.draws.length) {
-      for (final d in o.draws) {
-        d.readKeys(look);
-      }
+        o.inputsDraws == o.draws.length &&
+        !instancesRead) {
       rebuild = false;
     } else {
-      for (final d in o.draws) {
-        d.readKeys(look);
-      }
       final inputs = [
         sc.fogEnabled,
         sc.fogNear,

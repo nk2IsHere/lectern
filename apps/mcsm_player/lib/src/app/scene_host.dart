@@ -673,7 +673,11 @@ final class _LookReads implements LookReads {
       store.keyClock(k)!,
       store.keyClock(sym)!,
       value,
-      AgentLook.isTextureTransformKey(key),
+      AgentLook.isTextureTransformKey(key)
+          ? _KeyRead.uvKey
+          : AgentLook.textureInstanceStem(key) != null
+          ? _KeyRead.instanceKey
+          : _KeyRead.otherKey,
     );
   }
 
@@ -686,8 +690,9 @@ final class _LookReads implements LookReads {
     if (!identical(_setOf(agent, e), set)) return LookReadsChange.other;
     final store = set.store;
     final structSame = store.structClock == r.structClock;
-    var uvMoved = false;
+    var moved = false;
     _moved.clear();
+    _movedInstances.clear();
     for (final kr in r.reads.values) {
       final kc = store.keyClock(kr.k)!, sc = store.keyClock(kr.sym)!;
       if (structSame && kc == kr.kClock && sc == kr.symClock) continue;
@@ -696,20 +701,32 @@ final class _LookReads implements LookReads {
         ..kClock = kc
         ..symClock = sc;
       if (_same(now, kr.value)) continue;
-      if (!kr.uv) return LookReadsChange.other;
-      // The look reads this texture's UV keys again (dropTextureTransforms).
-      uvMoved = true;
+      // The look reads this texture's UV keys (dropTextureTransforms) or
+      // instance keys (dropTextureInstances) again; any other key, the
+      // whole look.
+      switch (kr.kind) {
+        case _KeyRead.uvKey:
+          _moved.add(AgentLook.textureTransformStem(kr.key)!);
+        case _KeyRead.instanceKey:
+          _movedInstances.add(AgentLook.textureInstanceStem(kr.key)!);
+        default:
+          return LookReadsChange.other;
+      }
+      moved = true;
       kr.value = now;
-      _moved.add(AgentLook.textureTransformStem(kr.key)!);
     }
     r.structClock = store.structClock;
-    return uvMoved ? LookReadsChange.textureTransforms : LookReadsChange.none;
+    return moved ? LookReadsChange.textureKeys : LookReadsChange.none;
   }
 
   final _moved = <String>{};
+  final _movedInstances = <String>{};
 
   @override
   Iterable<String> get movedStems => _moved;
+
+  @override
+  Iterable<String> get movedInstanceStems => _movedInstances;
 
   /// Whether a property value read now is the one read before: numbers of
   /// the same type comparing equal (−0.0 apart from 0.0), equal strings and
@@ -754,15 +771,17 @@ final class _KeyRead {
     this.kClock,
     this.symClock,
     this.value,
-    this.uv,
+    this.kind,
   );
   final String key;
   final int k, sym;
   int kClock, symClock;
   Object? value;
 
-  /// Only texture transforms read it.
-  final bool uv;
+  /// What reads it: only texture transforms ([uvKey]), only texture
+  /// instances ([instanceKey]), or the look otherwise ([otherKey]).
+  final int kind;
+  static const otherKey = 0, uvKey = 1, instanceKey = 2;
 }
 
 /// One memoized answer of a look's valueOf (SceneHost): valid while the set,

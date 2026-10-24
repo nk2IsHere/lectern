@@ -41,9 +41,15 @@ extension _RenderTextures on LookBinding {
     for (final o in _objects) {
       final look = frame.agent(o.look.agent);
       for (final d in o.draws) {
-        final keys =
-            look.textureRender(d.tt.diffuseTexture) ??
-            look.textureRender(d.tt.diffuseFile);
+        final TextureRenderKeys? keys;
+        if (identical(d.renderKeysOf, look)) {
+          keys = d.renderKeys;
+        } else {
+          keys = d.renderKeys =
+              look.textureRender(d.tt.diffuseTexture) ??
+              look.textureRender(d.tt.diffuseFile);
+          d.renderKeysOf = look;
+        }
         if (keys == null) {
           if (d.renderTarget != null) _unbindTarget(d);
           continue;

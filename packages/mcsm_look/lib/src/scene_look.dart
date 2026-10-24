@@ -505,6 +505,45 @@ class AgentLook {
 
   final _instance = <String, TextureInstanceKeys>{};
 
+  /// Forgets the [textureInstance]s of [stems] read so far (their keys
+  /// moved; nothing else this look read did: LookFrame.refresh).
+  void dropTextureInstances(Iterable<String> stems) {
+    for (final stem in stems) {
+      _instance.remove(stem);
+      _instanceEpochs[stem] = ++_instanceCounter;
+    }
+  }
+
+  final _instanceEpochs = <String, int>{};
+  int _instanceCounter = 0;
+
+  /// Bumped for [texture]'s stem by [dropTextureInstances]: a reader that
+  /// kept its [textureInstance] reads it again.
+  int textureInstanceEpochOf(String? texture) =>
+      texture == null || _instanceEpochs.isEmpty
+      ? 0
+      : _instanceEpochs[_stem(texture)] ?? 0;
+
+  /// The texture stem a [textureInstance] key is for (the stem followed by
+  /// `- Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity` or
+  /// `- Light Intensity`), or null for another key. Nothing else of the
+  /// look reads them.
+  static String? textureInstanceStem(String key) =>
+      _instanceStem.putIfAbsent(key, () {
+        for (final s in _instanceSuffixes) {
+          if (key.endsWith(s)) return key.substring(0, key.length - s.length);
+        }
+        return null;
+      });
+  static final _instanceStem = <String, String?>{};
+  static const _instanceSuffixes = [
+    ' - Alpha Mode',
+    ' - Alpha Ref',
+    ' - Alpha',
+    ' - Glow Intensity',
+    ' - Light Intensity',
+  ];
+
   /// A diffuse (slot-0) texture instance's draw keys on this agent:
   /// `<stem> - Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity` and
   /// `- Light Intensity` [EXE 0x697a60 registers them; 0x6a6100.. hook their

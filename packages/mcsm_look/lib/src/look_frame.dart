@@ -104,17 +104,23 @@ abstract interface class LookReads {
   void begin(String agent);
 
   /// Whether a value [agent]'s look read since its [begin] can have changed:
-  /// none, only texture UV keys ([AgentLook.isTextureTransformKey], which
-  /// the record then takes as read now; their stems in [movedStems]), or
-  /// others.
+  /// none, only texture keys (UV keys, [AgentLook.isTextureTransformKey],
+  /// their stems in [movedStems]; texture instance keys,
+  /// [AgentLook.textureInstanceStem], theirs in [movedInstanceStems]; the
+  /// record then takes them as read now), or others.
   LookReadsChange changed(String agent);
 
   /// The texture stems whose UV keys moved, as of the last [changed] that
-  /// answered [LookReadsChange.textureTransforms].
+  /// answered [LookReadsChange.textureKeys].
   Iterable<String> get movedStems;
+
+  /// The texture stems whose instance keys (Alpha Mode, Alpha, Alpha Ref,
+  /// Glow Intensity, Light Intensity) moved, as of the last [changed] that
+  /// answered [LookReadsChange.textureKeys].
+  Iterable<String> get movedInstanceStems;
 }
 
-enum LookReadsChange { none, textureTransforms, other }
+enum LookReadsChange { none, textureKeys, other }
 
 /// One frame of S1's per-object lighting over the slice: the scene's light
 /// agents (keys re-read each frame), the scene look, the agents' looks and
@@ -426,11 +432,15 @@ class LookFrame {
           case LookReadsChange.none:
             _versions[name] = now;
             return false;
-          case LookReadsChange.textureTransforms:
-            // Only its flipbooks moved (the fire's Move V every frame):
-            // the look stays, its UV keys are read again.
+          case LookReadsChange.textureKeys:
+            // Only its flipbooks moved (the fire's Move V every frame) or a
+            // texture instance's keys (the Wither cube's Glow Intensity
+            // pulse, clouds' Alpha): the look stays, those keys are read
+            // again.
             _versions[name] = now;
-            _agents[name]!.dropTextureTransforms(r!.movedStems);
+            _agents[name]!
+              ..dropTextureTransforms(r!.movedStems)
+              ..dropTextureInstances(r.movedInstanceStems);
             return false;
           case LookReadsChange.other || null:
             return true;
