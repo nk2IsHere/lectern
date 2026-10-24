@@ -61,7 +61,16 @@ class MainFlutterWindow: NSWindow {
     // enlarge. CursorHider keeps NSCursor's hide/unhide paired and shows the
     // cursor while the app is inactive.
     let hider = cursorHider
+    // An unattended or capture run never moves or hides the user's pointer,
+    // whatever the game thinks of its focus (a replayed route carries the
+    // recorded "focus", so free walk's reticle warps used to grab the user's
+    // mouse during agents' runs, 2026-10-24).
+    let unattended = Self.unattended
     cursor.setMethodCallHandler { [weak self] call, result in
+      if unattended {
+        result(nil)
+        return
+      }
       if call.method == "setHidden" {
         hider.wanted = (call.arguments as? Bool) ?? false
         result(nil)
@@ -158,6 +167,16 @@ class MainFlutterWindow: NSWindow {
 
   /// Unattended runs never become the key window (no keyboard focus).
   private var background = false
+
+  /// Captures, --background=on, or MCSM_BACKGROUND=1 (unless
+  /// --background=off): the runs nobody watches.
+  static var unattended: Bool {
+    let args = CommandLine.arguments
+    return args.contains(where: { $0.hasPrefix("--capture=") })
+      || args.contains("--background=on")
+      || (ProcessInfo.processInfo.environment["MCSM_BACKGROUND"] == "1"
+        && !args.contains("--background=off"))
+  }
   private var activity: NSObjectProtocol?
   override var canBecomeKey: Bool { background ? false : super.canBecomeKey }
   override var canBecomeMain: Bool { background ? false : super.canBecomeMain }

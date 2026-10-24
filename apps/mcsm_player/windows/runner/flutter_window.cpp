@@ -43,6 +43,13 @@ bool FlutterWindow::OnCreate() {
                  result) {
         const auto* args =
             std::get_if<flutter::EncodableList>(call.arguments());
+        // An unattended or capture run never moves the user's pointer,
+        // whatever the game thinks of its focus (a replayed route carries
+        // the recorded focus).
+        if (IsBackground()) {
+          result->Success();
+          return;
+        }
         if (call.method_name() == "warp" && args != nullptr &&
             args->size() == 2 && flutter_controller_) {
           const auto* x = std::get_if<double>(&(*args)[0]);

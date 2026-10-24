@@ -43,6 +43,7 @@ class Win32Window {
   // on top and out of the taskbar, and doesn't take mouse clicks. Set before
   // Create.
   void SetBackground(bool background) { background_ = background; }
+  bool IsBackground() const { return background_; }
 
   // Release OS resources associated with window.
   void Destroy();

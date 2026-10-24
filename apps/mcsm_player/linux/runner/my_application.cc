@@ -54,8 +54,17 @@ static bool is_background(char** argv) {
 // the reticle re-centres every frame) move the OS pointer. (x, y) are Flutter
 // logical coordinates, top-left origin of the view. Wayland doesn't let
 // clients move the pointer, so there it does nothing.
+// Set from is_background() at activation: an unattended or capture run never
+// moves the user's pointer, whatever the game thinks of its focus (a replayed
+// route carries the recorded focus).
+static bool g_unattended = false;
+
 static void cursor_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                            gpointer user_data) {
+  if (g_unattended) {
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
   FlView* view = FL_VIEW(user_data);
   FlValue* args = fl_method_call_get_args(call);
   if (strcmp(fl_method_call_get_name(call), "warp") == 0 &&
@@ -111,6 +120,7 @@ static void my_application_activate(GApplication* application) {
   }
 
   const bool background = is_background(self->dart_entrypoint_arguments);
+  g_unattended = background;
   if (background) {
     // --window=WxH: an unattended run at a play size (default 480x270).
     int w = 480, h = 270;
