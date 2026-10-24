@@ -388,6 +388,11 @@ class AgentLook {
   final ValueOf _v;
   final _uv = <String, Vector4>{};
 
+  /// [renderScale] on this look's keys (Render Axis Scale × Render Global
+  /// Scale), read once per look (perf: the shadow pass asked for every
+  /// caster every frame). Not to be changed in place.
+  late final Vector3 renderScaleValue = renderScale(_v, agent);
+
   /// Forgets the [textureTransform]s of [stems] read so far (their keys
   /// moved; nothing else this look read did: LookFrame.refresh).
   void dropTextureTransforms(Iterable<String> stems) {

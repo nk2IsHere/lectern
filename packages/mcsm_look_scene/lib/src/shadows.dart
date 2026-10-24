@@ -1656,12 +1656,37 @@ class TtShadows {
     if (identical(_opaqueBoxFrame, scene)) return _opaqueBoxNow;
     _opaqueBoxFrame = scene;
     final rs = scene.renderScene;
+    // The opaque items, by agent box or own bounds, kept while the item set
+    // and the materials stay (no lookup per item per frame); their bounds'
+    // union kept while no item's bounds changed.
     if (!identical(_keptScene, rs) ||
-        _keptBounds != rs.boundsRevision ||
+        _keptStructure != rs.structureRevision ||
         _keptMaterials != _materialsVersion) {
       _keptScene = rs;
-      _keptBounds = rs.boundsRevision;
+      _keptStructure = rs.structureRevision;
       _keptMaterials = _materialsVersion;
+      _keptBounds = -1;
+      final owners = <AgentBody>{};
+      final boxed = <RenderItem>[];
+      var loose = false;
+      for (final it in rs.items) {
+        if (!_opaque.containsKey(it.material)) continue;
+        if (it.worldBounds != null) {
+          boxed.add(it);
+        } else if (bounds.ownerOf(it) case final ob?) {
+          owners.add(ob);
+        } else {
+          // Unbounded now; a later bounds change moves it to the boxed list
+          // (the bounds revision covers bounded ↔ unbounded too: P29).
+          boxed.add(it);
+        }
+      }
+      _keptOwners = owners.toList();
+      _keptItems = boxed;
+      _keptLoose = loose;
+    }
+    if (_keptBounds != rs.boundsRevision) {
+      _keptBounds = rs.boundsRevision;
       final kept = _keptBox;
       kept.min.setValues(double.infinity, double.infinity, double.infinity);
       kept.max.setValues(
@@ -1669,29 +1694,32 @@ class TtShadows {
         double.negativeInfinity,
         double.negativeInfinity,
       );
-      final owners = <AgentBody>{};
-      var loose = false, finite = true;
-      for (final it in rs.items) {
-        if (!_opaque.containsKey(it.material)) continue;
-        if (it.worldBounds case final b?) {
-          if (!b.min.x.isFinite ||
-              !b.min.y.isFinite ||
-              !b.min.z.isFinite ||
-              !b.max.x.isFinite ||
-              !b.max.y.isFinite ||
-              !b.max.z.isFinite) {
-            finite = false;
+      var usable = !_keptLoose;
+      for (final it in _keptItems) {
+        final b = it.worldBounds;
+        if (b == null) {
+          // No bounds of its own: an agent's box must hold it.
+          final ob = bounds.ownerOf(it);
+          if (ob == null) {
+            usable = false;
+            break;
           }
-          Vector3.min(kept.min, b.min, kept.min);
-          Vector3.max(kept.max, b.max, kept.max);
-        } else if (bounds.ownerOf(it) case final ob?) {
-          owners.add(ob);
-        } else {
-          loose = true;
+          if (!_keptOwners.contains(ob)) _keptOwners = [..._keptOwners, ob];
+          continue;
         }
+        if (!b.min.x.isFinite ||
+            !b.min.y.isFinite ||
+            !b.min.z.isFinite ||
+            !b.max.x.isFinite ||
+            !b.max.y.isFinite ||
+            !b.max.z.isFinite) {
+          usable = false;
+          break;
+        }
+        Vector3.min(kept.min, b.min, kept.min);
+        Vector3.max(kept.max, b.max, kept.max);
       }
-      _keptOwners = owners.toList();
-      _keptUsable = finite && !loose;
+      _keptUsable = usable;
     }
     if (!_keptUsable) return _opaqueBoxNow = null;
     final box = _opaqueBoxScratch
@@ -1719,7 +1747,9 @@ class TtShadows {
   void noteMaterials() => _materialsVersion++;
   int _materialsVersion = 0;
   Object? _keptScene;
-  int _keptBounds = -1, _keptMaterials = -1;
+  int _keptBounds = -1, _keptMaterials = -1, _keptStructure = -1;
+  List<RenderItem> _keptItems = const [];
+  bool _keptLoose = false;
   final _keptBox = Aabb3();
   List<AgentBody> _keptOwners = const [];
   bool _keptUsable = false;

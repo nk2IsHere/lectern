@@ -1188,7 +1188,7 @@ class LookBinding {
           (agent, node, meshesOf(agent)),
       ],
       agentNodes: agentNodes.values.toSet(),
-      scaleOf: (agent) => renderScale(frame.valueOf, agent),
+      scaleOf: (agent) => frame.agent(agent).renderScaleValue,
       skinnedOf: (mesh) => skinned[mesh],
       // The outline hulls are pushed out in clip space: never culled.
       cullable: (item) =>
@@ -1226,7 +1226,7 @@ class LookBinding {
               (agent, agentNodes[agent]!, meshesOf(agent)),
         ],
         agentNodes: agentNodes.values.toSet(),
-        scaleOf: (agent) => renderScale(frame.valueOf, agent),
+        scaleOf: (agent) => frame.agent(agent).renderScaleValue,
         warn: warn,
         bounds: agentBounds,
       );
