@@ -500,6 +500,8 @@ void bindSelectableApi(LuaContext ctx) {
 // --- Picking (D3): a ray from each scene's camera through the point,
 // against the Selectable boxes of visible agents in shown scenes; the
 // highest scene priority wins, then the nearest hit.
+final _gameSelectable = symbolOfLua('Game Selectable');
+
 GameAgent? pickAt(
   GameSession s,
   double sx,
@@ -529,7 +531,7 @@ GameAgent? pickAt(
       final box = selectableBox(s, a);
       if (box == null) continue;
       if (selectableOnly &&
-          s.propsOf(a).get(symbolOfLua('Game Selectable'))?.value != true) {
+          s.propsOf(a).get(_gameSelectable)?.value != true) {
         continue;
       }
       final t = rayBox(a, box, cp, dir);

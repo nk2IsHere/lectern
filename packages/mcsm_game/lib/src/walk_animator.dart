@@ -38,7 +38,12 @@ class WalkAnimator {
   /// Set when a chore drove the agent's absoluteNode this frame.
   bool choreMoved = false;
 
-  Object? _key(String k) => s.propsOf(agent).get(symbolOfLua(k))?.value;
+  Object? _key(String k) =>
+      s.propsOf(agent).get(_symbols[k] ??= symbolOfLua(k))?.value;
+
+  /// The key names' Symbols (the callers pass literals; perf: a CRC-64 of
+  /// the name per lookup, several lookups per walking agent per frame).
+  static final _symbols = <String, int>{};
   double _num(String k, double d) => switch (_key(k)) {
     final num v => v.toDouble(),
     _ => d,
