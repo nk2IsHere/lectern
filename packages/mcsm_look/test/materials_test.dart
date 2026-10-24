@@ -515,6 +515,13 @@ void main() {
     );
     // Force As Alpha: Depth Write decides.
     expect(look({'Render Force As Alpha': true}).blendDepthWrite, isTrue);
+    // The alpha-path flag (0x6a2005): Constant Alpha set (>= 0, any value
+    // up to and over 1) or Force As Alpha.
+    expect(plain.alphaPath, isFalse);
+    expect(look({'Render Constant Alpha': 1.0}).alphaPath, isTrue);
+    expect(look({'Render Constant Alpha': 0.0}).alphaPath, isTrue);
+    expect(look({'Render Constant Alpha': -1.0}).alphaPath, isFalse);
+    expect(look({'Render Force As Alpha': true}).alphaPath, isTrue);
     expect(
       look({
         'Render Force As Alpha': true,
