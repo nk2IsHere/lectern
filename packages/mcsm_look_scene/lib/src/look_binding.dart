@@ -122,7 +122,12 @@ class _Draw {
   /// they were: an [AgentLook] is rebuilt when the agent's properties change
   /// and caches each key itself, so for the same look they can't differ.
   AgentLook? keysOf;
-  int uvEpoch = 0, instanceEpoch = 0;
+  int uvEpoch = 0, instanceEpoch = 0, emissiveEpoch = 0;
+
+  /// The emissive texture's file name (null: none).
+  late final String? emissiveFile = tt.emissive == null
+      ? null
+      : _file(tt.emissive!);
 
   /// [readKeys] read the texture instance's keys again for the same look
   /// (their epoch moved) since the update last looked.
@@ -157,19 +162,24 @@ class _Draw {
         instanceRead = true;
         instanceKeys = look.textureInstance(tt.diffuseTexture);
       }
+      final ee = look.textureInstanceEpochOf(emissiveFile);
+      if (emissiveEpoch != ee) {
+        emissiveEpoch = ee;
+        instanceRead = true;
+        emissiveKey = look.emissiveIntensity(emissiveFile);
+      }
       return;
     }
     keysOf = look;
     uvEpoch = look.textureTransformEpochOf(tt.diffuseTexture);
     instanceEpoch = look.textureInstanceEpochOf(tt.diffuseTexture);
+    emissiveEpoch = look.textureInstanceEpochOf(emissiveFile);
     keysRead = true;
     uvKeys = look.textureTransform(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
     visibleKey = look.textureVisible(tt.diffuseTexture);
     instanceKeys = look.textureInstance(tt.diffuseTexture);
-    emissiveKey = look.emissiveIntensity(
-      tt.emissive == null ? null : _file(tt.emissive!),
-    );
+    emissiveKey = look.emissiveIntensity(emissiveFile);
     lookTexture =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
   }
@@ -2016,7 +2026,8 @@ class LookBinding {
     for (final d in o.draws) {
       if (d.variantLoaded ||
           d.uvEpoch != look.textureTransformEpochOf(d.tt.diffuseTexture) ||
-          d.instanceEpoch != look.textureInstanceEpochOf(d.tt.diffuseTexture)) {
+          d.instanceEpoch != look.textureInstanceEpochOf(d.tt.diffuseTexture) ||
+          d.emissiveEpoch != look.textureInstanceEpochOf(d.emissiveFile)) {
         return false;
       }
     }

@@ -510,6 +510,7 @@ class AgentLook {
   void dropTextureInstances(Iterable<String> stems) {
     for (final stem in stems) {
       _instance.remove(stem);
+      _emissive.remove(stem);
       _instanceEpochs[stem] = ++_instanceCounter;
     }
   }
@@ -518,16 +519,17 @@ class AgentLook {
   int _instanceCounter = 0;
 
   /// Bumped for [texture]'s stem by [dropTextureInstances]: a reader that
-  /// kept its [textureInstance] reads it again.
+  /// kept its [textureInstance] or [emissiveIntensity] reads it again.
   int textureInstanceEpochOf(String? texture) =>
       texture == null || _instanceEpochs.isEmpty
       ? 0
       : _instanceEpochs[_stem(texture)] ?? 0;
 
-  /// The texture stem a [textureInstance] key is for (the stem followed by
-  /// `- Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity` or
-  /// `- Light Intensity`), or null for another key. Nothing else of the
-  /// look reads them.
+  /// The texture stem a [textureInstance] or [emissiveIntensity] key is for
+  /// (the stem followed by `- Alpha Mode`, `- Alpha`, `- Alpha Ref`,
+  /// `- Glow Intensity`, `- Light Intensity` or `- Light Intensity
+  /// Emissive`), or null for another key. Nothing else of the look reads
+  /// them.
   static String? textureInstanceStem(String key) =>
       _instanceStem.putIfAbsent(key, () {
         for (final s in _instanceSuffixes) {
@@ -542,6 +544,7 @@ class AgentLook {
     ' - Alpha',
     ' - Glow Intensity',
     ' - Light Intensity',
+    ' - Light Intensity Emissive',
   ];
 
   /// A diffuse (slot-0) texture instance's draw keys on this agent:

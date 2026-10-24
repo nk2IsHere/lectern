@@ -115,7 +115,7 @@ abstract interface class LookReads {
   Iterable<String> get movedStems;
 
   /// The texture stems whose instance keys (Alpha Mode, Alpha, Alpha Ref,
-  /// Glow Intensity, Light Intensity) moved, as of the last [changed] that
+  /// Glow Intensity, Light Intensity, Light Intensity Emissive) moved, as of the last [changed] that
   /// answered [LookReadsChange.textureKeys].
   Iterable<String> get movedInstanceStems;
 }
