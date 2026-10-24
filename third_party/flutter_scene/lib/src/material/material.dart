@@ -689,6 +689,13 @@ abstract class Material {
   @internal
   bool get translucentDepthWrite => false;
 
+  /// mcsm P26: the blend this material draws with on the translucent path,
+  /// in place of the premultiplied "over" (ONE, ONE_MINUS_SOURCE_ALPHA)
+  /// every translucent record gets otherwise. Null (the default) keeps it.
+  /// For blends the shader output can't express, such as a multiply by the
+  /// destination colour.
+  gpu.ColorBlendEquation? translucentBlendEquation;
+
   /// Whether this translucent material joins the visible-surface depth that
   /// depth of field and depth-reading custom passes see. Defaults to
   /// [translucentDepthWrite].

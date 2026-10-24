@@ -201,3 +201,11 @@ Files: `render_view.dart`, `render/scene_pass.dart`, `scene.dart`.
 - `Scene.renderViews(keepTick: true)`: the call leaves the tick `update` ran for the next call, so the frame's render-to-texture views, rendered before the frame's own view, see the same scene state and the frame's render doesn't tick a second time (a tick refreshes every item's layers from its node, which would undo the look's per-view exclusions).
 
 Unset, nothing changes.
+
+## P26: a material's own blend on the translucent path
+
+Files: `material/material.dart`, `scene_encoder.dart`.
+
+`Material.translucentBlendEquation`: the colour blend a translucent record draws with, in place of the premultiplied "over" (ONE, ONE_MINUS_SOURCE_ALPHA) every translucent record gets. The encoder sets it per record where it changes. S1's alpha modes 6/13/14 (DESTCOLOR, ZERO), 7 (ZERO, INVSRCCOLOR) and 9 (REVSUBTRACT, SRCALPHA, ONE) blend in ways the shader's output can't express under "over" [EXE 0x4f67a0]; mcsm_look_scene's TtMesh sets it for them.
+
+Unset, nothing changes.

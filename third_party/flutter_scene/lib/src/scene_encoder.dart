@@ -880,6 +880,18 @@ base class SceneEncoder {
   // projection (which disables it).
   late final ProjectionParams? _lodProjection;
   final List<_OpaqueRecord> _opaqueRecords = [];
+
+  /// The premultiplied "over" every translucent record draws with unless its
+  /// material names another (mcsm P26).
+  static final gpu.ColorBlendEquation _overBlend = gpu.ColorBlendEquation(
+    colorBlendOperation: gpu.BlendOperation.add,
+    sourceColorBlendFactor: gpu.BlendFactor.one,
+    destinationColorBlendFactor: gpu.BlendFactor.oneMinusSourceAlpha,
+    alphaBlendOperation: gpu.BlendOperation.add,
+    sourceAlphaBlendFactor: gpu.BlendFactor.one,
+    destinationAlphaBlendFactor: gpu.BlendFactor.oneMinusSourceAlpha,
+  );
+
   final List<_TranslucentRecord> _translucentRecords = [];
   final List<_TranslucentRecord> _displayReferredRecords = [];
   static final List<_OpaqueRecord> _opaqueRecordPool = [];
@@ -2601,20 +2613,18 @@ base class SceneEncoder {
     final encodeWatch = profileRendering ? (Stopwatch()..start()) : null;
     _renderPass.setDepthWriteEnable(false);
     _renderPass.setColorBlendEnable(true);
-    _renderPass.setColorBlendEquation(
-      gpu.ColorBlendEquation(
-        colorBlendOperation: gpu.BlendOperation.add,
-        sourceColorBlendFactor: gpu.BlendFactor.one,
-        destinationColorBlendFactor: gpu.BlendFactor.oneMinusSourceAlpha,
-        alphaBlendOperation: gpu.BlendOperation.add,
-        sourceAlphaBlendFactor: gpu.BlendFactor.one,
-        destinationAlphaBlendFactor: gpu.BlendFactor.oneMinusSourceAlpha,
-      ),
-    );
+    _renderPass.setColorBlendEquation(_overBlend);
+    // mcsm P26: a material's own blend, set only where it changes.
+    gpu.ColorBlendEquation? boundBlend;
 
     while (_translucentCursor < end) {
       final record = _translucentRecords[_translucentCursor++];
       _renderPass.setDepthWriteEnable(record.material.translucentDepthWrite);
+      final blend = record.material.translucentBlendEquation;
+      if (!identical(blend, boundBlend)) {
+        _renderPass.setColorBlendEquation(blend ?? _overBlend);
+        boundBlend = blend;
+      }
       // Set per record, like the depth write above, so a projection volume
       // drawn with `always` cannot leak that test into the next draw.
       _renderPass.setDepthCompareOperation(
