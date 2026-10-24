@@ -299,8 +299,13 @@ class FrameRecorder {
       _encoders++;
       () async {
         try {
+          // A UI layer keeps its alpha (straight, as PNG wants it), so a
+          // viewer can lay it over its 3D frame; the 3D frame is opaque.
+          final layer = _isLayer(path);
           final raw = await image.toByteData(
-            format: ui.ImageByteFormat.rawRgba,
+            format: layer
+                ? ui.ImageByteFormat.rawStraightRgba
+                : ui.ImageByteFormat.rawRgba,
           );
           final (w, h) = (image.width, image.height);
           image.dispose();
@@ -308,7 +313,7 @@ class FrameRecorder {
           final bytes = TransferableTypedData.fromList([
             raw.buffer.asUint8List(),
           ]);
-          await _writePng(path, bytes, w, h);
+          await _writePng(path, bytes, w, h, alpha: layer);
         } finally {
           _encoders--;
           _pump();
@@ -334,16 +339,27 @@ Future<void> _writePng(
   String path,
   TransferableTypedData bytes,
   int w,
-  int h,
-) => Isolate.run(() {
+  int h, {
+  bool alpha = false,
+}) => Isolate.run(() {
   final rgba = bytes.materialize().asUint8List();
-  File(path).writeAsBytesSync(encodePng(rgba, w, h));
+  File(path).writeAsBytesSync(encodePng(rgba, w, h, alpha: alpha));
 });
 
-/// [rgba] (8-bit RGBA rows, top first) as an RGB PNG: unfiltered rows, zlib
-/// level 1 (fast; the alpha of the frame is dropped).
-Uint8List encodePng(Uint8List rgba, int width, int height) {
-  final rows = Uint8List((width * 3 + 1) * height);
+/// Whether [path] is a UI layer's image (`NNNN.<tag>.png`).
+bool _isLayer(String path) =>
+    RegExp(r'\d{4}\.[^/.]+\.png$').hasMatch(path);
+
+/// [rgba] (8-bit RGBA rows, top first) as a PNG: unfiltered rows, zlib
+/// level 1 (fast). RGB unless [alpha] (then RGBA, straight alpha).
+Uint8List encodePng(
+  Uint8List rgba,
+  int width,
+  int height, {
+  bool alpha = false,
+}) {
+  final channels = alpha ? 4 : 3;
+  final rows = Uint8List((width * channels + 1) * height);
   var o = 0, i = 0;
   for (var y = 0; y < height; y++) {
     rows[o++] = 0;
@@ -351,6 +367,7 @@ Uint8List encodePng(Uint8List rgba, int width, int height) {
       rows[o++] = rgba[i];
       rows[o++] = rgba[i + 1];
       rows[o++] = rgba[i + 2];
+      if (alpha) rows[o++] = rgba[i + 3];
       i += 4;
     }
   }
@@ -375,7 +392,7 @@ Uint8List encodePng(Uint8List rgba, int width, int height) {
           ..setUint32(0, width)
           ..setUint32(4, height)
           ..setUint8(8, 8) // bit depth
-          ..setUint8(9, 2)) // RGB
+          ..setUint8(9, alpha ? 6 : 2)) // RGBA or RGB
         .buffer
         .asUint8List(),
   );

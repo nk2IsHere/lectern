@@ -129,6 +129,18 @@ void main() {
     expect(sphereInView(Vector3(0, 0, -10), 1, null), isTrue);
   });
 
+  test('encodePng(alpha: true): an RGBA PNG (a UI layer keeps its alpha)', () {
+    final rgba = Uint8List.fromList([
+      for (var i = 0; i < 2; i++) ...[i * 10, i * 10 + 1, i * 10 + 2, 100 + i],
+    ]);
+    final png = encodePng(rgba, 2, 1, alpha: true);
+    final b = ByteData.sublistView(png);
+    expect((png[24], png[25]), (8, 6));
+    final idatLen = b.getUint32(33);
+    final rows = ZLibDecoder().convert(png.sublist(41, 41 + idatLen));
+    expect(rows, [0, 0, 1, 2, 100, 10, 11, 12, 101]);
+  });
+
   test('encodePng: an RGB PNG of unfiltered rows (alpha dropped)', () {
     final rgba = Uint8List.fromList([
       for (var i = 0; i < 6; i++) ...[i * 10, i * 10 + 1, i * 10 + 2, i],
