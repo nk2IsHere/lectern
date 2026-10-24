@@ -29,6 +29,9 @@ Future<PreprocessedMaterial> loadTtMaterial({
     package: 'mcsm_look_scene',
   );
   _ttMesh[m] = true;
+  // S1 culls back faces unless the set is DoubleSided, on the alpha path too
+  // (flutter_scene P30): the verb backings turned 180° show their back.
+  m.translucentDoubleSided = true;
   // The alpha modes "over" can't express (flutter_scene P26).
   if (blend) m.translucentBlendEquation = blendEquation;
   // `Render Depth Test` false: no depth test (flutter_scene P26).

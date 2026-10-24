@@ -229,3 +229,11 @@ Files: `render/shadow_encoder.dart`.
 Files: `render/render_scene.dart`, `components/mesh_component.dart`, `components/instanced_mesh_component.dart`.
 
 `RenderScene.boundsRevision` is bumped whenever an item is added or removed or any item's world bounds change (BVH members through `markBvhStructureDirty`/`markBvhBoundsDirty`, the others through the new `noteItemBoundsChanged`). While it holds, every item's `worldBounds` is as it was, so a caller can keep a union of them: mcsm_look_scene's shadow pass keeps its opaque items' box across frames.
+
+## P30: translucent double-sided materials may draw both faces
+
+Files: `material/preprocessed_material.dart`.
+
+`PreprocessedMaterial.translucentDoubleSided`: a double-sided material on the translucent path draws both faces (cull none), as the opaque path does. flutter_scene culls a translucent double-sided surface's back faces (one face per draw keeps its depth sort stable). S1's mesh pass culls back faces unless the set is DoubleSided on the alpha path too [EXE; docs/formats/visual.md "Translucent draws"]: the reticle's verb backings, turned 180° about Y by `ui_reticle_textBlocking*`, show their back face. mcsm_look_scene's TtMesh sets it.
+
+Unset, nothing changes.

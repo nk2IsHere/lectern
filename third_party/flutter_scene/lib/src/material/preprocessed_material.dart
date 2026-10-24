@@ -636,6 +636,11 @@ class PreprocessedMaterial extends Material implements HotReloadableFmat {
     );
   }
 
+  /// Whether a translucent draw of this double-sided material draws both
+  /// faces too (mcsm P30). Off, a translucent double-sided surface keeps one
+  /// face per draw (flutter_scene's default, below).
+  bool translucentDoubleSided = false;
+
   @override
   @internal
   gpu.CullMode get renderCullMode {
@@ -643,7 +648,9 @@ class PreprocessedMaterial extends Material implements HotReloadableFmat {
     // sorting remains stable.
     // TODO(translucent-sorting): emit and sort front/back surface draws
     // independently, then disable culling for double-sided materials.
-    if (_culling == FmatCulling.back && doubleSided && isOpaque()) {
+    if (_culling == FmatCulling.back &&
+        doubleSided &&
+        (isOpaque() || translucentDoubleSided)) {
       return gpu.CullMode.none;
     }
     return _cullMode(_culling);
