@@ -875,7 +875,7 @@ class TtShadows {
       if (items.isEmpty) continue;
       if (cullToView &&
           viewProjection != null &&
-          _outOfView(c, viewProjection)) {
+          _outOfView(c, viewProjection, travel)) {
         continue;
       }
       visible.add((c, items));
@@ -1556,26 +1556,47 @@ class TtShadows {
     return corners;
   }
 
-  /// Whether [c]'s box is wholly outside one side of the camera's view
-  /// (or behind it).
-  bool _outOfView(AgentBody c, Matrix4 vp) {
+  /// How far behind its caster a shadow is followed when culling: the map's
+  /// receivers past the box's far plane read the caster's depth (the
+  /// reference saturates), so a shadow reaches without limit along the
+  /// light; 1 km is past every S1 camera's far plane (600).
+  static const _shadowReach = 1000.0;
+
+  /// Whether nothing [c] shadows can be in the camera's view: its box and the
+  /// box moved [_shadowReach] along the light's [travel] (the convex volume
+  /// its shadow can fall in) are wholly outside one plane of the view
+  /// (left, right, bottom, top, or behind the eye). The exe culls no caster
+  /// by the view: 0x680450 walks the frame's render list, which holds every
+  /// render object (0x481860 adds the main view to each entry the camera's
+  /// exclusion set doesn't name, 0x5f9d90), and the map pass has no frustum
+  /// test (pass +0x48 = 0, 0x6aa970). So this only skips maps that change no
+  /// pixel. Testing the box alone (until 2026-10-24) dropped casters standing
+  /// just outside the frame whose shadows fall inside it: they popped in as
+  /// the camera drifted (Ep103 sorenValleyDestroyed `cs_shellShock_12` at
+  /// 12.26 s, Axel's shadow over Magnus; run 20261022-150129 dump 9).
+  bool _outOfView(AgentBody c, Matrix4 vp, Vector3 travel) {
     final corners = _corners(c);
     if (corners == null) return false;
     var left = 0, right = 0, below = 0, above = 0, behind = 0;
     final p = _corner;
-    for (final t in corners) {
-      // Telltale frame → flutter_scene's (z mirrored).
-      vp.transform(p..setValues(t.x, t.y, -t.z, 1));
-      if (p.w <= 0) {
-        behind++;
-        continue;
-      }
-      if (p.x < -p.w) left++;
-      if (p.x > p.w) right++;
-      if (p.y < -p.w) below++;
-      if (p.y > p.w) above++;
+    final dx = travel.x * _shadowReach,
+        dy = travel.y * _shadowReach,
+        dz = travel.z * _shadowReach;
+    for (var i = 0; i < 2 * corners.length; i++) {
+      final t = corners[i % corners.length];
+      final k = i < corners.length ? 0.0 : 1.0;
+      // Telltale frame → flutter_scene's (z mirrored); the clip-space
+      // half-spaces x + w ≥ 0 … hold for points behind the eye too.
+      vp.transform(
+        p..setValues(t.x + k * dx, t.y + k * dy, -(t.z + k * dz), 1),
+      );
+      if (p.w <= 0) behind++;
+      if (p.x + p.w < 0) left++;
+      if (p.w - p.x < 0) right++;
+      if (p.y + p.w < 0) below++;
+      if (p.w - p.y < 0) above++;
     }
-    final n = corners.length;
+    final n = 2 * corners.length;
     return behind == n || left == n || right == n || below == n || above == n;
   }
 
