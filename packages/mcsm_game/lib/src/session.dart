@@ -891,7 +891,14 @@ class GameSession implements SceneHooks {
             f.uri.pathSegments.last.toLowerCase(): f,
         };
         final f = files['${name.toLowerCase()}.json'];
-        if (f == null) return null;
+        if (f == null) {
+          // The Lua or a prop names boxes the slice lacks: pathing and
+          // direct control get none (PosOnWalkBoxes → (0,0,0)).
+          runtime.log.add(runtime.time, 'warning', {
+            'what': 'walk boxes $name not in the slice',
+          });
+          return null;
+        }
         try {
           return WalkBoxes.load(
             (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
