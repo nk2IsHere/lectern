@@ -386,6 +386,12 @@ class ParticleEmitter {
     final p = params;
     final s = dt * p.timeScale;
     final dragK = p.drag;
+    // Through scratch vectors, each step the operator it stands for (`v * k`
+    // is a float32 vector of v·k, then added): the same values without three
+    // vectors per particle per frame (perf). The acceleration step is the
+    // same vector for every particle.
+    final step = _step, acc = _accStep..setFrom(p.acceleration);
+    acc.scale(s);
     for (var i = 0; i < particles.length;) {
       final q = particles[i];
       q.age += s * p.lifeUpdate;
@@ -397,16 +403,26 @@ class ParticleEmitter {
         continue;
       }
       if (!p.localSpace) q.position.add(_teleport);
-      q.position.add(q.velocity * (s * p.speedWeight));
-      q.velocity.add(p.acceleration * s);
+      q.position.add(
+        step
+          ..setFrom(q.velocity)
+          ..scale(s * p.speedWeight),
+      );
+      q.velocity.add(acc);
       if (dragK != 0 && q.maxSize > 0) {
-        q.velocity.add(q.velocity * (-(dragK / q.maxSize) * s));
+        q.velocity.add(
+          step
+            ..setFrom(q.velocity)
+            ..scale(-(dragK / q.maxSize) * s),
+        );
       }
       q.rotation += q.rotationSpeed * s;
       i++;
     }
     _teleport.setZero();
   }
+
+  final _step = Vector3.zero(), _accStep = Vector3.zero();
 
   final _sample = Float32List(12);
 
