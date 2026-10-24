@@ -88,10 +88,30 @@ struct Pads {
 
 static PADS: Mutex<Option<Pads>> = Mutex::new(None);
 
-/// Starts gilrs on the first call; then drains its events (they update its
-/// state) and reads the pad in use.
-#[no_mangle]
-pub extern "C" fn mcsm_pad_read() -> PadReading {
+/// One connected pad in the list (`mcsm_pad_device`): its SDL GUID (the
+/// same for two pads of one model), which of the pads with that GUID it is
+/// (in connection order), and its name. `present` 0 past the end.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct PadDevice {
+    pub present: u8,
+    pub reserved: [u8; 3],
+    /// The n-th connected pad with this [`PadDevice::uuid`] (0-based).
+    pub nth: u32,
+    pub uuid: [u8; 16],
+    pub name: [u8; 64],
+}
+
+/// Which pad the player plays with.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Choice {
+    /// The last one a button or stick moved on, else the first (Auto).
+    Any,
+    /// The `nth` connected pad with this GUID; none while it isn't there.
+    Pad { uuid: [u8; 16], nth: u32 },
+}
+
+fn with_pads<T>(f: impl FnOnce(&mut Pads, &mut Gilrs) -> T, unavailable: T) -> T {
     let mut guard = match PADS.lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
@@ -108,11 +128,10 @@ pub extern "C" fn mcsm_pad_read() -> PadReading {
             .ok(),
         active: None,
     });
-    let Some(gilrs) = pads.gilrs.as_mut() else {
-        let mut r = PadReading::none();
-        r.unavailable = 1;
-        return r;
+    let Some(mut gilrs) = pads.gilrs.take() else {
+        return unavailable;
     };
+    // Drain the events: they update gilrs' state and the last pad used.
     while let Some(ev) = gilrs.next_event() {
         match ev.event {
             EventType::ButtonPressed(..) => pads.active = Some(ev.id),
@@ -121,18 +140,96 @@ pub extern "C" fn mcsm_pad_read() -> PadReading {
             _ => {}
         }
     }
-    if pads
-        .active
-        .is_some_and(|id| !gilrs.connected_gamepad(id).is_some_and(|g| g.is_connected()))
-    {
-        pads.active = None;
+    let r = f(pads, &mut gilrs);
+    pads.gilrs = Some(gilrs);
+    r
+}
+
+/// The connected pads in connection order, with each one's place among the
+/// pads of its GUID.
+fn connected(gilrs: &Gilrs) -> Vec<(GamepadId, [u8; 16], u32)> {
+    let mut out: Vec<(GamepadId, [u8; 16], u32)> = Vec::new();
+    for (id, pad) in gilrs.gamepads() {
+        let uuid = pad.uuid();
+        let nth = out.iter().filter(|(_, u, _)| *u == uuid).count() as u32;
+        out.push((id, uuid, nth));
     }
-    if pads.active.is_none() {
-        pads.active = gilrs.gamepads().next().map(|(id, _)| id);
-    }
-    let Some(pad) = pads.active.and_then(|id| gilrs.connected_gamepad(id)) else {
-        return PadReading::none();
-    };
+    out
+}
+
+fn put_name(dst: &mut [u8; 64], name: &str) {
+    let b = name.as_bytes();
+    let n = b.len().min(dst.len() - 1);
+    dst[..n].copy_from_slice(&b[..n]);
+}
+
+/// The `i`-th connected pad (starts gilrs on the first call).
+#[no_mangle]
+pub extern "C" fn mcsm_pad_device(i: u32) -> PadDevice {
+    let none = PadDevice { present: 0, reserved: [0; 3], nth: 0, uuid: [0; 16], name: [0; 64] };
+    with_pads(
+        |_, gilrs| {
+            let list = connected(gilrs);
+            let Some(&(id, uuid, nth)) = list.get(i as usize) else { return none };
+            let mut d = PadDevice { present: 1, nth, uuid, ..none };
+            put_name(&mut d.name, gilrs.gamepad(id).name());
+            d
+        },
+        none,
+    )
+}
+
+/// The pad in use now (Auto): the last one a button or stick moved on, else
+/// the first connected one. Starts gilrs on the first call.
+#[no_mangle]
+pub extern "C" fn mcsm_pad_read() -> PadReading {
+    read(Choice::Any)
+}
+
+/// The chosen pad: the `nth` connected pad whose GUID is `uuid_hi` ‖
+/// `uuid_lo` (big-endian halves); not connected while it isn't there, and
+/// every other pad is ignored.
+#[no_mangle]
+pub extern "C" fn mcsm_pad_read_chosen(uuid_hi: u64, uuid_lo: u64, nth: u32) -> PadReading {
+    let mut uuid = [0u8; 16];
+    uuid[..8].copy_from_slice(&uuid_hi.to_be_bytes());
+    uuid[8..].copy_from_slice(&uuid_lo.to_be_bytes());
+    read(Choice::Pad { uuid, nth })
+}
+
+fn read(choice: Choice) -> PadReading {
+    let mut unavailable = PadReading::none();
+    unavailable.unavailable = 1;
+    with_pads(
+        |pads, gilrs| {
+            let id = match choice {
+                Choice::Any => {
+                    if pads
+                        .active
+                        .is_some_and(|id| !gilrs.connected_gamepad(id).is_some_and(|g| g.is_connected()))
+                    {
+                        pads.active = None;
+                    }
+                    if pads.active.is_none() {
+                        pads.active = gilrs.gamepads().next().map(|(id, _)| id);
+                    }
+                    pads.active
+                }
+                Choice::Pad { uuid, nth } => connected(gilrs)
+                    .into_iter()
+                    .find(|(_, u, n)| *u == uuid && *n == nth)
+                    .map(|(id, _, _)| id),
+            };
+            match id.and_then(|id| gilrs.connected_gamepad(id)) {
+                Some(pad) => reading(&pad),
+                None => PadReading::none(),
+            }
+        },
+        unavailable,
+    )
+}
+
+fn reading(pad: &gilrs::Gamepad<'_>) -> PadReading {
     let mut r = PadReading::none();
     r.connected = 1;
     r.xbox = u8::from(pad.vendor_id() == Some(MICROSOFT));
@@ -158,9 +255,7 @@ pub extern "C" fn mcsm_pad_read() -> PadReading {
     r.right_y = axis(Axis::RightStickY);
     r.left_trigger = trigger(Button::LeftTrigger2);
     r.right_trigger = trigger(Button::RightTrigger2);
-    let name = pad.name().as_bytes();
-    let n = name.len().min(r.name.len() - 1);
-    r.name[..n].copy_from_slice(&name[..n]);
+    put_name(&mut r.name, pad.name());
     r
 }
 
@@ -253,6 +348,20 @@ mod tests {
     #[test]
     fn reading_is_c_sized() {
         assert_eq!(std::mem::size_of::<PadReading>(), 4 + 4 + 6 * 4 + 64);
+    }
+
+    #[test]
+    fn device_is_c_sized() {
+        assert_eq!(std::mem::size_of::<PadDevice>(), 4 + 4 + 16 + 64);
+    }
+
+    #[test]
+    fn no_chosen_pad_reads_as_none() {
+        let r = mcsm_pad_read_chosen(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210, 7);
+        assert_eq!(r.connected, 0);
+        assert_eq!(r.buttons, 0);
+        // The list ends with a non-present entry.
+        assert_eq!(mcsm_pad_device(1000).present, 0);
     }
 
     #[test]

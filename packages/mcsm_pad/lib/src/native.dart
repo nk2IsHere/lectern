@@ -35,3 +35,25 @@ final class NativePadReading extends ffi.Struct {
 
 @ffi.Native<NativePadReading Function()>(symbol: 'mcsm_pad_read')
 external NativePadReading padRead();
+
+/// `PadDevice` (native/src/lib.rs), returned by value.
+final class NativePadDevice extends ffi.Struct {
+  @ffi.Uint8()
+  external int present;
+  @ffi.Array(3)
+  external ffi.Array<ffi.Uint8> reserved;
+  @ffi.Uint32()
+  external int nth;
+  @ffi.Array(16)
+  external ffi.Array<ffi.Uint8> uuid;
+  @ffi.Array(64)
+  external ffi.Array<ffi.Uint8> name;
+}
+
+@ffi.Native<NativePadDevice Function(ffi.Uint32)>(symbol: 'mcsm_pad_device')
+external NativePadDevice padDevice(int i);
+
+@ffi.Native<NativePadReading Function(ffi.Uint64, ffi.Uint64, ffi.Uint32)>(
+  symbol: 'mcsm_pad_read_chosen',
+)
+external NativePadReading padReadChosen(int uuidHi, int uuidLo, int nth);

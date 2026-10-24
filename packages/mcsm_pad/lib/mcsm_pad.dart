@@ -55,20 +55,78 @@ class PadReading {
   bool pressed(PadButton b) => (buttons >> b.index) & 1 != 0;
 }
 
-/// The host's pads. The first [read] starts gilrs.
+/// A connected pad as the device list names it: its SDL GUID ([uuid], 32
+/// hex digits; the same for two pads of one model), which of the pads with
+/// that GUID it is ([nth], in connection order), and its name.
+class PadDevice {
+  const PadDevice({required this.uuid, this.nth = 0, required this.name});
+  final String uuid;
+  final int nth;
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PadDevice && other.uuid == uuid && other.nth == nth;
+
+  @override
+  int get hashCode => Object.hash(uuid, nth);
+
+  @override
+  String toString() => '$name ($uuid#$nth)';
+}
+
+String _text(Array<Uint8> a, int n) {
+  final b = <int>[];
+  for (var i = 0; i < n && a[i] != 0; i++) {
+    b.add(a[i]);
+  }
+  return utf8.decode(b, allowMalformed: true);
+}
+
+/// The host's pads. The first call starts gilrs.
 class HostPads {
   bool _unavailable = false;
 
   /// gilrs could not start: pads are never read.
   bool get unavailable => _unavailable;
 
-  /// The pad in use now: the last one a button or stick moved on, else the
-  /// first connected one.
+  /// The pad to play with: null for any (the last one used, else the
+  /// first), else only that one (none while it isn't connected).
+  PadDevice? chosen;
+
+  /// The connected pads, in connection order.
+  List<PadDevice> devices() {
+    if (_unavailable) return const [];
+    final out = <PadDevice>[];
+    try {
+      for (var i = 0; i < 64; i++) {
+        final d = padDevice(i);
+        if (d.present == 0) break;
+        final hex = StringBuffer();
+        for (var k = 0; k < 16; k++) {
+          hex.write(d.uuid[k].toRadixString(16).padLeft(2, '0'));
+        }
+        out.add(PadDevice(uuid: '$hex', nth: d.nth, name: _text(d.name, 64)));
+      }
+    } on Object {
+      _unavailable = true;
+      return const [];
+    }
+    return out;
+  }
+
+  /// The pad in use now (see [chosen]).
   PadReading read() {
     if (_unavailable) return PadReading.none;
     final NativePadReading r;
     try {
-      r = padRead();
+      final c = chosen;
+      if (c == null) {
+        r = padRead();
+      } else {
+        final (hi, lo) = uuidHalves(c.uuid);
+        r = padReadChosen(hi, lo, c.nth);
+      }
     } on Object {
       // The library failed to load: no pads.
       _unavailable = true;
@@ -79,10 +137,6 @@ class HostPads {
       return PadReading.none;
     }
     if (r.connected == 0) return PadReading.none;
-    final name = <int>[];
-    for (var i = 0; i < 64 && r.name[i] != 0; i++) {
-      name.add(r.name[i]);
-    }
     return PadReading(
       connected: true,
       xbox: r.xbox != 0,
@@ -91,7 +145,22 @@ class HostPads {
       rightStick: (r.rightX, r.rightY),
       leftTrigger: r.leftTrigger,
       rightTrigger: r.rightTrigger,
-      name: utf8.decode(name, allowMalformed: true),
+      name: _text(r.name, 64),
     );
   }
+}
+
+/// A GUID's 32 hex digits as two 64-bit halves (big-endian; a bad string
+/// reads as zeros).
+(int, int) uuidHalves(String hex) {
+  int half(int at) {
+    var v = 0;
+    for (var i = at; i < at + 16; i++) {
+      final d = i < hex.length ? int.tryParse(hex[i], radix: 16) ?? 0 : 0;
+      v = (v << 4) | d;
+    }
+    return v;
+  }
+
+  return (half(0), half(16));
 }
