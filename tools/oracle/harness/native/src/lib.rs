@@ -17,6 +17,7 @@ mod game;
 mod input;
 mod log;
 mod lua;
+mod pad;
 mod server;
 mod trace;
 

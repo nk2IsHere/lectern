@@ -1,0 +1,42 @@
+# The exe's own pad poll over a stand-in pad: the Begin events S1's Input.lua sees (wrapped handlers; restarts the game).
+restart
+wait "Input_OnGamepadEvent ~= nil" 120
+pause
+lua "H_ev = {} local function rec(e) table.insert(H_ev, string.format('%x %d %.6f %.6f %s', e.code, e.type, e.x, e.y, tostring(e.controller))) end local g, t = Input_OnGamepadEvent, Input_OnGamepadTrigger Input_OnGamepadEvent = function(e) rec(e) return g(e) end Input_OnGamepadTrigger = function(e) rec(e) return t(e) end return true"
+pad attach=true
+step 2 0.033333335
+pad buttons=1
+step 1 0.033333335
+pad buttons=0
+step 1 0.033333335
+pad buttons=1
+step 1 0.033333335
+pad buttons=0
+step 1 0.033333335
+pad buttons=1
+step 1 0.033333335
+pad buttons=0
+step 20 0.033333335
+pad buttons=1
+step 1 0.033333335
+pad buttons=0
+step 1 0.033333335
+pad lx=65535 ly=0
+step 1 0.033333335
+step 1 0.033333335
+pad lx=40000 ly=32767
+step 1 0.033333335
+pad lx=50000 ly=20000 rx=0 ry=16383
+step 1 0.033333335
+pad lx=32767 ly=32767 rx=32767 ry=32767 z=65535
+step 1 0.033333335
+pad z=0
+step 1 0.033333335
+pad z=32767 pov=4500
+step 1 0.033333335
+pad pov=9000 buttons=192
+step 1 0.033333335
+pad pov=-1 buttons=0
+step 1 0.033333335
+lua "return Input_UseCursor(), table.concat(H_ev, '|')"
+resume 0

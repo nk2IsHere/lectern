@@ -51,6 +51,12 @@ $H help                                     # the DLL's command list
 
 `dart tools/oracle/harness.dart run <file>` runs a script of these lines over one connection (`#` comments, `${NAME}` from the environment, `<command> > file` saves a result). `restart` restarts the game and reconnects. See `scripts/biome-montage.txt` (frames), `scripts/treehouse-choice.txt` (dialog and choices), `scripts/biome-state.txt` (state at a dump's moment).
 
+## A stand-in game pad (`pad`)
+
+The VM has no game pad, so the exe's pad poll (0x576370) has no device and does nothing. `pad attach=true` puts a small stand-in DirectInput device in the exe's device pointer and marks a pad found (as an Xbox pad); `pad buttons=<mask> pov=<hundredths|-1> lx= ly= rx= ry= z=` (DirectInput values, 0–65535, 32767 at rest) sets its state, which the exe's own poll then reads every frame and turns into its events (dead zone, the double-A rule, the hat, the trigger axis). `pad detach=true` takes the device out again.
+
+These memory writes exist only to drive the real exe for comparisons inside the VM. Nothing like them is in the port: the player reads real pads (every pad gilrs supports, by button position) and the game's pad state, `InputHasJoystick` and `IsJoystickXbox` come from that (docs/formats/engine-api.md "Game pads"). Examples: `scripts/pad-poll.txt` (the events Input.lua sees for a set of pad states), `scripts/pad-choice.txt` (the treehouse's first choice taken with A, frames).
+
 ## Protocol 1
 
 One JSON object per line, UTF-8, over the socket (the client reaches it with `ssh home-workstation ssh -p 2222 -W 127.0.0.1:7878 mcsm@127.0.0.1`).

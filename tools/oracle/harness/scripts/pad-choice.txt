@@ -1,0 +1,30 @@
+# Ep101 treehouse first choice with the pad (OUT=<mac dir>): A picks choice 1 ("Huh?"), frames before and after.
+restart
+debug-start Minecraft101 "Forest Treehouse"
+lua "PlayerChoice_Set(4) return true"
+pad attach=true
+wait "#H.choices() > 0" 300
+pause
+lua "H_t0 = GetTotalTime() return H_t0, Input_UseCursor()"
+step 30 0.033333335
+pad buttons=1
+step 1 0.033333335
+pad buttons=0
+step 8 0.033333335
+lua "return Input_UseCursor(), InputMapperIsActive('Dialog')"
+capture C:\mcsm\oracle\harness\padchoice1 1 30
+step 30 0.033333335
+capture.stop
+pad buttons=1
+step 1 0.033333335
+pad buttons=0
+lua "return GetTotalTime() - H_t0"
+capture C:\mcsm\oracle\harness\padchoice2 3 60
+events.log path=C:\mcsm\oracle\harness\padchoice2\events.jsonl
+step 180 0.033333335
+events.log
+capture.stop
+dialog
+fetch C:\mcsm\oracle\harness\padchoice1 ${OUT}/pad1
+fetch C:\mcsm\oracle\harness\padchoice2 ${OUT}/pad2
+resume 0

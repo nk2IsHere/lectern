@@ -11,7 +11,7 @@
 use crossbeam_channel::Sender;
 use serde_json::{json, Value};
 
-use crate::{capture, d3d, events, exe, game, input, lua, VERSION, PROTOCOL};
+use crate::{capture, d3d, events, exe, game, input, lua, pad, VERSION, PROTOCOL};
 
 pub struct Reply {
     id: Value,
@@ -75,6 +75,7 @@ pub static COMMANDS: &[Command] = &[
     Command { name: "capture.flush", on: On::Main, help: "answers when every queued PNG is on disk", run: capture::flush },
     Command { name: "shot", on: On::Main, help: "{path} saves the next presented frame; answers when the PNG is written (the game must be running or stepping)", run: capture::shot },
     Command { name: "input", on: On::Main, help: "{key|code, action=press|down|up, x?, y?, agent?} queues an input event the way the WndProc does (keys by VK, mouse left 0x1080 / right 0x1081)", run: input::input },
+    Command { name: "pad", on: On::Main, help: "{attach?, detach?, buttons?: mask, pov?: hundredths|-1, lx?, ly?, rx?, ry?, z?: 0-65535} a stand-in DirectInput Xbox pad the exe's own poll (0x576370) reads; attach installs it and marks a pad found", run: pad::pad },
     Command { name: "gate", on: On::Main, help: "{open?: bool} reads or sets the input gate (window-active flag 0xdd3d3f; closed = input dropped)", run: input::gate },
     Command { name: "trace", on: On::Any, help: "-> and clears the last marks (frame begin/end, Present + thread id)", run: crate::trace::take },
     Command { name: "mem.read", on: On::Any, help: "{addr, len<=65536} -> hex", run: mem_read },
