@@ -860,6 +860,7 @@ class TtShadows {
     // mouth/eye variant, a toggled prop) isn't drawn by the mesh pass
     // (0x6a1ed4) and casts nothing here either.
     final visible = <(AgentBody, List<RenderItem>)>[];
+    _opaqueBoxFrame = null;
     // An off shadow light builds no pass (0x682f50); the projectors still do.
     for (final c in light.on ? _casters : const <AgentBody>[]) {
       if (!_visible(c.node)) continue;
@@ -875,7 +876,7 @@ class TtShadows {
       if (items.isEmpty) continue;
       if (cullToView &&
           viewProjection != null &&
-          _outOfView(c, viewProjection, travel)) {
+          _outOfView(c, viewProjection, travel, scene)) {
         continue;
       }
       visible.add((c, items));
@@ -1574,14 +1575,38 @@ class TtShadows {
   /// just outside the frame whose shadows fall inside it: they popped in as
   /// the camera drifted (Ep103 sorenValleyDestroyed `cs_shellShock_12` at
   /// 12.26 s, Axel's shadow over Magnus; run 20261022-150129 dump 9).
-  bool _outOfView(AgentBody c, Matrix4 vp, Vector3 travel) {
+  ///
+  /// The shadow is followed only as far as a receiver can be: to the far
+  /// side, along the light, of the box that holds every opaque item this
+  /// frame ([_opaqueBox]); past it no surface reads the map, so that part
+  /// of the volume changes no pixel either (perf: with the 1 km reach a
+  /// caster anywhere above the ground and up-light of the view kept its map;
+  /// TownFair's crowd drew 266 map items against 97 before 2026-10-24).
+  bool _outOfView(AgentBody c, Matrix4 vp, Vector3 travel, Scene scene) {
     final corners = _corners(c);
     if (corners == null) return false;
     var left = 0, right = 0, below = 0, above = 0, behind = 0;
     final p = _corner;
-    final dx = travel.x * _shadowReach,
-        dy = travel.y * _shadowReach,
-        dz = travel.z * _shadowReach;
+    var reach = _shadowReach;
+    if (_opaqueBox(scene) case final r?) {
+      // The receivers' farthest extent along the light (Telltale frame: z
+      // mirrored), less the caster's nearest.
+      var far = double.negativeInfinity;
+      for (var i = 0; i < 8; i++) {
+        final x = i & 1 == 0 ? r.min.x : r.max.x;
+        final y = i & 2 == 0 ? r.min.y : r.max.y;
+        final z = -(i & 4 == 0 ? r.min.z : r.max.z);
+        final d = x * travel.x + y * travel.y + z * travel.z;
+        if (d > far) far = d;
+      }
+      var near = double.infinity;
+      for (final t in corners) {
+        final d = t.x * travel.x + t.y * travel.y + t.z * travel.z;
+        if (d < near) near = d;
+      }
+      reach = (far - near).clamp(0.0, _shadowReach);
+    }
+    final dx = travel.x * reach, dy = travel.y * reach, dz = travel.z * reach;
     for (var i = 0; i < 2 * corners.length; i++) {
       final t = corners[i % corners.length];
       final k = i < corners.length ? 0.0 : 1.0;
@@ -1601,6 +1626,51 @@ class TtShadows {
   }
 
   static final _corner = Vector4.zero();
+
+  /// The world box (flutter_scene frame) holding every opaque item this
+  /// frame: their bounds, and a skinned agent's culling box for its items;
+  /// null when an opaque item has neither (then shadows reach the full
+  /// [_shadowReach]). Made once per [render], when first asked.
+  Aabb3? _opaqueBox(Scene scene) {
+    if (identical(_opaqueBoxFrame, scene)) return _opaqueBoxNow;
+    _opaqueBoxFrame = scene;
+    final box = _opaqueBoxScratch;
+    box.min.setValues(double.infinity, double.infinity, double.infinity);
+    box.max.setValues(
+      double.negativeInfinity,
+      double.negativeInfinity,
+      double.negativeInfinity,
+    );
+    var any = false;
+    for (final it in scene.renderScene.items) {
+      if (!it.primitiveVisible || !_opaque.containsKey(it.material)) continue;
+      final Aabb3? b;
+      if (it.worldBounds case final wb?) {
+        b = wb;
+      } else if (bounds.ownerOf(it) case final ob?) {
+        b = bounds.cullBox(ob);
+      } else {
+        b = null;
+      }
+      if (b == null ||
+          !b.min.x.isFinite ||
+          !b.min.y.isFinite ||
+          !b.min.z.isFinite ||
+          !b.max.x.isFinite ||
+          !b.max.y.isFinite ||
+          !b.max.z.isFinite) {
+        return _opaqueBoxNow = null;
+      }
+      Vector3.min(box.min, b.min, box.min);
+      Vector3.max(box.max, b.max, box.max);
+      any = true;
+    }
+    return _opaqueBoxNow = any ? box : null;
+  }
+
+  Object? _opaqueBoxFrame;
+  Aabb3? _opaqueBoxNow;
+  final _opaqueBoxScratch = Aabb3();
 
   /// Whether [n] and its ancestors are visible, memoized for the frame.
   bool _visible(Node n) {
