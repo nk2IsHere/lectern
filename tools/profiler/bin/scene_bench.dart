@@ -247,6 +247,12 @@ Map<String, Object?> summarize(
   final f = File(path);
   if (!f.existsSync()) return {'frames': 0, 'error': 'no frames.jsonl'};
   final play = <double>[], switches = <double>[];
+  // Play frames that waited on the OS, not on us: a gap past 40 ms whose
+  // longest UI-isolate block and sim wait together are under a third of it.
+  // Unattended windows get bursts of these (~58–67 ms each, the game idle);
+  // they count in p50…max, and `p99x`/`maxx` leave them out.
+  final ours = <double>[];
+  var throttled = 0;
   // Frames whose 3D view re-presented its previous image (flutter_scene's
   // GPU pacing: the GPU was frames behind): a repeated picture on screen.
   var paced = 0, pacedOrOver = 0;
@@ -276,6 +282,14 @@ Map<String, Object?> summarize(
         ((m['load.host'] as num?) ?? 0) > 2 || m.containsKey('load.prewarm');
     (isSwitch ? switches : play).add(gap);
     if (isSwitch) continue;
+    final held =
+        ((m['loop.lag'] as num?) ?? 0).toDouble() +
+        ((m['sim.wait'] as num?) ?? 0).toDouble();
+    if (gap > 40 && held < gap / 3) {
+      throttled++;
+    } else {
+      ours.add(gap);
+    }
     worst.add((gap, t));
     final isPaced = m.containsKey('paced.3d');
     if (isPaced) paced++;
@@ -293,6 +307,7 @@ Map<String, Object?> summarize(
     }
   }
   play.sort();
+  ours.sort();
   switches.sort();
   worst.sort((a, b) => b.$1.compareTo(a.$1));
   final n = play.length;
@@ -303,6 +318,9 @@ Map<String, Object?> summarize(
     'p95': _pct(play, .95),
     'p99': _pct(play, .99),
     'max': play.isEmpty ? 0 : play.last,
+    'throttled': throttled,
+    'p99x': _pct(ours, .99),
+    'maxx': ours.isEmpty ? 0 : ours.last,
     'over': over,
     'overPct': n == 0 ? 0 : 100 * over / n,
     'paced': paced,
