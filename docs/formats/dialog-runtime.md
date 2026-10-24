@@ -274,7 +274,7 @@ So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
   - `"id_execution_count_map"`: Map<DlgObjID, int>, keyed by node id only, so global across dialogs;
   - died flags under `Symbol(crc64_continue(ownerId, "vis died off"))`.
 
-  Both persist for the process; only `DlgClearRuntimeState` clears them.
+  Both persist for the process; only `DlgClearRuntimeState` clears them. It is a runtime set like the agents' (`0x55a720` → `0x55d910` creates it in the runtime location with PropertySet +0x4 bit 4), so **SaveGame's per-set job (0x55bd20) saves it with the game and LoadGame restores it** (ResetGame clears it first) [EXE]. Sequence states, counts and died flags therefore come back with a checkpoint: Ep104's maze vines (`use_vinesEntrance`, a repeat-final sequence: look at, then climb) climb on the first use after a Continue from the checkpoint the look-at reached. Port: the bundle entry `all_dlg_state.prop` keeps `id_execution_count_map` and, in our JSON container, the died owners and the sequence states under one key each (the exe keys them by `crc64(id, "<key>")`); saves written before fix-vines have none.
 
 ## Visibility details [EXE, REPORT-rules Q7, Q9, Q10]
 - **The script:** trim `" \t\r\n"`. If it lacks `"return "` (case-sensitive), it becomes `"return " + S + "\n"`. `DoString` with chunk name = S, on the current thread or the main state.
