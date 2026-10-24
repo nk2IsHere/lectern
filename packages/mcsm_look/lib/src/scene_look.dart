@@ -31,6 +31,9 @@ Vector3 renderScale(ValueOf v, String agent) {
   return axis * _num(v(agent, 'Render Global Scale'), 1);
 }
 
+/// The smallest `Light Wrap Around` a light keeps (float32 at 0xc46010).
+const double _minWrap = -0.9999989867210388;
+
 double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
 bool _bool(Object? v, bool fallback) => v is bool ? v : fallback;
 Vector4 _color(Object? v, Vector4 fallback) => v is List && v.length >= 3
@@ -365,6 +368,7 @@ class AgentLook {
       render3DAlpha = _bool(v(agent, 'Render 3D Alpha'), false),
       renderForceAsAlpha = _bool(v(agent, 'Render Force As Alpha'), false),
       renderLayer = _num(v(agent, 'Render Layer'), 0).toInt(),
+      renderDepthTest = _bool(v(agent, 'Render Depth Test'), true),
       renderFxColorEnabled = _bool(v(agent, 'Render FX Color Enabled'), true),
       renderColorCorrection = _num(v(agent, 'Render Color Correction'), 0);
 
@@ -714,6 +718,14 @@ class AgentLook {
   /// meshes of its layer).
   final int renderLayer;
 
+  /// `Render Depth Test` (RO +0x33c, setter 0x69bb30; module_renderable
+  /// default true): the mesh draw builder packs it as the draw's depth
+  /// enable (state field 1, 0x6a3223), so false draws with no depth test
+  /// and no depth write (D3DRS_ZENABLE off). The Ep103 lab's eye-blink
+  /// overlay (fx_overlayEyesBlinkTop/BottomMC, Render Layer 100), the lens
+  /// flares and UI fills set it false.
+  final bool renderDepthTest;
+
   /// Whether a draw on the alpha path writes depth (effDWA, mesh draw
   /// builder 0x6a1ba0 at 0x6a1d1c–0x6a1d6a): with Constant Alpha set,
   /// 3D Alpha and Depth Write and an alpha of exactly 0 or 1, yes; else
@@ -881,7 +893,10 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     specularIntensity: _num(k('Light Intensity Specular'), 1),
     minDistance: _num(k('Light Min Distance'), 0.01),
     maxDistance: _num(k('Light Max Distance'), 2),
-    wrap: _num(k('Light Wrap Around'), 0),
+    // The key's setter (0x6bce70) keeps the value at or above
+    // −0.99999899 (the float at 0xc46010): the Witherstorm body lights'
+    // −50 / −31.5 / −11 all light with that.
+    wrap: math.max(_num(k('Light Wrap Around'), 0), _minWrap),
     on: _bool(k('Light Turned On'), true),
     dynamicOnLightmap: _bool(k('Dynamic on LightMap'), false),
     keyLight: _bool(k('Light Key Light'), false),

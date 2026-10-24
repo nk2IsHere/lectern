@@ -18,6 +18,7 @@ Future<PreprocessedMaterial> loadTtMaterial({
   bool additive = false,
   bool depthWrite = false,
   gpu.ColorBlendEquation? blendEquation,
+  bool depthTest = true,
 }) async {
   final m = await loadFmatMaterial(
     ttMeshMaterialAsset(
@@ -30,6 +31,10 @@ Future<PreprocessedMaterial> loadTtMaterial({
   _ttMesh[m] = true;
   // The alpha modes "over" can't express (flutter_scene P26).
   if (blend) m.translucentBlendEquation = blendEquation;
+  // `Render Depth Test` false: no depth test (flutter_scene P26).
+  if (blend && !depthTest) {
+    m.depthCompareOverride = gpu.CompareFunction.always;
+  }
   if (!blend) {
     final caster = await ttShadowCaster();
     m.setDepthSurfaceShaders({
@@ -139,7 +144,6 @@ Future<gpu.Shader> ttShadowCaster() =>
 /// material's shadow depth surface for that pass).
 Future<gpu.Shader> ttShadowOcclusion() =>
     _ttShadowShader('TtShadowOcclusionFragment');
-
 
 /// FX_OcclusionFilter, one direction (`shaders/tt_shadow_filter.frag`).
 Future<gpu.Shader> ttShadowFilter() =>

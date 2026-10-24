@@ -903,6 +903,7 @@ class LookBinding {
             additive: kind == DrawBlend.add,
             depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
             blendEquation: ttBlendEquation(kind),
+            depthTest: look.renderDepthTest,
           );
           _blendMaterial[m] = kind != DrawBlend.opaque;
           gpu.Texture? emissiveMap, diffuseMap;
@@ -1468,7 +1469,16 @@ class LookBinding {
   );
 
   static DrawBlend _blendOf(TtMaterial tt, AgentLook look) =>
-      drawBlendOf(_modeOf(tt, look));
+      _kindOf(_modeOf(tt, look), look);
+
+  /// The draw's blend for alpha [mode]; an opaque draw with `Render Depth
+  /// Test` false goes on the alpha path (alpha 1), the one flutter_scene
+  /// pass that draws a material with its own depth test, in its Render
+  /// Layer's order.
+  static DrawBlend _kindOf(int mode, AgentLook look) {
+    final k = drawBlendOf(mode);
+    return k == DrawBlend.opaque && !look.renderDepthTest ? DrawBlend.blend : k;
+  }
 
   /// The TtMesh variant for [kind] (the blend path's depth write follows
   /// the agent's effDWA).
@@ -1478,9 +1488,10 @@ class LookBinding {
       additive: kind == DrawBlend.add,
       depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
     );
-    // The blend fmat under its own blend equation (multiply, subtract) is
-    // a variant of its own.
-    return ttBlendEquation(kind) == null ? path : '$path#${kind.name}';
+    // The blend fmat under its own blend equation (multiply, subtract) or
+    // with no depth test is a variant of its own.
+    return '$path${ttBlendEquation(kind) == null ? '' : '#${kind.name}'}'
+        '${look.renderDepthTest || kind == DrawBlend.opaque ? '' : '#nodepth'}';
   }
 
   static bool _isOpaqueAsset(String asset) =>
@@ -1503,7 +1514,7 @@ class LookBinding {
   /// variant is loaded, else loaded now (async) and swapped in on a later
   /// update.
   void _useVariant(_Object o, _Draw d, AgentLook look, int mode) {
-    final kind = drawBlendOf(mode);
+    final kind = _kindOf(mode, look);
     final asset = _assetFor(kind, look);
     if (asset == d.asset) return;
     final have = d.variants[asset];
@@ -1528,6 +1539,7 @@ class LookBinding {
       additive: kind == DrawBlend.add,
       depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
       blendEquation: ttBlendEquation(kind),
+      depthTest: look.renderDepthTest,
     );
     m.doubleSided = d.material.doubleSided;
     _blendMaterial[m] = kind != DrawBlend.opaque;

@@ -659,7 +659,7 @@ class PreprocessedMaterial extends Material implements HotReloadableFmat {
 
   @override
   @internal
-  gpu.CompareFunction get depthCompare => _depthCompare;
+  gpu.CompareFunction get depthCompare => depthCompareOverride ?? _depthCompare; // mcsm P26
 }
 
 gpu.CullMode _cullMode(FmatCulling culling) => switch (culling) {

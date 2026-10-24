@@ -735,7 +735,12 @@ abstract class Material {
   /// `always` draws regardless, for a projection volume whose own faces are
   /// not the surface being shaded (see `DecalNode`).
   @internal
-  gpu.CompareFunction get depthCompare => gpu.CompareFunction.lessEqual;
+  gpu.CompareFunction get depthCompare =>
+      depthCompareOverride ?? gpu.CompareFunction.lessEqual;
+
+  /// mcsm P26: the depth test this material draws with on the translucent
+  /// path in place of its own (S1's `Render Depth Test` false: always).
+  gpu.CompareFunction? depthCompareOverride;
 
   /// Whether geometry rendered with this material is fully opaque.
   ///

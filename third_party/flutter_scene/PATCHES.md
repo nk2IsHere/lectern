@@ -204,7 +204,9 @@ Unset, nothing changes.
 
 ## P26: a material's own blend on the translucent path
 
-Files: `material/material.dart`, `scene_encoder.dart`.
+Files: `material/material.dart`, `material/preprocessed_material.dart`, `scene_encoder.dart`.
+
+`Material.depthCompareOverride`: the depth test a translucent record draws with in place of the material's own (S1's `Render Depth Test` false draws with none).
 
 `Material.translucentBlendEquation`: the colour blend a translucent record draws with, in place of the premultiplied "over" (ONE, ONE_MINUS_SOURCE_ALPHA) every translucent record gets. The encoder sets it per record where it changes. S1's alpha modes 6/13/14 (DESTCOLOR, ZERO), 7 (ZERO, INVSRCCOLOR) and 9 (REVSUBTRACT, SRCALPHA, ONE) blend in ways the shader's output can't express under "over" [EXE 0x4f67a0]; mcsm_look_scene's TtMesh sets it for them.
 
