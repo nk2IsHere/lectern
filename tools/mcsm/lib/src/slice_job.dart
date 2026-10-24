@@ -82,15 +82,15 @@ List<String> _altMeshes(Iterable<String> meshes, List<Set<String>> families) {
 String _stem(String n) =>
     n.contains('.') ? n.substring(0, n.lastIndexOf('.')) : n;
 
-/// The props, chores, dialogs, animations and input maps Lua names by
-/// string: each constant as given (when it has one of those extensions) or
-/// with `.prop`, `.chore`, `.dlog`, `.anm` or `.imap` appended, when [exists]
-/// (the mount resolves it).
+/// The props, chores, dialogs, animations, input maps, textures and walk
+/// boxes Lua names by string: each constant as given (when it has one of
+/// those extensions) or with the extension appended, when [exists] (the
+/// mount resolves it).
 Set<String> luaNamedFiles(
   Iterable<String> constants,
   bool Function(String) exists,
 ) {
-  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap', '.d3dtx'];
+  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap', '.d3dtx', '.wbox'];
   return {
     for (final c in constants)
       for (final n in [

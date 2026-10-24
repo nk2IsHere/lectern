@@ -55,6 +55,22 @@ void main() {
     );
   });
 
+  // Lua switches a scene's walk boxes by name: Ep104's maze dialog runs
+  // SceneSetWalkBoxes("adv_farlandsMaze.scene", "adv_farlandsMazeTop.wbox").
+  test('Lua-named walk boxes, bare or with their extension', () {
+    final files = {
+      'adv_farlandsMazeTop.wbox',
+      'adv_wildernessCombatEnemy.wbox',
+    };
+    expect(
+      luaNamedFiles([
+        'adv_farlandsMazeTop.wbox',
+        'adv_wildernessCombatEnemy',
+      ], files.contains),
+      files,
+    );
+  });
+
   test('Lua-built families: a long constant plus a short suffix (SP4f: '
       '"ui_action_promptShowKeyboard" .. dir)', () {
     final files = [

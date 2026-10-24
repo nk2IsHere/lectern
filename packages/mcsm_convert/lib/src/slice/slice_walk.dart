@@ -154,8 +154,10 @@ const _parsed = {
 };
 
 /// Extensions a Lua string names a file by, given or appended (as the
-/// slicer's Lua-named roots).
-const _luaNamedExts = ['.prop', '.chore', '.dlog', '.anm', '.imap'];
+/// slicer's Lua-named roots). Walk boxes too: a dialog script switches a
+/// scene's boxes by name (`SceneSetWalkBoxes("adv_farlandsMaze.scene",
+/// "adv_farlandsMazeTop.wbox")`, Ep104's maze-top free walk).
+const _luaNamedExts = ['.prop', '.chore', '.dlog', '.anm', '.imap', '.wbox'];
 
 /// Every quoted string literal in a dialog's script and visibility texts
 /// (`mScriptText`, `mScriptVisCond`), anywhere in its tree.
