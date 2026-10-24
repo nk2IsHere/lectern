@@ -70,11 +70,9 @@ void bindTransformApi(LuaContext ctx) {
     f32(d.z * degToRad),
   );
 
-  /// The parent's world transform, or null without a parent.
-  (Vec, Quat)? parentWorld(GameAgent a) {
-    final p = a.parent;
-    return p == null || !p.alive ? null : p.world;
-  }
+  /// The world frame [a]'s local transform is in (its parent's node, or
+  /// the parent), or null without a parent.
+  (Vec, Quat)? parentWorld(GameAgent a) => a.parentFrame;
 
   b('AgentGetWorldPos', (L) {
     final a = agent(L);
@@ -267,8 +265,13 @@ void bindTransformApi(LuaContext ctx) {
     final stored = cur is Map ? cur['mInitialLocalTransform'] : null;
     var (pos, quat) = (child.localPos, child.localQuat);
     if (keepWorld) {
+      // Kept in world space under the new frame: the node's when attached to
+      // a node. WeaponRanged.lua attaches a hit arrow to the target's "root"
+      // bone, reads its place there back and clamps it; measured against the
+      // agent's own frame the arrow kept a position that, under the bone,
+      // floated beside the witch (Ep104 run 20261024-201458 dump 5).
       final (cp, cq) = child.world;
-      final pw = parent?.world ?? (Vec.zero, Quat.identity);
+      final pw = parent?.nodeFrame(node) ?? (Vec.zero, Quat.identity);
       pos = pw.$2.conj.rotate(cp - pw.$1);
       quat = pw.$2.conj * cq;
     } else if (stored is Map) {

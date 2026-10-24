@@ -684,8 +684,7 @@ void bindRestApi(LuaContext ctx) {
       f32(depth),
     );
     final world = cp + cq.rotate(v);
-    final p = a.parent;
-    final pw = p == null || !p.alive ? null : p.world;
+    final pw = a.parentFrame;
     a.localPos = pw == null ? world : pw.$2.conj.rotate(world - pw.$1);
   }
 

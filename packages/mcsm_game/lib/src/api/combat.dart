@@ -46,10 +46,8 @@ Quat setDirection(Vec d) {
 /// the identity), becomes the **local** rotation through SetDirection — a
 /// full look (pitch included, roll 0). Written now.
 void facePoint(GameAgent a, Vec target) {
-  final p = a.parent;
   var local = target;
-  if (p != null && p.alive) {
-    final (pp, pq) = p.world;
+  if (a.parentFrame case (final pp, final pq)) {
     local = pq.conj.rotate(target - pp);
   }
   final d = local - a.localPos;

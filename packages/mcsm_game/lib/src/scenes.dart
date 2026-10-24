@@ -78,15 +78,32 @@ class GameAgent {
   /// 0x68c380), so it follows the bone's current pose (the scene's
   /// [GameScene.nodeOf]; the parent's root without one).
   (Vec, Quat) get world {
-    final p = parent;
-    if (p == null || !p.alive) return (localPos, localQuat);
-    var (pp, pq) = p.world;
-    if (parentNode != 0) {
-      if (p.scene.nodeOf?.call(p, parentNode) case (final np, final nq)) {
-        (pp, pq) = (pp + pq.rotate(np), pq * nq);
+    final f = parentFrame;
+    if (f == null) return (localPos, localQuat);
+    final (pp, pq) = f;
+    return (pp + pq.rotate(localPos), pq * localQuat);
+  }
+
+  /// The world transform of this agent's node [node] (a bone, posed; 0 for
+  /// the agent's own root): the frame an agent attached there sits in.
+  (Vec, Quat) nodeFrame(int node) {
+    final (pp, pq) = world;
+    if (node != 0) {
+      if (scene.nodeOf?.call(this, node) case (final np, final nq)) {
+        return (pp + pq.rotate(np), pq * nq);
       }
     }
-    return (pp + pq.rotate(localPos), pq * localQuat);
+    return (pp, pq);
+  }
+
+  /// The world frame this agent's local transform is in: its parent's node
+  /// when attached to one, else the parent; null without a parent. Every
+  /// world-to-local conversion goes through it (AgentSetWorldPos, keep-world
+  /// attachments, FacePoint), as the exe's node graph re-parents the
+  /// attached node under the bone.
+  (Vec, Quat)? get parentFrame {
+    final p = parent;
+    return p == null || !p.alive ? null : p.nodeFrame(parentNode);
   }
 
   /// `Node::AttachTo` (0x6b1ff0): out of the old parent's list, at the head
