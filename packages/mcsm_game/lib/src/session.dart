@@ -550,6 +550,21 @@ class GameSession implements SceneHooks {
         if (moves) wa.choreMoved = true;
       }
     });
+    // A chore with an agent instance on a scene's agent adds that scene's
+    // "Chore" camera layer when it is played (CreateAgents 0x7df780 →
+    // 0x49b2e0, a new layer or another reference to it); the add then fires
+    // the scene agent's "Active Camera" key callbacks (0x49b52c–0x49b583),
+    // which run the scene's camera-change callbacks with the current
+    // camera, unchanged or not [EXE; ORACLE 2026-10-24: a free-walk use's
+    // chore start calls CameraLensInternal_OnCameraActivate(cam_nav_…) in
+    // that frame]. CameraLens.lua's RenderDelay(1) then keeps that frame
+    // from being drawn: the frame where PathAgentFacePos has turned Jesse
+    // but the use chore's placement and camera only come next frame.
+    runtime.chorePlayed.add((_, inst) {
+      for (final sc in [...scenes.active]) {
+        if (_bindsAgent(inst, sc.name.toLowerCase(), 0)) _cameraCallbacks(sc);
+      }
+    });
     // AddAnimation (0x95fae0) per found chore agent in chore order: the
     // first one binds an unbound root to its scene (REPORT-pause Q2). Found
     // after the remap: a menu's clone chore follows the clone's scene, not
@@ -1475,6 +1490,19 @@ class GameSession implements SceneHooks {
   /// `Scene_OnCameraChanged` (0x49adb0): the cache is recomputed; with a
   /// camera, the scene's change callbacks run as main pcalls with its name
   /// (resolved at fire time; empty names skipped).
+  /// The scene's camera-change callbacks with its current camera (the
+  /// "Active Camera" key callbacks a "Chore" layer add fires).
+  void _cameraCallbacks(GameScene scene) {
+    scene.clearCameraCache();
+    final cam = scene.camera;
+    if (cam == null) return;
+    for (final name in [...scene.cameraCallbacks]) {
+      if (name.isEmpty) continue;
+      final fn = lua.vm.globals.get(name);
+      if (fn is LuaFunction) lua.sm.pcallMain(fn, [luaString(cam.name)]);
+    }
+  }
+
   void cameraChanged(GameScene scene) {
     scene.clearCameraCache();
     final cam = scene.camera;

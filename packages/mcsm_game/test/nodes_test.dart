@@ -66,8 +66,10 @@ void main() {
 
   // The scene's "Chore" camera layer (REPORT-property-restore Q7): pushed
   // while a chore with the scene agent plays, in front of the Lua layer; its
-  // camera is what "Active Camera" ("<chore>:<cam>") names. When the layer
-  // goes while it held the current camera, that frame's render is skipped.
+  // camera is what "Active Camera" ("<chore>:<cam>") names. Its add, at the
+  // play, fires the camera-change callbacks with the current camera (the
+  // second "changed cam1"). When the layer goes while it held the current
+  // camera, that frame's render is skipped.
   test(
     'a scene chore\'s Active Camera outranks the Lua layer while it plays; its end skips one render',
     () {
@@ -86,6 +88,7 @@ void main() {
       }
       f.run('rec(AgentGetName(SceneGetCamera("a")))');
       expect(f.out, [
+        'changed cam1',
         'changed cam1',
         'changed cam2',
         'cam2',
