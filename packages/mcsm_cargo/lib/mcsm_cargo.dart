@@ -20,7 +20,9 @@
 /// `aarch64-apple-darwin` and `x86_64-apple-darwin`). Windows builds use
 /// the MSVC toolchain (Visual Studio's C++ build tools); Linux builds need
 /// a C compiler and, for the audio library, ALSA's headers
-/// (`libasound2-dev`).
+/// (`libasound2-dev`). Crates that build C with CMake (the pad library's
+/// SDL) need CMake: found through `$CMAKE`, `PATH` or, on macOS, Homebrew
+/// and the CMake app; on Windows Visual Studio's bundled one is enough.
 library;
 
 import 'dart:io';
@@ -93,6 +95,18 @@ Future<void> buildCargoLibrary(
       if (Platform.isLinux) ...['PKG_CONFIG_PATH', 'PKG_CONFIG_SYSROOT_DIR'],
     ])
       if (parent[k] case final v?) k: v,
+    // CMake for crates that build C libraries with it (the `cmake` crate:
+    // mcsm_pad builds SDL). It reads `CMAKE`; on macOS the PATH above
+    // leaves out Homebrew's. Windows' cmake crate finds Visual Studio's own.
+    'CMAKE': ?_findCmake(),
+    // Its generator: the caller's `CMAKE_GENERATOR`, else Ninja on a Linux
+    // box with Ninja and no make (Flutter's Linux builds need Ninja, not
+    // make: the player's build image has no make).
+    'CMAKE_GENERATOR':
+        ?(parent['CMAKE_GENERATOR'] ??
+        (Platform.isLinux && !_onPath('make') && _onPath('ninja')
+            ? 'Ninja'
+            : null)),
     // The app's minimum for rustc and for the C a crate's build.rs
     // compiles (the cc crate reads it; without it cc targeted the SDK's
     // own version).
@@ -205,6 +219,41 @@ String _findCargo() {
   );
   if (rustup.existsSync()) return rustup.path;
   throw StateError('cargo not found (set CARGO, or install rustup)');
+}
+
+/// Whether [exe] is on `PATH`.
+bool _onPath(String exe) {
+  final sep = Platform.isWindows ? ';' : ':';
+  return (Platform.environment['PATH'] ?? '')
+      .split(sep)
+      .any(
+        (d) =>
+            d.isNotEmpty &&
+            File('$d${Platform.pathSeparator}$exe').existsSync(),
+      );
+}
+
+/// CMake: `$CMAKE`, then `PATH`, then where macOS installs put it
+/// (Homebrew on Apple silicon and Intel, the CMake app). Null when none is
+/// found (only crates that build C with CMake need it).
+String? _findCmake() {
+  final env = Platform.environment['CMAKE'];
+  if (env != null && File(env).existsSync()) return env;
+  final exe = Platform.isWindows ? 'cmake.exe' : 'cmake';
+  final sep = Platform.isWindows ? ';' : ':';
+  for (final dir in [
+    ...(Platform.environment['PATH'] ?? '').split(sep),
+    if (Platform.isMacOS) ...[
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/Applications/CMake.app/Contents/bin',
+    ],
+  ]) {
+    if (dir.isEmpty) continue;
+    final f = File('$dir${Platform.pathSeparator}$exe');
+    if (f.existsSync()) return f.path;
+  }
+  return null;
 }
 
 /// The crate's manifest, lock file, build script and sources: a change to any
