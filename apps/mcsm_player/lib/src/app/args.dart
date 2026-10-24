@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_pad/mcsm_pad.dart' show PadDevice;
 
 /// A bad command line (exit 64).
 class UsageError implements Exception {
@@ -11,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>] [--pad=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -59,7 +60,25 @@ class PlayerArgs {
     this.aa,
     this.pad = true,
     this.autopilotPad = false,
+    this.inputDeviceGiven = false,
+    this.inputDevice = InputDevice.auto,
   });
+
+  /// `--input-device=auto|kbm|pad[:<name or number>]` (the launcher's Input
+  /// choice; its saved choice when not given): `auto` as the exe (any
+  /// controller or the keyboard and mouse, the last input decides), `kbm`
+  /// keyboard and mouse with controllers ignored (the game starts in cursor
+  /// mode), `pad` a controller (the one named, or the n-th connected, 1 the
+  /// first; any without) with the others ignored, the game starting in pad
+  /// mode. Set by the launcher before a session opens.
+  InputDevice inputDevice;
+
+  /// `--input-device` was on the command line (it beats the launcher's
+  /// saved choice).
+  final bool inputDeviceGiven;
+
+  /// The host's pads are read: `--pad` and not keyboard and mouse.
+  bool get readPads => pad && inputDevice.kind != InputKind.kbm;
 
   /// `--autopilot=pad`: the autopilot plays on the game pad (the game in
   /// pad mode, with its pad prompts) instead of the keyboard.
@@ -306,6 +325,7 @@ class PlayerArgs {
         'profile',
         'background',
         'pad',
+        'input-device',
         'start',
         'choices',
         'ui',
@@ -563,6 +583,14 @@ class PlayerArgs {
         final v => throw UsageError('--retained wants on or off, got "$v"'),
       },
       autopilotPad: opts['autopilot'] == 'pad',
+      inputDeviceGiven: opts['input-device'] != null,
+      inputDevice: switch (InputDevice.parse(opts['input-device'] ?? 'auto')) {
+        final d? => d,
+        null => throw UsageError(
+          '--input-device wants auto, kbm, pad or pad:<name or number>, '
+          'got "${opts['input-device']}"',
+        ),
+      },
       pad: switch (opts['pad'] ?? (background ? 'off' : 'on')) {
         'on' => true,
         'off' => false,
@@ -577,4 +605,98 @@ class PlayerArgs {
       },
     );
   }
+}
+
+/// The input device kinds: [auto] as the exe, [kbm] keyboard and mouse,
+/// [pad] one controller.
+enum InputKind { auto, kbm, pad }
+
+/// The launcher's Input choice: a kind, and for a controller which one —
+/// a known pad ([pad], the launcher's list) or a command line's name or
+/// number ([match]); neither: any pad.
+class InputDevice {
+  const InputDevice(this.kind, {this.pad, this.match});
+
+  static const auto = InputDevice(InputKind.auto);
+  static const kbm = InputDevice(InputKind.kbm);
+
+  final InputKind kind;
+  final PadDevice? pad;
+  final String? match;
+
+  /// `auto`, `kbm`, `pad`, `pad:<name or number>`; null otherwise.
+  static InputDevice? parse(String s) => switch (s) {
+    'auto' => auto,
+    'kbm' => kbm,
+    'pad' => const InputDevice(InputKind.pad),
+    _ when s.startsWith('pad:') && s.length > 4 => InputDevice(
+      InputKind.pad,
+      match: s.substring(4),
+    ),
+    _ => null,
+  };
+
+  /// The pad among [devices] this choice plays with: the known pad (by its
+  /// GUID and place, else the first of its name), the named or numbered
+  /// one, or for a bare `pad` null (any); null too while it isn't there.
+  PadDevice? resolve(List<PadDevice> devices) {
+    if (kind != InputKind.pad) return null;
+    if (pad case final p?) {
+      if (devices.contains(p)) return p;
+      for (final d in devices) {
+        if (d.name == p.name) return d;
+      }
+      return null;
+    }
+    final m = match;
+    if (m == null) return null;
+    if (int.tryParse(m) case final n? when n >= 1 && n <= devices.length) {
+      return devices[n - 1];
+    }
+    for (final d in devices) {
+      if (d.name.toLowerCase() == m.toLowerCase()) return d;
+    }
+    for (final d in devices) {
+      if (d.name.toLowerCase().contains(m.toLowerCase())) return d;
+    }
+    return null;
+  }
+
+  /// Whether the player reads only one pad (a named, numbered or known one).
+  bool get specific => kind == InputKind.pad && (pad != null || match != null);
+
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    if (pad case final p?)
+      'pad': {'uuid': p.uuid, 'nth': p.nth, 'name': p.name},
+    'match': ?match,
+  };
+
+  static InputDevice fromJson(Object? j) {
+    if (j is! Map) return auto;
+    final kind = InputKind.values.where((k) => k.name == j['kind']).firstOrNull;
+    if (kind == null) return auto;
+    final p = j['pad'];
+    return InputDevice(
+      kind,
+      pad: p is Map && p['uuid'] is String
+          ? PadDevice(
+              uuid: p['uuid'] as String,
+              nth: (p['nth'] as num?)?.toInt() ?? 0,
+              name: '${p['name'] ?? ''}',
+            )
+          : null,
+      match: j['match'] as String?,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is InputDevice &&
+      other.kind == kind &&
+      other.pad == pad &&
+      other.match == match;
+
+  @override
+  int get hashCode => Object.hash(kind, pad, match);
 }

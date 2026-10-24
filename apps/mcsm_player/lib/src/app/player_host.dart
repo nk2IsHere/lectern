@@ -2,6 +2,7 @@
 // tools-design.md R7): opens the session, fast-forwards to --start-at, and
 // rebuilds it for "Restart at" — the debug state (speed, tracer) outlives
 // the sessions.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,7 @@ import 'debug/fast_forward.dart';
 import 'debug/profiler.dart';
 import 'debug/saves.dart';
 import 'launcher.dart';
+import 'launcher_settings.dart';
 import 'realtime_mode.dart';
 import 'session.dart';
 
@@ -32,8 +34,24 @@ class PlayerHost extends StatefulWidget {
 class _PlayerHostState extends State<PlayerHost> {
   final debug = DebugState();
 
-  /// The host's game pads, kept across sessions (`--pad=on`).
-  late final HostPads? _pads = widget.args.pad ? HostPads() : null;
+  /// The host's game pads, kept across sessions: read unless `--pad=off`
+  /// or the input mode is keyboard and mouse.
+  HostPads? _hostPads;
+  HostPads? get _pads =>
+      widget.args.readPads ? (_hostPads ??= HostPads()) : null;
+
+  /// Redraws the launcher each second, so its controller list follows pads
+  /// connecting and going away.
+  Timer? _devicesTimer;
+
+  @override
+  void dispose() {
+    _devicesTimer?.cancel();
+    super.dispose();
+  }
+
+  /// The launcher's settings (the Input option), kept across launches.
+  late final _settings = LauncherSettings(mcsmPath('launcher.json'));
   Session? _session;
   int _generation = 0;
   String _status = 'loading…';
@@ -105,7 +123,16 @@ class _PlayerHostState extends State<PlayerHost> {
   void initState() {
     super.initState();
     final a = widget.args;
+    // The launcher's saved Input choice, for launcher runs only (scripted,
+    // captured and unattended runs keep the command line's, Auto by
+    // default, so a saved choice never changes them).
+    if (!a.inputDeviceGiven && a.launcher) {
+      a.inputDevice = _settings.inputDevice;
+    }
     if (a.profile case final dir?) debug.profiler = FrameProfiler(dir);
+    _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _launcher) setState(() {});
+    });
     if (a.launcher) {
       _launcher = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _showLauncher());
@@ -214,6 +241,14 @@ class _PlayerHostState extends State<PlayerHost> {
               debugSaves: _debugSaves,
               debugMenu: _debugMenu,
               episode: _episode,
+              inputDevice: widget.args.inputDevice,
+              pads: _pads == null && !widget.args.pad
+                  ? const []
+                  : (_hostPads ??= HostPads()).devices(),
+              onInputDevice: (d) => setState(() {
+                widget.args.inputDevice = d;
+                _settings.inputDevice = d;
+              }),
               onNewGame: (choices) => _launch(
                 null,
                 start: {'kind': 'episode', 'choices': ?choices},
@@ -256,6 +291,7 @@ class _PlayerHostState extends State<PlayerHost> {
               panel: widget.args.panel,
               keepTicking: widget.args.background,
               pads: _pads,
+              inputDevice: widget.args.inputDevice,
               log: _log,
               debug: debug,
               golden: _golden,

@@ -1,0 +1,35 @@
+// The launcher's own settings (not the game's prefs): kept as JSON in the
+// data folder across launches.
+import 'dart:convert';
+import 'dart:io';
+
+import 'args.dart' show InputDevice;
+
+class LauncherSettings {
+  LauncherSettings(this.path);
+  final String path;
+
+  Map<String, Object?> _read() {
+    try {
+      final v = jsonDecode(File(path).readAsStringSync());
+      return v is Map<String, Object?> ? v : {};
+    } on Object {
+      return {};
+    }
+  }
+
+  void _write(String key, Object? value) {
+    final m = _read()..[key] = value;
+    try {
+      File(path)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(const JsonEncoder.withIndent('  ').convert(m));
+    } on Object {
+      // A read-only data folder: the choice lasts this launch only.
+    }
+  }
+
+  /// The Input device (Auto when never chosen).
+  InputDevice get inputDevice => InputDevice.fromJson(_read()['input']);
+  set inputDevice(InputDevice d) => _write('input', d.toJson());
+}

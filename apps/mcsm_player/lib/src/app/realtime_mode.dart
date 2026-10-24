@@ -29,7 +29,9 @@ import 'debug/profiler.dart' show UiWork;
 import 'debug/review_view.dart';
 import 'debug/saves.dart' show DebugSave, debugSaves;
 import 'input_map.dart';
-import 'package:mcsm_pad/mcsm_pad.dart' show HostPads;
+import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
+
+import 'args.dart' show InputDevice;
 import 'os_cursor.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -53,11 +55,15 @@ class PlayerApp extends StatefulWidget {
     this.historySeconds = 3,
     this.reviewAt,
     this.pads,
+    this.inputDevice = InputDevice.auto,
   });
   final Session session;
 
   /// The host's game pads (`--pad=on`), read once a frame.
   final HostPads? pads;
+
+  /// The launcher's Input choice: a chosen controller is the only one read.
+  final InputDevice inputDevice;
 
   /// `--panel=on`: the F1 panel starts open.
   final bool panel;
@@ -760,6 +766,10 @@ class _PlayerAppState extends State<PlayerApp>
 
   final _padFeed = PadFeed();
   String? _padName;
+  int _padChoiceAge = 0;
+
+  /// A chosen controller that isn't connected: no pad matches it.
+  static const _noPad = PadDevice(uuid: '', nth: -1, name: '');
 
   /// Wall-clock gaps between ticks (ms): the UI isolate's frame times.
   final _gaps = <double>[];
@@ -860,6 +870,13 @@ class _PlayerAppState extends State<PlayerApp>
     // The pad as it is now; the engine's own poll reads it at the frame's
     // input step (docs/formats/engine-api.md "Game pads").
     if (widget.pads case final pads?) {
+      // A chosen controller found again each second (by its GUID, else its
+      // name): it may connect after the start, or come back.
+      if (_padChoiceAge-- <= 0) {
+        _padChoiceAge = 60;
+        final d = widget.inputDevice;
+        pads.chosen = d.specific ? d.resolve(pads.devices()) ?? _noPad : null;
+      }
       final r = pads.read();
       if (_padFeed.update(r) case final p?) {
         if (r.connected && _padName != _padFeed.name) {

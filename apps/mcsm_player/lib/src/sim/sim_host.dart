@@ -57,6 +57,10 @@ class SimHost {
   /// Answers struggles and QTEs (fast-forward always; real time when the
   /// panel's toggle is on).
   late final autopilot = Autopilot(game, pad: args.autopilotPad);
+
+  /// The launcher's input device kind, posted at the first focused frame of
+  /// a live run (a replayed route carries it already).
+  InputKind? _startInput;
   bool autopilotLive = false;
 
   /// The audio: a bridge from the runtime into lockstep rendering (capture,
@@ -201,6 +205,9 @@ class SimHost {
       ..recorder = a.capture == null
           ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
           : null;
+    if (replay == null && a.inputDevice.kind != InputKind.auto) {
+      s._startInput = a.inputDevice.kind;
+    }
     // A capture's --dump-at dump goes under its directory.
     s._runDir = a.capture;
     if (scriptPath case final path?) {
@@ -375,6 +382,26 @@ class SimHost {
         );
       }
     } else {
+      // The launcher's input device, as the first event once the game
+      // listens (Input.lua's map is on: boot activates it) and the window
+      // has focus (the gate would drop it): a pad's or a mouse's, which S1's
+      // Input.lua turns into its input mode.
+      if (_startInput case final k?
+          when game.focused && game.input.isActive('Input')) {
+        _startInput = null;
+        switch (k) {
+          case InputKind.pad:
+            // A pad's stick back at rest: Input_OnGamepadEvent.
+            game.post(InputEvent(0x400, 0));
+          case InputKind.kbm:
+            // The middle button (only Input_OnMouseEvent maps it).
+            final (x, y) = (game.cursor.x, game.cursor.y);
+            game
+              ..post(InputEvent(0x302, 0, x: x, y: y))
+              ..post(InputEvent(0x302, 1, x: x, y: y));
+          case InputKind.auto:
+        }
+      }
       script?.beforeTick();
       if (autopilotLive) autopilot.beforeTick();
     }

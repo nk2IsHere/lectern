@@ -5,6 +5,9 @@
 import 'package:flutter/material.dart';
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 
+import 'package:mcsm_pad/mcsm_pad.dart' show PadDevice;
+
+import 'args.dart' show InputDevice, InputKind;
 import 'debug/saves.dart';
 
 class Launcher extends StatelessWidget {
@@ -18,7 +21,18 @@ class Launcher extends StatelessWidget {
     required this.onContinue,
     required this.onDebugSave,
     required this.onDebugEntry,
+    this.inputDevice = InputDevice.auto,
+    this.pads = const [],
+    this.onInputDevice,
   });
+
+  /// The Input choice: the device the game is played with (kept across
+  /// launches).
+  final InputDevice inputDevice;
+
+  /// The connected controllers (the launcher redraws as they come and go).
+  final List<PadDevice> pads;
+  final void Function(InputDevice device)? onInputDevice;
 
   /// The store's game saves: (bundle, its script and checkpoint).
   final List<(String, String)> gameSaves;
@@ -40,6 +54,43 @@ class Launcher extends StatelessWidget {
   final void Function(String? save) onContinue;
   final void Function(DebugSave save) onDebugSave;
   final void Function(DebugMenuEntry entry) onDebugEntry;
+
+  /// The dropdown's entries: Auto, keyboard and mouse, each connected
+  /// controller, and the chosen one when it isn't connected.
+  List<(InputDevice, String)> get _choices {
+    final out = <(InputDevice, String)>[
+      (InputDevice.auto, 'Auto (any controller or keyboard & mouse)'),
+      (InputDevice.kbm, 'Keyboard & mouse'),
+    ];
+    final names = <String, int>{};
+    for (final p in pads) {
+      names[p.name] = (names[p.name] ?? 0) + 1;
+    }
+    for (final p in pads) {
+      final n = names[p.name]! > 1 ? ' (${p.nth + 1})' : '';
+      out.add((InputDevice(InputKind.pad, pad: p), '${p.name}$n'));
+    }
+    if (_selected case final s when !out.any((e) => e.$1 == s)) {
+      out.add((
+        s,
+        s.pad != null
+            ? '${s.pad!.name} (not connected)'
+            : 'Controller ${s.match ?? ''}'.trim(),
+      ));
+    }
+    return out;
+  }
+
+  /// The entry for [inputDevice]: a saved pad that is connected under
+  /// another place shows as that pad.
+  InputDevice get _selected {
+    if (inputDevice.pad case final saved? when !pads.contains(saved)) {
+      for (final p in pads) {
+        if (p.name == saved.name) return InputDevice(InputKind.pad, pad: p);
+      }
+    }
+    return inputDevice;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +125,46 @@ class Launcher extends StatelessWidget {
             children: [
               Text('mcsm — Episode $episode', style: text.headlineSmall),
               const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text('Input', style: text.labelLarge),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: DropdownButton<InputDevice>(
+                      isExpanded: true,
+                      value: _selected,
+                      onChanged: onInputDevice == null
+                          ? null
+                          : (d) {
+                              if (d != null) onInputDevice!(d);
+                            },
+                      items: [
+                        for (final (d, label) in _choices)
+                          DropdownMenuItem(
+                            value: d,
+                            child: Text(label, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Text(switch (inputDevice.kind) {
+                  InputKind.auto =>
+                    'Any controller, or the keyboard and mouse: the last '
+                        'input decides, as in the original game.',
+                  InputKind.pad =>
+                    'Starts with controller prompts and the cursor off; '
+                        'other controllers are ignored. The mouse or keys '
+                        'still switch back, as in the game.',
+                  InputKind.kbm =>
+                    'Starts with keyboard and mouse prompts; controllers '
+                        'are ignored.',
+                }, style: small),
+              ),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
