@@ -88,6 +88,17 @@ struct Pads {
 
 static PADS: Mutex<Option<Pads>> = Mutex::new(None);
 
+/// The gilrs setup: raw values, no dead zone or jitter filter of gilrs' own
+/// (the engine applies the exe's dead zone to the raw axes), no force
+/// feedback (the PC game never rumbles). gilrs' axis-to-button thresholds
+/// stay at their defaults: it refuses a pressed value not above the released
+/// one (`InvalidAxisToBtn`), and an earlier `set_axis_to_btn(0.5, 0.5)` made
+/// every build fail, so no pad was ever read (a DualSense on macOS,
+/// 2026-10-24).
+fn builder() -> GilrsBuilder {
+    GilrsBuilder::new().with_default_filters(false).with_force_feedback(false)
+}
+
 /// One connected pad in the list (`mcsm_pad_device`): its SDL GUID (the
 /// same for two pads of one model), which of the pads with that GUID it is
 /// (in connection order), and its name. `present` 0 past the end.
@@ -117,15 +128,7 @@ fn with_pads<T>(f: impl FnOnce(&mut Pads, &mut Gilrs) -> T, unavailable: T) -> T
         Err(poisoned) => poisoned.into_inner(),
     };
     let pads = guard.get_or_insert_with(|| Pads {
-        // Raw values: no dead zone or jitter filter of gilrs' own (the
-        // engine applies the exe's dead zone to the raw axes), no force
-        // feedback (the PC game never rumbles).
-        gilrs: GilrsBuilder::new()
-            .with_default_filters(false)
-            .set_axis_to_btn(0.5, 0.5)
-            .with_force_feedback(false)
-            .build()
-            .ok(),
+        gilrs: builder().build().ok(),
         active: None,
     });
     let Some(mut gilrs) = pads.gilrs.take() else {
@@ -262,6 +265,19 @@ fn reading(pad: &gilrs::Gamepad<'_>) -> PadReading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The real gilrs accepts our setup. Without a pad, or where the machine
+    /// has no pad support at all (a container without udev), it may still
+    /// fail, but never on its own settings.
+    #[test]
+    fn the_builder_settings_are_valid() {
+        if let Err(e) = builder().build() {
+            assert!(
+                !matches!(e, gilrs::Error::InvalidAxisToBtn),
+                "gilrs rejects our settings: {e}"
+            );
+        }
+    }
 
     /// gilrs' SDL names → its buttons (gilrs 0.11 src/mapping/mod.rs).
     fn sdl_button(name: &str) -> Option<Button> {
