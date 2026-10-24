@@ -5,6 +5,9 @@ void main() {
   test('reads the host (no pad on a build machine reads as none)', () {
     final pads = HostPads();
     final r = pads.read();
+    // The real library loads and SDL starts with our settings (a fake
+    // would have hidden a library that never starts: gilrs, 2026-10-24).
+    expect(pads.unavailable, isFalse, reason: 'the pad library or SDL failed');
     if (!r.connected) {
       expect(r.buttons, 0);
       expect(r.leftStick, (0.0, 0.0));
