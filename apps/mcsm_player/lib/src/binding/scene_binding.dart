@@ -49,8 +49,14 @@ class _AgentNodes {
   Vector3 renderScale = Vector3(1, 1, 1);
   final base = <Node, Matrix4>{};
 
+  /// The source agent this agent shares a skeleton with and their joint
+  /// pairs by name (SceneBinding._copySharedPoses), kept per source.
+  (_AgentNodes, List<(Node, Node)>)? sharePairs;
+
   Matrix4 scaled(Matrix4 m) =>
-      renderScale == Vector3(1, 1, 1) ? m : Matrix4.diagonal3(renderScale) * m;
+      renderScale.x == 1 && renderScale.y == 1 && renderScale.z == 1
+      ? m
+      : Matrix4.diagonal3(renderScale) * m;
 }
 
 /// A joint node's last write ([SceneBinding.apply]): the value (rotation
@@ -62,6 +68,10 @@ final class _JointWrite {
   bool valid = false;
   final written = Matrix4.zero();
   Matrix4? own;
+
+  /// A root joint's unscaled matrix this binding put in the agent's `base`
+  /// map, rewritten in place while the map still holds it.
+  Matrix4? base;
 
   /// Whether [v] equals the value last written (as `==` on its components).
   bool holds(JointValue v) {
@@ -343,8 +353,16 @@ class SceneBinding {
   ) {
     final slot = w ?? (_writes[n] = _JointWrite());
     if (identical(n.parent, a.node)) {
-      final m = _mirrored(v, scale);
-      a.base[n] = m;
+      // The unscaled matrix is written in place while the agent's base map
+      // still holds it (perf: a new matrix per root joint each frame; most
+      // rigs hang every joint off the agent node).
+      var m = slot.base;
+      if (m != null && identical(a.base[n], m)) {
+        _setMirrored(m, v, scale);
+      } else {
+        m = slot.base = _mirrored(v, scale);
+        a.base[n] = m;
+      }
       n.localTransform = a.scaled(m);
     } else if (slot.own case final own? when identical(n.localTransform, own)) {
       // The node still holds the matrix this binding gave it: written in
@@ -665,10 +683,21 @@ class SceneBinding {
     for (final MapEntry(key: sharer, value: source) in _shareSource.entries) {
       final a = _agent(sharer), s = _agent(source);
       if (a == null || s == null) continue;
-      for (final MapEntry(key: name, value: dn) in a.joints.entries) {
-        if (dn.mesh != null || name.contains('/')) continue;
-        final sn = s.joints[name];
-        if (sn == null || sn.mesh != null) continue;
+      // The joints both have by name (an agent's joint map never changes;
+      // perf: a name test and a lookup per joint per frame).
+      var pairs = a.sharePairs;
+      if (pairs == null || !identical(pairs.$1, s)) {
+        pairs = a.sharePairs = (
+          s,
+          [
+            for (final MapEntry(key: name, value: dn) in a.joints.entries)
+              if (!name.contains('/'))
+                if (s.joints[name] case final sn?) (dn, sn),
+          ],
+        );
+      }
+      for (final (dn, sn) in pairs.$2) {
+        if (dn.mesh != null || sn.mesh != null) continue;
         final Matrix4 want;
         if (identical(dn.parent, a.node) && identical(sn.parent, s.node)) {
           final m = s.base[sn] ?? sn.localTransform;
