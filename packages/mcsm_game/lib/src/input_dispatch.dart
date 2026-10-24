@@ -7,11 +7,14 @@ import 'lua/objects.dart' show luaString;
 import 'scenes.dart' show GameAgent;
 import 'session.dart';
 
-/// Frame step 6 (only when dt > 0): the cursor resample, the gate, the
-/// pending merge (a targeted roll-on per merged map), the rollover pick, then
-/// every queued event head → tail over the active maps.
+/// Frame step 6 (only when dt > 0): the pad poll, the cursor resample, the
+/// gate, the pending merge (a targeted roll-on per merged map), the rollover
+/// pick, then every queued event head → tail over the active maps.
 void dispatchInput(GameSession s) {
   final input = s.input;
+  // Step 1: the pad poll (0x576370), before the cursor resample and the
+  // gate (a closed gate drops what it posts, its last values still move on).
+  if (s.pad case final pad?) s.padPoll.poll(s, pad);
   final host = s.hostCursor;
   if (host != null) s.cursor = host;
   if (!s.focused) {

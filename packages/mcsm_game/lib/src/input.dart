@@ -73,6 +73,23 @@ const platformRemap = <int, List<int>>{
   0x110f: [0x20d],
 };
 
+/// The abstract codes the remap posts (its target bitset, 0x56f6a0).
+final remapTargets = {for (final l in platformRemap.values) ...l};
+
+/// `InputPlatformSupportsEvent` (0x759470): a remap target is supported —
+/// the pad's buttons 0x200–0x20f only with a pad found, touch gestures
+/// 0x500–0x519 never; any other code only if it is a stick or the trigger
+/// (with a pad) or the mouse move.
+bool platformSupportsEvent(int c, {required bool hasJoystick}) {
+  if (c < 0x1000 && remapTargets.contains(c)) {
+    if (c >= 0x200 && c <= 0x20f) return hasJoystick;
+    if (c >= 0x500 && c <= 0x519) return false;
+    return true;
+  }
+  if (c >= 0x400 && c <= 0x402) return hasJoystick;
+  return c == 0x310;
+}
+
 /// The input maps, the active and pending lists, and the event queue.
 class InputMappers {
   /// [dir] holds `<Name>.imap.json` records (the slice's `json/imap`).

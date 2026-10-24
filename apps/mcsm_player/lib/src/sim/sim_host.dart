@@ -324,14 +324,15 @@ class SimHost {
   }
 
   /// The player's input, in order (before the next [tick]). While a route
-  /// replays, the window's own input (keys, pointer, focus, god mode) is
+  /// replays, the window's own input (keys, pointer, pad, focus, god mode) is
   /// dropped: the route's frames set all of it, and a stray pointer move
   /// would steer the game off the recording.
   void input(Iterable<InputOp> ops) {
     final live = replaying
         ? ops.where(
             (op) => switch (op) {
-              KeyOp() || PostOp() || HostCursorOp() || FocusOp() => false,
+              KeyOp() || PostOp() || HostCursorOp() || FocusOp() || PadOp() =>
+                false,
               FlagOp(:final name) => name != 'godMode',
               _ => true,
             },

@@ -8,6 +8,7 @@ import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
 import 'api/rest.dart' show worldToScreen;
 import 'api/selectable.dart' show boxCentre, selectableBox;
 import 'input.dart';
+import 'pad.dart';
 import 'scenes.dart' show sceneFileName;
 import 'session.dart';
 
@@ -15,7 +16,9 @@ import 'session.dart';
 /// after the [onChoices]-th `choices` event; with [scene], counted from that
 /// scene's first open and its choices only) and an action ([click] an agent,
 /// press the key [vk] — held for [hold] seconds when set — [move] the
-/// cursor by a relative offset, or [aim] at an agent).
+/// cursor by a relative offset, [aim] at an agent, or a game pad [pad]
+/// input: a button, a stick or a trigger, held for [hold] seconds or one
+/// frame).
 class InputStep {
   InputStep({
     this.at,
@@ -27,7 +30,13 @@ class InputStep {
     this.move,
     this.aim,
     this.scene,
+    this.pad,
   });
+
+  /// A pad input: a button name (`a`, `b`, `x`, `y`, `lb`, `rb`, `back`,
+  /// `start`, `ls`, `rs`, `up`, `down`, `left`, `right`, `lt`, `rt`), or a
+  /// stick (`stick`/`rstick` with its x, y in −1…1, y up).
+  final PadInput? pad;
   final double? at;
 
   /// The scene (`adv_forestStage`, `.scene` optional) the step's time and
@@ -56,6 +65,86 @@ int? _vk(Object? v) => switch (v) {
   _ => null,
 };
 
+/// A scripted pad input: a button [name], or a stick with [x], [y].
+class PadInput {
+  const PadInput(this.name, [this.x = 0, this.y = 0]);
+  final String name;
+  final double x, y;
+
+  static const buttons = {
+    'a': PadState.buttonA,
+    'b': PadState.buttonB,
+    'x': PadState.buttonX,
+    'y': PadState.buttonY,
+    'lb': PadState.buttonLB,
+    'rb': PadState.buttonRB,
+    'back': PadState.buttonBack,
+    'start': PadState.buttonStart,
+    'ls': PadState.buttonL3,
+    'rs': PadState.buttonR3,
+  };
+  static const names = {
+    'a',
+    'b',
+    'x',
+    'y',
+    'lb',
+    'rb',
+    'back',
+    'start',
+    'ls',
+    'rs',
+    'up',
+    'down',
+    'left',
+    'right',
+    'lt',
+    'rt',
+    'stick',
+    'rstick',
+  };
+}
+
+/// The pad a set of held inputs makes (the last stick input of each stick
+/// wins).
+PadState padOf(Iterable<PadInput> held) {
+  var buttons = 0;
+  var (up, down, left, right, lt, rt) = (false, false, false, false, 0.0, 0.0);
+  var (l, r) = ((0.0, 0.0), (0.0, 0.0));
+  for (final p in held) {
+    if (PadInput.buttons[p.name] case final n?) buttons |= 1 << n;
+    switch (p.name) {
+      case 'up':
+        up = true;
+      case 'down':
+        down = true;
+      case 'left':
+        left = true;
+      case 'right':
+        right = true;
+      case 'lt':
+        lt = 1;
+      case 'rt':
+        rt = 1;
+      case 'stick':
+        l = (p.x, p.y);
+      case 'rstick':
+        r = (p.x, p.y);
+    }
+  }
+  return PadState.of(
+    buttons: buttons,
+    up: up,
+    down: down,
+    left: left,
+    right: right,
+    leftStick: l,
+    rightStick: r,
+    lt: lt,
+    rt: rt,
+  );
+}
+
 class InputScript {
   InputScript(this.steps);
   final List<InputStep> steps;
@@ -64,7 +153,10 @@ class InputScript {
   /// `"on": "choices", "n": k, "after": s` — and an action —
   /// `"click": agent`, `"key": vk` (a number or a `0x` string; mouse
   /// buttons press at the cursor), `"hold": [vk, seconds]`,
-  /// `"move": [dx, dy]` (render-area fractions) or `"aim": agent`.
+  /// `"move": [dx, dy]` (render-area fractions), `"aim": agent`, or a game
+  /// pad's `"pad": name` (a button, a d-pad direction or a trigger: one
+  /// frame), `"pad": [name, seconds]` (held), `"pad": ["stick" | "rstick",
+  /// x, y, seconds]` (a stick, y up).
   factory InputScript.parse(String text) {
     final list = jsonDecode(text);
     if (list is! List) {
@@ -78,12 +170,48 @@ class InputScript {
           final key = _vk(hold is List && hold.isNotEmpty ? hold[0] : e['key']);
           final click = e['click'] as String?;
           final aim = e['aim'] as String?;
-          final actions = [click, e['key'], hold, move, aim].nonNulls.length;
+          final padSpec = e['pad'];
+          final actions = [
+            click,
+            e['key'],
+            hold,
+            move,
+            aim,
+            padSpec,
+          ].nonNulls.length;
           if (actions != 1 ||
-              (click == null && move == null && aim == null && key == null)) {
+              (click == null &&
+                  move == null &&
+                  aim == null &&
+                  key == null &&
+                  padSpec == null)) {
             throw FormatException(
-              'a step wants one of "click", "key", "hold", "move" or "aim": $e',
+              'a step wants one of "click", "key", "hold", "move", "aim" or '
+              '"pad": $e',
             );
+          }
+          PadInput? pad;
+          double? padHold;
+          if (padSpec != null) {
+            final l = padSpec is List ? padSpec : [padSpec];
+            final name = l.isEmpty ? '' : '${l[0]}'.toLowerCase();
+            if (!PadInput.names.contains(name)) {
+              throw FormatException('unknown pad input: $e');
+            }
+            final stick = name == 'stick' || name == 'rstick';
+            if (stick && l.length != 4) {
+              throw FormatException('"pad": [stick, x, y, seconds]: $e');
+            }
+            pad = stick
+                ? PadInput(
+                    name,
+                    (l[1] as num).toDouble(),
+                    (l[2] as num).toDouble(),
+                  )
+                : PadInput(name);
+            padHold = stick
+                ? (l[3] as num).toDouble()
+                : (l.length > 1 ? (l[1] as num).toDouble() : null);
           }
           if (hold != null && (hold is! List || hold.length != 2)) {
             throw FormatException('"hold" is [vk, seconds]: $e');
@@ -104,12 +232,13 @@ class InputScript {
             after: (e['after'] as num? ?? 0).toDouble(),
             click: click,
             vk: key,
-            hold: hold is List ? (hold[1] as num).toDouble() : null,
+            hold: hold is List ? (hold[1] as num).toDouble() : padHold,
             move: move is List
                 ? ((move[0] as num).toDouble(), (move[1] as num).toDouble())
                 : null,
             aim: aim,
             scene: e['scene'] as String?,
+            pad: pad,
           );
         }(),
     ]);
@@ -129,6 +258,11 @@ class InputScriptRunner {
 
   /// Held keys' releases, by runtime time.
   final _held = <(double, int)>[];
+
+  /// Held pad inputs and their release times (null: the next frame); the
+  /// script drives the session's pad once it has used it.
+  final _pad = <(double?, PadInput)>[];
+  bool _usesPad = false;
 
   /// The runtime time [scene] first opened (its `scene_open`), else null.
   double? _openedAt(String scene) {
@@ -156,6 +290,9 @@ class InputScriptRunner {
     }
     _release.clear();
     final t = s.runtime.time;
+    // A one-frame pad press is let go the frame after; held ones at their
+    // time.
+    _pad.removeWhere((h) => h.$1 == null || t + 1e-9 >= h.$1!);
     for (final h in [..._held]) {
       if (t + 1e-9 < h.$1) continue;
       _held.remove(h);
@@ -184,6 +321,15 @@ class InputScriptRunner {
           : (mine.length >= n ? mine[n - 1] + step.after : null);
       if (when == null || t + 1e-9 < when) continue;
       _done.add(step);
+      if (step.pad case final p?) {
+        _usesPad = true;
+        // A stick input replaces the stick's last one.
+        if (p.name == 'stick' || p.name == 'rstick') {
+          _pad.removeWhere((h) => h.$2.name == p.name);
+        }
+        _pad.add((step.hold == null ? null : t + step.hold!, p));
+        continue;
+      }
       if (step.move case (final dx, final dy)) {
         s.hostCursor = _placed = (x: s.cursor.x + dx, y: s.cursor.y + dy);
         continue;
@@ -225,6 +371,7 @@ class InputScriptRunner {
       s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
       _release.add(InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at));
     }
+    if (_usesPad) s.pad = padOf([for (final h in _pad) h.$2]);
   }
 }
 

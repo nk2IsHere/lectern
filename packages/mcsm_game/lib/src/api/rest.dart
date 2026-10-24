@@ -364,15 +364,67 @@ void bindRestApi(LuaContext ctx) {
     L.push(s.keysDown.contains(vk));
     return 1;
   });
-  // InputPlatformSupportsEvent (0x759470): the PC remap set without a pad.
+  // InputPlatformSupportsEvent (0x759470): a code the PC remap posts (its
+  // target bitset) is supported, the pad's buttons only with a pad found
+  // and touch gestures never; outside the set the sticks and the trigger go
+  // with the pad, and the mouse move is always supported.
   b('InputPlatformSupportsEvent', (L) {
     final c = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
-    L.push(const {0x300, 0x301, 0x330, 0x331, 0x310}.contains(c));
+    L.push(platformSupportsEvent(c, hasJoystick: s.padPoll.found));
     return 1;
   });
   constant('InputPCMouseButtonsAreSwapped', false);
-  constant('IsJoystickXbox', false);
+  // --- Game pads (docs/formats/engine-api.md "Game pads") ------------------
+  // IsJoystickXbox (0x759010 → 0x576010): a pad found whose name marks it an
+  // Xbox pad.
+  b('IsJoystickXbox', (L) {
+    L.setTop(0);
+    L.push(s.padPoll.found && s.padPoll.xbox);
+    return 1;
+  });
+  // InputHasJoystick (0x759210 → Platform_PC +0x98 = 0x5a6560): a pad found.
+  b('InputHasJoystick', (L) {
+    L.setTop(0);
+    L.push(s.padPoll.found);
+    return 1;
+  });
+  // InputSupportsJoystick (0x759250): true on PC.
+  constant('InputSupportsJoystick', true);
+  // InputEnableJoystick(b) (0x6fa190 → 0x576120): the poll's left stick
+  // posts 0x400 (on) or moves its own cursor (off). No results.
+  b('InputEnableJoystick', (L) {
+    final on = L.getTop() >= 1 && L.arg(1) != null && L.arg(1) != false;
+    L.setTop(0);
+    s.padPoll.enabled = on;
+    return 0;
+  });
+  // InputIsJoystickEnabled (0x6fa1d0 → 0x576130).
+  b('InputIsJoystickEnabled', (L) {
+    L.setTop(0);
+    L.push(s.padPoll.enabled);
+    return 1;
+  });
+  // InputSetJoystickDeadzone (0x6fa200) and InputSetVibration (0x759120)
+  // read their arguments and do nothing on PC: the dead zones stay at the
+  // data's 9000/32767 and the pad never rumbles.
+  noop('InputSetJoystickDeadzone');
+  noop('InputSetVibration');
+  // InputSetCursorLimits(minX, minY, maxX, maxY) (0x6fa6e0 → 0x5760e0): the
+  // disabled joystick's cursor limits, each clamped to 0…1 and scaled by a
+  // size 0x47f7f0 returns (the render size: INFERRED; no S1 script calls
+  // it).
+  b('InputSetCursorLimits', (L) {
+    double n(int i) => f32((L.toNumber(i) ?? 0).clamp(0.0, 1.0));
+    final (w, h) = (s.renderWidth.toDouble(), s.renderHeight.toDouble());
+    s.padPoll
+      ..minX = f32(w * n(1))
+      ..minY = f32(h * n(2))
+      ..maxX = f32(w * n(3))
+      ..maxY = f32(h * n(4));
+    L.setTop(0);
+    return 0;
+  });
 
   // --- Screen (D0 1: a 16:9 render target equal to the window) -------------
   b('RenderGetScreenResolution', (L) {

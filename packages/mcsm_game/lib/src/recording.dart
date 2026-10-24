@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'input.dart';
+import 'pad.dart';
 import 'session.dart';
 
 /// Records [session]'s frames from now on (its `onPost`/`onTick` hooks).
@@ -63,6 +64,8 @@ class InputRecorder {
       if (s.godMode) 'god': true,
       if (c != null) 'cursor': [c.x, c.y],
       if (s.keysDown.isNotEmpty) 'keys': (s.keysDown.toList()..sort()),
+      // The pad's state as the poll reads it (only once the host has one).
+      if (s.pad case final p?) 'pad': p.toJson(),
       if (_posted.isNotEmpty)
         'events': [
           for (final e in _posted)
@@ -198,6 +201,9 @@ class InputReplay {
     session.keysDown
       ..clear()
       ..addAll([for (final k in (f['keys'] as List? ?? const [])) k as int]);
+    // A frame without a pad leaves the pad as it was: none, or (a route
+    // recorded before the pad went away) the last state.
+    if (f['pad'] case final List p) session.pad = PadState.fromJson(p);
     for (final e in (f['events'] as List? ?? const []).cast<Map>()) {
       final agent = e['agent'] as String?;
       session.post(

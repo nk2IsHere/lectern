@@ -26,6 +26,7 @@ export 'src/input_script.dart';
 export 'src/recording.dart';
 export 'src/autopilot.dart';
 export 'src/overlay.dart';
+export 'src/pad.dart';
 export 'src/lua/containers.dart';
 export 'src/math3d.dart';
 export 'src/scenes.dart';

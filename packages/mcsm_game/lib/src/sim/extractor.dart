@@ -386,6 +386,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
         down ? game.keysDown.add(vk) : game.keysDown.remove(vk);
       case PostOp():
         game.post(op.event((x, y) => game.pick(x, y)));
+      case PadOp(:final state):
+        game.pad = state;
       case HostCursorOp(:final x, :final y):
         game.hostCursor = (x: x, y: y);
       case FocusOp(:final focused):

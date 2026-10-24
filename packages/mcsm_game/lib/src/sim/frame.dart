@@ -7,6 +7,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../input.dart';
 import '../overlay.dart';
+import '../pad.dart';
 import '../scenes.dart' show GameAgent;
 import '../session.dart' show CursorLook, TextureOverrides;
 
@@ -283,6 +284,12 @@ final class PostOp extends InputOp {
 
   InputEvent event(GameAgent? Function(double x, double y) pickAt) =>
       InputEvent(code, type, x: x, y: y, agent: pick ? pickAt(x, y) : null);
+}
+
+/// The host's game pad as the poll reads it (`pad`); sent when it changes.
+final class PadOp extends InputOp {
+  const PadOp(this.state);
+  final PadState state;
 }
 
 /// The host cursor (`hostCursor`).

@@ -50,6 +50,7 @@ import 'math3d.dart' show Quat, Vec;
 import 'input_dispatch.dart';
 import 'nav_cam.dart';
 import 'overlay.dart';
+import 'pad.dart';
 import 'path_mover.dart';
 import 'resource_sets.dart';
 import 'scenes.dart';
@@ -814,6 +815,24 @@ class GameSession implements SceneHooks {
   /// The host's held keys, by Windows VK (`InputPCIsVKeyPressed`).
   final keysDown = <int>{};
 
+  /// The host's game pad as the exe's poll reads it; null while the host
+  /// has never reported one (the exe found none at boot). A pad the host
+  /// lost stays as [PadState.idle].
+  PadState? get pad => _pad;
+  set pad(PadState? p) {
+    _pad = p;
+    if (p != null) {
+      padPoll
+        ..found = true
+        ..xbox = p.xbox;
+    }
+  }
+
+  PadState? _pad;
+
+  /// The pad poll's state and the engine's joystick settings.
+  final padPoll = PadPoll();
+
   /// Called when Lua moves the cursor (`CursorSetPos`, …): the host warps.
   void Function(double x, double y)? onCursorSet;
 
@@ -833,6 +852,11 @@ class GameSession implements SceneHooks {
     onPost?.call(e);
     _post(e);
   }
+
+  /// An event the engine posts itself (the pad poll): the remap and the
+  /// gate as [post], not seen by [onPost] (a recording replays the pad's
+  /// state, and the poll posts these again).
+  void postEngine(InputEvent e) => _post(e);
 
   void _post(InputEvent e) {
     if (e.code & 0x1000 != 0) {
