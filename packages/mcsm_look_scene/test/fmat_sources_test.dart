@@ -67,15 +67,32 @@ void main() {
     String body(String s) => s.substring(s.indexOf('\nvertex {'));
     final alphaBlend = '    float a = d.a * vc.a * material_params.lm.z;\n';
     expect(body(blend), contains(alphaBlend));
+    // TtMeshBlend tests the texture alpha (mode 3 on the alpha path) and
+    // writes alpha 1 without VAR_ALPHA at the output; TtMeshAdd folds the
+    // same choice into `a`.
+    final blendOut =
+        '    // Without VAR_ALPHA (misc.w 0: modes 0 and 3 on the alpha path, '
+        'Constant\n'
+        '    // Alpha set or Force As Alpha) the program writes alpha 1 (ps 12).\n'
+        '    material.base_color = vec4(\n'
+        '      max(col, vec3(0.0)),\n'
+        '      material_params.misc.w > 0.5 ? a : 1.0\n'
+        '    );\n';
+    expect(body(blend), contains(blendOut));
     expect(
       body(add),
-      body(blend).replaceFirst(
-        alphaBlend,
-        '    // misc.w: the program has VAR_ALPHA (else the pixel shader writes '
-        'alpha 1).\n'
-        '    float a = material_params.misc.w > 0.5 ? d.a * vc.a * '
-        'material_params.lm.z : 1.0;\n',
-      ),
+      body(blend)
+          .replaceFirst(
+            alphaBlend,
+            '    // misc.w: the program has VAR_ALPHA (else the pixel shader '
+            'writes alpha 1).\n'
+            '    float a = material_params.misc.w > 0.5 ? d.a * vc.a * '
+            'material_params.lm.z : 1.0;\n',
+          )
+          .replaceFirst(
+            blendOut,
+            '    material.base_color = vec4(max(col, vec3(0.0)), a);\n',
+          ),
     );
   });
 
