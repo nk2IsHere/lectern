@@ -97,7 +97,7 @@ Future<void> buildCargoLibrary(
       if (parent[k] case final v?) k: v,
     // CMake for crates that build C libraries with it (the `cmake` crate:
     // mcsm_pad builds SDL). It reads `CMAKE`; on macOS the PATH above
-    // leaves out Homebrew's. Windows' cmake crate finds Visual Studio's own.
+    // leaves out Homebrew's; on Windows Visual Studio's own.
     'CMAKE': ?_findCmake(),
     // Its generator: the caller's `CMAKE_GENERATOR`, else Ninja on a Linux
     // box with Ninja and no make (Flutter's Linux builds need Ninja, not
@@ -221,6 +221,30 @@ String _findCargo() {
   throw StateError('cargo not found (set CARGO, or install rustup)');
 }
 
+/// The bin directory of the CMake bundled with the newest Visual Studio
+/// (found with vswhere, as Flutter does). The cmake crate looks for it
+/// through `devenv.exe`, which the Build Tools edition doesn't have.
+String? _visualStudioCmakeDir() {
+  final pf =
+      Platform.environment['ProgramFiles(x86)'] ?? r'C:\Program Files (x86)';
+  final vswhere = '$pf\\Microsoft Visual Studio\\Installer\\vswhere.exe';
+  if (!File(vswhere).existsSync()) return null;
+  try {
+    final r = Process.runSync(vswhere, [
+      '-latest',
+      '-products',
+      '*',
+      '-property',
+      'installationPath',
+    ]);
+    final root = '${r.stdout}'.trim().split('\n').first.trim();
+    if (r.exitCode != 0 || root.isEmpty) return null;
+    return '$root\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin';
+  } on ProcessException {
+    return null;
+  }
+}
+
 /// Whether [exe] is on `PATH`.
 bool _onPath(String exe) {
   final sep = Platform.isWindows ? ';' : ':';
@@ -234,8 +258,9 @@ bool _onPath(String exe) {
 }
 
 /// CMake: `$CMAKE`, then `PATH`, then where macOS installs put it
-/// (Homebrew on Apple silicon and Intel, the CMake app). Null when none is
-/// found (only crates that build C with CMake need it).
+/// (Homebrew on Apple silicon and Intel, the CMake app) or, on Windows,
+/// Visual Studio's own (the one Flutter's Windows builds use). Null when
+/// none is found (only crates that build C with CMake need it).
 String? _findCmake() {
   final env = Platform.environment['CMAKE'];
   if (env != null && File(env).existsSync()) return env;
@@ -248,6 +273,7 @@ String? _findCmake() {
       '/usr/local/bin',
       '/Applications/CMake.app/Contents/bin',
     ],
+    if (Platform.isWindows) ?_visualStudioCmakeDir(),
   ]) {
     if (dir.isEmpty) continue;
     final f = File('$dir${Platform.pathSeparator}$exe');
