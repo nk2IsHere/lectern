@@ -1471,13 +1471,19 @@ class LookBinding {
   static DrawBlend _blendOf(TtMaterial tt, AgentLook look) =>
       _kindOf(_modeOf(tt, look), look);
 
-  /// The draw's blend for alpha [mode]; an opaque draw with `Render Depth
-  /// Test` false goes on the alpha path (alpha 1), the one flutter_scene
-  /// pass that draws a material with its own depth test, in its Render
-  /// Layer's order.
+  /// The draw's blend for alpha [mode]; an opaque draw goes on the alpha
+  /// path (alpha 1) with `Render Depth Test` false (the one flutter_scene
+  /// pass that draws a material with its own depth test) and when the
+  /// agent's alpha-path flag is up ([AgentLook.alphaPath]: Render Constant
+  /// Alpha set, or Force As Alpha; the exe's draw builder 0x6a2005), so it
+  /// sorts in its Render Layer's order with the other alpha draws: Ep102's
+  /// Next Time On fill (layer 1) at Constant Alpha 1 hides the layer-0 logo
+  /// [ORACLE 2026-10-24].
   static DrawBlend _kindOf(int mode, AgentLook look) {
     final k = drawBlendOf(mode);
-    return k == DrawBlend.opaque && !look.renderDepthTest ? DrawBlend.blend : k;
+    return k == DrawBlend.opaque && (!look.renderDepthTest || look.alphaPath)
+        ? DrawBlend.blend
+        : k;
   }
 
   /// The TtMesh variant for [kind] (the blend path's depth write follows
@@ -2103,6 +2109,7 @@ class LookBinding {
         for (final d in o.draws) d.instanceKeys,
         for (final d in o.draws) d.emissiveKey,
         look.alphaForced,
+        look.alphaPath,
         look.blendDepthWrite,
       ];
       rebuild = !_sameInputs(o.inputs, inputs);

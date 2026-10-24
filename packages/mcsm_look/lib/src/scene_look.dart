@@ -764,6 +764,12 @@ class AgentLook {
     return constantAlpha >= 0 && a >= 0 && a < 1;
   }
 
+  /// The agent's draws take the alpha path whatever their alpha mode (mesh
+  /// draw builder 0x6a1ba0 at 0x6a2005–0x6a2028): render object byte +0x470,
+  /// which the Constant Alpha setter (0x69be90) sets when the value is ≥ 0,
+  /// or Render Force As Alpha (+0x346). See [drawBlendOf].
+  bool get alphaPath => constantAlpha >= 0 || renderForceAsAlpha;
+
   late final String _fallback = () {
     if (lightingGroups.isEmpty) return symbolOf('default');
     final count = <String, int>{};

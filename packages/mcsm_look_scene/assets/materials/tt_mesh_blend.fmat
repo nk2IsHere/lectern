@@ -307,7 +307,12 @@ fragment {
     col = mix(col, material_params.fog_color.rgb, f);
     col = TtColorCorrect(col, lit4.a);
     col = max(col * material_params.misc.y, vec3(0.0));
-    material.base_color = vec4(max(col, vec3(0.0)), a);
+    // Without VAR_ALPHA (misc.w 0: modes 0 and 3 on the alpha path, Constant
+    // Alpha set or Force As Alpha) the program writes alpha 1 (ps 12).
+    material.base_color = vec4(
+      max(col, vec3(0.0)),
+      material_params.misc.w > 0.5 ? a : 1.0
+    );
     PrepareMaterial(material);
   }
 }
