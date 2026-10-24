@@ -39,6 +39,10 @@ part 'render_textures.dart';
 /// draws a blended set, and whether it is a set split off its mesh.
 final _sortKey = Expando<(int, bool, bool)>('alpha sort key');
 
+/// Bumped by every write of [_sortKey] and change of a look's layered nodes
+/// (LookBinding.update keeps each agent's blended nodes until it moves).
+int _sortKeyVersion = 0;
+
 /// Whether a TtMesh material draws on the alpha path (blend or add).
 final _blendMaterial = Expando<bool>('TtMesh alpha path');
 
@@ -662,12 +666,22 @@ class LookBinding {
       nodes.removeWhere(under);
     }
     _layered.removeWhere((_, nodes) => nodes.isEmpty);
+    _sortKeyVersion++;
     _glowDraws.removeWhere((e) => under(e.$2.node));
     _nodes.removeWhere((_, n) => under(n));
   }
 
   /// Each agent's mesh nodes, whose renderOrder is its Render Layer.
   final Map<String, List<Node>> _layered;
+
+  /// What [update] last ordered each agent's [_layered] nodes from: the
+  /// sort keys' version, the layer, the node count and its blended nodes
+  /// with their sub keys.
+  final _layerKept =
+      <
+        String,
+        ({int version, double layer, int count, List<(Node, int)> blended})
+      >{};
 
   /// The scene whose FX_PostColor pass ([applyTtLook] adds it, before or
   /// after [attach]) this binding drives each [update].
@@ -881,6 +895,7 @@ class LookBinding {
           for (final (i, p) in prims.indexed) {
             final c = Node(mesh: Mesh.primitives(primitives: [p]));
             _sortKey[c] = (i + 2, blended(p), true);
+            _sortKeyVersion++;
             n.add(c);
             drawNode[p] = c;
             (layered[agent] ??= []).add(c);
@@ -888,6 +903,7 @@ class LookBinding {
           }
         } else {
           _sortKey[n] = (2, prims.any(blended), false);
+          _sortKeyVersion++;
           (layered[agent] ??= []).add(n);
           n.renderOrder = frame.agent(agent).renderLayer.toDouble();
         }
@@ -1698,6 +1714,7 @@ class LookBinding {
           ) ??
           false;
       _sortKey[d.node] = (sub, blended, split);
+      _sortKeyVersion++;
     }
   }
 
@@ -1895,11 +1912,35 @@ class LookBinding {
     final eye = camera?.position;
     final forward = camera?.forward;
     for (final MapEntry(key: agent, value: nodes) in _layered.entries) {
-      final layer = frame.agent(agent).renderLayer.toDouble();
+      final look = frame.agent(agent);
+      final layer = look.renderLayer.toDouble();
+      // While the layer, the nodes and their sort keys stay, the nodes off
+      // the alpha path keep the layer they were given and only the blended
+      // ones (their depth follows the camera) are ordered again (perf: an
+      // Expando lookup per node per frame).
+      final kept = _layerKept[agent];
+      if (kept != null &&
+          kept.version == _sortKeyVersion &&
+          kept.layer == layer &&
+          kept.count == nodes.length) {
+        if (kept.blended.isEmpty) continue;
+        final d = eye == null
+            ? 0.0
+            : _agentDepthKept(agent, nodes, eye, forward!);
+        final q = ((1 - d * 0.005) * 4095).floor();
+        for (final (n, sub) in kept.blended) {
+          final order =
+              layer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
+          if (n.renderOrder != order) n.renderOrder = order;
+        }
+        continue;
+      }
+      final blended = <(Node, int)>[];
       double? agentDepth;
       for (final n in nodes) {
         var order = layer;
         if (_sortKey[n] case (final sub, true, _)) {
+          blended.add((n, sub));
           final d = agentDepth ??= eye == null
               ? 0.0
               : _agentDepthKept(agent, nodes, eye, forward!);
@@ -1908,6 +1949,12 @@ class LookBinding {
         }
         if (n.renderOrder != order) n.renderOrder = order;
       }
+      _layerKept[agent] = (
+        version: _sortKeyVersion,
+        layer: layer,
+        count: nodes.length,
+        blended: blended,
+      );
     }
     lap(0);
     final cam = activeCamera == null
