@@ -24,16 +24,57 @@ typedef Log = void Function(String message);
 
 /// Serves absolute file paths: the realizer loads texture keys through
 /// `bundle.load(key)`, and [rebaseTextureKeys] made them absolute.
+///
+/// A texture that isn't on disk is drawn with the exe's static black
+/// texture (RGBA 0, 0, 0, 0; created at 0x475440, `ttcache:static_black_
+/// texture.d3dtx`), the default every shader sampler parameter starts with
+/// (Sampler_sDiffuseMap … Sampler_sEmissiveTextureMap; 0x666d67 on), and is
+/// named once through [onMissing]. The shipped data names textures that
+/// were never shipped (Ep104's obj_pigLauncherWitherA_redstoneLineOn emissive
+/// map, obj_gunGatlingRedstone_glow.d3dtx, is in neither season's archives);
+/// the exe draws on without them, so a missing texture must not stop a scene
+/// loading.
 class FileAssetBundle extends CachingAssetBundle {
+  /// Where a missing texture is reported (once per path). The player points
+  /// it at its log; the default prints.
+  static void Function(String message) onMissing = (m) => debugPrint(m);
+
+  static final _missing = <String>{};
+
+  /// [key] when it is on disk; otherwise reports it (once) and returns false.
+  static Future<bool> present(String key) async {
+    if (await File(key).exists()) return true;
+    if (_missing.add(key)) {
+      onMissing(
+        'missing texture $key: drawn with the static black texture, as the '
+        'exe does',
+      );
+    }
+    return false;
+  }
+
   @override
   Future<ByteData> load(String key) async {
     // Read off the UI thread: a realize asks for all its textures at once,
     // and reading them in place held a frame for ~80 ms (TownFair).
-    final f = File(key);
-    if (!await f.exists()) throw FileSystemException('missing texture', key);
-    return ByteData.sublistView(await f.readAsBytes());
+    if (!await present(key)) return ByteData.sublistView(staticBlackPng);
+    return ByteData.sublistView(await File(key).readAsBytes());
   }
 }
+
+/// A 1×1 PNG of the exe's static black texture: RGBA (0, 0, 0, 0).
+final staticBlackPng = Uint8List.fromList(const [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, //
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, //
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, //
+  0x0b, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x02, 0x00, //
+  0x00, 0x05, 0x00, 0x01, 0x7a, 0x5e, 0xab, 0x3f, 0x00, 0x00, 0x00, 0x00, //
+  0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82, //
+]);
+
+/// Where a missing prefab GLB is reported. Compose runs on a worker isolate,
+/// so this prints there.
+void Function(String message) onMissingGlb = (m) => debugPrint(m);
 
 Uint8List _read(String path, String what) {
   final f = File(path);
@@ -65,8 +106,14 @@ FsceneComponentRegistry telltaleRegistry() {
 }
 
 /// A GLB on disk as a scene document in flutter_scene's native frame (the same
-/// emitter as its build hook), with texture keys made absolute.
+/// emitter as its build hook), with texture keys made absolute. A GLB that
+/// isn't on disk is an empty document (named once through [onMissingGlb]):
+/// the agent draws nothing, as an agent whose mesh failed to load in the exe.
 SceneDocument glbDocument(String path) {
+  if (!File(path).existsSync()) {
+    onMissingGlb('missing mesh $path: the agent draws nothing');
+    return SceneDocument();
+  }
   final bytes = _read(path, 'glb');
   final doc = _rekeyed(importGlbToSceneDocument(bytes), bytes);
   rebaseTextureKeys(doc, dirOf(path));
@@ -109,7 +156,9 @@ SceneDocument _rekeyed(SceneDocument doc, Uint8List bytes) {
 
 /// Loads a slice `.fscene` from disk: composes every prefab instance from its GLB
 /// (`../rigs/x.glb` relative to the document) and realizes it with file-backed
-/// textures. A missing scene, GLB or texture is an error naming the file.
+/// textures. A missing scene is an error naming the file; a missing GLB or
+/// texture is named and drawn as the exe does (nothing, the static black
+/// texture).
 Future<Node> loadSlice(
   String fscenePath, {
   required bool nearest,
@@ -201,8 +250,7 @@ Future<(SceneDocument, int)> _composeOnWorker(String fscenePath) =>
     }, debugName: 'fscene compose');
 
 /// [fscenePath]'s document with every prefab instance composed from its
-/// GLB, and the number of prefab GLBs loaded. A missing texture is an error
-/// naming the file (the realizer would log it and render white).
+/// GLB, and the number of prefab GLBs loaded.
 Future<(SceneDocument, int)> _compose(String fscenePath) async {
   final doc = readFscene(utf8.decode(_read(fscenePath, 'scene')));
   final dir = dirOf(fscenePath);
@@ -214,12 +262,8 @@ Future<(SceneDocument, int)> _compose(String fscenePath) async {
       return glbDocument(joinPath(dir, ref.key));
     },
   );
-  for (final t in composed.resources.values.whereType<TextureResource>()) {
-    final key = t.asset?.key;
-    if (key != null && !File(key).existsSync()) {
-      throw FileSystemException('missing texture', key);
-    }
-  }
+  // A texture key that isn't on disk is served black by [FileAssetBundle]
+  // (named there, on the main isolate).
   return (composed, prefabs);
 }
 

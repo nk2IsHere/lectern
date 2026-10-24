@@ -8,6 +8,8 @@ import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
     show TtGlow, TtShadows, AgentBounds, displayPassthrough;
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
+    show FileAssetBundle, onMissingGlb;
 
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
@@ -59,6 +61,10 @@ Future<void> main(List<String> argv) async {
   if (Platform.environment['MCSM_DISPLAY_DECODE'] == '1') {
     displayPassthrough = false;
   }
+  // A file the slice names but lacks (data the game never shipped) is
+  // drawn as the exe does and named in the log, never an error.
+  FileAssetBundle.onMissing = (m) => log('warning: $m');
+  onMissingGlb = (m) => log('warning: $m');
   final PlayerArgs args;
   try {
     args = PlayerArgs.parse(argv, env: Platform.environment);
