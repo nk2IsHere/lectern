@@ -1017,91 +1017,104 @@ class _PlayerAppState extends State<PlayerApp>
         .toList();
     final scene = Directionality(
       textDirection: TextDirection.ltr,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            // The scene repaints every frame; its own layer keeps the rest
-            // (the F1 panel) from repainting with it.
-            child: RepaintBoundary(
-              key: _sceneKey,
-              child: CustomPaint(
-                painter: _ScenePainter(
-                  s.shownScene,
-                  _camera,
-                  held: !s.presenting,
-                  beforeRender: s.beforeRender,
-                  onSize: s.setScreen,
-                  afterRender: s.drawOverlay,
-                  onTiming: _section,
-                  onRendered: (scene, paced) {
-                    if (_frames.recording) {
-                      _frames.painted(
-                        scene,
-                        paced: paced,
-                        shadow: () => shadowRecord(s.look),
-                      );
-                    }
-                    // A new frame for the review's history: not a repeat
-                    // (paced, held), nor while paused or reviewing.
-                    final keep =
-                        !paced &&
-                        s.presenting &&
-                        !widget.debug.paused &&
-                        !_reviewing;
-                    _history.painted(
-                      scene,
-                      keep
-                          ? HistoryMeta(
-                              frame: s.view.frame,
-                              time: s.runtime.time,
-                              wall: _clock.elapsedMicroseconds / 1e6,
-                              scene: s.view.bottomScene,
-                              render: _renderFacts(s),
-                            )
-                          : null,
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          if (_simError case final e?)
+      // The debug texts (the F3 event strip, the hints) sit under no Material:
+      // without a default style Flutter draws them with its fallback style,
+      // the yellow double underline.
+      child: DefaultTextStyle(
+        style: const TextStyle(
+          color: Color(0xFFFFFFFF),
+          fontSize: 12,
+          decoration: TextDecoration.none,
+        ),
+        child: Stack(
+          children: [
             Positioned.fill(
-              child: Center(
-                child: Text(
-                  'The game stopped:\n$e',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFFF8080),
-                    fontSize: 16,
+              // The scene repaints every frame; its own layer keeps the rest
+              // (the F1 panel) from repainting with it.
+              child: RepaintBoundary(
+                key: _sceneKey,
+                child: CustomPaint(
+                  painter: _ScenePainter(
+                    s.shownScene,
+                    _camera,
+                    held: !s.presenting,
+                    beforeRender: s.beforeRender,
+                    onSize: s.setScreen,
+                    afterRender: s.drawOverlay,
+                    onTiming: _section,
+                    onRendered: (scene, paced) {
+                      if (_frames.recording) {
+                        _frames.painted(
+                          scene,
+                          paced: paced,
+                          shadow: () => shadowRecord(s.look),
+                        );
+                      }
+                      // A new frame for the review's history: not a repeat
+                      // (paced, held), nor while paused or reviewing.
+                      final keep =
+                          !paced &&
+                          s.presenting &&
+                          !widget.debug.paused &&
+                          !_reviewing;
+                      _history.painted(
+                        scene,
+                        keep
+                            ? HistoryMeta(
+                                frame: s.view.frame,
+                                time: s.runtime.time,
+                                wall: _clock.elapsedMicroseconds / 1e6,
+                                scene: s.view.bottomScene,
+                                render: _renderFacts(s),
+                              )
+                            : null,
+                      );
+                    },
                   ),
                 ),
               ),
             ),
-          if (s.view.sliceEnded case final scene?)
-            Positioned.fill(
-              child: Center(
+            if (_simError case final e?)
+              Positioned.fill(
+                child: Center(
+                  child: Text(
+                    'The game stopped:\n$e',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFFFF8080),
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+            if (s.view.sliceEnded case final scene?)
+              Positioned.fill(
+                child: Center(
+                  child: Text(
+                    'End of slice\nThe game opens $scene next, '
+                    'which isn\'t in this slice.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFFFFFFFF),
+                      fontSize: 22,
+                    ),
+                  ),
+                ),
+              ),
+            if (_showLog)
+              Positioned(
+                left: 8,
+                bottom: 8,
                 child: Text(
-                  'End of slice\nThe game opens $scene next, '
-                  'which isn\'t in this slice.',
-                  textAlign: TextAlign.center,
+                  recent.join('\n'),
                   style: const TextStyle(
                     color: Color(0xFFFFFFFF),
-                    fontSize: 22,
+                    fontSize: 12,
                   ),
                 ),
               ),
-            ),
-          if (_showLog)
-            Positioned(
-              left: 8,
-              bottom: 8,
-              child: Text(
-                recent.join('\n'),
-                style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 12),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     final game = Focus(
