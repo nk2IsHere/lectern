@@ -44,10 +44,40 @@ List<double> _v3(Object? v) => switch (v) {
   _ => const [0.0, 0.0, 0.0],
 };
 
+List<double> _v4(Object? v) => switch (v) {
+  final List l => [for (final x in l.take(4)) (x as num).toDouble()],
+  final MetaObject o => [
+    for (final k in const ['x', 'y', 'z', 'w']) (o[k] as num).toDouble(),
+  ],
+  _ => const [0.0, 0.0, 0.0, 1.0],
+};
+
+/// The mesh's local transform palettes (`mLocalTransformPalettes`,
+/// D3DMesh::LocalTransformEntry {Transform, mCameraFacingType}): a set with
+/// `mLocalTransformPaletteIndex` ≥ 0 is drawn through its palette's entries
+/// instead of the agent's rotation (0x69d560: type 0 faces the camera,
+/// 0x674b00). S1 has three such meshes, all type 0: fx_haloWitherstormStageB,
+/// fx_haloEndermanA (one entry) and fx_witherstormDamageLightBeam (39).
+List<List<Map<String, Object?>>> _localTransformPalettes(MeshS1 mesh) => [
+  for (final p
+      in ((mesh.raw['mLocalTransformPalettes'] as List?) ?? const [])
+          .cast<List>())
+    [
+      for (final e in p.cast<MetaObject>())
+        {
+          'rotation': _v4((e['mTransform'] as MetaObject)['mRot']),
+          'translation': _v3((e['mTransform'] as MetaObject)['mTrans']),
+          'cameraFacing': (e['mCameraFacingType'] as num).toInt(),
+        },
+    ],
+];
+
 Map<String, Object?> _bounds(MeshS1 mesh, SymbolNames? names) {
   final box = mesh.raw['mBoundingBox'];
   final palettes = (mesh.raw['mBonePalettes'] as List?) ?? const [];
+  final local = _localTransformPalettes(mesh);
   return {
+    if (local.isNotEmpty) 'localTransformPalettes': local,
     if (box is MetaObject)
       'boundingBox': {'min': _v3(box['mMin']), 'max': _v3(box['mMax'])},
     if (palettes.isNotEmpty)
@@ -387,6 +417,7 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
 
   final prims = <Map<String, Object?>>[];
   final warnings = <String>[];
+  final localPalettes = _localTransformPalettes(mesh);
   for (var s = 0; s < mesh.sets.length; s++) {
     final set = mesh.sets[s];
     final idx = Uint16List.sublistView(
@@ -403,8 +434,12 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
 
     final diffuse = ref(0);
     final alpha = set.raw['mAlphaMode'] as int;
-    Map<String, Object?> material({bool hull = false}) => {
-      'name': hull ? '${mesh.name}#$s#hull' : '${mesh.name}#$s',
+    Map<String, Object?> material({bool hull = false, int? entry}) => {
+      'name': hull
+          ? '${mesh.name}#$s#hull'
+          : entry != null
+          ? '${mesh.name}#$s@$entry'
+          : '${mesh.name}#$s',
       'pbrMetallicRoughness': {
         'metallicFactor': 0.0,
         'roughnessFactor': 1.0,
@@ -427,6 +462,7 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
         'telltale': {
           ...?_plain(set.raw) as Map?,
           if (hull) 'outlineHull': true,
+          'localTransformEntry': ?entry,
         },
         'textures': {
           for (final e in _slotNames.entries)
@@ -437,6 +473,37 @@ int addSkinS1(GltfBuilder b, SkeletonInfo skeleton, List<int> jointNodes) {
         },
       },
     };
+    // A set drawn through a local transform palette of several entries
+    // picks its entry per vertex (slot 4, the palette's register: 3 per
+    // 4×3 matrix, 0x69d560 uploads one matrix per entry): one primitive per
+    // entry, its material naming the entry, so each can be placed alone.
+    final ltPalette =
+        (set.raw['mLocalTransformPaletteIndex'] as num?)?.toInt() ?? -1;
+    final ltSize = ltPalette >= 0 && ltPalette < localPalettes.length
+        ? localPalettes[ltPalette].length
+        : 0;
+    if (ltSize > 1 && mesh.component(4) != null) {
+      final reg = mesh.attribute(4);
+      final rc = mesh.component(4)!.count;
+      final byEntry = <int, List<int>>{};
+      for (var t = 0; t < idx.length; t += 3) {
+        final e = (reg[idx[t] * rc] / 3).round();
+        if (e < 0 || e >= ltSize) {
+          warnings.add(
+            'set $s: palette register ${reg[idx[t] * rc]} beyond $ltSize entries',
+          );
+        }
+        byEntry.putIfAbsent(e, () => []).addAll(idx.sublist(t, t + 3));
+      }
+      for (final e in byEntry.keys.toList()..sort()) {
+        prims.add({
+          'attributes': attrs,
+          'indices': b.addIndexAccessor(Uint16List.fromList(byEntry[e]!)),
+          'material': b.addMaterial(material(entry: e)),
+        });
+      }
+      continue;
+    }
     final indices = b.addIndexAccessor(Uint16List.fromList(idx));
     prims.add({
       'attributes': attrs,
