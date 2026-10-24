@@ -9,6 +9,19 @@ import 'scene_look.dart';
 /// `sat(x·A + B)²` as the minimax fit of `x^(P/4)` on [0, 1] (0x668ce0 →
 /// 0x668ba0 → 0x668760; research/2026-10-10/sp3e2/specfit.py, line by line).
 ({double a, double b, double toon}) specularBand(double power, {double n = 2}) {
+  // A pure function of the material's power: the exe fits it once, when it
+  // builds the material (0x6a2588); the look asks again whenever an object's
+  // constants are rebuilt, so the fit is kept per power (perf: two nested
+  // 100-step bisections with pow, ~5 % of the UI thread in SorenValley104).
+  if (n == 2 && power == power) {
+    return _bands[power] ??= _specularBand(power, n);
+  }
+  return _specularBand(power, n);
+}
+
+final _bands = <double, ({double a, double b, double toon})>{};
+
+({double a, double b, double toon}) _specularBand(double power, double n) {
   final p = power * 0.25;
   final toon = p > 0 ? libm.exp(libm.log(0.5) / p) : 0.0;
   if (n > p) return (a: 1.0, b: 0.0, toon: toon);
