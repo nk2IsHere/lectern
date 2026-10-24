@@ -35,6 +35,21 @@ void main() {
     expect(trans(v)[0], closeTo(1, 1e-6));
   });
 
+  test('a key gap of at most 1e-4 s holds the earlier key (0x5bce40: the '
+      'key\'s 1/(next - time) is 0): getOnHorse_20\'s 0.0999 ms fade', () {
+    final f = Curve<double>([
+      const Key(0, 0.0, 2),
+      const Key(0.0001, 1.0, 4),
+      const Key(2.2708065509796143, 1.0, 4),
+      const Key(2.270906448364258, 0.0, 2),
+    ]);
+    expect(f.evalFloat(2.27085), 1.0);
+    expect(f.evalFloat(2.2709064483642578), 0.0);
+    // A gap just over 1e-4 interpolates.
+    final g = Curve<double>([const Key(0, 1.0, 2), const Key(0.0002, 0.0, 2)]);
+    expect(g.evalFloat(0.0001), closeTo(0.5, 1e-6));
+  });
+
   test('an attachment change steps; outside the keys it holds', () {
     final v = c.locationAt(0.5)! as Map;
     expect(v['mAttachmentAgent'], 'Lukas');

@@ -151,7 +151,12 @@ class Control {
     if (lo >= keys.length - 1) return Trs(rot(lo), translation);
     final hi = lo + 1;
     final span = keys[hi].time - keys[lo].time;
-    final u = (span <= 0 ? 1.0 : (t - keys[lo].time) / span).clamp(0.0, 1.0);
+    // A gap of at most 1e-4 s holds the earlier key (0x7d4ba8 computes its
+    // 1/(next − time) as 0, as for floats).
+    final u = (span <= keyGapEpsilon ? 0.0 : (t - keys[lo].time) / span).clamp(
+      0.0,
+      1.0,
+    );
     final lm = keys[lo].tangent, hm = keys[hi].tangent;
     if (lm == 2 && (hm == 1 || hm == 2)) {
       return Trs(qslerp(rot(lo), rot(hi), u), translation);

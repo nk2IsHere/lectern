@@ -116,7 +116,13 @@ extension FloatCurve on Curve<double> {
     final t0 = times[i], t1 = times[i + 1];
     final span = t1 - t0;
     final v0 = values[i], v1 = values[i + 1];
-    if (span <= 0) return v1;
+    // A key's 1/(next − time) is 0 when the gap is at most 1e-4 s (computed
+    // at load, 0x5bce40: `comiss gap, [0xc4064c]`), so such a segment holds
+    // the earlier key until the next one [EXE; ORACLE 2026-10-24, Ep104
+    // SorenValley104 getOnHorse_20: Petra's turnL45 fade from 1 to 0 keyed
+    // 0.0999 ms apart stays 1, and she doesn't pop toward her idle's origin
+    // when a frame lands inside it (run 20261022-152724 dump 3)].
+    if (span <= keyGapEpsilon) return v0;
     final tan0 = tangents[i];
     if (tan0 == 1) return v0;
     final s = (t - t0) / span;
@@ -138,3 +144,7 @@ extension FloatCurve on Curve<double> {
             (-p0 + 3 * v0 - 3 * v1 + p3) * s3);
   }
 }
+
+/// The smallest key gap a curve segment interpolates over, `[0xc4064c]` =
+/// 1e-4 (float32); a shorter segment holds its first key.
+const keyGapEpsilon = 9.999999747378752e-05;
