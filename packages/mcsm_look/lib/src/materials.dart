@@ -320,14 +320,7 @@ class TtMaterial {
 /// opaque (0) when the alpha isn't forced, the set lacks eFlagVertexAlpha
 /// (0x400) and the diffuse texture's mAlphaMode is 0 (eTxNoAlpha).
 int drawAlphaMode(TtMaterial tt, {int instanceMode = -1, bool forced = false}) {
-  var mode = instanceMode >= 0 ? instanceMode : tt.alphaMode;
-  if (mode >= -1) {
-    if (mode <= 0) {
-      mode = forced ? 1 : 0;
-    } else if (mode == 5 && forced) {
-      mode = 8;
-    }
-  }
+  var mode = _mappedAlphaMode(tt, instanceMode, forced);
   if (!forced &&
       tt.flags & 0x400 == 0 &&
       tt.diffuseTextureAlphaMode == 0 &&
@@ -336,6 +329,42 @@ int drawAlphaMode(TtMaterial tt, {int instanceMode = -1, bool forced = false}) {
     mode = 0;
   }
   return mode;
+}
+
+/// The set's alpha mode through 0x4f6360 (before the demotion of modes 1–3).
+int _mappedAlphaMode(TtMaterial tt, int instanceMode, bool forced) {
+  var mode = instanceMode >= 0 ? instanceMode : tt.alphaMode;
+  if (mode >= -1) {
+    if (mode <= 0) {
+      mode = forced ? 1 : 0;
+    } else if (mode == 5 && forced) {
+      mode = 8;
+    }
+  }
+  return mode;
+}
+
+/// Whether a set draws in the alpha pass (Main_Alpha, pass 5: sorted by
+/// Render Layer then depth, z-write per effDWA, not in the G-buffer)
+/// rather than the opaque one (pass 4), as the mesh draw builder picks it
+/// [EXE 0x6a2005–0x6a2031, pass 0x6a3671–0x6a367f]: its mode through
+/// 0x4f6360, before the demotion of modes 1–3, is neither 0 nor 3; or the
+/// agent's alpha-path flag is up ([agentAlphaPath], AgentLook.alphaPath:
+/// `Render Constant Alpha` set, RO +0x470, ≥ 0 even at 1; or `Render Force
+/// As Alpha`, RO +0x346). The blend
+/// state still follows [drawAlphaMode]: a mode-0 draw on the alpha path
+/// blends nothing (alpha 1). The Ep103 Witherstorm (Force As Alpha, Render
+/// Layer −2) so draws after the clouds (alpha, −5) whatever their depth,
+/// and the dialog buttons (Constant Alpha keyed by ui_dialog_mouseShow)
+/// sort with the timer masks.
+bool drawsOnAlphaPath(
+  TtMaterial tt, {
+  int instanceMode = -1,
+  bool forced = false,
+  bool agentAlphaPath = false,
+}) {
+  final mode = _mappedAlphaMode(tt, instanceMode, forced);
+  return (mode != 0 && mode != 3) || agentAlphaPath;
 }
 
 /// How a TtMesh draw blends for an alpha [mode] ([drawAlphaMode]), as the

@@ -223,6 +223,16 @@ void main() {
     expect(drawAlphaMode(noAlpha), 0);
     expect(drawAlphaMode(noAlpha, forced: true), 1);
     expect(drawAlphaMode(vertexAlpha), 1);
+    // The pass (0x6a2005–0x6a2031): Main_Alpha for a mode other than 0/3
+    // before the demotion, a set Constant Alpha (even 1: the dialog
+    // buttons) or Force As Alpha (the Ep103 Witherstorm); else opaque.
+    expect(drawsOnAlphaPath(cone), isFalse);
+    expect(drawsOnAlphaPath(cone, forced: true), isTrue);
+    expect(drawsOnAlphaPath(cone, agentAlphaPath: true), isTrue);
+    expect(drawsOnAlphaPath(cone, instanceMode: 3), isFalse);
+    expect(drawsOnAlphaPath(cone, instanceMode: 4), isTrue);
+    expect(drawsOnAlphaPath(add), isTrue);
+    expect(drawsOnAlphaPath(vertexAlpha), isTrue);
     expect(drawBlendOf(0), DrawBlend.opaque);
     expect(drawBlendOf(1), DrawBlend.blend);
     expect(drawBlendOf(5), DrawBlend.add);

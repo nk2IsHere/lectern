@@ -1469,21 +1469,31 @@ class LookBinding {
   );
 
   static DrawBlend _blendOf(TtMaterial tt, AgentLook look) =>
-      _kindOf(_modeOf(tt, look), look);
+      _kindOf(tt, _modeOf(tt, look), look);
 
-  /// The draw's blend for alpha [mode]; an opaque draw goes on the alpha
-  /// path (alpha 1) with `Render Depth Test` false (the one flutter_scene
-  /// pass that draws a material with its own depth test) and when the
-  /// agent's alpha-path flag is up ([AgentLook.alphaPath]: Render Constant
-  /// Alpha set, or Force As Alpha; the exe's draw builder 0x6a2005), so it
-  /// sorts in its Render Layer's order with the other alpha draws: Ep102's
-  /// Next Time On fill (layer 1) at Constant Alpha 1 hides the layer-0 logo
-  /// [ORACLE 2026-10-24].
-  static DrawBlend _kindOf(int mode, AgentLook look) {
+  /// The draw's blend for alpha [mode]. An opaque draw goes on the alpha
+  /// path (alpha 1, the one flutter_scene pass sorted by Render Layer and
+  /// depth, whose blend material writes alpha 1 without VAR_ALPHA) when the
+  /// exe draws it in Main_Alpha ([drawsOnAlphaPath], draw builder
+  /// 0x6a2005: a mode other than 0/3 before the demotion of modes 1–3, or
+  /// the agent's alpha-path flag [AgentLook.alphaPath]: Render Constant
+  /// Alpha set, or Force As Alpha), or with `Render Depth Test` false (the
+  /// pass that draws a material with its own depth test). Ep102's Next
+  /// Time On fill (layer 1) at Constant Alpha 1 hides the layer-0 logo; the
+  /// Ep103 Witherstorm (Force As Alpha, layer −2) covers the clouds
+  /// (layer −5) [ORACLE 2026-10-24].
+  static DrawBlend _kindOf(TtMaterial tt, int mode, AgentLook look) {
     final k = drawBlendOf(mode);
-    return k == DrawBlend.opaque && (!look.renderDepthTest || look.alphaPath)
-        ? DrawBlend.blend
-        : k;
+    if (k != DrawBlend.opaque) return k;
+    final alphaPath =
+        !look.renderDepthTest ||
+        drawsOnAlphaPath(
+          tt,
+          instanceMode: look.textureInstance(tt.diffuseTexture).alphaMode,
+          forced: look.alphaForced,
+          agentAlphaPath: look.alphaPath,
+        );
+    return alphaPath ? DrawBlend.blend : k;
   }
 
   /// The TtMesh variant for [kind] (the blend path's depth write follows
@@ -1520,7 +1530,7 @@ class LookBinding {
   /// variant is loaded, else loaded now (async) and swapped in on a later
   /// update.
   void _useVariant(_Object o, _Draw d, AgentLook look, int mode) {
-    final kind = _kindOf(mode, look);
+    final kind = _kindOf(d.tt, mode, look);
     final asset = _assetFor(kind, look);
     if (asset == d.asset) return;
     final have = d.variants[asset];
@@ -1618,9 +1628,10 @@ class LookBinding {
     }
   }
 
-  /// The camera's distance from [eye] to the centre of [nodes]' world
-  /// bounds (an agent's mesh nodes), clamped to the alpha key's 0–200 units.
-  static double _agentDepth(List<Node> nodes, Vector3 eye) {
+  /// The view depth (along the camera's [forward] from [eye]) of the centre
+  /// of [nodes]' world bounds (an agent's mesh nodes), clamped to the alpha
+  /// key's 0–200 units.
+  static double _agentDepth(List<Node> nodes, Vector3 eye, Vector3 forward) {
     var lo = Vector3.all(double.infinity),
         hi = Vector3.all(double.negativeInfinity);
     var any = false;
@@ -1649,7 +1660,7 @@ class LookBinding {
       hi = lo;
     }
     final c = (lo + hi)..scale(0.5);
-    return (c - eye).length.clamp(0.0, 200.0);
+    return (c - eye).dot(forward).clamp(0.0, 200.0);
   }
 
   /// Microseconds spent in [update] phases (refresh, lights,
@@ -1760,19 +1771,26 @@ class LookBinding {
     // depth only breaks exact ties. The depth is the render object's (the
     // per-view entry +0x6c), one per agent: every set of the agent shares
     // it, so its blended sets keep their set order (0x6a4704 passes the set
-    // index + 2 as sub). Here it is the camera's distance to the centre of
-    // the agent's nodes' bounds, quantized over 0–200 units (INFERRED: +0x6c
-    // is untraced). Per node, a split mesh's sets (obj_blockSlime's outer
-    // and inner cubes) could swap order whenever the camera crossed a
-    // quantization step between their two centres.
+    // index + 2 as sub). +0x6c is the view depth, −(view matrix column 2 ·
+    // the point) (0x6ac44c–0x6ac48b, the view matrix from 0x5f6fe0), not
+    // the distance: here of the centre of the agent's nodes' bounds
+    // (INFERRED: the point), quantized over 0–200 units. With the distance,
+    // the dialog's timer masks (x ±5.5, z 0.07 toward the camera) sorted
+    // before the fourth choice button and cut it (run 20261022-111436 dump
+    // 4). Per node, a split mesh's sets (obj_blockSlime's outer and inner
+    // cubes) could swap order whenever the camera crossed a quantization
+    // step between their two centres.
     final eye = camera?.position;
+    final forward = camera?.forward;
     for (final MapEntry(key: agent, value: nodes) in _layered.entries) {
       final layer = frame.agent(agent).renderLayer.toDouble();
       double? agentDepth;
       for (final n in nodes) {
         var order = layer;
         if (_sortKey[n] case (final sub, true, _)) {
-          final d = agentDepth ??= eye == null ? 0.0 : _agentDepth(nodes, eye);
+          final d = agentDepth ??= eye == null
+              ? 0.0
+              : _agentDepth(nodes, eye, forward!);
           final q = ((1 - d * 0.005) * 4095).floor();
           order = layer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
         }
