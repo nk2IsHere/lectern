@@ -1,10 +1,20 @@
 #!/bin/zsh
 # play.sh [mcsm_player args…]: builds the release player in data/work and plays
 # episode 1 (the ep101 slice, UI from the game's assets) in real time on S1's
-# own Lua (mouse and keyboard). With no start chosen it opens the launcher: a
-# new game, Continue and the store's game saves, recent debug saves, and the
-# game's own debug menu (Episode_Init's buttons). Extra args pass through (a
-# later one wins), e.g.
+# own Lua (mouse and keyboard, or a game controller). With no start chosen it
+# opens the launcher: the Input device (Auto, Keyboard & mouse, or one of the
+# connected controllers; kept in $MCSM_DATA/launcher.json), a new game,
+# Continue and the store's game
+# saves, recent debug saves, and the game's own debug menu (Episode_Init's
+# buttons). Extra args pass through (a later one wins), e.g.
+#   --input-device=auto|kbm|pad[:<name or number>]  the input device: as the
+#                             original (any controller or keyboard and mouse,
+#                             the last input decides), keyboard and mouse
+#                             (controllers ignored), or one controller (by
+#                             name or number; any with a bare pad), the game
+#                             starting in controller mode (beats the
+#                             launcher's saved choice)
+#   --pad=off                 never read game controllers
 #   --slice=<dir>             another slice (…/slices/adv_forestTreehouse)
 #   --start=treehouse         the episode from the treehouse instead of TheEnd
 #   --start=continue          the latest checkpoint in the save store, as the
@@ -13,7 +23,8 @@
 #                             the game's own checkpoints persist there)
 #   --load=<runs/…/saves/n>   a debug save (F5): its run replayed to that moment
 #   --start-at=scene:<adv_x>  fast-forward to a scene's open along the route
-#   --autopilot=on            QTEs and struggles play themselves
+#   --autopilot=on|pad        QTEs and struggles play themselves (pad: on the
+#                             controller, with its prompts)
 #   --ui=overlay              the placeholder overlay instead of the UI assets
 #   --input=<script.json>     scripted clicks and keys (mcsm_game InputScript)
 #   --look=pbr                flutter_scene's default materials
