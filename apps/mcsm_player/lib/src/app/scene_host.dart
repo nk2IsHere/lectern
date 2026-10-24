@@ -388,13 +388,11 @@ class SceneHost {
         if (m != null &&
             identical(m.set, set) &&
             m.structClock == store.structClock &&
-            m.keyClock == store.keyClock(k) &&
-            m.symClock == store.keyClock(sym)) {
+            m.keyClock == m.kCell.count &&
+            m.symClock == m.symCell.count) {
           return m.value;
         }
-        store
-          ..countKey(k)
-          ..countKey(sym);
+        final kCell = store.keyClockOf(k), symCell = store.keyClockOf(sym);
         final Object? v;
         // One walk of the set's chain per form of the key (has, then the
         // value, walked it twice).
@@ -413,8 +411,10 @@ class SceneHost {
         byAgent[key] = _ValueMemo(
           set,
           store.structClock,
-          store.keyClock(k)!,
-          store.keyClock(sym)!,
+          kCell,
+          symCell,
+          kCell.count,
+          symCell.count,
           v,
         );
         return v;
@@ -666,18 +666,23 @@ final class _LookReads implements LookReads {
     }
     // The first read: the look keeps what it read then.
     if (r.reads.containsKey(key)) return;
-    r.reads[key] = _KeyRead(
-      key,
-      k,
-      sym,
-      store.keyClock(k)!,
-      store.keyClock(sym)!,
-      value,
+    final kc = store.keyClockOf(k), sc = store.keyClockOf(sym);
+    r.list.add(
+      r.reads[key] = _KeyRead(
+        key,
+        k,
+        sym,
+        kc,
+        sc,
+        kc.count,
+        sc.count,
+        value,
       AgentLook.isTextureTransformKey(key)
           ? _KeyRead.uvKey
           : AgentLook.textureInstanceStem(key) != null
           ? _KeyRead.instanceKey
           : _KeyRead.otherKey,
+      ),
     );
   }
 
@@ -693,8 +698,8 @@ final class _LookReads implements LookReads {
     var moved = false;
     _moved.clear();
     _movedInstances.clear();
-    for (final kr in r.reads.values) {
-      final kc = store.keyClock(kr.k)!, sc = store.keyClock(kr.sym)!;
+    for (final kr in r.list) {
+      final kc = kr.kCell.count, sc = kr.symCell.count;
       if (structSame && kc == kr.kClock && sc == kr.symClock) continue;
       final now = _valueNow(agent, kr.key, e, set, store, kr.k, kr.sym);
       kr
@@ -761,6 +766,9 @@ final class _AgentReads {
   int structClock = 0;
   bool broken = false;
   final reads = <String, _KeyRead>{};
+
+  /// [reads] in read order (iterated every frame the agent moved).
+  final list = <_KeyRead>[];
 }
 
 final class _KeyRead {
@@ -768,6 +776,8 @@ final class _KeyRead {
     this.key,
     this.k,
     this.sym,
+    this.kCell,
+    this.symCell,
     this.kClock,
     this.symClock,
     this.value,
@@ -775,6 +785,10 @@ final class _KeyRead {
   );
   final String key;
   final int k, sym;
+
+  /// Both key forms' write counters (their counts are [kClock], [symClock]
+  /// when read).
+  final KeyClock kCell, symCell;
   int kClock, symClock;
   Object? value;
 
@@ -790,11 +804,14 @@ final class _ValueMemo {
   _ValueMemo(
     this.set,
     this.structClock,
+    this.kCell,
+    this.symCell,
     this.keyClock,
     this.symClock,
     this.value,
   );
   final PropSet set;
+  final KeyClock kCell, symCell;
   final int structClock, keyClock, symClock;
   final Object? value;
 }

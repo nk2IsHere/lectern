@@ -750,30 +750,35 @@ class PropertyStore {
   /// in any set. With [structClock] unchanged, a set's resolved value of a
   /// watched key is the same as when both clocks last read the same
   /// (the world's Location Info scan, the exe's key callback 0x4ebfa0).
-  final _watched = <int, int>{};
+  final _watched = <int, KeyClock>{};
 
   /// Starts counting writes of [crc] ([keyClock]) and recording the sets
   /// they land in ([takeWritten]).
   void watchKey(int crc) {
-    _watched.putIfAbsent(crc, () => 0);
+    _watched.putIfAbsent(crc, KeyClock._);
     _setsOf.add(crc);
   }
 
   /// Starts counting writes of [crc] ([keyClock]) only (perf: a memo of a
   /// key's resolved value, the look's valueOf).
-  void countKey(int crc) => _watched.putIfAbsent(crc, () => 0);
+  void countKey(int crc) => _watched.putIfAbsent(crc, KeyClock._);
 
   /// The watched keys whose writes record their sets.
   final _setsOf = <int>{};
 
   /// The writes of a watched [crc] so far (null when it isn't watched).
-  int? keyClock(int crc) => _watched[crc];
+  int? keyClock(int crc) => _watched[crc]?.count;
+
+  /// [crc]'s write counter itself (counted from now on): a reader that
+  /// checks many keys every frame keeps the counters and reads [KeyClock.count]
+  /// without a lookup (perf: the look's record of what it read).
+  KeyClock keyClockOf(int crc) => _watched.putIfAbsent(crc, KeyClock._);
 
   void _touch(int crc, PropSet set) {
     if (_watched.isEmpty) return;
     final c = _watched[crc];
     if (c == null) return;
-    _watched[crc] = c + 1;
+    c.count++;
     if (_setsOf.contains(crc)) {
       (_watchedSets[crc] ??= Set.identity()).add(set);
     }
@@ -1013,4 +1018,12 @@ final class PropSetChange {
 final class PropDelta {
   const PropDelta(this.sets);
   final List<PropSetChange> sets;
+}
+
+/// One watched key's write counter ([PropertyStore.keyClockOf]).
+final class KeyClock {
+  KeyClock._();
+
+  /// The writes and removals of the key in any set so far.
+  int count = 0;
 }

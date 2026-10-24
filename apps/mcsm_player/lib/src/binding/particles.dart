@@ -259,7 +259,7 @@ class _Values {
   // set, no parent list changed), as the look's valueOf memo reasons.
   PropSet? _set;
   int _struct = -1;
-  final _keys = <int>[];
+  final _keys = <KeyClock>[];
   final _clocks = <int>[];
 
   /// Starts a new record for [moved]: [call] that records each key read.
@@ -275,9 +275,9 @@ class _Values {
   Object? _recorded(String key) {
     final store = _set!.store;
     for (final k in [keyOf(key), keyOf(_symbols[key] ??= symbolOf(key))]) {
-      store.countKey(k);
-      _keys.add(k);
-      _clocks.add(store.keyClock(k)!);
+      final c = store.keyClockOf(k);
+      _keys.add(c);
+      _clocks.add(c.count);
     }
     return call(key);
   }
@@ -288,7 +288,7 @@ class _Values {
     final store = set.store;
     if (!identical(set, _set) || store.structClock != _struct) return true;
     for (var i = 0; i < _keys.length; i++) {
-      if (store.keyClock(_keys[i]) != _clocks[i]) return true;
+      if (_keys[i].count != _clocks[i]) return true;
     }
     return false;
   }
