@@ -211,3 +211,9 @@ Files: `material/material.dart`, `material/preprocessed_material.dart`, `scene_e
 `Material.translucentBlendEquation`: the colour blend a translucent record draws with, in place of the premultiplied "over" (ONE, ONE_MINUS_SOURCE_ALPHA) every translucent record gets. The encoder sets it per record where it changes. S1's alpha modes 6/13/14 (DESTCOLOR, ZERO), 7 (ZERO, INVSRCCOLOR) and 9 (REVSUBTRACT, SRCALPHA, ONE) blend in ways the shader's output can't express under "over" [EXE 0x4f67a0]; mcsm_look_scene's TtMesh sets it for them.
 
 Unset, nothing changes.
+
+## P27: joint uploads batched per submission
+
+Files: `skin.dart`.
+
+`Skin.flushJointsUpload` no longer calls `Texture.overwrite` per skin. That call stages the bytes in a new device buffer and records, commits and wakes a command buffer of its own (Impeller's `EncodeAndSubmitOverwrite`): with ~100 skinned items drawn a frame it was ~1 ms of the UI thread, nearly all per-call overhead (Ep103 TheEndMansionLab: 5 % of the main thread in `InternalFlutterGpu_Texture_Overwrite`, of which the data copy was nothing). The matrices now go into `JointUploads`, one staging array for the process; a `rendererSubmissions` before-submit listener uploads what is queued just before the next submission, in one device buffer and one command buffer of `copyBufferToTexture` copies (one blit pass), committed ahead of the pass that reads them. The textures, their ring slots and their bytes are the same as before.

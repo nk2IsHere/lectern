@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_scene/src/node.dart';
 import 'package:vector_math/vector_math.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+import 'package:flutter_scene/src/render/frame_transients.dart';
 
 int _getNextPowerOfTwoSize(int x) {
   if (x == 0) {
@@ -169,9 +170,13 @@ base class Skin {
       jointMatrixFloats.setRange(floatOffset, floatOffset + 16, matrix.storage);
     }
     // On Vulkan an upload is a synchronous submit that waits for the GPU
-    // backlog, so it runs only for skins a frame draws.
-    _jointsTextureRing[_jointsTextureRingCursor]!.overwrite(
-      jointMatrixFloats.buffer.asByteData(),
+    // backlog, so it runs only for skins a frame draws. mcsm P27: the
+    // upload joins the submission's batch (one buffer, one blit pass, one
+    // command buffer ahead of the pass that reads it) instead of a command
+    // buffer of its own per skin.
+    JointUploads.instance.add(
+      _jointsTextureRing[_jointsTextureRingCursor]!,
+      jointMatrixFloats,
     );
   }
 
@@ -196,5 +201,79 @@ base class Skin {
         _jointsTextureRingSize;
     return _jointsTextureRing[prevSlot] ??
         _jointsTextureRing[_jointsTextureRingCursor]!;
+  }
+}
+
+/// mcsm P27: the frame's joint texture uploads, batched per submission.
+///
+/// `Texture.overwrite` stages its bytes in a new device buffer and records,
+/// commits and wakes a command buffer of its own; with a hundred skinned
+/// items drawn a frame that was ~1 ms of the UI thread (Ep103's lab: 5 % of
+/// it), nearly all of it per-call overhead. Here each skin's matrices are
+/// copied into one staging array as it is flushed, and just before the next
+/// submission (every pass submits through [rendererSubmissions]) they go to
+/// the GPU in one device buffer and one command buffer of buffer-to-texture
+/// copies, which Flutter GPU encodes as one blit pass. That command buffer is
+/// committed first, so the pass that reads the textures sees them, as it saw
+/// each overwrite's before. The bytes and the textures are the same.
+final class JointUploads {
+  JointUploads._() {
+    rendererSubmissions.addBeforeSubmitListener((_) => flush());
+  }
+
+  /// The process's batch.
+  static final JointUploads instance = JointUploads._();
+
+  Uint8List _bytes = Uint8List(64 * 1024);
+  int _used = 0;
+  final List<gpu.Texture> _textures = [];
+  final List<int> _offsets = [];
+
+  /// Whether uploads wait for the next submission (tests).
+  @visibleForTesting
+  bool get debugPending => _textures.isNotEmpty;
+
+  /// Queues [floats] (the whole texture's texels) for [texture].
+  void add(gpu.Texture texture, Float32List floats) {
+    final int length = floats.lengthInBytes;
+    if (_used + length > _bytes.length) {
+      var size = _bytes.length * 2;
+      while (size < _used + length) {
+        size *= 2;
+      }
+      _bytes = Uint8List(size)..setRange(0, _used, _bytes);
+    }
+    _bytes.setRange(
+      _used,
+      _used + length,
+      floats.buffer.asUint8List(floats.offsetInBytes, length),
+    );
+    _textures.add(texture);
+    _offsets.add(_used);
+    _used += length;
+  }
+
+  /// Uploads the queued textures (before a submission).
+  void flush() {
+    if (_textures.isEmpty) return;
+    final staging = gpu.gpuContext.createDeviceBufferWithCopy(
+      ByteData.sublistView(_bytes, 0, _used),
+    );
+    final commands = gpu.gpuContext.createCommandBuffer();
+    for (var i = 0; i < _textures.length; i++) {
+      final int end = i + 1 < _offsets.length ? _offsets[i + 1] : _used;
+      commands.copyBufferToTexture(
+        gpu.BufferView(
+          staging,
+          offsetInBytes: _offsets[i],
+          lengthInBytes: end - _offsets[i],
+        ),
+        gpu.TextureRegion(_textures[i]),
+      );
+    }
+    _textures.clear();
+    _offsets.clear();
+    _used = 0;
+    commands.submit();
   }
 }
