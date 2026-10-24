@@ -1,5 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:mcsm_game/mcsm_game.dart' show PadState;
+import 'package:mcsm_pad/mcsm_pad.dart';
 
 /// A Flutter key as the Windows virtual-key code the exe posts (REPORT-input
 /// Q2: the engine code is the VK): letters and digits as ASCII upper case,
@@ -134,3 +136,45 @@ int? wheelCode(double dy) => dy < 0
 
 /// The exe's frame dt (0x5ab110): 0 for a gap above 5 s, at most 0.1.
 double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);
+
+/// A host pad reading as the engine's pad (docs/formats/engine-api.md "Game
+/// pads"): every pad gilrs supports (Xbox, PlayStation, Switch, generic)
+/// by button position onto the game's Xbox layout — the bottom face button
+/// is A, the right one B, the left X, the top Y. The reading's first ten
+/// buttons are in that order already. The pad always counts as an Xbox pad
+/// (`IsJoystickXbox`): the PC game ships only Xbox button art, and the
+/// other path ("Button - Texture Other") has none.
+PadState padStateOf(PadReading r) => PadState.of(
+  buttons: r.buttons & 0x3ff,
+  up: r.pressed(PadButton.dpadUp),
+  down: r.pressed(PadButton.dpadDown),
+  left: r.pressed(PadButton.dpadLeft),
+  right: r.pressed(PadButton.dpadRight),
+  leftStick: r.leftStick,
+  rightStick: r.rightStick,
+  lt: r.leftTrigger,
+  rt: r.rightTrigger,
+);
+
+/// What the player hands the game from each frame's pad reading: a new pad
+/// state when it changed, the idle pad once when the pad went away (its
+/// held buttons let go), nothing before the first pad.
+class PadFeed {
+  PadState? _last;
+
+  /// The pad's name when it last connected (for the log).
+  String? name;
+
+  /// The state to send for [r], or null for no change.
+  PadState? update(PadReading r) {
+    if (!r.connected) {
+      if (_last == null || _last == PadState.idle) return null;
+      name = null;
+      return _last = PadState.idle;
+    }
+    name ??= r.name;
+    final p = padStateOf(r);
+    if (p == _last) return null;
+    return _last = p;
+  }
+}

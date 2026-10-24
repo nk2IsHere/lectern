@@ -27,6 +27,8 @@ dependencies:
     path: ../../packages/mcsm_flow
   mcsm_game:
     path: ../../packages/mcsm_game
+  mcsm_pad:
+    path: ../../packages/mcsm_pad
   mcsm_lua:
     path: ../../packages/mcsm_lua
   mcsm_lua_native:

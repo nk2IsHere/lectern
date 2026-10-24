@@ -11,7 +11,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>] [--pad=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -57,7 +57,14 @@ class PlayerArgs {
     this.mixer = 'native',
     this.renderQuality,
     this.aa,
+    this.pad = true,
   });
+
+  /// `--pad=on|off`: read the host's game pads (gilrs) and hand them to the
+  /// game as the exe's DirectInput pad (docs/formats/engine-api.md "Game
+  /// pads"). On by default, off by default for an unattended run
+  /// (`--background=on`), which must not take the user's pad.
+  final bool pad;
 
   /// `--render-quality=<1-9>`: the value S1's Project.lua passes to
   /// `RenderSetCurQualityLevel` in place of the prefs' "Render Quality"
@@ -293,6 +300,7 @@ class PlayerArgs {
         'autopilot',
         'profile',
         'background',
+        'pad',
         'start',
         'choices',
         'ui',
@@ -546,6 +554,11 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--retained wants on or off, got "$v"'),
+      },
+      pad: switch (opts['pad'] ?? (background ? 'off' : 'on')) {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--pad wants on or off, got "$v"'),
       },
       glowMaskOverPrepass: switch (opts['glow-mask'] ?? 'own') {
         'prepass' => true,

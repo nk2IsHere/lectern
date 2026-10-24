@@ -12,7 +12,7 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
-    show FocusOp, HostCursorOp, InputReplay, KeyOp, PostOp;
+    show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show sceneHoldsFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
@@ -29,6 +29,7 @@ import 'debug/profiler.dart' show UiWork;
 import 'debug/review_view.dart';
 import 'debug/saves.dart' show DebugSave, debugSaves;
 import 'input_map.dart';
+import 'package:mcsm_pad/mcsm_pad.dart' show HostPads;
 import 'os_cursor.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -51,8 +52,12 @@ class PlayerApp extends StatefulWidget {
     this.panel = false,
     this.historySeconds = 3,
     this.reviewAt,
+    this.pads,
   });
   final Session session;
+
+  /// The host's game pads (`--pad=on`), read once a frame.
+  final HostPads? pads;
 
   /// `--panel=on`: the F1 panel starts open.
   final bool panel;
@@ -753,6 +758,9 @@ class _PlayerAppState extends State<PlayerApp>
     return KeyEventResult.handled;
   }
 
+  final _padFeed = PadFeed();
+  String? _padName;
+
   /// Wall-clock gaps between ticks (ms): the UI isolate's frame times.
   final _gaps = <double>[];
 
@@ -849,6 +857,21 @@ class _PlayerAppState extends State<PlayerApp>
     if (last != null) prof?.set('gap', (us - last) / 1000);
     final sample = widget.debug.beginFrame()..dt = wall;
     final gameDt = widget.debug.dt(dt);
+    // The pad as it is now; the engine's own poll reads it at the frame's
+    // input step (docs/formats/engine-api.md "Game pads").
+    if (widget.pads case final pads?) {
+      final r = pads.read();
+      if (_padFeed.update(r) case final p?) {
+        if (r.connected && _padName != _padFeed.name) {
+          _padName = _padFeed.name;
+          widget.log?.call('game pad: $_padName');
+        } else if (!r.connected && _padName != null) {
+          widget.log?.call('game pad: $_padName went away');
+          _padName = null;
+        }
+        s.sim.post(PadOp(p));
+      }
+    }
     // A debug pause skips the frame (nothing recorded); the picture stays.
     if (gameDt > 0 && _simError == null) {
       try {

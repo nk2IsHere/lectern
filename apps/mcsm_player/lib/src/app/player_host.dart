@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
+import 'package:mcsm_pad/mcsm_pad.dart' show HostPads;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'args.dart';
@@ -30,6 +31,9 @@ class PlayerHost extends StatefulWidget {
 
 class _PlayerHostState extends State<PlayerHost> {
   final debug = DebugState();
+
+  /// The host's game pads, kept across sessions (`--pad=on`).
+  late final HostPads? _pads = widget.args.pad ? HostPads() : null;
   Session? _session;
   int _generation = 0;
   String _status = 'loading…';
@@ -251,6 +255,7 @@ class _PlayerHostState extends State<PlayerHost> {
               reviewAt: widget.args.reviewAt,
               panel: widget.args.panel,
               keepTicking: widget.args.background,
+              pads: _pads,
               log: _log,
               debug: debug,
               golden: _golden,
