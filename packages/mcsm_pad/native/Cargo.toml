@@ -1,0 +1,32 @@
+[package]
+name = "mcsm_pad"
+version = "0.1.0"
+edition = "2021"
+# The toolchain the project builds with (rustup on the Mac, the Linux
+# image and the Windows VM): dependencies resolve to versions it builds.
+rust-version = "1.88"
+resolver = "3"
+publish = false
+description = "mcsm_pad's native library: the host's game pads through gilrs, read by the player each frame (docs/formats/engine-api.md \"Game pads\")"
+
+[lib]
+name = "mcsm_pad"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Game pads on every desktop platform (IOKit on macOS, Windows.Gaming.Input
+# on Windows, evdev on Linux), with SDL's controller database for a
+# standard layout.
+gilrs = "0.11"
+
+[profile.release]
+# As mcsm_mixer: no strip pass (Xcode 27's strip leaves dylibs dyld refuses).
+strip = "none"
+opt-level = 3
+debug = false
+
+[profile.release.build-override]
+strip = "none"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

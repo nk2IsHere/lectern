@@ -1,0 +1,266 @@
+//! The host's game pads for the player (docs/formats/engine-api.md "Game
+//! pads"). gilrs reads the pads on every desktop platform; this crate picks
+//! the one the player uses and hands its state to Dart once a frame, in the
+//! standard layout (SDL's controller database maps every known pad onto the
+//! Xbox one). What the game does with that state is the engine's poll in
+//! Dart (`mcsm_game`'s pad.dart), not here.
+//!
+//! No `unsafe` here: the state goes back to Dart by value.
+
+use std::sync::Mutex;
+
+use gilrs::{Axis, Button, EventType, GamepadId, Gilrs, GilrsBuilder};
+
+/// One reading: whether a pad is connected, its buttons (the bit order of
+/// [`BUTTONS`]), its sticks (−1…1, y up) and triggers (0…1), and its name.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct PadReading {
+    /// 1 while a pad is connected; 0 when there is none (the rest is idle).
+    pub connected: u8,
+    /// 1 for a Microsoft (Xbox) pad, by its USB vendor id.
+    pub xbox: u8,
+    /// 1 when gilrs could not start (no pad support on this machine).
+    pub unavailable: u8,
+    pub reserved: u8,
+    pub buttons: u32,
+    pub left_x: f32,
+    pub left_y: f32,
+    pub right_x: f32,
+    pub right_y: f32,
+    pub left_trigger: f32,
+    pub right_trigger: f32,
+    /// The pad's name, UTF-8, NUL-padded (cut at 63 bytes).
+    pub name: [u8; 64],
+}
+
+impl PadReading {
+    const fn none() -> Self {
+        PadReading {
+            connected: 0,
+            xbox: 0,
+            unavailable: 0,
+            reserved: 0,
+            buttons: 0,
+            left_x: 0.0,
+            left_y: 0.0,
+            right_x: 0.0,
+            right_y: 0.0,
+            left_trigger: 0.0,
+            right_trigger: 0.0,
+            name: [0; 64],
+        }
+    }
+}
+
+/// The buttons in [`PadReading::buttons`]' bit order: the face buttons by
+/// position (A south, B east, X west, Y north), the shoulders, Back, Start,
+/// the stick presses, then the d-pad up, down, left, right. gilrs names the
+/// buttons by position for every pad (SDL's controller database), so a
+/// PlayStation pad's Cross and a Switch pad's B (both at the bottom) are the
+/// game's A, Circle and the Switch A (right) its B, and so on.
+pub const BUTTONS: [Button; 14] = [
+    Button::South,
+    Button::East,
+    Button::West,
+    Button::North,
+    Button::LeftTrigger,
+    Button::RightTrigger,
+    Button::Select,
+    Button::Start,
+    Button::LeftThumb,
+    Button::RightThumb,
+    Button::DPadUp,
+    Button::DPadDown,
+    Button::DPadLeft,
+    Button::DPadRight,
+];
+
+/// The Xbox pads' USB vendor (Microsoft).
+const MICROSOFT: u16 = 0x045e;
+
+/// gilrs and the pad in use: the last one a button or stick moved on, else
+/// the first connected one (the exe reads a single pad).
+struct Pads {
+    gilrs: Option<Gilrs>,
+    active: Option<GamepadId>,
+}
+
+static PADS: Mutex<Option<Pads>> = Mutex::new(None);
+
+/// Starts gilrs on the first call; then drains its events (they update its
+/// state) and reads the pad in use.
+#[no_mangle]
+pub extern "C" fn mcsm_pad_read() -> PadReading {
+    let mut guard = match PADS.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    let pads = guard.get_or_insert_with(|| Pads {
+        // Raw values: no dead zone or jitter filter of gilrs' own (the
+        // engine applies the exe's dead zone to the raw axes), no force
+        // feedback (the PC game never rumbles).
+        gilrs: GilrsBuilder::new()
+            .with_default_filters(false)
+            .set_axis_to_btn(0.5, 0.5)
+            .with_force_feedback(false)
+            .build()
+            .ok(),
+        active: None,
+    });
+    let Some(gilrs) = pads.gilrs.as_mut() else {
+        let mut r = PadReading::none();
+        r.unavailable = 1;
+        return r;
+    };
+    while let Some(ev) = gilrs.next_event() {
+        match ev.event {
+            EventType::ButtonPressed(..) => pads.active = Some(ev.id),
+            EventType::AxisChanged(_, v, _) if v.abs() > 0.5 => pads.active = Some(ev.id),
+            EventType::Disconnected if pads.active == Some(ev.id) => pads.active = None,
+            _ => {}
+        }
+    }
+    if pads
+        .active
+        .is_some_and(|id| !gilrs.connected_gamepad(id).is_some_and(|g| g.is_connected()))
+    {
+        pads.active = None;
+    }
+    if pads.active.is_none() {
+        pads.active = gilrs.gamepads().next().map(|(id, _)| id);
+    }
+    let Some(pad) = pads.active.and_then(|id| gilrs.connected_gamepad(id)) else {
+        return PadReading::none();
+    };
+    let mut r = PadReading::none();
+    r.connected = 1;
+    r.xbox = u8::from(pad.vendor_id() == Some(MICROSOFT));
+    let axis = |a: Axis| pad.axis_data(a).map_or(0.0, |d| d.value());
+    // A d-pad some pads report as a hat (two axes) counts as its buttons.
+    let (hat_x, hat_y) = (axis(Axis::DPadX), axis(Axis::DPadY));
+    for (i, b) in BUTTONS.iter().enumerate() {
+        let hat = match b {
+            Button::DPadUp => hat_y > 0.5,
+            Button::DPadDown => hat_y < -0.5,
+            Button::DPadLeft => hat_x < -0.5,
+            Button::DPadRight => hat_x > 0.5,
+            _ => false,
+        };
+        if pad.is_pressed(*b) || hat {
+            r.buttons |= 1 << i;
+        }
+    }
+    let trigger = |b: Button| pad.button_data(b).map_or(0.0, |d| d.value());
+    r.left_x = axis(Axis::LeftStickX);
+    r.left_y = axis(Axis::LeftStickY);
+    r.right_x = axis(Axis::RightStickX);
+    r.right_y = axis(Axis::RightStickY);
+    r.left_trigger = trigger(Button::LeftTrigger2);
+    r.right_trigger = trigger(Button::RightTrigger2);
+    let name = pad.name().as_bytes();
+    let n = name.len().min(r.name.len() - 1);
+    r.name[..n].copy_from_slice(&name[..n]);
+    r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// gilrs' SDL names → its buttons (gilrs 0.11 src/mapping/mod.rs).
+    fn sdl_button(name: &str) -> Option<Button> {
+        Some(match name {
+            "a" => Button::South,
+            "b" => Button::East,
+            "x" => Button::West,
+            "y" => Button::North,
+            "leftshoulder" => Button::LeftTrigger,
+            "rightshoulder" => Button::RightTrigger,
+            "back" => Button::Select,
+            "start" => Button::Start,
+            "leftstick" => Button::LeftThumb,
+            "rightstick" => Button::RightThumb,
+            _ => return None,
+        })
+    }
+
+    /// The game's button for raw HID button `raw` under an SDL mapping line:
+    /// its gilrs button, then its bit in [`BUTTONS`] by the game's names.
+    fn game_button(mapping: &str, raw: u32) -> Option<&'static str> {
+        const NAMES: [&str; 10] = ["A", "B", "X", "Y", "LB", "RB", "Back", "Start", "L3", "R3"];
+        let b = mapping.split(',').find_map(|f| {
+            let (k, v) = f.split_once(':')?;
+            (v == format!("b{raw}")).then(|| sdl_button(k)).flatten()
+        })?;
+        BUTTONS.iter().position(|x| *x == b).and_then(|i| NAMES.get(i).copied())
+    }
+
+    // macOS lines of gilrs 0.11.2's bundled SDL_GameControllerDB.
+    const XBOX_SERIES: &str = "030000005e040000130b000001050000,Xbox Series Controller,a:b0,b:b1,back:b10,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b6,leftstick:b13,lefttrigger:a5,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b14,righttrigger:a4,rightx:a2,righty:a3,start:b11,x:b3,y:b4,platform:Mac OS X,";
+    const DUALSENSE: &str = "030000004c050000e60c000000010000,PS5 Controller,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,misc1:b14,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,touchpad:b13,x:b0,y:b3,platform:Mac OS X,";
+    const SWITCH_PRO: &str = "030000007e0500000920000000000000,Nintendo Switch Pro Controller,a:b0,b:b1,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a3,start:b9,x:b2,y:b3,platform:Mac OS X,";
+
+    #[test]
+    fn xbox_buttons_are_themselves() {
+        // HID order: A, B, (c), X, Y, (z), LB, RB, …, View 10, Menu 11, sticks 13/14.
+        for (raw, game) in [(0, "A"), (1, "B"), (3, "X"), (4, "Y"), (6, "LB"), (7, "RB"), (10, "Back"), (11, "Start"), (13, "L3"), (14, "R3")] {
+            assert_eq!(game_button(XBOX_SERIES, raw), Some(game), "raw b{raw}");
+        }
+    }
+
+    #[test]
+    fn dualsense_maps_by_position() {
+        // HID order: Square 0, Cross 1, Circle 2, Triangle 3, L1 4, R1 5,
+        // Create 8, Options 9, L3 10, R3 11.
+        for (raw, label, game) in [
+            (1, "Cross (bottom)", "A"),
+            (2, "Circle (right)", "B"),
+            (0, "Square (left)", "X"),
+            (3, "Triangle (top)", "Y"),
+            (4, "L1", "LB"),
+            (5, "R1", "RB"),
+            (8, "Create", "Back"),
+            (9, "Options", "Start"),
+            (10, "L3", "L3"),
+            (11, "R3", "R3"),
+        ] {
+            assert_eq!(game_button(DUALSENSE, raw), Some(game), "{label}");
+        }
+    }
+
+    #[test]
+    fn switch_pro_maps_by_position() {
+        // HID order: B 0 (bottom), A 1 (right), Y 2 (left), X 3 (top), L 4,
+        // R 5, ZL 6, ZR 7, − 8, + 9: the labels are swapped against Xbox,
+        // the positions are not.
+        for (raw, label, game) in [
+            (0, "B (bottom)", "A"),
+            (1, "A (right)", "B"),
+            (2, "Y (left)", "X"),
+            (3, "X (top)", "Y"),
+            (4, "L", "LB"),
+            (5, "R", "RB"),
+            (8, "Minus", "Back"),
+            (9, "Plus", "Start"),
+        ] {
+            assert_eq!(game_button(SWITCH_PRO, raw), Some(game), "{label}");
+        }
+        // ZL/ZR are the triggers (read as values, not in the bits).
+        assert_eq!(game_button(SWITCH_PRO, 6), None);
+    }
+
+    #[test]
+    fn reading_is_c_sized() {
+        assert_eq!(std::mem::size_of::<PadReading>(), 4 + 4 + 6 * 4 + 64);
+    }
+
+    #[test]
+    fn reads_without_a_pad() {
+        // No pad attached on a build machine: not connected, nothing held.
+        let r = mcsm_pad_read();
+        if r.connected == 0 {
+            assert_eq!(r.buttons, 0);
+        }
+    }
+}

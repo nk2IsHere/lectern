@@ -6,7 +6,7 @@
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev \
-    libasound2-dev libasound2-plugins pulseaudio \
+    libasound2-dev libudev-dev libasound2-plugins pulseaudio \
     xvfb xauth libgl1-mesa-dri libegl1 libgles2 mesa-utils \
     git curl unzip xz-utils ca-certificates file rsync zsh \
  && rm -rf /var/lib/apt/lists/*
