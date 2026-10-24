@@ -223,3 +223,9 @@ Files: `skin.dart`.
 Files: `render/shadow_encoder.dart`.
 
 `ShadowEncoder.shadowSurfaceFor`: the shadow depth surface a material draws with in this encoder's pass in place of its own (null keeps its own). mcsm_look_scene's occlusion pass draws the opaque TtMesh materials with its occlusion surface through it; before, it rewrote every such material's set of depth surfaces before the pass and back after it, two walks over every opaque material each frame (~1.5 % of the UI thread in TownFairHall).
+
+## P29: a bounds revision
+
+Files: `render/render_scene.dart`, `components/mesh_component.dart`, `components/instanced_mesh_component.dart`.
+
+`RenderScene.boundsRevision` is bumped whenever an item is added or removed or any item's world bounds change (BVH members through `markBvhStructureDirty`/`markBvhBoundsDirty`, the others through the new `noteItemBoundsChanged`). While it holds, every item's `worldBounds` is as it was, so a caller can keep a union of them: mcsm_look_scene's shadow pass keeps its opaque items' box across frames.

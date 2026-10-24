@@ -1702,6 +1702,7 @@ class LookBinding {
       ..material = m
       ..asset = asset;
     d.prim?.material = m;
+    shadows?.noteMaterials();
     for (final c in d.node.getComponents<MeshComponent>()) {
       // ignore: invalid_use_of_internal_member
       c.refreshMaterials();

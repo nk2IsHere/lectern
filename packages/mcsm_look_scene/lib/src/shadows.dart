@@ -707,6 +707,7 @@ class TtShadows {
         kind: ?m.depthSurfaceShader(kind),
     };
     _opaque[m] = (own, {...own, DepthSurfaceKind.shadow: occlusion});
+    _materialsVersion++;
     if (_occlusionDepthShader case final d?) {
       _opaqueDepth[m] = {...own, DepthSurfaceKind.shadow: d};
     }
@@ -732,6 +733,19 @@ class TtShadows {
         );
       }
     }
+    // The same size, tile and receivers write the same values (perf: the
+    // render-to-texture views restore the screen every frame, a vec4 per
+    // receiver material; 4.5 % of the UI thread in EllieWitherstorm).
+    if (width == _screenW &&
+        height == _screenH &&
+        tile == _screenTile &&
+        _receivers.length == _screenReceivers) {
+      return;
+    }
+    _screenW = width;
+    _screenH = height;
+    _screenTile = tile;
+    _screenReceivers = _receivers.length;
     for (final r in _receivers) {
       r.material.parameters.setVec4(
         'shadow_screen',
@@ -739,6 +753,9 @@ class TtShadows {
       );
     }
   }
+
+  double _screenW = double.nan, _screenH = double.nan;
+  int _screenTile = -1, _screenReceivers = -1;
 
   int itemsOf(int i) => _casters[i].items.length;
   int skinsOf(int i) => _casters[i].skins.length;
@@ -1630,28 +1647,58 @@ class TtShadows {
   /// The world box (flutter_scene frame) holding every opaque item this
   /// frame: their bounds, and a skinned agent's culling box for its items;
   /// null when an opaque item has neither (then shadows reach the full
-  /// [_shadowReach]). Made once per [render], when first asked.
+  /// [_shadowReach]). Made once per [render], when first asked. The bounded
+  /// items' part, the agents and whether an item has neither are kept while
+  /// no item's bounds or material changed (flutter_scene P29's
+  /// boundsRevision, [noteMaterials]; perf: a walk over every item each
+  /// frame); the agents' boxes are taken each frame.
   Aabb3? _opaqueBox(Scene scene) {
     if (identical(_opaqueBoxFrame, scene)) return _opaqueBoxNow;
     _opaqueBoxFrame = scene;
-    final box = _opaqueBoxScratch;
-    box.min.setValues(double.infinity, double.infinity, double.infinity);
-    box.max.setValues(
-      double.negativeInfinity,
-      double.negativeInfinity,
-      double.negativeInfinity,
-    );
-    var any = false;
-    for (final it in scene.renderScene.items) {
-      if (!it.primitiveVisible || !_opaque.containsKey(it.material)) continue;
-      final Aabb3? b;
-      if (it.worldBounds case final wb?) {
-        b = wb;
-      } else if (bounds.ownerOf(it) case final ob?) {
-        b = bounds.cullBox(ob);
-      } else {
-        b = null;
+    final rs = scene.renderScene;
+    if (!identical(_keptScene, rs) ||
+        _keptBounds != rs.boundsRevision ||
+        _keptMaterials != _materialsVersion) {
+      _keptScene = rs;
+      _keptBounds = rs.boundsRevision;
+      _keptMaterials = _materialsVersion;
+      final kept = _keptBox;
+      kept.min.setValues(double.infinity, double.infinity, double.infinity);
+      kept.max.setValues(
+        double.negativeInfinity,
+        double.negativeInfinity,
+        double.negativeInfinity,
+      );
+      final owners = <AgentBody>{};
+      var loose = false, finite = true;
+      for (final it in rs.items) {
+        if (!_opaque.containsKey(it.material)) continue;
+        if (it.worldBounds case final b?) {
+          if (!b.min.x.isFinite ||
+              !b.min.y.isFinite ||
+              !b.min.z.isFinite ||
+              !b.max.x.isFinite ||
+              !b.max.y.isFinite ||
+              !b.max.z.isFinite) {
+            finite = false;
+          }
+          Vector3.min(kept.min, b.min, kept.min);
+          Vector3.max(kept.max, b.max, kept.max);
+        } else if (bounds.ownerOf(it) case final ob?) {
+          owners.add(ob);
+        } else {
+          loose = true;
+        }
       }
+      _keptOwners = owners.toList();
+      _keptUsable = finite && !loose;
+    }
+    if (!_keptUsable) return _opaqueBoxNow = null;
+    final box = _opaqueBoxScratch
+      ..min.setFrom(_keptBox.min)
+      ..max.setFrom(_keptBox.max);
+    for (final ob in _keptOwners) {
+      final b = bounds.cullBox(ob);
       if (b == null ||
           !b.min.x.isFinite ||
           !b.min.y.isFinite ||
@@ -1663,10 +1710,19 @@ class TtShadows {
       }
       Vector3.min(box.min, b.min, box.min);
       Vector3.max(box.max, b.max, box.max);
-      any = true;
     }
-    return _opaqueBoxNow = any ? box : null;
+    if (!box.min.x.isFinite) return _opaqueBoxNow = null;
+    return _opaqueBoxNow = box;
   }
+
+  /// A look swapped a material (a variant): the opaque items may differ.
+  void noteMaterials() => _materialsVersion++;
+  int _materialsVersion = 0;
+  Object? _keptScene;
+  int _keptBounds = -1, _keptMaterials = -1;
+  final _keptBox = Aabb3();
+  List<AgentBody> _keptOwners = const [];
+  bool _keptUsable = false;
 
   Object? _opaqueBoxFrame;
   Aabb3? _opaqueBoxNow;

@@ -949,6 +949,7 @@ class RenderScene {
     item.sceneSlot = items.length;
     items.add(item);
     _structureRevision++;
+    boundsRevision++;
     _structureDirty = true;
   }
 
@@ -962,6 +963,7 @@ class RenderScene {
     }
     item.sceneSlot = -1;
     _structureRevision++;
+    boundsRevision++;
     _structureDirty = true;
   }
 
@@ -970,12 +972,26 @@ class RenderScene {
   /// bounded or unbounded).
   void markBvhStructureDirty() {
     _structureDirty = true;
+    boundsRevision++;
+  }
+
+  /// mcsm P29: bumped whenever an item is added or removed or an item's
+  /// world bounds change ([markBvhStructureDirty], [markBvhBoundsDirty],
+  /// [noteItemBoundsChanged]): while it holds, every item's `worldBounds`
+  /// is as it was (a caller can keep a union of them).
+  int boundsRevision = 0;
+
+  /// mcsm P29: an item that is not in the BVH (not frustum culled) changed
+  /// its world bounds.
+  void noteItemBoundsChanged() {
+    boundsRevision++;
   }
 
   /// Flags the BVH for a refit. Called when a bounded item moved but the
   /// item set and membership are unchanged.
   void markBvhBoundsDirty() {
     _boundsDirty = true;
+    boundsRevision++;
   }
 
   /// Brings the spatial structure up to date with the current items.

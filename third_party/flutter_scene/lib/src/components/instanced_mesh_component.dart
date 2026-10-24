@@ -138,6 +138,8 @@ class InstancedMeshComponent extends Component {
       renderScene?.markBvhStructureDirty();
     } else if (boundsChanged && item.frustumCulled) {
       renderScene?.markBvhBoundsDirty();
+    } else if (boundsChanged) {
+      renderScene?.noteItemBoundsChanged();
     }
     _worldTransformVersion = worldTransformVersion;
     _instanceRevision = instanceRevision;
