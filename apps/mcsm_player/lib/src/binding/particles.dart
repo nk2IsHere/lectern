@@ -37,7 +37,7 @@ class ParticleBinding {
       ];
       if (!props.contains('module_particleemitter.prop')) continue;
       final values = _Values(rt, a.name, a);
-      final params = EmitterParams.read(values.call);
+      final params = EmitterParams.read(values.record());
       ParticleCurves? curves;
       if (params.properties case final f?) {
         final path = '$slice/particles/$f.json';
@@ -133,7 +133,12 @@ class ParticleBinding {
       final v = _game.runtime.agentSet(e.agent, entry: e.entry).deepVersion;
       if (v != e.paramsVersion) {
         e.paramsVersion = v;
-        e.emitter.params = EmitterParams.read(e.values.call);
+        // ...and only when a key they read can have changed (perf: chores
+        // key other properties of an emitter agent every frame, the fire
+        // blocks' flipbook `Move V`, and a re-read was ~60 lookups).
+        if (e.values.moved()) {
+          e.emitter.params = EmitterParams.read(e.values.record());
+        }
       }
       e.emitter
         ..update(dt, world.worldOf(e.agent))
@@ -246,5 +251,45 @@ class _Values {
     if (v.has(sym)) return v[sym];
     if (_slice.containsKey(key)) return _slice[key];
     return _slice[key] = _rt.slice.agentValueOf(_entry, key);
+  }
+
+  // What the last [recorded] reads saw: the agent's set, the store's
+  // structClock and, per key read, both forms' keyClocks. While all of them
+  // stand, every key resolves as it did (no write or removal of it in any
+  // set, no parent list changed), as the look's valueOf memo reasons.
+  PropSet? _set;
+  int _struct = -1;
+  final _keys = <int>[];
+  final _clocks = <int>[];
+
+  /// Starts a new record for [moved]: [call] that records each key read.
+  Object? Function(String key) record() {
+    final set = _rt.properties(_agent, entry: _entry).set;
+    _keys.clear();
+    _clocks.clear();
+    _set = set;
+    _struct = set.store.structClock;
+    return _recorded;
+  }
+
+  Object? _recorded(String key) {
+    final store = _set!.store;
+    for (final k in [keyOf(key), keyOf(_symbols[key] ??= symbolOf(key))]) {
+      store.countKey(k);
+      _keys.add(k);
+      _clocks.add(store.keyClock(k)!);
+    }
+    return call(key);
+  }
+
+  /// Whether a key the last params read can resolve differently now.
+  bool moved() {
+    final set = _rt.properties(_agent, entry: _entry).set;
+    final store = set.store;
+    if (!identical(set, _set) || store.structClock != _struct) return true;
+    for (var i = 0; i < _keys.length; i++) {
+      if (store.keyClock(_keys[i]) != _clocks[i]) return true;
+    }
+    return false;
   }
 }
