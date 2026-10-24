@@ -138,7 +138,7 @@ int? wheelCode(double dy) => dy < 0
 double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);
 
 /// A host pad reading as the engine's pad (docs/formats/engine-api.md "Game
-/// pads"): every pad gilrs supports (Xbox, PlayStation, Switch, generic)
+/// pads"): every pad SDL supports (Xbox, PlayStation, Switch, generic)
 /// by button position onto the game's Xbox layout — the bottom face button
 /// is A, the right one B, the left X, the top Y. The reading's first ten
 /// buttons are in that order already. The pad always counts as an Xbox pad

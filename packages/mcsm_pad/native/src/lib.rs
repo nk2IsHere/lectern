@@ -1,26 +1,46 @@
 //! The host's game pads for the player (docs/formats/engine-api.md "Game
-//! pads"). gilrs reads the pads on every desktop platform; this crate picks
-//! the one the player uses and hands its state to Dart once a frame, in the
-//! standard layout (SDL's controller database maps every known pad onto the
-//! Xbox one). What the game does with that state is the engine's poll in
-//! Dart (`mcsm_game`'s pad.dart), not here.
+//! pads"). SDL3's gamepad subsystem reads the pads on every desktop platform
+//! (on macOS through its HIDAPI drivers for PlayStation, Xbox and Switch pads
+//! plus Apple's GameController framework; Windows.Gaming.Input, XInput and
+//! raw input on Windows; evdev on Linux) and maps every known pad onto the
+//! standard layout by button position. This crate picks the one the player
+//! uses and hands its state to Dart once a frame. What the game does with
+//! that state is the engine's poll in Dart (`mcsm_game`'s pad.dart), not
+//! here.
 //!
-//! No `unsafe` here: the state goes back to Dart by value.
+//! SDL lives on a thread of its own (`mcsm-pad`): it is started there, and
+//! every SDL call (pumping events, reading pads) happens there, as SDL asks
+//! of the thread that started its events. Some of its drivers keep state per
+//! thread (the IOKit driver's run loop on macOS, raw input's window on
+//! Windows), and a Dart isolate is not tied to one OS thread, so the readers
+//! never call SDL: the thread polls every few milliseconds and publishes a
+//! snapshot, and the `mcsm_pad_*` functions copy from it.
+//!
+//! gilrs (the first host library) was dropped on 2026-10-24: on the user's
+//! DualSense over Bluetooth on macOS it saw the pad connect but delivered
+//! no input at all; SDL reads the same pad.
+//!
+//! No `unsafe` here: the `sdl3` crate wraps SDL, and the state goes back to
+//! Dart by value.
 
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
 
-use gilrs::{Axis, Button, EventType, GamepadId, Gilrs, GilrsBuilder};
+use sdl3::event::Event;
+use sdl3::gamepad::{Axis, Button, Gamepad};
+use sdl3::joystick::JoystickId;
 
 /// One reading: whether a pad is connected, its buttons (the bit order of
 /// [`BUTTONS`]), its sticks (−1…1, y up) and triggers (0…1), and its name.
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct PadReading {
     /// 1 while a pad is connected; 0 when there is none (the rest is idle).
     pub connected: u8,
     /// 1 for a Microsoft (Xbox) pad, by its USB vendor id.
     pub xbox: u8,
-    /// 1 when gilrs could not start (no pad support on this machine).
+    /// 1 when SDL could not start (no pad support on this machine).
     pub unavailable: u8,
     pub reserved: u8,
     pub buttons: u32,
@@ -53,57 +73,11 @@ impl PadReading {
     }
 }
 
-/// The buttons in [`PadReading::buttons`]' bit order: the face buttons by
-/// position (A south, B east, X west, Y north), the shoulders, Back, Start,
-/// the stick presses, then the d-pad up, down, left, right. gilrs names the
-/// buttons by position for every pad (SDL's controller database), so a
-/// PlayStation pad's Cross and a Switch pad's B (both at the bottom) are the
-/// game's A, Circle and the Switch A (right) its B, and so on.
-pub const BUTTONS: [Button; 14] = [
-    Button::South,
-    Button::East,
-    Button::West,
-    Button::North,
-    Button::LeftTrigger,
-    Button::RightTrigger,
-    Button::Select,
-    Button::Start,
-    Button::LeftThumb,
-    Button::RightThumb,
-    Button::DPadUp,
-    Button::DPadDown,
-    Button::DPadLeft,
-    Button::DPadRight,
-];
-
-/// The Xbox pads' USB vendor (Microsoft).
-const MICROSOFT: u16 = 0x045e;
-
-/// gilrs and the pad in use: the last one a button or stick moved on, else
-/// the first connected one (the exe reads a single pad).
-struct Pads {
-    gilrs: Option<Gilrs>,
-    active: Option<GamepadId>,
-}
-
-static PADS: Mutex<Option<Pads>> = Mutex::new(None);
-
-/// The gilrs setup: raw values, no dead zone or jitter filter of gilrs' own
-/// (the engine applies the exe's dead zone to the raw axes), no force
-/// feedback (the PC game never rumbles). gilrs' axis-to-button thresholds
-/// stay at their defaults: it refuses a pressed value not above the released
-/// one (`InvalidAxisToBtn`), and an earlier `set_axis_to_btn(0.5, 0.5)` made
-/// every build fail, so no pad was ever read (a DualSense on macOS,
-/// 2026-10-24).
-fn builder() -> GilrsBuilder {
-    GilrsBuilder::new().with_default_filters(false).with_force_feedback(false)
-}
-
 /// One connected pad in the list (`mcsm_pad_device`): its SDL GUID (the
 /// same for two pads of one model), which of the pads with that GUID it is
 /// (in connection order), and its name. `present` 0 past the end.
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct PadDevice {
     pub present: u8,
     pub reserved: [u8; 3],
@@ -113,51 +87,246 @@ pub struct PadDevice {
     pub name: [u8; 64],
 }
 
-/// Which pad the player plays with.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Choice {
-    /// The last one a button or stick moved on, else the first (Auto).
-    Any,
-    /// The `nth` connected pad with this GUID; none while it isn't there.
-    Pad { uuid: [u8; 16], nth: u32 },
+/// The buttons in [`PadReading::buttons`]' bit order: the face buttons by
+/// position (A south, B east, X west, Y north), the shoulders, Back, Start,
+/// the stick presses, then the d-pad up, down, left, right. SDL names the
+/// buttons by position for every pad, so a PlayStation pad's Cross and a
+/// Switch pad's B (both at the bottom) are the game's A, Circle and the
+/// Switch A (right) its B, and so on.
+pub const BUTTONS: [Button; 14] = [
+    Button::South,
+    Button::East,
+    Button::West,
+    Button::North,
+    Button::LeftShoulder,
+    Button::RightShoulder,
+    Button::Back,
+    Button::Start,
+    Button::LeftStick,
+    Button::RightStick,
+    Button::DPadUp,
+    Button::DPadDown,
+    Button::DPadLeft,
+    Button::DPadRight,
+];
+
+/// The Xbox pads' USB vendor (Microsoft).
+const MICROSOFT: u16 = 0x045e;
+
+/// How often the pad thread reads the pads: well inside a 60 fps frame.
+const POLL: Duration = Duration::from_millis(4);
+
+/// A stick or trigger moved this far (of 32767) makes its pad the one in use
+/// (Auto), as a button press does.
+const MOVED: u16 = 16384;
+
+/// One connected pad as the pad thread last read it.
+#[derive(Clone, Copy)]
+struct Snap {
+    id: JoystickId,
+    uuid: [u8; 16],
+    nth: u32,
+    reading: PadReading,
 }
 
-fn with_pads<T>(f: impl FnOnce(&mut Pads, &mut Gilrs) -> T, unavailable: T) -> T {
-    let mut guard = match PADS.lock() {
+/// What the pad thread publishes.
+struct Shared {
+    /// The thread has started SDL (or failed to).
+    started: bool,
+    /// SDL could not start: pads are never read.
+    unavailable: bool,
+    /// The connected pads, in connection order.
+    pads: Vec<Snap>,
+    /// The last pad a button, stick or trigger moved on.
+    active: Option<JoystickId>,
+}
+
+static SHARED: Mutex<Shared> = Mutex::new(Shared {
+    started: false,
+    unavailable: false,
+    pads: Vec::new(),
+    active: None,
+});
+static STARTED: Condvar = Condvar::new();
+static SPAWN: std::sync::Once = std::sync::Once::new();
+
+fn lock() -> MutexGuard<'static, Shared> {
+    match SHARED.lock() {
         Ok(g) => g,
         Err(poisoned) => poisoned.into_inner(),
-    };
-    let pads = guard.get_or_insert_with(|| Pads {
-        gilrs: builder().build().ok(),
-        active: None,
-    });
-    let Some(mut gilrs) = pads.gilrs.take() else {
-        return unavailable;
-    };
-    // Drain the events: they update gilrs' state and the last pad used.
-    while let Some(ev) = gilrs.next_event() {
-        match ev.event {
-            EventType::ButtonPressed(..) => pads.active = Some(ev.id),
-            EventType::AxisChanged(_, v, _) if v.abs() > 0.5 => pads.active = Some(ev.id),
-            EventType::Disconnected if pads.active == Some(ev.id) => pads.active = None,
-            _ => {}
-        }
     }
-    let r = f(pads, &mut gilrs);
-    pads.gilrs = Some(gilrs);
-    r
 }
 
-/// The connected pads in connection order, with each one's place among the
-/// pads of its GUID.
-fn connected(gilrs: &Gilrs) -> Vec<(GamepadId, [u8; 16], u32)> {
-    let mut out: Vec<(GamepadId, [u8; 16], u32)> = Vec::new();
-    for (id, pad) in gilrs.gamepads() {
-        let uuid = pad.uuid();
-        let nth = out.iter().filter(|(_, u, _)| *u == uuid).count() as u32;
-        out.push((id, uuid, nth));
+/// The published state, starting the pad thread on the first call and
+/// waiting until SDL is up and has listed the pads already connected.
+fn shared() -> MutexGuard<'static, Shared> {
+    SPAWN.call_once(|| {
+        let spawned = thread::Builder::new().name("mcsm-pad".into()).spawn(run);
+        if spawned.is_err() {
+            let mut s = lock();
+            s.started = true;
+            s.unavailable = true;
+        }
+    });
+    let mut s = lock();
+    while !s.started {
+        s = match STARTED.wait(s) {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+    }
+    s
+}
+
+/// SDL's settings for us, before it starts: no signal handlers (the Dart
+/// VM and Flutter own SIGINT/SIGTERM); pads read while the window is in the
+/// background as well (there is no SDL window: the player decides).
+fn hints() {
+    sdl3::hint::set("SDL_NO_SIGNAL_HANDLERS", "1");
+    sdl3::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+}
+
+/// SDL with only its gamepad subsystem (and the joystick and event
+/// subsystems it needs); no video.
+struct Sdl {
+    // Kept alive: dropping it shuts the subsystem down.
+    gamepads: sdl3::GamepadSubsystem,
+    pump: sdl3::EventPump,
+    #[cfg(test)]
+    joysticks: sdl3::JoystickSubsystem,
+    _sdl: sdl3::Sdl,
+}
+
+fn start() -> Result<Sdl, String> {
+    hints();
+    let sdl = sdl3::init().map_err(|e| e.to_string())?;
+    let gamepads = sdl.gamepad().map_err(|e| e.to_string())?;
+    #[cfg(test)]
+    let joysticks = sdl.joystick().map_err(|e| e.to_string())?;
+    let pump = sdl.event_pump().map_err(|e| e.to_string())?;
+    Ok(Sdl {
+        gamepads,
+        pump,
+        #[cfg(test)]
+        joysticks,
+        _sdl: sdl,
+    })
+}
+
+/// The pad thread: starts SDL, then reads the pads every [`POLL`] for the
+/// life of the process.
+fn run() {
+    let mut sdl = match start() {
+        Ok(sdl) => sdl,
+        Err(e) => {
+            eprintln!("mcsm_pad: SDL could not start: {e}");
+            let mut s = lock();
+            s.started = true;
+            s.unavailable = true;
+            STARTED.notify_all();
+            return;
+        }
+    };
+    let mut open: Vec<(JoystickId, Gamepad)> = Vec::new();
+    let mut active: Option<JoystickId> = None;
+    #[cfg(test)]
+    let mut keep: Vec<Box<dyn std::any::Any>> = Vec::new();
+    // The pads connected before SDL started.
+    if let Ok(ids) = sdl.gamepads.gamepads() {
+        for id in ids {
+            add(&sdl.gamepads, &mut open, id);
+        }
+    }
+    loop {
+        #[cfg(test)]
+        for job in std::mem::take(&mut *tests::jobs()) {
+            job(&sdl, &mut keep);
+        }
+        for ev in sdl.pump.poll_iter() {
+            match ev {
+                Event::GamepadAdded { which, .. } => add(&sdl.gamepads, &mut open, which),
+                Event::GamepadRemoved { which, .. } => {
+                    open.retain(|(id, _)| *id != which);
+                    if active == Some(which) {
+                        active = None;
+                    }
+                }
+                Event::GamepadButtonDown { which, .. } => active = Some(which),
+                Event::GamepadAxisMotion { which, value, .. } if value.unsigned_abs() > MOVED => {
+                    active = Some(which)
+                }
+                _ => {}
+            }
+        }
+        let pads = snapshot(&sdl.gamepads, &open);
+        {
+            let mut s = lock();
+            s.pads = pads;
+            s.active = active;
+            if !s.started {
+                s.started = true;
+                STARTED.notify_all();
+            }
+        }
+        thread::sleep(POLL);
+    }
+}
+
+fn add(gamepads: &sdl3::GamepadSubsystem, open: &mut Vec<(JoystickId, Gamepad)>, id: JoystickId) {
+    if open.iter().any(|(i, _)| *i == id) {
+        return;
+    }
+    match gamepads.open(id) {
+        Ok(pad) => open.push((id, pad)),
+        Err(e) => eprintln!("mcsm_pad: could not open pad {}: {e}", id.raw()),
+    }
+}
+
+/// Every open pad's reading, with its GUID and its place among the pads of
+/// that GUID.
+fn snapshot(gamepads: &sdl3::GamepadSubsystem, open: &[(JoystickId, Gamepad)]) -> Vec<Snap> {
+    let mut out: Vec<Snap> = Vec::with_capacity(open.len());
+    for (id, pad) in open {
+        let uuid = gamepads.guid_for_id(*id).raw.data;
+        let nth = out.iter().filter(|s| s.uuid == uuid).count() as u32;
+        out.push(Snap {
+            id: *id,
+            uuid,
+            nth,
+            reading: reading(pad),
+        });
     }
     out
+}
+
+/// A stick axis (SDL: −32768…32767) as −1…1.
+fn stick(v: i16) -> f32 {
+    (f32::from(v) / 32767.0).clamp(-1.0, 1.0)
+}
+
+/// A trigger axis (SDL: 0…32767) as 0…1.
+fn trigger(v: i16) -> f32 {
+    (f32::from(v) / 32767.0).clamp(0.0, 1.0)
+}
+
+fn reading(pad: &Gamepad) -> PadReading {
+    let mut r = PadReading::none();
+    r.connected = 1;
+    r.xbox = u8::from(pad.vendor_id() == Some(MICROSOFT));
+    for (i, b) in BUTTONS.iter().enumerate() {
+        if pad.button(*b) {
+            r.buttons |= 1 << i;
+        }
+    }
+    // SDL's y axes point down; ours up.
+    r.left_x = stick(pad.axis(Axis::LeftX));
+    r.left_y = -stick(pad.axis(Axis::LeftY));
+    r.right_x = stick(pad.axis(Axis::RightX));
+    r.right_y = -stick(pad.axis(Axis::RightY));
+    r.left_trigger = trigger(pad.axis(Axis::TriggerLeft));
+    r.right_trigger = trigger(pad.axis(Axis::TriggerRight));
+    put_name(&mut r.name, &pad.name().unwrap_or_default());
+    r
 }
 
 fn put_name(dst: &mut [u8; 64], name: &str) {
@@ -166,24 +335,31 @@ fn put_name(dst: &mut [u8; 64], name: &str) {
     dst[..n].copy_from_slice(&b[..n]);
 }
 
-/// The `i`-th connected pad (starts gilrs on the first call).
+/// The `i`-th connected pad (starts SDL on the first call).
 #[no_mangle]
 pub extern "C" fn mcsm_pad_device(i: u32) -> PadDevice {
-    let none = PadDevice { present: 0, reserved: [0; 3], nth: 0, uuid: [0; 16], name: [0; 64] };
-    with_pads(
-        |_, gilrs| {
-            let list = connected(gilrs);
-            let Some(&(id, uuid, nth)) = list.get(i as usize) else { return none };
-            let mut d = PadDevice { present: 1, nth, uuid, ..none };
-            put_name(&mut d.name, gilrs.gamepad(id).name());
-            d
+    let none = PadDevice {
+        present: 0,
+        reserved: [0; 3],
+        nth: 0,
+        uuid: [0; 16],
+        name: [0; 64],
+    };
+    let s = shared();
+    match s.pads.get(i as usize) {
+        Some(p) => PadDevice {
+            present: 1,
+            nth: p.nth,
+            uuid: p.uuid,
+            name: p.reading.name,
+            ..none
         },
-        none,
-    )
+        None => none,
+    }
 }
 
-/// The pad in use now (Auto): the last one a button or stick moved on, else
-/// the first connected one. Starts gilrs on the first call.
+/// The pad in use now (Auto): the last one a button, stick or trigger moved
+/// on, else the first connected one. Starts SDL on the first call.
 #[no_mangle]
 pub extern "C" fn mcsm_pad_read() -> PadReading {
     read(Choice::Any)
@@ -200,165 +376,277 @@ pub extern "C" fn mcsm_pad_read_chosen(uuid_hi: u64, uuid_lo: u64, nth: u32) -> 
     read(Choice::Pad { uuid, nth })
 }
 
-fn read(choice: Choice) -> PadReading {
-    let mut unavailable = PadReading::none();
-    unavailable.unavailable = 1;
-    with_pads(
-        |pads, gilrs| {
-            let id = match choice {
-                Choice::Any => {
-                    if pads
-                        .active
-                        .is_some_and(|id| !gilrs.connected_gamepad(id).is_some_and(|g| g.is_connected()))
-                    {
-                        pads.active = None;
-                    }
-                    if pads.active.is_none() {
-                        pads.active = gilrs.gamepads().next().map(|(id, _)| id);
-                    }
-                    pads.active
-                }
-                Choice::Pad { uuid, nth } => connected(gilrs)
-                    .into_iter()
-                    .find(|(_, u, n)| *u == uuid && *n == nth)
-                    .map(|(id, _, _)| id),
-            };
-            match id.and_then(|id| gilrs.connected_gamepad(id)) {
-                Some(pad) => reading(&pad),
-                None => PadReading::none(),
-            }
-        },
-        unavailable,
-    )
+/// Which pad the player plays with.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Choice {
+    /// The last one a button or stick moved on, else the first (Auto).
+    Any,
+    /// The `nth` connected pad with this GUID; none while it isn't there.
+    Pad { uuid: [u8; 16], nth: u32 },
 }
 
-fn reading(pad: &gilrs::Gamepad<'_>) -> PadReading {
-    let mut r = PadReading::none();
-    r.connected = 1;
-    r.xbox = u8::from(pad.vendor_id() == Some(MICROSOFT));
-    let axis = |a: Axis| pad.axis_data(a).map_or(0.0, |d| d.value());
-    // A d-pad some pads report as a hat (two axes) counts as its buttons.
-    let (hat_x, hat_y) = (axis(Axis::DPadX), axis(Axis::DPadY));
-    for (i, b) in BUTTONS.iter().enumerate() {
-        let hat = match b {
-            Button::DPadUp => hat_y > 0.5,
-            Button::DPadDown => hat_y < -0.5,
-            Button::DPadLeft => hat_x < -0.5,
-            Button::DPadRight => hat_x > 0.5,
-            _ => false,
-        };
-        if pad.is_pressed(*b) || hat {
-            r.buttons |= 1 << i;
-        }
+fn read(choice: Choice) -> PadReading {
+    let s = shared();
+    if s.unavailable {
+        let mut r = PadReading::none();
+        r.unavailable = 1;
+        return r;
     }
-    let trigger = |b: Button| pad.button_data(b).map_or(0.0, |d| d.value());
-    r.left_x = axis(Axis::LeftStickX);
-    r.left_y = axis(Axis::LeftStickY);
-    r.right_x = axis(Axis::RightStickX);
-    r.right_y = axis(Axis::RightStickY);
-    r.left_trigger = trigger(Button::LeftTrigger2);
-    r.right_trigger = trigger(Button::RightTrigger2);
-    put_name(&mut r.name, pad.name());
-    r
+    let pad = match choice {
+        Choice::Any => s
+            .active
+            .and_then(|id| s.pads.iter().find(|p| p.id == id))
+            .or_else(|| s.pads.first()),
+        Choice::Pad { uuid, nth } => s.pads.iter().find(|p| p.uuid == uuid && p.nth == nth),
+    };
+    pad.map_or(PadReading::none(), |p| p.reading)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sdl3::joystick::{JoystickType, VirtualJoystickDescription};
+    use std::time::Instant;
 
-    /// The real gilrs accepts our setup. Without a pad, or where the machine
-    /// has no pad support at all (a container without udev), it may still
-    /// fail, but never on its own settings.
-    #[test]
-    fn the_builder_settings_are_valid() {
-        if let Err(e) = builder().build() {
-            assert!(
-                !matches!(e, gilrs::Error::InvalidAxisToBtn),
-                "gilrs rejects our settings: {e}"
-            );
+    type Job = Box<dyn FnOnce(&Sdl, &mut Vec<Box<dyn std::any::Any>>) + Send>;
+    static JOBS: Mutex<Vec<Job>> = Mutex::new(Vec::new());
+
+    /// Work for the pad thread (SDL is only called there).
+    pub(super) fn jobs() -> MutexGuard<'static, Vec<Job>> {
+        match JOBS.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
         }
     }
 
-    /// gilrs' SDL names → its buttons (gilrs 0.11 src/mapping/mod.rs).
-    fn sdl_button(name: &str) -> Option<Button> {
-        Some(match name {
-            "a" => Button::South,
-            "b" => Button::East,
-            "x" => Button::West,
-            "y" => Button::North,
-            "leftshoulder" => Button::LeftTrigger,
-            "rightshoulder" => Button::RightTrigger,
-            "back" => Button::Select,
-            "start" => Button::Start,
-            "leftstick" => Button::LeftThumb,
-            "rightstick" => Button::RightThumb,
-            _ => return None,
-        })
+    /// Runs `f` on the pad thread and waits for it.
+    fn on_pad_thread<T: Send + 'static>(
+        f: impl FnOnce(&Sdl, &mut Vec<Box<dyn std::any::Any>>) -> T + Send + 'static,
+    ) -> T {
+        let (tx, rx) = std::sync::mpsc::channel();
+        jobs().push(Box::new(move |sdl, keep| {
+            let _ = tx.send(f(sdl, keep));
+        }));
+        rx.recv_timeout(Duration::from_secs(5))
+            .expect("the pad thread runs jobs")
     }
 
-    /// The game's button for raw HID button `raw` under an SDL mapping line:
-    /// its gilrs button, then its bit in [`BUTTONS`] by the game's names.
-    fn game_button(mapping: &str, raw: u32) -> Option<&'static str> {
-        const NAMES: [&str; 10] = ["A", "B", "X", "Y", "LB", "RB", "Back", "Start", "L3", "R3"];
-        let b = mapping.split(',').find_map(|f| {
-            let (k, v) = f.split_once(':')?;
-            (v == format!("b{raw}")).then(|| sdl_button(k)).flatten()
-        })?;
-        BUTTONS.iter().position(|x| *x == b).and_then(|i| NAMES.get(i).copied())
-    }
-
-    // macOS lines of gilrs 0.11.2's bundled SDL_GameControllerDB.
-    const XBOX_SERIES: &str = "030000005e040000130b000001050000,Xbox Series Controller,a:b0,b:b1,back:b10,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b6,leftstick:b13,lefttrigger:a5,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b14,righttrigger:a4,rightx:a2,righty:a3,start:b11,x:b3,y:b4,platform:Mac OS X,";
-    const DUALSENSE: &str = "030000004c050000e60c000000010000,PS5 Controller,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,misc1:b14,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,touchpad:b13,x:b0,y:b3,platform:Mac OS X,";
-    const SWITCH_PRO: &str = "030000007e0500000920000000000000,Nintendo Switch Pro Controller,a:b0,b:b1,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a3,start:b9,x:b2,y:b3,platform:Mac OS X,";
-
-    #[test]
-    fn xbox_buttons_are_themselves() {
-        // HID order: A, B, (c), X, Y, (z), LB, RB, …, View 10, Menu 11, sticks 13/14.
-        for (raw, game) in [(0, "A"), (1, "B"), (3, "X"), (4, "Y"), (6, "LB"), (7, "RB"), (10, "Back"), (11, "Start"), (13, "L3"), (14, "R3")] {
-            assert_eq!(game_button(XBOX_SERIES, raw), Some(game), "raw b{raw}");
+    /// Waits until `ok` holds for the published state (the pad thread polls
+    /// every few milliseconds).
+    fn eventually(what: &str, ok: impl Fn() -> bool) {
+        let t = Instant::now();
+        while !ok() {
+            assert!(t.elapsed() < Duration::from_secs(5), "timed out: {what}");
+            thread::sleep(Duration::from_millis(5));
         }
     }
 
-    #[test]
-    fn dualsense_maps_by_position() {
-        // HID order: Square 0, Cross 1, Circle 2, Triangle 3, L1 4, R1 5,
-        // Create 8, Options 9, L3 10, R3 11.
-        for (raw, label, game) in [
-            (1, "Cross (bottom)", "A"),
-            (2, "Circle (right)", "B"),
-            (0, "Square (left)", "X"),
-            (3, "Triangle (top)", "Y"),
-            (4, "L1", "LB"),
-            (5, "R1", "RB"),
-            (8, "Create", "Back"),
-            (9, "Options", "Start"),
-            (10, "L3", "L3"),
-            (11, "R3", "R3"),
-        ] {
-            assert_eq!(game_button(DUALSENSE, raw), Some(game), "{label}");
+    /// The connected pads as the player lists them.
+    fn devices() -> Vec<PadDevice> {
+        let mut out = Vec::new();
+        for i in 0..64 {
+            let d = mcsm_pad_device(i);
+            if d.present == 0 {
+                break;
+            }
+            out.push(d);
         }
+        out
     }
 
+    fn name_of(n: &[u8; 64]) -> String {
+        let end = n.iter().position(|b| *b == 0).unwrap_or(64);
+        String::from_utf8_lossy(&n[..end]).into_owned()
+    }
+
+    /// The real SDL starts with our settings on this machine (the lesson of
+    /// gilrs: a setting that made the library refuse to start went unseen
+    /// while the tests used fakes).
     #[test]
-    fn switch_pro_maps_by_position() {
-        // HID order: B 0 (bottom), A 1 (right), Y 2 (left), X 3 (top), L 4,
-        // R 5, ZL 6, ZR 7, − 8, + 9: the labels are swapped against Xbox,
-        // the positions are not.
-        for (raw, label, game) in [
-            (0, "B (bottom)", "A"),
-            (1, "A (right)", "B"),
-            (2, "Y (left)", "X"),
-            (3, "X (top)", "Y"),
-            (4, "L", "LB"),
-            (5, "R", "RB"),
-            (8, "Minus", "Back"),
-            (9, "Plus", "Start"),
-        ] {
-            assert_eq!(game_button(SWITCH_PRO, raw), Some(game), "{label}");
-        }
-        // ZL/ZR are the triggers (read as values, not in the bits).
-        assert_eq!(game_button(SWITCH_PRO, 6), None);
+    fn sdl_starts_with_our_settings() {
+        let r = mcsm_pad_read();
+        assert_eq!(r.unavailable, 0, "SDL did not start (see stderr)");
+    }
+
+    /// A virtual pad attached to the real SDL: listed by name, GUID and
+    /// place; its buttons by position, sticks y up, triggers 0…1; Auto
+    /// follows the pad last used; a chosen pad reads only itself. One test,
+    /// so no other test's pads come and go meanwhile.
+    #[test]
+    fn virtual_pads_through_sdl() {
+        assert_eq!(mcsm_pad_read().unavailable, 0);
+        // Every button and axis SDL's gamepad has, in its own order, so the
+        // virtual pad's raw index of each is its SDL code.
+        let all = [
+            Button::South,
+            Button::East,
+            Button::West,
+            Button::North,
+            Button::Back,
+            Button::Guide,
+            Button::Start,
+            Button::LeftStick,
+            Button::RightStick,
+            Button::LeftShoulder,
+            Button::RightShoulder,
+            Button::DPadUp,
+            Button::DPadDown,
+            Button::DPadLeft,
+            Button::DPadRight,
+        ];
+        let axes = [
+            Axis::LeftX,
+            Axis::LeftY,
+            Axis::RightX,
+            Axis::RightY,
+            Axis::TriggerLeft,
+            Axis::TriggerRight,
+        ];
+        let attach = move |name: &'static str| {
+            on_pad_thread(move |sdl, keep| {
+                let desc = VirtualJoystickDescription::new()
+                    .name(name)
+                    .joystick_type(JoystickType::Gamepad)
+                    .with_buttons(all)
+                    .with_axes(axes);
+                let conn = sdl
+                    .joysticks
+                    .attach_virtual_joystick(desc)
+                    .expect("virtual pad");
+                let id = conn.id();
+                let joy = sdl.joysticks.open(id).expect("open virtual pad");
+                keep.push(Box::new(conn));
+                keep.push(Box::new(joy));
+                id.raw()
+            })
+        };
+        let set = |id: u32, buttons: &'static [Button], axes: &'static [(Axis, i16)]| {
+            on_pad_thread(move |sdl, _| {
+                let joy = sdl.joysticks.open(JoystickId::new(id)).expect("open");
+                for b in all {
+                    joy.set_virtual_button(b.to_ll().0 as u32, buttons.contains(&b))
+                        .expect("button");
+                }
+                for (a, v) in axes {
+                    joy.set_virtual_axis(a.to_ll().0 as u32, *v).expect("axis");
+                }
+            })
+        };
+        let listed = |name: &str| -> Option<PadDevice> {
+            devices().into_iter().find(|d| name_of(&d.name) == name)
+        };
+        let chosen = |d: PadDevice| {
+            let hi = u64::from_be_bytes(d.uuid[..8].try_into().unwrap());
+            let lo = u64::from_be_bytes(d.uuid[8..].try_into().unwrap());
+            mcsm_pad_read_chosen(hi, lo, d.nth)
+        };
+
+        let a = attach("mcsm test pad");
+        eventually("the virtual pad is listed", || {
+            listed("mcsm test pad").is_some()
+        });
+        let da = listed("mcsm test pad").unwrap();
+        assert_eq!(chosen(da).connected, 1);
+        assert_eq!(chosen(da).buttons, 0);
+
+        // Positions: South is A (bit 0), East B, West X, North Y; the
+        // shoulders, Back/Start, stick presses and d-pad in BUTTONS' order.
+        set(
+            a,
+            &[Button::South, Button::RightShoulder, Button::DPadLeft],
+            &[
+                (Axis::LeftX, 32767),
+                (Axis::LeftY, -32768),
+                (Axis::RightY, 16384),
+                (Axis::TriggerLeft, 32767),
+            ],
+        );
+        eventually("the presses arrive", || chosen(da).buttons != 0);
+        let r = chosen(da);
+        assert_eq!(r.buttons, 1 << 0 | 1 << 5 | 1 << 12, "A, RB and d-pad left");
+        assert_eq!(r.left_x, 1.0);
+        assert_eq!(r.left_y, 1.0, "stick up reads +1");
+        assert!(
+            (r.right_y + 0.5).abs() < 1e-3,
+            "stick half down reads −0.5: {}",
+            r.right_y
+        );
+        assert_eq!(r.left_trigger, 1.0);
+        assert_eq!(r.right_trigger, 0.0);
+        assert_eq!(name_of(&r.name), "mcsm test pad");
+        set(
+            a,
+            &[
+                Button::East,
+                Button::West,
+                Button::North,
+                Button::Back,
+                Button::Start,
+            ],
+            &[],
+        );
+        eventually("B X Y Back Start", || chosen(da).buttons == 0b1100_1110);
+        set(
+            a,
+            &[
+                Button::LeftShoulder,
+                Button::LeftStick,
+                Button::RightStick,
+                Button::DPadUp,
+                Button::DPadDown,
+                Button::DPadRight,
+            ],
+            &[],
+        );
+        eventually("LB L3 R3 up down right", || {
+            chosen(da).buttons == 1 << 4 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 13
+        });
+        // Guide is not one of the game's buttons.
+        set(
+            a,
+            &[Button::Guide],
+            &[
+                (Axis::LeftX, 0),
+                (Axis::LeftY, 0),
+                (Axis::RightY, 0),
+                (Axis::TriggerLeft, 0),
+            ],
+        );
+        eventually("nothing held", || {
+            chosen(da).buttons == 0 && chosen(da).left_x == 0.0
+        });
+
+        // A second pad of the same model: same GUID, the next place.
+        let b = attach("mcsm test pad");
+        eventually("two test pads", || {
+            devices().iter().filter(|d| d.uuid == da.uuid).count() == 2
+        });
+        let db = devices()
+            .into_iter()
+            .find(|d| d.uuid == da.uuid && d.nth == 1)
+            .unwrap();
+        // Auto follows the pad last pressed; a chosen pad reads only itself.
+        set(b, &[Button::North], &[]);
+        eventually("Auto reads the second pad", || {
+            mcsm_pad_read().buttons == 1 << 3
+        });
+        assert_eq!(chosen(da).buttons, 0);
+        assert_eq!(chosen(db).buttons, 1 << 3);
+        set(b, &[], &[]);
+        set(a, &[Button::South], &[]);
+        eventually("Auto back on the first pad", || {
+            mcsm_pad_read().buttons == 1
+        });
+        assert_eq!(chosen(db).buttons, 0);
+
+        // Unplugged: listed no more, and the chosen pad reads as none.
+        on_pad_thread(move |sdl, keep| {
+            keep.clear();
+            let _ = sdl;
+        });
+        eventually("both gone", || listed("mcsm test pad").is_none());
+        assert_eq!(chosen(da).connected, 0);
+        let _ = b;
     }
 
     #[test]
@@ -381,11 +669,12 @@ mod tests {
     }
 
     #[test]
-    fn reads_without_a_pad() {
-        // No pad attached on a build machine: not connected, nothing held.
-        let r = mcsm_pad_read();
-        if r.connected == 0 {
-            assert_eq!(r.buttons, 0);
-        }
+    fn axis_scaling() {
+        assert_eq!(stick(32767), 1.0);
+        assert_eq!(stick(-32768), -1.0);
+        assert_eq!(stick(0), 0.0);
+        assert_eq!(trigger(32767), 1.0);
+        assert_eq!(trigger(0), 0.0);
+        assert_eq!(trigger(-5), 0.0);
     }
 }

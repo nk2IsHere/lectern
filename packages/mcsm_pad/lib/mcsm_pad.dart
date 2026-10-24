@@ -1,5 +1,5 @@
-/// The host's game pads (desktop): gilrs through a small Rust library, read
-/// once a frame. The player turns a reading into the engine's pad state;
+/// The host's game pads (desktop): SDL3's gamepad subsystem through a small
+/// Rust library (SDL runs on a thread of its own), read once a frame. The player turns a reading into the engine's pad state;
 /// what the game does with it is `mcsm_game`'s pad poll.
 library;
 
@@ -83,11 +83,11 @@ String _text(Array<Uint8> a, int n) {
   return utf8.decode(b, allowMalformed: true);
 }
 
-/// The host's pads. The first call starts gilrs.
+/// The host's pads. The first call starts SDL.
 class HostPads {
   bool _unavailable = false;
 
-  /// gilrs could not start: pads are never read.
+  /// SDL could not start: pads are never read.
   bool get unavailable => _unavailable;
 
   /// The pad to play with: null for any (the last one used, else the

@@ -84,7 +84,7 @@ class PlayerArgs {
   /// pad mode, with its pad prompts) instead of the keyboard.
   final bool autopilotPad;
 
-  /// `--pad=on|off`: read the host's game pads (gilrs) and hand them to the
+  /// `--pad=on|off`: read the host's game pads (SDL) and hand them to the
   /// game as the exe's DirectInput pad (docs/formats/engine-api.md "Game
   /// pads"). On by default, off by default for an unattended run
   /// (`--background=on`), which must not take the user's pad.
