@@ -51,7 +51,7 @@ class PlayerArgs {
     this.prewarm = false,
     this.uiPreload = false,
     this.sharedTargets = true,
-    this.glowMaskOverPrepass = false,
+    this.glowMaskOverPrepass = true,
     this.retainedDraws = true,
     this.renderScale = 1,
     this.audioMuted = false,
@@ -128,10 +128,10 @@ class PlayerArgs {
   final bool sharedTargets;
 
   /// The glow mask as the exe draws it, over the frame's depth prepass with
-  /// only the glow items (`--glow-mask=prepass`; macOS, where the occlusion
-  /// pass draws the prepass), or every opaque item into the mask's own depth
-  /// (`own`, the default until checked against the exe; mcsm_look_scene
-  /// TtGlow.maskOverPrepass).
+  /// only the glow items (`--glow-mask=prepass`, the default since
+  /// 2026-10-24 on the user's word; macOS, where the occlusion pass draws the
+  /// prepass), or every opaque item into the mask's own depth (`own`, the
+  /// port's earlier mask; mcsm_look_scene TtGlow.maskOverPrepass).
   final bool glowMaskOverPrepass;
 
   /// Retained draws for the shadow occlusion pass (`--retained=on`, the
@@ -596,7 +596,7 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--pad wants on or off, got "$v"'),
       },
-      glowMaskOverPrepass: switch (opts['glow-mask'] ?? 'own') {
+      glowMaskOverPrepass: switch (opts['glow-mask'] ?? 'prepass') {
         'prepass' => true,
         'own' => false,
         final v => throw UsageError(

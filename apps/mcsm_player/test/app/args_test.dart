@@ -316,4 +316,20 @@ void main() {
       throwsA(isA<UsageError>()),
     );
   });
+
+  test('--glow-mask: the exe\'s mask over the depth prepass by default '
+      '(the user, 2026-10-22); own keeps the earlier one', () {
+    expect(PlayerArgs.parse(['--slice=/s']).glowMaskOverPrepass, isTrue);
+    expect(
+      PlayerArgs.parse([
+        '--slice=/s',
+        '--glow-mask=own',
+      ]).glowMaskOverPrepass,
+      isFalse,
+    );
+    expect(
+      () => PlayerArgs.parse(['--slice=/s', '--glow-mask=both']),
+      throwsA(isA<UsageError>()),
+    );
+  });
 }
