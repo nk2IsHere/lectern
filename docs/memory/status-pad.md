@@ -14,3 +14,5 @@ User, 2026-10-23: "and controller support"; 2026-10-24: port only how the game i
 - **Open:** a physical-pad check on the user's Mac/Windows/Linux (device reading is untested on hardware here).
 
 **How to apply:** pad behaviour belongs to the Lua and the poll; never decide pad UI in the player. New pad facts go into engine-api.md "Game pads".
+
+**2026-10-24: no pad was ever read until 108692ec.** `set_axis_to_btn(0.5, 0.5)` is invalid to gilrs (pressed must be above released, `InvalidAxisToBtn`), so `GilrsBuilder::build()` always failed and every reading came back `unavailable`; the tests used simulated pads only. Found with the user's DualSense on macOS; fixed with gilrs' default thresholds and a test that builds the real gilrs with our settings. Lesson: a native library's own start-up needs a test against the real library, not only fakes.
