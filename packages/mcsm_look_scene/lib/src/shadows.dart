@@ -1147,6 +1147,12 @@ class TtShadows {
   }
 
   final _mergedItems = Set<RenderItem>.identity();
+  final _mergedDraws = <RenderItem>[];
+
+  /// While an occlusion pass encodes: the shadow depth surface a material
+  /// draws with there in place of its own (null: its own); the encoder and
+  /// the retained draws ask it.
+  gpu.Shader? Function(Material m)? _surfaceFor;
 
   bool _occlusionMerged(Scene scene, ScreenCamera camera, DepthPrepassRun run) {
     final o = _occ;
@@ -1174,7 +1180,10 @@ class TtShadows {
     // Every item the occlusion pass may draw must be one the prepass takes,
     // or its depth would hide the prepass's items behind it.
     // (Agents wholly out of view are left out by both: their boxes.)
+    // The items this pass draws, in scene order, kept for its loop below
+    // (perf: one walk over every item, not two).
     final frustum = Frustum.matrix(camera.viewProjection);
+    final drawn = _mergedDraws..clear();
     for (final it in scene.renderScene.items) {
       if (!it.primitiveVisible ||
           it.layers == 0 ||
@@ -1184,6 +1193,7 @@ class TtShadows {
       if (bounds.ownerOf(it) case final ob? when bounds.outside(ob, frustum)) {
         continue;
       }
+      drawn.add(it);
       // What ShadowEncoder.submit takes before its frustum test.
       if (!shadowCasterAccepted(it, ShadowCasterFilter.all, 0xFF) ||
           !it.material.isOpaque() ||
@@ -1227,9 +1237,10 @@ class TtShadows {
     );
     pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
     if (o.centre != null) pass.setColorBlendEnable(false, colorAttachmentIndex: 2);
-    for (final MapEntry(key: m, value: occ) in _opaqueDepth.entries) {
-      m.setDepthSurfaceShaders(occ);
-    }
+    // The opaque TtMesh materials draw the merged occlusion surface (an
+    // encoder override, not a rewrite of every material's set and back).
+    final surfaceFor = _surfaceFor = (Material m) =>
+        _opaqueDepth[m]?[DepthSurfaceKind.shadow];
     _prepassForward
       ..[0] = run.cameraForward.x
       ..[1] = run.cameraForward.y
@@ -1246,6 +1257,7 @@ class TtShadows {
         ShadowCasterFaces.front,
         surfaceBinder: _bindOcclusionSurface,
         engineVertexFor: (item, f) => identical(f, depthShader),
+        shadowSurfaceFor: surfaceFor,
       );
       _encoder = enc;
       final ret = _retainedFor(merged: true);
@@ -1262,25 +1274,15 @@ class TtShadows {
           ..retainedDraw = ret.draw
           ..beforeOwnDraw = ret.flush;
       }
-      for (final it in scene.renderScene.items) {
-        if (it.primitiveVisible &&
-            it.layers != 0 &&
-            _opaque.containsKey(it.material)) {
-          if (bounds.ownerOf(it) case final ob?
-              when bounds.outside(ob, enc.frustum)) {
-            continue;
-          }
-          enc.submit(it);
-        }
+      for (final it in drawn) {
+        enc.submit(it);
       }
       _mergedItems.addAll(enc.recordedItems);
       enc.flush();
       ret?.end();
     } finally {
       _encoder = null;
-      for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
-        m.setDepthSurfaceShaders(own);
-      }
+      _surfaceFor = null;
     }
     rendererSubmissions.submit(cb);
     _lap('occlusion');
@@ -1354,9 +1356,8 @@ class TtShadows {
     // The encoder draws each item's shadow depth surface with the camera in
     // place of the light, culled by the camera's frustum, with the
     // material's own culling (a depth-surface caster keeps it).
-    for (final MapEntry(key: m, value: (_, occ)) in _opaque.entries) {
-      m.setDepthSurfaceShaders(occ);
-    }
+    final surfaceFor = _surfaceFor = (Material m) =>
+        _opaque[m]?.$2[DepthSurfaceKind.shadow];
     try {
       final enc = ShadowEncoder(
         pass,
@@ -1366,6 +1367,7 @@ class TtShadows {
         ShadowCasterFaces.front,
         surfaceBinder: _bindOcclusionSurface,
         engineVertexFor: (item, f) => identical(f, _occlusionShader),
+        shadowSurfaceFor: surfaceFor,
       );
       _encoder = enc;
       final ret = _retainedFor(merged: false);
@@ -1402,9 +1404,7 @@ class TtShadows {
       ret?.end();
     } finally {
       _encoder = null;
-      for (final MapEntry(key: m, value: (own, _)) in _opaque.entries) {
-        m.setDepthSurfaceShaders(own);
-      }
+      _surfaceFor = null;
     }
     rendererSubmissions.submit(cb);
     _lap('occlusion');

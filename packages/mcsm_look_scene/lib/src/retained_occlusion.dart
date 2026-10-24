@@ -119,7 +119,9 @@ class _RetainedOcclusion {
         _Record.instanceFloats) {
       return false;
     }
-    final fragment = m.depthSurfaceShader(DepthSurfaceKind.shadow);
+    final fragment =
+        shadows._surfaceFor?.call(m) ??
+        m.depthSurfaceShader(DepthSurfaceKind.shadow);
     if (!identical(fragment, _fragment)) return false;
     // The fast path: the same material and geometry as recorded, so the
     // same pipeline and layout; only what can change per frame is checked.

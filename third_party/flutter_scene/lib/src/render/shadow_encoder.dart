@@ -4,6 +4,7 @@ import 'package:flutter_scene/src/geometry/geometry.dart'
 import 'package:flutter_scene/src/geometry/vertex_layout.dart'
     show VertexLayoutDescriptor;
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+import 'package:flutter_scene/src/material/material.dart' show Material;
 import 'package:flutter_scene/src/render/pipeline_warm.dart';
 import 'package:flutter_scene/src/light.dart' show ShadowCasterFaces;
 import 'package:flutter_scene/src/render/draw_recorder.dart';
@@ -68,6 +69,7 @@ class ShadowEncoder {
     this.receiverPlanes = const [],
     this.surfaceBinder,
     this.engineVertexFor,
+    this.shadowSurfaceFor,
   }) : _filter = filter,
        _casterChannelMask = casterChannelMask {
     frustum = Frustum.matrix(_lightSpaceMatrix);
@@ -152,6 +154,12 @@ class ShadowEncoder {
   /// P3)
   final bool Function(RenderItem item, gpu.Shader fragmentShader)?
   engineVertexFor;
+
+  /// The shadow depth surface a material draws with in this pass in place of
+  /// its own (null: its own), so a pass can switch surfaces without
+  /// rewriting every material's set (mcsm P28: the occlusion pass's surface
+  /// for the opaque TtMesh materials).
+  final gpu.Shader? Function(Material material)? shadowSurfaceFor;
 
   final Aabb3 _cullScratchAabb = Aabb3();
 
@@ -318,7 +326,8 @@ class ShadowEncoder {
     // An explicitly configured mask wins over the automatic surface variant.
     final surfaceShader = item.material.depthAlphaMasked
         ? null
-        : item.material.depthSurfaceShader(DepthSurfaceKind.shadow);
+        : shadowSurfaceFor?.call(item.material) ??
+              item.material.depthSurfaceShader(DepthSurfaceKind.shadow);
     final masked = surfaceShader != null || item.material.depthAlphaMasked;
     final fragmentShader =
         surfaceShader ?? (masked ? _maskedDepthShader : _depthShader);

@@ -217,3 +217,9 @@ Unset, nothing changes.
 Files: `skin.dart`.
 
 `Skin.flushJointsUpload` no longer calls `Texture.overwrite` per skin. That call stages the bytes in a new device buffer and records, commits and wakes a command buffer of its own (Impeller's `EncodeAndSubmitOverwrite`): with ~100 skinned items drawn a frame it was ~1 ms of the UI thread, nearly all per-call overhead (Ep103 TheEndMansionLab: 5 % of the main thread in `InternalFlutterGpu_Texture_Overwrite`, of which the data copy was nothing). The matrices now go into `JointUploads`, one staging array for the process; a `rendererSubmissions` before-submit listener uploads what is queued just before the next submission, in one device buffer and one command buffer of `copyBufferToTexture` copies (one blit pass), committed ahead of the pass that reads them. The textures, their ring slots and their bytes are the same as before.
+
+## P28: a pass's own shadow depth surfaces
+
+Files: `render/shadow_encoder.dart`.
+
+`ShadowEncoder.shadowSurfaceFor`: the shadow depth surface a material draws with in this encoder's pass in place of its own (null keeps its own). mcsm_look_scene's occlusion pass draws the opaque TtMesh materials with its occlusion surface through it; before, it rewrote every such material's set of depth surfaces before the pass and back after it, two walks over every opaque material each frame (~1.5 % of the UI thread in TownFairHall).
