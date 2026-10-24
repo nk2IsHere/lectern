@@ -9,7 +9,7 @@ material {
   // The alpha path with depth write (effDWA: ui_mask, REPORT-ui-traces (c)).
   depth_write: true,
   culling: back,
-  varyings: [ { type: vec4, name: v_tt_light } ],
+  varyings: [ { type: vec4, name: v_tt_light }, { type: vec4, name: v_tt_view } ],
   parameters: [
     // x: 1 lightmapped, y: 1 lights per pixel (skinned), z: 1 alpha test, w: 1 vertex colour
     { type: vec4, name: mode, default: [0, 0, 0, 0] },
@@ -151,6 +151,9 @@ vertex {
   void Vertex(inout VertexInputs vertex) {
     v_tt_light = TtLit(TtFrame(vertex.world_position), normalize(TtFrame(vertex.world_normal)),
                        vertex.color.rgb);
+    // The unit view vector per vertex (VS: nrm(camera − position)); the pixel
+    // shader reads it interpolated, not renormalised (ps 18, 1413).
+    v_tt_view = vec4(normalize(TtFrame(vertex.camera_position - vertex.world_position)), 0.0);
   }
 }
 
@@ -282,18 +285,21 @@ fragment {
     }
     col += texture(emissive_map, GetUV0()).rgb * alb * material_params.lm.w;
     if (material_params.spec.w > 0.5) {
-      // V = camera − vertex (interpolated; the exe doesn't renormalise per
-      // pixel, we do).
+      // V and N: the vertex's unit vectors interpolated, not renormalised
+      // per pixel (ps 18: v2, v4), as the exe.
       // With a normal map: the bumped normal, × the map's red (ps 299).
-      col += TtSpec(TtFrame(GetWorldPosition()), nb, normalize(TtFrame(v_viewvector))) *
+      col += TtSpec(TtFrame(GetWorldPosition()), bump ? nb : TtFrame(v_normal), v_tt_view.xyz) *
              (bump ? nm.r : 1.0);
     }
     if (material_params.aux.x > 0.5) {
       // ENV_TEXTURE (ps 655): R = 2(N·V)N − V, env(R.xy·(0.5, −0.5) + 0.5).rgb
       // × env(uv).a × sMaterialSpecularIntensity; added before the shadow
       // lerp, which scales it like the rest (ps 1413).
-      vec3 v = normalize(TtFrame(v_viewvector));
-      vec3 r = 2.0 * dot(n, v) * n - v;
+      // The exe's ps (655, 1413): the interpolated vertex normal and view
+      // vector, both unit at the vertices and not renormalised per pixel.
+      vec3 v = v_tt_view.xyz;
+      vec3 ne = TtFrame(v_normal);
+      vec3 r = 2.0 * dot(ne, v) * ne - v;
       vec3 env = texture(aux_map, r.xy * vec2(0.5, -0.5) + 0.5).rgb;
       col += env * texture(aux_map, uv).a * material_params.spec.z;
     }
