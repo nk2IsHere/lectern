@@ -92,18 +92,25 @@ class SceneHost {
   final _runtimeAgents = Set<SliceAgent>.identity();
   Future<void>? _realizing;
 
-  /// Realizes every pending runtime agent now (capture frames: the shot
-  /// shows what real time shows a few frames later).
-  /// True when any was realized.
+  /// Realizes every pending runtime agent and every pending "D3D Mesh"
+  /// mesh now (capture frames: the shot shows what real time shows a few
+  /// frames later). True when any was realized: the caller applies the
+  /// binding and the look again, so the new nodes take the game's
+  /// visibility and S1's materials (and a realized agent's "D3D Mesh" is
+  /// asked for), then settles again.
   Future<bool> settleRuntimeAgents(GameView game, String slice) async {
-    final before = _runtimeAgents.length;
+    final agents = _runtimeAgents.length, meshes = _meshesRealized;
     for (var i = 0; i < 64; i++) {
       await _realizing;
+      await _meshing;
       syncRuntimeAgents(game, slice);
-      if (_realizing == null) break;
+      if (_realizing == null && _meshing == null) break;
     }
-    return _runtimeAgents.length != before;
+    return _runtimeAgents.length != agents || _meshesRealized != meshes;
   }
+
+  /// Meshes [_realizeMissingMeshes] added so far.
+  int _meshesRealized = 0;
 
   /// Agents the game created in this host's scene at run time (S1's menus
   /// clone their list buttons from a template scene: `AgentDuplicate`, and
@@ -219,6 +226,7 @@ class SceneHost {
           await look?.attachUnder(mesh, agent, agentNode, ['$slice/$path']);
           agentNode.add(mesh);
           binding.addMesh(agent, stem, mesh);
+          _meshesRealized++;
           _log('D3D Mesh $stem realized under $agent in $sceneFile');
           _textureVersion = -1;
         }

@@ -50,8 +50,15 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
         // renders this frame's state and flags it.
         log('frame at $t s is held unrendered in the exe (RenderDelay)');
       }
-      // Agents the game created this frame are realized, then bound.
-      if (await s.settleRuntimeAgents()) camera = s.apply() ?? cam;
+      // Agents the game created since the last shot are realized, then
+      // bound; the binding then asks for the meshes their "D3D Mesh" names
+      // (the hint dots' ui_dot), which are realized and bound in turn. A
+      // capture's frames give the loads no time between shots, so without
+      // this a dot drew its fresh mesh unbound and unlit (both its sets, the
+      // touch one too) where real time draws it right a frame later.
+      for (var i = 0; i < 8 && await s.settleRuntimeAgents(); i++) {
+        camera = s.apply() ?? cam;
+      }
       await s.settleTexts();
       await s.settleTextures();
       s.dumpUi('t=$t');
