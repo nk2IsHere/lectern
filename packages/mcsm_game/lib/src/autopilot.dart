@@ -9,6 +9,7 @@ import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
 import 'input.dart';
 import 'input_script.dart' show aimCursorAt;
 import 'lua/objects.dart' show symbolOfLua;
+import 'pad.dart';
 import 'scenes.dart';
 import 'session.dart';
 
@@ -25,7 +26,17 @@ class Autopilot {
     this.mashInterval = 0.1,
     this.qteInterval = 0.25,
     this.reaction = 0.3,
+    this.pad = false,
   });
+
+  /// Play with the game pad instead of the keyboard: A mashes, the finishing
+  /// move takes the face button its prompt shows, QTE directions take the
+  /// d-pad and face prompts their buttons (the game is in pad mode then,
+  /// with its pad prompts). Each press holds for one frame.
+  final bool pad;
+
+  /// The pad presses of this frame (PadState bits; d-pad as 16+).
+  int _padNow = 0;
 
   final GameSession session;
 
@@ -60,8 +71,31 @@ class Autopilot {
     }
   }
 
+  /// Pad "buttons" past the DirectInput ones: the d-pad directions.
+  static const _padUp = 16, _padDown = 17, _padLeft = 18, _padRight = 19;
+
+  void _padPress(int n) => _padNow |= 1 << n;
+
   void _press(int code, {GameAgent? agent, double x = 0, double y = 0}) {
     final s = session;
+    if (pad && code != _lmb) {
+      // Keys stand for their pad inputs (QuickTimeEvent.imap, Struggle.imap).
+      switch (code) {
+        case _vkQ:
+          _padPress(PadState.buttonA);
+        case _vkW:
+          _padPress(_padUp);
+        case _vkS:
+          _padPress(_padDown);
+        case _vkA:
+          _padPress(_padLeft);
+        case _vkD:
+          _padPress(_padRight);
+        default:
+          _padPress(PadState.buttonB);
+      }
+      return;
+    }
     if (code != _lmb) s.keysDown.add(code);
     s.post(InputEvent(code, 0, x: x, y: y, agent: agent));
     _release.add(InputEvent(code, 1, x: x, y: y, agent: agent));
@@ -83,6 +117,31 @@ class Autopilot {
 
   /// Before each tick: last frame's releases, then this frame's presses.
   void beforeTick() {
+    final s = session;
+    if (pad) {
+      // Last frame's pad presses let go.
+      _padNow = 0;
+      s.pad = PadState.idle;
+    }
+    try {
+      _beforeTick();
+    } finally {
+      if (pad && _padNow != 0) {
+        bool d(int n) => _padNow & 1 << n != 0;
+        s.pad = PadState(
+          buttons: _padNow & 0xffff,
+          pov: PadState.povOf(
+            up: d(_padUp),
+            down: d(_padDown),
+            left: d(_padLeft),
+            right: d(_padRight),
+          ),
+        );
+      }
+    }
+  }
+
+  void _beforeTick() {
     final s = session;
     for (final e in _release) {
       s.keysDown.remove(e.code);
@@ -108,10 +167,25 @@ class Autopilot {
         finish.alive &&
         !finish.hidden &&
         _value(finish, _visible) != false;
-    if (finishShown && t - _lastFinish >= qteInterval) {
+    // In pad mode the prompt is a random one of B, X, Y.
+    final padFinish = pad
+        ? [
+            for (final (b, n) in [
+              ('B', PadState.buttonB),
+              ('X', PadState.buttonX),
+              ('Y', PadState.buttonY),
+            ])
+              if (s.scenes.findAgent('ui_struggle_buttonFinish$b')
+                  case final f?
+                  when f.alive && !f.hidden && _value(f, _visible) != false)
+                n,
+          ]
+        : const <int>[];
+    if ((finishShown || padFinish.isNotEmpty) &&
+        t - _lastFinish >= qteInterval) {
       _lastFinish = t;
       finishes++;
-      _press(_vkE);
+      pad ? _padPress(padFinish.first) : _press(_vkE);
       return;
     }
     if (struggling && !finishShown && t - _lastMash >= mashInterval) {
@@ -157,7 +231,10 @@ class Autopilot {
       _lastQte = t;
       _seen.remove(a.name);
       qtePresses++;
-      if (key != null) {
+      final padButton = pad ? _padButtonFor(action.toLowerCase()) : null;
+      if (padButton != null) {
+        _padPress(padButton);
+      } else if (key != null) {
         _press(key);
       } else if (target != null) {
         // Selected: the click (QTE_LeftMouse → QTE_Trigger).
@@ -166,6 +243,20 @@ class Autopilot {
       return;
     }
   }
+
+  /// QuickTimeEvent.imap's pad side: the face buttons by name, directions on
+  /// the d-pad (QTE_MoveUp …).
+  static int? _padButtonFor(String action) => switch (action) {
+    'a' => PadState.buttonA,
+    'b' => PadState.buttonB,
+    'x' => PadState.buttonX,
+    'y' => PadState.buttonY,
+    'up' => _padUp,
+    'down' => _padDown,
+    'left' => _padLeft,
+    'right' => _padRight,
+    _ => null,
+  };
 
   /// QuickTimeEvent.imap on PC (REPORT-sp4f-montage Q2): W/A/S/D take
   /// up/left/down/right and, without alt keys, y/x/a/b; with alt keys x/y
