@@ -224,6 +224,12 @@ class SceneBinding {
         final prefix = '${node.name}/';
         if (c.name.startsWith(prefix)) {
           a.meshByStem[c.name.substring(prefix.length).toLowerCase()] = c;
+          // As loaded: the prop's mesh shows, the alternates are hidden. A
+          // mesh node from a prefab has children, so it isn't one of the
+          // drawables below; without this, going back to the loaded meshes
+          // showed every alternate at once (a struggle's A prompt after a
+          // keyboard struggle drew all ten key and button meshes, 2026-10-24).
+          a.loaded[c] = c.visible;
           if (c.getComponents<ForeignComponent>().any(
             (f) => f.spec.type == 'telltale.altMesh',
           )) {

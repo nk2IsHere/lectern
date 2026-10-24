@@ -288,33 +288,36 @@ void main() {
       expect(sword.localTransform.getTranslation().x, closeTo(2.5, 1e-6));
     });
 
-    test('a bone the skeleton lacks attaches to the agent\'s root (0x6d8de0)', () {
-      final sword = Node(name: 'sword');
-      root.add(sword);
-      final logs = <String>[];
-      final s = SceneBinding(
-        root,
-        localOf: world.local,
-        agents: {'Jesse', 'sword'},
-        log: logs.add,
-      );
-      final info = LocationInfo(
-        'Jesse',
-        'ffffffffffffffff',
-        const [0, 0, 0, 1],
-        const [0, 0, 0],
-      ).toJson();
-      for (var i = 0; i < 2; i++) {
-        step(
-          s,
-          {},
-          (agent, key) =>
-              key == 'Scene: Location Info' && agent == 'sword' ? info : null,
-          propertyAgents: ['sword'],
+    test(
+      'a bone the skeleton lacks attaches to the agent\'s root (0x6d8de0)',
+      () {
+        final sword = Node(name: 'sword');
+        root.add(sword);
+        final logs = <String>[];
+        final s = SceneBinding(
+          root,
+          localOf: world.local,
+          agents: {'Jesse', 'sword'},
+          log: logs.add,
         );
-      }
-      expect(sword.parent, same(jesse));
-    });
+        final info = LocationInfo(
+          'Jesse',
+          'ffffffffffffffff',
+          const [0, 0, 0, 1],
+          const [0, 0, 0],
+        ).toJson();
+        for (var i = 0; i < 2; i++) {
+          step(
+            s,
+            {},
+            (agent, key) =>
+                key == 'Scene: Location Info' && agent == 'sword' ? info : null,
+            propertyAgents: ['sword'],
+          );
+        }
+        expect(sword.parent, same(jesse));
+      },
+    );
 
     test('the scene\'s own Location Info (grafted by the fscene) is not '
         're-applied', () {
@@ -366,47 +369,44 @@ void main() {
       expect(camB.localTransform.getTranslation().storage, [0.0, 0.0, 0.0]);
     });
 
-    test(
-      'the mover sets the agent node; visibility from properties',
-      () {
-        final s = binding([]);
-        step(
-          s,
-          {
-            'Jesse': state(
-              mover: JointValue(Quaternion.identity(), Vector3(4, 5, 6)),
-            ),
-          },
-          (agent, key) => switch ((agent, key)) {
-            ('Jesse', 'Runtime: Visible') => false,
-            _ => null,
-          },
-        );
-        expect(jesse.localTransform.getTranslation().storage, [4.0, 5.0, -6.0]);
-        // Hidden: its own drawables, not its node — an agent attached under
-        // it (the camera) draws on (visibility is per agent in the exe; the
-        // UI's buttons hang under hidden parents).
-        expect(jesse.visible, isTrue);
-        expect(
-          (b.visible, mouthAA.visible, mouthDefault.visible),
-          (false, false, false),
-        );
-        expect(camB.visible, isTrue);
-        step(
-          s,
-          {},
-          (agent, key) => switch ((agent, key)) {
-            ('Jesse', 'Runtime: Visible') => true,
-            _ => null,
-          },
-          propertyAgents: const ['Jesse'],
-        );
-        expect(
-          (b.visible, mouthAA.visible, mouthDefault.visible),
-          (true, true, true),
-        );
-      },
-    );
+    test('the mover sets the agent node; visibility from properties', () {
+      final s = binding([]);
+      step(
+        s,
+        {
+          'Jesse': state(
+            mover: JointValue(Quaternion.identity(), Vector3(4, 5, 6)),
+          ),
+        },
+        (agent, key) => switch ((agent, key)) {
+          ('Jesse', 'Runtime: Visible') => false,
+          _ => null,
+        },
+      );
+      expect(jesse.localTransform.getTranslation().storage, [4.0, 5.0, -6.0]);
+      // Hidden: its own drawables, not its node — an agent attached under
+      // it (the camera) draws on (visibility is per agent in the exe; the
+      // UI's buttons hang under hidden parents).
+      expect(jesse.visible, isTrue);
+      expect(
+        (b.visible, mouthAA.visible, mouthDefault.visible),
+        (false, false, false),
+      );
+      expect(camB.visible, isTrue);
+      step(
+        s,
+        {},
+        (agent, key) => switch ((agent, key)) {
+          ('Jesse', 'Runtime: Visible') => true,
+          _ => null,
+        },
+        propertyAgents: const ['Jesse'],
+      );
+      expect(
+        (b.visible, mouthAA.visible, mouthDefault.visible),
+        (true, true, true),
+      );
+    });
 
     test(
       'mouth meshes follow their Mesh keys (Mouth.lua writes them), not the '
@@ -423,12 +423,16 @@ void main() {
         );
         // The amulet view's chore hides every mouth (transient keys) while
         // Mouth.lua's shape is AA.
-        step(s, {'Jesse': state()}, (agent, key) => switch ((agent, key)) {
-          ('Jesse', 'Speaker - Mouth Shape') => 'AA',
-          ('Jesse', 'Mesh skM1_jesse_mouthAA - Visible') => false,
-          ('Jesse', 'Mesh skM1_jesse_mouthDefault - Visible') => false,
-          _ => null,
-        });
+        step(
+          s,
+          {'Jesse': state()},
+          (agent, key) => switch ((agent, key)) {
+            ('Jesse', 'Speaker - Mouth Shape') => 'AA',
+            ('Jesse', 'Mesh skM1_jesse_mouthAA - Visible') => false,
+            ('Jesse', 'Mesh skM1_jesse_mouthDefault - Visible') => false,
+            _ => null,
+          },
+        );
         expect((mouthAA.visible, mouthDefault.visible), (false, false));
         // Mouth.lua's own pick, with no chore key over it.
         step(
@@ -509,6 +513,55 @@ void main() {
       expect(mesh.visible, isTrue);
     });
 
+    // A struggle's mash button: its prop's A mesh plus the key meshes a
+    // chore's "D3D Mesh" switches to, each a prefab node with children (the
+    // .fscene's alternates load hidden). Back on the prop's mesh, only it
+    // shows again — not every alternate (2026-10-24, run 20261024-172955
+    // d6/d7: the A prompt after a keyboard struggle drew all of them).
+    test('back from an alternate D3D Mesh, only the loaded mesh shows', () {
+      Node prefab(String name, {bool visible = true}) => Node(name: name)
+        ..visible = visible
+        ..add(Node(name: '$name#0'));
+      final a = prefab('Mash/ui_action_promptFacebuttonDown');
+      final q = prefab('Mash/ui_action_promptKeyboardQ', visible: false);
+      final e = prefab('Mash/ui_action_promptKeyboardE', visible: false);
+      final mash = Node(name: 'Mash')
+        ..add(a)
+        ..add(q)
+        ..add(e);
+      root.add(mash);
+      final s = SceneBinding(
+        root,
+        agents: {'Mash'},
+        log: (_) {},
+        sceneValues: (agent, key) => key == 'D3D Mesh'
+            ? {'file': 'ui_action_promptFacebuttonDown.d3dmesh'}
+            : null,
+      );
+      Object? value;
+      Object? props(String agent, String key) =>
+          key == 'D3D Mesh' ? value : null;
+      var v = 0;
+      void apply() => s.apply(
+        {},
+        props,
+        propertyAgents: const ['Mash'],
+        versionOf: (_) => ++v,
+      );
+      value = {'file': 'ui_action_promptFacebuttonDown.d3dmesh'};
+      apply();
+      expect([a.visible, q.visible, e.visible], [true, false, false]);
+      value = {'file': 'ui_action_promptKeyboardQ.d3dmesh'};
+      apply();
+      expect([a.visible, q.visible, e.visible], [false, true, false]);
+      value = {'file': 'ui_action_promptFacebuttonDown.d3dmesh'};
+      apply();
+      expect([a.visible, q.visible, e.visible], [true, false, false]);
+      value = null;
+      apply();
+      expect([a.visible, q.visible, e.visible], [true, false, false]);
+    });
+
     // S1's menus clone their buttons at run time: the host realizes the
     // clone and adds it; the next apply binds it like the scene's own.
     test('an agent added at run time is bound on the next apply', () {
@@ -550,26 +603,28 @@ void main() {
     // Crafting.lua puts item meshes on the crafting cubes, which load with
     // none: the binding asks for the mesh once, and shows it once the host
     // added it.
-    test('"D3D Mesh" naming a mesh the agent lacks is requested, then shown',
-        () {
-      final s = binding([]);
-      final cube = Node(name: 'Cube');
-      root.add(cube);
-      s.addAgent('Cube', cube);
-      Object? props(String agent, String key) =>
-          agent == 'Cube' && key == 'D3D Mesh'
-          ? {'file': 'obj_stickCrafting.d3dmesh'}
-          : null;
-      s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 1);
-      expect(s.missingMeshes, [('Cube', 'obj_stickcrafting')]);
-      s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 2);
-      expect(s.missingMeshes, hasLength(1), reason: 'asked once');
-      final mesh = Node(name: 'Cube/obj_stickCrafting')..visible = false;
-      cube.add(mesh);
-      s.addMesh('Cube', 'obj_stickcrafting', mesh);
-      s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 3);
-      expect(mesh.visible, isTrue);
-    });
+    test(
+      '"D3D Mesh" naming a mesh the agent lacks is requested, then shown',
+      () {
+        final s = binding([]);
+        final cube = Node(name: 'Cube');
+        root.add(cube);
+        s.addAgent('Cube', cube);
+        Object? props(String agent, String key) =>
+            agent == 'Cube' && key == 'D3D Mesh'
+            ? {'file': 'obj_stickCrafting.d3dmesh'}
+            : null;
+        s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 1);
+        expect(s.missingMeshes, [('Cube', 'obj_stickcrafting')]);
+        s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 2);
+        expect(s.missingMeshes, hasLength(1), reason: 'asked once');
+        final mesh = Node(name: 'Cube/obj_stickCrafting')..visible = false;
+        cube.add(mesh);
+        s.addMesh('Cube', 'obj_stickcrafting', mesh);
+        s.apply({}, props, propertyAgents: const ['Cube'], versionOf: (_) => 3);
+        expect(mesh.visible, isTrue);
+      },
+    );
 
     // The crafting cubes are scaled down (Render Global Scale): an item mesh
     // added later takes the agent's current render scale.
@@ -578,10 +633,9 @@ void main() {
       final cube = Node(name: 'Cube');
       root.add(cube);
       s.addAgent('Cube', cube);
-      s.applyRenderScales(
-        const ['Cube'],
-        (agent, key) => key == 'Render Global Scale' ? 0.25 : null,
-      );
+      s.applyRenderScales(const [
+        'Cube',
+      ], (agent, key) => key == 'Render Global Scale' ? 0.25 : null);
       final mesh = Node(name: 'Cube/obj_blockCobblestoneA');
       cube.add(mesh);
       s.addMesh('Cube', 'obj_blockcobblestonea', mesh);
