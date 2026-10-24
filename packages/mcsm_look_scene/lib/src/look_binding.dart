@@ -551,6 +551,7 @@ class LookBinding {
     final f = _attachUnder;
     if (f == null) return;
     _objects.addAll(await f(sub, agent, agentNode, glbFiles));
+    _palettes = null;
   }
 
   /// An agent the game created at run time ([sub], realized the way the
@@ -562,6 +563,7 @@ class LookBinding {
     final more = _attachMore;
     if (more == null) return;
     _objects.addAll(await more(sub, glbFiles));
+    _palettes = null;
   }
 
   /// A light agent the game created at run time (its node is [attachAgent]'s
@@ -582,6 +584,7 @@ class LookBinding {
     }
 
     _objects.removeWhere((o) => under(o.agentNode));
+    _palettes = null;
     for (final nodes in _layered.values) {
       nodes.removeWhere(under);
     }
@@ -899,6 +902,7 @@ class LookBinding {
             blend: kind != DrawBlend.opaque,
             additive: kind == DrawBlend.add,
             depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
+            blendEquation: ttBlendEquation(kind),
           );
           _blendMaterial[m] = kind != DrawBlend.opaque;
           gpu.Texture? emissiveMap, diffuseMap;
@@ -1468,12 +1472,16 @@ class LookBinding {
 
   /// The TtMesh variant for [kind] (the blend path's depth write follows
   /// the agent's effDWA).
-  static String _assetFor(DrawBlend kind, AgentLook look) =>
-      ttMeshMaterialAsset(
-        blend: kind != DrawBlend.opaque,
-        additive: kind == DrawBlend.add,
-        depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
-      );
+  static String _assetFor(DrawBlend kind, AgentLook look) {
+    final path = ttMeshMaterialAsset(
+      blend: kind != DrawBlend.opaque,
+      additive: kind == DrawBlend.add,
+      depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
+    );
+    // The blend fmat under its own blend equation (multiply, subtract) is
+    // a variant of its own.
+    return ttBlendEquation(kind) == null ? path : '$path#${kind.name}';
+  }
 
   static bool _isOpaqueAsset(String asset) =>
       asset == ttMeshMaterialAsset(blend: false);
@@ -1519,6 +1527,7 @@ class LookBinding {
       blend: kind != DrawBlend.opaque,
       additive: kind == DrawBlend.add,
       depthWrite: kind == DrawBlend.blend && look.blendDepthWrite,
+      blendEquation: ttBlendEquation(kind),
     );
     m.doubleSided = d.material.doubleSided;
     _blendMaterial[m] = kind != DrawBlend.opaque;
@@ -1634,6 +1643,79 @@ class LookBinding {
   /// [camera] is the camera the frame renders with (the outline's push
   /// needs its projection).
   /// [dt] is not read (the light composer runs in the game).
+  /// Draw nodes whose sets go through a D3DMesh local transform palette
+  /// entry (TtMaterial.localTransform), with their agent and its node;
+  /// rebuilt from the objects after an attach or detach.
+  Map<Node, ({String agent, LocalTransformEntry entry, Node agentNode})>?
+  _palettes;
+
+  Map<Node, ({String agent, LocalTransformEntry entry, Node agentNode})>
+  _paletteDraws() => {
+    for (final o in _objects)
+      if (o.agentNode case final an?)
+        for (final d in o.draws)
+          if (d.tt.localTransform case final lt?)
+            d.node: (agent: o.look.agent, entry: lt, agentNode: an),
+  };
+
+  /// 0x69d560: each frame a palette set's matrix is built from its entry
+  /// instead of the agent's rotation. Type 0 faces the view camera: the
+  /// vertex goes to `p + g·(R_face·(axis ⊙ v) + R·t)` (p, R the agent
+  /// node's world position and rotation, g its Render Global Scale, axis its
+  /// Render Axis Scale, t the entry's translation; R_face = q_cam ·
+  /// q(180° about Y), 0x674b00, the camera's rotation times diag(−1, 1, −1)
+  /// in either frame, as `Camera Facing`). Other types take the entry's
+  /// transform as the set's own (0x672290; types 1 and 2, 0x674d10 and
+  /// 0x674ed0, are untraced and S1 has none). The draw node's local
+  /// transform is set so its world matrix is that one.
+  void _placePaletteSets(Camera? camera) {
+    final palettes = _palettes ??= _paletteDraws();
+    if (palettes.isEmpty || camera is! PerspectiveCamera) return;
+    final f = (camera.target - camera.position)..normalize();
+    final right = camera.up.cross(-f)..normalize();
+    final up = (-f).cross(right);
+    final face = Matrix3.columns(-right, up, f);
+    for (final MapEntry(key: n, value: (:agent, :entry, :agentNode))
+        in palettes.entries) {
+      if (n.parent == null) continue;
+      final world = agentNode.globalTransform;
+      final p = world.getTranslation();
+      final r = world.getRotation();
+      for (var i = 0; i < 3; i++) {
+        final c = r.getColumn(i);
+        final l = c.length;
+        if (l > 0) r.setColumn(i, c / l);
+      }
+      final g = switch (frame.valueOf(agent, 'Render Global Scale')) {
+        final num v => v.toDouble(),
+        _ => 1.0,
+      };
+      final scale = renderScale(frame.valueOf, agent);
+      // The Telltale frame's z is mirrored in flutter_scene's.
+      final t = entry.translation;
+      final Matrix4 m;
+      if (entry.cameraFacing == 0) {
+        final at = p + r.transformed(Vector3(t.x, t.y, -t.z) * g);
+        m = Matrix4.identity()
+          ..setTranslation(at)
+          ..setRotation(face)
+          ..scaleByVector3(scale);
+      } else {
+        final q = entry.rotation;
+        final local = Matrix4.compose(
+          Vector3(t.x, t.y, -t.z),
+          Quaternion(-q.x, -q.y, q.z, q.w),
+          Vector3.all(1),
+        );
+        m = world.clone()
+          ..scaleByVector3(scale)
+          ..multiply(local);
+      }
+      final parent = n.parent!.globalTransform.clone()..invert();
+      n.localTransform = parent..multiply(m);
+    }
+  }
+
   void update({
     required String? activeCamera,
     required double dt,
@@ -1653,6 +1735,7 @@ class LookBinding {
     _preDone = true;
     _activeCamera = activeCamera;
     frame.refresh();
+    _placePaletteSets(camera);
     // The alpha sort key (0x67a990: layer, then depth quantized to 12 bits,
     // then the set's sub field; ascending, back to front): a blended node's
     // renderOrder is its layer plus that fraction, so flutter_scene's own

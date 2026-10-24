@@ -52,7 +52,13 @@ class TtMaterial {
     this.environment,
     this.normalMap,
     this.bumpHeight = 0,
+    this.localTransform,
   });
+
+  /// The D3DMesh local transform palette entry this set is drawn through
+  /// (`mLocalTransformPaletteIndex` ≥ 0), or null: the set is placed by
+  /// [LocalTransformEntry] instead of the agent's rotation (0x69d560).
+  final LocalTransformEntry? localTransform;
 
   /// The environment map (mesh texture slot 3, absolute PNG path): ENV_TEXTURE
   /// binds it to sampler slot 20 sReflectionMap and adds
@@ -95,7 +101,7 @@ class TtMaterial {
   /// modes").
   final int alphaMode;
   final int flags;
-  bool get alphaTest => alphaMode >= 2 && alphaMode <= 4;
+  bool get alphaTest => modeAlphaTests(alphaMode);
 
   /// Drawn on the alpha path (depth-sorted, no depth write, not a shadow
   /// receiver, not in the glow mask): alpha blend, or [additive].
@@ -169,6 +175,9 @@ class TtMaterial {
     final out = <String, TtMaterial>{};
     for (final mesh in ((j['meshes'] as List?) ?? const []).cast<Map>()) {
       final uvSets = ((mesh['extras'] as Map?)?['uvSets'] as Map?) ?? const {};
+      final palettes =
+          ((mesh['extras'] as Map?)?['localTransformPalettes'] as List?) ??
+          const [];
       for (final p in (mesh['primitives'] as List).cast<Map>()) {
         final index = p['material'] as int?;
         if (index == null) continue;
@@ -176,7 +185,7 @@ class TtMaterial {
         final name = m['name'] as String;
         if (out.containsKey(name)) continue;
         final attrs = (p['attributes'] as Map).keys.toSet();
-        out[name] = _read(m, attrs, uvSets, images, textures, dir);
+        out[name] = _read(m, attrs, uvSets, images, textures, dir, palettes);
       }
     }
     return out;
@@ -189,6 +198,7 @@ class TtMaterial {
     List images,
     List textures,
     String dir,
+    List palettes,
   ) {
     final ex = (m['extras'] as Map?) ?? const {};
     final tt = (ex['telltale'] as Map?) ?? const {};
@@ -223,6 +233,7 @@ class TtMaterial {
       clampV = side?['wrapV'] == 'clamp';
     }
     final alphaMode = (tt['mAlphaMode'] as num?)?.toInt() ?? 0;
+    final palette = (tt['mLocalTransformPaletteIndex'] as num?)?.toInt() ?? -1;
     final flags = (tt['mFlags'] as num?)?.toInt() ?? 0;
     final sphere = (tt['mBoundingSphere'] as Map?) ?? const {};
     final c = (sphere['mCenter'] as List?)?.cast<num>() ?? const [0, 0, 0];
@@ -272,18 +283,29 @@ class TtMaterial {
       ),
       outlineHull: tt['outlineHull'] == true,
       diffuseTextureAlphaMode: diffuseAlpha,
-      environment: abs(tx['environment']),
+      // A set with a normal map and an environment map (the Ep104 swamp's
+      // obj_waterFarlandsSwamp) draws BUMP_TEXTURE only: no S1 program has
+      // both, and in the exe swapping the set's environment texture changes
+      // no pixel while swapping its normal map changes the water [ORACLE
+      // 2026-10-24, farlandsSwamp cs_Enter_11 3.367 s].
+      environment: attrs.contains('TANGENT') && tx['normal'] != null
+          ? null
+          : abs(tx['environment']),
       normalMap: attrs.contains('TANGENT') ? abs(tx['normal']) : null,
       bumpHeight: (tt['mfBumpHeight'] as num?)?.toDouble() ?? 0,
+      localTransform: palette < 0
+          ? null
+          : LocalTransformEntry._read(
+              palettes,
+              palette,
+              (tt['localTransformEntry'] as num?)?.toInt() ?? 0,
+            ),
       unsupported: [
-        if (alphaMode < 0 || (alphaMode > 5 && alphaMode != 8))
-          'alpha mode $alphaMode',
+        if (alphaMode < 0 || alphaMode > 14) 'alpha mode $alphaMode',
         if (lightmapTexture != null && lightmapUvSet == null)
           'lightmap without lightmap UVs',
         if (tx.containsKey('normal') && !attrs.contains('TANGENT'))
           'normal map without tangents',
-        if (tx.containsKey('normal') && tx.containsKey('environment'))
-          'normal and environment maps together (no such S1 program)',
         if (tx.containsKey('detail')) 'detail map',
       ],
     );
@@ -316,16 +338,27 @@ int drawAlphaMode(TtMaterial tt, {int instanceMode = -1, bool forced = false}) {
   return mode;
 }
 
-/// How a TtMesh draw blends for an alpha [mode] ([drawAlphaMode]): 5 and 8
-/// add (SRCALPHA/ONE), 1 blends (SRCALPHA/INVSRCALPHA), the rest draw on
-/// the opaque path (2–4 with the alpha test). Mode 2 (blend + test), 6/7
-/// (multiply) and 9/10 are drawn as before (opaque path, named unsupported
-/// where they occur).
-enum DrawBlend { opaque, blend, add }
+/// How a TtMesh draw blends for an alpha [mode] ([drawAlphaMode]), as the
+/// mesh pass's blend state 0x4f67a0 sets it (jump table 0x4f6eec; factor
+/// and op indices through the tables 0xc62fcc and 0xc62fb8 into D3DBLEND
+/// and D3DBLENDOP) [EXE]:
+/// - 1, 2, 10 SRCALPHA/INVSRCALPHA ([DrawBlend.blend]);
+/// - 5, 8, 11, 12 SRCALPHA/ONE ([DrawBlend.add]);
+/// - 6, 13, 14 DESTCOLOR/ZERO ([DrawBlend.multiply]);
+/// - 7 ZERO/INVSRCCOLOR ([DrawBlend.invMultiply]);
+/// - 9 REVSUBTRACT SRCALPHA/ONE ([DrawBlend.subtract]);
+/// - 0, 3, 4 and anything else no blending ([DrawBlend.opaque]).
+/// Modes 2–4 and 10–14 also carry a fixed-function alpha test (ref 0x7f;
+/// 4, 10, 12, 14 inverted), but the mesh draw builder passes false for it
+/// (0x6a32b9), so only the shader's ALPHA_TEST ([modeAlphaTests]) cuts.
+enum DrawBlend { opaque, blend, add, multiply, invMultiply, subtract }
 
 DrawBlend drawBlendOf(int mode) => switch (mode) {
-  5 || 8 => DrawBlend.add,
-  1 => DrawBlend.blend,
+  1 || 2 || 10 => DrawBlend.blend,
+  5 || 8 || 11 || 12 => DrawBlend.add,
+  6 || 13 || 14 => DrawBlend.multiply,
+  7 => DrawBlend.invMultiply,
+  9 => DrawBlend.subtract,
   _ => DrawBlend.opaque,
 };
 
@@ -337,8 +370,11 @@ bool modeHasVarAlpha(int mode) => switch (mode) {
   _ => false,
 };
 
-/// Whether a draw with alpha [mode] alpha-tests (modes 2–4).
-bool modeAlphaTests(int mode) => mode >= 2 && mode <= 4;
+/// Whether a draw with alpha [mode] alpha-tests: the shader's ALPHA_TEST
+/// (template bit 0x200, set by 0x4f6f90 for modes 2–4 and 11–14 through the
+/// byte table 0x4f6fd4).
+bool modeAlphaTests(int mode) =>
+    (mode >= 2 && mode <= 4) || (mode >= 11 && mode <= 14);
 
 String _stem(String path) {
   final f = path.split(RegExp(r'[/\\]')).last;
@@ -359,4 +395,60 @@ String _join(String dir, String rel) {
     }
   }
   return out.join('/');
+}
+
+/// One `D3DMesh::LocalTransformEntry` (the mesh's `extras.
+/// localTransformPalettes`, Telltale frame): 0x69d560 builds the set's
+/// matrix from it every frame. Type 0 (the only one S1 uses) faces the
+/// camera: the vertex goes to `p + g·(R_face·(axis ⊙ v) + R·t)` with p, R
+/// the agent node's world position and rotation, g its Render Global Scale,
+/// axis its Render Axis Scale, t the entry's translation and R_face =
+/// q_cam · q(180° about Y) (0x674b00); the entry's rotation is not read.
+/// Types 1 and 2 (0x674d10, 0x674ed0) are untraced; other types take the
+/// entry's transform as the set's local transform (0x672290).
+class LocalTransformEntry {
+  const LocalTransformEntry({
+    required this.cameraFacing,
+    required this.rotation,
+    required this.translation,
+  });
+
+  final int cameraFacing;
+
+  /// Quaternion (x, y, z, w) and translation, Telltale frame.
+  final Vector4 rotation;
+  final Vector3 translation;
+
+  /// The palette's entry, or (slices converted before the palettes were
+  /// carried) the type-0 identity entry every single-entry palette in S1
+  /// has (fx_haloWitherstormStageB, fx_haloEndermanA).
+  static LocalTransformEntry _read(List palettes, int palette, int entry) {
+    if (palette < palettes.length) {
+      final p = palettes[palette] as List;
+      if (entry < p.length) {
+        final e = p[entry] as Map;
+        final r = (e['rotation'] as List).cast<num>();
+        final t = (e['translation'] as List).cast<num>();
+        return LocalTransformEntry(
+          cameraFacing: (e['cameraFacing'] as num).toInt(),
+          rotation: Vector4(
+            r[0].toDouble(),
+            r[1].toDouble(),
+            r[2].toDouble(),
+            r[3].toDouble(),
+          ),
+          translation: Vector3(
+            t[0].toDouble(),
+            t[1].toDouble(),
+            t[2].toDouble(),
+          ),
+        );
+      }
+    }
+    return LocalTransformEntry(
+      cameraFacing: 0,
+      rotation: Vector4(0, 0, 0, 1),
+      translation: Vector3.zero(),
+    );
+  }
 }

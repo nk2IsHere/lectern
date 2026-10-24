@@ -2,6 +2,7 @@
 // through flutter_scene's internals (0.24.3 is pinned), as shadows.dart does.
 // ignore_for_file: invalid_use_of_internal_member
 import 'package:flutter_scene/gpu.dart' as bundles;
+import 'package:mcsm_look/mcsm_look.dart' show DrawBlend;
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/fmat/fmat_ast.dart' show DepthSurfaceKind;
@@ -16,6 +17,7 @@ Future<PreprocessedMaterial> loadTtMaterial({
   required bool blend,
   bool additive = false,
   bool depthWrite = false,
+  gpu.ColorBlendEquation? blendEquation,
 }) async {
   final m = await loadFmatMaterial(
     ttMeshMaterialAsset(
@@ -26,6 +28,8 @@ Future<PreprocessedMaterial> loadTtMaterial({
     package: 'mcsm_look_scene',
   );
   _ttMesh[m] = true;
+  // The alpha modes "over" can't express (flutter_scene P26).
+  if (blend) m.translucentBlendEquation = blendEquation;
   if (!blend) {
     final caster = await ttShadowCaster();
     m.setDepthSurfaceShaders({
@@ -59,6 +63,47 @@ String ttMeshMaterialAsset({
     : depthWrite
     ? 'assets/materials/tt_mesh_blend_depth.fmat'
     : 'assets/materials/tt_mesh_blend.fmat';
+
+/// The translucent blend a TtMesh draw of [kind] needs besides the shader's
+/// output under flutter_scene's premultiplied "over" (P26), as S1's mesh
+/// pass sets it [EXE 0x4f67a0; materials.dart `drawBlendOf`]; null for
+/// opaque, alpha blend and add. The colour reaching the blend is the
+/// shader's (rgb · a, a); the modes listed have no VAR_ALPHA except 9, so
+/// a = 1 for the multiplies.
+gpu.ColorBlendEquation? ttBlendEquation(DrawBlend kind) => switch (kind) {
+  // DESTCOLOR, ZERO.
+  DrawBlend.multiply => _multiply,
+  // ZERO, INVSRCCOLOR.
+  DrawBlend.invMultiply => _invMultiply,
+  // REVSUBTRACT with SRCALPHA, ONE: dst − rgb · a.
+  DrawBlend.subtract => _subtract,
+  _ => null,
+};
+
+final _multiply = gpu.ColorBlendEquation(
+  colorBlendOperation: gpu.BlendOperation.add,
+  sourceColorBlendFactor: gpu.BlendFactor.destinationColor,
+  destinationColorBlendFactor: gpu.BlendFactor.zero,
+  alphaBlendOperation: gpu.BlendOperation.add,
+  sourceAlphaBlendFactor: gpu.BlendFactor.zero,
+  destinationAlphaBlendFactor: gpu.BlendFactor.one,
+);
+final _invMultiply = gpu.ColorBlendEquation(
+  colorBlendOperation: gpu.BlendOperation.add,
+  sourceColorBlendFactor: gpu.BlendFactor.zero,
+  destinationColorBlendFactor: gpu.BlendFactor.oneMinusSourceColor,
+  alphaBlendOperation: gpu.BlendOperation.add,
+  sourceAlphaBlendFactor: gpu.BlendFactor.zero,
+  destinationAlphaBlendFactor: gpu.BlendFactor.one,
+);
+final _subtract = gpu.ColorBlendEquation(
+  colorBlendOperation: gpu.BlendOperation.reverseSubtract,
+  sourceColorBlendFactor: gpu.BlendFactor.one,
+  destinationColorBlendFactor: gpu.BlendFactor.one,
+  alphaBlendOperation: gpu.BlendOperation.add,
+  sourceAlphaBlendFactor: gpu.BlendFactor.zero,
+  destinationAlphaBlendFactor: gpu.BlendFactor.one,
+);
 
 Future<gpu.ShaderLibrary>? _shadowLib;
 

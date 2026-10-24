@@ -134,7 +134,8 @@ void main() {
     expect(m['m.d3dmesh#1']!.family, Family.vertexLit);
     expect(m['m.d3dmesh#2']!.blend, isTrue);
     expect(m['m.d3dmesh#2']!.family, Family.skinned);
-    expect(m['m.d3dmesh#3']!.unsupported, contains('alpha mode 9'));
+    // Every mode of 0x4f67a0's table (−1..14) is drawn.
+    expect(m['m.d3dmesh#3']!.unsupported, isNot(contains('alpha mode 9')));
   });
 
   test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
@@ -174,7 +175,7 @@ void main() {
     expect(alpha.additive, isFalse);
     expect(alpha.varAlpha(alphaForced: false), isTrue);
     expect(m['s.d3dmesh#3']!.varAlpha(alphaForced: false), isFalse);
-    expect(m['s.d3dmesh#4']!.unsupported, contains('alpha mode 6'));
+    expect(m['s.d3dmesh#4']!.unsupported, isEmpty);
   });
 
   test('the draw\'s alpha mode: the instance\'s Alpha Mode key, then '
@@ -227,9 +228,117 @@ void main() {
     expect(drawBlendOf(5), DrawBlend.add);
     expect(drawBlendOf(8), DrawBlend.add);
     expect(drawBlendOf(3), DrawBlend.opaque);
+    // 0x4f67a0's table: 2 and 10 blend (the fire blocks' fx_mcFireLarge -
+    // Alpha Mode 10), 11/12 add, 6/13/14 multiply, 7 inverse multiply, 9
+    // reverse-subtract; 4 is opaque with the test.
+    expect(drawBlendOf(2), DrawBlend.blend);
+    expect(drawBlendOf(10), DrawBlend.blend);
+    expect(drawBlendOf(11), DrawBlend.add);
+    expect(drawBlendOf(12), DrawBlend.add);
+    expect(drawBlendOf(6), DrawBlend.multiply);
+    expect(drawBlendOf(13), DrawBlend.multiply);
+    expect(drawBlendOf(14), DrawBlend.multiply);
+    expect(drawBlendOf(7), DrawBlend.invMultiply);
+    expect(drawBlendOf(9), DrawBlend.subtract);
+    expect(drawBlendOf(4), DrawBlend.opaque);
+    expect(modeAlphaTests(10), isFalse);
+    expect(modeAlphaTests(11), isTrue);
+    expect(modeAlphaTests(14), isTrue);
+    expect(modeHasVarAlpha(10), isTrue);
     expect(modeHasVarAlpha(8), isTrue);
     expect(modeHasVarAlpha(5), isFalse);
     expect(modeAlphaTests(3), isTrue);
+  });
+
+  test('a normal map wins over an environment map (no S1 program has '
+      'both; the swamp water, ORACLE); local transform palette entries', () {
+    final m = read({
+      'materials': [
+        material(
+          'w.d3dmesh#0',
+          alphaMode: 1,
+          textures: {
+            'normal': '../textures/nm.png',
+            'environment': '../textures/env.png',
+          },
+        ),
+        material(
+          'g.d3dmesh#0',
+          textures: {'environment': '../textures/env.png'},
+        ),
+        material(
+          'h.d3dmesh#0',
+          alphaMode: 5,
+          extraTelltale: {'mLocalTransformPaletteIndex': 0},
+        ),
+        material(
+          'b.d3dmesh#0@1',
+          alphaMode: 1,
+          extraTelltale: {
+            'mLocalTransformPaletteIndex': 0,
+            'localTransformEntry': 1,
+          },
+        ),
+      ],
+      'meshes': [
+        {
+          'primitives': [
+            {
+              'material': 0,
+              'attributes': {'POSITION': 0, 'NORMAL': 1, 'TANGENT': 2},
+            },
+            {
+              'material': 1,
+              'attributes': {'POSITION': 0, 'NORMAL': 1},
+            },
+          ],
+        },
+        {
+          'primitives': [
+            {
+              'material': 2,
+              'attributes': {'POSITION': 0},
+            },
+          ],
+        },
+        {
+          'extras': {
+            'localTransformPalettes': [
+              [
+                {
+                  'rotation': [0, 0, 0, 1],
+                  'translation': [0, 0, 0.1],
+                  'cameraFacing': 0,
+                },
+                {
+                  'rotation': [0, 0, 0, 1],
+                  'translation': [0, 0, 0.2],
+                  'cameraFacing': 0,
+                },
+              ],
+            ],
+          },
+          'primitives': [
+            {
+              'material': 3,
+              'attributes': {'POSITION': 0},
+            },
+          ],
+        },
+      ],
+    });
+    expect(m['w.d3dmesh#0']!.normalMap, endsWith('textures/nm.png'));
+    expect(m['w.d3dmesh#0']!.environment, isNull);
+    expect(m['g.d3dmesh#0']!.environment, endsWith('textures/env.png'));
+    expect(m['g.d3dmesh#0']!.localTransform, isNull);
+    // A slice from before the palettes were carried: the type-0 identity
+    // entry, as both single-entry palettes in S1 have.
+    final halo = m['h.d3dmesh#0']!.localTransform!;
+    expect(halo.cameraFacing, 0);
+    expect(halo.translation.length, 0);
+    final beam = m['b.d3dmesh#0@1']!.localTransform!;
+    expect(beam.cameraFacing, 0);
+    expect(beam.translation.z, closeTo(0.2, 1e-6));
   });
 
   test('a lightmap without uv0 is on set 0 (RF2); features we do not draw '
