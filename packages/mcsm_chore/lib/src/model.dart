@@ -174,6 +174,64 @@ class Control {
 
   /// The same curve as doubles, for `float` controls.
   final Curve<double>? floats;
+
+  /// A `KeyframedValue<LocationInfo>`'s local transforms as a Transform
+  /// control, for [locationAt].
+  late final Control? _locationTransforms = type != 'LocationInfo'
+      ? null
+      : Control(
+          name,
+          'Transform',
+          Curve([
+            for (final k in values.keys)
+              Key(k.time, _locationTrs(k.value), k.tangent),
+          ]),
+        );
+
+  static Trs _locationTrs(Object? v) {
+    final t = v is Map ? v['mInitialLocalTransform'] : null;
+    return t is Map
+        ? Trs(_doubles(t['mRot']), _doubles(t['mTrans']))
+        : const Trs([0, 0, 0, 1], [0, 0, 0]);
+  }
+
+  /// A LocationInfo control at [t]: between two keys on the same agent and
+  /// node the local transform is interpolated by the Transform rules
+  /// ([transformAt]); across an attachment change, and outside the keys, it
+  /// steps [ORACLE 2026-10-24, harness, Ep102 ForestTile
+  /// `env_forestTile_cs_Enter_60`: obj_bowA's local rotation eases 7.5,
+  /// 7.3, 6.6, 5.3, 3.5, 1.2, 0 degrees a frame (1/60 s) into the flat key
+  /// at 5.096 on Jesse's wrist_R; the port had held the 4.953 key and
+  /// jumped 48 degrees at 5.096 (run 20261022-111436 dump 3)].
+  Object? locationAt(double t) {
+    final lc = _locationTransforms;
+    final keys = values.keys;
+    if (lc == null || keys.isEmpty) return values.step(t);
+    final lo = values.indexAt(t);
+    if (lo < 0 || lo >= keys.length - 1) return values.step(t);
+    final a = keys[lo].value, b = keys[lo + 1].value;
+    if (a is! Map || b is! Map) return values.step(t);
+    if (a['mAttachmentAgent'] != b['mAttachmentAgent'] ||
+        _nodeOf(a) != _nodeOf(b)) {
+      return values.step(t);
+    }
+    final trs = lc.transformAt(t);
+    if (trs == null) return values.step(t);
+    return {
+      ...a,
+      'mInitialLocalTransform': {
+        r'$type': 'Transform',
+        'mRot': trs.rotation,
+        'mTrans': trs.translation,
+      },
+    };
+  }
+
+  static Object? _nodeOf(Map v) => switch (v['mAttachmentNode']) {
+    {r'$sym': final Object s} => s,
+    final Object s => s,
+    _ => null,
+  };
 }
 
 class ResourceData {

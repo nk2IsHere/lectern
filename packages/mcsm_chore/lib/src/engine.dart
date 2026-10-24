@@ -1965,7 +1965,11 @@ class _Layer {
                 ? f.evalFloat(t)
                 : c.isColor
                 ? c.colorAt(t)
-                : (map ?? (v) => v)(c.values.step(t)),
+                : (map ?? (v) => v)(
+                    c.type == 'LocationInfo'
+                        ? c.locationAt(t)
+                        : c.values.step(t),
+                  ),
             priority: priority,
             weight: weight,
             additiveMix: additiveMix,
