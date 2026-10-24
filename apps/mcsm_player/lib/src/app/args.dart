@@ -11,7 +11,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>] [--pad=on|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>] [--pad=on|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -58,7 +58,12 @@ class PlayerArgs {
     this.renderQuality,
     this.aa,
     this.pad = true,
+    this.autopilotPad = false,
   });
+
+  /// `--autopilot=pad`: the autopilot plays on the game pad (the game in
+  /// pad mode, with its pad prompts) instead of the keyboard.
+  final bool autopilotPad;
 
   /// `--pad=on|off`: read the host's game pads (gilrs) and hand them to the
   /// game as the exe's DirectInput pad (docs/formats/engine-api.md "Game
@@ -432,9 +437,11 @@ class PlayerArgs {
       opts['route'],
       opts['routes'],
       switch (opts['autopilot'] ?? 'off') {
-        'on' => true,
+        'on' || 'pad' => true,
         'off' => false,
-        final v => throw UsageError('--autopilot wants on or off, got "$v"'),
+        final v => throw UsageError(
+          '--autopilot wants on, off or pad, got "$v"',
+        ),
       },
       profile: opts['profile'],
       ui: switch (opts['ui']) {
@@ -555,6 +562,7 @@ class PlayerArgs {
         'off' => false,
         final v => throw UsageError('--retained wants on or off, got "$v"'),
       },
+      autopilotPad: opts['autopilot'] == 'pad',
       pad: switch (opts['pad'] ?? (background ? 'off' : 'on')) {
         'on' => true,
         'off' => false,

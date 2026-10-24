@@ -56,7 +56,7 @@ class SimHost {
 
   /// Answers struggles and QTEs (fast-forward always; real time when the
   /// panel's toggle is on).
-  late final autopilot = Autopilot(game);
+  late final autopilot = Autopilot(game, pad: args.autopilotPad);
   bool autopilotLive = false;
 
   /// The audio: a bridge from the runtime into lockstep rendering (capture,
