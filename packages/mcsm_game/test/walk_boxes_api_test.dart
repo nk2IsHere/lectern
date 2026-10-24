@@ -48,4 +48,17 @@ void main() {
       ]);
     },
   );
+
+  // LuaToHandle<WalkBoxes> sets `.wbox` on a bare name: Ep104's maze dialog
+  // runs WalkBoxesDisableTri("adv_farlandsMazeTop", 69) and ForestCave
+  // WalkBoxesEnableAll("adv_forestCave").
+  test('walk boxes named without the extension', () {
+    f.run('''
+      SceneSetWalkBoxes("a", "t")
+      local wb = PathAgentGetWalkBoxes("Hero"); rec(ResourceGetName(wb))
+      WalkBoxesDisableTri("t", 1); rec(WalkBoxesValidatePosition(wb, Vector(1.8, 0, 0.2)))
+      WalkBoxesEnableAll("t"); rec(WalkBoxesValidatePosition(wb, Vector(1.8, 0, 0.2)))
+    ''');
+    expect(f.out, ['t.wbox', 'false', 'true']);
+  });
 }

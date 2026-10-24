@@ -13,14 +13,21 @@ import '../walk_boxes.dart';
 import 'math.dart' show luaToVec;
 import 'selectable.dart' show selectableBox;
 
+/// A walk-box name as `LuaToHandle<WalkBoxes>` takes a string: `.wbox` set
+/// when it has no extension (engine-api.md, `LuaToHandle<T>`).
+String wboxFileOf(String name) =>
+    name.split('/').last.contains('.') ? name : '$name.wbox';
+
 void bindPathingApi(LuaContext ctx) {
   final s = ctx.session;
   final o = ctx.objects;
   final b = ctx.api.bind;
 
-  /// A walk-box argument: a handle table or a name.
+  /// A walk-box argument (`LuaToHandle<WalkBoxes>`): a handle table, or a
+  /// name with `.wbox` set when it has no extension — Ep104's maze dialog
+  /// names `WalkBoxesDisableTri("adv_farlandsMazeTop", 69)`.
   WalkBoxes? boxesArg(Object? v) {
-    final name = o.handleOf(v)?.file ?? (v is String ? v : null);
+    final name = o.handleOf(v)?.file ?? (v is String ? wboxFileOf(v) : null);
     return name == null ? null : s.walkBoxesNamed(name);
   }
 
@@ -123,7 +130,9 @@ void bindPathingApi(LuaContext ctx) {
     final scene = L.arg(1) is String
         ? s.scenes.scene(L.arg(1) as String)
         : ctx.toScene(L.arg(1));
-    final name = o.handleOf(L.arg(2))?.file ?? L.toStr(2);
+    final bare = L.toStr(2);
+    final name =
+        o.handleOf(L.arg(2))?.file ?? (bare == null ? null : wboxFileOf(bare));
     L.setTop(0);
     if (scene == null || name == null) return 0;
     s.agentProps(scene.name).setLocal(
