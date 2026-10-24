@@ -238,6 +238,18 @@ class _Outline {
   /// vertex stage then collapses every vertex behind the camera, so it drew
   /// nothing, in every pass that took it).
   final MeshPrimitive prim;
+
+  /// What its outline buffer was last written from (the look and whether
+  /// it was shown), and its material constants (look, scene look, exposure,
+  /// FX plane): the same inputs write the same values (perf: every hull's
+  /// constants were rewritten every frame).
+  AgentLook? bufferLook;
+  bool? bufferShown;
+  AgentLook? constantsLook;
+  int constantsInstance = -1;
+  SceneLook? constantsScene;
+  double constantsExposure = double.nan;
+  final constantsPlane = Vector4.zero();
 }
 
 class _Object {
@@ -2342,24 +2354,46 @@ class LookBinding {
       if (on) drawn++;
       final shown = on && camera is PerspectiveCamera;
       o.prim.visible = shown;
-      setOutlineBuffer(
-        o.material,
-        outlineBuffer(
-          o.tt.outline,
-          override: look.overrideToonOutlineColor,
-          color: look.toonOutlineColor,
-        ),
-        drawn: shown,
-        alphaTest: o.tt.alphaTest,
-      );
+      if (!identical(o.bufferLook, look) || o.bufferShown != shown) {
+        o
+          ..bufferLook = look
+          ..bufferShown = shown;
+        setOutlineBuffer(
+          o.material,
+          outlineBuffer(
+            o.tt.outline,
+            override: look.overrideToonOutlineColor,
+            color: look.toonOutlineColor,
+          ),
+          drawn: shown,
+          alphaTest: o.tt.alphaTest,
+        );
+      }
       if (!shown) continue;
       setOutlineCamera(o.material, camera, _aspect);
+      final plane = colorPlaneNow;
+      // The alpha mode comes from the texture instance's keys, which can
+      // move under the same look (LookFrame.refresh).
+      final instance = look.textureInstanceEpochOf(o.tt.diffuseTexture);
+      if (identical(o.constantsLook, look) &&
+          o.constantsInstance == instance &&
+          identical(o.constantsScene, frame.scene) &&
+          o.constantsExposure == _exposure &&
+          o.constantsPlane == plane) {
+        continue;
+      }
+      o
+        ..constantsLook = look
+        ..constantsInstance = instance
+        ..constantsScene = frame.scene
+        ..constantsExposure = _exposure
+        ..constantsPlane.setFrom(plane);
       final c = _materialConstants(
         o.tt,
         look,
         frame.scene,
         _exposure,
-        colorPlaneNow,
+        plane,
       );
       // The hull takes the mesh draw's variant mask (REPORT-outline §2.2),
       // VAR_COLOR_CORRECTION included.
