@@ -625,4 +625,7 @@ class GameAudioScenes implements AudioScenes {
   @override
   bool drifting(String scene) =>
       game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
+
+  @override
+  String? get camera => game.scenes.bottomScene?.camera?.name;
 }

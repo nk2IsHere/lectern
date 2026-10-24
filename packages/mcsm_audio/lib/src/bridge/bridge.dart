@@ -21,6 +21,13 @@ abstract interface class AudioScenes {
   /// (`SoundStartMusicDriftForSceneChange`, track +0x3c): its track keeps
   /// playing off the bottom instead of pausing.
   bool drifting(String scene);
+
+  /// The bottom scene's camera agent (`Scene::GetCamera` 0x499cf0: a
+  /// chore's Active Camera, else the Lua camera layer's top), or null. The
+  /// listener (0x78dcc0) is the bottom scene's camera; a host whose runtime
+  /// camera director doesn't follow the game's scenes (an episode) answers
+  /// here.
+  String? get camera;
 }
 
 /// Telltale's sound system over the runtime (research/2026-10-10/sp3d/
@@ -865,6 +872,15 @@ class AudioBridge {
 
   /// [agent]'s world position and its rotation's forward and up axes (the
   /// node's world transform, Telltale frame).
+  /// The camera the listener and the reverb override follow: the game
+  /// host's bottom-scene camera, else the runtime's camera director (a
+  /// runtime without the game's scenes, D1). Until 2026-10-24 the bridge
+  /// read only the director, which follows no camera in an episode: the
+  /// listener stayed at the world origin for the whole game, so every 3D
+  /// sound was as loud as its distance from the origin (Ep104 run
+  /// 20261024-201458 dump 3: the maze-top footsteps and waterfalls).
+  String? get _camera => scenes?.camera ?? rt.camera.current?.agent;
+
   (List<double>, List<double>, List<double>) _pose(String agent) {
     final m = rt.world.worldOf(agent).storage;
     return ([m[12], m[13], m[14]], [m[8], m[9], m[10]], [m[4], m[5], m[6]]);
@@ -880,7 +896,7 @@ class AudioBridge {
   /// listener's position, forward = q·(0,0,1) and up = q·(0,1,0) (0x9e2700).
   void _updateListener(double dt) {
     final l = _listener;
-    final cam = rt.camera.current?.agent;
+    final cam = _camera;
     final iface = _listenerModule();
     const pre = 'Sound Listener - ';
     String? la, oa;
@@ -1048,7 +1064,7 @@ class AudioBridge {
     const pre = 'Sound Reverb - ';
     final module = _reverbModule();
     Object? name;
-    if (rt.camera.current?.agent case final cam?) {
+    if (_camera case final cam?) {
       final o = _value(cam, 'Audio Reverb Event Snapshot Override');
       if (_eventSym(o) != null) name = o;
     }

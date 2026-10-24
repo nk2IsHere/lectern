@@ -56,6 +56,8 @@ class FakeScenes implements AudioScenes {
   final drift = <String>{};
   @override
   bool drifting(String scene) => drift.contains(scene);
+  @override
+  String? camera;
 }
 
 class Recorder implements AudioSink {
@@ -551,6 +553,46 @@ void main() {
       expect(r.of<SetSpatial>(), hasLength(1));
     });
   }
+
+  // 0x78dcc0: with no listener agent the listener is the bottom scene's
+  // camera (Scene::GetCamera), which a game host names (an episode's
+  // runtime camera director follows none); it moves with the camera.
+  test('the listener is the host scene\'s camera and follows a camera change', () async {
+    manifest([
+      {
+        'name': 'torch',
+        'kind': 'other',
+        'skeleton': null,
+        'translation': [3, 0, 0],
+        'keys': {
+          'Sound Event Emitter - Event Name': eventName('dddd000000000004'),
+          'Sound Event Emitter - Play': true,
+        },
+        'props': ['module_soundevent_emitter.prop'],
+      },
+      {
+        'name': 'cam_walk',
+        'kind': 'camera',
+        'skeleton': null,
+        'translation': [0, 0, -4],
+      },
+      {
+        'name': 'cam_close',
+        'kind': 'camera',
+        'skeleton': null,
+        'translation': [3, 0, -2],
+      },
+    ]);
+    final rt = Runtime(SliceIndex(fx.path));
+    final r = Recorder();
+    final sc = FakeScenes()..camera = 'cam_walk';
+    final b = AudioBridge(rt, banks(), r, symbols: symbols, scenes: sc);
+    await run(rt, b, 0.1);
+    expect(r.of<SetSpatial>().last.distance, closeTo(5, 1e-6));
+    sc.camera = 'cam_close';
+    await run(rt, b, 0.1);
+    expect(r.of<SetSpatial>().last.distance, closeTo(2, 1e-6));
+  });
 
   // Footsteps2 (0x804940 → 0x8046a0): the game queues a footstep; the
   // bridge plays its bank's event once at the foot's position with the
