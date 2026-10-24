@@ -16,6 +16,7 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show sceneHoldsFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
+import 'package:vector_math/vector_math.dart' show Vector3;
 
 import 'debug/debug_panel.dart';
 import 'debug/debug_state.dart';
@@ -170,6 +171,30 @@ class _PlayerAppState extends State<PlayerApp>
   /// Pipeline build and stall time seen so far (flutter_scene P5's process
   /// totals): the frame graph takes each paint pass's share out of it.
   int _pipeUs = PipelineStalls.buildMicros + PipelineStalls.slowDrawStallMicros;
+
+  /// The camera and scene fog the 3D frame was drawn with, for the review's
+  /// history (HistoryMeta.render).
+  Map<String, Object?> _renderFacts(Session s) {
+    List<double> v(Vector3 x) => [
+      for (final c in [x.x, x.y, x.z]) (c * 1000).roundToDouble() / 1000,
+    ];
+    final cam = _camera;
+    final fog = s.look?.sceneFog;
+    return {
+      if (cam is PerspectiveCamera) ...{
+        'eye': v(cam.position),
+        'target': v(cam.target),
+        'fovY': cam.fovRadiansY,
+        'near': cam.fovNear,
+        'far': cam.fovFar,
+      },
+      if (fog != null) ...{
+        'fogOn': fog.enabled,
+        'fogNear': fog.near,
+        'fogFar': fog.far,
+      },
+    };
+  }
 
   /// A timed section into the profiler and the frame graph's open frame
   /// (the tick's and then its paint's).
@@ -991,6 +1016,7 @@ class _PlayerAppState extends State<PlayerApp>
                               time: s.runtime.time,
                               wall: _clock.elapsedMicroseconds / 1e6,
                               scene: s.view.bottomScene,
+                              render: _renderFacts(s),
                             )
                           : null,
                     );

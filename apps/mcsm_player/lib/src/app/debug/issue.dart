@@ -43,12 +43,18 @@ class HistoryMeta {
     required this.time,
     required this.wall,
     this.scene,
+    this.render,
   });
 
   final int frame;
   final double time;
   final double wall;
   final String? scene;
+
+  /// What the 3D frame was drawn with (the camera, the scene's fog), kept
+  /// so a marked one-off frame can be told apart afterwards (a wrong camera
+  /// or fog for one frame; run 20261022-115412 dump 11's all-fog frame).
+  final Map<String, Object?>? render;
 }
 
 /// The review's drawing tools.
@@ -113,6 +119,7 @@ class IssueFrame {
     'wall': _r(meta.wall),
     'offset': _r(offset),
     if (meta.scene != null) 'scene': meta.scene,
+    if (meta.render != null) 'render': meta.render,
     if (note.isNotEmpty) 'note': note,
     'image': 'frame_${meta.frame}.png',
     'marked': 'frame_${meta.frame}.marked.png',
