@@ -365,6 +365,312 @@
    "route": "runs/20261020-002116/route.jsonl",
    "from": 160,
    "until": 220
+  },
+  {
+   "name": "ep103/PreviouslyOn",
+   "slice": "ep103",
+   "debug": {
+    "script": "PreviouslyOn"
+   }
+  },
+  {
+   "name": "ep103/SorenInterior",
+   "slice": "ep103",
+   "debug": {
+    "script": "SorenInterior"
+   }
+  },
+  {
+   "name": "ep103/SorenGrinder",
+   "slice": "ep103",
+   "debug": {
+    "script": "SorenGrinder"
+   }
+  },
+  {
+   "name": "ep103/SorenPortalRoom",
+   "slice": "ep103",
+   "debug": {
+    "script": "SorenPortalRoom"
+   }
+  },
+  {
+   "name": "ep103/TheEnd",
+   "slice": "ep103",
+   "debug": {
+    "script": "TheEnd",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep103/TheEndMansion",
+   "slice": "ep103",
+   "debug": {
+    "script": "TheEndMansion",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep103/TheEndMansionLab",
+   "slice": "ep103",
+   "debug": {
+    "script": "TheEndMansionLab",
+    "command": "LogicSet( kAct, 2 );"
+   }
+  },
+  {
+   "name": "ep103/MansionLabCourtyard",
+   "slice": "ep103",
+   "debug": {
+    "script": "TheEndMansionLab",
+    "command": "LogicSet( kAct, 2 ); LogicSet( \"2 - Suited Up\", true );"
+   }
+  },
+  {
+   "name": "ep103/MansionLabRedux",
+   "slice": "ep103",
+   "debug": {
+    "script": "TheEndMansionLab",
+    "command": "LogicSet( kAct, 2 ); LogicSet( \"2 - Suited Up\", true ); LogicSet( \"2 - Found Soren\", true );"
+   }
+  },
+  {
+   "name": "ep103/MansionEscape",
+   "slice": "ep103",
+   "debug": {
+    "script": "TheEndMansion",
+    "command": "LogicSet( kAct, 2 ); LogicSet( \"2 - Found Soren\", true );"
+   }
+  },
+  {
+   "name": "ep103/PortalRoomRedux",
+   "slice": "ep103",
+   "debug": {
+    "script": "SorenPortalRoom",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep103/SorenValley",
+   "slice": "ep103",
+   "debug": {
+    "script": "SorenValley",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep103/SorenValleyDestroyed",
+   "slice": "ep103",
+   "debug": {
+    "script": "SorenValleyDestroyed",
+    "command": "LogicSet( kAct, 3 );"
+   }
+  },
+  {
+   "name": "ep103/NextTimeOn",
+   "slice": "ep103",
+   "debug": {
+    "script": "NextTimeOn"
+   }
+  },
+  {
+   "name": "ep104/PreviouslyOn",
+   "slice": "ep104",
+   "debug": {
+    "script": "PreviouslyOn"
+   }
+  },
+  {
+   "name": "ep104/SorenValley104",
+   "slice": "ep104",
+   "debug": {
+    "script": "SorenValley104"
+   }
+  },
+  {
+   "name": "ep104/ForestChasm",
+   "slice": "ep104",
+   "debug": {
+    "script": "ForestChasm"
+   }
+  },
+  {
+   "name": "ep104/ForestCave",
+   "slice": "ep104",
+   "debug": {
+    "script": "ForestCave"
+   }
+  },
+  {
+   "name": "ep104/ForestCaveExt",
+   "slice": "ep104",
+   "debug": {
+    "script": "ForestCave",
+    "command": "LogicSet('1 - Forest Cave - skip to ext', true)"
+   }
+  },
+  {
+   "name": "ep104/BiomeMontage",
+   "slice": "ep104",
+   "debug": {
+    "script": "BiomeMontage"
+   }
+  },
+  {
+   "name": "ep104/FarlandsSwamp",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsSwamp"
+   }
+  },
+  {
+   "name": "ep104/FarlandsMazeExterior",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsMazeExterior"
+   }
+  },
+  {
+   "name": "ep104/FarlandsMaze",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsMaze"
+   }
+  },
+  {
+   "name": "ep104/FarlandsMazeExit",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsMaze",
+    "command": "LogicSet('2 - Maze - Skip Maze', true)"
+   }
+  },
+  {
+   "name": "ep104/FarlandsCottage",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsCottage"
+   }
+  },
+  {
+   "name": "ep104/FarlandsCottageBasement",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsCottageBasement"
+   }
+  },
+  {
+   "name": "ep104/CottageDragon",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsCottageBasement",
+    "command": "LogicSet('2 - Farlands Cottage Basement - skip to dragon', true)"
+   }
+  },
+  {
+   "name": "ep104/CottageCrafting",
+   "slice": "ep104",
+   "debug": {
+    "script": "FarlandsCottageBasement",
+    "command": "LogicSet('2 - Farlands Cottage Basement - skip to crafting', true)"
+   }
+  },
+  {
+   "name": "ep104/SorenValleyAct3",
+   "slice": "ep104",
+   "debug": {
+    "script": "SorenValley104",
+    "command": "LogicSet('Act', 3)"
+   }
+  },
+  {
+   "name": "ep104/SorenCourtyard",
+   "slice": "ep104",
+   "debug": {
+    "script": "SorenCourtyard104Destroyed",
+    "command": "LogicSet('Act', 3)"
+   }
+  },
+  {
+   "name": "ep104/SorenCourtyardBuilding",
+   "slice": "ep104",
+   "debug": {
+    "script": "SorenCourtyard104Destroyed",
+    "command": "LogicSet('Act', 3); LogicSet( \"3 - Soren Courtyard Destroyed - Skip Enderman Sequence\", true )"
+   }
+  },
+  {
+   "name": "ep104/WitherstormInterior",
+   "slice": "ep104",
+   "debug": {
+    "script": "WitherstormInterior",
+    "command": "LogicSet('Act', 3)"
+   }
+  },
+  {
+   "name": "ep104/SorenCourtyardEnd",
+   "slice": "ep104",
+   "debug": {
+    "script": "SorenCourtyard104Destroyed",
+    "command": "LogicSet('Act', 3); LogicSet( \"bEnteredWitherstormInterior\", true )"
+   }
+  },
+  {
+   "name": "ep104/VillagePyramidBeacon",
+   "slice": "ep104",
+   "debug": {
+    "script": "VillagePyramidBeacon",
+    "command": "LogicSet('Act', 3)"
+   }
+  },
+  {
+   "name": "run/ep103-portalRoom",
+   "slice": "ep103",
+   "route": "runs/20261022-115412/route.jsonl",
+   "from": 1079,
+   "until": 1139
+  },
+  {
+   "name": "run/ep103-mansionFoyer",
+   "slice": "ep103",
+   "route": "runs/20261022-115412/route.jsonl",
+   "from": 2644,
+   "until": 2704
+  },
+  {
+   "name": "run/ep103-labFreeWalk",
+   "slice": "ep103",
+   "route": "runs/20261022-115412/route.jsonl",
+   "from": 3426,
+   "until": 3486
+  },
+  {
+   "name": "run/ep103-labCutscene",
+   "slice": "ep103",
+   "route": "runs/20261022-115412/route.jsonl",
+   "from": 3876,
+   "until": 3936
+  },
+  {
+   "name": "run/ep103-mansionEscape",
+   "slice": "ep103",
+   "route": "runs/20261022-115412/route.jsonl",
+   "from": 4632,
+   "until": 4692
+  },
+  {
+   "name": "run/ep104-sorenValley",
+   "slice": "ep104",
+   "route": "runs/20261022-152724/route.jsonl",
+   "from": 111,
+   "until": 171
+  },
+  {
+   "name": "run/ep104-forestChasm",
+   "slice": "ep104",
+   "route": "runs/20261022-152724/route.jsonl",
+   "from": 375,
+   "until": 405
   }
  ]
 }
