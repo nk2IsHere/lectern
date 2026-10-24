@@ -481,7 +481,10 @@ class SceneHost {
       await installTtLook(scene);
       // S1's SMAA, the last pass of the frame; enabled per frame.
       smaa = await TtSmaa.load(a.slice, warn: log);
-      if (smaa != null) scene.addRenderPass(smaa..enabled = false);
+      if (smaa != null) {
+        scene.addRenderPass(smaa..enabled = false);
+        look.frameOnlyPasses.add(smaa);
+      }
       if (loadPace() case final p?) await p;
       log(
         'look $sceneFile: ${look.draws} draws in ${look.objects} objects '

@@ -724,6 +724,13 @@ class LookBinding {
   /// without one). [update] sets it from the render camera's / scene's keys.
   TtDepthOfField? dof;
 
+  /// Passes of the frame's own views that a render-to-texture view doesn't
+  /// run (the host's SMAA; with [glow] and [dof]): the exe renders a render
+  /// texture with the main passes only (0x685150 renders passes 3–6 through
+  /// 0x65a680; the glow pass, pass 8, and the post chain belong to the
+  /// frame, 0x482ba0).
+  final frameOnlyPasses = <CustomRenderPass>[];
+
   /// The exe's render quality level (0x46d100: 0 top, 1 the lower levels;
   /// docs/formats/visual.md "Render Quality"). The look applies the switches
   /// it models: the DOF chain's constants and target sizes.

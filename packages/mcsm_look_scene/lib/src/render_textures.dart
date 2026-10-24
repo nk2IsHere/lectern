@@ -69,17 +69,29 @@ extension _RenderTextures on LookBinding {
     if (_renderTargets.isEmpty) return;
     shadows?.reserveViews(1 + _renderTargets.length);
     final screenW = _screenWidth, screenH = _screenHeight;
-    final dofOn = dof?.enabled;
+    // The frame's post passes are off for these views (frameOnlyPasses): no
+    // glow chain, depth of field or SMAA on a render texture.
+    final off = <CustomRenderPass>[?glow, ?dof, ...frameOnlyPasses];
+    final wasOn = [for (final p in off) p.enabled];
+    var drew = false;
     try {
       for (final t in _renderTargets.values) {
         // Only what a shown set samples is drawn: a hidden one samples
         // nothing, so the exe's render of it changes no pixel.
         if (!t.draws.any(_shown)) continue;
+        if (!drew) {
+          drew = true;
+          for (final p in off) {
+            p.enabled = false;
+          }
+        }
         _renderTarget(scene, t, aspect: aspect, sceneName: sceneName);
       }
     } finally {
-      if (dofOn != null) dof!.enabled = dofOn;
-      if (screenW > 0 && screenH > 0) setScreen(screenW, screenH);
+      for (var i = 0; i < off.length; i++) {
+        off[i].enabled = wasOn[i];
+      }
+      if (drew && screenW > 0 && screenH > 0) setScreen(screenW, screenH);
     }
   }
 
@@ -149,7 +161,6 @@ extension _RenderTextures on LookBinding {
     // The view's own look passes: its occlusion buffer at its size, its
     // camera's culling and exclusions; no depth of field (a main view's
     // post effect, the active camera's keys).
-    if (dof case final d?) d.enabled = false;
     setScreen(size.width, size.height);
     beforeRender(
       scene,
