@@ -35,3 +35,9 @@ bool get mcsmDirectTextureWrites => false;
 bool mcsmWriteTextureDirect(Texture texture, ByteData bytes, {int slice = 0}) =>
     false;
 bool get mcsmPassesPerCommandBuffer => false;
+bool get mcsmViewportArrays => false;
+bool mcsmSetViewports(
+  RenderPass pass,
+  List<Viewport> viewports, {
+  List<Scissor>? scissors,
+}) => false;

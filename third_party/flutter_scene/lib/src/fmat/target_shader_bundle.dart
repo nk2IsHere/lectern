@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -109,6 +110,11 @@ Future<void> buildTargetShaderBundleJson({
   final output = File.fromUri(result.outputFile);
   final backends = shaderBundleBackendsForBuild(buildInput);
   var bytes = trimShaderBundle(output.readAsBytesSync(), backends);
+  // mcsm P34: a vertex stage's `mcsm_viewport_index` output picks the
+  // viewport on Metal.
+  if (backends.contains(ShaderBundleBackend.metalDesktop)) {
+    bytes = metalViewportIndexBundle(bytes);
+  }
   // mcsm P8: Metal libraries compiled now, so the engine loads them instead
   // of compiling the source at run time (third_party/flutter_engine patch
   // 0004; an engine without it keeps compiling the source).
@@ -346,17 +352,59 @@ Uint8List trimShaderBundle(Uint8List bytes, Set<ShaderBundleBackend> backends) {
   ).toBytes('IPSB');
 }
 
+/// mcsm P34: a vertex output named `mcsm_viewport_index` (GLSL
+/// `flat out uint mcsm_viewport_index;`) becomes Metal's
+/// `[[viewport_array_index]]` in the bundle's metal_desktop source: each
+/// primitive goes to that viewport of the pass's viewport array (the mcsm7
+/// engine's `mcsmSetViewports`). impellerc's SPIRV-Cross refuses
+/// `gl_ViewportIndex` below MSL 2.1, while the source is compiled (P8, or by
+/// the engine at run time) with the newest language. Other backends keep it
+/// as a plain output nobody reads. Bundles without it are returned as they
+/// are.
+Uint8List metalViewportIndexBundle(Uint8List bytes) {
+  final bundle = fb.ShaderBundle(bytes);
+  final shaders = bundle.shaders;
+  if (shaders == null) return bytes;
+  final user = RegExp(
+    r'\b(?:uint|int)\s+mcsm_viewport_index\s*\[\[user\([^\]]*\)\]\]',
+  );
+  final sources = <int, List<int>>{};
+  for (var i = 0; i < shaders.length; i++) {
+    final src = shaders[i].metalDesktop?.shader;
+    if (src == null) continue;
+    final text = utf8.decode(src, allowMalformed: true);
+    if (!user.hasMatch(text)) continue;
+    sources[i] = utf8.encode(
+      text.replaceAll(user, 'uint mcsm_viewport_index [[viewport_array_index]]'),
+    );
+  }
+  if (sources.isEmpty) return bytes;
+  return fb.ShaderBundleObjectBuilder(
+    formatVersion: bundle.formatVersion,
+    shaders: [
+      for (var i = 0; i < shaders.length; i++)
+        _copyShader(shaders[i], ShaderBundleBackend.values.toSet(),
+            metalDesktopSource: sources[i]),
+    ],
+  ).toBytes('IPSB');
+}
+
 fb.ShaderObjectBuilder _copyShader(
   fb.Shader shader,
   Set<ShaderBundleBackend> backends, {
   List<int>? metalDesktopCompiled,
+  List<int>? metalDesktopSource,
 }) => fb.ShaderObjectBuilder(
   name: shader.name,
   metalIos: backends.contains(ShaderBundleBackend.metalIos)
       ? _copyBackend(shader.metalIos)
       : null,
   metalDesktop: backends.contains(ShaderBundleBackend.metalDesktop)
-      ? _copyBackend(shader.metalDesktop, compiled: metalDesktopCompiled)
+      ? _copyBackend(
+          shader.metalDesktop,
+          compiled: metalDesktopCompiled,
+          source: metalDesktopSource,
+        )
       : null,
   openglEs: backends.contains(ShaderBundleBackend.openglEs)
       ? _copyBackend(shader.openglEs)
@@ -369,6 +417,7 @@ fb.ShaderObjectBuilder _copyShader(
 fb.BackendShaderObjectBuilder? _copyBackend(
   fb.BackendShader? shader, {
   List<int>? compiled,
+  List<int>? source,
 }) {
   if (shader == null) return null;
   return fb.BackendShaderObjectBuilder(
@@ -378,7 +427,7 @@ fb.BackendShaderObjectBuilder? _copyBackend(
     inputs: shader.inputs?.map(_copyInput).toList(),
     uniformStructs: shader.uniformStructs?.map(_copyUniformStruct).toList(),
     uniformTextures: shader.uniformTextures?.map(_copyUniformTexture).toList(),
-    shader: shader.shader,
+    shader: source ?? shader.shader,
   );
 }
 

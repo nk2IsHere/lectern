@@ -173,3 +173,56 @@ external bool _mcsmWriteDirect(
 /// previous one, which then refuses draws. On other engines Metal allows
 /// only one pass per command buffer, so each pass needs its own.
 bool get mcsmPassesPerCommandBuffer => (mcsmEngineFeatures & 64) != 0;
+
+/// Whether [mcsmSetViewports] can set several viewports (patch 0011, mcsm7,
+/// feature bit 256): Metal only (macOS, iOS). Elsewhere draw per tile.
+bool get mcsmViewportArrays =>
+    (mcsmEngineFeatures & 256) != 0 && (io.Platform.isMacOS || io.Platform.isIOS);
+
+
+/// Sets [viewports] (at most 16) and a scissor rect for each for the draws
+/// that follow on [pass]: each primitive goes to the viewport its vertex
+/// stage names in a `flat out uint mcsm_viewport_index` output (P34 makes it
+/// Metal's `[[viewport_array_index]]`), so an instanced draw can put each
+/// instance in its own atlas tile; the rasterizer maps each viewport exactly
+/// as a draw with that one viewport (tools/gpu_smoke checks the bytes). An
+/// empty list goes back to one viewport (the draws' own, else the whole
+/// target). Returns false where the engine or backend can't (GLES): then
+/// draw per tile (with the index 0).
+bool mcsmSetViewports(
+  RenderPass pass,
+  List<Viewport> viewports, {
+  List<Scissor>? scissors,
+}) {
+  if (!mcsmViewportArrays || viewports.length > 16) return false;
+  final n = viewports.length;
+  final v = Float32List(6 * n);
+  final s = Int32List(4 * n);
+  for (var i = 0; i < n; i++) {
+    final p = viewports[i];
+    v
+      ..[6 * i] = p.x.toDouble()
+      ..[6 * i + 1] = p.y.toDouble()
+      ..[6 * i + 2] = p.width.toDouble()
+      ..[6 * i + 3] = p.height.toDouble()
+      ..[6 * i + 4] = p.depthRange.zNear
+      ..[6 * i + 5] = p.depthRange.zFar;
+    final r = scissors?[i];
+    s
+      ..[4 * i] = r?.x ?? p.x
+      ..[4 * i + 1] = r?.y ?? p.y
+      ..[4 * i + 2] = r?.width ?? p.width
+      ..[4 * i + 3] = r?.height ?? p.height;
+  }
+  return _mcsmSetViewports(pass, v, s, n);
+}
+
+@Native<Bool Function(Pointer<Void>, Handle, Handle, Int)>(
+  symbol: 'InternalFlutterGpu_RenderPass_McsmSetViewports',
+)
+external bool _mcsmSetViewports(
+  RenderPass pass,
+  Float32List viewports,
+  Int32List scissors,
+  int count,
+);
