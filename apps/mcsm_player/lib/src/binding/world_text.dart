@@ -27,8 +27,8 @@ class WorldTextBinding {
     this.ui = false,
   }) : _agents = agents;
 
-  /// A UI scene's texts (REPORT-ui-from-assets P2): Screen orientation (0)
-  /// drawn through the UI scene's camera.
+  /// A UI scene's texts (REPORT-ui-from-assets P2), else a 3D scene's.
+  /// Screen orientation (0) is drawn through the scene's camera in both.
   final bool ui;
 
   /// This frame's camera (screen texts need it).
@@ -195,11 +195,17 @@ class WorldTextBinding {
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
       return;
     }
-    final screen = orientation == 0 && ui;
+    // Screen (0) is drawn in any scene, as the exe's layout does (0x6d3f1d:
+    // the anchor through the scene's camera): Ep104's item-placement
+    // tooltips (`ui_crafting_promptLookAt`, "Look At <item>") are Screen
+    // texts on agents of a 3D scene. Until 2026-10-24 only UI scenes drew
+    // them, so the cottage basement's hopper showed four empty grey boxes
+    // (run 20261024-201458 dump 10).
+    final screen = orientation == 0;
     if (orientation != 2 && !screen) {
       _report(
-        '${a.name}: orientation $orientation is not drawn (WorldXYZ; Screen '
-        'in UI scenes)',
+        '${a.name}: orientation $orientation is not drawn (WorldXYZ and '
+        'Screen only)',
       );
       w.draw.update(visible: false, exposure: 1, alphaMultiply: alphaMul);
       return;
