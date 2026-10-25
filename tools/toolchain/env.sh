@@ -61,6 +61,18 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   mcsm_engine_args=(--local-engine-src-path=$MCSM_LOCAL_ENGINE
     --local-engine=$MCSM_LOCAL_ENGINE_NAME --local-engine-host=$MCSM_LOCAL_ENGINE_NAME)
   mcsm_engine_desc="patched engine $MCSM_LOCAL_ENGINE_NAME ($MCSM_LOCAL_ENGINE)"
+  # A fetched engine older than the repo's release (RELEASE; package.sh
+  # records it in mcsm-engine.txt since mcsm7): say so (it still works; the
+  # newer features are found at run time).
+  mcsm_engine_info=${MCSM_LOCAL_ENGINE%/src}/mcsm-engine.txt
+  if [[ -f $mcsm_engine_info && -f $mcsm_repo/third_party/flutter_engine/RELEASE ]]; then
+    mcsm_engine_have=$(sed -n 's/^release=//p' $mcsm_engine_info)
+    : ${mcsm_engine_have:=engine-deb287481e3c-mcsm6}  # before the line existed
+    mcsm_engine_want=$(cat $mcsm_repo/third_party/flutter_engine/RELEASE)
+    if [[ $mcsm_engine_have != $mcsm_engine_want ]]; then
+      echo "mcsm: the fetched engine is $mcsm_engine_have, the repo's release is $mcsm_engine_want: third_party/flutter_engine/fetch.sh updates it" >&2
+    fi
+  fi
 fi
 # The same for a profile build (tool/profile.sh): a self-built profile out dir
 # (third_party/flutter_engine/build.sh with MCSM_ENGINE_MODE=profile), which
