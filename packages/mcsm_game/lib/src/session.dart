@@ -1330,12 +1330,24 @@ class GameSession implements SceneHooks {
 
   /// `ChorePlay`: the chore's controller (fresh), or null when the slice
   /// doesn't have it.
+  final _missingChores = <String>{};
+
   Controller? playChore(
     String file, {
     required int priority,
     Map<String, String> remap = const {},
   }) {
-    if (slice.chore(file) == null) return null;
+    if (slice.chore(file) == null) {
+      // Named once: a chore Lua builds by name that the slice lacks played
+      // nothing in silence (Ep104's crafting slot chores, built by
+      // string.format, until the 2026-10-24 reslice).
+      if (_missingChores.add(file.toLowerCase())) {
+        runtime.log.add(runtime.time, 'warning', {
+          'what': 'chore $file not in the slice',
+        });
+      }
+      return null;
+    }
     final c = runtime
         .playChore(file, priority: priority, remap: remap)
         .controller;

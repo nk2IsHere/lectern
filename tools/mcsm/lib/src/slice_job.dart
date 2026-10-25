@@ -145,6 +145,69 @@ Map<String, Set<String>> luaFamilies(
   return out;
 }
 
+/// Files Lua names through `string.format` patterns: a string constant with
+/// `%s`/`%d` and one of the Lua-named extensions (Crafting.lua's
+/// `"skM1_crafting%s.chore"`, the slot chores that place an item on the
+/// table; ItemPlacement.lua's `"skM1_%s%s.chore"` with the agent group
+/// `"ItemPlacement"` or a dialog's `ItemPlacement_SetAgentGroup(
+/// "anvilPlacement")`). A pattern matching at most 64 of [files] takes them
+/// all; a broader one is narrowed by putting each of [narrowers] (the
+/// script's own constants and the dialogs' literals) in for its first
+/// field, keeping each narrowed pattern that matches 1–64 files. `%s`
+/// matches letters, digits and underscores, `%d` digits; case-blind.
+Set<String> luaFormatFiles(
+  Iterable<(String, Iterable<String>)> patterns,
+  Iterable<String> files,
+) {
+  const exts = ['.prop', '.chore', '.dlog', '.anm', '.imap', '.d3dtx', '.wbox'];
+  const cap = 64;
+  final fileList = files.toList();
+  final field = RegExp('%[sd]');
+  RegExp regexOf(String p) {
+    final b = StringBuffer('^');
+    var at = 0;
+    for (final m in field.allMatches(p)) {
+      b.write(RegExp.escape(p.substring(at, m.start)));
+      b.write(m[0] == '%d' ? '[0-9]+' : '[A-Za-z0-9_]+');
+      at = m.end;
+    }
+    b
+      ..write(RegExp.escape(p.substring(at)))
+      ..write(r'$');
+    return RegExp(b.toString(), caseSensitive: false);
+  }
+
+  final out = <String>{};
+  final identifier = RegExp(r'^[A-Za-z][A-Za-z0-9_]{3,}$');
+  for (final (p, narrowers) in patterns) {
+    if (!field.hasMatch(p) || !exts.any(p.toLowerCase().endsWith)) continue;
+    // A literal prefix before the first field keeps the scan cheap.
+    final prefix = p.substring(0, p.indexOf(field)).toLowerCase();
+    final rx = regexOf(p);
+    final hits = [
+      for (final f in fileList)
+        if (f.toLowerCase().startsWith(prefix) && rx.hasMatch(f)) f,
+    ];
+    if (hits.isEmpty) continue;
+    if (hits.length <= cap) {
+      out.addAll(hits);
+      continue;
+    }
+    final first = field.firstMatch(p)!;
+    for (final n in {...narrowers}) {
+      if (!identifier.hasMatch(n)) continue;
+      final q = p.replaceRange(first.start, first.end, n);
+      final qx = regexOf(q);
+      final narrowed = [
+        for (final f in hits)
+          if (qx.hasMatch(f)) f,
+      ];
+      if (narrowed.isNotEmpty && narrowed.length <= cap) out.addAll(narrowed);
+    }
+  }
+  return out;
+}
+
 /// An episode's scenes (plan episode-m0a Task 1), from its data: the 3D
 /// scenes of `logic_game_locations.prop` "Script to Scene Map" in map
 /// order, the dialog → scene map, and the main scene (the scene of the
@@ -358,6 +421,12 @@ SliceResult runSlice({
   final input = VfsSliceInput(vfs, syms);
   final scripts = luaScripts(vfs, inst.cipher).toList();
   final luaConstants = {for (final s in scripts) ...s.strings};
+  // Every dialog's script literals (the agent groups a dialog hands to
+  // Lua's format patterns: ItemPlacement_SetAgentGroup("anvilPlacement")).
+  final dialogLiterals = <String>{
+    for (final f in fileNames)
+      if (f.toLowerCase().endsWith('.dlog')) ...dlogScriptLiterals(input.root(f)),
+  };
   // Prop callbacks: the chores the script defining each global function
   // names (CombatZombieAI.lua's ZombieHit → its hit-react chore), played on
   // the agents whose props name the function.
@@ -403,6 +472,13 @@ SliceResult runSlice({
     // Files Lua names by concatenation (the QTE prompts' keyboard chores and
     // meshes).
     ...luaFamilyFiles(luaConstants, fileNames),
+    // Files Lua names by string.format (the crafting and item-placement
+    // slot chores).
+    ...luaFormatFiles([
+      for (final sc in scripts)
+        for (final c in sc.strings)
+          if (c.contains('%')) (c, [...sc.strings, ...dialogLiterals]),
+    ], fileNames),
     // Every input map of the mount: Lua names them by string, in any case
     // and with or without the extension (REPORT-input Q1, plan 4d-2).
     for (final f in fileNames)

@@ -113,4 +113,32 @@ void main() {
       'ui_action_promptShowKeyboardUp.chore',
     });
   });
+
+  test('Lua-built names by string.format: a narrow pattern takes its matches, '
+      'a broad one is narrowed by the script\'s constants and the dialogs\' '
+      'literals', () {
+    final files = [
+      'skM1_craftingBottom.chore',
+      'skM1_craftingTopRightRemoval.chore',
+      'skM1_craftingCreateItem.chore',
+      'skM1_itemPlacement14.chore',
+      'skM1_anvilPlacement12Removal.chore',
+      'skM1_anvilPlacement12.chore',
+      for (var i = 0; i < 70; i++) 'skM1_idle_extra$i.chore',
+      'skM1_craftingBottom.anm',
+    ];
+    final got = luaFormatFiles([
+      ('skM1_crafting%s.chore', const <String>[]),
+      ('skM1_%s%s.chore', const ['ItemPlacement', 'anvilPlacement', 'x']),
+      ('%s.prop', const <String>[]),
+    ], files);
+    expect(got, {
+      'skM1_craftingBottom.chore',
+      'skM1_craftingTopRightRemoval.chore',
+      'skM1_craftingCreateItem.chore',
+      'skM1_itemPlacement14.chore',
+      'skM1_anvilPlacement12Removal.chore',
+      'skM1_anvilPlacement12.chore',
+    });
+  });
 }
