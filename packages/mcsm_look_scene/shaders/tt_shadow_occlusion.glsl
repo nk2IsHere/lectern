@@ -83,7 +83,19 @@ material_params;
 
 uniform sampler2D diffuse_map;
 uniform sampler2D tt_shadow_atlas;
+#ifdef TT_OCC_RGBA8
+// Metal (tt_shadow_occlusion8*.frag): the same rows as a uniform block
+// (perf: every pixel reads three rows per caster, the same for the whole
+// draw; a uniform read is not a texture fetch). The same float32 values.
+uniform TtShadowInfo {
+  // The 81 rows read (casters 0..63, the camera, 8 projectors × 2), × 4
+  // texels, row-major (the texture's 96 rows don't fit the uniform cap).
+  vec4 rows[324];
+}
+shadow_info;
+#else
 uniform sampler2D tt_shadow_info;
+#endif
 uniform sampler2D random_lookup;
 uniform sampler2D tt_gobo_map;
 
@@ -106,7 +118,11 @@ const int kMaxGobos = 8;
 // One texel of tt_shadow_info (4 × 96, nearest): texture() at its centre (the
 // bundle's legacy GLSL targets have no texel fetch).
 vec4 Info(int x, int y) {
+#ifdef TT_OCC_RGBA8
+  return shadow_info.rows[y * 4 + x];
+#else
   return texture(tt_shadow_info, (vec2(float(x), float(y)) + 0.5) / vec2(4.0, 96.0));
+#endif
 }
 
 // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.

@@ -305,6 +305,81 @@ class TtShadows {
   /// This frame's caster rows (sample matrix rows u, v, z; then the tile).
   gpu.Texture get info => _ring[_cursor];
 
+  /// Whether the occlusion surfaces read the rows as a uniform block
+  /// (TtShadowInfo: Metal, tt_shadow_occlusion8*.frag) instead of [info]:
+  /// the same float32 values, each [info] ring slot with a buffer of its own.
+  bool _infoBlock = false;
+  final _infoBuffers = <gpu.BufferView>[];
+
+  /// The rows a non-receiver reads (the black placeholder texture's zeros).
+  static gpu.BufferView? _zeroInfo;
+
+  /// The rows the surfaces read: casters, the camera, the projectors
+  /// (TtShadowInfo's 81 of the texture's 96; impellerc caps a shader's
+  /// uniforms at 6208 bytes).
+  static const _infoBlockRows = goboRow + 2 * maxGobos;
+  static const _infoBytes = 4 * _infoBlockRows * 16;
+
+  /// [info]'s rows as a uniform block (its ring slot's buffer).
+  gpu.BufferView get _infoView {
+    while (_infoBuffers.length < _ring.length) {
+      _infoBuffers.add(
+        gpu.BufferView(
+          gpu.gpuContext.createDeviceBuffer(
+            gpu.StorageMode.hostVisible,
+            _infoBytes,
+          ),
+          offsetInBytes: 0,
+          lengthInBytes: _infoBytes,
+        ),
+      );
+    }
+    return _infoBuffers[_cursor];
+  }
+
+  static gpu.BufferView get _zeroInfoView => _zeroInfo ??= gpu.BufferView(
+    gpu.gpuContext.createDeviceBufferWithCopy(ByteData(_infoBytes)),
+    offsetInBytes: 0,
+    lengthInBytes: _infoBytes,
+  );
+
+  /// Binds the caster rows for [fragment] (a receiver's, else zeros), as a
+  /// uniform block or the [info] texture; [epoch] as [_bindShared] takes it
+  /// (-2: bound unconditionally, the retained draws' recording).
+  void _bindInfo(
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    bool receives,
+    int epoch,
+  ) {
+    if (_infoBlock) {
+      final view = receives ? _infoView : _zeroInfoView;
+      if (epoch >= 0 && identical(_boundInfo, view)) return;
+      pass.bindUniform(fragment.cachedUniformSlot('TtShadowInfo'), view);
+      _boundInfo = epoch >= 0 ? view : null;
+      return;
+    }
+    if (epoch == -2) {
+      pass.bindTexture(
+        fragment.cachedUniformSlot('tt_shadow_info'),
+        receives ? info : Material.getBlackPlaceholderTexture(),
+        sampler: receives ? _infoSampler : _defaultSampler,
+      );
+      return;
+    }
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      1,
+      'tt_shadow_info',
+      receives ? info : Material.getBlackPlaceholderTexture(),
+      receives ? _infoSampler : _defaultSampler,
+    );
+  }
+
+  Object? _boundInfo;
+
   int get casters => _casters.length;
 
   /// Each caster's last local box (Telltale agent space; tests).
@@ -519,15 +594,7 @@ class TtShadows {
       receives ? atlas : Material.whitePlaceholder(null),
       receives ? _atlasSampler : _defaultSampler,
     );
-    _bindShared(
-      pass,
-      fragment,
-      epoch,
-      1,
-      'tt_shadow_info',
-      receives ? info : Material.getBlackPlaceholderTexture(),
-      receives ? _infoSampler : _defaultSampler,
-    );
+    _bindInfo(pass, fragment, receives, epoch);
     _bindShared(
       pass,
       fragment,
@@ -563,11 +630,7 @@ class TtShadows {
       receives ? atlas : Material.whitePlaceholder(null),
       receives ? _atlasSampler : _defaultSampler,
     );
-    bind(
-      'tt_shadow_info',
-      receives ? info : Material.getBlackPlaceholderTexture(),
-      receives ? _infoSampler : _defaultSampler,
-    );
+    _bindInfo(pass, fragment, receives, -2);
     bind(
       'random_lookup',
       receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
@@ -613,6 +676,7 @@ class TtShadows {
       _boundEpoch = epoch;
       _boundTextures.fillRange(0, _boundTextures.length, null);
       _boundSamplers.fillRange(0, _boundSamplers.length, null);
+      _boundInfo = null;
       _prepassBound = false;
     }
     return epoch;
@@ -665,6 +729,7 @@ class TtShadows {
     // The exe's layout needs several render targets: Metal (Impeller's GLES
     // backend binds only the first), RGBA8 + R32F on the mcsm6 engine.
     _exeLayout = Platform.isMacOS;
+    _infoBlock = _exeLayout;
     _rgba8 = _exeLayout && gpu.mcsmMixedColorAttachmentFormats;
     _occlusionShader = await (_exeLayout
         ? ttShadowOcclusion8()
@@ -1053,7 +1118,13 @@ class TtShadows {
       ]);
     }
     _cursor = (_cursor + 1) % _ring.length;
-    _ring[_cursor].overwrite(ByteData.sublistView(_rows));
+    if (_infoBlock) {
+      _infoView.buffer.overwrite(
+        ByteData.sublistView(_rows, 0, 4 * _infoBlockRows * 4),
+      );
+    } else {
+      _ring[_cursor].overwrite(ByteData.sublistView(_rows));
+    }
     _push();
     _lap('push');
     occlusionDrawn = false;
