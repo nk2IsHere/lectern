@@ -141,3 +141,35 @@ external bool _mcsmReplay(
   Int32List indices,
   int count,
 );
+
+/// Whether [mcsmWriteTextureDirect] can write (patch 0009, mcsm7).
+bool get mcsmDirectTextureWrites => (mcsmEngineFeatures & 16) != 0;
+
+/// Writes [bytes] (the whole base level) straight into [texture]'s memory:
+/// no staging buffer and no command buffer (Metal's replaceRegion on a
+/// host-visible texture). The write happens now, on the CPU, so the caller
+/// makes sure no submitted GPU work still reads [texture] (a ring of
+/// textures gated on [rendererSubmissions]' completion). Returns false, with
+/// nothing written, where the engine can't (another backend, a texture that
+/// isn't host-visible, a size that isn't the base level's): upload another
+/// way then.
+bool mcsmWriteTextureDirect(Texture texture, ByteData bytes, {int slice = 0}) {
+  if (!mcsmDirectTextureWrites) return false;
+  return _mcsmWriteDirect(texture, gpuContext, bytes, slice);
+}
+
+@Native<Bool Function(Pointer<Void>, Pointer<Void>, Handle, Int)>(
+  symbol: 'InternalFlutterGpu_Texture_McsmWriteDirect',
+)
+external bool _mcsmWriteDirect(
+  Texture texture,
+  GpuContext context,
+  ByteData bytes,
+  int slice,
+);
+
+/// Whether a command buffer may hold several render passes in turn (patch
+/// 0009, mcsm7): creating a pass ends the encoder of the command buffer's
+/// previous one, which then refuses draws. On other engines Metal allows
+/// only one pass per command buffer, so each pass needs its own.
+bool get mcsmPassesPerCommandBuffer => (mcsmEngineFeatures & 64) != 0;

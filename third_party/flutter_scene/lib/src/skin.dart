@@ -74,6 +74,14 @@ base class Skin {
   int _jointsTextureRingCursor = 0;
   int _jointsTextureDimension = 0;
 
+  // mcsm P33: per ring slot, the last submission that may read what it
+  // holds (the newest submission when the ring moved past it). A slot whose
+  // readers have all completed is written straight into its memory.
+  final List<int> _slotReadThrough = List<int>.filled(
+    _jointsTextureRingSize,
+    0,
+  );
+
   // Whether the current slot waits for this frame's matrices (computed and
   // uploaded by [flushJointsUpload]), and the reused staging floats.
   bool _uploadPending = false;
@@ -110,6 +118,8 @@ base class Skin {
     // upload never ran is reused, so the previous slot stays the last one the
     // GPU was given.
     if (!_uploadPending) {
+      _slotReadThrough[_jointsTextureRingCursor] =
+          rendererSubmissions.latestSubmission;
       _jointsTextureRingCursor =
           (_jointsTextureRingCursor + 1) % _jointsTextureRingSize;
     }
@@ -174,10 +184,21 @@ base class Skin {
     // upload joins the submission's batch (one buffer, one blit pass, one
     // command buffer ahead of the pass that reads it) instead of a command
     // buffer of its own per skin.
-    JointUploads.instance.add(
-      _jointsTextureRing[_jointsTextureRingCursor]!,
-      jointMatrixFloats,
-    );
+    final texture = _jointsTextureRing[_jointsTextureRingCursor]!;
+    // mcsm P33: on the mcsm7 engine, a slot no submitted work still reads is
+    // written straight into its memory (no staging buffer, no command
+    // buffer); else it joins the submission's batch.
+    if (gpu.mcsmDirectTextureWrites &&
+        _slotReadThrough[_jointsTextureRingCursor] <=
+            rendererSubmissions.completedThrough &&
+        gpu.mcsmWriteTextureDirect(
+          texture,
+          ByteData.sublistView(jointMatrixFloats),
+        )) {
+      JointUploads.instance.directWrites++;
+      return;
+    }
+    JointUploads.instance.add(texture, jointMatrixFloats);
   }
 
   /// The joint matrices last computed by [flushJointsUpload] (tests).
@@ -224,6 +245,10 @@ final class JointUploads {
   /// The process's batch.
   static final JointUploads instance = JointUploads._();
 
+  /// Joint textures written directly (mcsm P33) and through the batch, since
+  /// start (the run log).
+  int directWrites = 0, batchedWrites = 0;
+
   Uint8List _bytes = Uint8List(64 * 1024);
   int _used = 0;
   final List<gpu.Texture> _textures = [];
@@ -249,6 +274,7 @@ final class JointUploads {
       floats.buffer.asUint8List(floats.offsetInBytes, length),
     );
     _textures.add(texture);
+    batchedWrites++;
     _offsets.add(_used);
     _used += length;
   }

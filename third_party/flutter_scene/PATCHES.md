@@ -243,3 +243,17 @@ Unset, nothing changes.
 Files: `render/render_scene.dart`.
 
 `RenderItem.materialChanges` is bumped by every `RenderItem.material` change (any item, any scene). While it and `RenderScene.structureRevision` hold, every item has the material it had, so a caller can keep a list of the items whose material is of some kind: mcsm_look_scene's occlusion pass keeps its opaque items instead of looking every scene item's material up each frame (~1.3 % of the UI thread in TownFairHall).
+
+## P32: direct calls in render_pass_compat
+
+Files: `gpu/render_pass_compat.dart`.
+
+Every backend this package builds for (flutter_gpu at Flutter 3.47, the web facade, the stub) has `bindVertexBuffer(view, slot:)`, `bindIndexBuffer(view, type)`, `draw(n, instanceCount:)` and `drawIndexed(n, instanceCount:)`, so the compat helpers call them directly. The dynamic calls with a `NoSuchMethodError` fallback (for older flutter_gpu versions) cost a dynamic dispatch on every draw (~1 % of the UI thread in TownFairHall).
+
+## P33: joint textures written in place (mcsm7)
+
+Files: `skin.dart`, `gpu/*/mcsm_engine.dart`.
+
+On the mcsm7 engine (`mcsmDirectTextureWrites`, feature bit 16) a skin's joint texture is written straight into its memory (`mcsmWriteTextureDirect`: Metal's replaceRegion on the host-visible texture; no staging buffer, no blit, no command buffer), when every submission that may still read that ring slot has completed (`rendererSubmissions.completedThrough`; the slot records the newest submission when the ring moves past it). Otherwise, and on other engines, it joins P27's batch. The bytes and textures are the same. `JointUploads.directWrites`/`batchedWrites` count them.
+
+`mcsm_engine.dart` also has `mcsmPassesPerCommandBuffer` (feature bit 64): a command buffer may hold several render passes in turn (creating one ends the previous one's encoder).

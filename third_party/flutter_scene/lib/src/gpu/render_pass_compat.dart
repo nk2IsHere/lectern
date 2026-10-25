@@ -3,17 +3,17 @@ import 'package:flutter_scene/src/render/draw_recorder.dart';
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:flutter_scene/src/render/render_stats.dart';
 
+// mcsm P32: every backend this package builds for (flutter_gpu at Flutter
+// 3.47, the web facade, the stub) has these signatures, so the calls are
+// direct; the dynamic calls with a NoSuchMethodError fallback (for older
+// flutter_gpu versions) cost a dynamic dispatch on every draw.
 void bindVertexBufferCompat(
   gpu.RenderPass pass,
   gpu.BufferView bufferView,
   int vertexCount, {
   int slot = 0,
 }) {
-  try {
-    (pass as dynamic).bindVertexBuffer(bufferView, slot: slot);
-  } on NoSuchMethodError {
-    (pass as dynamic).bindVertexBuffer(bufferView, vertexCount);
-  }
+  pass.bindVertexBuffer(bufferView, slot: slot);
 }
 
 void bindIndexBufferCompat(
@@ -22,11 +22,7 @@ void bindIndexBufferCompat(
   gpu.IndexType indexType,
   int indexCount,
 ) {
-  try {
-    (pass as dynamic).bindIndexBuffer(bufferView, indexType);
-  } on NoSuchMethodError {
-    (pass as dynamic).bindIndexBuffer(bufferView, indexType, indexCount);
-  }
+  pass.bindIndexBuffer(bufferView, indexType);
 }
 
 // Every engine draw funnels through these two, so the frame counters are
@@ -51,15 +47,7 @@ void drawCompat(gpu.RenderPass pass, int vertexCount, {int instanceCount = 1}) {
 }
 
 void _draw(gpu.RenderPass pass, int vertexCount, int instanceCount) {
-  if (instanceCount != 1) {
-    (pass as dynamic).draw(vertexCount, instanceCount: instanceCount);
-    return;
-  }
-  try {
-    (pass as dynamic).draw(vertexCount);
-  } on NoSuchMethodError {
-    (pass as dynamic).draw();
-  }
+  pass.draw(vertexCount, instanceCount: instanceCount);
 }
 
 void drawIndexedCompat(
@@ -79,13 +67,5 @@ void drawIndexedCompat(
 }
 
 void _drawIndexed(gpu.RenderPass pass, int indexCount, int instanceCount) {
-  if (instanceCount != 1) {
-    (pass as dynamic).drawIndexed(indexCount, instanceCount: instanceCount);
-    return;
-  }
-  try {
-    (pass as dynamic).drawIndexed(indexCount);
-  } on NoSuchMethodError {
-    (pass as dynamic).draw();
-  }
+  pass.drawIndexed(indexCount, instanceCount: instanceCount);
 }

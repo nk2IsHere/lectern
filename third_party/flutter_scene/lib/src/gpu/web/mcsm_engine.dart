@@ -30,3 +30,8 @@ bool mcsmReplay(
   Int32List indices,
   int count,
 ) => throw UnsupportedError('needs the mcsm6 engine');
+
+bool get mcsmDirectTextureWrites => false;
+bool mcsmWriteTextureDirect(Texture texture, ByteData bytes, {int slice = 0}) =>
+    false;
+bool get mcsmPassesPerCommandBuffer => false;
