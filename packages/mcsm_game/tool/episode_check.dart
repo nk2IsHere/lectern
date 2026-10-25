@@ -126,6 +126,21 @@ Future<void> main(List<String> args) async {
     };
     if (r.exitCode != 0) broken.add('slicing exited ${r.exitCode} (slice.log)');
     slice = '$root/slices/ep$number';
+    // How to make it again (every live slice carries one).
+    if (r.exitCode == 0 && Directory(slice).existsSync()) {
+      final head = await Process.run('git', [
+        'log',
+        '-1',
+        '--format=%h',
+      ], workingDirectory: repo);
+      File('$slice/RESLICE_COMMAND.txt').writeAsStringSync(
+        'dart run tools/mcsm/bin/mcsm.dart slice s1 --episode=$set '
+        '--out=\$MCSM_DATA/converted/s1 --views\n'
+        '# ${DateTime.now().toIso8601String().substring(0, 10)} '
+        '(${'${head.stdout}'.trim()}, by tool/episode_check.dart): '
+        '${(report['reslice'] as Map)['summary']}\n',
+      );
+    }
   }
   report['slice'] = slice;
   if (!File('$slice/manifest.json').existsSync()) {
