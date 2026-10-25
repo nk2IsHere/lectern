@@ -1117,6 +1117,51 @@ class SliceWalk {
       for (final (c, _, _) in callbackPlays) c.toLowerCase(),
     };
 
+    // Bulk idles (ChoreUtilities.lua AgentSetBulkIdles and its scene-local
+    // copies, e.g. SkylandTownDestroyed_SetBulkIdles): the Lua sets each
+    // listed agent's "Walk Animation - Idle" to `<base>_<Skeleton Face>
+    // .chore`, a base-layer chore whose one agent is `default`. The base
+    // and the agent list are built at run time, so: a `default`-only chore
+    // of a scene (its mChoreSceneFile, or named after it) ending in
+    // `_<face>.chore` plays as a base layer on every agent of that scene
+    // whose "Skeleton Face" is <face> (Ep105's crowd in
+    // adv_skylandTownDestroyed: genericStandAction_jesse/ivor/petra).
+    final bulkPlays = <(String, MetaObject, SliceAgent)>[];
+    {
+      final byFace = <(String, String), List<SliceAgent>>{};
+      for (final agent in agents) {
+        // A single-scene slice tags no agent: the walked scene.
+        final sc = agent.scene ?? sceneName;
+        final face = chain.lookup(agent.localProps, 'Skeleton Face')?.value;
+        if (face is! String || face.isEmpty) continue;
+        byFace
+            .putIfAbsent((sc.toLowerCase(), face.toLowerCase()), () => [])
+            .add(agent);
+      }
+      if (byFace.isNotEmpty) {
+        for (final c in (files['chore'] ?? const <String>{}).toList()..sort()) {
+          final r = roots[c.toLowerCase()];
+          if (r is! MetaObject) continue;
+          final names = [
+            for (final a
+                in (r.extra['agents'] as List? ?? const []).cast<MetaObject>())
+              (a['mAgentName'] as String).toLowerCase(),
+          ];
+          if (names.length != 1 || names.single != 'default') continue;
+          final stem = _stem(c).toLowerCase();
+          final own = (r['mChoreSceneFile'] as String? ?? '').toLowerCase();
+          for (final MapEntry(key: (sc, face), value: list) in byFace.entries) {
+            if (!stem.endsWith('_$face')) continue;
+            if (own != sc && !stem.startsWith('${_stem(sc)}_')) continue;
+            for (final agent in list) {
+              bulkPlays.add((c, r, agent));
+            }
+          }
+        }
+      }
+    }
+    final bulkBound = {for (final (c, _, _) in bulkPlays) c.toLowerCase()};
+
     // Chore roots: referenced by a file that isn't a chore, prop or scene (the
     // dialog), or named by the game's Lua (an extra root: Notification.lua's
     // ui_notification_backgroundWidth.chore, whose clip animates a UI agent).
@@ -1139,6 +1184,8 @@ class SliceWalk {
       }
       // A prop callback's chore plays on the agents that name it (below).
       if (callbackBound.contains(c.toLowerCase())) continue;
+      // A bulk idle plays on the agents of its face (below).
+      if (bulkBound.contains(c.toLowerCase())) continue;
       final r = roots[c.toLowerCase()];
       if (r is! MetaObject) continue;
       for (final sc in tagged ? choreScenes(r, from) : const [null]) {
@@ -1147,6 +1194,22 @@ class SliceWalk {
     }
     for (final (n, r, agent) in callbackPlays) {
       process(r, n, {'default': agent.name}, const {}, agent.scene);
+    }
+    for (final (n, r, agent) in bulkPlays) {
+      final local = agent.localProps;
+      process(
+        r,
+        n,
+        {
+          if (chain.lookup(local, 'Idle Agent Remap')?.value
+              case final MetaMap m)
+            for (final (k, v) in m.entries)
+              if (k is String && v is String) k: v,
+          'default': agent.name,
+        },
+        const {},
+        agent.scene,
+      );
     }
 
     // Animations and chores an agent's props name play on that agent; such chores

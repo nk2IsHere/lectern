@@ -543,6 +543,70 @@ void main() {
     expect(gap.reason, contains('runtime-only'));
   });
 
+  // AgentSetBulkIdles (ChoreUtilities.lua) sets an agent's idle to
+  // `<base>_<Skeleton Face>.chore` at run time (Ep105's crowd in
+  // adv_skylandTownDestroyed): a default-only chore of the scene ending in
+  // `_<face>` plays on the scene's agents of that face, not as a root.
+  test('bulk idles play on the agents of their Skeleton Face', () {
+    MetaPropertySet face(String skl, String f, {String? remap}) => ps([], {
+      'Skeleton File': ('Handle<Skeleton>', h(skl)),
+      'D3D Mesh List': ('DCArray<Handle<D3DMesh>>', [h('g.d3dmesh')]),
+      'Skeleton Face': ('String', f),
+      'Idle Agent Remap': ?(remap == null
+          ? null
+          : (
+              'Map<String,String,less<String>>',
+              MetaMap([('GenericMale', remap)]),
+            )),
+    });
+    final g = SliceWalk(
+      MemSource(
+        world(
+          more: [
+            agent('Guard1', face('skM1_guard.skl', 'jesse')),
+            agent('Woman1', face('skM1_woman.skl', 'ivor')),
+          ],
+          files: {
+            'a.dlog': dlog([
+              'a_crowdStand_jesse.chore',
+              'a_crowdStand_ivor.chore',
+              'a_crowdStand.chore',
+            ]),
+            for (final f in ['_jesse', '_ivor', ''])
+              'a_crowdStand$f.chore': chore(
+                agents: [
+                  ('default', [0]),
+                ],
+                resources: [('stand$f.anm', null)],
+              ),
+          },
+        ),
+        extraNames: [
+          ...skls,
+          'skM1_guard.skl',
+          'skM1_woman.skl',
+          'g.d3dmesh',
+          'stand_jesse.anm',
+          'stand_ivor.anm',
+          'stand.anm',
+        ],
+      ),
+    ).walk('a.scene');
+    expect({
+      for (final b in g.animations) '${b.agent}:${b.animation}',
+    }, containsAll(['Guard1:stand_jesse.anm', 'Woman1:stand_ivor.anm']));
+    expect(
+      g.animations.where(
+        (b) => b.agent == 'Guard1' && b.animation == 'stand_ivor.anm',
+      ),
+      isEmpty,
+    );
+    // The face-less chore binds nothing: its default stays unresolved.
+    expect(g.unresolved.where((u) => u.ref == 'default').map((u) => u.from), [
+      'chore:a_crowdStand.chore#0@default',
+    ]);
+  });
+
   // UI.lua SceneAdds the UI scenes: their agents' props play too (a
   // ui_peek arrow's "Walk Animation - Idle" chore).
   test('added scenes\' agents play what their props name', () {
