@@ -1,0 +1,14 @@
+---
+name: feedback-perf-focus
+description: Performance work now targets only the heavy scenes (crowds, mesh-heavy); no more chasing milliseconds in scenes that are already fast
+type: feedback
+---
+
+User, 2026-10-25, after perf2's sweep (most scenes 65–113 fps; p99 still over 16.7 ms nearly everywhere under load): "take mcsm7 next, then finalizing perf runs. generally, i don't think chasing milliseconds will help now since most scenes, except the ones specifically loaded with characters or other meshes, are fast already".
+
+**Why:** most scenes already run well; the remaining real problem is per-draw cost in crowd and mesh-heavy scenes. Shaving fractions of a millisecond elsewhere costs agent time for little the user can feel.
+
+**How to apply:**
+- Order: the mcsm7 engine patch next (batched/recorded draws, pipeline handles, cheaper render passes, cheap texture uploads, MRT if the single G-buffer pass needs it), then one final perf round: the single G-buffer pass ([[decision-instance-everything]]), instancing, and a closing measurement — aimed at crowd/mesh-heavy scenes (TownFair group, Ellie scenes, Wilderness, Soren Courtyard/Valley, Ep103 mansion/lab).
+- Don't open new micro-optimisation work on scenes that already run well; report them as fine.
+- [[goal-60fps]] stays the target for the heavy scenes.
