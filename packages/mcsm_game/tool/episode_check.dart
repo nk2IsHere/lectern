@@ -579,10 +579,9 @@ Future<void> main(List<String> args) async {
         }
         if (kind == 'newgame') {
           final opened = (r['opened'] as List);
-          final stops = (r['stops'] as List);
           check.add(
-            '$what: reached ${opened.isEmpty ? 'no scene' : '$opened'.split(' OPEN ').last.split(' ').first}; '
-            'stops: ${stops.join(' / ')}',
+            '$what: reached ${opened.isEmpty ? 'no scene' : '$opened'.split(' OPEN ').last.split(' ').first}'
+            '${r['loop'] == null ? '' : '; the free walk loops over ${r['loop']}'}',
           );
         }
       }
@@ -660,6 +659,24 @@ class _Probe {
             m,
       ],
       'lastMarks': marks.length > 12 ? marks.sublist(marks.length - 12) : marks,
+      // Where the free-walk driver ran out of ideas: the uses it repeats
+      // since the last progress (a scene, a choice, a resume).
+      'loop': () {
+        final tail = <String>[];
+        for (final m in marks.reversed) {
+          if (m.contains(' OPEN ') ||
+              m.contains(' resumed') ||
+              m.contains(' choice ')) {
+            break;
+          }
+          final u = RegExp(r'freewalk (?:use|pick) (\S+)').firstMatch(m);
+          if (u != null) tail.add(u[1]!);
+        }
+        final set = tail.toSet();
+        return tail.length >= 2 * set.length && set.isNotEmpty
+            ? (set.toList()..sort()).join(', ')
+            : null;
+      }(),
       'unbound': _lines('unbound.txt'),
       'scriptErrors': [
         for (final l in log)
