@@ -8,7 +8,7 @@
 //     [--scene=<Script> [--logic=<key>=<value>,...]] [--lines]
 //     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
 //     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
-//     [--freewalk[=s]] [--all-events]
+//     [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
 //
 // --route: replay a recorded run (its start, store and frames) first, then
 // carry on with the route script and the autopilot. --god: the debug god
@@ -22,6 +22,8 @@
 // untimed dialog choice on screen takes the least-tried option):
 // free-walk hubs and untimed choices advance without a route.
 // Chored movement: W, D, S or A held in turn until the chore advances.
+// --prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
+// each when it is on offer (the verb by its reticle text, e.g. Use).
 // --all-events: also write the whole runtime event log (events.jsonl) and
 // the log in order with game times (log_timed.txt).
 //
@@ -138,6 +140,14 @@ void main(List<String> args) {
     final a => double.parse(a.substring(11)),
   };
   final tried = <String, int>{};
+  // --prefer=<agent>[:<verb>],…: free-walk uses to make first, in order
+  // (a puzzle's sequence: Ep105's levers East, North, East, West).
+  final prefer = <(String, String?)>[
+    for (final p in (opt('prefer') ?? '').split(',').where((x) => x.isNotEmpty))
+      p.contains(':')
+          ? (p.substring(0, p.indexOf(':')), p.substring(p.indexOf(':') + 1))
+          : (p, null),
+  ];
   int? heldKey;
   var moveKey = 0;
   var heldSince = 0.0, heldAt = 0.0;
@@ -364,9 +374,12 @@ void main(List<String> args) {
             if a.mProps["Game Selectable"]
                 and Game_GetUseNodeName(a) then
               ReticleVerbs_BuildVerbData(a)
-              local n = table.getn(ReticleVerbs_GetAvailableVerbs())
-              if n > 0 then
-                table.insert(out, AgentGetName(a) .. "=" .. n)
+              local texts = {}
+              for _, v in ipairs(ReticleVerbs_GetAvailableVerbs()) do
+                table.insert(texts, (string.gsub(tostring(v.Text), "[|,=]", " ")))
+              end
+              if table.getn(texts) > 0 then
+                table.insert(out, AgentGetName(a) .. "=" .. table.concat(texts, "|"))
               end
             elseif a.mProps["Trigger Enabled"]
                 and string.find(AgentGetName(a), "^trigger_dialog") then
@@ -377,18 +390,36 @@ void main(List<String> args) {
           return table.concat(out, ",")
         ''');
         final cands = <String>[];
+        final verbs = <String, String>{};
         for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
           final i = c.lastIndexOf('=');
           if (i < 0) continue;
-          final n = int.parse(c.substring(i + 1));
-          // A dialog trigger (n 0): walk into it.
-          if (n == 0) cands.add('${c.substring(0, i)}#0');
-          for (var k = 1; k <= n; k++) {
+          final v = c.substring(i + 1);
+          // A dialog trigger (=0): walk into it.
+          if (v == '0') cands.add('${c.substring(0, i)}#0');
+          if (v == '0') continue;
+          final texts = v.split('|');
+          for (var k = 1; k <= texts.length; k++) {
             cands.add('${c.substring(0, i)}#$k');
+            verbs['${c.substring(0, i)}#$k'] = texts[k - 1];
           }
         }
         String? pick;
-        for (final c in cands) {
+        // --prefer: the next "agent:Verb" in the queue when it is on offer.
+        if (prefer.isNotEmpty) {
+          final (agent, verb) = prefer.first;
+          for (final c in cands) {
+            if (c.startsWith('$agent#') &&
+                (verb == null ||
+                    verbs[c]?.toLowerCase() == verb.toLowerCase())) {
+              pick = c;
+              bestN = tried[c] ?? 0;
+              prefer.removeAt(0);
+              break;
+            }
+          }
+        }
+        for (final c in pick != null ? const <String>[] : cands) {
           final n = tried[c] ?? 0;
           if (n < bestN) {
             bestN = n;
