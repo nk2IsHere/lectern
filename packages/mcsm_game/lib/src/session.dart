@@ -1332,7 +1332,7 @@ class GameSession implements SceneHooks {
 
   /// `PlayAnimation` (0x77a8c0): a fresh controller of [anm]'s length on
   /// [a]'s AnimationManager — the skeleton's clip, else the prop clip; null
-  /// when the slice has neither. The pose itself isn't applied headless.
+  /// when the slice has neither. The clip poses the agent (a clip layer).
   Controller? playAnimation(
     GameAgent a,
     String anm, {
@@ -1350,6 +1350,11 @@ class GameSession implements SceneHooks {
     final c = Controller(length: clip.length, priority: priority, looping: loop)
       ..play();
     animations.add(c);
+    // Into the agent's own AnimationManager (0x61f790 on agent+0x50), linked
+    // with the Mover (0x95fae0, flags −1), as a base layer is: the clip
+    // poses the agent (it only ran a clock: QuickTimeEvent_UI's paused
+    // arrow curve stayed straight).
+    runtime.engine.playClip(a.name, name, c, mover: true);
     return c;
   }
 

@@ -1,12 +1,13 @@
 // Agent transforms and attachments (REPORT-api-rest B). Setters write the
 // node at once and no property; getters read the world through the parents.
 // A bone-node parent places the child at that bone as posed now
-// (GameAgent.world); a node argument (FindNode) reads the bones' rest pose.
+// (GameAgent.world); a node argument (FindNode) reads the bones as posed.
 
 import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:vector_math/vector_math.dart' show Quaternion;
 
 import '../lua/objects.dart';
 import '../math3d.dart';
@@ -16,31 +17,25 @@ import 'math.dart';
 
 final _location = symbolOfLua('Scene: Location Info');
 
-/// The agent's skeleton node [name]'s rest transform in the agent's space
-/// (joint chains composed), or null.
-(Vec, Quat)? _restNode(GameSession s, GameAgent a, String name) {
-  final stem = a.data.skeleton;
-  final sk = stem == null ? null : s.slice.skeleton(stem);
-  var i = sk?.indexOf(name);
-  if (sk == null || i == null) return null;
-  var pos = Vec.zero;
-  var quat = Quat.identity;
-  for (var guard = 0; i != null && i >= 0 && guard < 256; guard++) {
-    final j = sk.joints[i];
-    final r = j.rest;
-    final q = Quat(r.rotation.x, r.rotation.y, r.rotation.z, r.rotation.w);
-    final t = Vec(r.translation.x, r.translation.y, r.translation.z);
-    pos = t + q.rotate(pos);
-    quat = q * quat;
-    i = j.parent;
-  }
-  return (pos, quat);
+/// The agent's skeleton node [name] (its name or Symbol, as FindNode
+/// 0x690710 compares joint Symbols) in the agent's space as posed now
+/// (joints the pose lacks at rest), or null without a skeleton or such a
+/// joint. The node FindNode returns is the joint's live node (+0x60), so
+/// its transform is the animated one (docs/formats/visual.md, sample
+/// point; [ORACLE] Maya's wrist_R moves with her animation).
+(Vec, Quat)? _findNode(GameSession s, GameAgent a, String name) {
+  if (name.isEmpty || a.data.skeleton == null) return null;
+  final m = s.runtime.world.jointLocal(a.name, name);
+  if (m == null) return null;
+  final t = m.getTranslation();
+  final q = Quaternion.fromRotation(m.getRotation())..normalize();
+  return (Vec(t.x, t.y, t.z), Quat(q.x, q.y, q.z, q.w));
 }
 
-/// A node's offset from [a]'s root (FindNode 0x690710: the bones' rest
-/// pose, then the additional nodes), or null.
+/// A node's offset from [a]'s root (FindNode 0x690710: the bones as posed,
+/// then the additional nodes), or null.
 Vec? nodeOffset(GameSession s, GameAgent a, String name) =>
-    _restNode(s, a, name)?.$1 ?? a.additionalNodes[name.toLowerCase()];
+    _findNode(s, a, name)?.$1 ?? a.additionalNodes[name.toLowerCase()];
 
 void bindTransformApi(LuaContext ctx) {
   final s = ctx.session;
@@ -115,7 +110,7 @@ void bindTransformApi(LuaContext ctx) {
     final node = L.toStr(2) ?? '';
     if (a == null) return pushV(L, null);
     if (node.isEmpty) return pushV(L, deg(a.localQuat));
-    final r = _restNode(s, a, node);
+    final r = _findNode(s, a, node);
     return pushV(L, r == null ? Vec.zero : deg(r.$2));
   });
   b('AgentSetRot', (L) {
@@ -238,7 +233,7 @@ void bindTransformApi(LuaContext ctx) {
       return pushV(L, null);
     }
     final r =
-        _restNode(s, a, name)?.$1 ??
+        _findNode(s, a, name)?.$1 ??
         a.additionalNodes.putIfAbsent(name.toLowerCase(), () => Vec.zero);
     final (wp, wq) = a.world;
     return pushV(L, wp + wq.rotate(r));
@@ -247,7 +242,7 @@ void bindTransformApi(LuaContext ctx) {
     final a = agent(L);
     final name = L.toStr(2) ?? '';
     L.setTop(0);
-    L.push(a != null && _restNode(s, a, name) != null);
+    L.push(a != null && _findNode(s, a, name) != null);
     return 1;
   });
   b('AgentGetCamera', (L) {
