@@ -1,0 +1,7 @@
+{
+  "_doc": "Per-episode hints for tool/episode_check.dart's new-game probes: prefer = episode_probe --prefer (free-walk uses made first, in order: agent[:verb]), for both choice sets unless preferA/preferB are given.",
+  "105": {
+    "prefer": "obj_logical_switchEastRight:Use,obj_logical_switchNorthRight:Use,obj_logical_switchEastRight:Use,obj_logical_switchWestRight:Use",
+    "why": "JungleFortressNight's lava puzzle wants levers A, B, A, then C (east, north, east, west: the dialog's notes)"
+  }
+}
