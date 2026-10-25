@@ -29,7 +29,10 @@
 // button's LogicSet command, OnDebugMenuLoadScript's `Script - Previous` =
 // "DebugMenu", then LoadScript(<Script>.lua)); --logic values are the
 // button's LogicSet pairs (numbers, true/false, else strings), e.g.
-// --scene=TownFair --logic=Act=2.
+// --scene=TownFair --logic=Act=2. --command=<Lua>: instead of --logic, the
+// button's command as the menu runs it (GameSession.bootDebugEntry), e.g.
+// --scene=SkylandThroneRoomNight --command='LogicSet(kAct, 2);
+// Inventory_AddItem("Inventory - Lever")'.
 import 'dart:convert';
 import 'dart:io';
 
@@ -85,6 +88,10 @@ void main(List<String> args) {
     // --choices: the earlier episodes' choices a later episode reads
     // (GameSession.bootEpisode).
     s.bootEpisode(set, choices: opt('choices') ?? 'random');
+  } else if (opt('command') case final String command) {
+    // --command: the button's own command text, run as the menu runs it
+    // (bootDebugEntry: DoString, then Callback_DebugMenuLoadScript).
+    s.bootDebugEntry(set, scene, command);
   } else {
     final logic = <String, Object>{
       for (final kv
