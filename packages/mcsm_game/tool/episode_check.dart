@@ -819,7 +819,10 @@ class _Probe {
       ],
       'missing': [
         for (final l in log)
-          if (l.contains('not in the slice') || l.contains('missing')) l,
+          if (l.contains('not in the slice') ||
+              l.contains('missing') ||
+              l.contains('not found'))
+            l,
       ],
       'problemKinds': kinds(problems),
     };
