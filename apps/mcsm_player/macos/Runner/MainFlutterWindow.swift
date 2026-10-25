@@ -99,6 +99,9 @@ class MainFlutterWindow: NSWindow {
       self.alphaValue = 0
       self.ignoresMouseEvents = true
       self.hasShadow = false
+      // On every Space, so opening it never switches the user's Space (out
+      // of a full-screen app, onto the desktop).
+      self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     } else if CommandLine.arguments.contains("--background=on")
       || (ProcessInfo.processInfo.environment["MCSM_BACKGROUND"] == "1"
         && !CommandLine.arguments.contains("--background=off"))
