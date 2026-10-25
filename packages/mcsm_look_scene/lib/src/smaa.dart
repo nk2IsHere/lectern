@@ -19,7 +19,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions, uniformTransients;
+    show uniformTransients;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
@@ -149,7 +149,7 @@ class TtSmaa extends CustomRenderPass {
     ByteData info,
     Map<String, (gpu.Texture, gpu.SamplerOptions)> textures,
   ) {
-    final cb = gpu.gpuContext.createCommandBuffer();
+    final cb = _run.next(); // mcsm7: one command buffer per run
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(
@@ -168,8 +168,10 @@ class TtSmaa extends CustomRenderPass {
     }
     b.bind(pass, fragment, uniformTransients);
     drawCompat(pass, 6);
-    rendererSubmissions.submit(cb);
+    _run.done(cb);
   }
+
+  final _run = PassRun();
 
   /// The edges and weights passes for a [w] × [h] frame; returns the
   /// shaders' `SmaaInfo` (c8 = 1/w, 1/h of the pass's target).
@@ -198,6 +200,7 @@ class TtSmaa extends CustomRenderPass {
     final w = ctx.dimensions.width.toInt(), h = ctx.dimensions.height.toInt();
     if (w < 1 || h < 1) return;
     final info = _edgesAndWeights(ctx.currentColor, w, h);
+    _run.submit();
     ctx.applyShader(
       _blend,
       textures: {'blend_weights': _blendRt!},
@@ -214,6 +217,7 @@ class TtSmaa extends CustomRenderPass {
       'input_color': (color, _linear),
       'blend_weights': (_blendRt!, _linear),
     });
+    _run.submit();
   }
 }
 

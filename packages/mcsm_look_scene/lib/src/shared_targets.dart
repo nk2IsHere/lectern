@@ -10,6 +10,9 @@
 
 import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
+import 'package:flutter_scene/src/gpu/gpu.dart' as gpu_src;
+import 'package:flutter_scene/src/render/frame_transients.dart'
+    show rendererSubmissions;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
 
 /// The [keep] most recently used values by key (a size), made on demand.
@@ -53,3 +56,33 @@ Future<gpu.Texture> sharedFileTexture(String path) async {
 
 final _filesInFlight = <String, Future<gpu.Texture>>{};
 final _liveFiles = <String, WeakReference<gpu.Texture>>{};
+
+/// A run of passes that read each other's targets in turn (the glow and DOF
+/// chains, SMAA's edges and weights) on one command buffer where the engine
+/// allows several passes on one (mcsm7, `mcsmPassesPerCommandBuffer`); else
+/// each pass submits its own, as before. The GPU work and its order are the
+/// same: only the number of command buffers created and committed changes.
+class PassRun {
+  gpu_src.CommandBuffer? _cb;
+
+  /// The command buffer for the next pass.
+  gpu_src.CommandBuffer next() {
+    if (!gpu_src.mcsmPassesPerCommandBuffer) {
+      return gpu_src.gpuContext.createCommandBuffer();
+    }
+    return _cb ??= gpu_src.gpuContext.createCommandBuffer();
+  }
+
+  /// After a pass on [cb] (from [next]) is encoded.
+  void done(gpu_src.CommandBuffer cb) {
+    if (!identical(cb, _cb)) rendererSubmissions.submit(cb);
+  }
+
+  /// Submits the run's command buffer, before anything reads its targets.
+  void submit() {
+    final cb = _cb;
+    if (cb == null) return;
+    _cb = null;
+    rendererSubmissions.submit(cb);
+  }
+}

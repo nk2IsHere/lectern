@@ -11,7 +11,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions, uniformTransients;
+    show uniformTransients;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 // ignore: implementation_imports
@@ -213,7 +213,7 @@ class TtGlow extends CustomRenderPass {
     Map<String, gpu.Texture> textures = const {},
     Map<String, ByteData> uniforms = const {},
   }) {
-    final cb = gpu.gpuContext.createCommandBuffer();
+    final cb = _run.next(); // mcsm7: one command buffer per run
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: target)),
     );
@@ -229,8 +229,10 @@ class TtGlow extends CustomRenderPass {
     }
     b.bind(pass, fragment, uniformTransients);
     drawCompat(pass, 6);
-    rendererSubmissions.submit(cb);
+    _run.done(cb);
   }
+
+  final _run = PassRun();
 
   static ByteData _vec4(double x, double y, [double z = 0, double w = 0]) =>
       ByteData.sublistView(Float32List.fromList([x, y, z, w]));
@@ -345,6 +347,7 @@ class TtGlow extends CustomRenderPass {
       );
       source = level;
     }
+    _run.submit();
     // S6: the composite, in display space.
     ctx.applyShader(
       _composite,

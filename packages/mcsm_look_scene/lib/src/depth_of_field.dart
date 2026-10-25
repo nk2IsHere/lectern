@@ -19,7 +19,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions, uniformTransients;
+    show uniformTransients;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 // ignore: implementation_imports
@@ -186,7 +186,7 @@ class TtDepthOfField extends CustomRenderPass {
     Map<String, ByteData> uniforms = const {},
     Set<String> pointSampled = const {},
   }) {
-    final cb = gpu.gpuContext.createCommandBuffer();
+    final cb = _run.next(); // mcsm7: one command buffer per run
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: target)),
     );
@@ -206,8 +206,10 @@ class TtDepthOfField extends CustomRenderPass {
     }
     b.bind(pass, fragment, uniformTransients);
     drawCompat(pass, 6);
-    rendererSubmissions.submit(cb);
+    _run.done(cb);
   }
+
+  final _run = PassRun();
 
   static final _nearWeights = dofGaussianWeights(5);
   static final _farWeightsAt = [
@@ -320,6 +322,7 @@ class TtDepthOfField extends CustomRenderPass {
       );
       farV2 = t.farV2;
     }
+    _run.submit();
     ctx.applyShader(
       _composite,
       textures: {
