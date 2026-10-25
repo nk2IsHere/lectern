@@ -9,7 +9,8 @@ trace's metal-gpu-intervals table) and passes.txt (MCSM_GPU_PASS_LOG: an
 display frame). flutter_scene submits each render pass in a command buffer
 of its own, and the trace numbers command buffers in creation order, so
 between two of Flutter's raster command buffers (the ones with two encoders)
-the frame's render command buffers are the log's frame, in order;
+the frame's render command buffers are a log frame, in order, plus one or two
+of Flutter's (named by the log's most common frame of that length);
 compute-only ones (uploads) are counted apart. Prints the mean GPU time per
 pass position (vertex + fragment channel time; passes overlap on the GPU, so
 the sum is an upper bound of the frame's GPU time).
@@ -77,17 +78,23 @@ for line in open(d + '/passes.txt'):
             cur2 = []
     elif p[0] == 'S':
         cur2.append(' '.join(p[3:]))
-dc, tc = [len(f) for f in frames], [len(s) for s in seq]
-best = max(range(len(dc) - len(tc) + 1),
-           key=lambda o: sum(dc[o + i] == c for i, c in enumerate(tc)))
+# A traced frame holds the log frame's command buffers in order plus one or
+# two of Flutter's own after them (its composite; not in the log), and the
+# trace's 3 s can't be placed in the log by time: each traced frame is named
+# by the log's most common frame shape one or two buffers shorter.
+shapes = collections.Counter(tuple(f) for f in frames)
+by_len = {}
+for shape, c in shapes.most_common():
+    by_len.setdefault(len(shape), shape)
 names = collections.defaultdict(lambda: [0, 0, 0])
 n = 0
-for i, s in enumerate(seq):
-    f = frames[best + i]
-    if len(f) != len(s):
+for s in seq:
+    shape = by_len.get(len(s) - 1) or by_len.get(len(s) - 2)
+    if shape is None:
         continue
     n += 1
-    for j, (name, k) in enumerate(zip(f, s)):
+    for j, k in enumerate(s):
+        name = shape[j] if j < len(shape) else '(after the log: Flutter)'
         a = names[(j, name)]
         a[0] += 1
         a[1] += cb[k]['V']
