@@ -1697,7 +1697,21 @@ class ChoreEngine {
             if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
               break;
             }
-            layer.prop(_name(c), c, b.time, rc.priority, w, b.additiveMix);
+            // A control-animation LocationInfo key flagged 0x400000 names
+            // its agent through the remap chain too, as a clip's does (the
+            // flag is the value's): CombatZombieAI's skM1_action_zombieDies
+            // keys fx_smokePuffDeathEmitter to "default", the dying zombie.
+            layer.prop(
+              _name(c),
+              c,
+              b.time,
+              rc.priority,
+              w,
+              b.additiveMix,
+              map: c.flags & 0x400000 != 0
+                  ? (v) => _resolveLocation(ai, v)
+                  : null,
+            );
           default:
         }
       }

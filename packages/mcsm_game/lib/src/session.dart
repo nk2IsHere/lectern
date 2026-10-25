@@ -2283,6 +2283,9 @@ class GameSession implements SceneHooks {
   /// [command] by DoString (ExecuteCommand), `Callback_DebugMenuLoadScript`
   /// (GameOverrides: "Script - Previous" = DebugMenu), and LoadScript of
   /// [script].
+  /// (agent>target) pairs whose Location Info target was missing, logged once.
+  final _missingAttach = <String>{};
+
   void bootDebugEntry(String episodeSet, String script, String? command) {
     initEngine();
     _seedMenuState(episodeSet);
@@ -2527,6 +2530,11 @@ class GameSession implements SceneHooks {
       if (v is! Map) return;
       final to = v['mAttachmentAgent'] as String? ?? '';
       final p = to.isEmpty ? null : scenes.findAgent(to);
+      // A target no scene has (an unresolved chore name such as "default")
+      // is a data or remap problem worth seeing headless too.
+      if (p == null && to.isNotEmpty && _missingAttach.add('${a.name}>$to')) {
+        log('${a.name}: Location Info attach target $to not found (detached)');
+      }
       final node = switch (p == null ? null : v['mAttachmentNode']) {
         {r'$sym': final String h} when h.length == 16 =>
           int.parse(h.substring(0, 8), radix: 16) << 32 |
