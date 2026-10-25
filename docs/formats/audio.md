@@ -193,6 +193,7 @@ A serialized 24-bit radix tree. Every region carries its size, so there is no sc
 - **When a music track's scene goes:**
   - with "Sound Music - Don't Drift Across Scene Loads" set, the channel fades or stops;
   - without it, the channel becomes an orphan that a later track with the same event adopts. The next new music channel stops all orphans.
+  - `SoundStartMusicDriftForSceneChange(scene)` takes the scene handle Game.lua's EndScene passes (`mScene`, from SceneFind). Until 2026-10-25 the port looked the argument up only as a name, so no track ever drifted: every scene change from a dialog's "Game - Load Script On End" paused the old music the moment EndScene hid its scene, an abrupt cut (Ep104 run 20261025-082517 dump 10, SorenCourtyard104Destroyed → VillagePyramidBeacon). Now it plays on and is faded or stopped by the next scene's new track. [LOCAL]
 - **Event emitters, chore sounds and voices** pause when their bound scene's time scale is below 0.01.
 - **Snapshots** never pause (`EventSnapshotChannel` pause slot 0x43e100 is a no-op). This includes the reverb snapshot.
 - This corrects REPORT-pause (sp4e), which had inferred that music ignores pause.

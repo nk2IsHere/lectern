@@ -60,10 +60,15 @@ void bindSceneApi(LuaContext ctx) {
   });
   // SoundStartMusicDriftForSceneChange(scene) (0x773a80 → 0x7935f0): the
   // scene's music track drifts (+0x3c) until the scene is gone.
+  // The scene is any scene argument (Game.lua's EndScene passes the scene
+  // object SceneFind returned); a name-only lookup missed it, so no scene's
+  // music ever drifted: at every scene change from a dialog end the track
+  // paused the moment its scene was hidden, an abrupt cut with no fade
+  // (Ep104 run 20261025-082517 dump 10, SorenCourtyard104Destroyed →
+  // VillagePyramidBeacon).
   b('SoundStartMusicDriftForSceneChange', (L) {
-    final name = str(L, 1);
+    final scene = ctx.toScene(L.arg(1));
     L.setTop(0);
-    final scene = name == null ? null : s.scenes.scene(name);
     if (scene != null) s.musicDrift.add(scene.name);
     return 0;
   });

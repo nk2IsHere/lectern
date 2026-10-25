@@ -242,6 +242,14 @@ void main() {
     },
   );
 
+  // Game.lua's EndScene passes the scene handle SceneFind returned.
+  test('SoundStartMusicDriftForSceneChange takes a scene handle', () {
+    s.runMain('SceneOpen("a")');
+    process();
+    s.runMain('SoundStartMusicDriftForSceneChange(SceneFind("a"))');
+    expect(s.musicDrift, {'a.scene'});
+  });
+
   // The player re-applies visibility for these (a Lua AgentHide reaches the
   // agent's set without a runtime property view).
   test('a visibility change is recorded for the player', () {
