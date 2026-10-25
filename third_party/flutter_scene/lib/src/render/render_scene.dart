@@ -57,7 +57,13 @@ class RenderItem {
     if (identical(_material, value)) return;
     _material = value;
     materialIdentity = drawOrderKeyOf(value);
+    materialChanges++;
   }
+
+  /// Bumped whenever any item's [material] changes (mcsm P31): with
+  /// [RenderScene.structureRevision], a caller may keep a list of the items
+  /// whose material is of some kind while both hold.
+  static int materialChanges = 0;
 
   Material _material;
 

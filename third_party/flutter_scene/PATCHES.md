@@ -237,3 +237,9 @@ Files: `material/preprocessed_material.dart`.
 `PreprocessedMaterial.translucentDoubleSided`: a double-sided material on the translucent path draws both faces (cull none), as the opaque path does. flutter_scene culls a translucent double-sided surface's back faces (one face per draw keeps its depth sort stable). S1's mesh pass culls back faces unless the set is DoubleSided on the alpha path too [EXE; docs/formats/visual.md "Translucent draws"]: the reticle's verb backings, turned 180° about Y by `ui_reticle_textBlocking*`, show their back face. mcsm_look_scene's TtMesh sets it.
 
 Unset, nothing changes.
+
+## P31: a material change counter
+
+Files: `render/render_scene.dart`.
+
+`RenderItem.materialChanges` is bumped by every `RenderItem.material` change (any item, any scene). While it and `RenderScene.structureRevision` hold, every item has the material it had, so a caller can keep a list of the items whose material is of some kind: mcsm_look_scene's occlusion pass keeps its opaque items instead of looking every scene item's material up each frame (~1.3 % of the UI thread in TownFairHall).

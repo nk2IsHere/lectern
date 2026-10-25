@@ -21,7 +21,8 @@ import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show TransientWriter, rendererSubmissions, uniformTransients;
 // ignore: implementation_imports
-import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
+import 'package:flutter_scene/src/render/render_scene.dart'
+    show RenderItem, RenderScene;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_warm.dart';
 // ignore: implementation_imports
@@ -1272,12 +1273,8 @@ class TtShadows {
     // (perf: one walk over every item, not two).
     final frustum = Frustum.matrix(camera.viewProjection);
     final drawn = _mergedDraws..clear();
-    for (final it in scene.renderScene.items) {
-      if (!it.primitiveVisible ||
-          it.layers == 0 ||
-          !_opaque.containsKey(it.material)) {
-        continue;
-      }
+    for (final it in _opaqueItemsIn(scene.renderScene)) {
+      if (!it.primitiveVisible || it.layers == 0) continue;
       if (bounds.ownerOf(it) case final ob? when bounds.outside(ob, frustum)) {
         continue;
       }
@@ -1475,12 +1472,10 @@ class TtShadows {
       // occlusion (they would hide the receivers behind them).
       // A skinned agent wholly outside the view writes no pixel
       // (AgentBounds).
-      for (final it in scene.renderScene.items) {
+      for (final it in _opaqueItemsIn(scene.renderScene)) {
         // An item the view leaves out (its camera's Exclude Agents, or wholly
         // out of view: LookBinding.beforeRender) isn't in the G-buffer.
-        if (it.primitiveVisible &&
-            it.layers != 0 &&
-            _opaque.containsKey(it.material)) {
+        if (it.primitiveVisible && it.layers != 0) {
           if (bounds.ownerOf(it) case final o?
               when !PipelineWarm.active && bounds.outside(o, enc.frustum)) {
             continue;
@@ -1732,10 +1727,12 @@ class TtShadows {
     // union kept while no item's bounds changed.
     if (!identical(_keptScene, rs) ||
         _keptStructure != rs.structureRevision ||
-        _keptMaterials != _materialsVersion) {
+        _keptMaterials != _materialsVersion ||
+        _keptChanges != RenderItem.materialChanges) {
       _keptScene = rs;
       _keptStructure = rs.structureRevision;
       _keptMaterials = _materialsVersion;
+      _keptChanges = RenderItem.materialChanges;
       _keptBounds = -1;
       final owners = <AgentBody>{};
       final boxed = <RenderItem>[];
@@ -1818,7 +1815,35 @@ class TtShadows {
   void noteMaterials() => _materialsVersion++;
   int _materialsVersion = 0;
   Object? _keptScene;
-  int _keptBounds = -1, _keptMaterials = -1, _keptStructure = -1;
+  int _keptBounds = -1,
+      _keptMaterials = -1,
+      _keptStructure = -1,
+      _keptChanges = -1;
+
+  /// The scene's items with an opaque TtMesh material ([_opaque]), in scene
+  /// order: what the occlusion passes walk. Kept while the item set, the
+  /// materials registered here and every item's material hold (flutter_scene
+  /// P31; perf: no material lookup per scene item per frame).
+  List<RenderItem> _opaqueItemsIn(RenderScene rs) {
+    if (!identical(_listScene, rs) ||
+        _listStructure != rs.structureRevision ||
+        _listMaterials != _materialsVersion ||
+        _listChanges != RenderItem.materialChanges) {
+      _listScene = rs;
+      _listStructure = rs.structureRevision;
+      _listMaterials = _materialsVersion;
+      _listChanges = RenderItem.materialChanges;
+      _opaqueList = [
+        for (final it in rs.items)
+          if (_opaque.containsKey(it.material)) it,
+      ];
+    }
+    return _opaqueList;
+  }
+
+  Object? _listScene;
+  int _listStructure = -1, _listMaterials = -1, _listChanges = -1;
+  List<RenderItem> _opaqueList = const [];
   List<RenderItem> _keptItems = const [];
   bool _keptLoose = false;
   final _keptBox = Aabb3();
