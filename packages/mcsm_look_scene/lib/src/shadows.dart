@@ -1369,10 +1369,13 @@ class TtShadows {
       _encoder = null;
       _surfaceFor = null;
     }
-    rendererSubmissions.submit(cb);
+    // mcsm7: on an engine that allows it, the prepass's second pass goes on
+    // the same command buffer (one created and committed instead of two).
+    final shareCb = gpu.mcsmPassesPerCommandBuffer;
+    if (!shareCb) rendererSubmissions.submit(cb);
     _lap('occlusion');
     // The prepass's draws of everything else, over the same targets.
-    final cb2 = gpu.gpuContext.createCommandBuffer();
+    final cb2 = shareCb ? cb : gpu.gpuContext.createCommandBuffer();
     final pass2 = cb2.createRenderPass(
       gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(
@@ -1522,6 +1525,7 @@ class TtShadows {
       occlusionFilterScale(h, camera.p11, camera.far),
       o.centre,
     );
+    _filterRun.submit();
   }
 
   static final gpu.Shader _fullscreen = baseShaderLibrary['FullscreenVertex']!;
@@ -1549,7 +1553,7 @@ class TtShadows {
     double scale,
     gpu.Texture? centre,
   ) {
-    final cb = gpu.gpuContext.createCommandBuffer();
+    final cb = _filterRun.next(); // mcsm7: both passes on one command buffer
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: target)),
     );
@@ -1580,8 +1584,10 @@ class TtShadows {
     }
     b.bind(pass, fragment, uniformTransients);
     drawCompat(pass, 6);
-    rendererSubmissions.submit(cb);
+    _filterRun.done(cb);
   }
+
+  final _filterRun = PassRun();
 
   /// This frame's values to the receivers: the caster count, light intensity
   /// and direction when they change (the occlusion pass binds the info
