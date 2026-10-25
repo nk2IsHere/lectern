@@ -14,3 +14,5 @@ User, 2026-10-25, while discussing TownFairHall's ~473 shadow-map draws a frame:
 - Goes with the mcsm7 engine work (recorded draws); measure both together.
 
 Related: [[status-perf]], [[decision-native-rust]].
+
+**Same discussion (2026-10-25):** the port draws solid geometry three times (depth prepass, occlusion pass, main pass) where the exe draws it twice (G-buffer: depth + normal; then the main passes). User: redrawing three times isn't a good idea. Plan: one MRT G-buffer pass in place of the prepass + occlusion pass, read by the occlusion filter, shadows, glow and gobos; frames byte-identical. No full deferred lighting (S1 shades per object/vertex with SH and light groups).
