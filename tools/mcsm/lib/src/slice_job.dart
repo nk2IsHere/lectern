@@ -891,17 +891,32 @@ SliceResult runSlice({
     if (syms.nameOf(crc64OfName('Master Bank.bank')) case final String m) {
       banks.add(m);
     }
-    // The project bank map: banks the game loads globally (Master Bank, Common, …;
-    // `mbLoadAllBanksGlobally`). The strings bank is read above, not converted.
-    final bankMap = syms.nameOf(crc64OfName('_Project.soundeventbankmap'));
-    final project = projectBanks(
-      bankMap,
-      () => need(bankMap!).root,
-      (b) => syms.nameOf(crc64OfName(b)),
-    );
-    warnings.addAll(project.warnings);
-    banks.addAll(project.banks.where((n) => n != stringsBank));
-    if (bankMap != null) record(bankMap, 'soundeventbankmap');
+    // The bank maps: banks the game loads globally (`mbLoadAllBanksGlobally`).
+    // The exe loads every `*.soundeventbankmap` of the mounted sets, not
+    // only the project's: `_Project` (Master Bank, Common, …), `Menu` (Menu,
+    // Menu Streaming) and the episode's own `Minecraft10<n>` (10n, 10n
+    // Streaming, 10n Music). Ep105's scenes list no "Scene Audio Event
+    // Banks", so the episode's banks come only from its map. The strings
+    // bank is read above, not converted.
+    final bankMaps =
+        [
+          for (final n in fileNames)
+            if (n.toLowerCase().endsWith('.soundeventbankmap')) n,
+        ]..sort(
+          (a, b) => a.startsWith('_') == b.startsWith('_')
+              ? a.toLowerCase().compareTo(b.toLowerCase())
+              : (a.startsWith('_') ? -1 : 1),
+        );
+    for (final bankMap in bankMaps.isEmpty ? <String?>[null] : bankMaps) {
+      final project = projectBanks(
+        bankMap,
+        () => need(bankMap!).root,
+        (b) => syms.nameOf(crc64OfName(b)),
+      );
+      warnings.addAll(project.warnings);
+      banks.addAll(project.banks.where((n) => n != stringsBank));
+      if (bankMap != null) record(bankMap, 'soundeventbankmap');
+    }
     for (final b in banks.toList()..sort()) {
       final info = <String, Object?>{};
       asset(b, 'bank', () {

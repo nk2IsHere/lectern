@@ -1,6 +1,7 @@
 import 'package:telltale/telltale.dart';
 
-/// The banks `_Project.soundeventbankmap` lists. The game loads every one of
+/// The banks a `.soundeventbankmap` lists (`_Project`, `Menu`, `Minecraft10<n>`:
+/// the exe loads every map of the mounted sets). The game loads every one of
 /// them globally (`mbLoadAllBanksGlobally`), so a slice converts them besides
 /// the scene's own.
 ///
