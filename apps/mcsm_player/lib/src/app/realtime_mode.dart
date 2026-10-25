@@ -118,6 +118,9 @@ class PlayerApp extends StatefulWidget {
 /// cursor's hiding over the game area ([OsCursorHider]).
 const _cursorChannel = MethodChannel('mcsm/cursor');
 
+/// Event kinds the F3 strip doesn't show (they flood it; events.jsonl has them).
+const _stripHidden = {'sound', 'visible', 'held', 'footstep', 'hitch'};
+
 class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
@@ -1006,8 +1009,10 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
+    // The F3 strip leaves out the high-volume kinds (sounds, visibility
+    // toggles, held frames, footsteps, hitches); events.jsonl keeps them all.
     final recent = s.runtime.log.lines.reversed
-        .where((l) => l['type'] != 'sound')
+        .where((l) => !_stripHidden.contains(l['type']))
         .take(8)
         .map(
           (l) =>
