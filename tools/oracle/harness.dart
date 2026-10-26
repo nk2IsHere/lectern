@@ -698,6 +698,8 @@ Future<void> main(List<String> argv) async {
   } on HarnessError catch (e) {
     stderr.writeln('error: $e');
     code = 1;
+    // The DLL's watchdog gave up on a main-thread command: hung or slow?
+    if (e.message.contains('main thread') && await hangCheck()) code = 3;
   } on TimeoutException catch (e) {
     stderr.writeln('timeout: ${e.message}');
     code = await hangCheck() ? 3 : 1;
