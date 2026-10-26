@@ -438,6 +438,26 @@ Patches 0006–0008 (third_party/flutter_engine/README.md "mcsm6 results" has th
 - **Checks:** the macOS packages built the player (arm64 and x86_64), and the Linux and Windows x64 ones built gpu_smoke, each from the unpacked archive. A fresh fetch followed by `play.sh` played on it.
 - **The guide** for every OS is `third_party/flutter_engine/README.md`; README.md has "Faster engine (optional)"
 
+### mcsm7 (2026-10-25/26, engine7 agent; branch fix-engine7)
+
+Patches 0009–0012 (third_party/flutter_engine/README.md has each), Dart flutter_gpu G6/G7, flutter_scene P32–P34, look PassRun. Feature bits 16, 64, 128, 256, 512 (`InternalFlutterGpu_McsmFeatures` returns fixed bits; flutter_scene's getters for 16 and 256 are Metal-only).
+- **Per draw (0009/0010, G6, P32):** pipelines cached on each RenderPipeline across passes plus a recent-pipeline cache, bind-order binding arrays, a sampler cache, Metal re-arms an unchanged pipeline, flat binding cache; Dart leaf setters with memos. gpu_smoke scene-like draw (2 VBs, 2 uniform blocks, 3 textures, cull + winding per draw; M2 Pro): stock 2.0 µs, mcsm6 0.74, mcsm7 ~0.6; bare draw 0.13 → 0.07. A batched command stream was built, measured no cheaper, and dropped. User 10-26: per-draw work is done; no more µs tuning.
+- **Passes and uploads:** several passes on one command buffer (bit 64; glow 8→1, DOF 6→1, SMAA 2→1, occlusion prepass 2→1, filter 2→1 command buffers), direct host-visible texture writes (bit 16, Metal; P33 joint textures: JointUploads.flush 2.0 → 0.48 % of TownFairHall's UI thread).
+- **Instancing support (user 10-25: in mcsm7 before the release):** draws from a first instance on every backend (0012, G7 `draw/drawIndexed(firstInstance:)`, a Dart fallback on other engines); per-instance attributes + instance count were already stock; viewport arrays on Metal (0011 + P34 `flat out uint mcsm_viewport_index` → `[[viewport_array_index]]`, `mcsmSetViewports`); MRT on Metal (mcsm6) and GLES (0010). gpu_smoke checks each: one instanced draw into 4 tiles == 4 per-tile draws (0 px), first-instance draws == offset bindings (0 px, plain and indexed), a G-buffer pass (RGBA8 + R32F + depth, depth test, instanced). **GLES has no viewport arrays** (user 10-26: no emulation; casters draw per tile there; Vulkan's multiViewport comes with mcsm8, [[decision-vulkan-desktop]]).
+- **Checks:** captures (11 sets: frames, events, audio) byte-identical vs main d28622fb on mcsm6 for the branch on the stock, mcsm6 and mcsm7 engines (and on the player built from the unpacked macos-arm64 archive). Linux x64 (GLES on the RTX 4060 Ti, headless GNOME Shell): stock vs mcsm7 treehouse D1, TownFair, TownFairHall captures identical; gpu_smoke all ok there (MRT and the G-buffer pass run on GLES; viewport arrays and direct writes report "not on this backend").
+- **Closing measurement** (scene_bench, b1 = main on mcsm6 vs a7 = branch on the mcsm7 archive, interleaved, one measure.sh per scene, 2026-10-26, M2 Pro at load 3–10; pairs, not absolutes):
+
+| Scene | p50/p95/p99 ms b1 → a7 | > 16.7 ms | paint.shadows p50 | paint.sceneRender p50 |
+|---|---|---|---|---|
+| TownFair | 11.9/18.4/22.7 → 11.3/17.7/20.7 | 7.8 → 5.4 % | 2.27 → 2.09 | 3.97 → 3.52 |
+| TownFairHall | 13.2/20.2/27.0 → 12.9/19.5/23.4 | 12.3 → 10.4 % | 2.98 → 2.70 | 3.14 → 2.75 |
+| WildernessTile | 11.8/18.8/22.3 → 11.3/19.0/22.0 | 8.7 → 7.7 % | 0.83 → 0.73 | 3.66 → 3.11 |
+| EllieWitherstorm | 11.8/22.4/27.5 → 10.8/18.6/24.7 | 13.7 → 7.6 % | 1.31 → 1.19 | 4.18 → 3.68 |
+| TheEndMansionLab | 11.6/16.9/20.2 → 12.1/17.0/20.3 | 3.7 → 3.9 % | 1.04 → 0.97 | 2.37 → 1.99 |
+
+  The UI thread's scene render is ~0.4–0.5 ms cheaper a frame everywhere; the heavy scenes are still over 16.7 ms at p99. The rest is the final perf round's: one MRT G-buffer pass, instanced casters/crowds ([[decision-instance-everything]]).
+- **Release:** `RELEASE` = engine-deb287481e3c-mcsm7; archives in `data/engine-mcsm7/` (six targets, SHA256SUMS, release-notes.md); the coordinator publishes. Tools: `data/work/coordinator/agents/engine7/` (verify7.sh, capset.sh/capcmp.sh, ab.sh + close7.py, smoke.sh; workstation `agents/engine7/` build7.sh, players7.sh, lcap.sh, smoke7-linux.sh).
+
 ## TownFairDestroyed and the graph's "unaccounted" (2026-10-17): done
 
 The user, in run `20261017-103705` (debug entry TownFairDestroyed): "unaccounted takes 12 ms", the scene dips to 15 fps and averages ~30.

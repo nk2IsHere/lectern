@@ -257,3 +257,11 @@ Files: `skin.dart`, `gpu/*/mcsm_engine.dart`.
 On the mcsm7 engine (`mcsmDirectTextureWrites`, feature bit 16) a skin's joint texture is written straight into its memory (`mcsmWriteTextureDirect`: Metal's replaceRegion on the host-visible texture; no staging buffer, no blit, no command buffer), when every submission that may still read that ring slot has completed (`rendererSubmissions.completedThrough`; the slot records the newest submission when the ring moves past it). Otherwise, and on other engines, it joins P27's batch. The bytes and textures are the same. `JointUploads.directWrites`/`batchedWrites` count them.
 
 `mcsm_engine.dart` also has `mcsmPassesPerCommandBuffer` (feature bit 64): a command buffer may hold several render passes in turn (creating one ends the previous one's encoder).
+
+## P34: viewport index on Metal (mcsm7)
+
+Files: `fmat/target_shader_bundle.dart`, `gpu/*/mcsm_engine.dart`.
+
+- A vertex stage that declares `flat out uint mcsm_viewport_index` gets, in the bundle's metal_desktop source, `uint mcsm_viewport_index [[viewport_array_index]]` in place of the `[[user(locnN)]]` output impellerc wrote (`metalViewportIndexBundle`, before P8 compiles the library). impellerc's SPIRV-Cross refuses `gl_ViewportIndex` below MSL 2.1, while the source is compiled with the newest language version. Bundles without it pass unchanged; other backends keep a plain output nobody reads.
+- `mcsmViewportArrays` (feature bit 256, macOS/iOS only) and `mcsmSetViewports(pass, viewports, scissors:)`: up to 16 viewports for the draws that follow (patch 0011); false elsewhere, where the caller draws per tile. An empty list goes back to one viewport.
+- `mcsmFirstInstanceDraws` (bit 512): flutter_gpu G7's `firstInstance` is one engine call (patch 0012).

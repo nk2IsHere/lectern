@@ -5,6 +5,10 @@
 // flutter_scene submits each render pass in a command buffer of its own, in
 // order, so a Metal System Trace's command buffers (ids in creation order)
 // can be named pass by pass (tools/profiler/gpu_trace.sh, gpu_passes.py).
+// On the mcsm7 engine (mcsmPassesPerCommandBuffer) the glow, DOF and SMAA
+// chains, the occlusion prepass's two passes and the occlusion filter's two
+// each share one command buffer, so such a line names the code that
+// submitted several passes; the trace shows them as encoders inside it.
 import 'dart:developer';
 import 'dart:io';
 
