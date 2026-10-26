@@ -69,8 +69,12 @@ void main() {
 
     test('Render Share Skeleton With Agent: the sharer\'s joints take the '
         'source\'s pose; its own placement stays', () {
+      // The same skeleton (rests) as the source's: the locals are copied.
       final ra = Node(name: 'a');
-      final rb = Node(name: 'b');
+      final rb = Node(
+        name: 'b',
+        localTransform: Matrix4.diagonal3Values(2, 2, 2),
+      );
       ra.add(rb);
       final reuben = Node(
         name: 'Reuben',
@@ -95,6 +99,66 @@ void main() {
       step(s, {'Jesse': state(pose: pose)}, props);
       expect(ra.localTransform, a.localTransform);
       expect(rb.localTransform, b.localTransform);
+      expect(reuben.localTransform.getTranslation().x, 5);
+    });
+
+    test('Render Share Skeleton With Agent with another rest: the sharer is '
+        'skinned by the source skeleton (joint times the source rest\'s '
+        'inverse), as 0x6a8910 does', () {
+      // The exe skins the sharer's meshes with the source's skeleton
+      // instance; the bone palettes carry no bind matrix, so the bind is the
+      // source skeleton's rest. Our rigs skin with the sharer's own inverse
+      // binds, so the sharer joint must be source · R_src⁻¹ · R_sharer.
+      final ra = Node(
+        name: 'a',
+        localTransform: Matrix4.translationValues(0, 0.1, 0),
+      );
+      final rb = Node(name: 'b');
+      ra.add(rb);
+      final reuben = Node(
+        name: 'Reuben',
+        localTransform: Matrix4.translationValues(5, 0, 0),
+      )..add(ra);
+      root.add(reuben);
+      // The rests in each agent's frame, as the rigs loaded them.
+      final restA = Matrix4.identity();
+      final restB = restA * Matrix4.diagonal3Values(2, 2, 2) as Matrix4;
+      final restRa = Matrix4.translationValues(0, 0.1, 0);
+      final restRb = restRa.clone();
+      final s = binding([]);
+      Object? props(String agent, String key) =>
+          agent == 'Reuben' && key == 'Render Share Skeleton With Agent'
+          ? 'Jesse'
+          : null;
+      final pose = {
+        'a': JointValue(
+          Quaternion.axisAngle(Vector3(0, 1, 0), 0.5),
+          Vector3(0, 1, 0),
+        ),
+        'b': JointValue(
+          Quaternion.axisAngle(Vector3(1, 0, 0), 0.25),
+          Vector3(0, 0.5, 0),
+        ),
+      };
+      step(s, {'Jesse': state(pose: pose)}, props);
+      // Each joint's skinning matrix in its agent's frame: the same.
+      Matrix4 inAgent(Node joint, Node agent) =>
+          Matrix4.inverted(agent.globalTransform) * joint.globalTransform
+              as Matrix4;
+      void same(Matrix4 x, Matrix4 y) {
+        for (var i = 0; i < 16; i++) {
+          expect(x.storage[i], closeTo(y.storage[i], 1e-5));
+        }
+      }
+
+      same(
+        inAgent(ra, reuben) * Matrix4.inverted(restRa) as Matrix4,
+        inAgent(a, jesse) * Matrix4.inverted(restA) as Matrix4,
+      );
+      same(
+        inAgent(rb, reuben) * Matrix4.inverted(restRb) as Matrix4,
+        inAgent(b, jesse) * Matrix4.inverted(restB) as Matrix4,
+      );
       expect(reuben.localTransform.getTranslation().x, 5);
     });
 
