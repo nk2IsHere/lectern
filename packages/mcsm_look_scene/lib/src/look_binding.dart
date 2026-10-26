@@ -2492,7 +2492,11 @@ class LookBinding {
       // ps 3949–3951: + emissive.r · I/2 (vertex alpha scales only the
       // constant term), × the alpha-test factor or tex.a.
       final em = d.emissiveMap;
-      if (em != null || !opaque) {
+      // An alpha-tested opaque set glows only where its texture passes the
+      // test (SceneGlow's ALPHA_TEST variant); the plain mask covered the
+      // whole set, a box of glow round Ep104's beacon fire
+      // (fx_fireBlockFlames, run 20261025-082517 dump 11).
+      if (em != null || !opaque || modeAlphaTests(d.mode)) {
         final scale = em != null && shown
             ? emissiveIntensity * d.emissiveKey / 2
             : 0.0;
@@ -2505,6 +2509,8 @@ class LookBinding {
               ? modeAlphaTests(d.mode)
               : modeAlphaTests(d.mode) && !modeHasVarAlpha(d.mode),
           variableAlpha: modeHasVarAlpha(d.mode) && !opaque,
+          uvXform: d.uvKeys,
+          diffuseSampler: d.diffuseSampler,
         );
         if (scale > 0) visible.add(1);
       }

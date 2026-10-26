@@ -44,7 +44,19 @@ class GlowMaskEmissive {
     this.diffuse,
     this.alphaTest = false,
     this.variableAlpha = false,
+    this.uvXform,
+    this.diffuseSampler,
   });
+
+  /// The diffuse texture's sampler as the colour pass binds it (nearest,
+  /// the T3Texture's own wrap): a flipbook's Move V takes its V past 1 and
+  /// wraps (fx_mcFireLarge, repeat), where the default clamp read the
+  /// strip's last row for whole faces.
+  final gpu.SamplerOptions? diffuseSampler;
+
+  /// The diffuse texture's UV keys (xy scale, zw move), as the colour pass
+  /// samples it; null for none (1, 1, 0, 0).
+  final Vector4? uvXform;
   final gpu.Texture? emissive;
   final gpu.Texture? diffuse;
   final double constant, emissiveScale;
@@ -297,8 +309,9 @@ class _GlowMaskEncoder {
   }
 
   // One draw's 4-float block, copied by the transient writer on emplace.
-  static final _scratch = Float32List(4);
+  static final _scratch = Float32List(8);
   static final _scratchBytes = ByteData.sublistView(_scratch);
+  static final _scratch4Bytes = ByteData.sublistView(_scratch, 0, 4);
 
   void submit(RenderItem item) {
     if (!item.drawsColor) return;
@@ -401,6 +414,12 @@ class _GlowMaskEncoder {
             ? 2
             : 0
         ..[3] = 0;
+      final uv = emissive.uvXform;
+      info
+        ..[4] = uv?.x ?? 1
+        ..[5] = uv?.y ?? 1
+        ..[6] = uv?.z ?? 0
+        ..[7] = uv?.w ?? 0;
       _renderPass.bindUniform(
         fragmentShader.cachedUniformSlot('GlowEmissiveInfo'),
         _transientsBuffer.emplace(_scratchBytes),
@@ -413,7 +432,7 @@ class _GlowMaskEncoder {
       _renderPass.bindTexture(
         fragmentShader.cachedUniformSlot('diffuse_map'),
         emissive.diffuse ?? _white,
-        sampler: _nearest,
+        sampler: emissive.diffuseSampler ?? _nearest,
       );
     } else {
       final g = _glowOf(item);
@@ -424,7 +443,7 @@ class _GlowMaskEncoder {
         ..[3] = g == 0 ? 1.0 : g;
       _renderPass.bindUniform(
         fragmentShader.cachedUniformSlot(masked ? 'MaskColor' : 'MaskInfo'),
-        _transientsBuffer.emplace(_scratchBytes),
+        _transientsBuffer.emplace(_scratch4Bytes),
       );
       if (masked) {
         item.material.bindDepthAlphaMask(

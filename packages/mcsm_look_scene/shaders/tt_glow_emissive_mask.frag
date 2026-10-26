@@ -25,16 +25,21 @@ uniform GlowEmissiveInfo {
   // x: the constant term, y: the emissive scale (I/2),
   // z: 0 plain, 1 alpha test, 2 variable alpha.
   vec4 params;
+  // The diffuse texture's UV keys as the colour pass applies them (xy scale,
+  // zw move): the alpha the mask is cut by is the frame's, not the atlas's
+  // first (a flipbook's Move V).
+  vec4 uv_xform;
 }
 info;
 
 void main() {
   float g = info.params.x +
             texture(emissive_map, v_texture_coords).r * info.params.y;
+  vec2 duv = v_texture_coords * info.uv_xform.xy + info.uv_xform.zw;
   if (info.params.z > 1.5) {
-    g *= texture(diffuse_map, v_texture_coords).a;
+    g *= texture(diffuse_map, duv).a;
   } else if (info.params.z > 0.5) {
-    g *= ceil(clamp(texture(diffuse_map, v_texture_coords).a - 0.5, 0.0, 1.0));
+    g *= ceil(clamp(texture(diffuse_map, duv).a - 0.5, 0.0, 1.0));
   }
   frag_color = vec4(g);
 }
