@@ -201,10 +201,16 @@ external bool _mcsmWriteDirect(
 /// only one pass per command buffer, so each pass needs its own.
 bool get mcsmPassesPerCommandBuffer => (mcsmEngineFeatures & 64) != 0;
 
-/// Whether [mcsmSetViewports] can set several viewports (patch 0011, mcsm7,
-/// feature bit 256): Metal only (macOS, iOS). Elsewhere draw per tile.
-bool get mcsmViewportArrays =>
-    (mcsmEngineFeatures & 256) != 0 && (io.Platform.isMacOS || io.Platform.isIOS);
+/// Whether [mcsmSetViewports] can set several viewports (feature bit 256):
+/// Metal (patch 0011) and, on an mcsm8 engine, Vulkan where the device has
+/// multiViewport and the vertex viewport index. GLES draws per tile.
+bool get mcsmViewportArrays {
+  final bits = mcsmEngineFeatures;
+  if ((bits & 256) == 0) return false;
+  // mcsm8 engines report the running backend's bits (1024); mcsm7's bit 256
+  // was Metal's only.
+  return (bits & 1024) != 0 || io.Platform.isMacOS || io.Platform.isIOS;
+}
 
 /// Whether the engine draws from a first instance itself (patch 0012,
 /// mcsm7, feature bit 512): `RenderPass.draw(…, firstInstance: n)` is one
@@ -215,7 +221,10 @@ bool get mcsmFirstInstanceDraws => (mcsmEngineFeatures & 512) != 0;
 /// Sets [viewports] (at most 16) and a scissor rect for each for the draws
 /// that follow on [pass]: each primitive goes to the viewport its vertex
 /// stage names in a `flat out uint mcsm_viewport_index` output (P34 makes it
-/// Metal's `[[viewport_array_index]]`), so an instanced draw can put each
+/// Metal's `[[viewport_array_index]]`; for Vulkan the shader also writes
+/// `gl_ViewportIndex` under `#ifdef IMPELLER_TARGET_VULKAN`, with
+/// `#extension GL_ARB_shader_viewport_layer_array : require` there), so an
+/// instanced draw can put each
 /// instance in its own atlas tile; the rasterizer maps each viewport exactly
 /// as a draw with that one viewport (tools/gpu_smoke checks the bytes). An
 /// empty list goes back to one viewport (the draws' own, else the whole
