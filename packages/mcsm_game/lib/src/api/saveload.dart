@@ -419,7 +419,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final bundle = empty ? null : bundleArg(v);
     L.setTop(0);
     if (bundle != null) {
-      if (s.renderDelay < 3) s.renderDelay = 3;
+      s.holdRender(3);
       s.requestLoadGame(bundle);
     }
     return 0;

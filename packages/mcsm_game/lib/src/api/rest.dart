@@ -38,12 +38,12 @@ void bindRestApi(LuaContext ctx) {
   b('RenderDelay', (L) {
     final n = (L.toNumber(1) ?? 0).truncate();
     L.setTop(0);
-    if (n > s.renderDelay) s.renderDelay = n;
+    s.holdRender(n);
     return 0;
   });
   b('RenderIsRendering', (L) {
     L.setTop(0);
-    L.push(s.renderDelay <= 0);
+    L.push(!s.renderHeld);
     return 1;
   });
 

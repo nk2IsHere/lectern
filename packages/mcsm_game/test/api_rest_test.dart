@@ -44,6 +44,39 @@ void main() {
     },
   );
 
+  test('a hold lasts n frames, and at least n/60 s at faster frame rates', () {
+    // 120 frames a second: RenderDelay(4) holds 8 frames (4/60 s), as the
+    // exe's four 60 Hz frames do (Ep105 amb_killZombieOlivia's cut gap).
+    f.session.dt = 1 / 120;
+    f.run('RenderDelay(4)');
+    var held = 0;
+    while (true) {
+      f.tick();
+      if (f.session.rendered) break;
+      held++;
+    }
+    expect(held, 8);
+    // At 60 (and fewer) frames a second the frame count alone decides.
+    f.session.dt = 1 / 60;
+    f.run('RenderDelay(4)');
+    held = 0;
+    while (true) {
+      f.tick();
+      if (f.session.rendered) break;
+      held++;
+    }
+    expect(held, 4);
+    f.session.dt = 1 / 20;
+    f.run('RenderDelay(4)');
+    held = 0;
+    while (true) {
+      f.tick();
+      if (f.session.rendered) break;
+      held++;
+    }
+    expect(held, 4);
+  });
+
   test('the save-finished code runs at the outermost PostSave and stays', () {
     f.run('''
       SetSaveFinishedCallback("rec('saved')")

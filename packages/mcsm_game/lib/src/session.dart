@@ -1284,6 +1284,31 @@ class GameSession implements SceneHooks {
   /// `RenderDelay` frames left (render bookkeeping).
   int renderDelay = 0;
 
+  /// The same hold in game seconds, at the exe's 60 frames a second: what
+  /// [holdRender] asked for, less each frame's dt since.
+  double renderDelayTime = 0;
+
+  /// Raises the render-skip counter (`[0xdd3d80]`) to at least [n] frames:
+  /// `RenderDelay(n)`, `CameraActivate` (1), a popped "Chore" layer (1),
+  /// LoadGame (3). The exe consumes one per frame, so a hold is n frames of
+  /// whatever rate it runs at. Its holds were made for 60: a dialog's camera
+  /// cut hides an 82 ms master-cut gap there under CameraCutDetector's
+  /// RenderDelay(4) and the cache's RenderDelay(1) [ORACLE 2026-10-26: Ep105
+  /// `amb_killZombieOlivia_1` at 1/60 s, both phases: no gap frame drawn],
+  /// while at the port's 90–120 frames a second the same five frames ended
+  /// mid-gap and two frames of the reverted visibility and the stale
+  /// `cam_cutsceneChore` were drawn (run 20261025-104612 dump 4). So a hold
+  /// also lasts at least n/60 s of game time; at 60 or fewer frames a
+  /// second the frame count alone decides, as in the exe.
+  void holdRender(int n) {
+    if (n > renderDelay) renderDelay = n;
+    final t = n / 60;
+    if (t > renderDelayTime) renderDelayTime = t;
+  }
+
+  /// `RenderIsRendering` is false: this frame's draw is skipped.
+  bool get renderHeld => renderDelay > 0 || renderDelayTime > 1e-4;
+
   /// Agents created at run time, set up at frame step 9.
 
   /// An agent's property set: created from the slice's data on first use,
@@ -1487,9 +1512,7 @@ class GameSession implements SceneHooks {
       // this frame is skipped.
       final held = _layerHeld[sc] ?? false;
       final chore = choreCamera(sc);
-      if (held && chore == null && !choreLayer(sc) && renderDelay < 1) {
-        renderDelay = 1;
-      }
+      if (held && chore == null && !choreLayer(sc)) holdRender(1);
       _layerHeld[sc] = chore != null;
       final cam = sc.camera;
       final seen = _lastCamera.containsKey(sc);
@@ -1744,8 +1767,11 @@ class GameSession implements SceneHooks {
         t.resolve();
       }
     }
-    rendered = renderDelay <= 0;
+    rendered = !renderHeld;
     if (renderDelay > 0) renderDelay--;
+    if (renderDelayTime > 0) {
+      renderDelayTime = renderDelayTime > dt ? renderDelayTime - dt : 0;
+    }
     phase = '';
   }
 
@@ -2217,7 +2243,7 @@ class GameSession implements SceneHooks {
       return false;
     }
     _init(system: true, engine: true, loaded: false);
-    if (renderDelay < 3) renderDelay = 3;
+    holdRender(3);
     requestLoadGame(name);
     preloader?.warm();
     return true;

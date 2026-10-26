@@ -252,7 +252,7 @@ void bindAgentApi(LuaContext ctx) {
     final cam = camera(L.arg(1));
     if (cam == null) return 0;
     // The binding raises the render-skip counter to 1 (0x7724bb).
-    if (s.renderDelay < 1) s.renderDelay = 1;
+    s.holdRender(1);
     final layer = cam.scene.cameraLayer;
     if (layer.length == 1 && identical(layer.first, cam)) return 0;
     layer
