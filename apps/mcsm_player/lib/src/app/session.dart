@@ -7,6 +7,8 @@ import 'dart:ui' show Canvas, Rect, Size;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 import 'package:flutter_scene/scene.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing;
@@ -439,6 +441,10 @@ class Session {
   }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
+    // The backend Flutter GPU renders on (mcsm8 engines say: metal, vulkan
+    // or gles), in the log once.
+    log('renderer: ${fsgpu.mcsmBackend ?? 'unknown (not an mcsm8 engine)'}, '
+        'engine features ${fsgpu.mcsmEngineFeatures}');
     final chosen = (
       route: route,
       script: script,
