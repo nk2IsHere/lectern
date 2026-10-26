@@ -458,6 +458,52 @@ Patches 0009–0012 (third_party/flutter_engine/README.md has each), Dart flutte
   The UI thread's scene render is ~0.4–0.5 ms cheaper a frame everywhere; the heavy scenes are still over 16.7 ms at p99. The rest is the final perf round's: one MRT G-buffer pass, instanced casters/crowds ([[decision-instance-everything]]).
 - **Release:** `RELEASE` = engine-deb287481e3c-mcsm7; archives in `data/engine-mcsm7/` (six targets, SHA256SUMS, release-notes.md); the coordinator publishes. Tools: `data/work/coordinator/agents/engine7/` (verify7.sh, capset.sh/capcmp.sh, ab.sh + close7.py, smoke.sh; workstation `agents/engine7/` build7.sh, players7.sh, lcap.sh, smoke7-linux.sh).
 
+### mcsm8 (2026-10-26/27, engine7 agent; branch fix-engine7): Vulkan on Windows and Linux
+
+Patches 0013–0018 (third_party/flutter_engine/README.md, "Vulkan on Windows and Linux"). Impeller runs on Vulkan on both desktop embedders wherever a device works; GLES stays the fallback and `MCSM_RENDERER=gles`; the choice is logged. Feature bit 1024 = the bits are the running backend's; Vulkan has 256 (viewport arrays) where the device has multiViewport + a vertex viewport index (RTX 4060 Ti, UHD 620, lavapipe).
+- **CPU cost found with a temporary per-call profiler** (MCSM_VK_PROF, dropped):
+
+  | Per call, µs | RTX | UHD 620 |
+  |---|---|---|
+  | Command buffer | 3.6 | 12–20 |
+  | Pass begin | 3.8 | 13 |
+  | Submit (`vkQueueSubmit`) | 8.7 | 28 |
+  | Draw | 0.8 | 3 |
+  | Replayed draw | 1.6 | 9 |
+
+  Fixes:
+  - per-thread pools disposed at most every 16 ms (submits and texture overwrites alike);
+  - fences reused (`vkCreateFence` cost ~300 µs on NVIDIA);
+  - bindings without ShaderMetadata copies, recorded and replayed;
+  - unchanged pipeline, vertex, index and descriptor binds skipped;
+  - dynamic uniform buffers;
+  - descriptor sets reused within a pass.
+
+  gpu_smoke per draw on the RTX: from 0.74 to 0.16 µs.
+- **Correctness found on the way:**
+  - the render pass/framebuffer cache was keyed on colour 0 only: a load after another pass's clear cleared again, and a second depth target was ignored. gpu_smoke "pass reuse" checks it.
+  - loaded depth started UNDEFINED.
+  - colour textures were sampled while still UNDEFINED. Validation flagged this in four Ep101 scenes. Fixed by clearing each new texture at creation. The first attempt, a bare UNDEFINED → read-only transition, put garbage blocks in the UHD 620's frames (the user saw them on the tablet 10-27 00:16). A bisect build with per-change switches pinned it, and the clear fixed it.
+  - the staging-pool out-of-memory on the RTX's 256 MB BAR heap.
+- **Checks:**
+  - Khronos validation: every Ep101 route for 40 s on the RTX, plus gpu_smoke: 0 errors.
+  - Treehouse D1 at 9 times (2–40 s), TownFair and TownFairHall: events and audio bit-identical between Vulkan and GLES. Frames differ only by GPU rounding: RTX 0–4 px over 16 levels per frame; UHD 620 101–662 px of 921,600. The one exception is the timed choice's UI text fade at 20 s (909 px on the RTX), which is wall-clock timed, not a render difference.
+  - Mac: 11 capture sets byte-identical to mcsm7's.
+  - Windows minimize/resize stress run on the UHD 620: survived. A GPU-less VM falls back to ANGLE.
+- **Frame time, Vulkan vs GLES** (p50, 12–30 s real-time runs; the workstation was shared, so read these as pairs):
+
+  | Machine | Scene | Frame gap | UI build + raster |
+  |---|---|---|---|
+  | RTX | Treehouse | 16.7 vs 16.7 ms (60 fps on both) | 10.2 vs 11.1 ms |
+  | RTX | TownFairHall | 17.6 vs 28.8 ms | |
+  | UHD 620 | Treehouse | 33.3 vs 32.7 ms (both GPU-bound at 30 fps) | 19.2 vs 27.8 ms |
+
+  On the UHD 620, Vulkan has p95 34.7 vs 41.9 ms. Its UI thread is about 1.5 ms over GLES's: GLES only records on the UI thread and replays on the raster thread, while Vulkan encodes as it goes. shadows.occlusion is 2.2 vs 1.2 ms: Intel's per-draw driver cost.
+- **Release:**
+  - `RELEASE` = engine-deb287481e3c-mcsm8 on the branch;
+  - archives (six targets, SHA256SUMS, release-notes.md) in `data/engine-mcsm8/`;
+  - tools are in `data/work/coordinator/agents/engine7/` (NOTES.md) and on the workstation in `agents/engine7/` (build8.sh, build8a.sh, lcmp8.sh, stab8.sh, smoke8.sh, pkgtool/).
+
 ## TownFairDestroyed and the graph's "unaccounted" (2026-10-17): done
 
 The user, in run `20261017-103705` (debug entry TownFairDestroyed): "unaccounted takes 12 ms", the scene dips to 15 fps and averages ~30.
