@@ -179,6 +179,11 @@ bool get mcsmPassesPerCommandBuffer => (mcsmEngineFeatures & 64) != 0;
 bool get mcsmViewportArrays =>
     (mcsmEngineFeatures & 256) != 0 && (io.Platform.isMacOS || io.Platform.isIOS);
 
+/// Whether the engine draws from a first instance itself (patch 0012,
+/// mcsm7, feature bit 512): `RenderPass.draw(…, firstInstance: n)` is one
+/// leaf call. flutter_gpu's draw takes `firstInstance` on every engine
+/// (others bind the instance buffers again at the offset).
+bool get mcsmFirstInstanceDraws => (mcsmEngineFeatures & 512) != 0;
 
 /// Sets [viewports] (at most 16) and a scissor rect for each for the draws
 /// that follow on [pass]: each primitive goes to the viewport its vertex
