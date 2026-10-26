@@ -1,10 +1,21 @@
 ---
 name: status-handover-2026-10-25
-description: Coordinator handover 2026-10-25 — read first when taking over: how the coordinator works, every paused agent (branch, notes, next step), what is live, the queue in order, the user's standing rules and decisions
+description: Coordinator handover 2026-10-25 (+ 2026-10-26 update at the top) — read first when taking over: how the coordinator works, every paused agent (branch, notes, next step), what is live, the queue in order, the user's standing rules and decisions
 type: project
 ---
 
 Read this first when taking over as coordinator. It replaces [[status-handover-2026-10-19]] (that file keeps the history up to 2026-10-25; read it only for old detail). main = c54ee27e at writing time. No agent is running; nothing is in the landing gate.
+
+## Update 2026-10-26 (session paused for the session limit) — read this before the 10-25 sections below
+
+- **Landed today:** ep105 round 3 (render holds last n frames and ≥ n/60 s; d1/d5/d6 proven faithful); mcsm7 (engine 0009–0012, flutter_gpu G6/G7, flutter_scene P32–P34, gpu_smoke). **mcsm7 is PUBLISHED** (GitHub release engine-deb287481e3c-mcsm7, 13 assets), RELEASE = mcsm7 on main, and the Mac's data/engine/macos-arm64 is fetched from it.
+- **New user decisions (all in docs/memory):** Vulkan for Windows/Linux = mcsm8 ([[decision-vulkan-desktop]]); the Windows tablet `home-wintablet` (Intel UHD 620) is treated like a VM ([[reference-windows-tablet]]); VM roles: VM 2 = Windows build VM (now 12 cores / 24 GB; link 1,021 s → 6.8 s), VM 1 + VM 3 = oracle/playtest; no other workstation drives ([[reference-linux-workstation]]); final perf round = structural changes + one measurement, no chasing microseconds ([[feedback-perf-focus]]); don't interrupt agents with report requests ([[feedback-dont-interrupt-agents]]). Vulkan is the user's current priority: get it complete, very stable and fast; reports only at the end.
+- **Paused agents — resume in this order** (new agents, told to continue from their NOTES.md "PAUSED 2026-10-26" section):
+  1. **engine7 / mcsm8 (Vulkan)**: worktree src-engine7, branch fix-engine7, engine checkout $MCSM_DATA/engine/flutter branch mcsm-engine7 (mcsm8 commits after 55f3ba666f4), notes agents/engine7/NOTES.md. Done so far: Linux Vulkan default (MCSM_RENDERER=gles forces GLES), fence reuse, zero-copy present, viewport arrays on Vulkan, Windows CompositorVulkan; gpu_smoke all ok on the tablet/RTX/lavapipe; Mac captures byte-identical on the mcsm8 engine. Open: port the per-draw/descriptor cuts to Vulkan (Vulkan must not be slower than GLES), a Windows player check on the tablet with a slice (Vulkan + GLES captures; settles whether the GLES-fallback empty-readback race reaches the screen), Linux arm64/mac builds, docs, then the release mcsm8 (the coordinator publishes).
+  2. **farlands**: src-farlands / fix-farlands, notes agents/farlands/NOTES.md (Ep104 run 2 dumps; uses VM 1 for the exe).
+  3. **Final perf round** (after farlands, on mcsm7): the single G-buffer pass + instancing in crowd/mesh-heavy scenes, one closing measurement.
+- **Gate gotcha:** `GATE_DART` replaces the default Dart list (see below).
+- **Mod candidate waiting for the user's answer:** "show the skeleton drawing its bow" (Ep105: the bow-draw clips key mesh names the bow lacks; the shipped game never shows it).
 
 ## How the coordinator works
 

@@ -92,4 +92,4 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Decision: main only](docs/memory/decision-main-only.md): one long-lived branch (main); agents branch from main, land by cherry-pick + gate + ff, branches deleted after landing; sp4/wip retired after the 2026-10-20 perf pass
 - [Status: CI paused](docs/memory/status-ci-paused.md): GitHub Actions disabled 2026-10-21 (minutes used up); landings rely on the local macOS gate; re-enable only on the user's word
 - [Status: handover 2026-10-19](docs/memory/status-handover-2026-10-19.md): history up to 2026-10-25 (superseded by the 10-25 handover)
-- [Status: handover 2026-10-25](docs/memory/status-handover-2026-10-25.md): read first when taking over — how to coordinate and land, paused agents in resume order (engine7/mcsm7, ep105, farlands, final perf round), live state, user rules
+- [Status: handover 2026-10-25](docs/memory/status-handover-2026-10-25.md): read first when taking over — 10-26 update at the top (mcsm7 published; paused: engine7/mcsm8 Vulkan, farlands, then final perf round), how to coordinate and land, live state, user rules
