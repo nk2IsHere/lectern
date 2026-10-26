@@ -51,12 +51,41 @@ class _AgentNodes {
 
   /// The source agent this agent shares a skeleton with and their joint
   /// pairs by name (SceneBinding._copySharedPoses), kept per source.
-  (_AgentNodes, List<(Node, Node)>)? sharePairs;
+  (_AgentNodes, List<_SharePair>)? sharePairs;
+
+  /// Each joint node's local transform as the rig loaded it: the skeleton's
+  /// rest pose (the GLB's node TRS), and the rest globals built from it in
+  /// the agent's frame.
+  final rest = <Node, Matrix4>{};
+  final _restGlobal = <Node, Matrix4>{};
+
+  /// [n]'s rest transform in the agent's frame: its rest local through its
+  /// joint parents' (a root joint's parent is the agent node).
+  Matrix4 restGlobal(Node n) {
+    final cached = _restGlobal[n];
+    if (cached != null) return cached;
+    final local = rest[n] ?? n.localTransform;
+    final p = n.parent;
+    final g = p != null && !identical(p, node) && rest.containsKey(p)
+        ? restGlobal(p) * local
+        : local.clone();
+    return _restGlobal[n] = g;
+  }
 
   Matrix4 scaled(Matrix4 m) =>
       renderScale.x == 1 && renderScale.y == 1 && renderScale.z == 1
       ? m
       : Matrix4.diagonal3(renderScale) * m;
+}
+
+/// A sharer's joint and the source's of the same name, with the rest
+/// correction between the two skeletons (SceneBinding._copySharedPoses):
+/// [correction] = R_src⁻¹ · R_sharer (rest globals in each agent's frame)
+/// and the inverse of the joint parent's, null where the rests are equal.
+final class _SharePair {
+  _SharePair(this.sharer, this.source, this.correction, this.parentInverse);
+  final Node sharer, source;
+  final Matrix4? correction, parentInverse;
 }
 
 /// A joint node's last write ([SceneBinding.apply]): the value (rotation
@@ -219,6 +248,7 @@ class SceneBinding {
           final t = Vector3.zero(), s = Vector3.zero();
           c.localTransform.decompose(t, Quaternion.identity(), s);
           a.scales[c.name] = s;
+          a.rest[c] = c.localTransform.clone();
           return c;
         });
         final prefix = '${node.name}/';
@@ -680,11 +710,25 @@ class SceneBinding {
 
   /// The matrices this binding gave the sharers' joint nodes.
   final _shareOwn = Expando<Matrix4>('shared joint');
+  static final _shareScratch = Matrix4.zero();
 
-  /// Each sharer's joints take the source's joint local transforms (same
-  /// skeleton, by joint name); the root joints keep the sharer's own render
-  /// scale. A source without a node here (not in this scene) or without a
-  /// skeleton leaves the sharer on its own pose, as 0x6a84a0 falls back.
+  /// Each sharer's mesh is skinned by the source's skeleton instance, as
+  /// 0x6a8910 does: the mesh's bone palette (0x69ff30, entries of 0x38
+  /// bytes: bone Symbol, box, sphere, vertex count; no bind matrix) finds
+  /// each bone in the source's skeleton by Symbol (0x68d8d0), so a vertex
+  /// moves by the source joint's world times the inverse of the source
+  /// skeleton's rest, at the sharer's own placement. Our rigs skin with the
+  /// sharer's own inverse binds (its skeleton's rest), so each sharer joint
+  /// takes the source joint's transform times R_src⁻¹ · R_sharer (local:
+  /// C_parent⁻¹ · L_src · C): the same skinning matrices. With equal rests
+  /// that is the source's local itself. Ep104's crowd at the beacon shares
+  /// generic skeletons with Gill (GenericMale01), Aiden (GenericMale03) and
+  /// Maya (GenericFemale04), whose eye and lid joints sit 6 cm higher than
+  /// the generics': copied as locals, their lids closed over the eyes and
+  /// the pupils sank behind the face (run 20261025-082517 dumps 13, 14).
+  /// The root joints keep the sharer's own render scale. A source without a
+  /// node here (not in this scene) or without a skeleton leaves the sharer
+  /// on its own pose, as 0x6a84a0 falls back.
   void _copySharedPoses() {
     for (final MapEntry(key: sharer, value: source) in _shareSource.entries) {
       final a = _agent(sharer), s = _agent(source);
@@ -693,24 +737,44 @@ class SceneBinding {
       // perf: a name test and a lookup per joint per frame).
       var pairs = a.sharePairs;
       if (pairs == null || !identical(pairs.$1, s)) {
-        pairs = a.sharePairs = (
-          s,
-          [
-            for (final MapEntry(key: name, value: dn) in a.joints.entries)
-              if (!name.contains('/'))
-                if (s.joints[name] case final sn?) (dn, sn),
-          ],
-        );
+        final corrections = <Node, Matrix4?>{};
+        final list = <_SharePair>[];
+        // Pre-order (the walk's): a joint's parent comes before it.
+        for (final MapEntry(key: name, value: dn) in a.joints.entries) {
+          if (name.contains('/')) continue;
+          final sn = s.joints[name];
+          if (sn == null) continue;
+          final rs = s.restGlobal(sn), rd = a.restGlobal(dn);
+          final Matrix4? c = _sameMatrix(rs, rd)
+              ? null
+              : (Matrix4.inverted(rs)..multiply(rd));
+          corrections[dn] = c;
+          final pc = identical(dn.parent, a.node)
+              ? null
+              : corrections[dn.parent];
+          list.add(
+            _SharePair(dn, sn, c, pc == null ? null : Matrix4.inverted(pc)),
+          );
+        }
+        pairs = a.sharePairs = (s, list);
       }
-      for (final (dn, sn) in pairs.$2) {
+      for (final pair in pairs.$2) {
+        final dn = pair.sharer, sn = pair.source;
         if (dn.mesh != null || sn.mesh != null) continue;
+        final c = pair.correction, pi = pair.parentInverse;
         final Matrix4 want;
         if (identical(dn.parent, a.node) && identical(sn.parent, s.node)) {
-          final m = s.base[sn] ?? sn.localTransform;
-          a.base[dn] = m.clone();
+          final src = s.base[sn] ?? sn.localTransform;
+          final m = c == null ? src.clone() : src * c;
+          a.base[dn] = m;
           want = a.scaled(m);
-        } else {
+        } else if (c == null && pi == null) {
           want = sn.localTransform;
+        } else {
+          final m = _shareScratch..setFrom(pi ?? sn.localTransform);
+          if (pi != null) m.multiply(sn.localTransform);
+          if (c != null) m.multiply(c);
+          want = m;
         }
         if (dn.localTransform == want) continue;
         final own = _shareOwn[dn] ??= Matrix4.zero();
@@ -718,6 +782,13 @@ class SceneBinding {
         dn.localTransform = own;
       }
     }
+  }
+
+  static bool _sameMatrix(Matrix4 a, Matrix4 b) {
+    for (var i = 0; i < 16; i++) {
+      if (a.storage[i] != b.storage[i]) return false;
+    }
+    return true;
   }
 
   /// A node's own visibility (a mesh key, the alt mesh, the mouth rule),
