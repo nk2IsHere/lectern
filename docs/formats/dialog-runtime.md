@@ -218,6 +218,8 @@ Groups are keyed by name. A slot's own settings default to "use defaults". It re
 
 So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
 
+- **The blocker runs under the exchange** [ORACLE 2026-10-26, harness, Ep105 `cs_jungleTemple`]: an idle node right before an exchange starts its chore in the same frame (`bg_jungleFortress_jungleTemple_blocker02` and `env_jungleFortressNight_cs_jungleTemple_8` both at 3.702 when caught), so the blocker's own resources play under the cutscene. Its Petra walk (`skM1_minecraftGMWalk_toStandA`, priority 15, contribution 1 → 0 at 5.4492) shows through while the cutscene's `skM1_petraStandA_toHandsUp` fades out (5.133–5.533), and when it ends her arms snap from its last pose to the HandsUp style idle in one frame: the exe does the same at the same chore time (frames 5.433 → 5.450 at 1/60 s; run 20261025-104612 dump 5, "So much for treasure"). [ORACLE]
+
 ## Rules [EXE, REPORT-rules Q1]
 `Rule::TestConditions` (0x845c40), `PerformActions` (0x845cd0) and `PerformElse` (0x845e20) are the same for Logic nodes, visibility rules, rule conditions and `RuleExecute`.
 
