@@ -12,3 +12,5 @@ User, 2026-10-25, after perf2's sweep (most scenes 65–113 fps; p99 still over 
 - Order: the mcsm7 engine patch next (batched/recorded draws, pipeline handles, cheaper render passes, cheap texture uploads, MRT if the single G-buffer pass needs it), then one final perf round: the single G-buffer pass ([[decision-instance-everything]]), instancing, and a closing measurement — aimed at crowd/mesh-heavy scenes (TownFair group, Ellie scenes, Wilderness, Soren Courtyard/Valley, Ep103 mansion/lab).
 - Don't open new micro-optimisation work on scenes that already run well; report them as fine.
 - [[goal-60fps]] stays the target for the heavy scenes.
+
+User, 2026-10-26, on the final perf round: "remember not to chase microseconds". The final round makes the big structural changes (one G-buffer pass, instancing, mcsm7) and takes a closing measurement. It does not keep shaving µs per draw or ms per frame once those land; if a heavy scene is still over target after them, report why instead of grinding on small cuts.
