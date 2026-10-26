@@ -2,6 +2,7 @@
 part of '_gpu.dart';
 
 final int mcsmEngineFeatures = 0;
+String? get mcsmBackend => null;
 bool get mcsmMixedColorAttachmentFormats => false;
 bool get mcsmColorWriteMask => false;
 void mcsmSetColorWriteMask(

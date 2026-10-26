@@ -12,13 +12,19 @@ part of '_gpu.dart';
 /// on Flutter's prebuilt engine and on mcsm5):
 /// 1 = per-attachment colour formats in pipelines, 2 = colour write masks,
 /// 4 = release builds take GC sizing Dart flags, 8 = retained draws
-/// ([McsmDrawList]).
+/// ([McsmDrawList]); mcsm7: 16, 64, 128, 256, 512 (see the getters below);
+/// mcsm8: 1024 = the bits are the running backend's (asked again until the
+/// engine knows it, i.e. until Flutter GPU made its context).
 /// `MCSM_ENGINE_FEATURES=<mask>` in the environment keeps only those bits
 /// (0: every caller takes the paths it takes on other engines; A/B runs in
 /// one build).
-final int mcsmEngineFeatures = () {
+int get mcsmEngineFeatures {
+  final known = _mcsmFeaturesKnown;
+  if (known != null) return known;
   final lib = DynamicLibrary.process();
-  if (!lib.providesSymbol('InternalFlutterGpu_McsmFeatures')) return 0;
+  if (!lib.providesSymbol('InternalFlutterGpu_McsmFeatures')) {
+    return _mcsmFeaturesKnown = 0;
+  }
   final bits = lib.lookupFunction<Int64 Function(), int Function()>(
     'InternalFlutterGpu_McsmFeatures',
     isLeaf: true,
@@ -26,8 +32,27 @@ final int mcsmEngineFeatures = () {
   final mask = int.tryParse(
     io.Platform.environment['MCSM_ENGINE_FEATURES'] ?? '',
   );
-  return mask == null ? bits : bits & mask;
-}();
+  final features = mask == null ? bits : bits & mask;
+  // An mcsm7 engine has no 1024 and never will: its bits are final too.
+  if ((bits & 1024) != 0 || !lib.providesSymbol('InternalFlutterGpu_McsmBackend')) {
+    _mcsmFeaturesKnown = features;
+  }
+  return features;
+}
+
+int? _mcsmFeaturesKnown;
+
+/// The backend Flutter GPU runs on (mcsm8 engines; null before its context
+/// exists or on other engines): 'metal', 'gles' or 'vulkan'.
+String? get mcsmBackend {
+  final lib = DynamicLibrary.process();
+  if (!lib.providesSymbol('InternalFlutterGpu_McsmBackend')) return null;
+  final b = lib.lookupFunction<Int32 Function(), int Function()>(
+    'InternalFlutterGpu_McsmBackend',
+    isLeaf: true,
+  )();
+  return switch (b) { 0 => 'metal', 1 => 'gles', 2 => 'vulkan', _ => null };
+}
 
 /// Whether a render pass's pipelines take each colour attachment's own
 /// format. Flutter's engine builds every attachment with attachment 0's
