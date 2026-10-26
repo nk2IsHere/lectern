@@ -8,6 +8,9 @@
 //! `On::Any` commands run on the connection's thread. Many reads need no Rust at
 //! all: a Lua function `H.<name>` in harness.lua is callable as `{"cmd":"h","fn":"<name>"}`.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use crossbeam_channel::Sender;
 use serde_json::{json, Value};
 
@@ -17,16 +20,32 @@ pub struct Reply {
     id: Value,
     conn: u64,
     tx: Sender<String>,
+    /// Shared with the main-thread watchdog's guard (game::queue): the first
+    /// answer wins, a late one is dropped.
+    answered: Arc<AtomicBool>,
 }
 
 impl Reply {
     pub fn new(id: Value, conn: u64, tx: Sender<String>) -> Self {
-        Reply { id, conn, tx }
+        Reply { id, conn, tx, answered: Arc::new(AtomicBool::new(false)) }
+    }
+    /// A second handle on the same request (the watchdog's).
+    pub fn guard(&self) -> Reply {
+        Reply { id: self.id.clone(), conn: self.conn, tx: self.tx.clone(), answered: self.answered.clone() }
+    }
+    pub fn answered(&self) -> bool {
+        self.answered.load(Ordering::SeqCst)
     }
     pub fn ok(self, result: Value) {
+        if self.answered.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let _ = self.tx.send(json!({"id": self.id, "ok": true, "result": result}).to_string());
     }
     pub fn err(self, error: impl Into<String>) {
+        if self.answered.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let _ = self.tx.send(json!({"id": self.id, "ok": false, "error": error.into()}).to_string());
     }
     pub fn done(self, r: Result<Value, String>) {
@@ -61,7 +80,7 @@ pub struct Command {
 pub static COMMANDS: &[Command] = &[
     Command { name: "ping", on: On::Any, help: "-> \"pong\"", run: |_, r| r.ok(json!("pong")) },
     Command { name: "help", on: On::Any, help: "-> every command with its help", run: help },
-    Command { name: "status", on: On::Any, help: "-> frame, time, dt, fixed dt, paused, input gate, presents, capture", run: status },
+    Command { name: "status", on: On::Any, help: "-> frame, time, dt, fixed dt, paused, input gate, presents, capture; stalled_s (seconds since the frame counter last moved) and hung (stalled > 5 s while not paused)", run: status },
     Command { name: "lua", on: On::Main, help: "{code} runs Lua on the main state (pcall); -> the returned values as JSON", run: lua_cmd },
     Command { name: "lua.thread", on: On::Main, help: "{code} runs Lua as the game's DoString does (a ScriptThread: Yield/Sleep/*AndWait work); -> its returned values as strings", run: lua_thread },
     Command { name: "h", on: On::Main, help: "{fn, args?} calls H.<fn>(args...) of harness.lua (state, scenes, agents, chores, dialog, choose, debug_buttons, debug_press, ...)", run: h_cmd },
@@ -124,6 +143,8 @@ fn status(_: &Value, r: Reply) {
         "paused": game::paused(),
         "presents": d3d::presents(),
         "capture": capture::status_value(),
+        "stalled_s": game::stalled_s(),
+        "hung": game::hung(),
     }))
 }
 

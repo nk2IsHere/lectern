@@ -9,12 +9,17 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 const usage = '''
-usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<slice dir>] <command> [args...]
+usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
   (--slice names dialog node ids from that slice's flows/*.flow.json)
+  (--timeout: each request's deadline, default 30 s; step/seek/wait/shot/debug-start scale it. On a timeout
+   the client reads `status` twice: an unmoved frame while not paused prints "GAME HUNG at frame N (time T):
+   run `recover`" and exits 3)
 
   hello | help | status | ping          greeting / the DLL's command list / frame, dt, gate, capture
+  recover                               after a hang: restart the game, or the VM when its SSH is silent (tools/oracle/recover.sh)
   restart                               restart GameApp.exe in the VM (no clicks) and reconnect
   call <cmd> [json-object]              any command, raw ({"cmd":<cmd>, ...json})
   lua <code>                            Lua on the main state (pcall); prints the returned values
@@ -119,7 +124,7 @@ class Harness {
     } catch (_) {
       proc.kill();
       throw StateError(
-        'no greeting from the harness (game not running, DLL not loaded, or VM paused?)',
+        'no greeting from the harness (game not running, DLL not loaded, VM paused, or the game hung): try `recover`',
       );
     }
     return h;
@@ -135,14 +140,23 @@ class Harness {
     final id = nextId++;
     final c = Completer<Map<String, dynamic>>();
     _pending[id] = c;
-    proc.stdin.writeln(jsonEncode({'id': id, 'cmd': cmd, ...args}));
+    final limit = timeout ?? defaultTimeout;
+    // The DLL answers a main-thread command with an error once the main
+    // thread hasn't taken it (or returned from it) by then: just inside ours.
+    final server = math.max(5, limit.inSeconds - 2);
+    proc.stdin.writeln(
+      jsonEncode({'id': id, 'cmd': cmd, 'server_timeout': server, ...args}),
+    );
     await proc.stdin.flush();
-    final m = await (timeout == null
-        ? c.future
-        : c.future.timeout(
-            timeout,
-            onTimeout: () => throw TimeoutException('$cmd: no reply'),
-          ));
+    // Every request has a deadline (`--timeout`, default 30 s; long commands
+    // pass their own): no silent infinite waits on a hung game.
+    final m = await c.future.timeout(
+      limit,
+      onTimeout: () {
+        _pending.remove(id);
+        throw TimeoutException('$cmd: no reply in ${limit.inSeconds} s');
+      },
+    );
     if (m['ok'] == true) return m['result'];
     throw HarnessError('$cmd: ${m['error']}');
   }
@@ -164,6 +178,37 @@ class HarnessError implements Exception {
 }
 
 bool pretty = false;
+
+/// A request's deadline unless the command passes its own (`--timeout=<s>`).
+Duration defaultTimeout = const Duration(seconds: 30);
+
+/// After a timeout: whether the game's main loop stopped. `status` runs on
+/// any thread, so it answers while the main thread is stuck: two reads ~3 s
+/// apart with the same frame and paused=false mean a hung game. Prints the
+/// verdict; returns true when hung (or when nothing answers).
+Future<bool> hangCheck() async {
+  final h = _cur;
+  if (h == null) return false;
+  try {
+    final a = await h.call('status', const {}, const Duration(seconds: 15));
+    await Future.delayed(const Duration(seconds: 3));
+    final b = await h.call('status', const {}, const Duration(seconds: 15));
+    if (b['hung'] == true ||
+        (a['frame'] == b['frame'] && b['paused'] != true)) {
+      stderr.writeln(
+        'GAME HUNG at frame ${b['frame']} (time ${b['time']}): run `recover`',
+      );
+      return true;
+    }
+    stderr.writeln(
+      'the game is running (frame ${a['frame']} -> ${b['frame']}${b['paused'] == true ? ', paused' : ''}): the command was slow, not hung',
+    );
+    return false;
+  } catch (_) {
+    stderr.writeln('the harness does not answer `status`: run `recover`');
+    return true;
+  }
+}
 
 /// `--slice=DIR`: names dialog node ids (`dlg_id: N`, N decimal) from the slice's flows.
 String? slice;
@@ -342,11 +387,12 @@ Future<void> debugStart(Harness h, String project, String button) async {
     }, const Duration(seconds: 200));
   }
   final which = int.tryParse(button) ?? button;
+  // The button's script loads its scene on the main thread.
   out(
     await h.call('h', {
       'fn': 'debug_press',
       'args': [which],
-    }),
+    }, const Duration(seconds: 300)),
   );
 }
 
@@ -412,6 +458,21 @@ Future<bool> runCommand(List<String> a) async {
     await restart();
     return true;
   }
+  if (a[0] == 'recover') {
+    // tools/oracle/recover.sh: the game restarted, or the VM when its SSH
+    // is silent (prints its progress).
+    await _cur?.close();
+    _cur = null;
+    final o = File.fromUri(Platform.script).parent.path;
+    final p = await Process.start(
+      '$o/recover.sh',
+      const [],
+      environment: {'MCSM_VM': '$vm'},
+      mode: ProcessStartMode.inheritStdio,
+    );
+    if (await p.exitCode != 0) throw HarnessError('recover failed');
+    return true;
+  }
   if (const {'fetch', 'sleep', 'echo'}.contains(a[0])) return _local(a);
   final h = await curH;
   final cmd = a[0];
@@ -466,11 +527,12 @@ Future<bool> runCommand(List<String> a) async {
     case 'resume':
       out(await h.call('resume', {if (arg(0) != null) 'dt': parseNum(arg(0))}));
     case 'step':
+      final n = int.parse(arg(0) ?? '1');
       out(
         await h.call('step', {
-          'n': int.parse(arg(0) ?? '1'),
+          'n': n,
           if (arg(1) != null) 'dt': parseNum(arg(1)),
-        }),
+        }, defaultTimeout + Duration(seconds: 2 * n)),
       );
     case 'dt':
       out(await h.call('dt', {'value': parseNum(rest[0])}));
@@ -487,7 +549,10 @@ Future<bool> runCommand(List<String> a) async {
       if (v > target) throw HarnessError('seek: already at $v > $target');
       final n = ((target - v) / dt).floor();
       if (n > 0) {
-        await h.call('step', {'n': n, 'dt': dt}, const Duration(seconds: 3600));
+        await h.call('step', {
+          'n': n,
+          'dt': dt,
+        }, defaultTimeout + Duration(seconds: 2 * n));
       }
       v = await value();
       if (target - v > 1e-6) {
@@ -564,7 +629,7 @@ Future<bool> runCommand(List<String> a) async {
         if (i < 0) throw HarnessError('$cmd: arguments are key=value ($kv)');
         m[kv.substring(0, i)] = parseArg(kv.substring(i + 1));
       }
-      out(await h.call(cmd, m, const Duration(seconds: 600)));
+      out(await h.call(cmd, m, defaultTimeout * 4));
   }
   return true;
 }
@@ -594,6 +659,10 @@ Future<void> main(List<String> argv) async {
       port = int.parse(a.substring(7));
     } else if (a.startsWith('--slice=')) {
       slice = a.substring(8);
+    } else if (a.startsWith('--timeout=')) {
+      defaultTimeout = Duration(
+        milliseconds: (double.parse(a.substring(10)) * 1000).round(),
+      );
     } else if (a == '--pretty') {
       pretty = true;
     } else {
@@ -631,7 +700,7 @@ Future<void> main(List<String> argv) async {
     code = 1;
   } on TimeoutException catch (e) {
     stderr.writeln('timeout: ${e.message}');
-    code = 1;
+    code = await hangCheck() ? 3 : 1;
   } on StateError catch (e) {
     stderr.writeln('error: ${e.message}');
     code = 1;

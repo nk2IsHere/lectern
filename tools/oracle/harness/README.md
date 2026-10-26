@@ -51,6 +51,12 @@ $H help                                     # the DLL's command list
 
 `dart tools/oracle/harness.dart run <file>` runs a script of these lines over one connection (`#` comments, `${NAME}` from the environment, `<command> > file` saves a result). `restart` restarts the game and reconnects. See `scripts/biome-montage.txt` (frames), `scripts/treehouse-choice.txt` (dialog and choices), `scripts/biome-state.txt` (state at a dump's moment).
 
+## Hangs: timeouts, detection and `recover`
+
+Nothing waits forever. The client gives every request a deadline (`--timeout=<s>`, default 30 s; `step`/`seek` add 2 s a frame, `wait` its own timeout + 30 s, `shot` 60 s, a debug-menu press 300 s) and sends it to the DLL as `server_timeout`. In the DLL a watchdog thread answers a main-thread command with an error when the main thread hasn't taken it, or hasn't returned from it, by then (a late answer is dropped, a command given up on is not run late); commands that answer later by design (`step`, `wait`, `shot`) return at once and are timed by their own limits. `status` (any thread, so it answers while the main thread is stuck) reports `stalled_s` (seconds since the frame counter last moved) and `hung` (stalled > 5 s while not paused). After a timeout the client reads `status` twice ~3 s apart: an unmoved frame while not paused prints `GAME HUNG at frame N (time T): run `recover`` and exits 3; otherwise it says the command was only slow.
+
+`recover` (or `tools/oracle/recover.sh`, `MCSM_VM` picks the VM) unpauses a paused container, then, if the VM's SSH answers within 60 s, kills the VM's GameApp, starts it (no clicks) and waits up to 10 min for the harness to show an advancing frame. If SSH is silent (or the game won't come back) it `docker restart -t 90`s that VM's container, but first logs the workstation's `free -g` and refuses unless the container's RAM_SIZE + 2 GB is available (a VM boot takes its whole RAM at once; with memory short it killed another VM's QEMU on 2026-10-26), then polls SSH every 15 s for up to 10 min (a boot takes ~6 min) and starts the game.
+
 ## A stand-in game pad (`pad`)
 
 The VM has no game pad, so the exe's pad poll (0x576370) has no device and does nothing. `pad attach=true` puts a small stand-in DirectInput device in the exe's device pointer and marks a pad found (as an Xbox pad); `pad buttons=<mask> pov=<hundredths|-1> lx= ly= rx= ry= z=` (DirectInput values, 0–65535, 32767 at rest) sets its state, which the exe's own poll then reads every frame and turns into its events (dead zone, the double-A rule, the hat, the trigger axis). `pad detach=true` takes the device out again.
@@ -62,12 +68,12 @@ These memory writes exist only to drive the real exe for comparisons inside the 
 One JSON object per line, UTF-8, over the socket (the client reaches it with `ssh home-workstation ssh -p 2222 -W 127.0.0.1:7878 mcsm@127.0.0.1`).
 
 - On connect: `{"harness":"mcsm","protocol":1,"build":"0.1.0+<commit>","pid":…,"conn":…,"commands":[…]}`.
-- Request: `{"id":<int>,"cmd":"<name>", …arguments}`. Reply: `{"id":…,"ok":true,"result":…}` or `{"id":…,"ok":false,"error":"…"}`. Replies may come out of order (`step`, `wait`, `shot` answer when done).
+- Request: `{"id":<int>,"cmd":"<name>", "server_timeout"?: <s>, …arguments}` (`server_timeout`, default 30: a main-thread command not taken or not returned by then is answered with an error). Reply: `{"id":…,"ok":true,"result":…}` or `{"id":…,"ok":false,"error":"…"}`. Replies may come out of order (`step`, `wait`, `shot` answer when done).
 - After `events.subscribe`, `{"ev":{"type":…,"frame":…,"t":…,…}}` lines arrive between replies.
 
 | command | runs on | arguments → result |
 |---|---|---|
-| `ping`, `help`, `status`, `trace` | any thread | — |
+| `ping`, `help`, `status`, `trace` | any thread | — (`status`: frame, time, dt, fixed dt, gate, paused, presents, capture, `stalled_s`, `hung`) |
 | `lua` | main | `code` → the returned values (JSON; float32 exact with 9 digits). pcall on the main state between frames; `H` is the helper library. No `Yield` there. |
 | `lua.thread` | main | `code` → its returned values as strings, run as the game's `DoString` does (a script thread: `Yield`, `Sleep`, `*AndWait` work) |
 | `h` | main | `fn`, `args` → `H[fn](args…)` (state, scenes, agents, agent, chores, dialog, choices, choose, click, controller_time, debug_buttons, debug_press, switch, project, upvalue, get, emit) |

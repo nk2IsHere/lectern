@@ -3,8 +3,8 @@
 //! function that holds it while paused and counts steps. A held turn returns
 //! true, what the frame returns while its window exists [EXE 0x6563c2–0x6563f6].
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{unbounded, Receiver, Sender};
@@ -18,6 +18,78 @@ struct Job {
     run: fn(&Value, Reply),
     req: Value,
     reply: Reply,
+    /// 0 queued, 1 running, 2 returned (the watchdog's view).
+    state: Arc<AtomicU8>,
+}
+
+/// A main-thread command the watchdog keeps an eye on: its guard answers
+/// with an error when the main thread doesn't take it, or doesn't return
+/// from it, within `limit` (the request's `server_timeout`, default 30 s), so
+/// a hung game never blocks the client forever. Commands that answer later
+/// (step, wait, shot) return at once and are not timed here.
+struct Watched {
+    name: String,
+    guard: Reply,
+    state: Arc<AtomicU8>,
+    since: Instant,
+    started: Option<Instant>,
+    limit: Duration,
+}
+
+static WATCHED: Mutex<Vec<Watched>> = Mutex::new(Vec::new());
+
+/// The frame counter as the watchdog last saw it change, and when.
+static LAST_FRAME: AtomicU32 = AtomicU32::new(0);
+static LAST_CHANGE: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Seconds since the game's frame counter last moved (watchdog thread,
+/// sampled every 250 ms).
+pub fn stalled_s() -> f64 {
+    let now = exe::frame();
+    let mut lc = LAST_CHANGE.lock().unwrap_or_else(|e| e.into_inner());
+    if LAST_FRAME.swap(now, Ordering::SeqCst) != now || lc.is_none() {
+        *lc = Some(Instant::now());
+    }
+    lc.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)
+}
+
+/// The main loop stopped: no frame for > 5 s while not paused.
+pub fn hung() -> bool {
+    !paused() && stalled_s() > 5.0
+}
+
+pub fn start_watchdog() {
+    let _ = std::thread::Builder::new().name("harness-watchdog".into()).spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let stalled = stalled_s();
+        let mut w = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+        w.retain_mut(|j| {
+            let st = j.state.load(Ordering::SeqCst);
+            if st == 2 || j.guard.answered() {
+                return false;
+            }
+            if st == 1 && j.started.is_none() {
+                j.started = Some(Instant::now());
+            }
+            let (late, what) = match j.started {
+                None => (j.since.elapsed() > j.limit, "was not taken by the main thread"),
+                Some(t) => (t.elapsed() > j.limit, "is still running on the main thread"),
+            };
+            if late {
+                j.guard.guard().err(format!(
+                    "{} {} after {:.0} s (frame {}, no new frame for {:.1} s{}): run `recover` if the game hung",
+                    j.name,
+                    what,
+                    j.limit.as_secs_f64(),
+                    exe::frame(),
+                    stalled,
+                    if paused() { ", paused" } else { "" },
+                ));
+                return false;
+            }
+            true
+        });
+    });
 }
 
 static JOBS: OnceLock<(Sender<Job>, Receiver<Job>)> = OnceLock::new();
@@ -32,7 +104,17 @@ pub fn hooked() -> bool {
 }
 
 pub fn queue(run: fn(&Value, Reply), req: Value, reply: Reply) {
-    let _ = jobs().0.send(Job { run, req, reply });
+    let state = Arc::new(AtomicU8::new(0));
+    let limit = req.get("server_timeout").and_then(Value::as_f64).unwrap_or(30.0).max(1.0);
+    WATCHED.lock().unwrap_or_else(|e| e.into_inner()).push(Watched {
+        name: req.get("cmd").and_then(Value::as_str).unwrap_or("?").to_string(),
+        guard: reply.guard(),
+        state: state.clone(),
+        since: Instant::now(),
+        started: None,
+        limit: Duration::from_secs_f64(limit),
+    });
+    let _ = jobs().0.send(Job { run, req, reply, state });
 }
 
 struct Wait {
@@ -85,7 +167,14 @@ pub fn install() {
 
 unsafe extern "cdecl" fn on_pump(_regs: *mut Registers, _user: usize) {
     while let Ok(job) = jobs().1.try_recv() {
+        if job.reply.answered() {
+            // The watchdog gave up on it; don't run it late.
+            job.state.store(2, Ordering::SeqCst);
+            continue;
+        }
+        job.state.store(1, Ordering::SeqCst);
         (job.run)(&job.req, job.reply);
+        job.state.store(2, Ordering::SeqCst);
     }
     check_waits();
 }

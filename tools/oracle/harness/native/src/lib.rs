@@ -44,6 +44,7 @@ fn init() {
             }
             Err(e) => log::line(&format!("exe hooks off: {e}")),
         }
+        game::start_watchdog();
         server::start();
     });
 }
