@@ -101,11 +101,16 @@ Future<void> buildCargoLibrary(
     'CMAKE': ?_findCmake(),
     // Its generator: the caller's `CMAKE_GENERATOR`, else Ninja on a Linux
     // box with Ninja and no make (Flutter's Linux builds need Ninja, not
-    // make: the player's build image has no make).
+    // make: the player's build image has no make), else on Windows the
+    // newest Visual Studio's (the cmake crate finds Visual Studio through
+    // devenv.exe, which the Build Tools edition lacks, and then falls back to
+    // NMake, which finds no compiler outside a developer prompt).
     'CMAKE_GENERATOR':
         ?(parent['CMAKE_GENERATOR'] ??
         (Platform.isLinux && !_onPath('make') && _onPath('ninja')
             ? 'Ninja'
+            : Platform.isWindows
+            ? _visualStudioGenerator()
             : null)),
     // The app's minimum for rustc and for the C a crate's build.rs
     // compiles (the cc crate reads it; without it cc targeted the SDK's
@@ -240,6 +245,35 @@ String? _visualStudioCmakeDir() {
     final root = '${r.stdout}'.trim().split('\n').first.trim();
     if (r.exitCode != 0 || root.isEmpty) return null;
     return '$root\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin';
+  } on ProcessException {
+    return null;
+  }
+}
+
+/// The CMake generator of the newest Visual Studio (e.g. "Visual Studio 17
+/// 2022"), found with vswhere; null without one.
+String? _visualStudioGenerator() {
+  final pf =
+      Platform.environment['ProgramFiles(x86)'] ?? r'C:\Program Files (x86)';
+  final vswhere = '$pf\\Microsoft Visual Studio\\Installer\\vswhere.exe';
+  if (!File(vswhere).existsSync()) return null;
+  try {
+    String? query(String property) {
+      final r = Process.runSync(vswhere, [
+        '-latest',
+        '-products',
+        '*',
+        '-property',
+        property,
+      ]);
+      final v = '${r.stdout}'.trim().split('\n').first.trim();
+      return r.exitCode == 0 && v.isNotEmpty ? v : null;
+    }
+
+    final version = query('installationVersion');
+    final year = query('catalog_productLineVersion');
+    if (version == null || year == null) return null;
+    return 'Visual Studio ${version.split('.').first} $year';
   } on ProcessException {
     return null;
   }
