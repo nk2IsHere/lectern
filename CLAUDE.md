@@ -30,6 +30,7 @@ Project memory lives in this repo, not in the per-user Claude memory dir. Put ea
 - [Feedback: agent workflow](docs/memory/feedback-agent-workflow.md): agents build in private mirrors (never data/work/mcsm-head), play.sh builds HEAD, runs unattended+silent, verify rendering in real time, user evidence beats "the exe does the same", commit by pathspec/temp index
 - [Feedback: commit own paths](docs/memory/feedback-commit-own-paths.md): `git commit -- <paths>` only; the user stages their own edits in this tree
 - [Feedback: no skipped bugs](docs/memory/feedback-no-skipped-bugs.md): every reported bug is fixed or proven faithful with exe evidence; leftovers go straight back to an agent, never "should I schedule it?"
+- [Feedback: don't interrupt agents](docs/memory/feedback-dont-interrupt-agents.md): no status/measurement requests mid-implementation; reports at the end; pass user concerns on as goals, not report tasks
 - [Decision: mod/patch list](docs/memory/decision-mod-patch-list.md): shipped-game behaviour the user wants changed later goes in docs/mods/README.md; the port stays faithful by default
 - [Feedback: use clean-work.sh](docs/memory/feedback-use-clean-work.md): free disk with tools/toolchain/clean-work.sh (it keeps .in-use dirs), not by hand
 - [Decision: SP2 converters](docs/memory/decision-sp2-converters.md): approved D1–D7 (glTF+PNG, .fscene per scene, typed-JSON mirror, glTF clips, own FMOD tooling, pure-Dart converters + render proof)
