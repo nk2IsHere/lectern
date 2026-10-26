@@ -142,8 +142,10 @@ external bool _mcsmReplay(
   int count,
 );
 
-/// Whether [mcsmWriteTextureDirect] can write (patch 0009, mcsm7).
-bool get mcsmDirectTextureWrites => (mcsmEngineFeatures & 16) != 0;
+/// Whether [mcsmWriteTextureDirect] can write (patch 0009, mcsm7, bit 16):
+/// Metal only (macOS, iOS); elsewhere textures upload the usual way.
+bool get mcsmDirectTextureWrites =>
+    (mcsmEngineFeatures & 16) != 0 && (io.Platform.isMacOS || io.Platform.isIOS);
 
 /// Writes [bytes] (the whole base level) straight into [texture]'s memory:
 /// no staging buffer and no command buffer (Metal's replaceRegion on a
