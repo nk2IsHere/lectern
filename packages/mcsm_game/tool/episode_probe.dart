@@ -131,6 +131,9 @@ void main(List<String> args) {
   final pilot = Autopilot(s);
   final marks = <String>[];
   var progress = 0.0;
+  // The last progress or new dialog chore (stall detection only).
+  var activity = 0.0;
+  final startedChores = <String>{};
   var seen = 0;
   var stalled = false;
   final sw = Stopwatch()..start();
@@ -348,6 +351,17 @@ void main(List<String> args) {
           '(wall ${sw.elapsed.inSeconds} s)',
         );
       }
+      // A dialog chore never started before (an amb_ timed beat, a chored
+      // move): the game is busy, though the driver may still act.
+      if (type == 'chore_start' &&
+          ((l['priority'] as num?) ?? 0) >= 9800 &&
+          startedChores.add('${l['file']}')) {
+        activity = t;
+        if (stalled) {
+          marks.add('${t.toStringAsFixed(1)} resumed');
+          stalled = false;
+        }
+      }
       // A line in a play mode (a free walk's nag) is no progress.
       if (type == 'line_start' && freewalk != null) {
         final pm = s.lua.sm.doString('return tostring(Game_IsPlayMode())');
@@ -358,6 +372,7 @@ void main(List<String> args) {
           type == 'scene_open' ||
           (type == 'chore_start' && '${l['file']}'.contains('cs_'))) {
         progress = t;
+        if (activity < t) activity = t;
         if (stalled) {
           marks.add('${t.toStringAsFixed(1)} resumed');
           stalled = false;
@@ -607,7 +622,7 @@ void main(List<String> args) {
         }
       }
     }
-    if (!stalled && t - progress > 60) {
+    if (!stalled && t - activity > 60) {
       stalled = true;
       final r = s.lua.sm.doString(
         'return tostring(Game_IsPlayMode()) .. "|" .. '
@@ -615,7 +630,7 @@ void main(List<String> args) {
         'tostring(AgentGetProperty("logic_script", "Script - Current"))',
       );
       marks.add(
-        '${t.toStringAsFixed(1)} STALL since ${progress.toStringAsFixed(1)}: '
+        '${t.toStringAsFixed(1)} STALL since ${activity.toStringAsFixed(1)}: '
         'playmode|dialog|script = ${r.isEmpty ? '?' : r.first}',
       );
       for (final (id, _) in [...s.dlg.instances]) {
@@ -627,7 +642,7 @@ void main(List<String> args) {
         );
       }
     }
-    if (stalled && t - progress > 300) break;
+    if (stalled && t - activity > 300) break;
   }
   marks.add(
     'end t=${s.runtime.time.toStringAsFixed(1)} '
