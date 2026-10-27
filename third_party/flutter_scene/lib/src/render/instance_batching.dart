@@ -28,8 +28,12 @@ abstract interface class OpaqueBatchRecord {
 /// instanced draw of the caller's own, for materials the engine's batching
 /// can't merge (each item its own material instance, skinned items).
 abstract interface class OpaqueInstancer {
-  /// Called as a scene encoder starts (keys are per pass).
+  /// Called as a scene encoder starts.
   void beginPass();
+
+  /// The fewest records a key's run must have to draw through [encode]; a
+  /// shorter run draws as usual, record by record.
+  int get minRun;
 
   /// The key [item]'s opaque draw of [geometry] with [material] through
   /// [pipeline] merges by, the same object for draws that may share one
@@ -67,6 +71,7 @@ int opaqueBatchEnd(
   List<OpaqueBatchRecord> records,
   int start, {
   bool froxelLighting = false,
+  int minInstancerRun = 2,
 }) {
   final first = records[start];
   // mcsm P38: a run of one instancer key draws as the instancer's.
@@ -78,7 +83,7 @@ int opaqueBatchEnd(
         records[end].fade == first.fade) {
       end++;
     }
-    return end;
+    if (end - start >= minInstancerRun) return end;
   }
   // Skinned and morphed items carry per-item state (skeleton, weights)
   // bound outside the instance buffer, so they draw unbatched. Batching also

@@ -229,6 +229,8 @@ bool get mcsmMultipleColorAttachments {
 /// by member (glUniform*), where a big array runs into the stage's uniform
 /// vector limit, so GLES callers keep such data in a texture.
 bool get mcsmUniformArraysInBlocks {
+  // MCSM_UNIFORM_ARRAYS=0: as on GLES (checks).
+  if (io.Platform.environment['MCSM_UNIFORM_ARRAYS'] == '0') return false;
   if (io.Platform.isMacOS || io.Platform.isIOS) return true;
   final bits = mcsmEngineFeatures;
   return (bits & 1024) != 0 && mcsmBackend == 'vulkan';

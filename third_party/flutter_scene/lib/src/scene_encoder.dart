@@ -2235,6 +2235,7 @@ base class SceneEncoder {
         _opaqueRecords,
         index,
         froxelLighting: froxelLighting,
+        minInstancerRun: opaqueInstancer?.minRun ?? 2,
       );
       // Only a capture asks why a run ended; steady state skips the walk.
       final batchBreak = activeDrawRecorder == null

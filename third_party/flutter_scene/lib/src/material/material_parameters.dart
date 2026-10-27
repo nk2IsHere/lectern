@@ -180,6 +180,10 @@ class MaterialParameters {
   /// overrides.
   Map<String, Object> get assignedValues => Map.unmodifiable(_assigned);
 
+  /// mcsm P39: bumped whenever a sampler's texture or options may have
+  /// changed, so a caller can keep what it read from them.
+  int samplerRevision = 0;
+
   /// The names of the scalar/vector parameters in this material.
   Iterable<String> get parameterNames => _layout.keys;
 
@@ -338,6 +342,7 @@ class MaterialParameters {
     _layout = newLayout;
     _fastVec4.clear();
     _samplers = newSamplers;
+    samplerRevision++;
     _defaults = Map.of(newDefaults);
     _overridden.removeWhere(
       (name) => !newLayout.containsKey(name) && !newSamplers.containsKey(name),
@@ -378,6 +383,7 @@ class MaterialParameters {
       entry.value
         ..texture = source?.texture
         ..sampler = source?.sampler;
+      samplerRevision++;
     }
   }
 
@@ -469,6 +475,7 @@ class MaterialParameters {
     _assigned[name] = texture;
     slot.texture = texture;
     slot.sampler = sampler;
+    samplerRevision++;
   }
 
   /// Restores a sampler to its declared placeholder.
@@ -482,6 +489,7 @@ class MaterialParameters {
     _assigned.remove(name);
     slot.texture = null;
     slot.sampler = null;
+    samplerRevision++;
   }
 
   /// Effective value of a float parameter, the assigned value if set,

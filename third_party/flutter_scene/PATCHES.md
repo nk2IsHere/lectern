@@ -292,3 +292,11 @@ A vertex shader including the skinned body may first define `SKIN_JOINT_BASE` wi
 Files: `scene_encoder.dart`, `render/instance_batching.dart`.
 
 `SceneEncoder.opaqueInstancer` (an `OpaqueInstancer`; null by default): each opaque record may take a key from it (`keyOf`, after the pipeline is resolved; not for coverage pre-draws or the debug fallback). A key's records sort together (they take the first member's material order key) and draw as one run through `encode(OpaqueRunContext, items)`, the context giving the pass, transients, lighting, camera and the encoder's depth offsets for a material. The encoder forgets its bound state around the run. For materials flutter_scene's own batching can't merge: each item its own material instance, skinned items. mcsm_look_scene's `TtMeshInstancer` (instanced TtMesh colour stages with per-instance constant blocks) is the one user. Unset, nothing changes.
+
+P38 also takes `OpaqueInstancer.minRun`: a key's run shorter than that draws record by record as usual (`opaqueBatchEnd(minInstancerRun:)`).
+
+## P39: a sampler revision (perf3)
+
+Files: `material/material_parameters.dart`.
+
+`MaterialParameters.samplerRevision` is bumped whenever a sampler's texture or options may have changed (`setTexture`, `clearTexture`, a layout refresh, `copyStateFrom`), so a caller can keep what it read from them: mcsm_look_scene's TtMesh instancer keeps each item's instancing key while its material, geometry, pipeline and this revision hold.
