@@ -6,6 +6,9 @@ type: project
 
 Read this first when taking over as coordinator. It replaces [[status-handover-2026-10-19]] (that file keeps the history up to 2026-10-25; read it only for old detail). main = c54ee27e at writing time. No agent is running; nothing is in the landing gate.
 
+## Update 2026-10-27
+- **mcsm8 PUBLISHED and landed** (Vulkan default on Windows/Linux, GLES fallback; RELEASE = engine-deb287481e3c-mcsm8; Mac data/engine fetched). engine7 DONE. farlands DONE (run 2 all fixed or faithful; hang tooling: harness timeouts, DLL watchdog, tools/oracle/recover.sh). VM 1 is 8 GB / 6 cores. Running: perf3 (final perf round, src-perf3 / fix-perf3, notes agents/perf3/NOTES.md). Next after perf3: Ep106–Ep108 bring-up (episode_check). Open question to the user: Vulkan SDK on the tablet for a validation run (the install was refused by the permission system).
+
 ## Update 2026-10-26 (session paused for the session limit) — read this before the 10-25 sections below
 
 - **Landed today:** ep105 round 3 (render holds last n frames and ≥ n/60 s; d1/d5/d6 proven faithful); mcsm7 (engine 0009–0012, flutter_gpu G6/G7, flutter_scene P32–P34, gpu_smoke). **mcsm7 is PUBLISHED** (GitHub release engine-deb287481e3c-mcsm7, 13 assets), RELEASE = mcsm7 on main, and the Mac's data/engine/macos-arm64 is fetched from it.
