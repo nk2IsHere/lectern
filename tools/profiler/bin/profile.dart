@@ -120,12 +120,19 @@ Future<void> main(List<String> args) async {
       }
       result['traces'] = traces;
     }
-    final tl = await vm.getVMTimeline(
-      timeOriginMicros: origin,
-      timeExtentMicros: end - origin,
-    );
+    // The target may have ended while the traces were read (a bounded
+    // run): what was collected is still written.
+    Timeline? tl;
+    try {
+      tl = await vm.getVMTimeline(
+        timeOriginMicros: origin,
+        timeExtentMicros: end - origin,
+      );
+    } on Object catch (e) {
+      stderr.writeln('$name: no timeline ($e)');
+    }
     final events = [
-      for (final e in tl.traceEvents ?? <TimelineEvent>[])
+      for (final e in tl?.traceEvents ?? <TimelineEvent>[])
         if (e.json case final Map<String, Object?> j) j,
     ];
     result['gc'] = gcSummary(events, seconds);
