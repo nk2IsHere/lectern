@@ -1,6 +1,6 @@
 ---
 name: decision-finish-s1-first
-description: Before any S2 work, finish every S1 run (Ep108, the perf round, the open bugs); the user then plays S1 sessions and reports bugs, with less emphasis on cut jumps (proven to be the original game's)
+description: Before any S2 work, finish every S1 run (Ep108, the perf round, the open bugs); the user then plays S1 sessions and reports bugs (cut jumps de-emphasised); after the Ep105–108 bugs, a refactoring session; then S2
 type: project
 ---
 
@@ -13,3 +13,5 @@ User, 2026-10-27: "before s2 lets finalize all runs related to s1, and ill do ga
 - Then the user plays S1 sessions and reports bugs with F7/F12. Group them by cause and send them to agents, as before ([[feedback-no-skipped-bugs]]).
 - Cut jumps: the user will report fewer of them. When one is reported, a quick data/exe check that it's the game's own is enough; don't open deep investigations into cut snaps by default.
 - Related: [[goal-unified-engine]], [[status-handover-2026-10-25]].
+
+User, 2026-10-27 (later): "before we start s2 but after we are done with bugs of s1 eps 105-108 i'd like to have refactoring session". Order: S1 runs → the user's play sessions and the Ep105–108 bug fixes → **a refactoring session** (scope to agree with the user when it starts) → S2.
