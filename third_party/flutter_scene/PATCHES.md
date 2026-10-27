@@ -265,3 +265,9 @@ Files: `fmat/target_shader_bundle.dart`, `gpu/*/mcsm_engine.dart`.
 - A vertex stage that declares `flat out uint mcsm_viewport_index` gets, in the bundle's metal_desktop source, `uint mcsm_viewport_index [[viewport_array_index]]` in place of the `[[user(locnN)]]` output impellerc wrote (`metalViewportIndexBundle`, before P8 compiles the library). impellerc's SPIRV-Cross refuses `gl_ViewportIndex` below MSL 2.1, while the source is compiled with the newest language version. Bundles without it pass unchanged; other backends keep a plain output nobody reads.
 - `mcsmViewportArrays` (feature bit 256, macOS/iOS only) and `mcsmSetViewports(pass, viewports, scissors:)`: up to 16 viewports for the draws that follow (patch 0011); false elsewhere, where the caller draws per tile. An empty list goes back to one viewport.
 - `mcsmFirstInstanceDraws` (bit 512): flutter_gpu G7's `firstInstance` is one engine call (patch 0012).
+
+## P35: a draw recorder across the graph's passes (perf3)
+
+Files: `render/render_graph.dart`, `render/draw_recorder.dart`.
+
+A `DrawRecorder` installed outside the render graph (`activeDrawRecorder`) stays installed across its passes (the graph used to clear it after each pass even when it had installed none), and `debugGraphPassName` names the pass being executed (null outside the graph). The player's draw census (`MCSM_DRAW_CENSUS`, apps/mcsm_player `debug/draw_census.dart`) records every draw of a frame with its pass this way. Unset, nothing changes.

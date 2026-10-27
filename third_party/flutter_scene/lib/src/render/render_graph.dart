@@ -448,10 +448,15 @@ class RenderGraph {
         _passStart.copyFrom(activeRenderCounters);
       }
       observer?.onPassBegin(pass, i);
+      // mcsm P35: a recorder installed outside the graph (the player's draw
+      // census) stays installed across the passes; the pass's name says
+      // which pass a draw belongs to.
+      final outerRecorder = activeDrawRecorder;
       if (recorder != null) {
         recorder.clearContext();
         activeDrawRecorder = recorder;
       }
+      debugGraphPassName = pass.name;
       if (timeline) developer.Timeline.startSync(pass.name);
       stopwatch
         ..reset()
@@ -459,7 +464,8 @@ class RenderGraph {
       try {
         pass.execute(context);
       } finally {
-        activeDrawRecorder = null;
+        activeDrawRecorder = recorder == null ? outerRecorder : null;
+        debugGraphPassName = null;
       }
       stopwatch.stop();
       if (timeline) developer.Timeline.finishSync();

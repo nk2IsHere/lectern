@@ -113,3 +113,7 @@ abstract interface class DrawRecorder {
 
 /// The recorder for the pass being encoded, or null outside a capture.
 DrawRecorder? activeDrawRecorder;
+
+/// The render graph pass being executed, or null outside the graph (mcsm
+/// P35: the player's draw census names each draw's pass).
+String? debugGraphPassName;

@@ -14,6 +14,7 @@ import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
 import 'src/app/args.dart';
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/gpu_bench.dart';
+import 'src/app/debug/draw_census.dart';
 import 'src/app/debug/gpu_pass_log.dart';
 import 'src/app/player_host.dart';
 
@@ -55,6 +56,10 @@ Future<void> main(List<String> argv) async {
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   final passLog = Platform.environment['MCSM_GPU_PASS_LOG'];
   if (passLog != null && passLog.isNotEmpty) installGpuPassLog(passLog);
+  // MCSM_DRAW_CENSUS=<file>[,<n>]: every draw of one frame in n
+  // (debug/draw_census.dart), for counting what could be instanced.
+  final census = Platform.environment['MCSM_DRAW_CENSUS'];
+  if (census != null && census.isNotEmpty) installDrawCensus(census);
   // MCSM_DISPLAY_DECODE=1: the Tt look's former resolve (a decode pass to
   // linear, the resolve's sRGB encode back) instead of the display-space
   // passthrough (comparisons).
