@@ -18,8 +18,11 @@ class MetaFile {
     this.root,
     this.debug,
     this.async,
-    this._reg,
-  );
+    this._reg, {
+    Uint8List? defaultStored,
+    Uint8List? defaultInflated,
+  }) : _defaultStored = defaultStored,
+       _defaultInflated = defaultInflated;
 
   static MetaFile parse(ByteSource src, MetaTypeRegistry reg) {
     final h = parseMetaHeader(src);
@@ -48,15 +51,27 @@ class MetaFile {
       throw TelltaleFormatError('empty class table', source: src.name);
     }
     final base = h.headerSize;
-    final def = src.read(base, h.defaultSize);
+    final stored = src.read(base, h.defaultSize);
+    // A compressed default section (size flag 0x80000000; one shipped page,
+    // generatedLog105A_Page1546.epage) is a ZCTT container like a compressed
+    // debug section. Its last chunk is zero-padded, so the value ends before
+    // the inflated bytes do.
+    var def = stored;
+    if (h.compressed[0]) {
+      final c = openContainer(MemoryByteSource(stored, name: src.name));
+      def = c.read(0, c.length);
+    }
     final r = MetaReader(def, reg, source: src.name, fileVersions: names);
     final root = r.read(rootType);
     if (r.pos != def.length) {
-      throw TelltaleFormatError(
-        '${def.length - r.pos} trailing bytes in default section',
-        source: src.name,
-        offset: base + r.pos,
-      );
+      final padding = h.compressed[0] && def.skip(r.pos).every((b) => b == 0);
+      if (!padding) {
+        throw TelltaleFormatError(
+          '${def.length - r.pos} trailing bytes in default section',
+          source: src.name,
+          offset: base + r.pos,
+        );
+      }
     }
     return MetaFile._(
       h,
@@ -65,6 +80,10 @@ class MetaFile {
       src.read(base + h.defaultSize, h.debugSize),
       src.read(base + h.defaultSize + h.debugSize, h.asyncSize),
       reg,
+      defaultStored: h.compressed[0] ? stored : null,
+      defaultInflated: h.compressed[0]
+          ? Uint8List.sublistView(def, 0, r.pos)
+          : null,
     );
   }
 
@@ -75,6 +94,12 @@ class MetaFile {
   final Uint8List async;
   MetaTypeRegistry get registry => _reg;
   final MetaTypeRegistry _reg;
+
+  /// A compressed default section as stored and its value's inflated bytes:
+  /// [toBytes] writes the stored container back while the value still
+  /// serializes to those bytes (deflate output isn't reproducible), and the
+  /// value uncompressed (flag cleared) once it has changed.
+  final Uint8List? _defaultStored, _defaultInflated;
 
   /// The debug section as a list of length-prefixed strings (symbol and handle
   /// names, e.g. LanguageDB `<id>.lang`/anm/wav), or null if it isn't that shape.
@@ -117,14 +142,23 @@ class MetaFile {
   }
 
   Uint8List toBytes() {
-    final body = (MetaWriter(_reg)..write(rootType, root)).takeBytes();
+    var body = (MetaWriter(_reg)..write(rootType, root)).takeBytes();
+    final compressed = [...header.compressed];
+    if (compressed[0]) {
+      final inflated = _defaultInflated;
+      if (inflated != null && _sameBytes(body, inflated)) {
+        body = _defaultStored!;
+      } else {
+        compressed[0] = false;
+      }
+    }
     final w = MetaWriter(_reg)
       ..bytes(
         Uint8List.fromList(header.version.split('').reversed.join().codeUnits),
       );
     final sizes = [body.length, debug.length, async.length];
     for (var i = 0; i < 3; i++) {
-      w.u32(sizes[i] | (header.compressed[i] ? 0x80000000 : 0));
+      w.u32(sizes[i] | (compressed[i] ? 0x80000000 : 0));
     }
     w.u32(header.classes.length);
     for (final c in header.classes) {
@@ -138,4 +172,12 @@ class MetaFile {
       ..bytes(async);
     return w.takeBytes();
   }
+}
+
+bool _sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

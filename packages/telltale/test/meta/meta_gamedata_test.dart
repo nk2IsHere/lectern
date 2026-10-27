@@ -53,11 +53,11 @@ void main() {
     // REPORT-particles §1: the ParticleProperties tail codec.
     ('particle', 1, 0),
     ('sprite', 1, 0),
-    // Event stores and their flushed pages (the generated choice logs).
-    // generatedLog105A_Page1546.epage's default section is compressed
-    // (ZCTT, size flag 0x80000000), which MetaFile doesn't read yet.
+    // Event stores and their flushed pages (the generated choice logs);
+    // generatedLog105A_Page1546.epage's default section is compressed (ZCTT,
+    // size flag 0x80000000).
     ('estore', 1, 0),
-    ('epage', 1, 1),
+    ('epage', 1, 0),
   ]) {
     test('$ext: block-exact parse and byte round-trip', () {
       final (n, failures) = sweep(ext, every: every);

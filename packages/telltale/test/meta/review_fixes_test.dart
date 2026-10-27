@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:telltale/telltale.dart';
+import 'package:telltale/testing.dart';
 import 'package:test/test.dart';
 
 final reg = MetaTypeRegistry.s1;
@@ -167,4 +168,29 @@ void main() {
       expect(names.nameOf(crc64OfName('x.anm')), 'x.anm');
     },
   );
+
+  test('a compressed default section (ZCTT, zero-padded) reads and '
+      'round-trips', () {
+    final plain = metaFileBytes('PropertySet', ps());
+    final h = parseMetaHeader(MemoryByteSource(plain));
+    final body = plain.sublist(h.headerSize, h.headerSize + h.defaultSize);
+    final zctt = wrapChunked(
+      Uint8List.fromList([...body, ...List.filled(16, 0)]),
+      kind: ContainerKind.zctt,
+    );
+    final bytes =
+        (MetaWriter(reg)
+              ..bytes(Uint8List.fromList('5VSM'.codeUnits))
+              ..u32(zctt.length | 0x80000000)
+              ..u32(0)
+              ..u32(0)
+              ..u32(1)
+              ..u64(crc64OfName('PropertySet'))
+              ..u32(reg.versionOf('PropertySet')!)
+              ..bytes(zctt))
+            .takeBytes();
+    final f = MetaFile.parse(MemoryByteSource(bytes), reg);
+    expect(f.root, isA<MetaPropertySet>());
+    expect(f.toBytes(), bytes);
+  });
 }
