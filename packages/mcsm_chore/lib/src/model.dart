@@ -277,6 +277,12 @@ class ResourceData {
   final Map<String, double> groupInclude;
   final Map<String, Control> controls;
 
+  /// [controls]' values in order, for the per-frame walks (perf4: iterating
+  /// the map's values allocated an iterable and an iterator each time).
+  late final List<Control> controlList = controls.values.toList(
+    growable: false,
+  );
+
   /// The control animation's `SkeletonPoseValue`s (kind 8): per-bone poses
   /// that enter the agent's skeleton pose mixer at this resource's priority
   /// (0x7df970 → 0x690db0). Kept apart from [controls] (not keyframed; every

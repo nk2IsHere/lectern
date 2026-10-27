@@ -67,9 +67,11 @@ class ResourceBinding {
       // SetTimePercent (0x5fca50): Time × length through SetTime.
       controller.setTime(timeCurve!.evalFloat(choreTime) * controller.length);
     }
+    // Explicit null checks: `?.`/`??` on a double boxes it (perf4).
+    final cc = contributionCurve, ac = additiveCurve;
     controller
-      ..ownContribution = contributionCurve?.evalFloat(choreTime) ?? 1
-      ..additiveMix = 1 - (additiveCurve?.evalFloat(choreTime) ?? 0);
+      ..ownContribution = cc == null ? 1.0 : cc.evalFloat(choreTime)
+      ..additiveMix = 1 - (ac == null ? 0.0 : ac.evalFloat(choreTime));
     nested?.update();
   }
 

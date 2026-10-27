@@ -527,7 +527,9 @@ class ChoreEngine {
         }
       }
     }
-    for (final pc in _wantValues ? clip.properties.values : const <Control>[]) {
+    final pcs = _wantValues ? clip.propertyList : const <Control>[];
+    for (var pci = 0; pci < pcs.length; pci++) {
+      final pc = pcs[pci];
       if (pc.disabled || pc.kind != _kindProperty) continue;
       layer.prop(_name(pc), pc, c.time, c.priority, w, 1);
     }
@@ -1367,15 +1369,19 @@ class ChoreEngine {
     // mFlags & 1 of the resource (0x569bc7) or the receiving chore agent
     // (0x7df9b1).
     final agentDrops = ai.agent.flags & 1 != 0;
-    for (final b in ai.bindings) {
+    // Indexed, and no per-binding closures (perf4: each allocated a
+    // context and a closure per binding per frame).
+    final bindings = ai.bindings;
+    for (var bi = 0; bi < bindings.length; bi++) {
+      final b = bindings[bi];
       final w = b.contribution;
       if (w < 1e-5) continue;
       final r = b.resource;
       final rc = b.controller;
       // The targeted-blocking frame wraps movers only (values pass).
       final target = _wantValues ? _target(ai, b) : null;
-      // A non-additive mover value: T (this resource's), then the outer frame.
-      JointValue framed(JointValue v) => _compose(frame, _compose(target, v));
+      // A non-additive mover value: T (this resource's), then the outer
+      // frame ([_framed]).
       final gm = _groupMask(r.groupInclude, sk);
       // Non-skeletal values under a non-empty include are kept when the pref
       // is on or the receiving chore agent has mFlags & 2 (0x7e04f6).
@@ -1578,7 +1584,9 @@ class ChoreEngine {
           }
         }
         if (_wantValues && !dropProps) {
-          for (final c in clip.properties.values) {
+          final cs = clip.propertyList;
+          for (var ci = 0; ci < cs.length; ci++) {
+            final c = cs[ci];
             if (c.disabled || c.kind != _kindProperty) continue;
             // Resource or chore-agent mFlags & 1 drops the values flagged
             // 0x400000 (clip `Scene: Location Info` keys) with the kind-4
@@ -1597,9 +1605,8 @@ class ChoreEngine {
               b.additiveMix,
               // 0x400000: each LocationInfo key's agent name resolves up the
               // remap chain (0x569eec, REPORT-attachments §3.4).
-              map: c.flags & 0x400000 != 0
-                  ? (v) => _resolveLocation(ai, v)
-                  : null,
+              engine: this,
+              resolveIn: c.flags & 0x400000 != 0 ? ai : null,
             );
           }
         }
@@ -1634,7 +1641,7 @@ class ChoreEngine {
               if (c.transformAt(b.time) case final v?) {
                 to.add(
                   jointEntry(
-                    framed(_joint(v)),
+                    _framed(frame, target, _joint(v)),
                     priority: rc.priority,
                     weight: w,
                   ),
@@ -1661,7 +1668,9 @@ class ChoreEngine {
       // property; Time/contribution/additive, kind-7 targeted absoluteNode and
       // audio parameters (33+) never reach the agent; disabled values are
       // parked (0x6b3710).
-      for (final c in _wantValues ? r.controls.values : const <Control>[]) {
+      final cs = _wantValues ? r.controlList : const <Control>[];
+      for (var ci = 0; ci < cs.length; ci++) {
+        final c = cs[ci];
         if (c.disabled || c.values.isEmpty) continue;
         switch (c.kind) {
           case _kindMover:
@@ -1689,7 +1698,7 @@ class ChoreEngine {
             // Flag 0x100000: the transient mixer +0x74 (0x7da99a).
             if (c.transformAt(b.time) case final v?) {
               (_isTransient(c) ? layer.transient : layer.mover).add(
-                jointEntry(framed(_joint(v)), priority: rc.priority, weight: w),
+                jointEntry(_framed(frame, target, _joint(v)), priority: rc.priority, weight: w),
               );
             }
           case _kindProperty when !dropProps:
@@ -1708,9 +1717,8 @@ class ChoreEngine {
               rc.priority,
               w,
               b.additiveMix,
-              map: c.flags & 0x400000 != 0
-                  ? (v) => _resolveLocation(ai, v)
-                  : null,
+              engine: this,
+              resolveIn: c.flags & 0x400000 != 0 ? ai : null,
             );
           default:
         }
@@ -1761,10 +1769,15 @@ class ChoreEngine {
               if (j < 0 || j >= sk.joints.length) continue;
               // SetHomogeneous goes by bone name (0x690db0), so the joint
               // written takes the flag of the entry naming it, if any.
-              final to = j;
-              homogeneous = p.bones.every(
-                (o) => o.homogeneous || sk.indexOfSymbol(o.crc) != to,
-              );
+              // (A loop, not `every` with a closure: one capturing [sk]
+              // made every call of this method allocate a context; perf4.)
+              homogeneous = true;
+              for (final o in p.bones) {
+                if (!o.homogeneous && sk.indexOfSymbol(o.crc) == j) {
+                  homogeneous = false;
+                  break;
+                }
+              }
             }
             final mw = gm.weights?[j] ?? 1;
             if (mw <= 0) continue;
@@ -1820,6 +1833,15 @@ class ChoreEngine {
     }
     return layer;
   }
+
+  /// A non-additive mover value through the resource's targeted-blocking
+  /// T, then the outer frame: `_compose(frame, _compose(target, v))`.
+  static JointValue _framed(
+    JointValue? frame,
+    JointValue? target,
+    JointValue v,
+  ) =>
+      _compose(frame, _compose(target, v));
 
   static JointValue _joint(Trs t) => JointValue(
     Quaternion(t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]),
@@ -1960,7 +1982,8 @@ class _Layer {
     int priority,
     double weight,
     double additiveMix, {
-    Object? Function(Object?)? map,
+    ChoreEngine? engine,
+    ChoreAgentInst? resolveIn,
   }) {
     // The mixers are keyed by flags too (0x180000): transient values mix
     // apart from persistent ones of the same name.
@@ -1979,7 +2002,9 @@ class _Layer {
                 ? f.evalFloat(t)
                 : c.isColor
                 ? c.colorAt(t)
-                : (map ?? (v) => v)(
+                : _mapped(
+                    engine,
+                    resolveIn,
                     c.type == 'LocationInfo'
                         ? c.locationAt(t)
                         : c.values.step(t),
@@ -1993,29 +2018,41 @@ class _Layer {
         );
   }
 
+  /// A stepped value, its LocationInfo agent resolved up [ai]'s remap
+  /// chain when given (0x400000 values).
+  static Object? _mapped(ChoreEngine? e, ChoreAgentInst? ai, Object? v) =>
+      ai == null ? v : e!._resolveLocation(ai, v);
+
   static MixParts<JointValue>? _mixed(List<MixEntry<JointValue>>? l) =>
       l == null || l.isEmpty ? null : mixJointParts(l, const JointOps());
 
   /// The layer's mixes; the joints are mixed where the parts are used
   /// ([addParts], [ChoreEngine._finish]).
-  _Parts parts() => _Parts(
-    joints,
-    {
-      if (_props case final props?)
-        for (final MapEntry(:key, :value) in props.entries)
-          key: mixParts(value, _propOps![key]!),
-    },
-    _propOps ?? const {},
-    _mixed(_mover),
-    _mixed(_path),
-    _mixed(_relative),
-    _mixed(_transient),
-    {
-      if (_private case final private?)
-        for (final MapEntry(:key, :value) in private.entries)
-          key: mixJointParts(value, const JointOps()),
-    },
-  );
+  _Parts parts() {
+    // No maps for the layers without property or private entries (most):
+    // the shared empty ones (perf4).
+    final props = _props, private = _private;
+    return _Parts(
+      joints,
+      props == null || props.isEmpty
+          ? const {}
+          : {
+              for (final MapEntry(:key, :value) in props.entries)
+                key: mixParts(value, _propOps![key]!),
+            },
+      _propOps ?? const {},
+      _mixed(_mover),
+      _mixed(_path),
+      _mixed(_relative),
+      _mixed(_transient),
+      private == null || private.isEmpty
+          ? const {}
+          : {
+              for (final MapEntry(:key, :value) in private.entries)
+                key: mixJointParts(value, const JointOps()),
+            },
+    );
+  }
 
   /// A nested (or chore-level) mixer's output entering this layer at
   /// [priority], masked by the outer resource's groups; [additiveMix] is the
@@ -2042,7 +2079,7 @@ class _Layer {
         maskScale: maskScale,
       );
     }
-    if (!dropProps) {
+    if (!dropProps && p.props.isNotEmpty) {
       for (final MapEntry(:key, :value) in p.props.entries) {
         if (dropLocation && key.startsWith(_locationKey)) continue;
         propOps[key] ??= p.propOps[key]!;
@@ -2053,6 +2090,8 @@ class _Layer {
           maskScale: maskScale,
         );
       }
+    }
+    if (!dropProps && p.private.isNotEmpty) {
       for (final MapEntry(:key, :value) in p.private.entries) {
         addJointEntriesTo(
           value,

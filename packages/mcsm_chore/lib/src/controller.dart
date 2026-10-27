@@ -84,8 +84,13 @@ class Controller {
   bool get ended => _ended;
 
   /// Own × the parent's (0x5fdb4e); 0 once stopped.
-  double get contribution =>
-      _active ? ownContribution * (parent?.contribution ?? 1) : 0;
+  /// (No `?.`/`??` on the parent's: a nullable double is boxed, and this is
+  /// read for every resource of every chore each frame; perf4.)
+  double get contribution {
+    if (!_active) return 0;
+    final p = parent;
+    return ownContribution * (p == null ? 1.0 : p.contribution);
+  }
 
   /// Play (0x5fc2d0): active, fresh, unpaused.
   void play() {

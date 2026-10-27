@@ -202,6 +202,11 @@ class Clip {
   /// `adabdb16901a7989` (the mouth-shape String track).
   final Map<String, Control> properties;
 
+  /// [properties]' values in order, for the per-frame walks (perf4).
+  late final List<Control> propertyList = properties.values.toList(
+    growable: false,
+  );
+
   /// Kind-4 (mover) values from the sidecar: `absoluteNode` and the like,
   /// routed to the agent's Mover (REPORT-transform-values.md §4).
   final List<Control> movers;
