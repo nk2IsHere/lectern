@@ -470,11 +470,24 @@ FlowChild elemC(
   playPosition: position,
 );
 
-ParallelNode parallelN(int id, int next) => ParallelNode(
-  hdr(id, next: _n(next)),
-  elements: const [],
+ParallelNode parallelN(
+  int id,
+  int next, {
+  List<FlowChild> elements = const [],
+  FlowVisibility vis = FlowVisibility.always,
+}) => ParallelNode(
+  hdr(id, next: _n(next), visibility: vis),
+  elements: elements,
   criteria: _noCriteria,
 );
+
+/// A Parallel element child [id] of [parent] whose chain starts at [first].
+FlowChild pelemC(
+  int id,
+  int first,
+  int parent, {
+  FlowVisibility vis = FlowVisibility.always,
+}) => child(ChildKind.parallelElement, id, first, parent, visibility: vis);
 
 ExitNode exitN(int id, {FlowVisibility vis = FlowVisibility.always}) =>
     ExitNode(hdr(id, visibility: vis));

@@ -42,7 +42,7 @@ The 25th step logs a warning and terminates the instance [`push 0x19` at 0x7cb66
 
 - The top-level `DlgManager` has flags 1|2 [0x55a93d].
 - A jump-and-return organizer has flags 1|4 [0x96f5bb].
-- A Conditional's and a Sequence's organizer have no flags.
+- A Conditional's and a Sequence's organizer and a Parallel's element executors have no flags.
 - A command an executor can't run stays queued.
 
 ## The instance [EXE]
@@ -63,7 +63,7 @@ The 25th step logs a warning and terminates the instance [`push 0x19` at 0x7cb66
 **`JumpTo` (0x7cf010):**
 1. Retire the current node with Stop (vfunc 14):
    - an Exchange does Stop + Kill, no fade;
-   - a Conditional, Sequence or Parallel stops its nested run first.
+   - a Conditional or Sequence stops its nested run first (0x969510); a Parallel stops every element run (0x974860).
 
    There is no end callback and no `NoteExecuted`.
 2. Make the target current, with no visibility check here.
@@ -89,7 +89,7 @@ The step loop then calls `Update()` again in the same frame.
 | Sequence (0x9716e0) | Below: one element per visit, run nested (flags 0). | Done when the nested run ends. |
 | Chore (0x969730) | Below: plays `mChore` at `mPriority`. | Done on the controller's finished flag, as an Exchange. |
 | Exit (0x96e840) | Below: posts a stop-after; status 2 for good. | The instance ends in the same step loop. |
-| Parallel | Not traced. `mcsm_flow` raises a named "unsupported node kind" error and terminates the instance. | — |
+| Parallel (0x974d80) | Below: every element visible when the instance was made runs its chain nested (flags 0), all at once. Status 2. | Done when every element run has ended. |
 
 **`self`** is the context's user-table ref (`DlgGetUserTable`), which no S1 code sets, so `self` is nil [0x443120, INF].
 
@@ -106,6 +106,27 @@ The step loop then calls `Update()` again in the same frame.
 - **Pick next** (0x9735a0): no current element → rebuild; take it if playable. Otherwise index+1 and scan for a playable element. Off the end: complete cycles+1 if uses > 0; a single sequence sets finished (index 0, no target from then on); the others rebuild and rescan, at most twice per call.
 
 **Consequences.** Sequential repeat-final with eOne elements: e0, e1, …, last, last, last … Single: the same, then nothing. Looping: the cycle restarts. Evaluations (modes 2/3) run Init and `GetTarget` too: mode 2 never consumes but may rebuild (and draw); mode 3 consumes.
+
+## Parallel [EXE `DlgNodeInstanceParallel`, vtable 0xc623dc]
+Used once in S1 outside Template.dlog: Ep106 `env_creepyMansionInterior` d0f13a128f5c182e (chain `cs_tippedArrows`), where one element plays an exchange and the other waits 12.8 s, then gives the player an item [LOCAL].
+
+**Fields.** Node: `mPElements` +0xe0, `mElemUseCriteria` +0x110 [member desc 0x5e25b5]. The instance never reads the criteria. Element (`PElement`): no fields of its own.
+
+**Init** (vfunc 4 = 0x975d60 → 0x975610; `CreateInstance` runs it for every instance, look-aheads and probes included): status 1, then one `ElemInstance` per element in child order (vfunc 8 = 0x975050). An element is kept only if it is visible at that moment (0x974be0, its own `IsVisible`). Each kept element gets a `DlgExecutor` of its own (0x7cc920, flags 0). So element visibility is tested once, when the node's instance is made, before the node's own visibility.
+
+**Update** (0x974d80):
+- The visibility prologue and the finder's stop check, as the other kinds.
+- **Status 1:** count (modes 1 and 3). Then, in every mode, each kept element's chain starts in its executor (`RunDlg` 0x7ca2b0 with `runNow` 1 [0x974f7f]), in element order. The run's context is the `ElemInstance` (an organizer passes its node instance the same way), built from the Parallel instance (0x974900 → 0x7bd740), so it shares the instance id, runtime props and command queue [INF: the copy itself not traced field by field]. It is stepped at once. Status 2, even when every chain ended at once or no element was kept, so the node always takes at least one more update.
+- **Later updates:** each executor's update (0x7cb3d0, the same 25-step loop as the top level) in element order. The node is done (3) when the executors hold no instance between them [0x97501c].
+- Flags 0: an element run takes no jump, return or stop-after. A Jump or a choice in an element posts a command that the top level takes after the Parallel's update, retiring the Parallel; an Exit in an element ends the whole instance.
+
+**Elements** get no child callback and no `NoteExecuted`. The node itself gets the usual begin/end callbacks (type 16) and `advance`'s `NoteExecuted`.
+
+**Retire** (vfunc 9 = 0x974860): every element executor is stopped (0x7c9d00), then the base Stop, which does nothing. A jump or `DlgStop` therefore cuts the element exchanges (Stop + Kill).
+
+**Leaf and pause.** The leaf (vfunc 7) is the base 0x7bde30, the Parallel itself. `DlgGetCurrentNode` returns the Parallel and `DlgGetCurPlaybackController` returns nil while it runs. Pause and resume (vfuncs 10/11) are the base no-ops. The leaf *instance* (vfunc 12 = 0x9748b0, used by `DlgPause`/`DlgResume`/`DlgStopAfterNodeCompletes` through 0x7cdda0) is the first kept element's nested instance, while its executor holds exactly one.
+
+**Evaluations** (modes 2 and 3) start the element runs too, so the node finder searches every element chain in element order. Only mode 3 counts the node.
 
 ## Exit [EXE 0x96e840]
 No visibility prologue. Mode 1: count, post a stop-after command (type 3, priority 1000 [0xc626c8], 0x7d03c0), status 2 (and 2 on every later update). The top-level executor takes it in the same step loop and releases its current node (0x7cdd80); the next `Update` finds no node, so the instance ends: finished callbacks, then removal (choice registrations, idle group, dialog-end callbacks, retire scripts). The Exit gets no end callback and no `NoteExecuted`; the pending deque is never popped. Nested executors can't take a type 3 (flags 0 or 1|4), so an Exit inside a case, element or jump-and-return chain holds there and ends the whole top-level instance. Mode 2: status 2 (the walk halts, uncounted). Mode 3: counted, done.
@@ -317,17 +338,18 @@ So the treehouse blocker plays at **−500**. SP3's −499 was off by one.
 - **`DlgRun` with a child** (a choice or case) starts the child's chain; the child's input conditions take input ids like a registration.
 - **`DlgPause(id)`** skips the instance in the update and pauses its current Exchange's controller and its Time conditions (their elapsed time freezes); `DlgResume` undoes it.
 - **`DlgStop(id[, fire])`**: deferred while the manager updates; the current node is retired, the finished callbacks fire unless `fire` is false, then the instance is removed. `DlgStopAll` and a scene RemoveAll don't fire them.
-- **Leaf queries** (`DlgGetCurrentNode/Dialog/CurPlaybackController`) follow nested runs to the innermost node; the controller only for an Exchange once played.
+- **Leaf queries** (`DlgGetCurrentNode/Dialog/CurPlaybackController`) follow nested runs to the innermost node through vfunc 7 (a Conditional's, Sequence's or jump-and-return Jump's run, not a Parallel's); the controller only for an Exchange or Chore once played.
+- **The leaf instance** (0x7cdda0) is a different walk, through vfunc 12: a Conditional's or Sequence's nested instance, a Parallel's first element instance, never a Jump's (base 0x7be4f0). `DlgPause`/`DlgResume` pause or resume that instance's current node (0x7cdd60 → vfunc 10/11), and `DlgStopAfterNodeCompletes` sets that instance's flags (+0x70, +0x71) [EXE 0x7cace1, 0x7cae8b, 0x7cdf6b].
 
 ## Not reproduced yet
 **Warned by name:**
-- Parallel nodes (only in Template.dlog in Ep101): the top-level instance terminates, even when the node is in a nested run.
 - Downstream visibility (counted visible).
 
 **Silent differences:**
 - CancelChoices (no S1 meta class).
 - The ease curve of idle fades (linear for now).
 - `0x7d41f0` in instance removal.
-- Parallel and CancelChoices in evaluation runs (untraced).
+- CancelChoices in evaluation runs (untraced).
+- `DlgPause`/`DlgResume` and `DlgStopAfterNodeCompletes` act on the top-level instance's current node, not on the leaf instance (0x7cdda0, above): a nested Exchange (in a Conditional case or Sequence element, or a Parallel's first element) keeps playing under `DlgPause`.
 - The Shuffle draws come from a generator of the executor's own (default xorshift128 state) unless the host passes the engine's shared one; the exe's 0xda3f94 is drawn by other systems too.
 - The Chore node's handle lock (vfunc 19, 0x7be2c0) and the global counters reset by a Sequence's first rebuild ([0xdeb7d4]+0x107c/0x1080).

@@ -1,5 +1,5 @@
-// Sequence, Exit and Chore nodes (docs/formats/dialog-runtime.md, "Sequence",
-// "Exit", "Chore").
+// Sequence, Parallel, Exit and Chore nodes (docs/formats/dialog-runtime.md,
+// "Sequence", "Parallel", "Exit", "Chore").
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:test/test.dart';
 
@@ -243,6 +243,183 @@ void main() {
       frame();
       expect(begunSince(), ['1', '2', '10', '40']);
       expect(ids('z'), ['1', '40']);
+    });
+  });
+
+  group('Parallel', () {
+    void step(double dt) {
+      host.frame(dt);
+      m.update();
+    }
+
+    const addItem = 'Inventory_AddItem("Inventory - Arrow of Poison", 1, true)';
+
+    /// Ep106 env_creepyMansionInterior d0f13a128f5c182e: element A plays an
+    /// exchange, element B waits then runs a script; Marker 3 after.
+    FlowDoc tippedArrows({double wait = 0.5}) => doc([
+      startN(1, 'cs_test', 2),
+      parallelN(2, 3, elements: [pelemC(0x61, 10, 2), pelemC(0x62, 20, 2)]),
+      markerN(3, 0),
+      exchangeN(10, 'tipped.chore', 0),
+      waitN(20, [
+        TimeCondition(nullDlgObjId, durationClass: 1, seconds: wait),
+      ], 21),
+      scriptN(21, addItem, 0),
+    ]);
+
+    test('the elements run at once, each on its own clock; done when the '
+        'last ends', () {
+      host.lengths['tipped.chore'] = 1.0;
+      final id = start(tippedArrows());
+      step(0.25);
+      // Frame 1: both chains start inside the Parallel's first update, in
+      // element order.
+      expect(begunSince(), ['1', '2', '10', '20']);
+      expect(host.lines('play'), ['play tipped.chore @9900']);
+      // The leaf is the Parallel itself (vfunc 7 is the base 0x7bde30).
+      expect(m.currentNode(id)?.id, 2);
+      expect(m.currentPlaybackController(id), isNull);
+      step(0.25);
+      expect(host.lines('script'), isEmpty);
+      // Frame 3: the Wait has counted 0.5 s; the script runs while the
+      // exchange plays on.
+      step(0.25);
+      expect(host.lines('script'), ['script $addItem']);
+      expect(begunSince(), ['21']);
+      expect(ids('z'), ['1', '20', '21']);
+      // The chore reaches 1.0 s in frame 5 and finishes in frame 6, whose
+      // dialog update completes the exchange, then the Parallel.
+      step(0.25);
+      step(0.25);
+      expect(m.isRunning(id), isTrue);
+      step(0.25);
+      expect(m.isRunning(id), isFalse);
+      expect(ids('z'), ['1', '20', '21', '10', '2', '3']);
+      expect(m.state.executions(2), 1);
+      expect(host.controllers.single.killed, isFalse);
+    });
+
+    test('the exchange outlasting the wait: the Parallel waits for both', () {
+      host.lengths['tipped.chore'] = 0.25;
+      final id = start(tippedArrows(wait: 2));
+      for (var i = 0; i < 4; i++) {
+        step(0.25);
+      }
+      expect(ids('z'), ['1', '10']);
+      expect(m.isRunning(id), isTrue);
+      while (m.isRunning(id) && host.clock < 5) {
+        step(0.25);
+      }
+      // The Wait counts from frame 1's clock: 2 s later is frame 9.
+      expect(host.clock, 2.25);
+      expect(ids('z'), ['1', '10', '20', '21', '2', '3']);
+    });
+
+    test('chains that end at once: still running until the next update', () {
+      final d = doc([
+        startN(1, 'cs_test', 2),
+        parallelN(2, 3, elements: [pelemC(0x61, 10, 2), pelemC(0x62, 20, 2)]),
+        markerN(3, 0),
+        markerN(10, 0),
+        markerN(20, 0),
+      ]);
+      final id = start(d);
+      frame();
+      expect(begunSince(), ['1', '2', '10', '20']);
+      expect(m.isRunning(id), isTrue);
+      frame();
+      expect(begunSince(), ['3']);
+      expect(m.isRunning(id), isFalse);
+      // No elements: the same one extra update.
+      final none = doc([
+        startN(1, 'cs_test', 2),
+        parallelN(2, 3),
+        markerN(3, 0),
+      ]);
+      final id2 = start(none);
+      frame();
+      expect(m.isRunning(id2), isTrue);
+      frame();
+      expect(m.isRunning(id2), isFalse);
+    });
+
+    test('an element invisible when the instance is made never runs; its '
+        'visibility is tested once, at Init', () {
+      host.visibility['return hide\n'] = ['false'];
+      final d = doc([
+        startN(1, 'cs_test', 2),
+        parallelN(
+          2,
+          3,
+          elements: [
+            pelemC(0x61, 10, 2, vis: visScript('hide')),
+            pelemC(0x62, 20, 2, vis: const FlowVisibility(diesOff: true)),
+          ],
+        ),
+        markerN(3, 0),
+        markerN(10, 0),
+        markerN(20, 0),
+      ]);
+      start(d);
+      frame();
+      frame();
+      expect(ids('a'), ['1', '2', '20', '3']);
+      expect(host.lines('vis return hide'), hasLength(1));
+      // No child callback and no NoteExecuted for the element that ran.
+      expect(
+        host.lines('do').where((l) => l.contains('"dlg_id: ${0x62}"')),
+        isEmpty,
+      );
+      expect(m.state.died(0x62), isFalse);
+    });
+
+    test('a Jump in an element: the top level takes it and retires the '
+        'Parallel, stopping every element run', () {
+      host.lengths['long.chore'] = 10;
+      final d = doc([
+        startN(1, 'cs_test', 2),
+        parallelN(2, 3, elements: [pelemC(0x61, 10, 2), pelemC(0x62, 20, 2)]),
+        markerN(3, 0),
+        exchangeN(10, 'long.chore', 0),
+        jumpN(20, 0, to: 'cs_other'),
+        startN(40, 'cs_other', 0),
+      ]);
+      start(d);
+      frame();
+      expect(begunSince(), ['1', '2', '10', '20', '40']);
+      expect(host.controllers.single.killed, isTrue);
+      expect(ids('z'), ['1', '40']);
+    });
+
+    test('DlgStop retires the element runs', () {
+      final id = start(tippedArrows(wait: 5));
+      frame();
+      m.stop(id);
+      expect(host.controllers.single.killed, isTrue);
+      expect(m.isRunning(id), isFalse);
+    });
+
+    test('evaluations walk into the elements: mode 2 uncounted, mode 3 '
+        'counted, nothing plays', () {
+      final d = tippedArrows();
+      final e = m.evaluate(
+        d,
+        DlgStart.parse('cs_test')!,
+        'exchange',
+        update: false,
+      );
+      expect(e?.nodeId, 10);
+      expect(m.state.executions(2), 0);
+      final e3 = m.evaluate(
+        d,
+        DlgStart.parse('cs_test')!,
+        'script',
+        update: true,
+      );
+      expect(e3?.nodeId, 21);
+      expect(m.state.executions(2), 1);
+      expect(host.lines('play'), isEmpty);
+      expect(host.lines('script'), isEmpty);
     });
   });
 

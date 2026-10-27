@@ -103,8 +103,8 @@ class DlgInstance {
 
   final DlgContext ctx;
 
-  /// A nested run (an organizer's): an unsupported node ends the top-level
-  /// instance, so it is passed up rather than handled here.
+  /// A nested run (an organizer's or a Parallel element's): it fires no
+  /// finished callbacks.
   final bool nested;
   NodeInstance? current;
   final pending = Queue<(FlowDoc, int)>();
@@ -187,13 +187,6 @@ class DlgInstance {
       final int s;
       try {
         s = cur.step();
-      } on UnsupportedNode catch (e) {
-        if (nested) rethrow;
-        m.host.warn(
-          'unsupported node kind ${e.node.kind.json} at ${u64Decimal(e.node.id)} in ${e.dlg.dlog}; terminating instance ${ctx.id}',
-        );
-        retire();
-        return finished = true;
       } finally {
         if (eventOpen) {
           eventOpen = false;
