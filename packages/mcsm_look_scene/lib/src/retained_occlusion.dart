@@ -39,6 +39,18 @@ class _RetainedOcclusion {
     gpu.gpuContext.minimumUniformByteAlignment,
   );
 
+  /// The slot's shared blocks: FrameInfo (28 floats) at 0, then the merged
+  /// pass's prepass info (4 floats) at the next aligned offset past it, then
+  /// the records. (The prepass info used to sit at one alignment unit: past
+  /// FrameInfo where the unit is 256 bytes (Metal, GLES), but inside it at
+  /// Vulkan's 64 (NVIDIA, Intel), where it overwrote the camera position the
+  /// merged pass's linear depth reads: wrong depth at silhouettes, so DOF and
+  /// occlusion were off.)
+  static const _frameInfoBytes = 28 * 4;
+  static final _prepassOffset = _alignUp(_frameInfoBytes, _alignment);
+  static final _sharedBytes = _alignUp(_prepassOffset + 16, _alignment);
+  static int _alignUp(int n, int a) => (n + a - 1) ~/ a * a;
+
   /// Starts a frame's pass: the slot's shared blocks (FrameInfo as the
   /// encoder binds it for these draws, and the merged pass's prepass info).
   void begin(
@@ -75,7 +87,7 @@ class _RetainedOcclusion {
     if (prepassForward != null) {
       s.buffer!.overwrite(
         ByteData.sublistView(prepassForward),
-        destinationOffsetInBytes: _alignment,
+        destinationOffsetInBytes: _prepassOffset,
       );
     }
   }
@@ -239,7 +251,7 @@ class _RetainedOcclusion {
     geometry.bindGeometryBuffers(pass);
     pass.bindUniform(
       vertexShader.cachedUniformSlot('FrameInfo'),
-      gpu.BufferView(buffer, offsetInBytes: 0, lengthInBytes: 28 * 4),
+      gpu.BufferView(buffer, offsetInBytes: 0, lengthInBytes: _frameInfoBytes),
     );
     pass.bindUniform(
       fragment.cachedUniformSlot('TtDepthParams'),
@@ -257,7 +269,11 @@ class _RetainedOcclusion {
     if (_merged) {
       pass.bindUniform(
         fragment.cachedUniformSlot('TtPrepassInfo'),
-        gpu.BufferView(buffer, offsetInBytes: _alignment, lengthInBytes: 16),
+        gpu.BufferView(
+          buffer,
+          offsetInBytes: _prepassOffset,
+          lengthInBytes: 16,
+        ),
       );
     }
     shadows._bindOcclusionTextures(pass, fragment, receives);
@@ -352,7 +368,7 @@ class _RetainedSlot {
       capacity,
     );
     // The shared blocks: FrameInfo, then the prepass info.
-    used = 2 * _RetainedOcclusion._alignment;
+    used = _RetainedOcclusion._sharedBytes;
   }
 
   /// [r]'s blocks (its material values, its instance record) in the buffer.
