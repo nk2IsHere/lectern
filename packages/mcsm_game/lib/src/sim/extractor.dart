@@ -246,8 +246,11 @@ class FrameExtractor {
       };
     }
 
-    final views = rt.propertyAgents.toList();
-    final newViews = views.sublist(_propertyAgentsSent);
+    // The list that only grows: no copy of every view per frame (perf4).
+    final views = rt.propertyAgentList;
+    final newViews = views.length == _propertyAgentsSent
+        ? const <String>[]
+        : views.sublist(_propertyAgentsSent);
     _propertyAgentsSent = views.length;
 
     final log = rt.log.lines;
