@@ -103,6 +103,22 @@ base class Skin {
   /// The companion [getTextureWidth] returns the same edge length so the
   /// vertex shader can index into the texture.
   gpu.Texture getJointsTexture() {
+    // mcsm P36: a place in the frame's joint pool too, for the passes that
+    // draw several skins in one instanced draw.
+    if (JointPool.enabled) {
+      final pool = JointPool.instance..beginUse();
+      if (_poolGeneration == pool.generation && _poolBase >= 0) {
+        // This frame's pose goes into the same place (nothing read it yet).
+        _poolFlushed = false;
+      } else {
+        final base = pool.claim(joints.length);
+        _poolBase = base;
+        _poolGeneration = pool.generation;
+        _poolFlushed = false;
+      }
+    } else {
+      _poolBase = -1;
+    }
     final int dimensionSize = _jointsTextureEdge(joints.length);
 
     // Drop the ring if the texture size changed (joint count is fixed
@@ -137,7 +153,10 @@ base class Skin {
   /// Computes this frame's joint matrices into the slot the last
   /// [getJointsTexture] claimed and uploads them, if not done yet.
   void flushJointsUpload() {
-    if (!_uploadPending) return;
+    if (!_uploadPending) {
+      _flushPool();
+      return;
+    }
     _uploadPending = false;
     final dimensionSize = _jointsTextureDimension;
     // 64 bytes per matrix. 4 bytes per pixel.
@@ -179,6 +198,7 @@ base class Skin {
       final floatOffset = jointIndex * 16;
       jointMatrixFloats.setRange(floatOffset, floatOffset + 16, matrix.storage);
     }
+    _flushPool();
     // On Vulkan an upload is a synchronous submit that waits for the GPU
     // backlog, so it runs only for skins a frame draws. mcsm P27: the
     // upload joins the submission's batch (one buffer, one blit pass, one
@@ -199,6 +219,30 @@ base class Skin {
       return;
     }
     JointUploads.instance.add(texture, jointMatrixFloats);
+  }
+
+  // mcsm P36: this frame's matrix base in the joint pool (-1: the skin's own
+  // texture), the pool generation it was claimed in, and whether its
+  // matrices were written there.
+  int _poolBase = -1;
+  int _poolGeneration = -1;
+  bool _poolFlushed = false;
+
+  /// This skin's first matrix in the joint pool's current slot this frame,
+  /// or -1 (no pool, or it didn't fit) (mcsm P36).
+  int get poolBase =>
+      _poolBase >= 0 && _poolGeneration == JointPool.instance.generation
+      ? _poolBase
+      : -1;
+
+  /// This frame's matrices (computed by [flushJointsUpload]) into the pool,
+  /// once.
+  void _flushPool() {
+    if (_poolBase < 0 || _poolFlushed) return;
+    final m = _jointMatrixFloats;
+    if (m == null) return;
+    _poolFlushed = true;
+    JointPool.instance.write(m, joints.length, _poolBase, _poolGeneration);
   }
 
   /// The joint matrices last computed by [flushJointsUpload] (tests).
@@ -274,10 +318,38 @@ final class JointUploads {
       floats.buffer.asUint8List(floats.offsetInBytes, length),
     );
     _textures.add(texture);
+    _regions.add(null);
     batchedWrites++;
     _offsets.add(_used);
     _used += length;
   }
+
+  /// Queues texel rows [row, row + rows) of [texture] (full width), taken
+  /// from [floats] (the whole texture's texels) (mcsm P36).
+  void addRows(gpu.Texture texture, Float32List floats, int row, int rows) {
+    final rowBytes = texture.width * 16;
+    final length = rowBytes * rows;
+    if (_used + length > _bytes.length) {
+      var size = _bytes.length * 2;
+      while (size < _used + length) {
+        size *= 2;
+      }
+      _bytes = Uint8List(size)..setRange(0, _used, _bytes);
+    }
+    _bytes.setRange(
+      _used,
+      _used + length,
+      floats.buffer.asUint8List(floats.offsetInBytes + row * rowBytes, length),
+    );
+    _textures.add(texture);
+    _regions.add((row, rows));
+    batchedWrites++;
+    _offsets.add(_used);
+    _used += length;
+  }
+
+  // Per queued texture: the rows it covers, or null for the whole texture.
+  final List<(int, int)?> _regions = [];
 
   /// Uploads the queued textures (before a submission).
   void flush() {
@@ -294,12 +366,199 @@ final class JointUploads {
           offsetInBytes: _offsets[i],
           lengthInBytes: end - _offsets[i],
         ),
-        gpu.TextureRegion(_textures[i]),
+        switch (_regions[i]) {
+          null => gpu.TextureRegion(_textures[i]),
+          (final row, final rows) => gpu.TextureRegion(
+            _textures[i],
+            y: row,
+            width: _textures[i].width,
+            height: rows,
+          ),
+        },
       );
     }
     _textures.clear();
+    _regions.clear();
     _offsets.clear();
     _used = 0;
     commands.submit();
+  }
+}
+
+/// mcsm P36: the frame's joint pool. Every skin's joint matrices for a frame
+/// go into one square RGBA32F texture (a ring of [ringSize], so a slot the
+/// GPU may still read isn't rewritten), each skin from the matrix base it
+/// claimed when it took its frame slot ([Skin.getJointsTexture], the scene's
+/// pre-pass). Skinned draws then differ only by that base (FrameInfo's
+/// `joint_base`, or per instance), so draws of one skinned mesh for several
+/// agents can share one instanced draw.
+///
+/// A skin's matrices are still computed only when a pass first binds it
+/// (P4), straight into its slot's CPU copy; the rows written since the last
+/// submission go to the GPU just before the next one: a slot's first upload
+/// as a direct write when no submitted work still reads it (mcsm7, as P33),
+/// later ones as a blit of the rows written (P27's batch, sent at once).
+/// Each joint is the same matrix in the same 4 texels a skin's own texture
+/// held, read at texel centres, so the bits drawn are the same.
+///
+/// A new slot starts with the first claim after the current one went to the
+/// GPU. A skin the slot can't hold keeps its own texture for that frame, and
+/// the pool grows for the next.
+final class JointPool {
+  JointPool._() {
+    // P27's batch registers its own listener when first made; made here, not
+    // inside a submission's listener loop.
+    JointUploads.instance;
+    rendererSubmissions.addBeforeSubmitListener(_upload);
+  }
+
+  /// Whether skins use the pool (the player turns it on; off, each skin has
+  /// its own texture ring as before). The velocity pass reads a skin's
+  /// previous texture, which the pool doesn't keep: leave it off with
+  /// object-motion TAA.
+  static bool enabled = false;
+
+  static final JointPool instance = JointPool._();
+  static const int ringSize = 3;
+
+  /// The current slot's edge in texels (a power of two; edge²/4 matrices).
+  int get edge => _edges[_cursor];
+  int _wantEdge = 256;
+
+  /// Bumped whenever claims start in a new slot.
+  int get generation => _generation;
+  int _generation = 0;
+
+  final List<gpu.Texture?> _ring = List.filled(ringSize, null);
+  final List<Float32List?> _cpu = List.filled(ringSize, null);
+  final List<int> _edges = List.filled(ringSize, 256);
+  final List<int> _readThrough = List.filled(ringSize, 0);
+  final List<bool> _uploaded = List.filled(ringSize, false);
+  // Per slot, the matrices written since its last upload: [lo, hi).
+  final List<int> _dirtyLo = List.filled(ringSize, 1 << 30);
+  final List<int> _dirtyHi = List.filled(ringSize, 0);
+  int _cursor = 0;
+  int _used = 0;
+  bool _sent = false;
+
+  /// Claims, direct writes, row uploads, frames a skin didn't fit, and
+  /// skins written after their slot was reused (none expected) since start.
+  int claims = 0, directWrites = 0, rowUploads = 0, overflows = 0, stale = 0;
+
+  /// The current slot's CPU copy (tests).
+  @visibleForTesting
+  Float32List? get debugSlotFloats => _cpu[_cursor];
+
+  /// Ends the current slot as a submission would after uploading it (tests).
+  @visibleForTesting
+  void debugUpload() {
+    _upload(rendererSubmissions.latestSubmission + 1);
+    if (_used > 0) _sent = true;
+  }
+
+  /// Starts over at 256² with nothing claimed (tests).
+  @visibleForTesting
+  void debugReset() {
+    _wantEdge = 256;
+    _advance();
+  }
+
+  /// The current slot's texture.
+  gpu.Texture get texture {
+    final t = _ring[_cursor];
+    if (t != null && t.width == _edges[_cursor]) return t;
+    final e = _edges[_cursor];
+    _cpu[_cursor] = Float32List(e * e * 4);
+    return _ring[_cursor] = gpu.gpuContext.createTexture(
+      gpu.StorageMode.hostVisible,
+      e,
+      e,
+      format: gpu.PixelFormat.r32g32b32a32Float,
+    );
+  }
+
+  /// The first matrix of [count] for this frame, or -1 when the slot can't
+  /// hold them (the pool grows for the next frame).
+  /// Starts a new slot if the current one went to the GPU (a skin taking
+  /// its frame slot calls it first).
+  void beginUse() {
+    if (_sent) _advance();
+  }
+
+  int claim(int count) {
+    if (_sent) _advance();
+    final e = _edges[_cursor];
+    if (_used + count > e * e ~/ 4) {
+      overflows++;
+      while ((_wantEdge * _wantEdge) ~/ 4 < _used + count) {
+        _wantEdge *= 2;
+      }
+      return -1;
+    }
+    texture; // the slot's texture and CPU copy at its size
+    final base = _used;
+    _used += count;
+    claims++;
+    return base;
+  }
+
+  void _advance() {
+    _readThrough[_cursor] = rendererSubmissions.latestSubmission;
+    _cursor = (_cursor + 1) % ringSize;
+    _edges[_cursor] = _wantEdge;
+    _uploaded[_cursor] = false;
+    _dirtyLo[_cursor] = 1 << 30;
+    _dirtyHi[_cursor] = 0;
+    _used = 0;
+    _sent = false;
+    _generation++;
+  }
+
+  /// Copies [count] matrices from [matrices] to [base], claimed in
+  /// [generation].
+  void write(Float32List matrices, int count, int base, int generation) {
+    final back = _generation - generation;
+    if (back >= ringSize) stale++;
+    final slot = (_cursor - (back % ringSize) + ringSize) % ringSize;
+    _cpu[slot]!.setRange(base * 16, (base + count) * 16, matrices);
+    final end = base + count;
+    if (base < _dirtyLo[slot]) _dirtyLo[slot] = base;
+    if (end > _dirtyHi[slot]) _dirtyHi[slot] = end;
+  }
+
+  void _upload(int submission) {
+    var queued = false;
+    for (var k = 0; k < ringSize; k++) {
+      final lo = _dirtyLo[k], hi = _dirtyHi[k];
+      if (hi <= lo) continue;
+      final texture = _ring[k]!;
+      final cpu = _cpu[k]!;
+      if (!_uploaded[k] &&
+          gpu.mcsmDirectTextureWrites &&
+          _readThrough[k] <= rendererSubmissions.completedThrough &&
+          gpu.mcsmWriteTextureDirect(texture, ByteData.sublistView(cpu))) {
+        directWrites++;
+      } else {
+        // Whole rows: 4 texels a matrix, edge texels a row.
+        final perRow = _edges[k] ~/ 4;
+        final row = lo ~/ perRow;
+        final rows = (hi + perRow - 1) ~/ perRow - row;
+        JointUploads.instance.addRows(texture, cpu, row, rows);
+        rowUploads++;
+        queued = true;
+      }
+      _uploaded[k] = true;
+      _dirtyLo[k] = 1 << 30;
+      _dirtyHi[k] = 0;
+      if (k == _cursor) {
+        _sent = true;
+      } else {
+        // A slot left behind is read by this submission too.
+        _readThrough[k] = submission;
+      }
+    }
+    // Sent now, ahead of the submission that reads them (its own listener
+    // may have run already).
+    if (queued) JointUploads.instance.flush();
   }
 }

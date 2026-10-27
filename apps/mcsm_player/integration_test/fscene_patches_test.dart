@@ -102,4 +102,74 @@ void main() {
       (want as Matrix4).storage,
     );
   });
+
+  group('P36 joint pool', () {
+    setUp(() {
+      JointPool.enabled = true;
+      JointPool.instance.debugReset();
+    });
+    tearDown(() => JointPool.enabled = false);
+
+    test('skins keep their own textures and also get places in the pool; a '
+        'flush writes the same matrices there as joint × inverse bind', () {
+      final (sceneA, _, skinA, jointsA) = skinned();
+      final (sceneB, _, skinB, jointsB) = skinned();
+      jointsB[0].localTransform = Matrix4.translationValues(4, 5, 6);
+      sceneA.update(0);
+      sceneB.update(0);
+      final a = itemOf(sceneA), b = itemOf(sceneB);
+      expect(identical(a.jointsTexture, b.jointsTexture), isFalse);
+      expect(skinA.poolBase, 0);
+      expect(skinB.poolBase, 2);
+      a.flushJoints();
+      b.flushJoints();
+      final m = JointPool.instance.debugSlotFloats!;
+      for (final (skin, joints, base) in [
+        (skinA, jointsA, 0),
+        (skinB, jointsB, 2),
+      ]) {
+        for (var i = 0; i < joints.length; i++) {
+          final want = joints[i].globalTransform * skin.inverseBindMatrices[i];
+          final o = (base + i) * 16;
+          expect(m.sublist(o, o + 16), (want as Matrix4).storage);
+          expect(
+            skin.debugJointMatrices!.sublist(i * 16, i * 16 + 16),
+            want.storage,
+          );
+        }
+      }
+    });
+
+    test('claims after an upload start a new slot; a frame not drawn keeps '
+        'its place', () {
+      final (scene, _, skin, _) = skinned();
+      scene.update(0);
+      final item = itemOf(scene);
+      final g = JointPool.instance.generation;
+      scene.update(0);
+      expect(JointPool.instance.generation, g);
+      expect(skin.poolBase, 0);
+      item.flushJoints();
+      JointPool.instance.debugUpload();
+      scene.update(0);
+      expect(JointPool.instance.generation, g + 1);
+      expect(skin.poolBase, 0);
+    });
+
+    test('a skin that does not fit has no place this frame and the pool '
+        'grows for the next slot', () {
+      final pool = JointPool.instance;
+      // Fill the 256² slot (16,384 matrices) but one.
+      expect(pool.claim(256 * 256 ~/ 4 - 1), 0);
+      final (scene, _, skin, _) = skinned();
+      scene.update(0);
+      expect(skin.poolBase, -1);
+      final item = itemOf(scene);
+      item.flushJoints();
+      pool.debugUpload();
+      scene.update(0);
+      expect(pool.edge, 512);
+      expect(skin.poolBase, 0);
+    });
+  });
 }

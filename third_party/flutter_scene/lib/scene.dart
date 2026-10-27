@@ -378,7 +378,7 @@ export 'src/scene_encoder.dart' show maxSceneColorCaptureBatches;
 export 'src/widget_texture.dart'
     show WidgetTexture, WidgetTextureController, WidgetUpdatePolicy;
 export 'src/shaders.dart' show baseShaderLibrary, loadBaseShaderLibrary;
-export 'src/skin.dart' show Skin;
+export 'src/skin.dart' show Skin, JointPool;
 export 'src/sky_environment.dart' show SkyEnvironment, SkyEnvironmentRefresh;
 export 'src/sky_sources.dart' show GradientSkySource, PhysicalSkySource;
 export 'src/skybox.dart'

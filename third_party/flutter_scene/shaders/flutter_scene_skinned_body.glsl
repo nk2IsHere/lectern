@@ -25,6 +25,22 @@ frame_info;
 
 uniform sampler2D joints_texture;
 
+// mcsm P37: an instanced variant may name where the skin's first matrix in a
+// shared joints texture comes from (SKIN_JOINT_BASE with SKIN_JOINT_BASE_SET:
+// the joint pool, P36), the camera (SKIN_CAMERA_TRANSFORM: by view) and the
+// viewport (SKIN_VIEW_INDEX) before including this body. Without them the
+// body is the one every skinned draw has always had, character for
+// character after preprocessing (Metal compiles with fast math, and even a
+// joint base of 0 read from FrameInfo changed some vertex positions' bits).
+#ifndef SKIN_CAMERA_TRANSFORM
+#define SKIN_CAMERA_TRANSFORM frame_info.camera_transform
+#endif
+#ifdef SKIN_VIEW_INDEX
+// After material_vertex.glsl's varyings, so their locations stay the ones
+// the fragment stages read.
+flat out uint mcsm_viewport_index;
+#endif
+
 #ifdef FLUTTER_SCENE_MORPH_TARGETS
 #include <flutter_scene_morph.glsl>
 #endif
@@ -52,7 +68,11 @@ mat4 GetJoint(float joint_index) {
 
   // Each joint matrix takes up 4 pixels (16 floats), so we jump 4 pixels per
   // joint matrix.
+#ifdef SKIN_JOINT_BASE_SET
+  float matrix_start = (SKIN_JOINT_BASE + joint_index) * kMatrixTexelStride;
+#else
   float matrix_start = joint_index * kMatrixTexelStride;
+#endif
 
   // The texture space coordinates at the start of the matrix.
   float x = mod(matrix_start, frame_info.joint_texture_size);
@@ -126,13 +146,13 @@ void main() {
 
   v_position = vertex.world_position;
   vec3 draw_position = ApplyDepthBias(
-      vertex.world_position, frame_info.camera_transform,
+      vertex.world_position, SKIN_CAMERA_TRANSFORM,
       frame_info.camera_position, frame_info.depth_bias);
-  vec4 clip_position = frame_info.camera_transform * vec4(draw_position, 1.0);
+  vec4 clip_position = SKIN_CAMERA_TRANSFORM * vec4(draw_position, 1.0);
   gl_Position = ApplySlopedDepthOffset(
       clip_position, vec4(frame_info.depth_offset.xy, 0.0, 0.0),
       vec4(frame_info.depth_offset.z, 0.0, frame_info.depth_offset.w, 0.0),
-      vec3(0.0), frame_info.camera_transform, draw_position,
+      vec3(0.0), SKIN_CAMERA_TRANSFORM, draw_position,
       frame_info.camera_position, vertex.world_normal);
   v_viewvector = frame_info.camera_position - vertex.world_position;
   // Unit length before interpolation (UnitOrZero, normal_transform.glsl).
@@ -141,6 +161,15 @@ void main() {
   v_texture_coords_1 = vertex.uv1;
   v_color = vertex.color;
   v_tangent = vec4(UnitOrZero(vertex.world_tangent.xyz), vertex.world_tangent.w);
+
+#ifdef SKIN_VIEW_INDEX
+  // mcsm P37: the viewport (atlas tile) this instance draws into (Metal:
+  // [[viewport_array_index]] through P34; Vulkan: gl_ViewportIndex).
+#ifdef IMPELLER_TARGET_VULKAN
+  gl_ViewportIndex = int(SKIN_VIEW_INDEX);
+#endif
+  mcsm_viewport_index = uint(SKIN_VIEW_INDEX);
+#endif
 
 #ifdef MATERIAL_INSTANCE_VARYINGS
   // Forward the material's declared per-instance attributes to the fragment

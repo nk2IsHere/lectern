@@ -271,3 +271,18 @@ Files: `fmat/target_shader_bundle.dart`, `gpu/*/mcsm_engine.dart`.
 Files: `render/render_graph.dart`, `render/draw_recorder.dart`.
 
 A `DrawRecorder` installed outside the render graph (`activeDrawRecorder`) stays installed across its passes (the graph used to clear it after each pass even when it had installed none), and `debugGraphPassName` names the pass being executed (null outside the graph). The player's draw census (`MCSM_DRAW_CENSUS`, apps/mcsm_player `debug/draw_census.dart`) records every draw of a frame with its pass this way. Unset, nothing changes.
+
+## P36: the joint pool (perf3)
+
+Files: `skin.dart`.
+
+`JointPool` (off unless `JointPool.enabled`; the player turns it on with `--instancing`): a second copy of every skin's joint matrices for the frame, in one square RGBA32F texture (a ring of 3, 256² to start: 16,384 matrices), each skin at the matrix base it claims when it takes its frame slot (`Skin.getJointsTexture`, the pre-pass; `Skin.poolBase`). Passes that draw one skinned mesh for several agents in one instanced draw read it with a base per instance (mcsm_look_scene's shadow maps and G-buffer pass, P37).
+- Every other draw keeps the skin's own texture and the body's own joint lookup. A copy, not a move: with the lookup reading a `joint_base` from FrameInfo, even 0, Metal (which compiles with fast math) gave some vertex positions other bits, and frames changed.
+- The matrices are still computed only when a pass first binds the skin (P4), once, and copied into the slot's CPU copy there. Before each submission the rows copied since the last one go to the GPU: a slot's first upload as a direct write where its readers are done (bit 16, as P33), later ones as a blit of those rows (P27's batch, sent at once). `JointUploads` is made before the pool registers its listener (a listener added while a submission runs the listeners threw).
+- A new slot starts with the first claim after the current one went to the GPU. A skin the slot can't hold has no place that frame (its draws stay single) and the pool grows for the next.
+
+## P37: instanced skinned vertex stages (perf3)
+
+Files: `shaders/flutter_scene_skinned_body.glsl`.
+
+A vertex shader including the skinned body may first define `SKIN_JOINT_BASE` with `SKIN_JOINT_BASE_SET` (the skin's first matrix in a shared joints texture, the joint pool's), `SKIN_CAMERA_TRANSFORM` (default `frame_info.camera_transform`) and `SKIN_VIEW_INDEX` (then the body declares `flat out uint mcsm_viewport_index` after the varyings and writes it, and `gl_ViewportIndex` on Vulkan). mcsm_look_scene's `tt_skinned_tiled.vert` (the shadow maps across atlas tiles) and `tt_skinned_instanced.vert` (the G-buffer pass) take the base per instance; the arithmetic is the body's (captures identical to the single draws'). Without the defines the body preprocesses to the same source as before.
