@@ -31,11 +31,7 @@ void main() {
     // A store's prefs naming the menu as the current sub-project (left
     // there after a played episode's end) still list this slice's buttons.
     final other = GameSession(_slice, time: () => 0);
-    other.prefs.setLocal(
-      symbolOfLua('Current SubProject'),
-      'String',
-      'Menu',
-    );
+    other.prefs.setLocal(symbolOfLua('Current SubProject'), 'String', 'Menu');
     expect(other.debugMenuEntries().map((e) => e.text), [
       for (final e in entries) e.text,
     ]);
