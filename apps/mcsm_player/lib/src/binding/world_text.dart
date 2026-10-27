@@ -400,8 +400,12 @@ class WorldTextBinding {
         look?.exposure ?? 1,
       );
     }
+    // Text2's layer is its own "Text Render Layer" (RenderObject_Text2's key
+    // callback 0x6d3a28 → 0x6bc170 sets the render object's layer, +0x20);
+    // it doesn't read "Render Layer". The closing credits' text (10) drew
+    // under the mine layers (7) at 0.
     w.draw
-      ..layer = v.number('Render Layer', 0).toInt()
+      ..layer = v.number('Text Render Layer', 0).toInt()
       ..update(
         visible: true,
         exposure: look?.exposure ?? 1,
