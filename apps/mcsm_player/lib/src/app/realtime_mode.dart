@@ -284,14 +284,25 @@ class _PlayerAppState extends State<PlayerApp>
       final bytes = await image?.toByteData(format: ui.ImageByteFormat.png);
       png = bytes?.buffer.asUint8List();
     } else if (cam != null) {
+      // 1280 wide in the window's shape, the game's screen inside it.
+      final h = _size.isEmpty
+          ? 720
+          : (1280 * _size.height / _size.width).round();
+      final vp = screenRect(
+        Size(1280, h.toDouble()),
+        1,
+        aspect: s.view.aspect,
+        force: s.view.forceAspect,
+      );
       final image = await renderOffscreen(
         s.shownScene,
         cam,
         1280,
-        720,
+        h,
         2,
-        beforeRender: s.beforeRender,
+        beforeRender: () => s.beforeRender(camera: cam, viewport: vp.size),
         afterRender: s.drawOverlay,
+        viewport: vp,
       );
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       png = bytes?.buffer.asUint8List();
