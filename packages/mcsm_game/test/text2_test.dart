@@ -156,4 +156,41 @@ void main() {
     expect(e.maxX, greaterThan(0));
     expect(g.out, ['${f32s(e.minX)} ${f32s(e.maxX)}']);
   });
+
+  // TextGetNumLines (0x732af0 → 0x6d4c00): the laid-out lines over every
+  // page; with a string, that string's lines (0x6d5680); 0 without a font.
+  test('TextGetNumLines: the laid-out lines in the agent\'s font', () {
+    final g = SessionFixture(
+      prepare: (fx) {
+        _textSlice(fx);
+        fx.json('json/prop/module_font.prop.json', {
+          'root': {
+            'flags': 0,
+            'parents': <Object?>[],
+            'props': [
+              _key('Text Font', 'Handle<Font>', {
+                r'$handle': hex64(symbolOfLua('f.font')),
+                'file': 'f.font',
+              }),
+              _key('Text String', 'String', 'ab\nab\n\nab'),
+            ],
+          },
+        });
+        fx.json('fonts/f.json', {
+          'height': 74,
+          'base': 65,
+          'glyphs': [
+            for (final cp in [0, ...'ab'.runes])
+              [cp, 0, 0, 0, 0.1, 0, 0.1, 4, 18, 29, 48, 37],
+          ],
+        });
+      },
+    );
+    g.run('''
+      AgentCreate("F", "module_font.prop")
+      rec(TextGetNumLines(AgentFind("F")), TextGetNumLines(AgentFind("F"), "ab"))
+      rec(TextGetNumLines(AgentFind("T")))
+    ''');
+    expect(g.out, ['4 1', '0']);
+  });
 }

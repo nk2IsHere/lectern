@@ -3,7 +3,7 @@
 // REPORT-engine Q8; REPORT-api-dialog §D).
 import 'dart:convert';
 
-import 'package:mcsm_look/mcsm_look.dart' show Text2Params;
+import 'package:mcsm_look/mcsm_look.dart' show Text2Params, layoutText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show LuaSound;
 
@@ -181,9 +181,43 @@ void bindMiscApi(LuaContext ctx) {
   for (final n in ['TextGetWidth', 'TextGetHeight', 'TextGetLineHeight']) {
     constant(n, 0.0);
   }
-  for (final n in ['TextGetNumLines', 'TextGetNumPages']) {
-    constant(n, 1.0);
-  }
+  // TextGetNumLines(agent [, text]) (0x732af0): the Text2 object's laid-out
+  // lines summed over its pages (0x6d1f80 → 0x6d4c00: each 24-byte page's
+  // 36-byte line records), or those of [text] laid out in its place
+  // (0x6d2bb0 → 0x6d5680); 0 without a text object or font. Credits.lua
+  // scrolls the closing credits by it.
+  b('TextGetNumLines', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final given = L.getTop() >= 2 ? L.toStr(2) : null;
+    var n = 0;
+    if (a != null) {
+      s.texts[a]?.resolve();
+      final p = Text2Params.read(
+        (k) => s.propsOf(a).get(symbolOfLua(k))?.value,
+      );
+      final font = p.fontFile == null ? null : s.fontOf(p.fontFile!);
+      if (font != null) {
+        final text = utf8.decode(
+          latin1.encode(given ?? s.textOf(a)),
+          allowMalformed: true,
+        );
+        // Every page's lines: Max Lines To Display only splits them.
+        n = layoutText(
+          text,
+          font,
+          p.style,
+          width: p.width,
+          hAlign: p.hAlign,
+          vAlign: p.vAlign,
+          imageSize: s.textureSize,
+        ).lines.length;
+      }
+    }
+    L.setTop(0);
+    L.push(n.toDouble());
+    return 1;
+  });
+  constant('TextGetNumPages', 1.0);
   // No SoundData one-shots are in the slice: nothing loads.
   constant('SoundPlay', null);
   // SoundPlayEventByName(name [, volume = 1 [, f = 0 [, agent]]]) (0x774540,
