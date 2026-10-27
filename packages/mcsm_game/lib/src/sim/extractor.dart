@@ -63,6 +63,12 @@ class FrameExtractor {
   Map<String, AgentState> _sentStates = const {};
   final _texts = <int, String>{};
 
+  /// Each agent's pose-store slot names (`s:`, `a:`), made once (perf4: two
+  /// strings per agent per frame).
+  final _slotNames = <String, (String, String)>{};
+  final _worldSlotNames = <String, String>{},
+      _worldAbsNames = <String, String>{};
+
   SliceIndex get _slice => game.slice;
   bool get _episode => _slice.isEpisode;
 
@@ -189,23 +195,26 @@ class FrameExtractor {
     final changed = <String, AgentState>{};
     var orderChanged = rt.states.length != _order.length;
     var i = 0;
-    for (final MapEntry(:key, :value) in rt.states.entries) {
-      if (!orderChanged && _order[i] != key) orderChanged = true;
+    // forEach: no MapEntry per agent (perf4).
+    final order0 = _order, sent = _sentStates, packer0 = _packer;
+    rt.states.forEach((key, value) {
+      if (!orderChanged && order0[i] != key) orderChanged = true;
       i++;
-      if (!identical(_sentStates[key], value)) {
-        changed[key] = _packer?.state(value) ?? value;
+      if (!identical(sent[key], value)) {
+        changed[key] = packer0?.state(value) ?? value;
       }
-    }
+    });
     final order = orderChanged ? [...rt.states.keys] : null;
     final store = _packer?.store;
     if (store != null) {
       // The blocks each state slot of the replica names after this frame.
       final f = game.frame;
-      for (final MapEntry(:key, :value) in changed.entries) {
+      changed.forEach((key, value) {
+        final (s, a) = _slotNames[key] ??= ('s:$key', 'a:$key');
         store
-          ..hold('s:$key', _blockOf(value.pose), f)
-          ..hold('a:$key', _blockOf(value.absolutePose), f);
-      }
+          ..hold(s, _blockOf(value.pose), f)
+          ..hold(a, _blockOf(value.absolutePose), f);
+      });
       if (order != null) {
         final now = order.toSet();
         for (final k in _order) {
@@ -218,7 +227,6 @@ class FrameExtractor {
     }
     if (order != null) _order = order;
     _sentStates = rt.states;
-
 
     List<LiveAgent>? live;
     if (game.scenes.liveVersion != _liveVersion) {
@@ -268,12 +276,15 @@ class FrameExtractor {
     if (packer != null) {
       Map<String, Map<String, JointValue>?> poses(
         Map<String, Map<String, JointValue>?> m,
-      ) => m.isEmpty
-          ? m
-          : {
-              for (final MapEntry(:key, :value) in m.entries)
-                key: value == null ? null : packer.pack(value),
-            };
+      ) {
+        if (m.isEmpty) return m;
+        final out = <String, Map<String, JointValue>?>{};
+        m.forEach(
+          (key, value) => out[key] = value == null ? null : packer.pack(value),
+        );
+        return out;
+      }
+
       world = WorldDelta(
         locations: world.locations,
         poses: poses(world.poses),
@@ -283,12 +294,12 @@ class FrameExtractor {
       );
       if (packer.store case final store?) {
         final f = game.frame;
-        for (final MapEntry(:key, :value) in world.poses.entries) {
-          store.hold('w:$key', _blockOf(value), f);
-        }
-        for (final MapEntry(:key, :value) in world.absolutePoses.entries) {
-          store.hold('wa:$key', _blockOf(value), f);
-        }
+        world.poses.forEach((key, value) {
+          store.hold(_worldSlotNames[key] ??= 'w:$key', _blockOf(value), f);
+        });
+        world.absolutePoses.forEach((key, value) {
+          store.hold(_worldAbsNames[key] ??= 'wa:$key', _blockOf(value), f);
+        });
       }
       skeletons = packer.takeNewSkeletons();
       packer.endFrame();

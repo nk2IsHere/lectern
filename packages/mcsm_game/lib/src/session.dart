@@ -2854,8 +2854,13 @@ class _SessionNodes implements AgentNodes {
   JointValue? anchor(String agent) {
     final a = _live(agent);
     if (a == null) return null;
-    final p = a.localPos, q = a.localQuat;
-    return JointValue(Quaternion(q.x, q.y, q.z, q.w), Vector3(p.x, p.y, p.z));
+    // Straight from the node's lists (the same values localPos/localQuat
+    // wrap; perf4: two fewer objects per read).
+    final p = a.position, q = a.rotation;
+    return JointValue(
+      Quaternion(q[0], q[1], q[2], q[3]),
+      Vector3(p[0], p[1], p[2]),
+    );
   }
 
   @override
