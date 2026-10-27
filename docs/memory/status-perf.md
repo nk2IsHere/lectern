@@ -504,6 +504,42 @@ Patches 0013–0018 (third_party/flutter_engine/README.md, "Vulkan on Windows an
   - archives (six targets, SHA256SUMS, release-notes.md) in `data/engine-mcsm8/`;
   - tools are in `data/work/coordinator/agents/engine7/` (NOTES.md) and on the workstation in `agents/engine7/` (build8.sh, build8a.sh, lcmp8.sh, stab8.sh, smoke8.sh, pkgtool/).
 
+### perf3: the final round (2026-10-27, branch fix-perf3)
+
+Spec `docs/superpowers/specs/2026-10-27-perf3-gbuffer-instancing-design.md`, plan `docs/superpowers/plans/2026-10-27-perf3-gbuffer-instancing.md`; notes and tools in `data/work/coordinator/agents/perf3/` (NOTES.md; build.sh, capset.sh/capcmp.sh, ab.sh + abtable.py, census.sh + census.py/census2.py; workstation `agents/perf3/` player.sh, lcap.sh, lbench.sh).
+- **One G-buffer pass:** on Metal it already was (the occlusion pass is the depth prepass since P15). On GLES/Vulkan the exe layout and the merged pass were gated on macOS; they now follow the engine's bits (`mcsmMultipleColorAttachments`: Metal, GLES bit 128, Vulkan; caster rows from the info texture on GLES, `tt_shadow_occlusion8t*.frag`), and the glow mask over it with them. Linux RTX, real time, UI loop p50: TownFair 16.0 → 14.0 ms (Vulkan), 15.6 → 13.3 (GLES); TownFairHall 14.3 → 12.0, 14.2 → 10.8. No encoded-normal target (no reader: the gobos encode the normal in the occlusion shader); the glow stays the exe's separate Glow pass (LESSEQUAL over the G-buffer depth lets glow win ties).
+- **Instancing** (decision-instance-everything): a joint pool (P36, a second copy of every skin's matrices in one texture), instanced skinned vertex stages (P37), shadow maps across atlas tiles with viewport arrays, the G-buffer pass's skinned sets, the colour pass's TtMesh draws with per-instance constant blocks (P38 OpaqueInstancer, generated stages). Byte-identical captures with every part on. Only the maps' instancing is on by default: the G-buffer's and colour pass's measured slower than the draws they replace on every backend (draws ~0.6 µs since mcsm7). `--instancing=on|all|off|<maps,gbuffer,colour>`.
+- **Draw census** (`MCSM_DRAW_CENSUS`, P35): every draw of one frame in n with its pass and keys.
+- **Found:** Metal's fast math turns a changed expression in a shared shader body (even a 0 read from FrameInfo) into other vertex bits; mcsm8 Vulkan replays of retained draws into the merged pass (three colour targets) give wrong pixels (worked around: no replays there on Vulkan; reported to engine7).
+- **Closing measurement** (scene_bench under measure.sh, main acf4fa51 vs fix-perf3 b032013b, interleaved per entry, 2026-10-27 03:00–03:35, load 4.3–15: the machine wasn't quiet, so read pairs, not absolutes):
+
+  | Scene | p50/p95/p99 ms main → perf3 | > 16.7 ms | UI loop p50 | shadow maps ms (draws) | sim tick p50 |
+  |---|---|---|---|---|---|
+  | TownFair | 9.3/16.1/19.1 → 9.5/15.8/18.7 | 3.8 → 3.2 % | 6.23 → 6.44 | 1.22 (388) → 1.00 (116) | 4.3 |
+  | TownFairHall | 10.7/16.5/21.0 → 10.7/16.6/20.8 | 3.6 → 4.4 % | 5.36 → 5.35 | 1.43 (473) → 1.14 (117) | 6.2 |
+  | TownFairHallRedux | 10.1/16.7/19.6 → 9.9/16.6/19.3 | 4.9 → 4.3 % | 5.66 → 5.59 | 1.71 (584) → 1.36 (154) | 5.5 |
+  | TownFairDestroyed | 8.4/14.9/21.4 → 8.4/15.1/21.5 | 2.8 → 2.7 % | 5.39 → 5.36 | 0.25 (174) → 0.26 (108) | 3.6 |
+  | WildernessTile | 10.0/17.3/19.9 → 9.9/17.1/19.3 | 7.1 → 5.9 % | 5.93 → 5.91 | 0.27 → 0.28 | 4.5 |
+  | WildernessTileTower | 9.2/16.8/19.2 → 9.1/16.7/18.8 | 6.0 → 4.8 % | 5.93 → 5.73 | 0.30 → 0.32 | 4.0 |
+  | EllieWitherstorm | 9.8/17.6/21.4 → 9.7/17.8/20.5 | 7.7 → 8.6 % | 7.08 → 7.34 | 0.25 → 0.26 | 4.1 |
+  | EllieInterior | 8.4/16.3/19.0 → 8.4/15.4/18.6 | 3.2 → 3.1 % | 5.96 → 6.08 | 0.18 → 0.20 | 2.6 |
+  | EllieCourtyard | 8.4/13.4/16.4 → 8.4/13.2/15.9 | 0.6 → 0.4 % | 4.11 → 5.20 | 0.23 → 0.23 | 4.2 |
+  | MeetEllie | 8.3/9.5/12.7 → 8.3/10.1/14.0 | 0.2 → 0.4 % | 4.75 → 4.84 | 0.19 → 0.20 | 2.6 |
+  | SorenCourtyard (102) | 8.3/8.5/10.2 → 8.3/8.5/10.5 | 0.1 → 0.1 % | 3.65 → 3.75 | 0.25 → 0.27 | 2.5 |
+  | SorenCourtyard (104) | 13.3/20.1/23.8 → 13.3/19.1/22.9 | 22.6 → 18.9 % | 7.63 → 6.76 | 0.37 → 0.39 | 7.5 |
+  | TheEndMansion | 8.3/14.2/17.2 → 8.4/13.8/17.5 | 1.3 → 1.7 % | 3.85 → 3.68 | 0.18 | 5.3 |
+  | TheEndMansionLab | 9.6/15.8/18.3 → 10.0/16.4/18.8 | 2.4 → 3.6 % | 4.19 → 4.35 | 0.28 → 0.29 | 6.3 |
+  | SorenPortalRoom | 10.7/17.5/21.4 → 10.9/17.9/21.0 | 5.9 → 6.2 % | 5.13 → 5.04 | 0.15 | 6.4 |
+  | PortalRoomRedux | 11.4/18.9/22.2 → 11.4/18.8/21.3 | 7.9 → 7.6 % | 5.35 → 5.33 | 0.33 → 0.34 | 7.0 |
+  | PreviouslyOn 102 / 103 / 104 | p99 31.7 → 34.1 / 22.9 → 25.1 / 36.8 → 35.1 | ≈ | ≈ | ≈ | 5–7 |
+
+  On the Mac the maps' instancing takes 0.2–0.35 ms off the crowd scenes' shadow pass; nothing else moved beyond the noise (the G-buffer was already one pass there). Linux RTX (real time, main → perf3): UI loop TownFair 16.0 → 14.1 ms (Vulkan) / 15.6 → 13.7 (GLES), TownFairHall 14.3 → 9.9 / 14.2 → 12.1, WildernessTile 15.3 → 13.0 / 14.8 → 12.7; frames over 16.7 ms −13 to −21 points.
+- **Still over 16.7 ms at p99 on the Mac** (all the heavy scenes, 18–23 ms; the recaps 23–37 ms):
+  - TownFairHall(+Redux), the lab, the portal rooms, SorenCourtyard 104: the slow frames wait for the sim isolate (sim tick ~6–7.5 ms p50, ~10–11 ms in the slow frames; engine7's 10-26 bench). Rendering doesn't touch that.
+  - TownFair, WildernessTile, the Ellie scenes: the UI isolate (loop ~6–7 ms p50, 11–13.6 ms in slow frames): the look, the binding and each pass's per-item Dart work. Draws cost ~0.6 µs in the engine since mcsm7, so fewer draws no longer buy much; what's left is per-item work in Dart, not draw count.
+  - The recaps: scene switches (loads), not steady frames.
+  - The machine ran at load 4–15 during the measurement; earlier quiet runs put these scenes ~1–2 ms lower at p99.
+
 ## TownFairDestroyed and the graph's "unaccounted" (2026-10-17): done
 
 The user, in run `20261017-103705` (debug entry TownFairDestroyed): "unaccounted takes 12 ms", the scene dips to 15 fps and averages ~30.
