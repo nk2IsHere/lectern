@@ -442,9 +442,9 @@ class ChoreEngine {
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
         // the agent's Mover mixer +0x70 under the chore controller
         // (0x95fae0 → 0x7da840), so the two meet at the chore's priority.
-        perAgent
-            .putIfAbsent(ai.sceneAgent, () => _layer(sk))
-            .addParts(parts, priority: r.controller.priority, mergePath: true);
+        (perAgent[ai.sceneAgent] ??= _layer(
+          sk,
+        )).addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
     // Clips played on agents by their own controllers (the WalkAnimator's
@@ -453,9 +453,9 @@ class ChoreEngine {
     // base layers' flags −1 keep bit 0x2, the forward clip's −3 clear it).
     for (final l in [...clipLayers]) {
       if (_clipLayerParts(l) case (final p, final pri)) {
-        perAgent
-            .putIfAbsent(l.agent, () => _layer(_skeleton(l.agent)))
-            .addParts(p, priority: pri);
+        (perAgent[l.agent] ??= _layer(
+          _skeleton(l.agent),
+        )).addParts(p, priority: pri);
       }
     }
     _driven.addAll(perAgent.keys);
@@ -474,18 +474,16 @@ class ChoreEngine {
         // values): nothing to gather (perf).
         if (sk == null) continue;
         final parts = _gather(ai, sk).parts();
-        perAgent
-            .putIfAbsent(ai.sceneAgent, () => _layer(sk))
-            .addParts(parts, priority: r.controller.priority, mergePath: true);
+        (perAgent[ai.sceneAgent] ??= _layer(
+          sk,
+        )).addParts(parts, priority: r.controller.priority, mergePath: true);
       }
     }
     for (final l in [...clipLayers]) {
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
       if (_clipLayerParts(l) case (final p, final pri)) {
-        perAgent
-            .putIfAbsent(l.agent, () => _layer(sk))
-            .addParts(p, priority: pri);
+        (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
       }
     }
     return {
@@ -1161,14 +1159,18 @@ class ChoreEngine {
     final pose = prev?.pose ?? const <String, JointValue>{};
     final absolute = prev?.absolutePose ?? pose;
     final props = <String, Object?>{}, transient = <String, Object?>{};
-    for (final MapEntry(:key, :value) in (parts?.props ?? const {}).entries) {
-      if (!value.hasMain) continue;
-      if (key.endsWith(_transientMark)) {
-        final crc = key.substring(0, key.length - _transientMark.length);
-        transient[_names[crc] ?? crc] = value.main;
-      } else {
-        props[_names[key] ?? key] = value.main;
-      }
+    final mixed = parts?.props;
+    if (mixed != null && mixed.isNotEmpty) {
+      // forEach: no MapEntry per key (perf4).
+      mixed.forEach((key, value) {
+        if (!value.hasMain) return;
+        if (key.endsWith(_transientMark)) {
+          final crc = key.substring(0, key.length - _transientMark.length);
+          transient[_names[crc] ?? crc] = value.main;
+        } else {
+          props[_names[key] ?? key] = value.main;
+        }
+      });
     }
     return _withMovers(
       AgentState(pose, props, null, 0, null, absolute, transient),
@@ -1224,8 +1226,10 @@ class ChoreEngine {
       final js = parts?.joints;
       final f = _frame;
       final n = sk.joints.length;
-      final posed = List<JointValue>.filled(n, _rest0);
-      final absolutes = List<JointValue>.filled(n, _rest0);
+      // The pose lists too are the agent's own, two of each, the one the
+      // latest state does not hold (as the values below; perf4: two new
+      // lists per agent per frame).
+      final posed = current.posedList(n), absolutes = current.absoluteList(n);
       for (var j = 0; j < n; j++) {
         final base = values[j] ?? sk.joints[j].rest;
         if (js == null || !js.has(j)) {
@@ -1264,7 +1268,9 @@ class ChoreEngine {
         values[j] = keptMain;
       }
       _applyPrivateLooks(agent, parts, (j, f) => posed[j] = f(posed[j]));
-      current.lastPosed = posed;
+      current
+        ..lastPosed = posed
+        ..lastAbsolute = absolutes;
       pose = _JointMap(sk, posed);
       absolute = _JointMap(sk, absolutes);
     } else {
@@ -1698,7 +1704,11 @@ class ChoreEngine {
             // Flag 0x100000: the transient mixer +0x74 (0x7da99a).
             if (c.transformAt(b.time) case final v?) {
               (_isTransient(c) ? layer.transient : layer.mover).add(
-                jointEntry(_framed(frame, target, _joint(v)), priority: rc.priority, weight: w),
+                jointEntry(
+                  _framed(frame, target, _joint(v)),
+                  priority: rc.priority,
+                  weight: w,
+                ),
               );
             }
           case _kindProperty when !dropProps:
@@ -1840,8 +1850,7 @@ class ChoreEngine {
     JointValue? frame,
     JointValue? target,
     JointValue v,
-  ) =>
-      _compose(frame, _compose(target, v));
+  ) => _compose(frame, _compose(target, v));
 
   static JointValue _joint(Trs t) => JointValue(
     Quaternion(t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]),
@@ -2018,6 +2027,17 @@ class _Layer {
         );
   }
 
+  /// [props] mixed by key, in their order (forEach: no MapEntry per key;
+  /// perf4).
+  static Map<String, MixParts<Object?>> _mixProps(
+    Map<String, List<MixEntry<Object?>>> props,
+    Map<String, MixOps<Object?>> ops,
+  ) {
+    final out = <String, MixParts<Object?>>{};
+    props.forEach((key, value) => out[key] = mixParts(value, ops[key]!));
+    return out;
+  }
+
   /// A stepped value, its LocationInfo agent resolved up [ai]'s remap
   /// chain when given (0x400000 values).
   static Object? _mapped(ChoreEngine? e, ChoreAgentInst? ai, Object? v) =>
@@ -2034,12 +2054,7 @@ class _Layer {
     final props = _props, private = _private;
     return _Parts(
       joints,
-      props == null || props.isEmpty
-          ? const {}
-          : {
-              for (final MapEntry(:key, :value) in props.entries)
-                key: mixParts(value, _propOps![key]!),
-            },
+      props == null || props.isEmpty ? const {} : _mixProps(props, _propOps!),
       _propOps ?? const {},
       _mixed(_mover),
       _mixed(_path),
@@ -2080,16 +2095,18 @@ class _Layer {
       );
     }
     if (!dropProps && p.props.isNotEmpty) {
-      for (final MapEntry(:key, :value) in p.props.entries) {
-        if (dropLocation && key.startsWith(_locationKey)) continue;
-        propOps[key] ??= p.propOps[key]!;
+      // forEach: no MapEntry per key (perf4).
+      final ops = propOps, props = this.props;
+      p.props.forEach((key, value) {
+        if (dropLocation && key.startsWith(_locationKey)) return;
+        ops[key] ??= p.propOps[key]!;
         value.addEntriesTo(
-          props.putIfAbsent(key, () => []),
+          props[key] ??= [],
           priority: priority,
           additiveMix: additiveMix,
           maskScale: maskScale,
         );
-      }
+      });
     }
     if (!dropProps && p.private.isNotEmpty) {
       for (final MapEntry(:key, :value) in p.private.entries) {
@@ -2244,6 +2261,32 @@ class _Current {
   /// The latest state's posed values by joint (the unique-name path).
   List<JointValue> lastPosed = const [];
 
+  /// The latest state's absolute values by joint (the unique-name path).
+  List<JointValue> lastAbsolute = const [];
+
+  // The two lists of each kind the frames alternate between.
+  List<JointValue> _poseListA = const [], _poseListB = const [];
+  List<JointValue> _absListA = const [], _absListB = const [];
+
+  /// A list of [n] posed values for this frame: the one of the two that
+  /// [lastPosed] is not (its contents are overwritten).
+  List<JointValue> posedList(int n) {
+    if (_poseListA.length != n) {
+      _poseListA = List<JointValue>.filled(n, _rest0);
+      _poseListB = List<JointValue>.filled(n, _rest0);
+    }
+    return identical(lastPosed, _poseListA) ? _poseListB : _poseListA;
+  }
+
+  /// [posedList] for the absolute values ([lastAbsolute]).
+  List<JointValue> absoluteList(int n) {
+    if (_absListA.length != n) {
+      _absListA = List<JointValue>.filled(n, _rest0);
+      _absListB = List<JointValue>.filled(n, _rest0);
+    }
+    return identical(lastAbsolute, _absListA) ? _absListB : _absListA;
+  }
+
   /// The value of [_posedA]/[_posedB] at joint [j] that [lastPosed] does not
   /// hold.
   JointValue posedOut(int j) {
@@ -2284,6 +2327,7 @@ class _Current {
     _posedA = List.filled(n, null);
     _posedB = List.filled(n, null);
     lastPosed = const [];
+    lastAbsolute = const [];
   }
 }
 

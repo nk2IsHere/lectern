@@ -180,8 +180,7 @@ JointArena? jointArena;
 /// A value to write a result into: the arena's when one is active, else new.
 @pragma('vm:prefer-inline')
 JointValue freshJoint() =>
-    jointArena?.take() ??
-    JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
+    jointArena?.take() ?? JointValue(Quaternion(0, 0, 0, 0), Vector3.zero());
 
 class JointOps extends MixOps<JointValue> {
   /// [scale] and [adjust] are the bone's S and R (visual.md "Animation → bone
@@ -707,21 +706,32 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
 /// show; a group above 0.99999 stops the walk. The pick is the highest group
 /// whose weight is at least half the largest, else the lowest group walked.
 MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted) {
-  final groups = <(T, double)>[];
+  // The groups (value, weight) in scratch arrays, and no closure or
+  // iterator (perf4: this ran per stepped key per layer each frame).
+  var gv = _stepValues, gw = _stepWeights;
+  var n = 0;
   T? value;
   var weight = 0.0;
   var has = false;
-  int? priority;
-  void close() {
-    if (has) groups.add((value as T, weight));
-    has = false;
-    weight = 0;
-  }
-
-  for (final e in sorted) {
-    if (e.priority != priority) {
-      close();
-      if (groups.isNotEmpty && groups.last.$2 > 0.99999) break;
+  // (Not a nullable int: comparing with one boxed every entry's priority.)
+  var priority = 0, first = true;
+  for (var i = 0; i < sorted.length; i++) {
+    final e = sorted[i];
+    if (first || e.priority != priority) {
+      first = false;
+      // close
+      if (has) {
+        if (n == gw.length) {
+          gv = _stepValues = [...gv, ...List<Object?>.filled(n, null)];
+          gw = _stepWeights = Float64List(n * 2)..setAll(0, gw);
+        }
+        gv[n] = value;
+        gw[n] = weight;
+        n++;
+      }
+      has = false;
+      weight = 0;
+      if (n > 0 && gw[n - 1] > 0.99999) break;
       priority = e.priority;
     }
     if (e.additive) continue;
@@ -729,15 +739,38 @@ MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted) {
     weight = math.max(weight, e.weight);
     has = true;
   }
-  if (groups.isEmpty || groups.last.$2 <= 0.99999) close();
-  final maxW = groups.fold(0.0, (m, g) => math.max(m, g.$2));
-  if (groups.isEmpty || maxW <= 0) return MixParts.none();
-  var pick = groups.last.$1;
-  for (var k = groups.length - 2; k >= 0; k--) {
-    if (groups[k].$2 / math.max(maxW, 1e-6) >= 0.5) pick = groups[k].$1;
+  if (n == 0 || gw[n - 1] <= 0.99999) {
+    // close
+    if (has) {
+      if (n == gw.length) {
+        gv = _stepValues = [...gv, ...List<Object?>.filled(n, null)];
+        gw = _stepWeights = Float64List(n * 2)..setAll(0, gw);
+      }
+      gv[n] = value;
+      gw[n] = weight;
+      n++;
+    }
   }
+  var maxW = 0.0;
+  for (var k = 0; k < n; k++) {
+    maxW = math.max(maxW, gw[k]);
+  }
+  if (n == 0 || maxW <= 0) {
+    gv.fillRange(0, n, null);
+    return MixParts.none();
+  }
+  var pick = gv[n - 1] as T;
+  for (var k = n - 2; k >= 0; k--) {
+    if (gw[k] / math.max(maxW, 1e-6) >= 0.5) pick = gv[k] as T;
+  }
+  gv.fillRange(0, n, null);
   return MixParts._(true, pick, maxW, false, null);
 }
+
+/// [_stepParts]' scratch groups (one isolate runs it at a time; it doesn't
+/// recurse).
+List<Object?> _stepValues = List<Object?>.filled(16, null);
+Float64List _stepWeights = Float64List(16);
 
 /// [parts] over [base]: the main lerps from the base by its coverage (a full
 /// cover replaces it, as SklNode::Update does above 0.999999), then the
@@ -824,7 +857,6 @@ Quaternion _axisAngleInto(Quaternion out, Vector3 axis, double radians) {
     libm.cos(radians * 0.5),
   );
 }
-
 
 // --- Joint mixing, specialised (perf) --------------------------------------
 // The chore engine mixes tens of thousands of joint values a frame. These are

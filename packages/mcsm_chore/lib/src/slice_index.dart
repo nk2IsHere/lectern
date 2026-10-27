@@ -557,10 +557,13 @@ class SliceIndex {
   /// Whether [name] was added by [addRuntimeAgent] (no scene node).
   bool isRuntimeAgent(String name) => _runtime.contains(lowerName(name));
 
-  SkeletonData? skeleton(String stem) => _skeletons.putIfAbsent(
-    stem,
-    () => _timed('skeleton', stem, () => _skeleton(stem)),
-  );
+  SkeletonData? skeleton(String stem) {
+    // A hit without putIfAbsent's capturing closure (perf4: read per agent
+    // per pass each frame).
+    final hit = _skeletons[stem];
+    if (hit != null || _skeletons.containsKey(stem)) return hit;
+    return _skeletons[stem] = _timed('skeleton', stem, () => _skeleton(stem));
+  }
 
   SkeletonData? _skeleton(String stem) =>
       _parseSkeleton(_json('skeletons/$stem.json'));
