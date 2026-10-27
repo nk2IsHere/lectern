@@ -232,9 +232,36 @@ class SliceIndex {
         }
       }
     }
+    if (m['setFiles'] case final Map sets) {
+      for (final MapEntry(:key, :value) in sets.entries) {
+        if (value is! List) continue;
+        for (final n in value) {
+          if (n is String) _setOf[n.toLowerCase()] = '$key';
+        }
+      }
+    }
   }
 
   final String root;
+
+  /// The manifest's `setFiles`: lower-cased file → the resource set it is
+  /// held for (the main menu's files an episode's own boot doesn't have).
+  final _setOf = <String, String>{};
+
+  /// Whether a resource set is enabled now (the game's `ResourceSetEnabled`);
+  /// null: every file the slice holds loads.
+  bool Function(String set)? setEnabled;
+
+  /// [file] (lower-cased) is held for a set that is off: the game can't
+  /// load it now. Ep102–108 slices hold the main menu's crowd idles
+  /// (adv_townFairHall_genericMaleA/B.chore, Minecraft101 only), which the
+  /// Menu project's boot enables and the episodes' boots don't (Ep102's
+  /// recap copy of adv_townFairHall names the same chores and plays none).
+  bool unavailable(String file) {
+    final set = _setOf[file];
+    final on = setEnabled;
+    return set != null && on != null && !on(set);
+  }
 
   /// One manifest entry at [start, end) of [scan]: its name, kind, skeleton
   /// and scene read, the rest kept as bytes.
@@ -281,7 +308,10 @@ class SliceIndex {
 
   /// [file] as the slice names it (any case), or null when the slice
   /// doesn't hold it.
-  String? fileNamed(String file) => _files[file.toLowerCase()];
+  String? fileNamed(String file) {
+    final key = file.toLowerCase();
+    return unavailable(key) ? null : _files[key];
+  }
 
   /// The main scene (`<name>.scene`), when the manifest names it.
   late final String? sceneName;
@@ -880,6 +910,7 @@ class SliceIndex {
   /// doesn't hold it (outside the boot, unresolved).
   ChoreData? chore(String file) {
     final key = lowerName(file);
+    if (unavailable(key)) return null;
     _used('chore', key);
     return _chores.putIfAbsent(
       key,

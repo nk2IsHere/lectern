@@ -55,4 +55,7 @@ class ResourceSets {
 
   /// By `LuaToSymbol` (case-insensitive).
   ResourceSet? bySymbol(int crc) => _byCrc[crc];
+
+  /// By name (case-insensitive).
+  ResourceSet? byName(String name) => _byCrc[symbolOfLua(name)];
 }

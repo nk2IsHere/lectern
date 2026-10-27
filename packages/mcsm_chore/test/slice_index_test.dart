@@ -454,4 +454,39 @@ void main() {
       expect(s.episodeSet, isNull);
     });
   });
+
+  test('a file held for a resource set loads only while the set is on '
+      '(the main menu\'s Minecraft101 crowd idles in a later episode)', () {
+    write('manifest.json', {
+      'agents': <Object>[],
+      'files': {
+        'd3dmesh': ['m_block.d3dmesh'],
+      },
+      'setFiles': {
+        'Minecraft101': ['idle_crowd.chore', 'm_block.d3dmesh'],
+      },
+    });
+    for (final n in ['idle_crowd', 'own']) {
+      write('json/chore/$n.chore.json', {
+        'root': {
+          r'$type': 'Chore',
+          'mName': '$n.chore',
+          'mLength': 1.0,
+          'mFlags': 0,
+          r'$extra': {'resources': <Object>[], 'agents': <Object>[]},
+        },
+      });
+    }
+    final s = SliceIndex(dir.path);
+    // No gate set: everything the slice holds loads.
+    expect(s.chore('idle_crowd.chore'), isNotNull);
+    var on = false;
+    s.setEnabled = (set) => set == 'Minecraft101' && on;
+    expect(s.chore('Idle_Crowd.chore'), isNull);
+    expect(s.fileNamed('m_block.d3dmesh'), isNull);
+    expect(s.chore('own.chore'), isNotNull);
+    on = true;
+    expect(s.chore('idle_crowd.chore'), isNotNull);
+    expect(s.fileNamed('M_Block.d3dmesh'), 'm_block.d3dmesh');
+  });
 }

@@ -1214,7 +1214,14 @@ class GameSession implements SceneHooks {
   String language = 'english';
 
   /// The resource sets (`resource_sets.json`).
-  late final ResourceSets resourceSets = ResourceSets(slice.root);
+  ///
+  /// The slice loads a file it holds for a set (its `setFiles`: the main
+  /// menu's, outside an episode's boot) only while that set is enabled.
+  late final ResourceSets resourceSets = () {
+    final sets = ResourceSets(slice.root);
+    slice.setEnabled = (name) => sets.byName(name)?.enabled ?? false;
+    return sets;
+  }();
 
   /// The sets of embedded PropertySet values (a container's elements), by
   /// value: one per session, whatever Lua state reads them.
@@ -1851,6 +1858,7 @@ class GameSession implements SceneHooks {
   /// `GameEngine::Initialize`'s Lua (0x40817c, 0x4081f5):
   /// `ScriptManager_Init(0, 1)` (`_engine.lua`), then `_project.lua` once.
   void initEngine() {
+    resourceSets; // the slice's set gate, before anything loads
     _init(system: false, engine: true, loaded: false);
     lua.runFile('_project.lua');
   }
