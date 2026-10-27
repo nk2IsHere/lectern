@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:mcsm_look/mcsm_look.dart' show Text2Params;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show LuaSound;
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../session.dart';
@@ -185,6 +186,39 @@ void bindMiscApi(LuaContext ctx) {
   }
   // No SoundData one-shots are in the slice: nothing loads.
   constant('SoundPlay', null);
+  // SoundPlayEventByName(name [, volume = 1 [, f = 0 [, agent]]]) (0x774540,
+  // through 0x773d10 → 0x773b20): plays the FMOD event "event:" .. name
+  // (BadlandsTownExcavated.lua's VR overlay sounds, "/107/107 SFX/…") at the
+  // volume, from the agent when given, else owned by the topmost shown
+  // scene. The exe returns the event's playback controller; ours returns
+  // nil (no script reads it).
+  b('SoundPlayEventByName', (L) {
+    final name = L.toStr(1) ?? '';
+    final volume = L.getTop() >= 2 && L.arg(2) is num
+        ? (L.arg(2) as num).toDouble()
+        : 1.0;
+    final a = L.getTop() >= 4 ? ctx.toAgent(L.arg(4)) : null;
+    L.setTop(0);
+    if (name.isNotEmpty) {
+      final event = name.startsWith('event:') ? name : 'event:$name';
+      final (wp, _) = a?.world ?? (null, null);
+      s.runtime.luaSounds.add(
+        LuaSound(
+          event,
+          volume,
+          agent: a?.name,
+          position: wp == null ? null : [wp.x, wp.y, wp.z],
+        ),
+      );
+      s.runtime.log.add(s.runtime.time, 'sound', {
+        'event': event,
+        'state': 'start',
+        'agent': a?.name,
+      });
+    }
+    L.push(null);
+    return 1;
+  });
 
   // Input maps (headless: activation state only).
   String imap(LuaThread L) {

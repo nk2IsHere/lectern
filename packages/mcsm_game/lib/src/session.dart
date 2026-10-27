@@ -1665,6 +1665,7 @@ class GameSession implements SceneHooks {
     onTick?.call(dt);
     // Last frame's footsteps went to the sound system after that frame.
     runtime.footsteps.clear();
+    runtime.luaSounds.clear();
     frame++;
     // Past the boot frames, a synchronous load is a hitch (a frame waited).
     if (frame == 3) slice.warm = true;

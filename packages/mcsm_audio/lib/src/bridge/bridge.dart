@@ -202,6 +202,7 @@ class AudioBridge {
     }
     _updateChoreSounds(now);
     _playFootsteps(now);
+    _playLuaSounds(now);
     _updateReverb(_reverb, now);
   }
 
@@ -224,6 +225,26 @@ class AudioBridge {
       _spatialAt(ch, f.position, now);
     }
     rt.footsteps.clear();
+  }
+
+  /// The events Lua played by name this frame (SoundPlayEventByName,
+  /// 0x774540): a one-shot of the event at the call's volume, at the
+  /// agent's world position when one was given. Nothing keeps the
+  /// controller the call returns, so nothing stops it.
+  void _playLuaSounds(double now) {
+    for (final l in rt.luaSounds) {
+      final def = _events[l.event];
+      if (def == null) {
+        problem('no event ${l.event}');
+        continue;
+      }
+      final ch = _Channel(_id(), def, snapshot: false);
+      sink.command(StartEvent(ch.id, l.event), at: now);
+      ch.volume = l.volume;
+      sink.command(SetVolume(ch.id, l.volume), at: now);
+      if (l.position case final p?) _spatialAt(ch, p, now);
+    }
+    rt.luaSounds.clear();
   }
 
   // --- values ----------------------------------------------------------------

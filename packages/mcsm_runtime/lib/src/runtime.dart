@@ -122,6 +122,11 @@ class Runtime {
   /// clears it at the start of each frame.
   final footsteps = <FootstepSound>[];
 
+  /// The sound events Lua played by name this frame (SoundPlayEventByName,
+  /// 0x774540), for the sound system to play after the tick. Cleared with
+  /// [footsteps].
+  final luaSounds = <LuaSound>[];
+
   /// The latest agent states.
   Map<String, AgentState> states = const {};
 
@@ -732,6 +737,19 @@ class Runtime {
       default:
     }
   }
+}
+
+/// One sound event Lua played by name (SoundPlayEventByName, 0x774540 →
+/// 0x773d10 → 0x773b20): the FMOD [event] path, at [volume] (argument 2,
+/// default 1.0 from 0xc2c674), from [agent]'s world [position] (argument 4),
+/// or owned by the topmost shown scene (0x4949e0) with no position when
+/// no agent is given. Argument 3 (a float, default 0) is untraced.
+final class LuaSound {
+  const LuaSound(this.event, this.volume, {this.agent, this.position});
+  final String event;
+  final double volume;
+  final String? agent;
+  final List<double>? position;
 }
 
 /// One footstep (Footsteps2's play, 0x8046a0): [event] (a SoundEventName's
