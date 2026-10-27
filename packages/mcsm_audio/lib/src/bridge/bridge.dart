@@ -288,7 +288,20 @@ class AudioBridge {
 
   /// The event parameter named by curve or property key [key] (by name,
   /// case-insensitive, or Symbol), game-controlled only.
+  ///
+  /// Memoised per event, key and crc (a pure lookup; perf4: it lower-cased
+  /// and hashed every parameter name per playing channel each frame).
   static ParameterDef? _param(EventDef def, String key, {String? crc}) {
+    final byKey = _paramMemo[def] ??= {};
+    final byCrc = byKey[key] ??= {};
+    if (byCrc.containsKey(crc)) return byCrc[crc];
+    return byCrc[crc] = _paramOf(def, key, crc);
+  }
+
+  static final _paramMemo =
+      Expando<Map<String, Map<String?, ParameterDef?>>>('bridge params');
+
+  static ParameterDef? _paramOf(EventDef def, String key, String? crc) {
     final k = key.toLowerCase();
     for (final p in def.parameters) {
       if (p.type != 0) continue;
@@ -307,21 +320,28 @@ class AudioBridge {
   void _updateChoreSounds(double now) {
     final live = <ResourceBinding, ChoreInst>{};
     void walk(ChoreInst inst) {
-      for (final b in inst.bindings) {
-        // A nested chore is watched once its resource in the parent has
-        // been updated: before, its controller holds the defaults
-        // (contribution 1), and a block at its time 0 would start at the
-        // parent's start, though the parent keeps it at contribution 0 until
-        // its block [EXE harness 2026-10-24: Ep104 fightOutro_1 nests
-        // fightOutro_4, whose line "Watch out for her potions!" starts its
-        // channel with the line 3.4 s in, not at fightOutro_1's start].
-        if (b.nested case final n? when b.updated) walk(n);
-        if (!b.resource.enabled) continue;
-        if (b.resource.kind
-            case ResourceKind.soundEvent ||
-                ResourceKind.languageRes ||
-                ResourceKind.soundSnapshot) {
-          live[b] = inst;
+      // Indexed, not through [ChoreInst.bindings]' expand iterator (perf4:
+      // an iterator per agent per chore each frame).
+      final agents = inst.agents;
+      for (var ai = 0; ai < agents.length; ai++) {
+        final bs = agents[ai].bindings;
+        for (var bi = 0; bi < bs.length; bi++) {
+          final b = bs[bi];
+          // A nested chore is watched once its resource in the parent has
+          // been updated: before, its controller holds the defaults
+          // (contribution 1), and a block at its time 0 would start at the
+          // parent's start, though the parent keeps it at contribution 0 until
+          // its block [EXE harness 2026-10-24: Ep104 fightOutro_1 nests
+          // fightOutro_4, whose line "Watch out for her potions!" starts its
+          // channel with the line 3.4 s in, not at fightOutro_1's start].
+          if (b.nested case final n? when b.updated) walk(n);
+          if (!b.resource.enabled) continue;
+          if (b.resource.kind
+              case ResourceKind.soundEvent ||
+                  ResourceKind.languageRes ||
+                  ResourceKind.soundSnapshot) {
+            live[b] = inst;
+          }
         }
       }
     }
@@ -443,7 +463,7 @@ class AudioBridge {
     final t = inst.controller.time;
     double curve(String name, double empty) {
       for (final MapEntry(:key, :value) in r.controls.entries) {
-        if (key.toLowerCase() != name.toLowerCase()) continue;
+        if (lowerName(key) != lowerName(name)) continue;
         if (value.values.keys.isEmpty) return empty;
         return value.floats?.evalFloat(t) ?? empty;
       }
@@ -477,7 +497,7 @@ class AudioBridge {
       sink.command(SetVolume(ch.id, vol), at: now);
     }
     for (final MapEntry(:key, :value) in r.controls.entries) {
-      if (_reserved.contains(key.toLowerCase())) continue;
+      if (_reserved.contains(lowerName(key))) continue;
       if (value.floats == null) continue;
       final p = _param(ch.def, key, crc: value.crc);
       if (p == null) continue;
