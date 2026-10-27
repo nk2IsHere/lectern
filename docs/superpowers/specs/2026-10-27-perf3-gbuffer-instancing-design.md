@@ -28,11 +28,11 @@
 ### 1. Joint pool (flutter_scene P36)
 
 Skinned items can't share a draw while each skin has its own joints texture.
-- One RGBA32F joints texture per frame for every skin (a ring of 3, square, a power of two, 256² to start: 16,384 matrices; TownFairHall has 5,890 joints).
-- Each skin claims a matrix base when it takes its frame slot (`Skin.getJointsTexture`, the scene's pre-pass). Its matrices are still computed only when a pass first binds it (P4), now straight into the slot's CPU copy.
-- Before each submission the rows written since the last one go to the GPU: the first time in a frame by a direct write (mcsm7 bit 16, the slot's readers done), else by a blit of those rows (P27's batch). Rows written again hold the same bytes.
-- The shader reads joint `(joint_base + j)`: `FrameInfo.joint_base` takes the block's padding (float 38), 0 for a skin's own texture. The same texel is fetched (nearest, texel centre), so the matrices are the same bits.
-- A skin that doesn't fit this frame keeps its own texture (base 0) and the pool grows for the next frame. `JointPool.enabled` (the player turns it on); the velocity pass's previous-joints texture is unused in mcsm.
+- A second copy of every skin's joint matrices for the frame goes into one RGBA32F texture (a ring of 3, square, a power of two, 256² to start: 16,384 matrices; TownFairHall has 5,890 joints).
+- Each skin claims a matrix base when it takes its frame slot (`Skin.getJointsTexture`, the scene's pre-pass). Its matrices are still computed only when a pass first binds it (P4), once, and copied there.
+- Before each submission the rows written since the last one go to the GPU: a slot's first upload by a direct write (mcsm7 bit 16, its readers done), else by a blit of those rows (P27's batch).
+- Only the instanced passes read the pool; every other draw keeps the skin's own texture and the body's own lookup. (Built first as the only copy, with `FrameInfo.joint_base` in the lookup: under Metal's fast math even a base of 0 gave some vertex positions other bits, and frames changed.)
+- A skin that doesn't fit this frame has no place (its draws stay single) and the pool grows for the next frame. `JointPool.enabled` (the player's `--instancing`).
 
 ### 2. Shadow maps: one instanced draw per mesh across tiles
 
@@ -51,7 +51,7 @@ Where the backend has viewport arrays (mcsm7 bit 256: Metal; Vulkan with multiVi
 
 ### 4. Colour pass: per-instance constants
 
-TtMesh's ~44 vec4 constants differ per agent (light slots, SH, shadow terms). The instanced TtMesh variant reads them from a uniform array of instance blocks (up to 8 a draw, within impellerc's 6,208-byte cap), indexed by a flat instance index. Items merge when their geometry, textures and samplers, pipeline, culling and winding agree. The skinned variant takes the joint base per instance. On backends where large uniform arrays are emulated per member (Impeller GLES), the colour pass stays per item.
+TtMesh's 41 vec4 constants differ per agent (light slots, SH, shadow terms). The instanced TtMesh stages read them from a uniform vec4 array holding up to 8 blocks end to end (within impellerc's 6,208-byte cap; its bundles take no struct members), by the instance: every `material_params.<member>` of the emitted stages becomes that member's vec4 in the instance's block. A generator writes them from tt_mesh.fmat (shaders/generated/, checked by a test). flutter_scene P38's `OpaqueInstancer` keys opaque records; a key's records sort together and draw as one run. Items merge when their geometry, textures and samplers, pipeline, culling and winding agree. The skinned variant takes the joint base per instance. On backends where large uniform arrays are emulated per member (Impeller GLES), the colour pass stays per item.
 
 ### 5. The merged G-buffer pass on every backend
 
