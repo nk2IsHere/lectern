@@ -284,6 +284,26 @@ Future<void> main(List<String> args) async {
     for (final w in warnings) {
       broken.add('slice warning: $w');
     }
+    // The headless probes draw nothing, so data only the player reads is
+    // checked here: a particle animation without samples stops the player
+    // at the first emitter (Ep106's copies have no baked floats).
+    final particles = Directory('$slice/particles');
+    if (particles.existsSync()) {
+      final empty = <String>[];
+      for (final f in particles.listSync().whereType<File>()) {
+        if (!f.path.endsWith('.json')) continue;
+        final anims = (_json(f.path) as Map)['animations'] as List? ?? [];
+        if (anims.any((a) => (a as Map)['samples'] == null)) {
+          empty.add(f.uri.pathSegments.last);
+        }
+      }
+      if (empty.isNotEmpty) {
+        broken.add(
+          '${empty.length} particle files have an animation without samples '
+          '(e.g. ${(empty..sort()).first})',
+        );
+      }
+    }
     for (final g in gaps) {
       broken.add(
         'named by string but not in the slice: ${g['name']} '
