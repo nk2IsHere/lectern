@@ -56,6 +56,13 @@ void main() {
     final audit = _json('audit.json');
     final gaps = (audit['gaps'] as List).cast<Map>();
     // The Lua picks these agents at run time (no rule binds them yet).
+    // handPointRight is the default track of skM1_action_building.chore,
+    // which only BlockBuilding.lua's BlockBuilding_ExportToChore adds (to
+    // the characters it is given). No script, dialog or the exe calls that
+    // function (no caller in any Ep101-106 script view or flow, no string in
+    // GameApp.exe): an authoring helper, so the chore never plays. Since
+    // 0371bdff the slicer no longer guesses a rig for it (it went to
+    // skM1_magnus); the characters' own chores bind the clip anyway.
     expect(
       {
         for (final g in gaps)
@@ -64,13 +71,16 @@ void main() {
       },
       {
         'cam_camCutscene_driftSlow_add.anm@cam_ui_keyArt101',
+        'skM1_minecraftGM_handPointRight.anm@default',
         'ui_action_arrowMoveForward.anm@default',
         'ui_cubeStat_barPercentage.anm@default',
       },
     );
+    // 252 / 3 at reslice 6; the nested-chore walk (one agent per parent)
+    // and 0371bdff left 232 / 4 (the 2026-10-20 reslice onward).
     expect(audit['byReason'], {
-      'agent not in its scene': 252,
-      'agent runtime-only': 3,
+      'agent not in its scene': 232,
+      'agent runtime-only': 4,
     });
   }, skip: skip);
 }
