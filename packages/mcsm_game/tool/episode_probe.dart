@@ -27,6 +27,8 @@
 // such as the maze's "Quickly, Jesse!") is no progress, and an ambient
 // exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
 // lab's douse-a-friend reticle) doesn't hold the driver back.
+// InventorySelection (a station that asks for an inventory item): Down
+// selects the next item, a click presents it.
 // Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
 // Crafting_AddRecipe gave, read from Crafting.lua's upvalue) is laid out
 // as the cursor does it, Crafting_CursorSelect grabbing a matching
@@ -37,6 +39,10 @@
 // since the last scene open before a death is answered from then on with
 // its least-tried option (one second in) instead of waiting for its
 // default.
+// The episode's end (Menu_EndEpisode): a click on a splash popup's first
+// button (the offline stats notice) once it has shown 1.5 s; the probe
+// ends when the main menu opens (Game_EndEpisode("Menu", "Menu_Main")
+// after the credits).
 // --prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
 // each when it is on offer (the verb by its reticle text, e.g. Use).
 // --all-events: also write the whole runtime event log (events.jsonl) and
@@ -188,7 +194,12 @@ void main(List<String> args) {
   final releaseAt = <(double, InputEvent)>[];
   final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
-  while (s.runtime.time < limit && s.sliceEnded == null) {
+  var lastPopupCheck = -1e9, lastPopupPress = -1e9;
+  double? popupSince;
+  // Game_EndEpisode("Menu", "Menu_Main") after the credits: the main menu
+  // opens, and the episode has ended.
+  var mainMenu = false;
+  while (s.runtime.time < limit && s.sliceEnded == null && !mainMenu) {
     double? dt;
     if (replaying) {
       dt = replay!.beforeTick(s);
@@ -302,6 +313,39 @@ void main(List<String> args) {
         releaseAt.add((t + 0.3, InputEvent(13, 1)));
       }
     }
+    // The end of an episode (Menu_EndEpisode): a splash popup (the offline
+    // stats notice, PlatformIsConnectedToInternet being false) waits for its
+    // first button: a click on it, as a mouse player does (the keyboard has
+    // no key for it in WidgetInputHandler.imap).
+    if (freewalk != null && !replaying) {
+      final t = s.runtime.time;
+      if (t - lastPopupCheck >= 0.5) {
+        lastPopupCheck = t;
+        final r = s.lua.sm.doString(
+          'return tostring(SceneIsActive("ui_popupSplash.scene") '
+          'and not SceneIsHidden("ui_popupSplash.scene"))',
+        );
+        if (r.isNotEmpty && r.first == 'true') {
+          popupSince ??= t;
+          if (t - popupSince > 1.5 && t - lastPopupPress > 3) {
+            lastPopupPress = t;
+            final p = agentScreenPos(s, 'ui_popupSplash_popupOption1_button');
+            if (p != null) {
+              marks.add('${t.toStringAsFixed(1)} popup: click');
+              s.hostCursor = (x: p.$1, y: p.$2);
+              final at = s.pick(p.$1, p.$2);
+              s.post(InputEvent(0x1080, 0, x: p.$1, y: p.$2, agent: at));
+              releaseAt.add((
+                t + 0.2,
+                InputEvent(0x1080, 1, x: p.$1, y: p.$2, agent: at),
+              ));
+            }
+          }
+        } else {
+          popupSince = null;
+        }
+      }
+    }
     s.tick(dt ?? 1 / 30);
     final t = s.runtime.time;
     if (watch != null && t >= nextWatch) {
@@ -345,6 +389,10 @@ void main(List<String> args) {
       }
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         takenSinceOpen.clear();
+      }
+      if (type == 'scene_open' && l['scene'] == 'ui_menuMain.scene') {
+        marks.add('${t.toStringAsFixed(1)} END main menu');
+        mainMenu = true;
       }
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         marks.add(
@@ -560,6 +608,14 @@ void main(List<String> args) {
         for (final d in (pk.isEmpty ? '' : pk.first.toString()).split(',')) {
           if (d.isNotEmpty) cands.add('peek#$d');
         }
+        // InventorySelection (Ep108's choose-a-weapon station): Down picks
+        // the next inventory item (SelectionDown: LogicSet of the item),
+        // then the select button presents it (InventorySelection.imap 0x300
+        // → InventorySelection_ButtonPress → the dialog's present node).
+        if (s.input.active.contains('inventoryselection.imap') ||
+            s.input.pending.contains('inventoryselection.imap')) {
+          cands.add('inventory#present');
+        }
         for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
           final i = c.lastIndexOf('=');
           if (i < 0) continue;
@@ -601,7 +657,12 @@ void main(List<String> args) {
           final h = pick.lastIndexOf('#');
           final name = pick.substring(0, h), k = pick.substring(h + 1);
           marks.add('${t.toStringAsFixed(1)} freewalk use $pick');
-          if (name == 'peek') {
+          if (name == 'inventory') {
+            s.post(InputEvent(40, 0));
+            releaseAt.add((t + 0.2, InputEvent(40, 1)));
+            releaseAt.add((t + 0.6, InputEvent(0x1080, 0, x: 0.5, y: 0.5)));
+            releaseAt.add((t + 0.8, InputEvent(0x1080, 1, x: 0.5, y: 0.5)));
+          } else if (name == 'peek') {
             // Peek.imap: the arrow key's begin starts the peek chore.
             final key = const {
               'Up': 38,
