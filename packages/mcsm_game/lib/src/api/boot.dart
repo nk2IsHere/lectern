@@ -50,6 +50,9 @@ void bindBootApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('PlatformIsUserSignedIn', true);
+  // settop(0), then Platform_PC vfunc +0x18, 0x894280 `mov al, 1`
+  // [0x719690]: the main menu's Save Files button (Menu_Main.lua).
+  constant('PlatformIsUserSpaceAvailable', true);
   // settop(0), then Platform_PC vfunc +0x4c (age restricted) or +0xc (system
   // and title update required), both 0xa05c40 `xor al, al` [0x719710,
   // 0x719880, 0x719840].
