@@ -212,8 +212,10 @@ void main() {
       local t = ResourceAchiveFind("*.ttarch2"); rec(type(t), ResourceArchiveIsActive("a.ttarch2"))
       local n = ResourceLocationGetNames("<Project>", "*.prop"); rec(#n, n[1])
     ''');
+    // IsRunningGog/IsRunningSteam: the GOG install's Galaxy.dll loads
+    // (0x834e3c), so both are true [ORACLE 2026-10-27].
     expect(out.skip(2), [
-      'true false false false false false',
+      'true false false true true false',
       'true true false string',
       'english',
       'table true',

@@ -41,8 +41,6 @@ void bindBootApi(LuaContext ctx) {
     'IsEngineXbox360',
     'IsEngineXBOne',
     'IsToolBuildRaw',
-    'IsRunningGog',
-    'IsRunningSteam',
     'InputSupportsTouch',
     'InputHasTouch',
     'FileExists',
@@ -50,13 +48,25 @@ void bindBootApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('PlatformIsUserSignedIn', true);
+  // IsRunningGog → the Galaxy flag [0xe10a71] (0x74e600); IsRunningSteam →
+  // that flag or the Steam one [0xe06a30] (0x74e5c0). The flag is set when
+  // LoadLibrary("Galaxy.dll") succeeds (0x834e3c), and the GOG install the
+  // port slices ships Galaxy.dll: both are true [ORACLE 2026-10-27, VM 1].
+  // With them DLCStatus_Refresh takes its Steam branch (Episode 6–8
+  // available, not purchased), IsPlatformTTG is false (the main menu's TTG
+  // Account button) and Menu_Main adds no store ("Episodes") button.
+  constant('IsRunningGog', true);
+  constant('IsRunningSteam', true);
   // settop(0), then Platform_PC vfunc +0x18, 0x894280 `mov al, 1`
   // [0x719690]: the main menu's Save Files button (Menu_Main.lua).
   constant('PlatformIsUserSpaceAvailable', true);
   // settop(0), then Platform_PC vfunc +0x4c (age restricted) or +0xc (system
   // and title update required), both 0xa05c40 `xor al, al` [0x719710,
   // 0x719880, 0x719840].
+  // PlatformIsDiscBootGame: Platform_PC +0x148, also 0xa05c40 [0x719ec0]
+  // (MenuUtils_PlatformIsDiscBuild, Episode Select).
   for (final n in [
+    'PlatformIsDiscBootGame',
     'PlatformIsAgeRestricted',
     'PlatformIsSystemUpdateRequired',
     'PlatformIsTitleUpdateRequired',

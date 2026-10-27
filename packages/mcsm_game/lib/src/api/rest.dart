@@ -707,6 +707,8 @@ void bindRestApi(LuaContext ctx) {
   // popup until we run our own stats servers. See docs/mods/README.md.
   for (final n in [
     'PlatformIsConnectedToInternet',
+    // 0x71a530, a license-server check: offline as above.
+    'PlatformIsConnectedToLicenseServer',
     'PlatformVideoRecordingReady',
     'IsEditorMode',
     'NetworkAPICloudSyncUserData',
@@ -726,6 +728,9 @@ void bindRestApi(LuaContext ctx) {
   for (final n in [
     'PlatformOpenURL',
     'PlatformOpenAchievementUI',
+    // A platform (Galaxy) achievement unlock: no platform here. Reached
+    // since IsRunningSteam is true (AchievementManager_Unlock's Steam id).
+    'PlatformUnlockAchievement',
     'PlatformOpenHelpUI',
     'PlatformReportEpisodesCompleted',
     'PlatformReportIncrementTimesDied',

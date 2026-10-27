@@ -222,19 +222,23 @@ class LuaContext {
     };
   }
 
-  final _embedded = Expando<PropSet>('embedded set');
-
-  /// An embedded PropertySet value's set (identity-stable per value).
-  PropSet embeddedSet(Map<Object?, Object?> value) => _embedded[value] ??= () {
-    final store = session.runtime.props;
-    final set = store.detached('embedded');
-    store.fill(set, value);
-    final inherited = store.embeddedParent[value];
-    if (inherited != null) {
-      set.addParent(embeddedSet(inherited as Map<Object?, Object?>));
-    }
-    return set;
-  }();
+  /// An embedded PropertySet value's set (identity-stable per value, and
+  /// per session: [GameSession.embeddedSets] outlives the Lua state, as the
+  /// exe's embedded set is one object. Per state, writes made in one state
+  /// were gone in the next — the title step's DLC Installed flags,
+  /// DLCStatus_Refresh's writes into prefs' DLC map elements, reverted on
+  /// the first frame after the boot's LoadScript).
+  PropSet embeddedSet(Map<Object?, Object?> value) =>
+      session.embeddedSets[value] ??= () {
+        final store = session.runtime.props;
+        final set = store.detached('embedded');
+        store.fill(set, value);
+        final inherited = store.embeddedParent[value];
+        if (inherited != null) {
+          set.addParent(embeddedSet(inherited as Map<Object?, Object?>));
+        }
+        return set;
+      }();
 
   /// `LuaToHandle<PropertySet>` (0x6f9a00): a handle table (no type check),
   /// a resource name with `.prop` set when it has no extension, or a Symbol
@@ -1212,6 +1216,10 @@ class GameSession implements SceneHooks {
   /// The resource sets (`resource_sets.json`).
   late final ResourceSets resourceSets = ResourceSets(slice.root);
 
+  /// The sets of embedded PropertySet values (a container's elements), by
+  /// value: one per session, whatever Lua state reads them.
+  final embeddedSets = Expando<PropSet>('embedded set');
+
   /// The prefs (`ttcache:prefs.prop`, `GetPreferences`): local writes over
   /// `project.prop` and its `project_*.prop` parents (REPORT-boot Q4).
   late final PropSet prefs = () {
@@ -1962,6 +1970,22 @@ class GameSession implements SceneHooks {
     final r = _resetRequest;
     if (r == null) return;
     _resetRequest = null;
+    // The menu starting another episode (Episode Select → SubProject_Switch
+    // to its set, which comes first in the request: {projectName, boot
+    // sets…}): a slice holds one episode, so the slice ends there, the menu
+    // state kept (as at a SceneOpen of a scene the slice lacks). Its first
+    // script may share a name with this episode's (PreviouslyOn).
+    final own = slice.episodeSet?.toLowerCase();
+    final project = r.$2.isEmpty ? null : resourceSets.bySymbol(r.$2.first);
+    if (own != null &&
+        project != null &&
+        RegExp(r'^Minecraft\d{3}$').hasMatch(project.name) &&
+        project.name.toLowerCase() != own) {
+      sliceEnded ??= '${project.name} (${r.$1})';
+      runtime.log.add(runtime.time, 'slice_end', {'scene': project.name});
+      log('end of slice: the menu starts ${project.name}, not in the slice');
+      return;
+    }
     _teardown();
     _switchSets(
       {
@@ -2067,6 +2091,28 @@ class GameSession implements SceneHooks {
     }
   }
 
+  /// What the title screen's Press Start (bootTitle.lua's PressStart, run
+  /// before `SubProject_Switch("Menu", "Menu_Main.lua")` and so before any
+  /// episode of a session) leaves for the menus: ConnectedContentManager_
+  /// Update (offline: fixDLC, DLCStatus_Refresh: each DLC's Installed =
+  /// ResourceSetExists of its Install Name, Available/Purchased by the
+  /// platform branch; SavePrefs) and LocalContentManager_Update. The port
+  /// has no title screen, so a session's boot runs these in its system
+  /// state; without them every episode but the first read as not
+  /// installed, and Episode Select couldn't start one (user report,
+  /// 2026-10-27). UserManager_LogIn is left out: it needs unbound network
+  /// sign-in calls, and user.prop already reads as the exe's (Licensed,
+  /// not a TT user).
+  void _titleContentUpdate() {
+    lua.sm.doString('''
+      require("ConnectedContentManager.lua")
+      require("DLCStatus.lua")
+      require("LocalContentManager.lua")
+      ConnectedContentManager_Update()
+      LocalContentManager_Update()
+    ''');
+  }
+
   /// A new game of [episodeSet] as the menu starts it (episode M0 R8):
   /// `Menu_StartEpisode` → `SubProject_StartEpisode` → `SubProject_Switch`
   /// with the set's "Episode - First Script" → `ResetGame` of that script.
@@ -2123,6 +2169,7 @@ class GameSession implements SceneHooks {
       _ => 'random',
     };
     _init(system: true, engine: true, loaded: false);
+    _titleContentUpdate();
     final r = lua.sm.doString('''
       require("SaveLoad.lua")
       local n, mode = $n, "$mode"
@@ -2209,6 +2256,7 @@ class GameSession implements SceneHooks {
     initEngine();
     _seedMenuState(episodeSet);
     _init(system: true, engine: true, loaded: false);
+    _titleContentUpdate();
     lua.sm.doString('require("SaveLoad.lua")');
     final bool has;
     if (save != null) {
@@ -2264,6 +2312,7 @@ class GameSession implements SceneHooks {
       return false;
     }
     _init(system: true, engine: true, loaded: false);
+    _titleContentUpdate();
     holdRender(3);
     requestLoadGame(name);
     preloader?.warm();
@@ -2337,6 +2386,7 @@ class GameSession implements SceneHooks {
     initEngine();
     _seedMenuState(episodeSet);
     _init(system: true, engine: true, loaded: false);
+    _titleContentUpdate();
     lua.sm.doString('require("EpisodeSystem.lua")');
     // The menu is pressed in a running game: Logic.lua's
     // SceneAdd("logic", "LogicInit") has opened the logic scene, so the
