@@ -467,6 +467,7 @@ class PropSet {
     parents.add(p);
     p._children.add(this);
     store.structClock++;
+    store._structChanged(this);
     _noteStruct();
     _bump();
   }
@@ -547,6 +548,7 @@ class PropSet {
   void clearLocal() {
     _keys.clear();
     store.structClock++;
+    store._structChanged(this);
     if (store._tracking) _noteAll();
     _bump();
   }
@@ -703,6 +705,7 @@ class PropertyStore {
       if (c.full) {
         s._keys.clear();
         structClock++;
+        sharedStructClock++;
       }
       for (final (j, k) in c.keys.indexed) {
         _touch(k, s);
@@ -715,6 +718,7 @@ class PropertyStore {
       }
       if (c.parents case final ps?) {
         structClock++;
+        sharedStructClock++;
         for (final p in s.parents) {
           p._children.remove(s);
         }
@@ -745,6 +749,32 @@ class PropertyStore {
   /// Bumped whenever any set's parent list changes or a set's keys are
   /// cleared wholesale: every inherited value may have moved.
   int structClock = 0;
+
+  /// [structClock]'s changes that can move another set's values: on a set
+  /// some set inherits from. A change on a set nothing inherits from moves
+  /// only that set's values, and the set waits in [takeStructLeaves]
+  /// instead (perf4: building a new agent's set, which every new view
+  /// does, made the world rescan every agent's Location Info).
+  int sharedStructClock = 0;
+  final _structLeaves = Set<PropSet>.identity();
+
+  void _structChanged(PropSet s) {
+    if (s._children.isEmpty) {
+      // Kept only for a reader of written sets (the world's scan).
+      if (_setsOf.isNotEmpty) _structLeaves.add(s);
+    } else {
+      sharedStructClock++;
+    }
+  }
+
+  /// The sets nothing inherited from when their parents or keys changed
+  /// wholesale, since the last call; then forgets them.
+  Set<PropSet> takeStructLeaves() {
+    if (_structLeaves.isEmpty) return const {};
+    final out = Set<PropSet>.identity()..addAll(_structLeaves);
+    _structLeaves.clear();
+    return out;
+  }
 
   /// Per watched key Symbol: bumped by every write or removal of that key
   /// in any set. With [structClock] unchanged, a set's resolved value of a

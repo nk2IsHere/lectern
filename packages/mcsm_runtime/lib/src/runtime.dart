@@ -701,13 +701,17 @@ class Runtime {
     final live = liveVersion?.call();
     if (live == null) return null;
     props.keyClock(_locationKey);
-    return (props.structClock, live);
+    // The structure changes that can move other sets' values; one on a set
+    // nothing inherits from rescans that set's agents (_locationWritten).
+    return (props.sharedStructClock, live);
   }
 
   /// The agents whose view's set saw a Location Info write (in it or a set
-  /// it inherits from) since the last call.
+  /// it inherits from), or whose set's parents or keys changed wholesale
+  /// while nothing inherited from it, since the last call.
   Iterable<String> _locationWritten() => [
     for (final s in props.takeWritten(_locationKey)) ...?_setAgents[s],
+    for (final s in props.takeStructLeaves()) ...?_setAgents[s],
   ];
 
   /// The agents whose property views read each set.
