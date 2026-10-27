@@ -30,6 +30,10 @@ struct Inner {
     seek_req: i64,
     /// Frames read as silence (not decoded yet).
     missing: i64,
+    /// The first such frame since the last [Stream::take_missing_info], and
+    /// the ring then (base, filled, a seek pending): −1 none.
+    miss_at: i64,
+    miss_ring: (i64, i64, bool),
     /// A prefetch asked for before the stream opened (0: none): the feeder
     /// starts its ring there after the head.
     cue_at: i64,
@@ -224,7 +228,7 @@ impl Stream {
         let s = Arc::new(Shared {
             path: path.to_string(),
             head_seconds,
-            inner: Mutex::new(Inner { seek_req: -1, ..Inner::default() }),
+            inner: Mutex::new(Inner { seek_req: -1, miss_at: -1, ..Inner::default() }),
         });
         let mut o = OPENED.lock().unwrap_or_else(|e| e.into_inner());
         o.new.push(s.clone());
@@ -285,10 +289,18 @@ impl Stream {
             }
         }
         let mut lost = 0;
+        let mut first = -1;
         for f in frame..end {
             if f >= s.head_frames && f < s.total && !(f >= s.base && f < s.base + s.filled) {
+                if first < 0 {
+                    first = f;
+                }
                 lost += 1;
             }
+        }
+        if lost > 0 && s.miss_at < 0 {
+            s.miss_at = first;
+            s.miss_ring = (s.base, s.filled, s.seek_req >= 0);
         }
         s.missing += lost;
         served
@@ -316,7 +328,23 @@ impl Stream {
 
     /// Frames read as silence so far (cleared by the call).
     pub fn take_missing(&self) -> i64 {
-        std::mem::take(&mut self.0.lock().missing)
+        let mut s = self.0.lock();
+        s.miss_at = -1;
+        std::mem::take(&mut s.missing)
+    }
+
+    /// As [take_missing], with where it happened: (frames, the first frame
+    /// read as silence, the ring's base and frames then, a seek pending then,
+    /// the head's frames, the rate). None when nothing was missing.
+    pub fn take_missing_info(&self) -> Option<(i64, i64, i64, i64, bool, i64, i32)> {
+        let mut s = self.0.lock();
+        let n = std::mem::take(&mut s.missing);
+        let at = std::mem::replace(&mut s.miss_at, -1);
+        if n == 0 {
+            return None;
+        }
+        let (base, filled, seek) = s.miss_ring;
+        Some((n, at, base, filled, seek, s.head_frames, s.rate))
     }
 }
 

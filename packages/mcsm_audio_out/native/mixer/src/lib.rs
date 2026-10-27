@@ -394,16 +394,33 @@ impl Engine {
     }
 
     fn missing(&self) -> i64 {
-        let p = lock(&self.posters);
+        let mut p = lock(&self.posters);
         let mut m = 0;
+        let mut notes = Vec::new();
         for s in p.bound.iter().flatten() {
             if s.kind != Kind::Stream {
                 continue;
             }
-            for t in s.taps.iter().filter_map(|t| t.get()) {
-                m += t.take_missing();
+            for (k, t) in s.taps.iter().enumerate() {
+                let Some((n, at, base, filled, seek, head, rate)) = t.get().and_then(|t| t.take_missing_info()) else {
+                    continue;
+                };
+                m += n;
+                // Where: which stream and tap, the frame it wanted and where
+                // the feeder's ring was (a stream underrun's cause).
+                let r = f64::from(rate.max(1));
+                let file = s.path.rsplit('/').next().unwrap_or(&s.path);
+                notes.push(format!(
+                    "audio stream {file} tap {k}: {n} frames silent from {:.3} s (ring {:.3}–{:.3} s{}, head {:.3} s)",
+                    at as f64 / r,
+                    base as f64 / r,
+                    (base + filled) as f64 / r,
+                    if seek { ", seeking" } else { "" },
+                    head as f64 / r,
+                ));
             }
         }
+        p.problems.extend(notes);
         m
     }
 }

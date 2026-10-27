@@ -309,6 +309,7 @@ class SimHost {
         final RemoteAudioSink o => o.sceneChanged,
         _ => null,
       };
+      if (output case final RemoteAudioSink o) o.log = warn;
       if (a.capture == null && a.preload && scene != null) {
         s.audioPreload = SimAudioPreload(game, audio, sceneChanged: scene)
           ..attach();

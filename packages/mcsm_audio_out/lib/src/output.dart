@@ -273,12 +273,32 @@ class RemoteAudioSink implements AudioSink {
 
   /// Commands keep their order: a frame's shorter [delay] never schedules a
   /// command before one already sent (the output's position only grows).
+  /// Where slow posts are reported (the sim's warnings); null: silent.
+  void Function(String message)? log;
+
+  final _post = Stopwatch();
+
   @override
   void command(AudioCommand c, {double? at}) {
     final f = AudioOutput.commandFrame(consumed() + delay);
     if (f > _last) _last = f;
     if (native case final n?) {
+      _post
+        ..reset()
+        ..start();
       n.post(c, _last);
+      // A start posts after its voice line is decoded (a programmer sound
+      // never starts half-loaded): a decode not done yet blocks this thread,
+      // and a post that ends after its frame plays late.
+      final ms = _post.elapsedMicroseconds / 1000;
+      if (log != null && ms >= 4) {
+        final late = (n.consumedFrames + 1024 - _last) / 48;
+        final what = c is StartEvent ? (c.voice ?? c.path) : '${c.runtimeType}';
+        log!(
+          'audio: posting $what took ${ms.toStringAsFixed(1)} ms'
+          '${late > 0 ? ', ${late.toStringAsFixed(0)} ms late' : ''}',
+        );
+      }
     } else {
       port!.send(('cmd', c, _last));
     }
