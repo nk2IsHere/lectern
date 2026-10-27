@@ -142,6 +142,10 @@ pub struct Shared {
     pub m: &'static Model,
     /// Real time: streamed waveforms stream; failed decodes play silence.
     pub streaming: bool,
+    /// Real time: a streamed sound starts once its stream holds its start
+    /// position (`stream_ready_at`); `MCSM_STREAM_HOLD=off` reads silence
+    /// until the feeder gets there, as before (A/B).
+    pub hold_streams: bool,
     /// Commands from any thread to the render thread.
     pub ring: ArrayQueue<Cmd>,
     /// Written by the posters (one per instance start).
@@ -858,6 +862,30 @@ fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
     v.tused[t].store(g(&v.clock), Ordering::Relaxed);
 }
 
+/// Real time: whether stream source [s] can serve [frame] (and the block
+/// after it) now; when it can't, a tap is cued there (stream_cue) so it soon
+/// can. A sound that starts in a stream waits for this: FMOD 1.06 holds a
+/// stream that isn't ready (the oracle's streamed stinger: the timeline held
+/// ~0.2 s at its start, then the audio from its first sample), and a start
+/// offset past the stream's head (a loop's random start) read ~0.4 s of
+/// silence while the feeder sought there (run 20261027-213511: bursts of
+/// "audio stream underrun" as walla and ambience loops started).
+fn stream_ready_at(sh: &Shared, s: &SrcRef, frame: i64) -> bool {
+    if s.kind != Kind::Stream || !sh.hold_streams {
+        return true;
+    }
+    let n = s.view.ntaps.load(Ordering::Relaxed);
+    for t in s.taps.iter().take(n) {
+        if let Some(st) = t.get() {
+            if st.ready() == 1 && st.has(frame) {
+                return true;
+            }
+        }
+    }
+    stream_cue(sh, s, frame);
+    false
+}
+
 /// PcmSource.read.
 fn src_read(sh: &Shared, s: &SrcRef, out: &mut [f32], frame: i64, count: i64) -> i64 {
     let ch = s.channels();
@@ -1014,7 +1042,8 @@ enum Body {
     /// at 0 in later passes); [faded]: frames of it done.
     /// [bend]: semitones on top of [rate] this block (a scatterer's pitch
     /// envelope moving its spawn).
-    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)>, fade_from: Option<i64>, faded: i64, bend: f64 },
+    /// [armed]: not rendered yet (a stream's start hold applies).
+    Voice { reader: Reader, rate: f64, gain: f64, lp: bool, pos: f64, pan: Option<(f64, f64)>, fade_from: Option<i64>, faded: i64, bend: f64, armed: bool },
     /// A nested event: an instance from its instrument's pool, back there
     /// when the sound goes.
     Nested { event: Owned<Inst>, inst: &'static crate::model::Inst },
@@ -1116,6 +1145,8 @@ struct Locked {
     gain: f64,
     /// The start offset in source frames (property 9).
     seek: f64,
+    /// It has rendered (a stream's start hold is over).
+    started: bool,
 }
 
 /// A pitched instance's resampler, built with the instance (when its pitch
@@ -2160,7 +2191,7 @@ impl Inst {
         };
         let rate = src.rate() as f64 / RATE_F * dpow(2.0, pitch / 12.0);
         let pos = seek_frames(&src, seek_ms);
-        let body = Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos, pan, fade_from: None, faded: 0, bend: 0.0 };
+        let body = Body::Voice { reader: Reader::new(src), rate, gain: db_gain(volume), lp, pos, pan, fade_from: None, faded: 0, bend: 0.0, armed: true };
         self.add_sound(cx, owner, cutoff, bus, at, body, via);
     }
 
@@ -2399,12 +2430,13 @@ impl Inst {
     fn render_voice(&mut self, cx: &mut Cx, s: &mut Sound, frames: i64) -> bool {
         let bus = s.bus;
         let Sound { delay, body, .. } = s;
-        let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded, bend } = body else { unreachable!() };
+        let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded, bend, armed } = body else { unreachable!() };
         let src = &reader.src;
-        if !src.ready() {
+        if !src.ready() || (*armed && !stream_ready_at(cx.sh, src, dfloor(dmax(*pos, 0.0)))) {
             *delay = (*delay - frames).max(0);
             return true;
         }
+        *armed = false;
         let at = *delay;
         *delay = 0;
         if at >= frames {
@@ -2583,7 +2615,7 @@ impl Inst {
         let reader = Reader::new(src);
         let gain = db_gain(volume + self.modulation(cx, inst, 0));
         let seek = seek_frames(&reader.src, self.start_offset(cx, inst));
-        Some(Locked { reader, bus, rate, gain, seek })
+        Some(Locked { reader, bus, rate, gain, seek, started: false })
     }
 
     fn grid(&self, t: &Trans, x: f64) -> i64 {
@@ -2779,6 +2811,7 @@ impl Inst {
                 pos += m as f64 * rate;
                 done += m;
             }
+            s.started = true;
             self.locked[k] = Some(s);
         }
     }
@@ -2795,6 +2828,19 @@ impl Inst {
             if let Some(s) = &self.locked[k] {
                 if !s.reader.src.ready() {
                     return;
+                }
+                // Before the event's first timelocked sound plays, a stream
+                // that can't serve its start position holds the timeline
+                // (as its opening does); later ones read what is there.
+                if !s.started && !self.locked.iter().flatten().any(|l| l.started) {
+                    let len = s.reader.src.frames();
+                    let mut pos = (self.cursor - p.start) as f64 * s.rate + s.seek;
+                    if len > 0 && pos >= len as f64 {
+                        pos = dmod(pos, len as f64);
+                    }
+                    if !stream_ready_at(cx.sh, &s.reader.src, dfloor(pos)) {
+                        return;
+                    }
                 }
             }
         }

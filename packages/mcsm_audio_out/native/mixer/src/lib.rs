@@ -273,6 +273,7 @@ impl Engine {
         let sh = Arc::new(Shared {
             m,
             streaming,
+            hold_streams: streaming && std::env::var("MCSM_STREAM_HOLD").map_or(true, |v| v != "off"),
             ring: ArrayQueue::new(4096),
             gen: CachePadded::new(AtomicI64::new(0)),
             garbage: collector.handle(),

@@ -87,6 +87,10 @@ struct Fed {
 const TMP_FRAMES: i64 = 4096;
 
 fn feeder() {
+    // MCSM_FEEDER_QOS=off: the class it was made with (A/B).
+    if std::env::var("MCSM_FEEDER_QOS").map_or(true, |v| v != "off") {
+        super::os::raise_priority();
+    }
     let mut tmp = vec![0f32; (TMP_FRAMES * 8) as usize];
     let mut list: Vec<Fed> = Vec::new();
     loop {
@@ -324,6 +328,19 @@ impl Stream {
             }
             _ => {}
         }
+    }
+
+    /// Whether [frame] and the block after it can be read now (open, in the
+    /// head or the ring), or lie past the end: a sound starting there won't
+    /// read silence.
+    pub fn has(&self, frame: i64) -> bool {
+        let s = self.0.lock();
+        if s.state != 1 {
+            return false;
+        }
+        let last = (frame + 2048).min(s.total) - 1;
+        let have = |f: i64| f >= s.total || (f >= 0 && f < s.head_frames) || (f >= s.base && f < s.base + s.filled);
+        have(frame) && have(last)
     }
 
     /// Frames read as silence so far (cleared by the call).
