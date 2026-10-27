@@ -632,17 +632,19 @@ class Session {
       _presentDue = true;
       return;
     }
+    if (pipelined) {
+      // Awaited by the next step; a sim crash before then must not be an
+      // uncaught error (the zone would end the app): the step shows it.
+      // Asked before this frame's particles step (they post nothing to the
+      // game), so the sim's tick starts as soon as the hosts synced (perf4).
+      (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+    }
     final sw = Stopwatch()..start();
     particles?.step(f.dt);
     for (final h in _over3d) {
       h.particles.step(f.dt);
     }
     onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    if (pipelined) {
-      // Awaited by the next step; a sim crash before then must not be an
-      // uncaught error (the zone would end the app): the step shows it.
-      (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
-    }
     final (after, draw) = (f.after!, f.draw!);
     final drawSw = Stopwatch()..start();
     view.applyDraw(draw);

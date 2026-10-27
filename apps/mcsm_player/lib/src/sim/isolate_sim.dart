@@ -257,6 +257,8 @@ class IsolateSim implements SimClient {
     reply.send(('ready', port.sendPort, host.script != null));
     await for (final msg in port) {
       final (String kind, int id, Object? arg) = msg as (String, int, Object?);
+      // Work of this request that may run after its answer is sent.
+      void Function()? afterReply;
       try {
         final Object? value;
         switch (kind) {
@@ -275,7 +277,9 @@ class IsolateSim implements SimClient {
             // Another 3D scene shown: its host may still be loading on the
             // player's side; the bridge and the draw wait for 'present'.
             final held = host.extractor.switchesShown(req);
-            final after = held ? null : host.after(trace: trace);
+            final after = held
+                ? null
+                : host.after(trace: trace, deferBridge: true);
             // A replayed route steps its own recorded dt.
             value = (
               dt: host.lastDt,
@@ -283,10 +287,14 @@ class IsolateSim implements SimClient {
               after: after,
               draw: held ? null : host.draw(req),
             );
+            // The audio bridge once the frame is on its way: the player's
+            // next request doesn't wait for it (perf4).
+            if (!held) afterReply = host.updateBridge;
           case 'present':
             final (req, trace) = arg! as (DrawRequest, bool);
-            final after = host.after(trace: trace);
+            final after = host.after(trace: trace, deferBridge: true);
             value = (after, host.draw(req));
+            afterReply = host.updateBridge;
           case 'snapshot':
             host.input(arg! as List<InputOp>);
             value = host.snapshot();
@@ -341,7 +349,11 @@ class IsolateSim implements SimClient {
         reply.send(('reply', id, value));
       } catch (e, st) {
         reply.send(('error', id, '$e\n$st'));
+        continue;
       }
+      // Outside the try: its request is answered, so an error here ends the
+      // isolate (the player hears it as a sim crash).
+      afterReply?.call();
     }
   }
 }

@@ -459,12 +459,24 @@ class SimHost {
   /// After the player synced its scene hosts: the audio bridge (and, in
   /// capture, the audio up to the runtime's time). Returns the sim sections
   /// timed meanwhile and, with [trace], the run trace's game fields.
-  AfterFrame after({bool trace = false}) {
+  ///
+  /// With [deferBridge] (the sim isolate) the bridge is left out: the sim
+  /// runs [updateBridge] once it has sent the frame, so the player's next
+  /// request doesn't wait for it. Nothing the frame's answer holds reads
+  /// what the bridge writes (its own channels, the audio commands, the
+  /// footsteps it consumes), so the answer is the same.
+  AfterFrame after({bool trace = false, bool deferBridge = false}) {
+    if (!deferBridge) updateBridge();
+    lockstep?.advanceTo(game.runtime.time);
+    return (timings: _takeTimings(), trace: trace ? traceFields(game) : null);
+  }
+
+  /// The audio bridge's update for the frame ticked last (its time lands in
+  /// the next answer's sections when [after] deferred it).
+  void updateBridge() {
     final sw = Stopwatch()..start();
     bridge?.update();
     _time('bridge', sw.elapsedMicroseconds / 1000);
-    lockstep?.advanceTo(game.runtime.time);
-    return (timings: _takeTimings(), trace: trace ? traceFields(game) : null);
   }
 
   /// [a]'s dialog text resolved now and the string it shows (one isolate:
