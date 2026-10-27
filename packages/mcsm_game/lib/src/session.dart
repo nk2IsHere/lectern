@@ -301,16 +301,31 @@ class LuaContext {
   /// `LuaToHandle<Dlg>`: a handle table, or a name with `.dlog` set.
   FlowDoc? dlgOf(Object? v) {
     final h = objects.handleOf(v);
-    if (h != null) return session.dialogs.byCrc(h.crc);
+    if (h != null) {
+      return session.dialogs.byCrc(h.crc) ?? _missingDlg(h.file);
+    }
     final name = v is String
         ? v
         : v is double
         ? numberToString(v, vm.profile)
         : null;
     if (name == null) return null;
-    return session.dialogs.byName(
-      name.toLowerCase().endsWith('.dlog') ? name : '$name.dlog',
-    );
+    final file = name.toLowerCase().endsWith('.dlog') ? name : '$name.dlog';
+    return session.dialogs.byName(file) ?? _missingDlg(file);
+  }
+
+  // A dialog the scripts name that the slice lacks, logged once each: a
+  // slicer gap (the install has every dialog the shipped scripts run;
+  // Credits.lua's "ui_credits" .. episodeNumber went unsliced until
+  // fix-ep108). episode_check counts these lines as broken.
+  final _missingDlgs = <String>{};
+  FlowDoc? _missingDlg(String? file) {
+    if (file != null &&
+        file.isNotEmpty &&
+        _missingDlgs.add(file.toLowerCase())) {
+      session.log('DlgRun: dialog $file not in the slice');
+    }
+    return null;
   }
 
   /// 0x517d50: a string or number (`dlg_id: N`, a GUID, a name), or a

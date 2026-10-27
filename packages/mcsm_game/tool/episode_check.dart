@@ -791,10 +791,15 @@ Future<void> main(List<String> args) async {
         for (final e in r['scriptErrors'] as List) {
           broken.add('$what: $e');
         }
+        // A dialog a script runs that the slice lacks (a slicer gap).
+        for (final e in r['missing'] as List) {
+          if ('$e'.startsWith('DlgRun: dialog')) broken.add('$what: $e');
+        }
         if (kind == 'menu' && (r['opened'] as List).isEmpty) {
           broken.add('$what: opened no scene');
         }
         for (final m in {...(r['missing'] as List)}) {
+          if ('$m'.startsWith('DlgRun: dialog')) continue;
           check.add('$what: $m');
         }
         if (kind == 'newgame') {
