@@ -168,7 +168,13 @@ bool boxesOverlap(
   final d = math.sqrt(dx * dx + dy * dy + dz * dz);
   final r = pa.radius + pc.radius;
   if (d > r + 1e-2 + 1e-4 * (pa.scale + pc.scale + r)) return false;
-  return _obbOverlap(_obb(pa.world, ba), _obb(pc.world, bc));
+  // Each placed box's oriented box made once per stamp (perf4: a trigger
+  // tests every Selectable of its scene each frame; a recap has several
+  // scenes' agents).
+  return _obbOverlap(
+    pa.obb ??= _obb(pa.world, ba),
+    pc.obb ??= _obb(pc.world, bc),
+  );
 }
 
 /// An agent's Selectable box placed in the world: its transform, and the
@@ -179,6 +185,10 @@ final class PlacedBox {
   (Vec, Vec)? box;
   (Vec, Quat) world = (Vec.zero, Quat.identity);
   double cx = 0, cy = 0, cz = 0, radius = 0, scale = 0;
+
+  /// [box] at [world] as an oriented box ([boxesOverlap]; made when first
+  /// needed after each placement).
+  _Obb? obb;
 }
 
 PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
@@ -199,6 +209,7 @@ PlacedBox _place(GameAgent a, (Vec, Vec) box, int? stamp) {
     ..stamp = stamp ?? -1
     ..box = box
     ..world = w
+    ..obb = null
     ..cx = c.x
     ..cy = c.y
     ..cz = c.z

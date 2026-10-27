@@ -429,13 +429,47 @@ class AgentWorld {
     }
 
     // The agents as they are now: a read can make a view, which the next
-    // frame scans.
-    final viewed = propertyAgents.toList(growable: false);
+    // frame scans. (Rescans asked from here on wait for the next call, as a
+    // pass over the whole list would only meet them then.)
+    final rescanned = [..._rescanned];
+    _rescanned.clear();
+    // The list's length now: views a scan below makes wait for the next call.
+    final viewedLength = propertyAgents is List<String>
+        ? propertyAgents.length
+        : 0;
+    final viewedNow = propertyAgents is List<String>
+        ? null
+        : propertyAgents.toList(growable: false);
     for (final agent in states.keys) {
       if (scanned.add(agent)) scan(agent);
     }
-    for (final agent in viewed) {
-      if (scanned.add(agent)) scan(agent);
+    if (propertyAgents is List<String>) {
+      // An append-only list (Runtime.propertyAgentList): since the last
+      // full pass every entry before [_viewedRead] is in [scanned] unless a
+      // rescan took it out ([_rescanned]), so only those and the new
+      // entries can scan (perf4: thousands of views in an episode, walked
+      // twice a frame). Each agent's scan is its own, so the order doesn't
+      // matter.
+      final viewed = propertyAgents;
+      final n = viewedLength;
+      if (full) {
+        _viewedRead = 0;
+        _viewedNames.clear();
+      } else {
+        for (final agent in rescanned) {
+          if (_viewedNames.contains(agent) && scanned.add(agent)) scan(agent);
+        }
+      }
+      for (var i = _viewedRead; i < n; i++) {
+        final agent = viewed[i];
+        _viewedNames.add(agent);
+        if (scanned.add(agent)) scan(agent);
+      }
+      _viewedRead = n;
+    } else {
+      for (final agent in viewedNow!) {
+        if (scanned.add(agent)) scan(agent);
+      }
     }
     // Reads can make sets (a new view) and so move the clocks: the next
     // frame trusts this scan only if nothing moved while it ran.
@@ -457,8 +491,16 @@ class AgentWorld {
     if (names == null) return;
     for (final n in names) {
       _scanned.remove(n);
+      _rescanned.add(n);
     }
   }
+
+  // The incremental pass over an append-only propertyAgents list ([update]):
+  // how much of it was read, its names read so far, and the names a rescan
+  // took out of [_scanned] since.
+  int _viewedRead = 0;
+  final _viewedNames = <String>{};
+  final _rescanned = <String>{};
 
   Object? _scanStampEnd;
   int _locationEdits = 0, _locationEditsEnd = -1;

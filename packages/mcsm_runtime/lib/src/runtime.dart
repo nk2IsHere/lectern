@@ -134,6 +134,11 @@ class Runtime {
   /// driver).
   Iterable<String> get propertyAgents => _views.values.map((v) => v.agent);
 
+  /// [propertyAgents] as a list that only grows (views are never dropped):
+  /// the world's attachment scan reads only the entries added since it last
+  /// went through them (perf4).
+  final List<String> propertyAgentList = [];
+
   /// The property-set key of [agent]: its name, qualified by its scene when
   /// the slice tags one (`<agent>:<scene>` as the exe's "Runtime
   /// Properties" [EXE 0x4985e0, 0x55d910]); [entry] when the caller holds
@@ -173,6 +178,7 @@ class Runtime {
       }
     });
     if (made) {
+      propertyAgentList.add(view.agent);
       (_setAgents[view.set] ??= []).add(view.agent);
       onTouch?.call('view', agent, entry);
     }
@@ -664,7 +670,7 @@ class Runtime {
     world.update(
       states,
       (a, k) => properties(a)[k],
-      propertyAgents: propertyAgents,
+      propertyAgents: propertyAgentList,
       dt: dt,
       scanStamp: _scanStamp,
       written: _locationWritten,
@@ -679,7 +685,7 @@ class Runtime {
     world.update(
       states,
       (a, k) => properties(a)[k],
-      propertyAgents: propertyAgents,
+      propertyAgents: propertyAgentList,
       scanStamp: _scanStamp,
       written: _locationWritten,
       movers: false,
