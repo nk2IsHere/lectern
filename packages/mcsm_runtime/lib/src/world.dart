@@ -131,15 +131,19 @@ class AgentWorld {
     bool Function(V a, V b) same,
   ) {
     final out = <String, V?>{};
-    for (final MapEntry(:key, :value) in now.entries) {
-      if (sent.containsKey(key) && same(sent[key] as V, value)) continue;
+    // forEach, and the removed keys collected only when there are any
+    // (perf4: a MapEntry per agent and a copy of the keys each frame).
+    now.forEach((key, value) {
+      if (sent.containsKey(key) && same(sent[key] as V, value)) return;
       out[key] = value;
       sent[key] = value;
-    }
-    for (final k in [...sent.keys]) {
-      if (now.containsKey(k)) continue;
-      out[k] = null;
-      sent.remove(k);
+    });
+    if (sent.length != now.length) {
+      for (final k in [...sent.keys]) {
+        if (now.containsKey(k)) continue;
+        out[k] = null;
+        sent.remove(k);
+      }
     }
     return out;
   }
@@ -275,10 +279,12 @@ class AgentWorld {
   /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
   /// evaluatePoses], after [update] placed the nodes).
   void recordPoses(Map<String, AgentState> states) {
-    for (final MapEntry(key: agent, value: s) in states.entries) {
-      _poses[lowerName(agent)] = s.pose;
-      _absolutePoses[lowerName(agent)] = s.absolutePose;
-    }
+    // forEach: no MapEntry per agent (perf4).
+    states.forEach((agent, s) {
+      final key = lowerName(agent);
+      _poses[key] = s.pose;
+      _absolutePoses[key] = s.absolutePose;
+    });
   }
 
   /// The agent was destroyed: its pose and runtime attachment go, so a

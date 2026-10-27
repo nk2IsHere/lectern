@@ -26,12 +26,7 @@ int keyOf(String name) => _keys[name] ??= _isHexKey(name)
 /// (written when it differs from the current value); direct writes create the
 /// key when nothing defines it.
 class PropertyView {
-  PropertyView(
-    this.agent,
-    this.set,
-    this._onChange, {
-    this.transient,
-  });
+  PropertyView(this.agent, this.set, this._onChange, {this.transient});
 
   /// The scene agent's own name.
   final String agent;
@@ -82,26 +77,30 @@ class PropertyView {
     Map<String, Object?> props, [
     Map<String, Object?> transientProps = const {},
   ]) {
-    for (final MapEntry(:key, :value) in props.entries) {
-      final crc = keyOf(key);
-      final before = set.get(crc);
-      set.applyChoreValue(crc, value);
-      _notify(key, before, crc);
+    // forEach: no MapEntry per key (perf4).
+    if (props.isNotEmpty) {
+      props.forEach((key, value) {
+        final crc = keyOf(key);
+        final before = set.get(crc);
+        set.applyChoreValue(crc, value);
+        _notify(key, before, crc);
+      });
     }
     final e = transient;
     if (e == null) {
       if (transientProps.isNotEmpty) applyChoreOutput(transientProps);
       return;
     }
+    if (transientProps.isEmpty && _held.isEmpty) return;
     final driven = <int>{};
-    for (final MapEntry(:key, :value) in transientProps.entries) {
+    transientProps.forEach((key, value) {
       final crc = keyOf(key);
       driven.add(crc);
       _held[crc] = key;
       final before = set.get(crc);
       e.setLocal(crc, before?.type ?? inferPropType(value), value);
       _notify(key, before, crc);
-    }
+    });
     for (final crc in [..._held.keys]) {
       if (driven.contains(crc)) continue;
       final key = _held.remove(crc)!;

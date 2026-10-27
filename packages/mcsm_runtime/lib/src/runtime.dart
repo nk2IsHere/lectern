@@ -589,34 +589,55 @@ class Runtime {
     // ranks rarely change between frames, so last frame's order is kept
     // while both are the same (perf: the sort was ~2 ms a frame with ~800
     // agents).
-    final entries = states.entries.toList(growable: false);
-    final n = entries.length;
+    // The states as parallel key/value lists, refilled in place (perf4: a
+    // list of MapEntry objects per frame).
+    final n = states.length;
+    if (_applyKeys.length < n) {
+      _applyKeys = List<String>.filled(n * 2, '');
+      _applyValues = List<AgentState?>.filled(n * 2, null);
+    }
+    final keys = _applyKeys, values = _applyValues;
+    var fill = 0;
+    states.forEach((k, v) {
+      keys[fill] = k;
+      values[fill++] = v;
+    });
     var same = n == _orderKeys.length;
-    final ranks = Int64List(n);
+    var ranks = _applyRanks;
+    if (ranks.length < n) ranks = _applyRanks = Int64List(n * 2);
     for (var i = 0; i < n; i++) {
-      final key = entries[i].key;
+      final key = keys[i];
       final r = ranks[i] = order(key);
       if (same && (_orderKeys[i] != key || _orderRanks[i] != r)) same = false;
     }
     if (!same) {
-      _orderKeys = [for (final e in entries) e.key];
-      _orderRanks = ranks;
+      _orderKeys = keys.sublist(0, n);
+      _orderRanks = Int64List.fromList(ranks.sublist(0, n));
       _orderPerm = Int32List(n);
       for (var i = 0; i < n; i++) {
         _orderPerm[i] = i;
       }
+      final sortRanks = _orderRanks;
       _orderPerm.sort((a, b) {
-        final ra = ranks[a], rb = ranks[b];
+        final ra = sortRanks[a], rb = sortRanks[b];
         return ra != rb ? ra.compareTo(rb) : a - b;
       });
     }
-    for (final i in _orderPerm) {
-      final MapEntry(:key, :value) = entries[i];
+    final perm = _orderPerm;
+    for (var k = 0; k < perm.length; k++) {
+      final i = perm[k];
+      final value = values[i]!;
       properties(
-        key,
+        keys[i],
       ).applyChoreOutput(value.properties, value.transientProperties);
     }
+    // The frame's states aren't kept past it from here.
+    values.fillRange(0, n, null);
   }
+
+  List<String> _applyKeys = const [];
+  List<AgentState?> _applyValues = const [];
+  Int64List _applyRanks = Int64List(0);
 
   /// [applyChoreProperties]' last order: the agents in the states' order,
   /// their ranks, and the permutation that sorts them.
