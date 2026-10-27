@@ -229,6 +229,13 @@ Future<void> main(List<String> args) async {
         if (u['reason'] == 'named, but not in this boot')
           '${u['ref']}'.toLowerCase(),
     };
+    // Files GameApp.exe can't load (a class it has no description for):
+    // missing to the game as to the slice, so not a slicer gap.
+    final exeCannotLoad = {
+      for (final u in unresolved)
+        if ('${u['reason']}'.startsWith('exe cannot load'))
+          '${u['ref']}'.toLowerCase(): '${u['reason']}',
+    };
     GameVfs? vfs;
     if (Directory(install).existsSync()) {
       try {
@@ -260,9 +267,13 @@ Future<void> main(List<String> args) async {
       for (final m in missing)
         if (m['episode'] == true &&
             m['inInstall'] != false &&
-            m['notInBoot'] != true)
+            m['notInBoot'] != true &&
+            !exeCannotLoad.containsKey('${m['name']}'.toLowerCase()))
           m,
     ];
+    for (final MapEntry(key: ref, value: why) in exeCannotLoad.entries) {
+      check.add('$ref: $why (missing to the game too)');
+    }
     report['sliceCheck'] = {
       'assets': byStatus,
       'unresolved': unresolved.length,
