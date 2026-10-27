@@ -212,6 +212,28 @@ bool get mcsmViewportArrays {
   return (bits & 1024) != 0 || io.Platform.isMacOS || io.Platform.isIOS;
 }
 
+/// Whether a render pass binds every colour attachment (perf3): Metal always
+/// (Flutter's own engine too); GLES with the mcsm7+ engine's bit 128
+/// (Impeller's GLES binds only the first otherwise); Vulkan (mcsm8). The
+/// shadow occlusion pass then writes the exe's layout and is the depth
+/// prepass (mcsm_look_scene TtShadows).
+bool get mcsmMultipleColorAttachments {
+  if (io.Platform.isMacOS || io.Platform.isIOS) return true;
+  final bits = mcsmEngineFeatures;
+  if ((bits & 1024) != 0 && mcsmBackend == 'vulkan') return true;
+  return (bits & 128) != 0;
+}
+
+/// Whether a uniform block may hold a large array that the backend binds as
+/// one buffer (perf3): Metal and Vulkan. Impeller's GLES sets a block member
+/// by member (glUniform*), where a big array runs into the stage's uniform
+/// vector limit, so GLES callers keep such data in a texture.
+bool get mcsmUniformArraysInBlocks {
+  if (io.Platform.isMacOS || io.Platform.isIOS) return true;
+  final bits = mcsmEngineFeatures;
+  return (bits & 1024) != 0 && mcsmBackend == 'vulkan';
+}
+
 /// Whether the engine draws from a first instance itself (patch 0012,
 /// mcsm7, feature bit 512): `RenderPass.draw(…, firstInstance: n)` is one
 /// leaf call. flutter_gpu's draw takes `firstInstance` on every engine

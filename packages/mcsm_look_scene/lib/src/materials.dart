@@ -163,3 +163,20 @@ Future<gpu.Shader> ttShadowOcclusion8Depth() =>
     _ttShadowShader('TtShadowOcclusion8DepthFragment');
 Future<gpu.Shader> ttShadowFilter8() =>
     _ttShadowShader('TtShadowFilter8Fragment');
+
+/// [ttShadowOcclusion8] and [ttShadowOcclusion8Depth] with the caster rows
+/// in the info texture (GLES: `shaders/tt_shadow_occlusion8t*.frag`).
+Future<gpu.Shader> ttShadowOcclusion8t() =>
+    _ttShadowShader('TtShadowOcclusion8tFragment');
+Future<gpu.Shader> ttShadowOcclusion8tDepth() =>
+    _ttShadowShader('TtShadowOcclusion8tDepthFragment');
+
+/// The instanced skinned vertex stages (perf3; flutter_scene's skinned body
+/// with the skin's joint-pool base per instance, P36/P37): the shadow maps'
+/// across atlas tiles (`shaders/tt_skinned_tiled.vert`: each instance's tile
+/// light matrix and viewport) and the G-buffer pass's
+/// (`shaders/tt_skinned_instanced.vert`).
+Future<gpu.Shader> ttSkinnedTiledVertex() =>
+    _ttShadowShader('TtSkinnedTiledVertex');
+Future<gpu.Shader> ttSkinnedInstancedVertex() =>
+    _ttShadowShader('TtSkinnedInstancedVertex');

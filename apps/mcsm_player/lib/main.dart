@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
+import 'package:flutter_scene/scene.dart' show JointPool;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
     show TtGlow, TtShadows, AgentBounds, displayPassthrough;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
@@ -82,6 +83,10 @@ Future<void> main(List<String> argv) async {
   // (`--shared-targets=off` keeps one set per scene).
   TtGlow.maskOverPrepassDefault = args.glowMaskOverPrepass;
   TtShadows.retainedDefault = args.retainedDraws;
+  // Instanced draws (`--instancing`): one joints texture a frame for every
+  // skin (flutter_scene P36), so draws differing only per agent can merge.
+  JointPool.enabled = args.instancing;
+  TtShadows.instancingDefault = args.instancing;
   if (args.sharedTargets) {
     Surface.shareTransients = true;
     // And one GPU copy of each texture file for every scene (P12).
@@ -104,8 +109,8 @@ Future<void> main(List<String> argv) async {
         exit(1);
       }
     },
-    (e, _) {
-      log('error: $e');
+    (e, st) {
+      log('error: $e\n$st');
       exit(1);
     },
   );

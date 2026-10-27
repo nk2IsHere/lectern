@@ -1380,11 +1380,17 @@ class LookBinding {
       // The mask over the frame's depth prepass, as the exe draws it over
       // its G-buffer's, where the occlusion pass draws that prepass.
       if (TtGlow.maskOverPrepassDefault &&
-          Platform.isMacOS &&
-          shadows != null) {
+          shadows != null &&
+          shadows.exeLayoutOcclusion) {
         glow.maskOverPrepass = true;
         shadows.afterPrepass = glow.onPrepass;
       }
+      // The glow sets stay single in the G-buffer pass (perf3 instancing):
+      // the Glow pass finds their depth from the vertex stage it uses.
+      final g = glow;
+      shadows?.keepSingle = (item) =>
+          (g.glow[item.material] ?? 0) > 0 ||
+          g.emissive.containsKey(item.material);
       // S1's DOF runs after the glow combine (0x66e040 after 0x66dfc0).
       dofPass = await TtDepthOfField.load();
       scene.addRenderPass(dofPass);

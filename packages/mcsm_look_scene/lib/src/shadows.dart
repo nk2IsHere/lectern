@@ -19,7 +19,11 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
-    show TransientWriter, rendererSubmissions, uniformTransients;
+    show
+        TransientWriter,
+        instanceTransients,
+        rendererSubmissions,
+        uniformTransients;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/render_scene.dart'
     show RenderItem, RenderScene;
@@ -43,6 +47,12 @@ import 'package:flutter_scene/src/render/instance_packing.dart'
 import 'package:flutter_scene/src/render/mesh_draw_selection.dart'
     show hasMeshDrawSelector;
 // ignore: implementation_imports
+import 'package:flutter_scene/src/geometry/geometry.dart'
+    show kSkinnedVertexBuffer;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/material/vertex_attributes.dart'
+    show VertexAttributeSchema;
+// ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart'
     show cachedRenderPipeline, drawOrRejectPipeline, resolvePipeline;
 // ignore: implementation_imports
@@ -55,6 +65,7 @@ import 'materials.dart';
 import 'shared_targets.dart';
 
 part 'retained_occlusion.dart';
+part 'shadow_instancing.dart';
 
 /// A receiving TtMesh material and its static shadow constants: whether it
 /// receives the shadow light ([shadowLight]) and which projectors
@@ -257,6 +268,10 @@ class TtShadows {
   var _warnedOverflow = false;
   final _rows = Float32List(4 * infoRows * 4);
 
+  /// Each tile's light matrix this frame (16 floats a tile; the instanced
+  /// maps' TileInfo).
+  final _tileMatrices = Float32List(16 * maxCasters);
+
   /// tt_shadow_info's rows: 0..[maxCasters] − 1 the casters, [cameraRow]
   /// the render camera, then two per projector from [goboRow].
   static const infoRows = 96;
@@ -289,6 +304,25 @@ class TtShadows {
   final _opaqueDepth =
       <PreprocessedMaterial, Map<DepthSurfaceKind, gpu.Shader>>{};
   gpu.Shader? _casterShader, _occlusionShader, _filterShader;
+
+  /// The instanced skinned vertex stages (perf3, shadow_instancing.dart):
+  /// the maps' across tiles and the G-buffer pass's.
+  gpu.Shader? _tiledVertex, _instancedVertex;
+
+  /// Instanced draws in the maps and G-buffer pass (the player's
+  /// `--instancing`; also needs the joint pool and, for the maps, viewport
+  /// arrays).
+  static bool instancingDefault = true;
+
+  /// The maps' and the G-buffer pass's instanced draws and the instances
+  /// they drew (the run log).
+  int mapsInstancedDraws = 0, mapsInstances = 0;
+  int gbufferInstancedDraws = 0, gbufferInstances = 0;
+
+  /// Items the G-buffer pass draws on their own, never instanced: the glow
+  /// sets (the Glow pass finds their depth from the vertex stage it draws
+  /// them with; LookBinding sets it).
+  bool Function(RenderItem item)? keepSingle;
   gpu.Shader? _occlusionDepthShader;
 
   /// The occlusion buffer at the render size: the pass's output (A), the
@@ -727,19 +761,27 @@ class TtShadows {
   /// fail to load) receivers get no shadow.
   Future<void> loadOcclusion() async {
     _casterShader = await ttShadowCaster();
-    // The exe's layout needs several render targets: Metal (Impeller's GLES
-    // backend binds only the first), RGBA8 + R32F on the mcsm6 engine.
-    _exeLayout = Platform.isMacOS;
-    _infoBlock = _exeLayout;
+    _tiledVertex = await ttSkinnedTiledVertex();
+    _instancedVertex = await ttSkinnedInstancedVertex();
+    // The exe's layout needs several render targets bound in one pass:
+    // Metal; GLES on the mcsm7+ engine (bit 128); Vulkan (mcsm8). Then the
+    // occlusion pass is also the depth prepass (the merged G-buffer pass),
+    // and the exe's RGBA8 + R32F targets where pipelines take mixed formats.
+    _exeLayout = gpu.mcsmMultipleColorAttachments;
+    // The caster rows as a uniform block where the backend binds a block as
+    // one buffer (Metal, Vulkan), else from the info texture (GLES).
+    _infoBlock = _exeLayout && gpu.mcsmUniformArraysInBlocks;
     _rgba8 = _exeLayout && gpu.mcsmMixedColorAttachmentFormats;
-    _occlusionShader = await (_exeLayout
+    _occlusionShader = await (!_exeLayout
+        ? ttShadowOcclusion()
+        : _infoBlock
         ? ttShadowOcclusion8()
-        : ttShadowOcclusion());
+        : ttShadowOcclusion8t());
     _filterShader = await (_exeLayout ? ttShadowFilter8() : ttShadowFilter());
-    // The merged pass needs multiple render targets, which Metal has
-    // (Impeller's GLES backend binds only the first).
-    if (Platform.isMacOS) {
-      _occlusionDepthShader = await ttShadowOcclusion8Depth();
+    if (_exeLayout) {
+      _occlusionDepthShader = await (_infoBlock
+          ? ttShadowOcclusion8Depth()
+          : ttShadowOcclusion8tDepth());
     }
   }
 
@@ -966,6 +1008,69 @@ class TtShadows {
     }
     _lap('select');
     if (!PipelineWarm.active) _layout(visible.length);
+    // perf3: where the backend has viewport arrays, the casters' skinned
+    // TtMesh sets are drawn as instanced draws across the tiles
+    // (shadow_instancing.dart); the rest, and every set elsewhere, per tile.
+    final instanced = _mapsInstanced;
+    final pool = instanced ? JointPool.instance.texture : null;
+    final groups = <Geometry, List<_MapGroup>>{};
+    final groupOrder = <_MapGroup>[];
+    final tileMatrices = instanced ? _tileMatrices : null;
+    final perTile = <(int, int, Matrix4, Vector3, List<RenderItem>)>[];
+    final scratch = Aabb3();
+    void drawTile(
+      int tx,
+      int ty,
+      Matrix4 toNdc,
+      Vector3 eye,
+      List<RenderItem> items,
+    ) {
+      final pass = passOf();
+      // The map is drawn by a viewport of texels [1, 1023)² (sp3e3 Q4): the
+      // 1-texel gutter keeps the clear depth, so a saturated tap past the box
+      // reads lit even where a neighbouring caster crosses the box edge.
+      pass
+        ..setViewport(
+          gpu.Viewport(
+            x: tx * tile + 1,
+            y: ty * tile + 1,
+            width: tile - 2,
+            height: tile - 2,
+          ),
+        )
+        ..setScissor(
+          gpu.Scissor(
+            x: tx * tile + 1,
+            y: ty * tile + 1,
+            width: tile - 2,
+            height: tile - 2,
+          ),
+        );
+      final enc = ShadowEncoder(
+        pass,
+        uniformTransients,
+        toNdc,
+        eye,
+        ShadowCasterFaces.front,
+        surfaceBinder: _bindCasterSurface,
+        engineVertexFor: (item, f) => identical(f, _casterShader),
+      );
+      _encoder = enc;
+      // The map holds only this caster's own sets. 0x681a00 appends the
+      // map's pass to the caster's own render-list entry alone (entry+0x10,
+      // 0x681c54), and each render object submits its sets only to the
+      // passes on its own entry's list (0x481810 calls vtable slot 2 with
+      // &entry+0x10; 0x6aa970 → 0x6a4540 → 0x6a1ba0). Other casters inside
+      // the box are not in it: drawn there, a large static caster's coarse
+      // map (templeHubNight's treeHutA, ~2 cm per texel) put self-shadow
+      // bands on the characters standing inside its box.
+      for (final it in items) {
+        enc.submit(it);
+      }
+      enc.flush();
+      _encoder = null;
+    }
+
     // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
     // one item per pipeline below.
     for (final (c, items) in PipelineWarm.active ? const <Never>[] : visible) {
@@ -995,51 +1100,24 @@ class TtShadows {
         ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
         ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
       final tx = count % _cols, ty = count ~/ _cols;
-      final pass = passOf();
-      // The map is drawn by a viewport of texels [1, 1023)² (sp3e3 Q4): the
-      // 1-texel gutter keeps the clear depth, so a saturated tap past the box
-      // reads lit even where a neighbouring caster crosses the box edge.
-      pass
-        ..setViewport(
-          gpu.Viewport(
-            x: tx * tile + 1,
-            y: ty * tile + 1,
-            width: tile - 2,
-            height: tile - 2,
-          ),
-        )
-        ..setScissor(
-          gpu.Scissor(
-            x: tx * tile + 1,
-            y: ty * tile + 1,
-            width: tile - 2,
-            height: tile - 2,
-          ),
-        );
-      final eye = (corners[0] + corners[7]) * 0.5;
-      final enc = ShadowEncoder(
-        pass,
-        uniformTransients,
-        toNdc,
-        Vector3(eye.x, eye.y, -eye.z),
-        ShadowCasterFaces.front,
-        surfaceBinder: _bindCasterSurface,
-        engineVertexFor: (item, f) => identical(f, _casterShader),
-      );
-      _encoder = enc;
-      // The map holds only this caster's own sets. 0x681a00 appends the
-      // map's pass to the caster's own render-list entry alone (entry+0x10,
-      // 0x681c54), and each render object submits its sets only to the
-      // passes on its own entry's list (0x481810 calls vtable slot 2 with
-      // &entry+0x10; 0x6aa970 → 0x6a4540 → 0x6a1ba0). Other casters inside
-      // the box are not in it: drawn there, a large static caster's coarse
-      // map (templeHubNight's treeHutA, ~2 cm per texel) put self-shadow
-      // bands on the characters standing inside its box.
-      for (final it in items) {
-        enc.submit(it);
+      final c3 = (corners[0] + corners[7]) * 0.5;
+      final eye = Vector3(c3.x, c3.y, -c3.z);
+      if (instanced) {
+        final frustum = Frustum.matrix(toNdc);
+        final rest = <RenderItem>[];
+        for (final it in items) {
+          if (!_casterAccepted(it, frustum, scratch)) continue;
+          if (_instanceable(it, pool!)) {
+            _addToGroup(groups, groupOrder, it, count);
+          } else {
+            rest.add(it);
+          }
+        }
+        tileMatrices!.setRange(count * 16, count * 16 + 16, toNdc.storage);
+        if (rest.isNotEmpty) perTile.add((tx, ty, toNdc, eye, rest));
+      } else {
+        drawTile(tx, ty, toNdc, eye, items);
       }
-      enc.flush();
-      _encoder = null;
       final m = sample * toNdc;
       for (var r = 0; r < 3; r++) {
         final row = m.getRow(r);
@@ -1053,6 +1131,18 @@ class TtShadows {
       ]);
       drawn.add(c.agent);
       count++;
+    }
+    if (groupOrder.isNotEmpty) {
+      _drawGroups(
+        passOf(),
+        groupOrder,
+        tileMatrices!,
+        pool!,
+        JointPool.instance.edge,
+      );
+    }
+    for (final (tx, ty, toNdc, eye, rest) in perTile) {
+      drawTile(tx, ty, toNdc, eye, rest);
     }
     // A warm-up frame (flutter_scene P6) draws one opaque item per vertex
     // stage and culling into the maps instead, cast-shadow or not (an agent
@@ -1077,6 +1167,21 @@ class TtShadows {
       }
       enc.flush();
       _encoder = null;
+      // And the instanced caster pipeline (perf3), once, with one item.
+      if (TtShadows.instancingDefault &&
+          _tiledVertex != null &&
+          JointPool.enabled &&
+          gpu.mcsmViewportArrays) {
+        final pool = JointPool.instance.texture;
+        for (final it in scene.renderScene.items) {
+          if (!_instanceable(it, pool)) continue;
+          final order = <_MapGroup>[];
+          _addToGroup({}, order, it, 0);
+          _tileMatrices.setRange(0, 16, Matrix4.identity().storage);
+          _drawGroups(passOf(), order, _tileMatrices, pool, JointPool.instance.edge);
+          break;
+        }
+      }
     }
     // A tracked submit: the transient arenas upload their staged blocks first.
     if (cb case final c?) rendererSubmissions.submit(c);
@@ -1359,8 +1464,32 @@ class TtShadows {
           ..retainedDraw = ret.draw
           ..beforeOwnDraw = ret.flush;
       }
-      for (final it in drawn) {
-        enc.submit(it);
+      // perf3: skinned sets that differ only by skeleton, as instanced
+      // draws first (shadow_instancing.dart); the encoder then draws the
+      // rest with its own state again.
+      if (_gbufferInstanced) {
+        final pending = [...drawn];
+        final groups = _gbufferGroups(pending, enc.frustum, _opaqueDepth);
+        if (groups.isNotEmpty) {
+          _drawGBufferGroups(
+            pass,
+            groups,
+            depthShader,
+            camera.viewProjection,
+            run.cameraPosition,
+          );
+          enc.invalidatePassState();
+          for (final g in groups) {
+            _mergedItems.addAll(g.items);
+          }
+        }
+        for (final it in pending) {
+          enc.submit(it);
+        }
+      } else {
+        for (final it in drawn) {
+          enc.submit(it);
+        }
       }
       _mergedItems.addAll(enc.recordedItems);
       enc.flush();
@@ -1475,6 +1604,7 @@ class TtShadows {
       // occlusion (they would hide the receivers behind them).
       // A skinned agent wholly outside the view writes no pixel
       // (AgentBounds).
+      final taken = <RenderItem>[];
       for (final it in _opaqueItemsIn(scene.renderScene)) {
         // An item the view leaves out (its camera's Exclude Agents, or wholly
         // out of view: LookBinding.beforeRender) isn't in the G-buffer.
@@ -1483,8 +1613,25 @@ class TtShadows {
               when !PipelineWarm.active && bounds.outside(o, enc.frustum)) {
             continue;
           }
-          enc.submit(it);
+          taken.add(it);
         }
+      }
+      // perf3: as in the merged pass.
+      if (_gbufferInstanced) {
+        final groups = _gbufferGroups(taken, enc.frustum, _opaque);
+        if (groups.isNotEmpty) {
+          _drawGBufferGroups(
+            pass,
+            groups,
+            _occlusionShader!,
+            camera.viewProjection,
+            camera.eye,
+          );
+          enc.invalidatePassState();
+        }
+      }
+      for (final it in taken) {
+        enc.submit(it);
       }
       enc.flush();
       ret?.end();

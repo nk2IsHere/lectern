@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--instancing=on|off] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -53,6 +53,7 @@ class PlayerArgs {
     this.sharedTargets = true,
     this.glowMaskOverPrepass = true,
     this.retainedDraws = true,
+    this.instancing = true,
     this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
@@ -139,6 +140,12 @@ class PlayerArgs {
   /// item's draw recorded once and replayed, byte-identical to encoding it
   /// (mcsm_look_scene retained_occlusion.dart).
   final bool retainedDraws;
+
+  /// Instanced draws (`--instancing=on`, the default): every skin's joints in
+  /// one texture a frame (flutter_scene P36 JointPool), and draws that differ
+  /// only per agent merged into instanced draws in the shadow maps, the
+  /// G-buffer and the colour pass (mcsm_look_scene); `off` for A/B checks.
+  final bool instancing;
 
   /// The 3D scenes' render resolution as a fraction of the window's pixels
   /// (`--render-scale=<0.25-1>`, default 1: the window's pixels, as the exe
@@ -345,6 +352,7 @@ class PlayerArgs {
         'shared-targets',
         'glow-mask',
         'retained',
+        'instancing',
         'render-scale',
         'render-quality',
         'aa',
@@ -581,6 +589,11 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--retained wants on or off, got "$v"'),
+      },
+      instancing: switch (opts['instancing'] ?? 'on') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--instancing wants on or off, got "$v"'),
       },
       autopilotPad: opts['autopilot'] == 'pad',
       inputDeviceGiven: opts['input-device'] != null,

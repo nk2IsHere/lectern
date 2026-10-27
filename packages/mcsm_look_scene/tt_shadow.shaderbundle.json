@@ -22,5 +22,21 @@
   "TtShadowFilter8Fragment": {
     "type": "fragment",
     "file": "shaders/tt_shadow_filter8.frag"
+  },
+  "TtSkinnedTiledVertex": {
+    "type": "vertex",
+    "file": "shaders/tt_skinned_tiled.vert"
+  },
+  "TtSkinnedInstancedVertex": {
+    "type": "vertex",
+    "file": "shaders/tt_skinned_instanced.vert"
+  },
+  "TtShadowOcclusion8tFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_occlusion8t.frag"
+  },
+  "TtShadowOcclusion8tDepthFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_shadow_occlusion8t_depth.frag"
   }
 }

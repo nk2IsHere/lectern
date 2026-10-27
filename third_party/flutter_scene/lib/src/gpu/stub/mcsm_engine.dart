@@ -37,6 +37,10 @@ bool mcsmWriteTextureDirect(Texture texture, ByteData bytes, {int slice = 0}) =>
     false;
 bool get mcsmPassesPerCommandBuffer => false;
 bool get mcsmViewportArrays => false;
+
+bool get mcsmMultipleColorAttachments => false;
+
+bool get mcsmUniformArraysInBlocks => false;
 bool get mcsmFirstInstanceDraws => false;
 bool mcsmSetViewports(
   RenderPass pass,

@@ -827,6 +827,21 @@ class _PlayerAppState extends State<PlayerApp>
               '${sh.retainedReplayed} replayed',
             );
           }
+          if (sh.mapsInstancedDraws + sh.gbufferInstancedDraws > 0) {
+            widget.log?.call(
+              'instanced: shadow maps ${sh.mapsInstancedDraws} draws of '
+              '${sh.mapsInstances} instances, G-buffer '
+              '${sh.gbufferInstancedDraws} draws of ${sh.gbufferInstances}',
+            );
+          }
+        }
+        if (JointPool.enabled) {
+          final p = JointPool.instance;
+          widget.log?.call(
+            'joint pool: ${p.claims} claims, ${p.directWrites} direct writes, '
+            '${p.rowUploads} row uploads, ${p.overflows} overflows, '
+            '${p.stale} stale, edge ${p.edge}',
+          );
         }
         if (s.look?.glow case final g?
             when g.overPrepassFrames + g.ownDepthFrames > 0) {
