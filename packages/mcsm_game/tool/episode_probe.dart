@@ -27,6 +27,10 @@
 // such as the maze's "Quickly, Jesse!") is no progress, and an ambient
 // exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
 // lab's douse-a-friend reticle) doesn't hold the driver back.
+// Crafting (Crafting.lua, eModeCrafting): the open recipe (the first one
+// Crafting_AddRecipe gave, read from Crafting.lua's upvalue) is laid out
+// as the cursor does it, Crafting_CursorSelect grabbing a matching
+// inventory button's item and placing it in each slot the recipe fills.
 // Death (Death.lua): Enter on the death screen (Death_OnButtonPress →
 // SaveLoad_AutoLoad, the last checkpoint), and the attempt goes on with
 // the uses and choices it has tried least: a timed choice round taken
@@ -165,6 +169,7 @@ void main(List<String> args) {
   var choicesUp = false;
   var lastChoices = <String>[];
   var lastDeathPress = -1e9;
+  var lastCraft = -1e9;
   // Choice rounds taken since the last scene open: (round, option), the
   // option's text or "default"; the rounds a death followed.
   final takenSinceOpen = <(String, String)>[];
@@ -423,6 +428,19 @@ void main(List<String> args) {
         s.lua.sm.doString('Dialog_ActivateChoice(${best.$1 + 1})');
       }
     }
+    // Crafting: lay the open recipe out (once per stall).
+    if (freewalk != null &&
+        !replaying &&
+        t - progress > freewalk &&
+        t - lastCraft > 30) {
+      final r = s.lua.sm.doString(_craftLua);
+      final res = r.isEmpty ? '' : r.first.toString();
+      if (res.isNotEmpty) {
+        lastCraft = t;
+        lastPick = t;
+        marks.add('${t.toStringAsFixed(1)} craft $res');
+      }
+    }
     if (freewalk != null &&
         !replaying &&
         t - progress > freewalk &&
@@ -670,3 +688,56 @@ void main(List<String> args) {
   print('unbound: ${unbound.length}');
   exit(0);
 }
+
+/// Lays out Crafting.lua's first open recipe: returns what it placed, or ""
+/// when not crafting. The recipe list is a local of Crafting.lua (an
+/// upvalue of Crafting_AddRecipe: the table whose entries have `recipe`).
+const _craftLua = r'''
+if Game_GetMode() ~= eModeCrafting or not debug then return "" end
+local recipes
+local i = 1
+while true do
+  local n, v = debug.getupvalue(Crafting_AddRecipe, i)
+  if not n then break end
+  if type(v) == "table" and type(v[1]) == "table" and v[1].recipe then
+    recipes = v
+  end
+  i = i + 1
+end
+if not recipes then return "" end
+local recipe = recipes[1].recipe
+local prefixes = {
+  {"BottomLeft", "Bottom", "BottomRight"},
+  {"MiddleLeft", "Middle", "MiddleRight"},
+  {"TopLeft", "Top", "TopRight"}
+}
+local placed = {}
+ThreadStart(function()
+  for r = 1, 3 do
+    for c = 1, 3 do
+      local want = recipe[r] and recipe[r][c]
+      local slot = AgentFind("obj_logicalCrafting" .. prefixes[r][c])
+      if want and slot and not Crafting_IsSlotFilled(r, c) then
+        for n = 1, 16 do
+          local b = AgentFind("ui_inventory_icon" .. n)
+          local item = b and Inventory_GetItemFromButton(b)
+          if item and (item.propValue or 0) > 0
+              and string.match(string.lower(item.key), string.lower(want)) then
+            Crafting_CursorSelect(nil, b)
+            Crafting_CursorSelect(slot, nil)
+            Yield()
+            Crafting_CursorSelect(nil, nil)
+            break
+          end
+        end
+      end
+    end
+  end
+end)
+for r = 1, 3 do
+  for c = 1, 3 do
+    if recipe[r] and recipe[r][c] then table.insert(placed, recipe[r][c]) end
+  end
+end
+return table.concat(placed, ",")
+''';
