@@ -192,8 +192,12 @@ class ExchangeInstance extends NodeInstance {
       m.lastExchangeInstance = -1;
       if (controller == null) {
         // An exchange with neither a chore nor a line plays nothing in the
-        // exe either (0x96e1e3, 0x96ddc0).
-        if (!n.chore.isNull || n.entries.any((e) => e.type == 1)) {
+        // exe either (0x96e1e3, 0x96ddc0). A chore handle with no name is
+        // one no file of the install answers (the slicer names every one):
+        // missing to the game too, so not warned (Ep108 env_arenaWalls
+        // 64e4075af2bcdd37, chore e7c78a30f14d8471, no lines).
+        if ((!n.chore.isNull && (n.chore.file ?? '').isNotEmpty) ||
+            n.entries.any((e) => e.type == 1)) {
           host.warn(
             'exchange ${n.id.toRadixString(16)} played nothing (${n.chore})',
           );
