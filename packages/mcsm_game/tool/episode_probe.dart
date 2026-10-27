@@ -462,6 +462,10 @@ void main(List<String> args) {
     seen = lines.length;
     // The main menu: the episode is over (and Game.lua's names are gone).
     if (mainMenu) break;
+    // Game_EndEpisode has switched to the Menu project: Game.lua's names are
+    // gone a few frames before the main menu's scene opens.
+    final inGame = s.lua.sm.doString('return tostring(Game_GetMode ~= nil)');
+    if (inGame.isEmpty || inGame.first != 'true') continue;
     // A QTE showing a prompt is the autopilot's (an agent prompt waits for
     // the reticle to select the agent): the free-walk driver keeps off.
     bool qteShowing() {
