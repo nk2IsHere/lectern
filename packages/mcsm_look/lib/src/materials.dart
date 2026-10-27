@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
+import 'glb_source.dart';
 import 'outline.dart';
 
 /// Which shading path a Telltale mesh material takes
@@ -161,14 +161,13 @@ class TtMaterial {
   final List<String> unsupported;
 
   /// Every material in [glbPath] by its glTF name (`<mesh>.d3dmesh#<i>`).
-  static Map<String, TtMaterial> readGlb(String glbPath) {
-    final bytes = File(glbPath).readAsBytesSync();
-    final h = ByteData.sublistView(bytes);
-    final len = h.getUint32(12, Endian.little);
-    final j =
-        jsonDecode(utf8.decode(bytes.sublist(20, 20 + len)))
-            as Map<String, Object?>;
-    final dir = File(glbPath).parent.path;
+  static Map<String, TtMaterial> readGlb(String glbPath) =>
+      fromGlb(GlbSource.read(glbPath));
+
+  /// [readGlb] of a GLB already open.
+  static Map<String, TtMaterial> fromGlb(GlbSource glb) {
+    final j = glb.json;
+    final dir = File(glb.path).parent.path;
     final images = (j['images'] as List?) ?? const [];
     final textures = (j['textures'] as List?) ?? const [];
     final materials = (j['materials'] as List?) ?? const [];

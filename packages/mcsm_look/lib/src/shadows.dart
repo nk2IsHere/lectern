@@ -1,10 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
+import 'glb_source.dart';
 import 'light.dart';
 import 'scene_look.dart';
 
@@ -146,12 +144,12 @@ class MeshBounds {
   final List<PaletteSphere> palettes;
 
   /// Every glTF mesh in [glbPath] by name (`<mesh>.d3dmesh`).
-  static Map<String, MeshBounds> readGlb(String glbPath) {
-    final bytes = File(glbPath).readAsBytesSync();
-    final len = ByteData.sublistView(bytes).getUint32(12, Endian.little);
-    final j =
-        jsonDecode(utf8.decode(bytes.sublist(20, 20 + len)))
-            as Map<String, Object?>;
+  static Map<String, MeshBounds> readGlb(String glbPath) =>
+      fromGlb(GlbSource.read(glbPath));
+
+  /// [readGlb] of a GLB already open (its JSON only).
+  static Map<String, MeshBounds> fromGlb(GlbSource glb) {
+    final j = glb.json;
     Vector3 v(Object? x) {
       final l = (x as List).cast<num>();
       return Vector3(l[0].toDouble(), l[1].toDouble(), l[2].toDouble());

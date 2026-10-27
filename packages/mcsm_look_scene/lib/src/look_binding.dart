@@ -1124,9 +1124,10 @@ class LookBinding {
     ) async {
       for (final f in glbFiles) {
         if (!File(f).existsSync()) continue;
-        mats.addAll(TtMaterial.readGlb(f));
-        bounds.addAll(MeshBounds.readGlb(f));
-        skinned.addAll(SkinnedMeshBounds.readGlb(f));
+        final (m, b, sk) = readLookGlb(f);
+        mats.addAll(m);
+        bounds.addAll(b);
+        skinned.addAll(sk);
       }
       final before = {...objects.keys};
       await walk(sub, null, null);
@@ -1153,9 +1154,10 @@ class LookBinding {
     ) async {
       for (final f in glbFiles) {
         if (!File(f).existsSync()) continue;
-        mats.addAll(TtMaterial.readGlb(f));
-        bounds.addAll(MeshBounds.readGlb(f));
-        skinned.addAll(SkinnedMeshBounds.readGlb(f));
+        final (m, b, sk) = readLookGlb(f);
+        mats.addAll(m);
+        bounds.addAll(b);
+        skinned.addAll(sk);
       }
       final before = {...objects.keys};
       await walk(sub, agent, agentNode);
@@ -2837,9 +2839,10 @@ _readGlbsOnWorker(List<String> files) => Isolate.run(() {
     final bounds = <String, MeshBounds>{};
     final skinned = <String, SkinnedMeshBounds>{};
     for (final f in files) {
-      mats.addAll(TtMaterial.readGlb(f));
-      bounds.addAll(MeshBounds.readGlb(f));
-      skinned.addAll(SkinnedMeshBounds.readGlb(f));
+      final (m, b, sk) = readLookGlb(f);
+      mats.addAll(m);
+      bounds.addAll(b);
+      skinned.addAll(sk);
     }
     return (mats, bounds, skinned);
   } finally {

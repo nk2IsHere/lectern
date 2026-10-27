@@ -1,8 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
+
+import 'glb_source.dart';
 
 /// A skinned mesh's exact pose-independent bounds for culling: per skin
 /// joint, the box (in that joint's space) of `inverseBind · v` over every
@@ -122,15 +122,17 @@ class SkinnedMeshBounds {
   /// Every skinned glTF mesh in [glbPath] by name (`<mesh>.d3dmesh`), with
   /// the inverse binds of the skin its node uses; meshes whose bounds can't
   /// be had (no single skin, unnormalized weights) are left out.
-  static Map<String, SkinnedMeshBounds> readGlb(String glbPath) {
-    final bytes = File(glbPath).readAsBytesSync();
-    final data = ByteData.sublistView(bytes);
-    final len = data.getUint32(12, Endian.little);
-    final j =
-        jsonDecode(utf8.decode(bytes.sublist(20, 20 + len)))
-            as Map<String, Object?>;
+  static Map<String, SkinnedMeshBounds> readGlb(String glbPath) =>
+      fromGlb(GlbSource.read(glbPath));
+
+  /// [readGlb] of a GLB already open (its bytes read only when it has
+  /// skins).
+  static Map<String, SkinnedMeshBounds> fromGlb(GlbSource glb) {
+    final j = glb.json;
+    final len = glb.jsonLength;
     final skins = (j['skins'] as List?)?.cast<Map>() ?? const [];
     if (skins.isEmpty) return const {};
+    final data = ByteData.sublistView(glb.bytes);
     final binStart = 20 + len + 8;
     final views = (j['bufferViews'] as List).cast<Map>();
     final accessors = (j['accessors'] as List).cast<Map>();

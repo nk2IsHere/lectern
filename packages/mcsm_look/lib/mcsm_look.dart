@@ -15,6 +15,7 @@ export 'src/surface_maps.dart';
 export 'src/shadows.dart';
 export 'src/gobo.dart';
 export 'src/skinned_bounds.dart';
+export 'src/glb_source.dart';
 export 'src/occlusion_filter.dart';
 export 'src/glow.dart';
 export 'src/post_color.dart';
