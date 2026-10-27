@@ -70,17 +70,18 @@ void main() {
             '${g['animation']}@${g['agent']}',
       },
       {
-        'cam_camCutscene_driftSlow_add.anm@cam_ui_keyArt101',
         'skM1_minecraftGM_handPointRight.anm@default',
         'ui_action_arrowMoveForward.anm@default',
         'ui_cubeStat_barPercentage.anm@default',
       },
     );
     // 252 / 3 at reslice 6; the nested-chore walk (one agent per parent)
-    // and 0371bdff left 232 / 4 (the 2026-10-20 reslice onward).
+    // and 0371bdff left 232 / 4 (the 2026-10-20 reslice onward). The
+    // 2026-10-27 reslice slices the Lua-named adv_keyArt101 (07900cbb), whose
+    // scene holds cam_ui_keyArt101, so its driftSlow clip binds: 232 / 3.
     expect(audit['byReason'], {
       'agent not in its scene': 232,
-      'agent runtime-only': 4,
+      'agent runtime-only': 3,
     });
   }, skip: skip);
 }
