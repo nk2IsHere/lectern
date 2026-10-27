@@ -173,6 +173,7 @@ void main(List<String> args) {
   var lastChoices = <String>[];
   var lastDeathPress = -1e9;
   var lastCraft = -1e9;
+  var lastQteSeen = -1e9, lastQteCheck = -1e9;
   // Choice rounds taken since the last scene open: (round, option), the
   // option's text or "default"; the rounds a death followed.
   final takenSinceOpen = <(String, String)>[];
@@ -396,11 +397,18 @@ void main(List<String> args) {
     // A dialog exchange still playing (its node stays current until its
     // chore ends) is not a free walk waiting for the player.
     // An ambient exchange (`_amb_` chore) is a timed beat the player acts
-    // in, not a cut to wait out.
+    // in (the lab's douse-a-friend reticle), not a cut to wait out — unless
+    // it is a QTE run (a prompt showed in the last 10 s: Ep107's swiftness
+    // dash, where a use would cut the prompts short).
+    if (t - lastQteCheck >= 0.25) {
+      lastQteCheck = t;
+      if (qteShowing()) lastQteSeen = t;
+    }
     bool exchangePlaying() {
       for (final (id, _) in [...s.dlg.instances]) {
         final n = s.dlg.currentNode(id);
-        if (n is ExchangeNode && !'${n.chore.file}'.contains('_amb_')) {
+        if (n is! ExchangeNode) continue;
+        if (!'${n.chore.file}'.contains('_amb_') || t - lastQteSeen < 10) {
           return true;
         }
       }
