@@ -632,11 +632,11 @@ class Runtime {
       ).applyChoreOutput(value.properties, value.transientProperties);
     }
     // The frame's states aren't kept past it from here.
-    values.fillRange(0, n, null);
+    if (n > 0) values.fillRange(0, n, null);
   }
 
-  List<String> _applyKeys = const [];
-  List<AgentState?> _applyValues = const [];
+  List<String> _applyKeys = List<String>.filled(0, '');
+  List<AgentState?> _applyValues = List<AgentState?>.filled(0, null);
   Int64List _applyRanks = Int64List(0);
 
   /// [applyChoreProperties]' last order: the agents in the states' order,
