@@ -69,7 +69,7 @@ void _writePropertySet(MetaWriter w, String _, Object? v) {
       w.u32(p.groups.length);
       for (final g in p.groups) {
         w
-          ..u64(crc64OfName(g.typeName))
+          ..u64(w.reg.crcOfType(g.typeName))
           ..u32(g.entries.length);
         for (final (key, value) in g.entries) {
           w
@@ -112,7 +112,7 @@ void registerCoreCodecs() {
       if (v is MetaObject) {
         final name = v.extra['type'] as String;
         w
-          ..u64(crc64OfName(name))
+          ..u64(w.reg.crcOfType(name))
           ..write(name, v.extra['value']);
       }
     },
@@ -190,7 +190,7 @@ void registerCoreCodecs() {
       if (o['mbEmbedded'] != true) return;
       final name = o.extra['embeddedType'] as String;
       w
-        ..u64(crc64OfName(name))
+        ..u64(w.reg.crcOfType(name))
         ..u64((o.extra['embeddedSecond'] as MetaU64).value)
         ..write(name, o.extra['embedded']);
     },
@@ -237,7 +237,7 @@ void registerCoreCodecs() {
           ..u32(types.length);
         for (final (t, count, ver) in types) {
           w
-            ..u64(crc64OfName(t))
+            ..u64(w.reg.crcOfType(t))
             ..u16(count)
             ..u16(ver);
         }
@@ -314,7 +314,7 @@ void registerCoreCodecs() {
       w.u32(segs.length);
       for (final (name, v) in segs) {
         w
-          ..u64(crc64OfName(name))
+          ..u64(w.reg.crcOfType(name))
           ..write(name, v);
       }
     },
@@ -337,7 +337,7 @@ void registerCoreCodecs() {
     w.u32(items.length);
     for (final o in items) {
       w
-        ..u64(crc64OfName(o.type))
+        ..u64(w.reg.crcOfType(o.type))
         ..writeClass(o);
     }
   }

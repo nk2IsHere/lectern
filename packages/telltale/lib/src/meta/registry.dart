@@ -3,6 +3,7 @@ import 'type_name.dart';
 import 'types/extra_type_names.dart';
 import 'types/member.dart';
 import 'types/s1_types.g.dart';
+import 'types/unnamed_types.dart';
 
 const _unblocked = {
   'bool',
@@ -45,10 +46,15 @@ class MetaTypeRegistry {
     required Map<String, int> versions,
     required Map<String, List<MemberDesc>> members,
     required Iterable<String> typeNames,
-  }) : _versions = versions,
-       _members = members {
+    Iterable<UnnamedType> unnamed = const [],
+  }) : _versions = {...versions, for (final u in unnamed) u.name: u.version},
+       _members = {...members, for (final u in unnamed) u.name: u.members} {
     for (final n in [...typeNames, ...versions.keys]) {
       _names.putIfAbsent(crc64OfName(normType(n)), () => normType(n));
+    }
+    for (final u in unnamed) {
+      _names[u.crc] = u.name;
+      _crcs[u.name] = u.crc;
     }
   }
 
@@ -56,11 +62,13 @@ class MetaTypeRegistry {
     versions: s1TypeVersions,
     members: s1TypeMembers,
     typeNames: [...s1TypeNames, ...extraTypeNames],
+    unnamed: s1UnnamedTypes,
   );
 
   final Map<String, int> _versions;
   final Map<String, List<MemberDesc>> _members;
   final Map<int, String> _names = {};
+  final Map<String, int> _crcs = {};
 
   static const _scriptEnum = [MemberDesc('mCurValue', 'String', 0)];
 
@@ -71,6 +79,10 @@ class MetaTypeRegistry {
 
   int? versionOf(String type) => _versions[normType(type)];
   String? typeNameOf(int crc64) => _names[crc64];
+
+  /// The CRC64 a file stores for [type]: its name's hash, or an unnamed
+  /// class's own CRC.
+  int crcOfType(String type) => _crcs[normType(type)] ?? crc64OfName(type);
 
   bool isBlocked(String type, int memberFlags) {
     if (memberFlags & 0x2 != 0) return false;

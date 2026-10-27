@@ -729,7 +729,19 @@ ResourceData _resource(Map<String, Object?> r) {
       paths.add(PathBlockingControl.fromJson(v));
       continue;
     }
-    final c = Control.fromKeyframed(v);
+    // A class over a keyframed base that no descriptor names (telltale
+    // unnamed_types.dart: Ep107 portalNetwork_16's kind-7 absoluteNode over
+    // a KeyframedValue<Transform>, with two extra u64 tracks): its base is
+    // the control; the extra tracks hold no samples.
+    final keyed = '${v[r'$type']}'.startsWith('KeyframedValue<')
+        ? v
+        : v.entries
+                  .where((e) => e.key.startsWith('Baseclass_KeyframedValue<'))
+                  .map((e) => e.value)
+                  .firstOrNull
+              as Map<String, Object?>? ??
+              v;
+    final c = Control.fromKeyframed(keyed);
     if (c.kind == 7 && c.name == 'absoluteNode') {
       targeted = c;
       continue;

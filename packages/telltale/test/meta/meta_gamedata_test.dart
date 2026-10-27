@@ -69,6 +69,21 @@ void main() {
       );
     }, skip: dir == null ? 'no s1 install' : false);
   }
+  _unnamed(() => vfs, reg, dir == null ? 'no s1 install' : false);
+}
+
+// The one S1 file with a class no descriptor names (unnamed_types.dart).
+void _unnamed(GameVfs Function() vfs, MetaTypeRegistry reg, Object? skip) {
+  test('portalNetwork_16: the unnamed value class parses and round-trips', () {
+    const name = 'env_labMesaUnderground_cs_portalNetwork_16.chore';
+    final c = vfs().copies(name).first;
+    final src = c.open();
+    final original = src.read(0, c.entry.size);
+    final f = MetaFile.parse(src, reg);
+    expect(_eq(f.toBytes(), original), isTrue);
+    expect(reg.typeNameOf(0x691c7ae3b992f499), 'Unnamed_691c7ae3b992f499');
+    expect(reg.crcOfType('Unnamed_691c7ae3b992f499'), 0x691c7ae3b992f499);
+  }, skip: skip);
 }
 
 bool _eq(List<int> a, List<int> b) {
