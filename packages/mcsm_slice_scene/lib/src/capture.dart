@@ -13,13 +13,19 @@ Future<ui.Image> renderOffscreen(
   int frames, {
   void Function()? beforeRender,
   void Function(ui.Canvas canvas, ui.Rect viewport)? afterRender,
+  ui.Rect? viewport,
 }) async {
-  final rect = ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
+  final full = ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
+  // [viewport]: the scene and overlay inside it, black bars around.
+  final rect = viewport ?? full;
   ui.Image? image;
   for (var i = 0; i < frames; i++) {
     image?.dispose();
     final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder, rect);
+    final canvas = ui.Canvas(recorder, full);
+    if (viewport != null) {
+      canvas.drawRect(full, ui.Paint()..color = const ui.Color(0xFF000000));
+    }
     scene.update(1 / 30);
     // After the tick, before the render (the look's shadow maps).
     beforeRender?.call();

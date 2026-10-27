@@ -13,7 +13,7 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
-    show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp;
+    show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
     show TtMeshInstancer, sceneHoldsFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -636,7 +636,7 @@ class _PlayerAppState extends State<PlayerApp>
   void _cursorSet(double x, double y) {
     if (warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) &&
         _size != Size.zero) {
-      final at = viewPoint(x, y, viewport169(_size));
+      final at = viewPoint(x, y, _screen(_size));
       _cursorChannel.invokeMethod('warp', [at.dx, at.dy]);
       _trace?.note({
         'warp': [x, y],
@@ -665,6 +665,34 @@ class _PlayerAppState extends State<PlayerApp>
 
   // --- Input: Flutter events → the exe's engine events (REPORT-input Q2) ---
   Size _size = Size.zero;
+
+  /// The game's screen in the window (screenRect): the menus fill it, the
+  /// episodes keep 16:9 inside it.
+  Rect _screen(Size size) {
+    final v = widget.session.view;
+    return screenRect(
+      size,
+      _pixelRatio,
+      aspect: v.aspect,
+      force: v.forceAspect,
+    );
+  }
+
+  double get _pixelRatio =>
+      WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+
+  /// The device size the game was last told (WindowOp).
+  (int, int)? _device;
+
+  /// The window in device pixels is the game's device: a change goes to the
+  /// game (its prefs' window sizes; the menus' aspect follows them).
+  void _windowSize(Size size) {
+    if (size.isEmpty) return;
+    final d = devicePixels(size, _pixelRatio);
+    if (d == _device) return;
+    _device = d;
+    widget.session.sim.post(WindowOp(d.$1, d.$2));
+  }
   final _buttons = ButtonTracker();
 
   /// The pointer in the render area, and the virtual cursor's offset from it.
@@ -683,7 +711,7 @@ class _PlayerAppState extends State<PlayerApp>
   });
 
   (double, double)? _cursorAt(Offset p) {
-    final q = renderAreaPoint(p, viewport169(_size));
+    final q = renderAreaPoint(p, _screen(_size));
     if (q == null) {
       _outside = true;
       return null;
@@ -996,7 +1024,7 @@ class _PlayerAppState extends State<PlayerApp>
           presented: s.presenting,
           cameraAgent: s.runtime.camera.current?.agent,
           camera: camera,
-          viewProjection: camera?.getViewTransform(viewport169(_size).size),
+          viewProjection: camera?.getViewTransform(_screen(_size).size),
           look: s.look,
         ),
         checks: () => lookChecks(s.look),
@@ -1089,6 +1117,7 @@ class _PlayerAppState extends State<PlayerApp>
                     beforeRender: s.beforeRender,
                     onSize: s.setScreen,
                     afterRender: s.drawOverlay,
+                    viewportOf: _screen,
                     onTiming: _section,
                     onRendered: (scene, paced) {
                       if (_frames.recording) {
@@ -1195,6 +1224,7 @@ class _PlayerAppState extends State<PlayerApp>
           child: LayoutBuilder(
             builder: (context, c) {
               _size = c.biggest;
+              _windowSize(_size);
               return scene;
             },
           ),
@@ -1332,8 +1362,12 @@ class _ScenePainter extends CustomPainter {
     this.afterRender,
     this.onTiming,
     this.onRendered,
+    required this.viewportOf,
   });
   final Scene scene;
+
+  /// The game's screen in a window of the given size (screenRect).
+  final Rect Function(Size size) viewportOf;
 
   /// Whether the game holds this frame (RenderDelay, a popped "Chore" camera
   /// layer): the exe draws nothing, so the previous image stays. The scene
@@ -1377,8 +1411,8 @@ class _ScenePainter extends CustomPainter {
     lap('paint.sceneUpdate');
     final ratio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
-    // S1's forced 16:9 viewport, with black bars around it.
-    final vp = viewport169(size);
+    // The game's screen (0x489720), with black bars around it.
+    final vp = viewportOf(size);
     canvas.drawRect(
       Offset.zero & size,
       Paint()..color = const Color(0xFF000000),

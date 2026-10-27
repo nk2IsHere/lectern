@@ -1,17 +1,32 @@
 import 'dart:ui';
 
-/// S1 forces a 16:9 viewport (`RenderForce_16_by_9_AspectRatio(true)`,
-/// 0x489720): within 0.01 of 16:9 the window is the viewport; else it is
-/// pillarboxed (wider) or letterboxed (taller), centred
-/// (research/2026-10-11/sp3f/REPORT-camera-fov.md §1.3).
-Rect viewport169(Size size) {
-  const a = 16 / 9;
-  final r = size.width / size.height;
-  if ((r - a).abs() <= 0.01) return Offset.zero & size;
-  if (r > a) {
-    final w = size.height * a;
-    return Rect.fromLTWH((size.width - w) / 2, 0, w, size.height);
-  }
-  final h = size.width / a;
-  return Rect.fromLTWH(0, (size.height - h) / 2, size.width, h);
+import 'package:mcsm_game/mcsm_game.dart' show exeScreen, exeScreenOffset;
+
+/// The screen the game draws on inside a window of [size] logical pixels at
+/// [pixelRatio] (`exeScreen`, 0x489720): the window in device pixels is the
+/// device; with the force flag a device 0.01 or more off [aspect] gets the
+/// largest centred area of that aspect, with black bars around it. S1's
+/// menus set the window's own aspect and fill it; its episodes set 16:9
+/// (pillarbox in a wider window, letterbox in a taller one).
+Rect screenRect(
+  Size size,
+  double pixelRatio, {
+  required double aspect,
+  required bool force,
+}) {
+  final w = (size.width * pixelRatio).round();
+  final h = (size.height * pixelRatio).round();
+  if (w <= 0 || h <= 0) return Offset.zero & size;
+  final s = exeScreen(w, h, aspect, force);
+  final o = exeScreenOffset(w, h, s);
+  return Rect.fromLTWH(
+    o.x / pixelRatio,
+    o.y / pixelRatio,
+    s.width / pixelRatio,
+    s.height / pixelRatio,
+  );
 }
+
+/// The window's size in device pixels (the game's device).
+(int, int) devicePixels(Size size, double pixelRatio) =>
+    ((size.width * pixelRatio).round(), (size.height * pixelRatio).round());

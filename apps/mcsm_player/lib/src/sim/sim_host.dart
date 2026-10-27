@@ -186,6 +186,9 @@ class SimHost {
         runStart?['kind'] as String? ??
         (game.slice.isEpisode ? 'episode' : 'treehouse');
     runStart = {...?runStart, 'kind': kind};
+    // A replayed route boots on its recorded device (the window); a live
+    // run's window arrives as a WindowOp before the first tick.
+    replay?.bootWindow(game);
     bootRun(game, runStart);
     if (runStart['choices'] case final String c) {
       final asked = runStart['choicesAsked'];
@@ -338,8 +341,12 @@ class SimHost {
     final live = replaying
         ? ops.where(
             (op) => switch (op) {
-              KeyOp() || PostOp() || HostCursorOp() || FocusOp() || PadOp() =>
-                false,
+              KeyOp() ||
+              PostOp() ||
+              HostCursorOp() ||
+              FocusOp() ||
+              PadOp() ||
+              WindowOp() => false,
               FlagOp(:final name) => name != 'godMode',
               _ => true,
             },

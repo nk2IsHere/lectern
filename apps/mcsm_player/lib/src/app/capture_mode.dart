@@ -3,18 +3,29 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show AgentBounds;
+import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'args.dart';
 import 'debug/fast_forward.dart';
 import 'session.dart';
+import 'viewport.dart';
 
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
 /// each `--at` time plus `events.jsonl` into the capture directory.
 Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   AgentBounds.enabled = a.cull != 'off';
-  final s = await Session.open(a, log: log)
-    ..setScreen(a.width.toDouble(), a.height.toDouble());
+  final s = await Session.open(a, log: log);
+  // The capture's size is the game's device (the window, WindowOp); the
+  // screen inside it follows the game's aspect (screenRect).
+  s.sim.post(WindowOp(a.width, a.height));
+  ui.Rect screen() => screenRect(
+    ui.Size(a.width.toDouble(), a.height.toDouble()),
+    1,
+    aspect: s.view.aspect,
+    force: s.view.forceAspect,
+  );
+  s.setScreen(screen().width, screen().height);
   final out = Directory(a.capture!)..createSync(recursive: true);
   // --start-at: the game's logic headless to the target first (along
   // --route, as in real time); the capture, its audio.wav included, starts
@@ -63,6 +74,8 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
       await s.settleTextures();
       s.dumpUi('t=$t');
       Future<File> shoot(String suffix) async {
+        final vp = screen();
+        s.setScreen(vp.width, vp.height);
         final image = await renderOffscreen(
           s.shownScene,
           cam,
@@ -70,11 +83,9 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
           a.height,
           2,
           // Casters out of the camera's view are skipped, as in real time.
-          beforeRender: () => s.beforeRender(
-            camera: cam,
-            viewport: ui.Size(a.width.toDouble(), a.height.toDouble()),
-          ),
+          beforeRender: () => s.beforeRender(camera: cam, viewport: vp.size),
           afterRender: s.drawOverlay,
+          viewport: vp,
         );
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         return File('${out.path}/frame_${t.toStringAsFixed(2)}$suffix.png')
