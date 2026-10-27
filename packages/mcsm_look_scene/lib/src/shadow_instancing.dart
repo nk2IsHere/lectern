@@ -32,6 +32,7 @@ class _MapGroup {
   final Uint8List? params;
   final tiles = <int>[];
   final bases = <int>[];
+  final items = <RenderItem>[];
 }
 
 extension _ShadowInstancing on TtShadows {
@@ -54,11 +55,33 @@ extension _ShadowInstancing on TtShadows {
   /// Whether this frame's maps take the instanced path.
   bool get _mapsInstanced =>
       TtShadows.instancingDefault &&
+      TtShadows.instanceMaps &&
       _tiledVertex != null &&
       _casterShader != null &&
       JointPool.enabled &&
       gpu.mcsmViewportArrays &&
       !PipelineWarm.active;
+
+  /// The meshes at least [TtShadows.minMapGroup] of [visible]'s casters
+  /// draw (by identity).
+  Set<Geometry> _sharedGeometries(
+    List<(AgentBody, List<RenderItem>)> visible,
+  ) {
+    final counts = Map<Geometry, int>.identity();
+    final seen = Set<Geometry>.identity();
+    final shared = Set<Geometry>.identity();
+    for (final (_, items) in visible) {
+      seen.clear();
+      for (final it in items) {
+        final g = it.geometry;
+        if (!seen.add(g)) continue;
+        final n = (counts[g] ?? 0) + 1;
+        counts[g] = n;
+        if (n >= TtShadows.minMapGroup) shared.add(g);
+      }
+    }
+    return shared;
+  }
 
   /// Whether [it] can join an instanced map draw: a skinned TtMesh caster
   /// whose skin has a place in the frame's joint pool with nothing else per item (no morph,
@@ -148,6 +171,7 @@ extension _ShadowInstancing on TtShadows {
     it.flushJoints();
     group.tiles.add(tile);
     group.bases.add(it.skin!.poolBase);
+    group.items.add(it);
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -311,6 +335,7 @@ extension _GBufferInstancing on TtShadows {
 
   bool get _gbufferInstanced =>
       TtShadows.instancingDefault &&
+      TtShadows.instanceGBuffer &&
       _instancedVertex != null &&
       JointPool.enabled &&
       !PipelineWarm.active;
@@ -324,12 +349,20 @@ extension _GBufferInstancing on TtShadows {
   ) {
     final pool = JointPool.instance.texture;
     final scratch = Aabb3();
+    // Only meshes drawn at least [minGBufferGroup] times can share a draw.
+    final counts = Map<Geometry, int>.identity();
+    for (final it in items) {
+      if (it.geometry is SkinnedGeometry) {
+        counts[it.geometry] = (counts[it.geometry] ?? 0) + 1;
+      }
+    }
     final byGeometry = <Geometry, List<_GBufferGroup>>{};
     final order = <_GBufferGroup>[];
     final rest = <RenderItem>[];
     for (final it in items) {
       final m = it.material;
-      if (m is! PreprocessedMaterial ||
+      if ((counts[it.geometry] ?? 0) < TtShadows.minGBufferGroup ||
+          m is! PreprocessedMaterial ||
           !surfaces.containsKey(m) ||
           !_instanceableSkin(it, pool) ||
           (keepSingle?.call(it) ?? false) ||
@@ -380,7 +413,7 @@ extension _GBufferInstancing on TtShadows {
     }
     final kept = <_GBufferGroup>[];
     for (final g in order) {
-      if (g.items.length < 2) {
+      if (g.items.length < TtShadows.minGBufferGroup) {
         rest.addAll(g.items);
       } else {
         kept.add(g);

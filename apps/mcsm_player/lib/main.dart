@@ -85,9 +85,11 @@ Future<void> main(List<String> argv) async {
   TtShadows.retainedDefault = args.retainedDraws;
   // Instanced draws (`--instancing`): one joints texture a frame for every
   // skin (flutter_scene P36), so draws differing only per agent can merge.
-  JointPool.enabled = args.instancing;
-  TtShadows.instancingDefault = args.instancing;
-  TtMeshInstancer.enabled = args.instancing;
+  JointPool.enabled = args.instancing.isNotEmpty;
+  TtShadows.instancingDefault = args.instancing.isNotEmpty;
+  TtShadows.instanceMaps = args.instancing.contains('maps');
+  TtShadows.instanceGBuffer = args.instancing.contains('gbuffer');
+  TtMeshInstancer.enabled = args.instancing.contains('colour');
   if (args.sharedTargets) {
     Surface.shareTransients = true;
     // And one GPU copy of each texture file for every scene (P12).

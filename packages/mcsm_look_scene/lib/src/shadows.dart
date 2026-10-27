@@ -313,6 +313,14 @@ class TtShadows {
   /// arrays).
   static bool instancingDefault = true;
 
+  /// Which of the two passes instance (the player's `--instancing` list).
+  static bool instanceMaps = true, instanceGBuffer = true;
+
+  /// The fewest tiles (maps) or sets (G-buffer) a mesh's instanced draw
+  /// takes; fewer draw as before (perf3, measured: the instanced path's set
+  /// up costs more than a draw or two).
+  static int minMapGroup = 3, minGBufferGroup = 3;
+
   /// The maps' and the G-buffer pass's instanced draws and the instances
   /// they drew (the run log).
   int mapsInstancedDraws = 0, mapsInstances = 0;
@@ -1015,6 +1023,8 @@ class TtShadows {
     final groups = <Geometry, List<_MapGroup>>{};
     final groupOrder = <_MapGroup>[];
     final tileMatrices = instanced ? _tileMatrices : null;
+    // Per tile drawn: its place, light matrix, eye and the sets it draws on
+    // its own.
     final perTile = <(int, int, Matrix4, Vector3, List<RenderItem>)>[];
     final scratch = Aabb3();
     void drawTile(
@@ -1070,6 +1080,9 @@ class TtShadows {
       _encoder = null;
     }
 
+    // Meshes drawn by at least [minMapGroup] casters (only those can share an
+    // instanced draw; the rest skip the grouping's work).
+    final shared = instanced ? _sharedGeometries(visible) : null;
     // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
     // one item per pipeline below.
     for (final (c, items) in PipelineWarm.active ? const <Never>[] : visible) {
@@ -1105,6 +1118,10 @@ class TtShadows {
         final frustum = Frustum.matrix(toNdc);
         final rest = <RenderItem>[];
         for (final it in items) {
+          if (!shared!.contains(it.geometry)) {
+            rest.add(it);
+            continue;
+          }
           if (!_casterAccepted(it, frustum, scratch)) continue;
           if (_instanceable(it, pool!)) {
             _addToGroup(groups, groupOrder, it, count);
@@ -1113,7 +1130,7 @@ class TtShadows {
           }
         }
         tileMatrices!.setRange(count * 16, count * 16 + 16, toNdc.storage);
-        if (rest.isNotEmpty) perTile.add((tx, ty, toNdc, eye, rest));
+        perTile.add((tx, ty, toNdc, eye, rest));
       } else {
         drawTile(tx, ty, toNdc, eye, items);
       }
@@ -1131,17 +1148,29 @@ class TtShadows {
       drawn.add(c.agent);
       count++;
     }
-    if (groupOrder.isNotEmpty) {
+    // A mesh drawn into fewer tiles than [minMapGroup] costs more through
+    // the instanced path than drawn per tile.
+    final kept = <_MapGroup>[];
+    for (final g in groupOrder) {
+      if (g.items.length >= TtShadows.minMapGroup) {
+        kept.add(g);
+        continue;
+      }
+      for (var i = 0; i < g.items.length; i++) {
+        perTile[g.tiles[i]].$5.add(g.items[i]);
+      }
+    }
+    if (kept.isNotEmpty) {
       _drawGroups(
         passOf(),
-        groupOrder,
+        kept,
         tileMatrices!,
         pool!,
         JointPool.instance.edge,
       );
     }
     for (final (tx, ty, toNdc, eye, rest) in perTile) {
-      drawTile(tx, ty, toNdc, eye, rest);
+      if (rest.isNotEmpty) drawTile(tx, ty, toNdc, eye, rest);
     }
     // A warm-up frame (flutter_scene P6) draws one opaque item per vertex
     // stage and culling into the maps instead, cast-shadow or not (an agent
@@ -1273,6 +1302,11 @@ class TtShadows {
     if (!retainedDefault || !gpu.mcsmRetainedDraws || PipelineWarm.active) {
       return null;
     }
+    // mcsm8 on Vulkan: draws replayed into the merged pass (three colour
+    // targets) give wrong pixels there (the D1 capture's DOF and occlusion
+    // differ; replays into the separate pass, and every replay on Metal and
+    // GLES, match). Drawn as usual until the engine's replay handles it.
+    if (merged && gpu.mcsmBackend == 'vulkan') return null;
     return merged
         ? _retainedMerged ??= _RetainedOcclusion(this, _ring.length)
         : _retainedApart ??= _RetainedOcclusion(this, _ring.length);

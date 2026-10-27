@@ -90,10 +90,23 @@ class TtMeshInstancer implements OpaqueInstancer {
     buffers: [kSkinnedVertexBuffer, _skinLayoutBuffer],
   );
 
+  /// Every distinct key seen, canonical (dropped when it grows large).
   final _keys = <_RunKey, _RunKey>{};
 
+  /// Each item's last key and what it was computed from.
+  final _cache = Expando<_ItemKey>('TtMesh instancing key');
+
   @override
-  void beginPass() => _keys.clear();
+  void beginPass() {
+    if (_keys.length > 4096) _keys.clear();
+  }
+
+  /// The fewest draws a run merges (perf3, measured: shorter runs cost more
+  /// through the instanced path than as single draws).
+  static int minRunDefault = 4;
+
+  @override
+  int get minRun => minRunDefault;
 
   /// Why TtMesh draws didn't take a key, counted (the run log).
   final rejected = <String, int>{};
@@ -110,6 +123,52 @@ class TtMeshInstancer implements OpaqueInstancer {
     Object pipeline,
   ) {
     if (!enabled) return null;
+    final c = _cache[item];
+    if (c != null &&
+        identical(c.material, material) &&
+        identical(c.geometry, geometry) &&
+        identical(c.pipeline, pipeline) &&
+        material is PreprocessedMaterial &&
+        c.samplerRevision == material.parameters.samplerRevision &&
+        c.flipped == item.windingFor(geometry) &&
+        c.renderOrder == item.renderOrder &&
+        c.cull == material.renderCullMode &&
+        c.depthLayer == material.depthLayer &&
+        c.tieBreak == material.tieBreakRank &&
+        c.depthBias == material.depthBias &&
+        c.pooled == ((item.skin?.poolBase ?? -1) >= 0) &&
+        identical(c.morph, item.morphWeights) &&
+        identical(c.instances, item.instanceTransforms)) {
+      return c.key;
+    }
+    final key = _keyOf(item, geometry, material, pipeline);
+    if (material is PreprocessedMaterial) {
+      _cache[item] = _ItemKey(
+        material,
+        geometry,
+        pipeline,
+        material.parameters.samplerRevision,
+        item.windingFor(geometry),
+        item.renderOrder,
+        material.renderCullMode,
+        material.depthLayer,
+        material.tieBreakRank,
+        material.depthBias,
+        (item.skin?.poolBase ?? -1) >= 0,
+        item.morphWeights,
+        item.instanceTransforms,
+        key,
+      );
+    }
+    return key;
+  }
+
+  Object? _keyOf(
+    RenderItem item,
+    Geometry geometry,
+    Material material,
+    Object pipeline,
+  ) {
     if (material is! PreprocessedMaterial) return _no('not an fmat');
     if (!isTtMeshMaterial(material)) return _no('not TtMesh');
     if (!material.isOpaque()) return null;
@@ -168,10 +227,7 @@ class TtMeshInstancer implements OpaqueInstancer {
       p.rawBlock.lengthInBytes,
       textures,
     );
-    final canonical = _keys.putIfAbsent(key, () => key);
-    if (!identical(canonical, key)) rejected['(merged)'] = (rejected['(merged)'] ?? 0) + 1;
-    rejected['(keyed)'] = (rejected['(keyed)'] ?? 0) + 1;
-    return canonical;
+    return _keys.putIfAbsent(key, () => key);
   }
 
   @override
@@ -362,4 +418,30 @@ class _RunKey {
     }
     return true;
   }
+}
+
+/// An item's cached key and what it was computed from.
+class _ItemKey {
+  _ItemKey(
+    this.material,
+    this.geometry,
+    this.pipeline,
+    this.samplerRevision,
+    this.flipped,
+    this.renderOrder,
+    this.cull,
+    this.depthLayer,
+    this.tieBreak,
+    this.depthBias,
+    this.pooled,
+    this.morph,
+    this.instances,
+    this.key,
+  );
+  final Object material, geometry, pipeline;
+  final int samplerRevision, depthLayer, tieBreak;
+  final bool flipped, pooled;
+  final double renderOrder, depthBias;
+  final gpu.CullMode cull;
+  final Object? morph, instances, key;
 }
