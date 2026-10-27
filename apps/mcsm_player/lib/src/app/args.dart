@@ -143,8 +143,9 @@ class PlayerArgs {
   final bool retainedDraws;
 
   /// `--gc=paced` (the default): the Dart VM runs no idle-time collections
-  /// and checks its normal old-space thresholds once a frame (gc_pacing.dart,
-  /// perf4); `--gc=vm` leaves it to the VM's own policy.
+  /// (frames run at its normal thresholds; idle time is let through only
+  /// while GPU memory awaiting finalization grows: gc_pacing.dart, perf4);
+  /// `--gc=vm` leaves it to the VM's own policy.
   final bool gcPaced;
 
   /// Instanced draws: a second copy of every skin's joints in one texture a
