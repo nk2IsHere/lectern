@@ -77,14 +77,15 @@ class SessionFlowHost implements FlowHost {
 
   /// An exchange with lines and no chore: the exe builds an "Exchange-
   /// generated chore" (0x96ddc0) and plays it at 9900 (controller flag
-  /// 0x400000, 0x96e425). Every such exchange in S1 has lines with no voice
-  /// and no lipsync (Ep101's three, Ep102's five dead ones, Ep106's IVOR
-  /// "Hoo. Hoooo." in env_creepyMansionExterior cs_toTheWindow), and for
-  /// those the chore is empty: the exe starts an unnamed chore at 9900,
-  /// shows no subtitle and kills it two frames later, when its length-0
-  /// controller has finished and the exchange is done [ORACLE 2026-10-27,
-  /// frames 763 → 765]. A line with a recording would need the generator's
-  /// resource step traced (0x7c9140 per line), so it is named.
+  /// 0x400000, 0x96e425). The S1 ones a named start reaches (Ep101's
+  /// amb_callReuben and logic_checkPreCrafting, Ep106's IVOR "Hoo. Hoooo."
+  /// in env_creepyMansionExterior cs_toTheWindow) have lines with no voice
+  /// and no lipsync, and for those the chore is empty: the exe starts an
+  /// unnamed chore at 9900, shows no subtitle and kills it two frames
+  /// later, when its length-0 controller has finished and the exchange is
+  /// done [ORACLE 2026-10-27, frames 763 → 765]. A line with a recording
+  /// (only in unreached chains, Ep104 env_forestChasm) would need the
+  /// generator's resource step traced (0x7c9140 per line), so it is named.
   static const generatedChoreName = 'Exchange-generated chore';
 
   FlowController? _generatedChore(ExchangeNode node) {
