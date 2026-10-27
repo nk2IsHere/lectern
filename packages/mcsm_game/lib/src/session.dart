@@ -18,6 +18,7 @@ import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 import 'api/agents.dart';
 import 'api/boot.dart';
 import 'preloader.dart';
+import 'render_area.dart';
 import 'api/chores.dart';
 import 'api/combat.dart';
 import 'api/dialog.dart';
@@ -476,6 +477,8 @@ class GameSession implements SceneHooks {
     dialogs = DialogLibrary(slicePath);
     // The user's store (save/load spec R1), before anything reads it.
     store?.load(this);
+    // The window sizes in the prefs are the device's.
+    _writeDevicePrefs();
     // Preloading (perf spec R4): chores and clips parse on worker isolates
     // ahead of use, fed by DlgPreload, played chores' contents and a warm
     // of the slice's dialogs. Opt-in: headless runs load as before.
@@ -1201,8 +1204,55 @@ class GameSession implements SceneHooks {
   /// The engine's event logger, its logs and stores (event_log.dart).
   late final events = EventLogger(sliceRoot: slice.root);
 
-  /// The render target (a 16:9 window equal to it, REPORT-api-rest D0 1).
-  int renderWidth = 1920, renderHeight = 1080;
+  /// The device: the window's back buffer in pixels (`RenderGetDevice-
+  /// Resolution`, [0xdd3d60]). The host sets it ([setDevice]); 1920×1080
+  /// until then (headless runs, and routes recorded before it was known).
+  int deviceWidth = 1920, deviceHeight = 1080;
+
+  /// `RenderSetAspectRatio`'s value ([0xdd90b8]; 16:9 at start, 0xc0b100).
+  double renderAspect = f32(16 / 9);
+
+  /// `RenderForce_16_by_9_AspectRatio` was called ([0xdd3d8c]): the screen
+  /// keeps [renderAspect] inside the device.
+  bool forceAspect = false;
+
+  /// The screen inside the device ([exeScreen], 0x489720): what the 3D and
+  /// UI scenes draw on, and what `RenderGetScreenResolution`,
+  /// `GetDeviceDimensions` and `RenderGetAspectRatio` report. S1's menus
+  /// fill the window; its episodes keep 16:9.
+  ({int width, int height}) get screen =>
+      exeScreen(deviceWidth, deviceHeight, renderAspect, forceAspect);
+  int get renderWidth => screen.width;
+  int get renderHeight => screen.height;
+
+  /// The host's window, in pixels: the device, and the prefs' "Window
+  /// Size" and "Fullscreen Size" (the exe creates its window from them, so
+  /// they always agree; Menu_Main_Start and AspectRatio.lua's prefs
+  /// callback set the menus' aspect from them).
+  void setDevice(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    deviceWidth = width;
+    deviceHeight = height;
+    _writeDevicePrefs();
+  }
+
+  static final _windowSizeKeys = [
+    symbolOfLua('Window Size'),
+    symbolOfLua('Fullscreen Size'),
+  ];
+
+  void _writeDevicePrefs() {
+    final v = [deviceWidth.toDouble(), deviceHeight.toDouble()];
+    for (final k in _windowSizeKeys) {
+      final cur = prefs.get(k);
+      if (cur == null) continue;
+      if (cur.value case [final num x, final num y]
+          when x == v[0] && y == v[1]) {
+        continue;
+      }
+      prefs.set(k, v);
+    }
+  }
 
   /// `GetAverageFrameTime`: the last 64 positive frame dts.
   final _frameTimes = <double>[];

@@ -99,7 +99,6 @@ void bindBootApi(LuaContext ctx) {
     'ScriptEnumSetValues',
     'RenderAfterEffectsOnOff',
     'RenderSetFXShadowsRenderingQuality',
-    'RenderSetAspectRatio',
     'Revert',
     'ResourceArchiveSetCacheMode',
     'ResourceSetDefaultLocation',
@@ -235,6 +234,26 @@ void bindBootApi(LuaContext ctx) {
     }
     L.push(t);
     return 1;
+  });
+
+  // RenderSetAspectRatio(number) (0x72d3f0 → 0x489a90): the screen's aspect
+  // ([0xdd90b8], float32); a change resets the device, whose screen then
+  // follows it (0x489720). Episodes set 16:9, the menus the window's.
+  b('RenderSetAspectRatio', (L) {
+    final v = L.toNumber(1) ?? 0;
+    L.setTop(0);
+    s.renderAspect = f32(v.toDouble());
+    return 0;
+  });
+  // RenderForce_16_by_9_AspectRatio(bool) (0x72d280): the argument is read
+  // and ignored: the force flag goes on ([0xdd3d8c] = 1, 0x489ac0) and the
+  // aspect to 16:9 ([0xc33bb0]).
+  b('RenderForce_16_by_9_AspectRatio', (L) {
+    L.setTop(0);
+    s
+      ..forceAspect = true
+      ..renderAspect = f32(16 / 9);
+    return 0;
   });
 
   // --- ResetGame (0x718290 → 0x55ba10) ------------------------------------

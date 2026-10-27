@@ -93,6 +93,7 @@ Future<void> main(List<String> args) async {
     },
     dt: 1 / 30,
   );
+  replay.bootWindow(g);
   _boot(g, replay.start!);
   final out = File(outPath).openWrite();
   final audio = SliceAudio.load(slice);

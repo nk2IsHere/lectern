@@ -61,6 +61,7 @@ Future<void> main(List<String> args) async {
     dt: 1 / 60,
     log: (_) {},
   );
+  replay.bootWindow(g);
   _boot(g, replay.start!);
   bool inWindow(double t) => windows.any((w) => t >= w.$1 && t <= w.$2);
   Vec? postCam;

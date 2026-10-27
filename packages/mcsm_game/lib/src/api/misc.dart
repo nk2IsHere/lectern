@@ -62,7 +62,6 @@ void bindMiscApi(LuaContext ctx) {
     'NoteAddCategory',
     'StartExternalPlatforms',
     'OverlayShowLoadingScreen',
-    'RenderForce_16_by_9_AspectRatio',
     'RenderUseLightsRadiusForDistances',
     'TextRenderEmptyChars',
     'ProjectSetID',

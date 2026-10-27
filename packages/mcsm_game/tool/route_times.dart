@@ -42,6 +42,7 @@ Future<void> main(List<String> args) async {
     dt: 1 / 60,
     log: (_) {},
   );
+  replay.bootWindow(g);
   _boot(g, replay.start!);
   // --track=<agent> --from=<t> --until=<t>: per frame, game time and the agent's world position.
   if (_opt(args, 'track') case final n?) {

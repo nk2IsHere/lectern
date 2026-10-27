@@ -185,6 +185,7 @@ Future<void> main(List<String> args) async {
     // --preload: the real-time player's worker-isolate preloading.
     preload: args.contains('--preload'),
   );
+  replay.bootWindow(g);
   _boot(g, replay.start!);
   // --track=<agent>:<file>: the agent's world position each frame.
   final track = switch (_opt(args, 'track')?.split(':')) {

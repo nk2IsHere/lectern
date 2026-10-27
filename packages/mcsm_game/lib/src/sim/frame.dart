@@ -234,6 +234,8 @@ final class DrawFrame {
     this.cursorLook,
     required this.overlay,
     this.timings = const [],
+    this.aspect = 16 / 9,
+    this.forceAspect = false,
   });
 
   /// The shown scene's camera view and hidden flag.
@@ -254,6 +256,12 @@ final class DrawFrame {
 
   /// Sim sections timed since the snapshot (the audio bridge, loads).
   final List<(String, double)> timings;
+
+  /// The screen's aspect and force flag ([GameSession.renderAspect],
+  /// [GameSession.forceAspect]): the player places the 3D and UI scenes in
+  /// the window with [exeScreen].
+  final double aspect;
+  final bool forceAspect;
 }
 
 /// One player input, applied before the next game tick in order.
@@ -290,6 +298,13 @@ final class PostOp extends InputOp {
 final class PadOp extends InputOp {
   const PadOp(this.state);
   final PadState state;
+}
+
+/// The host's window in pixels (`setDevice`): the device and the prefs'
+/// window sizes.
+final class WindowOp extends InputOp {
+  const WindowOp(this.width, this.height);
+  final int width, height;
 }
 
 /// The host cursor (`hostCursor`).

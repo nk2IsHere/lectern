@@ -133,9 +133,43 @@ void main() {
     );
   });
 
+  test('the screen inside the device (0x489720): episodes keep 16:9, the '
+      'menus take the window\'s aspect from the prefs [ORACLE VM 1]', () {
+    // The window sizes in the prefs follow the device.
+    f.session.prefs.setLocal(symbolOfLua('Window Size'), 'Vector2', [
+      640.0,
+      480.0,
+    ]);
+    f.session.setDevice(1024, 768);
+    f.run('''
+      local function r(v) return v.x .. "x" .. v.y end
+      rec(r(RenderGetScreenResolution()), r(RenderGetDeviceResolution()))
+      RenderForce_16_by_9_AspectRatio(false)
+      rec(r(RenderGetScreenResolution()), RenderGetAspectRatio())
+      local w = GetPreferences()["Window Size"]
+      rec(r(w))
+      RenderSetAspectRatio(w.x / w.y)
+      rec(r(RenderGetScreenResolution()), r(GetDeviceDimensions()))
+      RenderSetAspectRatio(1.7777778)
+    ''');
+    f.session.setDevice(2560, 1080);
+    f.run('''
+      local function r(v) return v.x .. "x" .. v.y end
+      rec(r(RenderGetScreenResolution()), r(RenderGetDeviceResolution()))
+      local v = DeviceToViewport(Vector(0.5, 0.5, 0)); rec(v.x, v.y)
+    ''');
+    expect(f.out, [
+      '1024x768 1024x768',
+      '1024x576 1.7777777910233',
+      '1024x768',
+      '1024x768 1024x768',
+      '1920x1080 2560x1080',
+      '0.5 0.5',
+    ]);
+  });
+
   test('render queries: 9 quality levels, device size, feature flags', () {
-    f.session.renderWidth = 1280;
-    f.session.renderHeight = 720;
+    f.session.setDevice(1280, 720);
     f.run('''
       local q = RenderGetQualityLevels()
       rec(#q, q[1], q[9])

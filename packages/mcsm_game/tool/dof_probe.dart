@@ -67,6 +67,7 @@ void main(List<String> args) {
       ..boot()
       ..focused = true;
   } else {
+    replay.bootWindow(g);
     g.bootEpisode(
       g.slice.episodeSet ?? 'Minecraft101',
       choices: replay.start!['choices'] as String? ?? 'random',

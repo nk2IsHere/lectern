@@ -94,6 +94,7 @@ void main(List<String> args) {
   final scene = opt('scene');
   final set = s.slice.episodeSet ?? 'Minecraft101';
   if (replay != null) {
+    replay.bootWindow(s);
     final start = replay.start!;
     switch (start['kind']) {
       case 'debug':

@@ -426,7 +426,10 @@ void bindRestApi(LuaContext ctx) {
     return 0;
   });
 
-  // --- Screen (D0 1: a 16:9 render target equal to the window) -------------
+  // --- Screen: the render area inside the device (exeScreen, 0x489720) ------
+  // RenderGetScreenResolution (0x72d2d0) and GetDeviceDimensions (0x74fa30)
+  // read it through 0x4897b0; RenderGetAspectRatio (0x72d3b0 → 0x489ae0) is
+  // its width / height (x87, then the Lua float).
   b('RenderGetScreenResolution', (L) {
     L.setTop(0);
     L.push(

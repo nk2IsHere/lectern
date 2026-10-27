@@ -24,6 +24,7 @@ class InputRecorder {
     session
       ..onPost = _posted.add
       ..onTick = _frame;
+    _window = (session.deviceWidth, session.deviceHeight);
     final header = jsonEncode({
       'mcsmRoute': 1,
       'slice': ?slice,
@@ -31,6 +32,9 @@ class InputRecorder {
       'start': ?start,
       't0': t0,
       'frame0': frame0,
+      // The device the run booted with (absent: 1920×1080, the routes
+      // recorded before the window reached the game).
+      'window': [session.deviceWidth, session.deviceHeight],
     });
     _lines.add(header);
     _sink?.writeln(header);
@@ -51,6 +55,7 @@ class InputRecorder {
   IOSink? _sink;
   final _posted = <InputEvent>[];
   final _lines = <String>[];
+  (int, int) _window = (1920, 1080);
 
   /// Frames recorded so far.
   int get frames => _lines.length - 1;
@@ -58,8 +63,13 @@ class InputRecorder {
   void _frame(double dt) {
     final s = session;
     final c = s.hostCursor;
+    // The window, when it changed since the last frame (a resize).
+    final w = (s.deviceWidth, s.deviceHeight);
+    final resized = w != _window;
+    _window = w;
     final line = jsonEncode({
       'dt': dt,
+      if (resized) 'window': [w.$1, w.$2],
       if (s.focused) 'focus': true,
       if (s.godMode) 'god': true,
       if (c != null) 'cursor': [c.x, c.y],
@@ -105,7 +115,14 @@ class InputRecorder {
 
 /// A recording played back frame by frame.
 class InputReplay {
-  InputReplay._(this.seed, this.t0, this.frame0, this._frames, {this.start});
+  InputReplay._(
+    this.seed,
+    this.t0,
+    this.frame0,
+    this._frames, {
+    this.start,
+    this.window = (1920, 1080),
+  });
 
   factory InputReplay.parse(String jsonLines) {
     final lines = const LineSplitter()
@@ -123,6 +140,10 @@ class InputReplay {
       (h['frame0'] as num? ?? 0).toInt(),
       lines.sublist(1),
       start: (h['start'] as Map?)?.cast<String, Object?>(),
+      window: switch (h['window']) {
+        [final num w, final num h] => (w.toInt(), h.toInt()),
+        _ => (1920, 1080),
+      },
     );
   }
 
@@ -135,6 +156,14 @@ class InputReplay {
 
   /// The recorded run's start (save/load spec R3); null for older routes.
   final Map<String, Object?>? start;
+
+  /// The device the recorded run booted with (1920×1080 for older routes):
+  /// [bootWindow] gives it to the game before it boots.
+  final (int, int) window;
+
+  /// Sets [session]'s device to the recorded run's before its boot.
+  void bootWindow(GameSession session) =>
+      session.setDevice(window.$1, window.$2);
   final List<Map<String, Object?>> _frames;
   int _next = 0;
 
@@ -204,6 +233,9 @@ class InputReplay {
     // A frame without a pad leaves the pad as it was: none, or (a route
     // recorded before the pad went away) the last state.
     if (f['pad'] case final List p) session.pad = PadState.fromJson(p);
+    if (f['window'] case [final num w, final num h]) {
+      session.setDevice(w.toInt(), h.toInt());
+    }
     for (final e in (f['events'] as List? ?? const []).cast<Map>()) {
       final agent = e['agent'] as String?;
       session.post(

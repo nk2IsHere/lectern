@@ -85,6 +85,7 @@ Future<void> _sim(_Job job) async {
     },
     dt: 1 / 30,
   );
+  replay.bootWindow(g);
   _boot(g, replay.start!);
   final extractor = FrameExtractor(g);
   final acks = ReceivePort();

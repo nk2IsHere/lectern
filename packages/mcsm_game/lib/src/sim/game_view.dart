@@ -62,6 +62,10 @@ class GameView {
   FinalAntiAliasing antiAliasing = FinalAntiAliasing.smaa;
   ({double x, double y}) cursor = (x: 0, y: 0);
   bool cursorHidden = false;
+
+  /// The screen's aspect and force flag (DrawFrame).
+  double aspect = 16 / 9;
+  bool forceAspect = false;
   CursorLook? cursorLook;
   OverlayModel overlayModel = OverlayModel(const []);
 
@@ -163,6 +167,8 @@ class GameView {
     cursorHidden = d.cursorHidden;
     cursorLook = d.cursorLook;
     overlayModel = d.overlay;
+    aspect = d.aspect;
+    forceAspect = d.forceAspect;
   }
 
   /// `Agent::Find`: the first live agent of [name].

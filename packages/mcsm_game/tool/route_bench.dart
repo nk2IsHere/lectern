@@ -165,6 +165,7 @@ Future<void> main(List<String> args) async {
       ..boot()
       ..focused = true;
   } else {
+    replay.bootWindow(g);
     _boot(g, replay.start!);
   }
   final allProps = args.contains('--all-props');

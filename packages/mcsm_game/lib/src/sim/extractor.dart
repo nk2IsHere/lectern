@@ -382,6 +382,8 @@ class FrameExtractor {
       cursorLook: game.cursorLook,
       overlay: game.overlay(),
       timings: timings,
+      aspect: game.renderAspect,
+      forceAspect: game.forceAspect,
     );
   }
 }
@@ -401,6 +403,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
         game.pad = state;
       case HostCursorOp(:final x, :final y):
         game.hostCursor = (x: x, y: y);
+      case WindowOp(:final width, :final height):
+        game.setDevice(width, height);
       case FocusOp(:final focused):
         game.focused = focused;
       case ReleaseOp(:final frame):

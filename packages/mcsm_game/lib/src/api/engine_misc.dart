@@ -172,21 +172,21 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 1;
   });
   // RenderGetDeviceResolution() (0x72d340): the device size [0xdd3d60] as a
-  // {x, y} table (0x511bc0). The port's device is the window, which is also
-  // the render area (D0 1).
+  // {x, y} table (0x511bc0): the window's back buffer, around the screen.
   b('RenderGetDeviceResolution', (L) {
     L.setTop(0);
     L.push(
       LuaTable()
-        ..set('x', s.renderWidth.toDouble())
-        ..set('y', s.renderHeight.toDouble()),
+        ..set('x', s.deviceWidth.toDouble())
+        ..set('y', s.deviceHeight.toDouble()),
     );
     return 1;
   });
   // DeviceToViewport(v) (0x74f5a0): window-normalised → render-area
   // normalised: p = trunc(window size · v) (0x654b10), minus the render
   // area's offset ((device − screen) / 2, 0x489820), over the render area
-  // size (0x4897b0); z 0. In the port the three sizes are one.
+  // size (0x4897b0); z 0. The window is the device in the port (the exe's
+  // windowed client area is its back buffer).
   b('DeviceToViewport', (L) {
     final v = L.arg(1);
     double x = 0, y = 0;
@@ -200,9 +200,8 @@ void bindEngineMiscApi(LuaContext ctx) {
       y = t.y;
     }
     L.setTop(0);
-    // Window, device and render area: one size in the port.
-    final (winW, winH) = (s.renderWidth, s.renderHeight);
-    final (devW, devH) = (s.renderWidth, s.renderHeight);
+    final (winW, winH) = (s.deviceWidth, s.deviceHeight);
+    final (devW, devH) = (s.deviceWidth, s.deviceHeight);
     final (w, h) = (s.renderWidth, s.renderHeight);
     final px = f32(winW.toDouble() * x).truncate();
     final py = f32(winH.toDouble() * y).truncate();
