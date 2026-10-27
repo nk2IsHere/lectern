@@ -60,6 +60,8 @@ struct Renderer {
     broken: bool,
     start: Instant,
     last_cb: i64,
+    /// `MCSM_AUDIO_TAP`: a copy of each callback's mix for the tap's writer.
+    tap: Option<rtrb::Producer<f32>>,
 }
 
 impl Renderer {
@@ -99,6 +101,15 @@ impl device::Render for Renderer {
             return;
         }
         self.render_block(out);
+        if let Some(tap) = &mut self.tap {
+            // What the mix rendered (also when muted); a full ring drops
+            // the rest (the writer fell behind).
+            for &v in out.iter() {
+                if tap.push(v).is_err() {
+                    break;
+                }
+            }
+        }
         let sh = &self.sh;
         if sh.muted.load(Ordering::Relaxed) {
             out.fill(0.0);
@@ -203,6 +214,38 @@ fn voice(sh: &Shared, path: &str) -> Option<SrcRef> {
     Some(SrcRef::new(s, &sh.garbage))
 }
 
+/// `MCSM_AUDIO_TAP=<file>` (real time, a dev tool): every sample the device
+/// is handed, as raw float32 stereo at 48 kHz from the device's start
+/// (`ffmpeg -f f32le -ar 48000 -ac 2 -i <file> out.wav`), so a real-time
+/// run's audio can be listened to and measured; frame f is the audio
+/// position f / 48000 s (the trace's `audible` + the device buffer).
+fn tap_writer(path: &str, run: Arc<AtomicBool>) -> Option<rtrb::Producer<f32>> {
+    use std::io::Write;
+    let mut file = std::io::BufWriter::new(std::fs::File::create(path).ok()?);
+    let (tx, mut rx) = rtrb::RingBuffer::<f32>::new(48000 * 2 * 4);
+    std::thread::Builder::new()
+        .name("mcsm-audio-tap".into())
+        .spawn(move || {
+            let mut buf = Vec::with_capacity(48000 * 2);
+            loop {
+                let live = run.load(Ordering::Acquire);
+                let n = rx.slots();
+                if let Ok(chunk) = rx.read_chunk(n) {
+                    buf.clear();
+                    buf.extend(chunk.into_iter().flat_map(f32::to_le_bytes));
+                    let _ = file.write_all(&buf);
+                }
+                if !live && rx.is_empty() {
+                    let _ = file.flush();
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        })
+        .ok()?;
+    Some(tx)
+}
+
 /// Frees what the render let go (never the render thread).
 fn collect(sh: &Shared) {
     source::collect(&mut lock(&sh.collector));
@@ -243,7 +286,7 @@ impl Engine {
             muted: CachePadded::new(AtomicBool::new(false)),
         });
         let core = Core::new(&sh, seed);
-        let r = Renderer { core, sh: sh.clone(), broken: false, start: Instant::now(), last_cb: 0 };
+        let r = Renderer { core, sh: sh.clone(), broken: false, start: Instant::now(), last_cb: 0, tap: None };
         Some(Engine {
             sh,
             lockstep: Mutex::new(Some(Box::new(r))),
@@ -371,8 +414,11 @@ impl Engine {
     }
 
     fn start(&self) -> i32 {
-        let Some(r) = lock(&self.lockstep).take() else { return -4 };
+        let Some(mut r) = lock(&self.lockstep).take() else { return -4 };
         self.run.store(true, Ordering::Release);
+        if let Ok(path) = std::env::var("MCSM_AUDIO_TAP") {
+            r.tap = tap_writer(&path, self.run.clone());
+        }
         let (sh, run) = (self.sh.clone(), self.run.clone());
         match std::thread::Builder::new().name("mcsm-mix-service".into()).spawn(move || service(sh, run)) {
             Ok(h) => *lock(&self.service) = Some(h),
