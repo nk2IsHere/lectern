@@ -421,7 +421,10 @@ void main(List<String> args) {
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         takenSinceOpen.clear();
       }
-      if (type == 'scene_open' && l['scene'] == 'ui_menuMain.scene') {
+      // (With the free-walk driver: a scripted run may go on in the menus.)
+      if (type == 'scene_open' &&
+          l['scene'] == 'ui_menuMain.scene' &&
+          freewalk != null) {
         marks.add('${t.toStringAsFixed(1)} END main menu');
         mainMenu = true;
       }
