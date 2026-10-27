@@ -420,10 +420,49 @@ Future<void> main(List<String> args) async {
         '${other(b) ? ' (another episode\'s, not mounted)' : ''}',
       );
     }
+    // An event of a shared folder (event:/Music/…, event:/Common/…) that
+    // only another episode's numbered bank defines (Ep106's next-time-on
+    // names mus_fourHeroesC, which only 104/105 Music define): the
+    // episode's bank maps don't mount that bank, so FMOD can't find the
+    // event in the shipped game either. Looked up in the other episodes'
+    // slices (their banks' events.json).
+    final elsewhere = <String, String>{};
+    final slicesRoot = Directory(mcsmPath('converted/s1/slices'));
+    if (slicesRoot.existsSync()) {
+      for (final ep in slicesRoot.listSync().whereType<Directory>()) {
+        final name = ep.uri.pathSegments.reversed.skip(1).first;
+        if (!RegExp(r'^ep\d{3}$').hasMatch(name) || name == 'ep$number') {
+          continue;
+        }
+        final banks = Directory('${ep.path}/audio/banks');
+        if (!banks.existsSync()) continue;
+        for (final b in banks.listSync().whereType<Directory>()) {
+          final bank = b.uri.pathSegments.reversed.skip(1).first;
+          if (!other(bank)) continue;
+          final f = File('${b.path}/events.json');
+          if (!f.existsSync()) continue;
+          for (final e in ((_json(f.path) as Map)['events'] as List? ?? [])) {
+            elsewhere.putIfAbsent(
+              '${(e as Map)['path']}'.toLowerCase(),
+              () => bank,
+            );
+          }
+        }
+      }
+    }
     for (final MapEntry(:key, :value) in byFolder.entries) {
-      (other(key) ? check : broken).add(
+      final events = [
+        for (final e in unplayable.keys)
+          if (e.contains('/$key/') || e.startsWith('event:/$key')) e,
+      ];
+      final banksOf = {for (final e in events) ?elsewhere[e.toLowerCase()]};
+      final onlyElsewhere = events.every(
+        (e) => elsewhere.containsKey(e.toLowerCase()),
+      );
+      (other(key) || onlyElsewhere ? check : broken).add(
         '$value events under event:/$key are named but no sliced bank '
-        'defines them (e.g. ${unplayable.keys.firstWhere((e) => e.contains('/$key/') || e.startsWith('event:/$key'))})',
+        'defines them (e.g. ${events.first})'
+        '${onlyElsewhere && !other(key) ? ' — defined only in ${(banksOf.toList()..sort()).join(', ')}, which this episode doesn\'t mount' : ''}',
       );
     }
   }
