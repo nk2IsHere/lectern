@@ -6,6 +6,13 @@ type: project
 
 Read this first when taking over as coordinator. It replaces [[status-handover-2026-10-19]] (that file keeps the history up to 2026-10-25; read it only for old detail). main = c54ee27e at writing time. No agent is running; nothing is in the landing gate.
 
+## Update 2026-10-27 midday (paused at 11:30, user away)
+- **Landed today:** mcsm8 (published), perf3, the Vulkan replay fix, farlands (run 2 done), ep106 + ep107 (slices LIVE: converted/s1/slices/ep106, ep107). Mod rows 13–18 (incl. 18: offline by decision, [[decision-offline-stats]]).
+- **Paused agents — resume in this order** (new agents told to continue from their NOTES.md "PAUSED 2026-10-27" section, or SendMessage if the session still knows them):
+  1. **ep108** (src-ep108 / fix-ep108, mirror mcsm-ep108, notes agents/ep108/NOTES.md): Ep108 bring-up + the user's bug "credits dialog never loads at episode ends" (Credits.lua builds ui_credits10N.dlog by concatenation; slicer luaNumberedDialogs + TextGetNumLines + tools slice_graft.dart to add the files to the live ep101–107 slices without full reslices). Open per its notes: World Chicken Zombie debug entry (Game_GetMode/Game_IsPlayMode nil), check3, the credits graft into live slices + real-time check, the ep108 slice swap.
+  2. **perf4** (src-perf4 / fix-perf4, notes agents/perf4/NOTES.md): Dart-side perf (sim allocations, binding/look per-item work, sim/UI pipeline overlap, GC pacing, recap loads) toward [[goal-60fps]]; byte-identical rule; closing measurement still to do.
+- Then: S2 survey (64-bit exe, MSV6), the unified engine later.
+
 ## Update 2026-10-27
 - **mcsm8 PUBLISHED and landed** (Vulkan default on Windows/Linux, GLES fallback; RELEASE = engine-deb287481e3c-mcsm8; Mac data/engine fetched). engine7 DONE. farlands DONE (run 2 all fixed or faithful; hang tooling: harness timeouts, DLL watchdog, tools/oracle/recover.sh). VM 1 is 8 GB / 6 cores. Running: perf3 (final perf round, src-perf3 / fix-perf3, notes agents/perf3/NOTES.md). Next after perf3: Ep106–Ep108 bring-up (episode_check). Open question to the user: Vulkan SDK on the tablet for a validation run (the install was refused by the permission system).
 
