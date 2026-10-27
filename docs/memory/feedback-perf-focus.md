@@ -14,3 +14,5 @@ User, 2026-10-25, after perf2's sweep (most scenes 65–113 fps; p99 still over 
 - [[goal-60fps]] stays the target for the heavy scenes.
 
 User, 2026-10-26, on the final perf round: "remember not to chase microseconds". The final round makes the big structural changes (one G-buffer pass, instancing, mcsm7) and takes a closing measurement. It does not keep shaving µs per draw or ms per frame once those land; if a heavy scene is still over target after them, report why instead of grinding on small cuts.
+
+User, 2026-10-27, after perf3 showed the remaining slow frames are the sim isolate and the UI's per-item Dart work (not draws): "do the dart object work you proposed" — a Dart-side round (perf4: sim tick, UI per-item work, recap load spikes) toward [[goal-60fps]], same byte-identical rule, structural causes first.
