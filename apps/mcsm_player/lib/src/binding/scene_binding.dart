@@ -53,6 +53,11 @@ class _AgentNodes {
   /// pairs by name (SceneBinding._copySharedPoses), kept per source.
   (_AgentNodes, List<_SharePair>)? sharePairs;
 
+  /// The joint nodes [sharePairs]' copy writes (pairs without a mesh on
+  /// either side): while the share holds, the copy overwrites whatever the
+  /// agent's own pose wrote there.
+  Set<Node> shareCovered = const {};
+
   /// Each joint node's local transform as the rig loaded it: the skeleton's
   /// rest pose (the GLB's node TRS), and the rest globals built from it in
   /// the agent's frame.
@@ -234,7 +239,17 @@ class SceneBinding {
     if (_logged.add(message)) log(message);
   }
 
-  _AgentNodes? _agent(String name) => _agents.putIfAbsent(lowerName(name), () {
+  _AgentNodes? _agent(String name) {
+    // A hit without putIfAbsent's capturing closure (perf4: every binding,
+    // the UI hosts' too, looks every agent of the game's states up each
+    // frame).
+    final key = lowerName(name);
+    final hit = _agents[key];
+    if (hit != null || _agents.containsKey(key)) return hit;
+    return _agents[key] = _newAgent(name);
+  }
+
+  _AgentNodes? _newAgent(String name) {
     final node = _nodes[lowerName(name)];
     if (node == null) return null;
     final a = _AgentNodes(node);
@@ -291,7 +306,7 @@ class SceneBinding {
       a.meshKeys.add((n, key, symbolOf(key)));
     }
     return a;
-  });
+  }
 
   /// An agent the game created at run time, realized as [node] under
   /// [root] (S1's menus clone their buttons): bound like the scene's own
@@ -365,6 +380,12 @@ class SceneBinding {
   static final _t = Vector3.zero();
   static final _q = Quaternion.identity();
 
+  // [apply]'s placement: the decomposed scale's scratch, and the matrix
+  // this binding gave each agent node.
+  static final _decT = Vector3.zero(), _decS = Vector3.zero();
+  static final _decQ = Quaternion.identity();
+  final _placeOwn = Expando<Matrix4>('agent placement');
+
   /// [_mirrored] written into [m].
   static void _setMirrored(Matrix4 m, JointValue v, Vector3 scale) {
     final t = v.translation, q = v.rotation;
@@ -424,8 +445,9 @@ class SceneBinding {
     String agent,
     _AgentNodes a,
     PackedPose pose,
-    PoseKeys keys,
-  ) {
+    PoseKeys keys, [
+    Set<Node> skip = const {},
+  ]) {
     if (!identical(a.packedKeys, keys)) {
       a
         ..packedKeys = keys
@@ -442,6 +464,8 @@ class SceneBinding {
         _once('$agent: no joint node ${keys.names[i]}');
         continue;
       }
+      // A joint the shared skeleton's copy writes this frame anyway.
+      if (skip.isNotEmpty && skip.contains(n)) continue;
       final w = writes[i] ??= _writes[n];
       if (w != null && w.valid) {
         final h = w.value;
@@ -474,6 +498,31 @@ class SceneBinding {
   );
 
   final _seenVersion = <String, int>{};
+
+  /// The joints of [agent] (node set [a]) that [_copySharedPoses] will
+  /// overwrite at the end of this apply, or none when that isn't settled
+  /// yet: the agent shares a skeleton (`Render Share Skeleton With Agent`)
+  /// whose source has a node and pairs here, and its properties didn't
+  /// change since the last apply (so its share can't change in this one).
+  /// Its own pose isn't written there (perf4: ~60 % of TownFairHall's joint
+  /// writes were crowd joints the copy then replaced, each with a new
+  /// matrix); the copy leaves the same values either way.
+  Set<Node> _settledShareCover(
+    String agent,
+    _AgentNodes a,
+    int Function(String agent)? versionOf,
+  ) {
+    if (!_shareScanned || versionOf == null || a.shareCovered.isEmpty) {
+      return const {};
+    }
+    final lower = lowerName(agent);
+    final source = _shareSource[lower];
+    if (source == null) return const {};
+    if (versionOf(agent) != _seenVersion[lower]) return const {};
+    final s = _agent(source), pairs = a.sharePairs;
+    if (s == null || pairs == null || !identical(pairs.$1, s)) return const {};
+    return a.shareCovered;
+  }
 
   /// Whether [agent]'s property version moved since it was last applied.
   /// [key]: the agent's lowerName.
@@ -523,7 +572,8 @@ class SceneBinding {
     Iterable<String> propertyAgents = const [],
     int Function(String agent)? versionOf,
   }) {
-    for (final MapEntry(key: agent, value: state) in states.entries) {
+    // forEach: no MapEntry per agent per binding (perf4).
+    states.forEach((agent, state) {
       final a = _agent(agent);
       if (a == null) {
         // Only this scene's agents are this binding's to find.
@@ -531,12 +581,18 @@ class SceneBinding {
             !(_runtimeOnly?.call(agent) ?? false)) {
           _once('no node for agent $agent');
         }
-        continue;
+        return;
       }
       final pose = state.pose;
       if (pose is PackedPose && pose.poseKeys != null) {
-        _applyPacked(agent, a, pose, pose.poseKeys!);
-        continue;
+        _applyPacked(
+          agent,
+          a,
+          pose,
+          pose.poseKeys!,
+          _settledShareCover(agent, a, versionOf),
+        );
+        return;
       }
       pose.forEach((joint, v) {
         final n = a.joints[joint];
@@ -550,21 +606,29 @@ class SceneBinding {
         if (w != null && w.holds(v) && n.localTransform == w.written) return;
         _writeJoint(a, n, a.scales[joint]!, w, v);
       });
-    }
+    });
     // Every agent's node takes its placement from the world model each
     // frame (one node per agent: chore movers, AgentSetPos, the path mover,
     // NavCams all write it; 0x7daf10 for the Mover), scale kept; unchanged
     // placements are skipped.
     if (_localOf case final localOf?) {
-      final moved = {
-        for (final MapEntry(key: agent, value: st) in states.entries)
-          if (st.mover != null || st.moverAdditive != null) lowerName(agent),
-      };
-      for (final MapEntry(key: name, value: node) in _nodes.entries) {
-        final v =
-            _anchorOf?.call(name) ??
-            (moved.contains(name) ? localOf(name) : null);
-        if (v == null) continue;
+      // The agents a chore moves, made only when an agent has no anchor
+      // (perf4: the walks below without a MapEntry per node; the last
+      // placement and the node's matrix written in place while the node
+      // holds the one this binding gave it).
+      Set<String>? moved;
+      final anchorOf = _anchorOf;
+      _nodes.forEach((name, node) {
+        var v = anchorOf?.call(name);
+        if (v == null) {
+          final m = moved ??= {
+            for (final MapEntry(key: agent, value: st) in states.entries)
+              if (st.mover != null || st.moverAdditive != null)
+                lowerName(agent),
+          };
+          if (m.contains(name)) v = localOf(name);
+        }
+        if (v == null) return;
         final last = _placed[name];
         if (last != null &&
             last.translation == v.translation &&
@@ -572,17 +636,26 @@ class SceneBinding {
             last.rotation.y == v.rotation.y &&
             last.rotation.z == v.rotation.z &&
             last.rotation.w == v.rotation.w) {
-          continue;
+          return;
         }
-        _placed[name] = JointValue(
-          Quaternion.copy(v.rotation),
-          Vector3.copy(v.translation),
-        );
-        final t = Vector3.zero(), q = Quaternion.identity();
-        final sc = Vector3.zero();
-        node.localTransform.decompose(t, q, sc);
-        node.localTransform = _mirrored(v, sc);
-      }
+        if (last == null) {
+          _placed[name] = JointValue(
+            Quaternion.copy(v.rotation),
+            Vector3.copy(v.translation),
+          );
+        } else {
+          last.rotation.setFrom(v.rotation);
+          last.translation.setFrom(v.translation);
+        }
+        node.localTransform.decompose(_decT, _decQ, _decS);
+        final own = _placeOwn[node];
+        if (own != null && identical(node.localTransform, own)) {
+          _setMirrored(own, v, _decS);
+          node.localTransform = own;
+        } else {
+          node.localTransform = _placeOwn[node] = _mirrored(v, _decS);
+        }
+      });
     }
     // With versions, only agents whose properties changed are re-read; only
     // this scene's agents have nodes to write (a UI host sees every agent
@@ -757,6 +830,10 @@ class SceneBinding {
           );
         }
         pairs = a.sharePairs = (s, list);
+        a.shareCovered = {
+          for (final p in list)
+            if (p.sharer.mesh == null && p.source.mesh == null) p.sharer,
+        };
       }
       for (final pair in pairs.$2) {
         final dn = pair.sharer, sn = pair.source;
