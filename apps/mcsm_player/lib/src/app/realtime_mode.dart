@@ -13,7 +13,8 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp;
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show sceneHoldsFrame;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart'
+    show TtMeshInstancer, sceneHoldsFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show renderOffscreen;
 import 'package:vector_math/vector_math.dart' show Vector3;
@@ -835,6 +836,12 @@ class _PlayerAppState extends State<PlayerApp>
             );
           }
         }
+        widget.log?.call(
+          'instanced colour pass: ${TtMeshInstancer.note}, '
+          '${TtMeshInstancer.instance?.draws ?? 0} draws of '
+          '${TtMeshInstancer.instance?.instances ?? 0} TtMesh instances; '
+          'single: ${TtMeshInstancer.instance?.rejected}',
+        );
         if (JointPool.enabled) {
           final p = JointPool.instance;
           widget.log?.call(

@@ -286,3 +286,9 @@ Files: `skin.dart`.
 Files: `shaders/flutter_scene_skinned_body.glsl`.
 
 A vertex shader including the skinned body may first define `SKIN_JOINT_BASE` with `SKIN_JOINT_BASE_SET` (the skin's first matrix in a shared joints texture, the joint pool's), `SKIN_CAMERA_TRANSFORM` (default `frame_info.camera_transform`) and `SKIN_VIEW_INDEX` (then the body declares `flat out uint mcsm_viewport_index` after the varyings and writes it, and `gl_ViewportIndex` on Vulkan). mcsm_look_scene's `tt_skinned_tiled.vert` (the shadow maps across atlas tiles) and `tt_skinned_instanced.vert` (the G-buffer pass) take the base per instance; the arithmetic is the body's (captures identical to the single draws'). Without the defines the body preprocesses to the same source as before.
+
+## P38: an opaque instancer (perf3)
+
+Files: `scene_encoder.dart`, `render/instance_batching.dart`.
+
+`SceneEncoder.opaqueInstancer` (an `OpaqueInstancer`; null by default): each opaque record may take a key from it (`keyOf`, after the pipeline is resolved; not for coverage pre-draws or the debug fallback). A key's records sort together (they take the first member's material order key) and draw as one run through `encode(OpaqueRunContext, items)`, the context giving the pass, transients, lighting, camera and the encoder's depth offsets for a material. The encoder forgets its bound state around the run. For materials flutter_scene's own batching can't merge: each item its own material instance, skinned items. mcsm_look_scene's `TtMeshInstancer` (instanced TtMesh colour stages with per-instance constant blocks) is the one user. Unset, nothing changes.

@@ -130,11 +130,16 @@ base class _OpaqueRecord implements OpaqueBatchRecord {
   @override
   Object? get morphWeights => item.morphWeights;
 
+  // mcsm P38.
+  @override
+  Object? instanceKey;
+
   void release() {
     _item = null;
     _geometry = null;
     _material = null;
     _pipeline = null;
+    instanceKey = null;
   }
 }
 
@@ -782,7 +787,15 @@ base class SceneEncoder {
     _renderPass.setDepthWriteEnable(true);
     _renderPass.setColorBlendEnable(false);
     _renderPass.setDepthCompareOperation(_raster.nearerOrEqual);
+    opaqueInstancer?.beginPass();
   }
+
+  /// mcsm P38: merges opaque draws the engine's batching can't (null: none).
+  static OpaqueInstancer? opaqueInstancer;
+
+  // mcsm P38: per instancer key, the material order key its records sort by
+  // (the first member's), so a key's records sit together.
+  final Map<Object, int> _instanceKeyOrder = Map.identity();
 
   final Camera _camera;
   late final Vector3 _cameraPosition;
@@ -1060,18 +1073,30 @@ base class SceneEncoder {
           return;
         }
       }
-      _opaqueRecords.add(
-        _obtainOpaqueRecord(
-          item,
-          geometry,
-          material,
-          fade,
-          pipeline,
-          coveragePipeline,
-          drawOrderKeyOf(pipeline),
-          item.windingFor(geometry),
-        ),
+      final record = _obtainOpaqueRecord(
+        item,
+        geometry,
+        material,
+        fade,
+        pipeline,
+        coveragePipeline,
+        drawOrderKeyOf(pipeline),
+        item.windingFor(geometry),
       );
+      // mcsm P38.
+      final instancer = opaqueInstancer;
+      if (instancer != null && coveragePipeline == null && !fallback) {
+        final key = instancer.keyOf(item, geometry, material, pipeline);
+        if (key != null) {
+          record
+            ..instanceKey = key
+            ..materialKey = _instanceKeyOrder.putIfAbsent(
+              key,
+              () => record.materialKey,
+            );
+        }
+      }
+      _opaqueRecords.add(record);
       return;
     }
 
@@ -2219,7 +2244,7 @@ base class SceneEncoder {
               end < _opaqueRecords.length ? _opaqueRecords[end] : null,
               froxelLighting: froxelLighting,
             );
-      if (end > index + 1) {
+      if (end > index + 1 && record.instanceKey == null) {
         activeRenderCounters.batches++;
         activeRenderCounters.batchedItems += end - index;
         _batchPool.reset();
@@ -2284,6 +2309,11 @@ base class SceneEncoder {
   ) {
     final record = _opaqueRecords[index];
     final item = record.item;
+    // mcsm P38: the instancer's run.
+    if (end > index + 1 && record.instanceKey != null) {
+      _encodeInstancerRun(index, end);
+      return;
+    }
     if (end > index + 1) {
       _encodeInstancedBatches(
         pipeline,
@@ -2334,6 +2364,29 @@ base class SceneEncoder {
       batchBreak: batchBreak,
     );
   }
+
+  // mcsm P38: records [index, end) through the instancer; the pass's state
+  // is the encoder's own again afterwards.
+  void _encodeInstancerRun(int index, int end) {
+    final record = _opaqueRecords[index];
+    _runItems.clear();
+    for (var i = index; i < end; i++) {
+      _runItems.add(_opaqueRecords[i].item);
+    }
+    _clearBindings();
+    _boundPipeline = null;
+    _runContext
+      ..geometry = record.geometry
+      ..material = record.material;
+    opaqueInstancer!.encode(_runContext, _runItems);
+    _clearBindings();
+    _boundPipeline = null;
+    activeRenderCounters.batches++;
+    activeRenderCounters.batchedItems += end - index;
+  }
+
+  final List<RenderItem> _runItems = [];
+  late final _SceneRunContext _runContext = _SceneRunContext(this);
 
   void _recordProfile(
     int sortMicros,
@@ -2841,4 +2894,31 @@ int _compareDoubles(double a, double b) {
     return na == nb ? 0 : (na ? -1 : 1);
   }
   return a.compareTo(b);
+}
+
+// mcsm P38.
+final class _SceneRunContext implements OpaqueRunContext {
+  _SceneRunContext(this._encoder);
+  final SceneEncoder _encoder;
+  @override
+  late Geometry geometry;
+  @override
+  late Material material;
+  @override
+  gpu.RenderPass get renderPass => _encoder._renderPass;
+  @override
+  TransientWriter get transients => _encoder._transientsBuffer;
+  @override
+  Lighting get lighting => _encoder._lighting;
+  @override
+  Matrix4 get cameraTransform => _encoder._drawCameraTransform;
+  @override
+  Vector3 get cameraPosition => _encoder._cameraPosition;
+  @override
+  void applyDepthOffset(Material material) => setCurrentDrawDepthOffset(
+    _encoder._raster,
+    material.depthLayer,
+    material.tieBreakRank,
+    pixelSlope: _encoder._pixelSlope,
+  );
 }

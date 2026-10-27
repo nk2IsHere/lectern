@@ -1,7 +1,6 @@
 // The occlusion pass swaps TtMesh's shadow depth surface through
 // flutter_scene's internals (0.24.3 is pinned), as materials.dart does.
 // ignore_for_file: invalid_use_of_internal_member
-import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;

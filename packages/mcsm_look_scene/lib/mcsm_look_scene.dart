@@ -14,3 +14,4 @@ export 'src/display_space.dart';
 export 'src/post_color.dart';
 export 'src/depth_of_field.dart';
 export 'src/smaa.dart';
+export 'src/tt_mesh_instancing.dart' show TtMeshInstancer;

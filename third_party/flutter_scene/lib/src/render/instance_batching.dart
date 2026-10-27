@@ -18,6 +18,46 @@ abstract interface class OpaqueBatchRecord {
 
   /// Whether the item picks its instances or index range per draw.
   bool get hasDrawSelector;
+
+  /// mcsm P38: the [OpaqueInstancer] key the record's draw merges by (null:
+  /// none).
+  Object? get instanceKey;
+}
+
+/// mcsm P38: draws the opaque phase's runs of records that share a key as one
+/// instanced draw of the caller's own, for materials the engine's batching
+/// can't merge (each item its own material instance, skinned items).
+abstract interface class OpaqueInstancer {
+  /// Called as a scene encoder starts (keys are per pass).
+  void beginPass();
+
+  /// The key [item]'s opaque draw of [geometry] with [material] through
+  /// [pipeline] merges by, the same object for draws that may share one
+  /// instanced draw; null to draw it as usual.
+  Object? keyOf(
+    RenderItem item,
+    Geometry geometry,
+    Material material,
+    Object pipeline,
+  );
+
+  /// Draws [items] (two or more, one key, in the encoder's order) as the
+  /// opaque phase would draw each, through [context].
+  void encode(OpaqueRunContext context, List<RenderItem> items);
+}
+
+/// mcsm P38: what a scene encoder gives an [OpaqueInstancer] for a run.
+abstract interface class OpaqueRunContext {
+  Object get renderPass;
+  Object get transients;
+  Object get lighting;
+  Geometry get geometry;
+  Material get material;
+  Object get cameraTransform;
+  Object get cameraPosition;
+
+  /// Sets the depth offsets the encoder gives [material]'s draws.
+  void applyDepthOffset(Material material);
 }
 
 /// The end of the batch starting at [start]. Under [froxelLighting] each
@@ -29,6 +69,17 @@ int opaqueBatchEnd(
   bool froxelLighting = false,
 }) {
   final first = records[start];
+  // mcsm P38: a run of one instancer key draws as the instancer's.
+  final key = first.instanceKey;
+  if (key != null) {
+    var end = start + 1;
+    while (end < records.length &&
+        identical(records[end].instanceKey, key) &&
+        records[end].fade == first.fade) {
+      end++;
+    }
+    return end;
+  }
   // Skinned and morphed items carry per-item state (skeleton, weights)
   // bound outside the instance buffer, so they draw unbatched. Batching also
   // synthesizes one instance per node, and a node carries no per-instance

@@ -1,0 +1,14 @@
+{
+  "TtMeshInstancedFragment": {
+    "type": "fragment",
+    "file": "shaders/generated/tt_mesh_instanced.frag"
+  },
+  "TtMeshInstancedUnskinnedVertex": {
+    "type": "vertex",
+    "file": "shaders/generated/tt_mesh_instanced_unskinned.vert"
+  },
+  "TtMeshInstancedSkinnedVertex": {
+    "type": "vertex",
+    "file": "shaders/generated/tt_mesh_instanced_skinned.vert"
+  }
+}

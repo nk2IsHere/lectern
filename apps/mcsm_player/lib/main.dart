@@ -8,7 +8,7 @@ import 'package:flutter_scene/src/surface.dart' show Surface;
 import 'package:flutter_scene/fscene.dart' show ResourceRealizer;
 import 'package:flutter_scene/scene.dart' show JointPool;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
-    show TtGlow, TtShadows, AgentBounds, displayPassthrough;
+    show TtGlow, TtShadows, TtMeshInstancer, AgentBounds, displayPassthrough;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
     show FileAssetBundle, onMissingGlb;
 
@@ -87,6 +87,7 @@ Future<void> main(List<String> argv) async {
   // skin (flutter_scene P36), so draws differing only per agent can merge.
   JointPool.enabled = args.instancing;
   TtShadows.instancingDefault = args.instancing;
+  TtMeshInstancer.enabled = args.instancing;
   if (args.sharedTargets) {
     Surface.shareTransients = true;
     // And one GPU copy of each texture file for every scene (P12).
