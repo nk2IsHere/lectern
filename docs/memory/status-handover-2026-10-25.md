@@ -6,6 +6,9 @@ type: project
 
 Read this first when taking over as coordinator. It replaces [[status-handover-2026-10-19]] (that file keeps the history up to 2026-10-25; read it only for old detail). main = c54ee27e at writing time. No agent is running; nothing is in the landing gate.
 
+## Update 2026-10-27 evening
+- **All eight S1 episodes are live** (ep101–ep107 resliced 10-27, ep108 brought up and swapped live). The main-menu episode-availability fix landed (title-screen content refresh, session-wide container entries, IsRunningGog/Steam true; old replays desync on purpose). Running: perf4 (memory with GC pacing, the remaining scenes, closing measurement), s1bugs (TownFairHall applause loop, key-art characters, main-menu pass). After them: the user's S1 play sessions ([[decision-finish-s1-first]]), then S2.
+
 ## Update 2026-10-27 11:36
 - **Landed:** ep108's 13 commits + 9d7ffb32 and perf4's 15 (main 97d41582). **ep101–ep107 resliced at ff86cd7f and live** (credits dlogs, key art, install archive list; old live kept as .prev). Still open: ep108 items (3)–(5) and its new games past the Palace + the ep108 slice swap; perf4's remaining measurements; the TownFairHall applause-loop bug; the main-menu differences.
 
