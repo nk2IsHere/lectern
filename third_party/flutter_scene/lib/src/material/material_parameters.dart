@@ -644,15 +644,27 @@ class MaterialParameters {
     TransientWriter transientsBuffer,
   ) {
     bindUniformBlock(pass, shader, transientsBuffer);
-    for (final entry in _samplers.entries) {
-      final slot = entry.value;
+    // The samplers in the map's order from lists kept while the map is the
+    // same (mcsm P40: no MapEntry and iterator objects per draw).
+    if (!identical(_samplersListed, _samplers)) {
+      _samplersListed = _samplers;
+      _samplerNameList = _samplers.keys.toList(growable: false);
+      _samplerSlotList = _samplers.values.toList(growable: false);
+    }
+    final names = _samplerNameList, slots = _samplerSlotList;
+    for (var i = 0; i < names.length; i++) {
+      final slot = slots[i];
       pass.bindTexture(
-        shader.cachedUniformSlot(entry.key),
+        shader.cachedUniformSlot(names[i]),
         slot.texture ?? _placeholder(slot.defaultPlaceholder),
         sampler: slot.sampler ?? _defaultSampler,
       );
     }
   }
+
+  Map<String, _SamplerSlot>? _samplersListed;
+  List<String> _samplerNameList = const [];
+  List<_SamplerSlot> _samplerSlotList = const [];
 
   /// Binds sampler [name] to [slot] of another shader exactly as [bind] would
   /// (its texture or declared placeholder, its sampler or the default). For

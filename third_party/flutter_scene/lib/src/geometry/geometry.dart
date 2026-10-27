@@ -420,7 +420,11 @@ abstract class Geometry {
   /// in slot order, one tightly packed buffer per attribute. Appended to the
   /// color-pass layout after the built-in attribute buffers.
   @internal
-  List<VertexBufferDescriptor> get customAttributeBuffers => [
+  // (mcsm P40: none, without walking the empty map per draw.)
+  List<VertexBufferDescriptor> get customAttributeBuffers =>
+      _customAttributes.isEmpty ? const [] : _customAttributeBufferList();
+
+  List<VertexBufferDescriptor> _customAttributeBufferList() => [
     for (final entry in _customAttributes.entries)
       VertexBufferDescriptor(
         strideInBytes: entry.value.format.bytesPerElement,
