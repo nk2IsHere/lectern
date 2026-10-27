@@ -64,10 +64,7 @@ class AudioBridge {
           ? '${a.name}@${a.scene}'
           : a.name;
       _ids[id] = (a.name, a);
-      final props = [
-        for (final p in (a.json['props'] as List? ?? const []))
-          '$p'.toLowerCase(),
-      ];
+      final props = [for (final p in a.props) '$p'.toLowerCase()];
       if (props.contains('module_soundevent_emitter.prop')) {
         _emitters.add(_Emitter(id, snapshot: false));
       } else if (props.contains('module_soundsnapshot.prop')) {

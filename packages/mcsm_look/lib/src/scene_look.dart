@@ -917,7 +917,7 @@ List<TtLight> readLights(SliceIndex slice, ValueOf v, {String? scene}) => [
     // (ui_menuPause's lights light its own UI, not the treehouse).
     if (a.kind == 'light' &&
         (scene == null
-            ? a.json['scene'] == null
+            ? a.scene == null
             : (a.scene ?? slice.sceneName ?? '').toLowerCase() ==
                   scene.toLowerCase()))
       lightFromKeys(a.name, (k) => v(a.name, k)),

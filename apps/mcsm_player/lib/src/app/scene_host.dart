@@ -348,6 +348,9 @@ class SceneHost {
               if ((e.scene ?? slice.sceneName ?? '').toLowerCase() == lower) e,
           ]
         : slice.agents.toList();
+    // Their manifest entries decoded on a worker (they stay bytes until
+    // read; perf4), not in this frame.
+    await slice.prefetchAgentJson(entries, spawn: true);
     SliceAgent? entryOf(String agent) =>
         episode ? slice.agent(agent, scene: sceneFile) : null;
     // S1 renders without multisampling (a deferred D3D9 frame); its only

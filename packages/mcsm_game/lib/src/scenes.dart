@@ -144,7 +144,17 @@ class GameAgent {
 /// A scene the slice has (`<name>.scene`), active or not. The hidden flag
 /// persists across close and activation (it lives on the cached Scene).
 class GameScene {
-  GameScene(this.name, this.renderPriority, this.agentData);
+  GameScene(this.name, this.renderPriority, List<SliceAgent> agentData)
+    : _agentData = agentData;
+
+  /// [agentData] made by [init] when first read (perf4: the scene's manifest
+  /// entries decode then; an episode's scenes are all made at the start).
+  GameScene.deferred(
+    this.name,
+    this.renderPriority,
+    List<SliceAgent> Function() init,
+  ) : _init = init;
+
   final String name;
 
   /// [name] lower-cased (made once).
@@ -152,7 +162,9 @@ class GameScene {
   int renderPriority;
 
   /// The scene agent first, then the AgentInfos in file order.
-  final List<SliceAgent> agentData;
+  List<SliceAgent> get agentData => _agentData ??= _init!();
+  List<SliceAgent>? _agentData;
+  List<SliceAgent> Function()? _init;
   bool active = false;
   bool hidden = false;
 
@@ -285,8 +297,16 @@ class SceneManager {
       if (slice.scenes.isEmpty && main != null) (main, null),
     ];
     for (final (name, prio) in listed) {
+      // The scene's entries are picked now (by their scene, no decode);
+      // the transient filter, which reads each entry, waits for the first
+      // read of the scene's agents.
+      final candidates = _candidatesOf(name, main);
       _scenes[name.toLowerCase()] =
-          GameScene(name, prio ?? 0, [for (final a in _agentsOf(name, main)) a])
+          GameScene.deferred(
+              name,
+              prio ?? 0,
+              () => [for (final a in _agentsOf(name, candidates)) a],
+            )
             ..choreCameraOf = hooks.choreCamera
             ..nodeOf = hooks.posedNode;
     }
@@ -304,11 +324,13 @@ class SceneManager {
   final _removes = <String>[];
   final _agents = <String, List<GameAgent>>{};
 
-  Iterable<SliceAgent> _agentsOf(String scene, String? main) {
+  List<SliceAgent> _candidatesOf(String scene, String? main) {
     bool mine(SliceAgent a) =>
-        ((a.json['scene'] as String?) ?? main)?.toLowerCase() ==
-        scene.toLowerCase();
-    final list = slice.allAgents.where(mine).toList();
+        (a.scene ?? main)?.toLowerCase() == scene.toLowerCase();
+    return slice.allAgents.where(mine).toList();
+  }
+
+  Iterable<SliceAgent> _agentsOf(String scene, List<SliceAgent> list) {
     final lower = scene.toLowerCase();
     final self = list.where((a) => lowerName(a.name) == lower);
     return [

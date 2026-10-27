@@ -1,30 +1,63 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'clip.dart';
+import 'json_scan.dart';
 import 'mixer.dart';
 import 'model.dart';
 import 'symbol.dart';
 
 /// A scene agent from the slice manifest.
 class SliceAgent {
-  SliceAgent(this.name, this.kind, this.skeleton, this.json);
+  SliceAgent(this.name, this.kind, this.skeleton, Map<String, Object?> json)
+    : _json = json,
+      scene = json['scene'] as String?,
+      props = json['props'] as List? ?? const [],
+      _scan = null,
+      _start = 0,
+      _end = 0;
+
+  /// A manifest entry decoded when [json] is first read (perf4: an episode
+  /// manifest holds tens of thousands of entries, ~180 MB of maps, lists
+  /// and strings per isolate once decoded, most of them for scenes never
+  /// loaded; the GC walked all of them).
+  SliceAgent._lazy(
+    this.name,
+    this.kind,
+    this.skeleton,
+    this.scene,
+    this.props,
+    this._scan,
+    this._start,
+    this._end,
+  );
+
   final String name, kind;
 
   /// The scene this entry belongs to (`json['scene']`); null for the main
   /// scene of a single-scene slice. Agents are (name, scene) as in the exe
   /// (runtime props keyed `<agent>:<scene>`, 0x4985e0/0x55d910).
-  String? get scene => json['scene'] as String?;
+  final String? scene;
 
   /// The skeleton's stem (`skM1_olivia`), or null for agents without one.
   final String? skeleton;
 
+  /// `json['props']` (its prop files), or empty: read without decoding the
+  /// entry (every agent's is read at the audio bridge's start).
+  final List<Object?> props;
+
   /// The manifest entry (meshes, transform, props, keys).
-  final Map<String, Object?> json;
+  Map<String, Object?> get json =>
+      _json ??= _scan!.decode(_start, _end)! as Map<String, Object?>;
+  Map<String, Object?>? _json;
+  final JsonScan? _scan;
+  final int _start, _end;
 
   /// The entry's place in [SliceIndex.allAgents] (a replica of the game's
   /// state names entries by it, perf plan C2).
@@ -146,25 +179,24 @@ class VoiceLine {
 class SliceIndex {
   /// A missing or malformed manifest is a [FormatException] naming it.
   SliceIndex(this.root) {
-    final m =
-        _json('manifest.json') ??
-        (throw FormatException('$root/manifest.json: missing slice manifest'));
-    for (final a
-        in (m['agents'] as List? ?? const []).cast<Map<String, Object?>>()) {
-      final skl = a['skeleton'] as String?;
-      final agent = SliceAgent(
-        a['name'] as String,
-        a['kind'] as String? ?? '',
-        skl == null ? null : _stem(skl),
-        a,
-      );
-      // Names are unique per scene only: the first entry answers name-only
-      // lookups; per scene, each answers its own; every entry stays in
-      // [allAgents].
-      _agents.putIfAbsent(lowerName(agent.name), () => agent);
-      (_byScene[lowerName(agent.scene ?? '')] ??= {})[lowerName(agent.name)] =
-          agent;
-      _all.add(agent..index = _all.length);
+    final f = File('$root/manifest.json');
+    if (!f.existsSync()) {
+      throw FormatException('$root/manifest.json: missing slice manifest');
+    }
+    // The agents' entries stay bytes until read (SliceAgent._lazy); every
+    // other member decodes as before.
+    final m = <String, Object?>{};
+    try {
+      final scan = JsonScan(f.readAsBytesSync());
+      scan.members(0, (key, start, end) {
+        if (key != 'agents') {
+          m[key] = scan.decode(start, end);
+          return;
+        }
+        scan.elements(start, (s, e) => _addManifestAgent(scan, s, e));
+      });
+    } on FormatException catch (e) {
+      throw FormatException('${f.path}: malformed JSON ($e)');
     }
     sceneName = m['scene'] as String?;
     episodeSet = (m['profile'] as Map?)?['episodeSet'] as String?;
@@ -203,6 +235,44 @@ class SliceIndex {
   }
 
   final String root;
+
+  /// One manifest entry at [start, end) of [scan]: its name, kind, skeleton
+  /// and scene read, the rest kept as bytes.
+  void _addManifestAgent(JsonScan scan, int start, int end) {
+    String? name, kind, skl, scene;
+    List<Object?>? props;
+    scan.members(start, (key, s, e) {
+      switch (key) {
+        case 'props':
+          props = scan.decode(s, e) as List?;
+        case 'name':
+          name = scan.decode(s, e)! as String;
+        case 'kind':
+          kind = scan.decode(s, e) as String?;
+        case 'skeleton':
+          skl = scan.decode(s, e) as String?;
+        case 'scene':
+          scene = scan.decode(s, e) as String?;
+      }
+    });
+    final agent = SliceAgent._lazy(
+      name!,
+      kind ?? '',
+      skl == null ? null : _stem(skl!),
+      scene,
+      props ?? const [],
+      scan,
+      start,
+      end,
+    );
+    // Names are unique per scene only: the first entry answers name-only
+    // lookups; per scene, each answers its own; every entry stays in
+    // [allAgents].
+    _agents.putIfAbsent(lowerName(agent.name), () => agent);
+    (_byScene[lowerName(agent.scene ?? '')] ??= {})[lowerName(agent.name)] =
+        agent;
+    _all.add(agent..index = _all.length);
+  }
 
   /// Every install file the slice holds (the manifest's `files`, by type:
   /// scenes, props, chores, meshes, textures, skeletons, clips, …), by
@@ -612,6 +682,58 @@ class SliceIndex {
         });
     _inflight[id] = f;
   }
+
+  /// The manifest entries of [agents] not decoded yet, decoded on a worker
+  /// and kept (perf4: a scene's entries decode in 5–20 ms; ScenePreload asks
+  /// for them ahead of the scene's setup). [then] runs once they have landed,
+  /// or at once without a job pool or when there is nothing to decode. The
+  /// entries are the same either way: an entry read before its decode lands
+  /// decodes itself (and the landing keeps that one).
+  /// [spawn]: without a job pool, a one-off isolate decodes them (a
+  /// player's scene host, whose index has no pool).
+  Future<void> prefetchAgentJson(
+    Iterable<SliceAgent> agents, {
+    JobPriority priority = JobPriority.preload,
+    void Function()? then,
+    bool spawn = false,
+  }) {
+    final pool = jobs;
+    final pending = [
+      for (final a in agents)
+        if (a._json == null && a._scan != null) a,
+    ];
+    if ((pool == null && !spawn) || pending.isEmpty) {
+      then?.call();
+      return Future.value();
+    }
+    final job = _decodeJob([
+      for (final a in pending)
+        Uint8List.fromList(
+          Uint8List.sublistView(a._scan!.bytes, a._start, a._end),
+        ),
+    ]);
+    final run = pool == null
+        ? Isolate.run(job, debugName: 'agent entries')
+        : pool.run(job, priority: priority, label: 'agent entries');
+    return run
+        .then<void>((maps) {
+          if (!identical(jobs, pool)) return;
+          for (var i = 0; i < pending.length && i < maps.length; i++) {
+            pending[i]._json ??= maps[i];
+          }
+        }, onError: (Object _) {})
+        .whenComplete(() => then?.call());
+  }
+
+  /// The worker's half of [prefetchAgentJson] (static: it must not capture
+  /// this index).
+  static List<Map<String, Object?>> Function() _decodeJob(
+    List<Uint8List> entries,
+  ) =>
+      () => [
+        for (final e in entries)
+          jsonDecode(utf8.decode(e)) as Map<String, Object?>,
+      ];
 
   /// [agentValueOf] of each of [agents] for each of [keys], computed on a
   /// worker from the manifest entries and the prop files (perf: what a

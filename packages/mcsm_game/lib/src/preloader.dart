@@ -169,6 +169,15 @@ class Preloader {
   void _scene(String scene) {
     try {
       final agents = [...slice.sceneAgents(scene)];
+      // The entries decode on a worker first (they stay bytes until read).
+      slice.prefetchAgentJson(agents, then: () => _sceneAgents(agents));
+    } catch (_) {
+      // Best-effort (see [_safely]).
+    }
+  }
+
+  void _sceneAgents(List<SliceAgent> agents) {
+    try {
       for (final a in agents) {
         if (a.skeleton case final stem?) slice.prefetchSkeleton(stem);
         final props = a.json['parents'] ?? a.json['props'];
