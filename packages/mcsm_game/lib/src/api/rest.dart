@@ -701,6 +701,10 @@ void bindRestApi(LuaContext ctx) {
   noop('ResourceSetNonPurgable');
 
   // --- Platform, network, engine (D7, C7) ----------------------------------
+  // PlatformIsConnectedToInternet stays false on purpose (user, 2026-10-27).
+  // The exe resolves www.google.com (Platform_PC +4, 0x5a6100) and online it
+  // shows the stats cube at an episode's end; the port shows the offline
+  // popup until we run our own stats servers. See docs/mods/README.md.
   for (final n in [
     'PlatformIsConnectedToInternet',
     'PlatformVideoRecordingReady',
