@@ -28,6 +28,18 @@ void main() {
     expect(combat.command, 'LogicSet( "1 - Told Reuben to Run", true );');
     expect(entries.where((e) => e.script != null), hasLength(23));
 
+    // A store's prefs naming the menu as the current sub-project (left
+    // there after a played episode's end) still list this slice's buttons.
+    final other = GameSession(_slice, time: () => 0);
+    other.prefs.setLocal(
+      symbolOfLua('Current SubProject'),
+      'String',
+      'Menu',
+    );
+    expect(other.debugMenuEntries().map((e) => e.text), [
+      for (final e in entries) e.text,
+    ]);
+
     final g = GameSession(_slice, time: () => 0)
       ..bootDebugEntry('Minecraft101', combat.script!, combat.command)
       ..focused = true;

@@ -2392,8 +2392,13 @@ class GameSession implements SceneHooks {
   /// in a system script state with EpisodeSystem.lua (which requires the
   /// episode's Episode.lua) by a collector in place of the menu's own.
   /// Headings have no script. Uses this session (call it on a fresh one).
+  /// The slice's episode is the current sub-project, as when its debug
+  /// menu shows: EpisodeSystem requires Episode.lua only from
+  /// SubProject_GetCurrent(), which a store's prefs otherwise leave as
+  /// "Menu" after a played episode (the launcher listed no buttons).
   List<DebugMenuEntry> debugMenuEntries() {
     initEngine();
+    if (slice.episodeSet case final set?) _seedMenuState(set);
     _init(system: true, engine: true, loaded: false);
     // Episode_Init doesn't return to the chunk (its tail yields or errors
     // outside a thread), so the buttons are collected into a global and
