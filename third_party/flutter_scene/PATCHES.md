@@ -300,3 +300,9 @@ P38 also takes `OpaqueInstancer.minRun`: a key's run shorter than that draws rec
 Files: `material/material_parameters.dart`.
 
 `MaterialParameters.samplerRevision` is bumped whenever a sampler's texture or options may have changed (`setTexture`, `clearTexture`, a layout refresh, `copyStateFrom`), so a caller can keep what it read from them: mcsm_look_scene's TtMesh instancer keeps each item's instancing key while its material, geometry, pipeline and this revision hold.
+
+## P40: per-draw walks without allocation (perf4)
+
+Files: `material/material_parameters.dart`, `geometry/geometry.dart`.
+
+`MaterialParameters.bind` binds the samplers from a name list and a slot list kept while the sampler map is the same object (same order as the map); it used to walk the map's entries, an iterable, an iterator and a `MapEntry` per sampler on every draw. `Geometry.customAttributeBuffers` returns a shared empty list when there are no custom attributes (every draw's `defaultVertexLayout` walked the empty map). Same binds in the same order.
