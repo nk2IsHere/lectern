@@ -1306,11 +1306,6 @@ class TtShadows {
     if (!retainedDefault || !gpu.mcsmRetainedDraws || PipelineWarm.active) {
       return null;
     }
-    // mcsm8 on Vulkan: draws replayed into the merged pass (three colour
-    // targets) give wrong pixels there (the D1 capture's DOF and occlusion
-    // differ; replays into the separate pass, and every replay on Metal and
-    // GLES, match). Drawn as usual until the engine's replay handles it.
-    if (merged && gpu.mcsmBackend == 'vulkan') return null;
     return merged
         ? _retainedMerged ??= _RetainedOcclusion(this, _ring.length)
         : _retainedApart ??= _RetainedOcclusion(this, _ring.length);
