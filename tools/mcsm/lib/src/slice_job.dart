@@ -15,6 +15,7 @@ import 'exe_reg_table.dart';
 import 'lua_names.dart';
 import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
+import 'slice_particles.dart';
 import 'slice_scripts.dart';
 import 'slice_audio.dart';
 import 'util.dart';
@@ -425,7 +426,8 @@ SliceResult runSlice({
   // Lua's format patterns: ItemPlacement_SetAgentGroup("anvilPlacement")).
   final dialogLiterals = <String>{
     for (final f in fileNames)
-      if (f.toLowerCase().endsWith('.dlog')) ...dlogScriptLiterals(input.root(f)),
+      if (f.toLowerCase().endsWith('.dlog'))
+        ...dlogScriptLiterals(input.root(f)),
   };
   // Prop callbacks: the chores the script defining each global function
   // names (CombatZombieAI.lua's ZombieHit → its hit-react chore), played on
@@ -1021,6 +1023,11 @@ SliceResult runSlice({
         final root = f.root as MetaObject;
         final anims = (root['mAnimations'] as List).cast<MetaObject>();
         final samples = root.extra['samples'] as List;
+        // No baked floats (Ep106's copies): the textures the exe's shader
+        // samples instead.
+        final fromTextures = samples.any((s) => s == null)
+            ? particleSamplesFromTextures(root, f.async)
+            : null;
         final rel = 'particles/${safeFileName(n)}.json';
         write(
           rel,
@@ -1038,7 +1045,7 @@ SliceResult runSlice({
                             b,
                           ).getFloat32(k * 4, Endian.little),
                       ],
-                      _ => null,
+                      _ => fromTextures?[i],
                     },
                   },
               ],
