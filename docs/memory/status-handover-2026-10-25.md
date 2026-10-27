@@ -6,6 +6,10 @@ type: project
 
 Read this first when taking over as coordinator. It replaces [[status-handover-2026-10-19]] (that file keeps the history up to 2026-10-25; read it only for old detail). main = c54ee27e at writing time. No agent is running; nothing is in the landing gate.
 
+## Update 2026-10-27 21:06 — S1 work done, user playing
+- Landed: s1bugs (applause log rule, menu set files; ep102–ep108 resliced live at 76d503cd), perf4 batch 2 (GC pacing v2 + GPU relief, shadow atlas pool, struct clock, GLB single read; TownFairHall frames > 16.7 ms 20.3 → 2.6 % on a loaded machine), aspect (menus fill the window's shape, episodes 16:9 with bars, as the exe; leftover: the cursor stays inside the screen). VM 2 stopped when idle; VM 1 paused. No agent running.
+- Now: the user plays S1 sessions; keep the Mac quiet; act at once only on game-breaking reports, group the rest by cause after. Then the Ep105–108 bug fixes → a refactoring session → S2 ([[decision-finish-s1-first]]). Queued ideas: the real game on the tablet as a faster oracle (real GPU, SSD; offered, not decided), one persistent SSH connection for the harness, a Defender exclusion in the VMs (needs the user's OK).
+
 ## Update 2026-10-27 evening
 - **All eight S1 episodes are live** (ep101–ep107 resliced 10-27, ep108 brought up and swapped live). The main-menu episode-availability fix landed (title-screen content refresh, session-wide container entries, IsRunningGog/Steam true; old replays desync on purpose). Running: perf4 (memory with GC pacing, the remaining scenes, closing measurement), s1bugs (TownFairHall applause loop, key-art characters, main-menu pass). After them: the user's S1 play sessions ([[decision-finish-s1-first]]), then S2.
 
