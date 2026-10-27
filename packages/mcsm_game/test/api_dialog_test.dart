@@ -333,10 +333,12 @@ void main() {
       end
     ''');
       expect(f.log, isEmpty);
-      expect(f.out, [
-        '1 dlg_id: 80 Hello there Pick {Sad}me t.dlog number',
-        '2 dlg_id: 81  nil t.dlog number',
-      ]);
+      // Choice 81 links to a Text node (class-flag word 0x54, bit 0 clear)
+      // that leads nowhere: registration's Evaluation A finds no bit-0 node,
+      // so the exe doesn't register it [EXE 0x7c0e05] (as
+      // DlgChoicesGetDisplayProps leaves it out above). Before fix-ep108 the
+      // port registered every visible choice and listed it with no text.
+      expect(f.out, ['1 dlg_id: 80 Hello there Pick {Sad}me t.dlog number']);
     },
   );
 
