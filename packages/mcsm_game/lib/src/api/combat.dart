@@ -8,7 +8,7 @@ import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart'
-    show ChoreInst, Control, Controller, ResourceKind, Trs;
+    show ChoreInst, Control, Controller, Trs;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -466,9 +466,16 @@ void bindCombatApi(LuaContext ctx) {
 
   // AgentGetControllers(agent) (0x7888f0): the controllers in the agent's
   // AnimationManager (a std::set, so pointer order) as a 1-based table; {}
-  // without an agent or manager. Ours: the resource controllers of every
-  // playing chore's (non-chore) resources bound to the agent, in play order
-  // [INFERRED order]. Only reached under IsToolBuild() in S1.
+  // without an agent or manager. Chore::Play adds the chore's own controller
+  // to each chore agent's manager (AddAnimation, once per chore agent), a
+  // resource-less agent's too [ORACLE 2026-10-27, VM 1: Ep108's
+  // adv_arenaLavaRace_action_triggerChoreJumpIntoHole.chore, agents qte
+  // (one resource) and trigger_choreFreerun_tunnelTwoIntoTheHole (none):
+  // AgentGetControllers of either returns exactly the ChorePlay controller].
+  // Ours: the controller of every playing chore, nested ones included, that
+  // has the agent among its agents, in play order [INFERRED order]. The lava
+  // race's cs_outOfRunway kills the trigger's controllers this way to stop
+  // the trigger chore (it re-ran the dialog from the chore's QTE keys).
   b('AgentGetControllers', (L) {
     final a = ctx.toAgent(L.arg(1));
     L.setTop(0);
@@ -477,14 +484,12 @@ void bindCombatApi(LuaContext ctx) {
       final name = a.name.toLowerCase();
       final out = <Controller>[];
       void visit(ChoreInst i) {
+        if (i.agents.any((ai) => ai.sceneAgent.toLowerCase() == name)) {
+          out.add(i.controller);
+        }
         for (final ai in i.agents) {
           for (final rb in ai.bindings) {
-            if (rb.nested case final n?) {
-              visit(n);
-            } else if (ai.sceneAgent.toLowerCase() == name &&
-                rb.resource.kind != ResourceKind.chore) {
-              out.add(rb.controller);
-            }
+            if (rb.nested case final n?) visit(n);
           }
         }
       }

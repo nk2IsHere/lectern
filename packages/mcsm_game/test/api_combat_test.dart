@@ -262,16 +262,17 @@ void main() {
     ]);
   });
 
-  test('AgentGetControllers lists the resource controllers bound to the '
-      'agent', () {
+  // The chore's own controller, once per chore agent (Chore::Play's
+  // AddAnimation) [ORACLE 2026-10-27].
+  test('AgentGetControllers lists the playing chores the agent is in', () {
     run('''
       rec(#AgentGetControllers("Hero"))
       local c = ChorePlay("long")
       local t = AgentGetControllers("Hero")
-      rec(#t, ControllerGetLength(t[1]), ControllerGetPriority(t[1]))
+      rec(#t, t[1] == c)
       rec(#AgentGetControllers("Other"), #AgentGetControllers("Nope"))
     ''');
-    expect(f.out, ['0', '1 1 100', '0 0']);
+    expect(f.out, ['0', '1 true', '0 0']);
   });
 
   test('WalkBoxesGetClickPos casts the cursor ray onto the walk boxes', () {
