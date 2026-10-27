@@ -453,6 +453,23 @@ SliceResult runSlice({
   final input = VfsSliceInput(vfs, syms);
   final scripts = luaScripts(vfs, inst.cipher).toList();
   final luaConstants = {for (final s in scripts) ...s.strings};
+  // Scenes the Lua names by string that the boot holds, walked as the
+  // episode's 3D scenes: Menu_Main.lua's key art (adv_keyArt101.scene),
+  // which MenuUtils_AddScene waits for — without it the main menu after an
+  // episode's credits (Game_EndEpisode("Menu", "Menu_Main")) never shows.
+  if (ep != null) {
+    for (final c in [...luaConstants]..sort()) {
+      if (!c.toLowerCase().endsWith('.scene') || vfs.resolve(c) == null) {
+        continue;
+      }
+      final low = c.toLowerCase();
+      if (ep.scenes.any((x) => x.toLowerCase() == low) ||
+          addedScenes.any((x) => x.toLowerCase() == low)) {
+        continue;
+      }
+      ep.scenes.add(c);
+    }
+  }
   // Every dialog's script literals (the agent groups a dialog hands to
   // Lua's format patterns: ItemPlacement_SetAgentGroup("anvilPlacement")).
   final dialogLiterals = <String>{
@@ -1322,6 +1339,18 @@ SliceResult runSlice({
       ],
       'files': {
         for (final e in g.files.entries) e.key: (e.value.toList()..sort()),
+        // The install's archives: files of the Archives directory location,
+        // so resources to the game. Menu_Main.lua asks
+        // ResourceExists("MCSM_pc_PC_DLOG_J101_data.ttarch2") on PC and
+        // shows "Critical Patch Required" when it is false.
+        'ttarch2': [
+          for (final f
+              in Directory(inst.archivesDir).existsSync()
+                  ? Directory(inst.archivesDir).listSync()
+                  : const <FileSystemEntity>[])
+            if (f is File && f.path.toLowerCase().endsWith('.ttarch2'))
+              f.uri.pathSegments.last,
+        ]..sort(),
       },
       'assets': assets,
       'references': [
