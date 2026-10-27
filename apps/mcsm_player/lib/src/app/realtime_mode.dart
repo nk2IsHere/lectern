@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_gpu/gpu.dart' show GpuMemory;
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
@@ -34,6 +35,7 @@ import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
 
 import 'args.dart' show InputDevice;
 import 'gc_pacing.dart';
+
 import 'os_cursor.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -132,7 +134,10 @@ class _PlayerAppState extends State<PlayerApp>
   late final Ticker _ticker;
 
   /// The VM's collections at its normal thresholds only (perf4).
-  late final _gc = GcPacing(enabled: widget.gcPaced);
+  late final _gc = GcPacing(
+    enabled: widget.gcPaced,
+    pressure: () => GpuMemory.totalBytes,
+  );
 
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
   /// frame timestamps, which fall behind real time when frames are slow.
@@ -572,7 +577,6 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
-    _gc.start();
     widget.session.onUiRendered = (scene, i) {
       _frames.paintedLayer(scene, 'ui$i');
       _history.paintedLayer(scene);
@@ -874,6 +878,9 @@ class _PlayerAppState extends State<PlayerApp>
           'render targets: ${(total / 1048576).toStringAsFixed(0)} MB: '
           '${[for (final e in rt.take(24)) '${e.key} ${(e.value / 1048576).toStringAsFixed(1)}'].join('; ')}',
         );
+        if (_gc.enabled) {
+          widget.log?.call('gc pacing: ${_gc.reliefs} reliefs');
+        }
         if (s.look case final l? when l.timedFrames > 0) {
           widget.log?.call(
             'look update per frame (refresh, lights, solve, apply): '
@@ -894,8 +901,10 @@ class _PlayerAppState extends State<PlayerApp>
       return;
     }
     _busy = true;
-    // The VM's threshold check for the frame (no idle-time collections).
-    _gc.frame();
+    // The frame runs balanced, the time after it latency (no idle-time
+    // collections; GcPacing).
+    _gc.beginFrame();
+    SchedulerBinding.instance.addPostFrameCallback((_) => _gc.endFrame());
     final prof = widget.debug.profiler;
     final tickStart = _clock.elapsedMicroseconds;
     prof?.beginFrame(t: s.runtime.time, dt: wall);
