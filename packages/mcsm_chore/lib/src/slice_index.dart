@@ -737,6 +737,11 @@ class SliceIndex {
   /// asks of chores already parsed).
   ChoreData? cachedChore(String file) => _chores[lowerName(file)];
 
+  /// Registers a chore the game builds at run time under [file], so it plays
+  /// by name like a sliced one (a dialog Exchange's generated chore).
+  void putChore(String file, ChoreData chore) =>
+      _chores[lowerName(file)] = chore;
+
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
   /// doesn't hold it (outside the boot, unresolved).
   ChoreData? chore(String file) {

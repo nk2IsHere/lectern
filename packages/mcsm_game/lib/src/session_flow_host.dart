@@ -1,6 +1,7 @@
 // The dialog executor's engine side over a GameSession (FlowHost;
 // docs/formats/dialog-runtime.md, REPORT-executor, REPORT-api-dialog).
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart';
@@ -67,12 +68,42 @@ class SessionFlowHost implements FlowHost {
       // a chore, and builds an "Exchange-generated chore" only from the
       // exchange's lines (0x96ddc0 returns nothing without one): an empty
       // exchange plays nothing and is done at once.
-      if (node.entries.any((e) => e.type == 1)) {
-        warn('Exchange-generated chores are not supported (${node.id})');
-      }
-      return null;
+      if (!node.entries.any((e) => e.type == 1)) return null;
+      return _generatedChore(node);
     }
     final c = session.playChore(file, priority: priority);
+    return c == null ? null : ExchangeController(c);
+  }
+
+  /// An exchange with lines and no chore: the exe builds an "Exchange-
+  /// generated chore" (0x96ddc0) and plays it at 9900 (controller flag
+  /// 0x400000, 0x96e425). Every such exchange in S1 has lines with no voice
+  /// and no lipsync (Ep101's three, Ep102's five dead ones, Ep106's IVOR
+  /// "Hoo. Hoooo." in env_creepyMansionExterior cs_toTheWindow), and for
+  /// those the chore is empty: the exe starts an unnamed chore at 9900,
+  /// shows no subtitle and kills it two frames later, when its length-0
+  /// controller has finished and the exchange is done [ORACLE 2026-10-27,
+  /// frames 763 → 765]. A line with a recording would need the generator's
+  /// resource step traced (0x7c9140 per line), so it is named.
+  static const generatedChoreName = 'Exchange-generated chore';
+
+  FlowController? _generatedChore(ExchangeNode node) {
+    final slice = session.slice;
+    for (final l in node.lines?.lines ?? const <ExchangeLine>[]) {
+      final line = slice.lineById(l.langId);
+      final voice = line?.voice ?? '${l.langId}';
+      if (File('${slice.root}/audio/voice/$voice.mp3').existsSync() ||
+          File('${slice.root}/audio/voice/$voice.ogg').existsSync()) {
+        warn(
+          'exchange ${node.id} builds a chore from line ${l.langId}, which '
+          'has a recording (untraced: played empty)',
+        );
+      }
+    }
+    if (slice.cachedChore(generatedChoreName) == null) {
+      slice.putChore(generatedChoreName, ChoreData.empty(generatedChoreName));
+    }
+    final c = session.playChore(generatedChoreName, priority: 9900);
     return c == null ? null : ExchangeController(c);
   }
 

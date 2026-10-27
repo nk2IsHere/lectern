@@ -593,6 +593,12 @@ class ChoreData {
     return null;
   }
 
+  /// A chore with no agents and no resources, built at run time (a dialog
+  /// Exchange's generated chore, 0x96ddc0: `Chore` ctor 0x6ecb10, then
+  /// `SetLength(100)` and `SetLength(-1)` (the computed length, 0 with no
+  /// resources)).
+  factory ChoreData.empty(String name) => ChoreData._(name, 0, 0, [], []);
+
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
   /// naming it.
   static ChoreData load(String path) {
