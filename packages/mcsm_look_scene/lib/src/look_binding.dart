@@ -1250,7 +1250,9 @@ class LookBinding {
       final lookup = randomLookup = await file(noise.path);
       await s.loadOcclusion();
       // The colour pass's instanced TtMesh draws (perf3), once per run.
-      if (TtShadows.instancingDefault) await TtMeshInstancer.install();
+      if (TtShadows.instancingDefault && TtMeshInstancer.enabled) {
+        await TtMeshInstancer.install();
+      }
       // Type-5 projectors (Gobo Shadows, 0x682100) draw into the same
       // occlusion buffer, after the shadow light's passes when they follow
       // it in the scene's light list (append, 0x4953f0). A light whose spot

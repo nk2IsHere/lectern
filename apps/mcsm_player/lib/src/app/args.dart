@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--instancing=on|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -53,7 +53,7 @@ class PlayerArgs {
     this.sharedTargets = true,
     this.glowMaskOverPrepass = true,
     this.retainedDraws = true,
-    this.instancing = const {'maps', 'gbuffer', 'colour'},
+    this.instancing = const {'maps'},
     this.renderScale = 1,
     this.audioMuted = false,
     this.mixer = 'native',
@@ -141,11 +141,14 @@ class PlayerArgs {
   /// (mcsm_look_scene retained_occlusion.dart).
   final bool retainedDraws;
 
-  /// Instanced draws (`--instancing=on`, the default, or a list of `maps`,
-  /// `gbuffer`, `colour`): a second copy of every skin's joints in one
-  /// texture a frame (flutter_scene P36 JointPool), and draws that differ
-  /// only per agent merged into instanced draws in the shadow maps, the
-  /// G-buffer and the colour pass (mcsm_look_scene); `off` for A/B checks.
+  /// Instanced draws: a second copy of every skin's joints in one texture a
+  /// frame (flutter_scene P36 JointPool), and draws that differ only per
+  /// agent merged into instanced draws in the shadow maps, the G-buffer and
+  /// the colour pass (mcsm_look_scene). `--instancing=on` (the default) is
+  /// the shadow maps only: measured on the M2 Pro and the Linux RTX, the
+  /// G-buffer's and the colour pass's instanced draws cost more than the
+  /// draws they replace; `all`, `off` or a list of `maps`, `gbuffer`,
+  /// `colour` for A/B checks.
   final Set<String> instancing;
 
   /// The 3D scenes' render resolution as a fraction of the window's pixels
@@ -592,14 +595,15 @@ class PlayerArgs {
         final v => throw UsageError('--retained wants on or off, got "$v"'),
       },
       instancing: switch (opts['instancing'] ?? 'on') {
-        'on' => const {'maps', 'gbuffer', 'colour'},
+        'on' => const {'maps'},
+        'all' => const {'maps', 'gbuffer', 'colour'},
         'off' => const <String>{},
         final v when v.split(',').every(
           (p) => const {'maps', 'gbuffer', 'colour'}.contains(p),
         ) =>
           v.split(',').toSet(),
         final v => throw UsageError(
-          '--instancing wants on, off or a list of maps, gbuffer, colour; '
+          '--instancing wants on, all, off or a list of maps, gbuffer, colour; '
           'got "$v"',
         ),
       },

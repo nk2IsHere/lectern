@@ -314,12 +314,13 @@ class TtShadows {
   static bool instancingDefault = true;
 
   /// Which of the two passes instance (the player's `--instancing` list).
-  static bool instanceMaps = true, instanceGBuffer = true;
+  static bool instanceMaps = true, instanceGBuffer = false;
 
   /// The fewest tiles (maps) or sets (G-buffer) a mesh's instanced draw
-  /// takes; fewer draw as before (perf3, measured: the instanced path's set
-  /// up costs more than a draw or two).
-  static int minMapGroup = 3, minGBufferGroup = 3;
+  /// takes; fewer draw as before (perf3, measured: a chunk's set up, its
+  /// viewports and tile matrices, costs more than a few draws; a crowd's
+  /// mesh is in 20 or more tiles).
+  static int minMapGroup = 6, minGBufferGroup = 3;
 
   /// The maps' and the G-buffer pass's instanced draws and the instances
   /// they drew (the run log).

@@ -68,8 +68,9 @@ class TtMeshInstancer implements OpaqueInstancer {
   static TtMeshInstancer? instance;
   static String note = 'not installed';
 
-  /// The player's `--instancing`.
-  static bool enabled = true;
+  /// The player's `--instancing` (off by default: measured, the colour
+  /// pass's instanced draws cost more than the draws they replace).
+  static bool enabled = false;
 
   final gpu.Shader _fragment, _unskinned, _skinned;
 
