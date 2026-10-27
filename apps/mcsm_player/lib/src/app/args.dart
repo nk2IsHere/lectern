@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -53,6 +53,7 @@ class PlayerArgs {
     this.sharedTargets = true,
     this.glowMaskOverPrepass = true,
     this.retainedDraws = true,
+    this.gcPaced = true,
     this.instancing = const {'maps'},
     this.renderScale = 1,
     this.audioMuted = false,
@@ -140,6 +141,11 @@ class PlayerArgs {
   /// item's draw recorded once and replayed, byte-identical to encoding it
   /// (mcsm_look_scene retained_occlusion.dart).
   final bool retainedDraws;
+
+  /// `--gc=paced` (the default): the Dart VM runs no idle-time collections
+  /// and checks its normal old-space thresholds once a frame (gc_pacing.dart,
+  /// perf4); `--gc=vm` leaves it to the VM's own policy.
+  final bool gcPaced;
 
   /// Instanced draws: a second copy of every skin's joints in one texture a
   /// frame (flutter_scene P36 JointPool), and draws that differ only per
@@ -356,6 +362,7 @@ class PlayerArgs {
         'shared-targets',
         'glow-mask',
         'retained',
+        'gc',
         'instancing',
         'render-scale',
         'render-quality',
@@ -593,6 +600,11 @@ class PlayerArgs {
         'on' => true,
         'off' => false,
         final v => throw UsageError('--retained wants on or off, got "$v"'),
+      },
+      gcPaced: switch (opts['gc'] ?? 'paced') {
+        'paced' => true,
+        'vm' => false,
+        final v => throw UsageError('--gc wants paced or vm, got "$v"'),
       },
       instancing: switch (opts['instancing'] ?? 'on') {
         'on' => const {'maps'},

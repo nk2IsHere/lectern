@@ -292,6 +292,7 @@ class _PlayerHostState extends State<PlayerHost> {
               keepTicking: widget.args.background,
               pads: _pads,
               inputDevice: widget.args.inputDevice,
+              gcPaced: widget.args.gcPaced,
               log: _log,
               debug: debug,
               golden: _golden,

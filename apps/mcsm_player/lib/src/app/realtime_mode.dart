@@ -33,6 +33,7 @@ import 'input_map.dart';
 import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
 
 import 'args.dart' show InputDevice;
+import 'gc_pacing.dart';
 import 'os_cursor.dart';
 import 'run_trace.dart';
 import 'session.dart';
@@ -57,8 +58,12 @@ class PlayerApp extends StatefulWidget {
     this.reviewAt,
     this.pads,
     this.inputDevice = InputDevice.auto,
+    this.gcPaced = false,
   });
   final Session session;
+
+  /// `--gc=paced`: no idle-time collections ([GcPacing]).
+  final bool gcPaced;
 
   /// The host's game pads (`--pad=on`), read once a frame.
   final HostPads? pads;
@@ -125,6 +130,9 @@ const _stripHidden = {'sound', 'visible', 'held', 'footstep', 'hitch'};
 class _PlayerAppState extends State<PlayerApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
+
+  /// The VM's collections at its normal thresholds only (perf4).
+  late final _gc = GcPacing(enabled: widget.gcPaced);
 
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
   /// frame timestamps, which fall behind real time when frames are slow.
@@ -564,6 +572,7 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    _gc.start();
     widget.session.onUiRendered = (scene, i) {
       _frames.paintedLayer(scene, 'ui$i');
       _history.paintedLayer(scene);
@@ -885,6 +894,8 @@ class _PlayerAppState extends State<PlayerApp>
       return;
     }
     _busy = true;
+    // The VM's threshold check for the frame (no idle-time collections).
+    _gc.frame();
     final prof = widget.debug.profiler;
     final tickStart = _clock.elapsedMicroseconds;
     prof?.beginFrame(t: s.runtime.time, dt: wall);
@@ -1025,6 +1036,7 @@ class _PlayerAppState extends State<PlayerApp>
     _gameFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
+    _gc.stop();
     super.dispose();
   }
 
