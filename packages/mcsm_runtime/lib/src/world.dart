@@ -26,6 +26,20 @@ class MapAgentNodes implements AgentNodes {
 
 /// A sim world's changes for a replica (perf plan C2): attachments, poses
 /// and anchors by lower-cased agent name (null: gone).
+/// One agent's anchor for [AgentWorld.takeDelta]'s `visitAnchors`: its name,
+/// translation and rotation.
+typedef AnchorVisit =
+    void Function(
+      String name,
+      double tx,
+      double ty,
+      double tz,
+      double qx,
+      double qy,
+      double qz,
+      double qw,
+    );
+
 final class WorldDelta {
   const WorldDelta({
     this.locations = const {},
@@ -133,7 +147,15 @@ class AgentWorld {
   /// What changed since the last delta: attachments, poses (by identity:
   /// each frame's are new maps) and [anchors] (every agent's current anchor
   /// by name, null without one; compared by value).
-  WorldDelta takeDelta({Map<String, JointValue?> anchors = const {}}) {
+  ///
+  /// [visitAnchors] instead of [anchors]: calls its argument with each
+  /// agent's name and anchor values (translation x, y, z; rotation x, y, z,
+  /// w), and only changed anchors become values (perf4: the same delta
+  /// without a JointValue and two map entries per agent per frame).
+  WorldDelta takeDelta({
+    Map<String, JointValue?> anchors = const {},
+    void Function(AnchorVisit visit)? visitAnchors,
+  }) {
     final locs = <String, LocationInfo?>{};
     for (final MapEntry(:key, :value) in _location.entries) {
       if (_sentLocation.containsKey(key) && _sentLocation[key] == value) {
@@ -150,17 +172,70 @@ class AgentWorld {
       _sentLocation.remove(k);
       removed.add(k);
     }
-    final now = <String, JointValue>{
-      for (final MapEntry(:key, :value) in anchors.entries)
-        if (value != null) lowerName(key): value,
-    };
+    final Map<String, JointValue?> anchorDelta;
+    if (visitAnchors != null) {
+      anchorDelta = _anchorDelta(visitAnchors);
+    } else {
+      final now = <String, JointValue>{
+        for (final MapEntry(:key, :value) in anchors.entries)
+          if (value != null) lowerName(key): value,
+      };
+      anchorDelta = _diff(now, _sentAnchors, _sameValue);
+    }
     return WorldDelta(
       locations: locs,
       poses: _diff(_poses, _sentPoses, identical),
       absolutePoses: _diff(_absolutePoses, _sentAbsolute, identical),
-      anchors: _diff(now, _sentAnchors, _sameValue),
+      anchors: anchorDelta,
       removedLocations: removed,
     );
+  }
+
+  // [_anchorDelta]'s visit stamps per lower-cased name, and a scratch value
+  // in float32 storage as a sent anchor holds it.
+  final _anchorStamp = <String, int>{};
+  int _anchorGen = 0;
+  final _anchorScratch = JointValue(Quaternion(0, 0, 0, 1), Vector3.zero());
+
+  /// `_diff` of every visited anchor (by lower-cased name; the first visit of
+  /// a name counts) against the last sent ones, as [takeDelta]'s map form
+  /// gives it: changed or new anchors in visit order, then the names not
+  /// visited (null) in the sent map's order.
+  Map<String, JointValue?> _anchorDelta(
+    void Function(AnchorVisit visit) visitAnchors,
+  ) {
+    final out = <String, JointValue?>{};
+    final gen = ++_anchorGen;
+    final stamp = _anchorStamp, sent = _sentAnchors, v = _anchorScratch;
+    final vq = v.rotation, vt = v.translation;
+    visitAnchors((name, tx, ty, tz, qx, qy, qz, qw) {
+      final key = lowerName(name);
+      if (stamp[key] == gen) return;
+      stamp[key] = gen;
+      // Through float32 storage, as the JointValue the map form built.
+      vq.setValues(qx, qy, qz, qw);
+      vt.setValues(tx, ty, tz);
+      final old = sent[key];
+      if (old != null && _sameValue(old, v)) return;
+      final copy = JointValue(
+        Quaternion(vq.x, vq.y, vq.z, vq.w),
+        Vector3(vt.x, vt.y, vt.z),
+      );
+      out[key] = copy;
+      sent[key] = copy;
+    });
+    List<String>? gone;
+    for (final k in sent.keys) {
+      if (stamp[k] != gen) (gone ??= []).add(k);
+    }
+    if (gone != null) {
+      for (final k in gone) {
+        out[k] = null;
+        sent.remove(k);
+        stamp.remove(k);
+      }
+    }
+    return out;
   }
 
   static bool _sameValue(JointValue a, JointValue b) =>

@@ -4,7 +4,6 @@
 import 'dart:io' show Platform;
 
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:vector_math/vector_math.dart';
 
 import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../lua/objects.dart' show symbolOfLua;
@@ -220,17 +219,6 @@ class FrameExtractor {
     if (order != null) _order = order;
     _sentStates = rt.states;
 
-    // Placement: anchors of every live agent (the first of a name).
-    final anchors = <String, JointValue?>{};
-    for (final a in game.scenes.liveAgents) {
-      final key = lowerName(a.name);
-      if (anchors.containsKey(key)) continue;
-      final p = a.position, q = a.rotation;
-      anchors[key] = JointValue(
-        Quaternion(q[0], q[1], q[2], q[3]),
-        Vector3(p[0], p[1], p[2]),
-      );
-    }
 
     List<LiveAgent>? live;
     if (game.scenes.liveVersion != _liveVersion) {
@@ -265,7 +253,16 @@ class FrameExtractor {
     final cursorSets = [..._cursorSets];
     _cursorSets.clear();
 
-    var world = rt.world.takeDelta(anchors: anchors);
+    // Placement: anchors of every live agent (the first of a name), only
+    // the changed ones as values (perf4).
+    var world = rt.world.takeDelta(
+      visitAnchors: (visit) {
+        for (final a in game.scenes.liveAgents) {
+          final p = a.position, q = a.rotation;
+          visit(a.name, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
+        }
+      },
+    );
     final packer = _packer;
     List<(int, List<String>)> skeletons = const [];
     if (packer != null) {
