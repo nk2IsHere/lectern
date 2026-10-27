@@ -206,6 +206,8 @@ class TtShadows {
 
   /// Sizes the atlas for this frame's [casters] maps.
   void _layout(int casters) {
+    _layoutFrame++;
+    if (_spareAtlases.isNotEmpty) _dropSpares();
     final (c, r) = layoutFor(casters);
     if (c == _cols && r == _tileRows) {
       _smallerFor = 0;
@@ -228,8 +230,42 @@ class TtShadows {
   final layouts = <String>[];
   var largestTiles = 0;
 
+  /// Atlases of earlier layouts by (columns, rows), with the frame each was
+  /// put aside: a layout that comes back within [spareFrames] takes its
+  /// atlas again (perf4: TownFairHall's crowd moves between 7×7, 6×6 and
+  /// 7×6 every few seconds, and each change made a new 150–200 MB atlas;
+  /// GPU memory goes only when the Dart object is collected, so it piled up
+  /// between collections). At most [maxSpares] are kept. Every frame that
+  /// reads the atlas clears it first (the pass opens with the first map
+  /// drawn; a frame with none reads no caster row), so an atlas taken again
+  /// draws as a new one.
+  final _spareAtlases = <(int, int), (gpu.Texture, int)>{};
+  (int, int)? _atlasSize;
+  var _layoutFrame = 0;
+  static const spareFrames = 600, maxSpares = 2;
+
+  void _dropSpares() {
+    _spareAtlases.removeWhere((_, v) => _layoutFrame - v.$2 > spareFrames);
+  }
+
   void _allocate() {
-    _atlas = _atlasTexture(_cols, _tileRows);
+    if ((_atlas, _atlasSize) case (final old?, final size?)) {
+      _spareAtlases[size] = (old, _layoutFrame);
+      if (_spareAtlases.length > maxSpares) {
+        (int, int)? oldest;
+        var at = 0;
+        _spareAtlases.forEach((k, v) {
+          if (oldest == null || v.$2 < at) {
+            oldest = k;
+            at = v.$2;
+          }
+        });
+        _spareAtlases.remove(oldest);
+      }
+    }
+    final size = (_cols, _tileRows);
+    _atlas = _spareAtlases.remove(size)?.$1 ?? _atlasTexture(_cols, _tileRows);
+    _atlasSize = size;
     _depth = _depthTexture(_cols, _tileRows);
     if (layouts.length == 16) layouts.removeAt(0);
     layouts.add('$_cols×$_tileRows');
