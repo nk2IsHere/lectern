@@ -154,6 +154,29 @@ Map<String, Set<String>> luaFamilies(
   return out;
 }
 
+/// Dialogs Lua names by a constant plus a number: Credits.lua's
+/// `FileSetExtension("ui_credits" .. episodeNumber, "dlog")`, the closing
+/// credits Menu_EndEpisode runs (Menu_ShowCreditsEnd("108")) and the main
+/// menu's Credits list (100 + i). For each constant with an underscore and
+/// no dot or space, the dialogs named it plus 1–4 digits.
+Set<String> luaNumberedDialogs(
+  Iterable<String> constants,
+  Iterable<String> files,
+) {
+  final byPrefix = <String, List<String>>{};
+  final numbered = RegExp(r'^(.*?)[0-9]{1,4}\.dlog$', caseSensitive: false);
+  for (final f in files) {
+    if (numbered.firstMatch(f) case final m?) {
+      (byPrefix[m[1]!.toLowerCase()] ??= []).add(f);
+    }
+  }
+  return {
+    for (final c in constants)
+      if (c.contains('_') && !c.contains('.') && !c.contains(' '))
+        ...?byPrefix[c.toLowerCase()],
+  };
+}
+
 /// Files Lua names through `string.format` patterns: a string constant with
 /// `%s`/`%d` and one of the Lua-named extensions (Crafting.lua's
 /// `"skM1_crafting%s.chore"`, the slot chores that place an item on the
@@ -482,6 +505,9 @@ SliceResult runSlice({
     // Files Lua names by concatenation (the QTE prompts' keyboard chores and
     // meshes).
     ...luaFamilyFiles(luaConstants, fileNames),
+    // Dialogs Lua names by a constant plus a number (the closing credits,
+    // ui_credits<episode>.dlog).
+    ...luaNumberedDialogs(luaConstants, fileNames),
     // Files Lua names by string.format (the crafting and item-placement
     // slot chores).
     ...luaFormatFiles([

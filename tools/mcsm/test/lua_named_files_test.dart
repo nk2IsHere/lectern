@@ -95,6 +95,21 @@ void main() {
     );
   });
 
+  test('Lua-built dialogs: a constant plus a number (Credits.lua\'s '
+      '"ui_credits" .. episodeNumber)', () {
+    final files = [
+      'ui_credits101.dlog',
+      'ui_credits108.dlog',
+      'ui_credits108_english.landb',
+      'ui_creditsExtra.dlog',
+      'env_arenaWalls.dlog',
+    ];
+    expect(luaNumberedDialogs(['ui_credits', 'env_arenaWalls'], files), {
+      'ui_credits101.dlog',
+      'ui_credits108.dlog',
+    });
+  });
+
   test('Lua-built families by prefix (the alternate meshes of a prompt '
       'icon)', () {
     final f = luaFamilies(
