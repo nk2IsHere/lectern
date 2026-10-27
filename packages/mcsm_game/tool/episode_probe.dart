@@ -22,6 +22,17 @@
 // untimed dialog choice on screen takes the least-tried option):
 // free-walk hubs and untimed choices advance without a route.
 // Chored movement: W, D, S or A held in turn until the chore advances.
+// Peek (Peek.lua, eModePeek): the least-tried shown direction is tapped
+// (its arrow key) like a reticle use. A voice line in a play mode (a nag
+// such as the maze's "Quickly, Jesse!") is no progress, and an ambient
+// exchange (an `_amb_` chore: a timed beat the player acts in, e.g. the
+// lab's douse-a-friend reticle) doesn't hold the driver back.
+// Death (Death.lua): Enter on the death screen (Death_OnButtonPress →
+// SaveLoad_AutoLoad, the last checkpoint), and the attempt goes on with
+// the uses and choices it has tried least: a timed choice round taken
+// since the last scene open before a death is answered from then on with
+// its least-tried option (one second in) instead of waiting for its
+// default.
 // --prefer=<agent>[:<verb>],…: in a free walk, use these first, in order,
 // each when it is on offer (the verb by its reticle text, e.g. Use).
 // --all-events: also write the whole runtime event log (events.jsonl) and
@@ -153,6 +164,19 @@ void main(List<String> args) {
   var heldSince = 0.0, heldAt = 0.0;
   var choicesUp = false;
   var lastChoices = <String>[];
+  var lastDeathPress = -1e9;
+  // Choice rounds taken since the last scene open: (round, option), the
+  // option's text or "default"; the rounds a death followed.
+  final takenSinceOpen = <(String, String)>[];
+  final deadly = <String>{};
+  var roundKey = '';
+  var roundOptions = <(int, String)>[];
+  double? pickRoundAt;
+  var roundToPick = false;
+  // Keys to release at a game time (a held tap: a key's begin and end in
+  // consecutive frames can both reach the input map before a script thread
+  // reads the state they set).
+  final releaseAt = <(double, InputEvent)>[];
   final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
   while (s.runtime.time < limit && s.sliceEnded == null) {
@@ -173,6 +197,11 @@ void main(List<String> args) {
       pilot.beforeTick();
       release.forEach(s.post);
       release.clear();
+      releaseAt.removeWhere((r) {
+        if (s.runtime.time < r.$1) return false;
+        s.post(r.$2);
+        return true;
+      });
       // Chored movement (ChoredMovement.lua: Jesse moves along a chore
       // while a direction relative to the camera is held): hold W, D, S or
       // A in turn until the chore's time advances.
@@ -242,6 +271,28 @@ void main(List<String> args) {
         }
       }
     }
+    // Death.lua's screen: Enter (Death.imap → Death_OnButtonPress, which
+    // reloads the last checkpoint through SaveLoad_AutoLoad).
+    if (freewalk != null && !replaying) {
+      final t = s.runtime.time;
+      final r = s.lua.sm.doString(
+        'return tostring(Death_InProgress ~= nil and Death_InProgress() '
+        'and SceneIsActive("ui_death"))',
+      );
+      if (r.isNotEmpty && r.first == 'true' && t - lastDeathPress > 2) {
+        if (t - lastDeathPress > 10) {
+          for (final (round, option) in takenSinceOpen) {
+            deadly.add(round);
+            tried['choice:$option'] = (tried['choice:$option'] ?? 0) + 1;
+          }
+          takenSinceOpen.clear();
+        }
+        lastDeathPress = t;
+        marks.add('${t.toStringAsFixed(1)} death: Enter');
+        s.post(InputEvent(13, 0));
+        releaseAt.add((t + 0.3, InputEvent(13, 1)));
+      }
+    }
     s.tick(dt ?? 1 / 30);
     final t = s.runtime.time;
     if (watch != null && t >= nextWatch) {
@@ -261,12 +312,41 @@ void main(List<String> args) {
             '${(c as Map)['text']}',
         ];
       }
-      if (type == 'choice') choicesUp = false;
+      if (type == 'choices') {
+        roundOptions = [
+          for (final c in (l['choices'] as List? ?? const []))
+            if ((c as Map)['text'] case final String text)
+              ((c['index'] as num).toInt(), text),
+        ];
+        roundKey = roundOptions.map((o) => o.$2).join('|');
+        pickRoundAt = freewalk != null && deadly.contains(roundKey)
+            ? t + 1.0
+            : null;
+        roundToPick = pickRoundAt != null;
+      }
+      if (type == 'choice') {
+        choicesUp = false;
+        pickRoundAt = null;
+        roundToPick = false;
+        final i = (l['index'] as num?)?.toInt();
+        final text = l['default'] == true
+            ? 'default'
+            : roundOptions.where((o) => o.$1 == i).firstOrNull?.$2 ?? '$i';
+        takenSinceOpen.add((roundKey, text));
+      }
+      if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
+        takenSinceOpen.clear();
+      }
       if (type == 'scene_open' && '${l['scene']}'.startsWith('adv_')) {
         marks.add(
           '${t.toStringAsFixed(1)} OPEN ${l['scene']} '
           '(wall ${sw.elapsed.inSeconds} s)',
         );
+      }
+      // A line in a play mode (a free walk's nag) is no progress.
+      if (type == 'line_start' && freewalk != null) {
+        final pm = s.lua.sm.doString('return tostring(Game_IsPlayMode())');
+        if (pm.isNotEmpty && pm.first == 'true') continue;
       }
       if (type == 'line_start' ||
           type == 'choices' ||
@@ -295,9 +375,14 @@ void main(List<String> args) {
 
     // A dialog exchange still playing (its node stays current until its
     // chore ends) is not a free walk waiting for the player.
+    // An ambient exchange (`_amb_` chore) is a timed beat the player acts
+    // in, not a cut to wait out.
     bool exchangePlaying() {
       for (final (id, _) in [...s.dlg.instances]) {
-        if (s.dlg.currentNode(id) is ExchangeNode) return true;
+        final n = s.dlg.currentNode(id);
+        if (n is ExchangeNode && !'${n.chore.file}'.contains('_amb_')) {
+          return true;
+        }
       }
       return false;
     }
@@ -312,6 +397,32 @@ void main(List<String> args) {
       return r.isNotEmpty && r.first == 'true';
     }
 
+    // A timed round a death followed: its least-tried option.
+    if (pickRoundAt case final at? when t >= at && choicesUp) {
+      // Dialog_ActivateChoice acts only once the choice UI is up (the
+      // Dialog mode).
+      final m = s.lua.sm.doString(
+        'return tostring(Game_GetMode() == eModeDialog)',
+      );
+      pickRoundAt = m.isNotEmpty && m.first == 'true' ? null : t + 0.5;
+    }
+    if (pickRoundAt == null && roundToPick) {
+      roundToPick = false;
+      var best = roundOptions.firstOrNull;
+      var n = 1 << 30;
+      for (final o in roundOptions) {
+        final c = tried['choice:${o.$2}'] ?? 0;
+        if (c < n) {
+          n = c;
+          best = o;
+        }
+      }
+      if (best != null) {
+        tried['choice:${best.$2}'] = n + 1;
+        marks.add('${t.toStringAsFixed(1)} retry choice ${best.$2}');
+        s.lua.sm.doString('Dialog_ActivateChoice(${best.$1 + 1})');
+      }
+    }
     if (freewalk != null &&
         !replaying &&
         t - progress > freewalk &&
@@ -391,6 +502,23 @@ void main(List<String> args) {
         ''');
         final cands = <String>[];
         final verbs = <String, String>{};
+        // Peek: the shown directions (logic_peek's "Peek - Chore <dir>"),
+        // unless a transition is under way.
+        final pk = s.lua.sm.doString(r'''
+          if Game_GetMode() ~= eModePeek or Peek_IsTransitioning() then
+            return ""
+          end
+          local out = {}
+          for _, d in ipairs({"Up", "Down", "Left", "Right"}) do
+            if AgentGetProperty("logic_peek", "Peek - Chore " .. d) then
+              table.insert(out, d)
+            end
+          end
+          return table.concat(out, ",")
+        ''');
+        for (final d in (pk.isEmpty ? '' : pk.first.toString()).split(',')) {
+          if (d.isNotEmpty) cands.add('peek#$d');
+        }
         for (final c in (r.isEmpty ? '' : r.first.toString()).split(',')) {
           final i = c.lastIndexOf('=');
           if (i < 0) continue;
@@ -432,7 +560,17 @@ void main(List<String> args) {
           final h = pick.lastIndexOf('#');
           final name = pick.substring(0, h), k = pick.substring(h + 1);
           marks.add('${t.toStringAsFixed(1)} freewalk use $pick');
-          if (k == '0') {
+          if (name == 'peek') {
+            // Peek.imap: the arrow key's begin starts the peek chore.
+            final key = const {
+              'Up': 38,
+              'Down': 40,
+              'Left': 37,
+              'Right': 39,
+            }[k]!;
+            s.post(InputEvent(key, 0));
+            releaseAt.add((t + 0.5, InputEvent(key, 1)));
+          } else if (k == '0') {
             s.lua.sm.doString('''
               local a = AgentFind("$name")
               ThreadStart(function() AgentPathToAgent(Game_GetPlayer(), a) end)
