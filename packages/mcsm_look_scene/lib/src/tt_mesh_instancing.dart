@@ -100,6 +100,9 @@ class TtMeshInstancer implements OpaqueInstancer {
   @override
   void beginPass() {
     if (_keys.length > 4096) _keys.clear();
+    // This pass's skins claim joint-pool places of their own (a look without
+    // shadows has no render that starts them).
+    JointPool.instance.beginRender();
   }
 
   /// The fewest draws a run merges (perf3, measured: shorter runs cost more
@@ -124,6 +127,9 @@ class TtMeshInstancer implements OpaqueInstancer {
     Object pipeline,
   ) {
     if (!enabled) return null;
+    // A skinned draw needs its skin's place in the joint pool this render.
+    final pooled =
+        geometry is SkinnedGeometry && (item.skin?.claimPoolBase() ?? -1) >= 0;
     final c = _cache[item];
     if (c != null &&
         identical(c.material, material) &&
@@ -137,12 +143,12 @@ class TtMeshInstancer implements OpaqueInstancer {
         c.depthLayer == material.depthLayer &&
         c.tieBreak == material.tieBreakRank &&
         c.depthBias == material.depthBias &&
-        c.pooled == ((item.skin?.poolBase ?? -1) >= 0) &&
+        c.pooled == pooled &&
         identical(c.morph, item.morphWeights) &&
         identical(c.instances, item.instanceTransforms)) {
       return c.key;
     }
-    final key = _keyOf(item, geometry, material, pipeline);
+    final key = _keyOf(item, geometry, material, pipeline, pooled);
     if (material is PreprocessedMaterial) {
       _cache[item] = _ItemKey(
         material,
@@ -155,7 +161,7 @@ class TtMeshInstancer implements OpaqueInstancer {
         material.depthLayer,
         material.tieBreakRank,
         material.depthBias,
-        (item.skin?.poolBase ?? -1) >= 0,
+        pooled,
         item.morphWeights,
         item.instanceTransforms,
         key,
@@ -169,6 +175,7 @@ class TtMeshInstancer implements OpaqueInstancer {
     Geometry geometry,
     Material material,
     Object pipeline,
+    bool pooled,
   ) {
     if (material is! PreprocessedMaterial) return _no('not an fmat');
     if (!isTtMeshMaterial(material)) return _no('not TtMesh');
@@ -188,7 +195,7 @@ class TtMeshInstancer implements OpaqueInstancer {
     if (geometry.hasCustomAttributes) return _no('custom streams');
     final bool skinned;
     if (geometry is SkinnedGeometry) {
-      if ((item.skin?.poolBase ?? -1) < 0) return _no('skin not in the pool');
+      if (!pooled) return _no('skin not in the pool');
       if (geometry.vertexStreamCount != 1) return _no('skinned streams');
       skinned = true;
     } else if (geometry is UnskinnedGeometry &&
@@ -286,10 +293,7 @@ class TtMeshInstancer implements OpaqueInstancer {
         final pool = JointPool.instance;
         final bases = Float32List(4 * n);
         for (var i = 0; i < n; i++) {
-          final it = items[start + i];
-          // This frame's matrices into the pool (P4), before the submit.
-          it.flushJoints();
-          bases[4 * i] = it.skin!.poolBase.toDouble();
+          bases[4 * i] = items[start + i].skin!.poolBase.toDouble();
         }
         geometry
           ..setJointsTexture(pool.texture, pool.edge)

@@ -103,22 +103,6 @@ base class Skin {
   /// The companion [getTextureWidth] returns the same edge length so the
   /// vertex shader can index into the texture.
   gpu.Texture getJointsTexture() {
-    // mcsm P36: a place in the frame's joint pool too, for the passes that
-    // draw several skins in one instanced draw.
-    if (JointPool.enabled) {
-      final pool = JointPool.instance..beginUse();
-      if (_poolGeneration == pool.generation && _poolBase >= 0) {
-        // This frame's pose goes into the same place (nothing read it yet).
-        _poolFlushed = false;
-      } else {
-        final base = pool.claim(joints.length);
-        _poolBase = base;
-        _poolGeneration = pool.generation;
-        _poolFlushed = false;
-      }
-    } else {
-      _poolBase = -1;
-    }
     final int dimensionSize = _jointsTextureEdge(joints.length);
 
     // Drop the ring if the texture size changed (joint count is fixed
@@ -153,10 +137,7 @@ base class Skin {
   /// Computes this frame's joint matrices into the slot the last
   /// [getJointsTexture] claimed and uploads them, if not done yet.
   void flushJointsUpload() {
-    if (!_uploadPending) {
-      _flushPool();
-      return;
-    }
+    if (!_uploadPending) return;
     _uploadPending = false;
     final dimensionSize = _jointsTextureDimension;
     // 64 bytes per matrix. 4 bytes per pixel.
@@ -198,7 +179,6 @@ base class Skin {
       final floatOffset = jointIndex * 16;
       jointMatrixFloats.setRange(floatOffset, floatOffset + 16, matrix.storage);
     }
-    _flushPool();
     // On Vulkan an upload is a synchronous submit that waits for the GPU
     // backlog, so it runs only for skins a frame draws. mcsm P27: the
     // upload joins the submission's batch (one buffer, one blit pass, one
@@ -221,28 +201,31 @@ base class Skin {
     JointUploads.instance.add(texture, jointMatrixFloats);
   }
 
-  // mcsm P36: this frame's matrix base in the joint pool (-1: the skin's own
-  // texture), the pool generation it was claimed in, and whether its
-  // matrices were written there.
+  // mcsm P36: this skin's matrix base in the joint pool (-1: none) and the
+  // pool generation it was claimed in.
   int _poolBase = -1;
   int _poolGeneration = -1;
-  bool _poolFlushed = false;
 
-  /// This skin's first matrix in the joint pool's current slot this frame,
-  /// or -1 (no pool, or it didn't fit) (mcsm P36).
+  /// This skin's first matrix in the joint pool for the current render, or
+  /// -1 (not claimed, or it didn't fit) (mcsm P36).
   int get poolBase =>
-      _poolBase >= 0 && _poolGeneration == JointPool.instance.generation
-      ? _poolBase
-      : -1;
+      _poolGeneration == JointPool.instance.generation ? _poolBase : -1;
 
-  /// This frame's matrices (computed by [flushJointsUpload]) into the pool,
-  /// once.
-  void _flushPool() {
-    if (_poolBase < 0 || _poolFlushed) return;
+  /// A place in the joint pool for the current render (claimed by the
+  /// first instanced pass that draws this skin; its matrices computed if no
+  /// pass did yet, and copied there), or -1 (no pool, or it didn't fit).
+  int claimPoolBase() {
+    if (!JointPool.enabled) return -1;
+    final pool = JointPool.instance;
+    if (_poolGeneration == pool.generation) return _poolBase;
+    flushJointsUpload();
     final m = _jointMatrixFloats;
-    if (m == null) return;
-    _poolFlushed = true;
-    JointPool.instance.write(m, joints.length, _poolBase, _poolGeneration);
+    _poolGeneration = pool.generation;
+    _poolBase = m == null ? -1 : pool.claim(joints.length);
+    if (_poolBase >= 0) {
+      pool.write(m!, joints.length, _poolBase, pool.generation);
+    }
+    return _poolBase;
   }
 
   /// The joint matrices last computed by [flushJointsUpload] (tests).
@@ -385,25 +368,24 @@ final class JointUploads {
   }
 }
 
-/// mcsm P36: the frame's joint pool. Every skin's joint matrices for a frame
-/// go into one square RGBA32F texture (a ring of [ringSize], so a slot the
-/// GPU may still read isn't rewritten), each skin from the matrix base it
-/// claimed when it took its frame slot ([Skin.getJointsTexture], the scene's
-/// pre-pass). Skinned draws then differ only by that base (FrameInfo's
-/// `joint_base`, or per instance), so draws of one skinned mesh for several
-/// agents can share one instanced draw.
+/// mcsm P36: the joint pool. A second copy of the joint matrices of the
+/// skins an instanced pass draws, in one square RGBA32F texture (a ring of
+/// [ringSize], so a slot the GPU may still read isn't rewritten), each skin
+/// at the matrix base it claims ([Skin.claimPoolBase]) when the first such
+/// pass of a render draws it. Those draws then differ only by that base, per
+/// instance, so one skinned mesh drawn for several agents shares one draw.
+/// Every other draw keeps the skin's own texture.
 ///
-/// A skin's matrices are still computed only when a pass first binds it
-/// (P4), straight into its slot's CPU copy; the rows written since the last
-/// submission go to the GPU just before the next one: a slot's first upload
-/// as a direct write when no submitted work still reads it (mcsm7, as P33),
-/// later ones as a blit of the rows written (P27's batch, sent at once).
-/// Each joint is the same matrix in the same 4 texels a skin's own texture
-/// held, read at texel centres, so the bits drawn are the same.
+/// A claim copies the skin's matrices (computed once, P4) into the slot's
+/// CPU copy; the rows written since the last submission go to the GPU just
+/// before the next one: a slot's first upload as a direct write when no
+/// submitted work still reads it (mcsm7, as P33), later ones as a blit of
+/// the rows written (P27's batch, sent at once). Each joint is the same
+/// matrix in the same 4 texels, read at texel centres, so the bits drawn are
+/// the same.
 ///
-/// A new slot starts with the first claim after the current one went to the
-/// GPU. A skin the slot can't hold keeps its own texture for that frame, and
-/// the pool grows for the next.
+/// Each render starts a new slot ([beginRender]). A skin the slot can't hold
+/// draws on its own that render, and the pool grows for the next.
 final class JointPool {
   JointPool._() {
     // P27's batch registers its own listener when first made; made here, not
@@ -423,7 +405,7 @@ final class JointPool {
 
   /// The current slot's edge in texels (a power of two; edge²/4 matrices).
   int get edge => _edges[_cursor];
-  int _wantEdge = 256;
+  int _wantEdge = 128;
 
   /// Bumped whenever claims start in a new slot.
   int get generation => _generation;
@@ -431,7 +413,7 @@ final class JointPool {
 
   final List<gpu.Texture?> _ring = List.filled(ringSize, null);
   final List<Float32List?> _cpu = List.filled(ringSize, null);
-  final List<int> _edges = List.filled(ringSize, 256);
+  final List<int> _edges = List.filled(ringSize, 128);
   final List<int> _readThrough = List.filled(ringSize, 0);
   final List<bool> _uploaded = List.filled(ringSize, false);
   // Per slot, the matrices written since its last upload: [lo, hi).
@@ -456,10 +438,10 @@ final class JointPool {
     if (_used > 0) _sent = true;
   }
 
-  /// Starts over at 256² with nothing claimed (tests).
+  /// Starts over at 128² with nothing claimed (tests).
   @visibleForTesting
   void debugReset() {
-    _wantEdge = 256;
+    _wantEdge = 128;
     _advance();
   }
 
@@ -477,16 +459,16 @@ final class JointPool {
     );
   }
 
-  /// The first matrix of [count] for this frame, or -1 when the slot can't
-  /// hold them (the pool grows for the next frame).
-  /// Starts a new slot if the current one went to the GPU (a skin taking
-  /// its frame slot calls it first).
-  void beginUse() {
-    if (_sent) _advance();
+  /// Starts a render's claims in a new slot (the passes that instance call it
+  /// as the render begins: mcsm_look_scene's TtShadows.render), unless the
+  /// current slot holds nothing.
+  void beginRender() {
+    if (_used > 0 || _sent) _advance();
   }
 
+  /// The first matrix of [count] for this render, or -1 when the slot can't
+  /// hold them (the pool grows for the next).
   int claim(int count) {
-    if (_sent) _advance();
     final e = _edges[_cursor];
     if (_used + count > e * e ~/ 4) {
       overflows++;

@@ -28,8 +28,8 @@
 ### 1. Joint pool (flutter_scene P36)
 
 Skinned items can't share a draw while each skin has its own joints texture.
-- A second copy of every skin's joint matrices for the frame goes into one RGBA32F texture (a ring of 3, square, a power of two, 256² to start: 16,384 matrices; TownFairHall has 5,890 joints).
-- Each skin claims a matrix base when it takes its frame slot (`Skin.getJointsTexture`, the scene's pre-pass). Its matrices are still computed only when a pass first binds it (P4), once, and copied there.
+- A second copy of the joint matrices of the skins an instanced pass draws goes into one RGBA32F texture (a ring of 3, square, a power of two, 128² to start: 4,096 matrices; it grows).
+- Each skin claims a matrix base when the first instanced pass of a render draws it (`Skin.claimPoolBase`); each render starts a new slot. Its matrices are still computed once a frame (P4) and copied there.
 - Before each submission the rows written since the last one go to the GPU: a slot's first upload by a direct write (mcsm7 bit 16, its readers done), else by a blit of those rows (P27's batch).
 - Only the instanced passes read the pool; every other draw keeps the skin's own texture and the body's own lookup. (Built first as the only copy, with `FrameInfo.joint_base` in the lookup: under Metal's fast math even a base of 0 gave some vertex positions other bits, and frames changed.)
 - A skin that doesn't fit this frame has no place (its draws stay single) and the pool grows for the next frame. `JointPool.enabled` (the player's `--instancing`).

@@ -110,8 +110,8 @@ void main() {
     });
     tearDown(() => JointPool.enabled = false);
 
-    test('skins keep their own textures and also get places in the pool; a '
-        'flush writes the same matrices there as joint × inverse bind', () {
+    test('skins keep their own textures; a claim copies the same matrices as '
+        'joint × inverse bind to the skin\'s base in the pool', () {
       final (sceneA, _, skinA, jointsA) = skinned();
       final (sceneB, _, skinB, jointsB) = skinned();
       jointsB[0].localTransform = Matrix4.translationValues(4, 5, 6);
@@ -119,10 +119,10 @@ void main() {
       sceneB.update(0);
       final a = itemOf(sceneA), b = itemOf(sceneB);
       expect(identical(a.jointsTexture, b.jointsTexture), isFalse);
-      expect(skinA.poolBase, 0);
-      expect(skinB.poolBase, 2);
-      a.flushJoints();
-      b.flushJoints();
+      expect(skinA.poolBase, -1);
+      expect(skinA.claimPoolBase(), 0);
+      expect(skinB.claimPoolBase(), 2);
+      expect(skinA.claimPoolBase(), 0);
       final m = JointPool.instance.debugSlotFloats!;
       for (final (skin, joints, base) in [
         (skinA, jointsA, 0),
@@ -140,36 +140,30 @@ void main() {
       }
     });
 
-    test('claims after an upload start a new slot; a frame not drawn keeps '
-        'its place', () {
+    test('a render starts a new slot; claims from the last one lapse', () {
       final (scene, _, skin, _) = skinned();
       scene.update(0);
-      final item = itemOf(scene);
+      expect(skin.claimPoolBase(), 0);
       final g = JointPool.instance.generation;
-      scene.update(0);
-      expect(JointPool.instance.generation, g);
-      expect(skin.poolBase, 0);
-      item.flushJoints();
-      JointPool.instance.debugUpload();
-      scene.update(0);
+      JointPool.instance.beginRender();
       expect(JointPool.instance.generation, g + 1);
-      expect(skin.poolBase, 0);
+      expect(skin.poolBase, -1);
+      scene.update(0);
+      expect(skin.claimPoolBase(), 0);
     });
 
-    test('a skin that does not fit has no place this frame and the pool '
-        'grows for the next slot', () {
+    test('a skin that does not fit has no place this render and the pool '
+        'grows for the next', () {
       final pool = JointPool.instance;
-      // Fill the 256² slot (16,384 matrices) but one.
-      expect(pool.claim(256 * 256 ~/ 4 - 1), 0);
+      // Fill the 128² slot (4,096 matrices) but one.
+      expect(pool.claim(128 * 128 ~/ 4 - 1), 0);
       final (scene, _, skin, _) = skinned();
       scene.update(0);
-      expect(skin.poolBase, -1);
-      final item = itemOf(scene);
-      item.flushJoints();
-      pool.debugUpload();
+      expect(skin.claimPoolBase(), -1);
+      pool.beginRender();
       scene.update(0);
-      expect(pool.edge, 512);
-      expect(skin.poolBase, 0);
+      expect(pool.edge, 256);
+      expect(skin.claimPoolBase(), 0);
     });
   });
 }

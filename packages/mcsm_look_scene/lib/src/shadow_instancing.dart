@@ -89,7 +89,7 @@ extension _ShadowInstancing on TtShadows {
   bool _instanceable(RenderItem it, gpu.Texture pool) {
     final g = it.geometry;
     return g is SkinnedGeometry &&
-        (it.skin?.poolBase ?? -1) >= 0 &&
+        it.skin != null &&
         it.morphWeights == null &&
         it.instanceTransforms == null &&
         !hasMeshDrawSelector(it) &&
@@ -117,13 +117,18 @@ extension _ShadowInstancing on TtShadows {
     return true;
   }
 
-  /// Adds [it] (accepted, instanceable) for tile [tile] to its group.
-  void _addToGroup(
+  /// Adds [it] (accepted, instanceable) for tile [tile] to its group; false
+  /// when its skin has no place in the joint pool (it draws on its own).
+  bool _addToGroup(
     Map<Geometry, List<_MapGroup>> byGeometry,
     List<_MapGroup> order,
     RenderItem it,
     int tile,
   ) {
+    // This render's place in the joint pool (its matrices computed and
+    // copied there before the pass is submitted).
+    final base = it.skin!.claimPoolBase();
+    if (base < 0) return false;
     final m = it.material as PreprocessedMaterial;
     final materialCull = m.renderCullMode;
     // As ShadowEncoder culls a depth-surface caster: its material's culling,
@@ -166,12 +171,10 @@ extension _ShadowInstancing on TtShadows {
       list.add(group);
       order.add(group);
     }
-    // This frame's matrices into the pool (P4: computed when a pass first
-    // binds the skin), before the pass is submitted.
-    it.flushJoints();
     group.tiles.add(tile);
-    group.bases.add(it.skin!.poolBase);
+    group.bases.add(base);
     group.items.add(it);
+    return true;
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -366,7 +369,8 @@ extension _GBufferInstancing on TtShadows {
           !surfaces.containsKey(m) ||
           !_instanceableSkin(it, pool) ||
           (keepSingle?.call(it) ?? false) ||
-          !_casterAccepted(it, frustum, scratch)) {
+          !_casterAccepted(it, frustum, scratch) ||
+          it.skin!.claimPoolBase() < 0) {
         rest.add(it);
         continue;
       }
@@ -431,7 +435,7 @@ extension _GBufferInstancing on TtShadows {
   bool _instanceableSkin(RenderItem it, gpu.Texture pool) {
     final g = it.geometry;
     return g is SkinnedGeometry &&
-        (it.skin?.poolBase ?? -1) >= 0 &&
+        it.skin != null &&
         it.morphWeights == null &&
         it.instanceTransforms == null &&
         !hasMeshDrawSelector(it) &&
@@ -470,10 +474,7 @@ extension _GBufferInstancing on TtShadows {
         final n = group.items.length;
         final instances = Float32List(4 * n);
         for (var i = 0; i < n; i++) {
-          final it = group.items[i];
-          // This frame's matrices into the pool (P4), before the submit.
-          it.flushJoints();
-          instances[4 * i] = it.skin!.poolBase.toDouble();
+          instances[4 * i] = group.items[i].skin!.poolBase.toDouble();
         }
         final g = group.geometry
           ..setJointsTexture(pool, edge)

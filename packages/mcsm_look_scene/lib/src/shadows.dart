@@ -916,6 +916,9 @@ class TtShadows {
     // The look opens the frame (LookBinding.beforeRender); called on its
     // own (tests, or bounds of its own) this render opens it.
     if (_ownsBounds || !bounds.live) bounds.beginFrame(scene.renderScene);
+    // This render's claims in the joint pool start in a slot of their own
+    // (flutter_scene P36; the maps, the G-buffer and the colour pass claim).
+    if (JointPool.enabled) JointPool.instance.beginRender();
     _checkPending();
     try {
       _render(scene, viewProjection, cullToView);
@@ -1019,7 +1022,10 @@ class TtShadows {
     // perf3: where the backend has viewport arrays, the casters' skinned
     // TtMesh sets are drawn as instanced draws across the tiles
     // (shadow_instancing.dart); the rest, and every set elsewhere, per tile.
-    final instanced = _mapsInstanced;
+    // Meshes drawn by at least [minMapGroup] casters (only those can share an
+    // instanced draw); with none the maps draw per tile as before.
+    final shared = _mapsInstanced ? _sharedGeometries(visible) : null;
+    final instanced = shared != null && shared.isNotEmpty;
     final pool = instanced ? JointPool.instance.texture : null;
     final groups = <Geometry, List<_MapGroup>>{};
     final groupOrder = <_MapGroup>[];
@@ -1081,9 +1087,6 @@ class TtShadows {
       _encoder = null;
     }
 
-    // Meshes drawn by at least [minMapGroup] casters (only those can share an
-    // instanced draw; the rest skip the grouping's work).
-    final shared = instanced ? _sharedGeometries(visible) : null;
     // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
     // one item per pipeline below.
     for (final (c, items) in PipelineWarm.active ? const <Never>[] : visible) {
@@ -1124,9 +1127,8 @@ class TtShadows {
             continue;
           }
           if (!_casterAccepted(it, frustum, scratch)) continue;
-          if (_instanceable(it, pool!)) {
-            _addToGroup(groups, groupOrder, it, count);
-          } else {
+          if (!_instanceable(it, pool!) ||
+              !_addToGroup(groups, groupOrder, it, count)) {
             rest.add(it);
           }
         }
@@ -1203,9 +1205,10 @@ class TtShadows {
           gpu.mcsmViewportArrays) {
         final pool = JointPool.instance.texture;
         for (final it in scene.renderScene.items) {
-          if (!_instanceable(it, pool)) continue;
           final order = <_MapGroup>[];
-          _addToGroup({}, order, it, 0);
+          if (!_instanceable(it, pool) || !_addToGroup({}, order, it, 0)) {
+            continue;
+          }
           _tileMatrices.setRange(0, 16, Matrix4.identity().storage);
           _drawGroups(passOf(), order, _tileMatrices, pool, JointPool.instance.edge);
           break;
