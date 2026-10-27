@@ -195,6 +195,9 @@ void main(List<String> args) {
   final qteShowingKey = symbolOfLua('QTE - Showing Next Prompt');
   var lastPick = -1e9;
   var lastPopupCheck = -1e9, lastPopupPress = -1e9;
+  // The free-run steering key held (65 A, 68 D) and when it was decided.
+  int? steerKey;
+  var lastSteer = -1e9;
   double? popupSince;
   // Game_EndEpisode("Menu", "Menu_Main") after the credits: the main menu
   // opens, and the episode has ended.
@@ -346,6 +349,34 @@ void main(List<String> args) {
         }
       }
     }
+    // A free run (Chase.lua: the QTE agent's "QTE - Player Movement
+    // Script" Chase_Move, A/D move Jesse sideways): steer clear of the
+    // enabled fail triggers ahead (Ep108's lava race: lava falls and the
+    // hopscotch's missing stones), toward the nearest free lane.
+    if (freewalk != null && !replaying) {
+      final t = s.runtime.time;
+      if (t - lastSteer >= 0.1) {
+        lastSteer = t;
+        final r = s.lua.sm.doString(_steerLua);
+        final want = switch (r.isEmpty ? '' : r.first.toString()) {
+          'A' => 65,
+          'D' => 68,
+          _ => null,
+        };
+        if (want != steerKey) {
+          if (steerKey case final k?) {
+            s.keysDown.remove(k);
+            s.post(InputEvent(k, 1));
+          }
+          if (want != null) {
+            s.keysDown.add(want);
+            s.post(InputEvent(want, 0));
+            marks.add('${t.toStringAsFixed(1)} steer ${r.first}');
+          }
+          steerKey = want;
+        }
+      }
+    }
     s.tick(dt ?? 1 / 30);
     final t = s.runtime.time;
     if (watch != null && t >= nextWatch) {
@@ -429,6 +460,8 @@ void main(List<String> args) {
       }
     }
     seen = lines.length;
+    // The main menu: the episode is over (and Game.lua's names are gone).
+    if (mainMenu) break;
     // A QTE showing a prompt is the autopilot's (an agent prompt waits for
     // the reticle to select the agent): the free-walk driver keeps off.
     bool qteShowing() {
@@ -772,6 +805,80 @@ void main(List<String> args) {
   print('unbound: ${unbound.length}');
   exit(0);
 }
+
+/// The free-run steering key: "A", "D" or "" (none). Active while a QTE
+/// agent of the game scene moves the player through Chase_Move. The enabled
+/// triggers named "*fail*" within 12 m ahead (in the camera's frame, Jesse
+/// running away from it) block their x span plus a margin; the target is
+/// the free x nearest Jesse's. A moves Jesse along −x when Jesse is at
+/// negative camera z (Chase.lua's update flips the stick when z > 0).
+const _steerLua = r'''
+local scene = Game_GetScene and Game_GetScene()
+local p = Game_GetPlayer and Game_GetPlayer()
+if not scene or not p or not Game_ModeIsOnStack(eModeQTE) then return "" end
+local active = false
+for _, a in ipairs(SceneGetAgents(scene)) do
+  if a.mProps["QTE - Player Movement Enabled"]
+      and a.mProps["QTE - Player Movement Script"] == "Chase_Move" then
+    active = true
+    break
+  end
+end
+if not active then return "" end
+local cam = AgentGetCamera(p)
+if not cam then return "" end
+local pp = AgentWorldToLocal(cam, AgentGetWorldPos(p))
+local fwd = pp.z > 0 and 1 or -1
+local margin = 0.6
+local spans = {}
+for _, a in ipairs(SceneGetAgents(scene)) do
+  local name = string.lower(AgentGetName(a))
+  if string.find(name, "fail") and a.mProps["Trigger Enabled"] then
+    local sp = AgentGetSceneProperties(a)
+    local mn, mx = sp["Extents Min"], sp["Extents Max"]
+    if mn and mx then
+      local x0, x1, z0, z1 = 1e9, -1e9, 1e9, -1e9
+      for _, cx in ipairs({mn.x, mx.x}) do
+        for _, cy in ipairs({mn.y, mx.y}) do
+          for _, cz in ipairs({mn.z, mx.z}) do
+            local w = AgentLocalToWorld(a, Vector(cx, cy, cz))
+            local c = AgentWorldToLocal(cam, w)
+            x0 = math.min(x0, c.x) x1 = math.max(x1, c.x)
+            z0 = math.min(z0, c.z) z1 = math.max(z1, c.z)
+          end
+        end
+      end
+      local near = math.min((z0 - pp.z) * fwd, (z1 - pp.z) * fwd)
+      local far = math.max((z0 - pp.z) * fwd, (z1 - pp.z) * fwd)
+      if far > -0.3 and near < 12 then
+        table.insert(spans, {x0 - margin, x1 + margin})
+      end
+    end
+  end
+end
+local function blocked(x)
+  for _, s in ipairs(spans) do
+    if x > s[1] and x < s[2] then return true end
+  end
+  return false
+end
+if not blocked(pp.x) then return "" end
+local best, bestd
+for _, s in ipairs(spans) do
+  for _, x in ipairs({s[1] - 0.05, s[2] + 0.05}) do
+    if not blocked(x) then
+      local d = math.abs(x - pp.x)
+      if not bestd or d < bestd then best, bestd = x, d end
+    end
+  end
+end
+if not best then return "" end
+local dx = best - pp.x
+-- A: camera x falls when Jesse is at negative z, rises at positive z.
+local aSign = pp.z > 0 and 1 or -1
+if (dx > 0) == (aSign > 0) then return "A" end
+return "D"
+''';
 
 /// Lays out Crafting.lua's first open recipe: returns what it placed, or ""
 /// when not crafting. The recipe list is a local of Crafting.lua (an
