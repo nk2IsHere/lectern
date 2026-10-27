@@ -88,7 +88,8 @@ int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
   }
   final reg = ChoiceRegistration(dlg, node, [
     for (final c in visible)
-      ChoiceInstance(m, dlg, c, presentation: presentationProps(m, dlg, c)),
+      if (reachesRegistrable(m, dlg, c))
+        ChoiceInstance(m, dlg, c, presentation: presentationProps(m, dlg, c)),
   ]);
   ctx.choices[node.id] = reg;
   for (final f in m.onChoicesRegistered) {
@@ -185,6 +186,48 @@ DlgChoiceEntry _entry(
                     .toDouble())
         : null,
   );
+}
+
+/// Registration's Evaluation A (0x7c0990 → 0x7cc950 → 0x7cb940, criteria
+/// Flags 1): from [choice]'s link target to the first visible node whose
+/// class-flag word has bit 0; with none the choice is not registered
+/// [EXE 0x7c0e05]. Words [EXE vtable slot 3]: Exchange 0x51, Choices 0x61,
+/// Logic/Chore/Exit/Idle/Script/Wait 0x01 have it; Conditional 0x62 (its
+/// first visible case's chain is searched), Jump 0x02, Start 0x42, Text
+/// 0x54, Notes 0x48 don't. Modelled as a walk like [presentationProps]; a
+/// visible Jump, Sequence, Parallel or Marker counts as a match (their
+/// evaluation is untraced: the choice stays, as before). It matters once a
+/// choice's Conditional has used up its diesOff cases: Ep108's Clutch talk
+/// in env_snowyVillage (choice 94fe2aa6ccd806c2, whose two cases carry the
+/// topic texts) drops out instead of staying as a blank option that loops.
+bool reachesRegistrable(DlgManager m, FlowDoc dlg, FlowChild choice) {
+  final seen = <int>{};
+  bool walk(int id) {
+    var cur = id;
+    while (cur != nullDlgObjId && seen.add(cur)) {
+      final n = dlg.node(cur);
+      if (n == null) return false;
+      if (m.isVisible(n.visibility, n.id)) {
+        switch (n) {
+          case ConditionalNode():
+            for (final c in n.cases) {
+              if (!m.isVisible(c.visibility, c.id)) continue;
+              if (dlg.node(c.link.id) == null) continue;
+              if (walk(c.link.id)) return true;
+              break;
+            }
+          case StartNode() || TextNode() || NotesNode():
+            break;
+          default:
+            return true;
+        }
+      }
+      cur = n.next.id;
+    }
+    return false;
+  }
+
+  return walk(choice.link.id);
 }
 
 /// The presentation keys (module_dlg_choice_presentation.prop):

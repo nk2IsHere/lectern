@@ -314,4 +314,35 @@ void main() {
     // The walk takes no ids: registration's ids are unchanged.
     expect(c.map((e) => e.choiceId), [3, 4]);
   });
+
+  // Registration's Evaluation A (0x7c0990 → 0x7cc950, [EXE 0x7c0e05]): a
+  // choice whose link reaches no visible node with class-flag bit 0 is not
+  // registered — once its Conditional's cases are all hidden (or died), the
+  // choice drops out (Ep108 env_snowyVillage, Clutch's topics).
+  test('a choice whose Conditional has no visible case is not registered', () {
+    host.visibility['return hidden\n'] = ['false'];
+    final d = round(
+      choices: [choiceC(0x40, 40, 4, text: 367345863), choiceC(0x41, 50, 4)],
+      extra: [
+        condN(50, [
+          child(
+            ChildKind.conditionalCase,
+            0x51,
+            41,
+            50,
+            visibility: visScript('hidden'),
+          ),
+          child(
+            ChildKind.conditionalCase,
+            0x52,
+            42,
+            50,
+            visibility: visScript('hidden'),
+          ),
+        ], 0),
+      ],
+    );
+    final id = toChoices(d);
+    expect(m.choices(id).map((e) => e.objectId), ['dlg_id: 64']);
+  });
 }
