@@ -3,7 +3,8 @@ import 'package:telltale/telltale.dart';
 /// Where a slice walk reads game files from.
 abstract interface class SliceInput {
   /// The parsed MetaFile root of [name], or null when it isn't available.
-  /// May throw [TelltaleFormatError] for an unparseable file.
+  /// May throw [TelltaleFormatError] for an unparseable file, and
+  /// [ExeCannotLoadError] for one the exe can't load.
   Object? root(String name);
 
   /// The file name whose `crc64OfName` is [crc] (the install's file dictionary).
@@ -505,6 +506,14 @@ class SliceWalk {
       Object? r;
       try {
         r = input.root(name);
+      } on ExeCannotLoadError catch (e) {
+        // The game's load fails: the resource is missing to it, and the
+        // slice doesn't carry it.
+        files[ext]?.remove(name);
+        unresolved.add(
+          Unresolved(name, ext, name, 'exe cannot load: ${e.message}'),
+        );
+        continue;
       } on TelltaleFormatError catch (e) {
         unresolved.add(
           Unresolved(name, ext, name, 'parse error: ${e.message}'),

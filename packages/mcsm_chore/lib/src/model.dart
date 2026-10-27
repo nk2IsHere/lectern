@@ -736,10 +736,12 @@ ResourceData _resource(Map<String, Object?> r) {
     final keyed = '${v[r'$type']}'.startsWith('KeyframedValue<')
         ? v
         : v.entries
-                  .where((e) => e.key.startsWith('Baseclass_KeyframedValue<'))
-                  .map((e) => e.value)
-                  .firstOrNull
-              as Map<String, Object?>? ??
+                      .where(
+                        (e) => e.key.startsWith('Baseclass_KeyframedValue<'),
+                      )
+                      .map((e) => e.value)
+                      .firstOrNull
+                  as Map<String, Object?>? ??
               v;
     final c = Control.fromKeyframed(keyed);
     if (c.kind == 7 && c.name == 'absoluteNode') {

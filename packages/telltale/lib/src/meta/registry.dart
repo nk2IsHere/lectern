@@ -55,6 +55,7 @@ class MetaTypeRegistry {
     for (final u in unnamed) {
       _names[u.crc] = u.name;
       _crcs[u.name] = u.crc;
+      if (!u.exeKnows) _exeUnknown.add(u.crc);
     }
   }
 
@@ -69,6 +70,11 @@ class MetaTypeRegistry {
   final Map<String, List<MemberDesc>> _members;
   final Map<int, String> _names = {};
   final Map<String, int> _crcs = {};
+  final Set<int> _exeUnknown = {};
+
+  /// Whether GameApp.exe has a description for the class of [crc64] (false
+  /// only for the unnamed classes it can't load).
+  bool exeKnows(int crc64) => !_exeUnknown.contains(crc64);
 
   static const _scriptEnum = [MemberDesc('mCurValue', 'String', 0)];
 

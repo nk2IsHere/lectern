@@ -63,6 +63,14 @@ class SessionFlowHost implements FlowHost {
   @override
   FlowController? playExchange(ExchangeNode node, int priority) {
     final file = node.chore.file;
+    // A chore the exe can't load (a class it has no description for) goes
+    // the null-chore way: Ep107 portalNetwork_16's exchange plays an
+    // unnamed chore at 9900 for two frames and none of its two recorded
+    // lines [ORACLE 2026-10-27, frames 4172 → 4174].
+    if (file != null && session.slice.exeCannotLoad(file)) {
+      if (!node.entries.any((e) => e.type == 1)) return null;
+      return _generatedChore(node, choreFailed: true);
+    }
     if (node.chore.isNull || file == null || file.isEmpty) {
       // The exe sets the node done (status 3, 0x96e1e3) before it looks for
       // a chore, and builds an "Exchange-generated chore" only from the
@@ -88,9 +96,15 @@ class SessionFlowHost implements FlowHost {
   /// generator's resource step traced (0x7c9140 per line), so it is named.
   static const generatedChoreName = 'Exchange-generated chore';
 
-  FlowController? _generatedChore(ExchangeNode node) {
+  FlowController? _generatedChore(
+    ExchangeNode node, {
+    bool choreFailed = false,
+  }) {
     final slice = session.slice;
-    for (final l in node.lines?.lines ?? const <ExchangeLine>[]) {
+    for (final l
+        in choreFailed
+            ? const <ExchangeLine>[]
+            : node.lines?.lines ?? const <ExchangeLine>[]) {
       final line = slice.lineById(l.langId);
       final voice = line?.voice ?? '${l.langId}';
       if (File('${slice.root}/audio/voice/$voice.mp3').existsSync() ||

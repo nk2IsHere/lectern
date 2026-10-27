@@ -24,6 +24,18 @@ class MetaFile {
   }) : _defaultStored = defaultStored,
        _defaultInflated = defaultInflated;
 
+  /// Why GameApp.exe can't load this file: a class in its table the exe has
+  /// no description for (unnamed_types.dart); null when it can.
+  String? get exeLoadFailure {
+    for (final c in header.classes) {
+      if (!_reg.exeKnows(c.typeCrc)) {
+        return 'class ${_reg.typeNameOf(c.typeCrc) ?? hex64(c.typeCrc)} '
+            'is unknown to GameApp.exe';
+      }
+    }
+    return null;
+  }
+
   static MetaFile parse(ByteSource src, MetaTypeRegistry reg) {
     final h = parseMetaHeader(src);
     final names = <String, int>{};

@@ -28,9 +28,17 @@ class VfsSliceInput implements SliceInput {
   final _props = <String, Object?>{};
   final reg = MetaTypeRegistry.s1;
 
+  /// [name] parsed; an [ExeCannotLoadError] when the exe can't load it (it
+  /// holds a class the exe has no description for), so the slice treats it
+  /// as the game does: missing.
   MetaFile? file(String name) {
     final c = vfs.resolve(name);
-    return c == null ? null : MetaFile.parse(c.open(), reg);
+    if (c == null) return null;
+    final f = MetaFile.parse(c.open(), reg);
+    if (f.exeLoadFailure case final why?) {
+      throw ExeCannotLoadError(why, source: name);
+    }
+    return f;
   }
 
   @override

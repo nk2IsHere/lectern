@@ -74,10 +74,7 @@ JointOps boneOps(SkeletonJoint j) {
   if (axis.length < 1e-9) return JointOps(scale: l);
   return JointOps(
     scale: l,
-    adjust: quatAxisAngle(
-      axis.normalized(),
-      libm.acos(d.clamp(-1.0, 1.0)),
-    ),
+    adjust: quatAxisAngle(axis.normalized(), libm.acos(d.clamp(-1.0, 1.0))),
   );
 }
 
@@ -185,7 +182,12 @@ class SliceIndex {
         ),
     ];
     for (final u in (m['unresolved'] as List? ?? const []).cast<Map>()) {
-      if (u['ref'] case final String ref) _unresolved.add(lowerName(ref));
+      if (u['ref'] case final String ref) {
+        _unresolved.add(lowerName(ref));
+        if ('${u['reason']}'.startsWith('exe cannot load')) {
+          _exeCannotLoad.add(lowerName(ref));
+        }
+      }
     }
     for (final r in (m['references'] as List? ?? const []).cast<Map>()) {
       if (r['event'] case final String e) _events[r['ref'] as String] = e;
@@ -259,6 +261,11 @@ class SliceIndex {
 
   final _agents = <String, SliceAgent>{};
   final _unresolved = <String>{};
+  final _exeCannotLoad = <String>{};
+
+  /// Whether the manifest lists [ref] as a file GameApp.exe can't load (a
+  /// class it has no description for): to the game it is missing.
+  bool exeCannotLoad(String ref) => _exeCannotLoad.contains(lowerName(ref));
 
   /// Whether the manifest lists [ref] (a file name) as unresolved.
   bool isUnresolved(String ref) => _unresolved.contains(lowerName(ref));
@@ -641,7 +648,9 @@ class SliceIndex {
       final exact = File('$root/json/prop/$file.json');
       if (exact.existsSync()) return exact;
       listing ??= {
-        for (final f in Directory('$root/json/prop').listSync().whereType<File>())
+        for (final f in Directory(
+          '$root/json/prop',
+        ).listSync().whereType<File>())
           f.uri.pathSegments.last.toLowerCase(): f.path,
       };
       final path = listing!['$file.json'.toLowerCase()];
