@@ -145,6 +145,48 @@ void main() {
       },
     );
 
+    // Ep105 chickenCrossing_10's empty "Scene: Location Info" on the crown:
+    // AddAnimation registers every transient value, keys or not, and while
+    // it gives nothing E holds R's live value; the key leaves E (firing the
+    // callbacks) only with the chore.
+    test('a transient value with no keys holds an E key mirroring R until its '
+        'chore ends (0x95fae0, 0x95ed30)', () async {
+      fx.chore(
+        'empty.chore',
+        chore(
+          'empty.chore',
+          1,
+          [
+            resource(
+              resName: '3333333333333333',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('bool', 'Runtime: Visible', [], flags: 0x05100000),
+              ],
+            ),
+          ],
+          [
+            ('Reuben', [0]),
+          ],
+        ),
+      );
+      final rt = runtime();
+      rt.properties('Reuben')['Runtime: Visible'] = true;
+      final e = rt.agentTransientSet('Reuben');
+      final key = keyOf('Runtime: Visible');
+      final h = rt.playChore('empty.chore');
+      await run(rt, 0.3);
+      expect(e.own(key)?.value, true);
+      rt.properties('Reuben')['Runtime: Visible'] = false;
+      await run(rt, 0.1);
+      expect(e.own(key)?.value, false);
+      expect(rt.properties('Reuben')['Runtime: Visible'], false);
+      await run(rt, 1);
+      expect(h.isPlaying, isFalse);
+      expect(e.own(key), isNull);
+    });
+
     // use_chestA_1's flint and steel (REPORT-montage-bugs bug 3): the clip's
     // persistent hide equals the transient one, and still reaches R.
     test('a persistent value under an equal transient one still lands in R '

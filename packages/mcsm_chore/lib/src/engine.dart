@@ -58,6 +58,7 @@ class AgentState {
   /// persistent values of the same key.
   final Map<String, Object?> transientProperties;
 
+
   /// The mover (`absoluteNode` blocking tracks, clip movers), when driven.
   final JointValue? mover;
 
@@ -1148,6 +1149,7 @@ class ChoreEngine {
   AgentState _finish(String agent, _Layer? layer) {
     final parts = layer?.parts();
     if (layer == null) {
+      _heldByAgent.remove(agent);
       // Undriven again: every joint holds its current value, so the state
       // is the one the last undriven frame made (nothing wrote since).
       final c = _current[lowerName(agent)];
@@ -1172,6 +1174,9 @@ class ChoreEngine {
         }
       });
     }
+    // Registered transient keys with no value this frame (no keys, or no
+    // contribution): E keeps R's live value for them ([transientHeldOf]).
+    _noteHeld(agent, parts?.heldSets, transient);
     return _withMovers(
       AgentState(pose, props, null, 0, null, absolute, transient),
       agent,
@@ -1367,6 +1372,75 @@ class ChoreEngine {
   /// [frame] is an outer resource's targeted-blocking T: it is composed onto
   /// every non-additive mover entry of this (nested) agent (REPORT-blocking-
   /// movers §2 S5).
+  /// The transient (0x100000) kind-5 values of [ai]'s resources by key crc:
+  /// AnimationManager::AddAnimation (0x95fae0, 0x95ffa5–0x960147) registers
+  /// each at Play in map +0x44, a value with no keys included, whatever its
+  /// block; values the resource drops (group include without the
+  /// non-skeletal pref, 0x7e04f6; 0x400000 under mFlags & 1, 0x7df9b1) are
+  /// left out. Fixed per instance.
+  Set<String> _transientKeys(ChoreAgentInst ai) =>
+      _transientKeysOf[ai] ??= () {
+        final out = <String>{};
+        final agentDrops = ai.agent.flags & 1 != 0;
+        for (final b in ai.bindings) {
+          final r = b.resource;
+          if (r.groupInclude.isNotEmpty &&
+              !groupFilterIncludesNonSkeleton &&
+              ai.agent.flags & 2 == 0) {
+            continue;
+          }
+          for (final c in r.controlList) {
+            if (c.disabled ||
+                c.kind != _kindProperty ||
+                c.flags & 0x100000 == 0) {
+              continue;
+            }
+            if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
+              continue;
+            }
+            out.add(_name(c));
+          }
+        }
+        return out;
+      }();
+
+  final _transientKeysOf = Expando<Set<String>>('transient keys');
+
+  /// The agent's registered transient keys with no value this frame, by
+  /// name: AnimationManager::AddAnimation (0x95fae0) makes a node in map
+  /// +0x44 for every kind-5 0x100000 value of the chore agent at Play, and
+  /// while the mixed contribution is 0 step 16 writes R's live value into E
+  /// (0x95ee97–0x95eede), so the E key stays and its removal at the chore's
+  /// end fires the callbacks (REPORT-property-restore Q1–Q2). Valid until
+  /// the next [evaluateValues].
+  Set<String> transientHeldOf(String agent) =>
+      _heldByAgent[agent] ?? const {};
+
+  final _heldByAgent = <String, Set<String>>{};
+
+  void _noteHeld(
+    String agent,
+    List<Set<String>>? sets,
+    Map<String, Object?> transient,
+  ) {
+    Set<String>? held;
+    if (sets != null) {
+      for (final set in sets) {
+        for (final crc in set) {
+          final name = _names[crc] ?? crc;
+          if (transient.containsKey(name)) continue;
+          held ??= (_heldByAgent[agent]?..clear()) ?? {};
+          held.add(name);
+        }
+      }
+    }
+    if (held == null) {
+      _heldByAgent.remove(agent);
+    } else {
+      _heldByAgent[agent] = held;
+    }
+  }
+
   _Layer _gather(ChoreAgentInst ai, SkeletonData? sk, {JointValue? frame}) {
     final layer = _layer(sk);
     final f = _frame, jl = layer.joints;
@@ -1375,6 +1449,10 @@ class ChoreEngine {
     // mFlags & 1 of the resource (0x569bc7) or the receiving chore agent
     // (0x7df9b1).
     final agentDrops = ai.agent.flags & 1 != 0;
+    if (_wantValues) {
+      final hk = _transientKeys(ai);
+      if (hk.isNotEmpty) (layer.heldSets ??= []).add(hk);
+    }
     // Indexed, and no per-binding closures (perf4: each allocated a
     // context and a closure per binding per frame).
     final bindings = ai.bindings;
@@ -2045,6 +2123,11 @@ class _Layer {
   List<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
   Map<int, List<MixEntry<JointValue>>>? _private;
 
+  /// The transient (0x100000) property keys registered by the chore agents
+  /// gathered into this layer (AddAnimation's map +0x44 nodes), by key crc:
+  /// the instances' cached sets, not copied.
+  List<Set<String>>? heldSets;
+
   Map<String, List<MixEntry<Object?>>> get props => _props ??= {};
   Map<String, MixOps<Object?>> get propOps => _propOps ??= {};
   List<MixEntry<JointValue>> get mover => _mover ??= [];
@@ -2147,6 +2230,7 @@ class _Layer {
               for (final MapEntry(:key, :value) in private.entries)
                 key: mixJointParts(value, const JointOps()),
             },
+      heldSets,
     );
   }
 
@@ -2188,6 +2272,19 @@ class _Layer {
           maskScale: maskScale,
         );
       });
+    }
+    if (!dropProps && p.heldSets != null) {
+      final to = heldSets ??= [];
+      for (final set in p.heldSets!) {
+        to.add(
+          dropLocation && set.any((k) => k.startsWith(_locationKey))
+              ? {
+                  for (final k in set)
+                    if (!k.startsWith(_locationKey)) k,
+                }
+              : set,
+        );
+      }
     }
     if (!dropProps && p.private.isNotEmpty) {
       for (final MapEntry(:key, :value) in p.private.entries) {
@@ -2245,6 +2342,7 @@ class _Parts {
     this.relative,
     this.transient,
     this.private = const {},
+    this.heldSets,
   ]);
 
   /// The joint entries, not yet mixed ([JointFrame.mix] per joint).
@@ -2255,6 +2353,9 @@ class _Parts {
 
   /// [_Layer.private] mixed, by host joint index.
   final Map<int, MixParts<JointValue>> private;
+
+  /// [_Layer.heldSets].
+  final List<Set<String>>? heldSets;
 }
 
 /// Float properties through [FloatOps], as Object? values.

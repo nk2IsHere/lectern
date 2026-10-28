@@ -73,9 +73,16 @@ class PropertyView {
   /// go into the transient props E, and a key no chore drives any more is
   /// removed from E (with a notification), so the runtime value shows again
   /// (REPORT-property-restore Q1–Q2).
+  ///
+  /// [held]: transient keys a playing chore registered that give no value
+  /// this frame; E holds R's live value for them (step 16 writes the base,
+  /// R with parents, when the mixed contribution is 0: 0x95ee97–0x95eede),
+  /// only for keys the agent's props define (AddAnimation skips the others,
+  /// 0x95ffc0), so their removal at the chore's end fires the callbacks.
   void applyChoreOutput(
     Map<String, Object?> props, [
     Map<String, Object?> transientProps = const {},
+    Set<String> held = const {},
   ]) {
     // forEach: no MapEntry per key (perf4).
     if (props.isNotEmpty) {
@@ -91,7 +98,7 @@ class PropertyView {
       if (transientProps.isNotEmpty) applyChoreOutput(transientProps);
       return;
     }
-    if (transientProps.isEmpty && _held.isEmpty) return;
+    if (transientProps.isEmpty && held.isEmpty && _held.isEmpty) return;
     final driven = <int>{};
     transientProps.forEach((key, value) {
       final crc = keyOf(key);
@@ -101,6 +108,17 @@ class PropertyView {
       e.setLocal(crc, before?.type ?? inferPropType(value), value);
       _notify(key, before, crc);
     });
+    for (final key in held) {
+      final crc = keyOf(key);
+      final before = set.get(crc);
+      if (before == null) continue;
+      final base = set.endTarget.get(crc);
+      if (base == null) continue;
+      driven.add(crc);
+      _held[crc] = key;
+      e.setLocal(crc, base.type, base.value);
+      _notify(key, before, crc);
+    }
     for (final crc in [..._held.keys]) {
       if (driven.contains(crc)) continue;
       final key = _held.remove(crc)!;

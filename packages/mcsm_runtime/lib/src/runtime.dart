@@ -587,7 +587,11 @@ class Runtime {
       for (final MapEntry(:key, :value) in states.entries) {
         properties(
           key,
-        ).applyChoreOutput(value.properties, value.transientProperties);
+        ).applyChoreOutput(
+          value.properties,
+          value.transientProperties,
+          engine.transientHeldOf(key),
+        );
       }
       return;
     }
@@ -635,7 +639,11 @@ class Runtime {
       final value = values[i]!;
       properties(
         keys[i],
-      ).applyChoreOutput(value.properties, value.transientProperties);
+      ).applyChoreOutput(
+          value.properties,
+          value.transientProperties,
+          engine.transientHeldOf(keys[i]),
+        );
     }
     // The frame's states aren't kept past it from here.
     if (n > 0) values.fillRange(0, n, null);
