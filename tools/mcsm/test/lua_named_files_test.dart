@@ -95,6 +95,23 @@ void main() {
     );
   });
 
+  test('Lua-built Text2 image tags: "<ui_legend_" .. button .. ".d3dtx" '
+      '(the legend\'s button glyphs)', () {
+    final files = [
+      'ui_legend_faceButtonDown.d3dtx',
+      'ui_legend_faceButtonLeft.d3dtx',
+      'ui_legend_shoulderButtonRight.d3dtx',
+      'ui_legend_faceButtonLeft.prop',
+      'ui_legend_a_b.d3dtx',
+      'ui_legendButton_button.d3dtx',
+    ];
+    expect(luaTagTextures(['<ui_legend_', '<', '<Project>', 'ui_x'], files), {
+      'ui_legend_faceButtonDown.d3dtx',
+      'ui_legend_faceButtonLeft.d3dtx',
+      'ui_legend_shoulderButtonRight.d3dtx',
+    });
+  });
+
   test('Lua-built dialogs: a constant plus a number (Credits.lua\'s '
       '"ui_credits" .. episodeNumber)', () {
     final files = [

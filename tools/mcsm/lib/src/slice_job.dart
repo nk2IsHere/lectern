@@ -190,6 +190,34 @@ Map<String, Set<String>> luaFamilies(
   return out;
 }
 
+/// Textures Lua names inside a Text2 image tag built by concatenation:
+/// UI_Legend.lua's `"<ui_legend_" .. buttonName .. ".d3dtx: " .. pos ..
+/// ">"`, the legend's button glyphs (faceButtonLeft/Up/Right, the shoulder
+/// buttons…). For each constant that is a tag's start (`<` and a name
+/// prefix, no dot or space), the textures named the prefix plus an
+/// alphanumeric suffix (at most 24 characters), at most 64 per constant.
+Set<String> luaTagTextures(
+  Iterable<String> constants,
+  Iterable<String> files,
+) {
+  final tag = RegExp(r'^<([A-Za-z][A-Za-z0-9_]{3,})$');
+  final suffix = RegExp(r'^[A-Za-z0-9]{1,24}\.d3dtx$', caseSensitive: false);
+  final out = <String>{};
+  for (final c in constants) {
+    final m = tag.firstMatch(c);
+    if (m == null) continue;
+    final prefix = m[1]!.toLowerCase();
+    final family = [
+      for (final f in files)
+        if (f.toLowerCase().startsWith(prefix) &&
+            suffix.hasMatch(f.substring(prefix.length)))
+          f,
+    ];
+    if (family.length <= 64) out.addAll(family);
+  }
+  return out;
+}
+
 /// Dialogs Lua names by a constant plus a number: Credits.lua's
 /// `FileSetExtension("ui_credits" .. episodeNumber, "dlog")`, the closing
 /// credits Menu_EndEpisode runs (Menu_ShowCreditsEnd("108")) and the main
@@ -643,6 +671,9 @@ SliceResult runSlice({
     // Dialogs Lua names by a constant plus a number (the closing credits,
     // ui_credits<episode>.dlog).
     ...luaNumberedDialogs(luaConstants, fileNames),
+    // Textures Lua names in a Text2 image tag by concatenation (the
+    // legend's button glyphs, ui_legend_<button>.d3dtx).
+    ...luaTagTextures(luaConstants, fileNames),
     // Files Lua names by string.format (the crafting and item-placement
     // slot chores).
     ...luaFormatFiles([
