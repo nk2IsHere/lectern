@@ -27,7 +27,7 @@ pub enum Kind {
     Failed,
 }
 
-pub const TAPS: usize = 4;
+pub const TAPS: usize = 6;
 
 /// The render thread's view of a source. Only the render thread writes it
 /// once the source is shared (atomics with relaxed order: plain loads and
@@ -46,6 +46,11 @@ pub struct View {
     pub clock: AtomicI64,
     /// A tap opened for a prefetch: the frame its ring starts at (0: none).
     pub tcue: [AtomicI64; TAPS],
+    /// The reader that reads each tap (0: none): a playing sound keeps its
+    /// own stream, as each FMOD stream instance has its own decoder.
+    pub towner: [AtomicI64; TAPS],
+    /// The last reader id given out.
+    pub readers: AtomicI64,
 }
 
 pub struct Src {
@@ -79,6 +84,8 @@ impl Src {
                 ntaps: AtomicUsize::new(if kind == Kind::Stream { 1 } else { 0 }),
                 clock: AtomicI64::new(0),
                 tcue: [const { AtomicI64::new(0) }; TAPS],
+                towner: [const { AtomicI64::new(0) }; TAPS],
+                readers: AtomicI64::new(0),
             },
         }
     }

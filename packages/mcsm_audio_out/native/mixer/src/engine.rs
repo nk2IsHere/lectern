@@ -765,12 +765,90 @@ impl Strip {
 struct Reader {
     src: SrcRef,
     one: [f32; 16],
+    /// Real time, a stream: the tap this reader reads ([NO_TAP] until its
+    /// first read), and its id for the tap's owner mark.
+    tap: usize,
+    id: i64,
 }
+
+const NO_TAP: usize = usize::MAX;
 
 impl Reader {
     fn new(src: SrcRef) -> Reader {
-        Reader { src, one: [0.0; 16] }
+        Reader { src, one: [0.0; 16], tap: NO_TAP, id: 0 }
     }
+}
+
+impl Drop for Reader {
+    /// Gives its tap back (atomics only: the render thread drops readers).
+    fn drop(&mut self) {
+        if self.tap < crate::source::TAPS {
+            let _ = self.src.view.towner[self.tap].compare_exchange(self.id, 0, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+}
+
+/// The tap reader [rd] reads at [frame] (a stream). A playing sound keeps a
+/// tap of its own, as each FMOD stream instance has its own decoder: several
+/// sounds of one streamed waveform (a walla's layers, each at its own random
+/// start) shared taps by position and seeked each other's rings away, so all
+/// of them read silence for half a second (run 20261027-213511 at 3586.8 s:
+/// four layers of `townfairhall_crowd quiet confused murmuring_loop_mix`
+/// around 29.8 s). A jump the engine cued (stream_cue) moves the reader to
+/// the cued tap; with every tap owned, readers share by position as before.
+fn reader_tap(sh: &Shared, rd: &mut Reader, frame: i64) -> usize {
+    let s = &rd.src;
+    let v = &s.view;
+    let g = |a: &std::sync::atomic::AtomicI64| a.load(Ordering::Relaxed);
+    let n = v.ntaps.load(Ordering::Relaxed);
+    if rd.id == 0 {
+        rd.id = v.readers.fetch_add(1, Ordering::Relaxed) + 1;
+    }
+    let mine = rd.tap < n && g(&v.towner[rd.tap]) == rd.id;
+    let covers = |i: usize| frame >= g(&v.tstart[i]) - 2 && frame <= g(&v.tend[i]) + 4096;
+    if mine && covers(rd.tap) {
+        return rd.tap;
+    }
+    // A free tap whose window holds the frame (a cue made for this jump, or
+    // one another reader let go), else any free tap, else a new one.
+    let mut pick = None;
+    for i in 0..n {
+        if g(&v.towner[i]) == 0 && covers(i) {
+            pick = Some(i);
+            break;
+        }
+    }
+    if pick.is_none() && mine {
+        // Its own tap, moved (a jump nothing cued).
+        return rd.tap;
+    }
+    if pick.is_none() {
+        pick = (0..n).find(|&i| g(&v.towner[i]) == 0);
+        if let Some(i) = pick {
+            if let Some(st) = s.taps[i].get() {
+                st.prefetch(frame);
+            }
+        }
+    }
+    if pick.is_none() && n < crate::source::TAPS {
+        v.tcue[n].store(if frame > 0 { frame } else { 0 }, Ordering::Relaxed);
+        if sh.requests.push((s.clone(), n)).is_ok() {
+            v.ntaps.store(n + 1, Ordering::Relaxed);
+            v.tstart[n].store(frame, Ordering::Relaxed);
+            v.tend[n].store(frame, Ordering::Relaxed);
+            pick = Some(n);
+        }
+    }
+    let Some(t) = pick else {
+        // Every tap is some reader's: share by position.
+        return stream_tap(sh, s, frame);
+    };
+    if mine {
+        v.towner[rd.tap].store(0, Ordering::Relaxed);
+    }
+    v.towner[t].store(rd.id, Ordering::Relaxed);
+    rd.tap = t;
+    t
 }
 
 fn stream_tap(sh: &Shared, s: &SrcRef, frame: i64) -> usize {
@@ -845,7 +923,7 @@ fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
     } else {
         let mut least = usize::MAX;
         for i in 0..n {
-            if i != now && (least == usize::MAX || g(&v.tused[i]) < g(&v.tused[least])) {
+            if i != now && g(&v.towner[i]) == 0 && (least == usize::MAX || g(&v.tused[i]) < g(&v.tused[least])) {
                 least = i;
             }
         }
@@ -870,36 +948,35 @@ fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
 /// offset past the stream's head (a loop's random start) read ~0.4 s of
 /// silence while the feeder sought there (run 20261027-213511: bursts of
 /// "audio stream underrun" as walla and ambience loops started).
-fn stream_ready_at(sh: &Shared, s: &SrcRef, frame: i64) -> bool {
-    if s.kind != Kind::Stream || !sh.hold_streams {
+fn stream_ready_at(sh: &Shared, rd: &mut Reader, frame: i64) -> bool {
+    if rd.src.kind != Kind::Stream || !sh.hold_streams {
         return true;
     }
-    let n = s.view.ntaps.load(Ordering::Relaxed);
-    for t in s.taps.iter().take(n) {
-        if let Some(st) = t.get() {
-            if st.ready() == 1 && st.has(frame) {
-                return true;
-            }
-        }
-    }
-    stream_cue(sh, s, frame);
-    false
+    let t = reader_tap(sh, rd, frame);
+    rd.src.taps[t].get().is_some_and(|st| st.ready() == 1 && st.has(frame))
 }
 
 /// PcmSource.read.
-fn src_read(sh: &Shared, s: &SrcRef, out: &mut [f32], frame: i64, count: i64) -> i64 {
-    let ch = s.channels();
-    let frames = s.frames();
+fn src_read(sh: &Shared, rd: &mut Reader, out: Option<&mut [f32]>, frame: i64, count: i64) -> i64 {
+    let ch = rd.src.channels();
+    let frames = rd.src.frames();
     if frame < 0 || frame >= frames {
         return 0;
     }
-    if s.kind == Kind::Stream && count <= 0 {
+    let stream = rd.src.kind == Kind::Stream;
+    if stream && count <= 0 {
         return 0;
     }
     let n = (frames - frame).clamp(0, count);
     let len = (n * ch) as usize;
-    if s.kind == Kind::Stream {
-        let t = stream_tap(sh, s, frame);
+    let tap = if stream { reader_tap(sh, rd, frame) } else { 0 };
+    let Reader { src: s, one, .. } = rd;
+    let out: &mut [f32] = match out {
+        Some(o) => o,
+        None => &mut one[..],
+    };
+    if stream {
+        let t = tap;
         let v = &s.view;
         v.tstart[t].store(frame, Ordering::Relaxed);
         v.tend[t].store(frame + n, Ordering::Relaxed);
@@ -943,12 +1020,11 @@ fn reader_add(
     pan_l: f64,
     pan_r: f64,
 ) -> bool {
-    let src = &rd.src;
-    let frames = src.frames();
+    let frames = rd.src.frames();
     if frames <= 0 {
         return false;
     }
-    let ch = src.channels();
+    let ch = rd.src.channels();
     let mut pos = *posp;
     let first = if pos < 0.0 { 0 } else { dfloor(pos) };
     let last = dfloor(pos + n as f64 * rate) + 1;
@@ -961,7 +1037,7 @@ fn reader_add(
     let (mut base, mut have) = (first, 0i64);
     if span > 0 {
         have = span.min(room);
-        src_read(sh, src, chunk, first, have);
+        src_read(sh, rd, Some(&mut *chunk), first, have);
     }
     for i in 0..n {
         if pos >= frames as f64 {
@@ -982,10 +1058,10 @@ fn reader_add(
         }
         let (l0, r0, l1, r1);
         if lp {
-            src_read(sh, src, &mut rd.one, f, 1);
+            src_read(sh, rd, None, f, 1);
             l0 = rd.one[0] as f64;
             r0 = if ch > 1 { rd.one[1] as f64 } else { l0 };
-            src_read(sh, src, &mut rd.one, if f + 1 < frames { f + 1 } else { 0 }, 1);
+            src_read(sh, rd, None, if f + 1 < frames { f + 1 } else { 0 }, 1);
             l1 = rd.one[0] as f64;
             r1 = if ch > 1 { rd.one[1] as f64 } else { l1 };
         } else {
@@ -993,7 +1069,7 @@ fn reader_add(
             if f < base || hi >= base + have {
                 base = f;
                 have = (end - f + 1).min(room);
-                src_read(sh, src, chunk, f, have);
+                src_read(sh, rd, Some(&mut *chunk), f, have);
             }
             let k = ((f - base) * ch) as usize;
             l0 = chunk[k] as f64;
@@ -2431,12 +2507,12 @@ impl Inst {
         let bus = s.bus;
         let Sound { delay, body, .. } = s;
         let Body::Voice { reader, rate, gain, lp, pos, pan, fade_from, faded, bend, armed } = body else { unreachable!() };
-        let src = &reader.src;
-        if !src.ready() || (*armed && !stream_ready_at(cx.sh, src, dfloor(dmax(*pos, 0.0)))) {
+        if !reader.src.ready() || (*armed && !stream_ready_at(cx.sh, reader, dfloor(dmax(*pos, 0.0)))) {
             *delay = (*delay - frames).max(0);
             return true;
         }
         *armed = false;
+        let src = &reader.src;
         let at = *delay;
         *delay = 0;
         if at >= frames {
@@ -2825,20 +2901,21 @@ impl Inst {
             if self.locked[k].is_none() {
                 self.locked[k] = self.lock(cx, p);
             }
-            if let Some(s) = &self.locked[k] {
+            let first = !self.locked.iter().flatten().any(|l| l.started);
+            if let Some(s) = &mut self.locked[k] {
                 if !s.reader.src.ready() {
                     return;
                 }
                 // Before the event's first timelocked sound plays, a stream
                 // that can't serve its start position holds the timeline
                 // (as its opening does); later ones read what is there.
-                if !s.started && !self.locked.iter().flatten().any(|l| l.started) {
+                if !s.started && first {
                     let len = s.reader.src.frames();
                     let mut pos = (self.cursor - p.start) as f64 * s.rate + s.seek;
                     if len > 0 && pos >= len as f64 {
                         pos = dmod(pos, len as f64);
                     }
-                    if !stream_ready_at(cx.sh, &s.reader.src, dfloor(pos)) {
+                    if !stream_ready_at(cx.sh, &mut s.reader, dfloor(pos)) {
                         return;
                     }
                 }
