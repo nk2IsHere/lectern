@@ -901,8 +901,10 @@ fn stream_cue(sh: &Shared, s: &SrcRef, frame: i64) {
     let v = &s.view;
     let g = |a: &std::sync::atomic::AtomicI64| a.load(Ordering::Relaxed);
     let n = v.ntaps.load(Ordering::Relaxed);
+    // A tap no reader owns already there (another reader's own tap isn't
+    // one the jumping reader will read).
     for i in 0..n {
-        if frame >= g(&v.tstart[i]) - 2 && frame <= g(&v.tend[i]) + 4096 {
+        if g(&v.towner[i]) == 0 && frame >= g(&v.tstart[i]) - 2 && frame <= g(&v.tend[i]) + 4096 {
             return;
         }
     }
