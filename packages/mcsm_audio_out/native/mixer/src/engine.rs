@@ -2751,25 +2751,54 @@ impl Inst {
         let d = self.def;
         let c = self.cursor;
         let ahead = c + (0.5 * RATE_F) as i64;
-        let cue = |dest: i64| {
+        let cue = |cx: &mut Cx, dest: i64| {
             for (k, p) in d.place.iter().enumerate() {
                 if !p.timelocked || dest < p.start || dest >= p.start + p.length {
                     continue;
                 }
-                let Some(s) = &self.locked[k] else { continue };
-                let len = s.reader.src.frames();
-                if len <= 0 {
+                if let Some(s) = &self.locked[k] {
+                    let len = s.reader.src.frames();
+                    if len <= 0 {
+                        continue;
+                    }
+                    let mut pos = (dest - p.start) as f64 * s.rate + s.seek;
+                    if pos >= len as f64 {
+                        pos = dmod(pos, len as f64);
+                    }
+                    stream_cue(cx.sh, &s.reader.src, dfloor(pos));
                     continue;
                 }
-                let mut pos = (dest - p.start) as f64 * s.rate + s.seek;
+                // A sound not entered yet (a new region or section the jump
+                // or the cursor reaches): its stream at the instrument's own
+                // start (one with a random start offset can't be foreseen).
+                // It had read ~1,000 frames of silence when the region began
+                // mid-file (the run's music section changes at 3199 s and
+                // 3381 s, ActionSus_139_C at 55.25 s and Milo_126_G at 60.95 s).
+                let inst = &p.inst;
+                if inst.kind != INST_SINGLE || inst.wave < 0 || inst.prop(9).is_some_and(|q| !q.mods.is_empty()) {
+                    continue;
+                }
+                let Some(Some(src)) = cx.slots.get(inst.wave as usize).cloned() else { continue };
+                let len = src.frames();
+                if src.kind != Kind::Stream || len <= 0 {
+                    continue;
+                }
+                let rate = src.rate() as f64 / RATE_F * dpow(2.0, inst.pitch / 12.0);
+                let mut pos = (dest - p.start) as f64 * rate + seek_frames(&src, inst.seek);
                 if pos >= len as f64 {
                     pos = dmod(pos, len as f64);
                 }
-                stream_cue(cx.sh, &s.reader.src, dfloor(pos));
+                stream_cue(cx.sh, &src, dfloor(pos));
             }
         };
         if let Some((t, _)) = self.pending {
-            cue(t.dest);
+            cue(cx, t.dest);
+        }
+        // Regions the cursor reaches by itself within the lookahead.
+        for p in d.place.iter() {
+            if p.timelocked && c < p.start && p.start <= ahead {
+                cue(cx, p.start);
+            }
         }
         for t in &d.trans {
             let near = if t.is_loop {
@@ -2778,7 +2807,7 @@ impl Inst {
                 t.is_marker && t.start >= c && t.start <= ahead
             };
             if near && self.vals().holds(t.cond, t.cond_min, t.cond_max) {
-                cue(t.dest);
+                cue(cx, t.dest);
             }
         }
     }
