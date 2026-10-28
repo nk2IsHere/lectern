@@ -28,7 +28,7 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
 - **Panel** (F1): pause/step/speed (audio pauses with the game; at speed ≠ 1 audio plays at 1×), dump (F12), record frames (F6), skip forward, restart at (along this run's recording), the frame graph and the tracer.
   - Sections collapse; the left edge drags to resize.
   - The panel rebuilds at most every 250 ms (each frame while paused, at once after a panel action) behind its own `RepaintBoundary`; rebuilt every frame it halved TownFair's frame rate (2026-10-15, [[status-perf]]). `--panel=on` opens it at start (profiling).
-  - Player keys (game area focused; no S1 imap binds them): P pause, [ step (held repeats), 1–8 speed n×.
+  - Player keys (game area focused; no S1 imap binds them): P pause, [ step (held repeats), 1–8 speed n× **only while the panel is open** (2026-10-28, fix-audio5: bare digits had set the user's game to 2–5× in play, a finger slipping from W/A/S/D onto a digit, run 20261027-213511; with the panel closed digits go to the game, which binds none). A speed other than 1× shows a "speed n×" badge over the game.
   - While the panel is open, Lua cursor warps don't move the OS pointer, so it can leave the game.
   - Game state (`debug/game_info.dart`, every 250 ms or every step when paused): scenes, chores, agents, Lua threads (wait flags + `file:line fn` frames), dialogs, choices (from the event log), facts, input, movement.
   - Facts are the `logic_*` agents' keys owned by their runtime set. Names come from the slice's Lua string constants, flow Symbols and `symbols.json`; keys only our boot writes stay hex.

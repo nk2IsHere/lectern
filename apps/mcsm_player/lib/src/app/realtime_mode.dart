@@ -787,8 +787,13 @@ class _PlayerAppState extends State<PlayerApp>
       setState(() => _showLog = !_showLog);
       return KeyEventResult.handled;
     }
-    // P, [ and 1–8 belong to the player (no S1 input map binds them).
-    if (playerKeyOf(e.logicalKey) case final k?) {
+    // P, [ and 1–8 belong to the player (no S1 input map binds them); the
+    // speed keys only while the panel is open. Bare digits had set the game
+    // to 2–5× in play: a finger slipping from W/A/S/D onto 3 or 4 sped
+    // scenes up three- and fourfold until 1 was pressed (run
+    // 20261027-213511: route dt 3× the frame's from 4660.6 to 4669 s, 5×
+    // from 1935 s, 3–4× from 5851 s; the user's "incredibly sped up" scenes).
+    if (playerKeyOf(e.logicalKey, panelOpen: _panel) case final k?) {
       if (e is KeyDownEvent || (k.step && e is KeyRepeatEvent)) {
         if (k.speed case final v?) {
           _panelSet(() => widget.debug.speed = v);
@@ -1253,6 +1258,28 @@ class _PlayerAppState extends State<PlayerApp>
             child: Stack(
               children: [
                 Positioned.fill(child: game),
+                // A speed other than 1× never goes unnoticed.
+                if (widget.debug.speed != 1)
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        color: const Color(0xAA000000),
+                        child: Text(
+                          'speed ${widget.debug.speed.toStringAsFixed(widget.debug.speed == widget.debug.speed.roundToDouble() ? 0 : 1)}×',
+                          style: const TextStyle(
+                            color: Color(0xFFFFD54F),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_reviewing)
                   Positioned.fill(
                     child: ReviewView(

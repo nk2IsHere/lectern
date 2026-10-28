@@ -128,5 +128,11 @@ void main() {
     expect(playerKeyOf(LogicalKeyboardKey.digit9), isNull);
     expect(playerKeyOf(LogicalKeyboardKey.digit0), isNull);
     expect(playerKeyOf(LogicalKeyboardKey.keyW), isNull);
+    // With the panel closed, digits are the game's (no speed change).
+    expect(playerKeyOf(LogicalKeyboardKey.digit3, panelOpen: false), isNull);
+    expect(
+      playerKeyOf(LogicalKeyboardKey.keyP, panelOpen: false),
+      const PlayerKey.pause(),
+    );
   });
 }
