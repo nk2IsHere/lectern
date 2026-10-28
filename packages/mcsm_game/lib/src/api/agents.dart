@@ -167,11 +167,9 @@ void bindAgentApi(LuaContext ctx) {
 
   void hide(GameAgent a, bool h, bool recursive) {
     if (a.hidden != h) {
-      a.hidden = h;
-      s.visibilityChanged.add(a.name);
-      if (a.nameLower == a.scene.nameLower) {
-        a.scene.hidden = h;
-      }
+      // Agent::SetVisible at once (0x7838fa), with its WalkAnimator's base
+      // layers (GameSession.setVisible), then "Runtime: Visible" into R.
+      s.setVisible(a, !h);
       s.runtime
           .agentRuntimeSet(a.name, entry: a.data)
           .setLocal(_visible, 'bool', !h);

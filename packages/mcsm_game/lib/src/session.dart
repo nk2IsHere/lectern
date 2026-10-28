@@ -2539,6 +2539,10 @@ class GameSession implements SceneHooks {
     }
     old?.kill();
     a.baseLayers.remove(key);
+    // A hidden agent's WalkAnimator starts no layer (0x6dd3be: the agent's
+    // hidden flag skips the play after the old one is killed); showing it
+    // fires the callbacks again ([_showBaseLayers]).
+    if (a.hidden && walkAnimators.containsKey(a)) return;
     final h = runtime.startBaseLayer(
       a.name,
       key,
@@ -2633,10 +2637,79 @@ class GameSession implements SceneHooks {
   /// `Agent::SetVisible` (0x4edb90): the hidden flag (and, for a scene
   /// agent, its scene's).
   void setVisible(GameAgent a, bool visible) {
-    if (a.hidden == visible) visibilityChanged.add(a.name);
+    final changed = a.hidden == visible;
+    if (changed) visibilityChanged.add(a.name);
     a.hidden = !visible;
     if (a.nameLower == a.scene.nameLower) {
       a.scene.hidden = !visible;
+    }
+    // Then the agent's WalkAnimator (0x4edc34 → 0x6dc5c0): hidden, its
+    // base layers stop; shown, its key callbacks fire again and the layers
+    // play [EXE; ORACLE 2026-10-28: Ep105 adv_newWorld's hidden group_mobs
+    // plays no adv_newWorld_mobsFall idle until shown, and stops it when
+    // hidden again]. The port played a hidden agent's idles on: group_mobs'
+    // idle kept toggling the mobs-falling emitter, a mob-death poof every
+    // 1-4 s at full volume through the scene (run 20261027-213511 dumps
+    // 36, 38, 42).
+    if (changed && a.alive && walkAnimators.containsKey(a)) {
+      visible ? _showBaseLayers(a) : _stopBaseLayers(a);
+    }
+  }
+
+  /// A hidden agent's stopped base layers: key → (file, time, time scale).
+  final _stoppedLayers = Expando<Map<String, (String, double, double)>>(
+    'stoppedLayers',
+  );
+
+  /// `PlaybackController::Stop` (0x5fc310) on the WalkAnimator's layers
+  /// (0x6dc613–0x6dc62b): they keep their time for the show's Play.
+  void _stopBaseLayers(GameAgent a) {
+    if (a.baseLayers.isEmpty) return;
+    final kept = _stoppedLayers[a] ??= {};
+    for (final MapEntry(:key, value: h) in a.baseLayers.entries) {
+      final c = h.controller;
+      kept[key] = (h.file, c.time, c.timeScale);
+      c.stopNow();
+    }
+    a.baseLayers.clear();
+  }
+
+  /// The show (0x6dc632–0x6dc687): the WalkAnimator's key callbacks fire
+  /// again (0x42c6a0: the Eye Look-At targets, then each layer, which a
+  /// hidden agent had skipped), then its stopped layers Play on from their
+  /// time; a layer whose key still names the same file resumes without a
+  /// new random start (the callback leaves a same-file layer alone).
+  void _showBaseLayers(GameAgent a) {
+    final props = propsOf(a);
+    _generateLookAtTargets(a, props.get(symbolOfLua('Eye Look-At Properties')));
+    final kept = _stoppedLayers[a];
+    _stoppedLayers[a] = null;
+    for (final k in Runtime.baseLayerKeys) {
+      final value = props.get(symbolOfLua(k))?.value;
+      final was = kept?[k];
+      if (was != null && Runtime.baseLayerFile(value) == was.$1) {
+        final h = runtime.startBaseLayer(
+          a.name,
+          k,
+          value,
+          priority: walkPrioritiesVer2 ? _ver2Priorities[k] : null,
+          remap: Runtime.walkAnimatorRemap(
+            a.name,
+            props.get(symbolOfLua('Idle Agent Remap'))?.value,
+          ),
+        );
+        if (h == null) continue;
+        a.baseLayers[k] = h;
+        if (was.$1 == Runtime.baseLayerAnim(value)) {
+          final scene = a.scene;
+          h.controller.sceneTimeScale ??= () => scene.timeScale;
+        }
+        h.controller
+          ..time = was.$2
+          ..timeScale = was.$3;
+      } else {
+        _syncBaseLayer(a, k, value);
+      }
     }
   }
 
