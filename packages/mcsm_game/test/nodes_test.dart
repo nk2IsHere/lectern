@@ -99,6 +99,26 @@ void main() {
     },
   );
 
+  // 0x49b7c3: the skip comes with the layer's removal, wherever in the
+  // frame the chore goes (a dialog node ending it after the camera step).
+  test('a chore camera killed late in the frame skips that frame\'s render', () {
+    f.run('''
+      CameraPush("cam1")
+      gCam = ChorePlay("cam.chore")
+    ''');
+    f.tick(5);
+    f.run('''
+      function EnginePostUpdate()
+        if gCam then ControllerKill(gCam) gCam = nil end
+      end
+    ''');
+    f.session.postUpdate = true;
+    f.tick();
+    expect(f.session.rendered, isFalse);
+    f.run('rec(AgentGetName(SceneGetCamera("a")))');
+    expect(f.out, ['cam1']);
+  });
+
   test('a Lua-written Active Camera without a scene chore changes nothing', () {
     f.run('''
       CameraPush("cam1")

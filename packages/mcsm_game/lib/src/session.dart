@@ -1646,17 +1646,31 @@ class GameSession implements SceneHooks {
   /// without a layer call (a chore camera cut) runs its change callbacks.
   void _checkCameras() {
     for (final sc in [...scenes.active]) {
-      // A popped "Chore" layer that held the current camera: the render of
-      // this frame is skipped.
-      final held = _layerHeld[sc] ?? false;
-      final chore = choreCamera(sc);
-      if (held && chore == null && !choreLayer(sc)) holdRender(1);
-      _layerHeld[sc] = chore != null;
+      _checkLayerPop(sc);
       final cam = sc.camera;
       final seen = _lastCamera.containsKey(sc);
       if (!seen && cam == null) continue;
       if (seen && identical(cam, _lastCamera[sc])) continue;
       cameraChanged(sc);
+    }
+  }
+
+  /// A popped "Chore" layer that held the current camera: the render of
+  /// this frame is skipped (0x49b7c3: the skip counter = max(1, …)). The
+  /// pop comes with the chore's +0x90 removal, so a chore killed late in
+  /// the frame (a dialog node ending its move chore at step 19) skips the
+  /// same frame's render: [_checkLayerPops] runs again before the draw.
+  void _checkLayerPop(GameScene sc) {
+    final held = _layerHeld[sc] ?? false;
+    final chore = choreCamera(sc);
+    if (held && chore == null && !choreLayer(sc)) holdRender(1);
+    _layerHeld[sc] = chore != null;
+  }
+
+  /// [_checkLayerPop] for every active scene, after the frame's late steps.
+  void _checkLayerPops() {
+    for (final sc in [...scenes.active]) {
+      _checkLayerPop(sc);
     }
   }
 
@@ -1906,6 +1920,9 @@ class GameSession implements SceneHooks {
         t.resolve();
       }
     }
+    // Chores the late steps ended (DlgManager, Periodics) pop their layer
+    // before this frame's draw.
+    _checkLayerPops();
     rendered = !renderHeld;
     if (renderDelay > 0) renderDelay--;
     if (renderDelayTime > 0) {
