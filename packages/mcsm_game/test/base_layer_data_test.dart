@@ -31,7 +31,9 @@ void main() {
         chicken = s.scenes.scene('adv_townFairDestroyed')?.active ?? false
             ? s.scenes.findAgent('Chicken01')
             : null;
-        if (chicken != null) break;
+        // Its layers play while it is shown (0x6dd3be; the scene starts it
+        // hidden and shows it a few frames in, as the exe's debug start does).
+        if (chicken != null && !chicken.hidden) break;
       }
       expect(chicken, isNotNull);
       final c = chicken!;
