@@ -7,8 +7,7 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
-import 'package:mcsm_chore/mcsm_chore.dart'
-    show ChoreInst, Control, Controller, Trs;
+import 'package:mcsm_chore/mcsm_chore.dart' show Control, Trs;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -481,24 +480,8 @@ void bindCombatApi(LuaContext ctx) {
     L.setTop(0);
     final t = LuaTable();
     if (a != null) {
-      final name = a.name.toLowerCase();
-      final out = <Controller>[];
-      void visit(ChoreInst i) {
-        if (i.agents.any((ai) => ai.sceneAgent.toLowerCase() == name)) {
-          out.add(i.controller);
-        }
-        for (final ai in i.agents) {
-          for (final rb in ai.bindings) {
-            if (rb.nested case final n?) visit(n);
-          }
-        }
-      }
-
-      for (final i in s.runtime.engine.playing) {
-        visit(i);
-      }
       var k = 1;
-      for (final c in out) {
+      for (final c in s.agentControllers(a.name)) {
         t.setInt(k++, ctx.controllerTable(c));
       }
     }

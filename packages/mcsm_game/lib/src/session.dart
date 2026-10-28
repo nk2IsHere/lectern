@@ -1537,6 +1537,31 @@ class GameSession implements SceneHooks {
 
   final _choreLayers = <GameScene, (ChoreEngine, int, bool)>{};
 
+  /// The controllers in the agent [name]'s AnimationManager: `Chore::Play`
+  /// adds the chore's own controller to each chore agent's manager, a
+  /// resource-less agent's too [ORACLE 2026-10-27, AgentGetControllers].
+  /// Ours: every playing chore, nested ones included, with an agent instance
+  /// on [name], in play order [INFERRED order].
+  List<Controller> agentControllers(String name) {
+    final lower = name.toLowerCase();
+    final out = <Controller>[];
+    void visit(ChoreInst i) {
+      if (i.agents.any((ai) => ai.sceneAgent.toLowerCase() == lower)) {
+        out.add(i.controller);
+      }
+      for (final ai in i.agents) {
+        for (final rb in ai.bindings) {
+          if (rb.nested case final n?) visit(n);
+        }
+      }
+    }
+
+    for (final i in runtime.engine.playing) {
+      visit(i);
+    }
+    return out;
+  }
+
   /// The "Chore" layer's camera: what the scene agent's "Active Camera"
   /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
   /// layer exists; an empty value or an unknown camera clears it, and the
@@ -2960,6 +2985,21 @@ class GameSession implements SceneHooks {
       h.kill();
     }
     a.baseLayers.clear();
+    // The agent's AnimationManager goes with it (0x95f260 → 0x95ebf0):
+    // each controller in it is stopped (0x5fc310) and killed (0x5fd710).
+    // Chore::Play put every playing chore's own controller there for each
+    // of its agents, so a chore dies with any agent it plays on — a paused
+    // one included (AspectRatio.lua's ui_menu_aspectRatio.chore on each
+    // pause menu's ui_menuPause stayed for good, one more per pause). Ours
+    // binds chore agents by name to the first live agent of the name, so
+    // only a chore on that agent is this agent's.
+    if (identical(scenes.findAgent(a.name), a)) {
+      for (final c in agentControllers(a.name)) {
+        if (c.finished) continue;
+        c.stop();
+        c.kill();
+      }
+    }
     // The WalkAnimator goes with its agent, and its forward controller
     // (0x95f260): left to step 20's alive test, the forward chore played
     // one more frame on an agent no scene holds (the Ep102 recap's scene
