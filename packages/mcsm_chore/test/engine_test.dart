@@ -1815,6 +1815,55 @@ void main() {
     }
   });
 
+  // 0x9e7da6: the mask's w[bone] is the bone mask · contribution, so a
+  // resource with additive(t) = 1 masks the lower additives on bones its
+  // clip doesn't animate too (Ep105 skM1_idle_reggieSurpriseA, a face-only
+  // style idle, hides a body gesture of the guards idle [ORACLE]).
+  test('a masking resource masks lower additives on bones its clip lacks', () {
+    fx
+      ..clip('gesture', x: 2, additive: true)
+      ..clip('face', joints: [0], length: 4, keys: [(0, 0.0), (4, 0.0)])
+      ..chore(
+        'gesture.chore',
+        chore(
+          'gesture.chore',
+          4,
+          [anm('gesture', 1)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'mood.chore',
+        chore(
+          'mood.chore',
+          4,
+          [
+            resource(
+              file: 'face.anm',
+              typeCrc: TypeCrc.animation,
+              resLength: 4,
+              priority: 1,
+              values: [
+                kv('float', 'Time', [sample(0, 0.0), sample(4, 1.0)]),
+                kv('float', 'additive', [sample(0, 1.0), sample(4, 1.0)]),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine()..play('gesture.chore', priority: -1000);
+    final s = playTo(e, 'mood.chore', 1, priority: -600)['Jesse']!;
+    expect(
+      s.pose['head']!.translation.x - s.absolutePose['head']!.translation.x,
+      closeTo(0, 1e-9),
+    );
+  });
+
   group('look-at resources (Procedural_LookAt, REPORT-lookat §2.3)', () {
     // An additive head clip: +1 at t = 0 → 0 at t = 1 (length 1), played by
     // the X axis chore; the eyes chore holds the look-at (LR ±45).

@@ -1406,6 +1406,25 @@ class ChoreEngine {
 
   final _transientKeysOf = Expando<Set<String>>('transient keys');
 
+  static final _maskIdentity = JointValue.identity();
+
+  /// Per skeleton joint, whether [clip]'s pose or additive layer (as bound,
+  /// mirrored joints by name) animates it; cached per clip and skeleton.
+  List<bool> _animatedJoints(
+    Clip clip,
+    SkeletonData sk,
+    List<ClipJoint> pose,
+    List<ClipJoint> add,
+  ) => (_animatedOf[clip] ??= {})[sk] ??= () {
+    final out = List<bool>.filled(sk.joints.length, false);
+    for (final cj in [...pose, ...add]) {
+      if (cj.joint >= 0 && cj.joint < out.length) out[cj.joint] = true;
+    }
+    return out;
+  }();
+
+  final _animatedOf = Expando<Map<SkeletonData, List<bool>>>('animated joints');
+
   /// The agent's registered transient keys with no value this frame, by
   /// name: AnimationManager::AddAnimation (0x95fae0) makes a node in map
   /// +0x44 for every kind-5 0x100000 value of the chore agent at Play, and
@@ -1664,6 +1683,26 @@ class ChoreEngine {
               }
               final ew = w * (weights?[j] ?? 1);
               f.add(jl, j, slot, pri, ew, am, additive, ew);
+            }
+          }
+          // A resource whose `additive` curve is above 0 masks the lower
+          // groups' additive layers on every bone its group mask reaches,
+          // not only on the bones its clip animates: the mask's w[bone] is
+          // the bone mask · contribution · wParent (0x9e7da6–0x9e7dcc,
+          // 0x9ed610). [ORACLE 2026-10-28, VM 3, Ep105 use_reggie_5: Reggie's
+          // face-only style idle skM1_idle_reggieSurpriseA (petra_face_
+          // moodSurpriseA.anm, additive 1) hides the guards idle's
+          // skM1_mineCraftGMStandA_handToChinThinking_add on his arm; killing
+          // it raises the hand to his chin.] The bones the clip lacks get an
+          // additive identity entry that only carries the mask.
+          if (am < 1 - 1e-6 && w >= 1e-5) {
+            final animated = _animatedJoints(clip, sk, clipPose, clipAdd);
+            for (var j = 0; j < sk.joints.length; j++) {
+              if (animated[j]) continue;
+              final mw = weights?[j] ?? 1;
+              if (mw <= 0) continue;
+              final ew = w * mw;
+              f.add(jl, j, f.load(_maskIdentity), pri, ew, am, true, ew);
             }
           }
         }
