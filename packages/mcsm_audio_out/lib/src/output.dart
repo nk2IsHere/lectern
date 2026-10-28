@@ -278,10 +278,19 @@ class RemoteAudioSink implements AudioSink {
 
   final _post = Stopwatch();
 
+  /// `MCSM_AUDIO_SESSION_FILE=<file>` (dev): every command with the frame
+  /// it was posted for, as a capture's `audio_session.jsonl` (mcsm_audio
+  /// tool/session_levels.dart replays it), from a real-time run.
+  static final RandomAccessFile? _session = switch (Platform.environment['MCSM_AUDIO_SESSION_FILE']) {
+    final String p => File(p).openSync(mode: FileMode.write),
+    null => null,
+  };
+
   @override
   void command(AudioCommand c, {double? at}) {
     final f = AudioOutput.commandFrame(consumed() + delay);
     if (f > _last) _last = f;
+    _session?.writeStringSync('${jsonEncode({'f': _last, 't': ?at, 'c': commandToJson(c)})}\n');
     if (native case final n?) {
       _post
         ..reset()
