@@ -6,6 +6,18 @@
 //
 //   dart run tool/route_check.dart <route.jsonl> <dump dir>... [--slice=<dir>]
 //       [--events=<file>] [--preload] [--track=<agent>:<file>]
+//       [--compare-events=<run events.jsonl>] [--until=<t>]
+//       [--watch=<from>:<until>:<agent>,<agent>...[:<key>,<key>...]]
+//
+// --watch: from <from> to <until>, prints whenever one of the agents'
+// hidden flag, base layers or the given property keys change (a probe of
+// the game's state along the route; reads only).
+//
+// --compare-events: the replay's event log against the recorded run's, line
+// by line (time, type and every field; the lines only a real-time run
+// writes left out), up to the replay's last frame: the first line that
+// differs is where the replay left the run (`same` when none). Without dump
+// dirs the whole route plays (or up to --until).
 //
 // The dumps must come from the run that recorded the route (their routes
 // are its prefixes): a run's route.jsonl with any of its dumps, or the
@@ -158,10 +170,58 @@ List<String> _compare(
   return out;
 }
 
+/// The first difference between a recorded run's event log [run] and a
+/// replay's [replay], up to time [until]: the lines only a real-time run
+/// writes are left out, then line by line the type, time (1e-6) and every
+/// other field must match. Null when they agree.
+String? compareEventLogs(
+  List<Map<String, Object?>> run,
+  List<Map<String, Object?>> replay, {
+  required double until,
+}) {
+  bool kept(Map<String, Object?> l) =>
+      !_uiLines.contains(l['type']) && (l['t'] as num) <= until + 1e-9;
+  final a = run.where(kept).toList();
+  final b = replay.where(kept).toList();
+  String show(Map<String, Object?>? l) => l == null ? '(none)' : jsonEncode(l);
+  final n = math.max(a.length, b.length);
+  for (var i = 0; i < n; i++) {
+    final x = i < a.length ? a[i] : null;
+    final y = i < b.length ? b[i] : null;
+    var same = x != null && y != null;
+    if (same) {
+      same =
+          x['type'] == y['type'] &&
+          ((x['t'] as num) - (y['t'] as num)).abs() <= 1e-6;
+      if (same) {
+        final keys = {...x.keys, ...y.keys}..remove('t');
+        same = keys.every((k) => jsonEncode(x[k]) == jsonEncode(y[k]));
+      }
+    }
+    if (!same) {
+      final ctx = [
+        for (var j = math.max(0, i - 3); j < i; j++) '    ${show(a[j])}',
+      ];
+      return 'DIFFERS at line ${i + 1} of ${a.length} (run) / ${b.length} '
+          '(replay)\n  before:\n${ctx.join('\n')}\n  run:    ${show(x)}\n'
+          '  replay: ${show(y)}';
+    }
+  }
+  return null;
+}
+
 Future<void> main(List<String> args) async {
   final pos = args.where((a) => !a.startsWith('--')).toList();
-  if (pos.length < 2) {
-    stderr.writeln('usage: route_check <route.jsonl> <dump dir>...');
+  final compareEvents = _opt(args, 'compare-events');
+  final until = double.tryParse(_opt(args, 'until') ?? '');
+  if (pos.isEmpty ||
+      (pos.length < 2 &&
+          compareEvents == null &&
+          _opt(args, 'watch') == null)) {
+    stderr.writeln(
+      'usage: route_check <route.jsonl> <dump dir>... '
+      '[--compare-events=<events.jsonl>] [--until=<t>]',
+    );
     exit(2);
   }
   final replay = InputReplay.file(pos.first);
@@ -192,6 +252,43 @@ Future<void> main(List<String> args) async {
     [final a, final f] => (a, File(f).openWrite()),
     _ => null,
   };
+  final watch = _opt(args, 'watch')?.split(':');
+  final watchFrom = watch == null ? 0.0 : double.parse(watch[0]);
+  final watchUntil = watch == null ? 0.0 : double.parse(watch[1]);
+  final watchAgents = watch == null ? const <String>[] : watch[2].split(',');
+  final watchKeys = watch == null || watch.length < 4
+      ? const <String>[]
+      : watch[3].split(',');
+  final watched = <String, String>{};
+  void probe() {
+    if (watch == null) return;
+    final t = g.runtime.time;
+    if (t < watchFrom || t > watchUntil) return;
+    for (final n in watchAgents) {
+      final a = g.scenes.findAgent(n);
+      final String now;
+      if (a == null || !a.alive) {
+        now = 'absent';
+      } else {
+        final p = g.propsOf(a);
+        final keys = [
+          for (final k in watchKeys) '$k=${p.get(symbolOfLua(k))?.value}',
+        ];
+        final w = a.world.$1;
+        now =
+            'hidden=${a.hidden} layers=${a.baseLayers.entries.map((e) => '${e.key}:${e.value.file}').join(',')} '
+            '${keys.join(' ')} y=${w.y.toStringAsFixed(1)}';
+      }
+      final was = watched[n];
+      // Positions alone don't print a line.
+      String strip(String s) => s.replaceAll(RegExp(r' y=\S+$'), '');
+      if (was == null || strip(was) != strip(now)) {
+        stdout.writeln('watch ${t.toStringAsFixed(4)} f${g.frame} $n: $now');
+      }
+      watched[n] = now;
+    }
+  }
+
   final wall = Stopwatch()..start();
   var bad = 0;
   for (final (dir, want) in dumps) {
@@ -200,6 +297,7 @@ Future<void> main(List<String> args) async {
       final dt = replay.beforeTick(g);
       if (dt == null) break;
       g.tick(dt);
+      probe();
       if (track != null) {
         final a = g.scenes.findAgent(track.$1);
         final p = a?.world.$1;
@@ -224,7 +322,38 @@ Future<void> main(List<String> args) async {
       '${d.isEmpty ? 'same' : 'DIFFERS\n  ${d.join('\n  ')}'}',
     );
   }
+  // Without dumps (or past the last one): on to --until or the route's end.
+  if ((compareEvents != null || watch != null) &&
+      (dumps.isEmpty || until != null)) {
+    while (until == null || g.runtime.time < until) {
+      final dt = replay.beforeTick(g);
+      if (dt == null) break;
+      g.tick(dt);
+      probe();
+      if (g.frame % 6000 == 0) {
+        stderr.writeln(
+          't=${g.runtime.time.toStringAsFixed(1)} '
+          '(${(wall.elapsedMilliseconds / 1000).toStringAsFixed(0)} s)',
+        );
+      }
+    }
+  }
   await track?.$2.close();
+  if (compareEvents != null) {
+    final d = compareEventLogs(
+      [
+        for (final l in File(compareEvents).readAsLinesSync())
+          if (l.trim().isNotEmpty) jsonDecode(l) as Map<String, Object?>,
+      ],
+      g.runtime.log.lines,
+      until: g.runtime.time,
+    );
+    if (d != null) bad++;
+    stdout.writeln(
+      'events to t ${g.runtime.time.toStringAsFixed(3)} '
+      '(frame ${g.frame}): ${d ?? 'same'}',
+    );
+  }
   // --events=<file>: the replay's event log (to diff with the run's).
   if (_opt(args, 'events') case final p?) {
     File(p).writeAsStringSync(g.runtime.log.toJsonLines());
