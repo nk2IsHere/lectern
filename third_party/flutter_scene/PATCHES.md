@@ -306,3 +306,9 @@ Files: `material/material_parameters.dart`.
 Files: `material/material_parameters.dart`, `geometry/geometry.dart`.
 
 `MaterialParameters.bind` binds the samplers from a name list and a slot list kept while the sampler map is the same object (same order as the map); it used to walk the map's entries, an iterable, an iterator and a `MapEntry` per sampler on every draw. `Geometry.customAttributeBuffers` returns a shared empty list when there are no custom attributes (every draw's `defaultVertexLayout` walked the empty map). Same binds in the same order.
+
+## P41: a render-order bias per mesh component (render5)
+
+Files: `components/mesh_component.dart`.
+
+`MeshComponent.renderOrderBias` (default 0) is added to the node's `renderOrder` for that component's render items. The look adds a second mesh component to a node for S1's `Render 3D Alpha` depth pre-draw: the same node's transform and skin, sorted just ahead of the node's colour draws. With the default 0 every item's order is the node's, as before.

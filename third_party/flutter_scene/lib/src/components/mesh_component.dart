@@ -21,6 +21,11 @@ class MeshComponent extends Component {
 
   Mesh _mesh;
 
+  /// Added to the owning node's [Node.renderOrder] for this component's
+  /// items (mcsm P41): a second component on the same node (same transform,
+  /// same skin) can sort its draws just ahead of or behind the first's.
+  double renderOrderBias = 0.0;
+
   /// The mesh this component draws.
   ///
   /// Assigning a different mesh re-registers render items when its primitive
@@ -189,7 +194,7 @@ class MeshComponent extends Component {
           item.primitiveVisible == primitive.visible &&
           item.frustumCulled == node.frustumCulled &&
           item.layers == node.layers &&
-          item.renderOrder == node.renderOrder &&
+          item.renderOrder == node.renderOrder + renderOrderBias &&
           item.lightChannelMask == node.lightChannelMask &&
           item.shadowStatic == node.shadowStatic &&
           item.shadowCastingMode == node.shadowCastingMode &&
@@ -251,7 +256,7 @@ class MeshComponent extends Component {
       final frustumCulledChanged = item.frustumCulled != frustumCulled;
       item.frustumCulled = frustumCulled;
       item.layers = layers;
-      item.renderOrder = node.renderOrder;
+      item.renderOrder = node.renderOrder + renderOrderBias;
       item.lightChannelMask = lightChannelMask;
       final isMoving =
           transformChanged || (skin != null && jointsTexture != null);
