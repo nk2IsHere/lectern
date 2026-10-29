@@ -14,3 +14,4 @@ export 'src/proto.dart';
 export 'src/state.dart';
 export 'src/table.dart';
 export 'src/value.dart';
+export 'src/snapshot.dart';

@@ -6,6 +6,10 @@ import '../state.dart';
 import '../table.dart';
 import '../value.dart';
 
+/// Whether [o] is an io library file handle (a userdata payload a snapshot
+/// leaves as the fresh state made it: stdin, stdout, stderr).
+bool luaIsIoHandle(Object? o) => o is _File;
+
 class _File {
   _File(this.name, this.out);
   final String name;

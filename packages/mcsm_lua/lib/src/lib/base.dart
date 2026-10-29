@@ -208,6 +208,13 @@ int _next(LuaThread L) {
 
 final _nextNative = LuaNative(_next, 'next');
 
+/// The natives shared by every Lua state (made once per process), by name
+/// (a snapshot names them so).
+Map<String, LuaNative> get luaSharedNatives => {
+  'next': _nextNative,
+  'ipairs_aux': _ipairsAuxNative,
+};
+
 int _pairsMeta(LuaThread L, String method, bool isZero, LuaNative iter) {
   final mm = L.getMetaField(1, method);
   if (mm == null) {

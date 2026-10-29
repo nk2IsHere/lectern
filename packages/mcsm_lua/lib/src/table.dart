@@ -5,6 +5,8 @@
 
 import 'dart:typed_data';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'number.dart';
 import 'value.dart';
 
@@ -85,6 +87,35 @@ class LuaTable extends LuaObject {
   int _lastFree = 0;
 
   int get sizeArray => _sizeArray;
+
+  /// A snapshot of the table's raw state: the metatable, the array part and
+  /// the node vector as they are (iteration order is node order).
+  void snapWrite(SnapWriter w) {
+    w.ref(metatable);
+    w.uint(flags);
+    w.uint(_sizeArray);
+    w.values(_arr);
+    w.uint(_lsize);
+    w.boolean(_dummy);
+    w.int_(_lastFree);
+    w.values(_nk);
+    w.values(_nv);
+    w.ints(_nn);
+  }
+
+  /// Restores what [snapWrite] wrote.
+  void snapRead(SnapReader r) {
+    metatable = r.ref<LuaTable?>();
+    flags = r.uint();
+    _sizeArray = r.uint();
+    _arr = List<Object?>.of(r.values(), growable: false);
+    _lsize = r.uint();
+    _dummy = r.boolean();
+    _lastFree = r.int_();
+    _nk = List<Object?>.of(r.values(), growable: false);
+    _nv = List<Object?>.of(r.values(), growable: false);
+    _nn = Int32List.fromList(r.ints());
+  }
   int get _sizeNode => 1 << _lsize;
 
   // --- lookup -----------------------------------------------------------

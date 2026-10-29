@@ -216,6 +216,7 @@ class LuaVm {
       }
       p = c.compile(String.fromCharCodes(chunk), chunkName);
     }
+    LuaChunk(chunkName, chunk, p);
     final cl = LuaClosure(p, [for (var i = 0; i < p.upvalues.length; i++) UpVal.closed()]);
     if (cl.upvals.length == 1) cl.upvals[0].v = env ?? globals;
     return cl;

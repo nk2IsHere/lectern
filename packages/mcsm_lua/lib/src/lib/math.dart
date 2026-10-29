@@ -116,6 +116,10 @@ int _max(LuaThread L) {
 /// The oracle's `math.random` uses libc `rand()`, which can't be matched;
 /// this stand-in is a Park–Miller generator (a ruling; tests avoid it).
 int _randSeed = 1;
+
+/// The stock `math.random` generator's state (snapshots).
+int get luaStockRandSeed => _randSeed;
+set luaStockRandSeed(int v) => _randSeed = v;
 int _rand() {
   _randSeed = (_randSeed * 16807) % 2147483647;
   return _randSeed;

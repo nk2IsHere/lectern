@@ -75,6 +75,12 @@ class LuaProto {
   /// VM.
   Object? cache;
 
+  /// The chunk this prototype was loaded from and its place in the chunk's
+  /// prototypes (pre-order): a snapshot names a prototype so and loads the
+  /// chunk again.
+  LuaChunk? chunk;
+  int chunkIndex = 0;
+
   /// The line of instruction [pc], or 0 without debug info.
   int lineAt(int pc) => pc < lineInfo.length ? lineInfo[pc] : 0;
 
@@ -90,6 +96,30 @@ class LuaProto {
     }
     return null;
   }
+}
+
+/// A loaded chunk: its name and bytes (as `lua_load` got them) and its
+/// prototypes in pre-order (the main function first).
+class LuaChunk {
+  LuaChunk(this.name, this.bytes, LuaProto main) {
+    void walk(LuaProto p) {
+      p
+        ..chunk = this
+        ..chunkIndex = protos.length;
+      protos.add(p);
+      p.protos.forEach(walk);
+    }
+
+    walk(main);
+  }
+
+  final String name;
+  final Uint8List bytes;
+  final protos = <LuaProto>[];
+
+  /// Whether [bytes] are the host's resource of [name] (a snapshot then
+  /// names the resource instead of carrying the bytes); found once.
+  bool? fromHost;
 }
 
 /// A chunk that cannot be loaded (`LUA_ERRSYNTAX`): bad or truncated

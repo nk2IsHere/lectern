@@ -6,10 +6,24 @@ import 'table.dart';
 
 int _nextId = 1;
 
+/// The id the next [LuaObject] gets (snapshots save and restore it).
+int get luaNextId => _nextId;
+set luaNextId(int v) => _nextId = v;
+
+/// While set, every [LuaObject] made is added to it (a Lua state's boot
+/// objects, which a snapshot names by their creation order).
+List<LuaObject>? luaCollect;
+
 /// A collectable Lua object. [id] stands in for its address wherever Lua
 /// hashes pointers (table keys) or prints them (`tostring`).
 abstract class LuaObject {
-  final int id = _nextId++;
+  LuaObject() {
+    luaCollect?.add(this);
+  }
+
+  /// Set once at creation; a snapshot's restore gives the object its id
+  /// from the snapshot.
+  int id = _nextId++;
 }
 
 /// Closures and natives.
