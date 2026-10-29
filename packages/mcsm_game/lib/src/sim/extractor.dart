@@ -9,7 +9,6 @@ import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes.dart';
 import '../session.dart';
-import '../text2.dart' show AgentText;
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'pose_store.dart';
@@ -17,10 +16,11 @@ import 'pose_store.dart';
 /// Builds each frame's [FrameSnapshot] from [game] (whose property store it
 /// tracks from now on).
 ///
-/// The player's reads that change the game are done here ([extractDraw]),
-/// for the scenes it draws, in the order the player made them in one
-/// isolate: each drawn scene's camera (`Scene::GetCamera` caches its answer)
-/// and each world text's dialog text (`AgentText.resolve`).
+/// The player's reads are done here ([extractDraw]), for the scenes it
+/// draws: each drawn scene's camera (`Scene::GetCamera` caches its answer;
+/// the tick's camera check already asked every active scene) and each world
+/// text's string (resolved by the tick itself, so nothing here moves the
+/// game: a route replays the same whatever the player loaded when).
 class FrameExtractor {
   FrameExtractor(
     this.game, {
@@ -155,8 +155,9 @@ class FrameExtractor {
           a.scene.name.toLowerCase().startsWith('ui_') != ui) {
         continue;
       }
-      final AgentText? t = game.texts[a];
-      t?.resolve();
+      // Read only: the game resolved its shown texts at the end of the tick
+      // (GameSession.tick). A resolve here, for the hosts the player happens
+      // to have, would move the game with the player's loads.
       final text = game.textOf(a);
       final i = a.data.index;
       if (_texts[i] != text) out[i] = _texts[i] = text;
@@ -410,14 +411,12 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
       case ReleaseOp(:final frame):
         game.onPoseRelease?.call(frame);
       case TouchOp(:final kind, :final agent, :final entry):
-        final e = entry == null ? null : game.slice.agentAt(entry);
-        kind == 'view'
-            ? rt.properties(agent, entry: e)
-            : rt.agentSet(agent, entry: e);
+        // Recorded with the frame (a route replays it).
+        game.touch(kind, agent, entry);
       case LogOp(:final t, :final type, :final fields):
         rt.log.add(t, type, fields);
       case RenderQualityOp(:final value):
-        game.changeRenderQuality(value);
+        game.hostRenderQuality(value);
       case FlagOp(:final name, :final value):
         if (name == 'godMode') {
           game.godMode = value;

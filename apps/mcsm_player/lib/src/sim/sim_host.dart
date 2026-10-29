@@ -347,7 +347,13 @@ class SimHost {
               HostCursorOp() ||
               FocusOp() ||
               PadOp() ||
-              WindowOp() => false,
+              WindowOp() ||
+              // The route's frames make the recorded run's touches and
+              // Render Quality changes at their frames; the replica's own
+              // would land at other frames (when this run's player happens
+              // to read an agent first).
+              TouchOp() ||
+              RenderQualityOp() => false,
               FlagOp(:final name) => name != 'godMode',
               _ => true,
             },
@@ -430,7 +436,8 @@ class SimHost {
       if (counts0 != null && counts1 != null && cpu > 0) {
         final cycles = counts1.$2 - counts0.$2;
         _time('sim.tickGHz', cycles / cpu);
-        if (cycles > 0) _time('sim.tickIPC', (counts1.$1 - counts0.$1) / cycles);
+        if (cycles > 0)
+          _time('sim.tickIPC', (counts1.$1 - counts0.$1) / cycles);
       }
     }
     if (dumpAt case final at? when game.runtime.time >= at) {
@@ -487,15 +494,16 @@ class SimHost {
     _time('bridge', sw.elapsedMicroseconds / 1000);
   }
 
-  /// [a]'s dialog text resolved now and the string it shows (one isolate:
-  /// the player's layout resolves as it goes).
+  /// The string [a] shows (one isolate: read as the player lays it out).
+  /// The game resolved every shown text at the end of its tick; a read here
+  /// changes nothing, so what the player draws and when can't move the
+  /// game (a resolve evaluates a dialog: visit counts, instance ids).
   String liveText(ViewAgent a) {
     final e = game.slice.agentAt(a.data.index);
     final g = e.scene == null
         ? game.scenes.findAgent(a.name)
         : game.scenes.agentOf(e);
     if (g == null) return '';
-    game.texts[g]?.resolve();
     return game.textOf(g);
   }
 

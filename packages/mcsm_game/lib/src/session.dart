@@ -18,6 +18,7 @@ import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 import 'api/agents.dart';
 import 'api/boot.dart';
 import 'preloader.dart';
+import 'recording.dart' show HostChange;
 import 'render_area.dart';
 import 'api/chores.dart';
 import 'api/combat.dart';
@@ -879,6 +880,31 @@ class GameSession implements SceneHooks {
   /// Each frame's dt as [tick] starts it (the input recorder).
   void Function(double dt)? onTick;
 
+  /// Each change the host made to the game besides input (the input
+  /// recorder): a [touch], a Render Quality change. A route must carry them
+  /// to replay exactly.
+  void Function(HostChange change)? onHostChange;
+
+  /// The player's copy of the game (perf plan C2) made a property view
+  /// (`view`) or layered an agent's sets (`set`) on a read: the game makes
+  /// them too, as one isolate's read would have. Which agents have views
+  /// decides what the attachment scan reads, so the input recorder keeps
+  /// each touch with its frame.
+  void touch(String kind, String agent, int? entry) {
+    final e = entry == null ? null : slice.agentAt(entry);
+    kind == 'view'
+        ? runtime.properties(agent, entry: e)
+        : runtime.agentSet(agent, entry: e);
+    onHostChange?.call(HostChange.touch(kind, agent, entry));
+  }
+
+  /// The player's Render Quality control (the F1 panel): [changeRenderQuality]
+  /// as a host change the input recorder keeps.
+  void hostRenderQuality(int value) {
+    changeRenderQuality(value);
+    onHostChange?.call(HostChange.renderQuality(value));
+  }
+
   /// Each script call of `GetFrameTime`, with the calling thread (a probe:
   /// route_bench's `MCSM_TRACE_QTE` finds QuickTimeEvent.lua's PlayerSucks).
   void Function(LuaThread L)? onFrameTime;
@@ -1246,8 +1272,10 @@ class GameSession implements SceneHooks {
     for (final k in _windowSizeKeys) {
       final cur = prefs.get(k);
       if (cur == null) continue;
-      if (cur.value case [final num x, final num y]
-          when x == v[0] && y == v[1]) {
+      if (cur.value case [
+        final num x,
+        final num y,
+      ] when x == v[0] && y == v[1]) {
         continue;
       }
       prefs.set(k, v);

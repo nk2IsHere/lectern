@@ -10,6 +10,40 @@ import 'input.dart';
 import 'pad.dart';
 import 'session.dart';
 
+/// A change the host made to the game outside its input
+/// ([GameSession.onHostChange]): a replica's touch or a Render Quality
+/// change. A route line keeps them in order (`host`), and the replay makes
+/// them again before the frame, where the host made them.
+final class HostChange {
+  const HostChange.touch(String this.kind, String this.agent, this.entry)
+    : renderQuality = null;
+  const HostChange.renderQuality(int this.renderQuality)
+    : kind = null,
+      agent = null,
+      entry = null;
+
+  /// A touch: `view` or `set`, the agent's name and its entry index.
+  final String? kind, agent;
+  final int? entry;
+
+  /// A Render Quality change: the value.
+  final int? renderQuality;
+
+  Object toJson() => renderQuality != null
+      ? {'renderQuality': renderQuality}
+      : [kind, agent, ?entry];
+
+  /// Makes the change in [session] again (the replay).
+  static void apply(GameSession session, Object? json) {
+    switch (json) {
+      case [final String kind, final String agent, ...final rest]:
+        session.touch(kind, agent, rest.isEmpty ? null : rest.first as int);
+      case {'renderQuality': final num v}:
+        session.hostRenderQuality(v.toInt());
+    }
+  }
+}
+
 /// Records [session]'s frames from now on (its `onPost`/`onTick` hooks).
 class InputRecorder {
   InputRecorder(
@@ -23,7 +57,8 @@ class InputRecorder {
        frame0 = session.frame {
     session
       ..onPost = _posted.add
-      ..onTick = _frame;
+      ..onTick = _frame
+      ..onHostChange = _changes.add;
     _window = (session.deviceWidth, session.deviceHeight);
     final header = jsonEncode({
       'mcsmRoute': 1,
@@ -54,6 +89,7 @@ class InputRecorder {
   final int frame0;
   IOSink? _sink;
   final _posted = <InputEvent>[];
+  final _changes = <HostChange>[];
   final _lines = <String>[];
   (int, int) _window = (1920, 1080);
 
@@ -89,8 +125,12 @@ class InputRecorder {
               if (e.targets case final t?) 'targets': t.toList(),
             },
         ],
+      // The host's changes since the last frame (touches, Render Quality),
+      // made before this frame.
+      if (_changes.isNotEmpty) 'host': [for (final c in _changes) c.toJson()],
     });
     _posted.clear();
+    _changes.clear();
     _lines.add(line);
     _sink?.writeln(line);
   }
@@ -110,6 +150,7 @@ class InputRecorder {
   void detach() {
     if (identical(session.onTick, _frame)) session.onTick = null;
     session.onPost = null;
+    session.onHostChange = null;
   }
 }
 
@@ -235,6 +276,10 @@ class InputReplay {
     if (f['pad'] case final List p) session.pad = PadState.fromJson(p);
     if (f['window'] case [final num w, final num h]) {
       session.setDevice(w.toInt(), h.toInt());
+    }
+    // The host's changes the recorded run made before this frame.
+    for (final c in f['host'] as List? ?? const []) {
+      HostChange.apply(session, c);
     }
     for (final e in (f['events'] as List? ?? const []).cast<Map>()) {
       final agent = e['agent'] as String?;

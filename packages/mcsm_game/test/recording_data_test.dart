@@ -55,4 +55,47 @@ void main() {
     final pb = b.scenes.findAgent('Jesse')!.world.$1;
     expect([pb.x, pb.y, pb.z], [pa.x, pa.y, pa.z]);
   }, skip: sliceSkip);
+
+  // The player's copy of the game touches the game between frames (a
+  // property view made by a read) and its panel changes Render Quality: a
+  // route keeps both with their frames, so the replay makes them at the same
+  // frame (they decide what the attachment scan reads; the prefs).
+  test('touches and Render Quality changes replay at their frames', () {
+    const seed = 99;
+    final a = GameSession(slicePath, log: (_) {}, time: () => seed)
+      ..boot()
+      ..focused = true;
+    final rec = InputRecorder(a, seed: seed);
+    for (var i = 0; i < 30; i++) {
+      a.tick(1 / 30);
+    }
+    // An agent no view holds yet.
+    final name = a.slice.agents
+        .map((e) => e.name)
+        .firstWhere((n) => !a.runtime.propertyAgents.contains(n));
+    applyInput(a, [TouchOp('view', name, null), const RenderQualityOp(3)]);
+    final frame = a.frame;
+    for (var i = 0; i < 10; i++) {
+      a.tick(1 / 30);
+    }
+    final lines = rec.toJsonLines();
+    expect(lines, contains('"host":[["view","$name"],{"renderQuality":3}]'));
+
+    final b = GameSession(slicePath, log: (_) {}, time: () => seed)..boot();
+    final replay = InputReplay.parse(lines);
+    while (b.frame < frame) {
+      b.tick(replay.beforeTick(b));
+    }
+    expect(b.runtime.propertyAgents, isNot(contains(name)));
+    b.tick(replay.beforeTick(b));
+    expect(b.runtime.propertyAgents, contains(name));
+    expect(b.renderQualityPref, 3);
+    expect(
+      b.runtime.propertyAgents.toList(),
+      a.runtime.propertyAgents.toList().sublist(
+        0,
+        b.runtime.propertyAgents.length,
+      ),
+    );
+  }, skip: sliceSkip);
 }
