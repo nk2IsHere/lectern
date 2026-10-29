@@ -1,0 +1,27 @@
+# Parity moment 1: the Ep101 treehouse D1 opening (aligned on the opening's
+# bg_forestTreehouse_treeHouse_blocker.chore, which runs with it) at a fixed
+# dt of 1/30 s from before the debug start, on either oracle:
+#   RUN=<name> OUT=<dir> MCSM_ORACLE=wine dart tools/oracle/harness.dart run tools/oracle/wine/parity/treehouse-d1.txt
+#   RUN=<name> OUT=<dir> MCSM_VM=1        dart tools/oracle/harness.dart run tools/oracle/wine/parity/treehouse-d1.txt
+# RUN names the harness folder (C:\mcsm\oracle\harness\parity-<RUN>): use a new one
+# per run, or the capture folder keeps the frames of the last run. Then
+#   python3 tools/oracle/wine/parity/compare.py <vm OUT> <wine OUT>
+restart
+dt 0.033333335
+debug-start Minecraft101 "Forest Treehouse"
+wait "H.controller_time('Jesse', 'treeHouse_blocker.chore') ~= nil" 300
+pause
+seek "H.controller_time('Jesse', 'treeHouse_blocker.chore')" 2.0 0.033333335
+state > ${OUT}/d1-2s.json
+lua 'return GetFrameNumber(), H.controller_time("Jesse", "treeHouse_blocker.chore"), GetTotalTime and GetTotalTime()' > ${OUT}/d1-2s-clock.json
+shot C:\mcsm\oracle\harness\parity-${RUN}\d1-2s.png
+seek "H.controller_time('Jesse', 'treeHouse_blocker.chore')" 5.0 0.033333335
+state > ${OUT}/d1-5s.json
+shot C:\mcsm\oracle\harness\parity-${RUN}\d1-5s.png
+capture C:\mcsm\oracle\harness\parity-${RUN}\seq 1 30 "return H.controller_time('Jesse', 'treeHouse_blocker.chore')"
+step 30 0.033333335
+capture-stop
+state > ${OUT}/d1-6s.json
+resume 0
+dt 0
+fetch C:\mcsm\oracle\harness\parity-${RUN} ${OUT}

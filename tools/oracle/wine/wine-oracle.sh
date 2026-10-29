@@ -1,0 +1,218 @@
+#!/bin/bash
+# wine-oracle.sh <command> : the Wine exe oracle, run ON the workstation
+# (tools/oracle/wine/*.sh call it over ssh from the Mac; deploy.sh copies it to
+# $MCSM_WINE_DIR/bin). S1 GameApp.exe (the no-ASLR copy) runs under Wine +
+# DXVK on the RTX, drawing into its own headless X server (Xvfb :77), never on
+# the user's GNOME displays :0/:1. The harness DLL listens on 127.0.0.1:7879.
+#
+#   start            (re)start the game (Xvfb first if needed); waits until the
+#                    harness answers with an advancing frame; prints the time
+#   stop             stop the game (its PID only; SIGKILL after 10 s)
+#   status           Xvfb, game PID, harness status line
+#   pid              the game's Linux PID (empty when not running)
+#   recover          after a hang: save a gdb backtrace of every thread to
+#                    logs/hang-<time>.txt, kill the game by PID, start it again
+#   bt               the gdb backtrace alone (game keeps running)
+#   rdc              RenderDoc capture of the next frame (after
+#                    MCSM_WINE_RENDERDOC=1 start); prints the .rdc path
+#   gdb <f.gdb> [s]  run a gdb script on the game (winedbg's gdb proxy;
+#                    tools/oracle/wine/gdb/*.gdb, deployed to bin/), log in
+#                    logs/gdb-<name>.log; SIGINT after s seconds (default 120)
+#   xvfb | xvfb-stop the headless X server on $DISPLAY
+#   wine <args>      run wine in the oracle's prefix (e.g. `wine reg query …`)
+#
+# Every process it kills is checked to belong to this prefix first
+# (WINEPREFIX in /proc/<pid>/environ): never by name (the user works here).
+set -uo pipefail
+A=${MCSM_WINE_DIR:-/mnt/storagelinux/mcsm/agents/winecle}
+export PATH=/opt/wine-stable/bin:$PATH
+export WINEPREFIX=$A/prefix
+export WINEDEBUG=${WINEDEBUG:--all}
+export DISPLAY=${MCSM_WINE_DISPLAY:-:77}
+unset WAYLAND_DISPLAY   # X11 only (the prefix also sets Graphics=x11)
+export MCSM_HARNESS_PORT=${MCSM_HARNESS_PORT:-7879}
+# The d3d9 the harness forwards to. DXVK's d3d9 under another file name: a
+# second module named d3d9.dll (e.g. DXVK in system32) makes Wine answer the
+# game's LoadLibrary("d3d9.dll") with that one, and the harness is skipped.
+export MCSM_HARNESS_REAL_D3D9=${MCSM_HARNESS_REAL_D3D9:-'C:\mcsm\dxvk\dxvk_d3d9.dll'}
+# MCSM_WINE_APITRACE=1 start: apitrace's d3d9 wrapper (14.0, renamed
+# d3d9_trace.dll) sits between the harness and DXVK and records every D3D9
+# call to C:\mcsm\oracle\harness\trace\GameApp.trace (big: keep the session
+# short, dump with apitrace-linux, delete after).
+if [[ -n ${MCSM_WINE_APITRACE:-} ]]; then
+  # a directory: apitrace appends \d3d9.dll (the same DXVK build, in its own
+  # folder, so the game's LoadLibrary("d3d9.dll") still finds the harness)
+  export APITRACE_FORCE_MODULE_PATH='C:\mcsm\dxvk\x32'
+  export MCSM_HARNESS_REAL_D3D9='C:\mcsm\apitrace\d3d9_trace.dll'
+  export TRACE_FILE='C:\mcsm\oracle\harness\trace\GameApp.trace'
+  mkdir -p "$WINEPREFIX/drive_c/mcsm/oracle/harness/trace"
+fi
+# MCSM_WINE_RENDERDOC=1 start: RenderDoc 1.46's Vulkan layer in the game
+# (DXVK's Vulkan, through winevulkan); `rdc` presses F12 on the headless X
+# server (xkey.py) and waits for the capture in logs/rdc/.
+RD=$(ls -d "$A"/renderdoc/renderdoc_* 2>/dev/null | head -1)
+if [[ -n ${MCSM_WINE_RENDERDOC:-} ]]; then
+  # The tarball's manifest names /io/dist/lib/librenderdoc.so: use a copy
+  # that points at the unpacked library.
+  mkdir -p "$A/renderdoc-layer" "$A/logs/rdc"
+  sed "s|/io/dist/lib/librenderdoc.so|$RD/lib/librenderdoc.so|" \
+    "$RD/etc/vulkan/implicit_layer.d/renderdoc_capture.json" > "$A/renderdoc-layer/renderdoc_capture.json"
+  export VK_ADD_IMPLICIT_LAYER_PATH=$A/renderdoc-layer ENABLE_VULKAN_RENDERDOC_CAPTURE=1
+  export RENDERDOC_CAPFILE=$A/logs/rdc/GameApp
+fi
+export DXVK_LOG_LEVEL=${DXVK_LOG_LEVEL:-warn}
+export DXVK_LOG_PATH=$A/logs
+GAME=$WINEPREFIX/drive_c/mcsm/oracle/s1
+XVFB=$A/tools/xvfb/usr/bin/Xvfb
+mkdir -p "$A/run" "$A/logs"
+
+mine() {  # pid belongs to this prefix
+  tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | grep -qx "WINEPREFIX=$WINEPREFIX"
+}
+
+game_pid() {
+  local p
+  for p in $(pgrep -u "$(id -u)" -f 'GameApp\.exe'); do
+    # the game itself (argv[0] C:\…\GameApp.exe), not start.exe or the loader
+    if mine "$p" && tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | head -1 | grep -q '^[A-Z]:\\.*GameApp\.exe$'; then
+      echo "$p"; return 0
+    fi
+  done
+  return 1
+}
+
+harness() {  # harness <json request> : one reply line (python3, no client needed)
+  python3 -I - "$MCSM_HARNESS_PORT" "$1" <<'EOF'
+import socket, sys
+try:
+    s = socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=5)
+    f = s.makefile("rw")
+    f.readline()                       # greeting
+    f.write(sys.argv[2] + "\n"); f.flush()
+    print(f.readline().strip())
+except Exception as e:
+    print("ERR %s" % e)
+EOF
+}
+
+frame() { harness '{"id":1,"cmd":"status"}' | sed -n 's/.*"frame":\([0-9]*\).*/\1/p'; }
+
+xvfb_up() {
+  [[ -f $A/run/xvfb.pid ]] && kill -0 "$(cat "$A/run/xvfb.pid")" 2>/dev/null &&
+    grep -q Xvfb "/proc/$(cat "$A/run/xvfb.pid")/cmdline" 2>/dev/null
+}
+
+xvfb_start() {
+  xvfb_up && return 0
+  local n=${DISPLAY#:}
+  if [[ -e /tmp/.X11-unix/X$n ]]; then
+    echo "display $DISPLAY is taken by another X server; set MCSM_WINE_DISPLAY" >&2; return 1
+  fi
+  nohup "$XVFB" "$DISPLAY" -screen 0 1280x800x24 -nolisten tcp -noreset > "$A/logs/xvfb.log" 2>&1 < /dev/null &
+  echo $! > "$A/run/xvfb.pid"
+  for _ in $(seq 1 20); do [[ -e /tmp/.X11-unix/X$n ]] && return 0; sleep 0.25; done
+  echo "Xvfb did not start (logs/xvfb.log)" >&2; return 1
+}
+
+guard() {  # the prefix's user folders must be its own, not links into /home
+  local d
+  for d in Desktop Documents Downloads Music Pictures Videos; do
+    if [[ -L $WINEPREFIX/drive_c/users/$USER/$d ]]; then
+      echo "prefix folder $d is a link to $(readlink "$WINEPREFIX/drive_c/users/$USER/$d"): refusing (the game would write the user's files)" >&2
+      return 1
+    fi
+  done
+}
+
+stop_game() {
+  local p; p=$(game_pid) || { echo "stop: not running"; return 0; }
+  kill "$p"
+  for _ in $(seq 1 40); do kill -0 "$p" 2>/dev/null || { echo "stop: $p ended"; return 0; }; sleep 0.25; done
+  mine "$p" && kill -9 "$p"
+  echo "stop: $p killed"
+}
+
+start_game() {
+  guard || return 1
+  xvfb_start || return 1
+  stop_game > /dev/null
+  local t0; t0=$(date +%s.%N)
+  ( cd "$GAME" && exec nohup wine GameApp.exe > "$A/logs/game.log" 2>&1 < /dev/null ) &
+  local p="" first="" now
+  for i in $(seq 1 240); do  # up to 60 s
+    sleep 0.25
+    p=$(game_pid) && echo "$p" > "$A/run/game.pid"
+    now=$(frame)
+    if [[ -n $now ]]; then
+      if [[ -n $first && $now -gt $first ]]; then
+        printf 'start: game %s running (frame %s -> %s) after %.1f s\n' "$p" "$first" "$now" "$(awk "BEGIN{print $(date +%s.%N) - $t0}")"
+        return 0
+      fi
+      first=${first:-$now}
+    fi
+  done
+  echo "start: no advancing frame after 60 s (logs/game.log, harness.log)" >&2
+  return 1
+}
+
+winpid() {  # the game's Windows pid (decimal), from the harness greeting
+  python3 -I -c '
+import json, socket, sys
+s = socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=5)
+print(json.loads(s.makefile().readline())["pid"])' "$MCSM_HARNESS_PORT" 2>/dev/null
+}
+
+# gdb_run <script.gdb> [timeout s] : gdb on the game through winedbg's gdb
+# proxy (`winedbg --gdb --no-start`): no ptrace, so Ubuntu's ptrace_scope=1
+# doesn't matter. The script must end by deleting its breakpoints and
+# detaching. On the timeout gdb gets SIGINT, which stops the game and runs the
+# rest of the script (delete/detach/quit). Never kill an attached winedbg:
+# Wine kills its debuggee then (kill-on-exit), and the game dies.
+gdb_run() {
+  local script=$1 t=${2:-120} w port name
+  [[ -f $script ]] || script=$A/bin/$script
+  name=$(basename "$script" .gdb)
+  w=$(winpid) || { echo "gdb: the harness doesn't answer (no Windows pid)" >&2; return 1; }
+  port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+  # winedbg's stub listens on every interface (INADDR_ANY, gdbproxy.c) for
+  # its one connection: only for the second until gdb connects.
+  nohup wine winedbg --gdb --no-start --port "$port" "$w" > "$A/logs/winedbg-$name.log" 2>&1 < /dev/null &
+  echo $! > "$A/run/winedbg.pid"
+  for _ in $(seq 1 40); do ss -ltn | grep -q ":$port " && break; sleep 0.25; done
+  timeout -s INT "$t" gdb -nx -batch -ex 'set architecture i386' -ex "target remote 127.0.0.1:$port" \
+    -x "$script" > "$A/logs/gdb-$name.log" 2>&1
+  echo "gdb: log $A/logs/gdb-$name.log"
+}
+
+backtrace() {
+  local out=$A/logs/hang-$(date +%Y%m%d-%H%M%S).txt
+  gdb_run "$A/bin/hang.gdb" 60 > /dev/null && cp "$A/logs/gdb-hang.log" "$out" && echo "$out"
+}
+
+case ${1:-status} in
+  start) start_game ;;
+  stop) stop_game ;;
+  pid) game_pid ;;
+  status)
+    xvfb_up && echo "xvfb: $(cat "$A/run/xvfb.pid") on $DISPLAY" || echo "xvfb: down"
+    echo "game: $(game_pid || echo none)"
+    echo "harness: $(harness '{"id":1,"cmd":"status"}')" ;;
+  recover)
+    if game_pid > /dev/null; then echo "recover: backtrace in $(backtrace)"; fi
+    start_game ;;
+  rdc)  # RenderDoc capture of the next frame (game started with MCSM_WINE_RENDERDOC=1)
+    before=$(ls "$A/logs/rdc" 2>/dev/null | wc -l)
+    python3 -I "$A/bin/xkey.py" F12 "$DISPLAY"
+    for _ in $(seq 1 120); do
+      sleep 0.5
+      n=$(find "$A/logs/rdc" /tmp/RenderDoc -name '*.rdc' -newer "$A/run/game.pid" 2>/dev/null | wc -l)
+      [[ $n -gt 0 && $(ls "$A/logs/rdc" 2>/dev/null | wc -l) -gt $before || $n -gt 0 ]] && break
+    done
+    find "$A/logs/rdc" /tmp/RenderDoc -name '*.rdc' -newer "$A/run/game.pid" -printf '%TT %s %p\n' 2>/dev/null ;;
+  bt) backtrace ;;
+  gdb) shift; gdb_run "$@" ;;
+  xvfb) xvfb_start && echo "xvfb: $(cat "$A/run/xvfb.pid") on $DISPLAY" ;;
+  xvfb-stop) xvfb_up && kill "$(cat "$A/run/xvfb.pid")" && echo "xvfb stopped" ;;
+  wine) shift; wine "$@" ;;
+  *) sed -n '2,/^set -uo/p' "$0" | grep '^#'; exit 2 ;;
+esac
