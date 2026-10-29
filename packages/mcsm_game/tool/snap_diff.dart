@@ -1,0 +1,259 @@
+// The snapshot differ (JIT only, dart:mirrors): walks two object graphs in
+// step — every instance field, private ones too, every container element —
+// and reports where they differ: values, types, and identity (an object of
+// one graph standing for two of the other). A restored session compared
+// with the session its snapshot was written from shows every piece of state
+// the snapshot missed (spec 2026-10-29-state-snapshots, verification).
+import 'dart:collection';
+import 'dart:mirrors';
+import 'dart:typed_data';
+
+import 'package:mcsm_snap/mcsm_snap.dart';
+
+/// Fields left out of the comparison: `Class.field` (the declaring class),
+/// or `Class.*` for a whole class.
+class DiffRules {
+  DiffRules(Iterable<String> ignore) : _ignore = ignore.toSet();
+  final Set<String> _ignore;
+
+  bool skips(String cls, String field) =>
+      _ignore.contains('$cls.$field') || _ignore.contains('$cls.*');
+}
+
+class _Pair {
+  _Pair(this.a, this.b, this.path);
+  final Object a, b;
+  final String path;
+}
+
+/// The differences between [a] and [b], at most [max].
+List<String> deepDiff(
+  Object a,
+  Object b, {
+  DiffRules? rules,
+  int max = 60,
+  int? limitObjects,
+}) {
+  final out = <String>[];
+  final map = HashMap<Object, Object>.identity();
+  final back = HashMap<Object, Object>.identity();
+  final queue = Queue<_Pair>();
+  final skip = rules ?? DiffRules(const []);
+  var visited = 0;
+
+  void report(String m) {
+    if (out.length < max) out.add(m);
+  }
+
+  bool prim(Object? x) =>
+      x == null || x is num || x is bool || x is String || x is Type;
+
+  void pair(Object? x, Object? y, String path) {
+    if (out.length >= max) return;
+    if (prim(x) || prim(y)) {
+      if (x is double && y is double) {
+        final bx = ByteData(8)..setFloat64(0, x);
+        final by = ByteData(8)..setFloat64(0, y);
+        if (bx.getInt64(0) != by.getInt64(0)) report('$path: $x vs $y');
+        return;
+      }
+      if (x != y || x.runtimeType != y.runtimeType) {
+        report('$path: ${_show(x)} vs ${_show(y)}');
+      }
+      return;
+    }
+    final m = map[x!];
+    if (m != null) {
+      if (!identical(m, y)) report('$path: identity (one object here, two there)');
+      return;
+    }
+    if (back.containsKey(y!)) {
+      report('$path: identity (two objects here, one there)');
+      return;
+    }
+    map[x] = y;
+    back[y] = x;
+    if (x.runtimeType != y.runtimeType) {
+      report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
+      return;
+    }
+    queue.add(_Pair(x, y, path));
+  }
+
+  pair(a, b, r'$');
+  while (queue.isNotEmpty && out.length < max) {
+    final p = queue.removeFirst();
+    visited++;
+    if (limitObjects != null && visited > limitObjects) {
+      report('(stopped after $limitObjects objects)');
+      break;
+    }
+    final x = p.a, y = p.b, path = p.path;
+    switch (x) {
+      case TypedData t:
+        final u = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
+        final t2 = y as TypedData;
+        final v = t2.buffer.asUint8List(t2.offsetInBytes, t2.lengthInBytes);
+        if (u.length != v.length) {
+          report('$path: ${u.length} bytes vs ${v.length}');
+        } else {
+          for (var i = 0; i < u.length; i++) {
+            if (u[i] != v[i]) {
+              report('$path: byte $i differs');
+              break;
+            }
+          }
+        }
+      case List l:
+        final l2 = y as List;
+        if (l.length != l2.length) {
+          report('$path: length ${l.length} vs ${l2.length}');
+        }
+        final n = l.length < l2.length ? l.length : l2.length;
+        for (var i = 0; i < n; i++) {
+          pair(l[i], l2[i], '$path[$i]');
+        }
+      case Map mm:
+        final m2 = y as Map;
+        if (mm.length != m2.length) {
+          report('$path: ${mm.length} entries vs ${m2.length}');
+        }
+        final k1 = mm.keys.toList(), k2 = m2.keys.toList();
+        final n = k1.length < k2.length ? k1.length : k2.length;
+        for (var i = 0; i < n; i++) {
+          final ks = _keyName(k1[i]);
+          pair(k1[i], k2[i], '$path.key<$ks>');
+          pair(mm[k1[i]], m2[k2[i]], '$path{$ks}');
+        }
+      case Set s:
+        final s1 = s.toList(), s2 = (y as Set).toList();
+        if (s1.length != s2.length) {
+          report('$path: ${s1.length} elements vs ${s2.length}');
+        }
+        final n = s1.length < s2.length ? s1.length : s2.length;
+        for (var i = 0; i < n; i++) {
+          pair(s1[i], s2[i], '$path<$i>');
+        }
+      case Expando _:
+        break;
+      case Function f:
+        final g = y as Function;
+        final fx = _fnName(f), fy = _fnName(g);
+        if (fx != fy) report('$path: closure $fx vs $fy');
+        final rx = snapFnRecipe(f), ry = snapFnRecipe(g);
+        if ((rx == null) != (ry == null)) {
+          report('$path: recipe ${rx?.$1} vs ${ry?.$1}');
+        } else if (rx != null && ry != null) {
+          if (rx.$1 != ry.$1) report('$path: recipe ${rx.$1} vs ${ry.$1}');
+          pair(rx.$2, ry.$2, '$path.recipe');
+        }
+      case Record _:
+        final xs = _recordFields(x), ys = _recordFields(y);
+        for (var i = 0; i < xs.length && i < ys.length; i++) {
+          pair(xs[i], ys[i], '$path.\$${i + 1}');
+        }
+      default:
+        if (x is Stopwatch || x is Zone || x is Future) break;
+        final im = reflect(x), im2 = reflect(y);
+        ClassMirror? cm = im.type;
+        while (cm != null && cm.reflectedType != Object) {
+          final cls = MirrorSystem.getName(cm.simpleName);
+          if (skip.skips(cls, '*')) break;
+          for (final d in cm.declarations.values) {
+            if (d is! VariableMirror || d.isStatic) continue;
+            final name = MirrorSystem.getName(d.simpleName);
+            if (skip.skips(cls, name)) continue;
+            Object? vx, vy;
+            String? ex, ey;
+            try {
+              vx = im.getField(d.simpleName).reflectee;
+            } catch (e) {
+              ex = '<${e.runtimeType}>';
+            }
+            try {
+              vy = im2.getField(d.simpleName).reflectee;
+            } catch (e) {
+              ey = '<${e.runtimeType}>';
+            }
+            if (ex != null || ey != null) {
+              if (ex != ey) report('$path.$name: ${ex ?? 'set'} vs ${ey ?? 'set'}');
+              continue;
+            }
+            pair(vx, vy, '$path.$name');
+          }
+          cm = cm.superclass;
+        }
+    }
+  }
+  return out;
+}
+
+/// The static and top-level variables of the libraries whose URIs start
+/// with one of [prefixes], as `library.name` → value (a diff of two runs'
+/// statics).
+Map<String, Object?> staticsOf(List<String> prefixes) {
+  final out = <String, Object?>{};
+  for (final lib in currentMirrorSystem().libraries.values) {
+    final uri = '${lib.uri}';
+    if (!prefixes.any(uri.startsWith)) continue;
+    void take(String owner, ObjectMirror m, DeclarationMirror d) {
+      if (d is! VariableMirror || !d.isStatic || d.isConst) return;
+      try {
+        out['$uri:$owner${MirrorSystem.getName(d.simpleName)}'] = m
+            .getField(d.simpleName)
+            .reflectee;
+      } catch (_) {}
+    }
+
+    for (final d in lib.declarations.values) {
+      if (d is VariableMirror) take('', lib, d);
+      if (d is ClassMirror) {
+        for (final f in d.declarations.values) {
+          take('${MirrorSystem.getName(d.simpleName)}.', d, f);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+String _fnName(Function f) {
+  final m = reflect(f);
+  if (m is ClosureMirror) {
+    final fm = m.function;
+    final loc = fm.location;
+    return '${MirrorSystem.getName(fm.qualifiedName)}'
+        '${loc == null ? '' : '@${loc.sourceUri.pathSegments.last}:${loc.line}'}';
+  }
+  return '$f';
+}
+
+List<Object?> _recordFields(Object r) {
+  // Positional fields of a record, through its string form's shape: read
+  // them with mirrors (records answer getField by `$1`, `$2`, ...).
+  final im = reflect(r);
+  final out = <Object?>[];
+  for (var i = 1; i < 16; i++) {
+    try {
+      out.add(im.getField(Symbol('\$$i')).reflectee);
+    } catch (_) {
+      break;
+    }
+  }
+  for (final n in ['live', 'sceneAgent', 'value', 'camera', 'x', 'y']) {
+    try {
+      out.add(im.getField(Symbol(n)).reflectee);
+    } catch (_) {}
+  }
+  return out;
+}
+
+String _keyName(Object? k) {
+  final s = k is String ? k : '$k';
+  return s.length > 40 ? '${s.substring(0, 40)}…' : s;
+}
+
+String _show(Object? v) {
+  final s = v is String ? '"$v"' : '$v';
+  return s.length > 80 ? '${s.substring(0, 80)}…' : s;
+}
