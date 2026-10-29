@@ -154,6 +154,71 @@ void main() {
     },
   );
 
+  test('a scene whose scene agent starts hidden is hidden from its '
+      'activation, so the bottom scene skips it (logic.scene in a recap)', () {
+    final g = SliceFixture();
+    addTearDown(g.close);
+    g.json('manifest.json', {
+      'scene': 'logic.scene',
+      'scenes': [
+        {'name': 'logic.scene', 'renderPriority': 0},
+        {'name': 'copy.scene', 'renderPriority': 0},
+      ],
+      'agents': [
+        {
+          'name': 'logic.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'logic.scene',
+          'startVisible': false,
+        },
+        {
+          'name': 'copy.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'copy.scene',
+        },
+      ],
+    });
+    for (final (n, src) in [
+      ('_engine.lua', 'ENGINE = 1'),
+      ('_system.lua', 'SYSTEM = 1'),
+    ]) {
+      File('${g.path}/scripts/$n')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(src);
+    }
+    final out2 = <String>[];
+    final s2 = GameSession(
+      g.path,
+      onNewLua: (lua) => lua.vm.globals.set(
+        'rec',
+        LuaNative((L) {
+          final n = L.getTop();
+          out2.add(
+            [for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil'].join(' '),
+          );
+          return 0;
+        }, 'rec'),
+      ),
+    );
+    s2.runMain('SceneAdd("logic")');
+    s2.scenes.process(s2.dt);
+    s2.runMain('SceneAdd("copy")');
+    s2.scenes.process(s2.dt);
+    s2.runMain('''
+      local n = SceneGetActiveSceneNames(true); rec(n[1], n[2])
+      rec(SceneIsHidden("logic"), ResourceGetName(SceneGetBottomScene()))
+      SceneHide("logic", false)
+      rec(ResourceGetName(SceneGetBottomScene()))
+    ''');
+    expect(out2, [
+      'logic.scene copy.scene',
+      'true copy.scene',
+      'logic.scene',
+    ]);
+  });
+
   test('opening a scene closes every scene and stops every dialog', () {
     s.runMain('SceneAdd("a"); SceneAdd("b")');
     process();

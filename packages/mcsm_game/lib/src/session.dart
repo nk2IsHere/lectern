@@ -2666,6 +2666,17 @@ class GameSession implements SceneHooks {
     final visible = r.get(symbolOfLua('Runtime: Visible'));
     if (visible == null) {
       r.put(symbolOfLua('Runtime: Visible'), PropValue('bool', !a.hidden));
+      // The exe's agent starts visible (+0xb0 clear) and the setup flush
+      // runs SetVisible (0x4edb90) with this value, so a scene agent that
+      // starts hidden hides its scene too (0x4edc50 → 0x4941d0): logic.scene
+      // ("Scene: Start Visibility" false) is hidden from its first
+      // activation [ORACLE 2026-10-29, Ep106 recap: logic.scene hidden,
+      // SceneGetBottomScene the recap copy]. Ours started with the agent
+      // hidden and never told the scene, so a new game's first logic.scene
+      // stayed visible and, activated before the recap copies, was the
+      // bottom scene: their cutscenes' `adv_<scene>.scene` chore agents
+      // bound to it and the "Active Camera" never reached the copy.
+      if (a.hidden && a.nameLower == a.scene.nameLower) a.scene.hidden = true;
     } else {
       setVisible(a, visible.value != false);
     }
