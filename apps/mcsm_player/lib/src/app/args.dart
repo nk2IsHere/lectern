@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -40,7 +40,7 @@ class PlayerArgs {
     this.ui,
     this.saves,
     this.load,
-    this.recordFrames,
+    this.recordFrames = const [],
     this.historySeconds = 3,
     this.reviewAt,
     this.dumpAt,
@@ -187,9 +187,10 @@ class PlayerArgs {
   /// `--panel=on`: the F1 debug panel starts open (profiling it unattended).
   final bool panel;
 
-  /// `--record-frames=<t>[:<seconds>]`: the frame recorder (F6) starts by
-  /// itself once the runtime reaches t, for [seconds] (default 2).
-  final ({double at, double seconds})? recordFrames;
+  /// `--record-frames=<t>[:<seconds>][,…]`: the frame recorder (F6) starts
+  /// by itself once the runtime reaches each t (after the previous window
+  /// ends), for its seconds (default 2), each window in a folder of its own.
+  final List<({double at, double seconds})> recordFrames;
 
   /// `--history=<seconds>`: the shown frames the review (F7) keeps (default
   /// 3 s; 0 keeps none).
@@ -512,15 +513,20 @@ class PlayerArgs {
         null => opts.containsKey('capture') ? null : mcsmPath('saves/default'),
       },
       load: opts['load'],
-      recordFrames: switch (opts['record-frames']?.split(':')) {
-        null => null,
-        [final t] => (at: num(t, '--record-frames'), seconds: 2.0),
-        [final t, final n] => (
-          at: num(t, '--record-frames'),
-          seconds: num(n, '--record-frames seconds'),
-        ),
-        _ => throw UsageError('--record-frames wants <t>[:<seconds>]'),
-      },
+      recordFrames: [
+        for (final w in (opts['record-frames'] ?? '').split(','))
+          if (w.isNotEmpty)
+            switch (w.split(':')) {
+              [final t] => (at: num(t, '--record-frames'), seconds: 2.0),
+              [final t, final n] => (
+                at: num(t, '--record-frames'),
+                seconds: num(n, '--record-frames seconds'),
+              ),
+              _ => throw UsageError(
+                '--record-frames wants <t>[:<seconds>][,<t>[:<seconds>]…]',
+              ),
+            },
+      ],
       historySeconds: switch (opts['history']) {
         null => 3.0,
         final v => num(v, '--history'),

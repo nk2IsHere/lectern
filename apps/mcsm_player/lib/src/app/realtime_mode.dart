@@ -54,7 +54,7 @@ class PlayerApp extends StatefulWidget {
     this.onLauncher,
     this.golden,
     this.keepTicking = false,
-    this.recordFrames,
+    this.recordFrames = const [],
     this.panel = false,
     this.historySeconds = 3,
     this.reviewAt,
@@ -77,7 +77,7 @@ class PlayerApp extends StatefulWidget {
   final bool panel;
 
   /// `--record-frames`: the frame recorder starts by itself at this runtime.
-  final ({double at, double seconds})? recordFrames;
+  final List<({double at, double seconds})> recordFrames;
 
   /// `--history=<s>`: how many seconds of shown frames the review (F7) can
   /// go back over (0: none kept).
@@ -508,8 +508,8 @@ class _PlayerAppState extends State<PlayerApp>
     if (_panel) _panelSet(() {});
   }
 
-  /// `--record-frames` fired already.
-  bool _autoRecorded = false;
+  /// The `--record-frames` windows started so far.
+  int _autoRecorded = 0;
 
   // --- The frame history and the review (F7) --------------------------------
   late final _history = FrameHistory(seconds: widget.historySeconds);
@@ -1017,10 +1017,10 @@ class _PlayerAppState extends State<PlayerApp>
     }
     prof?.add('trace', traceSw.elapsedMicroseconds / 1000);
     final camera = s.apply();
-    if (widget.recordFrames case final r?
-        when !_autoRecorded && s.runtime.time >= r.at) {
-      _autoRecorded = true;
-      _recordFrames(seconds: r.seconds);
+    if (_autoRecorded < widget.recordFrames.length &&
+        !_frames.recording &&
+        s.runtime.time >= widget.recordFrames[_autoRecorded].at) {
+      _recordFrames(seconds: widget.recordFrames[_autoRecorded++].seconds);
     }
     if (widget.reviewAt case final r?
         when !_autoReviewed && s.runtime.time >= r.at) {
