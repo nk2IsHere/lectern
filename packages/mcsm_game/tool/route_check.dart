@@ -9,6 +9,7 @@
 //       [--compare-events=<run events.jsonl>] [--until=<t>]
 //       [--ignore=<field>,...]
 //       [--watch=<from>:<until>:<agent>,<agent>...[:<key>,<key>...]]
+//       [--joints=<agent>:<joint>,...]
 //
 // --watch: from <from> to <until>, prints whenever one of the agents'
 // hidden flag, base layers or the given property keys change (a probe of
@@ -30,6 +31,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:vector_math/vector_math.dart' show Quaternion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 String? _opt(List<String> args, String name) {
@@ -258,7 +260,7 @@ Future<void> main(List<String> args) async {
   );
   replay.bootWindow(g);
   _boot(g, replay.start!);
-  // --track=<agent>:<file>: the agent's world position each frame.
+  // --track=<agent>:<file>: the agent's world position and rotation each frame.
   final track = switch (_opt(args, 'track')?.split(':')) {
     [final a, final f] => (a, File(f).openWrite()),
     _ => null,
@@ -312,15 +314,33 @@ Future<void> main(List<String> args) async {
       if (track != null) {
         final a = g.scenes.findAgent(track.$1);
         final p = a?.world.$1;
+        final q = a?.world.$2;
         track.$2.writeln(
           '${g.runtime.time.toStringAsFixed(4)} '
-          '${p == null ? '-' : '${p.x.toStringAsFixed(4)} ${p.y.toStringAsFixed(4)} ${p.z.toStringAsFixed(4)}'}',
+          '${p == null ? '-' : '${p.x.toStringAsFixed(4)} ${p.y.toStringAsFixed(4)} ${p.z.toStringAsFixed(4)}'}'
+          '${q == null ? '' : ' ${q.x.toStringAsFixed(5)} ${q.y.toStringAsFixed(5)} ${q.z.toStringAsFixed(5)} ${q.w.toStringAsFixed(5)}'}',
         );
       }
       if (g.frame % 6000 == 0) {
         stderr.writeln(
           't=${g.runtime.time.toStringAsFixed(1)} '
           '(${(wall.elapsedMilliseconds / 1000).toStringAsFixed(0)} s)',
+        );
+      }
+    }
+    // --joints=<agent>:<joint>,...: those joints' world transforms at the
+    // dump's frame (the exe's are read with probe agents attached to the
+    // node: tools/oracle, AgentAttachToNode + AgentGetWorldRotQuat).
+    if (g.frame == frame) {
+      for (final spec in _opt(args, 'joints')?.split(',') ?? const <String>[]) {
+        final [agent, joint] = spec.split(':');
+        final m = g.runtime.world.worldOf(agent, joint: joint);
+        final t = m.getTranslation();
+        final q = Quaternion.fromRotation(m.getRotation());
+        String f(double v) => v.toStringAsFixed(5);
+        stdout.writeln(
+          'joint $agent:$joint t (${f(t.x)}, ${f(t.y)}, ${f(t.z)}) '
+          'q (${f(q.x)}, ${f(q.y)}, ${f(q.z)}, ${f(q.w)})',
         );
       }
     }

@@ -5,6 +5,8 @@
 //   dart run tool/dof_probe.dart <route.jsonl> --from=<s> --until=<s>
 //       [--every=<s>] [--slice=<dir>]
 //   dart run tool/dof_probe.dart seed --slice=<treehouse slice> ...
+import 'dart:io';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -38,7 +40,8 @@ void main(List<String> args) {
   final every = double.parse(_opt(args, 'every') ?? '0.1');
   // `seed` boots the slice's own entry (the treehouse D1) at 1/60 s.
   final replay = routePath == 'seed' ? null : InputReplay.file(routePath);
-  final slice = _opt(args, 'slice') ??
+  final slice =
+      _opt(args, 'slice') ??
       (replay?.start?['slice'] as String?) ??
       mcsmPath('converted/s1/slices/ep101');
   var now = 0.0;
@@ -54,10 +57,12 @@ void main(List<String> args) {
       'rec',
       LuaNative((L) {
         final n = L.getTop();
-        print([
-          now.toStringAsFixed(3),
-          for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil',
-        ].join('\t'));
+        print(
+          [
+            now.toStringAsFixed(3),
+            for (var i = 1; i <= n; i++) L.toLString(i) ?? 'nil',
+          ].join('\t'),
+        );
         return 0;
       }, 'rec'),
     ),
@@ -68,10 +73,24 @@ void main(List<String> args) {
       ..focused = true;
   } else {
     replay.bootWindow(g);
-    g.bootEpisode(
-      g.slice.episodeSet ?? 'Minecraft101',
-      choices: replay.start!['choices'] as String? ?? 'random',
-    );
+    // The route's own start (route_check's _boot): a debug-menu entry,
+    // a continue or a load, else a new game.
+    final start = replay.start!;
+    final set = g.slice.episodeSet ?? 'Minecraft101';
+    switch (start['kind']) {
+      case 'continue':
+        g.bootContinue(set, save: start['save'] as String?);
+      case 'load':
+        g.bootLoadGame(set, start['bundle']! as String);
+      case 'debug':
+        g.bootDebugEntry(
+          set,
+          start['script']! as String,
+          start['command'] as String?,
+        );
+      default:
+        g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
+    }
   }
   var next = from;
   while (g.sliceEnded == null && g.runtime.time < until) {
@@ -84,4 +103,7 @@ void main(List<String> args) {
       g.runMain(_lua);
     }
   }
+  stderr.writeln(
+    'dof_probe: stopped at t ${g.runtime.time.toStringAsFixed(3)}',
+  );
 }
