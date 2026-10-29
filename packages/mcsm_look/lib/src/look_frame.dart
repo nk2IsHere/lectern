@@ -459,10 +459,18 @@ class LookFrame {
     if (p != null &&
         lightEnvPoint != null &&
         scene.lightEnvEnabled &&
-        a.lightEnv) {
+        a.lightEnv &&
+        a.visible) {
       // One sample per render object, before its light groups (0x6a8570 from
       // 0x6acac0): every object of the agent shares it, lightmapped ones
-      // included, so the walk's start follows the agent's history.
+      // included, so the walk's start follows the agent's history. That
+      // runs in the render object's submit (0x6aa970), which a hidden agent
+      // doesn't get: its sample, point and cell stay as they were until it
+      // shows again [ORACLE 2026-10-29: Ep105's Cow taken under the ground
+      // and back while visible comes back white (the walk stuck in cells
+      // 42326/42328), the same trip hidden leaves it brown]. The port
+      // sampled hidden agents too, so the Cow's hidden flight under
+      // adv_newWorld left it white for the rest of the scene.
       final st = o._probe = _probeStates.putIfAbsent(o.agent, _ProbeState.new);
       final last = st.point;
       if (last == null ||

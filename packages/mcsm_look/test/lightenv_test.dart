@@ -58,6 +58,12 @@ void main() {
           'skeleton': null,
           'keys': {'Render LightEnv Enable': true},
         },
+        {
+          'name': 'H',
+          'kind': 'mesh',
+          'skeleton': null,
+          'keys': {'Render LightEnv Enable': true, 'Runtime: Visible': false},
+        },
       ],
     });
   });
@@ -109,6 +115,16 @@ void main() {
     final r = p + Vector3(0.1, 0, 0);
     frame.solve(vl, lightEnvPoint: r);
     expect(lm.probePoint, r);
+  });
+
+  // The sample is taken in the render object's submit (0x6aa970), which a
+  // hidden agent doesn't get [ORACLE 2026-10-29, Ep105 adv_newWorld's Cow].
+  test('a hidden agent takes no probe sample: its point and cell stay', () {
+    final frame = frameOf();
+    final hidden = LookObject('H', 'g', lightmapped: false);
+    final l = frame.solve(hidden, lightEnvPoint: Vector3(0.25, 0.25, 0.25));
+    expect(hidden.probePoint, isNull);
+    expect(l.sh[0], Vector3.zero());
   });
 
   test('the LightEnv node matches a joint by name or by its Symbol '

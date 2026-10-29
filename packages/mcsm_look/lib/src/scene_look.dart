@@ -319,6 +319,7 @@ class AgentLook {
       fogMeshFar = _num(v(agent, 'Fog Mesh Far Plane'), 20),
       fogMeshColor = _color(v(agent, 'Fog Mesh Color'), Vector4(1, 1, 1, 1)),
       lightEnv = _bool(v(agent, 'Render LightEnv Enable'), false),
+      visible = _bool(v(agent, 'Runtime: Visible'), true),
       lightEnvIntensity = _num(v(agent, 'Render LightEnv Intensity'), 1),
       lightEnvNode = _symName(v(agent, 'Render LightEnv Node')) ?? 'head',
       diffuseColor = _color(
@@ -724,6 +725,10 @@ class AgentLook {
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;
   final bool fogOverride, fogMeshEnabled, lightEnv, toonOutline;
+
+  /// `Runtime: Visible` (AgentHide): a hidden agent's render object isn't
+  /// submitted, so it takes no LightEnv sample ([LookFrame.solve]).
+  final bool visible;
   final double fogMeshNear,
       fogMeshFar,
       lightEnvIntensity,
