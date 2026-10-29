@@ -151,11 +151,16 @@ T? _boot<T extends LuaObject>(SnapReader r, String what) =>
 String _resourceOf(String chunkName) =>
     chunkName.startsWith('@') ? chunkName.substring(1) : chunkName;
 
-/// FNV-1a over [b] (a chunk's identity check).
-int luaChunkHash(Uint8List b) {
+/// FNV-1a over [b] (a chunk's identity check), computed once per byte
+/// list (a chunk's bytes don't change).
+int luaChunkHash(Uint8List b) => _chunkHashes[b] ??= _fnv(b);
+
+final _chunkHashes = Expando<int>('lua chunk hash');
+
+int _fnv(Uint8List b) {
   var h = 0xcbf29ce484222325;
-  for (final x in b) {
-    h = (h ^ x) * 0x100000001b3;
+  for (var i = 0; i < b.length; i++) {
+    h = (h ^ b[i]) * 0x100000001b3;
   }
   return h;
 }

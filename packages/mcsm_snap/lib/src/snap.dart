@@ -46,6 +46,10 @@ abstract class SnapCodec<T extends Object> {
 
   /// Restores what [write] wrote into [o].
   void read(SnapReader r, T o);
+
+  /// Whether a new object has state after its constructor's inputs: one
+  /// without (a vector: [writeNew] holds it all) isn't queued for [write].
+  bool get hasState => true;
 }
 
 /// A [SnapCodec] made of functions.
@@ -75,6 +79,8 @@ class FnCodec<T extends Object> extends SnapCodec<T> {
   void write(SnapWriter w, T o) => _write?.call(w, o);
   @override
   void read(SnapReader r, T o) => _read?.call(r, o);
+  @override
+  bool get hasState => _write != null || _read != null;
 }
 
 /// Makes a function again from its recipe's arguments.
@@ -527,9 +533,6 @@ class SnapWriter {
   final _strings = HashMap<String, int>();
   final _queue = Queue<(Object, SnapCodec)>();
 
-  /// What is being written (the error message's context).
-  final _context = <String>[];
-
   // For error messages: the object whose state (or constructor inputs) was
   // being written when each object was first met, and each object's tag.
   final _parent = <int>[];
@@ -790,16 +793,13 @@ class SnapWriter {
   void finish() {
     while (_queue.isNotEmpty) {
       final (o, c) = _queue.removeFirst();
-      uint(_ids[o]!);
-      _context
-        ..clear()
-        ..add('${c.tag}#${_ids[o]}');
+      final id = _ids[o]!;
+      uint(id);
       _current
         ..clear()
-        ..add(_ids[o]!);
-      _mark(_ids[o]!, 'state of ${c.tag}');
+        ..add(id);
+      if (trace) _mark(id, 'state of ${c.tag}');
       c.write(this, o);
-      _context.removeLast();
       _current.removeLast();
     }
     uint(0x7fffffff);
@@ -809,7 +809,7 @@ class SnapWriter {
   String get where => _where();
 
   String _where() =>
-      '${_context.isEmpty ? 'top' : _context.join(' > ')}; path $path';
+      'path ${_current.isEmpty ? 'top' : path}';
 
   /// A value: null, bool, int, double, String, a container (identity kept)
   /// of values, typed data, a function with a recipe, or an object with a
@@ -851,13 +851,11 @@ class SnapWriter {
       final id = _assign(o, codec.tag);
       byte(_tObject);
       str(codec.tag);
-      _context.add('new ${codec.tag}');
       _current.add(id);
-      _mark(id, 'new ${codec.tag}');
+      if (trace) _mark(id, 'new ${codec.tag}');
       codec.writeNew(this, o);
       _current.removeLast();
-      _context.removeLast();
-      _queue.add((o, codec));
+      if (codec.hasState) _queue.add((o, codec));
       return;
     }
     if (_originsOff == 0 && (o is Map || o is List)) {
@@ -907,7 +905,7 @@ class SnapWriter {
           k = _kinds.listKinds[<Object?>[].runtimeType]!;
         }
         _current.add(_assign(o, 'list'));
-        _mark(_current.last, 'list ${l.runtimeType}');
+        if (trace) _mark(_current.last, 'list ${l.runtimeType}');
         byte(_tList);
         uint(k);
         uint(l.length);
@@ -922,7 +920,7 @@ class SnapWriter {
           k = _kinds.mapKinds[<Object?, Object?>{}.runtimeType]!;
         }
         _current.add(_assign(o, 'map'));
-        _mark(_current.last, 'map ${m.runtimeType}');
+        if (trace) _mark(_current.last, 'map ${m.runtimeType}');
         byte(_tMap);
         uint(k);
         uint(m.length);
@@ -938,7 +936,7 @@ class SnapWriter {
           k = _kinds.setKinds[<Object?>{}.runtimeType]!;
         }
         _current.add(_assign(o, 'set'));
-        _mark(_current.last, 'set ${s.runtimeType}');
+        if (trace) _mark(_current.last, 'set ${s.runtimeType}');
         byte(_tSet);
         uint(k);
         uint(s.length);
@@ -1187,7 +1185,7 @@ class SnapReader {
         _objs.add(null);
         final o = codec.make(this);
         _objs[slot] = o;
-        _queue.add((o, codec));
+        if (codec.hasState) _queue.add((o, codec));
         return o;
       case _tTyped:
         final k = byte();

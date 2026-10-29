@@ -39,6 +39,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -279,6 +280,7 @@ Future<void> main(List<String> args) async {
   final firstFrame = dumps.isEmpty
       ? null
       : (dumps.first.$2['frame'] as int) - replay.frame0;
+  final registry = gameSnapRegistry(extra: registerBridgeSnap);
   final wallClock = Stopwatch()..start();
   final started = openReplay(
     replay,
@@ -288,9 +290,28 @@ Future<void> main(List<String> args) async {
     time: firstFrame == null && writeDir == null ? until : null,
     snapshots: snapDir != 'off' && writeDir == null,
     dirs: snapDir == null || snapDir == 'off' ? null : [snapDir],
+    registry: registry,
     log: (m) => stderr.writeln(m),
   );
   final g = started.game;
+  // Snapshots written here carry the audio bridge's state as the player's
+  // do: a bridge made as the player makes it (after the open, before the
+  // first frame), updated after each frame, its commands dropped.
+  AudioBridge? bridge;
+  if (writeDir != null) {
+    final audio = SliceAudio.load(slice);
+    final b = bridge = AudioBridge(
+      g.runtime,
+      audio.banks,
+      const _DropSink(),
+      symbols: audio.symbols,
+      log: (m) => g.runtime.log.add(g.runtime.time, 'warning', {'what': m}),
+      agentLive: (n) => g.scenes.findAgent(n)?.alive ?? false,
+      entryLive: g.scenes.isLive,
+      scenes: _Scenes(g),
+    );
+    started.tail?.read(b, env: {AudioBridge: b});
+  }
   final writer = writeDir == null
       ? null
       : ReplaySnapshots(
@@ -298,6 +319,7 @@ Future<void> main(List<String> args) async {
           replay,
           // --keep-snapshots: every one stays (a check replays from each).
           prune: !args.contains('--keep-snapshots'),
+          registry: registry,
           log: (m) => stderr.writeln(m),
         );
   // --track=<agent>:<file>: the agent's world position and rotation each frame.
@@ -350,7 +372,8 @@ Future<void> main(List<String> args) async {
       final dt = replay.beforeTick(g);
       if (dt == null) break;
       g.tick(dt);
-      writer?.afterFrame(g);
+      bridge?.update();
+      writer?.afterFrame(g, tail: bridge);
       probe();
       if (track != null) {
         final a = g.scenes.findAgent(track.$1);
@@ -401,7 +424,8 @@ Future<void> main(List<String> args) async {
       final dt = replay.beforeTick(g);
       if (dt == null) break;
       g.tick(dt);
-      writer?.afterFrame(g);
+      bridge?.update();
+      writer?.afterFrame(g, tail: bridge);
       probe();
       if (g.frame % 6000 == 0) {
         stderr.writeln(
@@ -448,4 +472,35 @@ Future<void> main(List<String> args) async {
     '${started.snapshot == null ? ' (from the route\'s start)' : ' (from the snapshot at t ${started.snapshot!.time.toStringAsFixed(3)})'}',
   );
   exit(bad == 0 ? 0 : 1);
+}
+
+/// An audio sink that drops every command.
+class _DropSink implements AudioSink {
+  const _DropSink();
+
+  @override
+  void command(AudioCommand c, {double? at}) {}
+}
+
+/// The player's GameAudioScenes (sim_host.dart).
+class _Scenes implements AudioScenes {
+  _Scenes(this.game);
+  final GameSession game;
+
+  @override
+  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
+
+  @override
+  double timeScale(String scene) =>
+      game.scenes.sceneExact(scene)?.timeScale ?? 1;
+
+  @override
+  String? get bottom => game.scenes.bottomScene?.name;
+
+  @override
+  bool drifting(String scene) =>
+      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
+
+  @override
+  String? get camera => game.scenes.bottomScene?.camera?.name;
 }

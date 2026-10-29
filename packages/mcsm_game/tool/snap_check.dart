@@ -8,7 +8,8 @@
 //   chore output, event-log lines and placement are compared.
 //
 //   dart run tool/snap_check.dart <route.jsonl> --slice=<dir> --at=<t>,<t>...
-//       [--then=<frames>] [--diff] [--max=<n>]
+//       [--then=<frames>] [--diff] [--max=<n>] [--from-snapshot=<file>]
+//       [--write-bench=<n>] [--trace] [--stats]
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -164,6 +165,10 @@ const _diffIgnore = [
   'ChoreEngine._ended',
   'ChoreInst._loader', 'ChoreInst._sceneAgent', 'ChoreInst._knownMissing',
   'ChoreInst._ruleTest',
+  // A manifest entry's JSON is the slice's data, decoded lazily: a copied
+  // scene's entries share sub-lists with the original's depending on which
+  // was decoded first. Values the game holds from it are named by origin.
+  'SliceAgent._json',
   'ProblemSet.onAdd', 'EventLog._listeners', 'EventLog.forward',
   'IdleManager._play', 'CameraDirector._rt', 'PropertyView._onChange',
   'PropertyView._changes', 'ChoreHandle._scheduler', 'ChoreHandle._done',
@@ -223,8 +228,19 @@ Future<void> main(List<String> args) async {
   }
 
   final a = open();
-  replay.bootWindow(a);
-  _boot(a, replay.start!);
+  // --from-snapshot=<file>: the original starts restored from a snapshot of
+  // the route (later points sooner; the checks are the same).
+  if (_opt(args, 'from-snapshot') case final path?) {
+    final snap = GameSnapshot.open(path)!;
+    if (replay.hashAt(snap.frames) != snap.routeHash) {
+      throw ArgumentError('$path is not a snapshot of this route');
+    }
+    a.readSnapshot(reg, snap.body());
+    replay.skipTo(snap.frames);
+  } else {
+    replay.bootWindow(a);
+    _boot(a, replay.start!);
+  }
   final ca = _Counters();
   var bad = 0;
   final wall = Stopwatch()..start();
@@ -249,6 +265,31 @@ Future<void> main(List<String> args) async {
         inspect: (w) => lastWriter[0] = w,
       );
       final writeMs = sw.elapsedMicroseconds / 1000;
+      // --write-bench=<n>: the write timed n more times (warm).
+      final benchN = int.tryParse(_opt(args, 'write-bench') ?? '') ?? 0;
+      if (benchN > 0) {
+        final ms = <double>[];
+        // BENCH_FRAMES=<path>: {"t": 1} before the timed writes and
+        // {"t": 2} after, the window tools/profiler/observe.sh samples.
+        final frames = switch (Platform.environment['BENCH_FRAMES']) {
+          final String p => File(p),
+          _ => null,
+        };
+        frames?.writeAsStringSync('{"t": 1}\n', mode: FileMode.append);
+        if (frames != null) sleep(const Duration(seconds: 2));
+        for (var i = 0; i < benchN; i++) {
+          final s2 = Stopwatch()..start();
+          a.writeSnapshot(reg);
+          ms.add(s2.elapsedMicroseconds / 1000);
+        }
+        frames?.writeAsStringSync('{"t": 2}\n', mode: FileMode.append);
+        if (frames != null) sleep(const Duration(seconds: 2));
+        ms.sort();
+        stdout.writeln(
+          'write warm: min ${ms.first.toStringAsFixed(1)} median '
+          '${ms[ms.length ~/ 2].toStringAsFixed(1)} ms',
+        );
+      }
       final gz = gzip.encode(bytes);
       if (args.contains('--stats')) {
         for (final (k, b, c) in lastWriter[0]!.traceStats().take(40)) {

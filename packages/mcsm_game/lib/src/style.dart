@@ -164,12 +164,13 @@ class _Status {
       ..list(below, w.ref);
   }
 
-  static _Status snapRead(SnapReader r) => _Status(
-    r.strOrNull(),
-    r.strOrNull(),
-    r.ref<ChoreHandle>(),
-    r.list(r.ref<Controller>),
-  );
+  static _Status snapRead(SnapReader r) {
+    final className = r.strOrNull(), group = r.strOrNull();
+    final handle = r.ref<ChoreHandle>();
+    final below = r.list(r.ref<Controller>);
+    // An empty stack is the shared constant, as a new status has it.
+    return _Status(className, group, handle, below.isEmpty ? const [] : below);
+  }
 }
 
 /// Adds the codec of a style slot's status to [reg].

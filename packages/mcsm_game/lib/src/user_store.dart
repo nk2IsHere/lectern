@@ -61,7 +61,10 @@ class UserStore {
       for (final f in estores.listSync().whereType<File>()) {
         final j = _read(f.path);
         if (j == null) continue;
-        final store = EventStore.fromJson(j);
+        final store = s.events.loadStore(
+          j,
+          origin: 'user:${f.uri.pathSegments.last}',
+        );
         s.events.putStore(store.name, store);
       }
     }

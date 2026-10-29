@@ -77,7 +77,12 @@ SnapRegistry gameSnapRegistry({void Function(SnapRegistry reg)? extra}) {
   // as the entry's json holds): named by the entry and key.
   reg
     ..originOf = (w, o) {
-      if (manifestValueOrigin(o) case (final a, final k, final local, final p)) {
+      if (manifestValueOrigin(o) case (
+        final a,
+        final k,
+        final local,
+        final p,
+      )) {
         return ('manifest', [a, k, local, p]);
       }
       if (flowValueOrigin(o) case (final doc, final i, final p)) {
@@ -133,12 +138,10 @@ List<Object> _known(GameSession g, List<Object> extras) => [
 /// construction made, then (flag 1) its container metatable's; flag 2 marks
 /// the session's first state (built over stubs of every engine name, as
 /// later ones aren't).
-LuaSnapState _luaState(LuaContext c) => LuaSnapState(
-  c.vm,
-  [...c.bootObjects, ...c.objects.containerMetaObjects],
-  flags:
-      (c.objects.containerMetaMade ? 1 : 0) | (c.generation == 0 ? 2 : 0),
-);
+LuaSnapState _luaState(LuaContext c) => LuaSnapState(c.vm, [
+  ...c.bootObjects,
+  ...c.objects.containerMetaObjects,
+], flags: (c.objects.containerMetaMade ? 1 : 0) | (c.generation == 0 ? 2 : 0));
 
 LuaSnapEnv _luaWriterEnv(GameSession g) => LuaSnapEnv.writer([
   _luaState(g.lua),
@@ -169,7 +172,15 @@ int _bootSignature(List<LuaObject> boot) {
   void add(int v) => h = (h ^ v) * 0x100000001b3;
   add(boot.length);
   for (final o in boot) {
-    add(o.runtimeType.hashCode & 0xffff);
+    // The object's kind (a Type's hashCode differs between programs).
+    add(switch (o) {
+      LuaTable() => 1,
+      LuaNative() => 2,
+      LuaFunction() => 3,
+      LuaUserdata() => 4,
+      LuaThreadBase() => 5,
+      _ => 6,
+    });
     if (o is LuaNative) {
       for (final c in (o.name ?? '').codeUnits) {
         add(c);
@@ -265,8 +276,10 @@ extension GameSessionSnapshots on GameSession {
     final r = SnapReader(registry, bytes);
     final version = r.uint();
     if (version != gameSnapshotVersion) {
-      throw SnapError('snapshot format $version, this build reads '
-          '$gameSnapshotVersion');
+      throw SnapError(
+        'snapshot format $version, this build reads '
+        '$gameSnapshotVersion',
+      );
     }
     final taken = <LuaContext>{};
     final flags = r.int_();
@@ -296,7 +309,9 @@ extension GameSessionSnapshots on GameSession {
         if (e.value.snapFromStore != null) e.value.snapFromStore!: e.value,
     };
     r.env[PropSetOrigins] = (List<String> origin) =>
-        origin.length == 2 && origin[0] == 'store' ? fromStore[origin[1]] : null;
+        origin.length == 2 && origin[0] == 'store'
+        ? fromStore[origin[1]]
+        : null;
     final known = _known(this, extras);
     for (final o in known) {
       r.known(o);
@@ -583,7 +598,8 @@ void _registerGame(SnapRegistry reg) {
         w.ref(o.objects);
         w.ref(o.c);
       },
-      make: (r) => ContainerIterator(r.ref<LuaObjects>(), r.ref<ContainerRef>()),
+      make: (r) =>
+          ContainerIterator(r.ref<LuaObjects>(), r.ref<ContainerRef>()),
       write: (w, o) {
         w
           ..int_(o.i)
@@ -784,7 +800,8 @@ void _registerGame(SnapRegistry reg) {
           ..ref(o.store)
           ..iter(o.tags, w.int_);
       },
-      make: (r) => NamedEventLog(r.str(), r.ref<EventStore>(), r.ints().toSet()),
+      make: (r) =>
+          NamedEventLog(r.str(), r.ref<EventStore>(), r.ints().toSet()),
     )
     ..codec<EventStore>(
       'game.EventStore',
@@ -806,6 +823,16 @@ void _registerGame(SnapRegistry reg) {
     ..codec<LoggedEvent>(
       'game.LoggedEvent',
       writeNew: (w, o) {
+        // An event read from a store file: its origin and index (the
+        // reader's session reads the same files).
+        final origin = eventOrigin(o);
+        w.boolean(origin != null);
+        if (origin != null) {
+          w
+            ..str(origin.$1)
+            ..uint(origin.$2);
+          return;
+        }
         w.int_(o.id);
         w.list(o.data, (d) {
           w.int_(d.$1);
@@ -815,22 +842,27 @@ void _registerGame(SnapRegistry reg) {
           });
         });
       },
-      make: (r) => LoggedEvent(
-        r.int_(),
-        r.list(
-          () => (
-            r.int_(),
-            r.list(() {
-              final kind = r.uint();
-              return switch (kind) {
-                0 => LoggedValue.symbol(r.int_()),
-                1 => LoggedValue.integer(r.int_()),
-                _ => LoggedValue.number(r.f64()),
-              };
-            }),
-          ),
-        ),
-      ),
+      make: (r) => r.boolean()
+          ? (r.env[GameSession]! as GameSession).events.snapEventAt(
+              r.str(),
+              r.uint(),
+            )
+          : LoggedEvent(
+              r.int_(),
+              r.list(
+                () => (
+                  r.int_(),
+                  r.list(() {
+                    final kind = r.uint();
+                    return switch (kind) {
+                      0 => LoggedValue.symbol(r.int_()),
+                      1 => LoggedValue.integer(r.int_()),
+                      _ => LoggedValue.number(r.f64()),
+                    };
+                  }),
+                ),
+              ),
+            ),
     )
     ..codec<SaveGame>(
       'game.SaveGame',
@@ -923,14 +955,12 @@ void _registerGame(SnapRegistry reg) {
       final f = a[0]! as Footsteps2;
       return snapFn(f.update, 'game.footsteps', [f]);
     })
-    ..fn(
-      'game.navCamKey',
-      (a) => NavCam.snapKey(a[0]! as NavCam, a[1]! as int),
-    )
+    ..fn('game.navCamKey', (a) => NavCam.snapKey(a[0]! as NavCam, a[1]! as int))
     ..fn('game.textKey', (a) => AgentText.snapKey(a[0]! as AgentText))
     ..fn(
       'game.styleKey',
-      (a) => AgentStyle.snapKey(a[0]! as AgentStyle, a[1]! as int, a[2]! as int),
+      (a) =>
+          AgentStyle.snapKey(a[0]! as AgentStyle, a[1]! as int, a[2]! as int),
     )
     ..fn(
       'game.styleRemove',

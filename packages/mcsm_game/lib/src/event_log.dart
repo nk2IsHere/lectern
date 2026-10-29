@@ -48,6 +48,12 @@ final class LoggedValue {
 
 int _crc(String hex) => BigInt.parse(hex, radix: 16).toSigned(64).toInt();
 
+final _eventOrigins = Expando<(String, int)>('logged event origin');
+
+/// Where [e] was read from (a store file's origin and its index there), or
+/// null for an event this run logged.
+(String, int)? eventOrigin(LoggedEvent e) => _eventOrigins[e];
+
 /// A stored event: its id in the store and the data the log kept (only the
 /// keys in its tags).
 class LoggedEvent {
@@ -120,7 +126,19 @@ class EventStore {
     'events': [for (final e in events) e.toJson()],
   };
 
-  static EventStore fromJson(Map j) =>
+  /// [origin] names where [j] was read (a snapshot names the events by it
+  /// and their index instead of writing them: [eventOrigin]).
+  static EventStore fromJson(Map j, {String? origin}) {
+    final s = _fromJson(j);
+    if (origin != null) {
+      for (var i = 0; i < s.events.length; i++) {
+        _eventOrigins[s.events[i]] = (origin, i);
+      }
+    }
+    return s;
+  }
+
+  static EventStore _fromJson(Map j) =>
       EventStore(
           j['name'] as String,
           pageSize: (j['pageSize'] as num?)?.toInt() ?? 32768,
@@ -210,12 +228,47 @@ class EventLogger {
                 .firstOrNull
           : null;
       if (match != null) {
-        s = EventStore.fromJson(
+        s = loadStore(
           jsonDecode(match.readAsStringSync()) as Map<String, Object?>,
+          origin: 'slice:$lower',
         );
       }
     }
     return _stores[lower] = s;
+  }
+
+  // The events of every store read from a file, by origin (a snapshot's
+  // reader finds a read event by its origin and index).
+  final _read = <String, List<LoggedEvent>>{};
+
+  /// A store read from [j] (a file), its events named by [origin].
+  EventStore loadStore(Map j, {required String origin}) {
+    final s = EventStore.fromJson(j, origin: origin);
+    _read.putIfAbsent(origin, () => List.of(s.events));
+    return s;
+  }
+
+  /// The event [origin] holds at [index] ([eventOrigin]): from the store
+  /// this logger read (a slice store is read again when it wasn't).
+  LoggedEvent snapEventAt(String origin, int index) {
+    var events = _read[origin];
+    if (events == null && origin.startsWith('slice:')) {
+      final name = origin.substring(6);
+      final had = _stores.containsKey(name);
+      final keep = _stores[name];
+      _stores.remove(name);
+      store(name);
+      if (had) {
+        _stores[name] = keep;
+      } else {
+        _stores.remove(name);
+      }
+      events = _read[origin];
+    }
+    if (events == null || index >= events.length) {
+      throw StateError('no stored event $origin #$index');
+    }
+    return events[index];
   }
 
   /// The store named [file], made empty when there is none (a `Create`d

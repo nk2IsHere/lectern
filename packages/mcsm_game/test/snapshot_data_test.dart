@@ -94,7 +94,7 @@ void main() {
         'version': gameSnapshotVersion,
         'frames': frames,
         'time': t,
-        'routeHash': '0000000000000001',
+        'routeHash': snapshotHashText(frames == 5 ? -0x123456789abcdef : 1),
         'logLines': 0,
         'logKept': 0,
       }, body);
@@ -102,7 +102,9 @@ void main() {
     final all = GameSnapshot.list(dir.path);
     expect([for (final s in all) s.frames], [5, 200, 250, 950, 1500]);
     expect(all.first.body(), body);
-    expect(all.first.routeHash, 1);
+    // A negative 64-bit hash comes back as it was.
+    expect(all.first.routeHash, -0x123456789abcdef);
+    expect(all[1].routeHash, 1);
     // The last 600 s stay; before that the latest of each 300 s.
     pruneSnapshots(dir.path, now: 1500);
     expect(
