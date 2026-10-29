@@ -3,7 +3,7 @@
 // set and the render view reads) every --every seconds in [--from, --until].
 //
 //   dart run tool/dof_probe.dart <route.jsonl> --from=<s> --until=<s>
-//       [--every=<s>] [--slice=<dir>]
+//       [--every=<s>] [--slice=<dir>] [--lua=<chunk.lua>]
 //   dart run tool/dof_probe.dart seed --slice=<treehouse slice> ...
 import 'dart:io';
 
@@ -92,6 +92,9 @@ void main(List<String> args) {
         g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
     }
   }
+  // --lua=<file>: another chunk to run instead (it reports with rec(...)).
+  final luaFile = _opt(args, 'lua');
+  final lua = luaFile == null ? _lua : File(luaFile).readAsStringSync();
   var next = from;
   while (g.sliceEnded == null && g.runtime.time < until) {
     final dt = replay == null ? 1 / 60 : replay.beforeTick(g);
@@ -100,7 +103,7 @@ void main(List<String> args) {
     now = g.runtime.time;
     if (now >= next) {
       next = now + every;
-      g.runMain(_lua);
+      g.runMain(lua);
     }
   }
   stderr.writeln(
