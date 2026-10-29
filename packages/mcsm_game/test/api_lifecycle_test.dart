@@ -89,6 +89,23 @@ void main() {
     expect(f.out, ['true 1', 'false']);
   });
 
+  // CreateAgents binds the agents there are at Play (0x7df780): an agent
+  // made later under a chore agent's name doesn't have the chore in its
+  // AnimationManager (Ep101 petraStruggle and the struggle UI scene).
+  test('a chore lives on when an agent made after its play goes', () {
+    f.run('AgentDestroy(AgentFind("Hero"))');
+    f.tick();
+    f.run('''
+      c = ChorePlay("long")
+      AgentCreate("Hero", "module_x")
+      rec(ControllerIsPlaying(c), #AgentGetControllers("Hero"))
+      AgentDestroy(AgentFind("Hero"))
+    ''');
+    f.tick();
+    f.run('rec(ControllerIsPlaying(c))');
+    expect(f.out, ['true 0', 'true']);
+  });
+
   test(
     'a scene close destroys every agent; transient created agents are gone on reopen',
     () {

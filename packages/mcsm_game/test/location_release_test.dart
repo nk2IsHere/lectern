@@ -3,6 +3,7 @@
 // fallback (the stored value, else the scene file's) and the node snaps to
 // that placement; no world transform is kept [ORACLE 2026-10-18: Ep102
 // NetherTransition obj_medallionOrder and Axel's releases from the cart].
+import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -42,5 +43,44 @@ void main() {
     final (after, _) = other.world;
     expect([after.x, after.y, after.z], [placed.x, placed.y, placed.z]);
     expect([after.x, after.y, after.z], isNot([1.0, 2.0, 8.0]));
+  });
+
+  // AddAnimation (0x960164–0x96026f): a chore's transient Location Info
+  // value, when the chore plays, first sets R to the agent's placement then;
+  // the held E key leaving at the chore's end puts the node back there
+  // [ORACLE 2026-10-29, Wine oracle + gdb: Ep101 WildernessTile's
+  // portal-room chore and Jesse].
+  test('a transient Location Info value captures the placement at the play', () {
+    final f = SessionFixture(
+      prepare: (fx) => fx.chore(
+        'loc.chore',
+        chore(
+          'loc.chore',
+          0.5,
+          [
+            resource(
+              resName: '7777777777777777',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('LocationInfo', 'Scene: Location Info', const [],
+                    flags: 0x05500000),
+              ],
+            ),
+          ],
+          [
+            ('Hero', [0]),
+          ],
+        ),
+      ),
+    );
+    addTearDown(f.close);
+    f.tick();
+    f.run('AgentSetPos("Hero", Vector(2, 0, 0)) ChorePlay("loc.chore")');
+    f.tick();
+    f.run('AgentSetPos("Hero", Vector(3, 0, 0))');
+    f.tick(30);
+    f.run('local p = AgentGetPos("Hero"); rec(p.x, p.y, p.z)');
+    expect(f.out, ['2 0 0']);
   });
 }

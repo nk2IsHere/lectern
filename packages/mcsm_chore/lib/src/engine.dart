@@ -1406,6 +1406,10 @@ class ChoreEngine {
 
   final _transientKeysOf = Expando<Set<String>>('transient keys');
 
+  /// The kind-5 transient (0x100000) keys AddAnimation (0x95fae0) registers
+  /// for [ai] when its chore plays, by name.
+  Set<String> transientKeysOf(ChoreAgentInst ai) => _transientKeys(ai);
+
   static final _maskIdentity = JointValue.identity();
 
   /// Per skeleton joint, whether [clip]'s pose or additive layer (as bound,

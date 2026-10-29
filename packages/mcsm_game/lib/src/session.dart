@@ -551,6 +551,49 @@ class GameSession implements SceneHooks {
       (fn, id) => lua.sm.start(fn, [id.toDouble()]),
       dialogInstance: () => dlg.lastExchangeInstance ?? -1,
     );
+    // AnimationManager::AddAnimation (0x95fae0, at 0x960164–0x96026f): for
+    // a transient (0x100000) "Scene: Location Info" value it registers, the
+    // agent's runtime props R first take the agent's current placement — R's
+    // own attachment with the node's local transform (node +0x1c, 0x6d8ce0;
+    // Get/SetKeyValue 0x4d6b80/0x4d6b00, create 1). So when the chore goes
+    // and the held E key leaves (its callbacks fire), the node is put back
+    // where it was at the play, unless something wrote R since [ORACLE
+    // 2026-10-29, Wine oracle + gdb on 0x4ebfa0: Ep101 WildernessTile's
+    // portal-room chore writes Jesse's R as (−0.523, −40.010, 42.650), his
+    // pose when it starts; its end leaves him there. Ep105's crown: its
+    // clip's persistent detach rewrites R, so the end still sends it to the
+    // scene origin].
+    runtime.chorePlayed.add((_, inst) {
+      void visit(ChoreInst i) {
+        for (final ai in i.agents) {
+          final keys = runtime.engine.transientKeysOf(ai);
+          if (keys.contains('Scene: Location Info') ||
+              keys.contains(_locationKeyHex)) {
+            _captureLocation(ai.sceneAgent);
+          }
+          for (final rb in ai.bindings) {
+            if (rb.nested case final n?) visit(n);
+          }
+        }
+      }
+
+      visit(inst);
+    });
+    // The agents each chore (and nested chore) found when it was played.
+    runtime.chorePlayed.add((_, inst) {
+      void visit(ChoreInst i) {
+        _playedOn[i.controller] = [
+          for (final ai in i.agents) ?scenes.findAgent(ai.sceneAgent),
+        ];
+        for (final ai in i.agents) {
+          for (final rb in ai.bindings) {
+            if (rb.nested case final n?) visit(n);
+          }
+        }
+      }
+
+      visit(inst);
+    });
     runtime.chorePlayed.add((_, inst) => subtitles.chorePlayed(inst));
     runtime.chorePlayed.add((_, inst) => style.chorePlayed(inst));
     // ChoreAgentInst at play (0x7deb10): an agent with an absoluteNode mixer
@@ -1537,16 +1580,48 @@ class GameSession implements SceneHooks {
 
   final _choreLayers = <GameScene, (ChoreEngine, int, bool)>{};
 
+  /// 0x960164–0x96026f: R's Location Info := R's attachment with the
+  /// agent's node-local transform.
+  void _captureLocation(String name) {
+    final a = scenes.findAgent(name);
+    if (a == null || !a.alive) return;
+    final r = runtime.agentRuntimeSet(a.name, entry: a.data);
+    final cur = propsOf(a).get(_locationKeyCrc)?.value;
+    final p = a.localPos, q = a.localQuat;
+    r.setLocal(_locationKeyCrc, 'LocationInfo', {
+      r'$type': 'LocationInfo',
+      'mAttachmentAgent': cur is Map ? cur['mAttachmentAgent'] ?? '' : '',
+      'mAttachmentNode': cur is Map
+          ? cur['mAttachmentNode'] ?? {r'$sym': '0000000000000000'}
+          : {r'$sym': '0000000000000000'},
+      'mInitialLocalTransform': {
+        r'$type': 'Transform',
+        'mRot': [q.x, q.y, q.z, q.w],
+        'mTrans': [p.x, p.y, p.z],
+      },
+    });
+  }
+
+  static final _locationKeyCrc = symbolOfLua('Scene: Location Info');
+  static final _locationKeyHex = hex64(_locationKeyCrc);
+
   /// The controllers in the agent [name]'s AnimationManager: `Chore::Play`
   /// adds the chore's own controller to each chore agent's manager, a
   /// resource-less agent's too [ORACLE 2026-10-27, AgentGetControllers].
   /// Ours: every playing chore, nested ones included, with an agent instance
-  /// on [name], in play order [INFERRED order].
-  List<Controller> agentControllers(String name) {
+  /// on [name], in play order [INFERRED order]. With [agent], only the
+  /// chores that found that agent when they were played: CreateAgents binds
+  /// the agents that exist then (0x7df780), so an agent made later under a
+  /// chore agent's name (a UI scene a struggle adds during its cutscene) has
+  /// no controller of that chore in its manager.
+  List<Controller> agentControllers(String name, [GameAgent? agent]) {
     final lower = name.toLowerCase();
     final out = <Controller>[];
     void visit(ChoreInst i) {
-      if (i.agents.any((ai) => ai.sceneAgent.toLowerCase() == lower)) {
+      if (i.agents.any((ai) => ai.sceneAgent.toLowerCase() == lower) &&
+          (agent == null ||
+              (_playedOn[i.controller]?.any((b) => identical(b, agent)) ??
+                  true))) {
         out.add(i.controller);
       }
       for (final ai in i.agents) {
@@ -1561,6 +1636,8 @@ class GameSession implements SceneHooks {
     }
     return out;
   }
+
+  final _playedOn = Expando<List<GameAgent>>('agents found at play');
 
   /// The "Chore" layer's camera: what the scene agent's "Active Camera"
   /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
@@ -3007,15 +3084,14 @@ class GameSession implements SceneHooks {
     // Chore::Play put every playing chore's own controller there for each
     // of its agents, so a chore dies with any agent it plays on — a paused
     // one included (AspectRatio.lua's ui_menu_aspectRatio.chore on each
-    // pause menu's ui_menuPause stayed for good, one more per pause). Ours
-    // binds chore agents by name to the first live agent of the name, so
-    // only a chore on that agent is this agent's.
-    if (identical(scenes.findAgent(a.name), a)) {
-      for (final c in agentControllers(a.name)) {
-        if (c.finished) continue;
-        c.stop();
-        c.kill();
-      }
+    // pause menu's ui_menuPause stayed for good, one more per pause). Only
+    // the chores that found this agent at their play: Ep101's petraStruggle
+    // cutscene names ui_struggle agents the struggle's UI scene adds after
+    // it, and closing that scene must not end the cutscene.
+    for (final c in agentControllers(a.name, a)) {
+      if (c.finished) continue;
+      c.stop();
+      c.kill();
     }
     // The WalkAnimator goes with its agent, and its forward controller
     // (0x95f260): left to step 20's alive test, the forward chore played

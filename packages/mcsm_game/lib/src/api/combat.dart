@@ -481,7 +481,7 @@ void bindCombatApi(LuaContext ctx) {
     final t = LuaTable();
     if (a != null) {
       var k = 1;
-      for (final c in s.agentControllers(a.name)) {
+      for (final c in s.agentControllers(a.name, a)) {
         t.setInt(k++, ctx.controllerTable(c));
       }
     }
