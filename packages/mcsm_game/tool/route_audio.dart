@@ -6,7 +6,8 @@
 // mcsm_audio's tool/session_levels.dart can replay and measure it.
 //
 //   dart run tool/route_audio.dart <route.jsonl> --out=<session.jsonl>
-//       [--until=<s>] [--slice=<dir>]
+//       [--until=<s>] [--slice=<dir>] [--frames] [--snapshot=<file>]
+//       [--write-snapshots=<dir>]
 //
 // Problems the bridge reports go to stderr with their game time.
 import 'dart:convert';
@@ -93,30 +94,71 @@ Future<void> main(List<String> args) async {
     },
     dt: 1 / 30,
   );
-  replay.bootWindow(g);
-  _boot(g, replay.start!);
+  final registry = gameSnapRegistry(extra: registerBridgeSnap);
+  // --snapshot=<file>: from that snapshot of the route, its bridge state
+  // included (state snapshots spec R4): the commands from there are the
+  // straight replay's from that frame on.
+  final snap = switch (_opt(args, 'snapshot')) {
+    final String p =>
+      GameSnapshot.open(p) ?? (throw ArgumentError('$p: not a snapshot')),
+    _ => null,
+  };
+  SnapshotTail? tail;
+  if (snap != null) {
+    if (replay.hashAt(snap.frames) != snap.routeHash) {
+      throw ArgumentError('${snap.path} is not a snapshot of this route');
+    }
+    tail = g.readSnapshot(registry, snap.body());
+    replay.skipTo(snap.frames);
+  } else {
+    replay.bootWindow(g);
+    _boot(g, replay.start!);
+  }
   final out = File(outPath).openWrite();
+  // --frames: a {"frame": n} line before each frame's commands (two runs'
+  // files compared from a frame on).
+  final frameLines = args.contains('--frames');
   final audio = SliceAudio.load(slice);
+  // --write-snapshots=<dir>: the replay's snapshots with the bridge's state.
+  final writer = switch (_opt(args, 'write-snapshots')) {
+    final String d => ReplaySnapshots(
+      d,
+      replay,
+      registry: registry,
+      prune: false,
+      log: (m) => stderr.writeln(m),
+    ),
+    _ => null,
+  };
   AudioBridge? bridge;
+  AudioBridge makeBridge() => AudioBridge(
+    g.runtime,
+    audio.banks,
+    _Recorder(out),
+    symbols: audio.symbols,
+    log: (m) => stderr.writeln(
+      'problem ${g.runtime.time.toStringAsFixed(3)} $m',
+    ),
+    agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
+    entryLive: g.scenes.isLive,
+    scenes: _Scenes(g),
+  );
+  if (tail != null) {
+    bridge = makeBridge();
+    if (!tail.read(bridge, env: {AudioBridge: bridge})) {
+      throw StateError('${snap!.path} holds no bridge state');
+    }
+  }
   var n = 0;
   while (g.sliceEnded == null && g.runtime.time < until) {
     final dt = replay.beforeTick(g);
     if (dt == null) break;
     g.tick(dt);
+    if (frameLines) out.writeln('{"frame": ${g.frame}}');
     // The player makes the bridge after its first host sync.
-    bridge ??= AudioBridge(
-      g.runtime,
-      audio.banks,
-      _Recorder(out),
-      symbols: audio.symbols,
-      log: (m) => stderr.writeln(
-        'problem ${g.runtime.time.toStringAsFixed(3)} $m',
-      ),
-      agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
-      entryLive: g.scenes.isLive,
-      scenes: _Scenes(g),
-    );
+    bridge ??= makeBridge();
     bridge.update();
+    writer?.afterFrame(g, tail: bridge);
     if (++n % 3000 == 0) {
       stderr.writeln('t=${g.runtime.time.toStringAsFixed(1)}');
       await out.flush();

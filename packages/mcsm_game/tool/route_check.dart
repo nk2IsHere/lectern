@@ -10,6 +10,15 @@
 //       [--ignore=<field>,...]
 //       [--watch=<from>:<until>:<agent>,<agent>...[:<key>,<key>...]]
 //       [--joints=<agent>:<joint>,...]
+//       [--snapshots=<dir>|off] [--write-snapshots=<dir> [--keep-snapshots]]
+//
+// Snapshots (spec 2026-10-29-state-snapshots): the replay starts at the
+// latest snapshot of the route at or before its first dump (or --until),
+// from the route's run (`<run>/snapshots`, found from the route's path) or
+// --snapshots; `--snapshots=off` replays from the start. --compare-events
+// then compares the run's log from the snapshot on. --write-snapshots
+// writes the replay's own snapshots (scene opens, every 180 s) into a dir
+// (a run recorded before snapshots: `<run>/snapshots`).
 //
 // --watch: from <from> to <until>, prints whenever one of the agents'
 // hidden flag, base layers or the given property keys change (a probe of
@@ -64,7 +73,7 @@ void _boot(GameSession g, Map<String, Object?> start) {
 
 /// Event-log lines only a real-time run writes: the preloader's `hitch`,
 /// the player's `held` (RenderDelay), `host` and `warning` lines.
-const _uiLines = {'hitch', 'held', 'host', 'warning'};
+const _uiLines = realTimeLogLines;
 
 /// [g] against a dump's [want] (state.json); the differences, at most [max].
 List<String> _compare(
@@ -184,6 +193,7 @@ String? compareEventLogs(
   List<Map<String, Object?>> replay, {
   required double until,
   Set<String> ignore = const {},
+  int skipKept = 0,
 }) {
   // Up to where both logs reach: a run's events.jsonl can end before the
   // replay's last frame (a run stopped by --until or closed).
@@ -192,7 +202,9 @@ String? compareEventLogs(
       : math.min(until, (run.last['t'] as num).toDouble());
   bool kept(Map<String, Object?> l) =>
       !_uiLines.contains(l['type']) && (l['t'] as num) <= end + 1e-9;
-  final a = run.where(kept).toList();
+  // A replay restored from a snapshot holds the log's tail: the run's lines
+  // from that tail's first on.
+  final a = run.where(kept).skip(skipKept).toList();
   final b = replay.where(kept).toList();
   String show(Map<String, Object?>? l) => l == null ? '(none)' : jsonEncode(l);
   final n = math.max(a.length, b.length);
@@ -247,19 +259,47 @@ Future<void> main(List<String> args) async {
             as Map<String, Object?>,
       ),
   ]..sort((a, b) => (a.$2['frame'] as int).compareTo(b.$2['frame'] as int));
-  late final GameSession g;
   // As the player's real-time sim opens it (SimHost.open).
-  g = GameSession(
-    slice,
-    time: () => replay.seed + g.clock.floor(),
-    store: UserStore(replay.start!['store']! as String, writable: false),
-    dt: 1 / 60,
-    log: (_) {},
-    // --preload: the real-time player's worker-isolate preloading.
-    preload: args.contains('--preload'),
+  GameSession open() {
+    late final GameSession g;
+    g = GameSession(
+      slice,
+      time: () => replay.seed + g.clock.floor(),
+      store: UserStore(replay.start!['store']! as String, writable: false),
+      dt: 1 / 60,
+      log: (_) {},
+      // --preload: the real-time player's worker-isolate preloading.
+      preload: args.contains('--preload'),
+    );
+    return g;
+  }
+
+  final snapDir = _opt(args, 'snapshots');
+  final writeDir = _opt(args, 'write-snapshots');
+  final firstFrame = dumps.isEmpty
+      ? null
+      : (dumps.first.$2['frame'] as int) - replay.frame0;
+  final wallClock = Stopwatch()..start();
+  final started = openReplay(
+    replay,
+    open: open,
+    boot: (g) => _boot(g, replay.start!),
+    frames: firstFrame,
+    time: firstFrame == null && writeDir == null ? until : null,
+    snapshots: snapDir != 'off' && writeDir == null,
+    dirs: snapDir == null || snapDir == 'off' ? null : [snapDir],
+    log: (m) => stderr.writeln(m),
   );
-  replay.bootWindow(g);
-  _boot(g, replay.start!);
+  final g = started.game;
+  final writer = writeDir == null
+      ? null
+      : ReplaySnapshots(
+          writeDir,
+          replay,
+          // --keep-snapshots: every one stays (a check replays from each).
+          prune: !args.contains('--keep-snapshots'),
+          log: (m) => stderr.writeln(m),
+        );
   // --track=<agent>:<file>: the agent's world position and rotation each frame.
   final track = switch (_opt(args, 'track')?.split(':')) {
     [final a, final f] => (a, File(f).openWrite()),
@@ -310,6 +350,7 @@ Future<void> main(List<String> args) async {
       final dt = replay.beforeTick(g);
       if (dt == null) break;
       g.tick(dt);
+      writer?.afterFrame(g);
       probe();
       if (track != null) {
         final a = g.scenes.findAgent(track.$1);
@@ -354,12 +395,13 @@ Future<void> main(List<String> args) async {
     );
   }
   // Without dumps (or past the last one): on to --until or the route's end.
-  if ((compareEvents != null || watch != null) &&
+  if ((compareEvents != null || watch != null || writeDir != null) &&
       (dumps.isEmpty || until != null)) {
     while (until == null || g.runtime.time < until) {
       final dt = replay.beforeTick(g);
       if (dt == null) break;
       g.tick(dt);
+      writer?.afterFrame(g);
       probe();
       if (g.frame % 6000 == 0) {
         stderr.writeln(
@@ -379,6 +421,7 @@ Future<void> main(List<String> args) async {
       g.runtime.log.lines,
       until: g.runtime.time,
       ignore: {...?_opt(args, 'ignore')?.split(',')},
+      skipKept: g.runtime.log.baseKept,
     );
     if (d != null) bad++;
     stdout.writeln(
@@ -390,5 +433,19 @@ Future<void> main(List<String> args) async {
   if (_opt(args, 'events') case final p?) {
     File(p).writeAsStringSync(g.runtime.log.toJsonLines());
   }
+  if (writer != null && writer.written.isNotEmpty) {
+    final ms = [for (final w in writer.written) w.$2]..sort();
+    final bytes = [for (final w in writer.written) w.$3]..sort();
+    stdout.writeln(
+      'snapshots written: ${writer.written.length}, write ms median '
+      '${ms[ms.length ~/ 2].toStringAsFixed(1)} max ${ms.last.toStringAsFixed(1)}, '
+      'body median ${snapshotSize(bytes[bytes.length ~/ 2])} max '
+      '${snapshotSize(bytes.last)}',
+    );
+  }
+  stdout.writeln(
+    'wall ${(wallClock.elapsedMilliseconds / 1000).toStringAsFixed(1)} s'
+    '${started.snapshot == null ? ' (from the route\'s start)' : ' (from the snapshot at t ${started.snapshot!.time.toStringAsFixed(3)})'}',
+  );
   exit(bad == 0 ? 0 : 1);
 }

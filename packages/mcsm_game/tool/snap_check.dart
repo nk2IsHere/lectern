@@ -198,7 +198,9 @@ const _diffIgnore = [
 Future<void> main(List<String> args) async {
   final routePath = args.firstWhere((a) => !a.startsWith('--'));
   final slice = _opt(args, 'slice')!;
-  final at = [for (final t in (_opt(args, 'at') ?? '').split(',')) double.parse(t)];
+  final at = [
+    for (final t in (_opt(args, 'at') ?? '').split(',')) double.parse(t),
+  ];
   final then = int.tryParse(_opt(args, 'then') ?? '') ?? 0;
   final diff = args.contains('--diff');
   final trace = args.contains('--trace');
@@ -238,120 +240,138 @@ Future<void> main(List<String> args) async {
       '--- t ${a.runtime.time.toStringAsFixed(3)} frame ${a.frame} '
       '(replayed in ${(wall.elapsedMilliseconds / 1000).toStringAsFixed(0)} s)',
     );
-    final sw = Stopwatch()..start();
-    final lastWriter = <SnapWriter?>[null, null];
-    final bytes = a.writeSnapshot(
-      reg,
-      trace: trace,
-      inspect: (w) => lastWriter[0] = w,
-    );
-    final writeMs = sw.elapsedMicroseconds / 1000;
-    final gz = gzip.encode(bytes);
-    if (args.contains('--stats')) {
-      for (final (k, b, c) in lastWriter[0]!.traceStats().take(40)) {
-        stdout.writeln('  ${b.toString().padLeft(10)} ${c.toString().padLeft(8)} $k');
-      }
-    }
-    stdout.writeln(
-      'write ${writeMs.toStringAsFixed(1)} ms, ${bytes.length} bytes '
-      '(${gz.length} gzipped)',
-    );
-    sw.reset();
-    final b = open();
-    b.readSnapshot(reg, bytes);
-    final cb = _Counters();
-    stdout.writeln('read ${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms');
-    ca.load();
-    final again = b.writeSnapshot(
-      reg,
-      trace: trace,
-      inspect: (w) => lastWriter[1] = w,
-    );
-    var first = -1;
-    final n = again.length < bytes.length ? again.length : bytes.length;
-    for (var i = 0; i < n; i++) {
-      if (again[i] != bytes[i]) {
-        first = i;
-        break;
-      }
-    }
-    if (first < 0 && again.length != bytes.length) first = n;
-    if (lastWriter[0]!.unknownKinds.isNotEmpty) {
-      stdout.writeln('unknown container kinds: ${lastWriter[0]!.unknownKinds}');
-    }
-    if (first >= 0) {
-      bad++;
-      stdout.writeln(
-        'RE-SNAPSHOT DIFFERS at byte $first of ${bytes.length} / ${again.length}',
+    try {
+      final sw = Stopwatch()..start();
+      final lastWriter = <SnapWriter?>[null, null];
+      final bytes = a.writeSnapshot(
+        reg,
+        trace: trace,
+        inspect: (w) => lastWriter[0] = w,
       );
-      if (trace) {
-        stdout
-          ..writeln('  original: ${lastWriter[0]!.at(first)}')
-          ..writeln('  restored: ${lastWriter[1]!.at(first)}');
-      }
-      final la = a.runtime.log.lines, lb = b.runtime.log.lines;
-      final tailA = la.sublist(la.length - lb.length);
-      for (var i = 0; i < lb.length; i++) {
-        if (jsonEncode(tailA[i]) != jsonEncode(lb[i])) {
+      final writeMs = sw.elapsedMicroseconds / 1000;
+      final gz = gzip.encode(bytes);
+      if (args.contains('--stats')) {
+        for (final (k, b, c) in lastWriter[0]!.traceStats().take(40)) {
           stdout.writeln(
-            '  log tail line $i: ${jsonEncode(tailA[i])} vs ${jsonEncode(lb[i])}',
+            '  ${b.toString().padLeft(10)} ${c.toString().padLeft(8)} $k',
           );
+        }
+      }
+      stdout.writeln(
+        'write ${writeMs.toStringAsFixed(1)} ms, ${bytes.length} bytes '
+        '(${gz.length} gzipped)',
+      );
+      sw.reset();
+      final b = open();
+      b.readSnapshot(reg, bytes);
+      final cb = _Counters();
+      stdout.writeln(
+        'read ${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms',
+      );
+      ca.load();
+      final again = b.writeSnapshot(
+        reg,
+        trace: trace,
+        inspect: (w) => lastWriter[1] = w,
+      );
+      var first = -1;
+      final n = again.length < bytes.length ? again.length : bytes.length;
+      for (var i = 0; i < n; i++) {
+        if (again[i] != bytes[i]) {
+          first = i;
           break;
         }
       }
-    } else {
-      stdout.writeln('re-snapshot: same bytes');
-    }
-    if (diff) {
-      final d = deepDiff(a, b, rules: DiffRules(_diffIgnore), max: max);
-      if (d.isEmpty) {
-        stdout.writeln('diff: same');
-      } else {
-        bad++;
-        stdout.writeln('diff: ${d.length} differences');
-        for (final l in d) {
-          stdout.writeln('  $l');
-        }
+      if (first < 0 && again.length != bytes.length) first = n;
+      if (lastWriter[0]!.unknownKinds.isNotEmpty) {
+        stdout.writeln(
+          'unknown container kinds: ${lastWriter[0]!.unknownKinds}',
+        );
       }
-    }
-    if (then > 0) {
-      final rb = InputReplay.file(routePath)..skipTo(replay.played);
-      final aLog = a.runtime.log.lines.length;
-      final bLog = b.runtime.log.lines.length;
-      var aNext = aLog, bNext = bLog;
-      String? div;
-      for (var f = 0; f < then && div == null; f++) {
-        ca.load();
-        final da = replay.beforeTick(a);
-        if (da == null) break;
-        a.tick(da);
-        ca.save();
-        cb.load();
-        final db = rb.beforeTick(b);
-        if (db == null) break;
-        b.tick(db);
-        cb.save();
-        final fa = _fingerprint(a), fb = _fingerprint(b);
+      if (first >= 0) {
+        bad++;
+        stdout.writeln(
+          'RE-SNAPSHOT DIFFERS at byte $first of ${bytes.length} / ${again.length}',
+        );
+        if (trace) {
+          stdout
+            ..writeln('  original: ${lastWriter[0]!.at(first)}')
+            ..writeln('  restored: ${lastWriter[1]!.at(first)}');
+        }
         final la = a.runtime.log.lines, lb = b.runtime.log.lines;
-        final newA = [for (final l in la.sublist(aNext)) jsonEncode(l)];
-        final newB = [for (final l in lb.sublist(bNext)) jsonEncode(l)];
-        aNext = la.length;
-        bNext = lb.length;
-        if (newA.join('\n') != newB.join('\n')) {
-          div = 'frame ${a.frame} t ${a.runtime.time}: event log\n'
-              '    straight: ${newA.join('\n              ')}\n'
-              '    restored: ${newB.join('\n              ')}';
-        } else if (fa != fb) {
-          div = 'frame ${a.frame} t ${a.runtime.time}: chore output or placement';
+        final tailA = la.sublist(la.length - lb.length);
+        for (var i = 0; i < lb.length; i++) {
+          if (jsonEncode(tailA[i]) != jsonEncode(lb[i])) {
+            stdout.writeln(
+              '  log tail line $i: ${jsonEncode(tailA[i])} vs ${jsonEncode(lb[i])}',
+            );
+            break;
+          }
+        }
+      } else {
+        stdout.writeln('re-snapshot: same bytes');
+      }
+      if (diff) {
+        final d = deepDiff(a, b, rules: DiffRules(_diffIgnore), max: max);
+        if (d.isEmpty) {
+          stdout.writeln('diff: same');
+        } else {
+          bad++;
+          stdout.writeln('diff: ${d.length} differences');
+          for (final l in d) {
+            stdout.writeln('  $l');
+          }
         }
       }
-      ca.load();
-      if (div != null) {
-        bad++;
-        stdout.writeln('forward: DIFFERS at $div');
-      } else {
-        stdout.writeln('forward: $then frames the same');
+      if (then > 0) {
+        final rb = InputReplay.file(routePath)..skipTo(replay.played);
+        final aLog = a.runtime.log.lines.length;
+        final bLog = b.runtime.log.lines.length;
+        var aNext = aLog, bNext = bLog;
+        String? div;
+        for (var f = 0; f < then && div == null; f++) {
+          ca.load();
+          final da = replay.beforeTick(a);
+          if (da == null) break;
+          a.tick(da);
+          ca.save();
+          cb.load();
+          final db = rb.beforeTick(b);
+          if (db == null) break;
+          b.tick(db);
+          cb.save();
+          final fa = _fingerprint(a), fb = _fingerprint(b);
+          final la = a.runtime.log.lines, lb = b.runtime.log.lines;
+          final newA = [for (final l in la.sublist(aNext)) jsonEncode(l)];
+          final newB = [for (final l in lb.sublist(bNext)) jsonEncode(l)];
+          aNext = la.length;
+          bNext = lb.length;
+          if (newA.join('\n') != newB.join('\n')) {
+            div =
+                'frame ${a.frame} t ${a.runtime.time}: event log\n'
+                '    straight: ${newA.join('\n              ')}\n'
+                '    restored: ${newB.join('\n              ')}';
+          } else if (fa != fb) {
+            div =
+                'frame ${a.frame} t ${a.runtime.time}: chore output or placement';
+          }
+        }
+        ca.load();
+        if (div != null) {
+          bad++;
+          stdout.writeln('forward: DIFFERS at $div');
+        } else {
+          stdout.writeln('forward: $then frames the same');
+        }
       }
+    } on Object catch (e, st) {
+      // A codec gap or a failed read: report it and go on with the next
+      // point (the original's counters back).
+      ca.load();
+      bad++;
+      stdout.writeln(
+        'FAILED: $e\n${st.toString().split('\n').take(12).join('\n')}',
+      );
     }
   }
   exit(bad == 0 ? 0 : 1);

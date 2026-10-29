@@ -5,7 +5,7 @@
 //
 //   dart run tool/route_bench.dart <route.jsonl> [--from=<s>] [--until=<s>]
 //       [--fingerprint=<file>] [--slice=<dir>] [--preload] [--all-props]
-//       [--realtime]
+//       [--realtime] [--snapshot=<file>]
 //
 // --realtime paces the frames to game time on the wall clock and lets the
 // event loop run between them, as the player does: with --preload, the
@@ -157,10 +157,32 @@ Future<void> main(List<String> args) async {
     // scene preloads keep the next scenes open, as in real time).
     preload: args.contains('--preload'),
   );
+  // --snapshot=<file>: the replay starts from that snapshot of the route
+  // (state snapshots spec R4: its fingerprint from there is the straight
+  // replay's from that frame on).
+  final snap = switch (_opt(args, 'snapshot')) {
+    final String p =>
+      GameSnapshot.open(p) ?? (throw ArgumentError('$p: not a snapshot')),
+    _ => null,
+  };
+  if (snap != null) {
+    if (replay == null || replay.hashAt(snap.frames) != snap.routeHash) {
+      throw ArgumentError('${snap.path} is not a snapshot of this route');
+    }
+    final sw = Stopwatch()..start();
+    g.readSnapshot(gameSnapRegistry(), snap.body());
+    replay.skipTo(snap.frames);
+    stderr.writeln(
+      'snapshot t ${snap.time.toStringAsFixed(3)} read in '
+      '${sw.elapsedMilliseconds} ms',
+    );
+  }
   if (fp != null) {
     g.runtime.log.listen((l) => fp.writeln('EV ${jsonEncode(l)}'));
   }
-  if (replay == null) {
+  if (snap != null) {
+    // Restored: no boot.
+  } else if (replay == null) {
     g
       ..boot()
       ..focused = true;
@@ -215,7 +237,8 @@ Future<void> main(List<String> args) async {
       );
     }
   };
-  var nextPlace = 0.0;
+  // The placement lines every 5 s, on the straight replay's grid.
+  var nextPlace = snap == null ? 0.0 : ((g.runtime.time / 5).floor() + 1) * 5.0;
   final wall = Stopwatch()..start();
   final realtime = args.contains('--realtime');
   double? paceFrom;

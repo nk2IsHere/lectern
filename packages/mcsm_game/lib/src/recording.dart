@@ -5,6 +5,7 @@
 // game's own logic to the same state.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'input.dart';
 import 'pad.dart';
@@ -44,6 +45,20 @@ final class HostChange {
   }
 }
 
+/// The route hash after [line] (FNV-1a over its code units and a line
+/// end): a snapshot names the route it belongs to by the hash of the
+/// route's header and frame lines up to it.
+int routeLineHash(int hash, String line) {
+  var h = hash;
+  for (var i = 0; i < line.length; i++) {
+    h = (h ^ line.codeUnitAt(i)) * 0x100000001b3;
+  }
+  return (h ^ 10) * 0x100000001b3;
+}
+
+/// The hash [routeLineHash] starts from.
+const routeHashSeed = 0xcbf29ce484222325;
+
 /// Records [session]'s frames from now on (its `onPost`/`onTick` hooks).
 class InputRecorder {
   InputRecorder(
@@ -60,7 +75,7 @@ class InputRecorder {
       ..onTick = _frame
       ..onHostChange = _changes.add;
     _window = (session.deviceWidth, session.deviceHeight);
-    final header = jsonEncode({
+    final header = jsonEncode(<String, Object?>{
       'mcsmRoute': 1,
       'slice': ?slice,
       'seed': seed,
@@ -72,8 +87,41 @@ class InputRecorder {
       'window': [session.deviceWidth, session.deviceHeight],
     });
     _lines.add(header);
+    routeHash = routeLineHash(routeHashSeed, header);
     _sink?.writeln(header);
   }
+
+  /// A recording that goes on from [lines] (a route's header and its first
+  /// frames: a run restored from a snapshot taken after them).
+  InputRecorder.resume(
+    this.session, {
+    required this.seed,
+    required List<String> lines,
+    this.slice,
+    this.start,
+    IOSink? sink,
+  }) : _sink = sink,
+       t0 = (_header(lines)['t0'] as num? ?? 0).toDouble(),
+       frame0 = (_header(lines)['frame0'] as num? ?? 0).toInt() {
+    session
+      ..onPost = _posted.add
+      ..onTick = _frame
+      ..onHostChange = _changes.add;
+    _window = (session.deviceWidth, session.deviceHeight);
+    var h = routeHashSeed;
+    for (final l in lines) {
+      _lines.add(l);
+      h = routeLineHash(h, l);
+      _sink?.writeln(l);
+    }
+    routeHash = h;
+  }
+
+  static Map<String, Object?> _header(List<String> lines) =>
+      jsonDecode(lines.first) as Map<String, Object?>;
+
+  /// The hash of the lines so far ([routeLineHash]).
+  int routeHash = routeHashSeed;
 
   final GameSession session;
 
@@ -132,6 +180,7 @@ class InputRecorder {
     _posted.clear();
     _changes.clear();
     _lines.add(line);
+    routeHash = routeLineHash(routeHash, line);
     _sink?.writeln(line);
   }
 
@@ -160,17 +209,24 @@ class InputReplay {
     this.seed,
     this.t0,
     this.frame0,
-    this._frames, {
+    this._frames,
+    this._hashes, {
     this.start,
     this.window = (1920, 1080),
+    this.path,
   });
 
-  factory InputReplay.parse(String jsonLines) {
-    final lines = const LineSplitter()
+  factory InputReplay.parse(String jsonLines, {String? path}) {
+    final raw = const LineSplitter()
         .convert(jsonLines)
         .where((l) => l.trim().isNotEmpty)
-        .map((l) => jsonDecode(l) as Map<String, Object?>)
         .toList();
+    final hashes = Int64List(raw.length);
+    var hash = routeHashSeed;
+    for (var i = 0; i < raw.length; i++) {
+      hashes[i] = hash = routeLineHash(hash, raw[i]);
+    }
+    final lines = [for (final l in raw) jsonDecode(l) as Map<String, Object?>];
     if (lines.isEmpty || lines.first['mcsmRoute'] == null) {
       throw const FormatException('not an mcsm route (no header line)');
     }
@@ -180,6 +236,8 @@ class InputReplay {
       (h['t0'] as num? ?? 0).toDouble(),
       (h['frame0'] as num? ?? 0).toInt(),
       lines.sublist(1),
+      hashes,
+      path: path,
       start: (h['start'] as Map?)?.cast<String, Object?>(),
       window: switch (h['window']) {
         [final num w, final num h] => (w.toInt(), h.toInt()),
@@ -189,7 +247,32 @@ class InputReplay {
   }
 
   factory InputReplay.file(String path) =>
-      InputReplay.parse(File(path).readAsStringSync());
+      InputReplay.parse(File(path).readAsStringSync(), path: path);
+
+  /// The file the route was read from, if any.
+  final String? path;
+
+  // The route hash after the header and after each frame ([hashAt]).
+  final Int64List _hashes;
+
+  /// The route hash ([routeLineHash]) of the header and the first [frames]
+  /// frame lines.
+  int hashAt(int frames) => _hashes[frames];
+
+  /// Frames in the recording.
+  int get length => _frames.length;
+
+  /// The header and the first [frames] frame lines as written (from
+  /// [path]: a run restored from a snapshot records on from them).
+  List<String> prefixLines(int frames) {
+    final p = path;
+    if (p == null) throw StateError('a route read from no file');
+    return const LineSplitter()
+        .convert(File(p).readAsStringSync())
+        .where((l) => l.trim().isNotEmpty)
+        .take(frames + 1)
+        .toList();
+  }
 
   final int seed;
   final double t0;

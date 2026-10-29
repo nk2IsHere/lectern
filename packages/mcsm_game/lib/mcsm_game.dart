@@ -46,3 +46,5 @@ export 'src/sim/mirror_check.dart';
 export 'src/sim/packed_pose.dart';
 export 'src/sim/pose_store.dart';
 export 'src/snapshot.dart';
+export 'src/snapshot_file.dart';
+export 'src/snapshot_replay.dart';
