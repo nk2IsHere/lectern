@@ -7,6 +7,7 @@
 //   dart run tool/route_check.dart <route.jsonl> <dump dir>... [--slice=<dir>]
 //       [--events=<file>] [--preload] [--track=<agent>:<file>]
 //       [--compare-events=<run events.jsonl>] [--until=<t>]
+//       [--ignore=<field>,...]
 //       [--watch=<from>:<until>:<agent>,<agent>...[:<key>,<key>...]]
 //
 // --watch: from <from> to <until>, prints whenever one of the agents'
@@ -17,7 +18,9 @@
 // by line (time, type and every field; the lines only a real-time run
 // writes left out), up to the replay's last frame: the first line that
 // differs is where the replay left the run (`same` when none). Without dump
-// dirs the whole route plays (or up to --until).
+// dirs the whole route plays (or up to --until). --ignore leaves fields out
+// of the comparison: `--ignore=instance` for runs recorded before 2026-10-29,
+// whose dialog instance ids moved with the player's own text resolves.
 //
 // The dumps must come from the run that recorded the route (their routes
 // are its prefixes): a run's route.jsonl with any of its dumps, or the
@@ -178,6 +181,7 @@ String? compareEventLogs(
   List<Map<String, Object?>> run,
   List<Map<String, Object?>> replay, {
   required double until,
+  Set<String> ignore = const {},
 }) {
   bool kept(Map<String, Object?> l) =>
       !_uiLines.contains(l['type']) && (l['t'] as num) <= until + 1e-9;
@@ -194,7 +198,9 @@ String? compareEventLogs(
           x['type'] == y['type'] &&
           ((x['t'] as num) - (y['t'] as num)).abs() <= 1e-6;
       if (same) {
-        final keys = {...x.keys, ...y.keys}..remove('t');
+        final keys = {...x.keys, ...y.keys}
+          ..remove('t')
+          ..removeAll(ignore);
         same = keys.every((k) => jsonEncode(x[k]) == jsonEncode(y[k]));
       }
     }
@@ -347,6 +353,7 @@ Future<void> main(List<String> args) async {
       ],
       g.runtime.log.lines,
       until: g.runtime.time,
+      ignore: {...?_opt(args, 'ignore')?.split(',')},
     );
     if (d != null) bad++;
     stdout.writeln(
