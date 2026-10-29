@@ -8,4 +8,4 @@ D=$(cd "$(dirname "$0")" && pwd)
 f=$1; [[ -f $f ]] || f=$D/gdb/$1
 scp -q "$f" "home-workstation:$WD/bin/"
 n=$(basename "$f" .gdb)
-ws "$WO gdb $WD/bin/$n.gdb ${2:-120} && cat $WD/logs/gdb-$n.log"
+ws "$WO gdb $WD/bin/$n.gdb ${2:-120} && cat $WL/gdb-$n.log"

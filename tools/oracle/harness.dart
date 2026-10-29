@@ -16,7 +16,8 @@ import 'dart:math' as math;
 
 const usage = '''
 usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
-  (--oracle=wine or MCSM_ORACLE=wine: the Wine oracle on the workstation (port 7879) instead of VM N;
+  (--oracle=wine or MCSM_ORACLE=wine: the Wine oracle on the workstation instead of VM N; MCSM_WINE_INSTANCE=1-3
+   picks the parallel instance (port 7878 + n, its own prefix; data/work/coordinator/winelock.sh hands one out);
    restart/recover/fetch then use tools/oracle/wine/wine-oracle.sh and the prefix's C: drive)
   (--slice names dialog node ids from that slice's flows/*.flow.json)
   (--timeout: each request's deadline, default 30 s; step/seek/wait/shot/debug-start scale it. On a timeout
@@ -378,6 +379,14 @@ String get wineDir =>
     Platform.environment['MCSM_WINE_DIR'] ??
     '/mnt/storagelinux/mcsm/agents/winecle';
 
+/// Which parallel Wine oracle (MCSM_WINE_INSTANCE, 1-3, default 1): its own
+/// prefix (`prefix`, `prefix2`, …) and harness port (7878 + n).
+int wineInstance = 1;
+
+/// The instance's prefix on the workstation.
+String get winePrefix =>
+    '$wineDir/prefix${wineInstance == 1 ? '' : wineInstance}';
+
 /// Whether this client runs on the workstation, next to the Wine oracle.
 bool get wineLocal => Directory('$wineDir/prefix').existsSync();
 
@@ -386,7 +395,7 @@ String winePath(String p) {
   final m = RegExp(r'^([A-Za-z]):[\\/]?(.*)$').firstMatch(p);
   if (m == null) return p;
   if (m[1]!.toLowerCase() != 'c') throw HarnessError('only C: is mapped: $p');
-  return '$wineDir/prefix/drive_c/${m[2]!.replaceAll('\\', '/')}';
+  return '$winePrefix/drive_c/${m[2]!.replaceAll('\\', '/')}';
 }
 
 /// Runs tools/oracle/wine/wine-oracle.sh (deployed to $wineDir/bin) on the
@@ -397,13 +406,14 @@ Future<int> wineOracle(List<String> args) async {
       ? await Process.start(
           cmd.first,
           cmd.sublist(1),
+          environment: {'MCSM_WINE_INSTANCE': '$wineInstance'},
           mode: ProcessStartMode.inheritStdio,
         )
       : await Process.start('ssh', [
           '-o',
           'BatchMode=yes',
           'home-workstation',
-          cmd.join(' '),
+          'MCSM_WINE_INSTANCE=$wineInstance ${cmd.join(' ')}',
         ], mode: ProcessStartMode.inheritStdio);
   return p.exitCode;
 }
@@ -558,8 +568,9 @@ Future<bool> runCommand(List<String> a) async {
     await _cur?.close();
     _cur = null;
     if (oracle == 'wine') {
-      if (await wineOracle(['recover']) != 0)
+      if (await wineOracle(['recover']) != 0) {
         throw HarnessError('recover failed');
+      }
       return true;
     }
     final o = File.fromUri(Platform.script).parent.path;
@@ -777,8 +788,15 @@ Future<void> main(List<String> argv) async {
     stderr.writeln('--oracle / MCSM_ORACLE must be vm or wine, not $oracle');
     exit(2);
   }
-  // The Wine oracle's harness listens on 7879 (MCSM_HARNESS_PORT in wine-oracle.sh).
-  port = portArg ?? (oracle == 'wine' ? 7879 : 7878);
+  // Wine instance n's harness listens on 7878 + n (MCSM_HARNESS_PORT in
+  // wine-oracle.sh): 7879, 7880, 7881.
+  wineInstance =
+      int.tryParse(Platform.environment['MCSM_WINE_INSTANCE'] ?? '') ?? 1;
+  if (wineInstance < 1 || wineInstance > 9) {
+    stderr.writeln('MCSM_WINE_INSTANCE must be 1-9, not $wineInstance');
+    exit(2);
+  }
+  port = portArg ?? (oracle == 'wine' ? 7878 + wineInstance : 7878);
   if (args.isEmpty || args[0] == '-h' || args[0] == '--help') {
     stdout.write(usage);
     return;

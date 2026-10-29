@@ -7,6 +7,39 @@ a PID to kill, and it runs at real-GPU frame rates (~100 fps at the menu).
 `dart tools/oracle/harness.dart` talks to it with `MCSM_ORACLE=wine` (or
 `--oracle=wine`); everything else in `../harness/README.md` applies.
 
+## Three instances
+
+Up to three oracles run side by side, one per agent slot.
+`MCSM_WINE_INSTANCE=1|2|3` (default 1) picks one, for `wine-oracle.sh`, the
+Mac-side `*.sh` here and `harness.dart` alike:
+
+| instance | prefix | Xvfb | harness port | logs, pids |
+|---|---|---|---|---|
+| 1 | `prefix/` | `:77` | 7879 | `logs/`, `run/` |
+| 2 | `prefix2/` | `:78` | 7880 | `logs2/`, `run2/` |
+| 3 | `prefix3/` | `:79` | 7881 | `logs3/`, `run3/` |
+
+Each prefix has its own wineserver, registry, DXVK cache, saves and prefs
+(VM 1's, copied in by `setup`) and `C:\mcsm\oracle\harness` (captures, harness
+log). The game install is shared: `prefix2|3/drive_c/mcsm/oracle/s1` link to
+instance 1's, which is read-only (`chmod -R a-w`). The game never writes
+there except crash minidumps (`<guid>.dmp` in its working folder, seen after
+the winedbg kills of 2026-10-29); those now fail quietly. `deploy.sh` makes
+the folder writable only for the DLL's rename. `wine-oracle.sh setup` (with
+`MCSM_WINE_INSTANCE=n`) builds another instance's prefix from scratch in ~25 s.
+
+Agents take an instance with `data/work/coordinator/winelock.sh <name>
+<cmd…>`: it takes the first free one (one lock per instance: `wine.lock`,
+`wine2.lock`, `wine3.lock`), exports `MCSM_WINE_INSTANCE` and
+`MCSM_ORACLE=wine` to the command, and waits while all three are busy.
+
+Checked 2026-10-29 with three games running at once (instance 1 an agent's
+live session, 2 and 3 running `parity/instance-check.txt` together): states
+at the treehouse blocker chore's 3.33 s identical to a solo run (414 agents,
+63 chores) and the frames byte-identical, each game on its own port, display,
+prefix and save files. Each game takes ~460 MB of RAM and ~120 MB of VRAM;
+the load stayed ~3.2 (16 threads) and the GPU at ~30 %.
+
 Overview, parity results and what not to trust it for:
 `docs/memory/reference-exe-oracle.md` ("Wine oracle").
 
@@ -14,10 +47,10 @@ Overview, parity results and what not to trust it for:
 
 | path | what |
 |---|---|
-| `prefix/` | the Wine prefix (win64, WoW64). `drive_c/mcsm/oracle/s1` = a copy of `/mnt/storagelinux/mcsm/s1` with `GameApp.exe` patched like `vm/noaslr.ps1` (sha256 `d2eca099…5849`, the VM's hash; original kept as `drive_c/mcsm/oracle/GameApp.orig.exe`), and the harness as `s1/d3d9.dll`. The same `C:\mcsm\oracle\…` paths as the VM, so harness scripts work unchanged. |
+| `prefix/` | instance 1's Wine prefix (win64, WoW64; instances 2-3: `prefix2/`, `prefix3/`). `drive_c/mcsm/oracle/s1` = a copy of `/mnt/storagelinux/mcsm/s1` with `GameApp.exe` patched like `vm/noaslr.ps1` (sha256 `d2eca099…5849`, the VM's hash; original kept as `drive_c/mcsm/oracle/GameApp.orig.exe`), and the harness as `s1/d3d9.dll`. The same `C:\mcsm\oracle\…` paths as the VM, so harness scripts work unchanged. |
 | `prefix/drive_c/mcsm/dxvk/dxvk_d3d9.dll` | DXVK 3.1.1's 32-bit d3d9 (release tarball, sha256 `40565b4a…e608`), renamed: see "Why DXVK has another name" |
 | `prefix/drive_c/users/nik/Documents/Telltale Games/s1` | the game's prefs and saves, copied from VM 1 (`vmdocs/`, 2026-10-29): Render Quality 0, 1024×768 window, the VM's save slot |
-| `bin/` | `wine-oracle.sh`, the gdb scripts, `xkey.py`, `d3d9_frame.py` (copied by `deploy.sh`) |
+| `bin/` | `wine-oracle.sh`, the gdb scripts, `xkey.py`, `d3d9_frame.py` (copied by `deploy.sh`, by rename) |
 | `logs/` | `game.log` (Wine's stderr), `GameApp_d3d9.log` (DXVK), `gdb-*.log`, `hang-*.txt`, `rdc/` |
 | `tools/xvfb/` | Xvfb 21.1.22 unpacked from Ubuntu's `xvfb` .deb (`dpkg -x`, nothing installed system-wide) |
 | `apitrace/`, `apitrace-linux/` | apitrace 14.0 win32 (wrapper) and Linux (dump) release builds |
@@ -51,6 +84,7 @@ Xvfb + NVIDIA Vulkan works, so it stays.
 ```
 tools/oracle/wine/deploy.sh        # build the harness DLL, copy it and bin/ up
 tools/oracle/wine/start.sh         # (re)start the game: ~2 s to the first frame
+                                   # (MCSM_WINE_INSTANCE=2 tools/oracle/wine/start.sh: instance 2)
 export MCSM_ORACLE=wine
 dart tools/oracle/harness.dart status
 dart tools/oracle/harness.dart debug-start Minecraft101 "Forest Treehouse"
