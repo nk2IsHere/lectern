@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'scheduler.dart';
 
@@ -12,14 +13,38 @@ class ChoreHandle {
     required this.loop,
     Scheduler? scheduler,
   }) : _scheduler = scheduler {
-    void finish() {
-      if (!_done.isCompleted) _done.complete();
-    }
-
     // ChorePlayAndWait wakes on the end callback (REPORT-chores §8), so an
     // end-paused chore, which keeps holding, still completes [done].
+    final finish = snapFn(_finish(this), 'rt.handleFinish', [this]);
     controller.onEnded.add(finish);
     controller.onStopped.add(finish);
+  }
+
+  /// A handle a snapshot's restore makes: its controller's callbacks come
+  /// with the controller.
+  ChoreHandle.snapNew(
+    this.file,
+    this.controller, {
+    required this.loop,
+    Scheduler? scheduler,
+  }) : _scheduler = scheduler;
+
+  static void Function() _finish(ChoreHandle h) => () {
+    if (!h._done.isCompleted) h._done.complete();
+  };
+
+  /// Makes the finish callback of [h] again (a snapshot's closure recipe).
+  static void Function() snapFinish(ChoreHandle h) => _finish(h);
+
+  /// A snapshot of the handle's state: [done] completed, the fade-out.
+  void snapWrite(SnapWriter w) {
+    w.boolean(_done.isCompleted);
+    w.f64OrNull(_fadeKill);
+  }
+
+  void snapRead(SnapReader r) {
+    if (r.boolean() && !_done.isCompleted) _done.complete();
+    _fadeKill = r.f64OrNull();
   }
 
   final Scheduler? _scheduler;

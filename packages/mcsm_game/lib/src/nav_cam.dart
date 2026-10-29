@@ -6,6 +6,10 @@
 // damped toward the animation's transform at that time (0x8115f0).
 import 'dart:math' as math;
 
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart' show Control, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
@@ -27,19 +31,58 @@ class NavCam {
   NavCam(this.s, this.agent) : pos = agent.localPos, quat = agent.localQuat {
     // The key callbacks SetAgent binds; the setters also run once now.
     for (final k in ['NavCam - Target Agent', 'NavCam - Target Agent Node']) {
-      s.onKey(agent, symbolOfLua(k), (_, _) => resolved = false);
+      s.onKey(agent, symbolOfLua(k), snapKey(this, 0));
     }
-    s.onKey(
-      agent,
-      symbolOfLua('NavCam - Reset on Activate'),
-      (_, _) => reset = _bool('NavCam - Reset on Activate', true),
-    );
-    s.onKey(agent, symbolOfLua('NavCam - Animation'), (_, _) {
-      _anim();
-      unsettled = true;
-    });
+    s.onKey(agent, symbolOfLua('NavCam - Reset on Activate'), snapKey(this, 1));
+    s.onKey(agent, symbolOfLua('NavCam - Animation'), snapKey(this, 2));
     reset = _bool('NavCam - Reset on Activate', true);
     _anim();
+  }
+
+  /// A nav cam a snapshot's restore makes (its state follows).
+  NavCam.snapNew(this.s, this.agent) : pos = Vec.zero, quat = Quat.identity;
+
+  /// The key callbacks the nav cam binds (a snapshot's closure recipe):
+  /// 0 the target keys, 1 "Reset on Activate", 2 "Animation".
+  static EngineKeyCallback snapKey(NavCam n, int kind) => snapFn(
+    switch (kind) {
+      0 => (PropSet _, int _) => n.resolved = false,
+      1 => (PropSet _, int _) =>
+          n.reset = n._bool('NavCam - Reset on Activate', true),
+      _ => (PropSet _, int _) {
+        n._anim();
+        n.unsettled = true;
+      },
+    },
+    'game.navCamKey',
+    [n, kind],
+  );
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..boolean(reset)
+      ..boolean(unsettled)
+      ..boolean(resolved)
+      ..ref(target)
+      ..strOrNull(animFile)
+      ..ref(controller)
+      ..ref(pos)
+      ..ref(quat);
+  }
+
+  void snapRead(SnapReader r) {
+    reset = r.boolean();
+    unsettled = r.boolean();
+    resolved = r.boolean();
+    target = r.ref<GameAgent?>();
+    final file = r.strOrNull();
+    final c = r.ref<Controller?>();
+    pos = r.ref<Vec>();
+    quat = r.ref<Quat>();
+    // The transform track is the animation's: found again from the file
+    // (the controller is the one the snapshot holds).
+    _load(file);
+    controller = c;
   }
   final GameSession s;
   final GameAgent agent;
@@ -97,6 +140,11 @@ class NavCam {
       _ => null,
     };
     if (file == animFile) return;
+    _load(file);
+  }
+
+  /// [file]'s transform track and a fresh controller over it.
+  void _load(String? file) {
     animFile = file;
     transform = null;
     controller = null;

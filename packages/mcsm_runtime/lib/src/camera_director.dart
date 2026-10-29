@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'runtime.dart';
 
@@ -60,6 +61,34 @@ class CameraDirector {
   /// The current camera's zoom fraction since its activation, if changed.
   double? _zoom;
   Object? _lens;
+
+  /// A snapshot of the director's state.
+  void snapWrite(SnapWriter w) {
+    final c = current;
+    w.boolean(c != null);
+    if (c != null) {
+      w
+        ..str(c.agent)
+        ..f64(c.fovDegrees)
+        ..f64(c.near)
+        ..f64(c.far);
+    }
+    w
+      ..boolean(logChanges)
+      ..strOrNull(_missing)
+      ..f64OrNull(_zoom)
+      ..value(_lens);
+  }
+
+  void snapRead(SnapReader r) {
+    current = r.boolean()
+        ? CameraView(r.str(), r.f64(), near: r.f64(), far: r.f64())
+        : null;
+    logChanges = r.boolean();
+    _missing = r.strOrNull();
+    _zoom = r.f64OrNull();
+    _lens = r.value();
+  }
 
   /// A property change (a key callback): `Lens - Focal Length` on the current
   /// camera sets its zoom fraction.

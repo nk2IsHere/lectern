@@ -23,6 +23,9 @@ class ProblemSet extends SetBase<String> {
     return true;
   }
 
+  /// Puts back a problem a snapshot held (no [onAdd]: it was reported).
+  void restore(String problem) => _set.add(problem);
+
   @override
   bool contains(Object? element) => _set.contains(element);
 

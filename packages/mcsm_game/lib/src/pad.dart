@@ -5,6 +5,8 @@
 // the start of each input dispatch. How the host reads the pad (a
 // cross-platform library in the player) is not the exe's; what the engine
 // does with the state is.
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 
 import 'input.dart';
@@ -166,6 +168,59 @@ class PadState {
 /// The poll's own state (the exe's statics around 0xdf8ea8–0xdf8fc4 and
 /// 0xd99170–0xd9918c) and the engine's joystick settings.
 class PadPoll {
+  /// A snapshot of the poll's state.
+  void snapWrite(SnapWriter w) {
+    w
+      ..boolean(enabled)
+      ..boolean(found)
+      ..boolean(xbox)
+      ..list(_buttons, w.boolean)
+      ..int_(_pov);
+    for (final d in [
+      _trigger,
+      _lx,
+      _ly,
+      _rx,
+      _ry,
+      _lastA,
+      cursorX,
+      cursorY,
+      minX,
+      minY,
+      maxX,
+      maxY,
+      _postedX,
+      _postedY,
+    ]) {
+      w.f64(d);
+    }
+  }
+
+  void snapRead(SnapReader r) {
+    enabled = r.boolean();
+    found = r.boolean();
+    xbox = r.boolean();
+    final b = r.list(r.boolean);
+    for (var i = 0; i < _buttons.length; i++) {
+      _buttons[i] = b[i];
+    }
+    _pov = r.int_();
+    _trigger = r.f64();
+    _lx = r.f64();
+    _ly = r.f64();
+    _rx = r.f64();
+    _ry = r.f64();
+    _lastA = r.f64();
+    cursorX = r.f64();
+    cursorY = r.f64();
+    minX = r.f64();
+    minY = r.f64();
+    maxX = r.f64();
+    maxY = r.f64();
+    _postedX = r.f64();
+    _postedY = r.f64();
+  }
+
   /// "Joystick enabled" `[0xd99178]` (initially 1): the left stick posts
   /// 0x400; off, it drives a virtual cursor instead (`InputEnableJoystick`).
   bool enabled = true;

@@ -10,6 +10,10 @@ String stripMarkup(String text) => text
 /// Timestamped runtime events, written as JSON lines.
 class EventLog {
   final lines = <Map<String, Object?>>[];
+
+  /// Lines before [lines]' first (a session restored from a snapshot holds
+  /// only the snapshot's tail of the log; [base] lines came before it).
+  int base = 0;
   final _listeners = <void Function(Map<String, Object?>)>[];
 
   /// A replica's log (perf plan C2): adds go to the sim's log instead, and

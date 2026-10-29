@@ -1,5 +1,7 @@
 // Condition-set instances (DlgConditionSetInstance 0x9c6710; REPORT-executor
 // Q8, REPORT-rules Q2).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import '../model/conditions.dart';
 import 'manager.dart';
 
@@ -12,13 +14,50 @@ class ConditionSetInstance {
           if (c is InputCondition) _m.state.allocateInput() else null,
       ],
       _elapsed = List.filled(conditions.length, 0.0),
-      _last = List.filled(conditions.length, _m.host.clock);
+      _last = List.filled(conditions.length, _m.host.clock),
+      _released = false,
+      _paused = false;
+
+  /// A condition set a snapshot's restore makes, with its state.
+  ConditionSetInstance.snapNew(
+    this._m,
+    this.conditions,
+    this._ids,
+    this._elapsed,
+    this._last,
+    this._released,
+    this._paused,
+  );
+
+  /// A snapshot of the set's state (the conditions come from its owner).
+  void snapWrite(SnapWriter w) {
+    w
+      ..list(_ids, w.intOrNull)
+      ..doubles(_elapsed)
+      ..doubles(_last)
+      ..boolean(_released)
+      ..boolean(_paused);
+  }
+
+  static ConditionSetInstance snapRead(
+    SnapReader r,
+    DlgManager m,
+    List<FlowCondition> conditions,
+  ) => ConditionSetInstance.snapNew(
+    m,
+    conditions,
+    r.list(r.intOrNull),
+    r.doubles(),
+    r.doubles(),
+    r.boolean(),
+    r.boolean(),
+  );
 
   final DlgManager _m;
   final List<FlowCondition> conditions;
   final List<int?> _ids;
   final List<double> _elapsed, _last;
-  bool _released = false;
+  bool _released;
 
   /// The first input condition's id (a choice's "Choice ID").
   int? get inputId => _ids.whereType<int>().firstOrNull;
@@ -56,7 +95,7 @@ class ConditionSetInstance {
     }
   }
 
-  bool _paused = false;
+  bool _paused;
 
   void _count(int i) {
     final now = _m.host.clock;

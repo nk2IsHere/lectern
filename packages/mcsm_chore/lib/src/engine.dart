@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show Platform;
 
+import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'chore_inst.dart';
@@ -305,31 +306,113 @@ class ChoreEngine {
       _locations[lowerName(ai.sceneAgent)] = ai.attach!;
       _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
     }
-    c.onStopped.add(() {
-      if (_roots.remove(inst)) _playingVersion++;
-      // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
-      // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
-      // (every attachment leaves attached), so the local identity is written.
-      for (final ai in attached) {
-        if (ai.agent.attachment!.leaveAttached) continue;
-        _attachments.add(
-          AttachmentEvent(
-            ai.sceneAgent,
-            const LocationInfo(
-              '',
-              LocationInfo.rootNode,
-              [0, 0, 0, 1],
-              [0, 0, 0],
-            ),
-          ),
-        );
-      }
-    });
+    c.onStopped.add(
+      snapFn(_rootStopped(inst, attached), 'chore.rootStopped', [
+        this,
+        inst,
+        attached,
+      ]),
+    );
     _roots.add(inst);
     _playingVersion++;
     c.play();
     return c;
   }
+
+  /// A snapshot of the engine's state between frames: the playing chores,
+  /// clip layers, every agent's held joint values and last states, the
+  /// Mover rotations, look-at solutions, attachments, sound blocks, the
+  /// names it has met and the problems it has reported. (Caches of the
+  /// slice's data and the frame's scratch are left out.)
+  void snapWrite(SnapWriter w) {
+    w
+      ..list(_roots, w.ref)
+      ..map(_names, w.str, w.str)
+      ..strs(_driven)
+      ..map(_active, w.ref, (v) {
+        w.ref(v.$1);
+        w.f64(v.$2);
+      })
+      ..strs(problems)
+      ..strOrNull(lastCut)
+      ..f64(_dt)
+      ..f64(_pathDt)
+      ..map(_moverRotation, w.str, w.doubles)
+      ..map(lookAtSolutions, w.str, (m) => w.map(m, w.int_, w.ref))
+      ..int_(_playingVersion)
+      ..map(_privateHeld, w.str, (m) => w.map(m, w.int_, w.ref))
+      ..map(_locations, w.str, w.ref)
+      ..map(_gateRead, w.str, w.str)
+      ..map(_gateMoverRotation, w.str, (v) => w.value(v.$1))
+      ..list(clipLayers, w.ref)
+      ..map(_current, w.str, w.ref)
+      ..map(_last, w.str, w.ref)
+      ..map(_heldByAgent, w.str, w.strs)
+      ..map(_triggered, w.ref, (v) => w.ints(v.toList()));
+  }
+
+  void snapRead(SnapReader r) {
+    r.listInto(_roots, r.ref<ChoreInst>);
+    r.mapInto(_names, r.str, r.str);
+    r.setInto(_driven, r.str);
+    r.mapInto(_active, r.ref<ResourceBinding>, () => (r.ref<ChoreInst>(), r.f64()));
+    problems.clear();
+    for (final p in r.strs()) {
+      problems.restore(p);
+    }
+    lastCut = r.strOrNull();
+    _dt = r.f64();
+    _pathDt = r.f64();
+    r.mapInto(_moverRotation, r.str, r.doubles);
+    r.mapInto(
+      lookAtSolutions,
+      r.str,
+      () => r.map(r.int_, r.ref<LookAtSolution>),
+    );
+    _playingVersion = r.int_();
+    r.mapInto(_privateHeld, r.str, () => r.map(r.int_, r.ref<JointValue>));
+    r.mapInto(_locations, r.str, r.ref<LocationInfo>);
+    r.mapInto(_gateRead, r.str, r.str);
+    r.mapInto(
+      _gateMoverRotation,
+      r.str,
+      () => ((r.value() as List?)?.cast<double>().toList(),),
+    );
+    r.listInto(clipLayers, r.ref<ClipLayer>);
+    r.mapInto(_current, r.str, r.ref<_Current>);
+    r.mapInto(_last, r.str, r.ref<AgentState>);
+    r.mapInto(_heldByAgent, r.str, () => r.strs().toSet());
+    r.mapInto(_triggered, r.ref<ResourceBinding>, () => r.ints().toSet());
+    _seen.clear();
+    _ended.clear();
+    _gateOverride.clear();
+  }
+
+  /// A root chore's stop: it leaves [playing], and its agents attached
+  /// without "leave attached" detach.
+  void Function() _rootStopped(
+    ChoreInst inst,
+    List<ChoreAgentInst> attached,
+  ) => () {
+    if (_roots.remove(inst)) _playingVersion++;
+    // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
+    // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
+    // (every attachment leaves attached), so the local identity is written.
+    for (final ai in attached) {
+      if (ai.agent.attachment!.leaveAttached) continue;
+      _attachments.add(
+        AttachmentEvent(
+          ai.sceneAgent,
+          const LocationInfo(
+            '',
+            LocationInfo.rootNode,
+            [0, 0, 0, 1],
+            [0, 0, 0],
+          ),
+        ),
+      );
+    }
+  };
 
   /// Advances every playing chore (loop wrap, end-pause, end → stop).
   void advance(double dt) {
@@ -940,9 +1023,16 @@ class ChoreEngine {
   }) {
     final l = ClipLayer(agent, anm, controller, mover: mover, owned: owned);
     clipLayers.add(l);
-    controller.onStopped.add(() => stopClip(controller));
+    controller.onStopped.add(stopClipFn(controller));
     return l;
   }
+
+  /// [stopClip] of [controller] as its stop callback (with its recipe).
+  void Function() stopClipFn(Controller controller) => snapFn(
+    () => stopClip(controller),
+    'chore.stopClip',
+    [this, controller],
+  );
 
   void stopClip(Controller controller) =>
       clipLayers.removeWhere((l) => identical(l.controller, controller));
@@ -2825,4 +2915,69 @@ class ClipLayer {
 
   /// The engine advances [controller].
   final bool owned;
+}
+
+/// Adds the codecs of the engine's private per-agent state to [reg].
+void registerEngineSnap(SnapRegistry reg) {
+  snapListKind<ChoreAgentInst>();
+  reg
+    ..fn(
+      'chore.rootStopped',
+      (a) => (a[0]! as ChoreEngine)._rootStopped(
+        a[1]! as ChoreInst,
+        (a[2]! as List).cast<ChoreAgentInst>(),
+      ),
+    )
+    ..fn(
+      'chore.stopClip',
+      (a) => (a[0]! as ChoreEngine).stopClipFn(a[1]! as Controller),
+    )
+    ..codec<_Current>(
+      'chore.Current',
+      make: (r) => _Current(),
+      writeNew: (w, o) {},
+      write: (w, o) {
+        w
+          ..ref(o._sk)
+          ..ref(o.mainA)
+          ..ref(o.mainB)
+          ..ref(o._posedA)
+          ..ref(o._posedB)
+          ..ref(o.lastPosed)
+          ..ref(o.lastAbsolute)
+          ..ref(o._poseListA)
+          ..ref(o._poseListB)
+          ..ref(o._absListA)
+          ..ref(o._absListB)
+          ..ref(o.values)
+          ..map(o.others, w.str, w.ref)
+          ..ref(o.idle);
+      },
+      read: (r, o) {
+        o
+          .._sk = r.ref<SkeletonData?>()
+          ..mainA = r.ref<List<JointValue>>()
+          ..mainB = r.ref<List<JointValue>>()
+          .._posedA = r.ref<List<JointValue?>>()
+          .._posedB = r.ref<List<JointValue?>>()
+          ..lastPosed = r.ref<List<JointValue>>()
+          ..lastAbsolute = r.ref<List<JointValue>>()
+          .._poseListA = r.ref<List<JointValue>>()
+          .._poseListB = r.ref<List<JointValue>>()
+          .._absListA = r.ref<List<JointValue>>()
+          .._absListB = r.ref<List<JointValue>>()
+          ..values = r.ref<List<JointValue?>>();
+        r.mapInto(o.others, r.str, r.ref<JointValue>);
+        o.idle = r.ref<AgentState?>();
+      },
+    )
+    ..codec<_JointMap>(
+      'chore.JointMap',
+      writeNew: (w, o) {
+        w.ref(o._sk);
+        w.ref(o._values);
+      },
+      make: (r) =>
+          _JointMap(r.ref<SkeletonData>(), r.ref<List<JointValue>>()),
+    );
 }

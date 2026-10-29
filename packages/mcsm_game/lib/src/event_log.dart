@@ -10,6 +10,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'lua/objects.dart' show hex64, symbolOfLua;
 
 /// A logged value [EXE 0x9322e0, 0x932340, 0x932310]: a Symbol (Lua
@@ -165,6 +167,20 @@ class EventLogger {
   final logs = <String, NamedEventLog>{};
   final _stores = <String, EventStore?>{};
   _Pending? _open;
+
+  /// A snapshot of the logs and stores (an event open across frames is an
+  /// error: events open and close within a frame).
+  void snapWrite(SnapWriter w) {
+    if (_open != null) throw SnapError('an event log event is open');
+    w.map(logs, w.str, w.ref);
+    w.map(_stores, w.str, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(logs, r.str, r.ref<NamedEventLog>);
+    r.mapInto(_stores, r.str, r.ref<EventStore?>);
+    _open = null;
+  }
 
   /// Every log event as it is stored (a Dart observer for run logs; no exe
   /// counterpart): the log, the stored event.

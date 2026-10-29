@@ -45,3 +45,4 @@ export 'src/sim/game_view.dart';
 export 'src/sim/mirror_check.dart';
 export 'src/sim/packed_pose.dart';
 export 'src/sim/pose_store.dart';
+export 'src/snapshot.dart';

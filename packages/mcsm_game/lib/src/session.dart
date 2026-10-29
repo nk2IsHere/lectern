@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -85,7 +87,19 @@ String resourceFileOf(String address) {
 
 /// One Lua state with its engine side: rebuilt by every LoadScript reset.
 class LuaContext {
-  LuaContext(this.session) {
+  LuaContext(this.session) : generation = session.luaStates.length {
+    bootObjects = luaWithBoot(_build).$2;
+    session.luaStates.add(WeakReference(this));
+  }
+
+  /// The session's count of Lua states before this one. The first state
+  /// (0) binds over stubs of every engine name; later ones stub only the
+  /// names no state has bound ([EngineApi.registerAll]), so their boot
+  /// objects differ from the first's (a snapshot's reader builds its states
+  /// the same way).
+  final int generation;
+
+  void _build() {
     vm = LuaVm(
       profile: LuaProfile.gameApp,
       host: session.luaHost,
@@ -154,6 +168,43 @@ class LuaContext {
     }
   }
 
+  /// The Lua objects made while this state was built, in creation order (a
+  /// snapshot names them so; the restore builds a state the same way).
+  late final List<LuaObject> bootObjects;
+
+  /// The idle-slot handles Lua was given, by slot (identity-stable, as its
+  /// tables are; bindIdleApi).
+  final idleSlotRefs = <int, IdleSlotRef>{};
+
+  /// A snapshot of the state's engine side (the Lua heap is written through
+  /// the references; the VM, script manager and object layer by theirs).
+  void snapWrite(SnapWriter w) {
+    w
+      ..ref(vm)
+      ..ref(sm)
+      ..ref(objects)
+      ..values(agentSetupCallbacks)
+      ..iter(_controllers, w.ref)
+      ..map(_setRefs, w.ref, w.ref)
+      ..strs(_missingDlgs)
+      ..map(idleSlotRefs, w.int_, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    void same(Object got, Object want, String what) {
+      if (!identical(got, want)) throw SnapError('$what is not the fresh one');
+    }
+
+    same(r.ref<LuaVm>(), vm, 'the VM');
+    same(r.ref<ScriptManager>(), sm, 'the script manager');
+    same(r.ref<LuaObjects>(), objects, 'the object layer');
+    r.listInto(agentSetupCallbacks, r.ref<Object>);
+    r.setInto(_controllers, r.ref<Controller>);
+    r.mapInto(_setRefs, r.ref<PropSet>, r.ref<HandleRef>);
+    r.setInto(_missingDlgs, r.str);
+    r.mapInto(idleSlotRefs, r.int_, r.ref<IdleSlotRef>);
+  }
+
   final GameSession session;
   late final LuaVm vm;
   late final ScriptManager sm;
@@ -179,7 +230,7 @@ class LuaContext {
   /// persists across scene closes).
   HandleRef agentPropsRef(String name) => setRef(session.agentProps(name));
 
-  final _setRefs = Expando<HandleRef>('set handle');
+  final _setRefs = Map<PropSet, HandleRef>.identity();
 
   /// A set's handle: the resource's for a `.prop` resource, else one owned
   /// ref per set (agents', runtime, scene and embedded sets).
@@ -641,8 +692,7 @@ class GameSession implements SceneHooks {
       for (final ai in inst.agents) {
         final a = scenes.findAgent(ai.sceneAgent);
         if (a == null || !a.alive) continue;
-        final scene = a.scene;
-        root.sceneTimeScale = () => scene.timeScale;
+        root.sceneTimeScale = sceneScaleOf(a.scene);
         return;
       }
     });
@@ -843,7 +893,11 @@ class GameSession implements SceneHooks {
   late final DlgManager dlg;
 
   /// The input maps (`InputMapperActivate`) and the event queue.
-  late final input = InputMappers('${slice.root}/json/imap', log);
+  InputMappers get input =>
+      snapInput ??= InputMappers('${slice.root}/json/imap', log);
+
+  /// [input] once made (snapshots read it without making it).
+  InputMappers? snapInput;
 
   /// The input gate `[0xdd3d3f]`: closed until the host has focus; while
   /// closed nothing is queued and dispatch drops the queue.
@@ -1132,7 +1186,10 @@ class GameSession implements SceneHooks {
   final _textureSizes = <String, (double, double)?>{};
 
   /// The Style component of each styled agent (REPORT-style).
-  late final style = StyleSystem(this);
+  StyleSystem get style => snapStyle ??= StyleSystem(this);
+
+  /// [style] once made.
+  StyleSystem? snapStyle;
 
   /// NavCam::UpdateAll (0x815a70, frame step 18): an active NavCam (the
   /// scene camera, or "Always Active") updates; an inactive one pauses and,
@@ -1240,6 +1297,16 @@ class GameSession implements SceneHooks {
   /// `GameSetName`/`GameGetName`.
   String gameName = '';
 
+  /// The physics movers (api/combat.dart's PhysicsWorld), once made.
+  Object? physicsWorld;
+
+  /// The session id `GetUniqueSessionString` names (os.time at its first
+  /// call), once asked.
+  int? sessionIdValue;
+
+  /// The render features Lua set (api/engine_misc.dart).
+  final renderFeatureMap = <String, bool>{};
+
   /// prefs "Agent Map" (`_agents.amap`): (actor, agent name) in key order.
   late final List<(String, String)> agentMap = () {
     final name = _pref('Agent Map', '_agents.amap');
@@ -1271,7 +1338,10 @@ class GameSession implements SceneHooks {
   static final _executingDialogNode = symbolOfLua('Executing Dialog Node');
 
   /// The engine's event logger, its logs and stores (event_log.dart).
-  late final events = EventLogger(sliceRoot: slice.root);
+  EventLogger get events => snapEvents ??= EventLogger(sliceRoot: slice.root);
+
+  /// [events] once made.
+  EventLogger? snapEvents;
 
   /// The device: the window's back buffer in pixels (`RenderGetDevice-
   /// Resolution`, [0xdd3d60]). The host sets it ([setDevice]); 1920×1080
@@ -1338,19 +1408,24 @@ class GameSession implements SceneHooks {
   ///
   /// The slice loads a file it holds for a set (its `setFiles`: the main
   /// menu's, outside an episode's boot) only while that set is enabled.
-  late final ResourceSets resourceSets = () {
+  ResourceSets get resourceSets => snapResourceSets ??= () {
     final sets = ResourceSets(slice.root);
     slice.setEnabled = (name) => sets.byName(name)?.enabled ?? false;
     return sets;
   }();
 
+  /// [resourceSets] once made.
+  ResourceSets? snapResourceSets;
+
   /// The sets of embedded PropertySet values (a container's elements), by
   /// value: one per session, whatever Lua state reads them.
-  final embeddedSets = Expando<PropSet>('embedded set');
+  final embeddedSets = SnapWeakMap<Map<Object?, Object?>, PropSet>(
+    'embedded set',
+  );
 
   /// The prefs (`ttcache:prefs.prop`, `GetPreferences`): local writes over
   /// `project.prop` and its `project_*.prop` parents (REPORT-boot Q4).
-  late final PropSet prefs = () {
+  PropSet get prefs => snapPrefs ??= () {
     final p =
         runtime.props.create('prefs.prop') ??
         runtime.props.resource('prefs.prop')!;
@@ -1358,6 +1433,9 @@ class GameSession implements SceneHooks {
     if (project != null) p.addParent(project);
     return p;
   }();
+
+  /// [prefs] once made.
+  PropSet? snapPrefs;
 
   /// Agents whose visibility changed since the player last drained this
   /// (it re-applies their `Runtime: Visible`).
@@ -1403,6 +1481,7 @@ class GameSession implements SceneHooks {
   /// Makes [file], put at [address], findable by Symbol, with its location.
   void registerResource(String file, String address) {
     _files[symbolOfLua(file)] = file;
+    registeredFiles.add(file);
     final loc = RegExp(r'^logical:(<[^>]*>)').firstMatch(address)?[1];
     if (loc != null) resourceLocations[file.toLowerCase()] = loc.toLowerCase();
   }
@@ -1476,7 +1555,7 @@ class GameSession implements SceneHooks {
   }
 
   /// The chore file each Lua-played controller plays (`ControllerGetChore`).
-  final choreOf = Expando<String>('chore');
+  final choreOf = SnapWeakMap<Controller, String>('chore');
 
   /// Controllers started by `PlayAnimation`, advanced with the others.
   final animations = <Controller>[];
@@ -1637,7 +1716,9 @@ class GameSession implements SceneHooks {
     return out;
   }
 
-  final _playedOn = Expando<List<GameAgent>>('agents found at play');
+  final _playedOn = SnapWeakMap<Controller, List<GameAgent>>(
+    'agents found at play',
+  );
 
   /// The "Chore" layer's camera: what the scene agent's "Active Camera"
   /// (`<chore>:<camera>`) names (0x49fb20, the text after ':'), while the
@@ -1786,7 +1867,7 @@ class GameSession implements SceneHooks {
 
   /// Resource files the slice has, by Symbol (props, scenes, dialogs, chores
   /// and scripts), plus those `Create` made.
-  late final Map<int, String> _files = () {
+  Map<int, String> get _files => _filesMade ??= () {
     final m = <int, String>{};
     void dir(String d, String suffix, [String ext = '']) {
       final f = Directory('${slice.root}/$d');
@@ -1810,6 +1891,10 @@ class GameSession implements SceneHooks {
     }
     return m;
   }();
+  Map<int, String>? _filesMade;
+
+  /// The files [registerResource] added, in order (snapshots).
+  final registeredFiles = <String>[];
 
   /// The file a resource Symbol names, or null.
   String? fileOfCrc(int crc) => _files[crc];
@@ -1876,6 +1961,12 @@ class GameSession implements SceneHooks {
     onNewLua?.call(ctx);
     return ctx;
   }
+
+  /// Every Lua state this session made, held weakly: a snapshot writes the
+  /// objects of an older one something still holds (an input map's cached
+  /// handler from the state a reset closed), and its reader makes that
+  /// state again.
+  final luaStates = <WeakReference<LuaContext>>[];
 
   void _step(String p) {
     phase = p;
@@ -2651,6 +2742,272 @@ class GameSession implements SceneHooks {
     lua.runFile(script.contains('.') ? script : '$script.lua');
   }
 
+  // --- Snapshots (spec 2026-10-29-state-snapshots) ------------------------
+
+  /// A snapshot of the session's own state, between frames. The runtime,
+  /// dialogs, scenes, Lua state and subsystems are written through the
+  /// references; caches of the slice's files and memos are left out.
+  void snapWrite(SnapWriter w) {
+    if (phase.isNotEmpty) throw SnapError('a snapshot inside a frame');
+    final cursorNow = cursor, host = hostCursor, reset = _resetRequest;
+    w
+      ..ref(runtime)
+      ..ref(dlg)
+      ..ref(scenes)
+      ..ref(subtitles)
+      ..ref(lua)
+      ..ref(rng)
+      ..ref(padPoll)
+      ..boolean(godMode)
+      ..boolean(_godWasOn)
+      ..boolean(identical(_godLua, lua))
+      ..value(identical(_godLua, lua) ? _godFn : null)
+      ..int_(renderQuality)
+      ..value(renderQualityPin)
+      ..boolean(focused)
+      ..f64(cursorNow.x)
+      ..f64(cursorNow.y)
+      ..boolean(host != null);
+    if (host != null) {
+      w
+        ..f64(host.x)
+        ..f64(host.y);
+    }
+    w
+      ..boolean(cursorHidden)
+      ..ref(cursorProps)
+      ..ref(rollover)
+      ..iter(keysDown, w.int_)
+      ..ref(_pad)
+      ..map(_walkBoxes, w.str, (wb) {
+        w.boolean(wb != null);
+        if (wb != null) wb.snapWrite(w);
+      })
+      ..map(pathMovers, w.ref, w.ref)
+      ..values(periodics)
+      ..map(walkAnimators, w.ref, w.ref)
+      ..list(triggers, w.ref)
+      ..int_(placeStamp)
+      ..map(navCams, w.ref, w.ref)
+      ..map(texts, w.ref, w.ref)
+      ..map(_textureOverrides, w.ref, w.ref)
+      ..int_(textureOverrideVersion)
+      ..int_(frame)
+      ..f64(dt)
+      ..f64(clock)
+      ..strOrNull(_pendingScript)
+      ..boolean(_pendingLoaded)
+      ..str(gameName)
+      ..value(physicsWorld)
+      ..intOrNull(sessionIdValue)
+      ..map(renderFeatureMap, w.str, w.boolean)
+      ..map(apiCalls, w.str, w.int_)
+      ..int_(saveDepth)
+      ..str(saveFinished)
+      ..int_(deviceWidth)
+      ..int_(deviceHeight)
+      ..f64(renderAspect)
+      ..boolean(forceAspect)
+      ..doubles(_frameTimes)
+      ..str(language)
+      ..ref(snapResourceSets)
+      ..ref(snapPrefs)
+      ..strs(visibilityChanged)
+      ..strs(preloadRequests)
+      ..strs(musicDrift)
+      ..map(bundles, w.str, (m) => w.map(m, w.str, w.ref))
+      ..map(saveGames, w.str, w.ref)
+      ..map(resourceLocations, w.str, w.str)
+      ..map(bundleChildren, w.str, w.strs)
+      ..str(currentScript)
+      ..strOrNull(_loadRequest)
+      ..list(pendingLocations, w.ref)
+      ..strs(noSaveSets)
+      ..boolean(reset != null);
+    if (reset != null) {
+      w
+        ..str(reset.$1)
+        ..ints(reset.$2);
+    }
+    w
+      ..boolean(_closed)
+      ..boolean(postUpdate)
+      ..int_(renderDelay)
+      ..f64(renderDelayTime)
+      ..list(animations, w.ref)
+      ..strs(_missingChores)
+      ..map(_lastCamera, w.ref, w.ref)
+      ..map(_layerHeld, w.ref, w.boolean)
+      ..boolean(rendered)
+      ..boolean(_filesMade != null)
+      ..strs(registeredFiles)
+      ..strs(createdResources)
+      ..strs(_missingAttach)
+      ..boolean(walkPrioritiesVer2)
+      ..strOrNull(sliceEnded)
+      ..ref(snapInput)
+      ..ref(snapStyle)
+      ..ref(snapEvents);
+  }
+
+  void snapRead(SnapReader r) {
+    void same(Object? got, Object want, String what) {
+      if (!identical(got, want)) throw SnapError('$what is not the fresh one');
+    }
+
+    same(r.ref<Runtime>(), runtime, 'the runtime');
+    same(r.ref<DlgManager>(), dlg, 'the dialog manager');
+    same(r.ref<SceneManager>(), scenes, 'the scene manager');
+    same(r.ref<SubtitleManager>(), subtitles, 'the subtitles');
+    same(r.ref<LuaContext>(), lua, 'the Lua state');
+    same(r.ref<LuaRng>(), rng, 'the engine RNG');
+    same(r.ref<PadPoll>(), padPoll, 'the pad poll');
+    godMode = r.boolean();
+    _godWasOn = r.boolean();
+    final godIsLua = r.boolean();
+    final godFn = r.value();
+    _godLua = godIsLua ? lua : null;
+    _godFn = godIsLua ? godFn : null;
+    renderQuality = r.int_();
+    renderQualityPin = r.value() as num?;
+    focused = r.boolean();
+    cursor = (x: r.f64(), y: r.f64());
+    hostCursor = r.boolean() ? (x: r.f64(), y: r.f64()) : null;
+    cursorHidden = r.boolean();
+    cursorProps = r.ref<PropSet?>();
+    rollover = r.ref<GameAgent?>();
+    r.setInto(keysDown, r.int_);
+    _pad = r.ref<PadState?>();
+    _walkBoxes.clear();
+    for (var i = r.uint(); i > 0; i--) {
+      final key = r.str();
+      _walkBoxes[key] = r.boolean()
+          ? (_snapLoadWalkBoxes(key)..snapRead(r))
+          : null;
+    }
+    r.mapInto(pathMovers, r.ref<GameAgent>, r.ref<PathMover>);
+    r.listInto(periodics, r.ref<bool Function()>);
+    r.mapInto(walkAnimators, r.ref<GameAgent>, r.ref<WalkAnimator>);
+    r.listInto(triggers, r.ref<Trigger>);
+    placeStamp = r.int_();
+    r.mapInto(navCams, r.ref<GameAgent>, r.ref<NavCam>);
+    r.mapInto(texts, r.ref<GameAgent>, r.ref<AgentText>);
+    r.mapInto(_textureOverrides, r.ref<GameAgent>, r.ref<TextureOverrides>);
+    textureOverrideVersion = r.int_();
+    frame = r.int_();
+    dt = r.f64();
+    clock = r.f64();
+    _pendingScript = r.strOrNull();
+    _pendingLoaded = r.boolean();
+    gameName = r.str();
+    physicsWorld = r.value();
+    sessionIdValue = r.intOrNull();
+    r.mapInto(renderFeatureMap, r.str, r.boolean);
+    final calls = r.map(r.str, r.int_);
+    calls.forEach((k, v) => apiCalls[k] = v);
+    saveDepth = r.int_();
+    saveFinished = r.str();
+    deviceWidth = r.int_();
+    deviceHeight = r.int_();
+    renderAspect = r.f64();
+    forceAspect = r.boolean();
+    r.listInto(_frameTimes, r.f64);
+    language = r.str();
+    final sets = r.ref<ResourceSets?>();
+    if (sets != null) same(sets, resourceSets, 'the resource sets');
+    final prefsSet = r.ref<PropSet?>();
+    if (prefsSet != null) same(prefsSet, prefs, 'the prefs');
+    r.setInto(visibilityChanged, r.str);
+    r.listInto(preloadRequests, r.str);
+    r.setInto(musicDrift, r.str);
+    r.mapInto(bundles, r.str, () => r.map(r.str, r.ref<PropSet>));
+    r.mapInto(saveGames, r.str, r.ref<SaveGame>);
+    r.mapInto(resourceLocations, r.str, r.str);
+    r.mapInto(bundleChildren, r.str, () => r.strs().toSet());
+    currentScript = r.str();
+    _loadRequest = r.strOrNull();
+    r.listInto(pendingLocations, r.ref<SavedLocation>);
+    r.setInto(noSaveSets, r.str);
+    _resetRequest = r.boolean() ? (r.str(), r.ints()) : null;
+    _closed = r.boolean();
+    postUpdate = r.boolean();
+    renderDelay = r.int_();
+    renderDelayTime = r.f64();
+    r.listInto(animations, r.ref<Controller>);
+    r.setInto(_missingChores, r.str);
+    r.mapInto(_lastCamera, r.ref<GameScene>, r.ref<GameAgent?>);
+    r.mapInto(_layerHeld, r.ref<GameScene>, r.boolean);
+    rendered = r.boolean();
+    if (r.boolean()) _files;
+    final added = r.strs();
+    registeredFiles.clear();
+    for (final f in added) {
+      _files[symbolOfLua(f)] = f;
+      registeredFiles.add(f);
+    }
+    r.setInto(createdResources, r.str);
+    r.setInto(_missingAttach, r.str);
+    walkPrioritiesVer2 = r.boolean();
+    sliceEnded = r.strOrNull();
+    final input = r.ref<InputMappers?>();
+    if (input != null) same(input, this.input, 'the input maps');
+    final style = r.ref<StyleSystem?>();
+    if (style != null) same(style, this.style, 'the style system');
+    final events = r.ref<EventLogger?>();
+    if (events != null) same(events, this.events, 'the event logger');
+    _choreLayers.clear();
+    _choreCameraMemo.clear();
+  }
+
+  /// The weak tables (Expandos) of the session, written after the rest of
+  /// the snapshot: only the entries whose keys it holds.
+  void snapWriteWeak(SnapWriter w) {
+    embeddedSets.snapWrite(w, w.ref);
+    choreOf.snapWrite(w, w.str);
+    _playedOn.snapWrite(w, (v) => w.list(v, w.ref));
+    _cameraPushed.snapWrite(w, w.boolean);
+    _stoppedLayers.snapWrite(
+      w,
+      (m) => w.map(m, w.str, (v) {
+        w
+          ..str(v.$1)
+          ..f64(v.$2)
+          ..f64(v.$3);
+      }),
+    );
+  }
+
+  void snapReadWeak(SnapReader r) {
+    embeddedSets.snapRead(r, r.ref<PropSet>);
+    choreOf.snapRead(r, r.str);
+    _playedOn.snapRead(r, () => r.list(r.ref<GameAgent>));
+    _cameraPushed.snapRead(r, r.boolean);
+    _stoppedLayers.snapRead(
+      r,
+      () => r.map(r.str, () => (r.str(), r.f64(), r.f64())),
+    );
+  }
+
+  /// [key]'s walk boxes loaded as [walkBoxesNamed] loads them (no warning:
+  /// the snapshot holds only boxes that loaded).
+  WalkBoxes _snapLoadWalkBoxes(String key) {
+    final files = _wboxFiles ??= {
+      for (final f
+          in Directory('${slice.root}/json/wbox').existsSync()
+              ? Directory('${slice.root}/json/wbox').listSync().whereType<File>()
+              : const <File>[])
+        f.uri.pathSegments.last.toLowerCase(): f,
+    };
+    final f = files['$key.json'];
+    final wb = f == null
+        ? null
+        : WalkBoxes.load(
+            (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+          );
+    if (wb == null) throw SnapError('walk boxes $key don\'t load');
+    return wb;
+  }
+
   // --- SceneHooks -------------------------------------------------------------
 
   @override
@@ -2715,8 +3072,7 @@ class GameSession implements SceneHooks {
     if (h == null) return;
     a.baseLayers[key] = h;
     if (file != null && file == Runtime.baseLayerAnim(value)) {
-      final scene = a.scene;
-      h.controller.sceneTimeScale ??= () => scene.timeScale;
+      h.controller.sceneTimeScale ??= sceneScaleOf(a.scene);
     }
     if (key == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
   }
@@ -2753,7 +3109,7 @@ class GameSession implements SceneHooks {
     if (wasCurrent) cameraChanged(scene);
   }
 
-  final _cameraPushed = Expando<bool>('cameraPushed');
+  final _cameraPushed = SnapWeakMap<GameAgent, bool>('cameraPushed');
   static final _cameraPushKey = symbolOfLua('Camera Push');
 
   /// The camera's "Camera Push" key (0x5f8300, the name INFERRED,
@@ -2815,9 +3171,10 @@ class GameSession implements SceneHooks {
   }
 
   /// A hidden agent's stopped base layers: key → (file, time, time scale).
-  final _stoppedLayers = Expando<Map<String, (String, double, double)>>(
-    'stoppedLayers',
-  );
+  final _stoppedLayers =
+      SnapWeakMap<GameAgent, Map<String, (String, double, double)>>(
+        'stoppedLayers',
+      );
 
   /// `PlaybackController::Stop` (0x5fc310) on the WalkAnimator's layers
   /// (0x6dc613–0x6dc62b): they keep their time for the show's Play.
@@ -2859,8 +3216,7 @@ class GameSession implements SceneHooks {
         if (h == null) continue;
         a.baseLayers[k] = h;
         if (was.$1 == Runtime.baseLayerAnim(value)) {
-          final scene = a.scene;
-          h.controller.sceneTimeScale ??= () => scene.timeScale;
+          h.controller.sceneTimeScale ??= sceneScaleOf(a.scene);
         }
         h.controller
           ..time = was.$2
@@ -2901,62 +3257,110 @@ class GameSession implements SceneHooks {
     'Project Generates Procedural Look At Targets',
   );
 
+  /// The key callbacks agent setup binds on [a]'s props, by [kind]: 0
+  /// "Runtime: Visible" (SetVisible), 1 "Scene: Location Info" (0x4ebfa0),
+  /// 2 "Eye Look-At Properties", 3 "Idle Agent Remap", 4 base layer [arg]
+  /// (of [Runtime.baseLayerKeys]), 5 "Scene Time Scale", 6 "Camera Push".
+  /// Each carries its recipe (snapshots).
+  EngineKeyCallback _agentKey(GameAgent a, int kind, [int arg = 0]) {
+    final EngineKeyCallback fn = switch (kind) {
+      0 => (PropSet set, int key) {
+        if (a.alive) setVisible(a, set.get(key)?.value != false);
+      },
+      1 => (PropSet set, int key) => _locationChanged(a, set, key),
+      2 => (PropSet _, int _) => _generateLookAtTargets(
+        a,
+        propsOf(a).get(symbolOfLua('Eye Look-At Properties')),
+      ),
+      3 => (PropSet _, int _) {
+        final props = propsOf(a);
+        for (final k in Runtime.baseLayerKeys) {
+          _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
+        }
+      },
+      4 => (PropSet _, int _) {
+        final k = Runtime.baseLayerKeys[arg];
+        _syncBaseLayer(a, k, propsOf(a).get(symbolOfLua(k))?.value);
+      },
+      5 => (PropSet _, int _) => _applySceneTimeScale(a),
+      _ => (PropSet _, int _) => _cameraPush(a),
+    };
+    return snapFn(fn, 'game.agentKey', [this, a, kind, arg]);
+  }
+
+  /// [_agentKey] for snapshots (the recipe's factory).
+  EngineKeyCallback snapAgentKey(GameAgent a, int kind, int arg) =>
+      _agentKey(a, kind, arg);
+
+  /// A scene agent's "Scene Time Scale" onto its scene.
+  void _applySceneTimeScale(GameAgent a) {
+    if (propsOf(a).get(symbolOfLua('Scene Time Scale'))?.value
+        case final num v) {
+      a.scene.timeScale = f32(v.toDouble());
+    }
+  }
+
+  /// [scene]'s time scale, as a controller's root reads it
+  /// (`ControllerSetScene`; a snapshot's recipe).
+  static double Function() sceneScaleOf(GameScene scene) =>
+      snapFn(() => scene.timeScale, 'game.sceneScale', [scene]);
+
+  /// The Location Info callback (0x4ebfa0): re-parents the node and sets
+  /// its local transform. An attachment agent that isn't live detaches the
+  /// node to the scene root (0x6d8de0 finds no node; 0x4ebfa0 → 0x6b1fd0)
+  /// with the info's transform.
+  void _locationChanged(GameAgent a, PropSet set, int key) {
+    if (!a.alive) return;
+    final v = set.get(key)?.value;
+    if (v is! Map) return;
+    final to = v['mAttachmentAgent'] as String? ?? '';
+    final p = to.isEmpty ? null : scenes.findAgent(to);
+    // A target no scene has (an unresolved chore name such as "default")
+    // is a data or remap problem worth seeing headless too.
+    if (p == null && to.isNotEmpty && _missingAttach.add('${a.name}>$to')) {
+      log('${a.name}: Location Info attach target $to not found (detached)');
+    }
+    final node = switch (p == null ? null : v['mAttachmentNode']) {
+      {r'$sym': final String h} when h.length == 16 =>
+        int.parse(h.substring(0, 8), radix: 16) << 32 |
+            int.parse(h.substring(8), radix: 16),
+      _ => 0,
+    };
+    // A chore's transient attach released (the cut ended) lands here too,
+    // with the fallback's value (the stored Location Info, else the scene
+    // file's): the node snaps to that placement; no world transform is
+    // kept [ORACLE 2026-10-18, 0x4ebfa0].
+    final t = v['mInitialLocalTransform'];
+    List<double> l(Object? x) => [
+      for (final e in (x as List? ?? const [])) (e as num).toDouble(),
+    ];
+    final r = t is Map ? l(t['mRot']) : const <double>[];
+    final tr = t is Map ? l(t['mTrans']) : const <double>[];
+    a.attachTo(p, node: node);
+    if (tr.length == 3) a.position = tr;
+    if (r.length == 4) a.rotation = r;
+    // Applied once, here: the runtime world mustn't re-apply it later.
+    if (LocationInfo.parse(v) case final li?) {
+      runtime.world.noteLocation(a.name, p == null ? li.detached : li);
+    }
+  }
+
   @override
   void setUpAgent(GameAgent a) {
     // Agent setup registers SetVisible as the "Runtime: Visible" key
     // callback (0x4ee612–0x4ee683).
-    final visibleKey = symbolOfLua('Runtime: Visible');
-    onKey(a, visibleKey, (PropSet set, int key) {
-      if (a.alive) setVisible(a, set.get(key)?.value != false);
-    });
+    onKey(a, symbolOfLua('Runtime: Visible'), _agentKey(a, 0));
     // ... and the Location Info callback (0x4ebfa0): a write (a clip's or a
     // chore's persistent track, the dragon costume's attach to Reuben)
-    // re-parents the node and sets its local transform. An attachment agent
-    // that isn't live detaches the node to the scene root (0x6d8de0 finds no
-    // node; 0x4ebfa0 → 0x6b1fd0) with the info's transform.
-    final locationKey = symbolOfLua('Scene: Location Info');
-    onKey(a, locationKey, (PropSet set, int key) {
-      if (!a.alive) return;
-      final v = set.get(key)?.value;
-      if (v is! Map) return;
-      final to = v['mAttachmentAgent'] as String? ?? '';
-      final p = to.isEmpty ? null : scenes.findAgent(to);
-      // A target no scene has (an unresolved chore name such as "default")
-      // is a data or remap problem worth seeing headless too.
-      if (p == null && to.isNotEmpty && _missingAttach.add('${a.name}>$to')) {
-        log('${a.name}: Location Info attach target $to not found (detached)');
-      }
-      final node = switch (p == null ? null : v['mAttachmentNode']) {
-        {r'$sym': final String h} when h.length == 16 =>
-          int.parse(h.substring(0, 8), radix: 16) << 32 |
-              int.parse(h.substring(8), radix: 16),
-        _ => 0,
-      };
-      // A chore's transient attach released (the cut ended) lands here too,
-      // with the fallback's value (the stored Location Info, else the scene
-      // file's): the node snaps to that placement; no world transform is
-      // kept [ORACLE 2026-10-18, 0x4ebfa0].
-      final t = v['mInitialLocalTransform'];
-      List<double> l(Object? x) => [
-        for (final e in (x as List? ?? const [])) (e as num).toDouble(),
-      ];
-      final r = t is Map ? l(t['mRot']) : const <double>[];
-      final tr = t is Map ? l(t['mTrans']) : const <double>[];
-      a.attachTo(p, node: node);
-      if (tr.length == 3) a.position = tr;
-      if (r.length == 4) a.rotation = r;
-      // Applied once, here: the runtime world mustn't re-apply it later.
-      if (LocationInfo.parse(v) case final li?) {
-        runtime.world.noteLocation(a.name, p == null ? li.detached : li);
-      }
-    });
+    // re-parents the node and sets its local transform ([_agentKey] 1).
+    onKey(a, symbolOfLua('Scene: Location Info'), _agentKey(a, 1));
     // AgentModules_Setup (0x56e950): the module components, before the Lua
     // setup callbacks. Footsteps2 (0x805810, 0x56ea89) comes just before the
     // WalkAnimator; a Periodic, prepended to the list (newest first).
     final fs2 = runtime.props.resource('module_footsteps2.prop');
     if (fs2 != null && propsOf(a).isOrInherits(fs2)) {
       final f = Footsteps2(this, a);
-      periodics.insert(0, f.update);
+      periodics.insert(0, snapFn(f.update, 'game.footsteps', [f]));
     }
     final wam = runtime.props.resource('module_walk_animator.prop');
     if (wam != null && propsOf(a).isOrInherits(wam)) {
@@ -2974,22 +3378,16 @@ class GameSession implements SceneHooks {
       // the remap and fired with the others by 0x42c6a0): the agent's
       // procedural look-at targets (REPORT-lookat §1.1).
       final eyeProps = symbolOfLua('Eye Look-At Properties');
-      void lookAtTargets() => _generateLookAtTargets(a, props.get(eyeProps));
-      lookAtTargets();
-      onKey(a, eyeProps, (PropSet _, int _) => lookAtTargets());
+      _generateLookAtTargets(a, props.get(eyeProps));
+      onKey(a, eyeProps, _agentKey(a, 2));
       // `Idle Agent Remap` (0x6dcde0) is registered before the base-layer
       // keys: a change re-fires them (0x6dcf5a); running layers stay
       // (0x6dd390), later plays take the new map.
-      onKey(a, symbolOfLua('Idle Agent Remap'), (PropSet _, int _) {
-        for (final k in Runtime.baseLayerKeys) {
-          _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
-        }
-      });
-      for (final k in Runtime.baseLayerKeys) {
+      onKey(a, symbolOfLua('Idle Agent Remap'), _agentKey(a, 3));
+      for (final (i, k) in Runtime.baseLayerKeys.indexed) {
         final crc = symbolOfLua(k);
-        void sync() => _syncBaseLayer(a, k, props.get(crc)?.value);
-        sync();
-        onKey(a, crc, (PropSet _, int _) => sync());
+        _syncBaseLayer(a, k, props.get(crc)?.value);
+        onKey(a, crc, _agentKey(a, 4, i));
       }
     }
     final trig = runtime.props.resource('module_trigger.prop');
@@ -3012,20 +3410,12 @@ class GameSession implements SceneHooks {
     // A scene agent's "Scene Time Scale" (Lua's SceneSetTimeScale) reaches
     // its scene at the property flush (0x494be0).
     if (a.nameLower == a.scene.nameLower) {
-      final key = symbolOfLua('Scene Time Scale');
-      final scene = a.scene;
-      void apply() {
-        if (propsOf(a).get(key)?.value case final num v) {
-          scene.timeScale = f32(v.toDouble());
-        }
-      }
-
-      apply();
-      onKey(a, key, (PropSet _, int _) => apply());
+      _applySceneTimeScale(a);
+      onKey(a, symbolOfLua('Scene Time Scale'), _agentKey(a, 5));
     }
     if (a.isCamera) {
       _cameraPush(a);
-      onKey(a, _cameraPushKey, (PropSet _, int _) => _cameraPush(a));
+      onKey(a, _cameraPushKey, _agentKey(a, 6));
     }
     for (final fn in [...lua.agentSetupCallbacks]) {
       lua.sm.pcallMain(fn, [lua.agentTable(a)]);
@@ -3179,6 +3569,9 @@ int? _displayTextId(ChoiceInstance c) {
 
 /// The session's slice: a chore the converter's data can't load plays as a
 /// missing one, logged once by name, instead of failing the frame.
+/// The session's slice class (snapshots register its codec by it).
+Type sessionSliceType() => _SessionSlice;
+
 class _SessionSlice extends SliceIndex {
   _SessionSlice(super.root, this._log);
   final void Function(String) _log;
@@ -3257,6 +3650,19 @@ class TextureOverrides {
   final _by = <String, String>{};
   String? _all;
   final _hidden = <String>{};
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..map(_by, w.str, w.str)
+      ..strOrNull(_all)
+      ..strs(_hidden);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(_by, r.str, r.str);
+    _all = r.strOrNull();
+    r.setInto(_hidden, r.str);
+  }
 
   static String stemOf(String texture) {
     final dot = texture.lastIndexOf('.');

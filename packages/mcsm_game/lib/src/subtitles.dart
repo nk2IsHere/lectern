@@ -1,6 +1,8 @@
 // Subtitles: one per LanguageRes resource of a playing chore, with Lua
 // callbacks on its active window (REPORT-api-dialog §C; Subtitle 0x6d9600,
 // Update 0x6d9fe0, ClearController 0x6da4d0).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
 
@@ -73,6 +75,36 @@ class SubtitleManager {
   /// The callback slots (`SubtitleSet*Callback`: each replaces).
   Object? onCreate, onDestroy, onBeginSequence, onEndSequence;
 
+  /// A snapshot of the live subtitles and the callback slots.
+  void snapWrite(SnapWriter w) {
+    w
+      ..map(byId, w.int_, w.ref)
+      ..list(_order, w.ref)
+      ..map(_byBinding, w.ref, w.ref)
+      ..int_(_next)
+      ..strs(_speakers)
+      ..value(onCreate)
+      ..value(onDestroy)
+      ..value(onBeginSequence)
+      ..value(onEndSequence);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(byId, r.int_, r.ref<Subtitle>);
+    r.listInto(_order, r.ref<Subtitle>);
+    r.mapInto(_byBinding, r.ref<ResourceBinding>, r.ref<Subtitle>);
+    _next = r.int_();
+    r.setInto(_speakers, r.str);
+    onCreate = r.value();
+    onDestroy = r.value();
+    onBeginSequence = r.value();
+    onEndSequence = r.value();
+  }
+
+  /// A subtitle's death callback (a snapshot's recipe).
+  void Function() snapDied(Subtitle s) =>
+      snapFn(() => _died(s), 'game.subtitleDied', [this, s]);
+
   /// `Chore::Play` → LanguageRes AddToChoreInst (0x62f640): a subtitle per
   /// LanguageRes resource, ids from 1 skipping live ones.
   void chorePlayed(ChoreInst inst) {
@@ -90,7 +122,7 @@ class SubtitleManager {
       _order.insert(0, s);
       _byBinding[b] = s;
       // ClearController on the controller's death (+0x90, 0x6d93f0).
-      inst.controller.onFinished.add(() => _died(s));
+      inst.controller.onFinished.add(snapDied(s));
     }
   }
 

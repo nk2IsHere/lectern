@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'camera_director.dart';
 import 'chore_handle.dart';
@@ -191,7 +192,7 @@ class Runtime {
   }
 
   // Views are never dropped: found once per entry or plain name (perf).
-  final _viewOf = Expando<PropertyView>('agent property view');
+  final _viewOf = Map<SliceAgent, PropertyView>.identity();
   final _viewByName = <String, PropertyView>{};
 
   final _layered = <String>{};
@@ -246,9 +247,9 @@ class Runtime {
     return x;
   }
 
-  final _xOf = Expando<PropSet>('agent props X');
+  final _xOf = Map<SliceAgent, PropSet>.identity();
   final _xByName = <String, PropSet>{};
-  final _eOf = Expando<PropSet>('agent transient props E');
+  final _eOf = Map<SliceAgent, PropSet>.identity();
   final _eByName = <String, PropSet>{};
 
   /// [agent]'s runtime properties R (`AgentGetRuntimeProperties`, +0xac,
@@ -322,12 +323,18 @@ class Runtime {
       'priority': priority,
       'cut': ?engine.lastCut,
     });
-    c.onStopped.add(() {
-      _handles.remove(h);
-      log.add(time, 'chore_end', {'file': file});
-    });
+    c.onStopped.add(snapFn(choreEnded(h, file), 'rt.choreEnded', [this, h, file]));
     return h;
   }
+
+  /// A played chore's stop callback: its handle goes, and the log says so.
+  void Function() choreEnded(ChoreHandle h, String file) => () {
+    _handles.remove(h);
+    log.add(time, 'chore_end', {'file': file});
+  };
+
+  /// A base clip's stop callback: its handle goes.
+  void Function() handleGone(ChoreHandle h) => () => _handles.remove(h);
 
   /// `Project Generates Procedural Look At Targets` (project_auto_acting.prop,
   /// set by Project.lua; the prop isn't in the slice, so it is on here, as is
@@ -526,7 +533,7 @@ class Runtime {
     engine.playClip(agent, anm, c, mover: true, owned: true);
     final h = ChoreHandle(anm, c, loop: true, scheduler: scheduler);
     _handles.add(h);
-    c.onStopped.add(() => _handles.remove(h));
+    c.onStopped.add(snapFn(handleGone(h), 'rt.handleGone', [this, h]));
     return h;
   }
 
@@ -659,6 +666,85 @@ class Runtime {
   Int64List _orderRanks = Int64List(0);
   Int32List _orderPerm = Int32List(0);
 
+  /// A snapshot of the runtime's own state (the chore engine, the store,
+  /// the world, the idle manager and the camera are written by their own
+  /// codecs, from the session's).
+  void snapWrite(SnapWriter w) {
+    if (!scheduler.idle) throw SnapError('the runtime has waiting tasks');
+    w
+      ..boolean(scene.hidden)
+      ..f64(time)
+      ..map(_views, w.str, w.ref)
+      ..list(_handles, w.ref)
+      ..iter(activeLines, w.int_)
+      ..list(footsteps, (f) {
+        w
+          ..str(f.agent)
+          ..str(f.scene)
+          ..str(f.event)
+          ..doubles(f.position)
+          ..f64(f.volume);
+      })
+      ..list(luaSounds, (l) {
+        w
+          ..str(l.event)
+          ..f64(l.volume)
+          ..strOrNull(l.agent)
+          ..value(l.position);
+      })
+      ..map(states, w.str, w.ref)
+      ..strs(propertyAgentList)
+      ..map(_viewOf, w.ref, w.ref)
+      ..map(_viewByName, w.str, w.ref)
+      ..strs(_layered)
+      ..map(_xOf, w.ref, w.ref)
+      ..map(_xByName, w.str, w.ref)
+      ..map(_eOf, w.ref, w.ref)
+      ..map(_eByName, w.str, w.ref)
+      ..boolean(generateLookAtTargets)
+      ..map(_setAgents, w.ref, w.strs);
+  }
+
+  void snapRead(SnapReader r) {
+    scene.hidden = r.boolean();
+    time = r.f64();
+    r.mapInto(_views, r.str, r.ref<PropertyView>);
+    r.listInto(_handles, r.ref<ChoreHandle>);
+    r.setInto(activeLines, r.int_);
+    r.listInto(
+      footsteps,
+      () => FootstepSound(r.str(), r.str(), r.str(), r.doubles(), r.f64()),
+    );
+    r.listInto(
+      luaSounds,
+      () => LuaSound(
+        r.str(),
+        r.f64(),
+        agent: r.strOrNull(),
+        position: r.value() as List<double>?,
+      ),
+    );
+    states = r.map(r.str, r.ref<AgentState>);
+    r.listInto(propertyAgentList, r.str);
+    r.mapInto(_viewOf, r.ref<SliceAgent>, r.ref<PropertyView>);
+    r.mapInto(_viewByName, r.str, r.ref<PropertyView>);
+    r.setInto(_layered, r.str);
+    r.mapInto(_xOf, r.ref<SliceAgent>, r.ref<PropSet>);
+    r.mapInto(_xByName, r.str, r.ref<PropSet>);
+    r.mapInto(_eOf, r.ref<SliceAgent>, r.ref<PropSet>);
+    r.mapInto(_eByName, r.str, r.ref<PropSet>);
+    generateLookAtTargets = r.boolean();
+    r.mapInto(_setAgents, r.ref<PropSet>, r.strs);
+    _xByExact.clear();
+    _xEpoch = -1;
+    _orderKeys = const [];
+    _viewing = false;
+  }
+
+  /// A property view a snapshot's restore makes, reporting to this runtime.
+  PropertyView snapView(String agent, PropSet set, PropSet? transient) =>
+      PropertyView(agent, set, _onProperty, transient: transient);
+
   /// Agent placement and the camera (render side).
   /// The world after the chores: movers (their relativeNode velocities
   /// integrated over [dt]), attachments, then the camera.
@@ -723,7 +809,7 @@ class Runtime {
   ];
 
   /// The agents whose property views read each set.
-  final _setAgents = Expando<List<String>>('agents of a property set');
+  final _setAgents = Map<PropSet, List<String>>.identity();
 
   late final int _locationKey = () {
     final k = keyOf('Scene: Location Info');

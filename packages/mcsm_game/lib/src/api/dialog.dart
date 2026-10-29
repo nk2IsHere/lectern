@@ -1,9 +1,12 @@
 // The Dlg* bindings over the flow executor, Game Logic and RulesExecute
 // (REPORT-api-dialog §A, §B, §D; REPORT-rules Q2, Q3, Q6; REPORT-engine Q2).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
+import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
 import '../session.dart';
 import '../session_flow_host.dart';
@@ -65,13 +68,9 @@ void bindDialogApi(LuaContext ctx) {
   /// A DlgWait on [id]'s finished callbacks.
   int waitOn(LuaThread L, int id) =>
       ctx.sm.yieldOn(L, ScriptThread.dlgWait, (t) {
-        var live = true;
-        t.detach = () => live = false;
-        m.onFinished(id, () {
-          if (!live) return;
-          live = false;
-          ctx.sm.release(t, ScriptThread.dlgWait);
-        });
+        final wait = DlgWait(ctx.sm, t);
+        t.detach = wait.detachFn;
+        m.onFinished(id, wait.finishedFn);
       });
 
   int run(LuaThread L) {
@@ -420,3 +419,29 @@ void bindDialogApi(LuaContext ctx) {
 /// The Choice class's module props (GameDialog's CreateAssets parents
 /// dialog_choice.prop under it).
 const kChoiceClassProps = 'module_dlgProps_Choice.prop';
+
+/// A thread's wait on a dialog's end (`DlgWait`): live until released or
+/// detached; its two callbacks carry recipes for snapshots.
+class DlgWait {
+  DlgWait(this.sm, this.thread);
+  final ScriptManager sm;
+  final ScriptThread thread;
+  bool live = true;
+
+  late final void Function() detachFn = snapFn(
+    () => live = false,
+    'game.dlgWaitDetach',
+    [this],
+  );
+  late final void Function() finishedFn = snapFn(
+    _finished,
+    'game.dlgWaitFinished',
+    [this],
+  );
+
+  void _finished() {
+    if (!live) return;
+    live = false;
+    sm.release(thread, ScriptThread.dlgWait);
+  }
+}

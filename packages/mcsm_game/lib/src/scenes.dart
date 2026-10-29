@@ -1,6 +1,8 @@
 // Scenes: the single pending open, the add and remove queues, activation and
 // close (REPORT-engine Q5; processor 0x4a3590, Scene_Activate 0x4a32a0,
 // Scene_RemoveAll 0x49bf00).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_chore/mcsm_chore.dart';
 
 import 'api/selectable.dart' show PlacedBox;
@@ -20,8 +22,50 @@ class GameAgent {
   /// Creation order across scenes: the AnimationManager the agent's setup
   /// creates joins the engine's global list at its tail (0x95f1b0), and
   /// the chore-value apply walks that list from the head (0x960530).
-  final int serial = _nextSerial++;
+  int serial = _nextSerial++;
   static int _nextSerial = 0;
+
+  /// The next agent's [serial] (process-wide; snapshots carry it).
+  static int get nextSerial => _nextSerial;
+  static set nextSerial(int v) => _nextSerial = v;
+
+  /// A snapshot of the agent's state (its entry and scene are its
+  /// identity; the selectable-box memos start fresh).
+  void snapWrite(SnapWriter w) {
+    w
+      ..int_(serial)
+      ..list(keyCallbacks, (e) {
+        w.int_(e.$1);
+        w.value(e.$2);
+      })
+      ..boolean(alive)
+      ..boolean(hidden)
+      ..doubles(position)
+      ..doubles(rotation)
+      ..ref(parent)
+      ..int_(parentNode)
+      ..list(children, w.ref)
+      ..values(destroyCallbacks)
+      ..map(additionalNodes, w.str, w.ref)
+      ..map(baseLayers, w.str, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    serial = r.int_();
+    r.listInto(keyCallbacks, () => (r.int_(), r.value()!));
+    alive = r.boolean();
+    hidden = r.boolean();
+    position = r.doubles();
+    rotation = r.doubles();
+    parent = r.ref<GameAgent?>();
+    parentNode = r.int_();
+    r.listInto(children, r.ref<GameAgent>);
+    r.listInto(destroyCallbacks, r.ref<Object>);
+    r.mapInto(additionalNodes, r.str, r.ref<Vec>);
+    r.mapInto(baseLayers, r.str, r.ref<ChoreHandle>);
+    selectableBoxCache = null;
+    placedBox = null;
+  }
 
   /// The key callbacks the engine bound on this agent's props (WalkAnimator,
   /// visibility, Location Info, camera push, NavCam, Text2, Style): they go
@@ -182,6 +226,39 @@ class GameScene {
   /// The Lua camera layer (scene +0xe0), front = top; may repeat a camera.
   final cameraLayer = <GameAgent>[];
   GameAgent? _camera;
+
+  /// A snapshot of the scene's state (its name is its identity).
+  void snapWrite(SnapWriter w) {
+    final data = _agentData;
+    w
+      ..int_(renderPriority)
+      ..boolean(data != null);
+    if (data != null) w.list(data, w.ref);
+    w
+      ..boolean(active)
+      ..boolean(hidden)
+      ..f64(time)
+      ..f64(timeScale)
+      ..list(agents, w.ref)
+      ..strs(cameraCallbacks)
+      ..list(destroyQueue, w.ref)
+      ..list(cameraLayer, w.ref)
+      ..ref(_camera);
+  }
+
+  void snapRead(SnapReader r) {
+    renderPriority = r.int_();
+    if (r.boolean()) _agentData = r.list(r.ref<SliceAgent>);
+    active = r.boolean();
+    hidden = r.boolean();
+    time = r.f64();
+    timeScale = r.f64();
+    r.listInto(agents, r.ref<GameAgent>);
+    r.listInto(cameraCallbacks, r.str);
+    r.listInto(destroyQueue, r.ref<GameAgent>);
+    r.listInto(cameraLayer, r.ref<GameAgent>);
+    _camera = r.ref<GameAgent?>();
+  }
 
   /// `Scene::GetCamera` (0x499cf0): the cached current camera while alive,
   /// else the first live layer top (dead fronts pruned), cached.
@@ -400,6 +477,37 @@ class SceneManager {
       if (identical(l[i].scene, sc)) return l[i];
     }
     return null;
+  }
+
+  /// A snapshot of the scene manager: the active scenes, the queued opens,
+  /// adds and removes, the live agents by name and the version.
+  void snapWrite(SnapWriter w) {
+    final open = _open;
+    w
+      ..list(active, w.ref)
+      ..boolean(open != null);
+    if (open != null) {
+      w
+        ..str(open.$1)
+        ..str(open.$2);
+    }
+    w
+      ..list(_adds, (a) {
+        w.str(a.$1);
+        w.str(a.$2);
+      })
+      ..strs(_removes)
+      ..map(_agents, w.str, (l) => w.list(l, w.ref))
+      ..int_(liveVersion);
+  }
+
+  void snapRead(SnapReader r) {
+    r.listInto(active, r.ref<GameScene>);
+    _open = r.boolean() ? (r.str(), r.str()) : null;
+    r.listInto(_adds, () => (r.str(), r.str()));
+    r.listInto(_removes, r.str);
+    r.mapInto(_agents, r.str, () => r.list(r.ref<GameAgent>));
+    liveVersion = r.int_();
   }
 
   /// `SceneOpen`: the single slot, last wins.

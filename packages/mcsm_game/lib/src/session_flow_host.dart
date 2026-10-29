@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -36,6 +38,13 @@ class ExchangeController implements FlowController {
     if (controller.paused) controller.play();
   }
 }
+
+/// Adds the codecs of the flow host's private objects to [reg].
+void registerFlowHostSnap(SnapRegistry reg) => reg.codec<_Thread>(
+  'game.FlowThread',
+  writeNew: (w, o) => w.ref(o.thread),
+  make: (r) => _Thread(r.ref<ScriptThread?>()),
+);
 
 class _Thread implements FlowThread {
   _Thread(this.thread);

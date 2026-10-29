@@ -18,3 +18,4 @@ export 'src/problems.dart';
 export 'src/skeleton_pose.dart';
 export 'src/slice_index.dart';
 export 'src/symbol.dart';
+export 'src/snapshot.dart';

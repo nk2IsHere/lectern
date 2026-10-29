@@ -3,6 +3,8 @@
 // whose props inherit module_footsteps2.prop (0x805810, AgentModules_Setup
 // 0x56ea89, just before the WalkAnimator); a Periodic, so it updates in the
 // frame's Periodic step, newest first (Update 0x804fb0).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_runtime/mcsm_runtime.dart' show FootstepSound;
 
 import 'lua/objects.dart' show hex64, symbolOfLua;
@@ -36,6 +38,20 @@ class Footsteps2 {
   static final _footNodes = symbolOfLua('Footsteps2 - Foot Nodes');
   static final _defaultBank = symbolOfLua('Footsteps2 - Default Footstep Bank');
   static final _banks = symbolOfLua('Footsteps2 - Footstep Banks');
+
+  /// A snapshot of the monitors.
+  void snapWrite(SnapWriter w) {
+    w.str(_nodesKey);
+    w.list(_feet, (f) {
+      w.str(f.node);
+      w.boolean(f.down);
+    });
+  }
+
+  void snapRead(SnapReader r) {
+    _nodesKey = r.str();
+    r.listInto(_feet, () => _Foot(r.str())..down = r.boolean());
+  }
 
   /// The Foot Nodes value the monitors were built from.
   String _nodesKey = '';

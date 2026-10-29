@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 /// A typed value: the type name and its typed-mirror JSON value.
 final class PropValue {
@@ -75,11 +76,61 @@ class PropSet {
     if (store._tracking) _noteAll();
   }
 
+  /// A set a snapshot's restore makes (id given; not tracked yet).
+  PropSet._snap(this.store, this.name, this.id, this.storeKey);
+
   final PropertyStore store;
   final String name;
 
-  /// This set's number in its store (replication names sets by it).
-  final int id;
+  /// This set's number in its store (replication names sets by it). A
+  /// snapshot's restore gives it the snapshot's.
+  int id;
+
+  /// A snapshot of the set: flags, own keys in order, parents, write
+  /// target, version, children, key-callback records, and its memo of the
+  /// deep version. (Walk marks and replication state start fresh.)
+  void snapWrite(SnapWriter w) {
+    w.int_(_flags);
+    w.map(_keys, w.int_, w.ref);
+    w.list(parents, w.ref);
+    w.ref(_writeTarget);
+    w.int_(version);
+    w.list(_children, w.ref);
+    w.map(_records, w.int_, (rec) {
+      w.values(rec.fns);
+      w.boolean(rec.dirty);
+    });
+    w.boolean(_deepClean);
+    w.int_(_deepAt);
+    w.int_(_deepMemo);
+  }
+
+  void snapRead(SnapReader r) {
+    _flags = r.int_();
+    r.mapInto(_keys, r.int_, r.ref<PropValue>);
+    r.listInto(parents, r.ref<PropSet>);
+    _writeTarget = r.ref<PropSet?>();
+    version = r.int_();
+    r.listInto(_children, r.ref<PropSet>);
+    r.mapInto(_records, r.int_, () {
+      final rec = _Record();
+      rec.fns.addAll(r.values().cast<Object>());
+      rec.dirty = r.boolean();
+      return rec;
+    });
+    _deepClean = r.boolean();
+    _deepAt = r.int_();
+    _deepMemo = r.int_();
+    _visit = 0;
+    _keysMemo = null;
+    _keysAt = -1;
+    _keysVisit = 0;
+    _queued = _sent = _all = _struct = false;
+    _dirtyKeys = null;
+    // Containers held by the keys know their owners again (a change in
+    // place reaches a replica).
+    _keys.forEach((crc, v) => _ownContainer(crc, v.type, v.value));
+  }
 
   /// The store's key for this set (`agent:<name>`, `runtime:<name>`, a
   /// `.prop` file); null for a detached set.
@@ -836,10 +887,70 @@ class PropertyStore {
 
   /// An embedded set value → the embedded value its unnamed parent handle
   /// stands for.
-  final embeddedParent = Expando<Map>('embedded parent');
+  final embeddedParent = Map<Map, Map>.identity();
 
   final _pending = Queue<PropSet>();
   final _queued = Set<PropSet>.identity();
+
+  /// A snapshot of the store: every set by key (in order, missing
+  /// resources too), the sets nothing names that something holds come
+  /// with their references; the clocks, the watched keys and what they
+  /// recorded, the pending callback queue and the embedded parents.
+  void snapWrite(SnapWriter w) {
+    w.int_(_ids);
+    w.map(_sets, w.str, w.ref);
+    w
+      ..int_(counter)
+      ..int_(clock)
+      ..int_(structClock)
+      ..int_(sharedStructClock)
+      ..iter(_structLeaves, w.ref)
+      ..map(_watched, w.int_, w.ref)
+      ..iter(_setsOf, w.int_)
+      ..map(_watchedSets, w.int_, (v) => w.iter(v, w.ref))
+      ..iter(_pending, w.ref)
+      ..iter(_queued, w.ref)
+      ..map(embeddedParent, w.ref, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    _ids = r.int_();
+    r.mapInto(_sets, r.str, r.ref<PropSet?>);
+    counter = r.int_();
+    clock = r.int_();
+    structClock = r.int_();
+    sharedStructClock = r.int_();
+    r.setInto(_structLeaves, r.ref<PropSet>);
+    r.mapInto(_watched, r.int_, r.ref<KeyClock>);
+    r.setInto(_setsOf, r.int_);
+    r.mapInto(
+      _watchedSets,
+      r.int_,
+      () => Set<PropSet>.identity()..addAll(r.list(r.ref<PropSet>)),
+    );
+    _pending
+      ..clear()
+      ..addAll(r.list(r.ref<PropSet>));
+    r.setInto(_queued, r.ref<PropSet>);
+    r.mapInto(embeddedParent, r.ref<Map>, r.ref<Map>);
+    _tracking = false;
+    _dirty.clear();
+    _byId.clear();
+  }
+
+  /// A key clock a snapshot's restore makes.
+  KeyClock snapKeyClock() => KeyClock._();
+
+  /// The set the fresh store holds under [key] (a snapshot's restore
+  /// reuses it, as other fresh objects may hold it), or a new one.
+  PropSet snapSet(String name, int id, String? key) {
+    final have = key == null ? null : _sets[key];
+    if (have != null) {
+      if (have.name != name) throw SnapError('set $key is not $name');
+      return have..id = id;
+    }
+    return PropSet._snap(this, name, id, key);
+  }
 
   /// The resource set of `.prop` [file] with its parents, or null if the
   /// slice doesn't have it.

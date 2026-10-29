@@ -8,6 +8,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreAgentInst, ChoreInst, Controller;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, PropSet;
@@ -35,6 +37,22 @@ const _basePriority = -600;
 class StyleSystem {
   StyleSystem(this.s);
   final GameSession s;
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..list(persistent, w.boolean)
+      ..boolean(manual)
+      ..map(agents, w.ref, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    final p = r.list(r.boolean);
+    for (var i = 0; i < persistent.length; i++) {
+      persistent[i] = p[i];
+    }
+    manual = r.boolean();
+    r.mapInto(agents, r.ref<GameAgent>, r.ref<AgentStyle>);
+  }
   final persistent = List<bool>.filled(5, false);
   bool manual = false;
   final agents = <GameAgent, AgentStyle>{};
@@ -74,8 +92,8 @@ class StyleSystem {
         // bg_theEndMansion_axelAndOlivia_keepAlive chore owns Olivia's
         // style idles and is stopped when the dialog exits; in the exe her
         // −600 body and mood idles end there and the walk idle shows.]
-        c.onFinished.add(() => st.remove(c));
-        c.onStopped.add(() => st.remove(c));
+        c.onFinished.add(AgentStyle.snapRemove(st, c));
+        c.onStopped.add(AgentStyle.snapRemove(st, c));
       }
     }
   }
@@ -137,36 +155,119 @@ class _Status {
       c.kill();
     }
   }
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..strOrNull(className)
+      ..strOrNull(group)
+      ..ref(handle)
+      ..list(below, w.ref);
+  }
+
+  static _Status snapRead(SnapReader r) => _Status(
+    r.strOrNull(),
+    r.strOrNull(),
+    r.ref<ChoreHandle>(),
+    r.list(r.ref<Controller>),
+  );
 }
+
+/// Adds the codec of a style slot's status to [reg].
+void registerStyleSnap(SnapRegistry reg) => reg.codec<_Status>(
+  'game.StyleStatus',
+  writeNew: (w, o) => o.snapWrite(w),
+  make: _Status.snapRead,
+);
 
 /// One agent's Style.
 class AgentStyle {
   AgentStyle(this.sys, this.agent) {
     // Persistent behaviour registers the callbacks at agent setup
     // (0x8037cf–0x803e37).
-    _listen(_idlesOnKey, _idlesChanged);
+    _listen(_idlesOnKey, 0, 0);
     for (var i = 1; i <= 5; i++) {
-      _listen(_idleKey(i), () {
-        if (sys.persistent[i - 1]) _apply(i);
-      });
-      _listen(_guideKey(i), () {
-        if (sys.persistent[i - 1]) _reapplyAll();
-      });
-      _listen('User Idle $i', _reapplyAll);
+      _listen(_idleKey(i), 1, i);
+      _listen(_guideKey(i), 2, i);
+      _listen('User Idle $i', 3, i);
     }
   }
+
+  /// A style a snapshot's restore makes (its state follows).
+  AgentStyle.snapNew(this.sys, this.agent);
 
   final _callbacks = <(int, Object)>[];
   bool _disposed = false;
 
-  void _listen(String key, void Function() f) {
-    void fn(PropSet _, int _) {
-      if (!_disposed) f();
+  /// What a key's change does: 0 "Style Idles On", 1 slot [i]'s idle, 2 its
+  /// guide, 3 "User Idle [i]".
+  void _changed(int kind, int i) {
+    switch (kind) {
+      case 0:
+        _idlesChanged();
+      case 1:
+        if (sys.persistent[i - 1]) _apply(i);
+      case 2:
+        if (sys.persistent[i - 1]) _reapplyAll();
+      default:
+        _reapplyAll();
     }
+  }
 
+  /// The key callback for [kind] and [i] (a snapshot's recipe).
+  static void Function(PropSet, int) snapKey(AgentStyle st, int kind, int i) =>
+      snapFn(
+        (PropSet _, int _) {
+          if (!st._disposed) st._changed(kind, i);
+        },
+        'game.styleKey',
+        [st, kind, i],
+      );
+
+  /// A controller's removal callback (a snapshot's recipe).
+  static void Function() snapRemove(AgentStyle st, Controller c) =>
+      snapFn(() => st.remove(c), 'game.styleRemove', [st, c]);
+
+  /// The cross-fade's end (a snapshot's recipe): the new idle goes back to
+  /// −600 and the ones under it go.
+  static void Function() snapFadeDone(ChoreHandle h, Object st) => snapFn(
+    () {
+      h.controller.priority = _basePriority;
+      (st as _Status).killBelow();
+    },
+    'game.styleFadeDone',
+    [h, st],
+  );
+
+  void _listen(String key, int kind, int i) {
+    final fn = snapKey(this, kind, i);
     final crc = symbolOfLua(key);
     s.onKey(agent, crc, fn);
     _callbacks.add((crc, fn));
+  }
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..list(_callbacks, (e) {
+        w.int_(e.$1);
+        w.value(e.$2);
+      })
+      ..boolean(_disposed)
+      ..list(_idleOwner, w.ref)
+      ..list(_guideOwner, w.ref)
+      ..list(_slots, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    r.listInto(_callbacks, () => (r.int_(), r.value()!));
+    _disposed = r.boolean();
+    final idle = r.list(r.ref<Controller?>);
+    final guide = r.list(r.ref<Controller?>);
+    final slots = r.list(r.ref<_Status?>);
+    for (var i = 0; i < 5; i++) {
+      _idleOwner[i] = idle[i];
+      _guideOwner[i] = guide[i];
+      _slots[i] = slots[i];
+    }
   }
 
   /// The agent's destruction: its idles stop and its callbacks go (the
@@ -353,13 +454,10 @@ class AgentStyle {
     // 0.768].
     h.controller.setTime(prev.controller.time);
     h.controller.fadeIn(fade);
-    h.controller.onFadeDone.add(() {
-      // The fade's end (0x6172f0): the new idle goes back to −600
-      // ([0xc2d438] → +0x40, SetPriority 0x5fc660), then the ones under it
-      // go [ORACLE: WorryA −599 → −600 the frame SurpriseA ends].
-      h.controller.priority = _basePriority;
-      st.killBelow();
-    });
+    // The fade's end (0x6172f0): the new idle goes back to −600
+    // ([0xc2d438] → +0x40, SetPriority 0x5fc660), then the ones under it
+    // go [ORACLE: WorryA −599 → −600 the frame SurpriseA ends].
+    h.controller.onFadeDone.add(snapFadeDone(h, st));
   }
 
   static Map<String, Object?>? _class(

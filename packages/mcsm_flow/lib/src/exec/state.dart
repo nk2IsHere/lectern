@@ -1,5 +1,7 @@
 // The process-global dialog state (REPORT-rules Q2, Q4).
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 /// `all_dlg_state.prop` (execution counts by node DlgObjID, global across
 /// dialogs; died flags by visibility-owner id) and the input-condition id
 /// generator with its map (0xdd8e60/0xdd8e6c). Only [clear]
@@ -17,6 +19,44 @@ class DlgState {
 
   /// Input-condition id → selected (`DlgSelectChoice` sets true).
   final inputs = <int, bool>{};
+
+  /// A snapshot of the dialog state.
+  void snapWrite(SnapWriter w) {
+    w
+      ..map(_executions, w.int_, w.int_)
+      ..iter(_died, w.int_)
+      ..map(sequences, w.int_, (s) {
+        w
+          ..int_(s.completeCycles)
+          ..int_(s.index)
+          ..boolean(s.finished)
+          ..intOrNull(s.finalShuffle)
+          ..int_(s.usesInCycle)
+          ..list(s.elems, (e) {
+            w.int_(e.childId);
+            w.int_(e.remaining);
+          });
+      })
+      ..int_(nextInputId)
+      ..map(inputs, w.int_, w.boolean);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(_executions, r.int_, r.int_);
+    r.setInto(_died, r.int_);
+    r.mapInto(sequences, r.int_, () {
+      final s = SequenceState()
+        ..completeCycles = r.int_()
+        ..index = r.int_()
+        ..finished = r.boolean()
+        ..finalShuffle = r.intOrNull()
+        ..usesInCycle = r.int_();
+      r.listInto(s.elems, () => SequenceElemState(r.int_(), r.int_()));
+      return s;
+    });
+    nextInputId = r.int_();
+    r.mapInto(inputs, r.int_, r.boolean);
+  }
 
   int executions(int nodeId) => _executions[nodeId] ?? 0;
 

@@ -130,6 +130,15 @@ class SnapRegistry {
     _fns[kind] = factory;
   }
 
+  /// Where an object the reader has in its own data came from (a value
+  /// the slice's manifest holds, shared by a property set): its kind and
+  /// arguments, or null. Asked for each container before it is written.
+  (String, List<Object?>)? Function(SnapWriter w, Object o)? originOf;
+
+  /// Finds the object an origin names, in the reader's data.
+  Object Function(SnapReader r, String kind, List<Object?> args)?
+  resolveOrigin;
+
   SnapCodec? codecOf(Object o) => _byType[o.runtimeType];
   SnapCodec? codecFor(Type t) => _byType[t];
   SnapCodec? codecByTag(String tag) => _byTag[tag];
@@ -140,6 +149,7 @@ class SnapRegistry {
 const _tNull = 0, _tFalse = 1, _tTrue = 2, _tInt = 3, _tDouble = 4;
 const _tString = 5, _tRef = 6, _tObject = 7, _tList = 8, _tMap = 9;
 const _tSet = 10, _tTyped = 11, _tCustom = 12, _tFn = 13, _tRecord = 14;
+const _tOrigin = 15;
 
 // Container kinds: the element types, and how the list or map was made
 // (growable, fixed-length, unmodifiable: [_Kinds.listFinish] turns the
@@ -160,26 +170,102 @@ class _Kinds {
     list<String?>();
     list<Map<String, dynamic>>();
     list<Map<String, Object?>>();
+    list<Map<dynamic, dynamic>>();
+    list<Map<Object?, Object?>>();
     list<List<dynamic>>();
+    list<List<Object?>>();
     list<List<double>>();
+    list<List<int>>();
+    list<List<String>>();
+    list<List<num>>();
+    map<dynamic, dynamic>();
+    map<dynamic, Object?>();
+    map<dynamic, Object>();
+    map<dynamic, String>();
+    map<dynamic, double>();
+    map<dynamic, int>();
+    map<dynamic, bool>();
+    map<dynamic, num>();
+    map<dynamic, List<dynamic>>();
+    map<dynamic, List<Object?>>();
+    map<dynamic, Map<String, dynamic>>();
+    map<dynamic, Map<String, Object?>>();
+    map<dynamic, Map<dynamic, dynamic>>();
+    map<Object?, dynamic>();
+    map<Object?, Object?>();
+    map<Object?, Object>();
+    map<Object?, String>();
+    map<Object?, double>();
+    map<Object?, int>();
+    map<Object?, bool>();
+    map<Object?, num>();
+    map<Object?, List<dynamic>>();
+    map<Object?, List<Object?>>();
+    map<Object?, Map<String, dynamic>>();
+    map<Object?, Map<String, Object?>>();
+    map<Object?, Map<dynamic, dynamic>>();
+    map<Object, dynamic>();
+    map<Object, Object?>();
+    map<Object, Object>();
+    map<Object, String>();
+    map<Object, double>();
+    map<Object, int>();
+    map<Object, bool>();
+    map<Object, num>();
+    map<Object, List<dynamic>>();
+    map<Object, List<Object?>>();
+    map<Object, Map<String, dynamic>>();
+    map<Object, Map<String, Object?>>();
+    map<Object, Map<dynamic, dynamic>>();
     map<String, dynamic>();
     map<String, Object?>();
     map<String, Object>();
-    map<Object?, Object?>();
-    map<dynamic, dynamic>();
-    map<Object, Object?>();
     map<String, String>();
     map<String, double>();
     map<String, int>();
     map<String, bool>();
-    map<int, Object?>();
-    map<int, dynamic>();
+    map<String, num>();
     map<String, List<dynamic>>();
+    map<String, List<Object?>>();
+    map<String, Map<String, dynamic>>();
+    map<String, Map<String, Object?>>();
+    map<String, Map<dynamic, dynamic>>();
+    map<int, dynamic>();
+    map<int, Object?>();
+    map<int, Object>();
+    map<int, String>();
+    map<int, double>();
+    map<int, int>();
+    map<int, bool>();
+    map<int, num>();
+    map<int, List<dynamic>>();
+    map<int, List<Object?>>();
+    map<int, Map<String, dynamic>>();
+    map<int, Map<String, Object?>>();
+    map<int, Map<dynamic, dynamic>>();
     set<String>();
     set<int>();
     set<Object?>();
     set<dynamic>();
     set<Object>();
+    constMap(const <String, dynamic>{});
+    constMap(const <String, Object?>{});
+    constMap(const <String, Object>{});
+    constMap(const <Object?, Object?>{});
+    constMap(const <dynamic, dynamic>{});
+    constMap(const <String, String>{});
+    constMap(const <String, double>{});
+    constMap(const <String, int>{});
+    constMap(const <int, Object?>{});
+  }
+
+  /// A const map's kind (a const literal of [K], [V]): read back as an
+  /// unmodifiable map of the same types.
+  void constMap<K, V>(Map<K, V> proto) {
+    // An empty one is the canonical const itself.
+    Map<Object?, Object?> frozen(Map<Object?, Object?> m) =>
+        m.isEmpty ? proto : Map<K, V>.unmodifiable(m as Map<K, V>);
+    _addMap(proto, () => <K, V>{}, frozen);
   }
 
   final listKinds = <Type, int>{};
@@ -199,7 +285,6 @@ class _Kinds {
     _addList(<E>[].toList(growable: false), () => <E>[], fixed);
     _addList(List<E>.unmodifiable(const []), () => <E>[], frozen);
     _addList(UnmodifiableListView<E>(<E>[]), () => <E>[], frozen);
-    _addList(const [] is List<E> ? const [] : <E>[], () => <E>[], frozen);
   }
 
   void map<K, V>() {
@@ -250,17 +335,10 @@ void snapMapKind<K, V>() => _kinds.map<K, V>();
 /// Adds a set type the value codec knows (both sides, before use).
 void snapSetKind<E>() => _kinds.set<E>();
 
-const _typedKinds = <Type>[
-  Uint8List,
-  Int8List,
-  Uint16List,
-  Int16List,
-  Uint32List,
-  Int32List,
-  Int64List,
-  Float32List,
-  Float64List,
-];
+/// Adds the kind of const maps like [proto] (a const literal; both sides,
+/// before use).
+void snapConstMapKind<K, V>(Map<K, V> proto) => _kinds.constMap<K, V>(proto);
+
 
 int _typedKind(TypedData t) => switch (t) {
   Uint8List() => 0,
@@ -295,6 +373,87 @@ class SnapWriter {
 
   /// What is being written (the error message's context).
   final _context = <String>[];
+
+  // For error messages: the object whose state (or constructor inputs) was
+  // being written when each object was first met, and each object's tag.
+  final _parent = <int>[];
+  final _tag = <String>[];
+  final _current = <int>[];
+
+  int _assign(Object o, String tag) {
+    final id = _next++;
+    _ids[o] = id;
+    while (_parent.length < id) {
+      _parent.add(-1);
+      _tag.add('?');
+    }
+    _parent.add(_current.isEmpty ? -1 : _current.last);
+    _tag.add(tag);
+    return id;
+  }
+
+  int _originsOff = 0;
+
+  /// Runs [write] with origins off: objects are written as they are, even
+  /// where [SnapRegistry.originOf] names them (the data that names them is
+  /// being written).
+  void noOrigins(void Function() write) {
+    _originsOff++;
+    try {
+      write();
+    } finally {
+      _originsOff--;
+    }
+  }
+
+  /// Records, at each object's start, the byte offset (debugging: [at]).
+  bool trace = false;
+  final _traceAt = <int>[];
+  final _traceObj = <int>[];
+  final _traceWhat = <String>[];
+
+  void _mark(int id, String what) {
+    if (!trace) return;
+    _traceAt.add(_len);
+    _traceObj.add(id);
+    _traceWhat.add(what);
+  }
+
+  /// The object being written at byte [offset] (with [trace] on), as its
+  /// path.
+  String at(int offset) {
+    var lo = 0, hi = _traceAt.length - 1, best = -1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (_traceAt[mid] <= offset) {
+        best = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (best < 0) return 'before any object';
+    final saved = [..._current];
+    _current
+      ..clear()
+      ..add(_traceObj[best]);
+    final p = path;
+    _current
+      ..clear()
+      ..addAll(saved);
+    return '${_traceWhat[best]} at +${offset - _traceAt[best]}: $p';
+  }
+
+  /// The chain of objects that led to the object being written now.
+  String get path {
+    final out = <String>[];
+    var id = _current.isEmpty ? -1 : _current.last;
+    for (var guard = 0; id >= 0 && guard < 40; guard++) {
+      out.add('${id < _tag.length ? _tag[id] : '?'}#$id');
+      id = id < _parent.length ? _parent[id] : -1;
+    }
+    return out.reversed.join(' > ');
+  }
 
   /// Objects written so far (known ones included).
   int get objects => _next;
@@ -405,7 +564,7 @@ class SnapWriter {
   /// Registers an object the reader has already (same order on both sides).
   void known(Object o) {
     if (_ids.containsKey(o)) throw SnapError('known object registered twice');
-    _ids[o] = _next++;
+    _assign(o, 'known ${o.runtimeType}');
   }
 
   /// Whether [o] has been written or registered.
@@ -426,14 +585,25 @@ class SnapWriter {
     while (_queue.isNotEmpty) {
       final (o, c) = _queue.removeFirst();
       uint(_ids[o]!);
-      _context.add('${c.tag}#${_ids[o]}');
+      _context
+        ..clear()
+        ..add('${c.tag}#${_ids[o]}');
+      _current
+        ..clear()
+        ..add(_ids[o]!);
+      _mark(_ids[o]!, 'state of ${c.tag}');
       c.write(this, o);
       _context.removeLast();
+      _current.removeLast();
     }
     uint(0x7fffffff);
   }
 
-  String _where() => _context.isEmpty ? 'top' : _context.join(' > ');
+  /// What is being written now (for error messages).
+  String get where => _where();
+
+  String _where() =>
+      '${_context.isEmpty ? 'top' : _context.join(' > ')}; path $path';
 
   /// A value: null, bool, int, double, String, a container (identity kept)
   /// of values, typed data, a function with a recipe, or an object with a
@@ -472,14 +642,28 @@ class SnapWriter {
     }
     final codec = registry.codecOf(o);
     if (codec != null) {
-      _ids[o] = _next++;
+      final id = _assign(o, codec.tag);
       byte(_tObject);
       str(codec.tag);
       _context.add('new ${codec.tag}');
+      _current.add(id);
+      _mark(id, 'new ${codec.tag}');
       codec.writeNew(this, o);
+      _current.removeLast();
       _context.removeLast();
       _queue.add((o, codec));
       return;
+    }
+    if (_originsOff == 0 && (o is Map || o is List)) {
+      final origin = registry.originOf?.call(this, o);
+      if (origin != null) {
+        _current.add(_assign(o, 'origin ${origin.$1}'));
+        byte(_tOrigin);
+        str(origin.$1);
+        values(origin.$2);
+        _current.removeLast();
+        return;
+      }
     }
     switch (o) {
       case final TypedData t:
@@ -487,7 +671,7 @@ class SnapWriter {
         if (k < 0) {
           throw SnapError('typed data ${t.runtimeType} (${_where()})');
         }
-        _ids[o] = _next++;
+        _assign(o, 'typed');
         byte(_tTyped);
         byte(k);
         final b = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
@@ -495,17 +679,20 @@ class SnapWriter {
       case final List l:
         final k = _kinds.listKinds[l.runtimeType];
         if (k == null) throw SnapError('list ${l.runtimeType} (${_where()})');
-        _ids[o] = _next++;
+        _current.add(_assign(o, 'list'));
+        _mark(_current.last, 'list ${l.runtimeType}');
         byte(_tList);
         uint(k);
         uint(l.length);
         for (var i = 0; i < l.length; i++) {
           value(l[i]);
         }
+        _current.removeLast();
       case final Map m:
         final k = _kinds.mapKinds[m.runtimeType];
         if (k == null) throw SnapError('map ${m.runtimeType} (${_where()})');
-        _ids[o] = _next++;
+        _current.add(_assign(o, 'map'));
+        _mark(_current.last, 'map ${m.runtimeType}');
         byte(_tMap);
         uint(k);
         uint(m.length);
@@ -513,16 +700,19 @@ class SnapWriter {
           value(key);
           value(val);
         });
+        _current.removeLast();
       case final Set s:
         final k = _kinds.setKinds[s.runtimeType];
         if (k == null) throw SnapError('set ${s.runtimeType} (${_where()})');
-        _ids[o] = _next++;
+        _current.add(_assign(o, 'set'));
+        _mark(_current.last, 'set ${s.runtimeType}');
         byte(_tSet);
         uint(k);
         uint(s.length);
         for (final e in s) {
           value(e);
         }
+        _current.removeLast();
       case final Function f:
         final r = _recipes[f];
         if (r == null) {
@@ -530,13 +720,14 @@ class SnapWriter {
             'a closure without a recipe: ${f.runtimeType} (${_where()})',
           );
         }
-        _ids[o] = _next++;
+        _current.add(_assign(o, 'fn ${r.$1}'));
         byte(_tFn);
         str(r.$1);
         uint(r.$2.length);
         for (final a in r.$2) {
           value(a);
         }
+        _current.removeLast();
       case final Record rec:
         final c = registry.codecFor(rec.runtimeType);
         if (c == null) {
@@ -560,7 +751,7 @@ class SnapWriter {
       uint(id);
       return false;
     }
-    _ids[o] = _next++;
+    _assign(o, 'custom ${o.runtimeType}');
     byte(_tCustom);
     return true;
   }
@@ -770,17 +961,19 @@ class SnapReader {
         final slot = _objs.length;
         _objs.add(null);
         final b = bytes();
-        final o = switch (_typedKinds[k]) {
-          const (Uint8List) => b,
-          const (Int8List) => Int8List.sublistView(b),
-          const (Uint16List) => Uint16List.sublistView(b),
-          const (Int16List) => Int16List.sublistView(b),
-          const (Uint32List) => Uint32List.sublistView(b),
-          const (Int32List) => Int32List.sublistView(b),
-          const (Int64List) => Int64List.sublistView(b),
-          const (Float32List) => Float32List.sublistView(b),
-          _ => Float64List.sublistView(b),
+        // Typed lists of their own (not views), byte for byte.
+        final TypedData o = switch (k) {
+          0 => b,
+          1 => Int8List(b.length),
+          2 => Uint16List(b.length >> 1),
+          3 => Int16List(b.length >> 1),
+          4 => Uint32List(b.length >> 2),
+          5 => Int32List(b.length >> 2),
+          6 => Int64List(b.length >> 3),
+          7 => Float32List(b.length >> 2),
+          _ => Float64List(b.length >> 3),
         };
+        if (k != 0) o.buffer.asUint8List(o.offsetInBytes, b.length).setAll(0, b);
         _objs[slot] = o;
         return o;
       case _tList:
@@ -840,6 +1033,16 @@ class SnapReader {
         final codec = registry.codecByTag(tag);
         if (codec == null) throw SnapError('no codec for record $tag');
         return codec.make(this);
+      case _tOrigin:
+        final kind = str();
+        final slot = _objs.length;
+        _objs.add(null);
+        final args = values();
+        final f = registry.resolveOrigin;
+        if (f == null) throw SnapError('no resolver for origin $kind');
+        final o = f(this, kind, args);
+        _objs[slot] = o;
+        return o;
       case _tCustom:
         throw SnapError('a custom object read as a value');
       default:
@@ -926,4 +1129,72 @@ class SnapReader {
 
   /// Whether the whole stream was read.
   bool get atEnd => _pos == _buf.length;
+}
+
+/// An [Expando] whose live entries can be listed (a snapshot writes the
+/// entries whose keys it holds). Entries die with their keys, as an
+/// Expando's do; the list of keys holds them weakly.
+class SnapWeakMap<K extends Object, V extends Object> {
+  SnapWeakMap([String? name]) : _e = Expando<V>(name);
+  final Expando<V> _e;
+  final _keys = <WeakReference<K>>[];
+  int _since = 0;
+
+  V? operator [](K key) => _e[key];
+
+  void operator []=(K key, V? value) {
+    if (value != null && _e[key] == null) {
+      _keys.add(WeakReference(key));
+      if (++_since > 4096) _prune();
+    }
+    _e[key] = value;
+  }
+
+  void _prune() {
+    _since = 0;
+    _keys.removeWhere((r) {
+      final k = r.target;
+      return k == null || _e[k] == null;
+    });
+  }
+
+  /// The live entries (keys still reachable and set), oldest first.
+  List<(K, V)> get entries {
+    _prune();
+    return [
+      for (final r in _keys)
+        if (r.target case final k?)
+          if (_e[k] case final v?) (k, v),
+    ];
+  }
+
+  /// Every entry removed.
+  void clear() {
+    for (final (k, _) in entries) {
+      _e[k] = null;
+    }
+    _keys.clear();
+  }
+
+  /// The entries whose keys [w] has written, as (key, value) pairs.
+  void snapWrite(SnapWriter w, void Function(V v) writeValue) {
+    final live = [
+      for (final e in entries)
+        if (w.has(e.$1)) e,
+    ];
+    w.uint(live.length);
+    for (final (k, v) in live) {
+      w.ref(k);
+      writeValue(v);
+    }
+  }
+
+  void snapRead(SnapReader r, V Function() readValue) {
+    clear();
+    final n = r.uint();
+    for (var i = 0; i < n; i++) {
+      final k = r.ref<K>();
+      this[k] = readValue();
+    }
+  }
 }

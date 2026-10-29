@@ -1,8 +1,11 @@
 // Chore and PlaybackController bindings (REPORT-api-engine §C).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
+import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
 import '../session.dart';
 
@@ -147,7 +150,7 @@ void bindChoreApi(LuaContext ctx) {
     while (root.parent != null) {
       root = root.parent!;
     }
-    root.sceneTimeScale = () => scene.timeScale;
+    root.sceneTimeScale = GameSession.sceneScaleOf(scene);
   });
   setter('ControllerSetTime', (L, c) => c.setTime(L.toNumber(2) ?? 0));
   setter(
@@ -183,11 +186,32 @@ void bindChoreApi(LuaContext ctx) {
 /// ChorePlayAndWait, PathAgentToAndWait).
 int waitOnController(LuaContext ctx, LuaThread L, Controller c) =>
     ctx.sm.yieldOn(L, ScriptThread.controllerWait, (t) {
-      late void Function() release;
-      release = () {
-        c.onEnded.remove(release);
-        ctx.sm.release(t, ScriptThread.controllerWait);
-      };
-      c.onEnded.add(release);
-      t.detach = () => c.onEnded.remove(release);
+      final wait = ControllerWait(ctx.sm, t, c);
+      c.onEnded.add(wait.releaseFn);
+      t.detach = wait.detachFn;
     });
+
+/// A thread's wait on a controller's end: its release callback (on the
+/// controller) and its detach (on the thread), with recipes for snapshots.
+class ControllerWait {
+  ControllerWait(this.sm, this.thread, this.controller);
+  final ScriptManager sm;
+  final ScriptThread thread;
+  final Controller controller;
+
+  late final void Function() releaseFn = snapFn(
+    _release,
+    'game.ctrlWaitRelease',
+    [this],
+  );
+  late final void Function() detachFn = snapFn(
+    () => controller.onEnded.remove(releaseFn),
+    'game.ctrlWaitDetach',
+    [this],
+  );
+
+  void _release() {
+    controller.onEnded.remove(releaseFn);
+    sm.release(thread, ScriptThread.controllerWait);
+  }
+}

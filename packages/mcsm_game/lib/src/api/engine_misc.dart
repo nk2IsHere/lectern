@@ -18,13 +18,13 @@ import '../session.dart';
 import 'chores.dart' show choreFileOf;
 import 'math.dart';
 
-/// The session id `[0xdd3ce0]`: `_time64(NULL)` once at engine init
-/// (0x407ec3–0x407ee0), formatted base 10 by `GetSessionEventLogName`.
-final _sessionIds = Expando<int>('session id');
+// The session id `[0xdd3ce0]`: `_time64(NULL)` once at engine init
+// (0x407ec3–0x407ee0), formatted base 10 by `GetSessionEventLogName`
+// (GameSession.sessionIdValue).
 
-/// `RenderSetFeatureEnabled`'s explicit settings (the feature table
-/// `[0xdec370]`: bit set +0x8). Nothing in the port reads them yet.
-final _features = Expando<Map<String, bool>>('render features');
+// `RenderSetFeatureEnabled`'s explicit settings (the feature table
+// `[0xdec370]`: bit set +0x8; GameSession.renderFeatureMap). Nothing in the
+// port reads them yet.
 
 /// The feature names at `[0xdec370]+0x10` in index order (0x46d32e–0x46d44a).
 const renderFeatureNames = [
@@ -42,7 +42,7 @@ const renderFeatureNames = [
 ];
 
 /// [s]'s `RenderSetFeatureEnabled` settings (feature → enabled).
-Map<String, bool> renderFeatures(GameSession s) => _features[s] ??= {};
+Map<String, bool> renderFeatures(GameSession s) => s.renderFeatureMap;
 
 void bindEngineMiscApi(LuaContext ctx) {
   final s = ctx.session;
@@ -395,7 +395,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     L.setTop(0);
     // Taken on first use (the player's clock reads the session, which is
     // still being built at engine init); only its first use is observable.
-    L.push('${name}_${_sessionIds[s] ??= s.time()}');
+    L.push('${name}_${s.sessionIdValue ??= s.time()}');
     return 1;
   });
   // ProcessLogsForUpload(b) (0x775a00 → 0x57b940): true when an enabled

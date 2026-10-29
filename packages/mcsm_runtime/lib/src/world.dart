@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 /// Each agent's node, holding its anchor (the Mover's local transform);
@@ -90,6 +91,54 @@ class AgentWorld {
   /// The agent's scene time scale (the Mover's dtS factor `[agent+0x54]+0x20`,
   /// 0x7daf10; default 1; the game session answers from its scenes).
   double Function(String agent) timeScaleOf = (_) => 1;
+
+  /// A snapshot of the world: attachments, last poses, the Movers' own
+  /// state and the attachment scan's progress. (What a replica was sent
+  /// starts fresh: the replica does.)
+  void snapWrite(SnapWriter w) {
+    w
+      ..map(_location, w.str, w.ref)
+      ..map(_poses, w.str, w.ref)
+      ..map(_absolutePoses, w.str, w.ref)
+      ..map(_movers, w.str, (m) {
+        w
+          ..str(m.agent)
+          ..ref(m.anchor)
+          ..ref(m.written);
+      })
+      ..strs(_scanned)
+      ..map(_scanKeys, w.str, w.strs)
+      ..int_(_viewedRead)
+      ..strs(_viewedNames)
+      ..strs(_rescanned)
+      ..value(_scanStampEnd)
+      ..int_(_locationEdits)
+      ..int_(_locationEditsEnd);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(_location, r.str, r.ref<LocationInfo?>);
+    r.mapInto(_poses, r.str, r.ref<Map<String, JointValue>>);
+    r.mapInto(_absolutePoses, r.str, r.ref<Map<String, JointValue>>);
+    r.mapInto(
+      _movers,
+      r.str,
+      () => _MoverState(r.str(), r.ref<JointValue>(), r.ref<JointValue>()),
+    );
+    r.setInto(_scanned, r.str);
+    r.mapInto(_scanKeys, r.str, r.strs);
+    _viewedRead = r.int_();
+    r.setInto(_viewedNames, r.str);
+    r.setInto(_rescanned, r.str);
+    _scanStampEnd = r.value();
+    _locationEdits = r.int_();
+    _locationEditsEnd = r.int_();
+    _sentLocation.clear();
+    _sentPoses.clear();
+    _sentAbsolute.clear();
+    _sentAnchors.clear();
+    _anchorStamp.clear();
+  }
 
   /// The agent's last pose, or its last absolute pose (without additive
   /// layers): the look-at's stage 2 and stage 0 sources (null: never posed).

@@ -6,6 +6,8 @@
 // pushes.
 import 'dart:math' as math;
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_chore/mcsm_chore.dart' show Control, Trs;
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -65,6 +67,43 @@ class PhysicsMover {
   PhysicsMover._(this.agent);
   final GameAgent agent;
 
+  /// A mover a snapshot's restore makes (its state follows).
+  PhysicsMover.snapNew(this.agent);
+
+  void snapWrite(SnapWriter w) {
+    for (final v in [start, pos, vel, acc]) {
+      w.ref(v);
+    }
+    for (final d in [duration, last, elapsed, ground, t]) {
+      w.f64(d);
+    }
+    w
+      ..boolean(applyToNode)
+      ..boolean(done)
+      ..int_(mode)
+      ..boolean(_dead);
+  }
+
+  void snapRead(SnapReader r) {
+    start = r.ref<Vec>();
+    pos = r.ref<Vec>();
+    vel = r.ref<Vec>();
+    acc = r.ref<Vec>();
+    duration = r.f64();
+    last = r.f64();
+    elapsed = r.f64();
+    ground = r.f64();
+    t = r.f64();
+    applyToNode = r.boolean();
+    done = r.boolean();
+    mode = r.int_();
+    _dead = r.boolean();
+  }
+
+  /// The mover's Periodic (a snapshot's recipe).
+  static bool Function() snapPeriodic(PhysicsMover m, GameSession s) =>
+      snapFn(() => m.update(s), 'game.physicsPeriodic', [m, s]);
+
   /// +0x10 start, +0x1c current, +0x28 velocity, +0x34 acceleration.
   Vec start = Vec.zero, pos = Vec.zero, vel = Vec.zero, acc = Vec.zero;
 
@@ -92,7 +131,7 @@ class PhysicsMover {
     if (_dead) return false;
     if (!agent.alive) {
       _dead = true;
-      _worlds[s]?.movers.remove(agent);
+      (s.physicsWorld as PhysicsWorld?)?.movers.remove(agent);
       return false;
     }
     final now = s.clock;
@@ -116,7 +155,7 @@ class PhysicsMover {
       if (applyToNode) agent.localPos = pos;
     }
     last = now;
-    if (done) _worlds[s]?.fireDone(agent);
+    if (done) (s.physicsWorld as PhysicsWorld?)?.fireDone(agent);
     return true;
   }
 }
@@ -126,6 +165,19 @@ class PhysicsMover {
 class PhysicsWorld {
   PhysicsWorld._(this.s);
   final GameSession s;
+
+  /// The session's world, made for a snapshot's restore.
+  static PhysicsWorld snapOf(GameSession s) => physicsOf(s);
+
+  void snapWrite(SnapWriter w) {
+    w.map(movers, w.ref, w.ref);
+    w.strs(doneCallbacks);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(movers, r.ref<GameAgent>, r.ref<PhysicsMover>);
+    r.listInto(doneCallbacks, r.str);
+  }
   final movers = <GameAgent, PhysicsMover>{};
 
   /// The done-moving callbacks (the global Callbacks at 0xdd8cbc): Lua
@@ -193,7 +245,7 @@ class PhysicsWorld {
     m.vel = Vec(f32(ex * k), vy, f32(ez * k));
     movers[a] = m;
     // A Periodic: prepended to the list (newest first).
-    s.periodics.insert(0, () => m.update(s));
+    s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
     return m;
   }
 
@@ -218,10 +270,9 @@ class PhysicsWorld {
   }
 }
 
-final _worlds = Expando<PhysicsWorld>('physics');
-
 /// The session's physics movers.
-PhysicsWorld physicsOf(GameSession s) => _worlds[s] ??= PhysicsWorld._(s);
+PhysicsWorld physicsOf(GameSession s) =>
+    (s.physicsWorld ??= PhysicsWorld._(s)) as PhysicsWorld;
 
 void bindCombatApi(LuaContext ctx) {
   final s = ctx.session;

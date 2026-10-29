@@ -20,49 +20,116 @@ import 'state.dart';
 import 'table.dart';
 import 'value.dart';
 
-/// The Lua state a snapshot covers and its boot objects (creation order),
-/// shared by the codecs through [SnapWriter.env] / [SnapReader.env].
-class LuaSnapEnv {
-  LuaSnapEnv(this.vm, this.boot);
+/// One Lua state as a snapshot sees it: its VM, its boot objects (creation
+/// order) and the owner's flags for it (the reader gets them back when it
+/// makes the state again).
+class LuaSnapState {
+  LuaSnapState(this.vm, this.boot, {this.flags = 0});
   final LuaVm vm;
   final List<LuaObject> boot;
-  late final Map<LuaObject, int> _index = () {
-    final m = Map<LuaObject, int>.identity();
-    for (var i = 0; i < boot.length; i++) {
-      m[boot[i]] = i;
+  final int flags;
+}
+
+/// The Lua states a snapshot covers, shared by the codecs through
+/// [SnapWriter.env] / [SnapReader.env]: the current one, and older ones
+/// whose objects something still holds (an engine cache of a closed state's
+/// function), which the reader makes again in the order they first appear.
+class LuaSnapEnv {
+  /// The writer's: [states] with the current one first.
+  LuaSnapEnv.writer(this._states) : _make = null;
+
+  /// The reader's: [current], and [makeOther] for the others (given the
+  /// writer's flags for each).
+  LuaSnapEnv.reader(LuaSnapState current, LuaSnapState Function(int flags) makeOther)
+    : _states = [current],
+      _make = makeOther;
+
+  final List<LuaSnapState> _states;
+  final LuaSnapState Function(int flags)? _make;
+
+  /// The current state's VM.
+  LuaVm get vm => _states.first.vm;
+
+  // Writer: object → (state, boot index); states → their stream number.
+  late final Map<LuaObject, (int, int)> _index = () {
+    final m = Map<LuaObject, (int, int)>.identity();
+    for (var s = _states.length - 1; s >= 0; s--) {
+      final boot = _states[s].boot;
+      for (var i = 0; i < boot.length; i++) {
+        m[boot[i]] = (s, i);
+      }
     }
     return m;
   }();
+  final _streamOf = <int, int>{0: 0};
+  late final Map<LuaVm, int> _vmIndex = {
+    for (var s = 0; s < _states.length; s++) _states[s].vm: s,
+  };
+
   late final Map<LuaNative, String> _shared = {
     for (final e in luaSharedNatives.entries) e.value: e.key,
   };
 
-  int indexOf(LuaObject o) => _index[o] ?? -1;
+  /// Writes [o]'s boot reference: 0 when it isn't a boot object, else its
+  /// state's stream number + 1 (the state's flags at its first appearance)
+  /// and its index.
+  bool _writeBoot(SnapWriter w, LuaObject o) {
+    final at = _index[o];
+    if (at == null) {
+      w.uint(0);
+      return false;
+    }
+    _writeState(w, at.$1);
+    w.uint(at.$2);
+    return true;
+  }
+
+  void _writeState(SnapWriter w, int state) {
+    final known = _streamOf[state];
+    if (known != null) {
+      w.uint(known + 1);
+      return;
+    }
+    final n = _streamOf.length;
+    _streamOf[state] = n;
+    w.uint(n + 1);
+    w.int_(_states[state].flags);
+  }
+
+  LuaSnapState _readState(SnapReader r, int ref) {
+    final k = ref - 1;
+    if (k < _states.length) return _states[k];
+    if (k != _states.length) throw SnapError('Lua state $k out of order');
+    final made = _make!(r.int_());
+    _states.add(made);
+    return made;
+  }
+
+  T? _readBoot<T extends LuaObject>(SnapReader r, String what) {
+    final ref = r.uint();
+    if (ref == 0) return null;
+    final state = _readState(r, ref);
+    final b = r.uint();
+    if (b >= state.boot.length) {
+      throw SnapError('$what: boot object $b of ${state.boot.length}');
+    }
+    final o = state.boot[b];
+    if (o is! T) throw SnapError('$what: boot object $b is a ${o.runtimeType}');
+    return o;
+  }
 }
 
 LuaSnapEnv _envW(SnapWriter w) => w.env[LuaSnapEnv]! as LuaSnapEnv;
 LuaSnapEnv _envR(SnapReader r) => r.env[LuaSnapEnv]! as LuaSnapEnv;
 
-// The head of every Lua object: its id and its boot index (−1: made new).
-int _head(SnapWriter w, LuaObject o) {
+// The head of every Lua object: its id and its boot reference.
+bool _head(SnapWriter w, LuaObject o) {
   w.uint(o.id);
-  final b = _envW(w).indexOf(o);
-  w.int_(b);
-  return b;
+  return _envW(w)._writeBoot(w, o);
 }
 
-T? _boot<T extends LuaObject>(SnapReader r, int b, String what) {
-  if (b < 0) return null;
-  final boot = _envR(r).boot;
-  if (b >= boot.length) {
-    throw SnapError('$what: boot object $b of ${boot.length}');
-  }
-  final o = boot[b];
-  if (o is! T) {
-    throw SnapError('$what: boot object $b is a ${o.runtimeType}');
-  }
-  return o;
-}
+T? _boot<T extends LuaObject>(SnapReader r, String what) =>
+    _envR(r)._readBoot<T>(r, what);
 
 /// Runs [build] (which makes a Lua state) and returns its result with the
 /// Lua objects it made, in creation order: the state's boot objects. The
@@ -105,7 +172,7 @@ void registerLuaSnap(SnapRegistry reg) {
       writeNew: (w, o) => _head(w, o),
       make: (r) {
         final id = r.uint();
-        final t = _boot<LuaTable>(r, r.int_(), 'table') ?? LuaTable();
+        final t = _boot<LuaTable>(r, 'table') ?? LuaTable();
         return t..id = id;
       },
       write: (w, o) => o.snapWrite(w),
@@ -129,8 +196,7 @@ void registerLuaSnap(SnapRegistry reg) {
     ..codec<LuaNative>(
       'lua.Native',
       writeNew: (w, o) {
-        final b = _head(w, o);
-        if (b >= 0) return;
+        if (_head(w, o)) return;
         final shared = _envW(w)._shared[o];
         if (shared != null) {
           w.byte(1);
@@ -140,7 +206,7 @@ void registerLuaSnap(SnapRegistry reg) {
         if (snapFnRecipe(o.fn) == null) {
           throw SnapError(
             'a native that is neither a boot object nor has a recipe: '
-            '${o.name}',
+            '${o.name} id ${o.id} (${w.where})',
           );
         }
         w.byte(2);
@@ -149,8 +215,7 @@ void registerLuaSnap(SnapRegistry reg) {
       },
       make: (r) {
         final id = r.uint();
-        final b = r.int_();
-        final boot = _boot<LuaNative>(r, b, 'native');
+        final boot = _boot<LuaNative>(r, 'native');
         if (boot != null) return boot..id = id;
         if (r.byte() == 1) {
           final name = r.str();
@@ -164,12 +229,13 @@ void registerLuaSnap(SnapRegistry reg) {
     )
     ..codec<LuaThread>(
       'lua.Thread',
-      writeNew: (w, o) => _head(w, o),
+      writeNew: (w, o) {
+        if (!_head(w, o)) w.ref(o.vm);
+      },
       make: (r) {
         final id = r.uint();
         final t =
-            _boot<LuaThread>(r, r.int_(), 'thread') ??
-            LuaThread.child(_envR(r).vm);
+            _boot<LuaThread>(r, 'thread') ?? LuaThread.child(r.ref<LuaVm>());
         return t..id = id;
       },
       write: (w, o) {
@@ -231,14 +297,13 @@ void registerLuaSnap(SnapRegistry reg) {
       writeNew: (w, o) => _head(w, o),
       make: (r) {
         final id = r.uint();
-        final u =
-            _boot<LuaUserdata>(r, r.int_(), 'userdata') ?? LuaUserdata();
+        final u = _boot<LuaUserdata>(r, 'userdata') ?? LuaUserdata();
         return u..id = id;
       },
       write: (w, o) {
         // A boot io handle keeps the fresh state's payload.
         final keep =
-            luaIsIoHandle(o.payload) && _envW(w).indexOf(o) >= 0;
+            luaIsIoHandle(o.payload) && _envW(w)._index.containsKey(o);
         w.boolean(keep);
         if (!keep) w.value(o.payload);
         w.ref(o.metatable);
@@ -325,6 +390,16 @@ void registerLuaSnap(SnapRegistry reg) {
         final c = vm.load(bytes, name).p.chunk!;
         return c..fromHost = null;
       },
+      // Every prototype of a written chunk, for their closure caches.
+      write: (w, o) => w.list(o.protos, w.ref),
+      read: (r, o) {
+        final n = r.uint();
+        for (var i = 0; i < n; i++) {
+          if (!identical(r.ref<LuaProto>(), o.protos[i])) {
+            throw SnapError('chunk ${o.name}: prototype $i out of step');
+          }
+        }
+      },
     )
     ..codec<LuaRng>(
       'lua.Rng',
@@ -344,6 +419,13 @@ void registerLuaSnap(SnapRegistry reg) {
     )
     ..codec<LuaVm>(
       'lua.Vm',
+      // An older state's VM (the current one is known to both sides).
+      writeNew: (w, o) {
+        final s = _envW(w)._vmIndex[o];
+        if (s == null) throw SnapError('a VM of no Lua state');
+        _envW(w)._writeState(w, s);
+      },
+      make: (r) => _envR(r)._readState(r, r.uint()).vm,
       write: (w, o) {
         w.ref(o.registry);
         w.ref(o.globals);

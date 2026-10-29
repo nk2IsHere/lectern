@@ -23,7 +23,7 @@ int? idleSlotOfName(String name) {
 void bindIdleApi(LuaContext ctx) {
   final idle = ctx.session.runtime.idle;
   final b = ctx.api.bind;
-  final refs = <int, IdleSlotRef>{};
+  final refs = ctx.idleSlotRefs;
 
   int? slotOf(Object? v) => switch (ctx.objects.cache.objectOf(v)) {
     IdleSlotRef(:final slot) => slot,

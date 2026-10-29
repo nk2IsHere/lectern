@@ -4,6 +4,7 @@
 // one graph standing for two of the other). A restored session compared
 // with the session its snapshot was written from shows every piece of state
 // the snapshot missed (spec 2026-10-29-state-snapshots, verification).
+import 'dart:async';
 import 'dart:collection';
 import 'dart:mirrors';
 import 'dart:typed_data';
@@ -35,6 +36,7 @@ List<String> deepDiff(
   int? limitObjects,
 }) {
   final out = <String>[];
+  final firstPath = HashMap<Object, String>.identity();
   final map = HashMap<Object, Object>.identity();
   final back = HashMap<Object, Object>.identity();
   final queue = Queue<_Pair>();
@@ -64,7 +66,12 @@ List<String> deepDiff(
     }
     final m = map[x!];
     if (m != null) {
-      if (!identical(m, y)) report('$path: identity (one object here, two there)');
+      if (!identical(m, y)) {
+        report(
+          '$path: identity (one object here, two there; first at '
+          '${firstPath[x]})',
+        );
+      }
       return;
     }
     if (back.containsKey(y!)) {
@@ -73,6 +80,7 @@ List<String> deepDiff(
     }
     map[x] = y;
     back[y] = x;
+    if (x is Map || x is List) firstPath[x] = path;
     if (x.runtimeType != y.runtimeType) {
       report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
       return;

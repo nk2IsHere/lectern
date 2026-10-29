@@ -2,6 +2,8 @@
 // (0x7ceb50, 0x7ce490, 0x7cf010, 0x7cb3d0; docs/formats/dialog-runtime.md).
 import 'dart:collection';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import '../model/flow.dart';
 import '../model/nodes.dart';
 import 'callbacks.dart';
@@ -31,6 +33,23 @@ class DlgContext {
 
   /// Registered choices by Choices node id, in registration order.
   final choices = <int, ChoiceRegistration>{};
+
+  /// A snapshot of the context's state (a live run's: no finder).
+  void snapWrite(SnapWriter w) {
+    if (finder != null) throw SnapError('an evaluation in a snapshot');
+    w
+      ..list(queue.snapItems, w.ref)
+      ..strs(retireScripts)
+      ..ref(controller)
+      ..map(choices, w.int_, w.ref);
+  }
+
+  void snapRead(SnapReader r) {
+    r.listInto(queue.snapItems, r.ref<DlgCommand>);
+    r.listInto(retireScripts, r.str);
+    controller = r.ref<FlowController?>();
+    r.mapInto(choices, r.int_, r.ref<ChoiceRegistration>);
+  }
 }
 
 /// `DlgVisitorNodeFinderCrit`: visited objects whose class id is in
@@ -99,6 +118,39 @@ const _stopOnMatch = {
 class DlgInstance {
   DlgInstance(this.ctx, FlowDoc dlg, FlowNode start, {this.nested = false}) {
     current = createNodeInstance(this, dlg, start);
+  }
+
+  /// An instance a snapshot's restore makes (its node comes with the
+  /// snapshot).
+  DlgInstance.snapNew(this.ctx, {this.nested = false});
+
+  /// A snapshot of the instance's state.
+  void snapWrite(SnapWriter w) {
+    w
+      ..ref(current)
+      ..list(pending.toList(), (p) {
+        w.ref(p.$1);
+        w.int_(p.$2);
+      })
+      ..boolean(finished)
+      ..boolean(paused)
+      ..boolean(stopAfter)
+      ..boolean(stopAfterFlag)
+      ..values(onFinished)
+      ..boolean(_finishedFired);
+  }
+
+  void snapRead(SnapReader r) {
+    current = r.ref<NodeInstance?>();
+    pending
+      ..clear()
+      ..addAll(r.list(() => (r.ref<FlowDoc>(), r.int_())));
+    finished = r.boolean();
+    paused = r.boolean();
+    stopAfter = r.boolean();
+    stopAfterFlag = r.boolean();
+    r.listInto(onFinished, r.ref<void Function()>);
+    _finishedFired = r.boolean();
   }
 
   final DlgContext ctx;

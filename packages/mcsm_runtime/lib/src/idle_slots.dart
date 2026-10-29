@@ -1,3 +1,5 @@
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'chore_handle.dart';
 
 /// Idle transition styles (`IdleSlotDefaults`, string compares at
@@ -86,6 +88,55 @@ class IdleManager {
     n,
     () => _Slot(defaults[n]?.basePriority ?? 100),
   );
+
+  /// A snapshot of the slot preferences and every group's slots.
+  void snapWrite(SnapWriter w) {
+    w.map(defaults, w.int_, (d) {
+      w
+        ..uint(d.inStyle.index)
+        ..f64(d.inTime)
+        ..uint(d.transitionStyle.index)
+        ..f64(d.transitionTime)
+        ..uint(d.outStyle.index)
+        ..f64(d.outTime)
+        ..int_(d.basePriority);
+    });
+    w.map(_groups, w.str, (g) {
+      w.map(g, w.int_, (s) {
+        w
+          ..int_(s.base)
+          ..int_(s.counter)
+          ..ref(s.current)
+          ..list(s.fadingIn, w.ref);
+      });
+    });
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(
+      defaults,
+      r.int_,
+      () => IdleSlotDefaults(
+        inStyle: IdleStyle.values[r.uint()],
+        inTime: r.f64(),
+        transitionStyle: IdleStyle.values[r.uint()],
+        transitionTime: r.f64(),
+        outStyle: IdleStyle.values[r.uint()],
+        outTime: r.f64(),
+        basePriority: r.int_(),
+      ),
+    );
+    r.mapInto(
+      _groups,
+      r.str,
+      () => r.map(r.int_, () {
+        final s = _Slot(r.int_())..counter = r.int_();
+        s.current = r.ref<ChoreHandle?>();
+        r.listInto(s.fadingIn, r.ref<ChoreHandle>);
+        return s;
+      }),
+    );
+  }
 
   ChoreHandle? current(String group, int slot) =>
       _groups[group]?[slot]?.current;

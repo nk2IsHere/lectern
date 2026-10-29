@@ -1,4 +1,6 @@
 // Callbacks into Lua (REPORT-rules Q6; docs/formats/dialog-runtime.md).
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import '../model/flow.dart';
 import '../model/nodes.dart';
 import 'host.dart';
@@ -44,6 +46,24 @@ class DlgCallbacks {
   final dialogBegin = <Object?>[];
   final dialogEnd = <Object?>[];
   final choicesAvailable = <Object?>[];
+
+  /// A snapshot of the registrations.
+  void snapWrite(SnapWriter w) {
+    w
+      ..map(_begin, w.int_, w.str)
+      ..map(_end, w.int_, w.str)
+      ..values(dialogBegin)
+      ..values(dialogEnd)
+      ..values(choicesAvailable);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(_begin, r.int_, r.str);
+    r.mapInto(_end, r.int_, r.str);
+    r.listInto(dialogBegin, r.value);
+    r.listInto(dialogEnd, r.value);
+    r.listInto(choicesAvailable, r.value);
+  }
 
   /// Drops every registration (a Lua reset drops the engine's Lua refs).
   void clear() {

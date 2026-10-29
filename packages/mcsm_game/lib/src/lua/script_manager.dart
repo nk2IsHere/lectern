@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import 'script_thread.dart';
@@ -31,6 +33,27 @@ class ScriptManager {
 
   /// The handles' shared empty metatable (`[0xdaa564]`).
   final handleMeta = LuaTable();
+
+  /// A snapshot of the thread list, its index by coroutine, and the
+  /// current thread.
+  void snapWrite(SnapWriter w) {
+    w
+      ..ref(_head)
+      ..ref(_tail)
+      ..map(_byCo, w.ref, w.ref)
+      ..ref(current)
+      ..ref(handleMeta);
+  }
+
+  void snapRead(SnapReader r) {
+    _head = r.ref<ScriptThread?>();
+    _tail = r.ref<ScriptThread?>();
+    r.mapInto(_byCo, r.ref<LuaThread>, r.ref<ScriptThread>);
+    current = r.ref<ScriptThread?>();
+    if (!identical(r.ref<LuaTable>(), handleMeta)) {
+      throw SnapError('the thread handle metatable is not the boot one');
+    }
+  }
 
   /// The live threads in list order.
   Iterable<ScriptThread> get threads sync* {

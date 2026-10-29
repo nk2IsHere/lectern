@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'clip.dart';
@@ -12,6 +13,15 @@ import 'json_scan.dart';
 import 'mixer.dart';
 import 'model.dart';
 import 'symbol.dart';
+
+final _origins = Expando<(SliceAgent, String, bool)>('manifest value origin');
+
+/// Where a container value of a manifest entry's keys came from (the entry,
+/// the key, and whether it is a `localKeys` value, else a `keys` one), or
+/// null: a property set holds such values as they are, so a snapshot names
+/// them so (their reader holds the same entry's own objects).
+(SliceAgent, String, bool)? manifestValueOrigin(Object value) =>
+    _origins[value];
 
 /// A scene agent from the slice manifest.
 class SliceAgent {
@@ -21,7 +31,9 @@ class SliceAgent {
       props = json['props'] as List? ?? const [],
       _scan = null,
       _start = 0,
-      _end = 0;
+      _end = 0 {
+    _noteOrigins(json);
+  }
 
   /// A manifest entry decoded when [json] is first read (perf4: an episode
   /// manifest holds tens of thousands of entries, ~180 MB of maps, lists
@@ -53,9 +65,37 @@ class SliceAgent {
   final List<Object?> props;
 
   /// The manifest entry (meshes, transform, props, keys).
-  Map<String, Object?> get json =>
-      _json ??= _scan!.decode(_start, _end)! as Map<String, Object?>;
+  Map<String, Object?> get json => _json ??= _noteOrigins(
+    _scan!.decode(_start, _end)! as Map<String, Object?>,
+  );
   Map<String, Object?>? _json;
+
+  /// Records where [json]'s key values come from ([manifestValueOrigin]).
+  Map<String, Object?> _noteOrigins(Map<String, Object?> json) {
+    if (json['localKeys'] case final Map local) {
+      local.forEach((k, v) {
+        final x = v is Map ? v['value'] : null;
+        if (x is Map || x is List) _origins[x!] = (this, '$k', true);
+      });
+    }
+    if (json['keys'] case final Map keys) {
+      keys.forEach((k, v) {
+        if (v is Map || v is List) _origins[v!] = (this, '$k', false);
+      });
+    }
+    return json;
+  }
+
+  /// The value [manifestValueOrigin] names: [key]'s value in the entry's
+  /// `localKeys` ([local]) or `keys`.
+  Object manifestValue(String key, bool local) {
+    final j = json;
+    final v = local
+        ? ((j['localKeys']! as Map)[key]! as Map)['value']
+        : (j['keys']! as Map)[key];
+    if (v == null) throw StateError('no manifest value $name/$key');
+    return v;
+  }
   final JsonScan? _scan;
   final int _start, _end;
 
@@ -111,8 +151,18 @@ JointOps boneOps(SkeletonJoint j) {
   );
 }
 
+final _restOrigins = Expando<(SkeletonData, int)>('skeleton rest origin');
+
+/// The skeleton and joint whose rest value [v] is (a pose holds them as
+/// they are), or null.
+(SkeletonData, int)? skeletonRestOrigin(JointValue v) => _restOrigins[v];
+
 class SkeletonData {
-  SkeletonData(this.joints);
+  SkeletonData(this.joints) {
+    for (var i = 0; i < joints.length; i++) {
+      _restOrigins[joints[i].rest] = (this, i);
+    }
+  }
   final List<SkeletonJoint> joints;
 
   /// Per joint, the ops that carry stored-space additive deltas onto the
@@ -654,6 +704,110 @@ class SliceIndex {
     return a;
   }
 
+  // --- Snapshots ----------------------------------------------------------
+
+  /// The chores the game made at run time ([putChore]), by key.
+  final _putChores = <String>{};
+
+  /// A snapshot of what the game changed in the slice: the agents it made
+  /// ([addRuntimeAgent]), the chores it made ([putChore]) and the lengths
+  /// it set on loaded chores ([ChoreData.setLength]), the name epoch and
+  /// the warm flag.
+  void snapWrite(SnapWriter w) {
+    final runtimeAgents = _manifestCount == null
+        ? const <SliceAgent>[]
+        : _all.sublist(_manifestCount!);
+    w.noOrigins(
+      () => w.list(runtimeAgents, (a) {
+        w.str(a.name);
+        w.value(a.json);
+      }),
+    );
+    w.strs(_putChores);
+    for (final k in _putChores) {
+      final c = _chores[k]!;
+      w.str(c.name);
+      w.f64(c.length);
+    }
+    final changed = [
+      for (final e in _chores.entries)
+        if (e.value case final c? when !_putChores.contains(e.key))
+          if (c.length != c.fileLength) (e.key, c.length),
+    ];
+    w.list(changed, (e) {
+      w.str(e.$1);
+      w.f64(e.$2);
+    });
+    w.int_(agentEpoch);
+    w.boolean(warm);
+  }
+
+  void snapRead(SnapReader r) {
+    final n = r.uint();
+    for (var i = 0; i < n; i++) {
+      final name = r.str();
+      final json = r.value()! as Map<String, Object?>;
+      final a = SliceAgent(name, json['kind'] as String? ?? '', null, json);
+      _agents[lowerName(name)] = a;
+      (_byScene[lowerName(a.scene ?? '')] ??= {})[lowerName(name)] = a;
+      _manifestCount ??= _all.length;
+      _all.add(a..index = _all.length);
+      _runtime.add(lowerName(name));
+    }
+    for (final k in r.strs()) {
+      final c = ChoreData.empty(r.str())..length = r.f64();
+      _chores[k] = c;
+      _putChores.add(k);
+    }
+    final m = r.uint();
+    for (var i = 0; i < m; i++) {
+      final key = r.str();
+      final len = r.f64();
+      final c = chore(key);
+      if (c == null) throw SnapError('chore $key is not in the slice');
+      c.length = len;
+    }
+    agentEpoch = r.int_();
+    _byExactEpoch = -1;
+    _byExact.clear();
+    warm = r.boolean();
+  }
+
+  Map<ChoreData, String>? _choreKeys;
+  Map<Clip, String>? _clipKeys;
+  Map<SkeletonData, String>? _skeletonKeys;
+
+  /// Forgets the reverse indexes [snapKeyOfChore] and the others build (at
+  /// the start of each snapshot write).
+  void snapResetKeys() {
+    _choreKeys = null;
+    _clipKeys = null;
+    _skeletonKeys = null;
+  }
+
+  /// The cache key a loaded chore is held under, or null.
+  String? snapKeyOfChore(ChoreData c) => (_choreKeys ??= {
+    for (final e in _chores.entries) ?e.value: e.key,
+  })[c];
+
+  /// The cache key a loaded clip is held under, or null.
+  String? snapKeyOfClip(Clip c) => (_clipKeys ??= {
+    for (final e in _clips.entries) ?e.value: e.key,
+  })[c];
+
+  /// The stem a loaded skeleton is held under, or null.
+  String? snapKeyOfSkeleton(SkeletonData s) => (_skeletonKeys ??= {
+    for (final e in _skeletons.entries) ?e.value: e.key,
+  })[s];
+
+  /// The clip held under [key] ([snapKeyOfClip]), loading it if needed.
+  Clip? snapClip(String key) {
+    if (_clips[key] case final c?) return c;
+    final i = key.indexOf('/');
+    final stem = key.substring(0, i), anm = key.substring(i + 1);
+    return stem == '_props' ? propClip(anm) : clip(stem, anm);
+  }
+
   /// Whether [name] was added by [addRuntimeAgent] (no scene node).
   bool isRuntimeAgent(String name) => _runtime.contains(lowerName(name));
 
@@ -903,8 +1057,10 @@ class SliceIndex {
 
   /// Registers a chore the game builds at run time under [file], so it plays
   /// by name like a sliced one (a dialog Exchange's generated chore).
-  void putChore(String file, ChoreData chore) =>
-      _chores[lowerName(file)] = chore;
+  void putChore(String file, ChoreData chore) {
+    _chores[lowerName(file)] = chore;
+    _putChores.add(lowerName(file));
+  }
 
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
   /// doesn't hold it (outside the boot, unresolved).

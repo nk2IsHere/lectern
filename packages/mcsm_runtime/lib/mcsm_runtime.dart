@@ -15,3 +15,4 @@ export 'src/property_view.dart';
 export 'src/runtime.dart';
 export 'src/scheduler.dart';
 export 'src/world.dart';
+export 'src/snapshot.dart';

@@ -452,7 +452,8 @@ List<double> _doubles(Object? v) =>
 
 /// A chore from the slice's typed JSON (SP2a mirror).
 class ChoreData {
-  ChoreData._(this.name, this.flags, this.length, this.resources, this.agents) {
+  ChoreData._(this.name, this.flags, this.length, this.resources, this.agents)
+    : fileLength = length {
     for (final r in resources) {
       r.embeddedChore?.owner = this;
     }
@@ -543,6 +544,9 @@ class ChoreData {
   /// `mLength` (+0x20). Lua changes it ([setLength]); a controller takes
   /// it when the chore plays (existing controllers keep theirs).
   double length;
+
+  /// [length] as the file has it (a snapshot keeps the changed ones).
+  final double fileLength;
   final List<ResourceData> resources;
   final List<AgentData> agents;
 

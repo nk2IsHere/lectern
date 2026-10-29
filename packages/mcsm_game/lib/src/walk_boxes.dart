@@ -5,6 +5,8 @@
 // SampleAtDist 0x6e8ed0. Positions are world space.
 import 'dart:math' as math;
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'math3d.dart' show Quat, Vec;
 
 const _epsIn = 1e-5; // 0xc46dac
@@ -104,6 +106,18 @@ class WalkBoxes {
   final List<_Tri> _t;
 
   int get triCount => _t.length;
+
+  /// A snapshot of the boxes' state: every tri's flags (Lua enables and
+  /// disables tris; the path search marks them).
+  void snapWrite(SnapWriter w) => w.list(_t, (t) => w.int_(t.flags));
+
+  void snapRead(SnapReader r) {
+    final n = r.uint();
+    if (n != _t.length) throw SnapError('walk boxes $name: $n tris, not ${_t.length}');
+    for (final t in _t) {
+      t.flags = r.int_();
+    }
+  }
   int get vertCount => _v.length;
   Vec vert(int i) => _v[i];
 

@@ -232,6 +232,24 @@ class InputReplay {
   /// Frames left.
   int get remaining => _frames.length - _next;
 
+  /// Frames played so far.
+  int get played => _next;
+
+  /// Skips to frame [frames] of the recording (a replay restored from a
+  /// snapshot taken after that many frames): the next [beforeTick] plays
+  /// the frame after it.
+  void skipTo(int frames) {
+    if (frames < 0 || frames > _frames.length) {
+      throw RangeError.range(frames, 0, _frames.length, 'frames');
+    }
+    var clock = t0;
+    for (var i = 0; i < frames; i++) {
+      clock += (_frames[i]['dt'] as num).toDouble();
+    }
+    _next = frames;
+    _clock = clock;
+  }
+
   /// Seconds held so far (see [_recordedChoices]).
   double get heldSeconds => _held;
 

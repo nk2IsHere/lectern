@@ -2,6 +2,8 @@
 // (docs/formats/dialog-runtime.md; REPORT-executor, REPORT-rules).
 import 'dart:collection';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import '../model/conditions.dart';
 import '../model/flow.dart';
 import '../model/ids.dart';
@@ -52,15 +54,26 @@ final class DlgStartId extends DlgStart {
 
 /// GameApp.exe's `DlgManager` (0x55aec0) over a [FlowHost].
 class DlgManager {
-  DlgManager(this.host, {DlgState? state, int Function()? random})
-    : state = state ?? DlgState(),
-      random = random ?? XorShift128().next {
+  DlgManager(FlowHost host, {DlgState? state, int Function()? random})
+    : this._(
+        host,
+        state ?? DlgState(),
+        random,
+        random == null ? XorShift128() : null,
+      );
+
+  DlgManager._(this.host, this.state, int Function()? random, this._xor)
+    : random = random ?? _xor!.next {
     rules = RuleEngine(host.properties, warn: host.warn);
   }
 
   /// The engine's global generator (0xda3f94, step 0x640aa0): a uint32 per
   /// call. A Shuffle Sequence draws its order from it.
   final int Function() random;
+
+  /// The generator behind [random] when none was given (a snapshot keeps
+  /// its state).
+  final XorShift128? _xor;
 
   final FlowHost host;
   final DlgState state;
@@ -106,6 +119,55 @@ class DlgManager {
   /// (0x626ef0), which the line's subtitle keeps (0x6daa64) and
   /// `SubtitleGetDlgInstanceID` returns [EXE; ORACLE 2026-10-23].
   int? lastExchangeInstance;
+
+  /// A snapshot of the manager: its instances, the id generator, the
+  /// callbacks, the dialog state, the rules' inactive names, the generator.
+  void snapWrite(SnapWriter w) {
+    if (_inUpdate) throw SnapError('a snapshot inside the dialog update');
+    w
+      ..map(_instances, w.int_, w.ref)
+      ..int_(_nextId)
+      ..list(_deferredStops, (s) {
+        w.int_(s.$1);
+        w.boolean(s.$2);
+      })
+      ..intOrNull(lastExchangeInstance);
+    callbacks.snapWrite(w);
+    state.snapWrite(w);
+    w.strs(rules.inactive);
+    final x = _xor;
+    w.boolean(x != null);
+    if (x != null) {
+      w
+        ..uint(x.x)
+        ..uint(x.y)
+        ..uint(x.z)
+        ..uint(x.w);
+    }
+  }
+
+  void snapRead(SnapReader r) {
+    _instances.clear();
+    final n = r.uint();
+    for (var i = 0; i < n; i++) {
+      final id = r.int_();
+      _instances[id] = r.ref<DlgInstance>();
+    }
+    _nextId = r.int_();
+    r.listInto(_deferredStops, () => (r.int_(), r.boolean()));
+    lastExchangeInstance = r.intOrNull();
+    callbacks.snapRead(r);
+    state.snapRead(r);
+    r.setInto(rules.inactive, r.str);
+    if (r.boolean()) {
+      final x = _xor!;
+      x
+        ..x = r.uint()
+        ..y = r.uint()
+        ..z = r.uint()
+        ..w = r.uint();
+    }
+  }
 
   /// The context-id generator (`DlgManager+0x28`, from 1): `run` takes one,
   /// as do the visibility and evaluation bindings (4d).

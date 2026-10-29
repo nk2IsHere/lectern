@@ -1,3 +1,5 @@
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'controller.dart';
 import 'curve.dart';
 import 'location_info.dart';
@@ -189,6 +191,31 @@ class ChoreInst {
       _sceneAgent = null,
       _knownMissing = null,
       _ruleTest = null;
+
+  /// A playing chore as a snapshot's restore makes it: no agents yet (the
+  /// snapshot fills them), no lookups (a chore uses them only while it is
+  /// built). [parent] null: a root, with its own problem list.
+  ChoreInst.snapNew(this.data, this.controller, this.parent, this._depth)
+    : problems = parent?.problems ?? [],
+      _loader = null,
+      _sceneAgent = null,
+      _knownMissing = null,
+      _ruleTest = null;
+
+  /// A snapshot of the chore's remap, agents and (a root's) problems.
+  void snapWrite(SnapWriter w) {
+    w.map(_remap, w.str, w.str);
+    w.list(agents, w.ref);
+    if (parent == null) w.strs(problems);
+  }
+
+  void snapRead(SnapReader r) {
+    r.mapInto(_remap, r.str, r.str);
+    r.listInto(agents, r.ref<ChoreAgentInst>);
+    if (parent == null) r.listInto(problems, r.str);
+  }
+
+  int get snapDepth => _depth;
 
   /// Nested chores deeper than this are not instanced (bad data guard).
   static const maxDepth = 16;

@@ -15,6 +15,14 @@ import 'symbol.dart';
 class ChoiceInstance {
   ChoiceInstance(DlgManager m, this.dlg, this.child, {this.presentation})
     : conditions = ConditionSetInstance(m, child.conditions);
+
+  /// A choice instance a snapshot's restore makes.
+  ChoiceInstance.snapNew(
+    this.dlg,
+    this.child,
+    this.conditions,
+    this.presentation,
+  );
   final FlowDoc dlg;
   final FlowChild child;
   final ConditionSetInstance conditions;

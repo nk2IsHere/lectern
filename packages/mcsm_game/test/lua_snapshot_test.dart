@@ -76,7 +76,8 @@ void main() {
     a.call(a.load(Uint8List.fromList(utf8.encode(_script)), '=test'), const []);
     a.rng.seed(1234);
 
-    final w = SnapWriter(reg)..env[LuaSnapEnv] = LuaSnapEnv(a, bootA);
+    final w = SnapWriter(reg)
+      ..env[LuaSnapEnv] = LuaSnapEnv.writer([LuaSnapState(a, bootA)]);
     w.known(a);
     w.known(a.rng);
     w.fillKnown(a);
@@ -89,7 +90,11 @@ void main() {
     final want = a.call(a.globals.get('rest'), const []).first;
 
     final (b, bootB) = _vm();
-    final r = SnapReader(reg, bytes)..env[LuaSnapEnv] = LuaSnapEnv(b, bootB);
+    final r = SnapReader(reg, bytes)
+      ..env[LuaSnapEnv] = LuaSnapEnv.reader(
+        LuaSnapState(b, bootB),
+        (_) => throw StateError('one state'),
+      );
     r.known(b);
     r.known(b.rng);
     r.fillKnown(b);

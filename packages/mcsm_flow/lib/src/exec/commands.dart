@@ -49,4 +49,7 @@ class CommandQueue {
   }
 
   DlgCommand pop() => _items.removeAt(0);
+
+  /// The queued commands, in order (snapshots).
+  List<DlgCommand> get snapItems => _items;
 }

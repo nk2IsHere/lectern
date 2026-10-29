@@ -31,6 +31,10 @@ class Scheduler {
   /// Runtime time as of the last tick.
   double get now => _now;
 
+  /// Whether no task waits (the game session runs none: a snapshot holds
+  /// none).
+  bool get idle => _waits.isEmpty && _guards.isEmpty;
+
   /// Starts [body] as a task; it runs synchronously up to its first wait.
   Task start(Future<void> Function() body) {
     final task = Task._();

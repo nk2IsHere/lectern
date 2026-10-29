@@ -101,6 +101,9 @@ class LookAtSpec {
   );
   Vector3 get targetOffset => _offset ?? Vector3.zero();
 
+  /// The offset as given (null: none), for snapshots.
+  Vector3? get snapOffset => _offset;
+
   /// "Compute Stage": 0 Idle Look At (the absolute pose), 1 Dialog Chore Look
   /// At, 2 Final Look At (the final pose).
   final int stage;

@@ -3,6 +3,8 @@
 // from its "Text Dialog 2.0 Node Name" in its own "Text Dialog 2.0 File",
 // else its "Text String". Resolution is lazy (0x9ba7c0): a File or Node Name
 // change only marks it dirty; the layout (drawing, TextGetExtents) resolves.
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_flow/mcsm_flow.dart' show DlgStartName, TextNode;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
@@ -19,10 +21,32 @@ final _node = symbolOfLua('Text Dialog 2.0 Node Name');
 class AgentText {
   AgentText(this.s, this.agent) {
     // 0x6d2550 / 0x6d2b40: a changed value marks the dialog text dirty.
-    s.onKey(agent, _file, (PropSet _, int _) => _changed());
-    s.onKey(agent, _node, (PropSet _, int _) => _changed());
+    s.onKey(agent, _file, snapKey(this));
+    s.onKey(agent, _node, snapKey(this));
     // Registration pushes the current values in (0x42c6a0).
     _changed();
+  }
+
+  /// A text a snapshot's restore makes (its state follows).
+  AgentText.snapNew(this.s, this.agent);
+
+  /// The key callback that marks the text dirty (a snapshot's recipe).
+  static void Function(PropSet, int) snapKey(AgentText t) =>
+      snapFn((PropSet _, int _) => t._changed(), 'game.textKey', [t]);
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..strOrNull(_dlg)
+      ..str(_name)
+      ..boolean(dirty)
+      ..str(resolved);
+  }
+
+  void snapRead(SnapReader r) {
+    _dlg = r.strOrNull();
+    _name = r.str();
+    dirty = r.boolean();
+    resolved = r.str();
   }
 
   final GameSession s;

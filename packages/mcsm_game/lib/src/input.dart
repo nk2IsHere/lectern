@@ -6,6 +6,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'scenes.dart';
 
 /// One engine input event (RawEvent: code, type, x, y, controller, agent,
@@ -107,6 +109,40 @@ class InputMappers {
   final queue = <InputEvent>[];
 
   final _maps = <String, List<InputMapping>>{};
+
+  /// A snapshot of the maps' state: the active and pending lists, the
+  /// queue, and every loaded map's mappings with their cached handlers.
+  void snapWrite(SnapWriter w) {
+    w
+      ..strs(active)
+      ..strs(pending)
+      ..list(queue, w.ref)
+      ..map(_maps, w.str, (l) {
+        w.list(l, (m) {
+          w
+            ..int_(m.code)
+            ..int_(m.type)
+            ..str(m.handler)
+            ..int_(m.controller)
+            ..value(m.cached);
+        });
+      });
+  }
+
+  void snapRead(SnapReader r) {
+    r.listInto(active, r.str);
+    r.listInto(pending, r.str);
+    r.listInto(queue, r.ref<InputEvent>);
+    r.mapInto(
+      _maps,
+      r.str,
+      () => r.list(
+        () =>
+            InputMapping(r.int_(), r.int_(), r.str(), r.int_())
+              ..cached = r.value(),
+      ),
+    );
+  }
   Map<String, File>? _files;
 
   /// A map's name as the lists keep it: lower-cased, with `.imap`.

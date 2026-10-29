@@ -1,3 +1,5 @@
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 /// A playback controller (research/2026-10-10/sp3/REPORT-chores.md §1, §2,
 /// §4, §8). Chores own a root controller; each resource gets a child whose
 /// time the chore sets ([manualTime]).
@@ -11,6 +13,81 @@ class Controller {
     this.parent,
   }) {
     parent?.children.add(this);
+  }
+
+  /// A controller a snapshot's restore makes: its parent's children list is
+  /// restored as it was (this one isn't added to it here).
+  Controller.snapNew(this.parent)
+    : length = 0,
+      priority = 100,
+      looping = false,
+      endPause = false,
+      manualTime = false;
+
+  /// A snapshot of the controller's state (everything but [parent]).
+  void snapWrite(SnapWriter w) {
+    w
+      ..f64(time)
+      ..f64(length)
+      ..f64(timeScale)
+      ..int_(priority)
+      ..boolean(looping)
+      ..boolean(endPause)
+      ..boolean(manualTime)
+      ..boolean(paused)
+      ..f64(ownContribution)
+      ..f64(ownSoundVolume)
+      ..f64(additiveMix)
+      ..list(children, w.ref)
+      ..values(onEnded)
+      ..values(onStopped)
+      ..values(onFinished)
+      ..values(onFadeDone)
+      ..value(sceneTimeScale)
+      ..boolean(_active)
+      ..boolean(_fresh)
+      ..boolean(_ended)
+      ..boolean(_finished)
+      ..f64(_fadeFrom)
+      ..f64(_fadeTo)
+      ..f64(_fadeLength)
+      ..f64(_fadeTime)
+      ..f64(_fadeStart)
+      ..boolean(_fadeOut)
+      ..boolean(_fadeEased)
+      ..boolean(_pauseAtFadeEnd);
+  }
+
+  void snapRead(SnapReader r) {
+    time = r.f64();
+    length = r.f64();
+    timeScale = r.f64();
+    priority = r.int_();
+    looping = r.boolean();
+    endPause = r.boolean();
+    manualTime = r.boolean();
+    paused = r.boolean();
+    ownContribution = r.f64();
+    ownSoundVolume = r.f64();
+    additiveMix = r.f64();
+    r.listInto(children, r.ref<Controller>);
+    r.listInto(onEnded, r.ref<void Function()>);
+    r.listInto(onStopped, r.ref<void Function()>);
+    r.listInto(onFinished, r.ref<void Function()>);
+    r.listInto(onFadeDone, r.ref<void Function()>);
+    sceneTimeScale = r.ref<double Function()?>();
+    _active = r.boolean();
+    _fresh = r.boolean();
+    _ended = r.boolean();
+    _finished = r.boolean();
+    _fadeFrom = r.f64();
+    _fadeTo = r.f64();
+    _fadeLength = r.f64();
+    _fadeTime = r.f64();
+    _fadeStart = r.f64();
+    _fadeOut = r.boolean();
+    _fadeEased = r.boolean();
+    _pauseAtFadeEnd = r.boolean();
   }
 
   double time = 0, length, timeScale = 1;

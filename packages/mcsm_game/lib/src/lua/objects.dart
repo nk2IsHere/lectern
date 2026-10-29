@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import 'containers.dart';
@@ -250,6 +252,11 @@ class VectorType {
 class ObjectCache {
   final _tables = Map<Object, LuaTable>.identity();
 
+  /// A snapshot of the object → table map, in order.
+  void snapWrite(SnapWriter w) => w.map(_tables, w.ref, w.ref);
+  void snapRead(SnapReader r) =>
+      r.mapInto(_tables, r.ref<Object>, r.ref<LuaTable>);
+
   /// The object's table, created with [fields] and [meta] on first push.
   LuaTable push(
     Object obj, {
@@ -416,8 +423,53 @@ class LuaObjects {
   Object? Function(String type, Object? lua)? copyObject;
 
   /// ContainerMetaTable (REPORT-container §1): `__index`, a no-op
-  /// `__newindex`, `__tostring`.
-  late final LuaTable containerMeta = _containerMeta();
+  /// `__newindex`, `__tostring`. Made at first use; the Lua objects made
+  /// with it are [containerMetaObjects] (a snapshot names them so).
+  LuaTable get containerMeta => _containerMetaMade ??= () {
+    final (t, made) = luaWithBoot(_containerMeta);
+    containerMetaObjects = made;
+    return t;
+  }();
+  LuaTable? _containerMetaMade;
+
+  /// The Lua objects [containerMeta] made, in creation order (empty until
+  /// it is made).
+  List<LuaObject> containerMetaObjects = const [];
+
+  /// Whether [containerMeta] has been made.
+  bool get containerMetaMade => _containerMetaMade != null;
+
+  /// A snapshot of the handles by Symbol (the cache is written by its own
+  /// codec).
+  void snapWrite(SnapWriter w) {
+    w.ref(cache);
+    w.map(_handles, w.int_, w.ref);
+    // The metatables the engine holds (boot tables: their state too).
+    w
+      ..ref(scriptObjectMeta)
+      ..ref(propertySetMeta)
+      ..ref(symbols.meta)
+      ..ref(vectors.meta)
+      ..ref(_containerMetaMade);
+  }
+
+  void snapRead(SnapReader r) {
+    if (!identical(r.ref<ObjectCache>(), cache)) {
+      throw SnapError('the object cache is not the fresh one');
+    }
+    r.mapInto(_handles, r.int_, r.ref<HandleRef>);
+    for (final (t, what) in [
+      (scriptObjectMeta, 'ScriptObject'),
+      (propertySetMeta, 'PropertySet'),
+      (symbols.meta, 'Symbol'),
+      (vectors.meta, 'Vector3'),
+      (_containerMetaMade, 'container'),
+    ]) {
+      if (!identical(r.ref<LuaTable?>(), t)) {
+        throw SnapError('the $what metatable is not the boot one');
+      }
+    }
+  }
 
   ContainerRef? _container(Object? v) {
     final o = cache.objectOf(v);
@@ -547,28 +599,14 @@ class LuaObjects {
   int _containerIterator(LuaThread L) {
     final c = _container(L.arg(1));
     if (c == null) return 0;
-    var i = 0;
-    var atEnd = c.length == 0 && !c.isArray && !c.isSet;
-    List? node = c.keyed && c.length > 0 ? c.entries[0] as List : null;
+    final it = ContainerIterator(this, c)
+      ..atEnd = c.length == 0 && !c.isArray && !c.isSet
+      ..node = c.keyed && c.length > 0 ? c.entries[0] as List : null;
     L.push(
-      LuaNative((l2) {
-        if (c.keyed) {
-          final n = node;
-          if (n == null) return 0;
-          final idx = c.entries.indexWhere((e) => identical(e, n));
-          node = idx >= 0 && idx + 1 < c.length
-              ? c.entries[idx + 1] as List
-              : null;
-          l2.push(pushTyped(c.keyType, n[0]));
-          l2.push(pushTyped(c.elementType, n[1]));
-          return 2;
-        }
-        if (atEnd || i >= c.length) return 0;
-        final e = c.at(i++);
-        if (c.isList && i >= c.length) atEnd = true;
-        l2.push(e == null ? null : pushTyped(c.elementType, e));
-        return 1;
-      }, 'container iterator'),
+      LuaNative(
+        snapFn<LuaCFunction>(it.step, 'objects.containerIter', [it]),
+        'container iterator',
+      ),
     );
     return 1;
   }
@@ -829,6 +867,34 @@ class LuaObjects {
       default:
         return fail;
     }
+  }
+}
+
+/// A container iterator's state (`c:iterator()`'s closure, 0x51a860): the
+/// next index, whether a List is past its end, a Map's current entry.
+class ContainerIterator {
+  ContainerIterator(this.objects, this.c);
+  final LuaObjects objects;
+  final ContainerRef c;
+  int i = 0;
+  bool atEnd = false;
+  List? node;
+
+  int step(LuaThread l2) {
+    if (c.keyed) {
+      final n = node;
+      if (n == null) return 0;
+      final idx = c.entries.indexWhere((e) => identical(e, n));
+      node = idx >= 0 && idx + 1 < c.length ? c.entries[idx + 1] as List : null;
+      l2.push(objects.pushTyped(c.keyType, n[0]));
+      l2.push(objects.pushTyped(c.elementType, n[1]));
+      return 2;
+    }
+    if (atEnd || i >= c.length) return 0;
+    final e = c.at(i++);
+    if (c.isList && i >= c.length) atEnd = true;
+    l2.push(e == null ? null : objects.pushTyped(c.elementType, e));
+    return 1;
   }
 }
 

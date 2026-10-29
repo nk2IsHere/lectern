@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolKey;
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'property_store.dart';
 
@@ -42,6 +43,10 @@ class PropertyView {
   final _changes = StreamController<(String, Object?)>.broadcast(sync: true);
 
   Stream<(String, Object?)> get changes => _changes.stream;
+
+  /// A snapshot of the keys transient chore values hold.
+  void snapWrite(SnapWriter w) => w.map(_held, w.int_, w.str);
+  void snapRead(SnapReader r) => r.mapInto(_held, r.int_, r.str);
 
   Object? operator [](String key) => set.get(keyOf(key))?.value;
 

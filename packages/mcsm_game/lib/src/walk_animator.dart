@@ -5,6 +5,8 @@
 // node (0x6dfa80).
 import 'dart:math' as math;
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show ChoreHandle, Runtime;
@@ -20,6 +22,30 @@ const walkPriority = -549;
 class WalkAnimator {
   WalkAnimator(this.s, this.agent) : prevPos = agent.world.$1 {
     _makeLookHere();
+  }
+
+  /// A walk animator a snapshot's restore makes (its state follows).
+  WalkAnimator.snapNew(this.s, this.agent) : prevPos = Vec.zero;
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..strOrNull(forwardAnm)
+      ..strOrNull(forwardChore)
+      ..ref(forward)
+      ..ref(_forwardHandle)
+      ..ref(_forwardInst)
+      ..ref(prevPos)
+      ..boolean(choreMoved);
+  }
+
+  void snapRead(SnapReader r) {
+    forwardAnm = r.strOrNull();
+    forwardChore = r.strOrNull();
+    forward = r.ref<Controller?>();
+    _forwardHandle = r.ref<ChoreHandle?>();
+    _forwardInst = r.ref<ChoreInst?>();
+    prevPos = r.ref<Vec>();
+    choreMoved = r.boolean();
   }
   final GameSession s;
   final GameAgent agent;
