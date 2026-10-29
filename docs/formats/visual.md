@@ -611,7 +611,7 @@ Before a bone's first key the state is T = 0, Q = identity. About a third of tra
 **WorldXYZ (orientation 2)** (RT §2.3, §5):
 - **Placement:** the mesh lies in the agent's local XY plane at `pos + rot·(Text Offset + the Selectable Extents snap)`, scaled by NonProp × Text Scale / Pixels Per World Unit. Any vertical alignment snaps the anchor to the middle, top or bottom of the Extents box.
 - **Draw state:** Main_Alpha, alpha blend, z-test only with Depth Test, no z-write. Unlit, not fogged, × sExposure; Alpha Multiply in a constant.
-- **Visibility:** `Runtime: Visible` and alpha × Alpha Multiply ≥ 1e-6 gate the draw.
+- **Visibility:** `Runtime: Visible` and alpha × Alpha Multiply ≥ 1e-6 gate the draw. Only the emitter's own: an emitter attached to an agent keeps drawing, and follows the agent, while that agent is hidden [ORACLE 2026-10-29, Wine oracle, Ep105 New World after `cs_splashdown_13`: `Zombie01` hidden (its transient `Runtime: Visible` false, then AgentHide) while `adv_newWorld_mobsFall` plays; its attached `fx_actorBurn_fire04` stays visible and its flame column goes on drawing where the zombie was, over 18 frames]. The port does the same (the particle binding reads the emitter's key only). Run 20261027-213511 dump 46's flame strip on the ground was such an emitter (`fx_actorBurn_fire03` on the landed, hidden `Zombie`), attached only because the port then played the hidden `group_mobs`' idle; with that fixed (ce882aef) the exe's and the port's state agree at that moment (fire03 unattached at its scene place, `fx_actorBurn_fire` hidden) and nothing draws there.
 - The vertex colour is UBYTE4N in RGBA order.
 
 ## Ep102 Axel-branch colour checks against the exe (2026-10-21, fix-looks)
