@@ -1,0 +1,199 @@
+{
+ "_doc": "The regression corpus (tool/corpus.dart): new games per episode and choice set (the episode probe's free-walk driver, recorded with --record), and the user's play-test routes (paths under $MCSM_DATA; each replays from its own start and store). Fields: id, episode + newgame (the choices: A, B or random) + limit (game s) + prefer + script (an input script under the repo, e.g. a player route) + freewalk (false: no free-walk driver), or route; until (game s) caps a replay.",
+ "runs": [
+  {
+   "id": "ep101-A",
+   "episode": 101,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep101-B",
+   "episode": 101,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep102-A",
+   "episode": 102,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep102-B",
+   "episode": 102,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep103-A",
+   "episode": 103,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep103-B",
+   "episode": 103,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep104-A",
+   "episode": 104,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep104-B",
+   "episode": 104,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep105-A",
+   "episode": 105,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep105-B",
+   "episode": 105,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep106-A",
+   "episode": 106,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep106-B",
+   "episode": 106,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep107-A",
+   "episode": 107,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep107-B",
+   "episode": 107,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "ep108-A",
+   "episode": 108,
+   "newgame": "A",
+   "limit": 7200
+  },
+  {
+   "id": "ep108-B",
+   "episode": 108,
+   "newgame": "B",
+   "limit": 7200
+  },
+  {
+   "id": "script-ep101",
+   "episode": 101,
+   "newgame": "random",
+   "script": "apps/mcsm_player/tool/routes/ep101.json",
+   "freewalk": false,
+   "limit": 7200,
+   "why": "the scripted Ep101 route (scene-relative steps, autopilot QTEs)"
+  },
+  {
+   "id": "script-ep103-A",
+   "episode": 103,
+   "newgame": "A",
+   "script": "apps/mcsm_player/tool/routes/ep103.json",
+   "freewalk": false,
+   "limit": 7200,
+   "why": "the scripted Ep103 route"
+  },
+  {
+   "id": "run-20261015-185315",
+   "route": "runs/20261015-185315/route.jsonl",
+   "why": "Ep101 play-test 1 (continue, 58 dumps)"
+  },
+  {
+   "id": "run-20261016-105005",
+   "route": "runs/20261016-105005/route.jsonl",
+   "why": "Ep101 play-test 2 (continue)"
+  },
+  {
+   "id": "run-20261017-103705",
+   "route": "runs/20261017-103705/route.jsonl",
+   "why": "Ep101 TownFairDestroyed (debug)"
+  },
+  {
+   "id": "run-20261018-205331",
+   "route": "runs/20261018-205331/route.jsonl",
+   "why": "Ep102 new game A"
+  },
+  {
+   "id": "run-20261020-002116",
+   "route": "runs/20261020-002116/route.jsonl",
+   "why": "Ep102 new game A"
+  },
+  {
+   "id": "run-20261021-173527",
+   "route": "runs/20261021-173527/route.jsonl",
+   "why": "Ep102 MagnusCourtyard (debug, 28 dumps)"
+  },
+  {
+   "id": "run-20261022-111436",
+   "route": "runs/20261022-111436/route.jsonl",
+   "why": "Ep102 TempleHubDusk (debug, 23 dumps)"
+  },
+  {
+   "id": "run-20261023-230126",
+   "route": "runs/20261023-230126/route.jsonl",
+   "why": "Ep104 continue (11 dumps)"
+  },
+  {
+   "id": "run-20261024-172955",
+   "route": "runs/20261024-172955/route.jsonl",
+   "why": "Ep101 treehouse (debug, 7 dumps)"
+  },
+  {
+   "id": "run-20261024-183612",
+   "route": "runs/20261024-183612/route.jsonl",
+   "why": "Ep104 continue"
+  },
+  {
+   "id": "run-20261024-201458",
+   "route": "runs/20261024-201458/route.jsonl",
+   "why": "Ep104 continue (14 dumps)"
+  },
+  {
+   "id": "run-20261025-082517",
+   "route": "runs/20261025-082517/route.jsonl",
+   "why": "Ep104 continue (14 dumps)"
+  },
+  {
+   "id": "run-20261025-104612",
+   "route": "runs/20261025-104612/route.jsonl",
+   "why": "Ep105 new game B (6 dumps)"
+  },
+  {
+   "id": "run-20261027-213511",
+   "route": "runs/20261027-213511/route.jsonl",
+   "why": "Ep105 play-test, whole episode (56 dumps)"
+  },
+  {
+   "id": "run-20261029-211838",
+   "route": "runs/20261029-211838/route.jsonl",
+   "why": "Ep105 NewWorld (debug, 2 dumps)"
+  },
+  {
+   "id": "run-20261029-233917",
+   "route": "runs/20261029-233917/route.jsonl",
+   "why": "Ep106 new game B: the recap camera (dump 1)"
+  }
+ ]
+}

@@ -9,7 +9,11 @@
 //     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
 //     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
 //     [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
+//     [--record=<route.jsonl[.gz]>]
 //
+// --record: write the run as a route that tool/corpus.dart replays exactly
+// (the input frames plus the driver's own calls under each frame's
+// `probe`).
 // --route: replay a recorded run (its start, store and frames) first, then
 // carry on with the route script and the autopilot. --god: the debug god
 // mode. --combat: while ui_combat is up, a 1.5 s left-button hold every
@@ -79,6 +83,12 @@ void main(List<String> args) {
     final String p => InputReplay.file(p),
     _ => null,
   };
+  // --record=<route.jsonl[.gz]>: write the run as a route (corpus.dart).
+  final record = opt('record');
+  if (record != null && (replay != null || opt('logic') != null)) {
+    stderr.writeln('--record takes a new game or a --command entry');
+    exit(2);
+  }
   late final GameSession s;
   s = GameSession(
     slice,
@@ -86,7 +96,13 @@ void main(List<String> args) {
       log.add(m);
       if (allEvents) timedLog.add('${s.runtime.time.toStringAsFixed(2)} $m');
     },
-    time: replay == null ? () => 0 : () => replay.seed + s.clock.floor(),
+    // --record: os.time as a replay of the recorded route gives it (seed 0
+    // plus the game clock's whole seconds).
+    time: replay != null
+        ? () => replay.seed + s.clock.floor()
+        : record != null
+        ? () => s.clock.floor()
+        : () => 0,
     store: replay == null
         ? null
         : UserStore(replay.start!['store']! as String, writable: false),
@@ -131,6 +147,39 @@ void main(List<String> args) {
     s.bootDebugScene(set, scene, logic: logic);
   }
   s.focused = true;
+  // --record: the input the run gives the game (InputRecorder: dt, keys,
+  // cursor, posted events), plus the driver's own calls into the game
+  // (every Lua chunk it runs, reads included, and its direct choice
+  // selections) under each frame's `probe`, made before that frame in a
+  // replay (corpus.dart). Chunks are interned in the header's
+  // `probeChunks`.
+  final recorder = record == null
+      ? null
+      : InputRecorder(
+          s,
+          seed: 0,
+          slice: slice,
+          start: scene == null
+              ? {'kind': 'episode', 'choices': opt('choices') ?? 'random'}
+              : {'kind': 'debug', 'script': scene, 'command': opt('command')},
+        );
+  final chunkIds = <String, int>{};
+  final probeActions = <(int, Object)>[];
+  List<Object?> lua(String chunk) {
+    if (recorder != null) {
+      final id = chunkIds.putIfAbsent(chunk, () => chunkIds.length);
+      probeActions.add((recorder.frames, id));
+    }
+    return s.lua.sm.doString(chunk);
+  }
+
+  void selectChoice(int id, int choice) {
+    if (recorder != null) {
+      probeActions.add((recorder.frames, ['select', id, choice]));
+    }
+    s.dlg.selectChoice(id, choice);
+  }
+
   final script = InputScriptRunner(
     s,
     InputScript.parse(File(positional[1]).readAsStringSync()),
@@ -230,7 +279,7 @@ void main(List<String> args) {
       // while a direction relative to the camera is held): hold W, D, S or
       // A in turn until the chore's time advances.
       if (freewalk != null) {
-        final r = s.lua.sm.doString(
+        final r = lua(
           'local c = ChoredMovement_IsActive and ChoredMovement_IsActive() '
           'and Game_IsPlayMode() '
           'and not SceneIsActive("ui_combat") '
@@ -262,7 +311,7 @@ void main(List<String> args) {
         }
       }
       if (combat) {
-        final r = s.lua.sm.doString(
+        final r = lua(
           'return tostring(SceneIsActive("ui_combat"))',
         );
         final t = s.runtime.time;
@@ -299,7 +348,7 @@ void main(List<String> args) {
     // reloads the last checkpoint through SaveLoad_AutoLoad).
     if (freewalk != null && !replaying) {
       final t = s.runtime.time;
-      final r = s.lua.sm.doString(
+      final r = lua(
         'return tostring(Death_InProgress ~= nil and Death_InProgress() '
         'and SceneIsActive("ui_death"))',
       );
@@ -325,7 +374,7 @@ void main(List<String> args) {
       final t = s.runtime.time;
       if (t - lastPopupCheck >= 0.5) {
         lastPopupCheck = t;
-        final r = s.lua.sm.doString(
+        final r = lua(
           'return tostring(SceneIsActive("ui_popupSplash.scene") '
           'and not SceneIsHidden("ui_popupSplash.scene"))',
         );
@@ -358,7 +407,7 @@ void main(List<String> args) {
       final t = s.runtime.time;
       if (t - lastSteer >= 0.1) {
         lastSteer = t;
-        final r = s.lua.sm.doString(_steerLua);
+        final r = lua(_steerLua);
         final want = switch (r.isEmpty ? '' : r.first.toString()) {
           'A' => 65,
           'D' => 68,
@@ -382,7 +431,7 @@ void main(List<String> args) {
     final t = s.runtime.time;
     if (watch != null && t >= nextWatch) {
       nextWatch = t + watchEvery;
-      final r = s.lua.sm.doString(watch);
+      final r = lua(watch);
       watched.add('${t.toStringAsFixed(2)} ${r.isEmpty ? '' : r.first}');
     }
     final lines = s.runtime.log.lines;
@@ -448,7 +497,7 @@ void main(List<String> args) {
       }
       // A line in a play mode (a free walk's nag) is no progress.
       if (type == 'line_start' && freewalk != null) {
-        final pm = s.lua.sm.doString('return tostring(Game_IsPlayMode())');
+        final pm = lua('return tostring(Game_IsPlayMode())');
         if (pm.isNotEmpty && pm.first == 'true') continue;
       }
       if (type == 'line_start' ||
@@ -468,7 +517,7 @@ void main(List<String> args) {
     if (mainMenu) break;
     // Game_EndEpisode has switched to the Menu project: Game.lua's names are
     // gone a few frames before the main menu's scene opens.
-    final inGame = s.lua.sm.doString('return tostring(Game_GetMode ~= nil)');
+    final inGame = lua('return tostring(Game_GetMode ~= nil)');
     if (inGame.isEmpty || inGame.first != 'true') continue;
     // A QTE showing a prompt is the autopilot's (an agent prompt waits for
     // the reticle to select the agent): the free-walk driver keeps off.
@@ -508,7 +557,7 @@ void main(List<String> args) {
     // runs with play mode off, and a pick there would cut it short; nor
     // while Jesse still walks to the last pick (a new pick stops the path).
     bool playMode() {
-      final r = s.lua.sm.doString(
+      final r = lua(
         'return tostring(Game_IsPlayMode() and not Navigate_IsPathing())',
       );
       return r.isNotEmpty && r.first == 'true';
@@ -518,7 +567,7 @@ void main(List<String> args) {
     if (pickRoundAt case final at? when t >= at && choicesUp) {
       // Dialog_ActivateChoice acts only once the choice UI is up (the
       // Dialog mode).
-      final m = s.lua.sm.doString(
+      final m = lua(
         'return tostring(Game_GetMode() == eModeDialog)',
       );
       pickRoundAt = m.isNotEmpty && m.first == 'true' ? null : t + 0.5;
@@ -537,7 +586,7 @@ void main(List<String> args) {
       if (best != null) {
         tried['choice:${best.$2}'] = n + 1;
         marks.add('${t.toStringAsFixed(1)} retry choice ${best.$2}');
-        s.lua.sm.doString('Dialog_ActivateChoice(${best.$1 + 1})');
+        lua('Dialog_ActivateChoice(${best.$1 + 1})');
       }
     }
     // Crafting: lay the open recipe out (once per stall).
@@ -545,7 +594,7 @@ void main(List<String> args) {
         !replaying &&
         t - progress > freewalk &&
         t - lastCraft > 30) {
-      final r = s.lua.sm.doString(_craftLua);
+      final r = lua(_craftLua);
       final res = r.isEmpty ? '' : r.first.toString();
       if (res.isNotEmpty) {
         lastCraft = t;
@@ -563,7 +612,7 @@ void main(List<String> args) {
       // An untimed dialog choice on screen: the least-tried option through
       // the choice UI (GameDialog.lua Dialog_ActivateChoice), which tears
       // the UI down and leaves the Dialog mode as a click does.
-      final inDialog = s.lua.sm.doString(
+      final inDialog = lua(
         'return tostring(Game_GetMode() == eModeDialog)',
       );
       if (choicesUp &&
@@ -581,7 +630,7 @@ void main(List<String> args) {
         tried['choice:${lastChoices[k]}'] = n + 1;
         lastPick = t;
         marks.add('${t.toStringAsFixed(1)} choice ${k + 1} ${lastChoices[k]}');
-        s.lua.sm.doString('Dialog_ActivateChoice(${k + 1})');
+        lua('Dialog_ActivateChoice(${k + 1})');
         continue;
       }
       // The least-tried registered choice of any running dialog.
@@ -602,13 +651,13 @@ void main(List<String> args) {
         final key = '${e.dlg.dlog}/${e.child.name}';
         tried[key] = bestN + 1;
         marks.add('${t.toStringAsFixed(1)} freewalk pick $key');
-        s.dlg.selectChoice(id, e.choiceId!);
+        selectChoice(id, e.choiceId!);
       } else {
         // A free walk: the selectable, useable agents of the game scene
         // with their reticle verbs; the least-tried (agent, verb) is
         // used as the reticle does (ReticleVerbs_SetActiveVerb, then
         // Navigate_PathToAndUseAgent: Jesse walks there and uses it).
-        final r = s.lua.sm.doString(r'''
+        final r = lua(r'''
           if not Game_IsPlayMode() then return "" end
           local out = {}
           for _, a in ipairs(SceneGetAgents(Game_GetScene())) do
@@ -634,7 +683,7 @@ void main(List<String> args) {
         final verbs = <String, String>{};
         // Peek: the shown directions (logic_peek's "Peek - Chore <dir>"),
         // unless a transition is under way.
-        final pk = s.lua.sm.doString(r'''
+        final pk = lua(r'''
           if Game_GetMode() ~= eModePeek or Peek_IsTransitioning() then
             return ""
           end
@@ -714,12 +763,12 @@ void main(List<String> args) {
             s.post(InputEvent(key, 0));
             releaseAt.add((t + 0.5, InputEvent(key, 1)));
           } else if (k == '0') {
-            s.lua.sm.doString('''
+            lua('''
               local a = AgentFind("$name")
               ThreadStart(function() AgentPathToAgent(Game_GetPlayer(), a) end)
             ''');
           } else {
-            s.lua.sm.doString('''
+            lua('''
             local a = AgentFind("$name")
             ReticleVerbs_BuildVerbData(a)
             local v = ReticleVerbs_GetAvailableVerbs()[$k]
@@ -734,7 +783,7 @@ void main(List<String> args) {
     }
     if (!stalled && t - activity > 60) {
       stalled = true;
-      final r = s.lua.sm.doString(
+      final r = lua(
         'return tostring(Game_IsPlayMode()) .. "|" .. '
         'tostring(Dialog_GetCurrentID()) .. "|" .. '
         'tostring(AgentGetProperty("logic_script", "Script - Current"))',
@@ -807,6 +856,36 @@ void main(List<String> args) {
     // Every runtime log line as JSON (debugging a route).
     File('$out/lines.jsonl').writeAsStringSync(
       [for (final l in s.runtime.log.lines) jsonEncode(l)].join('\n'),
+    );
+  }
+  if (recorder != null) {
+    recorder.detach();
+    final lines = const LineSplitter().convert(recorder.toJsonLines());
+    final header = jsonDecode(lines.first) as Map<String, Object?>;
+    header['probeChunks'] = [
+      for (final e in chunkIds.entries.toList()
+        ..sort((a, b) => a.value.compareTo(b.value)))
+        e.key,
+    ];
+    final byFrame = <int, List<Object>>{};
+    for (final (f, a) in probeActions) {
+      (byFrame[f] ??= []).add(a);
+    }
+    final b = StringBuffer()..writeln(jsonEncode(header));
+    for (var i = 1; i < lines.length; i++) {
+      final acts = byFrame[i - 1];
+      if (acts == null) {
+        b.writeln(lines[i]);
+      } else {
+        final f = jsonDecode(lines[i]) as Map<String, Object?>;
+        f['probe'] = acts;
+        b.writeln(jsonEncode(f));
+      }
+    }
+    final bytes = utf8.encode(b.toString());
+    final path = record!;
+    File(path).writeAsBytesSync(
+      path.endsWith('.gz') ? gzip.encode(bytes) : bytes,
     );
   }
   print(marks.join('\n'));
