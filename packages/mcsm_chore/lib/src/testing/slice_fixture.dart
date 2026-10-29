@@ -83,6 +83,7 @@ class SliceFixture {
     bool additive = false,
     Map<String, Object?>? sidecar,
     List<(double, double)>? keys,
+    List<double> rotation = const [0.0, 0.0, 0.0, 1.0],
   }) {
     final layer = additive ? '$name#additive' : name;
     File('${dir.path}/animations/skM1_jesse/$name.glb')
@@ -108,7 +109,7 @@ class SliceFixture {
                           ],
                           'LINEAR',
                         ),
-                  (j, 'rotation', [0.0], [0.0, 0.0, 0.0, 1.0], 'LINEAR'),
+                  (j, 'rotation', [0.0], rotation, 'LINEAR'),
                 ],
               ],
             ),

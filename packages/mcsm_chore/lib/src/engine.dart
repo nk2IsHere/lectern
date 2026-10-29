@@ -1466,7 +1466,6 @@ class ChoreEngine {
 
   _Layer _gather(ChoreAgentInst ai, SkeletonData? sk, {JointValue? frame}) {
     final layer = _layer(sk);
-    final f = _frame, jl = layer.joints;
     final stem = slice.agent(ai.sceneAgent)?.skeleton;
     // Kind-4 values of the resource (and nested mixes) are dropped on
     // mFlags & 1 of the resource (0x569bc7) or the receiving chore agent
@@ -1476,11 +1475,184 @@ class ChoreEngine {
       final hk = _transientKeys(ai);
       if (hk.isNotEmpty) (layer.heldSets ??= []).add(hk);
     }
+    // The pose mixer's entries go in its own list order (_PoseOrder), the
+    // other values in resource order: both halves at once take two loops.
+    switch (_pass) {
+      case _Pass.joints:
+        _gatherLoop(
+          ai,
+          sk,
+          frame,
+          layer,
+          stem,
+          agentDrops,
+          _poseOrder(ai, sk, stem),
+        );
+      case _Pass.nonJoints:
+        _gatherLoop(ai, sk, frame, layer, stem, agentDrops, _indexOrder(ai));
+      case _Pass.all:
+        try {
+          _pass = _Pass.joints;
+          _gatherLoop(
+            ai,
+            sk,
+            frame,
+            layer,
+            stem,
+            agentDrops,
+            _poseOrder(ai, sk, stem),
+          );
+          _pass = _Pass.nonJoints;
+          _gatherLoop(ai, sk, frame, layer, stem, agentDrops, _indexOrder(ai));
+        } finally {
+          _pass = _Pass.all;
+        }
+    }
+    return layer;
+  }
+
+  /// [ai]'s bindings in resource order.
+  List<int> _indexOrder(ChoreAgentInst ai) {
+    final n = ai.bindings.length;
+    var o = _indexOrders.length > n ? _indexOrders[n] : null;
+    if (o == null) {
+      while (_indexOrders.length <= n) {
+        _indexOrders.add(null);
+      }
+      o = _indexOrders[n] = List<int>.generate(n, (i) => i, growable: false);
+    }
+    return o;
+  }
+
+  final _indexOrders = <List<int>?>[];
+
+  /// [ai]'s bindings in its pose mixer's order: the members of the
+  /// ChoreAgentInst's SkeletonPose mixer (one per value kind, 0x7df970 →
+  /// map +0x60) as the mixer lists them, then the rest in resource order.
+  ///
+  /// The exe's mixer keeps an active and an inactive list (0x6b3710): a new
+  /// entry goes to the head of the inactive list (0x6b3fbb–0x6b3fdc), and a
+  /// contribution crossing 1e-5 (0x6b38e0), an additiveMix crossing 1
+  /// (0x6b3950) or an add marks it dirty. Its next mix rebuilds: the
+  /// active list, then the inactive one, walked in order; a disabled entry
+  /// or one whose controller contribution is under 1e-5 goes to the head
+  /// of the inactive list, the others are sorted in by priority, highest
+  /// first, after the ones already there with the same priority (0x6b3680).
+  /// So among equal priorities the order is when each became active, and
+  /// the resources a chore adds at once go in reverse resource order. The
+  /// order is what the additive layers of one priority are composed in
+  /// (0x9ed610): Ep105 cs_freeFalling_8, Isa's lookRight (resource 31)
+  /// goes under her two lookUpNoEyes (28, 30) [ORACLE 2026-10-29].
+  List<int> _poseOrder(ChoreAgentInst ai, SkeletonData? sk, String? stem) {
+    final bindings = ai.bindings;
+    var po = _poseOrders[ai];
+    if (po == null || po.member.length != bindings.length) {
+      final member = [for (final b in bindings) _isPoseMember(b, sk, stem)];
+      final old = po;
+      po = _PoseOrder(member);
+      if (old != null) {
+        // Bindings added since (none in S1's chores): the kept ones keep
+        // their places, the new ones are added.
+        po.active.addAll(old.active.where((i) => i < member.length));
+        po.inactive.addAll(old.inactive.where((i) => i < member.length));
+        for (var i = 0; i < old.member.length && i < member.length; i++) {
+          po.wasActive[i] = old.wasActive[i];
+          po.wasMasking[i] = old.wasMasking[i];
+        }
+      }
+      for (var i = old?.member.length ?? 0; i < member.length; i++) {
+        if (member[i]) po.inactive.insert(0, i);
+      }
+      _poseOrders[ai] = po;
+    }
+    // The crossings since the last mix.
+    for (var i = 0; i < bindings.length; i++) {
+      if (!po.member[i]) continue;
+      final b = bindings[i];
+      final active = b.controller.ownContribution >= 1e-5;
+      final masking = b.additiveMix < 1;
+      if (active != po.wasActive[i] || masking != po.wasMasking[i]) {
+        po.dirty = true;
+        po.wasActive[i] = active;
+        po.wasMasking[i] = masking;
+      }
+    }
+    if (po.dirty) {
+      po.dirty = false;
+      final work = [...po.active, ...po.inactive];
+      po.active.clear();
+      po.inactive.clear();
+      for (final i in work) {
+        final b = bindings[i];
+        if (b.controller.ownContribution < 1e-5) {
+          po.inactive.insert(0, i);
+          continue;
+        }
+        final p = b.controller.priority;
+        var k = 0;
+        while (k < po.active.length &&
+            bindings[po.active[k]].controller.priority >= p) {
+          k++;
+        }
+        po.active.insert(k, i);
+      }
+      po.order = [
+        ...po.active,
+        for (var i = 0; i < bindings.length; i++)
+          if (!po.member[i]) i,
+      ];
+    }
+    return po.order;
+  }
+
+  final _poseOrders = Expando<_PoseOrder>('pose mixer order');
+
+  /// Whether [b] makes an entry in its ChoreAgentInst's SkeletonPose mixer
+  /// (0x7df970 kind 8): a clip with joint values for the skeleton, a lip
+  /// sync, a look-at, a nested chore or SkeletonPose values, unless its
+  /// group mask leaves it no bone (REPORT-chores: not added at all).
+  bool _isPoseMember(ResourceBinding b, SkeletonData? sk, String? stem) {
+    if (sk == null) return false;
+    final r = b.resource;
+    if (_groupMask(r.groupInclude, sk).drop) return false;
+    if (r.poses.isNotEmpty) return true;
+    Clip? clip;
+    switch (r.kind) {
+      case ResourceKind.animation:
+        if (stem != null && r.file != null) clip = _clip(stem, r.file!);
+      case ResourceKind.languageRes:
+        if (r.flags & 0x402 != 0 || stem == null) return false;
+        final line = slice.line(r.nameCrc);
+        if (line != null) clip = slice.clip(stem, '${line.clip}.anm');
+      case ResourceKind.lookAt:
+        return true;
+      case ResourceKind.chore:
+        return b.nested != null;
+      default:
+        return false;
+    }
+    if (clip == null) return false;
+    final (pose, add) = clip.bind(sk, sk.indexOf);
+    return pose.isNotEmpty || add.isNotEmpty;
+  }
+
+  /// [_gather]'s binding loop over [order] (binding indices), for the
+  /// values [_pass] asks for.
+  void _gatherLoop(
+    ChoreAgentInst ai,
+    SkeletonData? sk,
+    JointValue? frame,
+    _Layer layer,
+    String? stem,
+    bool agentDrops,
+    List<int> order,
+  ) {
+    final f = _frame, jl = layer.joints;
     // Indexed, and no per-binding closures (perf4: each allocated a
     // context and a closure per binding per frame).
     final bindings = ai.bindings;
-    for (var bi = 0; bi < bindings.length; bi++) {
-      final b = bindings[bi];
+    for (var oi = 0; oi < order.length; oi++) {
+      final b = bindings[order[oi]];
       final w = b.contribution;
       if (w < 1e-5) continue;
       final r = b.resource;
@@ -1962,7 +2134,6 @@ class ChoreEngine {
         }
       }
     }
-    return layer;
   }
 
   /// A non-additive mover value through the resource's targeted-blocking
@@ -2148,6 +2319,21 @@ final _locationKey = symbolOf('Scene: Location Info');
 /// Symbol), and the mover.
 /// [ChoreEngine._gather]'s pass: every value, or the frame's two halves.
 enum _Pass { all, nonJoints, joints }
+
+/// One ChoreAgentInst's SkeletonPose mixer lists ([ChoreEngine._poseOrder]):
+/// binding indices, the active list priority-sorted, the inactive list
+/// head first.
+class _PoseOrder {
+  _PoseOrder(this.member)
+    : wasActive = List<bool>.filled(member.length, false),
+      wasMasking = List<bool>.filled(member.length, false);
+
+  final List<bool> member;
+  final List<bool> wasActive, wasMasking;
+  final active = <int>[], inactive = <int>[];
+  List<int> order = const [];
+  bool dirty = true;
+}
 
 class _Layer {
   /// [joints]: the joint entries, in [frame] (sized to the skeleton the

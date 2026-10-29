@@ -1864,6 +1864,107 @@ void main() {
     );
   });
 
+  // The ChoreAgentInst's pose mixer composes the additive layers of one
+  // priority in its list order (0x6b3710): a chore's resources go in at
+  // once in reverse resource order, and one that becomes active later goes
+  // after those already active [ORACLE 2026-10-29, Ep105 cs_freeFalling_8:
+  // Isa's lookRight (31) composes under her lookUpNoEyes (28, 30)].
+  group('equal-priority additives compose in the pose mixer order', () {
+    final s30 = math.sin(math.pi / 12), c30 = math.cos(math.pi / 12);
+    Quaternion mul(Quaternion a, Quaternion b) => Quaternion(
+      a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+      a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    );
+    final yaw = Quaternion(0, s30, 0, c30), pitch = Quaternion(s30, 0, 0, c30);
+    final late = [sample(0, 0.0), sample(1, 0.0), sample(1.01, 1.0)];
+    // The head's additive part: absolute⁻¹ · pose.
+    Quaternion added(AgentState s) {
+      final a = s.absolutePose['head']!.rotation, p = s.pose['head']!.rotation;
+      return mul(a.conjugated(), p);
+    }
+
+    void expectQ(Quaternion got, Quaternion want) {
+      final d =
+          (got.x * want.x + got.y * want.y + got.z * want.z + got.w * want.w)
+              .abs();
+      expect(d, closeTo(1, 1e-6), reason: '$got vs $want');
+    }
+
+    void setUpChore({required bool yawLate}) {
+      fx
+        ..clip(
+          'yaw',
+          joints: [1],
+          additive: true,
+          x: 0,
+          rotation: [yaw.x, yaw.y, yaw.z, yaw.w],
+        )
+        ..clip(
+          'pitch',
+          joints: [1],
+          additive: true,
+          x: 0,
+          rotation: [pitch.x, pitch.y, pitch.z, pitch.w],
+        )
+        ..chore(
+          'g.chore',
+          chore(
+            'g.chore',
+            4,
+            [
+              anm('yaw', 340, contribution: yawLate ? late : const []),
+              anm('pitch', 340, contribution: yawLate ? const [] : late),
+            ],
+            [
+              ('Jesse', [0, 1]),
+            ],
+          ),
+        );
+    }
+
+    test('both from the start: reverse resource order', () {
+      fx
+        ..clip(
+          'yaw',
+          joints: [1],
+          additive: true,
+          x: 0,
+          rotation: [yaw.x, yaw.y, yaw.z, yaw.w],
+        )
+        ..clip(
+          'pitch',
+          joints: [1],
+          additive: true,
+          x: 0,
+          rotation: [pitch.x, pitch.y, pitch.z, pitch.w],
+        )
+        ..chore(
+          'g.chore',
+          chore(
+            'g.chore',
+            4,
+            [anm('yaw', 340), anm('pitch', 340)],
+            [
+              ('Jesse', [0, 1]),
+            ],
+          ),
+        );
+      expectQ(added(playTo(engine(), 'g.chore', 2)['Jesse']!), mul(pitch, yaw));
+    });
+
+    test('the first resource active later goes after the second', () {
+      setUpChore(yawLate: true);
+      expectQ(added(playTo(engine(), 'g.chore', 2)['Jesse']!), mul(pitch, yaw));
+    });
+
+    test('the second resource active later goes after the first', () {
+      setUpChore(yawLate: false);
+      expectQ(added(playTo(engine(), 'g.chore', 2)['Jesse']!), mul(yaw, pitch));
+    });
+  });
+
   group('look-at resources (Procedural_LookAt, REPORT-lookat §2.3)', () {
     // An additive head clip: +1 at t = 0 → 0 at t = 1 (length 1), played by
     // the X axis chore; the eyes chore holds the look-at (LR ±45).
