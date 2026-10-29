@@ -183,8 +183,13 @@ String? compareEventLogs(
   required double until,
   Set<String> ignore = const {},
 }) {
+  // Up to where both logs reach: a run's events.jsonl can end before the
+  // replay's last frame (a run stopped by --until or closed).
+  final end = run.isEmpty
+      ? until
+      : math.min(until, (run.last['t'] as num).toDouble());
   bool kept(Map<String, Object?> l) =>
-      !_uiLines.contains(l['type']) && (l['t'] as num) <= until + 1e-9;
+      !_uiLines.contains(l['type']) && (l['t'] as num) <= end + 1e-9;
   final a = run.where(kept).toList();
   final b = replay.where(kept).toList();
   String show(Map<String, Object?>? l) => l == null ? '(none)' : jsonEncode(l);
