@@ -103,6 +103,8 @@ Results are pushed with `lua_pushinteger`.
 
 From the default state the first steps return 3701687786, 458299110, 2500872618, 3633119408, 516391518.
 
+**The engine's second generator** (global object 0xda3f94, same Step 0x640aa0) [EXE; ORACLE 2026-10-29]: never seeded (no call of Seed 0x640a10 or reset 0x6409d0 names it), so it runs from the default state from process start and every engine-side draw advances it — about 70 call sites: the WalkAnimator's idle start (0x6dd53c/0x6dd58f: a random time scale in "Idle Scale Range" and a random start time, 0x6dd513), the particle emitters' spawns (0x7f003b–0x7f2ce9, the spawn 0x7f1bd0), the animation code at 0x95c25d–0x972e70, 0x48cac6–0x48d060, and the per-object seeds at 0x7a943b (two draws mixed with the performance counter). Lua's `math.random`/`RandomSeed` use only 0xdd58e8. In the Wine oracle two fresh launches gave the same idle phase on `cam_cutsceneChore`'s `adv_newWorld_dialogCams_drift` (2.416 s at NTD 0.145 and 2.885 at 0.592: the same start, scale ≈ 1.03), so the values depend on everything drawn since launch. The port draws the idle start from the Lua generator (`GameSession._randomiseIdle`, `session.rng`) and the particles from a per-emitter generator, so idle phases and particle positions differ from the exe's by design; moving the idles to a generator of their own would change the Lua generator's stream (math.random results) and with it every recorded route's replay.
+
 ## The reference oracle
 
 `research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe:
