@@ -146,6 +146,11 @@ T? _boot<T extends LuaObject>(SnapReader r, String what) =>
   }
 }
 
+/// The host resource a chunk name names (`@file` as the loaders name a
+/// file's chunk).
+String _resourceOf(String chunkName) =>
+    chunkName.startsWith('@') ? chunkName.substring(1) : chunkName;
+
 /// FNV-1a over [b] (a chunk's identity check).
 int luaChunkHash(Uint8List b) {
   var h = 0xcbf29ce484222325;
@@ -357,7 +362,7 @@ void registerLuaSnap(SnapRegistry reg) {
       writeNew: (w, o) {
         final host = _envW(w).vm.host;
         final fromHost = o.fromHost ??= () {
-          final b = host.readResource(o.name);
+          final b = host.readResource(_resourceOf(o.name));
           if (b == null || b.length != o.bytes.length) return false;
           for (var i = 0; i < b.length; i++) {
             if (b[i] != o.bytes[i]) return false;
@@ -379,7 +384,7 @@ void registerLuaSnap(SnapRegistry reg) {
         final Uint8List bytes;
         if (r.boolean()) {
           final n = r.uint(), h = r.int_();
-          final b = vm.host.readResource(name);
+          final b = vm.host.readResource(_resourceOf(name));
           if (b == null || b.length != n || luaChunkHash(b) != h) {
             throw SnapError('chunk $name is not the one the snapshot ran');
           }

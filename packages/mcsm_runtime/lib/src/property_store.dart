@@ -76,6 +76,24 @@ class PropSet {
     if (store._tracking) _noteAll();
   }
 
+  /// Changed since [snapMarkPristine] (a snapshot writes a pristine set
+  /// with an origin as a reference to the reader's own copy of it).
+  bool snapDirty = true;
+
+  /// Where a pristine set comes from (e.g. a user-store bundle's entry), as
+  /// its owner names it; null: none.
+  List<String>? snapOrigin;
+
+  /// How many of [_children] the session's construction made (a snapshot's
+  /// reader built the same ones: it writes only the later ones).
+  int snapChildrenBase = 0;
+
+  /// This set is as its origin made it (set right after it was filled).
+  void snapMarkPristine(List<String> origin) {
+    snapOrigin = origin;
+    snapDirty = false;
+  }
+
   /// A set a snapshot's restore makes (id given; not tracked yet).
   PropSet._snap(this.store, this.name, this.id, this.storeKey);
 
@@ -90,12 +108,28 @@ class PropSet {
   /// target, version, children, key-callback records, and its memo of the
   /// deep version. (Walk marks and replication state start fresh.)
   void snapWrite(SnapWriter w) {
+    // A pristine set with an origin: the reader keeps its own copy's keys,
+    // parents and records (the version and memo only).
+    final pristine = !snapDirty && snapOrigin != null;
+    w.boolean(pristine);
+    if (pristine) {
+      w
+        ..int_(version)
+        ..boolean(_deepClean)
+        ..int_(_deepAt)
+        ..int_(_deepMemo);
+      return;
+    }
     w.int_(_flags);
     w.map(_keys, w.int_, w.ref);
     w.list(parents, w.ref);
     w.ref(_writeTarget);
     w.int_(version);
-    w.list(_children, w.ref);
+    if (_children.length < snapChildrenBase) {
+      throw SnapError('$name lost children it was built with');
+    }
+    w.uint(snapChildrenBase);
+    w.list(_children.sublist(snapChildrenBase), w.ref);
     w.map(_records, w.int_, (rec) {
       w.values(rec.fns);
       w.boolean(rec.dirty);
@@ -103,15 +137,28 @@ class PropSet {
     w.boolean(_deepClean);
     w.int_(_deepAt);
     w.int_(_deepMemo);
+    w.value(snapOrigin != null);
   }
 
   void snapRead(SnapReader r) {
+    if (r.boolean()) {
+      version = r.int_();
+      _deepClean = r.boolean();
+      _deepAt = r.int_();
+      _deepMemo = r.int_();
+      return;
+    }
     _flags = r.int_();
     r.mapInto(_keys, r.int_, r.ref<PropValue>);
     r.listInto(parents, r.ref<PropSet>);
     _writeTarget = r.ref<PropSet?>();
     version = r.int_();
-    r.listInto(_children, r.ref<PropSet>);
+    final base = r.uint();
+    if (_children.length < base) {
+      throw SnapError('$name has ${_children.length} children, not $base');
+    }
+    _children.length = base;
+    _children.addAll(r.list(r.ref<PropSet>));
     r.mapInto(_records, r.int_, () {
       final rec = _Record();
       rec.fns.addAll(r.values().cast<Object>());
@@ -130,6 +177,8 @@ class PropSet {
     // Containers held by the keys know their owners again (a change in
     // place reaches a replica).
     _keys.forEach((crc, v) => _ownContainer(crc, v.type, v.value));
+    snapDirty = true;
+    snapOrigin = r.value() == true ? snapOrigin : null;
   }
 
   /// The store's key for this set (`agent:<name>`, `runtime:<name>`, a
@@ -139,6 +188,7 @@ class PropSet {
   int get flags => _flags;
   set flags(int v) {
     _flags = v;
+    snapDirty = true;
     _noteStruct();
   }
 
@@ -150,6 +200,7 @@ class PropSet {
   /// put, removed or cleared; a parent added). Reads don't change it.
   int version = 0;
   void _bump() {
+    snapDirty = true;
     version = ++store.clock;
     _dirtyDeep();
   }
@@ -217,6 +268,7 @@ class PropSet {
   PropSet? get writeTarget => _writeTarget;
   set writeTarget(PropSet? t) {
     _writeTarget = t;
+    snapDirty = true;
     _noteStruct();
   }
 
@@ -293,7 +345,11 @@ class PropSet {
     if (owners == null) return;
     if (added is List || added is Map) _adopt(added!, owners);
     for (final (set, crc, top) in owners) {
-      if (identical(set._keys[crc]?.value, top)) set._noteKey(crc);
+      if (identical(set._keys[crc]?.value, top)) {
+        set
+          ..snapDirty = true
+          .._noteKey(crc);
+      }
     }
   }
 
@@ -394,7 +450,10 @@ class PropSet {
       _target(crc)._writeLocal(crc, type, value);
 
   /// Drops every key-callback record (`PropertyClearKeys`, 0x42fbc0).
-  void clearRecords() => _records.clear();
+  void clearRecords() {
+    snapDirty = true;
+    _records.clear();
+  }
 
   /// The keys here, and with [parents] in the parents too, unique, in
   /// unsigned CRC order (`PropSet_GetKeys` 0x429a30).
@@ -517,6 +576,7 @@ class PropSet {
     if (identical(p, this) || parents.contains(p)) return;
     parents.add(p);
     p._children.add(this);
+    p.snapDirty = true;
     store.structClock++;
     store._structChanged(this);
     _noteStruct();
@@ -654,18 +714,24 @@ class PropSet {
 
   /// Every key callback on this set (0x497100's clear of a released
   /// runtime set).
-  void clearKeyCallbacks() => _records.clear();
+  void clearKeyCallbacks() {
+    snapDirty = true;
+    _records.clear();
+  }
 
   /// `PropertyAddKeyCallback`: false when the same [fn] is already there.
   bool addKeyCallback(int crc, Object fn) {
+    snapDirty = true;
     final r = _records.putIfAbsent(crc, _Record.new);
     if (r.fns.any((f) => identical(f, fn) || f == fn)) return false;
     r.fns.add(fn);
     return true;
   }
 
-  bool removeKeyCallback(int crc, Object fn) =>
-      _records[crc]?.fns.remove(fn) ?? false;
+  bool removeKeyCallback(int crc, Object fn) {
+    snapDirty = true;
+    return _records[crc]?.fns.remove(fn) ?? false;
+  }
 
   /// [fn] among [crc]'s callbacks; with no [fn], any callback (0x428910).
   bool hasKeyCallback(int crc, [Object? fn]) =>
@@ -915,7 +981,12 @@ class PropertyStore {
 
   void snapRead(SnapReader r) {
     _ids = r.int_();
-    r.mapInto(_sets, r.str, r.ref<PropSet?>);
+    // Read aside first: a set made while reading finds the fresh one by
+    // its key in [_sets].
+    final sets = r.map(r.str, r.ref<PropSet?>);
+    _sets
+      ..clear()
+      ..addAll(sets);
     counter = r.int_();
     clock = r.int_();
     structClock = r.int_();
@@ -936,6 +1007,14 @@ class PropertyStore {
     _tracking = false;
     _dirty.clear();
     _byId.clear();
+  }
+
+  /// Marks every named set's children so far as the session's construction
+  /// made them ([PropSet.snapChildrenBase]); call when it is built.
+  void snapMarkBase() {
+    for (final s in _sets.values) {
+      if (s != null) s.snapChildrenBase = s._children.length;
+    }
   }
 
   /// A key clock a snapshot's restore makes.

@@ -186,7 +186,8 @@ const _diffIgnore = [
   'LuaContext.generation',
   // Lazily decoded or sampled slice data (the same values).
   'Curve._times', 'Curve._values', 'Curve._tangents', 'Curve._sorted',
-  'Curve._hint', 'ChoreData._agentNames',
+  'Curve._hint', 'ChoreData._agentNames', 'PropSet.snapOrigin',
+  'PropSet.snapDirty', 'PropSet.snapChildrenBase',
 ];
 
 Future<void> main(List<String> args) async {
@@ -241,6 +242,11 @@ Future<void> main(List<String> args) async {
     );
     final writeMs = sw.elapsedMicroseconds / 1000;
     final gz = gzip.encode(bytes);
+    if (args.contains('--stats')) {
+      for (final (k, b, c) in lastWriter[0]!.traceStats().take(40)) {
+        stdout.writeln('  ${b.toString().padLeft(10)} ${c.toString().padLeft(8)} $k');
+      }
+    }
     stdout.writeln(
       'write ${writeMs.toStringAsFixed(1)} ms, ${bytes.length} bytes '
       '(${gz.length} gzipped)',

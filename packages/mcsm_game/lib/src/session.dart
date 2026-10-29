@@ -737,6 +737,9 @@ class GameSession implements SceneHooks {
     slice.liveAgentReportsChanges = true;
     scenes.onLiveChanged = slice.liveAgentsChanged;
     lua = _newLua();
+    // What construction made (the user store's bundles among the named
+    // sets' children): a snapshot's reader makes the same.
+    runtime.props.snapMarkBase();
   }
 
   final SliceIndex slice;
@@ -1453,6 +1456,13 @@ class GameSession implements SceneHooks {
 
   /// The user store's save bundles: bundle → resource name → set.
   final bundles = <String, Map<String, PropSet>>{};
+
+  /// The entry count of each bundle map as the store loaded it (snapshots
+  /// name an unchanged one by its bundle).
+  final _storeBundleSizes = Expando<int>('store bundle size');
+
+  /// Records [m] as the store loaded it ([bundles]).
+  void snapStoreBundle(Map<String, PropSet> m) => _storeBundleSizes[m] = m.length;
 
   /// Each bundle's `default.save` (SaveGame, 0x55c660), by bundle.
   final saveGames = <String, SaveGame>{};
@@ -2815,7 +2825,15 @@ class GameSession implements SceneHooks {
       ..strs(visibilityChanged)
       ..strs(preloadRequests)
       ..strs(musicDrift)
-      ..map(bundles, w.str, (m) => w.map(m, w.str, w.ref))
+      ..map(bundles, w.str, (m) {
+        // As the store loaded it (every entry the same unchanged set): the
+        // reader's own.
+        final pristine = m.entries.every(
+          (e) => !e.value.snapDirty && e.value.snapOrigin != null,
+        ) && m.isNotEmpty && m.length == (_storeBundleSizes[m] ?? -1);
+        w.boolean(pristine);
+        if (!pristine) w.map(m, w.str, w.ref);
+      })
       ..map(saveGames, w.str, w.ref)
       ..map(resourceLocations, w.str, w.str)
       ..map(bundleChildren, w.str, w.strs)
@@ -2920,7 +2938,17 @@ class GameSession implements SceneHooks {
     r.setInto(visibilityChanged, r.str);
     r.listInto(preloadRequests, r.str);
     r.setInto(musicDrift, r.str);
-    r.mapInto(bundles, r.str, () => r.map(r.str, r.ref<PropSet>));
+    final freshBundles = Map.of(bundles);
+    bundles.clear();
+    for (var i = r.uint(); i > 0; i--) {
+      final name = r.str();
+      if (r.boolean()) {
+        bundles[name] =
+            freshBundles[name] ?? (throw SnapError('no store bundle $name'));
+      } else {
+        bundles[name] = r.map(r.str, r.ref<PropSet>);
+      }
+    }
     r.mapInto(saveGames, r.str, r.ref<SaveGame>);
     r.mapInto(resourceLocations, r.str, r.str);
     r.mapInto(bundleChildren, r.str, () => r.strs().toSet());

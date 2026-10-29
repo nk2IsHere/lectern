@@ -45,11 +45,15 @@ class UserStore {
         final j = _read(f.path);
         if (j == null) continue;
         final name = j['name'] as String;
-        s.bundles[name] = {
-          for (final e in (j['entries'] as Map).entries)
-            e.key as String: _set(s, 'bundle:$name/${e.key}', e.value as Map),
-        };
-        if (j['save'] case final Map save) s.saveGames[name] = _save(save);
+        s.snapStoreBundle(
+          s.bundles[name] = {
+            for (final e in (j['entries'] as Map).entries)
+              e.key as String: _set(s, 'bundle:$name/${e.key}', e.value as Map),
+          },
+        );
+        if (j['save'] case final Map save) {
+          s.saveGames[name] = _save(save)..snapFromStore = name;
+        }
       }
     }
     final estores = Directory('$dir/estores');
@@ -144,7 +148,9 @@ class UserStore {
   static PropSet _set(GameSession s, String name, Map json) {
     final set = s.runtime.props.detached(name);
     s.runtime.props.fill(set, json.cast<Object?, Object?>());
-    return set;
+    // As the store made it: a snapshot names it by its bundle entry until
+    // the game changes it.
+    return set..snapMarkPristine(['store', name]);
   }
 
   static SaveGame _save(Map j) => SaveGame()

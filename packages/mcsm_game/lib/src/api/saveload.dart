@@ -39,6 +39,10 @@ class SavedLocation {
 /// (their bundle names, with the live set each restores into) and the
 /// enabled bootable resource sets.
 class SaveGame {
+  /// The user-store bundle this save was loaded from while unchanged (a
+  /// snapshot names it so); null once the game writes it.
+  String? snapFromStore;
+
   String script = '';
   final locations = <SavedLocation>[];
   final runtimeSets = <String, String>{};
@@ -217,6 +221,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
   s.saveDepth++;
   final entries = s.bundles[bundle]!;
   final save = s.saveGames.putIfAbsent(bundle, SaveGame.new)
+    ..snapFromStore = null
     ..script = s.currentScript
     ..locations.clear()
     ..runtimeSets.clear()

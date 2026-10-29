@@ -46,6 +46,9 @@ const snapshotLogTail = 400;
 
 GameSession _session(SnapReader r) => r.env[GameSession]! as GameSession;
 
+/// The reader's env key of the saves its store loaded.
+const _storeSaves = 'game.storeSaves';
+
 /// The codecs a game snapshot needs: every package's, the game's, and
 /// [extra] (the host's: the audio bridge).
 SnapRegistry gameSnapRegistry({void Function(SnapRegistry reg)? extra}) {
@@ -234,6 +237,19 @@ extension GameSessionSnapshots on GameSession {
         _luaState(lua),
         (flags) => _luaState(_luaFor(this, flags, taken)),
       );
+    // The store's bundle sets as this fresh session loaded them (the
+    // snapshot names the unchanged ones by their entry).
+    final fromStore = <String, PropSet>{
+      for (final b in bundles.values)
+        for (final set in b.values)
+          if (set.snapOrigin case [_, final String name]) name: set,
+    };
+    r.env[_storeSaves] = {
+      for (final e in saveGames.entries)
+        if (e.value.snapFromStore != null) e.value.snapFromStore!: e.value,
+    };
+    r.env[PropSetOrigins] = (List<String> origin) =>
+        origin.length == 2 && origin[0] == 'store' ? fromStore[origin[1]] : null;
     final known = _known(this, extras);
     for (final o in known) {
       r.known(o);
@@ -739,9 +755,16 @@ void _registerGame(SnapRegistry reg) {
     )
     ..codec<SaveGame>(
       'game.SaveGame',
-      writeNew: (w, o) {},
-      make: (r) => SaveGame(),
+      // A save as the store loaded it: the reader's own copy.
+      writeNew: (w, o) => w.strOrNull(o.snapFromStore),
+      make: (r) {
+        final store = r.strOrNull();
+        if (store == null) return SaveGame();
+        final saves = r.env[_storeSaves]! as Map<String, SaveGame>;
+        return saves[store] ?? (throw SnapError('no store save $store'));
+      },
       write: (w, o) {
+        if (o.snapFromStore != null) return;
         w
           ..str(o.script)
           ..list(o.locations, w.ref)
@@ -749,6 +772,7 @@ void _registerGame(SnapRegistry reg) {
           ..strs(o.resourceSets);
       },
       read: (r, o) {
+        if (o.snapFromStore != null) return;
         o.script = r.str();
         r.listInto(o.locations, r.ref<SavedLocation>);
         r.mapInto(o.runtimeSets, r.str, r.str);

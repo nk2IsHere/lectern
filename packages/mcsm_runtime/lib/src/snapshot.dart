@@ -12,6 +12,10 @@ import 'runtime.dart';
 
 Runtime _rt(SnapReader r) => r.env[Runtime]! as Runtime;
 
+/// The reader's sets by origin ([PropSet.snapOrigin]): put in a snapshot
+/// reader's env under [PropSetOrigins].
+typedef PropSetOrigins = PropSet? Function(List<String> origin);
+
 /// Adds the runtime codecs (and the chore engine's) to [reg].
 void registerRuntimeSnap(SnapRegistry reg) {
   registerChoreSnap(reg);
@@ -23,8 +27,23 @@ void registerRuntimeSnap(SnapRegistry reg) {
           ..str(o.name)
           ..int_(o.id)
           ..strOrNull(o.storeKey);
+        // A set with an origin is the reader's own copy (its state follows
+        // unless it is pristine).
+        final origin = o.snapOrigin;
+        w.boolean(origin != null);
+        if (origin != null) w.strs(origin);
       },
-      make: (r) => _rt(r).props.snapSet(r.str(), r.int_(), r.strOrNull()),
+      make: (r) {
+        final name = r.str(), id = r.int_(), key = r.strOrNull();
+        if (r.boolean()) {
+          final origin = r.strs();
+          final find = r.env[PropSetOrigins] as PropSetOrigins?;
+          final s = find?.call(origin);
+          if (s == null) throw SnapError('no set from ${origin.join('/')}');
+          return s..id = id;
+        }
+        return _rt(r).props.snapSet(name, id, key);
+      },
       write: (w, o) => o.snapWrite(w),
       read: (r, o) => o.snapRead(r),
     )

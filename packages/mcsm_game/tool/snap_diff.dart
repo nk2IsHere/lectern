@@ -88,7 +88,9 @@ List<String> deepDiff(
     queue.add(_Pair(x, y, path));
   }
 
+  final weak = <(SnapWeakMap, SnapWeakMap, String)>[];
   pair(a, b, r'$');
+  void drain() {
   while (queue.isNotEmpty && out.length < max) {
     final p = queue.removeFirst();
     visited++;
@@ -160,6 +162,8 @@ List<String> deepDiff(
         for (var i = 0; i < xs.length && i < ys.length; i++) {
           pair(xs[i], ys[i], '$path.\$${i + 1}');
         }
+      case SnapWeakMap _:
+        weak.add((x, y as SnapWeakMap, path));
       default:
         if (x is Stopwatch || x is Zone || x is Future) break;
         final im = reflect(x), im2 = reflect(y);
@@ -192,6 +196,27 @@ List<String> deepDiff(
           cm = cm.superclass;
         }
     }
+  }
+  }
+
+  drain();
+  // The weak tables: the live entries whose keys the walk reached (an
+  // entry of an unreachable key is garbage the GC hasn't taken yet).
+  for (final (x, y, path) in weak) {
+    final ex = [
+      for (final e in x.entries)
+        if (map.containsKey(e.$1)) e,
+    ];
+    final ey = {for (final e in y.entries) e.$1: e.$2};
+    for (final (k, v) in ex) {
+      final k2 = map[k]!;
+      if (!ey.containsKey(k2)) {
+        report('$path: entry of ${k.runtimeType} missing');
+        continue;
+      }
+      pair(v, ey[k2], '$path[${k.runtimeType}]');
+    }
+    drain();
   }
   return out;
 }

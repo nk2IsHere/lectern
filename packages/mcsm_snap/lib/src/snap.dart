@@ -419,6 +419,20 @@ class SnapWriter {
     _traceWhat.add(what);
   }
 
+  /// With [trace] on: bytes and objects per traced kind (what each object's
+  /// start mark names, up to the next mark), largest first.
+  List<(String, int, int)> traceStats() {
+    final bytes = <String, int>{}, count = <String, int>{};
+    for (var i = 0; i < _traceAt.length; i++) {
+      final end = i + 1 < _traceAt.length ? _traceAt[i + 1] : _len;
+      final k = _traceWhat[i].replaceAll(RegExp(r'<.*>'), '<>');
+      bytes[k] = (bytes[k] ?? 0) + end - _traceAt[i];
+      count[k] = (count[k] ?? 0) + 1;
+    }
+    return [for (final k in bytes.keys) (k, bytes[k]!, count[k]!)]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+  }
+
   /// The object being written at byte [offset] (with [trace] on), as its
   /// path.
   String at(int offset) {
