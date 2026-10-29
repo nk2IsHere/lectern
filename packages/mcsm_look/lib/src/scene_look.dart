@@ -796,6 +796,20 @@ class AgentLook {
   final bool renderFxColorEnabled;
   final double renderColorCorrection;
 
+  /// Whether a set drawn on the alpha path ([onAlphaPath]: the draw
+  /// builder's alpha-path byte, ebp−0x32d) with triangle-set [flags] gets
+  /// `Render 3D Alpha`'s depth pre-draw: 3D Alpha (+0x33f) set, the set
+  /// without eFlagOverride3DAlpha (0x2000), and no depth write of its own
+  /// ([blendDepthWrite], ebp−0x347) [EXE 0x6a2037–0x6a205e]. The pre-draw
+  /// goes into the same pass (Main_Alpha) through the set's type-1
+  /// (G-buffer) program with the depth write on (state field 2) and sort
+  /// sub 0, ahead of every colour set of the render object (sub = set index
+  /// + 2) [EXE 0x6a380f–0x6a389d]. So only the object's nearest surface
+  /// shows through its translucency (Ep105 invisibility potion, the
+  /// skylandTownDestroyed use_maya shot: eyes and brows over the face).
+  bool predrawsDepth(int flags, {required bool onAlphaPath}) =>
+      render3DAlpha && flags & 0x2000 == 0 && onAlphaPath && !blendDepthWrite;
+
   /// sVertexAlpha's agent part: Constant Alpha × Multiply when ≥ 0, else 1.
   double get vertexAlpha =>
       constantAlpha >= 0 ? constantAlpha * constantAlphaMultiply : 1;

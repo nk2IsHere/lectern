@@ -77,6 +77,14 @@ class _Draw {
   /// key is false (AgentLook.textureVisible).
   MeshPrimitive? prim;
 
+  /// `Render 3D Alpha`'s depth pre-draw of [prim] (AgentLook.predrawsDepth):
+  /// a second mesh component on [node], made the first time the set needs
+  /// it and shown while it does; [preDepthWanted] is this update's answer.
+  MeshComponent? preDepth;
+  MeshPrimitive? preDepthPrim;
+  Future<void>? preDepthLoading;
+  bool preDepthWanted = false;
+
   /// The TtMesh material the set draws with now ([asset]); the set swaps
   /// between [variants] as its alpha mode moves between the opaque, blend
   /// and add paths (drawAlphaMode: the texture instance's Alpha Mode key,
@@ -1832,6 +1840,81 @@ class LookBinding {
     return m;
   }
 
+  /// `Render 3D Alpha`'s depth pre-draw for [d] under [look]
+  /// (AgentLook.predrawsDepth): the set drawn once more ahead of the
+  /// render object's colour sets in the alpha pass, writing depth and no
+  /// colour, so its colour draw (LESSEQUAL, no depth write) shows only the
+  /// nearest surface [EXE 0x6a380f–0x6a389d]. The exe's pre-draw runs the
+  /// set's G-buffer program, which writes no colour into the main target;
+  /// here the blend fmat with depth write under a blend that keeps the
+  /// target (ZERO, ONE), its alpha test and UV transform the colour
+  /// draw's. Its sort key's sub is 0 (0x6a3895), the colour sets' the set
+  /// index + 2: the component's order bias takes the node's sub off.
+  void _usePreDepth(_Draw d, AgentLook look) {
+    final kind = _kindOf(d.tt, d.mode, look);
+    final want =
+        kind != DrawBlend.opaque &&
+        look.predrawsDepth(
+          d.tt.flags,
+          onAlphaPath: drawsOnAlphaPath(
+            d.tt,
+            instanceMode: look.textureInstance(d.tt.diffuseTexture).alphaMode,
+            forced: look.alphaForced,
+            agentAlphaPath: look.alphaPath,
+          ),
+        );
+    d.preDepthWanted = want;
+    if (want && d.preDepth == null && d.prim != null) {
+      d.preDepthLoading ??= loadTtMaterial(
+        blend: true,
+        depthWrite: true,
+        blendEquation: ttKeepTarget,
+        depthTest: look.renderDepthTest,
+      ).then((m) {
+        final p = d.prim;
+        if (p == null) return;
+        m.doubleSided = d.material.doubleSided;
+        _copyState(d, d.material, m);
+        final prim = MeshPrimitive(p.geometry, m)..castsShadow = false;
+        final sub = switch (_sortKey[d.node]) {
+          (final sub, _, _) => math.min(sub, 1023),
+          _ => 2,
+        };
+        final c = MeshComponent(Mesh.primitives(primitives: [prim]))
+          ..renderOrderBias = -0.4 * sub / 4194304;
+        d
+          ..preDepthPrim = prim
+          ..preDepth = c
+          ..variantLoaded = true;
+        d.node.addComponent(c);
+      });
+    }
+    if (d.preDepthPrim case final p?) {
+      if (want) _copyState(d, d.material, p.material as PreprocessedMaterial);
+      p.visible = want && (d.prim?.visible ?? false);
+    }
+  }
+
+  /// Copies [from]'s constants and [d]'s textures into [to].
+  void _copyState(_Draw d, PreprocessedMaterial from, PreprocessedMaterial to) {
+    final f = from.parameters, t = to.parameters;
+    for (final name in f.parameterNames) {
+      if (t.hasParameter(name)) t[name] = f.getParameter(name);
+    }
+    if (f.getTexture('diffuse_map') case final tex?) {
+      t.setTexture('diffuse_map', tex, sampler: d.diffuseSampler);
+    }
+    if (d.lightMap case final tex?) {
+      t.setTexture('light_map', tex, sampler: _lightMapSampler);
+    }
+    if (d.emissiveMap case final tex?) {
+      t.setTexture('emissive_map', tex, sampler: _emissiveSampler);
+    }
+    if (d.auxMap case final tex?) {
+      t.setTexture('aux_map', tex, sampler: _auxSampler);
+    }
+  }
+
   /// Swaps [d]'s set to [m] (variant [asset]) with the current material's
   /// state: its constants and textures.
   void _swapTo(_Draw d, String asset, PreprocessedMaterial m) {
@@ -2454,6 +2537,7 @@ class LookBinding {
         look.alphaForced,
         look.alphaPath,
         look.blendDepthWrite,
+        look.render3DAlpha,
       ];
       rebuild = !_sameInputs(o.inputs, inputs);
       if (rebuild) _rebuilt++;
@@ -2468,6 +2552,7 @@ class LookBinding {
         // alpha; a set that starts to glow joins the glow draws.
         d.mode = _modeOf(d.tt, look);
         _useVariant(o, d, look, d.mode);
+        _usePreDepth(d, look);
         if (!d.inGlow && glow != null && _glows(d, look)) {
           d.inGlow = true;
           _glowDraws.add((o.look.agent, d));
@@ -2476,6 +2561,7 @@ class LookBinding {
         // A variant that finished loading since.
         d.variantLoaded = false;
         _useVariant(o, d, look, d.mode);
+        _usePreDepth(d, look);
       }
       for (final k in changed) {
         d.material.parameters.setVec4(k, packed[k]!);
@@ -2506,6 +2592,18 @@ class LookBinding {
       }
       // `<diffuse stem> - Visible` (0x6a1ed4: the mesh pass skips the set).
       d.prim?.visible = !d.textureHidden && d.visibleKey;
+      if (d.preDepthPrim case final p?) {
+        p.visible = d.preDepthWanted && d.prim!.visible;
+        if (d.preDepthWanted && keysRead) {
+          final uv = d.statics['uv_xform'];
+          if (uv != null) {
+            (p.material as PreprocessedMaterial).parameters.setVec4(
+              'uv_xform',
+              uv,
+            );
+          }
+        }
+      }
       // `<stem> - Texture` (0x6a4790): chores swap the texture.
       _showTexture(d, d.lookTexture ?? d.overrideTexture);
       // VAR_SPECULAR_LIGHT follows this frame's slots (S2 §2).

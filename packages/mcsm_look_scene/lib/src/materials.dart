@@ -88,6 +88,18 @@ gpu.ColorBlendEquation? ttBlendEquation(DrawBlend kind) => switch (kind) {
   _ => null,
 };
 
+/// A blend that leaves the target as it is (colour and alpha ZERO, ONE):
+/// `Render 3D Alpha`'s depth pre-draw writes depth only (look_binding
+/// `_usePreDepth`).
+final ttKeepTarget = gpu.ColorBlendEquation(
+  colorBlendOperation: gpu.BlendOperation.add,
+  sourceColorBlendFactor: gpu.BlendFactor.zero,
+  destinationColorBlendFactor: gpu.BlendFactor.one,
+  alphaBlendOperation: gpu.BlendOperation.add,
+  sourceAlphaBlendFactor: gpu.BlendFactor.zero,
+  destinationAlphaBlendFactor: gpu.BlendFactor.one,
+);
+
 final _multiply = gpu.ColorBlendEquation(
   colorBlendOperation: gpu.BlendOperation.add,
   sourceColorBlendFactor: gpu.BlendFactor.destinationColor,

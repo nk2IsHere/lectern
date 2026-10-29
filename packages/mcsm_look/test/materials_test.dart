@@ -523,6 +523,27 @@ void main() {
       }).blendDepthWrite,
       isFalse,
     );
+    // Render 3D Alpha's depth pre-draw (0x6a2037, 0x6a380f): at a partial
+    // alpha on the alpha path, not for sets with Override3DAlpha (0x2000),
+    // not when the draw writes depth itself, not off the alpha path.
+    final ghost = look({
+      'Render Constant Alpha': 0.84,
+      'Render 3D Alpha': true,
+    });
+    expect(ghost.predrawsDepth(0x1c0, onAlphaPath: true), isTrue);
+    expect(ghost.predrawsDepth(0x21c0, onAlphaPath: true), isFalse);
+    expect(ghost.predrawsDepth(0x1c0, onAlphaPath: false), isFalse);
+    expect(
+      look({
+        'Render Constant Alpha': 1.0,
+        'Render 3D Alpha': true,
+      }).predrawsDepth(0x1c0, onAlphaPath: true),
+      isFalse,
+    );
+    expect(
+      look({'Render Constant Alpha': 0.5}).predrawsDepth(0, onAlphaPath: true),
+      isFalse,
+    );
     // Force As Alpha: Depth Write decides.
     expect(look({'Render Force As Alpha': true}).blendDepthWrite, isTrue);
     // The alpha-path flag (0x6a2005): Constant Alpha set (>= 0, any value
