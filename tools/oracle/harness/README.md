@@ -26,6 +26,25 @@ tools/oracle/harness/start.sh              # starts the game (no clicks) and wai
 
 `MCSM_VM=2|3` picks another VM, as for the other oracle tools. The harness stays in that VM's game folder until `deploy.sh --remove`; the old tools (`boot.sh`, `do.sh`, `run.sh`, `peek.sh`, `dt.sh`, cdb breakpoint scripts) work with it in place, also breakpoints on the addresses it hooks (they fire before its jump; `u` there shows `e9 …`).
 
+## Two oracles: the VM or Wine
+
+`MCSM_VM=1|2|3` (default 1) picks a Windows VM. `MCSM_ORACLE=wine` (or
+`--oracle=wine`) picks the Wine oracle instead: the same no-ASLR GameApp.exe
+with this DLL, under Wine 11 + DXVK on the workstation's RTX, in a headless
+Xvfb (`tools/oracle/wine/README.md`). It starts in ~2 s, so `restart` and
+`recover` are cheap; it listens on 7879; `fetch` copies from the prefix's
+C: drive; `deploy.sh`/`start.sh`/`stop.sh`/`recover.sh`/`gdb.sh` live in
+`tools/oracle/wine/`. Logic and state match VM 1 at the same fixed dt (see
+"Wine oracle" in `docs/memory/reference-exe-oracle.md`); its frames come from
+DXVK on the RTX, not WARP.
+
+The DLL is the same file for both. It forwards to the d3d9 named by
+`MCSM_HARNESS_REAL_D3D9` when that is set (else system32's, as before); a
+vtable patch that WriteProcessMemory refuses falls back to VirtualProtect.
+Under Wine only (ntdll exports `wine_get_version`) it also holds back
+`D3DPERF_*` forwarding until the game's own Direct3DCreate9(Ex) and ends
+winedbg's broken WoW64 break-in thread. In the VM nothing changes.
+
 ## Using it
 
 ```

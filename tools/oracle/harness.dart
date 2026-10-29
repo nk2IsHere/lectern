@@ -1,6 +1,9 @@
 // The Mac-side client of the exe harness (tools/oracle/harness/README.md):
 // talks JSON lines to the harness DLL inside the VM's GameApp.exe through
 //   ssh home-workstation ssh -p <vm port> -W 127.0.0.1:7878 mcsm@127.0.0.1
+// or, with MCSM_ORACLE=wine (--oracle=wine), to the Wine oracle's GameApp.exe
+// on the workstation itself (tools/oracle/wine/README.md): straight to
+// 127.0.0.1:7879 when run there, else `ssh -W 127.0.0.1:7879 home-workstation`.
 //
 //   dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] <command> [args...]
 //   dart tools/oracle/harness.dart run <script>   (one command per line, one connection)
@@ -12,15 +15,18 @@ import 'dart:io';
 import 'dart:math' as math;
 
 const usage = '''
-usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
+usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--port=P] [--pretty] [--slice=<slice dir>] [--timeout=<s>] <command> [args...]
+  (--oracle=wine or MCSM_ORACLE=wine: the Wine oracle on the workstation (port 7879) instead of VM N;
+   restart/recover/fetch then use tools/oracle/wine/wine-oracle.sh and the prefix's C: drive)
   (--slice names dialog node ids from that slice's flows/*.flow.json)
   (--timeout: each request's deadline, default 30 s; step/seek/wait/shot/debug-start scale it. On a timeout
    the client reads `status` twice: an unmoved frame while not paused prints "GAME HUNG at frame N (time T):
    run `recover`" and exits 3)
 
   hello | help | status | ping          greeting / the DLL's command list / frame, dt, gate, capture
-  recover                               after a hang: restart the game, or the VM when its SSH is silent (tools/oracle/recover.sh)
-  restart                               restart GameApp.exe in the VM (no clicks) and reconnect
+  recover                               after a hang: restart the game, or the VM when its SSH is silent (tools/oracle/recover.sh;
+                                        Wine: a gdb backtrace to logs/hang-*.txt, then kill by PID and start)
+  restart                               restart GameApp.exe in the VM (or Wine prefix) (no clicks) and reconnect
   call <cmd> [json-object]              any command, raw ({"cmd":<cmd>, ...json})
   lua <code>                            Lua on the main state (pcall); prints the returned values
   thread <code>                         Lua as the game's DoString (a script thread)
@@ -49,7 +55,9 @@ usage: dart tools/oracle/harness.dart [--vm=N] [--port=P] [--pretty] [--slice=<s
 ''';
 
 class Harness {
-  final Process proc;
+  final Stream<List<int>> _in;
+  final IOSink _out;
+  final void Function() _kill;
   Map<String, dynamic> hello = {};
   int nextId = 1;
   final events = <Map<String, dynamic>>[];
@@ -58,8 +66,8 @@ class Harness {
   final _hello = Completer<Map<String, dynamic>>();
   var _closed = false;
 
-  Harness(this.proc) {
-    proc.stdout
+  Harness(this._in, this._out, this._kill) {
+    _in
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen(
@@ -98,14 +106,33 @@ class Harness {
   }
 
   static Future<Harness> connect({int vm = 1, int port = 7878}) async {
+    if (oracle == 'wine' && wineLocal) {
+      // On the workstation itself: the game's socket is ours.
+      final s = await Socket.connect('127.0.0.1', port);
+      return _greet(Harness(s, s, s.destroy), () => s.destroy());
+    }
     final p = 2221 + vm;
-    final proc = await Process.start('ssh', [
-      '-T',
-      '-o',
-      'BatchMode=yes',
-      'home-workstation',
-      'ssh -T -o BatchMode=yes -o LogLevel=ERROR -p $p -W 127.0.0.1:$port mcsm@127.0.0.1',
-    ]);
+    final proc = await Process.start(
+      'ssh',
+      oracle == 'wine'
+          ? [
+              '-T',
+              '-o',
+              'BatchMode=yes',
+              '-o',
+              'LogLevel=ERROR',
+              '-W',
+              '127.0.0.1:$port',
+              'home-workstation',
+            ]
+          : [
+              '-T',
+              '-o',
+              'BatchMode=yes',
+              'home-workstation',
+              'ssh -T -o BatchMode=yes -o LogLevel=ERROR -p $p -W 127.0.0.1:$port mcsm@127.0.0.1',
+            ],
+    );
     proc.stderr.transform(utf8.decoder).listen((s) {
       for (final l in const LineSplitter().convert(s)) {
         if (l.contains('post-quantum') ||
@@ -118,11 +145,14 @@ class Harness {
         stderr.writeln('ssh: $l');
       }
     });
-    final h = Harness(proc);
+    return _greet(Harness(proc.stdout, proc.stdin, proc.kill), proc.kill);
+  }
+
+  static Future<Harness> _greet(Harness h, void Function() kill) async {
     try {
       h.hello = await h._hello.future.timeout(const Duration(seconds: 30));
     } catch (_) {
-      proc.kill();
+      kill();
       throw StateError(
         'no greeting from the harness (game not running, DLL not loaded, VM paused, or the game hung): try `recover`',
       );
@@ -144,10 +174,10 @@ class Harness {
     // The DLL answers a main-thread command with an error once the main
     // thread hasn't taken it (or returned from it) by then: just inside ours.
     final server = math.max(5, limit.inSeconds - 2);
-    proc.stdin.writeln(
+    _out.writeln(
       jsonEncode({'id': id, 'cmd': cmd, 'server_timeout': server, ...args}),
     );
-    await proc.stdin.flush();
+    await _out.flush();
     // Every request has a deadline (`--timeout`, default 30 s; long commands
     // pass their own): no silent infinite waits on a hung game.
     final m = await c.future.timeout(
@@ -165,8 +195,10 @@ class Harness {
   Future<void> pump(Duration d) => Future.delayed(d);
 
   Future<void> close() async {
-    await proc.stdin.close();
-    proc.kill();
+    try {
+      await _out.close();
+    } catch (_) {}
+    _kill();
   }
 }
 
@@ -338,7 +370,64 @@ List<String> splitLine(String line) {
 
 int vm = 1;
 
+/// `vm` (the Windows VMs) or `wine` (the Wine oracle on the workstation host).
+String oracle = 'vm';
+
+/// The Wine oracle's directory on the workstation (prefix, logs, scripts).
+String get wineDir =>
+    Platform.environment['MCSM_WINE_DIR'] ??
+    '/mnt/storagelinux/mcsm/agents/winecle';
+
+/// Whether this client runs on the workstation, next to the Wine oracle.
+bool get wineLocal => Directory('$wineDir/prefix').existsSync();
+
+/// A path in the game (`C:\mcsm\oracle\…`) as a path on the workstation.
+String winePath(String p) {
+  final m = RegExp(r'^([A-Za-z]):[\\/]?(.*)$').firstMatch(p);
+  if (m == null) return p;
+  if (m[1]!.toLowerCase() != 'c') throw HarnessError('only C: is mapped: $p');
+  return '$wineDir/prefix/drive_c/${m[2]!.replaceAll('\\', '/')}';
+}
+
+/// Runs tools/oracle/wine/wine-oracle.sh (deployed to $wineDir/bin) on the
+/// workstation, with its output on ours.
+Future<int> wineOracle(List<String> args) async {
+  final cmd = ['$wineDir/bin/wine-oracle.sh', ...args];
+  final p = wineLocal
+      ? await Process.start(
+          cmd.first,
+          cmd.sublist(1),
+          mode: ProcessStartMode.inheritStdio,
+        )
+      : await Process.start('ssh', [
+          '-o',
+          'BatchMode=yes',
+          'home-workstation',
+          cmd.join(' '),
+        ], mode: ProcessStartMode.inheritStdio);
+  return p.exitCode;
+}
+
 Future<void> fetch(String vmDir, String localDir) async {
+  if (oracle == 'wine') {
+    final src = winePath(vmDir);
+    await Directory(localDir).create(recursive: true);
+    final r = wineLocal
+        ? await Process.run('cp', ['-r', src, localDir])
+        : await Process.run('scp', [
+            '-q',
+            '-r',
+            '-o',
+            'BatchMode=yes',
+            'home-workstation:$src',
+            localDir,
+          ]);
+    if (r.exitCode != 0) throw HarnessError('fetch: ${r.stderr}');
+    print(
+      'fetched $vmDir -> $localDir/${src.split('/').where((s) => s.isNotEmpty).last}',
+    );
+    return;
+  }
   final p = 2221 + vm;
   final w = vm == 1
       ? '/mnt/storagelinux/mcsm/oracle'
@@ -408,6 +497,11 @@ Future<Harness> get curH async =>
 Future<void> restart() async {
   await _cur?.close();
   _cur = null;
+  if (oracle == 'wine') {
+    if (await wineOracle(['start']) != 0) throw HarnessError('restart failed');
+    out(await (await curH).call('status'));
+    return;
+  }
   final o = File.fromUri(Platform.script).parent.path;
   final r = await Process.run(
     '$o/vm.sh',
@@ -463,6 +557,11 @@ Future<bool> runCommand(List<String> a) async {
     // is silent (prints its progress).
     await _cur?.close();
     _cur = null;
+    if (oracle == 'wine') {
+      if (await wineOracle(['recover']) != 0)
+        throw HarnessError('recover failed');
+      return true;
+    }
     final o = File.fromUri(Platform.script).parent.path;
     final p = await Process.start(
       '$o/recover.sh',
@@ -652,11 +751,15 @@ Future<bool> _local(List<String> a) async {
 
 Future<void> main(List<String> argv) async {
   final args = <String>[];
+  oracle = Platform.environment['MCSM_ORACLE'] ?? oracle;
+  int? portArg;
   for (final a in argv) {
-    if (a.startsWith('--vm=')) {
+    if (a.startsWith('--oracle=')) {
+      oracle = a.substring(9);
+    } else if (a.startsWith('--vm=')) {
       vm = int.parse(a.substring(5));
     } else if (a.startsWith('--port=')) {
-      port = int.parse(a.substring(7));
+      portArg = int.parse(a.substring(7));
     } else if (a.startsWith('--slice=')) {
       slice = a.substring(8);
     } else if (a.startsWith('--timeout=')) {
@@ -670,6 +773,12 @@ Future<void> main(List<String> argv) async {
     }
   }
   vm = int.tryParse(Platform.environment['MCSM_VM'] ?? '') ?? vm;
+  if (oracle != 'vm' && oracle != 'wine') {
+    stderr.writeln('--oracle / MCSM_ORACLE must be vm or wine, not $oracle');
+    exit(2);
+  }
+  // The Wine oracle's harness listens on 7879 (MCSM_HARNESS_PORT in wine-oracle.sh).
+  port = portArg ?? (oracle == 'wine' ? 7879 : 7878);
   if (args.isEmpty || args[0] == '-h' || args[0] == '--help') {
     stdout.write(usage);
     return;
