@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--snapshots=on|off|read|write] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -48,6 +48,9 @@ class PlayerArgs {
     this.cull = 'on',
     this.sim = 'inline',
     this.preload = true,
+    this.snapshotRead = true,
+    this.snapshotWrite = true,
+    this.snapshotWriteAsked = false,
     this.prewarm = false,
     this.uiPreload = false,
     this.sharedTargets = true,
@@ -172,6 +175,18 @@ class PlayerArgs {
   /// into a scene-scoped cache (on, the default); off plays as before
   /// (decodes at first play). Captures never preload.
   final bool preload;
+
+  /// `--snapshots=on|off|read|write` (spec 2026-10-29-state-snapshots):
+  /// [snapshotRead] — a `--start-at=t:` along a recording starts from the
+  /// latest of its run's snapshots before the target instead of the
+  /// route's start; [snapshotWrite] — a recording run writes the game's
+  /// state into `<run>/snapshots` at scene opens and every 180 s. Real time
+  /// defaults to on, a capture to read (a capture without a recording
+  /// writes its own by frame count).
+  final bool snapshotRead, snapshotWrite;
+
+  /// Whether `--snapshots` was given (a capture writes only then).
+  final bool snapshotWriteAsked;
 
   /// `--sim` (perf plan C2): where the game simulation runs — `isolate`
   /// (its own isolate, real time's default: its tick overlaps the paint) or
@@ -358,6 +373,7 @@ class PlayerArgs {
         'cull',
         'sim',
         'preload',
+        'snapshots',
         'mixer',
         'prewarm',
         'ui-preload',
@@ -561,6 +577,15 @@ class PlayerArgs {
         final v when v == 'native' || v == 'dart' => v,
         final v => throw UsageError('--mixer wants native or dart, got "$v"'),
       },
+      snapshotRead: switch (_snapshots(opts)) {
+        'on' || 'read' => true,
+        _ => false,
+      },
+      snapshotWrite: switch (_snapshots(opts)) {
+        'on' || 'write' => true,
+        _ => false,
+      },
+      snapshotWriteAsked: opts['snapshots'] != null,
       preload: switch (opts['preload'] ?? 'on') {
         'on' => true,
         'off' => false,
@@ -744,3 +769,12 @@ class InputDevice {
   @override
   int get hashCode => Object.hash(kind, pad, match);
 }
+
+/// `--snapshots`' value (real time: on, a capture: read).
+String _snapshots(Map<String, String> opts) =>
+    switch (opts['snapshots'] ?? (opts['capture'] == null ? 'on' : 'read')) {
+      final v when const {'on', 'off', 'read', 'write'}.contains(v) => v,
+      final v => throw UsageError(
+        '--snapshots wants on, off, read or write, got "$v"',
+      ),
+    };

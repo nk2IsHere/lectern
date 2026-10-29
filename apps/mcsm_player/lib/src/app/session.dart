@@ -438,6 +438,7 @@ class Session {
     String? script,
     bool noRoute = false,
     Map<String, Object?>? start,
+    String? startAt,
   }) async {
     await Scene.initializeStaticResources();
     await Scene.preload();
@@ -450,6 +451,9 @@ class Session {
       script: script,
       noRoute: noRoute,
       start: start,
+      // A `t:` fast-forward that follows starts from a snapshot when one
+      // fits (state snapshots spec R3).
+      restoreAt: startAt == null ? null : FastForwardTarget.parse(startAt).time,
     );
     // The game simulation: on its own isolate (real time; its tick overlaps
     // the paint) or in this one (capture, --sim=inline).

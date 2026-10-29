@@ -87,7 +87,10 @@ class AudioBridge {
   final _ids = <String, (String, SliceAgent)>{};
 
   final Runtime rt;
-  final AudioSink sink;
+
+  /// Where the commands go (a fast-forward plays the bridge into a sink
+  /// that drops them, then [resync]s the real one).
+  AudioSink sink;
 
   /// Overrides for `Audio Logic Properties` (tests). The values are the
   /// `logic_game` agent's live floats (REPORT-bridge: found by Symbol

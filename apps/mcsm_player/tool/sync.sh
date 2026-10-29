@@ -2,7 +2,7 @@
 # Mirrors mcsm_player and the packages it path-depends on to the APFS toolchain
 # image (tools/toolchain/sync.sh). Prints the app's work dir.
 set -e
-root=$(${0:A:h:h:h:h}/tools/toolchain/sync.sh packages/mcsm_chore packages/mcsm_runtime packages/mcsm_lua packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene packages/mcsm_math packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_cargo packages/mcsm_pad packages/mcsm_look packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_jobs packages/mcsm_paths third_party/flutter_scene third_party/flutter_gpu apps/mcsm_player)
+root=$(${0:A:h:h:h:h}/tools/toolchain/sync.sh packages/mcsm_chore packages/mcsm_runtime packages/mcsm_lua packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene packages/mcsm_math packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_cargo packages/mcsm_pad packages/mcsm_look packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_jobs packages/mcsm_paths packages/mcsm_snap third_party/flutter_scene third_party/flutter_gpu apps/mcsm_player)
 app=$root/apps/mcsm_player
 # flutter build re-resolves only when the app's own pubspec changes, so a path
 # package's new dependency (mcsm_audio_out → mcsm_cargo) left a stale package

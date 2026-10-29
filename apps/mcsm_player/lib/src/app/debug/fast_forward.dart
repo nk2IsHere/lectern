@@ -69,6 +69,7 @@ class FastForwardResult {
 /// [autopilot] answers the struggles and QTEs on top (past the recording's
 /// end only).
 /// [onProgress] is called every 300 frames; the loop yields there.
+/// [afterTick] runs after each frame (the audio bridge's update).
 Future<FastForwardResult> fastForwardGame(
   GameSession game,
   FastForwardTarget target, {
@@ -78,6 +79,7 @@ Future<FastForwardResult> fastForwardGame(
   double limit = 1200,
   double stall = 90,
   void Function(double time)? onProgress,
+  void Function()? afterTick,
 }) async {
   final rt = game.runtime;
   final start = rt.time;
@@ -139,6 +141,7 @@ Future<FastForwardResult> fastForwardGame(
       autopilot?.beforeTick();
     }
     game.tick(dt);
+    afterTick?.call();
     frames++;
     if (reached()) return FastForwardResult(true, frames, 'target');
     if (game.sliceEnded != null) {

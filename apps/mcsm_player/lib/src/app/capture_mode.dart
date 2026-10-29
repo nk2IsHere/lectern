@@ -15,7 +15,7 @@ import 'viewport.dart';
 /// each `--at` time plus `events.jsonl` into the capture directory.
 Future<void> runCapture(PlayerArgs a, {required Log log}) async {
   AgentBounds.enabled = a.cull != 'off';
-  final s = await Session.open(a, log: log);
+  final s = await Session.open(a, log: log, startAt: a.startAt);
   // The capture's size is the game's device (the window, WindowOp); the
   // screen inside it follows the game's aspect (screenRect).
   s.sim.post(WindowOp(a.width, a.height));

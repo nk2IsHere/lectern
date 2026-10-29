@@ -182,6 +182,7 @@ class _PlayerHostState extends State<PlayerHost> {
       script: script,
       noRoute: none,
       start: start,
+      startAt: startAt,
     );
     if (startAt != null) {
       final target = FastForwardTarget.parse(startAt);

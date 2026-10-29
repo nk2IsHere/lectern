@@ -4,12 +4,14 @@
 // (mcsm_game's sim boundary); in real time it runs on its own isolate.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart'
     show AudioOutput, NativeAudioEngine, RemoteAudioSink, SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_snap/mcsm_snap.dart' show SnapRegistry;
 
 import '../app/args.dart';
 import '../app/debug/dump.dart';
@@ -34,6 +36,10 @@ typedef SimStart = ({
   String? script,
   bool noRoute,
   Map<String, Object?>? start,
+  // A `t:` fast-forward target that follows the open: the route's latest
+  // snapshot before it is restored instead of booting (state snapshots
+  // spec R3).
+  double? restoreAt,
 });
 
 /// The game side of a player session.
@@ -157,22 +163,53 @@ class SimHost {
           ),
       };
     }
-    late final GameSession game;
-    game = GameSession(
-      a.slice,
-      store: store,
-      log: (m) {
-        if (seen.add(m)) log('dev: $m');
-      },
-      time: clocked ? () => seed + game.clock.floor() : () => a.seed,
-      dt: 1 / 60,
-      // Real time preloads on worker isolates (perf spec R4); captures keep
-      // the synchronous loads.
-      preload: a.capture == null,
-    );
+    GameSession make() {
+      late final GameSession game;
+      return game = GameSession(
+        a.slice,
+        store: store,
+        log: (m) {
+          if (seen.add(m)) log('dev: $m');
+        },
+        time: clocked ? () => seed + game.clock.floor() : () => a.seed,
+        dt: 1 / 60,
+        // Real time preloads on worker isolates (perf spec R4); captures
+        // keep the synchronous loads.
+        preload: a.capture == null,
+      );
+    }
+
+    var game = make();
+    // A `t:` target along a recording: its run's latest snapshot before
+    // the target, when one fits the route (state snapshots spec R3); the
+    // fast-forward plays the route on from there.
+    final registry = snapshotRegistry();
+    GameSnapshot? restored;
+    SnapshotTail? tail;
+    if (replay != null && a.snapshotRead) {
+      if (start?.restoreAt case final at?) {
+        if (GameSnapshot.latestBeforeTime(replay, time: at) case final snap?) {
+          final sw = Stopwatch()..start();
+          try {
+            tail = game.readSnapshot(registry, snap.body());
+            replay.skipTo(snap.frames);
+            restored = snap;
+            log(
+              'snapshot: ${snap.path} (t ${snap.time.toStringAsFixed(3)}, '
+              'route frame ${snap.frames}) read in ${sw.elapsedMilliseconds} ms',
+            );
+          } on Object catch (e) {
+            log('snapshot: ${snap.path} not read ($e); the route from its start');
+            game.stopPreloading();
+            game = make();
+          }
+        }
+      }
+    }
     game.onFrameTime = qteProbe(game, (m) => log('qte: $m'));
-    // --render-quality pins what Project.lua passes (RenderSetCurQualityLevel).
-    if (a.renderQuality case final q?) {
+    // --render-quality pins what Project.lua passes (RenderSetCurQualityLevel)
+    // (a restored game has its pin and level from the snapshot).
+    if (a.renderQuality case final q? when restored == null) {
       game
         ..renderQualityPin = q
         ..setRenderQuality(q);
@@ -186,10 +223,12 @@ class SimHost {
         runStart?['kind'] as String? ??
         (game.slice.isEpisode ? 'episode' : 'treehouse');
     runStart = {...?runStart, 'kind': kind};
-    // A replayed route boots on its recorded device (the window); a live
-    // run's window arrives as a WindowOp before the first tick.
-    replay?.bootWindow(game);
-    bootRun(game, runStart);
+    if (restored == null) {
+      // A replayed route boots on its recorded device (the window); a live
+      // run's window arrives as a WindowOp before the first tick.
+      replay?.bootWindow(game);
+      bootRun(game, runStart);
+    }
     if (runStart['choices'] case final String c) {
       final asked = runStart['choicesAsked'];
       log(
@@ -205,9 +244,35 @@ class SimHost {
       ..autopilotLive = a.autopilot
       ..route = replay
       ..dumpAt = a.dumpAt
+      .._registry = registry
+      .._tail = tail
+      .._bridgeBehind = restored?.header['bridgeBehind'] == true
+      ..restored = restored
       ..recorder = a.capture == null
-          ? InputRecorder(game, seed: seed, slice: a.slice, start: runStart)
+          ? (restored == null
+                ? InputRecorder(
+                    game,
+                    seed: seed,
+                    slice: a.slice,
+                    start: runStart,
+                  )
+                // A restored run records on from the route's frames before
+                // the snapshot (its recording is the route's, then its own).
+                : InputRecorder.resume(
+                    game,
+                    seed: seed,
+                    lines: replay!.prefixLines(restored.frames),
+                    slice: a.slice,
+                    start: runStart,
+                  ))
           : null;
+    // A capture writes its own snapshots only when asked (--snapshots=on or
+    // write), under its directory.
+    if (a.capture != null &&
+        a.snapshotWrite &&
+        a.snapshotWriteAsked) {
+      s._snapshotsTo('${a.capture}/snapshots');
+    }
     if (replay == null && a.inputDevice.kind != InputKind.auto) {
       s._startInput = a.inputDevice.kind;
     }
@@ -330,6 +395,15 @@ class SimHost {
           // MCSM_AUDIO_3D=off: events at FMOD's default 3D attributes (A/B).
           spatial: Platform.environment['MCSM_AUDIO_3D'] != 'off',
         );
+        // A restored game's bridge takes the snapshot's channels; what was
+        // playing starts again on this output (resync) after the
+        // fast-forward that follows, or before the next frame.
+        if (_tail case final t?) {
+          _tail = null;
+          if (t.read(s.bridge!, env: {AudioBridge: s.bridge})) {
+            _resyncPending = true;
+          }
+        }
       }
     }
   }
@@ -383,8 +457,33 @@ class SimHost {
   /// The game's state now, without a tick (after the open, a fast-forward).
   FrameSnapshot snapshot() => extractor.extract(timings: _takeTimings());
 
+  /// The bridge's channels are the game's but not yet on the output (a
+  /// restored bridge): [resync] before the next frame.
+  bool _resyncPending = false;
+
+  /// A restored bridge one frame behind the game (its snapshot was taken
+  /// before the bridge's update of that frame): the update runs, its
+  /// commands dropped, before the [resync].
+  bool _bridgeBehind = false;
+
+  void _catchUpBridge() {
+    final b = bridge;
+    if (!_bridgeBehind || b == null) return;
+    _bridgeBehind = false;
+    final out = b.sink;
+    b
+      ..sink = const _DropSink()
+      ..update()
+      ..sink = out;
+  }
+
   /// One game frame of [dt] seconds.
   FrameSnapshot tick(double dt) {
+    if (_resyncPending) {
+      _resyncPending = false;
+      _catchUpBridge();
+      bridge?.resync();
+    }
     final sw = Stopwatch()..start();
     if (replaying) {
       dt = route!.beforeTick(game)!;
@@ -492,6 +591,78 @@ class SimHost {
     final sw = Stopwatch()..start();
     bridge?.update();
     _time('bridge', sw.elapsedMicroseconds / 1000);
+    // The frame is complete (game and bridge): a snapshot, when one is due.
+    snapshotIfDue();
+  }
+
+  // State snapshots (spec 2026-10-29-state-snapshots): the registry with
+  // the bridge's codecs, a restored game's unread tail (the bridge's
+  // state), and where and when this run writes its own.
+  late SnapRegistry _registry;
+  SnapshotTail? _tail;
+
+  /// The snapshot this game was restored from (null: booted).
+  GameSnapshot? restored;
+  String? _snapshotDir;
+  final _schedule = SnapshotSchedule.fromEnvironment();
+  bool _snapshotFailed = false;
+
+  /// The codecs a player snapshot needs (the game's and the audio
+  /// bridge's).
+  static SnapRegistry snapshotRegistry() =>
+      gameSnapRegistry(extra: registerBridgeSnap);
+
+  void _snapshotsTo(String dir) {
+    _snapshotDir = dir;
+    _schedule.taken(game);
+  }
+
+  /// Writes a snapshot when the schedule says one is due. [bridgeBehind]:
+  /// the frame's bridge update hasn't run yet (the sim isolate writes at a
+  /// frame whose new scene the player is still loading, where it waits
+  /// anyway; the restore runs that update first).
+  void snapshotIfDue({bool bridgeBehind = false}) {
+    if (_snapshotDir == null || _snapshotFailed) return;
+    final why = _schedule.due(game, held: bridgeBehind);
+    if (why == null) return;
+    _schedule.taken(game);
+    final sw = Stopwatch()..start();
+    final Uint8List body;
+    try {
+      body = game.writeSnapshot(_registry, tail: bridge);
+    } on Object catch (e, st) {
+      // A state the codecs miss: reported once, and the run goes on
+      // without snapshots.
+      _snapshotFailed = true;
+      _log('snapshot: not written ($e)\n$st');
+      return;
+    }
+    final ms = sw.elapsedMicroseconds / 1000;
+    _time('snapshot.write', ms);
+    // The route frames so far and their hash: the recording's (a capture
+    // without one: its route's, else the frame count).
+    final rec = recorder;
+    final frames = rec?.frames ?? route?.played ?? game.frame;
+    final hash = rec?.routeHash ?? route?.hashAt(frames) ?? 0;
+    final header = snapshotHeader(
+      game,
+      frames: frames,
+      routeHash: hash,
+      bodyBytes: body.length,
+      writeMs: ms,
+      reason: why,
+    );
+    if (bridgeBehind && bridge != null) header['bridgeBehind'] = true;
+    final path = '$_snapshotDir/${snapshotFileName(frames)}';
+    final t = game.runtime.time;
+    writeSnapshotFile(path, header, body, pruneAt: t).then(
+      (size) => _log(
+        'snapshot ($why) at ${t.toStringAsFixed(2)} s: '
+        '${snapshotSize(body.length)} → ${snapshotSize(size)} on disk, '
+        'written in ${ms.toStringAsFixed(1)} ms',
+      ),
+      onError: (Object e) => _log('snapshot: $path not written ($e)'),
+    );
   }
 
   /// The string [a] shows (one isolate: read as the player lays it out).
@@ -525,6 +696,14 @@ class SimHost {
     // passes never plays (the first frame after asks for its scene).
     final p = audioPreload;
     p?.detach();
+    // The bridge follows the game on the way into a sink that drops its
+    // commands; at the target what was playing then starts on the output
+    // (resync), as it plays in a run that got there in real time, whether
+    // the game started at the route's start or at a snapshot.
+    final b = bridge;
+    _catchUpBridge();
+    final out = b?.sink;
+    if (b != null) b.sink = const _DropSink();
     final f = fastForwardGame(
       game,
       target,
@@ -532,12 +711,17 @@ class SimHost {
       script: script,
       autopilot: autopilot,
       onProgress: onProgress,
+      afterTick: b?.update,
     );
-    // A capture's audio.wav starts where the fast-forward stops (nothing
-    // played on the way: the bridge wasn't updated).
+    // A capture's audio.wav starts where the fast-forward stops.
     final done = f.whenComplete(() {
       if (lockstep case final l?) {
         l.engine.position = (game.runtime.time * 48000).round();
+      }
+      if (b != null) {
+        b.sink = out!;
+        _resyncPending = false;
+        b.resync();
       }
     });
     return p == null ? done : done.whenComplete(p.attach);
@@ -556,6 +740,10 @@ class SimHost {
   void recordTo(String path) {
     _runDir = File(path).parent.path;
     recorder?.sinkTo(File(path).openWrite());
+    // The run's snapshots go beside its recording.
+    if (args.snapshotWrite && recorder != null) {
+      _snapshotsTo('$_runDir/snapshots');
+    }
   }
 
   /// F12: `dumps/<n>/` under [runDir] (state, [screenshot], route).
@@ -656,4 +844,13 @@ class GameAudioScenes implements AudioScenes {
 
   @override
   String? get camera => game.scenes.bottomScene?.camera?.name;
+}
+
+/// An audio sink that drops every command (the bridge during a
+/// fast-forward).
+class _DropSink implements AudioSink {
+  const _DropSink();
+
+  @override
+  void command(AudioCommand c, {double? at}) {}
 }
