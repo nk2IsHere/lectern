@@ -37,12 +37,20 @@ static REAL: OnceLock<Real> = OnceLock::new();
 
 fn real() -> &'static Real {
     REAL.get_or_init(|| {
-        // The system directory: System32, which WOW64 maps to SysWOW64 for us.
-        let mut buf = [0u16; 260];
-        // SAFETY: the buffer is ours and its length is passed.
-        let n = unsafe { GetSystemDirectoryW(Some(&mut buf)) } as usize;
-        let mut path: Vec<u16> = buf[..n.min(buf.len())].to_vec();
-        path.extend("\\d3d9.dll".encode_utf16());
+        // MCSM_HARNESS_REAL_D3D9 names the d3d9 to forward to (under Wine:
+        // DXVK's, or apitrace's wrapper in front of it); otherwise the system
+        // directory's: System32, which WOW64 maps to SysWOW64 for us.
+        let mut path: Vec<u16> = match std::env::var("MCSM_HARNESS_REAL_D3D9") {
+            Ok(p) if !p.is_empty() => p.encode_utf16().collect(),
+            _ => {
+                let mut buf = [0u16; 260];
+                // SAFETY: the buffer is ours and its length is passed.
+                let n = unsafe { GetSystemDirectoryW(Some(&mut buf)) } as usize;
+                let mut path: Vec<u16> = buf[..n.min(buf.len())].to_vec();
+                path.extend("\\d3d9.dll".encode_utf16());
+                path
+            }
+        };
         path.push(0);
         // SAFETY: a NUL-terminated wide path.
         let module = unsafe { LoadLibraryW(PCWSTR(path.as_ptr())) }.unwrap_or(HMODULE(std::ptr::null_mut()));
@@ -70,8 +78,17 @@ fn real() -> &'static Real {
     })
 }
 
-pub fn perf() -> &'static Perf {
-    &real().perf
+/// The real DLL's `D3DPERF_*` set, or None under Wine before the game's
+/// `Direct3DCreate9(Ex)` loaded it: Wine answers a later
+/// `LoadLibrary("d3d9.dll")` by name with another module of that base name
+/// once one is loaded (DXVK, apitrace's real DLL), so the game would skip the
+/// harness. Until then the calls answer as d3d9 does with no profiler
+/// attached (d3dx9 asks `D3DPERF_GetStatus` at load).
+pub fn perf() -> Option<&'static Perf> {
+    if REAL.get().is_none() && crate::wine::is_wine() {
+        return None;
+    }
+    Some(&real().perf)
 }
 
 /// # Safety

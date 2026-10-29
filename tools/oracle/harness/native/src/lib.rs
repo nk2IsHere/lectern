@@ -20,6 +20,7 @@ mod lua;
 mod pad;
 mod server;
 mod trace;
+mod wine;
 
 use std::ffi::c_void;
 use std::sync::Once;
@@ -44,6 +45,7 @@ fn init() {
             }
             Err(e) => log::line(&format!("exe hooks off: {e}")),
         }
+        wine::install();
         game::start_watchdog();
         server::start();
     });
@@ -80,28 +82,28 @@ pub unsafe extern "system" fn Direct3DCreate9Ex(sdk: u32, out: *mut *mut c_void)
 #[no_mangle]
 pub unsafe extern "system" fn D3DPERF_BeginEvent(col: u32, name: *const u16) -> i32 {
     // SAFETY: forwards to the system export with the caller's arguments.
-    unsafe { d3d::perf().begin_event.map_or(0, |f| f(col, name)) }
+    unsafe { d3d::perf().and_then(|p| p.begin_event).map_or(0, |f| f(col, name)) }
 }
 /// # Safety
 /// As the system export.
 #[no_mangle]
 pub unsafe extern "system" fn D3DPERF_EndEvent() -> i32 {
     // SAFETY: forwards to the system export.
-    unsafe { d3d::perf().end_event.map_or(0, |f| f()) }
+    unsafe { d3d::perf().and_then(|p| p.end_event).map_or(0, |f| f()) }
 }
 /// # Safety
 /// As the system export.
 #[no_mangle]
 pub unsafe extern "system" fn D3DPERF_GetStatus() -> u32 {
     // SAFETY: forwards to the system export.
-    unsafe { d3d::perf().get_status.map_or(0, |f| f()) }
+    unsafe { d3d::perf().and_then(|p| p.get_status).map_or(0, |f| f()) }
 }
 /// # Safety
 /// As the system export.
 #[no_mangle]
 pub unsafe extern "system" fn D3DPERF_QueryRepeatFrame() -> i32 {
     // SAFETY: forwards to the system export.
-    unsafe { d3d::perf().query_repeat_frame.map_or(0, |f| f()) }
+    unsafe { d3d::perf().and_then(|p| p.query_repeat_frame).map_or(0, |f| f()) }
 }
 /// # Safety
 /// As the system export.
@@ -109,7 +111,7 @@ pub unsafe extern "system" fn D3DPERF_QueryRepeatFrame() -> i32 {
 pub unsafe extern "system" fn D3DPERF_SetMarker(col: u32, name: *const u16) {
     // SAFETY: forwards to the system export with the caller's arguments.
     unsafe {
-        if let Some(f) = d3d::perf().set_marker {
+        if let Some(f) = d3d::perf().and_then(|p| p.set_marker) {
             f(col, name)
         }
     }
@@ -120,7 +122,7 @@ pub unsafe extern "system" fn D3DPERF_SetMarker(col: u32, name: *const u16) {
 pub unsafe extern "system" fn D3DPERF_SetOptions(options: u32) {
     // SAFETY: forwards to the system export with the caller's argument.
     unsafe {
-        if let Some(f) = d3d::perf().set_options {
+        if let Some(f) = d3d::perf().and_then(|p| p.set_options) {
             f(options)
         }
     }
@@ -131,7 +133,7 @@ pub unsafe extern "system" fn D3DPERF_SetOptions(options: u32) {
 pub unsafe extern "system" fn D3DPERF_SetRegion(col: u32, name: *const u16) {
     // SAFETY: forwards to the system export with the caller's arguments.
     unsafe {
-        if let Some(f) = d3d::perf().set_region {
+        if let Some(f) = d3d::perf().and_then(|p| p.set_region) {
             f(col, name)
         }
     }
