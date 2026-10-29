@@ -23,10 +23,8 @@ void registerRuntimeSnap(SnapRegistry reg) {
     ..codec<PropSet>(
       'rt.PropSet',
       writeNew: (w, o) {
-        w
-          ..str(o.name)
-          ..int_(o.id)
-          ..strOrNull(o.storeKey);
+        _writeSetName(w, o.name, o.storeKey);
+        w.int_(o.id);
         // A set with an origin is the reader's own copy (its state follows
         // unless it is pristine).
         final origin = o.snapOrigin;
@@ -34,7 +32,8 @@ void registerRuntimeSnap(SnapRegistry reg) {
         if (origin != null) w.strs(origin);
       },
       make: (r) {
-        final name = r.str(), id = r.int_(), key = r.strOrNull();
+        final (name, key) = _readSetName(r);
+        final id = r.int_();
         if (r.boolean()) {
           final origin = r.strs();
           final find = r.env[PropSetOrigins] as PropSetOrigins?;
@@ -113,4 +112,50 @@ void registerRuntimeSnap(SnapRegistry reg) {
       'rt.handleGone',
       (a) => (a[0]! as Runtime).handleGone(a[1]! as ChoreHandle),
     );
+}
+
+// A set's name and store key, short: an agent's four sets share the
+// qualified name after their prefix (one string in the stream), and the
+// store key is mostly the name or `runtime:` + the name.
+const _setPrefixes = [
+  '',
+  'agent-runtime:',
+  'agent-scene:',
+  'agent-transient:',
+  'agent:',
+];
+
+void _writeSetName(SnapWriter w, String name, String? key) {
+  var p = 0;
+  for (var i = 1; i < _setPrefixes.length; i++) {
+    if (name.startsWith(_setPrefixes[i])) {
+      p = i;
+      break;
+    }
+  }
+  w
+    ..uint(p)
+    ..str(name.substring(_setPrefixes[p].length));
+  if (key == null) {
+    w.uint(0);
+  } else if (key == name) {
+    w.uint(1);
+  } else if (key.length == name.length + 8 && key == 'runtime:$name') {
+    w.uint(2);
+  } else {
+    w
+      ..uint(3)
+      ..str(key);
+  }
+}
+
+(String, String?) _readSetName(SnapReader r) {
+  final name = _setPrefixes[r.uint()] + r.str();
+  final key = switch (r.uint()) {
+    0 => null,
+    1 => name,
+    2 => 'runtime:$name',
+    _ => r.str(),
+  };
+  return (name, key);
 }

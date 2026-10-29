@@ -233,8 +233,12 @@ class Runtime {
       if (!_viewing) onTouch?.call('set', agent, entry);
       final r = agentRuntimeSet(agent, entry: a);
       final sceneProps = agentSceneSet(agent, entry: a);
+      final fresh = sceneProps.ownKeys.isEmpty && sceneProps.parents.isEmpty;
       if (a != null) fillAgentSet(sceneProps, a.json);
       r.addParent(sceneProps);
+      // Keys as the manifest fills them: a snapshot names the entry instead
+      // of writing them (until a key changes).
+      if (a != null && fresh) sceneProps.snapKeysFrom = a;
       x
         ..addParent(agentTransientSet(agent, entry: a)..addParent(r))
         ..writeTarget = r;
@@ -276,20 +280,8 @@ class Runtime {
   /// `parents` (slices from plan 4d-1), else its `keys` (types inferred) and
   /// `props`.
   void fillAgentSet(PropSet s, Map<String, Object?> json) {
-    final local = (json['localKeys'] as Map?)?.cast<String, Object?>();
-    if (local != null) {
-      for (final MapEntry(:key, :value) in local.entries) {
-        final v = value as Map;
-        s.put(
-          PropertyStore.parseKey(key),
-          PropValue(v['type'] as String, v['value']),
-        );
-      }
-    } else {
-      final keys = (json['keys'] as Map?)?.cast<String, Object?>() ?? {};
-      for (final MapEntry(:key, :value) in keys.entries) {
-        s.put(keyOf(key), PropValue(inferPropType(value), value));
-      }
+    for (final (k, v) in manifestAgentKeys(json)) {
+      s.put(k, v);
     }
     final parents = (json['parents'] ?? json['props']) as List? ?? const [];
     for (final f in parents.cast<String>()) {
@@ -893,4 +885,24 @@ final class FootstepSound {
   final String event;
   final List<double> position;
   final double volume;
+}
+
+/// A manifest agent entry's keys as [Runtime.fillAgentSet] puts them: its
+/// typed `localKeys`, else its `keys` (types inferred).
+Iterable<(int, PropValue)> manifestAgentKeys(Map<String, Object?> json) sync* {
+  final local = (json['localKeys'] as Map?)?.cast<String, Object?>();
+  if (local != null) {
+    for (final MapEntry(:key, :value) in local.entries) {
+      final v = value as Map;
+      yield (
+        PropertyStore.parseKey(key),
+        PropValue(v['type'] as String, v['value']),
+      );
+    }
+  } else {
+    final keys = (json['keys'] as Map?)?.cast<String, Object?>() ?? {};
+    for (final MapEntry(:key, :value) in keys.entries) {
+      yield (keyOf(key), PropValue(inferPropType(value), value));
+    }
+  }
 }

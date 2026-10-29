@@ -3,8 +3,10 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
+import 'package:mcsm_chore/mcsm_chore.dart' show SliceAgent, lowerName;
 import 'package:mcsm_snap/mcsm_snap.dart';
+
+import 'runtime.dart' show manifestAgentKeys;
 
 /// A typed value: the type name and its typed-mirror JSON value.
 final class PropValue {
@@ -88,6 +90,11 @@ class PropSet {
   /// reader built the same ones: it writes only the later ones).
   int snapChildrenBase = 0;
 
+  /// The manifest entry whose keys this set holds exactly as the runtime
+  /// filled them ([manifestAgentKeys]); null once a key changes. A
+  /// snapshot names the entry instead of writing the keys.
+  SliceAgent? snapKeysFrom;
+
   /// This set is as its origin made it (set right after it was filled).
   void snapMarkPristine(List<String> origin) {
     snapOrigin = origin;
@@ -121,7 +128,8 @@ class PropSet {
       return;
     }
     w.int_(_flags);
-    w.map(_keys, w.int_, w.ref);
+    w.ref(snapKeysFrom);
+    if (snapKeysFrom == null) w.map(_keys, w.int_, w.ref);
     w.list(parents, w.ref);
     w.ref(_writeTarget);
     w.int_(version);
@@ -149,7 +157,18 @@ class PropSet {
       return;
     }
     _flags = r.int_();
-    r.mapInto(_keys, r.int_, r.ref<PropValue>);
+    final from = snapKeysFrom = r.ref<SliceAgent?>();
+    if (from != null) {
+      _keys.clear();
+      for (final (k, v) in manifestAgentKeys(from.json)) {
+        _keys[k] = v;
+      }
+    } else {
+      r.mapInto(_keys, r.int_, r.ref<PropValue>);
+    }
+    // Container values know their owning keys again (an in-place change
+    // marks them for the replica's next delta).
+    _keys.forEach((k, v) => _ownContainer(k, v.type, v.value));
     r.listInto(parents, r.ref<PropSet>);
     _writeTarget = r.ref<PropSet?>();
     version = r.int_();
@@ -189,6 +208,7 @@ class PropSet {
   set flags(int v) {
     _flags = v;
     snapDirty = true;
+    snapKeysFrom = null;
     _noteStruct();
   }
 
@@ -201,6 +221,7 @@ class PropSet {
   int version = 0;
   void _bump() {
     snapDirty = true;
+    snapKeysFrom = null;
     version = ++store.clock;
     _dirtyDeep();
   }
@@ -361,6 +382,7 @@ class PropSet {
       if (identical(set._keys[crc]?.value, top)) {
         set
           ..snapDirty = true
+          ..snapKeysFrom = null
           .._noteKey(crc);
       }
     }

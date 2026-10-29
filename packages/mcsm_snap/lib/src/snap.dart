@@ -428,7 +428,16 @@ class _Kinds {
     Map<Object?, Object?> frozen(Map<Object?, Object?> m) =>
         m.isEmpty ? proto : Map<K, V>.unmodifiable(m as Map<K, V>);
     _addMap(proto, () => <K, V>{}, frozen);
+    // A non-empty one is written as the unmodifiable map it reads back as
+    // (no const can be made at run time), so a restored game writes the
+    // same bytes.
+    map<K, V>();
+    constFrozen[mapKinds[proto.runtimeType]!] =
+        mapKinds[Map<K, V>.unmodifiable(const {}).runtimeType]!;
   }
+
+  /// A const map kind → the unmodifiable map kind of its types.
+  final constFrozen = <int, int>{};
 
   final listKinds = <Type, int>{};
   final listMakers = <List<Object?> Function()>[];
@@ -918,6 +927,8 @@ class SnapWriter {
         if (k == null) {
           unknownKinds.add('${m.runtimeType}');
           k = _kinds.mapKinds[<Object?, Object?>{}.runtimeType]!;
+        } else if (m.isNotEmpty) {
+          k = _kinds.constFrozen[k] ?? k;
         }
         _current.add(_assign(o, 'map'));
         if (trace) _mark(_current.last, 'map ${m.runtimeType}');

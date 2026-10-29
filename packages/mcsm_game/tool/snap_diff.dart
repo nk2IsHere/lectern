@@ -90,7 +90,11 @@ List<String> deepDiff(
     map[x] = y;
     back[y] = x;
     if (x is Map || x is List) firstPath[x] = path;
-    if (x.runtimeType != y.runtimeType) {
+    // A const map reads back as an unmodifiable map (no const can be made
+    // at run time): the same for the game.
+    final constRead =
+        x is Map && y is UnmodifiableMapView && '${x.runtimeType}'.startsWith('_ConstMap');
+    if (x.runtimeType != y.runtimeType && !constRead) {
       report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
       return;
     }
