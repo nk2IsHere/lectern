@@ -380,11 +380,24 @@ class SceneBinding {
   static final _t = Vector3.zero();
   static final _q = Quaternion.identity();
 
-  // [apply]'s placement: the decomposed scale's scratch, and the matrix
-  // this binding gave each agent node.
-  static final _decT = Vector3.zero(), _decS = Vector3.zero();
-  static final _decQ = Quaternion.identity();
+  // [apply]'s placement: the matrix this binding gave each agent node.
   final _placeOwn = Expando<Matrix4>('agent placement');
+
+  /// Each agent node's own scale, read once from its transform as the scene
+  /// loaded it: placements write the world model's rotation and
+  /// translation with it. Read back from the node's matrix every frame, it
+  /// grew with any rotation off unit length: compose scales the rotation
+  /// part by |q|², decompose returns that as scale, and the next frame
+  /// composed again on top. A QTE's in-world arrow, re-attached by
+  /// QuickTimeEvent_UI.lua every frame with |q|² ≈ 1.00004, reached a
+  /// scale of ~10⁹ and drew screen-sized flickering triangles (Ep105
+  /// skylandThroneRoomNight, run 20261027-213511 dump 25).
+  final _ownScale = Expando<Vector3>('agent node scale');
+  Vector3 _scaleOf(Node n) => _ownScale[n] ??= () {
+    final s = Vector3.zero();
+    n.localTransform.decompose(Vector3.zero(), Quaternion.identity(), s);
+    return s;
+  }();
 
   /// [_mirrored] written into [m].
   static void _setMirrored(Matrix4 m, JointValue v, Vector3 scale) {
@@ -647,13 +660,13 @@ class SceneBinding {
           last.rotation.setFrom(v.rotation);
           last.translation.setFrom(v.translation);
         }
-        node.localTransform.decompose(_decT, _decQ, _decS);
+        final scale = _scaleOf(node);
         final own = _placeOwn[node];
         if (own != null && identical(node.localTransform, own)) {
-          _setMirrored(own, v, _decS);
+          _setMirrored(own, v, scale);
           node.localTransform = own;
         } else {
-          node.localTransform = _placeOwn[node] = _mirrored(v, _decS);
+          node.localTransform = _placeOwn[node] = _mirrored(v, scale);
         }
       });
     }
@@ -1018,8 +1031,7 @@ class SceneBinding {
       a.node.parent?.remove(a.node);
       target.add(a.node);
     }
-    final t = Vector3.zero(), q = Quaternion.identity(), s = Vector3.zero();
-    a.node.localTransform.decompose(t, q, s);
+    final s = _scaleOf(a.node);
     // The world model restarted the anchor at the info's transform.
     final local =
         _localOf?.call(agent) ??

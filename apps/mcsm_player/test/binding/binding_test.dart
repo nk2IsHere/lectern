@@ -352,6 +352,45 @@ void main() {
       expect(sword.localTransform.getTranslation().x, closeTo(2.5, 1e-6));
     });
 
+    test('a rotation off unit length placed every frame keeps the agent '
+        'node\'s scale (it grew by |q|² a frame: the Ep105 QTE arrow\'s '
+        'flickering screen-sized triangles)', () {
+      final sword = Node(name: 'sword');
+      root.add(sword);
+      final s = SceneBinding(
+        root,
+        localOf: world.local,
+        anchorOf: world.anchor,
+        agents: {'Jesse', 'sword', 'cam_x'},
+        log: (_) {},
+      );
+      final info = LocationInfo(
+        'Jesse',
+        symbolOf('b'),
+        const [0, 0, 0, 1],
+        const [1, 2, 3],
+      ).toJson();
+      // |q|² = 1.0004, as QuickTimeEvent_UI.lua's re-attached arrow carries.
+      final q = Quaternion(0.0585, 0.0585, 0.7047, 0.7048);
+      for (var i = 0; i < 300; i++) {
+        step(
+          s,
+          {
+            'sword': AgentState(
+              const {},
+              const {},
+              JointValue(q, Vector3(4, 0, i * 0.001)),
+            ),
+          },
+          (agent, key) =>
+              agent == 'sword' && key == 'Scene: Location Info' ? info : null,
+          propertyAgents: ['sword'],
+        );
+      }
+      final c = sword.localTransform.getColumn(0).xyz.length;
+      expect(c, closeTo(q.length2, 1e-4));
+    });
+
     test(
       'a bone the skeleton lacks attaches to the agent\'s root (0x6d8de0)',
       () {
