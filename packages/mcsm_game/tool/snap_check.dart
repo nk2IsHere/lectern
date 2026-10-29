@@ -188,6 +188,11 @@ const _diffIgnore = [
   'Curve._times', 'Curve._values', 'Curve._tangents', 'Curve._sorted',
   'Curve._hint', 'ChoreData._agentNames', 'PropSet.snapOrigin',
   'PropSet.snapDirty', 'PropSet.snapChildrenBase',
+  // The event log holds its tail (compared line by line on its own).
+  'EventLog.lines', 'EventLog.base', 'EventLog.baseKept',
+  // Chore data (its key values reach agent states and sets as they are;
+  // they are never changed in place).
+  'ChoreData.*', 'ResourceData.*', 'Control.*', 'AgentData.*',
 ];
 
 Future<void> main(List<String> args) async {
@@ -271,6 +276,9 @@ Future<void> main(List<String> args) async {
       }
     }
     if (first < 0 && again.length != bytes.length) first = n;
+    if (lastWriter[0]!.unknownKinds.isNotEmpty) {
+      stdout.writeln('unknown container kinds: ${lastWriter[0]!.unknownKinds}');
+    }
     if (first >= 0) {
       bad++;
       stdout.writeln(
@@ -280,6 +288,16 @@ Future<void> main(List<String> args) async {
         stdout
           ..writeln('  original: ${lastWriter[0]!.at(first)}')
           ..writeln('  restored: ${lastWriter[1]!.at(first)}');
+      }
+      final la = a.runtime.log.lines, lb = b.runtime.log.lines;
+      final tailA = la.sublist(la.length - lb.length);
+      for (var i = 0; i < lb.length; i++) {
+        if (jsonEncode(tailA[i]) != jsonEncode(lb[i])) {
+          stdout.writeln(
+            '  log tail line $i: ${jsonEncode(tailA[i])} vs ${jsonEncode(lb[i])}',
+          );
+          break;
+        }
       }
     } else {
       stdout.writeln('re-snapshot: same bytes');

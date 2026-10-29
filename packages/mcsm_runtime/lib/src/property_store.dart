@@ -302,6 +302,17 @@ class PropSet {
     'SArray<',
     'Deque<',
   ];
+  static final _mutated = Expando<bool>('container value changed in place');
+
+  /// Whether [value] (a container property value, or one inside it) was
+  /// changed in place ([noteValueMutated]): a snapshot then writes its
+  /// content where it names it by its origin.
+  static bool valueMutated(Object value) => _mutated[value] == true;
+
+  /// Marks [value] as changed in place (a snapshot's reader, for the copy
+  /// it patched).
+  static void markValueMutated(Object value) => _mutated[value] = true;
+
   static final _owners = Expando<List<(PropSet, int, Object)>>(
     'container value owners',
   );
@@ -341,10 +352,12 @@ class PropSet {
   /// place: every key still holding it goes into the next delta. [added]:
   /// an element it now holds (a container inside is held by the same keys).
   static void noteValueMutated(Object value, {Object? added}) {
+    _mutated[value] = true;
     final owners = _owners[value];
     if (owners == null) return;
     if (added is List || added is Map) _adopt(added!, owners);
     for (final (set, crc, top) in owners) {
+      _mutated[top] = true;
       if (identical(set._keys[crc]?.value, top)) {
         set
           ..snapDirty = true

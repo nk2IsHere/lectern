@@ -26,3 +26,4 @@ export 'src/exec/rules.dart';
 export 'src/exec/symbol.dart';
 export 'src/exec/values.dart';
 export 'src/exec/snapshot.dart';
+export 'src/exec/value_origins.dart';

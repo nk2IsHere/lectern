@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:mcsm_snap/mcsm_snap.dart';
+
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../engine.dart';
@@ -177,6 +179,245 @@ class AudioBridge {
 
   void problem(String m) {
     if (problems.add(m)) log?.call(m);
+  }
+
+  // --- Snapshots (spec 2026-10-29-state-snapshots) ----------------------
+
+  /// A snapshot of the bridge's state: every channel it holds (chore
+  /// blocks, emitters, music and orphans, ambience slots, fades, reverb),
+  /// the listener, its generator, ids and clock, the problems it reported.
+  void snapWrite(SnapWriter w) {
+    w
+      ..strs(problems)
+      ..uint(_rng._x)
+      ..uint(_rng._y)
+      ..uint(_rng._z)
+      ..uint(_rng._w)
+      ..int_(_next)
+      ..f64OrNull(_last)
+      ..f64(_dt)
+      ..map(_watched, w.ref, (v) {
+        w
+          ..map(v.triggered, w.int_, w.ref)
+          ..boolean(v.paused);
+      })
+      ..list(_emitters, (e) {
+        w
+          ..boolean(e.first)
+          ..boolean(e.play)
+          ..boolean(e.looping)
+          ..boolean(e.paused)
+          ..strOrNull(e.name)
+          ..list(e.instances, w.ref);
+      })
+      ..list(_music, (m) {
+        w
+          ..strOrNull(m.path)
+          ..ref(m.channel)
+          ..boolean(m.paused)
+          ..boolean(m.adopted)
+          ..f64(m.fadeIn)
+          ..f64(m.fadeTime)
+          ..boolean(m.fresh);
+      })
+      ..list(_ambience, (a) {
+        w
+          ..boolean(a.paused)
+          ..strOrNull(a.file)
+          ..list(a.slots, (s) {
+            w
+              ..f64(s.timer)
+              ..f64(s.db)
+              ..ref(s.channel);
+          });
+      })
+      ..list(_orphans, (o) {
+        w
+          ..str(o.path)
+          ..ref(o.channel)
+          ..boolean(o.paused)
+          ..f64(o.fadeTime);
+      })
+      ..list(_fades, (f) {
+        w
+          ..ref(f.channel)
+          ..f64(f.volume)
+          ..f64(f.time)
+          ..f64(f.contribution);
+      })
+      ..strOrNull(_reverb.path)
+      ..ref(_reverb.channel);
+    final l = _listener;
+    w
+      ..strOrNull(l.originAgent)
+      ..boolean(l.hasOrigin);
+    for (final v in [
+      l.target,
+      l.from,
+      l.position,
+      l.targetForward,
+      l.fromForward,
+      l.forward,
+      l.targetUp,
+      l.fromUp,
+      l.up,
+      l.originTarget,
+      l.originFrom,
+      l.origin,
+    ]) {
+      w.doubles(v);
+    }
+    w.f64(l.timer);
+  }
+
+  void snapRead(SnapReader r) {
+    problems
+      ..clear()
+      ..addAll(r.strs());
+    _rng
+      .._x = r.uint()
+      .._y = r.uint()
+      .._z = r.uint()
+      .._w = r.uint();
+    _next = r.int_();
+    _last = r.f64OrNull();
+    _dt = r.f64();
+    _watched.clear();
+    for (var i = r.uint(); i > 0; i--) {
+      final b = r.ref<ResourceBinding>();
+      final w = _Watch(b);
+      r.mapInto(w.triggered, r.int_, r.ref<_Channel?>);
+      w.paused = r.boolean();
+      _watched[b] = w;
+    }
+    final ne = r.uint();
+    if (ne != _emitters.length) throw SnapError('the emitters changed');
+    for (final e in _emitters) {
+      e
+        ..first = r.boolean()
+        ..play = r.boolean()
+        ..looping = r.boolean()
+        ..paused = r.boolean()
+        ..name = r.strOrNull()
+        ..nameValue = const Object();
+      r.listInto(e.instances, r.ref<_Channel>);
+    }
+    final nm = r.uint();
+    if (nm != _music.length) throw SnapError('the music modules changed');
+    for (final m in _music) {
+      m
+        ..path = r.strOrNull()
+        ..channel = r.ref<_Channel?>()
+        ..paused = r.boolean()
+        ..adopted = r.boolean()
+        ..fadeIn = r.f64()
+        ..fadeTime = r.f64()
+        ..fresh = r.boolean();
+    }
+    final na = r.uint();
+    if (na != _ambience.length) throw SnapError('the ambience modules changed');
+    for (final a in _ambience) {
+      a
+        ..paused = r.boolean()
+        ..file = r.strOrNull();
+      a.slots = a.file == null ? [] : _ambienceSlots(a.file!);
+      final n = r.uint();
+      if (n != a.slots.length) throw SnapError('ambience ${a.file} changed');
+      for (final s in a.slots) {
+        s
+          ..timer = r.f64()
+          ..db = r.f64()
+          ..channel = r.ref<_Channel?>();
+      }
+    }
+    r.listInto(
+      _orphans,
+      () => _Orphan(r.str(), r.ref<_Channel>(), r.boolean(), r.f64()),
+    );
+    r.listInto(_fades, () {
+      final f = _Fade(r.ref<_Channel>(), r.f64(), r.f64());
+      return f..contribution = r.f64();
+    });
+    _reverb
+      ..path = r.strOrNull()
+      ..channel = r.ref<_Channel?>();
+    final l = _listener
+      ..originAgent = r.strOrNull()
+      ..hasOrigin = r.boolean();
+    l
+      ..target = r.doubles()
+      ..from = r.doubles()
+      ..position = r.doubles()
+      ..targetForward = r.doubles()
+      ..fromForward = r.doubles()
+      ..forward = r.doubles()
+      ..targetUp = r.doubles()
+      ..fromUp = r.doubles()
+      ..up = r.doubles()
+      ..originTarget = r.doubles()
+      ..originFrom = r.doubles()
+      ..origin = r.doubles()
+      ..timer = r.f64();
+  }
+
+  /// Starts every channel the bridge holds again on [sink] (a fresh output
+  /// after a snapshot's restore): its event (a chore channel at its
+  /// resource's time, others at their start), then its volume, parameters,
+  /// position and pause. One-shots the bridge doesn't hold (footsteps,
+  /// Lua's) don't come back.
+  void resync() {
+    final now = rt.time;
+    final seen = <_Channel>{};
+    void start(_Channel? ch, {double seek = 0, bool paused = false}) {
+      if (ch == null || !seen.add(ch)) return;
+      final path = ch.def.path;
+      if (path == null) return;
+      if (ch.snapshot) {
+        sink.command(StartSnapshot(ch.id, path), at: now);
+        for (final e in ch.params.entries) {
+          sink.command(SetSnapshotParameter(ch.id, e.key, e.value), at: now);
+        }
+        return;
+      }
+      sink.command(
+        StartEvent(ch.id, path, seek: seek, voice: ch.voice, resync: 0.5),
+        at: now,
+      );
+      if (ch.volume case final v?) sink.command(SetVolume(ch.id, v), at: now);
+      for (final e in ch.params.entries) {
+        sink.command(SetParameter(ch.id, e.key, e.value), at: now);
+      }
+      if (ch.distance case final d?) {
+        sink.command(SetSpatial(ch.id, ch.azimuth, d, ch.cone), at: now);
+      }
+      if (paused) sink.command(SetPaused(ch.id, true), at: now);
+    }
+
+    for (final MapEntry(key: b, value: w) in _watched.entries) {
+      for (final ch in w.triggered.values) {
+        start(ch, seek: b.time, paused: w.paused);
+      }
+    }
+    for (final e in _emitters) {
+      for (final ch in e.instances) {
+        start(ch, paused: e.paused);
+      }
+    }
+    for (final m in _music) {
+      start(m.channel, paused: m.paused);
+    }
+    for (final o in _orphans) {
+      start(o.channel, paused: o.paused);
+    }
+    for (final a in _ambience) {
+      for (final s in a.slots) {
+        start(s.channel, paused: a.paused);
+      }
+    }
+    for (final f in _fades) {
+      start(f.channel);
+    }
+    start(_reverb.channel);
   }
 
   /// One frame of the sound system (REPORT-bridge §1 order): modules, then
@@ -436,7 +677,8 @@ class AudioBridge {
       problem('no event $path');
       return null;
     }
-    final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot');
+    final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot')
+      ..voice = voice;
     if (ch.snapshot) {
       sink.command(StartSnapshot(ch.id, path), at: now);
     } else {
@@ -1142,6 +1384,9 @@ class _Channel {
   final int id;
   final EventDef def;
   final bool snapshot;
+
+  /// A chore voice channel's voice file (a resync starts it again).
+  String? voice;
   double? volume;
   final params = <String, double>{};
 
@@ -1270,4 +1515,52 @@ class _XorShift128 {
   }
 
   double range((double, double) r) => r.$1 + (r.$2 - r.$1) * next();
+}
+
+/// Adds the audio bridge's codecs to [reg].
+void registerBridgeSnap(SnapRegistry reg) {
+  reg
+    ..codec<AudioBridge>(
+      'audio.Bridge',
+      write: (w, o) => o.snapWrite(w),
+      read: (r, o) => o.snapRead(r),
+    )
+    ..codec<_Channel>(
+      'audio.Channel',
+      writeNew: (w, o) {
+        w
+          ..int_(o.id)
+          ..str(o.def.path ?? '')
+          ..str(o.def.guid)
+          ..boolean(o.snapshot);
+      },
+      make: (r) {
+        final bridge = r.env[AudioBridge]! as AudioBridge;
+        final id = r.int_(), path = r.str(), guid = r.str();
+        final def = bridge._events[path];
+        if (def == null || def.guid != guid) {
+          throw SnapError('no audio event $path');
+        }
+        return _Channel(id, def, snapshot: r.boolean());
+      },
+      write: (w, o) {
+        w
+          ..strOrNull(o.voice)
+          ..f64OrNull(o.volume)
+          ..map(o.params, w.str, w.f64)
+          ..f64(o.azimuth)
+          ..f64(o.cone)
+          ..f64OrNull(o.distance);
+      },
+      read: (r, o) {
+        o
+          ..voice = r.strOrNull()
+          ..volume = r.f64OrNull();
+        r.mapInto(o.params, r.str, r.f64);
+        o
+          ..azimuth = r.f64()
+          ..cone = r.f64()
+          ..distance = r.f64OrNull();
+      },
+    );
 }

@@ -28,9 +28,12 @@ class DialogLibrary {
   FlowDoc? byCrc(int crc) => _docs.putIfAbsent(crc, () {
     final f = _index[crc];
     if (f == null) return null;
-    return FlowDoc.fromJson(
+    final doc = FlowDoc.fromJson(
       (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>(),
     );
+    // Its rule values know where they come from (snapshots).
+    flowRuleValues(doc);
+    return doc;
   });
 
   /// The dialog named [file] (`<name>.dlog`), or null.

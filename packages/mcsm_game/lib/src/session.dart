@@ -2990,10 +2990,15 @@ class GameSession implements SceneHooks {
   /// The weak tables (Expandos) of the session, written after the rest of
   /// the snapshot: only the entries whose keys it holds.
   void snapWriteWeak(SnapWriter w) {
+    w.traceMark('weak embeddedSets');
     embeddedSets.snapWrite(w, w.ref);
+    w.traceMark('weak choreOf');
     choreOf.snapWrite(w, w.str);
+    w.traceMark('weak playedOn');
     _playedOn.snapWrite(w, (v) => w.list(v, w.ref));
+    w.traceMark('weak cameraPushed');
     _cameraPushed.snapWrite(w, w.boolean);
+    w.traceMark('weak stoppedLayers');
     _stoppedLayers.snapWrite(
       w,
       (m) => w.map(m, w.str, (v) {

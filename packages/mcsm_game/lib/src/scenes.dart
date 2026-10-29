@@ -22,12 +22,10 @@ class GameAgent {
   /// Creation order across scenes: the AnimationManager the agent's setup
   /// creates joins the engine's global list at its tail (0x95f1b0), and
   /// the chore-value apply walks that list from the head (0x960530).
-  int serial = _nextSerial++;
-  static int _nextSerial = 0;
+  int serial = nextSerial++;
 
   /// The next agent's [serial] (process-wide; snapshots carry it).
-  static int get nextSerial => _nextSerial;
-  static set nextSerial(int v) => _nextSerial = v;
+  static int nextSerial = 0;
 
   /// A snapshot of the agent's state (its entry and scene are its
   /// identity; the selectable-box memos start fresh).
@@ -448,6 +446,10 @@ class SceneManager {
   /// same-named entries of other scenes are not.
   bool isLive(SliceAgent entry) => agentOf(entry) != null;
 
+  /// Scene opens processed so far (the snapshot schedule takes one after
+  /// each).
+  int opens = 0;
+
   /// Bumped whenever an agent is created or destroyed (a replica re-reads
   /// [liveAgents] then, perf plan C2).
   int liveVersion = 0;
@@ -498,7 +500,8 @@ class SceneManager {
       })
       ..strs(_removes)
       ..map(_agents, w.str, (l) => w.list(l, w.ref))
-      ..int_(liveVersion);
+      ..int_(liveVersion)
+      ..int_(opens);
   }
 
   void snapRead(SnapReader r) {
@@ -508,6 +511,7 @@ class SceneManager {
     r.listInto(_removes, r.str);
     r.mapInto(_agents, r.str, () => r.list(r.ref<GameAgent>));
     liveVersion = r.int_();
+    opens = r.int_();
   }
 
   /// `SceneOpen`: the single slot, last wins.
@@ -601,6 +605,7 @@ class SceneManager {
     }
     final open = _open;
     if (open != null) {
+      opens++;
       removeAll();
       final s = scene(open.$1);
       if (s != null) {

@@ -6,12 +6,9 @@
 // damped toward the animation's transform at that time (0x8115f0).
 import 'dart:math' as math;
 
-import 'package:mcsm_runtime/mcsm_runtime.dart';
-
-import 'package:mcsm_snap/mcsm_snap.dart';
-
 import 'package:mcsm_math/libm.dart' as libm;
-import 'package:mcsm_chore/mcsm_chore.dart' show Control, Controller;
+import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 
 import 'api/rest.dart' show cameraFov, worldToScreen;

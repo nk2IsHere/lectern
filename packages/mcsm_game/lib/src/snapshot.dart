@@ -4,7 +4,6 @@
 // read into a fresh session built the same way (constructor only, no boot).
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -37,6 +36,21 @@ import 'triggers.dart';
 import 'walk_animator.dart';
 import 'walk_boxes.dart';
 
+/// Event-log lines only a real-time run writes (the preloader's `hitch`,
+/// the player's `held` and `host`, `warning`): left out of event-log
+/// comparisons and counts.
+const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
+
+/// The event log's lines so far, and the ones that aren't real-time-only
+/// ([realTimeLogLines]), counting those before a restored log's tail.
+(int, int) eventLogCounts(EventLog log) {
+  var kept = log.baseKept;
+  for (final l in log.lines) {
+    if (!realTimeLogLines.contains(l['type'])) kept++;
+  }
+  return (log.base + log.lines.length, kept);
+}
+
 /// The format version of a snapshot body.
 const gameSnapshotVersion = 1;
 
@@ -63,17 +77,29 @@ SnapRegistry gameSnapRegistry({void Function(SnapRegistry reg)? extra}) {
   // as the entry's json holds): named by the entry and key.
   reg
     ..originOf = (w, o) {
-      final at = manifestValueOrigin(o);
-      if (at == null) return null;
-      return ('manifest', [at.$1, at.$2, at.$3]);
+      if (manifestValueOrigin(o) case (final a, final k, final local, final p)) {
+        return ('manifest', [a, k, local, p]);
+      }
+      if (flowValueOrigin(o) case (final doc, final i, final p)) {
+        return ('flow', [doc, i, p]);
+      }
+      return null;
     }
-    ..resolveOrigin = (r, kind, args) {
-      if (kind != 'manifest') throw SnapError('origin $kind');
-      return (args[0]! as SliceAgent).manifestValue(
+    ..resolveOrigin = ((r, kind, args) => switch (kind) {
+      'manifest' => (args[0]! as SliceAgent).manifestValue(
         args[1]! as String,
         args[2]! as bool,
-      );
-    };
+        args[3]! as List,
+      ),
+      'flow' => flowValueAt(
+        args[0]! as FlowDoc,
+        args[1]! as int,
+        args[2]! as List,
+      ),
+      _ => throw SnapError('origin $kind'),
+    })
+    ..originChanged = PropSet.valueMutated
+    ..patchedOrigin = PropSet.markValueMutated;
   extra?.call(reg);
   return reg;
 }
@@ -161,6 +187,7 @@ extension GameSessionSnapshots on GameSession {
   Uint8List writeSnapshot(
     SnapRegistry registry, {
     List<Object> extras = const [],
+    Object? tail,
     bool trace = false,
     void Function(SnapWriter w)? inspect,
   }) {
@@ -186,6 +213,7 @@ extension GameSessionSnapshots on GameSession {
     }
     w.finish();
     // The weak tables, for the keys the snapshot holds.
+    w.sealStrong();
     snapWriteWeak(w);
     w.finish();
     // The event log's tail.
@@ -193,8 +221,18 @@ extension GameSessionSnapshots on GameSession {
     final from = lines.length > snapshotLogTail
         ? lines.length - snapshotLogTail
         : 0;
+    var keptBefore = runtime.log.baseKept;
+    for (var i = 0; i < from; i++) {
+      if (!realTimeLogLines.contains(lines[i]['type'])) keptBefore++;
+    }
     w.uint(runtime.log.base + from);
-    w.list(lines.sublist(from), w.value);
+    w.uint(keptBefore);
+    final tailLines = lines.sublist(from);
+    w.uint(tailLines.length);
+    for (var i = 0; i < tailLines.length; i++) {
+      if (trace) w.traceMark('log line $i');
+      w.value(tailLines[i]);
+    }
     // The process counters last (the reader sets them after it made its
     // objects).
     final (nextId, randSeed) = luaSnapCounters();
@@ -203,6 +241,15 @@ extension GameSessionSnapshots on GameSession {
       ..int_(randSeed)
       ..int_(GameAgent.nextSerial);
     w.finish();
+    // A host object read later, after the reader's host makes it (the
+    // audio bridge): its own section.
+    w.boolean(tail != null);
+    if (tail != null) {
+      w
+        ..known(tail)
+        ..fillKnown(tail)
+        ..finish();
+    }
     inspect?.call(w);
     return w.takeBytes();
   }
@@ -210,7 +257,7 @@ extension GameSessionSnapshots on GameSession {
   /// Reads [bytes] (from [writeSnapshot]) into this fresh session (made by
   /// its constructor, not booted). [extras] are this host's objects that
   /// match the writer's.
-  void readSnapshot(
+  SnapshotTail readSnapshot(
     SnapRegistry registry,
     Uint8List bytes, {
     List<Object> extras = const [],
@@ -261,14 +308,46 @@ extension GameSessionSnapshots on GameSession {
     snapReadWeak(r);
     r.finish();
     runtime.log.base = r.uint();
+    runtime.log.baseKept = r.uint();
     runtime.log.lines
       ..clear()
       ..addAll(r.list(() => r.value()! as Map<String, Object?>));
     final nextId = r.int_(), randSeed = r.int_(), serial = r.int_();
     r.finish();
-    if (!r.atEnd) throw SnapError('snapshot has bytes left over');
     luaRestoreCounters((nextId, randSeed));
     GameAgent.nextSerial = serial;
+    return SnapshotTail._(r);
+  }
+}
+
+/// What follows a snapshot's game section: the host object written last
+/// (the audio bridge), read once the reader's host has made its own.
+class SnapshotTail {
+  SnapshotTail._(this._r);
+  final SnapReader _r;
+  bool _done = false;
+
+  /// Whether the snapshot holds the host object's state.
+  bool get hasTail {
+    _peek ??= _r.boolean();
+    return _peek!;
+  }
+
+  bool? _peek;
+
+  /// Reads the host object's state into [tail] ([env]: what its codecs
+  /// read from the reader). False when the snapshot has none.
+  bool read(Object tail, {Map<Object, Object?> env = const {}}) {
+    if (_done) throw StateError('the tail was read');
+    _done = true;
+    if (!hasTail) return false;
+    _r.env.addAll(env);
+    _r
+      ..known(tail)
+      ..fillKnown(tail)
+      ..finish();
+    if (!_r.atEnd) throw SnapError('snapshot has bytes left over');
+    return true;
   }
 }
 
@@ -883,4 +962,4 @@ void _registerGame(SnapRegistry reg) {
 }
 
 /// The session's slice class (a private subclass of [SliceIndex]).
-late final Type _sessionSliceType = sessionSliceType();
+final Type _sessionSliceType = sessionSliceType();

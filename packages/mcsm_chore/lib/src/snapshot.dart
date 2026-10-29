@@ -240,10 +240,15 @@ void registerChoreSnap(SnapRegistry reg) {
         w
           ..str(o.agent)
           ..str(o.node)
-          ..doubles(o.rotation)
-          ..doubles(o.translation);
+          ..value(o.rotation)
+          ..value(o.translation);
       },
-      make: (r) => LocationInfo(r.str(), r.str(), r.doubles(), r.doubles()),
+      make: (r) => LocationInfo(
+        r.str(),
+        r.str(),
+        r.value()! as List<double>,
+        r.value()! as List<double>,
+      ),
     )
     ..codec<AgentState>(
       'chore.AgentState',

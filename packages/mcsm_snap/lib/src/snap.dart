@@ -139,6 +139,14 @@ class SnapRegistry {
   Object Function(SnapReader r, String kind, List<Object?> args)?
   resolveOrigin;
 
+  /// Whether a container [originOf] names was changed in place since its
+  /// origin made it: the writer then writes its content too, and the reader
+  /// puts it into its own copy ([patchedOrigin] after).
+  bool Function(Object o)? originChanged;
+
+  /// Called with the reader's copy of an origin it patched.
+  void Function(Object o)? patchedOrigin;
+
   SnapCodec? codecOf(Object o) => _byType[o.runtimeType];
   SnapCodec? codecFor(Type t) => _byType[t];
   SnapCodec? codecByTag(String tag) => _byTag[tag];
@@ -168,81 +176,229 @@ class _Kinds {
     list<double?>();
     list<int?>();
     list<String?>();
-    list<Map<String, dynamic>>();
-    list<Map<String, Object?>>();
-    list<Map<dynamic, dynamic>>();
-    list<Map<Object?, Object?>>();
     list<List<dynamic>>();
+    list<Map<String, dynamic>>();
+    list<Map<dynamic, dynamic>>();
+    list<Map<Object?, dynamic>>();
     list<List<Object?>>();
+    list<Map<String, Object?>>();
+    list<Map<dynamic, Object?>>();
+    list<Map<Object?, Object?>>();
+    list<List<Object>>();
+    list<Map<String, Object>>();
+    list<Map<dynamic, Object>>();
+    list<Map<Object?, Object>>();
     list<List<double>>();
+    list<Map<String, double>>();
+    list<Map<dynamic, double>>();
+    list<Map<Object?, double>>();
     list<List<int>>();
+    list<Map<String, int>>();
+    list<Map<dynamic, int>>();
+    list<Map<Object?, int>>();
     list<List<String>>();
+    list<Map<String, String>>();
+    list<Map<dynamic, String>>();
+    list<Map<Object?, String>>();
     list<List<num>>();
+    list<Map<String, num>>();
+    list<Map<dynamic, num>>();
+    list<Map<Object?, num>>();
     map<dynamic, dynamic>();
     map<dynamic, Object?>();
     map<dynamic, Object>();
-    map<dynamic, String>();
     map<dynamic, double>();
     map<dynamic, int>();
-    map<dynamic, bool>();
+    map<dynamic, String>();
     map<dynamic, num>();
+    map<dynamic, bool>();
+    map<dynamic, double?>();
+    map<dynamic, int?>();
+    map<dynamic, String?>();
     map<dynamic, List<dynamic>>();
-    map<dynamic, List<Object?>>();
     map<dynamic, Map<String, dynamic>>();
-    map<dynamic, Map<String, Object?>>();
     map<dynamic, Map<dynamic, dynamic>>();
+    map<dynamic, Map<Object?, dynamic>>();
+    map<dynamic, List<Object?>>();
+    map<dynamic, Map<String, Object?>>();
+    map<dynamic, Map<dynamic, Object?>>();
+    map<dynamic, Map<Object?, Object?>>();
+    map<dynamic, List<Object>>();
+    map<dynamic, Map<String, Object>>();
+    map<dynamic, Map<dynamic, Object>>();
+    map<dynamic, Map<Object?, Object>>();
+    map<dynamic, List<double>>();
+    map<dynamic, Map<String, double>>();
+    map<dynamic, Map<dynamic, double>>();
+    map<dynamic, Map<Object?, double>>();
+    map<dynamic, List<int>>();
+    map<dynamic, Map<String, int>>();
+    map<dynamic, Map<dynamic, int>>();
+    map<dynamic, Map<Object?, int>>();
+    map<dynamic, List<String>>();
+    map<dynamic, Map<String, String>>();
+    map<dynamic, Map<dynamic, String>>();
+    map<dynamic, Map<Object?, String>>();
+    map<dynamic, List<num>>();
+    map<dynamic, Map<String, num>>();
+    map<dynamic, Map<dynamic, num>>();
+    map<dynamic, Map<Object?, num>>();
     map<Object?, dynamic>();
     map<Object?, Object?>();
     map<Object?, Object>();
-    map<Object?, String>();
     map<Object?, double>();
     map<Object?, int>();
-    map<Object?, bool>();
+    map<Object?, String>();
     map<Object?, num>();
+    map<Object?, bool>();
+    map<Object?, double?>();
+    map<Object?, int?>();
+    map<Object?, String?>();
     map<Object?, List<dynamic>>();
-    map<Object?, List<Object?>>();
     map<Object?, Map<String, dynamic>>();
-    map<Object?, Map<String, Object?>>();
     map<Object?, Map<dynamic, dynamic>>();
+    map<Object?, Map<Object?, dynamic>>();
+    map<Object?, List<Object?>>();
+    map<Object?, Map<String, Object?>>();
+    map<Object?, Map<dynamic, Object?>>();
+    map<Object?, Map<Object?, Object?>>();
+    map<Object?, List<Object>>();
+    map<Object?, Map<String, Object>>();
+    map<Object?, Map<dynamic, Object>>();
+    map<Object?, Map<Object?, Object>>();
+    map<Object?, List<double>>();
+    map<Object?, Map<String, double>>();
+    map<Object?, Map<dynamic, double>>();
+    map<Object?, Map<Object?, double>>();
+    map<Object?, List<int>>();
+    map<Object?, Map<String, int>>();
+    map<Object?, Map<dynamic, int>>();
+    map<Object?, Map<Object?, int>>();
+    map<Object?, List<String>>();
+    map<Object?, Map<String, String>>();
+    map<Object?, Map<dynamic, String>>();
+    map<Object?, Map<Object?, String>>();
+    map<Object?, List<num>>();
+    map<Object?, Map<String, num>>();
+    map<Object?, Map<dynamic, num>>();
+    map<Object?, Map<Object?, num>>();
     map<Object, dynamic>();
     map<Object, Object?>();
     map<Object, Object>();
-    map<Object, String>();
     map<Object, double>();
     map<Object, int>();
-    map<Object, bool>();
+    map<Object, String>();
     map<Object, num>();
+    map<Object, bool>();
+    map<Object, double?>();
+    map<Object, int?>();
+    map<Object, String?>();
     map<Object, List<dynamic>>();
-    map<Object, List<Object?>>();
     map<Object, Map<String, dynamic>>();
-    map<Object, Map<String, Object?>>();
     map<Object, Map<dynamic, dynamic>>();
+    map<Object, Map<Object?, dynamic>>();
+    map<Object, List<Object?>>();
+    map<Object, Map<String, Object?>>();
+    map<Object, Map<dynamic, Object?>>();
+    map<Object, Map<Object?, Object?>>();
+    map<Object, List<Object>>();
+    map<Object, Map<String, Object>>();
+    map<Object, Map<dynamic, Object>>();
+    map<Object, Map<Object?, Object>>();
+    map<Object, List<double>>();
+    map<Object, Map<String, double>>();
+    map<Object, Map<dynamic, double>>();
+    map<Object, Map<Object?, double>>();
+    map<Object, List<int>>();
+    map<Object, Map<String, int>>();
+    map<Object, Map<dynamic, int>>();
+    map<Object, Map<Object?, int>>();
+    map<Object, List<String>>();
+    map<Object, Map<String, String>>();
+    map<Object, Map<dynamic, String>>();
+    map<Object, Map<Object?, String>>();
+    map<Object, List<num>>();
+    map<Object, Map<String, num>>();
+    map<Object, Map<dynamic, num>>();
+    map<Object, Map<Object?, num>>();
     map<String, dynamic>();
     map<String, Object?>();
     map<String, Object>();
-    map<String, String>();
     map<String, double>();
     map<String, int>();
-    map<String, bool>();
+    map<String, String>();
     map<String, num>();
+    map<String, bool>();
+    map<String, double?>();
+    map<String, int?>();
+    map<String, String?>();
     map<String, List<dynamic>>();
-    map<String, List<Object?>>();
     map<String, Map<String, dynamic>>();
-    map<String, Map<String, Object?>>();
     map<String, Map<dynamic, dynamic>>();
+    map<String, Map<Object?, dynamic>>();
+    map<String, List<Object?>>();
+    map<String, Map<String, Object?>>();
+    map<String, Map<dynamic, Object?>>();
+    map<String, Map<Object?, Object?>>();
+    map<String, List<Object>>();
+    map<String, Map<String, Object>>();
+    map<String, Map<dynamic, Object>>();
+    map<String, Map<Object?, Object>>();
+    map<String, List<double>>();
+    map<String, Map<String, double>>();
+    map<String, Map<dynamic, double>>();
+    map<String, Map<Object?, double>>();
+    map<String, List<int>>();
+    map<String, Map<String, int>>();
+    map<String, Map<dynamic, int>>();
+    map<String, Map<Object?, int>>();
+    map<String, List<String>>();
+    map<String, Map<String, String>>();
+    map<String, Map<dynamic, String>>();
+    map<String, Map<Object?, String>>();
+    map<String, List<num>>();
+    map<String, Map<String, num>>();
+    map<String, Map<dynamic, num>>();
+    map<String, Map<Object?, num>>();
     map<int, dynamic>();
     map<int, Object?>();
     map<int, Object>();
-    map<int, String>();
     map<int, double>();
     map<int, int>();
-    map<int, bool>();
+    map<int, String>();
     map<int, num>();
+    map<int, bool>();
+    map<int, double?>();
+    map<int, int?>();
+    map<int, String?>();
     map<int, List<dynamic>>();
-    map<int, List<Object?>>();
     map<int, Map<String, dynamic>>();
-    map<int, Map<String, Object?>>();
     map<int, Map<dynamic, dynamic>>();
+    map<int, Map<Object?, dynamic>>();
+    map<int, List<Object?>>();
+    map<int, Map<String, Object?>>();
+    map<int, Map<dynamic, Object?>>();
+    map<int, Map<Object?, Object?>>();
+    map<int, List<Object>>();
+    map<int, Map<String, Object>>();
+    map<int, Map<dynamic, Object>>();
+    map<int, Map<Object?, Object>>();
+    map<int, List<double>>();
+    map<int, Map<String, double>>();
+    map<int, Map<dynamic, double>>();
+    map<int, Map<Object?, double>>();
+    map<int, List<int>>();
+    map<int, Map<String, int>>();
+    map<int, Map<dynamic, int>>();
+    map<int, Map<Object?, int>>();
+    map<int, List<String>>();
+    map<int, Map<String, String>>();
+    map<int, Map<dynamic, String>>();
+    map<int, Map<Object?, String>>();
+    map<int, List<num>>();
+    map<int, Map<String, num>>();
+    map<int, Map<dynamic, num>>();
+    map<int, Map<Object?, num>>();
     set<String>();
     set<int>();
     set<Object?>();
@@ -394,6 +550,10 @@ class SnapWriter {
 
   int _originsOff = 0;
 
+  /// Container types no kind names, written as `Object?` ones (a kind to
+  /// add: their element type comes back wider).
+  final unknownKinds = <String>{};
+
   /// Runs [write] with origins off: objects are written as they are, even
   /// where [SnapRegistry.originOf] names them (the data that names them is
   /// being written).
@@ -418,6 +578,9 @@ class SnapWriter {
     _traceObj.add(id);
     _traceWhat.add(what);
   }
+
+  /// A trace mark of the caller's ([at] names it).
+  void traceMark(String what) => _mark(_current.isEmpty ? -1 : _current.last, what);
 
   /// With [trace] on: bytes and objects per traced kind (what each object's
   /// start mark names, up to the next mark), largest first.
@@ -456,6 +619,21 @@ class SnapWriter {
       ..clear()
       ..addAll(saved);
     return '${_traceWhat[best]} at +${offset - _traceAt[best]}: $p';
+  }
+
+  /// The chain of objects that led to [o]'s first writing (debugging).
+  String pathOf(Object o) {
+    final id = _ids[o];
+    if (id == null) return '(not written)';
+    final saved = [..._current];
+    _current
+      ..clear()
+      ..add(id);
+    final p = path;
+    _current
+      ..clear()
+      ..addAll(saved);
+    return p;
   }
 
   /// The chain of objects that led to the object being written now.
@@ -584,6 +762,20 @@ class SnapWriter {
   /// Whether [o] has been written or registered.
   bool has(Object o) => _ids.containsKey(o);
 
+  int _strong = -1;
+
+  /// Marks the objects written so far as the strongly held graph: weak
+  /// tables written after it list only entries whose keys are in it (an
+  /// entry whose key another weak table's value holds is garbage-to-be).
+  void sealStrong() => _strong = _next;
+
+  /// Whether [o] is in the strongly held graph ([sealStrong]; before it,
+  /// whether it was written).
+  bool heldStrongly(Object o) {
+    final id = _ids[o];
+    return id != null && (_strong < 0 || id < _strong);
+  }
+
   /// Queues [o]'s state ([SnapCodec.write], by its codec or [codec]).
   void fillKnown(Object o, [SnapCodec? codec]) {
     final c = codec ?? registry.codecOf(o);
@@ -675,6 +867,23 @@ class SnapWriter {
         byte(_tOrigin);
         str(origin.$1);
         values(origin.$2);
+        // Changed in place: its content, for the reader's copy.
+        final changed = registry.originChanged?.call(o) ?? false;
+        boolean(changed);
+        if (changed) {
+          _originsOff++;
+          if (o is List) {
+            values(o);
+          } else {
+            final m = o as Map;
+            uint(m.length);
+            m.forEach((k, v) {
+              value(k);
+              value(v);
+            });
+          }
+          _originsOff--;
+        }
         _current.removeLast();
         return;
       }
@@ -691,8 +900,12 @@ class SnapWriter {
         final b = t.buffer.asUint8List(t.offsetInBytes, t.lengthInBytes);
         bytes(b);
       case final List l:
-        final k = _kinds.listKinds[l.runtimeType];
-        if (k == null) throw SnapError('list ${l.runtimeType} (${_where()})');
+        var k = _kinds.listKinds[l.runtimeType];
+        if (k == null) {
+          // A list type no kind names: read back as List<Object?>.
+          unknownKinds.add('${l.runtimeType}');
+          k = _kinds.listKinds[<Object?>[].runtimeType]!;
+        }
         _current.add(_assign(o, 'list'));
         _mark(_current.last, 'list ${l.runtimeType}');
         byte(_tList);
@@ -703,8 +916,11 @@ class SnapWriter {
         }
         _current.removeLast();
       case final Map m:
-        final k = _kinds.mapKinds[m.runtimeType];
-        if (k == null) throw SnapError('map ${m.runtimeType} (${_where()})');
+        var k = _kinds.mapKinds[m.runtimeType];
+        if (k == null) {
+          unknownKinds.add('${m.runtimeType}');
+          k = _kinds.mapKinds[<Object?, Object?>{}.runtimeType]!;
+        }
         _current.add(_assign(o, 'map'));
         _mark(_current.last, 'map ${m.runtimeType}');
         byte(_tMap);
@@ -716,8 +932,11 @@ class SnapWriter {
         });
         _current.removeLast();
       case final Set s:
-        final k = _kinds.setKinds[s.runtimeType];
-        if (k == null) throw SnapError('set ${s.runtimeType} (${_where()})');
+        var k = _kinds.setKinds[s.runtimeType];
+        if (k == null) {
+          unknownKinds.add('${s.runtimeType}');
+          k = _kinds.setKinds[<Object?>{}.runtimeType]!;
+        }
         _current.add(_assign(o, 'set'));
         _mark(_current.last, 'set ${s.runtimeType}');
         byte(_tSet);
@@ -1056,6 +1275,25 @@ class SnapReader {
         if (f == null) throw SnapError('no resolver for origin $kind');
         final o = f(this, kind, args);
         _objs[slot] = o;
+        if (boolean()) {
+          if (o is List) {
+            final content = values();
+            o
+              ..clear()
+              ..addAll(content);
+          } else {
+            final m = o as Map;
+            final n = uint();
+            final entries = [
+              for (var i = 0; i < n; i++) (value(), value()),
+            ];
+            m.clear();
+            for (final (k, v) in entries) {
+              m[k] = v;
+            }
+          }
+          registry.patchedOrigin?.call(o);
+        }
         return o;
       case _tCustom:
         throw SnapError('a custom object read as a value');
@@ -1164,11 +1402,14 @@ class SnapWeakMap<K extends Object, V extends Object> {
     _e[key] = value;
   }
 
+  // Drops the references of gone or unset keys, and the later copies of a
+  // key removed and set again (each set after a removal adds a reference).
   void _prune() {
     _since = 0;
+    final seen = HashSet<K>.identity();
     _keys.removeWhere((r) {
       final k = r.target;
-      return k == null || _e[k] == null;
+      return k == null || _e[k] == null || !seen.add(k);
     });
   }
 
@@ -1194,7 +1435,7 @@ class SnapWeakMap<K extends Object, V extends Object> {
   void snapWrite(SnapWriter w, void Function(V v) writeValue) {
     final live = [
       for (final e in entries)
-        if (w.has(e.$1)) e,
+        if (w.heldStrongly(e.$1)) e,
     ];
     w.uint(live.length);
     for (final (k, v) in live) {

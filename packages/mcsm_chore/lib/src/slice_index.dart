@@ -14,13 +14,16 @@ import 'mixer.dart';
 import 'model.dart';
 import 'symbol.dart';
 
-final _origins = Expando<(SliceAgent, String, bool)>('manifest value origin');
+final _origins = Expando<(SliceAgent, String, bool, List<Object>)>(
+  'manifest value origin',
+);
 
-/// Where a container value of a manifest entry's keys came from (the entry,
-/// the key, and whether it is a `localKeys` value, else a `keys` one), or
-/// null: a property set holds such values as they are, so a snapshot names
-/// them so (their reader holds the same entry's own objects).
-(SliceAgent, String, bool)? manifestValueOrigin(Object value) =>
+/// Where a container in a manifest entry's key values came from (the entry,
+/// the key, whether it is a `localKeys` value, else a `keys` one, and its
+/// path inside the value), or null: a property set holds such values as
+/// they are, so a snapshot names them so (their reader holds the same
+/// entry's own objects).
+(SliceAgent, String, bool, List<Object>)? manifestValueOrigin(Object value) =>
     _origins[value];
 
 /// A scene agent from the slice manifest.
@@ -70,30 +73,43 @@ class SliceAgent {
   );
   Map<String, Object?>? _json;
 
-  /// Records where [json]'s key values come from ([manifestValueOrigin]).
+  /// Records where [json]'s key values come from ([manifestValueOrigin]),
+  /// containers inside them too (by their path from the value).
   Map<String, Object?> _noteOrigins(Map<String, Object?> json) {
+    void note(Object? v, String key, bool local, List<Object> path) {
+      if (v is Map) {
+        _origins[v] = (this, key, local, path);
+        v.forEach((k, x) => note(x, key, local, [...path, k as Object]));
+      } else if (v is List) {
+        _origins[v] = (this, key, local, path);
+        for (var i = 0; i < v.length; i++) {
+          note(v[i], key, local, [...path, i]);
+        }
+      }
+    }
+
     if (json['localKeys'] case final Map local) {
       local.forEach((k, v) {
-        final x = v is Map ? v['value'] : null;
-        if (x is Map || x is List) _origins[x!] = (this, '$k', true);
+        if (v is Map) note(v['value'], '$k', true, const []);
       });
     }
     if (json['keys'] case final Map keys) {
-      keys.forEach((k, v) {
-        if (v is Map || v is List) _origins[v!] = (this, '$k', false);
-      });
+      keys.forEach((k, v) => note(v, '$k', false, const []));
     }
     return json;
   }
 
   /// The value [manifestValueOrigin] names: [key]'s value in the entry's
-  /// `localKeys` ([local]) or `keys`.
-  Object manifestValue(String key, bool local) {
+  /// `localKeys` ([local]) or `keys`, then along [path] inside it.
+  Object manifestValue(String key, bool local, [List<Object?> path = const []]) {
     final j = json;
-    final v = local
+    Object? v = local
         ? ((j['localKeys']! as Map)[key]! as Map)['value']
         : (j['keys']! as Map)[key];
-    if (v == null) throw StateError('no manifest value $name/$key');
+    for (final p in path) {
+      v = v is List ? v[p! as int] : (v! as Map)[p];
+    }
+    if (v == null) throw StateError('no manifest value $name/$key$path');
     return v;
   }
   final JsonScan? _scan;

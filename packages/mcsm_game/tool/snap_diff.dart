@@ -64,6 +64,15 @@ List<String> deepDiff(
       }
       return;
     }
+    // Records have no identity (equal ones may or may not be one object).
+    if (x is Record) {
+      if (x.runtimeType != y.runtimeType) {
+        report('$path: type ${x.runtimeType} vs ${y.runtimeType}');
+        return;
+      }
+      queue.add(_Pair(x, y!, path));
+      return;
+    }
     final m = map[x!];
     if (m != null) {
       if (!identical(m, y)) {
