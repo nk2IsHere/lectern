@@ -85,15 +85,16 @@ class StyleSystem {
         if (st.add(c, name)) added = true;
       }
       if (added) {
-        // Removal from the AnimationManager (0x95f260) unregisters: a kill
-        // or the end, and a stop too (ControllerStop deactivates the
-        // controller and the animation leaves the agent's manager).
+        // The controller's removal (+0x90) unregisters: a kill or the end.
         // [ORACLE 2026-10-23: Ep103 TheEndMansion, use_axelAndOlivia — its
         // bg_theEndMansion_axelAndOlivia_keepAlive chore owns Olivia's
-        // style idles and is stopped when the dialog exits; in the exe her
-        // −600 body and mood idles end there and the walk idle shows.]
+        // style idles and is stopped and killed when the dialog exits
+        // (0x96e5f0); in the exe her −600 body and mood idles end there and
+        // the walk idle shows.] A bare ControllerStop runs no +0x90 list
+        // and leaves the chore registered [ORACLE 2026-10-30, its transient
+        // keys; INFERRED for its style keys].
         c.onFinished.add(AgentStyle.snapRemove(st, c));
-        c.onStopped.add(AgentStyle.snapRemove(st, c));
+        c.onRemoved.add(AgentStyle.snapRemove(st, c));
       }
     }
   }
