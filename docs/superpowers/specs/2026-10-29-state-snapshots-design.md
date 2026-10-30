@@ -41,7 +41,7 @@ Left out on purpose, with why: slice data (read again), caches and memos that re
 - `route_check`, `route_bench`, `route_audio`: with a route that has snapshots (the route's run dir, found from the route's own location: `<run>/route.jsonl`, `<run>/dumps/<n>/route.jsonl`, `<run>/saves/<n>/route.jsonl`; or `--snapshots=<dir>`), the latest valid snapshot at or before the target frame (the first dump's frame, `--from`, `--until`) is loaded and the route plays from the frame after it. `--snapshots=off` forces the full replay. `--compare-events` compares from the snapshot's event-log base on.
 - Player: `--start-at=t:<s>` with a `.jsonl` route and `--dump-at` / `--capture` along it load the latest snapshot before the target, then fast-forward the rest. The player's own recording of that run starts with the source route's lines up to the snapshot, so its dumps reproduce.
 - An old run without snapshots replays in full, as today. `route_check --write-snapshots` adds snapshots to a run it replays (useful once for a run recorded before this, when it still replays).
-- After a restore the audio bridge re-sends the channels it holds to a fresh output (they restart at their event start: the known "music restarts after a skip" caveat), so music and ambience play on; a capture's audio.wav starts there, as after a fast-forward today.
+- After a restore the audio bridge re-sends the channels it holds to a fresh output (`AudioBridge.resync`: each restarts at its position), so music and ambience play on. As built, every fast-forward also runs the bridge (commands dropped) and resyncs at the target, so a fast-forward from a snapshot and one from the route's start give the same audio (a capture's audio.wav starts there).
 
 ## R4. Exactness
 
@@ -53,8 +53,9 @@ A replay from a snapshot must match the straight replay:
 
 ## R5. Cost
 
-- The write is split: the sim encodes the state to bytes at the frame boundary (synchronous; measured per snapshot), a worker isolate compresses and writes the file. The encode is kept in the low milliseconds, and periodic snapshots wait (up to 30 s) for a frame whose draw is held anyway (RenderDelay) or a scene load, so real-time play shows no hitch.
-- Size and write time per snapshot are measured and reported.
+- ~~The write is split: the sim encodes the state at the frame boundary, a worker isolate compresses and writes the file, and periodic snapshots wait for a held frame.~~ Measured, that isn't enough: the encode costs 70–150 ms in the player's sim isolate at Ep105's start (2.7–4.7 MB) and grows with the episode (8–13 MB late), so even at held frames it is a hitch. A shadow *isolate* in the player's group was tried too: its collections stop the whole group (sim.tick spikes of 20–50 ms, a 211 ms UI stall).
+- **As built: the snapshot shadow.** A separate process (`apps/mcsm_shadow`) gets the run's recording line by line as it is made and replays it at utility QoS; it writes the snapshots. A replay of a route is exact, so its state is the playing game's (checked field for field against the live sim's own snapshots). The playing game never stops for one; with the shadow on, a real-time Ep105 run's frame times are those of a run without it. Captures (which wait for every frame anyway) write in process.
+- Size and write time per snapshot are measured and reported (status-snapshots).
 
 ## Product calls (made by the agent, no check-ins)
 
@@ -62,3 +63,14 @@ A replay from a snapshot must match the straight replay:
 - Pruning as in R2.
 - Snapshots carry no build id: validity is the route hash; a build whose codecs can't read one falls back to the full replay.
 - The renderer's state isn't snapshotted (the bridge re-sends its channels instead).
+
+## Outcome (2026-10-30)
+
+Built as above with these changes found on the way:
+- **Multiple Lua states.** A cache (the input map) can hold natives of a closed Lua state, so a snapshot carries every live state; each is rebuilt by its generation (the first state stubs every engine name, later ones only the unbound). The input map's stale handlers are a port bug, reported, not fixed here.
+- **Origins.** Values the game holds out of the slice's manifest or a dialog's rule table are written as their origin and found in the reader's data (patched when changed in place); a scene set whose keys are still the manifest's names its entry; store sets, saves and events read from store files are named.
+- **Weak tables** are listed for the keys the strong graph holds; non-empty const maps are written as the unmodifiable maps they read back as.
+- **The Lua boot check** hashes object kinds: a Type's hashCode differs between programs.
+- **Real-time writes by a shadow process** (R5).
+- **Fast-forward runs the audio bridge** and resyncs at the target (R3).
+Numbers and proofs: status-snapshots.

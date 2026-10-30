@@ -55,11 +55,11 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
     - Save (⌘S) writes an F12 dump plus `issue.json` (marks as 0–1 fractions of the 16:9 frame), `frame_<n>.png` / `frame_<n>.marked.png` per marked frame, and README lines that re-render each marked frame at full quality (`--capture --at`) and write its state (`--dump-at`) by exact replay.
     - While it's open, keys and clicks don't reach the game.
   - **Checks:** `--review-at=<t>[:save]` opens it by itself (`:save` marks the frame 10 back and saves). Checked on the treehouse and on Ep102 dump 2 (the prompt with its icon and the subtitle are in the ring image).
+- **State snapshots** (2026-10-30, [[status-snapshots]]): a real-time run's shadow process writes `runs/<stamp>/snapshots/` (scene opens, every 180 s); `--start-at=t:` along a run's or dump's route, a restart and a debug-save load start at the latest one before the target; `route_check`/`route_bench`/`route_audio` too (`--snapshots=off` for the full replay). A fast-forward runs the audio bridge and resyncs at the target.
 - **Profiling** (perf spec R2): `--profile=<dir>` (per-frame sections, `load.*`, `gap`, `loop.lag`, summary.txt); `tool/run.sh` runs are unattended (`--background=on`: no focus or pointer, near-invisible floating window, no App Nap, forced frames); `packages/mcsm_game/tool/bench.dart` headless. See [[status-perf]].
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.
 - **Open:**
   - music restarts from its event start after a skip;
-  - save states (declined for now);
   - audio render blocks of 20–44 ms (underruns);
   - Restart-at re-opens the slice, about 10–20 s.
   - A rebuild of the player widget during a RenderDelay hold (F1, F3, pause, a panel action) repaints the scene in its held state with the last presented camera. The exe draws nothing while holding. The fix would be to re-present the last image.

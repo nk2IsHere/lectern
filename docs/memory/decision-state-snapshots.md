@@ -1,6 +1,6 @@
 ---
 name: decision-state-snapshots
-description: Full game-state snapshots written during play (scene changes + every few minutes) so dump replays start near the moment; approved 2026-10-28, scheduled after the Ep105 bug fixes
+description: Full game-state snapshots written during play (scene changes + every few minutes) so dump replays start near the moment; approved 2026-10-28, built 2026-10-30 (status-snapshots)
 type: project
 ---
 
@@ -15,3 +15,5 @@ This reverses the 2026-10-14 call in [[status-save-load]] ("a full Lua/memory sn
 - The sim writes its complete state (pure-Dart Lua VM, chore engine, runtime/agents, dialog/flow, audio engine state, RNG, store) at scene changes and every few minutes into the run dir; a replay loads the last snapshot before its target and plays only the route since then.
 - Exactness check: a run replayed from a snapshot must match the straight replay (fingerprints, state dump, audio) — a missed piece of state shows as drift.
 - Spec first (brainstorm → spec → plan), per CLAUDE.md.
+
+**Outcome (2026-10-30, agent snap1):** built and proven exact — see [[status-snapshots]]. Product calls made on the way: 180 s between periodic snapshots plus scene opens (20 s apart at least); pruning keeps the last 600 s and the latest of each 300 s; no build id (validity is the route hash, so a snapshot holds the recording build's state: verify a fix whose effect starts earlier with `--snapshots=off`); real-time snapshots are written by a shadow process that replays the recording, because writing in the sim stalls it 70–150 ms and a shadow isolate's GC stalls the player's isolate group; every fast-forward now runs the audio bridge and resyncs at the target.
