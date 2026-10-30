@@ -74,6 +74,7 @@ class ParticleBinding {
         name: 'particles:${a.name}',
         texture: texture == null ? null : '$slice/textures/$texture',
         blendMode: emitter.blendMode,
+        filter: texture == null ? null : _filterOf(slice, texture),
       );
       // Ruling (REPORT-particles §5 target 8, cross-bucket order not
       // traced): particles draw after the scene's blended meshes, sprite
@@ -95,6 +96,21 @@ class ParticleBinding {
   // worker isolate at utility QoS: a host built during play parsed them on
   // the UI isolate (the recap's switches: ~100 ms at a time).
   static final _curves = <String, Future<ParticleCurves>>{};
+
+  /// The atlas texture's sampling from its sidecar (`<stem>.json` beside the
+  /// PNG), read once per file; null when the slice lacks it.
+  static ParticleTextureFilter? _filterOf(String slice, String png) =>
+      _filters.putIfAbsent('$slice/textures/$png', () {
+        final dot = png.lastIndexOf('.');
+        final f = File(
+          '$slice/textures/${dot < 0 ? png : png.substring(0, dot)}.json',
+        );
+        if (!f.existsSync()) return null;
+        return ParticleTextureFilter.fromJson(
+          jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+        );
+      });
+  static final _filters = <String, ParticleTextureFilter?>{};
   static final _sprites = <String, Future<SpriteDef>>{};
 
   static Future<T> _onWorker<T>(

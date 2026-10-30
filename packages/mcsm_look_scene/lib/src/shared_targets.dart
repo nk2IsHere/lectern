@@ -32,25 +32,30 @@ class SharedBySize<K, V> {
   }
 }
 
-/// A texture file (straight from the slice: data content, no mips) shared
-/// by every host, particle and text that draws it: one GPU copy per file
-/// while anything holds it (in-flight loads are joined).
-Future<gpu.Texture> sharedFileTexture(String path) async {
-  if (_liveFiles[path]?.target case final t?) return t;
-  final pending = _filesInFlight[path] ??= () async {
+/// A texture file (straight from the slice: data content, no mips unless
+/// [mipmaps]) shared by every host, particle and text that draws it: one GPU
+/// copy per file (and mip choice) while anything holds it (in-flight loads
+/// are joined).
+Future<gpu.Texture> sharedFileTexture(
+  String path, {
+  bool mipmaps = false,
+}) async {
+  final key = mipmaps ? '$path|mips' : path;
+  if (_liveFiles[key]?.target case final t?) return t;
+  final pending = _filesInFlight[key] ??= () async {
     return (await Texture2D.fromAsset(
       path,
       content: TextureContent.data,
-      sampling: const TextureSampling(mipmaps: false),
+      sampling: TextureSampling(mipmaps: mipmaps),
       bundle: FileAssetBundle(),
     )).sampledTexture!;
   }();
   try {
     final t = await pending;
-    _liveFiles[path] = WeakReference(t);
+    _liveFiles[key] = WeakReference(t);
     return t;
   } finally {
-    if (identical(_filesInFlight[path], pending)) _filesInFlight.remove(path);
+    if (identical(_filesInFlight[key], pending)) _filesInFlight.remove(key);
   }
 }
 

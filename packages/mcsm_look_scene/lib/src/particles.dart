@@ -17,11 +17,14 @@ class ParticleDraw {
   ParticleDraw._(this.node, this._geometry, this.material);
 
   /// [texture] is the atlas PNG; [blendMode] the emitter's (5 Add and 8
-  /// AlphaAdd draw additively, the rest alpha-blended).
+  /// AlphaAdd draw additively, the rest alpha-blended). [filter] is the
+  /// texture's own (its T3Texture sidecar's `filter`, `mipCount`, `wrapU/V`;
+  /// null: point-sampled, clamped).
   static Future<ParticleDraw> create({
     required String name,
     required String? texture,
     required int blendMode,
+    ParticleTextureFilter? filter,
   }) async {
     final additive = blendMode == 5 || blendMode == 8;
     final material = await loadFmatMaterial(
@@ -31,17 +34,42 @@ class ParticleDraw {
       package: 'mcsm_look_scene',
     );
     if (texture != null) {
-      final t = await sharedFileTexture(texture);
-      // Point-sampled, as the footage's square texels (§5 target 4).
+      // The texture's own filter, as the exe samples the particle atlas
+      // [ORACLE 2026-10-31, Wine apitrace of the Ep106 swamp: the linear
+      // fx_smokeCloudWDBlur (fx_fogBlurry, 256², 9 levels) and color_FFFFFF
+      // (fx_fireflies) draw with ANISOTROPIC/LINEAR mip/LINEAR mag and WRAP,
+      // the nearest fx_mcFlameTorch and fx_mcSmoke with POINT/POINT/POINT].
+      // Linear textures get a generated mip chain in place of the shipped
+      // one (the slice's PNG holds level 0 only). Nearest ones stay
+      // point-sampled without mips, as the footage's square texels (§5
+      // target 4); the exe's point mip levels for minified ones are open.
+      final linear = filter?.linear ?? false;
+      final t = await sharedFileTexture(
+        texture,
+        mipmaps: linear && filter!.mipmaps,
+      );
+      gpu.SamplerAddressMode wrap(bool repeat) => linear && repeat
+          ? gpu.SamplerAddressMode.repeat
+          : gpu.SamplerAddressMode.clampToEdge;
       material.parameters.setTexture(
         'diffuse_map',
         t,
-        sampler: gpu.SamplerOptions(
-          minFilter: gpu.MinMagFilter.nearest,
-          magFilter: gpu.MinMagFilter.nearest,
-          widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
-          heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
-        ),
+        sampler: linear
+            ? gpu.SamplerOptions(
+                minFilter: gpu.MinMagFilter.linear,
+                magFilter: gpu.MinMagFilter.linear,
+                mipFilter: filter!.mipmaps
+                    ? gpu.MipFilter.linear
+                    : gpu.MipFilter.nearest,
+                widthAddressMode: wrap(filter.repeatU),
+                heightAddressMode: wrap(filter.repeatV),
+              )
+            : gpu.SamplerOptions(
+                minFilter: gpu.MinMagFilter.nearest,
+                magFilter: gpu.MinMagFilter.nearest,
+                widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+                heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+              ),
       );
     }
     final geometry = MeshGeometry.fromArrays(
@@ -113,6 +141,29 @@ class ParticleDraw {
         Vector4(fog.near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
       );
   }
+}
+
+/// A particle atlas texture's sampling, from its T3Texture sidecar
+/// (`textures/<name>.json`): `filter` linear or nearest, `mipCount` > 1,
+/// `wrapU`/`wrapV` repeat.
+class ParticleTextureFilter {
+  const ParticleTextureFilter({
+    required this.linear,
+    required this.mipmaps,
+    this.repeatU = true,
+    this.repeatV = true,
+  });
+
+  /// From the sidecar's JSON (null fields: nearest, no mips, repeat).
+  factory ParticleTextureFilter.fromJson(Map<String, Object?> j) =>
+      ParticleTextureFilter(
+        linear: j['filter'] == 'linear',
+        mipmaps: (j['mipCount'] as num? ?? 1) > 1,
+        repeatU: (j['wrapU'] ?? 'repeat') == 'repeat',
+        repeatV: (j['wrapV'] ?? 'repeat') == 'repeat',
+      );
+
+  final bool linear, mipmaps, repeatU, repeatV;
 }
 
 /// One node per particle material (alpha and additive), each drawing a
