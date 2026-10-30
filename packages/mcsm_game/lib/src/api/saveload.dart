@@ -361,21 +361,24 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
 
 /// 0x55c170, at the end of agent setup: each pending location (last
 /// first) whose agent lives is written as the agent's runtime "Scene:
-/// Location Info" (the flush then moves the node) and dropped.
+/// Location Info" (the flush then moves the node) and dropped. The value
+/// is the record's copy (the exe's record and property value are separate
+/// structs): the live set and the save share no lists.
 void applySavedLocations(GameSession s) {
   final pending = s.pendingLocations;
   for (var i = pending.length - 1; i >= 0; i--) {
     final rec = pending[i];
     final a = s.scenes.findAgent(rec.name);
     if (a == null || !a.alive) continue;
+    final rotation = [...rec.rotation], position = [...rec.position];
     final info = rec.attached
         ? LocationInfo(
             s.scenes.findAgent(rec.parent!)?.name ?? rec.parent!,
             rec.node ?? LocationInfo.rootNode,
-            rec.rotation,
-            rec.position,
+            rotation,
+            position,
           )
-        : LocationInfo('', LocationInfo.rootNode, rec.rotation, rec.position);
+        : LocationInfo('', LocationInfo.rootNode, rotation, position);
     s.runtime
         .agentRuntimeSet(a.name, entry: a.data)
         .setLocal(_locationKey, 'LocationInfo', info.toJson());
