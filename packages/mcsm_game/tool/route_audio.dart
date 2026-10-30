@@ -1,6 +1,7 @@
 // Headless audio session of a route: replays a recorded route (`route.jsonl`,
 // a run's or a dump's) as route_bench does, runs the audio bridge after each
-// frame as the player does (sim_host.dart startAudio/afterSync), and writes
+// frame as the player does (sim_host.dart startAudio, made before the first
+// frame; updated after each), and writes
 // every command the bridge sends with its frame, in the format of the
 // player's MCSM_AUDIO_SESSION=1 capture (`audio_session.jsonl`), so
 // mcsm_audio's tool/session_levels.dart can replay and measure it.
@@ -149,14 +150,15 @@ Future<void> main(List<String> args) async {
       throw StateError('${snap!.path} holds no bridge state');
     }
   }
+  // The player makes its bridge once the game is open, before the first
+  // frame (Session.open → startAudio).
+  bridge ??= makeBridge();
   var n = 0;
   while (g.sliceEnded == null && g.runtime.time < until) {
     final dt = replay.beforeTick(g);
     if (dt == null) break;
     g.tick(dt);
     if (frameLines) out.writeln('{"frame": ${g.frame}}');
-    // The player makes the bridge after its first host sync.
-    bridge ??= makeBridge();
     bridge.update();
     writer?.afterFrame(g, tail: bridge);
     if (++n % 3000 == 0) {
