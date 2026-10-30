@@ -312,3 +312,9 @@ Files: `material/material_parameters.dart`, `geometry/geometry.dart`.
 Files: `components/mesh_component.dart`.
 
 `MeshComponent.renderOrderBias` (default 0) is added to the node's `renderOrder` for that component's render items. The look adds a second mesh component to a node for S1's `Render 3D Alpha` depth pre-draw: the same node's transform and skin, sorted just ahead of the node's colour draws. With the default 0 every item's order is the node's, as before.
+
+## P42: translucent depth kept out of the linear depth (ep106b)
+
+Files: `scene.dart`.
+
+`Scene.patchTranslucentDepth` (default true): false skips the `TranslucentDepthPatchPass`, so depth-writing translucent surfaces never reach the linear depth custom passes and depth of field read. S1's depth of field and projected lights read the linear depth the exe makes from the depth buffer right after the opaque prepass, before the alpha pass; its alpha-mesh depth target (AlphaMeshLinearDepth) is never drawn into [ORACLE: apitrace, docs/formats/visual.md "Depth of field"]. mcsm_look_scene turns it off.

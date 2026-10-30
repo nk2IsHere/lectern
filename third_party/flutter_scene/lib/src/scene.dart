@@ -1055,6 +1055,14 @@ base class Scene implements SceneGraph {
   /// vertex shader that moves geometry beyond its bounds). Defaults to true.
   bool fitNearPlane = true;
 
+  /// mcsm P42: whether translucent depth-writing surfaces join the linear
+  /// depth that custom passes and depth of field read (the
+  /// [TranslucentDepthPatchPass]). False keeps that depth opaque-only, as
+  /// S1's engine has it: its depth of field and projected lights read the
+  /// linear depth made after the opaque prepass, before any alpha draw.
+  /// Defaults to true.
+  bool patchTranslucentDepth = true;
+
   /// Linear exposure multiplier applied to the HDR scene color before
   /// tone mapping. `1.0` (the default) is neutral; see
   /// [physicalCameraExposure] to derive a value from camera settings.
@@ -3265,10 +3273,11 @@ base class Scene implements SceneGraph {
     // depth at any stage (a water composite fogs to the nearest surface, so
     // a translucent fish must be in it) and depth of field.
     final patchTranslucentDepth =
-        wantDof ||
+        this.patchTranslucentDepth &&
+        (wantDof ||
         _renderPasses.any(
           (pass) => pass.enabled && pass.inputs.contains(RenderInput.depth),
-        );
+        ));
     final enableMsaa = effectiveAa == AntiAliasingMode.msaa;
     final enableFxaa = effectiveAa == AntiAliasingMode.fxaa && !debugActive;
     if (effectiveAa == AntiAliasingMode.smaa) {

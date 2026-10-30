@@ -1409,6 +1409,11 @@ class LookBinding {
       // S1's DOF runs after the glow combine (0x66e040 after 0x66dfc0).
       dofPass = await TtDepthOfField.load();
       scene.addRenderPass(dofPass);
+      // The exe's DOF and projected lights read the linear depth made right
+      // after the opaque prepass: alpha draws that write depth (Render 3D
+      // Alpha's pre-draw, Depth Write Alpha) never reach it (flutter_scene
+      // P42; docs/formats/visual.md "Depth of field").
+      scene.patchTranslucentDepth = false;
       // Within a frame LookBinding.beforeRender opened (its boxes are this
       // frame's).
       glow.viewCulled = (item, frustum) {
