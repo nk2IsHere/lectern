@@ -10,7 +10,19 @@ import 'session.dart';
 /// Frame step 6 (only when dt > 0): the pad poll, the cursor resample, the
 /// gate, the pending merge (a targeted roll-on per merged map), the rollover
 /// pick, then every queued event head → tail over the active maps.
+///
+/// Nothing runs while no Lua state is open. In the exe a ResetGame's
+/// teardown (step 10, SaveLoadManager::Update 0x55e260 → ScriptManager_
+/// Shutdown 0x518130) and its script's reset (step 11) share a frame, so no
+/// dispatch ever falls between them; the port's menu boot (bootEpisode)
+/// tears down before its first frame, which stands for the rest of the
+/// menu's frame whose dispatch already ran. The queue waits, and the maps
+/// still pending (InputMapperDeactivateAll 0x7593a0 turns off the active
+/// list only) merge at the first dispatch after the reset, their handlers
+/// looked up in the new state (a lookup on the closed one would cache its
+/// functions past the reset).
 void dispatchInput(GameSession s) {
+  if (s.luaClosed) return;
   final input = s.input;
   // Step 1: the pad poll (0x576370), before the cursor resample and the
   // gate (a closed gate drops what it posts, its last values still move on).

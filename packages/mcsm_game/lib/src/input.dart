@@ -222,7 +222,10 @@ class InputMappers {
     return merged;
   }
 
-  /// Every map's cached handlers dropped (a closed Lua state's refs).
+  /// Every map's cached handlers dropped (a closed Lua state's refs). Only
+  /// pending maps can still have any at a shutdown and they have none (see
+  /// GameSession._shutdown), so this guards the state rather than changing
+  /// it.
   void dropHandlers() {
     for (final l in _maps.values) {
       for (final m in l) {

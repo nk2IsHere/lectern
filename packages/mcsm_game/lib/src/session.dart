@@ -1518,6 +1518,9 @@ class GameSession implements SceneHooks {
   /// No Lua state (ResetGame shut it down).
   bool _closed = false;
 
+  /// True between a ResetGame's teardown and its script's reset (step 11).
+  bool get luaClosed => _closed;
+
   /// `SetDoPostUpdateScriptCall` (`[0xe02d51]`).
   bool postUpdate = false;
 
@@ -2178,6 +2181,13 @@ class GameSession implements SceneHooks {
 
   /// `ScriptManager_Shutdown` (0x518130): input maps off, the engine's Lua
   /// refs dropped, every thread killed, the state closed.
+  ///
+  /// Input maps: its DoString("InputMapperDeactivateAll()") turns off the
+  /// active list only (0x7593a0), then 0x5700b0 unrefs the handler tables
+  /// (InputMapperAddHandler, unused by S1) of the active and pending maps.
+  /// Pending maps stay pending into the next state, with no cached
+  /// handlers (activation dropped them, 0x570450, and a pending map is
+  /// never dispatched), so their names resolve in the new state.
   void _shutdown() {
     lua.sm.doString('InputMapperDeactivateAll()');
     input.dropHandlers();
@@ -2443,6 +2453,11 @@ class GameSession implements SceneHooks {
     initEngine();
     _seedMenuState(episodeSet);
     final used = _menuStartEpisode(episodeSet, choices);
+    // The menu's frames would have merged the input maps its scripts
+    // activated (frame step 6), so its ResetGame finds them active and
+    // InputMapperDeactivateAll turns them off; the episode's state
+    // activates its own.
+    input.mergePending();
     // The menu's ResetGame (SubProject_Switch): the menu state's scenes
     // (and the adds its scripts queued: the menu's frames would have run
     // them), controllers, dialogs and Lua go before the first script.
