@@ -3527,10 +3527,16 @@ class GameSession implements SceneHooks {
     for (final t in triggers) {
       t.inside.remove(a);
     }
-    // Each destroy callback is a new thread with the still-live table.
-    for (final fn in [...a.destroyCallbacks]) {
+    // Each destroy callback is a new thread with the still-live table; the
+    // agent's refs to them go with it, as does its ShaderOverride state (a
+    // dead agent kept as a key elsewhere must not hold a Lua state's
+    // functions past that state's close).
+    final onDestroy = [...a.destroyCallbacks];
+    a.destroyCallbacks.clear();
+    for (final fn in onDestroy) {
       lua.sm.start(fn, [lua.agentTable(a)]);
     }
+    _textureOverrides.remove(a);
     for (final h in a.baseLayers.values) {
       h.kill();
     }
