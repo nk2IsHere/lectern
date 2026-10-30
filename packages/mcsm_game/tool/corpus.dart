@@ -689,20 +689,9 @@ Future<int> _replayMain(List<String> args) async {
   final full = args.contains('--full');
   final noFp = args.contains('--no-fp');
   final text = _readRoute(routePath);
+  // The driver's own calls (episode_probe --record) are made by the
+  // replay before their frame (InputReplay.probeChunks).
   final replay = InputReplay.parse(text);
-  // The driver's own calls (episode_probe --record), by frame.
-  final header = jsonDecode(text.substring(0, text.indexOf('\n'))) as Map;
-  final chunks = [for (final c in header['probeChunks'] as List? ?? []) '$c'];
-  final probe = <int, List<Object?>>{};
-  if (chunks.isNotEmpty || text.contains('"probe":')) {
-    var i = -1;
-    for (final l in const LineSplitter().convert(text)) {
-      if (i >= 0 && l.contains('"probe":')) {
-        probe[i] = (jsonDecode(l) as Map)['probe'] as List;
-      }
-      i++;
-    }
-  }
   final store = _opt(args, 'store') ?? replay.start?['store'] as String?;
   late final GameSession g;
   g = GameSession(
@@ -726,14 +715,6 @@ Future<int> _replayMain(List<String> args) async {
   var n = 0;
   String? stopped;
   while (g.sliceEnded == null && g.runtime.time < until) {
-    for (final a in probe[n] ?? const []) {
-      switch (a) {
-        case final int id:
-          g.lua.sm.doString(chunks[id]);
-        case ['select', final int id, final int choice]:
-          g.dlg.selectChoice(id, choice);
-      }
-    }
     final dt = replay.beforeTick(g);
     if (dt == null) break;
     g.tick(dt);

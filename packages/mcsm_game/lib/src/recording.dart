@@ -220,6 +220,7 @@ class InputReplay {
     this.start,
     this.window = (1920, 1080),
     this.path,
+    this.probeChunks = const [],
   });
 
   factory InputReplay.parse(String jsonLines, {String? path}) =>
@@ -252,6 +253,7 @@ class InputReplay {
       hashes,
       path: path,
       start: (h['start'] as Map?)?.cast<String, Object?>(),
+      probeChunks: [for (final c in h['probeChunks'] as List? ?? []) '$c'],
       window: switch (h['window']) {
         [final num w, final num h] => (w.toInt(), h.toInt()),
         _ => (1920, 1080),
@@ -264,6 +266,13 @@ class InputReplay {
 
   /// The file the route was read from, if any.
   final String? path;
+
+  /// The Lua chunks of the driver calls an `episode_probe --record` route
+  /// makes (header `probeChunks`): a frame's `probe` list names them by
+  /// index, or `["select", instance, choice]` for a direct choice pick.
+  /// [beforeTick] makes them before the frame, as the probe did, so the
+  /// player and route_check play new-game corpus routes too.
+  final List<String> probeChunks;
 
   // The route hash after the header and after each frame ([hashAt]).
   final List<int> _hashes;
@@ -381,6 +390,14 @@ class InputReplay {
       }
     }
     final f = _frames[_next++];
+    for (final a in f['probe'] as List? ?? const []) {
+      switch (a) {
+        case final int id:
+          session.lua.sm.doString(probeChunks[id]);
+        case ['select', final int id, final int choice]:
+          session.dlg.selectChoice(id, choice);
+      }
+    }
     _clock += (f['dt'] as num).toDouble();
     session.focused = f['focus'] == true;
     session.godMode = f['god'] == true;
