@@ -1631,6 +1631,10 @@ class GameSession implements SceneHooks {
   /// Each scene's camera as of its last change (to see chore switches).
   final _lastCamera = <GameScene, GameAgent?>{};
 
+  /// The camera each scene's change callbacks were last run with (by
+  /// [cameraChanged] or a "Chore" layer add's [_cameraCallbacks]).
+  final _lastCalledCamera = <GameScene, GameAgent?>{};
+
   /// The scene's "Chore" camera layer (REPORT-property-restore Q7): pushed
   /// by each playing chore that has the scene agent (`ChoreAgentInst::Init`
   /// 0x7df780 → 0x49b2e0, refcounted) and popped at its end (0x7de9d0 →
@@ -1828,7 +1832,24 @@ class GameSession implements SceneHooks {
       final cam = sc.camera;
       final seen = _lastCamera.containsKey(sc);
       if (!seen && cam == null) continue;
-      if (seen && identical(cam, _lastCamera[sc])) continue;
+      if (seen && identical(cam, _lastCamera[sc])) {
+        // The scene's "Active Camera" key callbacks run on every change of
+        // the value (0x49b52c–0x49b583), so a camera the change callbacks
+        // last heard about from a layer add at a chore's play (the killed
+        // chore's key gone from E, the new one's E key still R's) is
+        // followed by the callbacks for the camera the chore's first value
+        // brings back, though the drawn camera is the same as before
+        // [ORACLE 2026-10-30, Wine oracle: Ep105 cs_theInn_16 killed and
+        // cs_theInn_17 played, the lens is applied and the FOV is 28.558
+        // five frames later].
+        final called = _lastCalledCamera[sc];
+        if (cam != null &&
+            _lastCalledCamera.containsKey(sc) &&
+            !identical(cam, called)) {
+          _cameraCallbacks(sc);
+        }
+        continue;
+      }
       cameraChanged(sc);
     }
   }
@@ -1861,6 +1882,7 @@ class GameSession implements SceneHooks {
     scene.clearCameraCache();
     final cam = scene.camera;
     if (cam == null) return;
+    _lastCalledCamera[scene] = cam;
     for (final name in [...scene.cameraCallbacks]) {
       if (name.isEmpty) continue;
       final fn = lua.vm.globals.get(name);
@@ -1872,6 +1894,7 @@ class GameSession implements SceneHooks {
     scene.clearCameraCache();
     final cam = scene.camera;
     _lastCamera[scene] = cam;
+    if (cam != null) _lastCalledCamera[scene] = cam;
     // The event log's camera: what the game scene renders.
     if (cam != null &&
         scene.name.toLowerCase() == slice.sceneName?.toLowerCase()) {
@@ -2877,6 +2900,7 @@ class GameSession implements SceneHooks {
       ..list(animations, w.ref)
       ..strs(_missingChores)
       ..map(_lastCamera, w.ref, w.ref)
+      ..map(_lastCalledCamera, w.ref, w.ref)
       ..map(_layerHeld, w.ref, w.boolean)
       ..boolean(rendered)
       ..boolean(_filesMade != null)
@@ -2986,6 +3010,7 @@ class GameSession implements SceneHooks {
     r.listInto(animations, r.ref<Controller>);
     r.setInto(_missingChores, r.str);
     r.mapInto(_lastCamera, r.ref<GameScene>, r.ref<GameAgent?>);
+    r.mapInto(_lastCalledCamera, r.ref<GameScene>, r.ref<GameAgent?>);
     r.mapInto(_layerHeld, r.ref<GameScene>, r.boolean);
     rendered = r.boolean();
     if (r.boolean()) _files;
