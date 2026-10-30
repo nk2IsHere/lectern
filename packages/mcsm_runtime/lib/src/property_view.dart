@@ -73,6 +73,40 @@ class PropertyView {
     _onChange(agent, key, after.value);
   }
 
+  /// AddAnimation's registration of a played chore agent's transient
+  /// values (0x95fae0, MakeKeyLocal 0x42d6b0 on E at 0x960157): a key E
+  /// doesn't hold yet becomes E's own with the value it inherits (R's, read
+  /// before the Location Info capture writes R), with no equality guard, so
+  /// its key callbacks run at the next flush with that value. Keys the
+  /// agent's props don't define are skipped (0x95ffc0). [ORACLE 2026-10-30,
+  /// Wine oracle: right after `ChorePlay` returns, `PropertyIsLocal` on
+  /// `AgentGetTransientProperties` is true, and at the next flush Jesse's
+  /// Location Info callback puts him at R's pre-play value.]
+  void holdAtPlay(Iterable<String> keys) {
+    final e = transient;
+    if (e == null) return;
+    for (final key in keys) {
+      final crc = keyOf(key);
+      if (e.own(crc) != null) {
+        _held[crc] ??= key;
+        continue;
+      }
+      final cur = set.get(crc);
+      if (cur == null) continue;
+      e.forceLocal(crc, cur.type, _copy(cur.value));
+      _held[crc] = key;
+    }
+  }
+
+  /// A copy of a property value's containers, so E's key shares no list or
+  /// map with R's (property values are replaced whole, but a snapshot keeps
+  /// object identity).
+  static Object? _copy(Object? v) => switch (v) {
+    final Map m => {for (final e in m.entries) e.key: _copy(e.value)},
+    final List l => [for (final x in l) _copy(x)],
+    _ => v,
+  };
+
   /// The removal of a chore that held [keys] (names) in E, none of them
   /// registered by a chore still playing: each leaves E now, with a
   /// notification, so its key callbacks run at the next flush.
@@ -81,10 +115,11 @@ class PropertyView {
     if (e == null) return;
     for (final key in keys) {
       final crc = keyOf(key);
-      if (_held.remove(crc) == null) continue;
+      final name = _held.remove(crc);
+      if (name == null) continue;
       final before = set.get(crc);
       e.removeKey(crc);
-      _notify(key, before, crc);
+      _notify(name, before, crc);
     }
   }
 

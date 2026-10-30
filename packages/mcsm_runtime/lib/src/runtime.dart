@@ -52,6 +52,10 @@ class Runtime {
     engine.events.listen(_onChoreEvent);
     engine.attachments.listen(_onAttachment);
     engine.rootRemoved.add(_releaseTransient);
+    // First of the play hooks: AddAnimation makes the transient keys local
+    // in E before anything else reads the agents (the Location Info capture
+    // into R comes after, per value, 0x960157 then 0x960164).
+    chorePlayed.add((_, inst) => _holdTransient(inst));
     // A clip the game plays that the slice lacks: the run log warns once
     // (the slice's audit.json lists what the slicer knew of).
     engine.problems.onAdd = (p) {
@@ -621,6 +625,24 @@ class Runtime {
       final view = a != null ? _viewOf[a] : _viewByName[lowerName(agent)];
       view?.releaseHeld(keys);
     });
+  }
+
+  /// A played chore's transient values (AddAnimation 0x95fae0, per found
+  /// chore agent in chore order, nested chores too): each agent's keys
+  /// become E's own ([PropertyView.holdAtPlay]).
+  void _holdTransient(ChoreInst inst) {
+    for (final ai in inst.agents) {
+      final keys = engine.transientKeysOf(ai);
+      if (keys.isNotEmpty) {
+        final a = slice.agent(ai.sceneAgent);
+        if (a != null || _viewByName.containsKey(lowerName(ai.sceneAgent))) {
+          properties(ai.sceneAgent, entry: a).holdAtPlay(keys);
+        }
+      }
+      for (final rb in ai.bindings) {
+        if (rb.nested case final n?) _holdTransient(n);
+      }
+    }
   }
 
   /// Frame step 16 (AnimationManager 0x960530): the mixed property values
