@@ -176,4 +176,54 @@ void main() {
     expect(f.out, contains('true Hero'));
     expect(f.out.firstWhere((l) => l.startsWith('false')), 'false none');
   });
+
+  // AddAnimation's MakeKeyLocal (0x42d6b0 at 0x960157): when a chore plays,
+  // each transient value's key becomes E's own at once, with the value it
+  // inherits from R before the capture writes R; its key callbacks run at
+  // the next flush with that value, unchanged or not [ORACLE 2026-10-30,
+  // Wine oracle: PropertyIsLocal on AgentGetTransientProperties is true
+  // right after ChorePlay returns; Ep102 MagnusInterior's griefers get
+  // their "Runtime: Visible" callbacks (true, unchanged) at the next flush
+  // after cs_magnusFight_1 is played; in the Ep106 swamp Jesse's Location
+  // Info callback puts him at R's pre-play value].
+  test('a played chore makes its transient keys local in E at once', () {
+    final f = SessionFixture(
+      prepare: (fx) => fx.chore(
+        'hide.chore',
+        chore(
+          'hide.chore',
+          1.0,
+          [
+            resource(
+              resName: '7777777777777777',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('bool', 'Runtime: Visible', [sample(0, false, 1)],
+                    flags: 0x05100000),
+              ],
+            ),
+          ],
+          [
+            ('Hero', [0]),
+          ],
+        ),
+      ),
+    );
+    addTearDown(f.close);
+    f.tick();
+    f.run('AgentSetProperty("Hero", "Runtime: Visible", true)');
+    f.tick();
+    f.run('PropertyAddKeyCallback(AgentGetProperties("Hero"), '
+        '"Runtime: Visible", function(k, v) rec("cb", tostring(v)) end)');
+    f.run('local e = AgentGetTransientProperties("Hero") '
+        'rec("before", tostring(PropertyIsLocal(e, "Runtime: Visible"))) '
+        'ChorePlay("hide.chore") '
+        'rec("after", tostring(PropertyIsLocal(e, "Runtime: Visible")))');
+    expect(f.out, ['before false', 'after true']);
+    f.tick();
+    // The play's own callback with the unchanged value, then the chore's
+    // first value at the frame's flush #5.
+    expect(f.out.sublist(2), ['cb true', 'cb false']);
+  });
 }
