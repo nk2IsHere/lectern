@@ -337,6 +337,53 @@ void main() {
       expect(q.uvs[0 * 2 + 1], closeTo(1, 1e-9));
     });
 
+    test('a sprite pivot moves the corners: the quad stays a square, '
+        'shifted by pivot half-sizes in its rotated frame (vs 3586 on v4)', () {
+      // Ep106's fx_fireflies: Pivot X 5, scale 0.02; turned 30°.
+      final e = ParticleEmitter(
+        _params({
+          ..._smoke,
+          'Emitter - PP Color Type': {'mVal': 1},
+          'Emitter - PP Scale Max': 0.02,
+          'Emitter - PP Scale Min': 0.02,
+          'Emitter - PP Rotation Max': 30.0,
+          'Emitter - PP Rotation Min': 30.0,
+          'Emitter - Geometry Pivot X': 5.0,
+        }),
+        _curves(),
+        _smokeSprite,
+        seed: 7,
+      );
+      _run(e, 1);
+      final q = e.fill(cam);
+      expect(q.count, greaterThan(0));
+      final v = q.positions;
+      const s = 0.02;
+      final c = math.cos(math.pi / 6), sn = math.sin(math.pi / 6);
+      for (var k = 0; k < q.count; k++) {
+        // Vertices 0, 1, 2, 5 are the corners (−,−) (+,−) (+,+) (−,+).
+        Vector2 at(int i) =>
+            Vector2(v[(k * 6 + i) * 3], v[(k * 6 + i) * 3 + 1]);
+        final a = at(0), b = at(1), cc = at(2), d = at(5);
+        // A square of side 2·scale: the old rule (pivot after the turn)
+        // folded it into a triangle-like shape.
+        expect(a.distanceTo(b), closeTo(2 * s, 1e-5));
+        expect(b.distanceTo(cc), closeTo(2 * s, 1e-5));
+        expect(cc.distanceTo(d), closeTo(2 * s, 1e-5));
+        expect(a.distanceTo(cc), closeTo(d.distanceTo(b), 1e-5));
+        // Its centre 5 half-sizes from its particle, along the turned x.
+        final centre = (a + cc)..scale(0.5);
+        expect(
+          e.particles.any(
+            (p) =>
+                (p.position.x + 5 * s * c - centre.x).abs() < 1e-5 &&
+                (p.position.y - 5 * s * sn - centre.y).abs() < 1e-5,
+          ),
+          isTrue,
+        );
+      }
+    });
+
     test('the smoke strip steps through its 8 frames once per life', () {
       final e = _emitter(_smoke, _smokeSprite);
       _run(e, 1);

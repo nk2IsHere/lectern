@@ -571,6 +571,9 @@ class ParticleEmitter {
     if (p.cameraAngleAlpha != 0) unsupported.add('camera angle alpha');
     if (p.animationSmooth) unsupported.add('smooth sprite animation');
     final streak = p.geometry == ParticleGeometry.streak || p.faceDirection;
+    // Sprites (with or without Face Direction: PARTICLE_FACING alone) pivot
+    // the corner; streaks and quads the expanded offset (see the fill below).
+    final pivotOnCorner = p.geometry == ParticleGeometry.sprite;
     final wp = _wp;
     final keys = _keys..clear();
     final depths = _depths..clear();
@@ -711,13 +714,27 @@ class ParticleEmitter {
         axisY = camera.up;
       }
       for (var v = 0; v < 6; v++) {
-        final cx = _cornerX[v], cy = _cornerY[v];
+        var cx = _cornerX[v], cy = _cornerY[v];
+        // The pivot (c31.zw): a sprite's shader moves the corner itself
+        // (c + |c|·pivot, i.e. the quad shifted by pivot half-sizes in its
+        // own rotated frame: vs 3455/3488/3586/3602 `mad r2, |r2.xxyy|,
+        // c31.zzww, r2.xxyy` on v4), the streak's and the quad's (FACING_3D,
+        // ROTATION_3D: vs 3504/3618/3682/3762) the offset after the axes and
+        // the orientation sample ((X, Y) += |X, Y|·pivot). Ep106's fireflies
+        // (Pivot X 5, Rotation Speed 800) drew as triangles with the second
+        // rule.
+        if (pivotOnCorner) {
+          cx += cx.abs() * p.pivotX;
+          cy += cy.abs() * p.pivotY;
+        }
         final aa = cx * v11 + cy * v13;
         final bb = cx * v12 + cy * v14;
         var xx = aa * o0 + bb * o2;
         var yy = aa * o1 + bb * o3;
-        xx += xx.abs() * p.pivotX;
-        yy += yy.abs() * p.pivotY;
+        if (!pivotOnCorner) {
+          xx += xx.abs() * p.pivotX;
+          yy += yy.abs() * p.pivotY;
+        }
         final at = (k * 6 + v);
         // pos + axisX·(xx·stretch) + axisY·yy, step by step.
         final world = _w
