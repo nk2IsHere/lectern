@@ -83,7 +83,9 @@ class LuaSnapEnv {
 
   void _writeState(SnapWriter w, int state, Object what) {
     if (state != 0) {
-      throw SnapError('an object of a closed Lua state is still held: $what');
+      throw SnapError(
+        'an object of a closed Lua state is still held: $what, by ${w.path}',
+      );
     }
     w.uint(1);
   }
