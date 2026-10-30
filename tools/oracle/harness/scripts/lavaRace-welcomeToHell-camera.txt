@@ -1,0 +1,21 @@
+# verify1: Ep108 "Lava Race Action - Stage 3": the camera and Yellow02 in cs_welcomeToHell_1 at exe frames ~431/551/671 (= corpus ep108-A t 2882.0/2886.0/2890.0; exe frame + 86029 = corpus frame)
+restart
+dt 0.033333335
+debug-start Minecraft108 "Lava Race Action - Stage 3"
+wait "SceneIsActive('adv_arenaLavaRace.scene')" 300
+lua 'H_st=function() local c=SceneGetCamera("adv_arenaLavaRace.scene") local q=AgentGetWorldPos(c) local y=AgentGetWorldPos("Yellow02") local p=AgentGetParent("Yellow02") local cp=AgentGetParent(c) return string.format("f=%d cam=%s (%s) %.3f,%.3f,%.3f Yellow02 (%s) %.3f,%.3f,%.3f", GetFrameNumber(), AgentGetName(c), cp and AgentGetName(cp) or "-", q.x,q.y,q.z, p and AgentGetName(p) or "-", y.x,y.y,y.z) end return H_st()'
+wait "GetFrameNumber() >= 429" 120
+pause
+lua 'return H_st()'
+shot C:\mcsm\oracle\harness\verify1\hell_431.png
+resume 0.033333335
+wait "GetFrameNumber() >= 549" 120
+pause
+lua 'return H_st()'
+shot C:\mcsm\oracle\harness\verify1\hell_551.png
+resume 0.033333335
+wait "GetFrameNumber() >= 669" 120
+pause
+lua 'return H_st()'
+shot C:\mcsm\oracle\harness\verify1\hell_671.png
+resume 0.033333335

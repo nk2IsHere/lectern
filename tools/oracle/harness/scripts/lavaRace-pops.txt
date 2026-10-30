@@ -1,0 +1,27 @@
+# verify1: Ep108 arenaLavaRace action, no input: the exe's frames around the three one-frame pops (failVaultOverLavaSpread_2, setupJumpOverGaps_1, stageOneLavaPit starts),
+# frames relative to Ivor's first attach to group_freerunJesseRig (stageOneRampUp start): +850, +924, +1010 in run lava108b
+restart
+dt 0.033333335
+debug-start Minecraft108 "Lava Race Action"
+wait "SceneIsActive('adv_arenaLavaRace.scene')" 300
+lua 'H_f0=nil H_log={} H_cb=function() if H_f0==nil then local p=AgentGetParent("Ivor") if p and AgentGetName(p)=="group_freerunJesseRig" then H_f0=GetFrameNumber() end end if H_f0 then local n=GetFrameNumber()-H_f0 if (n>=840 and n<=860) or (n>=915 and n<=935) or (n>=1000 and n<=1020) then local j=AgentGetWorldPos("Jesse") local i=AgentGetWorldPos("Ivor") H_log[#H_log+1]=string.format("%d +%d J %.3f,%.3f,%.3f I %.3f,%.3f,%.3f", GetFrameNumber(), n, j.x,j.y,j.z, i.x,i.y,i.z) end end end Callback_OnPostUpdate:Add(H_cb) return GetFrameNumber()'
+wait "H_f0 ~= nil and GetFrameNumber() >= H_f0 + 845" 600
+pause
+capture C:\mcsm\oracle\harness\verify1\lava845 1 - "return GetFrameNumber()-H_f0"
+step 10 0.033333335
+capture-stop
+resume 0.033333335
+wait "H_f0 ~= nil and GetFrameNumber() >= H_f0 + 919" 600
+pause
+capture C:\mcsm\oracle\harness\verify1\lava919 1 - "return GetFrameNumber()-H_f0"
+step 10 0.033333335
+capture-stop
+resume 0.033333335
+wait "H_f0 ~= nil and GetFrameNumber() >= H_f0 + 1005" 600
+pause
+capture C:\mcsm\oracle\harness\verify1\lava1005 1 - "return GetFrameNumber()-H_f0"
+step 10 0.033333335
+capture-stop
+resume 0.033333335
+waitframes 30 60
+lua 'return H_f0, H_log' > ${OUT}/lava108c-log.json

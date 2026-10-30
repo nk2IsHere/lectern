@@ -1,0 +1,26 @@
+# verify1: Ep105 JungleFortressNight — which attachment R keeps when a chore with a transient Location Info on fx_smokePuffDeathEmitter
+# (amb_killSkeletonPetra_1) plays while another (amb_killZombieAxel_1) holds the emitter on Zombie20 in E
+restart
+dt 0.033333335
+debug-start Minecraft105 "Jungle Fortress Night"
+wait "SceneIsActive('adv_jungleFortressNight.scene')" 300
+waitframes 60
+thread 'DlgStop(Dialog_GetCurrentID())'
+waitframes 10
+lua 'H_e="fx_smokePuffDeathEmitter" H_st=function(tag) local p=AgentGetParent(H_e) local q=AgentGetWorldPos(H_e) return string.format("%s f=%d parent=%s pos=%.3f,%.3f,%.3f vis=%s", tag, GetFrameNumber(), p and AgentGetName(p) or "-", q.x,q.y,q.z, tostring(AgentIsHidden and not AgentIsHidden(H_e))) end return H_st("start")'
+lua 'H_c1=ChorePlay("env_jungleFortressNight_amb_killZombieAxel_1.chore") return H_st("axel played")'
+waitframes 60
+lua 'return H_st("axel 2.0s"), ControllerGetTime(H_c1)'
+lua 'H_c2=ChorePlay("env_jungleFortressNight_amb_killSkeletonPetra_1.chore") return H_st("petra played")'
+waitframes 5
+lua 'return H_st("both"), ControllerGetTime(H_c1), ControllerGetTime(H_c2)'
+lua 'ControllerKill(H_c1) return H_st("axel killed")'
+waitframes 1
+lua 'return H_st("after axel kill +1")'
+waitframes 2
+lua 'return H_st("after axel kill +3"), ControllerGetTime(H_c2)'
+lua 'ControllerKill(H_c2) return H_st("petra killed")'
+waitframes 1
+lua 'return H_st("after petra kill +1")'
+waitframes 3
+lua 'return H_st("after petra kill +4")'
