@@ -41,6 +41,7 @@ class Controller {
       ..list(children, w.ref)
       ..values(onEnded)
       ..values(onStopped)
+      ..values(onRemoved)
       ..values(onFinished)
       ..values(onFadeDone)
       ..value(sceneTimeScale)
@@ -73,6 +74,7 @@ class Controller {
     r.listInto(children, r.ref<Controller>);
     r.listInto(onEnded, r.ref<void Function()>);
     r.listInto(onStopped, r.ref<void Function()>);
+    r.listInto(onRemoved, r.ref<void Function()>);
     r.listInto(onFinished, r.ref<void Function()>);
     r.listInto(onFadeDone, r.ref<void Function()>);
     sceneTimeScale = r.ref<double Function()?>();
@@ -119,6 +121,14 @@ class Controller {
 
   /// Deactivation (+0x94): the controller stops contributing.
   final onStopped = <void Function()>[];
+
+  /// The owner's removal, from [stop] (the natural end, [kill], a
+  /// fade-out's end), never from [stopNow]: the chore engine takes a root
+  /// chore out of its playing list here and lets its held transient keys
+  /// go, as the exe's +0x90 list does (where AddAnimation hooks 0x95f5f0).
+  /// A [stopNow]'d controller stays registered until it is killed (its keys
+  /// stay in E, mirroring R while it gives nothing) and [play] resumes it.
+  final onRemoved = <void Function()>[];
 
   /// The kill/finish callbacks (+0x90).
   final onFinished = <void Function()>[];
@@ -169,18 +179,28 @@ class Controller {
     return ownContribution * (p == null ? 1.0 : p.contribution);
   }
 
-  /// Play (0x5fc2d0): active, fresh, unpaused.
+  /// Play (0x5fc2d0): active, fresh, unpaused. An inactive controller is
+  /// activated with its children (0x5fd750(1) → 0x5fc6a0 down the +0x84
+  /// list), so a `ControllerStop`'d chore resumes whole.
   void play() {
-    _active = true;
+    _activate();
     _fresh = true;
     paused = false;
   }
 
   /// `ControllerPause` (0x74b630): active, paused and fresh (0x24).
   void pause() {
-    _active = true;
+    _activate();
     paused = true;
     _fresh = true;
+  }
+
+  void _activate() {
+    if (_active) return;
+    _active = true;
+    for (final c in children) {
+      c._activate();
+    }
   }
 
   /// Fades [ownContribution] linearly to [c] over [seconds] of updates;
@@ -311,12 +331,16 @@ class Controller {
     _finish();
   }
 
-  /// `ControllerStop` (0x74b740): unpaused, not fresh, deactivated; no end
-  /// or finish callbacks.
+  /// `ControllerStop` (0x74b740 → 0x5fc310): unpaused, not fresh,
+  /// deactivated (0x5fd750(0), the +0x94 list); no end or finish callbacks
+  /// and no removal: the +0x90 list doesn't run, so the chore keeps its
+  /// place in the AnimationManager and its held transient keys stay in E
+  /// (mirroring R, its contribution is 0) until a [kill]; `ControllerPlay`
+  /// resumes it from its time. [ORACLE 2026-10-30, Wine oracle.]
   void stopNow() {
     paused = false;
     _fresh = false;
-    stop();
+    _deactivate();
   }
 
   void _finish() {
@@ -350,16 +374,21 @@ class Controller {
     time = t.isFinite && t.abs() < 1e30 ? t : 0;
   }
 
-  /// Deactivates, zeroes the contribution and stops the children (0x5fd2d0).
+  /// Deactivates, zeroes the contribution and stops the children
+  /// (0x5fd2d0), then the owner's removal ([onRemoved], also for a
+  /// controller [stopNow] had deactivated before).
   void stop() {
+    _deactivate();
+    _fire(onRemoved);
+  }
+
+  void _deactivate() {
     if (!_active) return;
     _active = false;
     _ended = false;
     for (final c in children) {
-      c.stop();
+      c._deactivate();
     }
-    for (final f in [...onStopped]) {
-      f();
-    }
+    _fire(onStopped);
   }
 }

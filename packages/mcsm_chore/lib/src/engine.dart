@@ -313,6 +313,9 @@ class ChoreEngine {
         attached,
       ]),
     );
+    c.onRemoved.add(
+      snapFn(_rootRemovedFn(inst), 'chore.rootRemoved', [this, inst]),
+    );
     _roots.add(inst);
     _playingVersion++;
     c.play();
@@ -389,22 +392,30 @@ class ChoreEngine {
   }
 
   /// Called when a root chore leaves [playing] (its controller's removal:
-  /// natural end, Kill, fade-out end), after it left: the controller's
-  /// +0x90 list, where AddAnimation hooked 0x95f5f0 once per chore agent.
+  /// natural end, Kill, fade-out end — not `ControllerStop`), after it
+  /// left: the controller's +0x90 list, where AddAnimation hooked 0x95f5f0
+  /// once per chore agent.
   final rootRemoved = <void Function(ChoreInst inst)>[];
 
-  /// A root chore's stop: it leaves [playing], and its agents attached
-  /// without "leave attached" detach.
-  void Function() _rootStopped(
-    ChoreInst inst,
-    List<ChoreAgentInst> attached,
-  ) => () {
+  /// A root chore's removal ([Controller.onRemoved]): it leaves [playing].
+  /// A `ControllerStop`'d chore stays (inactive, contribution 0: its held
+  /// transient keys mirror R) until it is killed, and `ControllerPlay`
+  /// resumes it [ORACLE 2026-10-30].
+  void Function() _rootRemovedFn(ChoreInst inst) => () {
     if (_roots.remove(inst)) {
       _playingVersion++;
       for (final f in [...rootRemoved]) {
         f(inst);
       }
     }
+  };
+
+  /// A root chore's deactivation (+0x94, 0x7deb10): its agents attached
+  /// without "leave attached" detach.
+  void Function() _rootStopped(
+    ChoreInst inst,
+    List<ChoreAgentInst> attached,
+  ) => () {
     // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
     // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
     // (every attachment leaves attached), so the local identity is written.
@@ -1023,7 +1034,8 @@ class ChoreEngine {
   /// Plays [anm] on [agent] by [controller] (its time, contribution and
   /// priority). [mover]: linked with the Mover (the clip's movers reach the
   /// agent). [owned]: [advance] advances the controller (else its caller
-  /// does). The layer leaves when the controller stops.
+  /// does). The layer leaves at the controller's removal (a natural end, a
+  /// kill), not at a `ControllerStop`, which a `ControllerPlay` resumes.
   ClipLayer playClip(
     String agent,
     String anm,
@@ -1033,7 +1045,7 @@ class ChoreEngine {
   }) {
     final l = ClipLayer(agent, anm, controller, mover: mover, owned: owned);
     clipLayers.add(l);
-    controller.onStopped.add(stopClipFn(controller));
+    controller.onRemoved.add(stopClipFn(controller));
     return l;
   }
 
@@ -2963,6 +2975,10 @@ void registerEngineSnap(SnapRegistry reg) {
         a[1]! as ChoreInst,
         (a[2]! as List).cast<ChoreAgentInst>(),
       ),
+    )
+    ..fn(
+      'chore.rootRemoved',
+      (a) => (a[0]! as ChoreEngine)._rootRemovedFn(a[1]! as ChoreInst),
     )
     ..fn(
       'chore.stopClip',

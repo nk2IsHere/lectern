@@ -292,6 +292,24 @@ void main() {
       expect((c.paused, c.finished, c.playing), (false, false, false));
     });
 
+    // ControllerStop (0x5fc310) skips the +0x90 list: no removal until a
+    // kill; Play reactivates the children too (0x5fc6a0) [ORACLE
+    // 2026-10-30, Wine oracle].
+    test('stopNow keeps the owner; play resumes it whole; kill removes', () {
+      final c = Controller(length: 5)..play();
+      final child = Controller(length: 5, manualTime: true, parent: c)..play();
+      final log = logOf(c);
+      c.onRemoved.add(() => log.add('remove'));
+      c.stopNow();
+      expect((c.active, child.active, c.contribution), (false, false, 0.0));
+      c.play();
+      expect((c.active, child.active, child.contribution), (true, true, 1.0));
+      c
+        ..stopNow()
+        ..kill();
+      expect(log, ['deactivate', 'deactivate', 'end', 'remove', 'finish']);
+    });
+
     test(
       'a fade-out reaches 0, then ends the controller at the next update',
       () {

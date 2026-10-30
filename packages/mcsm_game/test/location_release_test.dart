@@ -226,4 +226,75 @@ void main() {
     // first value at the frame's flush #5.
     expect(f.out.sublist(2), ['cb true', 'cb false']);
   });
+  // ControllerStop (0x5fc310) deactivates without the +0x90 list, so the
+  // chore keeps its place in the AnimationManager: its held transient keys
+  // stay local in E, mirroring R while it gives nothing, a second chore's
+  // kill leaves them there, ControllerPlay resumes it, and only its kill
+  // lets them go [ORACLE 2026-10-30, Wine oracle: Ep106 swamp,
+  // freerun_tilingStageOne_1 on Jesse stopped, played, killed].
+  test('a stopped chore keeps its held keys until it is killed', () {
+    Map<String, Object?> attachChore(String name, String res) => chore(
+      name,
+      5.0,
+      [
+        resource(
+          resName: res,
+          agentResource: true,
+          flags: 0x8,
+          values: [
+            kv(
+              'LocationInfo',
+              'Scene: Location Info',
+              [sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1)],
+              flags: 0x05500000,
+            ),
+          ],
+        ),
+      ],
+      [
+        ('Panel', [0]),
+      ],
+    );
+    final f = SessionFixture(
+      prepare: (fx) => fx
+        ..chore('a.chore', attachChore('a.chore', '7777777777777771'))
+        ..chore('b.chore', attachChore('b.chore', '7777777777777772')),
+    );
+    addTearDown(f.close);
+    f.tick();
+    f.run(
+      'H_st = function(tag) '
+      'local p = AgentGetParent("Panel") '
+      'rec(tag, tostring(PropertyIsLocal(AgentGetTransientProperties("Panel"), '
+      '"Scene: Location Info")), p and AgentGetName(p) or "none") end',
+    );
+    f.run('H_a = ChorePlay("a.chore")');
+    f.tick(3);
+    f.run('H_st("playing")');
+    f.run('ControllerStop(H_a) H_st("stopped")');
+    f.tick(2);
+    f.run('H_st("stopped later") rec(tostring(ControllerIsPlaying(H_a)))');
+    f.run('ControllerPlay(H_a)');
+    f.tick(2);
+    f.run('H_st("resumed")');
+    f.run('ControllerStop(H_a) H_b = ChorePlay("b.chore")');
+    f.tick(2);
+    f.run('ControllerKill(H_b) H_st("other killed")');
+    f.tick(2);
+    f.run('H_st("other killed later")');
+    f.run('ControllerKill(H_a) H_st("killed")');
+    f.tick(2);
+    f.run('H_st("killed later")');
+    expect(f.out, [
+      'playing true Hero',
+      'stopped true Hero',
+      'stopped later true none',
+      'false',
+      'resumed true Hero',
+      'other killed true Hero',
+      'other killed later true none',
+      'killed false none',
+      'killed later false none',
+    ]);
+  });
 }

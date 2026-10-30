@@ -3257,14 +3257,20 @@ class GameSession implements SceneHooks {
       );
 
   /// `PlaybackController::Stop` (0x5fc310) on the WalkAnimator's layers
-  /// (0x6dc613–0x6dc62b): they keep their time for the show's Play.
+  /// (0x6dc613–0x6dc62b): they keep their time for the show's Play. The
+  /// exe keeps the stopped controllers and plays them again; the port
+  /// removes them here and plays new ones from the kept time at the show
+  /// (so a stopped layer's held transient keys leave E now, where the
+  /// exe keeps them until the show).
   void _stopBaseLayers(GameAgent a) {
     if (a.baseLayers.isEmpty) return;
     final kept = _stoppedLayers[a] ??= {};
     for (final MapEntry(:key, value: h) in a.baseLayers.entries) {
       final c = h.controller;
       kept[key] = (h.file, c.time, c.timeScale);
-      c.stopNow();
+      c
+        ..stopNow()
+        ..stop();
     }
     a.baseLayers.clear();
   }

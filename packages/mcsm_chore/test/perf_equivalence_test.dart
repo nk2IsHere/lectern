@@ -289,7 +289,7 @@ void _engine() {
     // Stopped: the agent stays in the states and holds its last values,
     // frame after frame.
     final v1 = e.playingVersion;
-    c.stopNow();
+    c.stop();
     expect(e.playingVersion, isNot(v1));
     final held = e.evaluate()['Jesse']!;
     final again = e.evaluate()['Jesse']!;
