@@ -5,13 +5,9 @@
    "id": "ep101-A",
    "episode": 101,
    "newgame": "A",
-   "limit": 7200
-  },
-  {
-   "id": "ep101-B",
-   "episode": 101,
-   "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "until": 1700,
+   "why": "Ep101 has no earlier choices (A = B); the free-walk driver loops in Wilderness after ~1300 s"
   },
   {
    "id": "ep102-A",
@@ -29,25 +25,33 @@
    "id": "ep103-A",
    "episode": 103,
    "newgame": "A",
-   "limit": 7200
+   "limit": 7200,
+   "until": 4100,
+   "why": "the free-walk driver stalls in TheEndMansionLab after ~4000 s"
   },
   {
    "id": "ep103-B",
    "episode": 103,
    "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "until": 4100,
+   "why": "the free-walk driver stalls in TheEndMansionLab after ~4000 s"
   },
   {
    "id": "ep104-A",
    "episode": 104,
    "newgame": "A",
-   "limit": 7200
+   "limit": 7200,
+   "until": 2500,
+   "why": "the free-walk driver stalls in FarlandsMaze after ~2400 s"
   },
   {
    "id": "ep104-B",
    "episode": 104,
    "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "until": 2500,
+   "why": "the free-walk driver stalls in FarlandsMaze after ~2400 s"
   },
   {
    "id": "ep105-A",
@@ -77,13 +81,8 @@
    "id": "ep107-A",
    "episode": 107,
    "newgame": "A",
-   "limit": 7200
-  },
-  {
-   "id": "ep107-B",
-   "episode": 107,
-   "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "why": "A and B play the same (identical fingerprints at 67428fe4): B left out"
   },
   {
    "id": "ep108-A",

@@ -6,7 +6,8 @@
 //   dart run tool/corpus.dart record   [--only=<ids>] [--jobs=n]
 //   dart run tool/corpus.dart baseline [--only=<ids>] [--jobs=n]
 //   dart run tool/corpus.dart check    [--only=<ids>] [--jobs=n]
-//       [--expect=<file>] [--tail=<s>] [--full] [--out=<dir>]
+//       [--expect=<file>] [--tail=<s>] [--full] [--out=<dir>] [--gate]
+//       [--keep-fp]
 //   dart run tool/corpus.dart rebaseline --only=<ids>|--all [--jobs=n]
 //   dart run tool/corpus.dart diff <a.fp.gz> <b.fp.gz> [--tail=<s>]
 //       [--at=<frame>,…]
@@ -32,7 +33,8 @@
 //   G  the shown 3D scene (the player's firstDrawn3dScene)
 //   C  its camera: name, world position (0.1 mm), rotation, fov
 //   A+ / A-  a shown agent (mesh or character, alive, not hidden, in an
-//      active unhidden scene) placed or moved / no longer shown
+//      active unhidden scene) placed or moved (1 mm, 1e-4) / no longer
+//      shown
 //   P  a hash of every agent's chore pose and absolute pose (exact bits);
 //      PA  each agent's own hash, every 30 frames, when it changed
 //   E  a runtime event-log line (the real-time-only hitch/held/host left
@@ -45,6 +47,10 @@
 // E/D/S lines exactly (a pose divergence names the agents at the next
 // 30-frame mark). It reports the first divergence per run and per channel, and
 // stops a run --tail game seconds (default 15) after its first divergence.
+//
+// --gate: runs with a `gateUntil` replay only that far (the long play-test
+// routes; the whole corpus otherwise). A check keeps only the diverging
+// runs' fingerprints (--keep-fp: all).
 //
 // --expect=<file>: the divergences a landing explains, one per line:
 // `<id or glob> [<channel>,…] # why` (channels camera, agents, events,
@@ -121,13 +127,15 @@ String _q(double v, int dp) {
   return s.startsWith('-') && double.parse(s) == 0 ? s.substring(1) : s;
 }
 
-/// Position (0.1 mm) and rotation (w ≥ 0, 1e-5) as the fingerprint writes
-/// them.
-String _placement(Vec p, Quat q) {
+/// Position and rotation (w ≥ 0) as the fingerprint writes them: a camera
+/// to 0.1 mm and 1e-5, an agent to 1 mm and 1e-4 (well under the compare
+/// tolerances; finer, an idle's sway rewrote most agents every frame).
+String _placement(Vec p, Quat q, {bool fine = false}) {
   final flip = q.w < 0 ? -1.0 : 1.0;
-  return '${_q(p.x, 4)} ${_q(p.y, 4)} ${_q(p.z, 4)} '
-      '${_q(q.x * flip, 5)} ${_q(q.y * flip, 5)} ${_q(q.z * flip, 5)} '
-      '${_q(q.w * flip, 5)}';
+  final dp = fine ? 4 : 3, dq = fine ? 5 : 4;
+  return '${_q(p.x, dp)} ${_q(p.y, dp)} ${_q(p.z, dp)} '
+      '${_q(q.x * flip, dq)} ${_q(q.y * flip, dq)} ${_q(q.z * flip, dq)} '
+      '${_q(q.w * flip, dq)}';
 }
 
 /// Writes a session's fingerprint lines, frame by frame.
@@ -177,7 +185,7 @@ class _Fingerprinter {
     final sc = shown == null ? null : g.scenes.scene(shown);
     if (sc?.camera case final c?) {
       final (p, q) = c.world;
-      cam = '${c.name} ${_placement(p, q)} ${_q(cameraFov(g, c), 3)}';
+      cam = '${c.name} ${_placement(p, q, fine: true)} ${_q(cameraFov(g, c), 3)}';
     }
     if (cam != _cam) {
       _cam = cam;
@@ -1049,7 +1057,11 @@ class _Corpus {
       routeOf(r),
       '--slice=${sliceOf(r)}',
       if (store.existsSync()) '--store=${store.path}',
-      if (r.json['until'] case final u?) '--until=$u',
+      // --gate: a long run only to its gateUntil (the land gate's wall time).
+      if (args.contains('--gate') && r.json['gateUntil'] != null)
+        '--until=${r.json['gateUntil']}'
+      else if (r.json['until'] case final u?)
+        '--until=$u',
       for (final a in args)
         if (a.startsWith('--cam-') ||
             a.startsWith('--agent-') ||
@@ -1064,6 +1076,8 @@ class _Corpus {
     await compile();
     final bd = Directory('$dir/baseline')..createSync(recursive: true);
     final metaFile = File('${bd.path}/BASELINE.json');
+    // A partial baseline (--only) keeps the other runs' entries.
+    if (_opt(args, 'only') != null) merge = true;
     final meta = merge && metaFile.existsSync()
         ? (jsonDecode(metaFile.readAsStringSync()) as Map).cast<String, Object?>()
         : <String, Object?>{'runs': <String, Object?>{}};
@@ -1148,6 +1162,14 @@ class _Corpus {
       if (p.exitCode > 1) j['error'] = '${p.stdout}${p.stderr}'.trim();
       j['notes'] = note;
       results[r.id] = j;
+      // A run that matches keeps no fingerprint (they are tens of MB);
+      // --keep-fp keeps every one (to re-baseline from a --full check).
+      final fp = File('${out.path}/${r.id}.fp.gz');
+      if (!args.contains('--keep-fp') &&
+          ((j['first'] as List?) ?? const []).isEmpty &&
+          fp.existsSync()) {
+        fp.deleteSync();
+      }
       stderr.writeln('check ${r.id}: ${'${p.stdout}'.trim().split('\n').last}');
     });
     // The report: first divergence per run, then a summary.
