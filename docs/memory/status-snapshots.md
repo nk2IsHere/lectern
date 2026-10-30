@@ -39,6 +39,10 @@ As of 2026-10-30 (agent snap1, branch `fix-snap1`). Spec: `docs/superpowers/spec
 - Write (encode) time and size per snapshot: AOT shadow process 70–170 ms for 2.7–4.7 MB in Ep105's first 7 minutes; JIT headless (route_check, loaded machine) median 187 ms, max 410 ms, body median 8.0 MB, max 13.1 MB (late Ep105: crowds of property sets); zlib on disk 1.0–3.0 MB (a whole run unpruned: 70 MB). Read (restore) 0.5–1.3 s.
 - Real time with the shadow on vs off (420 s of Ep105): frame gap p50 8.34/8.34 ms, p99 10.14/9.99, p99.9 16.9/17.6, sim.tick p99 6.21/6.24 ms.
 
+- After rebasing onto main ae92dcfc (its pose-mixer order needed a codec): snap_check at 120/600/1,185/1,600 s, events from snapshots at 300/600/900 s against the straight replay to 1,500 s, D1 on/off, and the four suites plus the player's tests all pass.
+
+**How to apply (new state):** a field the sim keeps between frames goes into its class's codec (`snapWrite`/`snapRead` or the package's `src/snapshot.dart`), a closure kept in state gets a recipe (`snapFn`). `test/snapshot_data_test.dart` and `tool/snap_check.dart <route> --at=… --diff --then=300` show what was missed (a field path, or the first frame that differs); `tool/snap_compare.dart` diffs two snapshots; `tool/snap_bench.dart` times writes AOT. Bump `gameSnapshotVersion` when the format changes (older snapshots are then skipped for the full replay).
+
 **Caveats:**
 - A snapshot holds the state the *recording build* computed. A fix whose effect starts before the snapshot isn't seen by a replay from it: replay with `--snapshots=off` (or delete the run's snapshots) when verifying such a fix.
 - The mixer's state isn't in a snapshot: after a restore (and after any fast-forward) the playing sounds restart at their positions (resync), not sample-exact.
