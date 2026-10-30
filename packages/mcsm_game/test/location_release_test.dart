@@ -133,4 +133,47 @@ void main() {
     final (w, _) = panel.world;
     expect([w.x, w.y, w.z], [0.0, 0.0, 5.0]);
   });
+
+  // 0x95f5f0 on the controller's +0x90 list: a chore's held transient keys
+  // leave E when its controller goes (a natural end at frame step 2), and
+  // their callbacks run at the next flush, before the frame's scripts and
+  // chore values, not at the frame-step-16 apply [ORACLE 2026-10-30, Wine
+  // oracle: Ep101 treehouse montage, Jesse at the stone-punching blocks'
+  // origin at exe frame 1844, the frame resourceMontage_1 starts].
+  test('a chore that ends lets its held keys go before the frame\'s scripts', () {
+    final f = SessionFixture(
+      prepare: (fx) => fx.chore(
+        'a.chore',
+        chore(
+          'a.chore',
+          0.3,
+          [
+            resource(
+              resName: '7777777777777771',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('LocationInfo', 'Scene: Location Info',
+                    [sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1)],
+                    flags: 0x05500000),
+              ],
+            ),
+          ],
+          [
+            ('Panel', [0]),
+          ],
+        ),
+      ),
+    );
+    addTearDown(f.close);
+    f.tick();
+    f.run('local c = ChorePlay("a.chore") '
+        'ThreadStart(function() for i = 1, 30 do '
+        'local p = AgentGetParent("Panel") '
+        'rec(tostring(ControllerIsPlaying(c)), p and AgentGetName(p) or "none") '
+        'Yield() end end)');
+    f.tick(20);
+    expect(f.out, contains('true Hero'));
+    expect(f.out.firstWhere((l) => l.startsWith('false')), 'false none');
+  });
 }
