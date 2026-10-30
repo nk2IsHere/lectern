@@ -569,7 +569,17 @@ class Runtime {
   /// The game's step 15: every chore's property and Mover values, the
   /// poses still last frame's ([ChoreEngine.evaluateValues]); [updatePoses]
   /// mixes the poses later in the frame.
-  void updateChoreValues() => states = engine.evaluateValues();
+  void updateChoreValues() {
+    _goneSinceValues.clear();
+    states = engine.evaluateValues();
+  }
+
+  /// Agents of chores removed since this frame's [updateChoreValues] (a
+  /// kill from a key callback at flush #5, a camera-change callback): their
+  /// controllers left the Movers' mixers with the removal, so the Movers of
+  /// step 10 get nothing from them (0x7dba80 mixes only live controllers);
+  /// the values computed at step 9 still held their mover parts.
+  final _goneSinceValues = <String>{};
 
   /// The frame's poses, mixed after the Movers as the exe's lazy
   /// SkeletonInstance update does at their first use in the frame: look-ats
@@ -590,6 +600,7 @@ class Runtime {
     Map<String, Set<String>>? gone;
     void collect(ChoreInst i) {
       for (final ai in i.agents) {
+        _goneSinceValues.add(ai.sceneAgent);
         final keys = engine.transientKeysOf(ai);
         if (keys.isNotEmpty) {
           ((gone ??= {})[ai.sceneAgent] ??= {}).addAll(keys);
@@ -824,8 +835,45 @@ class Runtime {
   /// (CameraCutDetector's `AgentGetWorldPos` of the camera in
   /// `EnginePostUpdate`) reads this frame's placement.
   void updateMovers({double dt = 0}) {
+    var moving = states;
+    if (_goneSinceValues.isNotEmpty) {
+      final bound = <String>{};
+      void visit(ChoreInst i) {
+        for (final ai in i.agents) {
+          bound.add(ai.sceneAgent);
+          for (final rb in ai.bindings) {
+            if (rb.nested case final n?) visit(n);
+          }
+        }
+      }
+
+      for (final r in engine.playing) {
+        visit(r);
+      }
+      for (final a in _goneSinceValues) {
+        final st = moving[a];
+        if (st == null || bound.contains(a)) continue;
+        if (st.mover == null &&
+            st.moverAdditive == null &&
+            st.relative == null &&
+            st.moverTransient == null &&
+            st.moverTransientAdditive == null) {
+          continue;
+        }
+        if (identical(moving, states)) moving = {...states};
+        moving[a] = AgentState(
+          st.pose,
+          st.properties,
+          null,
+          0,
+          null,
+          st.absolutePose,
+          st.transientProperties,
+        );
+      }
+    }
     world.update(
-      states,
+      moving,
       (a, k) => properties(a)[k],
       propertyAgents: propertyAgentList,
       dt: dt,
