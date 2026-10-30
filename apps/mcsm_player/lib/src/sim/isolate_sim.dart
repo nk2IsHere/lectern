@@ -288,11 +288,8 @@ class IsolateSim implements SimClient {
               draw: held ? null : host.draw(req),
             );
             // The audio bridge once the frame is on its way: the player's
-            // next request doesn't wait for it (perf4). A held frame waits
-            // for the player's new host: a due snapshot is written then.
-            afterReply = held
-                ? () => host.snapshotIfDue(bridgeBehind: true)
-                : host.updateBridge;
+            // next request doesn't wait for it (perf4).
+            if (!held) afterReply = host.updateBridge;
           case 'present':
             final (req, trace) = arg! as (DrawRequest, bool);
             final after = host.after(trace: trace, deferBridge: true);

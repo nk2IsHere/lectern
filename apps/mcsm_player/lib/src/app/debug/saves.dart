@@ -36,37 +36,8 @@ String snapshotStore(String live, {required String root}) {
   return dir.path;
 }
 
-/// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
-/// latest checkpoint, or its `save`), `episode` (a new game; `choices`
-/// for a later episode, replaced by the set the game read), `debug` (a
-/// shipped debug menu button: `script`, `command`) or the slice seed.
-void bootRun(GameSession g, Map<String, Object?> start) {
-  final set = g.slice.episodeSet ?? 'Minecraft101';
-  switch (start['kind']) {
-    case 'continue':
-      g.bootContinue(set, save: start['save'] as String?);
-    case 'load':
-      g.bootLoadGame(set, start['bundle']! as String);
-    case 'debug':
-      g.bootDebugEntry(
-        set,
-        start['script']! as String,
-        start['command'] as String?,
-      );
-    case 'episode':
-      // A later episode reads the earlier ones' choices (`choices`: random,
-      // A, B or save); the start records what the game read, so a replay
-      // takes the same set.
-      final asked = start['choices'] as String? ?? 'random';
-      final used = g.bootEpisode(set, choices: asked);
-      if (used != null) {
-        start['choicesAsked'] ??= asked;
-        start['choices'] = used;
-      }
-    default:
-      g.boot();
-  }
-}
+/// Boots [g] as a run's start says ([bootStart], mcsm_game).
+void bootRun(GameSession g, Map<String, Object?> start) => bootStart(g, start);
 
 /// A debug save (spec R4): a run's route to a moment.
 class DebugSave {

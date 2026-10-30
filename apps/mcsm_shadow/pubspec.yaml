@@ -1,0 +1,11 @@
+name: mcsm_shadow
+description: The player's snapshot shadow process (state snapshots spec R5) — replays a real-time run's recording as it is made and writes the run's snapshots.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  mcsm_game:
+    path: ../../packages/mcsm_game
+dev_dependencies:
+  lints: ^6.1.0

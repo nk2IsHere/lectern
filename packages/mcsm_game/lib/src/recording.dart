@@ -5,7 +5,6 @@
 // game's own logic to the same state.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'input.dart';
 import 'pad.dart';
@@ -182,7 +181,14 @@ class InputRecorder {
     _lines.add(line);
     routeHash = routeLineHash(routeHash, line);
     _sink?.writeln(line);
+    onLine?.call(line);
   }
+
+  /// Called with each frame line as it is recorded (the snapshot shadow).
+  void Function(String line)? onLine;
+
+  /// The lines so far (header first).
+  List<String> get lines => _lines;
 
   /// Streams the recording to [sink] from now on, after the lines so far.
   void sinkTo(IOSink sink) {
@@ -216,15 +222,22 @@ class InputReplay {
     this.path,
   });
 
-  factory InputReplay.parse(String jsonLines, {String? path}) {
-    final raw = const LineSplitter()
-        .convert(jsonLines)
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
-    final hashes = Int64List(raw.length);
+  factory InputReplay.parse(String jsonLines, {String? path}) =>
+      InputReplay.lines(
+        const LineSplitter()
+            .convert(jsonLines)
+            .where((l) => l.trim().isNotEmpty)
+            .toList(),
+        path: path,
+      );
+
+  /// A replay of [raw] (a header line, then frame lines); more frames can
+  /// follow ([addLine]: a recording read as it is made).
+  factory InputReplay.lines(List<String> raw, {String? path}) {
+    final hashes = <int>[];
     var hash = routeHashSeed;
     for (var i = 0; i < raw.length; i++) {
-      hashes[i] = hash = routeLineHash(hash, raw[i]);
+      hashes.add(hash = routeLineHash(hash, raw[i]));
     }
     final lines = [for (final l in raw) jsonDecode(l) as Map<String, Object?>];
     if (lines.isEmpty || lines.first['mcsmRoute'] == null) {
@@ -235,7 +248,7 @@ class InputReplay {
       (h['seed'] as num).toInt(),
       (h['t0'] as num? ?? 0).toDouble(),
       (h['frame0'] as num? ?? 0).toInt(),
-      lines.sublist(1),
+      [...lines.skip(1)],
       hashes,
       path: path,
       start: (h['start'] as Map?)?.cast<String, Object?>(),
@@ -253,7 +266,13 @@ class InputReplay {
   final String? path;
 
   // The route hash after the header and after each frame ([hashAt]).
-  final Int64List _hashes;
+  final List<int> _hashes;
+
+  /// One more frame line at the recording's end.
+  void addLine(String line) {
+    _hashes.add(routeLineHash(_hashes.last, line));
+    _frames.add(jsonDecode(line) as Map<String, Object?>);
+  }
 
   /// The route hash ([routeLineHash]) of the header and the first [frames]
   /// frame lines.

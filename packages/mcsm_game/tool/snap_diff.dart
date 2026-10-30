@@ -303,3 +303,77 @@ String _show(Object? v) {
   final s = v is String ? '"$v"' : '$v';
   return s.length > 80 ? '${s.substring(0, 80)}…' : s;
 }
+
+const snapDiffIgnore = [
+  // Wiring a fresh session makes (closures, hooks) and replication toward a
+  // replica, which starts fresh.
+  'GameSession.onCursorSet', 'GameSession.onPost', 'GameSession.onTick',
+  'GameSession.onHostChange', 'GameSession.onFrameTime',
+  'GameSession.onPhase', 'GameSession.onPoseRelease',
+  'GameSession.onJobStats', 'GameSession.log', 'GameSession.time',
+  'GameSession.onNewLua',
+  // Caches of the slice's files and memos (recomputed the same).
+  'GameSession._wboxFiles', 'GameSession._fonts', 'GameSession._textureSizes',
+  'GameSession._choreLayers', 'GameSession._choreCameraMemo',
+  'GameSession._lookedAt', 'GameSession.agentMap', 'GameSession.preloader',
+  'GameSession.apiBound',
+  'SliceIndex.*', 'DialogLibrary.*', 'SliceLuaHost.*', 'UserStore.*',
+  'PropSet._visit', 'PropSet._keysMemo', 'PropSet._keysAt',
+  'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
+  'PropSet._struct', 'PropSet._dirtyKeys', 'PropertyStore._load',
+  'PropertyStore._tracking', 'PropertyStore._dirty', 'PropertyStore._byId',
+  'PropertyStore.onReplicated',
+  'Runtime._xByExact', 'Runtime._xEpoch', 'Runtime._orderKeys',
+  'Runtime._orderRanks', 'Runtime._orderPerm', 'Runtime._applyKeys',
+  'Runtime._applyValues', 'Runtime._applyRanks', 'Runtime.chorePlayed',
+  'Runtime.onTouch', 'Runtime.liveVersion', 'Runtime._nodes',
+  'Runtime.scheduler',
+  'AgentWorld._sentLocation', 'AgentWorld._sentPoses',
+  'AgentWorld._sentAbsolute', 'AgentWorld._sentAnchors',
+  'AgentWorld._anchorStamp', 'AgentWorld._anchorGen',
+  'AgentWorld._anchorScratch', 'AgentWorld._sceneLocations',
+  'AgentWorld.agentExists', 'AgentWorld.timeScaleOf', 'AgentWorld.nodes',
+  'ChoreEngine._hosts', 'ChoreEngine._groupMasks', 'ChoreEngine._clips',
+  'ChoreEngine._propClips', 'ChoreEngine._transientKeysOf',
+  'ChoreEngine._animatedOf', 'ChoreEngine._arena', 'ChoreEngine._mixPool',
+  'ChoreEngine._frame', 'ChoreEngine._events', 'ChoreEngine._attachments',
+  'ChoreEngine.lookAtInput', 'ChoreEngine.locationOf',
+  'ChoreEngine.nodeLocalOf', 'ChoreEngine.ruleTest',
+  'ChoreEngine.bottomScene', 'ChoreEngine.pathWorld', 'ChoreEngine._seen',
+  'ChoreEngine._ended',
+  'ChoreInst._loader', 'ChoreInst._sceneAgent', 'ChoreInst._knownMissing',
+  'ChoreInst._ruleTest',
+  // A manifest entry's JSON is the slice's data, decoded lazily: a copied
+  // scene's entries share sub-lists with the original's depending on which
+  // was decoded first. Values the game holds from it are named by origin.
+  'SliceAgent._json',
+  'ProblemSet.onAdd', 'EventLog._listeners', 'EventLog.forward',
+  'IdleManager._play', 'CameraDirector._rt', 'PropertyView._onChange',
+  'PropertyView._changes', 'ChoreHandle._scheduler', 'ChoreHandle._done',
+  'GameAgent.selectableBoxCache', 'GameAgent.placedBox',
+  'GameScene.choreCameraOf', 'GameScene.nodeOf', 'GameScene._init',
+  'SceneManager.onLiveChanged', 'SceneManager.hooks',
+  'LuaContext.api', 'LuaObjects.onBadValue', 'LuaObjects.copyObject',
+  'LuaObjects.properties', 'LuaObjects.resourceLoads',
+  'LuaObjects.embeddedSet', 'LuaObjects._langText',
+  'ScriptManager.frameNumber', 'ScriptManager.flushCounter',
+  'ScriptManager._log', 'LuaVm.host', 'LuaVm.compiler', 'LuaVm.profile',
+  'DlgManager.onChoicesRegistered', 'DlgManager.onChoiceTaken',
+  'DlgManager.onLogicRan', 'DlgManager.onNodeEventBegin',
+  'DlgManager.onNodeEventEnd', 'DlgManager.random',
+  'RuleEngine._warn', 'SubtitleManager._dialogInstance',
+  'SubtitleManager.call', 'InputMappers._log', 'InputMappers._files',
+  'EventLogger.onStored', 'StyleSystem._guides',
+  'LuaChunk.fromHost', 'LuaProto.constHash', 'GameSession.luaStates',
+  'LuaContext.bootObjects', 'LuaObjects.containerMetaObjects',
+  'LuaContext.generation',
+  // Lazily decoded or sampled slice data (the same values).
+  'Curve._times', 'Curve._values', 'Curve._tangents', 'Curve._sorted',
+  'Curve._hint', 'ChoreData._agentNames', 'PropSet.snapOrigin',
+  'PropSet.snapDirty', 'PropSet.snapChildrenBase',
+  // The event log holds its tail (compared line by line on its own).
+  'EventLog.lines', 'EventLog.base', 'EventLog.baseKept',
+  // Chore data (its key values reach agent states and sets as they are;
+  // they are never changed in place).
+  'ChoreData.*', 'ResourceData.*', 'Control.*', 'AgentData.*',
+];

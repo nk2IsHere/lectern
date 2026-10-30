@@ -243,7 +243,8 @@ Future<void> main(List<String> args) async {
   if (pos.isEmpty ||
       (pos.length < 2 &&
           compareEvents == null &&
-          _opt(args, 'watch') == null)) {
+          _opt(args, 'watch') == null &&
+          _opt(args, 'write-snapshots') == null)) {
     stderr.writeln(
       'usage: route_check <route.jsonl> <dump dir>... '
       '[--compare-events=<events.jsonl>] [--until=<t>]',

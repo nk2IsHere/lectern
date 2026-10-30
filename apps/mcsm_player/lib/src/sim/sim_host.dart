@@ -21,6 +21,7 @@ import '../app/debug/saves.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
 import 'isolate_sim.dart' show threadCounts, threadCpuNanos, threadQos;
+import 'snapshot_shadow.dart';
 
 /// The sim's answer after the bridge: sections timed, the run trace's game
 /// fields.
@@ -246,7 +247,6 @@ class SimHost {
       ..dumpAt = a.dumpAt
       .._registry = registry
       .._tail = tail
-      .._bridgeBehind = restored?.header['bridgeBehind'] == true
       ..restored = restored
       ..recorder = a.capture == null
           ? (restored == null
@@ -461,27 +461,10 @@ class SimHost {
   /// restored bridge): [resync] before the next frame.
   bool _resyncPending = false;
 
-  /// A restored bridge one frame behind the game (its snapshot was taken
-  /// before the bridge's update of that frame): the update runs, its
-  /// commands dropped, before the [resync].
-  bool _bridgeBehind = false;
-
-  void _catchUpBridge() {
-    final b = bridge;
-    if (!_bridgeBehind || b == null) return;
-    _bridgeBehind = false;
-    final out = b.sink;
-    b
-      ..sink = const _DropSink()
-      ..update()
-      ..sink = out;
-  }
-
   /// One game frame of [dt] seconds.
   FrameSnapshot tick(double dt) {
     if (_resyncPending) {
       _resyncPending = false;
-      _catchUpBridge();
       bridge?.resync();
     }
     final sw = Stopwatch()..start();
@@ -610,20 +593,18 @@ class SimHost {
   /// The codecs a player snapshot needs (the game's and the audio
   /// bridge's).
   static SnapRegistry snapshotRegistry() =>
-      gameSnapRegistry(extra: registerBridgeSnap);
+      playerSnapRegistry();
 
   void _snapshotsTo(String dir) {
     _snapshotDir = dir;
     _schedule.taken(game);
   }
 
-  /// Writes a snapshot when the schedule says one is due. [bridgeBehind]:
-  /// the frame's bridge update hasn't run yet (the sim isolate writes at a
-  /// frame whose new scene the player is still loading, where it waits
-  /// anyway; the restore runs that update first).
-  void snapshotIfDue({bool bridgeBehind = false}) {
+  /// Writes a snapshot when the schedule says one is due (a capture: it
+  /// waits for every frame anyway; real time writes through the shadow).
+  void snapshotIfDue() {
     if (_snapshotDir == null || _snapshotFailed) return;
-    final why = _schedule.due(game, held: bridgeBehind);
+    final why = _schedule.due(game);
     if (why == null) return;
     _schedule.taken(game);
     final sw = Stopwatch()..start();
@@ -652,7 +633,6 @@ class SimHost {
       writeMs: ms,
       reason: why,
     );
-    if (bridgeBehind && bridge != null) header['bridgeBehind'] = true;
     final path = '$_snapshotDir/${snapshotFileName(frames)}';
     final t = game.runtime.time;
     writeSnapshotFile(path, header, body, pruneAt: t).then(
@@ -701,7 +681,6 @@ class SimHost {
     // (resync), as it plays in a run that got there in real time, whether
     // the game started at the route's start or at a snapshot.
     final b = bridge;
-    _catchUpBridge();
     final out = b?.sink;
     if (b != null) b.sink = const _DropSink();
     final f = fastForwardGame(
@@ -740,10 +719,61 @@ class SimHost {
   void recordTo(String path) {
     _runDir = File(path).parent.path;
     recorder?.sinkTo(File(path).openWrite());
-    // The run's snapshots go beside its recording.
-    if (args.snapshotWrite && recorder != null) {
-      _snapshotsTo('$_runDir/snapshots');
+    // The run's snapshots go beside its recording, written by a shadow
+    // game that replays the recording on its own isolate (the playing sim
+    // never stops for one).
+    if (args.snapshotWrite && recorder != null && _shadow == null) {
+      _startShadow('$_runDir/snapshots');
     }
+  }
+
+  SnapshotShadow? _shadow;
+  bool _shadowStarting = false;
+  final _shadowLines = <String>[];
+
+  void _startShadow(String dir) {
+    final rec = recorder!;
+    if (_shadowStarting) return;
+    _shadowStarting = true;
+    rec.onLine = (l) {
+      if (_shadow case final sh?) {
+        sh.add(l);
+      } else {
+        _shadowLines.add(l);
+      }
+    };
+    SnapshotShadow.start(
+      config: {
+        'slice': args.slice,
+        'dir': dir,
+        'restoredFrom': ?restored?.path,
+        'renderQuality': ?args.renderQuality,
+        'bridge': bridge != null,
+        'spatial': Platform.environment['MCSM_AUDIO_3D'] != 'off',
+      },
+      lines: [...rec.lines],
+      log: _log,
+    ).then(
+      (sh) {
+        if (sh == null) {
+          rec.onLine = null;
+          _shadowLines.clear();
+          _log(
+            'snapshot shadow: not built (apps/mcsm_player/tool/'
+            'build_shadow.sh); this run writes no snapshots',
+          );
+          return;
+        }
+        _shadow = sh;
+        _shadowLines.forEach(sh.add);
+        _shadowLines.clear();
+      },
+      onError: (Object e) {
+        rec.onLine = null;
+        _shadowLines.clear();
+        _log('snapshot shadow: not started ($e)');
+      },
+    );
   }
 
   /// F12: `dumps/<n>/` under [runDir] (state, [screenshot], route).
@@ -813,6 +843,7 @@ class SimHost {
 
   /// The session is going: preloading stops, the capture's audio closes.
   void close() {
+    _shadow?.close();
     game.stopPreloading();
     lockstep?.wav?.close();
   }
@@ -823,28 +854,6 @@ class SimHost {
   void Function(String) get log => _log;
 }
 
-/// The game's scenes for the audio bridge's pause rules (REPORT-pause-audio).
-class GameAudioScenes implements AudioScenes {
-  GameAudioScenes(this.game);
-  final GameSession game;
-
-  @override
-  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
-
-  @override
-  double timeScale(String scene) =>
-      game.scenes.sceneExact(scene)?.timeScale ?? 1;
-
-  @override
-  String? get bottom => game.scenes.bottomScene?.name;
-
-  @override
-  bool drifting(String scene) =>
-      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
-
-  @override
-  String? get camera => game.scenes.bottomScene?.camera?.name;
-}
 
 /// An audio sink that drops every command (the bridge during a
 /// fast-forward).

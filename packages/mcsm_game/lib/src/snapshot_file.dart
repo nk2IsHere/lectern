@@ -229,16 +229,14 @@ class SnapshotSchedule {
   int? _opens;
   double? _dueSince;
 
-  /// Whether to take one after this frame of [g], and why. [held]: the
-  /// player isn't waiting for the sim now (it loads a new scene's host).
-  String? due(GameSession g, {bool held = false}) {
+  /// Whether to take one after this frame of [g], and why.
+  String? due(GameSession g) {
     final t = g.runtime.time;
     final last = _last ??= t;
     final opened = _opens != null && g.scenes.opens != _opens;
     _opens = g.scenes.opens;
     if (opened && t - last >= sceneGap) return 'scene';
     if (t - last < every) return null;
-    if (held) return 'periodic (scene load)';
     if (g.renderHeld) return 'periodic (held frame)';
     final since = _dueSince ??= t;
     return t - since >= wait ? 'periodic' : null;

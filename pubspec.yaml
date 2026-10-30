@@ -20,5 +20,6 @@ workspace:
   - packages/mcsm_cargo
   - packages/mcsm_pad
   - packages/mcsm_snap
+  - apps/mcsm_shadow
   - tools/mcsm
   - tools/profiler

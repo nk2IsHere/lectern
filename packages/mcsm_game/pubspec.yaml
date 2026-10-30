@@ -6,6 +6,8 @@ environment:
 resolution: workspace
 dependencies:
   ffi: ^2.2.0
+  mcsm_audio:
+    path: ../mcsm_audio
   mcsm_math:
     path: ../mcsm_math
   mcsm_chore:
@@ -26,8 +28,6 @@ dependencies:
     path: ../mcsm_snap
   vector_math: ^2.1.4
 dev_dependencies:
-  mcsm_audio:
-    path: ../mcsm_audio
   mcsm_paths:
     path: ../mcsm_paths
   telltale:

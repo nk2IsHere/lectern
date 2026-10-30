@@ -76,6 +76,8 @@ fi
 # in .env for the stock one): tools/toolchain/env.sh.
 echo "mcsm: building on the $mcsm_engine_desc"
 (cd $app && flutter build macos --release $mcsm_engine_args > /dev/null)
+# The snapshot shadow beside it (writes runs/<stamp>/snapshots).
+export MCSM_SNAPSHOT_SHADOW=$(${0:A:h}/build_shadow.sh ${app:h:h})
 exec $app/build/macos/Build/Products/Release/mcsm_player.app/Contents/MacOS/mcsm_player \
   --slice=$MCSM_DATA/converted/s1/slices/ep101 \
   --routes=${0:A:h}/routes "$@"
