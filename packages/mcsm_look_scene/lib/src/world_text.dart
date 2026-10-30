@@ -110,11 +110,17 @@ class WorldTextDraw {
     }
   }
 
-  /// This frame's visibility, exposure and Alpha Multiply.
+  /// This frame's visibility, exposure and Alpha Multiply, and Text Double
+  /// Sided: the exe's Text2 render state culls back faces unless Double
+  /// Sided (CULL = !Double Sided, 0x6d47d9–0x6d484c), so a WorldXYZ text is
+  /// drawn only from its agent's local +Z side (where it reads correctly);
+  /// from behind, mirrored, nothing (Ep106's opening credits from the free
+  /// run's cameras). Screen texts face the camera and keep no culling.
   void update({
     required bool visible,
     required double exposure,
     required double alphaMultiply,
+    bool doubleSided = true,
   }) {
     node.visible = visible;
     if (!visible) return;
@@ -123,6 +129,7 @@ class WorldTextDraw {
         'misc',
         Vector4(exposure, alphaMultiply, m.shadow ? 1 : 0, 0),
       );
+      m.material.doubleSided = screen || doubleSided;
     }
   }
 }
@@ -155,6 +162,11 @@ class _PageMesh {
         heightAddressMode: gpu.SamplerAddressMode.repeat,
       ),
     );
+    // Translucent, so flutter_scene would cull a double-sided material's
+    // back faces anyway; Double Sided draws both (update()).
+    material
+      ..doubleSided = true
+      ..translucentDoubleSided = true;
     onMaterial?.call(material);
     final geometry = MeshGeometry.fromArrays(
       positions: Float32List(0),
@@ -175,15 +187,18 @@ class _PageMesh {
   final PreprocessedMaterial material;
   final bool shadow;
 
-  /// Two triangles per quad, (v0,v1,v2), (v2,v3,v0) over top-left,
-  /// bottom-left, bottom-right, top-right.
+  /// Two triangles per quad, (v0,v2,v1), (v2,v0,v3) over top-left,
+  /// bottom-left, bottom-right, top-right: clockwise on screen (flutter_scene's
+  /// front face) seen from the agent's local +Z, where the text reads
+  /// correctly, so back-face culling (Text Double Sided false) drops the
+  /// mirrored side as the exe's does.
   void rebuild(List<TextQuad> quads, Matrix4 model) {
     final n = quads.length * 6;
     final positions = Float32List(n * 3);
     final normals = Float32List(n * 3);
     final uvs = Float32List(n * 2);
     final colors = Float32List(n * 4);
-    const order = [0, 1, 2, 2, 3, 0];
+    const order = [0, 2, 1, 2, 0, 3];
     var k = 0;
     for (final q in quads) {
       final us = [q.u0, q.u0, q.u1, q.u1];

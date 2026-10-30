@@ -410,6 +410,9 @@ class WorldTextBinding {
         visible: true,
         exposure: look?.exposure ?? 1,
         alphaMultiply: alphaMul,
+        // Back faces culled unless Double Sided (module_text2 default true;
+        // every episode's ui_openingCredits.prop sets it false).
+        doubleSided: v('Text Double Sided') != false,
       );
   }
 

@@ -3,12 +3,15 @@
 // SceneSimple_Texture (ps 3910): c = tex · vertex colour, rgb · sExposure, a = c.a ·
 // Alpha Multiply; shadows are effect 46 (ps 5606): rgb = colour · sExposure,
 // a = tex.a · colour.a. Unlit, not fogged; alpha blend, depth test (Depth Test) with
-// no depth write, double-sided, point-sampled pages. Quads are laid out on the CPU.
+// no depth write, point-sampled pages. Quads are laid out on the CPU. Back faces are
+// culled (the mirrored side, seen from the agent's local −Z) unless Text Double Sided
+// (render state CULL = !Double Sided, 0x6d47d9): the draw sets the material's
+// doubleSided per text.
 material {
   name: "TtText",
   shading_model: unlit,
   blending: alpha,
-  culling: none,
+  culling: back,
   depth_write: false,
   parameters: [
     // x: exposure 2^Exposure, y: Alpha Multiply, z: 1 = shadow (alpha only)
