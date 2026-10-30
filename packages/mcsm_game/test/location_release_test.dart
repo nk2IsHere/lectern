@@ -83,4 +83,54 @@ void main() {
     f.run('local p = AgentGetPos("Hero"); rec(p.x, p.y, p.z)');
     expect(f.out, ['2 0 0']);
   });
+
+  // The capture keeps R's own attachment, not the shown one: while another
+  // chore holds an attach in E, the node's local transform is relative to
+  // that parent, but R keeps its own (here none), so when every chore is
+  // gone the node is at that local transform unattached [ORACLE 2026-10-30,
+  // Wine oracle: Ep106 CreepyMansionInterior's cam_cutscene, attached to
+  // Jesse by bg_creepyMansionInterior_csTorqueDawgDies_linearBlocker04 when
+  // torqueDawgDies_11 plays].
+  test('the capture keeps R\'s attachment, not one another chore holds', () {
+    Map<String, Object?> attachChore(String name, double len, List<Map<String, Object?>> samples) =>
+        chore(
+          name,
+          len,
+          [
+            resource(
+              resName: name == 'a.chore' ? '7777777777777771' : '7777777777777772',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('LocationInfo', 'Scene: Location Info', samples,
+                    flags: 0x05500000),
+              ],
+            ),
+          ],
+          [
+            ('Panel', [0]),
+          ],
+        );
+    final f = SessionFixture(
+      prepare: (fx) => fx
+        ..chore(
+          'a.chore',
+          attachChore('a.chore', 1.0, [sample(0, _attach('Hero', [0.0, 0.0, 5.0]), 1)]),
+        )
+        ..chore('b.chore', attachChore('b.chore', 0.3, const [])),
+    );
+    addTearDown(f.close);
+    final s = f.session;
+    final hero = s.scenes.findAgent('Hero')!;
+    final panel = s.scenes.findAgent('Panel')!;
+    f.tick();
+    f.run('ChorePlay("a.chore")');
+    f.tick(3);
+    expect(identical(panel.parent, hero), isTrue);
+    f.run('ChorePlay("b.chore")');
+    f.tick(60);
+    expect(panel.parent, isNull);
+    final (w, _) = panel.world;
+    expect([w.x, w.y, w.z], [0.0, 0.0, 5.0]);
+  });
 }

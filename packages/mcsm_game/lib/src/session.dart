@@ -1670,12 +1670,19 @@ class GameSession implements SceneHooks {
   final _choreLayers = <GameScene, (ChoreEngine, int, bool)>{};
 
   /// 0x960164–0x96026f: R's Location Info := R's attachment with the
-  /// agent's node-local transform.
+  /// agent's node-local transform. The attachment is R's own (with its
+  /// scene-props parent: 0x4d6b80 on agent +0xac), not the shown value: an
+  /// attach another playing chore holds in E isn't kept, though the node's
+  /// local transform is relative to it then [ORACLE 2026-10-30, Wine oracle:
+  /// Ep106 CreepyMansionInterior, cam_cutscene; the port took E's attach to
+  /// Jesse into R and the dialog shots' absolute camera keys played
+  /// relative to Jesse for the rest of the scene].
   void _captureLocation(String name) {
     final a = scenes.findAgent(name);
     if (a == null || !a.alive) return;
+    propsOf(a); // R's parents (the scene props) are set up with X
     final r = runtime.agentRuntimeSet(a.name, entry: a.data);
-    final cur = propsOf(a).get(_locationKeyCrc)?.value;
+    final cur = r.get(_locationKeyCrc)?.value;
     final p = a.localPos, q = a.localQuat;
     r.setLocal(_locationKeyCrc, 'LocationInfo', {
       r'$type': 'LocationInfo',
