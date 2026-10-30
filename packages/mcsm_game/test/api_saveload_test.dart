@@ -101,6 +101,21 @@ void main() {
     expect(agent('Hero').position, [4.0, 5.0, 6.0]);
     expect(agent('Other').hidden, isTrue);
     expect(s.pendingLocations, isEmpty);
+    // The runtime Location Info holds its own lists, not the save record's
+    // (separate structs in the exe; a snapshot keeps them apart too).
+    final rec = s.saveGames.values.single.locations.firstWhere(
+      (l) => l.name == 'Hero',
+    );
+    final li =
+        s.runtime
+                .agentRuntimeSet('Hero')
+                .own(symbolOfLua('Scene: Location Info'))!
+                .value!
+            as Map;
+    final t = li['mInitialLocalTransform'] as Map;
+    expect(t['mTrans'], rec.position);
+    expect(identical(t['mTrans'], rec.position), isFalse);
+    expect(identical(t['mRot'], rec.rotation), isFalse);
   });
 
   // all_dlg_state.prop is a runtime set like the agents' (0x55a720 →
