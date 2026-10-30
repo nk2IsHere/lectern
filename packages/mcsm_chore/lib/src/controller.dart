@@ -343,6 +343,15 @@ class Controller {
     _deactivate();
   }
 
+  /// [stopNow] with the owner's removal (what the port's [stopNow] did
+  /// before 2026-10-30; the hidden agents' base layers, which the port
+  /// plays anew at the show).
+  void stopNowAndRemove() {
+    paused = false;
+    _fresh = false;
+    stop();
+  }
+
   void _finish() {
     _fire(onFinished);
     _finished = true;
@@ -375,20 +384,30 @@ class Controller {
   }
 
   /// Deactivates, zeroes the contribution and stops the children
-  /// (0x5fd2d0), then the owner's removal ([onRemoved], also for a
-  /// controller [stopNow] had deactivated before).
+  /// (0x5fd2d0), with the owner's removal ([onRemoved], also for a
+  /// controller [stopNow] had deactivated before). The removal runs before
+  /// the deactivation callbacks, as the port has always ordered them (the
+  /// exe runs +0x94 first; nothing seen depends on it, the event log's
+  /// order within the frame does).
   void stop() {
-    _deactivate();
+    final was = _active;
+    _clearActive();
     _fire(onRemoved);
+    if (was) _fire(onStopped);
   }
 
   void _deactivate() {
+    if (!_active) return;
+    _clearActive();
+    _fire(onStopped);
+  }
+
+  void _clearActive() {
     if (!_active) return;
     _active = false;
     _ended = false;
     for (final c in children) {
       c._deactivate();
     }
-    _fire(onStopped);
   }
 }

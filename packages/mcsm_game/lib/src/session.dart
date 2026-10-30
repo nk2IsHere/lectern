@@ -3268,9 +3268,7 @@ class GameSession implements SceneHooks {
     for (final MapEntry(:key, value: h) in a.baseLayers.entries) {
       final c = h.controller;
       kept[key] = (h.file, c.time, c.timeScale);
-      c
-        ..stopNow()
-        ..stop();
+      c.stopNowAndRemove();
     }
     a.baseLayers.clear();
   }
