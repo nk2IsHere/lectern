@@ -41,6 +41,7 @@ class Controller {
       ..list(children, w.ref)
       ..values(onEnded)
       ..values(onStopped)
+      ..values(onActivated)
       ..values(onRemoved)
       ..values(onFinished)
       ..values(onFadeDone)
@@ -74,6 +75,7 @@ class Controller {
     r.listInto(children, r.ref<Controller>);
     r.listInto(onEnded, r.ref<void Function()>);
     r.listInto(onStopped, r.ref<void Function()>);
+    r.listInto(onActivated, r.ref<void Function()>);
     r.listInto(onRemoved, r.ref<void Function()>);
     r.listInto(onFinished, r.ref<void Function()>);
     r.listInto(onFadeDone, r.ref<void Function()>);
@@ -121,6 +123,17 @@ class Controller {
 
   /// Deactivation (+0x94): the controller stops contributing.
   final onStopped = <void Function()>[];
+
+  /// Activation (+0x94 again, now active): `Play`, `Pause` or `FadeIn` of
+  /// an inactive controller runs 0x5fd750(1), which calls its own +0x94
+  /// list with the active flag set; the children it activates with it
+  /// (0x5fc6a0) run none. A chore's ChoreAgentInst callback 0x7deb10 there
+  /// re-applies the chore agents' attachments when a `ControllerStop`'d
+  /// chore is resumed [ORACLE 2026-10-30, Wine oracle, Ep101 Town Fair:
+  /// `skM1_idle_otisHoldsAxe` stopped, `obj_axeStoneA` detached by Lua,
+  /// `ControllerPlay` puts it back on Otis's wrist_R by the next frame;
+  /// `ControllerPause` + `ControllerPlay` of the playing chore doesn't].
+  final onActivated = <void Function()>[];
 
   /// The owner's removal, from [stop] (the natural end, [kill], a
   /// fade-out's end), never from [stopNow]: the chore engine takes a root
@@ -183,16 +196,24 @@ class Controller {
   /// activated with its children (0x5fd750(1) → 0x5fc6a0 down the +0x84
   /// list), so a `ControllerStop`'d chore resumes whole.
   void play() {
-    _activate();
+    _activateOwn();
     _fresh = true;
     paused = false;
   }
 
   /// `ControllerPause` (0x74b630): active, paused and fresh (0x24).
   void pause() {
-    _activate();
+    _activateOwn();
     paused = true;
     _fresh = true;
+  }
+
+  /// 0x5fd750(1) on this controller: activated with its children, then its
+  /// own [onActivated] list.
+  void _activateOwn() {
+    if (_active) return;
+    _activate();
+    _fire(onActivated);
   }
 
   void _activate() {

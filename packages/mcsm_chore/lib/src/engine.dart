@@ -319,6 +319,16 @@ class ChoreEngine {
     _roots.add(inst);
     _playingVersion++;
     c.play();
+    // Added after the play, whose activation the attachments above stand
+    // for: from now on each reactivation (a `ControllerStop`'d chore
+    // resumed) runs 0x7deb10 again.
+    c.onActivated.add(
+      snapFn(_rootActivated(inst, attached), 'chore.rootActivated', [
+        this,
+        inst,
+        attached,
+      ]),
+    );
     return c;
   }
 
@@ -407,6 +417,30 @@ class ChoreEngine {
       for (final f in [...rootRemoved]) {
         f(inst);
       }
+    }
+  };
+
+  /// Called when a played root chore is activated again (`ControllerPlay`,
+  /// `ControllerPause` or `ControllerFadeIn` of a `ControllerStop`'d chore,
+  /// a hidden agent's base layer at the show), after its attachments are
+  /// re-applied: the rest of 0x7deb10 (the WalkAnimator's chore-moved mark).
+  final rootResumed = <void Function(ChoreInst inst)>[];
+
+  /// A root chore's reactivation (+0x94 with the controller active,
+  /// 0x7deb10): each chore agent's attachment is written again, as at the
+  /// play [ORACLE 2026-10-30: the exe puts a Lua-detached prop back on its
+  /// ChoreAgent attachment when the stopped chore is played again]; then
+  /// [rootResumed].
+  void Function() _rootActivated(
+    ChoreInst inst,
+    List<ChoreAgentInst> attached,
+  ) => () {
+    for (final ai in attached) {
+      _locations[lowerName(ai.sceneAgent)] = ai.attach!;
+      _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
+    }
+    for (final f in [...rootResumed]) {
+      f(inst);
     }
   };
 
@@ -2972,6 +3006,13 @@ void registerEngineSnap(SnapRegistry reg) {
     ..fn(
       'chore.rootStopped',
       (a) => (a[0]! as ChoreEngine)._rootStopped(
+        a[1]! as ChoreInst,
+        (a[2]! as List).cast<ChoreAgentInst>(),
+      ),
+    )
+    ..fn(
+      'chore.rootActivated',
+      (a) => (a[0]! as ChoreEngine)._rootActivated(
         a[1]! as ChoreInst,
         (a[2]! as List).cast<ChoreAgentInst>(),
       ),

@@ -297,4 +297,72 @@ void main() {
       'killed later false none',
     ]);
   });
+  // 0x7deb10 on the chore controller's +0x94 list runs at every activation:
+  // a ControllerStop'd chore played again writes its ChoreAgent attachments
+  // anew, a Pause + Play of a playing one doesn't [ORACLE 2026-10-30, Wine
+  // oracle, Ep101 Town Fair: skM1_idle_otisHoldsAxe, obj_axeStoneA back on
+  // Otis's wrist_R the frame after ControllerPlay; detached again while it
+  // plays, it stays detached through ControllerPause + ControllerPlay].
+  test('a resumed chore re-applies its ChoreAgent attachment', () {
+    final f = SessionFixture(
+      prepare: (fx) => fx.chore(
+        'hold.chore',
+        chore(
+          'hold.chore',
+          5.0,
+          [
+            resource(
+              resName: '7777777777777773',
+              agentResource: true,
+              flags: 0x8,
+              values: [
+                kv('float', 'Speed', [sample(0, 1.0, 1)]),
+              ],
+            ),
+          ],
+          [
+            ('Panel', [0]),
+          ],
+          attachments: {
+            'Panel': attachment(
+              to: 'Hero',
+              pos: [0.0, 0.0, 5.0],
+              preserveWorldPos: false,
+              leaveAttached: true,
+            ),
+          },
+        ),
+      ),
+    );
+    addTearDown(f.close);
+    f.tick();
+    f.run(
+      'H_st = function(tag) local p = AgentGetParent("Panel") '
+      'rec(tag, p and AgentGetName(p) or "none") end',
+    );
+    f.run('H_c = ChorePlay("hold.chore")');
+    f.tick(2);
+    f.run('H_st("playing")');
+    f.run('ControllerStop(H_c)');
+    f.tick(2);
+    f.run('H_st("stopped")');
+    f.run('AgentDetach("Panel")');
+    f.tick(2);
+    f.run('H_st("detached")');
+    f.run('ControllerPlay(H_c)');
+    f.tick(2);
+    f.run('H_st("resumed")');
+    f.run('AgentDetach("Panel")');
+    f.tick(2);
+    f.run('ControllerPause(H_c) ControllerPlay(H_c)');
+    f.tick(2);
+    f.run('H_st("pause and play")');
+    expect(f.out, [
+      'playing Hero',
+      'stopped Hero',
+      'detached none',
+      'resumed Hero',
+      'pause and play none',
+    ]);
+  });
 }
