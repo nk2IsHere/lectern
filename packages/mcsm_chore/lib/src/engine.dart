@@ -388,13 +388,23 @@ class ChoreEngine {
     _gateOverride.clear();
   }
 
+  /// Called when a root chore leaves [playing] (its controller's removal:
+  /// natural end, Kill, fade-out end), after it left: the controller's
+  /// +0x90 list, where AddAnimation hooked 0x95f5f0 once per chore agent.
+  final rootRemoved = <void Function(ChoreInst inst)>[];
+
   /// A root chore's stop: it leaves [playing], and its agents attached
   /// without "leave attached" detach.
   void Function() _rootStopped(
     ChoreInst inst,
     List<ChoreAgentInst> attached,
   ) => () {
-    if (_roots.remove(inst)) _playingVersion++;
+    if (_roots.remove(inst)) {
+      _playingVersion++;
+      for (final f in [...rootRemoved]) {
+        f(inst);
+      }
+    }
     // Inactive with !mbLeaveAttachedWhenComplete: detach keeping the world
     // pose (0x7df2fb). The world pose isn't known here; D1 never detaches
     // (every attachment leaves attached), so the local identity is written.

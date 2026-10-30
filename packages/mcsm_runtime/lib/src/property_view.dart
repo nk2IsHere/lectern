@@ -73,6 +73,21 @@ class PropertyView {
     _onChange(agent, key, after.value);
   }
 
+  /// The removal of a chore that held [keys] (names) in E, none of them
+  /// registered by a chore still playing: each leaves E now, with a
+  /// notification, so its key callbacks run at the next flush.
+  void releaseHeld(Iterable<String> keys) {
+    final e = transient;
+    if (e == null) return;
+    for (final key in keys) {
+      final crc = keyOf(key);
+      if (_held.remove(crc) == null) continue;
+      final before = set.get(crc);
+      e.removeKey(crc);
+      _notify(key, before, crc);
+    }
+  }
+
   /// This frame's chore output (AnimationManager, frame step 16):
   /// persistent values go into the runtime props and stay; [transientProps]
   /// go into the transient props E, and a key no chore drives any more is

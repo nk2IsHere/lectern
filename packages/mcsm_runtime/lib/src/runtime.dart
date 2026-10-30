@@ -51,6 +51,7 @@ class Runtime {
     idle = IdleManager((f, p, loop) => playChore(f, priority: p, loop: loop));
     engine.events.listen(_onChoreEvent);
     engine.attachments.listen(_onAttachment);
+    engine.rootRemoved.add(_releaseTransient);
     // A clip the game plays that the slice lacks: the run log warns once
     // (the slice's audit.json lists what the slicer knew of).
     engine.problems.onAdd = (p) {
@@ -572,6 +573,54 @@ class Runtime {
   void updatePoses() {
     states = engine.evaluatePoses(states);
     world.recordPoses(states);
+  }
+
+  /// A root chore's removal (natural end, Kill, fade-out end): 0x95f5f0,
+  /// hooked by AddAnimation on the controller's +0x90 list once per chore
+  /// agent, removes the agent's transient keys from E that no playing chore
+  /// still registers, then and there; their callbacks run at the next flush
+  /// (RemoveKey 0x42c200). So a chore that ends naturally (frame step 2)
+  /// lets its keys go before the frame's flush #1, and the targeted-blocking
+  /// gate and the movers of step 15–17 see the agent re-parented already.
+  void _releaseTransient(ChoreInst inst) {
+    Map<String, Set<String>>? gone;
+    void collect(ChoreInst i) {
+      for (final ai in i.agents) {
+        final keys = engine.transientKeysOf(ai);
+        if (keys.isNotEmpty) {
+          ((gone ??= {})[ai.sceneAgent] ??= {}).addAll(keys);
+        }
+        for (final rb in ai.bindings) {
+          if (rb.nested case final n?) collect(n);
+        }
+      }
+    }
+
+    collect(inst);
+    final g = gone;
+    if (g == null) return;
+    void keep(ChoreInst i) {
+      for (final ai in i.agents) {
+        final left = g[ai.sceneAgent];
+        if (left != null) {
+          left.removeAll(engine.transientKeysOf(ai));
+          if (left.isEmpty) g.remove(ai.sceneAgent);
+        }
+        for (final rb in ai.bindings) {
+          if (rb.nested case final n?) keep(n);
+        }
+      }
+    }
+
+    for (final r in engine.playing) {
+      if (g.isEmpty) return;
+      keep(r);
+    }
+    g.forEach((agent, keys) {
+      final a = slice.agent(agent);
+      final view = a != null ? _viewOf[a] : _viewByName[lowerName(agent)];
+      view?.releaseHeld(keys);
+    });
   }
 
   /// Frame step 16 (AnimationManager 0x960530): the mixed property values
