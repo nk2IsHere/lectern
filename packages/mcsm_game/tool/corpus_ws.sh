@@ -67,7 +67,7 @@ ship() {
 run() {
   local name=$1
   shift
-  ssh_ "cd $R && ./indocker.sh 'cd trees/$name/packages/mcsm_game && dart run tool/corpus.dart $* --jobs=${CORPUS_JOBS:-16} --exe=$R/trees/$name/bin/bundle/bin/corpus'"
+  ssh_ "cd $R && ./indocker.sh 'cd trees/$name/packages/mcsm_game && CORPUS_COMMIT=${name##*-} dart run tool/corpus.dart $* --jobs=${CORPUS_JOBS:-16} --exe=$R/trees/$name/bin/bundle/bin/corpus'"
 }
 
 cmd=${1:-}

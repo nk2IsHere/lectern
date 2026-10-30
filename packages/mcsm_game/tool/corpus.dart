@@ -10,7 +10,7 @@
 //       [--keep-fp]
 //   dart run tool/corpus.dart rebaseline --only=<ids>|--all [--jobs=n]
 //   dart run tool/corpus.dart diff <a.fp.gz> <b.fp.gz> [--tail=<s>]
-//       [--at=<frame>,…]
+//       [--at=<frame>,…] [--all] [--until=<s>]
 //   dart run tool/corpus.dart replay <route> --slice=<dir> --out=<fp.gz>
 //       [--store=<dir>] [--baseline=<fp.gz>] [--result=<json>] [--until=<s>]
 //
@@ -383,7 +383,37 @@ class _Compare {
   }
 
   /// Both sides have applied every line up to frame [f].
+  /// --all (diff): every stretch of frames where the camera or the shown
+  /// agents differ, not only the first: (channel, from, to, scene, detail).
+  bool listAll = false;
+  final episodes = <(String, double, double, String, String)>[];
+  final _open = <String, (double, String, String)>{};
+
+  void _episode(String ch, String? d) {
+    final o = _open[ch];
+    if (d != null && o == null) {
+      _open[ch] = (now.t, now.scene, d);
+    } else if (d == null && o != null) {
+      _open.remove(ch);
+      if (episodes.length < 400) episodes.add((ch, o.$1, now.t, o.$2, o.$3));
+    }
+  }
+
+  /// Closes the stretches still open at the end.
+  void closeEpisodes() {
+    for (final ch in [..._open.keys]) {
+      _episode(ch, null);
+    }
+  }
+
   void endFrame(int f) {
+    if (listAll) {
+      _episode(
+        'camera',
+        base.cam == now.cam ? null : _camDiff(base.cam, now.cam),
+      );
+      _episode('agents', _agentDiff());
+    }
     if (base.scene != now.scene) {
       _found('scene', f, 'shown scene ${now.scene}, baseline ${base.scene}');
     }
@@ -784,8 +814,9 @@ Future<int> _replayMain(List<String> args) async {
 int _diffMain(List<String> args) {
   final files = args.where((a) => !a.startsWith('--')).toList();
   final tail = double.parse(_opt(args, 'tail') ?? '1e9');
+  final until = double.parse(_opt(args, 'until') ?? '1e9');
   final a = _LineReader(files[0]), b = _LineReader(files[1]);
-  final cmp = _Compare(_Tol(args));
+  final cmp = _Compare(_Tol(args))..listAll = args.contains('--all');
   // --at=<frame>,…: the two states at these frames (scene, camera, shown
   // agents), whatever diverged before (a dump's moment).
   final at = [
@@ -821,11 +852,22 @@ int _diffMain(List<String> args) {
     if (cmp.earliest case final e? when cmp.now.t > e.t + tail && at.isEmpty) {
       break;
     }
+    // --until=<s>: compare only so far (a run replayed shorter on one side).
+    if (math.max(cmp.now.t, cmp.base.t) > until) break;
   }
   for (final x in at) {
     report(x);
   }
   _printFirst(stdout, files[1], cmp.first.values.toList());
+  if (cmp.listAll) {
+    cmp.closeEpisodes();
+    for (final (ch, from, to, scene, d) in cmp.episodes) {
+      stdout.writeln(
+        'EPISODE $ch t ${from.toStringAsFixed(3)}-${to.toStringAsFixed(3)} '
+        '$scene: ${d.split('\n').first}',
+      );
+    }
+  }
   return cmp.first.isEmpty ? 0 : 1;
 }
 
@@ -898,7 +940,13 @@ class _Corpus {
     return '${r.stdout}'.trim();
   }
 
-  String get commit => _git(['rev-parse', '--short=8', 'HEAD']);
+  /// This tree's commit (CORPUS_COMMIT where the tree is no git checkout:
+  /// corpus_ws.sh ships `git archive` trees).
+  String get commit {
+    final c = _git(['rev-parse', '--short=8', 'HEAD']);
+    if (c.isNotEmpty && !c.contains(' ')) return c;
+    return Platform.environment['CORPUS_COMMIT'] ?? 'unknown';
+  }
 
   String sliceOf(_Run r) {
     if (r.episode case final e?) return '$slices/ep$e';
