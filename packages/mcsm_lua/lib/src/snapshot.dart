@@ -30,27 +30,26 @@ class LuaSnapState {
   final int flags;
 }
 
-/// The Lua states a snapshot covers, shared by the codecs through
-/// [SnapWriter.env] / [SnapReader.env]: the current one, and older ones
-/// whose objects something still holds (an engine cache of a closed state's
-/// function), which the reader makes again in the order they first appear.
+/// The Lua state a snapshot covers, shared by the codecs through
+/// [SnapWriter.env] / [SnapReader.env]: the current one. The writer also
+/// knows the owner's closed states: a snapshot that reaches one of their
+/// objects (an engine cache still holding a closed state's function) shows
+/// a port bug, and the write fails naming it rather than carrying the dead
+/// state along.
 class LuaSnapEnv {
-  /// The writer's: [states] with the current one first.
-  LuaSnapEnv.writer(this._states) : _make = null;
+  /// The writer's: [current], and the owner's [closed] states.
+  LuaSnapEnv.writer(LuaSnapState current, {List<LuaSnapState> closed = const []})
+    : _states = [current, ...closed];
 
-  /// The reader's: [current], and [makeOther] for the others (given the
-  /// writer's flags for each).
-  LuaSnapEnv.reader(LuaSnapState current, LuaSnapState Function(int flags) makeOther)
-    : _states = [current],
-      _make = makeOther;
+  /// The reader's: [current].
+  LuaSnapEnv.reader(LuaSnapState current) : _states = [current];
 
   final List<LuaSnapState> _states;
-  final LuaSnapState Function(int flags)? _make;
 
   /// The current state's VM.
   LuaVm get vm => _states.first.vm;
 
-  // Writer: object → (state, boot index); states → their stream number.
+  // Writer: object → (state, boot index); state 0 is the current one.
   late final Map<LuaObject, (int, int)> _index = () {
     final m = Map<LuaObject, (int, int)>.identity();
     for (var s = _states.length - 1; s >= 0; s--) {
@@ -61,7 +60,6 @@ class LuaSnapEnv {
     }
     return m;
   }();
-  final _streamOf = <int, int>{0: 0};
   late final Map<LuaVm, int> _vmIndex = {
     for (var s = 0; s < _states.length; s++) _states[s].vm: s,
   };
@@ -70,39 +68,29 @@ class LuaSnapEnv {
     for (final e in luaSharedNatives.entries) e.value: e.key,
   };
 
-  /// Writes [o]'s boot reference: 0 when it isn't a boot object, else its
-  /// state's stream number + 1 (the state's flags at its first appearance)
-  /// and its index.
+  /// Writes [o]'s boot reference: 0 when it isn't a boot object, else the
+  /// state's reference (1, the current one) and its index.
   bool _writeBoot(SnapWriter w, LuaObject o) {
     final at = _index[o];
     if (at == null) {
       w.uint(0);
       return false;
     }
-    _writeState(w, at.$1);
+    _writeState(w, at.$1, o);
     w.uint(at.$2);
     return true;
   }
 
-  void _writeState(SnapWriter w, int state) {
-    final known = _streamOf[state];
-    if (known != null) {
-      w.uint(known + 1);
-      return;
+  void _writeState(SnapWriter w, int state, Object what) {
+    if (state != 0) {
+      throw SnapError('an object of a closed Lua state is still held: $what');
     }
-    final n = _streamOf.length;
-    _streamOf[state] = n;
-    w.uint(n + 1);
-    w.int_(_states[state].flags);
+    w.uint(1);
   }
 
   LuaSnapState _readState(SnapReader r, int ref) {
-    final k = ref - 1;
-    if (k < _states.length) return _states[k];
-    if (k != _states.length) throw SnapError('Lua state $k out of order');
-    final made = _make!(r.int_());
-    _states.add(made);
-    return made;
+    if (ref != 1) throw SnapError('an object of Lua state ${ref - 1}');
+    return _states.first;
   }
 
   T? _readBoot<T extends LuaObject>(SnapReader r, String what) {
@@ -429,11 +417,12 @@ void registerLuaSnap(SnapRegistry reg) {
     )
     ..codec<LuaVm>(
       'lua.Vm',
-      // An older state's VM (the current one is known to both sides).
+      // The current VM is known to both sides; any other is a closed
+      // state's.
       writeNew: (w, o) {
         final s = _envW(w)._vmIndex[o];
         if (s == null) throw SnapError('a VM of no Lua state');
-        _envW(w)._writeState(w, s);
+        _envW(w)._writeState(w, s, o);
       },
       make: (r) => _envR(r)._readState(r, r.uint()).vm,
       write: (w, o) {

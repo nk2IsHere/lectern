@@ -77,7 +77,7 @@ void main() {
     a.rng.seed(1234);
 
     final w = SnapWriter(reg)
-      ..env[LuaSnapEnv] = LuaSnapEnv.writer([LuaSnapState(a, bootA)]);
+      ..env[LuaSnapEnv] = LuaSnapEnv.writer(LuaSnapState(a, bootA));
     w.known(a);
     w.known(a.rng);
     w.fillKnown(a);
@@ -91,10 +91,7 @@ void main() {
 
     final (b, bootB) = _vm();
     final r = SnapReader(reg, bytes)
-      ..env[LuaSnapEnv] = LuaSnapEnv.reader(
-        LuaSnapState(b, bootB),
-        (_) => throw StateError('one state'),
-      );
+      ..env[LuaSnapEnv] = LuaSnapEnv.reader(LuaSnapState(b, bootB));
     r.known(b);
     r.known(b.rng);
     r.fillKnown(b);
@@ -105,5 +102,27 @@ void main() {
     final got = b.call(b.globals.get('rest'), const []).first;
     expect(got, want);
     expect((got as String).split('\n').length, greaterThan(100));
+  });
+  test('an object of a closed Lua state in the graph fails the write', () {
+    final reg = SnapRegistry();
+    registerLuaSnap(reg);
+    final (a, bootA) = _vm();
+    final (old, bootOld) = _vm();
+    old.call(
+      old.load(Uint8List.fromList(utf8.encode('function f() return print end')), '=old'),
+      const [],
+    );
+    // A cache of the current state still holding the closed one's function.
+    a.globals.set('held', old.globals.get('f'));
+    final w = SnapWriter(reg)
+      ..env[LuaSnapEnv] = LuaSnapEnv.writer(
+        LuaSnapState(a, bootA),
+        closed: [LuaSnapState(old, bootOld)],
+      );
+    w.known(a);
+    expect(() {
+      w.fillKnown(a);
+      w.finish();
+    }, throwsA(isA<SnapError>()));
   });
 }

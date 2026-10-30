@@ -52,7 +52,7 @@ const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
 }
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 1;
+const gameSnapshotVersion = 2;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).
@@ -143,24 +143,29 @@ LuaSnapState _luaState(LuaContext c) => LuaSnapState(c.vm, [
   ...c.objects.containerMetaObjects,
 ], flags: (c.objects.containerMetaMade ? 1 : 0) | (c.generation == 0 ? 2 : 0));
 
-LuaSnapEnv _luaWriterEnv(GameSession g) => LuaSnapEnv.writer([
+/// The writer's Lua env: the current state, and the session's closed ones
+/// still in memory, so a snapshot that reaches one of their objects fails
+/// (nothing of a closed state may outlive it: ScriptManager_Shutdown
+/// 0x518130 drops the engine's refs before lua_close).
+LuaSnapEnv _luaWriterEnv(GameSession g) => LuaSnapEnv.writer(
   _luaState(g.lua),
-  for (final ref in g.luaStates)
-    if (ref.target case final c? when !identical(c, g.lua)) _luaState(c),
-]);
+  closed: [
+    for (final ref in g.luaStates)
+      if (ref.target case final c? when !identical(c, g.lua)) _luaState(c),
+  ],
+);
 
-/// A Lua state of [g] built for a snapshot's [flags]: the session's first
-/// (its constructor's, unless taken) or a new later one, with its container
-/// metatable when the writer's had one.
-LuaContext _luaFor(GameSession g, int flags, Set<LuaContext> taken) {
+/// The Lua state of [g] built for a snapshot's [flags]: the session's first
+/// (its constructor's) or a new later one, with its container metatable
+/// when the writer's had one.
+LuaContext _luaFor(GameSession g, int flags) {
   final first = g.luaStates.first.target;
-  final c = flags & 2 != 0 && first != null && !taken.contains(first)
+  final c = flags & 2 != 0 && first != null && identical(first, g.lua)
       ? first
       : LuaContext(g);
   if ((flags & 2 != 0) != (c.generation == 0)) {
     throw SnapError('no Lua state of the generation the snapshot needs');
   }
-  taken.add(c);
   if (flags & 1 != 0) c.objects.containerMeta;
   return c;
 }
@@ -281,9 +286,8 @@ extension GameSessionSnapshots on GameSession {
         '$gameSnapshotVersion',
       );
     }
-    final taken = <LuaContext>{};
     final flags = r.int_();
-    lua = _luaFor(this, flags, taken);
+    lua = _luaFor(this, flags);
     if (_bootSignature(_luaState(lua).boot) != r.int_()) {
       throw SnapError('this build makes the Lua state differently');
     }
@@ -293,10 +297,7 @@ extension GameSessionSnapshots on GameSession {
       ..env[Runtime] = runtime
       ..env[DlgManager] = dlg
       ..env[FlowDocLookup] = dialogs.byName
-      ..env[LuaSnapEnv] = LuaSnapEnv.reader(
-        _luaState(lua),
-        (flags) => _luaState(_luaFor(this, flags, taken)),
-      );
+      ..env[LuaSnapEnv] = LuaSnapEnv.reader(_luaState(lua));
     // The store's bundle sets as this fresh session loaded them (the
     // snapshot names the unchanged ones by their entry).
     final fromStore = <String, PropSet>{
