@@ -330,9 +330,16 @@ double _dist(List<double> a, List<double> b) {
   return math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-/// The angle between two rotations (degrees).
+/// The angle between two rotations (degrees). The fingerprint prints
+/// quaternions to 5 (cameras) or 4 (agents) decimals, so they are not unit
+/// any more: normalise, or two rotations 1e-5 apart read as ~0.3° (an
+/// Ep108 lava-race camera 0.001° off was reported as turned 0.28°).
 double _deg(List<double> a, List<double> b) {
-  final d = (a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]).abs();
+  final na = math.sqrt(a[3] * a[3] + a[4] * a[4] + a[5] * a[5] + a[6] * a[6]);
+  final nb = math.sqrt(b[3] * b[3] + b[4] * b[4] + b[5] * b[5] + b[6] * b[6]);
+  if (na == 0 || nb == 0) return na == nb ? 0 : 180;
+  final d =
+      (a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]).abs() / (na * nb);
   return 2 * math.acos(math.min(1, d)) * 180 / math.pi;
 }
 
