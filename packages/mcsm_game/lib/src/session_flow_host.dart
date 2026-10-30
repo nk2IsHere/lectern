@@ -21,11 +21,14 @@ class ExchangeController implements FlowController {
   @override
   bool get finished => controller.finished;
 
-  /// Stop, then Kill (0x96e5f0).
+  /// Stop, then Kill (0x96e5f0). The exe's Stop runs only +0x94 and the
+  /// Kill its end callbacks, then +0x90 (the removal); the port removes at
+  /// the stop, before the end callbacks, as it always has: nothing seen
+  /// depends on it, the event log's order within the frame does.
   @override
   void stopAndKill() {
     controller
-      ..stopNow()
+      ..stopNowAndRemove()
       ..kill();
   }
 
