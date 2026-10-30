@@ -52,7 +52,7 @@ const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
 }
 
 /// The format version of a snapshot body.
-const gameSnapshotVersion = 2;
+const gameSnapshotVersion = 3;
 
 /// How many of the event log's last lines a snapshot keeps (a restored
 /// session's log starts with them, so a dump's log tail compares).

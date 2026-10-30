@@ -6,8 +6,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:test/test.dart';
 
+import '../tool/snap_diff.dart';
 import 'support/slice.dart';
 
 /// docs/superpowers/specs/2026-10-29-state-snapshots-design.md R4: a game
@@ -76,6 +78,40 @@ void main() {
       expect([p.x, p.y, p.z], [jesse.x, jesse.y, jesse.z]);
     }
     expect(logFrom(a, 150).join(), contains('use_chestB'));
+  }, skip: sliceSkip);
+
+  test('a restored session keeps the live object graph', () {
+    // Field by field and object by object (snap_diff): a value the live
+    // session shares between two places (a choice's presentation keys and
+    // the dialog's own) is one object after a restore too.
+    const seed = 4321;
+    // One log function for both (the slice keeps it).
+    void quiet(String _) {}
+    int clock() => seed;
+    final a = GameSession(slicePath, log: quiet, time: clock)
+      ..boot()
+      ..focused = true;
+    final runner = InputScriptRunner(a, InputScript.parse(script));
+    final reg = gameSnapRegistry();
+    var checked = 0;
+    for (final t in [75.0, 150.0]) {
+      while (a.runtime.time < t) {
+        runner.beforeTick();
+        a.tick(1 / 60);
+      }
+      final lua = luaSnapCounters(), serial = GameAgent.nextSerial;
+      final b = GameSession(slicePath, log: quiet, time: clock)
+        ..readSnapshot(reg, a.writeSnapshot(reg));
+      luaRestoreCounters(lua);
+      GameAgent.nextSerial = serial;
+      expect(
+        deepDiff(a, b, rules: DiffRules(snapDiffIgnore)),
+        isEmpty,
+        reason: 'restored at $t',
+      );
+      checked++;
+    }
+    expect(checked, 2);
   }, skip: sliceSkip);
 
   test('snapshot files: header, schedule and pruning', () {

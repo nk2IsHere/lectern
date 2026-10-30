@@ -1010,12 +1010,24 @@ void registerNodeInstanceSnap(SnapRegistry reg) {
         final p = o.presentation;
         w.boolean(p != null);
         if (p != null) {
+          // The dialog's own keys by their place (the live set shares them
+          // with the dialog), anything else by value.
           w.map(p, w.int_, (fp) {
-            w
-              ..int_(fp.key.crc)
-              ..strOrNull(fp.key.name)
-              ..str(fp.type)
-              ..value(fp.value);
+            final at = flowPropOrigin(o.dlg, fp);
+            w.boolean(at != null);
+            if (at != null) {
+              w
+                ..boolean(at.node)
+                ..int_(at.id)
+                ..uint(at.set)
+                ..uint(at.index);
+            } else {
+              w
+                ..int_(fp.key.crc)
+                ..strOrNull(fp.key.name)
+                ..str(fp.type)
+                ..value(fp.value);
+            }
           });
         }
         o.conditions.snapWrite(w);
@@ -1026,7 +1038,18 @@ void registerNodeInstanceSnap(SnapRegistry reg) {
         final presentation = r.boolean()
             ? r.map(
                 r.int_,
-                () => FlowProp(FlowSym(r.int_(), r.strOrNull()), r.str(), r.value()),
+                () => r.boolean()
+                    ? flowPropAt(dlg, (
+                        node: r.boolean(),
+                        id: r.int_(),
+                        set: r.uint(),
+                        index: r.uint(),
+                      ))
+                    : FlowProp(
+                        FlowSym(r.int_(), r.strOrNull()),
+                        r.str(),
+                        r.value(),
+                      ),
               )
             : null;
         return ChoiceInstance.snapNew(
