@@ -650,23 +650,10 @@ class GameSession implements SceneHooks {
     // ChoreAgentInst at play (0x7deb10): an agent with an absoluteNode mixer
     // marks its WalkAnimator chore-moved (0x6db490); the WalkAnimator's update
     // clears it, so only the play frame's jump is masked and the chore's
-    // blocking then drives the walk clip as measured motion.
-    runtime.chorePlayed.add((_, inst) {
-      for (final ai in inst.agents) {
-        final a = scenes.findAgent(ai.sceneAgent);
-        final wa = a == null ? null : walkAnimators[a];
-        if (wa == null) continue;
-        final moves = ai.agent.resources.any(
-          (ri) =>
-              ri >= 0 &&
-              ri < inst.data.resources.length &&
-              inst.data.resources[ri].controls.values.any(
-                (c) => c.name == 'absoluteNode',
-              ),
-        );
-        if (moves) wa.choreMoved = true;
-      }
-    });
+    // blocking then drives the walk clip as measured motion. 0x7deb10 runs
+    // again when a stopped chore is resumed (+0x94 on its reactivation).
+    runtime.chorePlayed.add((_, inst) => _markChoreMoved(inst));
+    runtime.engine.rootResumed.add(_markChoreMoved);
     // A chore with an agent instance on a scene's agent adds that scene's
     // "Chore" camera layer when it is played (CreateAgents 0x7df780 →
     // 0x49b2e0, a new layer or another reference to it); the add then fires
@@ -3045,16 +3032,6 @@ class GameSession implements SceneHooks {
     _playedOn.snapWrite(w, (v) => w.list(v, w.ref));
     w.traceMark('weak cameraPushed');
     _cameraPushed.snapWrite(w, w.boolean);
-    w.traceMark('weak stoppedLayers');
-    _stoppedLayers.snapWrite(
-      w,
-      (m) => w.map(m, w.str, (v) {
-        w
-          ..str(v.$1)
-          ..f64(v.$2)
-          ..f64(v.$3);
-      }),
-    );
   }
 
   void snapReadWeak(SnapReader r) {
@@ -3062,10 +3039,6 @@ class GameSession implements SceneHooks {
     choreOf.snapRead(r, r.str);
     _playedOn.snapRead(r, () => r.list(r.ref<GameAgent>));
     _cameraPushed.snapRead(r, r.boolean);
-    _stoppedLayers.snapRead(
-      r,
-      () => r.map(r.str, () => (r.str(), r.f64(), r.f64())),
-    );
   }
 
   /// [key]'s walk boxes loaded as [walkBoxesNamed] loads them (no warning:
@@ -3155,6 +3128,26 @@ class GameSession implements SceneHooks {
       h.controller.sceneTimeScale ??= sceneScaleOf(a.scene);
     }
     if (key == 'Walk Animation - Idle') _randomiseIdle(a, h.controller);
+  }
+
+  /// 0x7deb10's WalkAnimator part for each chore agent of [inst] (at the
+  /// play and at a resume): an agent with an absoluteNode mixer marks its
+  /// WalkAnimator chore-moved (0x6db490).
+  void _markChoreMoved(ChoreInst inst) {
+    for (final ai in inst.agents) {
+      final a = scenes.findAgent(ai.sceneAgent);
+      final wa = a == null ? null : walkAnimators[a];
+      if (wa == null) continue;
+      final moves = ai.agent.resources.any(
+        (ri) =>
+            ri >= 0 &&
+            ri < inst.data.resources.length &&
+            inst.data.resources[ri].controls.values.any(
+              (c) => c.name == 'absoluteNode',
+            ),
+      );
+      if (moves) wa.choreMoved = true;
+    }
   }
 
   static const _ver2Priorities = {
@@ -3250,64 +3243,47 @@ class GameSession implements SceneHooks {
     }
   }
 
-  /// A hidden agent's stopped base layers: key → (file, time, time scale).
-  final _stoppedLayers =
-      SnapWeakMap<GameAgent, Map<String, (String, double, double)>>(
-        'stoppedLayers',
-      );
+  /// The WalkAnimator's three layer controllers in its own order (Eyes
+  /// +0x18, Idle +0x10, Idle Face +0x14): how SetVisible stops and plays
+  /// them (0x6dc613–0x6dc62b, 0x6dc66f–0x6dc687).
+  static const _layerOrder = [
+    'Walk Animation - Eyes',
+    'Walk Animation - Idle',
+    'Walk Animation - Idle Face',
+  ];
 
-  /// `PlaybackController::Stop` (0x5fc310) on the WalkAnimator's layers
-  /// (0x6dc613–0x6dc62b): they keep their time for the show's Play. The
-  /// exe keeps the stopped controllers and plays them again; the port
-  /// removes them here and plays new ones from the kept time at the show
-  /// (so a stopped layer's held transient keys leave E now, where the
-  /// exe keeps them until the show).
+  /// The hide (0x6dc5c0 with hidden true): `PlaybackController::Stop`
+  /// (0x5fc310) on each layer. A stop is not a removal: the layers stay
+  /// the agent's (`AgentGetWalkAnimatorIdleController` still returns the
+  /// idle), keep their time, and their chores stay registered (held
+  /// transient keys, style keys) [ORACLE 2026-10-30, Wine oracle, Ep101
+  /// Town Fair: Axel's idle controller is the same object through
+  /// `AgentHide` true and false, `ControllerIsPlaying` false while hidden
+  /// with its time held at 1.6667, true again at the show, still 1.6667
+  /// in the show's frame, then advancing].
   void _stopBaseLayers(GameAgent a) {
-    if (a.baseLayers.isEmpty) return;
-    final kept = _stoppedLayers[a] ??= {};
-    for (final MapEntry(:key, value: h) in a.baseLayers.entries) {
-      final c = h.controller;
-      kept[key] = (h.file, c.time, c.timeScale);
-      c.stopNowAndRemove();
+    for (final k in _layerOrder) {
+      a.baseLayers[k]?.controller.stopNow();
     }
-    a.baseLayers.clear();
   }
 
   /// The show (0x6dc632–0x6dc687): the WalkAnimator's key callbacks fire
-  /// again (0x42c6a0: the Eye Look-At targets, then each layer, which a
-  /// hidden agent had skipped), then its stopped layers Play on from their
-  /// time; a layer whose key still names the same file resumes without a
-  /// new random start (the callback leaves a same-file layer alone).
+  /// again (0x42c6a0: the Eye Look-At targets, then each layer; a layer
+  /// whose key still names its file is left alone, a changed one is
+  /// killed and the new one plays with a new random start, one a hidden
+  /// agent had skipped plays now), then `Play` (0x5fc2d0) on each layer:
+  /// a stopped one resumes from its time with its chore's attachments
+  /// re-applied (0x7deb10), no new play (no Location Info capture,
+  /// play-time keys or style registration); a playing one is only made
+  /// fresh again.
   void _showBaseLayers(GameAgent a) {
     final props = propsOf(a);
     _generateLookAtTargets(a, props.get(symbolOfLua('Eye Look-At Properties')));
-    final kept = _stoppedLayers[a];
-    _stoppedLayers[a] = null;
     for (final k in Runtime.baseLayerKeys) {
-      final value = props.get(symbolOfLua(k))?.value;
-      final was = kept?[k];
-      if (was != null && Runtime.baseLayerFile(value) == was.$1) {
-        final h = runtime.startBaseLayer(
-          a.name,
-          k,
-          value,
-          priority: walkPrioritiesVer2 ? _ver2Priorities[k] : null,
-          remap: Runtime.walkAnimatorRemap(
-            a.name,
-            props.get(symbolOfLua('Idle Agent Remap'))?.value,
-          ),
-        );
-        if (h == null) continue;
-        a.baseLayers[k] = h;
-        if (was.$1 == Runtime.baseLayerAnim(value)) {
-          h.controller.sceneTimeScale ??= sceneScaleOf(a.scene);
-        }
-        h.controller
-          ..time = was.$2
-          ..timeScale = was.$3;
-      } else {
-        _syncBaseLayer(a, k, value);
-      }
+      _syncBaseLayer(a, k, props.get(symbolOfLua(k))?.value);
+    }
+    for (final k in _layerOrder) {
+      a.baseLayers[k]?.controller.play();
     }
   }
 

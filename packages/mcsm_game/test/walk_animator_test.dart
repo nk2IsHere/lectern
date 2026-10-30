@@ -282,6 +282,76 @@ void main() {
     expect(identical(w.baseLayers[key], now), isTrue);
   });
 
+  // Agent::SetVisible → 0x6dc5c0: hidden, the three layers are Stopped
+  // (0x5fc310), not removed; shown, the key callbacks fire (a same-file
+  // layer is left alone) and each layer is Played (0x5fc2d0), resuming
+  // from its time [ORACLE 2026-10-30, Wine oracle, Ep101 Town Fair: Axel's
+  // idle is the same controller through AgentHide true/false, not playing
+  // while hidden, its time held, the show's frame fresh].
+  test('a hidden agent\'s layers stop and the show resumes the same ones', () {
+    f.run('function a() end SceneOpen("a")');
+    f.tick(3);
+    final w = f.session.scenes.findAgent('Walker')!;
+    const key = 'Walk Animation - Idle';
+    final idle = w.baseLayers[key]!;
+    final eyes = w.baseLayers['Walk Animation - Eyes']!;
+    final t0 = idle.controller.time;
+    final scale = idle.controller.timeScale;
+    f.run('AgentHide("Walker", true)');
+    f.tick(4);
+    expect(identical(w.baseLayers[key], idle), isTrue);
+    expect(identical(w.baseLayers['Walk Animation - Eyes'], eyes), isTrue);
+    expect(idle.controller.active, isFalse);
+    expect(eyes.controller.active, isFalse);
+    expect(idle.controller.time, t0);
+    expect(
+      f.session.runtime.engine.playing.map((c) => c.controller),
+      contains(same(idle.controller)),
+    );
+    f.run('local c = AgentGetWalkAnimatorIdleController("Walker") '
+        'rec(tostring(c ~= nil), tostring(ControllerIsPlaying(c)))');
+    expect(f.out.last, 'true false');
+    f.run('AgentHide("Walker", false)');
+    expect(identical(w.baseLayers[key], idle), isTrue);
+    expect(idle.controller.active, isTrue);
+    expect(eyes.controller.active, isTrue);
+    // The show's frame only clears Play's fresh flag; then it runs on, at
+    // its own random scale.
+    f.tick();
+    expect(idle.controller.time, t0);
+    f.tick();
+    expect(idle.controller.time, greaterThan(t0));
+    expect(idle.controller.timeScale, scale);
+  });
+
+  // The Idle key callback (0x6dd2d0) on a hidden agent: a new value kills
+  // the stopped layer (0x6dd398) and skips the play (0x6dd3be); the show's
+  // callbacks play the new one.
+  test('a layer changed while hidden is replaced at the show', () {
+    f.run('function a() end SceneOpen("a")');
+    f.tick(3);
+    final w = f.session.scenes.findAgent('Walker')!;
+    const key = 'Walk Animation - Idle';
+    final old = w.baseLayers[key]!;
+    f.run('AgentHide("Walker", true)');
+    f.tick();
+    f.session.agentProps('Walker').set(symbolOfLua(key), {
+      r'$type': 'AnimOrChore',
+      'mhAnim': {r'$handle': '0000000000000000'},
+      'mhChore': {r'$handle': 'aaaa000000000009', 'file': 'long.chore'},
+    });
+    f.tick();
+    expect(w.baseLayers[key], isNull);
+    expect(
+      f.session.runtime.engine.playing.map((c) => c.controller),
+      isNot(contains(same(old.controller))),
+    );
+    f.run('AgentHide("Walker", false)');
+    final now = w.baseLayers[key]!;
+    expect(now.file, 'long.chore');
+    expect(now.controller.active, isTrue);
+  });
+
   // R7 (REPORT-base-layer-remap): the WalkAnimator's chores play with the
   // owner's Idle Agent Remap (then default → owner), so a generic NPC's
   // face chore addressing `Generic` drives the owner.

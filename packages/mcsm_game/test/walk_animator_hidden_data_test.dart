@@ -11,8 +11,10 @@ final _slice =
     Platform.environment['MCSM_EP105_SLICE'] ??
     mcsmPath('converted/s1/slices/ep105');
 
+/// Playing: active (a hidden agent's layers stay registered, stopped).
 bool _plays(GameSession g, String chore) => g.runtime.engine.playing.any(
-  (c) => c.data.name.toLowerCase() == chore.toLowerCase(),
+  (c) =>
+      c.controller.active && c.data.name.toLowerCase() == chore.toLowerCase(),
 );
 
 /// A WalkAnimator's base layers follow its agent's visibility (Agent::
