@@ -227,7 +227,9 @@ Vector3 _v3(Object? v, Vector3 fallback) => v is List && v.length >= 3
 /// +0x1ad..+0x27a, +0x308..+0x324; research/2026-10-14/postfx): Levels
 /// (0x493610/20/40, 0x5f3240, plain stores), Tonemap (Intensity ≥ 0
 /// 0x493c70, White ≥ 1e-6 0x493ca0, Black ≥ 0 0x493ce0), the RGB tonemap
-/// (Signs stored as `x < 0` 0x493ea0) and the vignette (plain stores).
+/// (Signs stored as `x < 0` 0x493ea0), the filmic tonemap (Type 2: Black,
+/// White, Filmic Pivot, Shoulder, Toe, Sign, the 0x9f2880 input at post
+/// struct +0x18..+0x2c) and the vignette (plain stores).
 /// Defaults are the module props' (module_scene.prop,
 /// module_scene_tonemap*.prop, module_scene_vignette.prop).
 class PostKeys {
@@ -241,6 +243,10 @@ class PostKeys {
     this.tonemapIntensity = 0,
     this.tonemapBlack = 0,
     this.tonemapWhite = 1,
+    this.filmicPivot = 0.1,
+    this.filmicShoulder = 0,
+    this.filmicToe = 1,
+    this.filmicNegative = false,
     this.rgbEnabled = false,
     Vector3? rgbBlack,
     Vector3? rgbWhite,
@@ -279,6 +285,10 @@ class PostKeys {
       tonemapIntensity: math.max(_num(k('FX Tonemap Intensity'), 0), 0),
       tonemapBlack: math.max(_num(k('FX Tonemap Black Point'), 0), 0),
       tonemapWhite: white - 1e-6 >= 0 ? white : 1e-6,
+      filmicPivot: _num(k('FX Tonemap Filmic Pivot'), 0.1),
+      filmicShoulder: _num(k('FX Tonemap Filmic Shoulder Intensity'), 0),
+      filmicToe: _num(k('FX Tonemap Filmic Toe Intensity'), 1),
+      filmicNegative: _num(k('FX Tonemap Filmic Sign'), 1) < 0,
       rgbEnabled: _bool(k('FX Tonemap RGB Enabled'), false),
       rgbBlack: _v3(k('FX Tonemap RGB Black Points'), Vector3.zero()),
       rgbWhite: _v3(k('FX Tonemap RGB White Points'), Vector3.all(1)),
@@ -301,6 +311,8 @@ class PostKeys {
   final double levelsBlack, levelsWhite, levelsIntensity;
   final int tonemapType;
   final double tonemapIntensity, tonemapBlack, tonemapWhite;
+  final double filmicPivot, filmicShoulder, filmicToe;
+  final bool filmicNegative;
   final Vector3 rgbBlack, rgbWhite, rgbPivot, rgbShoulder, rgbToe;
   final List<bool> rgbNegative;
   final Vector4 vignetteTint;

@@ -3,7 +3,8 @@
 // S1's FX_PostColor (effect 22; ps 4076/4080/4088/4124/4073, combined as ps 4149)
 // on the display-referred image after the glow composite (research/2026-10-14/
 // postfx): RGB filmic tonemap -> luminance tonemap (linear remap, or
-// (c·P.x + P.y)/(lum + P.w) with POST_TONEMAP_INTENSITY) -> vignette toward
+// (c·P.x + P.y)/(lum + P.w) with POST_TONEMAP_INTENSITY, or with Type 2 the
+// POST_TONEMAP_FILMIC curve on each channel, ps 4084/4100/4136) -> vignette toward
 // tint × the luminance taken before the luminance tonemap -> levels; the
 // RGBA8 target saturates. Constants: mcsm_look PostColor.uniforms().
 
@@ -13,7 +14,7 @@ uniform sampler2D input_color;
 
 uniform PostColorInfo {
   vec4 flags;         // x RGB tonemap, y tonemap, z intensity variant, w vignette
-  vec4 flags2;        // x levels
+  vec4 flags2;        // x levels, y filmic (Type 2)
   vec4 tonemap;       // sTonemapParams
   vec4 toe0;          // RGB toe c0..c3 (xyz = r, g, b)
   vec4 toe1;
@@ -27,6 +28,9 @@ uniform PostColorInfo {
   vec4 vig_tint;      // sVignetteTint
   vec4 vig;           // x start, y range, z falloff
   vec4 levels;        // x scalar, y adder, z intensity
+  vec4 filmic_toe;    // POST_TONEMAP_FILMIC c5: toe c0..c3
+  vec4 filmic_sh;     // shoulder c0..c3 (c5 + c6)
+  vec4 filmic_cut;    // x cutoff (c9.x)
 }
 post;
 
@@ -48,7 +52,17 @@ void main() {
     c = (x * c0 + c1) / max(x * c2 + c3, vec3(1e-4));
   }
   float lum = dot(c, vec3(0.3, 0.59, 0.11));
-  if (post.flags.y > 0.5) {
+  if (post.flags2.y > 0.5) {
+    // ps 4084: per channel x = min(White, c) (c37.w); the shoulder from the
+    // cutoff up; num / max(den, 1e-4).
+    vec3 x = min(vec3(post.cutoff_white.w), c);
+    vec3 s = step(vec3(post.filmic_cut.x), x);
+    vec3 c0 = mix(vec3(post.filmic_toe.x), vec3(post.filmic_sh.x), s);
+    vec3 c1 = mix(vec3(post.filmic_toe.y), vec3(post.filmic_sh.y), s);
+    vec3 c2 = mix(vec3(post.filmic_toe.z), vec3(post.filmic_sh.z), s);
+    vec3 c3 = mix(vec3(post.filmic_toe.w), vec3(post.filmic_sh.w), s);
+    c = (x * c0 + c1) / max(x * c2 + c3, vec3(1e-4));
+  } else if (post.flags.y > 0.5) {
     if (post.flags.z > 0.5) {
       c = (c * post.tonemap.x + post.tonemap.y) / (lum + post.tonemap.w);  // ps 4080
     } else {

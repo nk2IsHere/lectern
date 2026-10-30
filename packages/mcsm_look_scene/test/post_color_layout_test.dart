@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 
 // tt_post_color.frag's PostColorInfo block must match PostColor.uniforms()
-// (15 vec4s, std140) member for member.
+// (std140 vec4s) member for member.
 void main() {
-  test('PostColorInfo: 15 vec4 members in PostColor.uniforms() order', () {
+  test('PostColorInfo: the vec4 members in PostColor.uniforms() order', () {
     final src = File('shaders/tt_post_color.frag').readAsStringSync();
     final block = RegExp(
       r'uniform PostColorInfo \{([\s\S]*?)\}',
@@ -34,6 +34,9 @@ void main() {
       'vig_tint',
       'vig',
       'levels',
+      'filmic_toe',
+      'filmic_sh',
+      'filmic_cut',
     ]);
     expect(PostColor.of(PostKeys()).uniforms().length, members.length * 4);
   });

@@ -103,10 +103,10 @@ void main() {
     expect(post('treehouse').levels, isFalse);
   });
 
-  test('the PostColorInfo block packs 15 vec4s in the shader\'s order', () {
+  test('the PostColorInfo block packs its vec4s in the shader\'s order', () {
     final p = post('wilderness');
     final u = p.uniforms();
-    expect(u.length, 60);
+    expect(u.length, PostColor.uniformVec4s * 4);
     expect(u.sublist(0, 4), [1, 1, 1, 1]); // rgb, tonemap, intensity, vignette
     expect(u[4], 0); // levels
     expect(u[8], closeTo(p.tonemapParams.x, 1e-6));
@@ -114,6 +114,57 @@ void main() {
     expect(u[28 + 4 + 1], closeTo(p.rgb[1].shoulder.y, 1e-6)); // sh c1, green
     expect(u[47], closeTo(0.806, 1e-6)); // the RGB clamp: Tonemap White Point
     expect(u.sublist(52, 55), [0, 0.75, 2]);
+  });
+
+  test('Type 2 (POST_TONEMAP_FILMIC): the Ep106 swamp\'s keys give the '
+      'exe\'s BufferPost c5/c6/c9.x and one curve on every channel', () {
+    // adv_creepyMansionSwampTile.scene; the constants are the exe's own
+    // (Wine oracle apitrace 2026-10-31, the post pass of the cs_Enter_1
+    // shot: c5 (0.1814815, 0, −0.3, 0.2), c6 (0.6888889, −0.07037039, 0.8,
+    // 0.1), c9.x 0.2, c37.w 1).
+    final k = PostKeys.read(
+      (key) => switch (key) {
+        'FX Tonemap Enabled' => true,
+        'FX Tonemap Type' => {'mVal': 2},
+        'FX Tonemap White Point' => 1.0,
+        'FX Tonemap Filmic Pivot' => 0.2,
+        'FX Tonemap Filmic Shoulder Intensity' => 0.5,
+        'FX Tonemap Filmic Toe Intensity' => 0.7,
+        'FX Tonemap Filmic Sign' => 1.0,
+        'FX Vignette Tint Enabled' => true,
+        'FX Vignette Corners' => 0.75,
+        'FX Vignette Falloff' => 2.0,
+        _ => null,
+      },
+    );
+    final p = PostColor.of(k);
+    expect(p.tonemapFilmic, isTrue);
+    expect(p.tonemapIntensity, isFalse);
+    final c5 = [0.1814815, 0.0, -0.3, 0.2];
+    final c6 = [0.6888889, -0.07037039, 0.8, 0.1];
+    for (var i = 0; i < 4; i++) {
+      expect(p.filmic.toe[i], closeTo(c5[i], 1e-6), reason: 'c5[$i]');
+      expect(
+        p.filmic.shoulder[i] - p.filmic.toe[i],
+        closeTo(c6[i], 1e-6),
+        reason: 'c6[$i]',
+      );
+    }
+    expect(p.filmic.cutoff, closeTo(0.2, 1e-7));
+    final u = p.uniforms();
+    expect(u[5], 1); // flags2.y: filmic
+    expect(u[1], 0); // no linear/intensity luminance tonemap
+    expect(u.sublist(60, 64), [
+      for (final x in c5) closeTo(x, 1e-6),
+    ]);
+    expect(u[68], closeTo(0.2, 1e-7));
+    // The middle of the screen (no vignette): each channel on its own,
+    // (x·c0 + c1)/(x·c2 + c3) with the toe below 0.2 and the shoulder above.
+    final r = p.apply(Vector3(0.1, 0.2, 0.3), 0.5, 0.5);
+    expect(r.x, closeTo(0.01814815 / 0.17, 1e-6));
+    expect(r.y, closeTo(0.2592593, 1e-6)); // k at the pivot
+    expect(r.z, closeTo((0.3 * 0.8703704 - 0.07037039) / 0.45, 1e-6));
+    expect(p.apply(Vector3.all(1), 0.5, 0.5).x, closeTo(1, 1e-6));
   });
 
   test('FX Color: c + (1 − w)·a·(lum(c)·tint − c), unclamped w', () {

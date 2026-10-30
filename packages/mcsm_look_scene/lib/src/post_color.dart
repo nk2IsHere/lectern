@@ -41,7 +41,10 @@ class TtPostColor extends PostEffect {
   bool warm() {
     final was = enabled;
     if (_last == null) {
-      setUniformBlock('PostColorInfo', ByteData(15 * 16));
+      setUniformBlock(
+        'PostColorInfo',
+        ByteData(PostColor.uniformVec4s * 16),
+      );
     }
     enabled = true;
     return was;

@@ -79,9 +79,10 @@ double _lum(Vector3 c) => 0.3 * c.x + 0.59 * c.y + 0.11 * c.z;
 /// glow-composited back buffer (display space), after the glow and before
 /// AA, and only while the scene has `After Effects Enabled` (0x4854ee).
 ///
-/// Order in the shader: RGB tonemap → luminance tonemap → vignette (toward
-/// tint × the luminance taken before the luminance tonemap) → levels; the
-/// RGBA8 back buffer saturates the result.
+/// Order in the shader: RGB tonemap → luminance tonemap (linear, intensity,
+/// or with Type 2 the filmic curve per channel) → vignette (toward tint ×
+/// the luminance taken before the luminance tonemap) → levels; the RGBA8
+/// back buffer saturates the result.
 class PostColor {
   PostColor._({
     required this.tonemap,
@@ -92,6 +93,7 @@ class PostColor {
     required this.vignette,
     required this.tonemapParams,
     required this.rgb,
+    required this.filmic,
     required this.rgbWhite,
     required this.levelScalar,
     required this.levelAdder,
@@ -140,6 +142,20 @@ class PostColor {
             negative: k.rgbNegative[c],
           ),
       ],
+      // POST_TONEMAP_FILMIC (ps 4084, 4100, 4136): one curve for all three
+      // channels from the luminance tonemap's keys (0x97dca3 → 0x9f2880 on
+      // the post struct +0x18: Black, White, Filmic Pivot, Shoulder, Toe,
+      // Sign), BufferPost c5 = toe, c6 = shoulder − toe, c9.x = cutoff
+      // [ORACLE 2026-10-31: Ep106 swamp c5 (0.1815, 0, −0.3, 0.2), c6
+      // (0.6889, −0.0704, 0.8, 0.1), c9.x 0.2].
+      filmic: FilmicCurve.fromKeys(
+        black: b,
+        white: w,
+        pivot: k.filmicPivot,
+        shoulder: k.filmicShoulder,
+        toe: k.filmicToe,
+        negative: k.filmicNegative,
+      ),
       // sTonemapRGBWhitePoint is the luminance tonemap's White Point
       // (0x97de03–0x97de21), not the RGB White Points.
       rgbWhite: w,
@@ -155,9 +171,9 @@ class PostColor {
     );
   }
 
-  /// POST_TONEMAP, POST_TONEMAP_INTENSITY, POST_TONEMAP_FILMIC (not
-  /// modelled: no Ep101 scene uses type 2), POST_TONEMAP_RGB, POST_LEVELS,
-  /// POST_VIGNETTE_TINT.
+  /// POST_TONEMAP, POST_TONEMAP_INTENSITY, POST_TONEMAP_FILMIC (Type 2:
+  /// Ep103 TheEndMansion, its Ep104 recap copy, Ep106 SwampTile),
+  /// POST_TONEMAP_RGB, POST_LEVELS, POST_VIGNETTE_TINT.
   final bool tonemap,
       tonemapIntensity,
       tonemapFilmic,
@@ -166,6 +182,10 @@ class PostColor {
       vignette;
   final Vector4 tonemapParams;
   final List<FilmicCurve> rgb;
+
+  /// The Type 2 tonemap's curve, applied to each channel after the RGB
+  /// curves, clamped at the White Point first (c37.w).
+  final FilmicCurve filmic;
   final double rgbWhite;
   final double levelScalar, levelAdder, levelIntensity;
   final double vignetteStart, vignetteRange, vignetteFalloff;
@@ -187,7 +207,14 @@ class PostColor {
       );
     }
     final l = _lum(x);
-    if (tonemap && !tonemapFilmic) {
+    if (tonemapFilmic) {
+      // ps 4084: per channel x = min(White, c); c5 + step(cutoff)·c6.
+      x = Vector3(
+        filmic.eval(x.x, rgbWhite),
+        filmic.eval(x.y, rgbWhite),
+        filmic.eval(x.z, rgbWhite),
+      );
+    } else if (tonemap) {
       final p = tonemapParams;
       if (tonemapIntensity) {
         // ps 4080: (c·P.x + P.y) / (lum + P.w).
@@ -231,13 +258,17 @@ class PostColor {
     );
   }
 
-  /// The `PostColorInfo` uniform block of `tt_post_color.frag` (std140, 15
-  /// vec4s): flags (rgb, tonemap, intensity, vignette), (levels, 0, 0, 0),
-  /// sTonemapParams, the RGB toe c0..c3 and shoulder c0..c3 per channel
-  /// (xyz = r, g, b), (cutoffs, white), the vignette tint and (start, range,
-  /// falloff, 0), the levels (scalar, adder, intensity, 0).
+  /// The size of [uniforms] in vec4s.
+  static const uniformVec4s = 18;
+
+  /// The `PostColorInfo` uniform block of `tt_post_color.frag` (std140,
+  /// [uniformVec4s] vec4s): flags (rgb, tonemap, intensity, vignette),
+  /// (levels, filmic, 0, 0), sTonemapParams, the RGB toe c0..c3 and shoulder
+  /// c0..c3 per channel (xyz = r, g, b), (cutoffs, white), the vignette tint
+  /// and (start, range, falloff, 0), the levels (scalar, adder, intensity,
+  /// 0), then the filmic toe c0..c3, shoulder c0..c3 and (cutoff, 0, 0, 0).
   Float32List uniforms() {
-    final f = Float32List(15 * 4);
+    final f = Float32List(uniformVec4s * 4);
     var o = 0;
     void put(double x, double y, double z, double w) {
       f[o++] = x;
@@ -253,7 +284,7 @@ class PostColor {
       b(tonemapIntensity),
       b(vignette),
     );
-    put(b(levels), 0, 0, 0);
+    put(b(levels), b(tonemapFilmic), 0, 0);
     put(tonemapParams.x, tonemapParams.y, tonemapParams.z, tonemapParams.w);
     for (var i = 0; i < 4; i++) {
       put(rgb[0].toe[i], rgb[1].toe[i], rgb[2].toe[i], 0);
@@ -265,6 +296,14 @@ class PostColor {
     put(vignetteTint.x, vignetteTint.y, vignetteTint.z, vignetteTint.w);
     put(vignetteStart, vignetteRange, vignetteFalloff, 0);
     put(levelScalar, levelAdder, levelIntensity, 0);
+    put(filmic.toe.x, filmic.toe.y, filmic.toe.z, filmic.toe.w);
+    put(
+      filmic.shoulder.x,
+      filmic.shoulder.y,
+      filmic.shoulder.z,
+      filmic.shoulder.w,
+    );
+    put(filmic.cutoff, 0, 0, 0);
     return f;
   }
 }
