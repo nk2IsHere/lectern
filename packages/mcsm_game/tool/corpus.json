@@ -1,5 +1,5 @@
 {
- "_doc": "The regression corpus (tool/corpus.dart): new games per episode and choice set (the episode probe's free-walk driver, recorded with --record), and the user's play-test routes (paths under $MCSM_DATA; each replays from its own start and store). Fields: id, episode + newgame (the choices: A, B or random) + limit (game s) + prefer + script (an input script under the repo, e.g. a player route) + freewalk (false: no free-walk driver), or route; until (game s) caps a replay.",
+ "_doc": "The regression corpus (tool/corpus.dart): new games per episode and choice set (the episode probe's free-walk driver, recorded with --record), and the user's play-test routes (paths under $MCSM_DATA; each replays from its own start and store). Fields: id, episode + newgame (the choices: A, B or random) + limit (game s) + prefer + script (an input script under the repo, e.g. a player route) + freewalk (false: no free-walk driver), or route; until (game s) caps a replay; nightly: true leaves a run out of `check --gate` (the land gate), gateUntil caps it there.",
  "runs": [
   {
    "id": "ep101-A",
@@ -19,7 +19,8 @@
    "id": "ep102-B",
    "episode": 102,
    "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "nightly": true
   },
   {
    "id": "ep103-A",
@@ -35,7 +36,8 @@
    "newgame": "B",
    "limit": 7200,
    "until": 4100,
-   "why": "the free-walk driver stalls in TheEndMansionLab after ~4000 s"
+   "why": "the free-walk driver stalls in TheEndMansionLab after ~4000 s",
+   "nightly": true
   },
   {
    "id": "ep104-A",
@@ -51,7 +53,8 @@
    "newgame": "B",
    "limit": 7200,
    "until": 2500,
-   "why": "the free-walk driver stalls in FarlandsMaze after ~2400 s"
+   "why": "the free-walk driver stalls in FarlandsMaze after ~2400 s",
+   "nightly": true
   },
   {
    "id": "ep105-A",
@@ -63,7 +66,8 @@
    "id": "ep105-B",
    "episode": 105,
    "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "nightly": true
   },
   {
    "id": "ep106-A",
@@ -75,7 +79,8 @@
    "id": "ep106-B",
    "episode": 106,
    "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "nightly": true
   },
   {
    "id": "ep107-A",
@@ -94,7 +99,8 @@
    "id": "ep108-B",
    "episode": 108,
    "newgame": "B",
-   "limit": 7200
+   "limit": 7200,
+   "nightly": true
   },
   {
    "id": "script-ep101",
@@ -117,12 +123,14 @@
   {
    "id": "run-20261015-185315",
    "route": "runs/20261015-185315/route.jsonl",
-   "why": "Ep101 play-test 1 (continue, 58 dumps)"
+   "why": "Ep101 play-test 1 (continue, 58 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261016-105005",
    "route": "runs/20261016-105005/route.jsonl",
-   "why": "Ep101 play-test 2 (continue)"
+   "why": "Ep101 play-test 2 (continue)",
+   "nightly": true
   },
   {
    "id": "run-20261017-103705",
@@ -142,17 +150,20 @@
   {
    "id": "run-20261021-173527",
    "route": "runs/20261021-173527/route.jsonl",
-   "why": "Ep102 MagnusCourtyard (debug, 28 dumps)"
+   "why": "Ep102 MagnusCourtyard (debug, 28 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261022-111436",
    "route": "runs/20261022-111436/route.jsonl",
-   "why": "Ep102 TempleHubDusk (debug, 23 dumps)"
+   "why": "Ep102 TempleHubDusk (debug, 23 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261023-230126",
    "route": "runs/20261023-230126/route.jsonl",
-   "why": "Ep104 continue (11 dumps)"
+   "why": "Ep104 continue (11 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261024-172955",
@@ -167,12 +178,14 @@
   {
    "id": "run-20261024-201458",
    "route": "runs/20261024-201458/route.jsonl",
-   "why": "Ep104 continue (14 dumps)"
+   "why": "Ep104 continue (14 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261025-082517",
    "route": "runs/20261025-082517/route.jsonl",
-   "why": "Ep104 continue (14 dumps)"
+   "why": "Ep104 continue (14 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261025-104612",
@@ -182,7 +195,8 @@
   {
    "id": "run-20261027-213511",
    "route": "runs/20261027-213511/route.jsonl",
-   "why": "Ep105 play-test, whole episode (56 dumps)"
+   "why": "Ep105 play-test, whole episode (56 dumps)",
+   "nightly": true
   },
   {
    "id": "run-20261029-211838",

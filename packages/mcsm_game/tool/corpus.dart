@@ -48,8 +48,8 @@
 // 30-frame mark). It reports the first divergence per run and per channel, and
 // stops a run --tail game seconds (default 15) after its first divergence.
 //
-// --gate: runs with a `gateUntil` replay only that far (the long play-test
-// routes; the whole corpus otherwise). A check keeps only the diverging
+// --gate: the land gate's subset: runs marked `nightly` are left out and runs
+// with a `gateUntil` replay only that far (a full check runs everything). A check keeps only the diverging
 // runs' fingerprints (--keep-fp: all).
 //
 // --expect=<file>: the divergences a landing explains, one per line:
@@ -395,7 +395,7 @@ class _Compare {
       _open[ch] = (now.t, now.scene, d);
     } else if (d == null && o != null) {
       _open.remove(ch);
-      if (episodes.length < 400) episodes.add((ch, o.$1, now.t, o.$2, o.$3));
+      if (episodes.length < 100000) episodes.add((ch, o.$1, now.t, o.$2, o.$3));
     }
   }
 
@@ -927,6 +927,9 @@ class _Corpus {
           as Map)['runs'] as List)
         _Run((r as Map).cast<String, Object?>()),
     ];
+    // --gate: the land gate's set, without the runs marked nightly (the
+    // B choice sets that mostly replay A, the long play-test routes).
+    if (args.contains('--gate')) all.removeWhere((r) => r.json['nightly'] == true);
     final only = _opt(args, 'only')?.split(',');
     if (only == null) return all;
     return [

@@ -23,13 +23,21 @@
 # parallel runs. Nothing here touches the workstation outside
 # /mnt/storagelinux/mcsm/corpus; containers are named mcsm-corpus-<pid> and
 # stopped by `docker stop <name>` only.
-set -euo pipefail
 WS=${CORPUS_WS:-home-workstation}
 R=/mnt/storagelinux/mcsm/corpus
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
-source "$repo/tools/toolchain/env.sh" >/dev/null 2>&1 || true
-DATA=${MCSM_DATA:-$repo/data}
+# The data dir: MCSM_DATA, else the nearest data/ with converted slices up
+# from this tree (a worktree under data/work finds the repo's data/).
+DATA=${MCSM_DATA:-}
+d=$repo
+while [[ -z $DATA && $d != / ]]; do
+  if [[ -d $d/data/converted ]]; then DATA=$d/data
+  elif [[ $(basename "$d") == data && -d $d/converted ]]; then DATA=$d
+  fi
+  d=$(dirname "$d")
+done
+set -euo pipefail
 ssh_() { ssh -o BatchMode=yes "$WS" "$@"; }
 
 # The container wrapper: dart from the workstation's Flutter SDK, cargo for
