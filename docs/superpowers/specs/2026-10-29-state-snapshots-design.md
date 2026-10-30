@@ -67,7 +67,7 @@ A replay from a snapshot must match the straight replay:
 ## Outcome (2026-10-30)
 
 Built as above with these changes found on the way:
-- **Multiple Lua states.** A cache (the input map) can hold natives of a closed Lua state, so a snapshot carries every live state; each is rebuilt by its generation (the first state stubs every engine name, later ones only the unbound). The input map's stale handlers are a port bug, reported, not fixed here.
+- **Multiple Lua states.** A cache (the input map) can hold natives of a closed Lua state, so a snapshot carries every live state; each is rebuilt by its generation (the first state stubs every engine name, later ones only the unbound). The input map's stale handlers are a port bug, reported, not fixed here. (Outcome 2026-10-30, fix-input1: fixed; a snapshot now holds only the current state and fails on an object of a closed one.)
 - **Origins.** Values the game holds out of the slice's manifest or a dialog's rule table are written as their origin and found in the reader's data (patched when changed in place); a scene set whose keys are still the manifest's names its entry; store sets, saves and events read from store files are named.
 - **Weak tables** are listed for the keys the strong graph holds; non-empty const maps are written as the unmodifiable maps they read back as.
 - **The Lua boot check** hashes object kinds: a Type's hashCode differs between programs.
