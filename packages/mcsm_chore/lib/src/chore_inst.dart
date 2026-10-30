@@ -99,6 +99,10 @@ class ChoreAgentInst {
   /// when the chore plays (0x7deb10); null without one, or when the target
   /// has no scene agent (the value is written back unchanged, 0x7dedba).
   LocationInfo? attach;
+
+  /// The engine's pose-mixer order for these bindings (its `_PoseOrder`:
+  /// history, so a snapshot carries it); null until the first mix.
+  Object? poseOrder;
 }
 
 /// A playing chore: its controller, agent instances and remap.

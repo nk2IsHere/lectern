@@ -90,10 +90,12 @@ void registerChoreSnap(SnapRegistry reg) {
       write: (w, o) {
         w.list(o.bindings, w.ref);
         w.ref(o.attach);
+        ChoreEngine.snapWritePoseOrder(w, o.poseOrder);
       },
       read: (r, o) {
         r.listInto(o.bindings, r.ref<ResourceBinding>);
         o.attach = r.ref<LocationInfo?>();
+        o.poseOrder = ChoreEngine.snapReadPoseOrder(r);
       },
     )
     ..codec<ResourceBinding>(

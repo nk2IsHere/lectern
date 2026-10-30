@@ -340,7 +340,7 @@ const snapDiffIgnore = [
   'ChoreEngine.lookAtInput', 'ChoreEngine.locationOf',
   'ChoreEngine.nodeLocalOf', 'ChoreEngine.ruleTest',
   'ChoreEngine.bottomScene', 'ChoreEngine.pathWorld', 'ChoreEngine._seen',
-  'ChoreEngine._ended',
+  'ChoreEngine._ended', 'ChoreEngine._indexOrders',
   'ChoreInst._loader', 'ChoreInst._sceneAgent', 'ChoreInst._knownMissing',
   'ChoreInst._ruleTest',
   // A manifest entry's JSON is the slice's data, decoded lazily: a copied

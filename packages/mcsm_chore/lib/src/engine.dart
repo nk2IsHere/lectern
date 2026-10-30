@@ -1635,7 +1635,7 @@ class ChoreEngine {
   /// goes under her two lookUpNoEyes (28, 30) [ORACLE 2026-10-29].
   List<int> _poseOrder(ChoreAgentInst ai, SkeletonData? sk, String? stem) {
     final bindings = ai.bindings;
-    var po = _poseOrders[ai];
+    var po = ai.poseOrder as _PoseOrder?;
     if (po == null || po.member.length != bindings.length) {
       final member = [for (final b in bindings) _isPoseMember(b, sk, stem)];
       final old = po;
@@ -1653,7 +1653,7 @@ class ChoreEngine {
       for (var i = old?.member.length ?? 0; i < member.length; i++) {
         if (member[i]) po.inactive.insert(0, i);
       }
-      _poseOrders[ai] = po;
+      ai.poseOrder = po;
     }
     // The crossings since the last mix.
     for (var i = 0; i < bindings.length; i++) {
@@ -1695,7 +1695,33 @@ class ChoreEngine {
     return po.order;
   }
 
-  final _poseOrders = Expando<_PoseOrder>('pose mixer order');
+  /// A pose order's state for a snapshot ([ChoreAgentInst.poseOrder]).
+  static void snapWritePoseOrder(SnapWriter w, Object? o) {
+    final po = o as _PoseOrder?;
+    w.boolean(po != null);
+    if (po == null) return;
+    w
+      ..list(po.member, w.boolean)
+      ..list(po.wasActive, w.boolean)
+      ..list(po.wasMasking, w.boolean)
+      ..ints(po.active)
+      ..ints(po.inactive)
+      ..ints(po.order)
+      ..boolean(po.dirty);
+  }
+
+  /// A pose order read back ([snapWritePoseOrder]).
+  static Object? snapReadPoseOrder(SnapReader r) {
+    if (!r.boolean()) return null;
+    final po = _PoseOrder(r.list(r.boolean));
+    po.wasActive.setAll(0, r.list(r.boolean));
+    po.wasMasking.setAll(0, r.list(r.boolean));
+    po.active.addAll(r.ints());
+    po.inactive.addAll(r.ints());
+    po.order = r.ints();
+    po.dirty = r.boolean();
+    return po;
+  }
 
   /// Whether [b] makes an entry in its ChoreAgentInst's SkeletonPose mixer
   /// (0x7df970 kind 8): a clip with joint values for the skeleton, a lip

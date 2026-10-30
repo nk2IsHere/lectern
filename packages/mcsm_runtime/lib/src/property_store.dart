@@ -3,7 +3,8 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show SliceAgent, lowerName;
+import 'package:mcsm_chore/mcsm_chore.dart'
+    show SliceAgent, lowerName, manifestValueOrigin;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'runtime.dart' show manifestAgentKeys;
@@ -128,8 +129,15 @@ class PropSet {
       return;
     }
     w.int_(_flags);
-    w.ref(snapKeysFrom);
-    if (snapKeysFrom == null) w.map(_keys, w.int_, w.ref);
+    // Named by its entry only when every container value is that entry's
+    // own (a copied scene's entry can share one with another's: written,
+    // it stays one object on both sides).
+    final from = snapKeysFrom;
+    final named = from != null && _keysOwnedBy(from);
+    w
+      ..ref(from)
+      ..boolean(named);
+    if (!named) w.map(_keys, w.int_, w.ref);
     w.list(parents, w.ref);
     w.ref(_writeTarget);
     w.int_(version);
@@ -148,6 +156,19 @@ class PropSet {
     w.value(snapOrigin != null);
   }
 
+  bool _keysOwnedBy(SliceAgent a) {
+    for (final v in _keys.values) {
+      final x = v.value;
+      if (x is! List && x is! Map) continue;
+      if (manifestValueOrigin(x!) case (final owner, _, _, _)
+          when identical(owner, a)) {
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
+
   void snapRead(SnapReader r) {
     if (r.boolean()) {
       version = r.int_();
@@ -158,9 +179,9 @@ class PropSet {
     }
     _flags = r.int_();
     final from = snapKeysFrom = r.ref<SliceAgent?>();
-    if (from != null) {
+    if (r.boolean()) {
       _keys.clear();
-      for (final (k, v) in manifestAgentKeys(from.json)) {
+      for (final (k, v) in manifestAgentKeys(from!.json)) {
         _keys[k] = v;
       }
     } else {
