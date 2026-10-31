@@ -8,6 +8,7 @@
 // one per host: a host per scene (72 UI scenes are loaded at startup) each
 // holding its own full-screen chain cost gigabytes at a Retina window.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -73,6 +74,17 @@ Future<gpu.Texture> sharedFileTexture(
     if (identical(_filesInFlight[key], pending)) _filesInFlight.remove(key);
   }
 }
+
+/// The shipped mip levels the slice carries below texture [stem]'s base
+/// (its sidecar's `mipFiles`; 0 for slices made before, or no sidecar).
+int textureMipFiles(String slice, String stem) =>
+    _mipFiles.putIfAbsent('$slice|${stem.toLowerCase()}', () {
+      final f = File('$slice/textures/$stem.json');
+      if (!f.existsSync()) return 0;
+      final j = jsonDecode(f.readAsStringSync());
+      return j is Map ? (j['mipFiles'] as num? ?? 0).toInt() : 0;
+    });
+final _mipFiles = <String, int>{};
 
 /// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level.
 Future<gpu_src.Texture> _shippedChain(String path, int count) async {

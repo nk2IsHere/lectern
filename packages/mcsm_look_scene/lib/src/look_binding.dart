@@ -907,6 +907,22 @@ class LookBinding {
     // One GPU copy per file across hosts (shared_targets.dart).
     Future<gpu.Texture> file(String path) async =>
         textures[path] ??= await sharedFileTexture(path);
+    // A diffuse texture's shipped mip chain, when the slice carries it
+    // (`mipFiles` in its sidecar): the exe uploads every stored level and
+    // samples point textures with D3DTEXF_POINT mips [ORACLE 2026-10-31,
+    // Wine apitrace, the treehouse's block textures: 16×16 3 levels,
+    // 1024×1024 9 levels, POINT/POINT/POINT]; the GLB import's chain is
+    // generated (a box filter), which the shipped levels are not.
+    final shipped = <String, Future<gpu.Texture?>>{};
+    Future<gpu.Texture?> shippedDiffuse(String? file) {
+      if (file == null) return Future.value();
+      final stem = file.replaceAll(RegExp(r'\.[^./]*$'), '');
+      return shipped[stem.toLowerCase()] ??= () async {
+        final n = textureMipFiles(slice, stem);
+        if (n == 0) return null;
+        return sharedFileTexture('$slice/textures/$stem.png', shippedMips: n);
+      }();
+    }
 
     final agentIndex = <String, int>{};
     Future<void> walk(Node n, String? agent, Node? agentNode) async {
@@ -1057,7 +1073,9 @@ class LookBinding {
           }
           if (old is PhysicallyBasedMaterial) {
             final src = old.baseColorTexture;
-            final t = src?.sampledTexture;
+            final t = src?.sampledTexture == null
+                ? null
+                : await shippedDiffuse(tt.diffuseFile) ?? src!.sampledTexture;
             if (src != null && t != null) {
               diffuseMap = t;
               diffuseSampler = gpu.SamplerOptions(
@@ -1555,7 +1573,10 @@ class LookBinding {
     final path = '${frame.slice.root}/textures/$stem.png';
     (_swapped[stem.toLowerCase()] ??= () async {
       if (!File(path).existsSync()) return null;
-      return sharedFileTexture(path);
+      return sharedFileTexture(
+        path,
+        shippedMips: textureMipFiles(frame.slice.root, stem),
+      );
     }()).then((t) {
       // A later call may have moved the set on meanwhile.
       if (d.shownTexture != stem) return;
