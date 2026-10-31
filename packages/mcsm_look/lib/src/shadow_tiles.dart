@@ -135,7 +135,12 @@ class ReceiverGrid {
 
   /// Cell [i]'s slab: its frustum column between its min and max depth, 8
   /// corners (x0, y0), (x1, y0), (x1, y1), (x0, y1) at min, then at max.
-  List<Vector3> slab(int i) {
+  List<Vector3> slab(int i) => _slabs[i] ??= _slab(i);
+
+  /// The occupied cells' slabs, made once per grid (each caster reads them).
+  final _slabs = List<List<Vector3>?>.filled(tileColumns * tileRows, null);
+
+  List<Vector3> _slab(int i) {
     final cx = i % tileColumns, cy = i ~/ tileColumns;
     Vector3 c(double z, int dx, int dy) {
       final hw = camera.halfW(z), hh = camera.halfH(z);
@@ -311,35 +316,85 @@ class LightGrid {
     List<Vector3> slab,
     List<(Vector3, double)> planes,
   ) {
-    Vector3? mn, mx;
+    // Fast paths (perf; the same box): every corner outside one plane: no
+    // part survives; inside every plane: the slab's own box.
+    var allIn = true;
+    for (final (n, d) in planes) {
+      var inside = 0;
+      for (final p in slab) {
+        if (n.x * p.x + n.y * p.y + n.z * p.z + d >= 0) inside++;
+      }
+      if (inside == 0) return null;
+      if (inside < slab.length) allIn = false;
+    }
+    if (allIn) {
+      final lo = slab.first.clone(), hi = slab.first.clone();
+      for (final p in slab) {
+        Vector3.min(lo, p, lo);
+        Vector3.max(hi, p, hi);
+      }
+      return (lo, hi);
+    }
+    // Sutherland–Hodgman on each face in flat buffers (perf: no vectors).
+    var lx = double.infinity, ly = double.infinity, lz = double.infinity;
+    var hx = double.negativeInfinity,
+        hy = double.negativeInfinity,
+        hz = double.negativeInfinity;
+    var any = false;
+    final a = _clipA, b = _clipB;
     for (final f in _slabFaces) {
-      var poly = [for (final k in f) slab[k]];
-      for (final (n, d) in planes) {
-        if (poly.isEmpty) break;
-        final next = <Vector3>[];
-        for (var i = 0; i < poly.length; i++) {
-          final p = poly[i], q = poly[(i + 1) % poly.length];
-          final dp = n.dot(p) + d, dq = n.dot(q) + d;
-          if (dp >= 0) next.add(p);
+      var n = 4;
+      for (var k = 0; k < 4; k++) {
+        final p = slab[f[k]];
+        a[3 * k] = p.x;
+        a[3 * k + 1] = p.y;
+        a[3 * k + 2] = p.z;
+      }
+      var src = a, dst = b;
+      for (final (pn, pd) in planes) {
+        if (n == 0) break;
+        final nx = pn.x, ny = pn.y, nz = pn.z;
+        var m = 0;
+        for (var i = 0; i < n; i++) {
+          final j = i + 1 == n ? 0 : i + 1;
+          final px = src[3 * i], py = src[3 * i + 1], pz = src[3 * i + 2];
+          final qx = src[3 * j], qy = src[3 * j + 1], qz = src[3 * j + 2];
+          final dp = nx * px + ny * py + nz * pz + pd;
+          final dq = nx * qx + ny * qy + nz * qz + pd;
+          if (dp >= 0) {
+            dst[3 * m] = px;
+            dst[3 * m + 1] = py;
+            dst[3 * m + 2] = pz;
+            m++;
+          }
           if ((dp >= 0) != (dq >= 0)) {
             final t = dp / (dp - dq);
-            next.add(p + (q - p) * t);
+            dst[3 * m] = px + (qx - px) * t;
+            dst[3 * m + 1] = py + (qy - py) * t;
+            dst[3 * m + 2] = pz + (qz - pz) * t;
+            m++;
           }
         }
-        poly = next;
+        n = m;
+        final tmp = src;
+        src = dst;
+        dst = tmp;
       }
-      for (final p in poly) {
-        if (mn == null || mx == null) {
-          mn = p.clone();
-          mx = p.clone();
-        } else {
-          Vector3.min(mn, p, mn);
-          Vector3.max(mx, p, mx);
-        }
+      for (var i = 0; i < n; i++) {
+        any = true;
+        final x = src[3 * i], y = src[3 * i + 1], z = src[3 * i + 2];
+        if (x < lx) lx = x;
+        if (y < ly) ly = y;
+        if (z < lz) lz = z;
+        if (x > hx) hx = x;
+        if (y > hy) hy = y;
+        if (z > hz) hz = z;
       }
     }
-    return mn == null || mx == null ? null : (mn, mx);
+    return any ? (Vector3(lx, ly, lz), Vector3(hx, hy, hz)) : null;
   }
+
+  static final _clipA = Float64List(3 * 32), _clipB = Float64List(3 * 32);
 
   /// 0x989190: the box in cell-local coordinates at its two depths, joined
   /// into the cell's rectangle; its depth range joins the cell's.
