@@ -142,7 +142,13 @@ class ParticleDraw {
     }
     final range = fog.far - fog.near;
     material.parameters
-      ..setVec4('misc', Vector4(exposure, fog.enabled ? 1 : 0, 0, 0))
+      // No fog: the particle programs the exe draws have none (ps `texld;
+      // mul v0; mul c26.z (exposure); max 0`, no fog term), with the scene's
+      // fog on: Ep104 Witherstorm Interior's camera flash (Fog Enabled,
+      // near 0.01, far 100) and Ep106 Graveyard Trap's torch smoke and
+      // endermite sparkles [ORACLE 2026-10-31, Wine apitrace, fx4 and
+      // vfx2]. Fogged, the flash drew 1–2 % greener and bluer than the exe.
+      ..setVec4('misc', Vector4(exposure, 0, 0, 0))
       ..setVec4('fog_color', fog.color)
       ..setVec4(
         'fog_params',

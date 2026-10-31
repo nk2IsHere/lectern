@@ -186,11 +186,11 @@ void main() {
     expect(e.particles.length, live);
   });
 
-  test('a burst particle draws from the frame after its spawn, simulated '
-      'twice', () {
+  test('a burst particle draws from the second frame after its spawn, '
+      'three steps old', () {
     // fx_camFlashHitCube: spawned by the update of its enable frame (age 0),
-    // simulated in it and in the next one, first drawn there at two steps
-    // [ORACLE 2026-10-31, gdb on 0x7f1bd0, 0x9a9050, 0x9a3420].
+    // simulated in it and each frame after, first shown two frames later
+    // [ORACLE 2026-10-31, gdb on 0x7f1bd0, 0x9a9050, 0x9a3420; frames].
     final e = _emitter({
       ..._fire,
       'Emitter - Spawn Burst Duration': 0.0,
@@ -209,8 +209,11 @@ void main() {
     expect(e.fill(cam).count, 0);
     e.update(1 / 30, _torchWorld(), enabled: false);
     e.simulate(1 / 30);
+    expect(e.fill(cam).count, 0);
+    e.update(1 / 30, _torchWorld(), enabled: false);
+    e.simulate(1 / 30);
     expect(e.fill(cam).count, e.particles.length);
-    expect(e.particles.first.age, closeTo(age0 + 2 / 30, 1e-9));
+    expect(e.particles.first.age, closeTo(age0 + 3 / 30, 1e-9));
   });
 
   test('a rate-spawned particle draws in its spawn frame one step older than '

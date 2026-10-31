@@ -43,9 +43,10 @@ class Particle {
   /// frame ([ParticleEmitter.simulate]).
   bool fresh = true;
 
-  /// Spawned by an instant burst: drawn from the next frame, not this one
+  /// Frames before it is first drawn: 2 for an instant burst's particle
+  /// (drawn from the second frame after its spawn), 0 for a rate's
   /// ([ParticleEmitter.update]).
-  bool drawNext = false;
+  int hold = 0;
 
   /// The `.particle` animation row, and the sprite frame run and rate.
   final int animation, frameStart, frameCount;
@@ -137,20 +138,23 @@ class ParticleEmitter {
     // Last frame's new particles lose their mark. A particle a spawn rate
     // made (a stream, an automatic rate, a pre-roll) draws in the frame of
     // the update that spawned it, one simulation step older than
-    // AddParticles pre-advanced it ([simulate]): Ep105 SkylandTownDestroyed's fx_actorBurn_fire,
-    // keyed Enabled at 3.127 s, spawns its pre-rolled flame in the update of
-    // the frame at 3.133 s (live 0 → 1 across it) and that frame's picture
-    // has it; with Pre Roll off its first flame spawns 19 frames later and
-    // shows in that frame too [ORACLE 2026-10-31, Wine oracle + gdb on
-    // 0x7f1bd0, fx3b]. A particle of an instant burst (Spawn Burst Duration
-    // 0) first shows in the next frame: the emitter's camera flash keyed on
-    // at 1.004 s spawns in that frame's update and the flash is white only in
-    // the next frame [ORACLE 2026-10-31, Wine oracle + gdb on 0x7f1bd0, Ep104
-    // cs_jesseKillsWitherStorm_1, fx_camFlashHitCube, frames 1106–1107]. What
-    // in the exe holds the burst back is not traced (INFERRED from these
-    // three cases; the spawn loop 0x7f23e0–0x7f3165 treats both alike).
+    // AddParticles pre-advanced it ([simulate]): Ep105 SkylandTownDestroyed's
+    // fx_actorBurn_fire, keyed Enabled at 3.127 s, is added at age 0 in the
+    // update of the frame at 3.133 s, filled at 0.0333 and in that frame's
+    // picture [ORACLE 2026-10-31, Wine oracle + gdb on 0x7f1bd0, 0x9a78a0,
+    // fx3b, fx4]. A particle of an instant burst (Spawn Burst Duration 0)
+    // first shows two frames after its spawn: the camera flash keyed on at
+    // 1.004 s spawns in the update of the frame at 1.033 s, is filled (at
+    // 0.0356) but not shown in the frame at 1.067 s and shows from 1.100 s,
+    // three scaled steps old (its brightness and the frame's bloom match the
+    // port's frame of that controller time) [ORACLE 2026-10-31, Wine oracle:
+    // gdb on 0x7f1bd0 and 0x9a3420, continuous 1/30 s frames from 0.967 s,
+    // Ep104 cs_jesseKillsWitherStorm_1, fx4; the earlier "next frame" reading
+    // (vfx2) lined frames up through a seek]. What holds the burst back is
+    // not traced (the spawn loop 0x7f23e0–0x7f3165 treats both alike).
     for (final q in particles) {
       q.fresh = false;
+      if (q.hold > 0) q.hold--;
     }
     _world = world.clone();
     final pos = world.getTranslation();
@@ -280,7 +284,7 @@ class ParticleEmitter {
         frameStart: run.start,
         frameCount: run.count,
         frameRate: frameRate,
-      )..drawNext = p.burst >= 0 && p.burst < 1e-6,
+      )..hold = p.burst >= 0 && p.burst < 1e-6 ? 2 : 0,
     );
     spawned++;
   }
@@ -480,7 +484,13 @@ class ParticleEmitter {
   final _dir = Vector3.zero(), _toCam = Vector3.zero();
   final _side = Vector3.zero(), _axisY = Vector3.zero();
 
-  static double _byte(double v) => (v * 0.5).clamp(0.0, 1.0) * 2;
+  /// The instance colour as the fill stores it: × 0.5 into a UBYTE4N
+  /// (truncated), doubled back by the vertex shader. Ep104's camera flash
+  /// (white, Global Alpha 0.767) is stored (127, 127, 127, 97) [ORACLE
+  /// 2026-10-31, Wine apitrace of its 52-byte instance; vs 3586's `mul r0.xyz,
+  /// c23, v2` / `add r0, r0, r0`].
+  static double _byte(double v) =>
+      (v * 0.5).clamp(0.0, 1.0) * 255 ~/ 1 / 255 * 2;
 
   /// A world box (Telltale frame: min x, y, z, max x, y, z) that holds every
   /// vertex [fill] can make now, or null when there is no particle. Cheap
@@ -499,7 +509,7 @@ class ParticleEmitter {
         z1 = double.negativeInfinity;
     var size = 0.0, speed = 0.0;
     for (final q in particles) {
-      if (q.fresh && q.drawNext) continue;
+      if (q.hold > 0) continue;
       final v = q.position;
       if (v.x < x0) x0 = v.x;
       if (v.y < y0) y0 = v.y;
@@ -619,7 +629,7 @@ class ParticleEmitter {
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
     for (var i = 0; i < particles.length; i++) {
       final q = particles[i];
-      if (q.fresh && q.drawNext) continue;
+      if (q.hold > 0) continue;
       if (wp.length == order.length) wp.add(Vector3.zero());
       final pos = wp[order.length]..setFrom(q.position);
       if (curveRows.isNotEmpty) {
