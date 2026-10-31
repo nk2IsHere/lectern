@@ -176,6 +176,8 @@ File: `fscene/realize/resource_realizer.dart`.
 
 `texture/mipmap_async.dart`: each mip-chain job runs with its pool thread at utility QoS on macOS (`pthread_set_qos_class_self_np`; the thread's class is put back after the job), so texture loads during play stay on the efficiency cores and off the sim's and the UI's.
 
+**P22b (2026-10-31):** not in a niced process (`getpriority(PRIO_PROCESS, 0) > 0`). Agents' unattended runs and the land gate run at nice 15; there a utility-QoS thread ranks below every other nice-15 job's default-QoS threads, and on a busy machine the realtime isolate integration test's second session waited over 120 s for its treehouse textures' mip chains (the four workers in `_downsampleColor`/`dpow`, VM-service stacks). mcsm_jobs' `lowerThreadQos` does the same (`processNiced`).
+
 ## P23: the mcsm6 engine's capabilities
 
 Files: `lib/src/gpu/impeller/mcsm_engine.dart` (with `dart:ffi` and `dart:io` imports in `impeller/_gpu.dart`), and stubs in `stub/` and `web/`.

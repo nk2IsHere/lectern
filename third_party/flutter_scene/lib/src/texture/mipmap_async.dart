@@ -105,7 +105,11 @@ class _MipWorkers {
       // back after the job.
       // (Unspecified can't be set back: default is what such a thread runs
       // at, as mcsm_jobs' restoreThreadQos does.)
-      final now = _qosSelf?.call();
+      // Not in a niced process (mcsm P22b): it already runs below normal
+      // priority, and a utility-QoS thread there ranks below every other
+      // niced job's threads, so a load's mip chains starved on a busy
+      // machine.
+      final now = _niced ? null : _qosSelf?.call();
       final was = now == null || now == _qosUtility
           ? null
           : (now == 0 ? _qosDefault : now);
@@ -124,6 +128,16 @@ class _MipWorkers {
 }
 
 const _qosUtility = 0x11, _qosDefault = 0x15; // QOS_CLASS_UTILITY, _DEFAULT
+
+/// Whether this process runs below normal priority (`getpriority` > 0).
+final bool _niced = (_getPriority?.call(0, 0) ?? 0) > 0; // PRIO_PROCESS, self
+
+final int Function(int, int)? _getPriority = _qosLookup(
+  () => DynamicLibrary.process()
+      .lookupFunction<Int32 Function(Int32, Uint32), int Function(int, int)>(
+        'getpriority',
+      ),
+);
 
 final int Function()? _qosSelf = _qosLookup(
   () => DynamicLibrary.process()
