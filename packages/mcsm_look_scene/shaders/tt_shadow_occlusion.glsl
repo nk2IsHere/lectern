@@ -90,10 +90,10 @@ uniform sampler2D tt_shadow_atlas;
 // (perf: every pixel reads three rows per caster, the same for the whole
 // draw; a uniform read is not a texture fetch). The same float32 values.
 uniform TtShadowInfo {
-  // The 89 rows read (casters 0..63, the camera, 8 projectors × 2, 8
+  // The 93 rows read (casters 0..63, the camera, 8 projectors × 2, 12
   // lights), × 4 texels, row-major (the texture's 96 rows don't fit the
   // uniform cap).
-  vec4 rows[356];
+  vec4 rows[372];
 }
 shadow_info;
 #else
@@ -104,7 +104,7 @@ uniform sampler2D tt_gobo_map;
 
 // Map i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
 // u, v, z; texel 3 = (tile x, tile y, the atlas's columns, its rows + 16 ×
-// the map's light + 128 × (its cascade + 1)): a type-3 light's caster map
+// the map's light + 256 × (its cascade + 1)): a type-3 light's caster map
 // (cascade −1) or a type-9 light's cascade.
 const int kMaxCasters = 64;
 
@@ -235,7 +235,7 @@ void main() {
         break;
       }
       vec4 tile = Info(3, i);
-      float light = mod(floor(tile.w / 16.0), 8.0);
+      float light = mod(floor(tile.w / 16.0), 16.0);
       // The apply passes of the lights the material receives (the per-light
       // stencil bit, 0x6830b0).
       if (!TtBit(lights, light)) {

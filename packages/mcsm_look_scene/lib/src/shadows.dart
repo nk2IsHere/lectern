@@ -172,8 +172,9 @@ class TtShadows {
   final _lights = <_ShadowLight>[];
 
   /// The most shadow lights drawn (tt_shadow_info's light rows; the
-  /// receivers' light bits 8..15 of `shadow_screen.w`).
-  static const maxLights = 8;
+  /// receivers' light bits 8..19 of `shadow_screen.w`). Ep106
+  /// creepyMansionBasement has the most: 10 type-3 lights.
+  static const maxLights = 12;
 
   /// The shadow lights [look]'s material in light group [group] receives
   /// (bit k = light k, [receivesFor]).
@@ -1991,10 +1992,10 @@ class TtShadows {
   }
 
   /// A map's tag in its row's tile texel w: the atlas's rows plus 16 × its
-  /// light's index plus 128 × (its cascade + 1) (0 for a type-3 caster's
+  /// light's index plus 256 × (its cascade + 1) (0 for a type-3 caster's
   /// map); tt_shadow_occlusion.glsl takes it apart.
   double _tileTag(int light, int cascade) =>
-      _tileRows + 16.0 * light + 128.0 * (cascade + 1);
+      _tileRows + 16.0 * light + 256.0 * (cascade + 1);
 
   /// Light [k]'s cascades this frame into [out] (0x681250): the casters
   /// drawn (visible, with sets to cast), their world box, the camera's
