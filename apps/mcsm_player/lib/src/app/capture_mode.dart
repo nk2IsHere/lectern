@@ -41,7 +41,10 @@ Future<void> runCapture(PlayerArgs a, {required Log log}) async {
     );
   }
   // Fixed 1/60 s frames; a --route's frames step their recorded dt.
-  const dt = 1 / 60;
+  // MCSM_CAPTURE_DT=<s> steps another fixed dt (1/30: the exe harness's
+  // frames, for side-by-sides at its frame rate).
+  final dt =
+      double.tryParse(Platform.environment['MCSM_CAPTURE_DT'] ?? '') ?? 1 / 60;
   Camera? camera;
   await captureLoop(
     at: a.at,
