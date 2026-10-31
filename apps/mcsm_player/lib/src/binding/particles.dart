@@ -29,67 +29,148 @@ class ParticleBinding {
   }) async {
     final rt = game.runtime;
     final emitters = <_Emitter>[];
+    var vfx = 0;
     // [agents]: one scene's entries (a scene host); default every agent.
     for (final a in agents ?? rt.slice.agents) {
       final props = [
         for (final p in (a.json['props'] as List? ?? const []))
           '$p'.toLowerCase(),
       ];
-      if (!props.contains('module_particleemitter.prop')) continue;
-      final values = _Values(rt, a.name, a);
-      final params = EmitterParams.read(values.record());
-      ParticleCurves? curves;
-      if (params.properties case final f?) {
-        final path = '$slice/particles/$f.json';
-        if (File(path).existsSync()) {
-          curves = await (_curves[path] ??= _onWorker(
-            path,
-            ParticleCurves.fromJson,
-          ));
-        } else {
-          log?.call('particles: ${a.name}: no $f in the slice');
+      if (props.contains('module_particleemitter.prop')) {
+        final values = _Values(rt, a.name, a);
+        final params = EmitterParams.read(values.record());
+        emitters.add(
+          await _build(
+            scene,
+            look,
+            log,
+            slice: slice,
+            agent: a,
+            values: values,
+            params: params,
+            name: a.name,
+            // Stable across runs (captures stay deterministic).
+            seed: int.parse(symbolOf(a.name).substring(8), radix: 16),
+          ),
+        );
+      }
+      if (props.contains('module_vfx_group.prop')) {
+        // The agent's VFX group (component 0x817cb0, set up by 0x8181b0):
+        // one emitter per `VFX Properties` entry, each reading that prop
+        // file's own keys (0x7f3f10 is given the file's handle, not the
+        // agent's set) and placed by the agent's node; the group's
+        // `Emitters - Enabled` and `Emitters - Effect Scale` are pushed
+        // into every emitter (0x817c30 → 0x7f12d0, 0x817c70 → 0x7efab0).
+        final list = _Values(rt, a.name, a)('VFX Properties');
+        var i = 0;
+        for (final h in list is List ? list : const <Object?>[]) {
+          final file = switch (h) {
+            {'file': final String f} when f.isNotEmpty => f,
+            final String f when f.isNotEmpty => f,
+            _ => null,
+          };
+          if (file == null) continue;
+          final fx = rt.slice.prop(file);
+          if (fx == null) {
+            log?.call('particles: ${a.name}: no $file in the slice');
+            continue;
+          }
+          final name = '${a.name}/$file';
+          // Its own record of the two group keys it reads ([_Values.moved]).
+          final group = _Values(rt, a.name, a);
+          emitters.add(
+            await _build(
+              scene,
+              look,
+              log,
+              slice: slice,
+              agent: a,
+              values: group,
+              params: _vfxParams(fx, group.record()),
+              name: name,
+              seed: int.parse(symbolOf(name).substring(8), radix: 16) ^ i++,
+              fx: fx,
+            ),
+          );
+          vfx++;
         }
       }
-      SpriteDef? sprite;
-      if (params.sprite case final f?) {
-        final path = '$slice/json/sprite/$f.json';
-        if (File(path).existsSync()) {
-          sprite = await (_sprites[path] ??= _onWorker(
-            path,
-            SpriteDef.fromJson,
-          ));
-        } else {
-          log?.call('particles: ${a.name}: no $f in the slice');
-        }
-      }
-      final emitter = ParticleEmitter(
-        params,
-        curves,
-        sprite,
-        // Stable across runs (captures stay deterministic).
-        seed: int.parse(symbolOf(a.name).substring(8), radix: 16),
-      );
-      final texture = sprite?.texture;
-      final draw = await ParticleDraw.create(
-        name: 'particles:${a.name}',
-        texture: texture == null ? null : '$slice/textures/$texture',
-        blendMode: emitter.blendMode,
-        filter: texture == null ? null : _filterOf(slice, texture),
-      );
-      // Ruling (REPORT-particles §5 target 8, cross-bucket order not
-      // traced): particles draw after the scene's blended meshes, sprite
-      // buckets (the smoke) before streaks (the flame), as the footage.
-      draw.node.renderOrder = params.geometry == ParticleGeometry.streak
-          ? 2
-          : 1;
-      scene.add(draw.node);
-      // Not in the glow mask (REPORT-particles §3.1).
-      look?.glow?.blended.add(draw.material);
-      emitters.add(_Emitter(a.name, a, values, emitter, draw));
     }
-    log?.call('particles: ${emitters.length} emitters');
+    log?.call(
+      'particles: ${emitters.length} emitters'
+      '${vfx > 0 ? ' ($vfx from VFX groups)' : ''}',
+    );
     return ParticleBinding._(game, look, emitters)..log = log;
   }
+
+  static Future<_Emitter> _build(
+    Scene scene,
+    LookBinding? look,
+    void Function(String message)? log, {
+    required String slice,
+    required SliceAgent agent,
+    required _Values values,
+    required EmitterParams params,
+    required String name,
+    required int seed,
+    Map<String, Object?>? fx,
+  }) async {
+    ParticleCurves? curves;
+    if (params.properties case final f?) {
+      final path = '$slice/particles/$f.json';
+      if (File(path).existsSync()) {
+        curves = await (_curves[path] ??= _onWorker(
+          path,
+          ParticleCurves.fromJson,
+        ));
+      } else {
+        log?.call('particles: $name: no $f in the slice');
+      }
+    }
+    SpriteDef? sprite;
+    if (params.sprite case final f?) {
+      final path = '$slice/json/sprite/$f.json';
+      if (File(path).existsSync()) {
+        sprite = await (_sprites[path] ??= _onWorker(path, SpriteDef.fromJson));
+      } else {
+        log?.call('particles: $name: no $f in the slice');
+      }
+    }
+    final emitter = ParticleEmitter(params, curves, sprite, seed: seed);
+    final texture = sprite?.texture;
+    final draw = await ParticleDraw.create(
+      name: 'particles:$name',
+      texture: texture == null ? null : '$slice/textures/$texture',
+      blendMode: emitter.blendMode,
+      filter: texture == null ? null : _filterOf(slice, texture),
+    );
+    // Ruling (REPORT-particles §5 target 8, cross-bucket order not
+    // traced): particles draw after the scene's blended meshes, sprite
+    // buckets (the smoke) before streaks (the flame), as the footage.
+    draw.node.renderOrder = params.geometry == ParticleGeometry.streak ? 2 : 1;
+    scene.add(draw.node);
+    // Not in the glow mask (REPORT-particles §3.1).
+    look?.glow?.blended.add(draw.material);
+    return _Emitter(agent.name, agent, values, emitter, draw, fx: fx);
+  }
+
+  /// A VFX group emitter's params: the prop file's keys (its parents
+  /// merged), with Enabled and Effect Scale the group's. The emitter's own
+  /// callbacks set both from the file when it is made (0x7f5445's
+  /// 0x42c6a0), then the group's callbacks, registered on the agent after
+  /// the `VFX Properties` one that made the emitters, set them again
+  /// (0x8181b0's 0x42c6a0); nothing writes the file's keys later, so the
+  /// group's values are the ones in force.
+  static EmitterParams _vfxParams(
+    Map<String, Object?> fx,
+    Object? Function(String key) group,
+  ) => EmitterParams.read(
+    (key) => switch (key) {
+      'Emitter - Enabled' => group('Emitters - Enabled') ?? true,
+      'Emitter - Effect Scale' => group('Emitters - Effect Scale') ?? 1.0,
+      _ => fx[symbolOf(key)],
+    },
+  );
 
   // Each particle and sprite file parsed once per process (they're
   // immutable; the recap's Ep101 copies and the UI scenes share them), on a
@@ -153,11 +234,14 @@ class ParticleBinding {
         // key other properties of an emitter agent every frame, the fire
         // blocks' flipbook `Move V`, and a re-read was ~60 lookups).
         if (e.values.moved()) {
-          e.emitter.params = EmitterParams.read(e.values.record());
+          final fx = e.fx;
+          e.emitter.params = fx == null
+              ? EmitterParams.read(e.values.record())
+              : _vfxParams(fx, e.values.record());
         }
       }
       e.emitter
-        ..update(dt, world.worldOf(e.agent))
+        ..update(dt, _emitterWorld(e, world))
         ..simulate(dt);
       for (final u in e.emitter.unsupported) {
         if (_reported.add('${e.agent}: $u')) {
@@ -165,6 +249,34 @@ class ParticleBinding {
         }
       }
     }
+  }
+
+  /// The emitter's world for this frame's update: an agent attached to a
+  /// bone of another one sits where its parent's root is now, but at last
+  /// frame's place relative to that root. The emitter update (0x7f1bd0) reads the
+  /// agent node's world before the frame's skeleton poses reach the bone
+  /// nodes, while the roots have moved already [ORACLE 2026-10-31, Wine
+  /// oracle + gdb on 0x7f1bd0, Ep106 swamp tilingStageFour 4.91–5.41 s:
+  /// obj_swordDiamondJesse's emitter world has the hand's height of the
+  /// frame before and Jesse's run of this frame; its streaks hang where the
+  /// blade was during the fast swing]. Particles draw with this world too.
+  static Matrix4 _emitterWorld(_Emitter e, AgentWorld world) {
+    final now = world.worldOf(e.agent);
+    final li = world.parentOf(e.agent);
+    // Only a bone moves with the pose; a root attachment's place is the
+    // same either way (and stays bit-identical).
+    if (li == null ||
+        !li.attached ||
+        li.node == LocationInfo.rootNode ||
+        li.node == symbolOf(li.agent)) {
+      e.relative = null;
+      return now;
+    }
+    final parent = world.worldOf(li.agent);
+    final relative = Matrix4.inverted(parent)..multiply(now);
+    final last = e.relative;
+    e.relative = relative;
+    return last == null ? now : (parent..multiply(last));
   }
 
   /// Fills and uploads every bucket toward [camera] (null: nothing drawn).
@@ -182,6 +294,12 @@ class ParticleBinding {
         (enabled: false, near: 0.0, far: 0.0, color: Vector4.zero());
     final cam = camera == null ? null : _telltaleCamera(camera);
     for (final e in _emitters) {
+      // A VFX group's emitters draw only while their agent is shown: an
+      // AgentHide of the agent takes its particles off the screen [ORACLE
+      // 2026-10-31, Wine oracle, Ep106 swamp: obj_swordDiamondJesse
+      // detached with Emitters - Enabled true, its streaks on the blade
+      // until AgentHide(true), none in the frames after]. For an emitter
+      // agent [values] are its own keys, as before.
       final visible =
           cam != null && _alive(e) && e.values('Runtime: Visible') != false;
       if (!visible) {
@@ -238,12 +356,27 @@ class ParticleBinding {
 }
 
 class _Emitter {
-  _Emitter(this.agent, this.entry, this.values, this.emitter, this.draw);
+  _Emitter(
+    this.agent,
+    this.entry,
+    this.values,
+    this.emitter,
+    this.draw, {
+    this.fx,
+  });
   final String agent;
+
+  /// A VFX group emitter's prop file values (by Symbol, parents merged);
+  /// null for an emitter agent ([values] are then its own keys).
+  final Map<String, Object?>? fx;
   final SliceAgent entry;
   final _Values values;
   final ParticleEmitter emitter;
   final ParticleDraw draw;
+
+  /// The agent relative to its attachment parent's root last frame
+  /// ([ParticleBinding._emitterWorld]); null unless attached to a bone.
+  Matrix4? relative;
 
   /// The agent's property version its [emitter]'s params were read at.
   int? paramsVersion;
