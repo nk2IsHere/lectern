@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'depth_of_field.dart';
@@ -400,6 +401,7 @@ class AgentLook {
   final String agent;
   final ValueOf _v;
   final _uv = <String, Vector4>{};
+  final _uvMatrix = <String, TextureMatrix>{};
 
   /// [renderScale] on this look's keys (Render Axis Scale × Render Global
   /// Scale), read once per look (perf: the shadow pass asked for every
@@ -411,6 +413,7 @@ class AgentLook {
   void dropTextureTransforms(Iterable<String> stems) {
     for (final stem in stems) {
       _uv.remove(stem);
+      _uvMatrix.remove(stem);
       _uvEpochs[stem] = ++_uvCounter;
     }
   }
@@ -423,8 +426,10 @@ class AgentLook {
   int textureTransformEpochOf(String? texture) =>
       texture == null || _uvEpochs.isEmpty ? 0 : _uvEpochs[_stem(texture)] ?? 0;
 
-  /// Whether [key] is one [textureTransform] reads (`<stem> - Move U/V`,
-  /// `- Scale U/V`, `- Scale Origin U/V`) and nothing else of the look does.
+  /// Whether [key] is one [textureTransform] or [textureMatrix] reads
+  /// (`<stem> - Move U/V`, `- Scale U/V`, `- Scale Origin U/V`, `- Shear
+  /// U/V`, `- Shear Origin U/V`, `- Rotate`, `- Rotate Origin U/V`) and
+  /// nothing else of the look does.
   static bool isTextureTransformKey(String key) =>
       textureTransformStem(key) != null;
 
@@ -445,6 +450,13 @@ class AgentLook {
     ' - Scale V',
     ' - Scale Origin U',
     ' - Scale Origin V',
+    ' - Shear Origin U',
+    ' - Shear Origin V',
+    ' - Shear U',
+    ' - Shear V',
+    ' - Rotate Origin U',
+    ' - Rotate Origin V',
+    ' - Rotate',
   ];
 
   /// A texture's animated UV keys on this agent as (Scale U, Scale V, Move U
@@ -473,6 +485,61 @@ class AgentLook {
         _num(_v(agent, _k(stem, ' - Move V')), 0) + ov * (1 - sv),
       );
     }).clone();
+  }
+
+  /// A texture instance's whole texture matrix on this agent, as the draw
+  /// builder hands it to the shader (sTextureMatrix0/2: `uv' = (u·m.x +
+  /// v·m.z + t.x, u·m.y + v·m.w + t.y)`). The texture-matrix builder
+  /// 0x67c620 multiplies, in D3D row-vector order, T(−scale origin) · Scale ·
+  /// T(scale origin) · Shear (u += Shear U·(v − Shear Origin V), v += Shear
+  /// V·(u − Shear Origin U)) · T(−rotate origin) · R(Rotate) · T(rotate
+  /// origin), then adds Move to the translation row. Rotate is in degrees
+  /// (× 0.01745329 at 0xc33c6c, halved for a quaternion about +z, 0x672060):
+  /// u' = u·cos − v·sin, v' = u·sin + v·cos. Defaults: Scale 1, the rest 0
+  /// (registration 0x697b0c–0x697eac). The texture's own uvOffset/uvScale
+  /// (every S1 texture: 0 and 1) are not applied. The enchanted items'
+  /// glint (`fx_enchantedWarp_detail - Rotate` 60, `- Move V` 0 → 1 over
+  /// 3 s) is the user of rotation.
+  TextureMatrix textureMatrix(String? texture) {
+    if (texture == null) return TextureMatrix.identity;
+    final stem = _stem(texture);
+    return _uvMatrix[stem] ??= () {
+      double k(String suffix, double d) => _num(_v(agent, _k(stem, suffix)), d);
+      final su = k(' - Scale U', 1), sv = k(' - Scale V', 1);
+      final sou = k(' - Scale Origin U', 0), sov = k(' - Scale Origin V', 0);
+      final shu = k(' - Shear U', 0), shv = k(' - Shear V', 0);
+      final shou = k(' - Shear Origin U', 0), shov = k(' - Shear Origin V', 0);
+      final rot = k(' - Rotate', 0) * 0.01745329238474369;
+      final rou = k(' - Rotate Origin U', 0), rov = k(' - Rotate Origin V', 0);
+      // u' = a·u + c·v + e, v' = b·u + d·v + f, applied in the row-vector
+      // product's order (leftmost first).
+      // Scale about its origin.
+      var a = su, b = 0.0, c = 0.0, d = sv;
+      var e = sou - sou * su, f = sov - sov * sv;
+      // Shear: u += shu·(v − shov), v += shv·(u − shou).
+      (a, b, c, d, e, f) = (
+        a + shu * b,
+        b + shv * a,
+        c + shu * d,
+        d + shv * c,
+        e + shu * (f - shov),
+        f + shv * (e - shou),
+      );
+      // Rotate about its origin.
+      final cs = libm.cos(rot), sn = libm.sin(rot);
+      (a, b, c, d, e, f) = (
+        a * cs - b * sn,
+        a * sn + b * cs,
+        c * cs - d * sn,
+        c * sn + d * cs,
+        (e - rou) * cs - (f - rov) * sn + rou,
+        (e - rou) * sn + (f - rov) * cs + rov,
+      );
+      return TextureMatrix(
+        Vector4(a, b, c, d),
+        Vector2(e + k(' - Move U', 0), f + k(' - Move V', 0)),
+      );
+    }();
   }
 
   final _visible = <String, bool>{};
@@ -1039,4 +1106,29 @@ void refreshLight(TtLight l, Object? Function(String key) k) {
     ..spotAlpha = f.spotAlpha
     ..spotAlphaMode = f.spotAlphaMode
     ..spotTextureKeys = f.spotTextureKeys;
+}
+
+/// A texture instance's 2D texture matrix ([AgentLook.textureMatrix]):
+/// `uv' = (u·m.x + v·m.z + t.x, u·m.y + v·m.w + t.y)`.
+class TextureMatrix {
+  const TextureMatrix._identity() : _m = null, _t = null;
+  TextureMatrix(Vector4 m, Vector2 t) : _m = m, _t = t;
+
+  static const identity = TextureMatrix._identity();
+
+  final Vector4? _m;
+  final Vector2? _t;
+
+  /// The 2×2 part (m00, m01, m10, m11), a copy.
+  Vector4 get m => _m?.clone() ?? Vector4(1, 0, 0, 1);
+
+  /// The translation, a copy.
+  Vector2 get t => _t?.clone() ?? Vector2.zero();
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextureMatrix && other.m == m && other.t == t;
+
+  @override
+  int get hashCode => Object.hash(m.x, m.y, m.z, m.w, t.x, t.y);
 }

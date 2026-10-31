@@ -20,10 +20,10 @@ in vec4 v_tt_view;
 flat in int v_tt_instance;
 
 uniform TtMeshInstances {
-  highp vec4 v[328];
+  highp vec4 v[344];
 }
 tt_instances;
-#define TT_P(k) tt_instances.v[(v_tt_instance) * 41 + (k)]
+#define TT_P(k) tt_instances.v[(v_tt_instance) * 43 + (k)]
 
 
 uniform FragmentKeepAlive { vec4 keep_alive; }
@@ -35,7 +35,7 @@ uniform sampler2D emissive_map;
 uniform sampler2D aux_map;
 uniform sampler2D tt_occlusion;
 
-#line 175
+#line 182
 
   // --- shared (identical in both stages and both files) ---
   // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.
@@ -119,12 +119,12 @@ uniform sampler2D tt_occlusion;
   // tt_shadow_filter.frag), read at the pixel itself (program 22, ps 19:
   // texld at (vPos + 0.5)·sBackbufferParams, RGBA8 alpha).
   float TtShadowOcc() {
-    if (TT_P(37).y < 0.5 || TT_P(37).x < 0.5) {
+    if (TT_P(39).y < 0.5 || TT_P(39).x < 0.5) {
       return 0.0;
     }
     // The buffer is the render size (20 / shadow_screen.xy): the texel
     // centre under this pixel.
-    vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * TT_P(39).xy / 20.0;
+    vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * TT_P(41).xy / 20.0;
     return texture(tt_occlusion, uv).a;
   }
 
@@ -144,6 +144,16 @@ uniform sampler2D tt_occlusion;
   void Surface(inout MaterialInputs material) {
     vec2 uv = GetUV0() * TT_P(7).xy + TT_P(7).zw;
     vec4 d = texture(diffuse_map, uv);
+    if (TT_P(38).w > 0.5) {
+      // DETAIL_TEXTURE (ps 842): the diffuse texel's colour lerps toward the
+      // detail texel by detail.a · sDetailAlpha, before the diffuse colour;
+      // the alpha stays the diffuse's.
+      vec2 du = GetUV1();
+      vec4 dx = TT_P(37);
+      vec4 dt = texture(aux_map, vec2(du.x * dx.x + du.y * dx.z, du.x * dx.y + du.y * dx.w) +
+                                     TT_P(38).xy);
+      d.rgb = mix(d.rgb, dt.rgb, dt.a * TT_P(38).z);
+    }
     vec4 vc = TT_P(0).w > 0.5 ? GetVertexColor() : vec4(1.0);
     float a = d.a * vc.a * TT_P(1).z;
     if (TT_P(0).z > 0.5 && a <= TT_P(1).y) {
@@ -198,8 +208,8 @@ uniform sampler2D tt_occlusion;
     }
     // Receivers: lerp(sShadowColor, col, 1 − occ·sMaterialShadowIntensity),
     // before fog (program 22).
-    col = mix(TT_P(40).rgb, col,
-              1.0 - TtShadowOcc() * TT_P(38).w);
+    col = mix(TT_P(42).rgb, col,
+              1.0 - TtShadowOcc() * TT_P(40).w);
     float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
     float f = clamp((depth - TT_P(6).x) * TT_P(6).y, 0.0, 1.0) *
               TT_P(5).a * TT_P(2).z;

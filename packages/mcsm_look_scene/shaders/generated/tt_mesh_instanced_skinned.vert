@@ -2,10 +2,10 @@
 // assets/materials/tt_mesh.fmat (perf3: instanced TtMesh). Do not edit.
 // Generated from a .fmat material by flutter_scene. Do not edit.
 uniform TtMeshInstances {
-  highp vec4 v[328];
+  highp vec4 v[344];
 }
 tt_instances;
-#define TT_P(k) tt_instances.v[(gl_InstanceIndex) * 41 + (k)]
+#define TT_P(k) tt_instances.v[(gl_InstanceIndex) * 43 + (k)]
 
 
 #define MATERIAL_PARAMS_KEEP_ALIVE (TT_P(0).x)
@@ -27,7 +27,7 @@ in vec4 instance_skin;
 #define SKIN_JOINT_BASE instance_skin.x
 #define SKIN_JOINT_BASE_SET 1
 
-#line 92
+#line 99
 
   // --- shared (identical in both stages and both files) ---
   // F = diag(1, 1, −1): flutter_scene's mirrored frame ↔ the Telltale frame.

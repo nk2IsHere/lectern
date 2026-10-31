@@ -13,7 +13,7 @@
 // ignore: implementation_imports
 import 'package:flutter_scene/src/fmat/fmat.dart' show compileFmat;
 
-/// The instance blocks one draw holds (41 vec4s each; impellerc caps a
+/// The instance blocks one draw holds (43 vec4s each; impellerc caps a
 /// shader's uniforms at 6,208 bytes).
 const ttMeshInstanceBlocks = 8;
 

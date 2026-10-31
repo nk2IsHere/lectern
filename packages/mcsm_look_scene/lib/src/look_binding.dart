@@ -117,7 +117,7 @@ class _Draw {
   /// the lightmap (a material swap binds them again).
   gpu.Texture? emissiveMap, diffuseMap, lightMap;
 
-  /// The environment or normal map (TtMesh's `aux_map`).
+  /// The environment, normal or detail map (TtMesh's `aux_map`).
   gpu.Texture? auxMap;
 
   /// The diffuse sampler, and the texture stem the Shader* calls put on
@@ -155,6 +155,12 @@ class _Draw {
   late TextureInstanceKeys instanceKeys;
   late double emissiveKey;
 
+  /// The detail map's texture matrix and `- Alpha` (sDetailAlpha) under
+  /// [keysOf] ([detailParams]); identity and 0 without a detail map.
+  int detailUvEpoch = 0, detailInstanceEpoch = 0;
+  TextureMatrix detailMatrix = TextureMatrix.identity;
+  double detailAlpha = 0;
+
   /// [readKeys] read new keys since the update last looked.
   bool keysRead = false;
 
@@ -185,6 +191,22 @@ class _Draw {
         instanceRead = true;
         emissiveKey = look.emissiveIntensity(emissiveFile);
       }
+      if (tt.detailTexture case final detail?) {
+        // The glint's Move V moves every frame (written below without a
+        // rebuild, as uv_xform); its Alpha goes through the inputs.
+        final de = look.textureTransformEpochOf(detail);
+        if (detailUvEpoch != de) {
+          detailUvEpoch = de;
+          keysRead = true;
+          detailMatrix = look.textureMatrix(detail);
+        }
+        final di = look.textureInstanceEpochOf(detail);
+        if (detailInstanceEpoch != di) {
+          detailInstanceEpoch = di;
+          instanceRead = true;
+          detailAlpha = look.textureInstance(detail).alpha;
+        }
+      }
       return;
     }
     keysOf = look;
@@ -197,6 +219,12 @@ class _Draw {
     visibleKey = look.textureVisible(tt.diffuseTexture);
     instanceKeys = look.textureInstance(tt.diffuseTexture);
     emissiveKey = look.emissiveIntensity(emissiveFile);
+    if (tt.detailTexture case final detail?) {
+      detailUvEpoch = look.textureTransformEpochOf(detail);
+      detailInstanceEpoch = look.textureInstanceEpochOf(detail);
+      detailMatrix = look.textureMatrix(detail);
+      detailAlpha = look.textureInstance(detail).alpha;
+    }
     lookTexture =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
   }
@@ -1070,7 +1098,7 @@ class LookBinding {
             );
           }
           gpu.Texture? auxMap;
-          if (tt.environment ?? tt.normalMap case final path?) {
+          if (tt.environment ?? tt.normalMap ?? tt.detail case final path?) {
             auxMap = await file(path);
             m.parameters.setTexture('aux_map', auxMap, sampler: _auxSampler);
           }
@@ -2539,6 +2567,8 @@ class LookBinding {
         // The texture instance's draw keys and the alpha mode they give.
         for (final d in o.draws) d.instanceKeys,
         for (final d in o.draws) d.emissiveKey,
+        // The detail map's Alpha (the enchanted items' glow chores).
+        for (final d in o.draws) d.detailAlpha,
         look.alphaForced,
         look.alphaPath,
         look.blendDepthWrite,
@@ -2585,6 +2615,7 @@ class LookBinding {
             uv.setFrom(d.uvKeys);
             d.material.parameters.setVec4('uv_xform', uv);
           }
+          if (d.tt.detail != null) _writeDetail(d);
         }
         if (!planeSame) {
           final want = look.renderFxColorEnabled ? plane : _zero4;
@@ -2635,6 +2666,24 @@ class LookBinding {
       d.statics = c;
     }
     lap?.call(3);
+  }
+
+  /// [d]'s detail matrix as `detail_xform` and the xy of `detail_move`
+  /// (DETAIL_TEXTURE), when they moved.
+  void _writeDetail(_Draw d) {
+    final x = d.statics['detail_xform'], mv = d.statics['detail_move'];
+    if (x == null || mv == null) return;
+    final m = d.detailMatrix.m, t = d.detailMatrix.t;
+    if (x != m) {
+      x.setFrom(m);
+      d.material.parameters.setVec4('detail_xform', x);
+    }
+    if (mv.x != t.x || mv.y != t.y) {
+      mv
+        ..x = t.x
+        ..y = t.y;
+      d.material.parameters.setVec4('detail_move', mv);
+    }
   }
 
   static const _lapNames = [
@@ -2846,6 +2895,9 @@ class LookBinding {
     // BUMP_TEXTURE (ps 295: the lights take the bumped normal).
     if (specOn || tt.normalMap != null) m['mode']!.y = 1;
     m['aux'] = surfaceMapParams(tt);
+    final detail = detailParams(tt, look);
+    m['detail_xform'] = detail.xform;
+    m['detail_move'] = detail.move;
     m['spec'] = Vector4(spec.a, spec.b, spec.intensity, specOn ? 1 : 0);
     m['spec_color'] = Vector4(c.x, c.y, c.z, 0);
     return m;

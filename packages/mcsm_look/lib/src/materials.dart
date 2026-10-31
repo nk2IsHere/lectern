@@ -53,7 +53,23 @@ class TtMaterial {
     this.normalMap,
     this.bumpHeight = 0,
     this.localTransform,
+    this.detail,
+    this.detailTexture,
+    this.detailUvSet,
   });
+
+  /// The detail map (mesh texture slot 4, absolute PNG path; DETAIL_TEXTURE,
+  /// sampler sDetailMap), [detailTexture] its `.d3dtx` name (its texture
+  /// instance's keys), [detailUvSet] the glTF TEXCOORD set of the detail UV
+  /// (slot 10). Only the Ep105–108 shader packs have DETAIL_TEXTURE
+  /// programs, and only the enchanted items (the warp glint), the Ep108 halo
+  /// portal and twinkling star dome use it; none has an environment or
+  /// normal map or a lightmap with it. The pixel shader lerps the diffuse
+  /// texel toward the detail texel by detail.a · sDetailAlpha before the
+  /// diffuse colour multiplies it; the alpha stays the diffuse's (Shaders106
+  /// ps 842, 526, 586, 841; docs/formats/visual.md "Detail maps").
+  final String? detail, detailTexture;
+  final int? detailUvSet;
 
   /// The D3DMesh local transform palette entry this set is drawn through
   /// (`mLocalTransformPaletteIndex` ≥ 0), or null: the set is placed by
@@ -212,6 +228,15 @@ class TtMaterial {
     }
 
     final lightmapUvSet = (uvSets['lightmap'] as num?)?.toInt();
+    final detailUvSet = (uvSets['detail'] as num?)?.toInt();
+    final detailPng = abs(tx['detail']);
+    // A detail map shares TtMesh's one extra sampler with the environment
+    // and normal maps (no S1 program has DETAIL_TEXTURE with either) and is
+    // read at its own UV set.
+    final hasSurfaceMap =
+        tx['environment'] != null ||
+        (attrs.contains('TANGENT') && tx['normal'] != null);
+    final detail = detailUvSet == null || hasSurfaceMap ? null : detailPng;
     final lightmapTexture = abs(tx['lightmap']);
     // A lightmap texture without lightmap UVs can't be sampled (never from
     // another UV set blindly): light it unlightmapped and name it.
@@ -292,6 +317,11 @@ class TtMaterial {
           : abs(tx['environment']),
       normalMap: attrs.contains('TANGENT') ? abs(tx['normal']) : null,
       bumpHeight: (tt['mfBumpHeight'] as num?)?.toDouble() ?? 0,
+      detail: detail,
+      detailTexture: detail == null
+          ? null
+          : sidecar(detail)?['name'] as String? ?? '${_stem(detail)}.d3dtx',
+      detailUvSet: detail == null ? null : detailUvSet,
       localTransform: palette < 0
           ? null
           : LocalTransformEntry._read(
@@ -305,7 +335,10 @@ class TtMaterial {
           'lightmap without lightmap UVs',
         if (tx.containsKey('normal') && !attrs.contains('TANGENT'))
           'normal map without tangents',
-        if (tx.containsKey('detail')) 'detail map',
+        if (detailPng != null && detail == null)
+          detailUvSet == null
+              ? 'detail map without detail UVs'
+              : 'detail map with an environment or normal map',
       ],
     );
   }

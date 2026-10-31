@@ -63,11 +63,18 @@ material {
     // Environment and normal maps (docs/formats/visual.md): x: 1 = ENV_TEXTURE,
     // y: 1 = BUMP_TEXTURE, z: sMaterialBumpDepth (mfBumpHeight × 2.6)
     { type: vec4, name: aux, default: [0, 0, 0, 0] },
+    // DETAIL_TEXTURE (the Ep105–108 packs, e.g. Shaders106 ps 842): the
+    // detail instance's 2×2 texture matrix (sTextureMatrix2: u' = u·x + v·z,
+    // v' = u·y + v·w), and xy its translation, z sDetailAlpha, w 1 = the set
+    // has a detail map (in aux_map, read at UV1).
+    { type: vec4, name: detail_xform, default: [1, 0, 0, 1] },
+    { type: vec4, name: detail_move, default: [0, 0, 0, 0] },
     { type: sampler2d, name: diffuse_map, hint: default_white },
     { type: sampler2d, name: light_map, hint: default_black },
     { type: sampler2d, name: emissive_map, hint: default_black },
-    // The environment map (sReflectionMap) or the normal map (sNormalMap):
-    // no S1 program has both (aux.x / aux.y say which).
+    // The environment map (sReflectionMap), the normal map (sNormalMap) or
+    // the detail map (sDetailMap): no S1 program has two of them (aux.x /
+    // aux.y / detail_move.w say which).
     { type: sampler2d, name: aux_map, hint: default_black },
   ],
 }
@@ -249,6 +256,16 @@ fragment {
   void Surface(inout MaterialInputs material) {
     vec2 uv = GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw;
     vec4 d = texture(diffuse_map, uv);
+    if (material_params.detail_move.w > 0.5) {
+      // DETAIL_TEXTURE (ps 842): the diffuse texel's colour lerps toward the
+      // detail texel by detail.a · sDetailAlpha, before the diffuse colour;
+      // the alpha stays the diffuse's.
+      vec2 du = GetUV1();
+      vec4 dx = material_params.detail_xform;
+      vec4 dt = texture(aux_map, vec2(du.x * dx.x + du.y * dx.z, du.x * dx.y + du.y * dx.w) +
+                                     material_params.detail_move.xy);
+      d.rgb = mix(d.rgb, dt.rgb, dt.a * material_params.detail_move.z);
+    }
     vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
     float a = d.a * vc.a * material_params.lm.z;
     if (material_params.mode.z > 0.5 && a <= material_params.lm.y) {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:vector_math/vector_math.dart';
 
 import 'materials.dart';
+import 'scene_look.dart';
 
 /// S1's environment and normal maps on the Mesh effect, from the shader pack
 /// (MCSM_pc_Shaders_mem.t3fxpack; docs/formats/visual.md "Environment and
@@ -22,6 +23,38 @@ Vector4 surfaceMapParams(TtMaterial tt) => Vector4(
   bumpDepth(tt),
   0,
 );
+
+/// TtMesh's DETAIL_TEXTURE constants for [tt] under [look]'s keys (the
+/// Ep105–108 packs' Mesh programs, e.g. Shaders106 ps 842): `detail_xform`
+/// is the detail instance's 2×2 texture matrix (sTextureMatrix2, c42) and
+/// `detail_move` its translation (c41.zw) in xy, sDetailAlpha (c35.x: the
+/// detail instance's `<stem> - Alpha`, default 1; the draw builder reads
+/// slot 4's instance +0xa0 at 0x6a27a8) in z and 1 (the set has a detail
+/// map) in w. The detail texture shares `aux_map` with the environment and
+/// normal maps; no S1 program has DETAIL_TEXTURE with either.
+({Vector4 xform, Vector4 move}) detailParams(TtMaterial tt, AgentLook look) {
+  if (tt.detail == null) {
+    return (xform: Vector4(1, 0, 0, 1), move: Vector4.zero());
+  }
+  final m = look.textureMatrix(tt.detailTexture);
+  final t = m.t;
+  return (
+    xform: m.m,
+    move: Vector4(t.x, t.y, look.textureInstance(tt.detailTexture).alpha, 1),
+  );
+}
+
+/// The diffuse texel after DETAIL_TEXTURE (ps 842): `lerp(diffuse.rgb,
+/// detail.rgb, detail.a · sDetailAlpha)`; the alpha stays the diffuse's.
+Vector4 detailBlend(Vector4 diffuse, Vector4 detail, double detailAlpha) {
+  final w = detail.w * detailAlpha;
+  return Vector4(
+    diffuse.x + (detail.x - diffuse.x) * w,
+    diffuse.y + (detail.y - diffuse.y) * w,
+    diffuse.z + (detail.z - diffuse.z) * w,
+    diffuse.w,
+  );
+}
 
 /// The environment map's UV for a pixel (ps 645/655): R = 2(N·V)N − V with
 /// the interpolated world normal [n] and the vertex's unit view vector [v]
