@@ -7,6 +7,8 @@
 //   --wait=<expr>[:<max s>] tick (1/30 s) until the expression is truthy
 //   --step=<n>              tick n frames
 //   --autopilot             answer QTEs and struggles from now on
+//   --key=<vk>:down|up      a key through the engine's input path (as the
+//                           harness's `input <key> down|up`; e.g. 0x57:down)
 //   --freewalk              no-op marker (kept for symmetry with scripts)
 import 'dart:io';
 
@@ -48,6 +50,11 @@ void main(List<String> args) {
     switch (k) {
       case 'autopilot':
         pilot = Autopilot(s);
+      case 'key':
+        final c = v.lastIndexOf(':');
+        final vk = int.parse(v.substring(0, c));
+        s.post(InputEvent(vk, v.substring(c + 1) == 'up' ? 1 : 0));
+        print('> key $v');
       case 'step':
         for (var i = 0; i < int.parse(v); i++) {
           tick();
