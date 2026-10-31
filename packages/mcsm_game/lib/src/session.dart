@@ -630,6 +630,9 @@ class GameSession implements SceneHooks {
 
       visit(inst);
     });
+    // Every root chore names its chore for ControllerGetChore, the engine's
+    // own plays too.
+    runtime.chorePlayed.add((file, inst) => choreOf[inst.controller] ??= file);
     // The agents each chore (and nested chore) found when it was played.
     runtime.chorePlayed.add((_, inst) {
       void visit(ChoreInst i) {
@@ -1554,8 +1557,20 @@ class GameSession implements SceneHooks {
     if (propsOf(a).addKeyCallback(crc, fn)) a.keyCallbacks.add((crc, fn));
   }
 
-  /// The chore file each Lua-played controller plays (`ControllerGetChore`).
+  /// The chore file each played root controller plays (`ControllerGetChore`):
+  /// Lua's, and the engine's own (style idles, base layers, the WalkAnimator,
+  /// the IdleManager), which the exe names too [ORACLE 2026-10-31, Wine
+  /// oracle: `jesse_face_default.chore`, `adv_jesseRunNoMove.chore`].
   final choreOf = SnapWeakMap<Controller, String>('chore');
+
+  /// The name of the chore [file] plays: its master cut's (an embedded
+  /// chore, [SliceIndex.masterCutOwner]) when it has one, else [file].
+  String masterCutName(String file) {
+    final d = slice.chore(file);
+    if (d == null) return file;
+    final cut = d.masterCut.$1;
+    return !identical(cut, d) && cut.name.startsWith('(') ? cut.name : file;
+  }
 
   /// Controllers started by `PlayAnimation`, advanced with the others.
   final animations = <Controller>[];
@@ -1597,6 +1612,10 @@ class GameSession implements SceneHooks {
     required int priority,
     Map<String, String> remap = const {},
   }) {
+    // A master cut (ControllerGetChore's answer, GameDialog's cross-fade
+    // clone) plays itself, which is what its file plays (0x6ec000: a cut's
+    // master cut is the cut), so it plays as its file.
+    file = slice.masterCutOwner(file) ?? file;
     if (slice.chore(file) == null) {
       // Named once: a chore Lua builds by name that the slice lacks played
       // nothing in silence (Ep104's crafting slot chores, built by
@@ -1695,34 +1714,43 @@ class GameSession implements SceneHooks {
   static final _locationKeyCrc = symbolOfLua('Scene: Location Info');
   static final _locationKeyHex = hex64(_locationKeyCrc);
 
-  /// The controllers in the agent [name]'s AnimationManager: `Chore::Play`
-  /// adds the chore's own controller to each chore agent's manager, a
-  /// resource-less agent's too [ORACLE 2026-10-27, AgentGetControllers].
-  /// Ours: every playing chore, nested ones included, with an agent instance
-  /// on [name], in play order [INFERRED order]. With [agent], only the
-  /// chores that found that agent when they were played: CreateAgents binds
-  /// the agents that exist then (0x7df780), so an agent made later under a
-  /// chore agent's name (a UI scene a struggle adds during its cutscene) has
-  /// no controller of that chore in its manager.
-  List<Controller> agentControllers(String name, [GameAgent? agent]) {
+  /// The controllers in the agent [name]'s AnimationManager. `Chore::Play`
+  /// adds the chore's own (root) controller to each agent of the chore it
+  /// plays (the master cut), a resource-less agent's too [ORACLE
+  /// 2026-10-27, AgentGetControllers]; nested chores' controllers are not
+  /// added, and the clips played on the agent by their own controllers
+  /// (PlayAnimation, a WalkAnimator's forward clip, an animation base
+  /// layer) are [ORACLE 2026-10-31, Wine oracle: Ep106 swamp freerun and
+  /// Ep101 treehouse montage — Jesse, the rig group, the camera and the
+  /// zombies list the freerun's one controller and no nested chore's; the
+  /// −549 forward clips, controllers with no chore, are there]. Ours: the
+  /// playing root chores with an agent instance on [name], in play order,
+  /// then its clips [INFERRED order; the exe's is a std::set's]. With
+  /// [agent], only the chores that found that agent when they were played:
+  /// CreateAgents binds the agents that exist then (0x7df780), so an agent
+  /// made later under a chore agent's name (a UI scene a struggle adds
+  /// during its cutscene) has no controller of that chore in its manager.
+  /// [clips]: false leaves the clips out (they go by agent name only, and
+  /// an agent's destruction ends its base layers and WalkAnimator itself).
+  List<Controller> agentControllers(
+    String name, [
+    GameAgent? agent,
+    bool clips = true,
+  ]) {
     final lower = name.toLowerCase();
     final out = <Controller>[];
-    void visit(ChoreInst i) {
+    for (final i in runtime.engine.playing) {
       if (i.agents.any((ai) => ai.sceneAgent.toLowerCase() == lower) &&
           (agent == null ||
               (_playedOn[i.controller]?.any((b) => identical(b, agent)) ??
                   true))) {
         out.add(i.controller);
       }
-      for (final ai in i.agents) {
-        for (final rb in ai.bindings) {
-          if (rb.nested case final n?) visit(n);
-        }
-      }
     }
-
-    for (final i in runtime.engine.playing) {
-      visit(i);
+    if (clips) {
+      for (final l in runtime.engine.clipLayers) {
+        if (l.agent.toLowerCase() == lower) out.add(l.controller);
+      }
     }
     return out;
   }
@@ -1965,6 +1993,8 @@ class GameSession implements SceneHooks {
       return runtime.props.resource(name) == null ? null : name;
     }
     if (lower.endsWith('.chore')) {
+      // A master cut is embedded: no name of its own [ORACLE 2026-10-31].
+      if (slice.masterCutOwner(name) != null) return null;
       return slice.chore(name) == null ? null : name;
     }
     if (lower.endsWith('.dlog')) return dialogs.byName(name)?.dlog;
@@ -3551,11 +3581,13 @@ class GameSession implements SceneHooks {
     // Chore::Play put every playing chore's own controller there for each
     // of its agents, so a chore dies with any agent it plays on — a paused
     // one included (AspectRatio.lua's ui_menu_aspectRatio.chore on each
-    // pause menu's ui_menuPause stayed for good, one more per pause). Only
+    // pause menu's ui_menuPause stayed for good, one more per pause). A
+    // nested chore's controller isn't in any manager, so an agent only a
+    // nested chore names ends nothing [ORACLE 2026-10-31]. Only
     // the chores that found this agent at their play: Ep101's petraStruggle
     // cutscene names ui_struggle agents the struggle's UI scene adds after
     // it, and closing that scene must not end the cutscene.
-    for (final c in agentControllers(a.name, a)) {
+    for (final c in agentControllers(a.name, a, false)) {
       if (c.finished) continue;
       c.stop();
       c.kill();

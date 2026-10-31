@@ -1079,8 +1079,13 @@ class SliceIndex {
   }
 
   /// A chore by file name (`json/chore/<file>.json`); null when the slice
-  /// doesn't hold it (outside the boot, unresolved).
+  /// doesn't hold it (outside the boot, unresolved). A master cut's name
+  /// ([masterCutOwner]) gives that embedded chore.
   ChoreData? chore(String file) {
+    if (file.startsWith('(')) {
+      final owner = masterCutOwner(file);
+      return owner == null ? null : chore(owner)!.masterCut.$1;
+    }
     final key = lowerName(file);
     if (unavailable(key)) return null;
     _used('chore', key);
@@ -1091,6 +1096,26 @@ class SliceIndex {
         return f == null ? null : ChoreData.load(f.path);
       }),
     );
+  }
+
+  /// The chore file whose master cut is named [name], else null. A master
+  /// cut is an embedded chore (`Chore::GetMasterCut` 0x6ec000): the exe
+  /// plays it for its file and `ControllerGetChore` answers it, a chore of
+  /// its own that `ResourceGetName` can't name and whose
+  /// `ChoreGetBaseChore` is the file [ORACLE 2026-10-31, Wine oracle: Ep106
+  /// freerun_tilingStageOne]. The port names it by its `mName`, which in
+  /// every S1 chore is `(<pass>) <file>` (e.g. "(Action Timing Pass)
+  /// env_creepyMansionSwampTile_action_freerun_tilingStageOne_1.chore").
+  String? masterCutOwner(String name) {
+    if (!name.startsWith('(')) return null;
+    final owner = name.substring(name.lastIndexOf(' ') + 1);
+    if (owner.startsWith('(')) return null;
+    final d = chore(owner);
+    if (d == null) return null;
+    final cut = d.masterCut.$1;
+    return !identical(cut, d) && lowerName(cut.name) == lowerName(name)
+        ? owner
+        : null;
   }
 
   /// [anm]'s clip for the skeleton [stem] (`animations/<stem>/<clip>.glb`).

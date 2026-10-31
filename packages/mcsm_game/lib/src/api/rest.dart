@@ -165,8 +165,11 @@ void bindRestApi(LuaContext ctx) {
         L.push(null);
         return 1;
       }
-      // The master cut is the chore itself unless a resource embeds one.
-      final cutName = name == 'ChoreGetMasterCut' ? d.masterCut.$1.name : file!;
+      // The master cut is the chore itself unless a resource embeds one; a
+      // master cut's base chore is its file (0x770610) [ORACLE 2026-10-31].
+      final cutName = name == 'ChoreGetMasterCut'
+          ? d.masterCut.$1.name
+          : s.slice.masterCutOwner(file!) ?? file;
       final shown = cutName.toLowerCase().endsWith('.chore') ? cutName : file!;
       L.push(o.handleTable(o.handleRef(symbolOfLua(shown), shown)));
       return 1;

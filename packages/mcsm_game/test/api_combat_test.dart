@@ -1,3 +1,4 @@
+import 'package:mcsm_chore/mcsm_chore.dart' show TypeCrc;
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
@@ -24,6 +25,42 @@ void main() {
     () => f = SessionFixture(
       prepare: (fx) {
         fx.json('json/wbox/t.wbox.json', {'root': floor()});
+        // A file whose master cut (an embedded 0x4000 resource) nests the
+        // chore `inner` (agent Hero).
+        final inner = chore('inner.chore', 1, [resource(resLength: 1)], [
+          ('Hero', [0]),
+        ]);
+        fx.chore('inner.chore', inner);
+        Map<String, Object?> nest() => resource(
+          resName: hex64(symbolOfLua('inner.chore')),
+          file: 'inner.chore',
+          typeCrc: TypeCrc.chore,
+          resLength: 1,
+        );
+        fx.chore(
+          'cut.chore',
+          chore(
+            'cut.chore',
+            2,
+            [
+              nest(),
+              resource(
+                resName: '3333333333333333',
+                typeCrc: TypeCrc.chore,
+                resLength: 3,
+                flags: 0x4000,
+                embedded: true,
+                embeddedChore: chore('(Master) cut.chore', 3, [nest()], [
+                  ('Hero', [0]),
+                  ('Other', <int>[]),
+                ]),
+              ),
+            ],
+            [
+              ('Hero', [0]),
+            ],
+          ),
+        );
         fx.chore(
           'block.chore',
           chore(
@@ -273,6 +310,40 @@ void main() {
       rec(#AgentGetControllers("Other"), #AgentGetControllers("Nope"))
     ''');
     expect(f.out, ['0', '1 true', '0 0']);
+  });
+
+  // Only root controllers: a nested chore's controller isn't in its agents'
+  // managers [ORACLE 2026-10-31, Wine oracle: Ep106 swamp freerun].
+  test('AgentGetControllers leaves nested chores out', () {
+    run('''
+      local c = ChorePlay("cut")
+      local t = AgentGetControllers("Hero")
+      rec(#t, t[1] == c, #AgentGetControllers("Other"))
+    ''');
+    expect(f.out, ['1 true 1']);
+  });
+
+  // ControllerGetChore answers the master cut the file plays: unnamed, its
+  // base the file, its length and agents its own [ORACLE 2026-10-31].
+  test('ControllerGetChore answers the master cut', () {
+    run('''
+      local c = ChorePlay("cut")
+      local m = ControllerGetChore(c)
+      rec(ResourceGetName(m), ResourceGetName(ChoreGetBaseChore(m)))
+      rec(m == ChoreGetMasterCut("cut.chore"), ChoreGetMasterCut(m) == m)
+      rec(ChoreGetLength(m), ChoreGetLength("cut.chore"), #ChoreGetAgents(m))
+      local c2 = ChorePlay(m)
+      rec(ControllerGetChore(c2) == m, ControllerGetLength(c2))
+      local d = ControllerGetChore(ChorePlay("inner"))
+      rec(ResourceGetName(d), ChoreGetBaseChore(d) == d)
+    ''');
+    expect(f.out, [
+      'nil cut.chore',
+      'true true',
+      '3 2 1', // ChoreGetAgents is 0-based: # leaves [0] out
+      'true 3',
+      'inner.chore true',
+    ]);
   });
 
   test('WalkBoxesGetClickPos casts the cursor ray onto the walk boxes', () {

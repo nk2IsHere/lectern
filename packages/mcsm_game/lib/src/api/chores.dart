@@ -120,11 +120,22 @@ void bindChoreApi(LuaContext ctx) {
     });
   }
 
+  // ControllerGetChore (0x74dee0): the chore object Chore::Play put on the
+  // controller, which is the file's master cut when it has one (0x6eda60 →
+  // 0x6ec000): an embedded chore ResourceGetName can't name, whose
+  // ChoreGetBaseChore is the file [ORACLE 2026-10-31, Wine oracle: Ep106
+  // freerun_tilingStageOne's controller: name nil, base the file, length
+  // and agents the cut's]. So it isn't equal to the file's own handle (a
+  // scrubber's "Chore Scrubber - Chore" of a chore with a cut, e.g. the
+  // treehouse's punchThatTree_2). Every chore the engine plays has one
+  // (style idles, base layers, the WalkAnimator's), not only Lua's.
   getter('ControllerGetChore', (c) {
     final f = s.choreOf[c];
-    return f == null
-        ? null
-        : ctx.objects.handleTable(ctx.objects.handleRef(symbolOfLua(f), f));
+    if (f == null) return null;
+    final name = s.masterCutName(f);
+    return ctx.objects.handleTable(
+      ctx.objects.handleRef(symbolOfLua(name), name),
+    );
   }, null);
   getter('ControllerGetLength', (c) => f32(c.length), null);
   getter('ControllerGetPriority', (c) => c.priority.toDouble(), null);

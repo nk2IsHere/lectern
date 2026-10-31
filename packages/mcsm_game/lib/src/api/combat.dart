@@ -522,8 +522,10 @@ void bindCombatApi(LuaContext ctx) {
   // adv_arenaLavaRace_action_triggerChoreJumpIntoHole.chore, agents qte
   // (one resource) and trigger_choreFreerun_tunnelTwoIntoTheHole (none):
   // AgentGetControllers of either returns exactly the ChorePlay controller].
-  // Ours: the controller of every playing chore, nested ones included, that
-  // has the agent among its agents, in play order [INFERRED order]. The lava
+  // Nested chores' controllers are not in it; the clips played on the agent
+  // by their own controllers (PlayAnimation, the WalkAnimator's forward
+  // clip) are [ORACLE 2026-10-31, Wine oracle: Ep106 swamp, Ep101 treehouse
+  // montage]. Ours: GameSession.agentControllers [INFERRED order]. The lava
   // race's cs_outOfRunway kills the trigger's controllers this way to stop
   // the trigger chore (it re-ran the dialog from the chore's QTE keys).
   b('AgentGetControllers', (L) {
