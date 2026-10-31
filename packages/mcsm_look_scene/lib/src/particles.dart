@@ -14,23 +14,28 @@ import 'shared_targets.dart';
 /// frame) and a TtParticle material — unlit, blended in the translucent pass
 /// with depth test and no depth write (Main_Alpha, REPORT-particles §3.1).
 class ParticleDraw {
-  ParticleDraw._(this.node, this._geometry, this.material);
+  ParticleDraw._(this.node, this._geometry, this.material, this.softDepth);
+
+  /// Drawn with the soft-depth program.
+  final bool softDepth;
 
   /// [texture] is the atlas PNG; [blendMode] the emitter's (5 Add and 8
   /// AlphaAdd draw additively, the rest alpha-blended). [filter] is the
   /// texture's own (its T3Texture sidecar's `filter`, `mipCount`, `wrapU/V`;
-  /// null: point-sampled, clamped).
+  /// null: point-sampled, clamped). [softDepth]: `Emitter - Soft Depth
+  /// Test`, the SOFT_DEPTH_TEST program (ps 3478), whose alpha fades by the
+  /// opaque depth behind the particle ([apply]'s `far`).
   static Future<ParticleDraw> create({
     required String name,
     required String? texture,
     required int blendMode,
     ParticleTextureFilter? filter,
+    bool softDepth = false,
   }) async {
     final additive = blendMode == 5 || blendMode == 8;
     final material = await loadFmatMaterial(
-      additive
-          ? 'assets/materials/tt_particle_add.fmat'
-          : 'assets/materials/tt_particle.fmat',
+      'assets/materials/tt_particle${additive ? '_add' : ''}'
+      '${softDepth ? '_soft' : ''}.fmat',
       package: 'mcsm_look_scene',
     );
     if (texture != null) {
@@ -80,7 +85,7 @@ class ParticleDraw {
     );
     final node = Node(name: name, mesh: Mesh(geometry, material))
       ..visible = false;
-    return ParticleDraw._(node, geometry, material);
+    return ParticleDraw._(node, geometry, material, softDepth);
   }
 
   final Node node;
@@ -90,12 +95,16 @@ class ParticleDraw {
   Float32List _positions = Float32List(0);
 
   /// Uploads [quads] (or hides the node when there are none or [visible] is
-  /// false) with this frame's exposure and scene fog.
+  /// false) with this frame's exposure and scene fog. [far]: the camera's
+  /// far clip, which the soft-depth program divides both depths by
+  /// (sCameraParams.w, BufferCamera +0x5c = Camera +0x178 [EXE 0x67bf16,
+  /// 0x67c0ad]).
   void apply(
     ParticleQuads quads, {
     required bool visible,
     required double exposure,
     required ({bool enabled, double near, double far, Vector4 color}) fog,
+    double far = 600,
   }) {
     final n = quads.count * 6;
     node.visible = visible && n > 0;
@@ -139,6 +148,12 @@ class ParticleDraw {
         'fog_params',
         Vector4(fog.near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
       );
+    if (softDepth) {
+      material.parameters.setVec4(
+        'soft_params',
+        Vector4(2000 / (far > 1e-6 ? far : 1e-6), 0, 0, 0),
+      );
+    }
   }
 }
 
@@ -181,6 +196,8 @@ Future<List<Node>> particleWarmNodes({
   for (final asset in const [
     'assets/materials/tt_particle.fmat',
     'assets/materials/tt_particle_add.fmat',
+    'assets/materials/tt_particle_soft.fmat',
+    'assets/materials/tt_particle_add_soft.fmat',
   ]) {
     final m = await loadFmatMaterial(asset, package: 'mcsm_look_scene');
     onMaterial?.call(m);

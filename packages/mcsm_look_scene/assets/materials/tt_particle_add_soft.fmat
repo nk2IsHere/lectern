@@ -1,0 +1,45 @@
+// mcsm particles: S1's Particle.fx (vs 3618 / 3586, ps 3456) as GameApp.exe draws
+// blended particles in Main_Alpha (research/2026-10-13/REPORT-particles.md §3):
+// unlit, the texture × the vertex colour (already × 2 and the colour curve), fog
+// after it, then exposure; z-test on, z-write off, no culling; not in the glow
+// mask. Quads are expanded on the CPU (mcsm_particles' fill). Blend: additive.
+// Emitter - Soft Depth Test (SOFT_DEPTH_TEST, ps 3478): the alpha fades out as the
+// particle nears the opaque scene behind it, a × sat((sceneDepth − z)/far · 2000).
+material {
+  name: "TtParticleAddSoft",
+  shading_model: unlit,
+  blending: additive,
+  culling: none,
+  depth_write: false,
+  // The opaque linear depth (planar view depth, world units).
+  engine_inputs: [scene_depth],
+  parameters: [
+    // x: exposure 2^Exposure, y: fog on
+    { type: vec4, name: misc, default: [1, 0, 0, 0] },
+    { type: vec4, name: fog_color, default: [0, 0, 0, 0] },
+    // x: near, y: 1/max(far − near, 1e-6)
+    { type: vec4, name: fog_params, default: [0, 1, 0, 0] },
+    // x: 2000/far (the camera's far clip, sCameraParams.w)
+    { type: vec4, name: soft_params, default: [0, 0, 0, 0] },
+    { type: sampler2d, name: diffuse_map, hint: default_white },
+  ],
+}
+
+fragment {
+
+  // ps 3478: c = tex · o0; rgb = lerp(c.rgb, fog, f) · sExposure; a = c.a × the
+  // soft fade: sat((sLinearDepthMap − z/far) · 2000), both depths over far. The
+  // result is gamma-space, written as is (S1 blends in display space).
+  void Surface(inout MaterialInputs material) {
+    vec4 c = texture(diffuse_map, GetUV0()) * GetVertexColor();
+    // highp: the soft fade scales a depth difference by 2000/far.
+    highp float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
+    float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
+              material_params.fog_color.a * material_params.misc.y;
+    vec3 col = mix(c.rgb, material_params.fog_color.rgb, f);
+    col = max(col * material_params.misc.x, vec3(0.0));
+    highp float soft = clamp((GetSceneDepth(vec2(0.0)) - depth) * material_params.soft_params.x, 0.0, 1.0);
+    material.base_color = vec4(max(col, vec3(0.0)), clamp(c.a * soft, 0.0, 1.0));
+    PrepareMaterial(material);
+  }
+}

@@ -407,4 +407,16 @@ void main() {
       expect(e.fill(close).count, 0);
     });
   });
+
+  test(
+    'Soft Depth Test is read (off by default, as module_particleemitter)',
+    () {
+      expect(_params(const {}).softDepthTest, isFalse);
+      // fx_enderMiteSparkles, fx_fogBlurry: 6d8f6c5aa4794c52 true.
+      expect(
+        _params({'Emitter - Soft Depth Test': true}).softDepthTest,
+        isTrue,
+      );
+    },
+  );
 }

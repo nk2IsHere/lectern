@@ -27,7 +27,7 @@ class EmitterParams {
   final Object? Function(String key) _value;
 
   late bool enabled, killOnDisable, preRoll, randomizeInitial, localSpace;
-  late bool rotationRandomDir, faceDirection, animationSmooth;
+  late bool rotationRandomDir, faceDirection, animationSmooth, softDepthTest;
   late int maxParticles, alphaMode;
   late ParticleGeometry geometry;
   late ParticleSort sort;
@@ -62,6 +62,9 @@ class EmitterParams {
     rotationRandomDir = _bool('Emitter - PP Rotation Random Dir', true);
     faceDirection = _bool('Emitter - PP Face Direction', false);
     animationSmooth = _bool('Emitter - Sprite Animation Smooth', false);
+    // Emitter +0x8b, a bucket-key field; the draw takes SOFT_DEPTH_TEST
+    // (0x99dd80): its alpha fades by the opaque depth behind it.
+    softDepthTest = _bool('Emitter - Soft Depth Test', false);
     maxParticles = _num('Emitter - Max Particles', 1).toInt();
     alphaMode = _enum('Emitter - Alpha Mode', -1);
     geometry = switch (_enum('Emitter - Geometry Type', 1)) {

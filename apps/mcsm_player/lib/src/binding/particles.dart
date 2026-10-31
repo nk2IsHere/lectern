@@ -143,6 +143,7 @@ class ParticleBinding {
       texture: texture == null ? null : '$slice/textures/$texture',
       blendMode: emitter.blendMode,
       filter: texture == null ? null : _filterOf(slice, texture),
+      softDepth: params.softDepthTest,
     );
     // Ruling (REPORT-particles §5 target 8, cross-bucket order not
     // traced): particles draw after the scene's blended meshes, sprite
@@ -293,6 +294,7 @@ class ParticleBinding {
         look?.sceneFog ??
         (enabled: false, near: 0.0, far: 0.0, color: Vector4.zero());
     final cam = camera == null ? null : _telltaleCamera(camera);
+    final far = camera?.fovFar ?? 600;
     for (final e in _emitters) {
       // A VFX group's emitters draw only while their agent is shown: an
       // AgentHide of the agent takes its particles off the screen [ORACLE
@@ -334,6 +336,7 @@ class ParticleBinding {
         visible: true,
         exposure: exposure,
         fog: fog,
+        far: far,
       );
     }
   }
