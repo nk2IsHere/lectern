@@ -47,6 +47,11 @@ class _PlayerHostState extends State<PlayerHost> {
   @override
   void dispose() {
     _devicesTimer?.cancel();
+    // The host going away ends its session (its sim isolate, recording and
+    // audio): the app quits through exit(), but a test's teardown only
+    // unmounts it, and the next test's session used to load beside a live
+    // one.
+    unawaited(_session?.close());
     super.dispose();
   }
 

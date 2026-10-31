@@ -57,12 +57,43 @@ Future<void> pressKey(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyEvent(key);
 }
 
+/// Pumps until [ok], failing after [seconds] with the app's state and the
+/// player's last log lines (how far the session got).
+Future<void> waitUntil(
+  WidgetTester tester,
+  bool Function() ok,
+  String what,
+  List<String> logs, {
+  int seconds = 60,
+}) async {
+  final sw = Stopwatch()..start();
+  while (!ok()) {
+    if (sw.elapsed.inSeconds > seconds) {
+      final tail = logs.length > 20 ? logs.sublist(logs.length - 20) : logs;
+      fail(
+        'timed out waiting for $what after ${sw.elapsed.inSeconds} s '
+        '(app ${tester.binding.lifecycleState}, focus '
+        '${FocusManager.instance.primaryFocus}); the last player log '
+        'lines:\n  ${tail.join('\n  ')}',
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
 /// Real time with the game on its own isolate (perf plan C2-2), in the
 /// macOS app: `flutter test integration_test/realtime_isolate_test.dart -d
 /// macos` (unattended with tools/toolchain/env.sh's MCSM_BACKGROUND=1). The
 /// player's own keys reach the sim (F1 panel, F12 dump, F5 save), an input
 /// is shown one frame later than in one isolate (the pipelining), and a
 /// crash on the sim shows its error with the panel still live.
+///
+/// The gate runs it under heavy.sh (nice 15) beside other agents' jobs. Its
+/// second session's load used to wait past 120 s there ("timed out waiting
+/// for the session", 2026-10-30/31): the texture mip chains and the .fscene
+/// parse ran on utility-QoS threads, which in a niced process rank below
+/// every other niced job (mcsm_jobs `processNiced`, flutter_scene P22b).
+/// Window focus never mattered: an unattended window never activates.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -76,7 +107,14 @@ void main() {
   }
 
   testWidgets('keys, latency and a crash across isolates', (tester) async {
-    final logs = <String>[];
+    // The player's log, and the same lines with the test's time.
+    final logs = <String>[], timed = <String>[];
+    final clock = Stopwatch()..start();
+    void log(String m) {
+      logs.add(m);
+      timed.add('${clock.elapsedMilliseconds} ms: $m');
+    }
+
     final a = PlayerArgs.parse([
       '--slice=$_slice',
       '--saves=off',
@@ -85,25 +123,13 @@ void main() {
       '--seed=1',
       '--background=on',
     ]);
-    await tester.pumpWidget(PlayerHost(a, log: logs.add));
+    await tester.pumpWidget(PlayerHost(a, log: log));
 
     Future<void> until(
       bool Function() ok,
       String what, {
       int seconds = 60,
-    }) async {
-      final sw = Stopwatch()..start();
-      while (!ok()) {
-        if (sw.elapsed.inSeconds > seconds) {
-          fail(
-            'timed out waiting for $what '
-            '(app ${binding.lifecycleState}, focus '
-            '${FocusManager.instance.primaryFocus})',
-          );
-        }
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-    }
+    }) => waitUntil(tester, ok, what, timed, seconds: seconds);
 
     await until(
       () => find.byType(PlayerApp).evaluate().isNotEmpty,
@@ -250,7 +276,14 @@ void main() {
   // closed run trace or apply to the closed session ("Bad state: StreamSink
   // is closed", which the app's zone turned into exit(1)).
   testWidgets('back to the launcher while the sim steps', (tester) async {
-    final logs = <String>[];
+    // The player's log, and the same lines with the test's time.
+    final logs = <String>[], timed = <String>[];
+    final clock = Stopwatch()..start();
+    void log(String m) {
+      logs.add(m);
+      timed.add('${clock.elapsedMilliseconds} ms: $m');
+    }
+
     final a = PlayerArgs.parse([
       '--slice=$_slice',
       '--saves=off',
@@ -259,24 +292,12 @@ void main() {
       '--seed=1',
       '--background=on',
     ]);
-    await tester.pumpWidget(PlayerHost(a, log: logs.add));
+    await tester.pumpWidget(PlayerHost(a, log: log));
     Future<void> until(
       bool Function() ok,
       String what, {
       int seconds = 60,
-    }) async {
-      final sw = Stopwatch()..start();
-      while (!ok()) {
-        if (sw.elapsed.inSeconds > seconds) {
-          fail(
-            'timed out waiting for $what '
-            '(app ${binding.lifecycleState}, focus '
-            '${FocusManager.instance.primaryFocus})',
-          );
-        }
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-    }
+    }) => waitUntil(tester, ok, what, timed, seconds: seconds);
 
     await until(
       () => find.byType(PlayerApp).evaluate().isNotEmpty,
