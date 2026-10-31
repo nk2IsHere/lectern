@@ -6,6 +6,7 @@
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'package:mcsm_flow/mcsm_flow.dart' show DlgStartName, TextNode;
+import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 import 'lua/objects.dart' show luaString, symbolOfLua;
@@ -109,4 +110,20 @@ class AgentText {
       _ => '',
     };
   }
+}
+
+/// The playback fraction a Text2 agent linked to a subtitle line shows
+/// (0x6d1e20, the branch for Percent To Display ≥ 1): with the linked
+/// resource controller's length over 0.75 s, `time / (length − 0.75)`
+/// saturated, else 1 (float32 as the exe). Null without a link; the draw
+/// then takes Percent To Display alone (`textPlayback`, mcsm_look).
+double? textLineProgress(GameAgent a) {
+  final rc = a.textLine?.controller;
+  if (rc == null) return null;
+  final len = f32(rc.length);
+  if (!(len > 0.75)) return 1;
+  var p = f32(f32(rc.time) / f32(len - 0.75));
+  if (!(p >= 0)) p = 0;
+  if (f32(p - 1) >= 0) p = 1;
+  return p;
 }

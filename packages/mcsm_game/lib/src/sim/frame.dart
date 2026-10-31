@@ -229,6 +229,7 @@ final class DrawFrame {
     this.shownHidden = false,
     this.cameras = const {},
     this.texts = const {},
+    this.textLines = const {},
     this.cursor = (x: 0, y: 0),
     this.cursorHidden = false,
     this.cursorLook,
@@ -248,6 +249,11 @@ final class DrawFrame {
 
   /// World texts' strings that changed, by entry index.
   final Map<int, String> texts;
+
+  /// The drawn scenes' texts linked to a subtitle line, by entry index:
+  /// the line's playback fraction ([textLineProgress]), all of them each
+  /// frame.
+  final Map<int, double> textLines;
 
   final ({double x, double y}) cursor;
   final bool cursorHidden;

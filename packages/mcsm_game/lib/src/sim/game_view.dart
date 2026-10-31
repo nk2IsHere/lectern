@@ -163,6 +163,7 @@ class GameView {
     shownHidden = d.shownHidden;
     cameras = d.cameras;
     texts.addAll(d.texts);
+    textLines = d.textLines;
     cursor = d.cursor;
     cursorHidden = d.cursorHidden;
     cursorLook = d.cursorLook;
@@ -188,6 +189,13 @@ class GameView {
     }
     return null;
   }
+
+  /// The drawn texts linked to a subtitle line: each one's playback
+  /// fraction this frame ([DrawFrame.textLines]).
+  Map<int, double> textLines = const {};
+
+  /// [a]'s linked line's playback fraction, null when it has no line.
+  double? textLineOf(ViewAgent a) => textLines[a.data.index];
 
   /// The string [a] shows (its world text), "" when none was sent.
   String textOf(ViewAgent a) => texts[a.data.index] ?? '';

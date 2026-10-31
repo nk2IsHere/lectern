@@ -68,12 +68,24 @@ void bindSubtitleApi(LuaContext ctx) {
     L.push(id == null ? '' : '$id');
     return 1;
   });
+  // SubtitleBindDisplayAgent(id, agent) (0x72c900 → 0x6da180): with both
+  // found, the agent's text links the subtitle's resource controller
+  // (Text +0xb0, 0x6dad20), whose time and length then pace its playback
+  // (0x6d1e20, [textLineProgress]). SubtitleUnbindDisplayAgent (0x72c9f0)
+  // clears the link, whichever line it held.
+  void link(LuaThread L, {required bool bind}) {
+    final agent = ctx.toAgent(L.arg(2));
+    final s = sub(L);
+    if (s == null || agent == null) return;
+    agent.textLine = bind ? s.binding : null;
+  }
+
   b('SubtitleBindDisplayAgent', (L) {
-    L.setTop(0);
+    link(L, bind: true);
     return 0;
   });
   b('SubtitleUnbindDisplayAgent', (L) {
-    L.setTop(0);
+    link(L, bind: false);
     return 0;
   });
 }

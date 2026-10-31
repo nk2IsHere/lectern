@@ -4,6 +4,7 @@
 // (0x6d1ff0) and the glyph quads with their drop shadows (0x9fa890,
 // 0xa08af0). Everything is in layout pixels, x right, y up.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:vector_math/vector_math.dart';
 
@@ -122,6 +123,7 @@ class TextQuad {
     this.v1,
     this.color, {
     this.image,
+    this.index = 0,
   });
 
   /// A font page, or -1 for an inline image.
@@ -133,6 +135,11 @@ class TextQuad {
   final List<double> corners;
   final double u0, v0, u1, v1;
   final Vector4 color;
+
+  /// The quad's place in the text's quad order (all pages; a shadow has
+  /// its glyph's): the playback draws the quads below a limit
+  /// ([textQuadLimit]).
+  final int index;
 
   double get left => math.min(corners[0], corners[2]);
   double get right => math.max(corners[4], corners[6]);
@@ -153,8 +160,19 @@ class TextLayout {
     this.boxMinY = 0,
     this.boxMaxX = 0,
     this.boxMaxY = 0,
+    this.pageQuads = const [0, 0],
+    this.page = 0,
   });
   final List<TextLine> lines;
+
+  /// The cumulative quad counts of the pages (T+0x94): `pageQuads[k]` quads
+  /// come before page k; the last entry is the total (T+0x98).
+  final List<int> pageQuads;
+
+  /// The page laid out ([lines], [quads]).
+  final int page;
+
+  int get pageCount => pageQuads.length - 1;
 
   /// The Text Background box's extents in layout pixels (0x6d1ff0): from
   /// (0,0,0,0) — it always contains the anchor — each line's top before and
@@ -194,8 +212,8 @@ class _Word {
 /// 1 Left, 2 Centered, 3 Right; [vAlign]: 0 None, 1 Top, 2 Middle, 3 Bottom.
 /// [imageSize]: an inline image texture's size in texels (null: unknown, the
 /// image takes no room and draws nothing).
-/// Not modelled: the CJK break rules, the `font` tag, Max Lines pages and
-/// Percent To Display (everything shows).
+/// [page]: the Max Lines page laid out (0x9bbe40; [textPage] picks it), the
+/// others only counted. Not modelled: the CJK break rules, the `font` tag.
 TextLayout layoutText(
   String text,
   TextFont font,
@@ -204,6 +222,7 @@ TextLayout layoutText(
   int hAlign = 1,
   int vAlign = 2,
   int maxLines = 0,
+  int page = 0,
   (double, double)? Function(String texture)? imageSize,
 }) {
   final units = _markup(text, style);
@@ -283,18 +302,50 @@ TextLayout layoutText(
     lw += w.width;
   }
   if (lines.length > 1 && lines.last.isEmpty) lines.removeLast();
-  // Max Lines To Display: the first page (later pages: INFERRED, not
-  // modelled — TextAdvancePage).
-  if (maxLines > 0 && lines.length > maxLines) {
-    lines.removeRange(maxLines, lines.length);
+  // Centred and right-aligned lines drop a trailing space (0x9bb020).
+  final trim = hAlign == 2 || hAlign == 3;
+  for (final line in lines) {
+    if (trim && line.isNotEmpty && line.last.isSpace) line.removeLast();
+  }
+  // Max Lines To Display: pages of that many lines (≤ 0: one page), with
+  // their cumulative element counts (0x9bc3c0–0x9bc612). Every character
+  // counts, spaces too, though a space draws nothing [ORACLE 2026-10-31:
+  // the Ep105 subtitle "I killed you once, I can do it again." reveals 2·37
+  // characters per unit of its line, Text Playback Speed 2]; newlines
+  // don't (INFERRED), images do (INFERRED).
+  int quadsOf(List<_Word> line) {
+    var n = 0;
+    for (final w in line) {
+      for (final u in w.units) {
+        if (!u.isNewline) n++;
+      }
+    }
+    return n;
   }
 
+  final perPage = maxLines > 0 ? maxLines : lines.length;
+  final pageQuads = <int>[0];
+  for (var i = 0; i < lines.length; i += perPage) {
+    var n = pageQuads.last;
+    for (final l in lines.skip(i).take(perPage)) {
+      n += quadsOf(l);
+    }
+    pageQuads.add(n);
+  }
+  final shownPage = page.clamp(0, pageQuads.length - 2);
+  if (pageQuads.length > 2) {
+    final from = shownPage * perPage;
+    final keep = lines.sublist(from, math.min(from + perPage, lines.length));
+    lines
+      ..clear()
+      ..addAll(keep);
+  }
+  var quadIndex = pageQuads[shownPage];
+
   // Line metrics (0x9bb020) and the page (0x9bbe40).
-  final trim = hAlign == 2 || hAlign == 3;
   final metrics = <({double width, double h, double base, int d})>[];
   final leading = style.leading;
   for (final line in lines) {
-    if (trim && line.isNotEmpty && line.last.isSpace) line.removeLast();
     var w = 0.0;
     for (final e in line) {
       w += e.width;
@@ -365,6 +416,7 @@ TextLayout layoutText(
       final by = y + m.base - v;
       for (final u in e.units) {
         if (u.isNewline) continue;
+        final idx = quadIndex++;
         if (u.isImage) {
           // The image element's draw (0xa05380 → 0x9fa7a0): bottom at the
           // line's baseline (y + d) + dy × Image Scale, texture size × Image
@@ -386,6 +438,7 @@ TextLayout layoutText(
                 1,
                 c,
                 image: u.image,
+                index: idx,
               );
             }
 
@@ -425,6 +478,7 @@ TextLayout layoutText(
               g.right + hu,
               g.bottom + hv,
               c,
+              index: idx,
             );
           }
 
@@ -451,7 +505,67 @@ TextLayout layoutText(
     boxMinY: minY,
     boxMaxX: maxX,
     boxMaxY: maxY,
+    pageQuads: pageQuads,
+    page: shownPage,
   );
+}
+
+final _f32 = Float32List(1);
+double _r(double x) => (_f32..[0] = x)[0];
+
+/// The fraction of a text its draw shows (0x6d1e20): Percent To Display
+/// below 1 gives `sat(pct + 1e-6)`; otherwise a linked subtitle line's
+/// progress ([line], the game's `time / (length − 0.75)` saturated, or 1),
+/// else 1. Float32 as the exe.
+double textPlayback(double percent, double? line) {
+  final pct = _r(percent);
+  if (1.0 > pct) {
+    var p = _r(pct + _r(1e-6));
+    if (!(p >= 0)) p = 0;
+    if (_r(p - 1) >= 0) p = 1;
+    return p;
+  }
+  return line ?? 1;
+}
+
+/// The page a text shows at playback fraction [p] (0x6d2760 → 0x9bc830):
+/// page 0 without a linked line; with one, the last page whose start
+/// (`pageQuads[k] / total`, float32) is at most [p].
+int textPage(List<int> pageQuads, double p, {required bool linked}) {
+  if (!linked) return 0;
+  final count = pageQuads.length;
+  final total = pageQuads.last.toDouble();
+  var i = 0;
+  while (i < count && !(_r(pageQuads[i] / total) > p)) {
+    i++;
+  }
+  i--;
+  if (i <= 0) i = 0;
+  return math.min(i, count - 2);
+}
+
+/// The quads the draw shows of [layout]'s page at playback fraction [p]
+/// and Text Playback Speed [speed] (0x6d45ef–0x6d46db): every quad of the
+/// page for p ≥ 1, else the first `min(n, trunc((p − a)/(b − a) · speed ·
+/// n))` (at least 0), a and b the page's start and end fractions; the
+/// result is a [TextQuad.index] bound (quads below it draw).
+int textQuadLimit(TextLayout layout, double p, double speed) {
+  final q = layout.pageQuads, k = layout.page;
+  final start = q[k];
+  var n = q[k + 1] - start;
+  if (1.0 > p) {
+    final total = _r(q.last.toDouble());
+    final a = _r(start / total);
+    final b = _r(_r(q[k + 1] / total) - a);
+    final m = _r(_r(_r(_r(p - a) / b) * _r(speed)) * n);
+    // cvttss2si: NaN or out of int32 range gives 0x80000000.
+    final t = m.isFinite && m > -2147483649.0 && m < 2147483648.0
+        ? m.truncate()
+        : -0x80000000;
+    if (t < n) n = t;
+    if (n < 0) n = 0;
+  }
+  return start + n;
 }
 
 /// The Text Background mesh (0x9be8e0; REPORT-ui-traces (a)) in layout

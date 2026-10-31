@@ -9,6 +9,7 @@ import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes.dart';
 import '../session.dart';
+import '../text2.dart' show textLineProgress;
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'pose_store.dart';
@@ -373,11 +374,20 @@ class FrameExtractor {
         _textsOf(sh, sh.toLowerCase().startsWith('ui_'), texts);
       }
     }
+    // Texts linked to a subtitle line pace their playback by its time.
+    final textLines = <int, double>{};
+    for (final name in [...drawn, ?shownName]) {
+      for (final a in game.scenes.scene(name)?.agents ?? const <GameAgent>[]) {
+        if (a.textLine == null || !a.alive) continue;
+        textLines[a.data.index] = textLineProgress(a)!;
+      }
+    }
     return DrawFrame(
       shownCamera: shownCamera,
       shownHidden: shown?.hidden ?? false,
       cameras: cameras,
       texts: texts,
+      textLines: textLines,
       cursor: game.cursor,
       cursorHidden: game.cursorHidden,
       cursorLook: game.cursorLook,

@@ -152,7 +152,7 @@ class WorldTextBinding {
 
   /// The numbers a text's meshes are built from, this pass ([_update]),
   /// and their bits.
-  static final _key = Float64List(43);
+  static final _key = Float64List(45);
   static final _keyBits = _key.buffer.asUint64List();
 
   Future<void> _update(ViewAgent a, _WorldText w) async {
@@ -314,6 +314,13 @@ class WorldTextBinding {
         ..scaleByVector3(Vector3(np.x * s, np.y * s, np.z * s));
     }
     final maxLines = v.number('Text Max Lines To Display', 0).toInt();
+    // The playback (REPORT-text2-render §6.4): a subtitle's text shows as
+    // much of its page as its line has played (0x6d1e20, 0x6d45ef).
+    final line = _game.textLineOf(a);
+    final playback = textPlayback(v.number('Text Percent To Display', 1), line);
+    final speed = v.number('Text Playback Speed', 5);
+    var page = w.page;
+    var limit = w.limit;
     final extrude = (
       math.max(v.number('Text Extrude X', 2), 0.0),
       math.max(v.number('Text Extrude Y', 2), 0.0),
@@ -345,33 +352,72 @@ class WorldTextBinding {
     k[n++] = minH;
     k[n++] = extrude.$1;
     k[n++] = extrude.$2;
+    final pageAt = n++, limitAt = n++;
+    k[pageAt] = page.toDouble();
+    k[limitAt] = limit.toDouble();
     assert(n == k.length);
     final prev = w.keyBits;
-    var same = text == w.text && fontFile == w.font && prev != null;
-    for (var j = 0; same && j < _keyBits.length; j++) {
-      same = _keyBits[j] == prev![j];
+    bool sameKey() {
+      var same = text == w.text && fontFile == w.font && prev != null;
+      for (var j = 0; same && j < _keyBits.length; j++) {
+        same = _keyBits[j] == prev![j];
+      }
+      return same;
     }
-    if (!same) {
+
+    // The page and the quads shown follow the layout's page table: when
+    // only they may have moved, the last layout tells (re-laid out when the
+    // page changes, as 0x6d2760 does).
+    TextLayout layoutPage(int p) => layoutText(
+      text,
+      font,
+      style,
+      width: width,
+      hAlign: hAlign,
+      vAlign: vAlign,
+      maxLines: maxLines,
+      page: p,
+      imageSize: _textureSize,
+    );
+    var layout = w.layout;
+    k[pageAt] = w.page.toDouble();
+    k[limitAt] = w.limit.toDouble();
+    if (layout == null || !sameKey()) layout = layoutPage(w.page);
+    page = textPage(layout.pageQuads, playback, linked: line != null);
+    if (page != layout.page) layout = layoutPage(page);
+    limit = textQuadLimit(layout, playback, speed);
+    k[pageAt] = page.toDouble();
+    k[limitAt] = limit.toDouble();
+    if (!sameKey()) {
       w
         ..text = text
         ..font = fontFile
-        ..keyBits = Uint64List.fromList(_keyBits);
-      final layout = layoutText(
-        text,
-        font,
-        style,
-        width: width,
-        hAlign: hAlign,
-        vAlign: vAlign,
-        maxLines: maxLines,
-        imageSize: _textureSize,
-      );
+        ..keyBits = Uint64List.fromList(_keyBits)
+        ..layout = layout
+        ..page = page
+        ..limit = limit;
+      final all = layout.pageQuads[layout.page + 1];
+      final shown = limit >= all
+          ? layout
+          : TextLayout(
+              layout.lines,
+              [
+                for (final q in layout.quads)
+                  if (q.index < limit) q,
+              ],
+              boxMinX: layout.boxMinX,
+              boxMinY: layout.boxMinY,
+              boxMaxX: layout.boxMaxX,
+              boxMaxY: layout.boxMaxY,
+              pageQuads: layout.pageQuads,
+              page: layout.page,
+            );
       w.draw.pagePath = (i) => '$_slice/fonts/${_stem(fontFile)}/$i.png';
       w.draw.imagePath = (t) {
         final f = File('$_slice/textures/${_stem(t)}.png');
         return f.existsSync() ? f.path : null;
       };
-      await w.draw.set(layout, model);
+      await w.draw.set(shown, model);
       await w.draw.setBox(
         background
             ? textBackgroundBox(
@@ -432,6 +478,11 @@ class _WorldText {
   String? text;
   String? font;
   Uint64List? keyBits;
+
+  /// The last layout, its page and the quad bound drawn (the playback).
+  TextLayout? layout;
+  int page = 0;
+  int limit = 0;
 
   /// The last dialog text (Lua bytes) and its UTF-8 decoding.
   String? raw;

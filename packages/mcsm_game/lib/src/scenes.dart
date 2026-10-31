@@ -45,7 +45,8 @@ class GameAgent {
       ..list(children, w.ref)
       ..values(destroyCallbacks)
       ..map(additionalNodes, w.str, w.ref)
-      ..map(baseLayers, w.str, w.ref);
+      ..map(baseLayers, w.str, w.ref)
+      ..ref(textLine);
   }
 
   void snapRead(SnapReader r) {
@@ -61,6 +62,7 @@ class GameAgent {
     r.listInto(destroyCallbacks, r.ref<Object>);
     r.mapInto(additionalNodes, r.str, r.ref<Vec>);
     r.mapInto(baseLayers, r.str, r.ref<ChoreHandle>);
+    textLine = r.ref<ResourceBinding?>();
     selectableBoxCache = null;
     placedBox = null;
   }
@@ -100,6 +102,12 @@ class GameAgent {
   GameAgent? parent;
   int parentNode = 0;
   final children = <GameAgent>[];
+
+  /// The line a Text2 agent shows as a subtitle (Text +0xb0): the
+  /// subtitle's resource controller, set by `SubtitleBindDisplayAgent`
+  /// (0x72c900 → 0x6da180 → 0x6dad20), cleared by the unbind. Its time and
+  /// length pace the text's playback ([textLineProgress]).
+  ResourceBinding? textLine;
 
   /// `AgentAddOnDestroyCallback` functions (agent +0x24).
   final destroyCallbacks = <Object>[];
