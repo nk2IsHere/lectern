@@ -1,6 +1,9 @@
-/// A seeded xorshift128 for the emitter's draws. The exe's rand sequence is
-/// not reproduced (REPORT-particles: per-particle draws only shape the
-/// distribution); seeding keeps captures deterministic.
+/// A seeded xorshift128 for the emitter's draws. The exe draws every spawn
+/// random from the engine's never-seeded shared generator 0xda3f94, whose
+/// position is everything drawn since launch (other emitters, idle starts),
+/// so its sequence can't be reproduced (visual.md "Spawn randoms", mods row
+/// 62); the draws only shape the distribution, and seeding keeps captures
+/// deterministic.
 class ParticleRng {
   ParticleRng(int seed)
     : _x = 123456789 ^ (seed & 0xffffffff),
