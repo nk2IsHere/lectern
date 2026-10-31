@@ -157,15 +157,23 @@ void main() {
   });
 
   test(
-    '--input and --seed; the D1 driver\'s --entry and --choice are gone',
+    '--input and --seed (unset is null, 0 refused); the D1 driver\'s '
+        '--entry and --choice are gone',
     () {
       final a = PlayerArgs.parse(['--slice=/s']);
-      expect((a.input, a.seed), (null, 0));
+      expect((a.input, a.seed), (null, null));
       final b = PlayerArgs.parse(['--slice=/s', '--input=/x.json', '--seed=7']);
       expect((b.input, b.seed), ('/x.json', 7));
-      for (final gone in ['--entry=d1', '--choice=1@19']) {
+      // Seed 0 would stick the engine RNG at 0, which the exe's time() can't
+      // (lua-runtime.md "The all-zero state").
+      for (final bad in [
+        '--entry=d1',
+        '--choice=1@19',
+        '--seed=0',
+        '--seed=x',
+      ]) {
         expect(
-          () => PlayerArgs.parse(['--slice=/s', gone]),
+          () => PlayerArgs.parse(['--slice=/s', bad]),
           throwsA(isA<UsageError>()),
         );
       }

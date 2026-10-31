@@ -28,7 +28,7 @@ void main() {
 
   test('Escape in free walk pauses the scene music; Escape again resumes '
       'it', () {
-    final s = GameSession(_slice, log: (_) {}, time: () => 0)
+    final s = GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true;
     final audio = SliceAudio.load(_slice);

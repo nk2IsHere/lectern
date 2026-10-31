@@ -28,7 +28,6 @@ class PlayerArgs {
     this.glow,
     this.input,
     this.seed,
-    this.seedGiven,
     this.startAt,
     this.route,
     this.routes,
@@ -290,11 +289,12 @@ class PlayerArgs {
   /// An input script (mcsm_game's InputScript) fed to the session.
   final String? input;
 
-  /// The session's time source (`os.time`, `RandomSeed(0)`): capture runs
-  /// use it; real time uses it when given ([seedGiven]), else a route's or
-  /// the start epoch.
-  final int seed;
-  final bool seedGiven;
+  /// The run's time() seed (`os.time`, `RandomSeed(0)`: the seed plus the
+  /// game clock's whole seconds), when given. Unset, a replayed route keeps
+  /// its header's, a capture takes mcsm_game's fixedTimeSeed and a live run
+  /// the start's epoch seconds, as the exe's time(). Never 0: the exe's
+  /// time() never is, and 0 sticks the engine RNG at 0.
+  final int? seed;
 
   /// Fast-forward to this target before playing (`chore:<name>`,
   /// `line:<text>`, `t:<seconds>`; debug tools spec R6–R7).
@@ -487,9 +487,17 @@ class PlayerArgs {
         final v => throw UsageError('--glow wants on or off, got "$v"'),
       },
       opts['input'],
-      int.tryParse(opts['seed'] ?? '0') ??
-          (throw UsageError('--seed wants an integer')),
-      opts.containsKey('seed'),
+      switch (opts['seed']) {
+        null => null,
+        final v => switch (int.tryParse(v)) {
+          null => throw UsageError('--seed wants an integer'),
+          0 => throw UsageError(
+            '--seed=0 leaves the engine RNG stuck at 0 (the exe\'s time() '
+            'is never 0)',
+          ),
+          final n => n,
+        },
+      },
       opts['start-at'],
       opts['route'],
       opts['routes'],

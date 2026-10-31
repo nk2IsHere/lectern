@@ -34,9 +34,10 @@ void main() {
       ? false
       : 'no slice at $_slice';
 
-  GameSession boot() => GameSession(_slice, log: (_) {}, time: () => 0)
-    ..boot()
-    ..focused = true;
+  GameSession boot() =>
+      GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)
+        ..boot()
+        ..focused = true;
 
   test('targets parse: chore:, line:, t:', () {
     expect(FastForwardTarget.parse('t:12.5').time, 12.5);

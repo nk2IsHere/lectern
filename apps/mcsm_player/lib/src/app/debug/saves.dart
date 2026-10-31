@@ -151,7 +151,7 @@ List<(String, String)> gameSaveRows(GameSession g) {
 launcherData(String slice, String? store) {
   final g = GameSession(
     slice,
-    time: () => 0,
+    timeSeed: fixedTimeSeed,
     store: store == null ? null : UserStore(store, writable: false),
   );
   final saves = gameSaveRows(g);

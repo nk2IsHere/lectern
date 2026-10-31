@@ -16,7 +16,7 @@ final _slice =
 /// docs/superpowers/specs/2026-10-13-player-debug-tools-design.md R8.
 void main() {
   test('the state dump: time, scenes, playing chores, agents, camera, log', () {
-    final g = GameSession(_slice, log: (_) {}, time: () => 0)
+    final g = GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true;
     for (var i = 0; i < 90; i++) {

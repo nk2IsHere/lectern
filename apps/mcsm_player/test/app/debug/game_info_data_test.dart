@@ -16,7 +16,7 @@ final _slice =
 void main() {
   test('info: scenes, playing chores, agents on stage, Lua threads, '
       'dialogs, input', () {
-    final g = GameSession(_slice, log: (_) {}, time: () => 0)
+    final g = GameSession(_slice, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true;
     for (var i = 0; i < 90; i++) {

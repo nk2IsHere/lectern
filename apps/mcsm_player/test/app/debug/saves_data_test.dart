@@ -24,7 +24,11 @@ void main() {
     addTearDown(() => tmp.deleteSync(recursive: true));
     final live = '${tmp.path}/live';
     // A checkpoint on disk: a new game's prologue autosave.
-    final first = GameSession(_slice, time: () => 0, store: UserStore(live));
+    final first = GameSession(
+      _slice,
+      timeSeed: fixedTimeSeed,
+      store: UserStore(live),
+    );
     bootRun(first, const {'kind': 'episode'});
     first.focused = true;
     while (first.runtime.time < 5) {

@@ -43,6 +43,19 @@ typedef SimStart = ({
   double? restoreAt,
 });
 
+/// A run's time() seed (os.time is it plus the game clock's whole seconds):
+/// a replayed route's (its header), else --seed, else a capture's
+/// [fixedTimeSeed] (the same frames every run) or a live run's start epoch
+/// ([now]), as the exe's time(). Never 0 for a new run: the exe's time()
+/// never is, and 0 sticks the engine RNG at 0 (lua-runtime.md "The all-zero
+/// state").
+int runTimeSeed(PlayerArgs a, InputReplay? replay, {DateTime? now}) =>
+    replay?.seed ??
+    a.seed ??
+    (a.capture != null
+        ? fixedTimeSeed
+        : (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000);
+
 /// The game side of a player session.
 class SimHost {
   SimHost._(this.game, this.args, this.extractor, this._log);
@@ -125,17 +138,9 @@ class SimHost {
         scriptPath = a.route;
       }
     }
-    // os.time: fixed in capture runs; in real time the run's seed (a route's,
-    // --seed, else the start epoch) plus the game clock, so a recording
-    // replays the same random numbers (debug tools spec R4). A capture along
-    // a recording runs on its clock as well (it replays the run).
-    final clocked = a.capture == null || replay != null;
-    final seed = a.capture != null && replay == null
-        ? a.seed
-        : (replay?.seed ??
-              (a.seedGiven
-                  ? a.seed
-                  : DateTime.now().millisecondsSinceEpoch ~/ 1000));
+    // os.time: the run's time() seed plus the game clock's whole seconds,
+    // so a recording replays the same random numbers (debug tools spec R4).
+    final seed = runTimeSeed(a, replay);
     // How the run starts (save/load spec R3). A replayed route's start
     // reopens its store snapshot read-only; a live start plays on the user
     // store (--saves) and records a snapshot of it for its replays; a route
@@ -172,7 +177,7 @@ class SimHost {
         log: (m) {
           if (seen.add(m)) log('dev: $m');
         },
-        time: clocked ? () => seed + game.clock.floor() : () => a.seed,
+        time: () => seed + game.clock.floor(),
         dt: 1 / 60,
         // Real time preloads on worker isolates (perf spec R4); captures
         // keep the synchronous loads.
