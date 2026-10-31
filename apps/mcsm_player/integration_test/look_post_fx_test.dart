@@ -191,10 +191,39 @@ void main() {
       vignetteFalloff: 0.65,
       vignetteCenter: -0.3,
     ),
+    // Type 2 (POST_TONEMAP_FILMIC): Ep106 adv_creepyMansionSwampTile and
+    // Ep103 adv_theEndMansion (with levels).
+    'swampTile' => PostKeys(
+      tonemapEnabled: true,
+      tonemapType: 2,
+      filmicPivot: 0.2,
+      filmicShoulder: 0.5,
+      filmicToe: 0.7,
+      vignetteEnabled: true,
+      vignetteFalloff: 2,
+      vignetteCorners: 0.75,
+    ),
+    'theEndMansion' => PostKeys(
+      tonemapEnabled: true,
+      tonemapType: 2,
+      filmicShoulder: 0.15,
+      levelsEnabled: true,
+      levelsBlack: -0.025,
+      levelsWhite: 0.95,
+      vignetteEnabled: true,
+      vignetteFalloff: 2,
+      vignetteCorners: 0.75,
+    ),
     _ => PostKeys(levelsEnabled: true, levelsBlack: -5),
   };
 
-  for (final name in ['wilderness', 'theNetherArrival', 'theEndLevels']) {
+  for (final name in [
+    'wilderness',
+    'theNetherArrival',
+    'theEndLevels',
+    'swampTile',
+    'theEndMansion',
+  ]) {
     testWidgets('FX_PostColor $name: every pixel within ±1 byte of '
         'PostColor.apply', (tester) async {
       final scene = grid();
