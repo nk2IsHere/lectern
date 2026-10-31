@@ -23,7 +23,9 @@ void main() {
     // (dialog UI timers, and chores of later scenes the scripts mention);
     // 4e adds the pause menu's widget template scenes.
     // 4f: + ui_struggle/ui_action and the Lua-built families (montage).
-    expect(files, hasLength(2807)); // with the style guides' idles (sp4e)
+    // 2026-10-31 re-slice (a253673d): + the crafting grid chores,
+    // Struggle, the free run's tiling chores and ui_closingCredits103.
+    expect(files, hasLength(2830));
     final kinds = <ResourceKind, int>{};
     var embedded = 0;
     // Control value types not modelled (none since SkeletonPoseValue and
