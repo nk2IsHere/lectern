@@ -49,9 +49,11 @@ void main(List<String> args) {
   g = GameSession(
     slice,
     time: () => replay == null ? 0 : replay.seed + g.clock.floor(),
-    store: replay == null
-        ? null
-        : UserStore(replay.start!['store']! as String, writable: false),
+    // A new game or debug-menu start records no store.
+    store: switch (replay?.start?['store']) {
+      final String store => UserStore(store, writable: false),
+      _ => null,
+    },
     dt: replay == null ? 1 / 60 : 1 / 30,
     onNewLua: (ctx) => ctx.vm.globals.set(
       'rec',
