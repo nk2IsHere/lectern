@@ -10,7 +10,7 @@ void main() {
   test(
     'the overlay at the first choices: four buttons, the timer; a subtitle at a line',
     () {
-      final s = GameSession(slicePath, time: () => 0)..boot();
+      final s = GameSession(slicePath, timeSeed: fixedTimeSeed)..boot();
       final log = s.runtime.log.lines;
       double? choicesAt, lineAt;
       OverlayModel? atChoices, atLine;

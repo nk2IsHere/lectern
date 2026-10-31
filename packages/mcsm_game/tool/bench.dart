@@ -28,7 +28,7 @@ Future<void> main(List<String> args) async {
   final route = File(
     '${Directory.current.path}/../../apps/mcsm_player/tool/routes/adv_forestTreehouse.json',
   );
-  final s = GameSession(slice, log: (_) {}, time: () => 0)
+  final s = GameSession(slice, log: (_) {}, timeSeed: fixedTimeSeed)
     ..boot()
     ..focused = true;
   final script = InputScriptRunner(

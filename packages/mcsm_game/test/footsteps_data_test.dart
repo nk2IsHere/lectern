@@ -19,7 +19,7 @@ final _ep102 =
 void main() {
   test('Magnus courtyard opening: Griefer5 steps every 0.2 s with its bank, '
       'empty banks play nothing', () {
-    final s = GameSession(_ep102, log: (_) {}, time: () => 0)
+    final s = GameSession(_ep102, log: (_) {}, timeSeed: fixedTimeSeed)
       ..bootDebugScene(
         'Minecraft102',
         'MagnusCourtyard',

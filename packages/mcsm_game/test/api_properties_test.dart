@@ -311,6 +311,28 @@ void main() {
     expect(draws('2.9'), '4098 12326 28782 61694 28924 61898');
   });
 
+  test('a run with no route seeds time() from fixedTimeSeed plus the game '
+      'clock, never the all-zero RNG state', () {
+    // The fixture's default, as the tools and captures have it.
+    expect(f.session.timeSeed, fixedTimeSeed);
+    expect(f.session.time(), fixedTimeSeed);
+    f.session.clock = 2.75;
+    expect(f.session.time(), fixedTimeSeed + 2);
+    f.session.clock = 0;
+    String draws(String seed) {
+      f.out.clear();
+      f.run(
+        'RandomSeed($seed) local t = {} for i = 1, 6 do '
+        't[i] = math.random(1, 65536) - 1 end rec(table.concat(t, " "))',
+      );
+      return f.out.single;
+    }
+
+    // Project.lua's RandomSeed(0) at clock 0: the exe's draws after
+    // RandomSeed(1793318400) [ORACLE 2026-10-31], not seed 0's all zeros.
+    expect(draws('0'), '52702 18258 17220 18525 30631 12147');
+  });
+
   test('a Map<String,PropertySet> insert copies a set given by its handle', () {
     f.run('''
       PropertyCreate("set_y", "Sets", "Map<String,PropertySet,less<String>>")

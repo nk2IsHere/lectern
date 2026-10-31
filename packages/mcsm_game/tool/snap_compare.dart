@@ -22,16 +22,19 @@ void main(List<String> args) {
   final slice = _opt(args, 'slice')!;
   final max = int.tryParse(_opt(args, 'max') ?? '') ?? 60;
   final reg = playerSnapRegistry();
-  final store = switch (_opt(args, 'route')) {
-    final String r => InputReplay.file(r).start?['store'] as String?,
+  final route = switch (_opt(args, 'route')) {
+    final String r => InputReplay.file(r),
     _ => null,
   };
+  final store = route?.start?['store'] as String?;
   GameSession read(String path) {
     final snap = GameSnapshot.open(path)!;
     late final GameSession g;
     g = GameSession(
       slice,
-      time: () => g.clock.floor(),
+      // os.time as the run had it: its route's seed, else a capture's.
+      time: route == null ? null : () => route.seed + g.clock.floor(),
+      timeSeed: route == null ? fixedTimeSeed : null,
       dt: 1 / 60,
       log: (_) {},
       store: store == null ? null : UserStore(store, writable: false),

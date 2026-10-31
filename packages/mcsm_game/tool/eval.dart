@@ -9,7 +9,7 @@ void main(List<String> args) {
   final s = GameSession(
     args[0],
     log: log.add,
-    time: () => 0,
+    timeSeed: fixedTimeSeed,
     onNewLua: (ctx) => ctx.vm.globals.set(
       'rec',
       LuaNative((L) {

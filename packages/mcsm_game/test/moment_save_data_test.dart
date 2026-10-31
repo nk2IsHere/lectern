@@ -18,7 +18,7 @@ void main() {
   test('a moment saved to its own store loads back as LoadGame does', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_moment');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final a = GameSession(_slice, time: () => 0)
+    final a = GameSession(_slice, timeSeed: fixedTimeSeed)
       ..bootDebugEntry('Minecraft101', 'Wilderness', null)
       ..focused = true;
     for (var i = 0; i < 300; i++) {
@@ -33,7 +33,7 @@ void main() {
     );
     final b = GameSession(
       _slice,
-      time: () => 0,
+      timeSeed: fixedTimeSeed,
       store: UserStore(dir.path, writable: false),
     );
     expect(b.bootLoadGame('Minecraft101', '_mcsm_moment.bundle'), isTrue);

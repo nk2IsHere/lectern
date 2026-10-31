@@ -14,7 +14,8 @@
 // nothing prefetched lands and every load is synchronous).
 //
 // `seed` instead of a route boots the slice's seed scene as a capture does
-// (seed 0, focused, 1/60 s frames, no input), e.g. the treehouse opening:
+// (time() seed fixedTimeSeed or --seed=<n>, as the capture's own --seed,
+// focused, 1/60 s frames, no input), e.g. the treehouse opening:
 // `seed --slice=$MCSM_DATA/converted/s1/slices/adv_forestTreehouse --until=40`.
 //
 // --fingerprint writes, per frame, a hash of every agent's chore output
@@ -145,7 +146,10 @@ Future<void> main(List<String> args) async {
   late final GameSession g;
   g = GameSession(
     slice,
-    time: replay == null ? () => 0 : () => replay.seed + g.clock.floor(),
+    time: replay == null ? null : () => replay.seed + g.clock.floor(),
+    timeSeed: replay == null
+        ? int.parse(_opt(args, 'seed') ?? '$fixedTimeSeed')
+        : null,
     // A debug-menu start (the scene bench's routes) records no store.
     store: switch (replay?.start?['store']) {
       final String store => UserStore(store, writable: false),

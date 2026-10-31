@@ -29,8 +29,12 @@ void main() {
         for (final l in File(_baseline).readAsLinesSync())
           jsonDecode(l) as Map<String, Object?>,
       ];
-      final s = GameSession(slicePath, log: (_) {}, time: () => 0, dt: 1 / 60)
-        ..boot();
+      final s = GameSession(
+        slicePath,
+        log: (_) {},
+        timeSeed: fixedTimeSeed,
+        dt: 1 / 60,
+      )..boot();
       final log = s.runtime.log.lines;
       bool taken() => log.any((l) => l['type'] == 'choice');
       while (!taken() && s.clock < 40) {
@@ -108,9 +112,15 @@ void main() {
         for (final l in File(_baseline).readAsLinesSync())
           jsonDecode(l) as Map<String, Object?>,
       ];
-      final s = GameSession(slicePath, log: (_) {}, time: () => 0, dt: 1 / 60)
-        ..boot()
-        ..focused = true;
+      final s =
+          GameSession(
+              slicePath,
+              log: (_) {},
+              timeSeed: fixedTimeSeed,
+              dt: 1 / 60,
+            )
+            ..boot()
+            ..focused = true;
       double start(List<Map<String, Object?>> ls) =>
           ls.firstWhere(
                 (l) =>

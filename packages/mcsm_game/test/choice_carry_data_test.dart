@@ -34,7 +34,7 @@ void main() {
   }
 
   (GameSession, String?) ep102(String choices, {UserStore? store}) {
-    final s = GameSession(_ep102, time: () => 0, store: store);
+    final s = GameSession(_ep102, timeSeed: fixedTimeSeed, store: store);
     final used = s.bootEpisode('Minecraft102', choices: choices);
     s.focused = true;
     // Past PersistentLogic_SetGameLogic and the recap's Ellie/Magnus
@@ -105,7 +105,11 @@ void main() {
   test('Ep101 play logs into the slot, saved with the store', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final a = GameSession(_ep101, time: () => 0, store: UserStore(dir.path));
+    final a = GameSession(
+      _ep101,
+      timeSeed: fixedTimeSeed,
+      store: UserStore(dir.path),
+    );
     expect(a.bootEpisode('Minecraft101'), isNull);
     a.focused = true;
     while (a.runtime.time < 5) {

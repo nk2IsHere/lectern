@@ -69,7 +69,7 @@ void main() {
     'SceneOpen(adv_theNetherArrival) on the chase route',
     () {
       final log = <String>[];
-      final s = GameSession(episodePath, log: log.add, time: () => 0)
+      final s = GameSession(episodePath, log: log.add, timeSeed: fixedTimeSeed)
         ..bootDebugScene(
           'Minecraft101',
           'TownFairDestroyed',
@@ -108,7 +108,7 @@ void main() {
     'WildernessTile - Tower (debug entry) → SceneOpen(adv_theNetherArrival)',
     () {
       final log = <String>[];
-      final s = GameSession(episodePath, log: log.add, time: () => 0)
+      final s = GameSession(episodePath, log: log.add, timeSeed: fixedTimeSeed)
         ..bootDebugScene(
           'Minecraft101',
           'WildernessTile',

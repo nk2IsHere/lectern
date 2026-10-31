@@ -32,7 +32,7 @@ void main() {
 
   late GameSession s;
   setUp(() {
-    s = GameSession(episodePath, log: (_) {}, time: () => 0)
+    s = GameSession(episodePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..bootDebugScene('Minecraft101', 'WildernessMine')
       ..focused = true;
   });

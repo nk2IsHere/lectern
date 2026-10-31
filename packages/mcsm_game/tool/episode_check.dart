@@ -561,7 +561,7 @@ Future<void> main(List<String> args) async {
     if (number % 100 > 1) {
       for (final choices in ['A', 'B']) {
         final log = <String>[];
-        final s = GameSession(slice, log: log.add, time: () => 0);
+        final s = GameSession(slice, log: log.add, timeSeed: fixedTimeSeed);
         sets[choices] = s.bootEpisode(set, choices: choices);
         s.focused = true;
         // Past the first script's PersistentLogic_SetGameLogic.
@@ -648,7 +648,8 @@ Future<void> main(List<String> args) async {
   // --- census: unbound engine names the episode calls ---
   if (steps.contains('census')) {
     say('census: unbound names in scripts and dialogs');
-    final s = GameSession(slice, log: (_) {}, time: () => 0)..initEngine();
+    final s = GameSession(slice, log: (_) {}, timeSeed: fixedTimeSeed)
+      ..initEngine();
     final unbound = {
       for (final e in s.lua.api.coverage().entries)
         if (!e.value.$2) e.key,
@@ -693,7 +694,7 @@ Future<void> main(List<String> args) async {
   final empty = File('${out.path}/empty_route.json')..writeAsStringSync('[]');
   final runs = <_Probe>[];
   if (steps.contains('menu')) {
-    final s = GameSession(slice, log: (_) {}, time: () => 0);
+    final s = GameSession(slice, log: (_) {}, timeSeed: fixedTimeSeed);
     final entries = s.debugMenuEntries();
     report['debugMenu'] = [
       for (final e in entries)

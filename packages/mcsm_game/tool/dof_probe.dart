@@ -48,7 +48,9 @@ void main(List<String> args) {
   late final GameSession g;
   g = GameSession(
     slice,
-    time: () => replay == null ? 0 : replay.seed + g.clock.floor(),
+    time: replay == null ? null : () => replay.seed + g.clock.floor(),
+    // `seed`: a capture's default time() seed.
+    timeSeed: replay == null ? fixedTimeSeed : null,
     // A new game or debug-menu start records no store.
     store: switch (replay?.start?['store']) {
       final String store => UserStore(store, writable: false),

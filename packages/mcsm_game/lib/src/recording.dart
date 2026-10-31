@@ -55,6 +55,14 @@ int routeLineHash(int hash, String line) {
   return (h ^ 10) * 0x100000001b3;
 }
 
+/// The time() seed of every deterministic run that has no route to take
+/// one from (captures, headless tools, tests, new-game corpus recordings):
+/// 1793318400, 2026-10-30 00:00:00 UTC. Never 0: the exe's time() is never
+/// 0, and seeding 0 leaves the engine RNG in its all-zero state, stuck at 0
+/// (lua-runtime.md "The all-zero state"). Live runs seed from the wall
+/// clock as the exe does; a recording keeps its run's seed in its header.
+const fixedTimeSeed = 1793318400;
+
 /// The hash [routeLineHash] starts from.
 const routeHashSeed = 0xcbf29ce484222325;
 

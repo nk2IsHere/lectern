@@ -9,7 +9,8 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 
 void main(List<String> args) {
-  final s = GameSession(args[0], log: (_) {}, time: () => 0)..initEngine();
+  final s = GameSession(args[0], log: (_) {}, timeSeed: fixedTimeSeed)
+    ..initEngine();
   final unbound = {
     for (final e in s.lua.api.coverage().entries)
       if (!e.value.$2) e.key,

@@ -16,7 +16,7 @@ void main() {
     final s = GameSession(
       slicePath,
       log: (_) {},
-      time: () => 0,
+      timeSeed: fixedTimeSeed,
       onNewLua: (ctx) => ctx.vm.globals.set(
         'rec',
         LuaNative((L) {

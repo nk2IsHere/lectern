@@ -14,7 +14,8 @@ void main() {
     'boot reaches the treehouse: its scene, logic and UI scenes, ForestTreehouse()',
     () {
       final log = <String>[];
-      final s = GameSession(slicePath, log: log.add, time: () => 0)..boot();
+      final s = GameSession(slicePath, log: log.add, timeSeed: fixedTimeSeed)
+        ..boot();
       for (var i = 0; i < 200; i++) {
         s.tick();
       }

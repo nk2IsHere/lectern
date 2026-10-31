@@ -86,7 +86,7 @@ void main() {
   test(
     'the treehouse opening, 0–25 s: the view mirrors the game every frame',
     () {
-      final g = GameSession(slicePath, time: () => 0, dt: 1 / 60)
+      final g = GameSession(slicePath, timeSeed: fixedTimeSeed, dt: 1 / 60)
         ..boot()
         ..focused = true;
       _mirror(g, frames: 1500, dt: 1 / 60);
@@ -98,7 +98,7 @@ void main() {
   test(
     'an episode start (the prologue), 0–15 s, with a replica log',
     () {
-      final g = GameSession(_episode, time: () => 0, dt: 1 / 60);
+      final g = GameSession(_episode, timeSeed: fixedTimeSeed, dt: 1 / 60);
       g
         ..bootEpisode(g.slice.episodeSet ?? 'Minecraft101')
         ..focused = true;

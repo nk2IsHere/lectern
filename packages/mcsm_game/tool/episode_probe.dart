@@ -11,10 +11,10 @@
 //     [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
 //     [--record=<route.jsonl[.gz]>] [--seed=<n>]
 //
-// --seed: the run's time() seed (default 1793318400, 2026-10-30 00:00:00
-// UTC): os.time and RandomSeed(0) (Project.lua's, every boot) read it plus
-// the game clock's whole seconds, as a replay of a route with that seed
-// does. The exe's time() is never 0, and seed 0 left the engine RNG in its
+// --seed: the run's time() seed (default fixedTimeSeed, 1793318400,
+// 2026-10-30 00:00:00 UTC): os.time and RandomSeed(0) (Project.lua's, every
+// boot) read it plus the game clock's whole seconds, as a replay of a route
+// with that seed does. The exe's time() is never 0, and seed 0 left the engine RNG in its
 // all-zero state, stuck at 0 (every random idle at time 0 and speed 0.85,
 // every math.random the same), so 0 is refused.
 //
@@ -96,7 +96,10 @@ void main(List<String> args) {
     stderr.writeln('--record takes a new game or a --command entry');
     exit(2);
   }
-  final seed = int.parse(opt('seed') ?? '1793318400');
+  final seed = switch (opt('seed')) {
+    final String v => int.parse(v),
+    null => fixedTimeSeed,
+  };
   if (seed == 0 && replay == null) {
     stderr.writeln('--seed=0 leaves the engine RNG stuck at 0 (see --seed)');
     exit(2);

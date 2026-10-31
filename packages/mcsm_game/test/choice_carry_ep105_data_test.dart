@@ -31,7 +31,7 @@ void main() {
   }
 
   (GameSession, String?) ep105(String choices, {UserStore? store}) {
-    final s = GameSession(_ep105, time: () => 0, store: store);
+    final s = GameSession(_ep105, timeSeed: fixedTimeSeed, store: store);
     final used = s.bootEpisode('Minecraft105', choices: choices);
     s.focused = true;
     // Past JungleFortressNight's PersistentLogic_SetGameLogic.

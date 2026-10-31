@@ -1103,7 +1103,7 @@ class _Corpus {
   /// (corpus.json `seed`), else the probe's default. Never 0: that leaves
   /// the engine RNG stuck at 0 (episode_probe --seed).
   int seedOf(_Run r) =>
-      ((r.json['seed'] ?? listJson['seed'] ?? 1793318400) as num).toInt();
+      ((r.json['seed'] ?? listJson['seed'] ?? fixedTimeSeed) as num).toInt();
 
   List<String> replayArgs(_Run r) {
     final store = Directory('$dir/runs/${r.id}/store');

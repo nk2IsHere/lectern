@@ -17,7 +17,7 @@ void main() {
     bool Function(GameSession s) until, {
     void Function(GameSession s)? each,
   }) {
-    final s = GameSession(slicePath, log: (_) {}, time: () => 0)
+    final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true;
     for (var i = 0; i < 4900; i++) {

@@ -23,9 +23,10 @@ void main() {
   test('continue from the prologue autosave on disk, in a new session', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final a = GameSession(_slice, time: () => 0, store: UserStore(dir.path))
-      ..bootEpisode('Minecraft101')
-      ..focused = true;
+    final a =
+        GameSession(_slice, timeSeed: fixedTimeSeed, store: UserStore(dir.path))
+          ..bootEpisode('Minecraft101')
+          ..focused = true;
     while (a.runtime.time < 5) {
       a.tick(1 / 30);
     }
@@ -35,7 +36,11 @@ void main() {
       isTrue,
       reason: 'the game Save()s its checkpoint bundle',
     );
-    final b = GameSession(_slice, time: () => 0, store: UserStore(dir.path));
+    final b = GameSession(
+      _slice,
+      timeSeed: fixedTimeSeed,
+      store: UserStore(dir.path),
+    );
     expect(b.bootContinue('Minecraft101'), isTrue);
     b.focused = true;
     for (var i = 0; i < 10; i++) {
@@ -44,7 +49,11 @@ void main() {
     expect(b.currentScript, 'TheEnd.lua');
     expect(q(b, 'Game_GetLoaded()'), 'true');
     // A named save loads the same way (SaveLoad_Load).
-    final c = GameSession(_slice, time: () => 0, store: UserStore(dir.path));
+    final c = GameSession(
+      _slice,
+      timeSeed: fixedTimeSeed,
+      store: UserStore(dir.path),
+    );
     expect(
       c.bootContinue('Minecraft101', save: '_saveslot1_autosave.bundle'),
       isTrue,
@@ -56,7 +65,7 @@ void main() {
     expect(
       GameSession(
         _slice,
-        time: () => 0,
+        timeSeed: fixedTimeSeed,
         store: UserStore(dir.path),
       ).bootContinue('Minecraft101', save: 'nope.bundle'),
       isFalse,
@@ -66,7 +75,11 @@ void main() {
   test('continue with an empty store starts a new game', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final s = GameSession(_slice, time: () => 0, store: UserStore(dir.path));
+    final s = GameSession(
+      _slice,
+      timeSeed: fixedTimeSeed,
+      store: UserStore(dir.path),
+    );
     expect(s.bootContinue('Minecraft101'), isFalse);
     for (var i = 0; i < 10; i++) {
       s.tick(1 / 30);

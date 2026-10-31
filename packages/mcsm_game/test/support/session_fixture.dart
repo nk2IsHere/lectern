@@ -327,6 +327,8 @@ class SessionFixture {
       preload: preload,
       store: store,
       time: time,
+      // Unset: a tool's fixed time() seed, so tests are repeatable.
+      timeSeed: time == null ? fixedTimeSeed : null,
       onNewLua: (lua) {
         lua.vm.globals
           ..set(

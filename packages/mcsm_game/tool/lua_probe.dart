@@ -24,7 +24,7 @@ void main(List<String> args) {
     log: (m) {
       if (Platform.environment['LUA_PROBE_LOG'] == '1') print('log: $m');
     },
-    time: () => 0,
+    timeSeed: fixedTimeSeed,
   );
   s.bootDebugEntry(
     s.slice.episodeSet ?? 'Minecraft101',

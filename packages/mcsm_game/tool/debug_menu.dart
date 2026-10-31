@@ -5,7 +5,7 @@
 import 'package:mcsm_game/mcsm_game.dart';
 
 void main(List<String> args) {
-  final s = GameSession(args[0], log: (_) {}, time: () => 0);
+  final s = GameSession(args[0], log: (_) {}, timeSeed: fixedTimeSeed);
   final entries = s.debugMenuEntries();
   for (final (i, e) in entries.indexed) {
     print(

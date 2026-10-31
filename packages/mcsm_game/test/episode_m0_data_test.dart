@@ -30,7 +30,7 @@ void main() {
     'each scene with its own data',
     () {
       final log = <String>[];
-      final s = GameSession(episodePath, log: log.add, time: () => 0)
+      final s = GameSession(episodePath, log: log.add, timeSeed: fixedTimeSeed)
         ..bootEpisode('Minecraft101')
         ..focused = true;
       final script = InputScriptRunner(
@@ -177,7 +177,7 @@ void main() {
     'a new game plays the prologue (adv_theEnd) into the treehouse',
     () {
       final log = <String>[];
-      final s = GameSession(episodePath, log: log.add, time: () => 0)
+      final s = GameSession(episodePath, log: log.add, timeSeed: fixedTimeSeed)
         ..bootEpisode('Minecraft101')
         ..focused = true;
       final pilot = Autopilot(s);

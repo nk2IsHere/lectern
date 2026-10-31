@@ -22,7 +22,7 @@ void main() {
   test(
     'TownFairDestroyed: the chickens\' idle and face clips play on them',
     () {
-      final s = GameSession(episodePath, log: (_) {}, time: () => 0)
+      final s = GameSession(episodePath, log: (_) {}, timeSeed: fixedTimeSeed)
         ..bootDebugScene('Minecraft101', 'TownFairDestroyed')
         ..focused = true;
       GameAgent? chicken;

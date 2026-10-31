@@ -27,7 +27,7 @@ bool _plays(GameSession g, String chore) => g.runtime.engine.playing.any(
 void main() {
   test('a hidden agent plays no WalkAnimator idle until shown', () {
     final log = <String>[];
-    final g = GameSession(_slice, time: () => 0, log: log.add)
+    final g = GameSession(_slice, timeSeed: fixedTimeSeed, log: log.add)
       ..bootDebugEntry('Minecraft105', 'NewWorld', 'LogicSet( kAct, 3 );')
       ..focused = true;
     for (var i = 0; i < 150; i++) {

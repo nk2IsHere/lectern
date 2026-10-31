@@ -18,7 +18,7 @@ void main() {
   test('the montage with input: struggles end early, the finishing move '
       'plays cs_punchIt, the marker QTE jumps, and the slice ends at '
       'SceneOpen(adv_forestStage)', () {
-    final s = GameSession(slicePath, log: (_) {}, time: () => 0)
+    final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true;
     final script = InputScriptRunner(

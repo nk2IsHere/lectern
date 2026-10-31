@@ -28,7 +28,7 @@ void main() {
 
   test('pad mode: the first press switches the dialog to its controller '
       'layout, the next A takes choice 1, the stick walks Jesse', () {
-    final s = GameSession(slicePath, log: (_) {}, time: () => 0)
+    final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true
       ..pad = PadState.idle;
@@ -99,7 +99,7 @@ void main() {
 
   test('the montage on the pad: A mashes, the face-button finishing move '
       'and the QTEs, pad prompts shown, to the slice end', () {
-    final s = GameSession(slicePath, log: (_) {}, time: () => 0)
+    final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
       ..boot()
       ..focused = true
       ..pad = PadState.idle;

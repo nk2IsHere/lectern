@@ -23,7 +23,7 @@ final _slice =
 void main() {
   test('ZombieDeath("<name>") fails as shipped; no zombieDies chore', () {
     final log = <String>[];
-    final g = GameSession(_slice, time: () => 0, log: log.add)
+    final g = GameSession(_slice, timeSeed: fixedTimeSeed, log: log.add)
       ..bootDebugEntry(
         'Minecraft101',
         'Wilderness',

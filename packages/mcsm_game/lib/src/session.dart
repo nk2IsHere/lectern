@@ -498,11 +498,14 @@ class GameSession implements SceneHooks {
     void Function(String)? log,
     this.dt = 1 / 30,
     int Function()? time,
+    this.timeSeed,
     bool preload = false,
     this.store,
-  }) : slice = _SessionSlice(slicePath, log ?? ((_) {})),
+  }) : assert(time == null || timeSeed == null, 'time or timeSeed, not both'),
+       assert(timeSeed != 0, 'time seed 0: the engine RNG sticks at 0'),
+       slice = _SessionSlice(slicePath, log ?? ((_) {})),
        log = log ?? ((_) {}),
-       time = time ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000) {
+       _time = time {
     luaHost = SliceLuaHost(
       slicePath,
       log: this.log,
@@ -867,8 +870,23 @@ class GameSession implements SceneHooks {
     return true;
   }
 
-  /// `time(NULL)` (`RandomSeed(0)`); capture runs fix it.
-  final int Function() time;
+  /// `time(NULL)` (os.time, `RandomSeed(0)`): the constructor's `time`
+  /// when given; else [timeSeed] plus the game clock's whole seconds (a
+  /// deterministic run: replays of its recording draw the same randoms);
+  /// else the wall clock, as the exe (a live run). The exe's time() is
+  /// never 0, so it never seeds the engine RNG's all-zero state, which
+  /// sticks it at 0 (lua-runtime.md "The all-zero state").
+  int time() =>
+      _time?.call() ??
+      switch (timeSeed) {
+        final int s => s + clock.floor(),
+        null => DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      };
+  final int Function()? _time;
+
+  /// A deterministic run's time() seed ([time]); tools and captures use
+  /// [fixedTimeSeed], a recorded route its header's.
+  final int? timeSeed;
 
   /// The engine RNG (`[0xdd58e8]`): `math.random` and `RandomSeed`; it
   /// outlives LoadScript's Lua states.

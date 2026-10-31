@@ -318,11 +318,35 @@ void main() {
     expect(
       () => GameSession(
         fx.path,
-        time: () => ready ? 0 : throw StateError('clock read too early'),
+        time: () =>
+            ready ? fixedTimeSeed : throw StateError('clock read too early'),
       ),
       returnsNormally,
     );
     ready = true;
     fx.close();
+  });
+
+  // lua-runtime.md "The all-zero state": the exe's time() is never 0.
+  test('time(): a timeSeed plus the clock, else the wall clock; seed 0 and '
+      'two time sources are refused', () {
+    final fx = SliceFixture();
+    fx.json('manifest.json', {'agents': <Object?>[]});
+    addTearDown(fx.close);
+    final fixed = GameSession(fx.path, timeSeed: 1234)..clock = 61.5;
+    expect(fixed.time(), 1295);
+    final before = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final live = GameSession(fx.path).time();
+    final after = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    expect(live, inInclusiveRange(before, after));
+    expect(GameSession(fx.path, time: () => 7).time(), 7);
+    expect(
+      () => GameSession(fx.path, timeSeed: 0),
+      throwsA(isA<AssertionError>()),
+    );
+    expect(
+      () => GameSession(fx.path, time: () => 7, timeSeed: 7),
+      throwsA(isA<AssertionError>()),
+    );
   });
 }

@@ -14,8 +14,12 @@ void main() {
   test('the treehouse characters get obj_lookAt<Name>(Eyes) from S1\'s '
       'GenerateLookAtTargets at scene open, attached to their roots, and '
       'their look-ats solve', () {
-    final s = GameSession(slicePath, log: (_) {}, time: () => 0, dt: 1 / 60)
-      ..boot();
+    final s = GameSession(
+      slicePath,
+      log: (_) {},
+      timeSeed: fixedTimeSeed,
+      dt: 1 / 60,
+    )..boot();
     while (s.scenes.findAgent('Jesse') == null && s.clock < 5) {
       s.tick();
     }

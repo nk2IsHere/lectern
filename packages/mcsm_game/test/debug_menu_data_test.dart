@@ -17,7 +17,10 @@ final _slice =
 /// LoadScript of its script).
 void main() {
   test('the debug menu: Episode 1\'s buttons, and a press of one', () {
-    final entries = GameSession(_slice, time: () => 0).debugMenuEntries();
+    final entries = GameSession(
+      _slice,
+      timeSeed: fixedTimeSeed,
+    ).debugMenuEntries();
     expect(entries.where((e) => e.script == null).map((e) => e.text), [
       'Act 1',
       'Act 2',
@@ -30,13 +33,13 @@ void main() {
 
     // A store's prefs naming the menu as the current sub-project (left
     // there after a played episode's end) still list this slice's buttons.
-    final other = GameSession(_slice, time: () => 0);
+    final other = GameSession(_slice, timeSeed: fixedTimeSeed);
     other.prefs.setLocal(symbolOfLua('Current SubProject'), 'String', 'Menu');
     expect(other.debugMenuEntries().map((e) => e.text), [
       for (final e in entries) e.text,
     ]);
 
-    final g = GameSession(_slice, time: () => 0)
+    final g = GameSession(_slice, timeSeed: fixedTimeSeed)
       ..bootDebugEntry('Minecraft101', combat.script!, combat.command)
       ..focused = true;
     for (var i = 0; i < 300; i++) {

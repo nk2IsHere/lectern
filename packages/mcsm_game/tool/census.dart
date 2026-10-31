@@ -33,7 +33,7 @@ void main(List<String> argv) {
   s = GameSession(
     args[0],
     log: log.add,
-    time: () => 0,
+    timeSeed: fixedTimeSeed,
     dt: dt,
     onNewLua: (ctx) {
       for (final name in traced) {

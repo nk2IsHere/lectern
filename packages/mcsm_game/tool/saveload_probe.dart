@@ -12,7 +12,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 void main(List<String> args) {
   final limit = args.length > 2 ? double.parse(args[2]) : 900.0;
   final log = <String>[];
-  final s = GameSession(args[0], log: log.add, time: () => 0)
+  final s = GameSession(args[0], log: log.add, timeSeed: fixedTimeSeed)
     ..bootEpisode('Minecraft101')
     ..focused = true;
   final script = InputScriptRunner(
