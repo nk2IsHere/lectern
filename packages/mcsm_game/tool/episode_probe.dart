@@ -9,7 +9,14 @@
 //     [--watch=<Lua returning a value> [--watch-from=s] [--watch-every=s]]
 //     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--combat]
 //     [--freewalk[=s]] [--prefer=<agent>[:<verb>],…] [--all-events]
-//     [--record=<route.jsonl[.gz]>]
+//     [--record=<route.jsonl[.gz]>] [--seed=<n>]
+//
+// --seed: the run's time() seed (default 1793318400, 2026-10-30 00:00:00
+// UTC): os.time and RandomSeed(0) (Project.lua's, every boot) read it plus
+// the game clock's whole seconds, as a replay of a route with that seed
+// does. The exe's time() is never 0, and seed 0 left the engine RNG in its
+// all-zero state, stuck at 0 (every random idle at time 0 and speed 0.85,
+// every math.random the same), so 0 is refused.
 //
 // --record: write the run as a route that tool/corpus.dart replays exactly
 // (the input frames plus the driver's own calls under each frame's
@@ -89,6 +96,11 @@ void main(List<String> args) {
     stderr.writeln('--record takes a new game or a --command entry');
     exit(2);
   }
+  final seed = int.parse(opt('seed') ?? '1793318400');
+  if (seed == 0 && replay == null) {
+    stderr.writeln('--seed=0 leaves the engine RNG stuck at 0 (see --seed)');
+    exit(2);
+  }
   late final GameSession s;
   s = GameSession(
     slice,
@@ -96,13 +108,9 @@ void main(List<String> args) {
       log.add(m);
       if (allEvents) timedLog.add('${s.runtime.time.toStringAsFixed(2)} $m');
     },
-    // --record: os.time as a replay of the recorded route gives it (seed 0
-    // plus the game clock's whole seconds).
-    time: replay != null
-        ? () => replay.seed + s.clock.floor()
-        : record != null
-        ? () => s.clock.floor()
-        : () => 0,
+    // os.time as a replay of the route gives it: the seed (the route's,
+    // else --seed) plus the game clock's whole seconds.
+    time: () => (replay?.seed ?? seed) + s.clock.floor(),
     store: replay == null
         ? null
         : UserStore(replay.start!['store']! as String, writable: false),
@@ -157,7 +165,7 @@ void main(List<String> args) {
       ? null
       : InputRecorder(
           s,
-          seed: 0,
+          seed: seed,
           slice: slice,
           start: scene == null
               ? {'kind': 'episode', 'choices': opt('choices') ?? 'random'}

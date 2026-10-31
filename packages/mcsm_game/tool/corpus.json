@@ -1,5 +1,7 @@
 {
  "_doc": "The regression corpus (tool/corpus.dart): new games per episode and choice set (the episode probe's free-walk driver, recorded with --record), and the user's play-test routes (paths under $MCSM_DATA; each replays from its own start and store). Fields: id, episode + newgame (the choices: A, B or random) + limit (game s) + prefer + script (an input script under the repo, e.g. a player route) + freewalk (false: no free-walk driver), or route; until (game s) caps a replay; nightly: true leaves a run out of `check --gate` (the land gate), gateUntil caps it there.",
+ "seed": 1793318400,
+ "_seed": "The new games' and scripted routes' time() seed (episode_probe --seed; a run's own `seed` overrides it): 2026-10-30 00:00:00 UTC, a value the exe's time() could give. Seed 0, used until 2026-10-31, left the engine RNG stuck at 0.",
  "runs": [
   {
    "id": "ep101-A",

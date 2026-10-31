@@ -908,11 +908,19 @@ class _Corpus {
   final int jobs;
   String? exe;
 
+  /// The run list (--list, default tool/corpus.json).
+  late final Map<String, Object?> listJson =
+      (jsonDecode(
+                File(
+                  _opt(args, 'list') ?? '$_toolDir/corpus.json',
+                ).readAsStringSync(),
+              )
+              as Map)
+          .cast<String, Object?>();
+
   List<_Run> get runs {
-    final list = _opt(args, 'list') ?? '$_toolDir/corpus.json';
     final all = [
-      for (final r in (jsonDecode(File(list).readAsStringSync())
-          as Map)['runs'] as List)
+      for (final r in listJson['runs']! as List)
         _Run((r as Map).cast<String, Object?>()),
     ];
     // --gate: the land gate's set, without the runs marked nightly (the
@@ -1049,6 +1057,7 @@ class _Corpus {
           '--choices=$c',
           if (r.json['freewalk'] != false) ...['--freewalk', '--combat'],
           '--prefer=${prefer ?? ''}',
+          '--seed=${seedOf(r)}',
           '--record=${routeOf(r)}',
         ];
         stderr.writeln('record ${r.id}: dart ${a.join(' ')}');
@@ -1056,6 +1065,7 @@ class _Corpus {
         final p = await Process.run('dart', a, workingDirectory: _toolDir);
         File('${rd.path}/probe.out').writeAsStringSync('${p.stdout}${p.stderr}');
         meta['wall'] = t.elapsed.inSeconds;
+        meta['seed'] = seedOf(r);
         meta['probe'] = a.sublist(2);
         if (p.exitCode != 0 || !File(routeOf(r)).existsSync()) {
           failed++;
@@ -1088,6 +1098,12 @@ class _Corpus {
     stderr.writeln('record: ${list.length} runs, $failed failed, ${sw.elapsed.inSeconds} s');
     return failed == 0 ? 0 : 1;
   }
+
+  /// A new game's time() seed: the run's `seed`, else the list's
+  /// (corpus.json `seed`), else the probe's default. Never 0: that leaves
+  /// the engine RNG stuck at 0 (episode_probe --seed).
+  int seedOf(_Run r) =>
+      ((r.json['seed'] ?? listJson['seed'] ?? 1793318400) as num).toInt();
 
   List<String> replayArgs(_Run r) {
     final store = Directory('$dir/runs/${r.id}/store');
