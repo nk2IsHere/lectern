@@ -375,6 +375,18 @@ function H.agent(name)
   return r
 end
 
+-- A controller's chore name. A chore with a master cut plays the cut, an
+-- embedded chore with no name of its own (ResourceGetName gives nil), so
+-- its file's name comes from ChoreGetBaseChore [ORACLE 2026-10-31, Wine
+-- oracle: Ep106 swamp freerun_tilingStage*]. `cut` is true for those.
+local function chore_name(c)
+  local chore = try("ControllerGetChore", c)
+  if chore == nil then return nil end
+  local n = name_of(chore)
+  if n then return n, false end
+  return name_of(try("ChoreGetBaseChore", chore)), true
+end
+
 -- Every controller reachable from the agents of the active scenes.
 function H.chores(scene)
   local seen, out = {}, {}
@@ -385,9 +397,10 @@ function H.chores(scene)
       for _, c in pairs(try("AgentGetControllers", a) or {}) do
         local row = seen[c]
         if not row then
-          local chore = try("ControllerGetChore", c)
+          local name, cut = chore_name(c)
           row = {
-            name = name_of(chore),
+            name = name,
+            master_cut = cut,
             time = try("ControllerGetTime", c),
             length = try("ControllerGetLength", c),
             priority = try("ControllerGetPriority", c),
@@ -418,10 +431,11 @@ local function gd(name)
 end
 
 -- The time of the first controller on `agent` whose chore name contains
--- `pattern` (a plain substring), e.g. a master chore's time.
+-- `pattern` (a plain substring), e.g. a master chore's time. A chore that
+-- plays its master cut matches by its file's name (chore_name).
 function H.controller_time(agent, pattern)
   for _, c in pairs(try("AgentGetControllers", agent) or {}) do
-    local n = name_of(try("ControllerGetChore", c))
+    local n = chore_name(c)
     if n and string.find(n, pattern, 1, true) then return try("ControllerGetTime", c) end
   end
 end
