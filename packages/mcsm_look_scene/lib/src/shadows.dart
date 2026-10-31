@@ -66,23 +66,35 @@ import 'shared_targets.dart';
 part 'retained_occlusion.dart';
 part 'shadow_instancing.dart';
 
-/// A receiving TtMesh material and its static shadow constants: whether it
-/// receives the shadow light ([shadowLight]) and which projectors
-/// ([goboMask], bit i = [TtShadows]' projector i).
+/// A receiving TtMesh material and its static shadow constants: which
+/// shadow lights it receives ([lightMask], bit k = [TtShadows]' light k)
+/// and which projectors ([goboMask], bit i = [TtShadows]' projector i).
 class _Receiver {
   _Receiver(
     this.agent,
     this.material,
     this.doublesided,
     this.intensity, {
-    this.shadowLight = true,
+    this.lightMask = 1,
     this.goboMask = 0,
   });
   final String agent;
   final PreprocessedMaterial material;
   final double doublesided, intensity;
-  final bool shadowLight;
+  final int lightMask;
   final int goboMask;
+  bool get shadowLight => lightMask != 0;
+}
+
+/// One shadow light of the scene with its casters (Cast Shadow and the
+/// cast-group test against it, 0x680450 → 0x6a7100): a type-3 light draws a
+/// map per caster (0x681a00), a type-9 light its cascades, each holding
+/// every caster (0x6819a0 → 0x681250).
+class _ShadowLight {
+  _ShadowLight(this.light, this.casters);
+  final TtLight light;
+  final List<AgentBody> casters;
+  bool get cascaded => light.type == 9;
 }
 
 /// A type-5 projector (Gobo Shadows) drawn into the occlusion buffer.
@@ -116,10 +128,18 @@ class TtShadows {
     Vector3 Function(String agent)? scaleOf,
     this.warn,
     AgentBounds? bounds,
+    List<(TtLight, Iterable<(String, Node, List<MeshBounds>)>)> more = const [],
   }) : _ownsBounds = bounds == null,
        bounds =
            bounds ??
-           AgentBounds(casters, agentNodes: agentNodes, scaleOf: scaleOf),
+           AgentBounds(
+             {
+               for (final c in [...casters, for (final (_, cs) in more) ...cs])
+                 c.$1: c,
+             }.values,
+             agentNodes: agentNodes,
+             scaleOf: scaleOf,
+           ),
        _ring = [
          for (var i = 0; i < 3; i++)
            gpu.gpuContext.createTexture(
@@ -129,11 +149,40 @@ class TtShadows {
              format: gpu.PixelFormat.r32g32b32a32Float,
            ),
        ] {
-    _casters.addAll([
-      for (final (a, _, _) in casters)
+    List<AgentBody> bodies(Iterable<(String, Node, List<MeshBounds>)> cs) => [
+      for (final (a, _, _) in cs)
         this.bounds.byAgent[a] ??
             (throw ArgumentError('caster $a has no body in the bounds')),
-    ]);
+    ];
+    _casters.addAll(bodies(casters));
+    _lights.add(_ShadowLight(light, _casters));
+    for (final (l, cs) in more) {
+      if (_lights.length == maxLights) {
+        warn?.call(
+          'look: more than $maxLights shadow lights; ${l.name} is not drawn',
+        );
+        continue;
+      }
+      _lights.add(_ShadowLight(l, bodies(cs)));
+    }
+  }
+
+  /// The scene's shadow lights: [light] first, then the others given
+  /// (`more`), each with its casters.
+  final _lights = <_ShadowLight>[];
+
+  /// The most shadow lights drawn (tt_shadow_info's light rows; the
+  /// receivers' light bits 8..15 of `shadow_screen.w`).
+  static const maxLights = 8;
+
+  /// The shadow lights [look]'s material in light group [group] receives
+  /// (bit k = light k, [receivesFor]).
+  int lightMaskFor(AgentLook look, String group) {
+    var mask = 0;
+    for (final (k, s) in _lights.indexed) {
+      if (receivesFor(look, s.light, group)) mask |= 1 << k;
+    }
+    return mask;
   }
 
   /// The agents' render items and per-frame boxes (shared with the look's
@@ -291,6 +340,7 @@ class TtShadows {
   final _receivers = <_Receiver>[];
   Vector4? _lastShadow;
   Vector3? _lastToward;
+
   /// The maps' atlas, made when the first map is drawn: a scene host that
   /// is preloaded, or never has a caster in view, holds none (36 MB at
   /// 3 × 3). Until then a placeholder stands in; no caster row reads it.
@@ -317,6 +367,11 @@ class TtShadows {
   /// The first projector row and the most projectors the buffer holds.
   static const goboRow = cameraRow + 1;
   static const maxGobos = 8;
+
+  /// The shadow lights' rows ([maxLights], one each): texel 0 = toward the
+  /// light (Telltale frame) and Light Intensity, texel 1 = (1 for a type-9
+  /// light, its Light Shadow Max Distance).
+  static const lightRow = goboRow + 2 * maxGobos;
 
   /// The type-5 projectors ([addGobo]), in the scene's light order.
   final _gobos = <_Gobo>[];
@@ -396,7 +451,7 @@ class TtShadows {
   /// The rows the surfaces read: casters, the camera, the projectors
   /// (TtShadowInfo's 81 of the texture's 96; impellerc caps a shader's
   /// uniforms at 6208 bytes).
-  static const _infoBlockRows = goboRow + 2 * maxGobos;
+  static const _infoBlockRows = lightRow + maxLights;
   static const _infoBytes = 4 * _infoBlockRows * 16;
 
   /// [info]'s rows as a uniform block (its ring slot's buffer).
@@ -485,6 +540,7 @@ class TtShadows {
     required double intensity,
     required gpu.Texture randomLookup,
     bool shadowLight = true,
+    int? lightMask,
     int goboMask = 0,
   }) {
     // The occlusion pass binds the atlas, this frame's info and sRandomLookup
@@ -497,13 +553,18 @@ class TtShadows {
         m,
         doublesided ? 1 : 0,
         intensity,
-        shadowLight: shadowLight,
+        lightMask: lightMask ?? (shadowLight ? 1 : 0),
         goboMask: goboMask,
       ),
     );
     if (_occ case final o?) {
       m.parameters.setTexture('tt_occlusion', o.c, sampler: _nearestClamp);
     }
+    // The next push writes its `shadow` and `shadow_light` too: a receiver
+    // registered after the first frame (a set turning opaque, a mesh built
+    // late) kept the block's zeros and took no shadow.
+    _lastShadow = null;
+    _lastToward = null;
   }
 
   /// Adds a type-5 projector (Gobo Shadows) whose `Light Spot Texture` is
@@ -901,7 +962,12 @@ class TtShadows {
     for (final r in _receivers) {
       r.material.parameters.setVec4(
         'shadow_screen',
-        Vector4(20 / width, 20 / height, tile.toDouble(), r.goboMask * 1.0),
+        Vector4(
+          20 / width,
+          20 / height,
+          tile.toDouble(),
+          r.goboMask + 256.0 * r.lightMask,
+        ),
       );
     }
   }
@@ -990,7 +1056,7 @@ class TtShadows {
     _visibleMemo.clear();
     drawn.clear();
     final goboOn = _goboOn;
-    if (!light.on && !goboOn) {
+    if (!_lights.any((s) => s.light.on) && !goboOn) {
       _push();
       return;
     }
@@ -1020,8 +1086,10 @@ class TtShadows {
             ),
           );
     }
-    // The light's travel direction (its rotation·(0,0,1), S2 §1a step 2).
-    final travel = light.direction;
+
+    final camera = viewProjection == null
+        ? null
+        : ScreenCamera.fromViewProjection(viewProjection);
     // The exe takes casters from the frame's render list (0x680450): Cast
     // Shadow set and visible (flag 0x10000 at 0x68049b; INFERRED: the
     // agent's visibility, the camera-culled list). `Runtime: Visible` hides
@@ -1032,29 +1100,46 @@ class TtShadows {
     // mouth/eye variant, a toggled prop) isn't drawn by the mesh pass
     // (0x6a1ed4) and casts nothing here either.
     final visible = <(AgentBody, List<RenderItem>)>[];
+    // Each type-3 map's light (its index in [_lights]), in [visible]'s order.
+    final visibleLight = <int>[];
+    // The type-9 cascades: light index, cascade index, fit and every
+    // caster's items.
+    final cascades = <(int, int, ShadowFit, List<RenderItem>)>[];
     _opaqueBoxFrame = null;
-    // An off shadow light builds no pass (0x682f50); the projectors still do.
-    for (final c in light.on ? _casters : const <AgentBody>[]) {
-      if (!_visible(c.node)) continue;
-      final items = [
-        for (final it in c.items)
-          if (!it.primitiveVisible ||
-              nonCasting.contains(it.geometry) ||
-              (it.sourceNode is Node && !_visible(it.sourceNode! as Node)))
-            ...const <RenderItem>[]
-          else
-            it,
-      ];
-      if (items.isEmpty) continue;
-      if (cullToView &&
-          viewProjection != null &&
-          _outOfView(c, viewProjection, travel, scene)) {
+    List<RenderItem> castingItems(AgentBody c) => [
+      for (final it in c.items)
+        if (!it.primitiveVisible ||
+            nonCasting.contains(it.geometry) ||
+            (it.sourceNode is Node && !_visible(it.sourceNode! as Node)))
+          ...const <RenderItem>[]
+        else
+          it,
+    ];
+    for (final (k, s) in _lights.indexed) {
+      // An off shadow light builds no pass (0x682f50); the projectors still
+      // do.
+      if (!s.light.on) continue;
+      // The light's travel direction (its rotation·(0,0,1), S2 §1a step 2).
+      final travel = s.light.direction;
+      if (s.cascaded) {
+        if (camera != null) _cascades(k, s, camera, castingItems, cascades);
         continue;
       }
-      visible.add((c, items));
+      for (final c in s.casters) {
+        if (!_visible(c.node)) continue;
+        final items = castingItems(c);
+        if (items.isEmpty) continue;
+        if (cullToView &&
+            viewProjection != null &&
+            _outOfView(c, viewProjection, travel, scene)) {
+          continue;
+        }
+        visible.add((c, items));
+        visibleLight.add(k);
+      }
     }
     _lap('select');
-    if (!PipelineWarm.active) _layout(visible.length);
+    if (!PipelineWarm.active) _layout(visible.length + cascades.length);
     // perf3: where the backend has viewport arrays, the casters' skinned
     // TtMesh sets are drawn as instanced draws across the tiles
     // (shadow_instancing.dart); the rest, and every set elsewhere, per tile.
@@ -1125,7 +1210,9 @@ class TtShadows {
 
     // A warm-up frame (flutter_scene P6) skips the per-caster maps: it draws
     // one item per pipeline below.
-    for (final (c, items) in PipelineWarm.active ? const <Never>[] : visible) {
+    for (final (v, (c, items))
+        in PipelineWarm.active ? const <Never>[] : visible.indexed) {
+      final shadowLight = _lights[visibleLight[v]].light;
       if (count == maxCasters) {
         if (!_warnedOverflow) {
           _warnedOverflow = true;
@@ -1140,8 +1227,8 @@ class TtShadows {
       if (corners == null) continue;
       final fit = debugFits[c.agent] = fitCaster(
         corners,
-        travel,
-        light.shadowBias,
+        shadowLight.direction,
+        shadowLight.shadowBias,
       );
       final toNdc = lightNdc(fit);
       const s = gutterScale;
@@ -1182,9 +1269,51 @@ class TtShadows {
         tx.toDouble(),
         ty.toDouble(),
         _cols.toDouble(),
-        _tileRows.toDouble(),
+        _tileTag(visibleLight[v], -1),
       ]);
       drawn.add(c.agent);
+      count++;
+    }
+    // The type-9 cascades: every caster's sets in one map each (0x6818c7
+    // appends the cascade's pass to every caster's render-list entry).
+    for (final (k, j, fit, items)
+        in PipelineWarm.active ? const <Never>[] : cascades) {
+      if (count == maxCasters) {
+        if (!_warnedOverflow) {
+          _warnedOverflow = true;
+          warn?.call(
+            'look: more than $maxCasters shadow maps; the rest are not drawn',
+          );
+        }
+        break;
+      }
+      final l = _lights[k].light;
+      debugFits['${l.name}#$j'] = fit;
+      final toNdc = lightNdc(fit);
+      const s = gutterScale;
+      final sample = Matrix4.identity()
+        ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
+        ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
+        ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
+      final tx = count % _cols, ty = count ~/ _cols;
+      final eye = Vector3.zero();
+      if (instanced) {
+        perTile.add((tx, ty, toNdc, eye, [...items]));
+      } else {
+        drawTile(tx, ty, toNdc, eye, items);
+      }
+      final m = sample * toNdc;
+      for (var r = 0; r < 3; r++) {
+        final row = m.getRow(r);
+        _rows.setAll((count * 4 + r) * 4, [row.x, row.y, row.z, row.w]);
+      }
+      _rows.setAll((count * 4 + 3) * 4, [
+        tx.toDouble(),
+        ty.toDouble(),
+        _cols.toDouble(),
+        _tileTag(k, j),
+      ]);
+      drawn.add('${l.name}[cascade $j]');
       count++;
     }
     // A mesh drawn into fewer tiles than [minMapGroup] costs more through
@@ -1246,7 +1375,13 @@ class TtShadows {
             continue;
           }
           _tileMatrices.setRange(0, 16, Matrix4.identity().storage);
-          _drawGroups(passOf(), order, _tileMatrices, pool, JointPool.instance.edge);
+          _drawGroups(
+            passOf(),
+            order,
+            _tileMatrices,
+            pool,
+            JointPool.instance.edge,
+          );
           break;
         }
       }
@@ -1254,9 +1389,19 @@ class TtShadows {
     // A tracked submit: the transient arenas upload their staged blocks first.
     if (cb case final c?) rendererSubmissions.submit(c);
     _lap('maps');
-    final camera = viewProjection == null
-        ? null
-        : ScreenCamera.fromViewProjection(viewProjection);
+    // The shadow lights' rows: toward the light and its intensity (the apply
+    // pass's sShadowDirection and sShadowLightIntensity, 0x6834e0), and a
+    // type-9 light's Max Distance: its apply passes reach only pixels nearer
+    // than that (0x6830b0 marks the receivers' stencil with a quad at that
+    // depth, ZFUNC GREATEREQUAL).
+    for (final (k, sl) in _lights.indexed) {
+      final r = (lightRow + k) * 4;
+      final l = sl.light;
+      final toward = -l.direction;
+      _rows
+        ..setAll(r * 4, [toward.x, toward.y, toward.z, l.intensity])
+        ..setAll((r + 1) * 4, [sl.cascaded ? 1 : 0, l.shadowMaxDistance, 0, 0]);
+    }
     if (camera != null) {
       const r = cameraRow * 4;
       final d = camera.depthRow;
@@ -1842,6 +1987,66 @@ class TtShadows {
           Vector4(toward.x, toward.y, toward.z, r.intensity),
         );
       }
+    }
+  }
+
+  /// A map's tag in its row's tile texel w: the atlas's rows plus 16 × its
+  /// light's index plus 128 × (its cascade + 1) (0 for a type-3 caster's
+  /// map); tt_shadow_occlusion.glsl takes it apart.
+  double _tileTag(int light, int cascade) =>
+      _tileRows + 16.0 * light + 128.0 * (cascade + 1);
+
+  /// Light [k]'s cascades this frame into [out] (0x681250): the casters
+  /// drawn (visible, with sets to cast), their world box, the camera's
+  /// cascade intervals ([cascadeSplits]) and each cascade's fit
+  /// ([fitCascade]), from the last cascade to the first as the exe walks
+  /// them; a cascade whose window misses the casters' box draws nothing. No
+  /// caster drawn: no cascade (0x6819b6). Every cascade holds every caster's
+  /// sets.
+  void _cascades(
+    int k,
+    _ShadowLight s,
+    ScreenCamera camera,
+    List<RenderItem> Function(AgentBody c) castingItems,
+    List<(int, int, ShadowFit, List<RenderItem>)> out,
+  ) {
+    final l = s.light;
+    Vector3? mn, mx;
+    final items = <RenderItem>[];
+    for (final c in s.casters) {
+      if (!_visible(c.node)) continue;
+      final its = castingItems(c);
+      if (its.isEmpty) continue;
+      final corners = _corners(c);
+      if (corners == null) continue;
+      items.addAll(its);
+      for (final p in corners) {
+        if (mn == null || mx == null) {
+          mn = p.clone();
+          mx = p.clone();
+        } else {
+          Vector3.min(mn, p, mn);
+          Vector3.max(mx, p, mx);
+        }
+      }
+    }
+    if (mn == null || mx == null) return;
+    final near = camera.near, far = camera.far;
+    if (!(near > 0) || !(far > near)) return;
+    final splits = cascadeSplits(
+      near,
+      far,
+      l.shadowMaxDistance,
+      l.shadowCascades,
+    );
+    for (var j = splits.length - 1; j >= 0; j--) {
+      final (a, b) = splits[j];
+      final slice = [
+        // flutter_scene frame → Telltale frame (z mirrored).
+        for (final p in camera.sliceCorners(a, b)) Vector3(p.x, p.y, -p.z),
+      ];
+      final fit = fitCascade(slice, mn, mx, l.direction, l.shadowBias);
+      if (fit != null) out.add((k, j, fit, items));
     }
   }
 

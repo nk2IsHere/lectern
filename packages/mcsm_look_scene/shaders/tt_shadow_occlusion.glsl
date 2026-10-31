@@ -72,12 +72,14 @@ uniform TtDepthParams {
   vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
   vec4 lm;             // y: alpha ref, z: vertex alpha
   vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
-  vec4 shadow;         // x: 1 = the buffer is drawn, y: 1 = receives the
-                       // shadow light, 2 = only projectors, z: Light
-                       // Intensity, w: doublesided
+  vec4 shadow;         // x: 1 = the buffer is drawn, y: 1 = receives a
+                       // shadow light, 2 = only projectors, z: the first
+                       // light's Light Intensity, w: doublesided
   vec4 shadow_light;   // xyz: toward the light (Telltale frame)
   vec4 shadow_screen;  // xy: 20 / screen size, z: tile texels (1024),
                        // w: the projectors received (bit i = projector i)
+                       // + 256 × the shadow lights received (bit k =
+                       // light k)
 }
 material_params;
 
@@ -88,9 +90,10 @@ uniform sampler2D tt_shadow_atlas;
 // (perf: every pixel reads three rows per caster, the same for the whole
 // draw; a uniform read is not a texture fetch). The same float32 values.
 uniform TtShadowInfo {
-  // The 81 rows read (casters 0..63, the camera, 8 projectors × 2), × 4
-  // texels, row-major (the texture's 96 rows don't fit the uniform cap).
-  vec4 rows[324];
+  // The 89 rows read (casters 0..63, the camera, 8 projectors × 2, 8
+  // lights), × 4 texels, row-major (the texture's 96 rows don't fit the
+  // uniform cap).
+  vec4 rows[356];
 }
 shadow_info;
 #else
@@ -99,8 +102,10 @@ uniform sampler2D tt_shadow_info;
 uniform sampler2D random_lookup;
 uniform sampler2D tt_gobo_map;
 
-// Caster i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
-// u, v, z; texel 3 = (tile x, tile y, the atlas's columns and rows).
+// Map i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
+// u, v, z; texel 3 = (tile x, tile y, the atlas's columns, its rows + 16 ×
+// the map's light + 128 × (its cascade + 1)): a type-3 light's caster map
+// (cascade −1) or a type-9 light's cascade.
 const int kMaxCasters = 64;
 
 // The render camera in tt_shadow_info's row 64: texel 0 = screen right (xyz),
@@ -114,6 +119,11 @@ const int kCameraRow = 64;
 // matrix (m00, m01, m10, m11) and (m30, m31).
 const int kGoboRow = 65;
 const int kMaxGobos = 8;
+
+// Shadow light k in row 81 + k: texel 0 = toward the light (Telltale frame)
+// and its Light Intensity; texel 1 = (1 for a type-9 light, its Light Shadow
+// Max Distance).
+const int kLightRow = 81;
 
 // One texel of tt_shadow_info (4 × 96, nearest): texture() at its centre (the
 // bundle's legacy GLSL targets have no texel fetch).
@@ -153,9 +163,11 @@ float TtTapLit(vec2 t, vec4 tileXY, float z) {
   return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
 }
 
-// One caster's occlusion: 4 taps rotated by sRandomLookup with the kernel
-// k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1).
-float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
+// One map's occlusion: 4 taps rotated by sRandomLookup with the kernel
+// k_i = (−sin(iπ/2)·r, cos(iπ/2)·r)/1024, r = 0.375(i + 1); tileXY = (tile x,
+// tile y, the atlas's columns, rows), intensity = its light's.
+float TtCasterOcc(int i, vec4 p1, float ndl, float intensity, vec4 rnd,
+                  vec4 tileXY) {
   vec3 s = vec3(dot(Info(0, i), p1),
                 dot(Info(1, i), p1),
                 dot(Info(2, i), p1));
@@ -168,13 +180,19 @@ float TtCasterOcc(int i, vec4 p1, float ndl, vec4 rnd) {
   if (s.x < -m || s.x > 1.0 + m || s.y < -m || s.y > 1.0 + m) {
     return 0.0;
   }
-  vec4 tileXY = Info(3, i);
   float z = clamp(s.z, 0.0, 1.0);
   float lit = TtTapLit(s.xy + (0.375 / 1024.0) * rnd.zw, tileXY, z) +
               TtTapLit(s.xy + (-0.75 / 1024.0) * rnd.xy, tileXY, z) +
               TtTapLit(s.xy + (-1.125 / 1024.0) * rnd.zw, tileXY, z) +
               TtTapLit(s.xy + (1.5 / 1024.0) * rnd.xy, tileXY, z);
-  return 0.25 * (4.0 - lit) * ndl * material_params.shadow.z;
+  return 0.25 * (4.0 - lit) * ndl * intensity;
+}
+
+// Bit [bit] of [mask] (both whole numbers in floats). The half keeps the
+// quotient off an integer: Metal's exp2 is not exact (exp2(1) a hair over 2
+// made bit 1 of 2 read 0).
+bool TtBit(float mask, float bit) {
+  return mod(floor((mask + 0.5) / exp2(bit)), 2.0) > 0.5;
 }
 
 void main() {
@@ -202,13 +220,13 @@ void main() {
   frag_color = vec4(depth, 0.0, 0.0, 0.0);
 #endif
   vec3 n = normalize(v_normal);
-  bool shadowPass = material_params.shadow.y > 0.5 &&
-                    material_params.shadow.y < 1.5 && casters > 0.5;
-  if (shadowPass) {
-    // The apply pass's N·L: the G-buffer's interpolated vertex normal.
-    float ndl = clamp(dot(TtFrame(n), material_params.shadow_light.xyz) +
-                          material_params.shadow.w,
-                      0.0, 1.0);
+  float screenMask = material_params.shadow_screen.w;
+  float lights = floor(screenMask / 256.0);
+  bool shadowPass = false;
+  if (material_params.shadow.y > 0.5 && material_params.shadow.y < 1.5 &&
+      casters > 0.5) {
+    vec3 nt = TtFrame(n);
+    float viewDepth = dot(depthRow, p1);
     vec4 rnd = texture(random_lookup, gl_FragCoord.xy * material_params.shadow_screen.xy) *
                    2.0 - 1.0;
     float occ = 0.0;
@@ -216,8 +234,31 @@ void main() {
       if (float(i) >= casters) {
         break;
       }
-      occ = max(occ, TtCasterOcc(i, p1, ndl, rnd));
+      vec4 tile = Info(3, i);
+      float light = mod(floor(tile.w / 16.0), 8.0);
+      // The apply passes of the lights the material receives (the per-light
+      // stencil bit, 0x6830b0).
+      if (!TtBit(lights, light)) {
+        continue;
+      }
+      int row = kLightRow + int(light);
+      vec4 l0 = Info(0, row);
+      vec4 l1 = Info(1, row);
+      // A type-9 light's passes reach only pixels nearer than its Max
+      // Distance (the stencil quad at that depth); each of its cascades
+      // covers every such pixel (the depth bounds it sets go to the map
+      // pass, not the apply: apitrace, Wine oracle).
+      if (l1.x > 0.5 && viewDepth > l1.y) {
+        continue;
+      }
+      // The light's pass writes this pixel's rgb (ONE/ZERO).
+      shadowPass = true;
+      // The apply pass's N·L: the G-buffer's interpolated vertex normal.
+      float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
+      occ = max(occ, TtCasterOcc(i, p1, ndl, l0.w, rnd,
+                                 vec4(tile.xyz, mod(tile.w, 16.0))));
     }
+    if (shadowPass) {
     float hi = fract(depth), lo = fract(255.0 * depth);
     vec3 right = Info(0, kCameraRow).xyz;
 #ifdef TT_OCC_RGBA8
@@ -225,8 +266,9 @@ void main() {
 #else
     frag_color = vec4(depth, Q8(hi - lo / 255.0) + Q8(lo) / 255.0, Q8(dot(n, right)), Q8(occ));
 #endif
+    }
   }
-  float mask = material_params.shadow_screen.w;
+  float mask = mod(screenMask, 256.0);
   if (mask > 0.5) {
     // SceneGBuffer's normal (effect 9): the view-space vertex normal,
     // spheremap-encoded, xy = n.xy / sqrt(8·n.z + 8) + 0.5.
@@ -239,7 +281,7 @@ void main() {
     float encPacked = Q8(enc.x) + Q8(enc.y) / 255.0;
 #endif
     for (int i = 0; i < kMaxGobos; i++) {
-      if (mod(floor(mask / exp2(float(i))), 2.0) < 0.5) {
+      if (!TtBit(mask, float(i))) {
         continue;
       }
       int row = kGoboRow + 2 * i;

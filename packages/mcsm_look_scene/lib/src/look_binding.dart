@@ -1269,13 +1269,16 @@ class LookBinding {
     );
     TtShadows? shadows;
     gpu.Texture? randomLookup;
-    final lights = shadowLights(frame.lights);
-    if (lights.length > 1) {
-      warn(
-        'look: ${lights.length} type-3 shadow lights; only '
-        '${lights.first.name} is drawn',
-      );
-    }
+    // Every type-3 and type-9 light draws its maps into the one occlusion
+    // buffer (the dispatch 0x682e90 walks the scene's lights); the first
+    // type-3 light that is on leads (the projectors' order is taken against
+    // it).
+    final mapLights = mapShadowLights(frame.lights);
+    final lights = [
+      ...shadowLights(frame.lights),
+      for (final l in mapLights)
+        if (!(l.type == 3 && l.on)) l,
+    ];
     if (lights.isEmpty &&
         frame.lights.any((g) => g.type == 5 && g.spotTexture != null)) {
       warn(
@@ -1291,13 +1294,15 @@ class LookBinding {
       );
     } else if (lights.isNotEmpty) {
       final l = lights.first;
+      List<(String, Node, List<MeshBounds>)> castersFor(TtLight l) => [
+        for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
+          if (castsFor(frame.agent(agent), l, groups))
+            (agent, agentNodes[agent]!, meshesOf(agent)),
+      ];
       final s = shadows = TtShadows(
         l,
-        [
-          for (final MapEntry(key: agent, value: groups) in agentGroups.entries)
-            if (castsFor(frame.agent(agent), l, groups))
-              (agent, agentNodes[agent]!, meshesOf(agent)),
-        ],
+        castersFor(l),
+        more: [for (final o in lights.skip(1)) (o, castersFor(o))],
         agentNodes: agentNodes.values.toSet(),
         scaleOf: (agent) => frame.agent(agent).renderScaleValue,
         warn: warn,
@@ -1352,12 +1357,12 @@ class LookBinding {
       // way (the per-light stencil bit, 0x6830b0).
       for (final (agent, m, tt, look, group) in receiving) {
         s.addOpaque(m);
-        final shadowLight = receivesFor(look, l, group);
+        final lightMask = s.lightMaskFor(look, group);
         var mask = 0;
         for (final MapEntry(key: g, value: bit) in gobos.entries) {
           if (receivesFor(look, g, group)) mask |= 1 << bit;
         }
-        if (!shadowLight && mask == 0) continue;
+        if (lightMask == 0 && mask == 0) continue;
         s.addReceiver(
           agent,
           m,
@@ -1368,7 +1373,7 @@ class LookBinding {
               ? tt.receiveShadowIntensity
               : look.receiveShadowIntensity,
           randomLookup: lookup,
-          shadowLight: shadowLight,
+          lightMask: lightMask,
           goboMask: mask,
         );
       }
@@ -1876,7 +1881,8 @@ class LookBinding {
     final lookup = _randomLookup;
     if (s != null && lookup != null) {
       s.addOpaque(m);
-      if (receivesFor(look, s.light, d.group)) {
+      final lightMask = s.lightMaskFor(look, d.group);
+      if (lightMask != 0) {
         s.addReceiver(
           d.agent,
           m,
@@ -1885,6 +1891,7 @@ class LookBinding {
               ? d.tt.receiveShadowIntensity
               : look.receiveShadowIntensity,
           randomLookup: lookup,
+          lightMask: lightMask,
         );
         if (_screenWidth > 0) s.setScreen(_screenWidth, _screenHeight);
       }
