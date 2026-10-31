@@ -6,10 +6,18 @@ mislabel frames by up to ~1 s, REPORT-opening §4), write a side-by-side pair
 
 usage (anaconda python: numpy, scipy, skimage, PIL; ffmpeg on PATH):
   python -I accept.py <footage.mp4> <capture dir> <out dir> <offset> <ours vfov> t1 t2 ...
-      [--smin 0.8 --smax 1.25]
+      [--smin 0.8 --smax 1.25] [--osub 1]
 Writes <out>/pairs/pair_<t>.png and <out>/register.tsv (t, s, NCC, tx, ty).
 The offset is footage seconds at runtime t = 0: 253.62 (master t0, OPN §4)
-minus the runtime's lag behind master time (~2 frames).
+minus the runtime's lag behind master time. `auto` for <offset> takes the lag
+from the capture's events.jsonl: the master cut's controller time is
+t - (its chore_start t + 1/60), the play frame only clearing the controller's
+fresh flag (0x5fdc61), so offset = 253.62 - chore_start - 1/60 (d1reg,
+2026-10-31: 253.5533 for a GameSession capture, whose cs_treeHouse_1 starts
+at 0.05; the SP3f/3g D1 driver started it at 0, hence the old 253.59).
+--osub 1 also masks the subtitle band (bottom 15 %) on our side: since the
+port draws its subtitles (fix-ui, 2026-10) ours has a full line where the
+footage's types out.
 Research aid; frames are game- and footage-derived, keep outputs off-repo.
 """
 import os, re, subprocess, sys
@@ -18,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def main(argv):
-    opts = {'smin': '0.8', 'smax': '1.25'}
+    opts = {'smin': '0.8', 'smax': '1.25', 'osub': '0', 't0': '253.62'}
     args = []
     i = 0
     while i < len(argv):
@@ -30,6 +38,16 @@ def main(argv):
             i += 1
     footage, capture, out, offset, vfov = args[:5]
     times = [float(t) for t in args[5:]]
+    if offset == 'auto':
+        import json
+        start = None
+        for line in open(os.path.join(capture, 'events.jsonl')):
+            e = json.loads(line)
+            if e.get('type') == 'chore_start' and 'cs_treeHouse_1.chore' in e.get('file', ''):
+                start = e['t']
+                break
+        offset = '%.4f' % (float(opts['t0']) - start - 1 / 60)
+        print('offset %s (cs_treeHouse_1 starts at %.4f)' % (offset, start))
     os.makedirs(os.path.join(out, 'pairs'), exist_ok=True)
     rows = []
     for t in times:
@@ -44,8 +62,13 @@ def main(argv):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', foot, '-i', ours, '-filter_complex',
                         '[0]scale=960:540[a];[1]scale=960:540[b];[a][b]hstack', pair], check=True)
         # The subtitle band (bottom 15 %) is masked on the footage side.
+        omask = []
+        if opts['osub'] == '1':
+            from PIL import Image
+            w, h = Image.open(ours).size
+            omask = ['--omask', '0,%d,%d,%d' % (int(h * 0.85), w, h)]
         r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'fov_register.py'), foot, ours, vfov,
-                            '--fmask', '0,612,1280,720', '--smin', opts['smin'], '--smax', opts['smax']],
+                            '--fmask', '0,612,1280,720', '--smin', opts['smin'], '--smax', opts['smax']] + omask,
                            capture_output=True, text=True)
         m = re.search(r'RESULT s=([\d.]+) NCC=([-\d.]+) t=\(([-+\d.]+),([-+\d.]+)\)', r.stdout)
         if m is None:
