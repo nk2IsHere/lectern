@@ -8,6 +8,11 @@
 // one per host: a host per scene (72 UI scenes are loaded at startup) each
 // holding its own full-screen chain cost gigabytes at a Retina window.
 
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu_src;
@@ -36,13 +41,23 @@ class SharedBySize<K, V> {
 /// [mipmaps]) shared by every host, particle and text that draws it: one GPU
 /// copy per file (and mip choice) while anything holds it (in-flight loads
 /// are joined).
+///
+/// [shippedMips] > 0: the texture's shipped mip levels below the base
+/// (`<stem>.mip<k>.png` beside it, from the slicer) make the chain instead
+/// of a generated one, as many as the GPU allocator takes for the size.
 Future<gpu.Texture> sharedFileTexture(
   String path, {
   bool mipmaps = false,
+  int shippedMips = 0,
 }) async {
-  final key = mipmaps ? '$path|mips' : path;
+  final key = shippedMips > 0
+      ? '$path|shipped'
+      : mipmaps
+      ? '$path|mips'
+      : path;
   if (_liveFiles[key]?.target case final t?) return t;
   final pending = _filesInFlight[key] ??= () async {
+    if (shippedMips > 0) return _shippedChain(path, shippedMips);
     return (await Texture2D.fromAsset(
       path,
       content: TextureContent.data,
@@ -57,6 +72,45 @@ Future<gpu.Texture> sharedFileTexture(
   } finally {
     if (identical(_filesInFlight[key], pending)) _filesInFlight.remove(key);
   }
+}
+
+/// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level.
+Future<gpu_src.Texture> _shippedChain(String path, int count) async {
+  Future<(int, int, Uint8List)> rgba(String p) async {
+    final codec = await ui.instantiateImageCodec(
+      await File(p).readAsBytes(),
+    );
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    try {
+      final bytes = await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
+      return (image.width, image.height, bytes!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  }
+
+  final dot = path.lastIndexOf('.');
+  final stem = dot < 0 ? path : path.substring(0, dot);
+  final base = await rgba(path);
+  final (w, h, _) = base;
+  final n = math.min(count + 1, gpu_src.Texture.fullMipCount(w, h));
+  final levels = [
+    base,
+    for (var k = 1; k < n; k++) await rgba('$stem.mip$k.png'),
+  ];
+  final t = gpu_src.gpuContext.createTexture(
+    gpu_src.StorageMode.hostVisible,
+    w,
+    h,
+    mipLevelCount: n,
+  );
+  for (var k = 0; k < n; k++) {
+    t.overwrite(ByteData.sublistView(levels[k].$3), mipLevel: k);
+  }
+  return t;
 }
 
 final _filesInFlight = <String, Future<gpu.Texture>>{};

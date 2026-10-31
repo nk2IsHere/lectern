@@ -6,9 +6,13 @@ import 'bc.dart';
 import 'png.dart';
 
 class ConvertedTexture {
-  ConvertedTexture(this.png, this.sidecar);
+  ConvertedTexture(this.png, this.sidecar, [this.mips = const []]);
   final Uint8List png;
   final Map<String, Object?> sidecar;
+
+  /// The shipped mip levels 1… as PNGs (the sidecar's `mipFiles` counts
+  /// them; `<stem>.mip<k>.png` in a slice).
+  final List<Uint8List> mips;
 }
 
 String _wrap(int w) => switch (w) {
@@ -16,12 +20,51 @@ String _wrap(int w) => switch (w) {
   _ => 'clamp',
 };
 
-/// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold.
-ConvertedTexture convertTexture(TextureInfo t) {
-  final top = t.topMip();
-  final rgba = switch (t.format) {
-    0x40 => decodeBc1(top, t.width, t.height),
-    0x42 => decodeBc3(top, t.width, t.height),
+/// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
+/// and with [mips] the shipped mip levels below it as PNGs: the exe uploads
+/// every stored level and samples them (a point-sampled texture with
+/// D3DTEXF_POINT mips) [ORACLE 2026-10-31, Wine apitrace]; they aren't a box
+/// filter of the level above.
+ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
+  final levels = <Uint8List>[];
+  if (mips) {
+    for (var k = 1; k < t.mipCount && t.hasMip(k); k++) {
+      final (w, h) = t.mipSize(k);
+      levels.add(encodePng(w, h, _decode(t, t.mip(k), w, h)));
+    }
+  }
+  return ConvertedTexture(
+    encodePng(t.width, t.height, _decode(t, t.topMip(), t.width, t.height)),
+    {
+      'name': t.name,
+      'width': t.width,
+      'height': t.height,
+      'sourceFormat': t.format,
+      'type': t.type,
+      'colorSpace': t.gamma == 1 ? 'srgb' : 'linear',
+      'filter': t.pointSampled ? 'nearest' : 'linear',
+      'wrapU': _wrap(t.wrapU),
+      'wrapV': _wrap(t.wrapV),
+      'alphaMode': t.alphaMode,
+      'hdrLightmapScale': t.hdrLightmapScale,
+      'importScale': t.importScale,
+      'importSpecularPower': t.importSpecularPower,
+      'specularGlossExponent': t.specularGlossExponent,
+      'toonGradientCutoff': t.toonGradientCutoff,
+      'uvOffset': t.uvOffset,
+      'uvScale': t.uvScale,
+      'mipCount': t.mipCount,
+      if (levels.isNotEmpty) 'mipFiles': levels.length,
+    },
+    levels,
+  );
+}
+
+/// One level's [top] bytes at [width]×[height] → RGBA8.
+Uint8List _decode(TextureInfo t, Uint8List top, int width, int height) {
+  return switch (t.format) {
+    0x40 => decodeBc1(top, width, height),
+    0x42 => decodeBc3(top, width, height),
     0x0a => Uint8List.fromList(top),
     // A4R4G4B4: little-endian words, alpha in the top nibble (font pages).
     0x04 => () {
@@ -58,24 +101,4 @@ ConvertedTexture convertTexture(TextureInfo t) {
       source: t.name,
     ),
   };
-  return ConvertedTexture(encodePng(t.width, t.height, rgba), {
-    'name': t.name,
-    'width': t.width,
-    'height': t.height,
-    'sourceFormat': t.format,
-    'type': t.type,
-    'colorSpace': t.gamma == 1 ? 'srgb' : 'linear',
-    'filter': t.pointSampled ? 'nearest' : 'linear',
-    'wrapU': _wrap(t.wrapU),
-    'wrapV': _wrap(t.wrapV),
-    'alphaMode': t.alphaMode,
-    'hdrLightmapScale': t.hdrLightmapScale,
-    'importScale': t.importScale,
-    'importSpecularPower': t.importSpecularPower,
-    'specularGlossExponent': t.specularGlossExponent,
-    'toonGradientCutoff': t.toonGradientCutoff,
-    'uvOffset': t.uvOffset,
-    'uvScale': t.uvScale,
-    'mipCount': t.mipCount,
-  });
 }

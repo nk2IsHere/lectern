@@ -394,6 +394,7 @@ MetaFile textureFile({
   required int height,
   required int format,
   required Uint8List pixels,
+  List<Uint8List> mips = const [],
 }) => metaFileOf(
   MetaObject(
     'T3Texture',
@@ -412,7 +413,7 @@ MetaFile textureFile({
       'mImportScale': 1.0,
       'mImportSpecularPower': 0.0,
       'mToolProps': null,
-      'mNumMipLevels': 1,
+      'mNumMipLevels': 1 + mips.length,
       'mWidth': width,
       'mHeight': height,
       'mSurfaceFormat': format,
@@ -432,11 +433,19 @@ MetaFile textureFile({
     },
     extra: {
       'auxCount': 0,
-      'totalDataSize': pixels.length,
+      'totalDataSize': [pixels, ...mips].fold<int>(0, (n, p) => n + p.length),
       'regions': [
         [0, 0, 1, pixels.length, pixels.length ~/ height],
+        for (var k = 0; k < mips.length; k++)
+          [
+            0,
+            k + 1,
+            1,
+            mips[k].length,
+            mips[k].length ~/ (height >> (k + 1) < 1 ? 1 : height >> (k + 1)),
+          ],
       ],
     },
   ),
-  async: pixels,
+  async: Uint8List.fromList([...pixels, for (final m in mips) ...m]),
 );

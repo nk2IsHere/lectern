@@ -95,6 +95,11 @@ void main() {
       final t = TextureInfo.fromMeta(f);
       expect((t.width, t.height, t.format), (8, 8, 0x40));
       expect(t.topMip(), List.filled(32, 2));
+      // The shipped chain: mip 1 is the 4×4 level stored first.
+      expect(t.hasMip(1), isTrue);
+      expect(t.hasMip(2), isFalse);
+      expect(t.mipSize(1), (4, 4));
+      expect(t.mip(1), List.filled(8, 1));
       expect(t.pointSampled, isTrue);
       expect((t.wrapU, t.wrapV), (1, 1));
       expect(t.hdrLightmapScale, closeTo(1.6, 1e-6));

@@ -22,6 +22,32 @@ Uint8List pngPixels(Uint8List png, int w, int h) {
 }
 
 void main() {
+  // The exe uploads every shipped level and samples a point texture's with
+  // D3DTEXF_POINT mips (Wine apitrace, fx_mcFlameTorch: 4 levels); the slicer
+  // writes them as <stem>.mip<k>.png.
+  test('mips: the shipped levels below the base, as PNGs', () {
+    final t = TextureInfo.fromMeta(
+      textureFile(
+        width: 2,
+        height: 2,
+        format: 0x00,
+        // BGRA: blue, green, red, white; the 1×1 level isn't their mean.
+        pixels: Uint8List.fromList([
+          255, 0, 0, 255, 0, 255, 0, 255, //
+          0, 0, 255, 255, 255, 255, 255, 255,
+        ]),
+        mips: [
+          Uint8List.fromList([10, 20, 30, 40]),
+        ],
+      ),
+    );
+    final c = convertTexture(t, mips: true);
+    expect(c.mips, hasLength(1));
+    expect(pngPixels(c.mips[0], 1, 1), [30, 20, 10, 40]);
+    expect(c.sidecar['mipFiles'], 1);
+    expect(convertTexture(t).mips, isEmpty);
+    expect(convertTexture(t).sidecar.containsKey('mipFiles'), isFalse);
+  });
   // D3D9 samples D3DFMT_A8 as (0, 0, 0, a): ui_dialog_mouse (the PC choice
   // buttons, dark gray at half alpha in the game) and
   // tile_trackMinecartBlack are A8.

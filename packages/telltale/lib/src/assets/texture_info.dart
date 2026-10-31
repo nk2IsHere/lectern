@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../errors.dart';
@@ -131,7 +132,9 @@ class TextureInfo {
   int get wrapV => (sampler >> 4) & 0xf;
 
   /// Bytes of mip 0 for this format at [width]×[height].
-  int get topMipSize => switch (format) {
+  int get topMipSize => _levelSize(width, height);
+
+  int _levelSize(int width, int height) => switch (format) {
     0x00 || 0x0a => width * height * 4,
     0x04 => width * height * 2, // A4R4G4B4 (font pages)
     0x10 || 0x11 => width * height, // A8, L8
@@ -143,12 +146,26 @@ class TextureInfo {
     ),
   };
 
+  /// Mip [level]'s width and height (each halved per level, at least 1).
+  (int, int) mipSize(int level) =>
+      (math.max(1, width >> level), math.max(1, height >> level));
+
   /// Face 0, mip 0 — size-checked against the format.
-  Uint8List topMip() {
+  Uint8List topMip() => mip(0);
+
+  /// Whether face 0 has a region for mip [level].
+  bool hasMip(int level) => regions.any((r) => r.face == 0 && r.mip == level);
+
+  /// Face 0, mip [level] (the shipped chain: D3D9 gets every level as
+  /// stored, e.g. the 8×8 fx_mcFlameTorch's four) — size-checked against the
+  /// format at [mipSize].
+  Uint8List mip(int level) {
+    final (width, height) = mipSize(level);
+    final topMipSize = _levelSize(width, height);
     final r =
-        regions.where((r) => r.face == 0 && r.mip == 0).firstOrNull ??
+        regions.where((r) => r.face == 0 && r.mip == level).firstOrNull ??
         (throw TelltaleFormatError(
-          'texture has no mip 0 region',
+          'texture has no mip $level region',
           source: _source,
         ));
     final bpp = switch (format) {
@@ -162,7 +179,7 @@ class TextureInfo {
       final row = width * bpp;
       if (r.pitch < row || r.dataSize != r.pitch * height) {
         throw TelltaleFormatError(
-          'mip 0 is ${r.dataSize} bytes with pitch ${r.pitch}, expected $height rows of >= $row bytes',
+          'mip $level is ${r.dataSize} bytes with pitch ${r.pitch}, expected $height rows of >= $row bytes',
           source: _source,
         );
       }
@@ -177,7 +194,7 @@ class TextureInfo {
     }
     if (r.dataSize != topMipSize) {
       throw TelltaleFormatError(
-        'mip 0 is ${r.dataSize} bytes, expected $topMipSize',
+        'mip $level is ${r.dataSize} bytes, expected $topMipSize',
         source: _source,
       );
     }

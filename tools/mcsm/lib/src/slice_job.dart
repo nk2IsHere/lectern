@@ -792,11 +792,22 @@ SliceResult runSlice({
       asset(t, 'texture', () {
         final info = TextureInfo.fromMeta(need(t));
         texInfo[t.toLowerCase()] = info;
-        final c = convertTexture(info);
+        // With the shipped mip levels (`<stem>.mip<k>.png`), which the look
+        // samples as the exe does (D3DTEXF_POINT mips for point-sampled
+        // textures) instead of a generated chain.
+        final c = convertTexture(info, mips: true);
         final stem = safeFileName(_stem(t));
         write('textures/$stem.png', c.png);
         write('textures/$stem.json', utf8.encode(json(c.sidecar)));
-        return ['textures/$stem.png', 'textures/$stem.json'];
+        for (var k = 0; k < c.mips.length; k++) {
+          write('textures/$stem.mip${k + 1}.png', c.mips[k]);
+        }
+        return [
+          'textures/$stem.png',
+          'textures/$stem.json',
+          for (var k = 0; k < c.mips.length; k++)
+            'textures/$stem.mip${k + 1}.png',
+        ];
       });
     }
     TextureBinding? bind(int crc) {
