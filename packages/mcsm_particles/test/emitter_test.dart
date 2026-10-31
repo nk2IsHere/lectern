@@ -177,12 +177,38 @@ void main() {
     final e = _emitter(_fire, _flame);
     _run(e, 1);
     final n = e.spawned;
-    final live = e.particles.length;
+    // Those that don't reach their life on this step live on.
+    final live = e.particles.where((q) => q.age + 1 / 60 < q.life).length;
     expect(live, greaterThan(0));
     e.update(1 / 60, _torchWorld(), enabled: false);
     e.simulate(1 / 60);
     expect(e.spawned, n);
     expect(e.particles.length, live);
+  });
+
+  test('a particle draws from the frame after its spawn, simulated once', () {
+    // fx_camFlashHitCube: spawned by the update of its enable frame, first
+    // drawn in the next one [ORACLE 2026-10-31, gdb on 0x7f1bd0].
+    final e = _emitter({
+      ..._fire,
+      'Emitter - Spawn Burst Duration': 0.0,
+      'Emitter - Spawn Randomize Initial': false,
+    }, _flame);
+    final cam = ParticleCamera(
+      position: Vector3(0, 18, 3),
+      forward: Vector3(0, 0, -1),
+      right: Vector3(1, 0, 0),
+      up: Vector3(0, 1, 0),
+    );
+    e.update(1 / 30, _torchWorld());
+    e.simulate(1 / 30);
+    expect(e.particles, isNotEmpty);
+    expect(e.fill(cam).count, 0);
+    final age0 = e.particles.first.age;
+    e.update(1 / 30, _torchWorld(), enabled: false);
+    e.simulate(1 / 30);
+    expect(e.fill(cam).count, e.particles.length);
+    expect(e.particles.first.age, closeTo(age0 + 1 / 30, 1e-9));
   });
 
   test('Kill Particles on disable empties the bucket next step', () {

@@ -38,6 +38,10 @@ class Particle {
   double age, rotation;
   final double rotationSpeed;
 
+  /// Spawned by this frame's update: the exe draws it from the next frame
+  /// ([ParticleEmitter.update]).
+  bool fresh = true;
+
   /// The `.particle` animation row, and the sprite frame run and rate.
   final int animation, frameStart, frameCount;
   final double frameRate;
@@ -125,6 +129,16 @@ class ParticleEmitter {
     final p = params;
     final on = enabled ?? p.enabled;
     final dtS = dt * p.timeScale;
+    // Last frame's new particles join the bucket's simulation and draw now.
+    // The exe draws a particle from the frame after the update that spawned
+    // it, simulated once more on that frame's dt: the emitter's camera flash
+    // keyed on at 1.004 s spawns in that frame's update (live 0 → 1 across
+    // it) and first shows in the next frame [ORACLE 2026-10-31, Wine oracle
+    // + gdb on 0x7f1bd0, Ep104 cs_jesseKillsWitherStorm_1, fx_camFlashHitCube,
+    // frames 1106–1107].
+    for (final q in particles) {
+      q.fresh = false;
+    }
     _world = world.clone();
     final pos = world.getTranslation();
     // The agent's velocity, and a jump past Teleport Threshold carries the
@@ -394,6 +408,10 @@ class ParticleEmitter {
     acc.scale(s);
     for (var i = 0; i < particles.length;) {
       final q = particles[i];
+      if (q.fresh && !_kill) {
+        i++;
+        continue;
+      }
       q.age += s * p.lifeUpdate;
       if (_kill) q.age = q.life;
       if (q.age >= q.life) {
@@ -462,6 +480,7 @@ class ParticleEmitter {
         z1 = double.negativeInfinity;
     var size = 0.0, speed = 0.0;
     for (final q in particles) {
+      if (q.fresh) continue;
       final v = q.position;
       if (v.x < x0) x0 = v.x;
       if (v.y < y0) y0 = v.y;
@@ -581,6 +600,7 @@ class ParticleEmitter {
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
     for (var i = 0; i < particles.length; i++) {
       final q = particles[i];
+      if (q.fresh) continue;
       if (wp.length == order.length) wp.add(Vector3.zero());
       final pos = wp[order.length]..setFrom(q.position);
       if (curveRows.isNotEmpty) {
