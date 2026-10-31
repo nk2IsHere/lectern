@@ -46,6 +46,8 @@ class TtLight {
     required this.keyLight,
     this.toonPriority = 1,
     this.shadowBias = 0.2,
+    this.shadowMaxDistance = 100,
+    this.shadowCascades = 1,
     this.spotTexture,
     this.spotOuterRadius = 0.9,
     this.spotAlpha = 1,
@@ -69,7 +71,14 @@ class TtLight {
       wrap,
       toonPriority,
       /// Light Shadow Bias (world units along the light, S2 §1a).
-      shadowBias;
+      shadowBias,
+      /// Light Shadow Max Distance (+0xf0): how far from the camera a type-9
+      /// light's cascades reach (0x6819bf → 0x681250).
+      shadowMaxDistance;
+
+  /// Light Shadow Cascades (+0xf8, its setter clamps to 1..10): a type-9
+  /// light's cascade count.
+  int shadowCascades;
   bool on, dynamicOnLightmap, keyLight;
 
   /// `Light Spot Texture`'s file (`x.d3dtx`), null when the handle names no

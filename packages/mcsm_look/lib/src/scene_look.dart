@@ -1053,6 +1053,9 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     keyLight: _bool(k('Light Key Light'), false),
     toonPriority: _num(k('Light Toon Priority'), 1),
     shadowBias: _num(k('Light Shadow Bias'), 0.2),
+    shadowMaxDistance: _num(k('Light Shadow Max Distance'), 100),
+    // The key's setter (0x6bc560..0x6bc640) clamps it to 1..10.
+    shadowCascades: _num(k('Light Shadow Cascades'), 1).toInt().clamp(1, 10),
     // A handle the slice resolved carries its `file`; one naming no file of
     // the install has none (the exe's load finds nothing, 0x40de10).
     spotTexture: switch (k('Light Spot Texture')) {
@@ -1101,6 +1104,8 @@ void refreshLight(TtLight l, Object? Function(String key) k) {
     ..keyLight = f.keyLight
     ..toonPriority = f.toonPriority
     ..shadowBias = f.shadowBias
+    ..shadowMaxDistance = f.shadowMaxDistance
+    ..shadowCascades = f.shadowCascades
     ..spotTexture = f.spotTexture
     ..spotOuterRadius = f.spotOuterRadius
     ..spotAlpha = f.spotAlpha

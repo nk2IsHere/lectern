@@ -151,8 +151,10 @@ class ScreenCamera {
     this.p00,
     this.p11,
     this.far,
-    this._depthRow,
-  );
+    this._depthRow, {
+    this.near = double.nan,
+    double fwdLen = 1,
+  }) : _fwdLen = fwdLen;
 
   factory ScreenCamera.fromViewProjection(Matrix4 vp) {
     Vector3 xyz(Vector4 r) => Vector3(r.x, r.y, r.z);
@@ -168,8 +170,59 @@ class ScreenCamera {
     final alpha = xyz(r2).dot(xyz(r3)) / (fwdLen * fwdLen);
     final beta = r2.w - alpha * r3.w;
     final far = beta / (1 - alpha) / fwdLen;
+    // The near plane is z_ndc = 0 (the 3D hosts' depth runs 0..1, not
+    // reversed).
+    final near = -beta / alpha / fwdLen;
     final p00 = xyz(r0).length / fwdLen, p11 = xyz(r1).length / fwdLen;
-    return ScreenCamera._(vp, e, xyz(r0)..normalize(), p00, p11, far, depthRow);
+    return ScreenCamera._(
+      vp,
+      e,
+      xyz(r0)..normalize(),
+      p00,
+      p11,
+      far,
+      depthRow,
+      near: near,
+      fwdLen: fwdLen,
+    );
+  }
+
+  /// The near plane's view depth.
+  final double near;
+  final double _fwdLen;
+
+  /// The 8 world corners (flutter_scene frame) of the view frustum between
+  /// the planar view depths [a] and [b] (0x5f95f0: the camera's projection
+  /// with its near and far planes at [a] and [b], unprojected at NDC x, y =
+  /// ±1, z = 0 and 1).
+  List<Vector3> sliceCorners(double a, double b) {
+    final r0 = viewProjection.getRow(0), r1 = viewProjection.getRow(1);
+    final r3 = viewProjection.getRow(3);
+    final out = <Vector3>[];
+    for (final d in [a, b]) {
+      final w = _fwdLen * d;
+      for (final (x, y) in const [
+        (-1.0, -1.0),
+        (1.0, -1.0),
+        (-1.0, 1.0),
+        (1.0, 1.0),
+      ]) {
+        // r0·p' = x·w, r1·p' = y·w, r3·p' = w (p' = (p, 1)).
+        final m = Matrix3(
+          r0.x,
+          r1.x,
+          r3.x, //
+          r0.y,
+          r1.y,
+          r3.y,
+          r0.z,
+          r1.z,
+          r3.z,
+        )..invert();
+        out.add(m.transformed(Vector3(x * w - r0.w, y * w - r1.w, w - r3.w)));
+      }
+    }
+    return out;
   }
 
   final Matrix4 viewProjection;

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'glb_source.dart';
@@ -11,6 +12,16 @@ import 'scene_look.dart';
 List<TtLight> shadowLights(Iterable<TtLight> lights) => [
   for (final l in lights)
     if (l.type == 3 && l.on) l,
+];
+
+/// The lights that draw shadow maps into the occlusion buffer, in the
+/// scene's light order: type 3 "Directional shadows" (a map per caster,
+/// 0x681a00) and type 9 "Directional scene shadows" (cascades holding every
+/// caster, 0x6819a0 → 0x681250). Any on-state: [TtLight.on] is read per
+/// frame (the dispatch 0x682e90 skips lights that are off).
+List<TtLight> mapShadowLights(Iterable<TtLight> lights) => [
+  for (final l in lights)
+    if (l.type == 3 || l.type == 9) l,
 ];
 
 /// Whether [a] casts into [l]'s maps (0x680450 → 0x6a7100): with a "Render
@@ -114,6 +125,164 @@ ShadowFit fitCaster(List<Vector3> corners, Vector3 travel, double bias) {
     ..setRow(0, Vector4(sx, 0, 0, -1 - mn.x * sx))
     ..setRow(1, Vector4(0, sy, 0, -1 - mn.y * sy))
     // z_ndc = (−v.z − near)/(far − near)
+    ..setRow(2, Vector4(0, 0, -sz, -near * sz));
+  return ShadowFit(
+    ortho * view,
+    mn,
+    mx,
+    texel,
+    near,
+    far,
+    math.max(bias * sz, 0),
+  );
+}
+
+// The view of a light camera at [eye] looking along [f] (0x5f5460, a
+// right-handed look-at, as [fitCaster]'s).
+Matrix4 _lightView(Vector3 eye, Vector3 f) {
+  final up = f.y.abs() > 0.99 ? Vector3(0, 0, 1) : Vector3(0, 1, 0);
+  final zc = -f;
+  final xc = up.cross(zc)..normalize();
+  final yc = zc.cross(xc);
+  return Matrix4.identity()
+    ..setRow(0, Vector4(xc.x, xc.y, xc.z, -xc.dot(eye)))
+    ..setRow(1, Vector4(yc.x, yc.y, yc.z, -yc.dot(eye)))
+    ..setRow(2, Vector4(zc.x, zc.y, zc.z, -zc.dot(eye)));
+}
+
+/// A type-9 light's cascade intervals in view depth (0x681250): with the
+/// camera's [near] and [far] planes and the light's Light Shadow Max
+/// Distance, the cascades end at f = [maxDistance] when far − maxDistance ≥ 0
+/// (else at far); cascade i ends at the practical split
+/// a(i+1) = (1 − λ)·(near + (f − near)·t) + λ·near·(f/near)^t, t = (i+1)/n,
+/// λ = 0.4 (the float at 0xda6164, never written), times 1.005 (0xc4ab98:
+/// the next one overlaps it by half a percent), and starts at a(i), a(0) =
+/// near; the last ends at f. The exe walks them from the last to the first.
+List<(double, double)> cascadeSplits(
+  double near,
+  double far,
+  double maxDistance,
+  int cascades,
+) {
+  const lambda = 0.4, overlap = 1.005;
+  final f = far - maxDistance >= 0 ? maxDistance : far;
+  final n = cascades;
+  final a = List.filled(n + 1, 0.0), b = List.filled(n + 1, 0.0);
+  a[0] = near;
+  final ratio = f / near;
+  for (var i = 1; i < n; i++) {
+    final t = i / n;
+    final log = libm.pow(ratio, t) * near * lambda;
+    a[i] = (1 - lambda) * ((f - near) * t + near) + log;
+    b[i - 1] = a[i] * overlap;
+  }
+  b[n - 1] = f;
+  return [for (var i = 0; i < n; i++) (a[i], b[i])];
+}
+
+/// The light-view depth range (near, far: distances along the view's −Z) of
+/// what of the box with light-view [corners] (the 8 corners in binary order:
+/// bit 2 x, bit 1 y, bit 0 z) lies inside x ∈ [minX, maxX], y ∈ [minY, maxY];
+/// null when none does. 0x9882a0: the box's 12 triangles (the index table at
+/// 0xc63078) clipped against the four planes, the near and far plane from the
+/// clipped vertices' z (the DirectX SDK CascadedShadowMaps11 sample's
+/// ComputeNearAndFar); it returns false when no triangle survives.
+(double, double)? cascadeNearFar(
+  List<Vector3> corners,
+  double minX,
+  double maxX,
+  double minY,
+  double maxY,
+) {
+  const tris = [
+    0, 1, 2, 1, 2, 3, 4, 5, 6, 5, 6, 7, 0, 2, 4, 2, 4, 6, //
+    1, 3, 5, 3, 5, 7, 0, 1, 4, 1, 4, 5, 2, 3, 6, 3, 6, 7,
+  ];
+  var zMin = double.infinity, zMax = double.negativeInfinity;
+  // Each plane as (axis, bound, keep below).
+  const planes = [(0, false), (0, true), (1, false), (1, true)];
+  for (var t = 0; t < tris.length; t += 3) {
+    var poly = [corners[tris[t]], corners[tris[t + 1]], corners[tris[t + 2]]];
+    for (final (axis, upper) in planes) {
+      final bound = axis == 0 ? (upper ? maxX : minX) : (upper ? maxY : minY);
+      bool inside(Vector3 p) => upper ? p[axis] <= bound : p[axis] >= bound;
+      final out = <Vector3>[];
+      for (var i = 0; i < poly.length; i++) {
+        final p = poly[i], q = poly[(i + 1) % poly.length];
+        final pin = inside(p), qin = inside(q);
+        if (pin) out.add(p);
+        if (pin != qin) {
+          final k = (bound - p[axis]) / (q[axis] - p[axis]);
+          out.add(p + (q - p) * k);
+        }
+      }
+      poly = out;
+      if (poly.isEmpty) break;
+    }
+    for (final p in poly) {
+      if (p.z < zMin) zMin = p.z;
+      if (p.z > zMax) zMax = p.z;
+    }
+  }
+  return zMax > zMin ? (-zMax, -zMin) : null;
+}
+
+/// One cascade of a type-9 light (0x681250 → 0x67fa10): the light camera
+/// looks along [travel] from the centre C of the box [boxMin]..[boxMax] (the
+/// world box of every caster's corners, 0x6a8910 + 0x6bac10) at
+/// eye = C − travel·0.7·|boxMax − boxMin|; its x, y extent is the light-view
+/// box of the camera frustum between the cascade's planes ([slice], 8 world
+/// corners, 0x5f95f0), padded by half a texel and snapped to texels of
+/// N = 1022 like a caster's ([fitCaster], 0x987f80); its depth range is that
+/// of the caster box inside that extent ([cascadeNearFar]); null when the box
+/// misses the extent (the cascade draws nothing, 0x681757). All in the
+/// Telltale frame; [bias] as [fitCaster]'s.
+ShadowFit? fitCascade(
+  List<Vector3> slice,
+  Vector3 boxMin,
+  Vector3 boxMax,
+  Vector3 travel,
+  double bias,
+) {
+  const n = 1022.0;
+  final f = travel.normalized();
+  final center = (boxMin + boxMax) * 0.5;
+  final eye = center - f * (0.7 * (boxMax - boxMin).length);
+  final view = _lightView(eye, f);
+  final mn = Vector3.all(double.infinity), mx = Vector3.all(-double.infinity);
+  for (final c in slice) {
+    final v = view.transformed3(c);
+    Vector3.min(mn, v, mn);
+    Vector3.max(mx, v, mx);
+  }
+  final texel = Vector3.zero();
+  for (var a = 0; a < 3; a++) {
+    final pad = (mx[a] - mn[a]) / (2 * n);
+    mn[a] -= pad;
+    mx[a] += pad;
+    final t = (mx[a] - mn[a]) / n;
+    texel[a] = t;
+    mn[a] = (mn[a] / t).floorToDouble() * t;
+    mx[a] = (mx[a] / t).floorToDouble() * t;
+  }
+  final box = [
+    for (var i = 0; i < 8; i++)
+      view.transformed3(
+        Vector3(
+          i & 4 == 0 ? boxMin.x : boxMax.x,
+          i & 2 == 0 ? boxMin.y : boxMax.y,
+          i & 1 == 0 ? boxMin.z : boxMax.z,
+        ),
+      ),
+  ];
+  final depth = cascadeNearFar(box, mn.x, mx.x, mn.y, mx.y);
+  if (depth == null) return null;
+  final (near, far) = depth;
+  final sx = 2 / (mx.x - mn.x), sy = 2 / (mx.y - mn.y);
+  final sz = 1 / math.max(far - near, 1e-12);
+  final ortho = Matrix4.identity()
+    ..setRow(0, Vector4(sx, 0, 0, -1 - mn.x * sx))
+    ..setRow(1, Vector4(0, sy, 0, -1 - mn.y * sy))
     ..setRow(2, Vector4(0, 0, -sz, -near * sz));
   return ShadowFit(
     ortho * view,

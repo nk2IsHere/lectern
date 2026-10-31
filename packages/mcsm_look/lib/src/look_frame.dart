@@ -240,6 +240,8 @@ class LookFrame {
         l.wrap,
         l.toonPriority,
         l.shadowBias,
+        l.shadowMaxDistance,
+        l.shadowCascades.toDouble(),
         ...l.position.storage,
         ...l.direction.storage,
         l.dynamicOnLightmap ? 1 : 0,
