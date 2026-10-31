@@ -299,14 +299,18 @@ class Runtime {
   /// controller (`Chore::Play`'s resource hookups, e.g. subtitles).
   final chorePlayed = <void Function(String file, ChoreInst inst)>[];
 
+  /// [start] false: `Chore::Play` alone, its controller never played (the
+  /// WalkAnimator's forward chore, which its Update pauses when the agent
+  /// moves).
   ChoreHandle playChore(
     String file, {
     int priority = 100,
     bool loop = false,
     double timeScale = 1,
     Map<String, String> remap = const {},
+    bool start = true,
   }) {
-    final c = engine.play(file, priority: priority, remap: remap)
+    final c = engine.play(file, priority: priority, remap: remap, start: start)
       ..looping = loop
       ..timeScale = timeScale;
     final inst = engine.playing.last;

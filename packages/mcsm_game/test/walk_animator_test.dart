@@ -82,6 +82,29 @@ void main() {
     },
   );
 
+  // [ORACLE 2026-10-31, Wine oracle, Ep101 Backstage free walk, frame by
+  // frame]: at rest the forward is Stopped (0x6dbfef), each moving frame
+  // Paused (0x6dbc21 → 0x5fc2f0), a fade-out leaves it as it was.
+  test('the forward\'s controller: stopped at rest, paused while moving', () {
+    String flags() => 'ControllerIsPlaying(fwd), ControllerIsPaused(fwd)';
+    f.run('fwd = AgentGetWalkAnimatorForwardController("Runner")');
+    f.tick();
+    f.run('rec(${flags()})');
+    f.run('AgentSetPos("Runner", Vector(0, 0, ${2 / 30}))');
+    f.tick();
+    f.run('rec(${flags()}, ${r('ControllerGetContribution(fwd)')})');
+    f.tick();
+    f.run('rec(${flags()}, ${r('ControllerGetContribution(fwd)')})');
+    f.tick(3);
+    f.run('rec(${flags()}, ControllerGetTime(fwd))');
+    expect(f.out, [
+      'false false',
+      'true true 333',
+      'true true 0',
+      'false false 0',
+    ]);
+  });
+
   test('a chore\'s blocking moving the agent drives the walk clip: '
       'chore-moved only masks the play frame (0x7deb10 → 0x6db490)', () {
     f.run('''

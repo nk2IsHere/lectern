@@ -265,10 +265,15 @@ class ChoreEngine {
 
   /// `ChorePlay` (0x76bd30): [remap] holds the agent pairs. The chore that
   /// plays is the file's master cut, when it has one ([ChoreData.masterCut]).
+  /// [start] false is `Chore::Play` (0x6eda60) alone, which doesn't play the
+  /// controller: it stays inactive, and its first activation (Play, Pause,
+  /// FadeIn) runs 0x7deb10, the attachments included (the WalkAnimator's
+  /// forward chore, 0x6ddfa5).
   Controller play(
     String chore, {
     int priority = 100,
     Map<String, String> remap = const {},
+    bool start = true,
   }) {
     final file = slice.chore(chore);
     if (file == null) {
@@ -302,9 +307,11 @@ class ChoreEngine {
       for (final ai in _agentInsts(inst))
         if (ai.attach != null) ai,
     ];
-    for (final ai in attached) {
-      _locations[lowerName(ai.sceneAgent)] = ai.attach!;
-      _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
+    if (start) {
+      for (final ai in attached) {
+        _locations[lowerName(ai.sceneAgent)] = ai.attach!;
+        _attachments.add(AttachmentEvent(ai.sceneAgent, ai.attach!));
+      }
     }
     c.onStopped.add(
       snapFn(_rootStopped(inst, attached), 'chore.rootStopped', [
@@ -318,7 +325,7 @@ class ChoreEngine {
     );
     _roots.add(inst);
     _playingVersion++;
-    c.play();
+    if (start) c.play();
     // Added after the play, whose activation the attachments above stand
     // for: from now on each reactivation (a `ControllerStop`'d chore
     // resumed) runs 0x7deb10 again.

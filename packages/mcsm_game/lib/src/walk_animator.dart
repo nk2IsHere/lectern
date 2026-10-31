@@ -100,7 +100,8 @@ class WalkAnimator {
   /// the chore plays by `Chore::Play` (0x6eda60) on that controller with
   /// the WalkAnimator's remap (this+0xc0). Contribution 0 once the
   /// velocity source is found (0x6de0dd). The controller is never played
-  /// here: [update] sets its time (we play it at once, contribution 0).
+  /// here (Chore::Play doesn't play it either): it stays inactive until
+  /// [update] pauses it on the first moving frame.
   void _syncForward() {
     final value = _key('Walk Animation - Forward');
     final anm = Runtime.baseLayerAnim(value);
@@ -115,13 +116,11 @@ class WalkAnimator {
           ? s.slice.propClip(anm)
           : s.slice.clip(stem.replaceAll(RegExp(r'\.[^.]*$'), ''), anm);
       if (clip == null) return;
-      final c =
-          Controller(length: clip.length, priority: walkPriority, looping: true)
-            ..play()
-            ..ownContribution = 0;
-      // Out of the fresh state at once: the animator sets its time itself.
-      c.advance(1e-9);
-      c.time = 0;
+      final c = Controller(
+        length: clip.length,
+        priority: walkPriority,
+        looping: true,
+      )..ownContribution = 0;
       forward = c;
       s.runtime.engine.playClip(agent.name, anm, c);
       return;
@@ -132,13 +131,9 @@ class WalkAnimator {
       priority: walkPriority,
       loop: true,
       remap: Runtime.walkAnimatorRemap(agent.name, _key('Idle Agent Remap')),
+      start: false,
     );
-    final c = h.controller
-      ..ownContribution = 0
-      // Paused (as Update's 0x5fc2f0 leaves it): UpdateAll never advances
-      // it; the animator sets its time.
-      ..paused = true;
-    c.time = 0;
+    final c = h.controller..ownContribution = 0;
     _forwardHandle = h;
     _forwardInst = s.runtime.engine.playing.lastWhere(
       (i) => identical(i.controller, c),
@@ -187,7 +182,16 @@ class WalkAnimator {
     return v == null ? 0 : f32(v.length * _num('Walk Speed Scale', 1));
   }
 
-  /// Update (0x6db930), frame step 20.
+  /// Update (0x6db930), frame step 20. The forward's controller follows
+  /// the motion: each moving frame Pauses it (0x6dbc21 → 0x5fc2f0: active,
+  /// paused and fresh, so UpdateAll never advances it and the animator sets
+  /// its time), a fade-out leaves its state alone, and at rest (or when a
+  /// chore moved the agent) it gets SetTime(0) and Stop (0x6dbfe7, 0x6dbfef
+  /// → 0x5fc310: inactive, not paused), its contribution kept. So
+  /// `ControllerIsPlaying` is false and `ControllerIsPaused` false while
+  /// the agent stands, both true while it walks [ORACLE 2026-10-31, Wine
+  /// oracle, Ep101 "Backstage" free walk: Jesse's forward clip (priority
+  /// −549) standing false/false, holding W true/true].
   void update(double frameDt) {
     _syncForward();
     final dtS = frameDt * agent.scene.timeScale;
@@ -205,6 +209,7 @@ class WalkAnimator {
       final blend = _bool('Walk Animation - Blend Animations', true);
       var c = f.ownContribution;
       if (moving) {
+        f.pause();
         if (c < 1) {
           // float32, as the exe's fields are.
           final step = f32(
@@ -234,7 +239,7 @@ class WalkAnimator {
             : 0;
       } else {
         f.time = 0;
-        f.ownContribution = 0;
+        f.stopNow();
       }
     }
     choreMoved = false;
