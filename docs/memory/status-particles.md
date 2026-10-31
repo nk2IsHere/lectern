@@ -28,3 +28,5 @@ As of 2026-10-13 (branch `sp4`). Research: `research/2026-10-13/REPORT-particles
 **How to apply:** new emitters go through `mcsm_particles` with an exe-sourced test; captures without `--until` now end at their last `--at` frame, in a transparent window.
 
 Related: [[status-sp4e]], [[status-sp3g]].
+
+- **Spawn-frame draw (2026-10-31, fx3b):** a rate-spawned particle (stream, automatic rate, pre-roll) draws in its spawn frame; only instant-burst particles wait a frame (Wine oracle + gdb, Ep105 `fx_actorBurn_fire`; visual.md "A particle draws from the frame after its spawn", correction). Fixes the Ep105 blaze-fight burn flame showing one frame late.

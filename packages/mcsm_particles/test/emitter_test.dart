@@ -211,6 +211,31 @@ void main() {
     expect(e.particles.first.age, closeTo(age0 + 1 / 30, 1e-9));
   });
 
+  test('a rate-spawned particle draws in its spawn frame at its pre-advanced '
+      'age', () {
+    // fx_actorBurn_fire (automatic rate, Pre Roll): spawned by the update of
+    // its enable frame and drawn in that frame [ORACLE 2026-10-31, Wine oracle
+    // + gdb on 0x7f1bd0, Ep105 SkylandTownDestroyed, frames 7989 and 8005].
+    final e = _emitter({
+      ..._fire,
+      'Emitter - Spawn Randomize Initial': false,
+      'Emitter - Pre Roll': true,
+    }, _flame);
+    final cam = ParticleCamera(
+      position: Vector3(0, 18, 3),
+      forward: Vector3(0, 0, -1),
+      right: Vector3(1, 0, 0),
+      up: Vector3(0, 1, 0),
+    );
+    e.update(1 / 30, _torchWorld());
+    expect(e.particles, isNotEmpty);
+    final ages = [for (final q in e.particles) q.age];
+    e.simulate(1 / 30);
+    // Not simulated in its spawn frame: AddParticles pre-advanced it.
+    expect([for (final q in e.particles) q.age], ages);
+    expect(e.fill(cam).count, e.particles.length);
+  });
+
   test('Kill Particles on disable empties the bucket next step', () {
     final e = _emitter({
       ..._fire,

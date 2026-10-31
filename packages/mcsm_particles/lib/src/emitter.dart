@@ -38,9 +38,13 @@ class Particle {
   double age, rotation;
   final double rotationSpeed;
 
-  /// Spawned by this frame's update: the exe draws it from the next frame
-  /// ([ParticleEmitter.update]).
+  /// Spawned by this frame's update: it skips this frame's simulation (it
+  /// was pre-advanced by its share of the frame, [ParticleEmitter.update]).
   bool fresh = true;
+
+  /// Spawned by an instant burst: drawn from the next frame, not this one
+  /// ([ParticleEmitter.update]).
+  bool drawNext = false;
 
   /// The `.particle` animation row, and the sprite frame run and rate.
   final int animation, frameStart, frameCount;
@@ -129,13 +133,21 @@ class ParticleEmitter {
     final p = params;
     final on = enabled ?? p.enabled;
     final dtS = dt * p.timeScale;
-    // Last frame's new particles join the bucket's simulation and draw now.
-    // The exe draws a particle from the frame after the update that spawned
-    // it, simulated once more on that frame's dt: the emitter's camera flash
-    // keyed on at 1.004 s spawns in that frame's update (live 0 → 1 across
-    // it) and first shows in the next frame [ORACLE 2026-10-31, Wine oracle
-    // + gdb on 0x7f1bd0, Ep104 cs_jesseKillsWitherStorm_1, fx_camFlashHitCube,
-    // frames 1106–1107].
+    // Last frame's new particles join the bucket's simulation. A particle a
+    // spawn rate made (a stream, an automatic rate, a pre-roll) draws in the
+    // frame of the update that spawned it, at the age AddParticles
+    // pre-advanced it by: Ep105 SkylandTownDestroyed's fx_actorBurn_fire,
+    // keyed Enabled at 3.127 s, spawns its pre-rolled flame in the update of
+    // the frame at 3.133 s (live 0 → 1 across it) and that frame's picture
+    // has it; with Pre Roll off its first flame spawns 19 frames later and
+    // shows in that frame too [ORACLE 2026-10-31, Wine oracle + gdb on
+    // 0x7f1bd0, fx3b]. A particle of an instant burst (Spawn Burst Duration
+    // 0) first shows in the next frame: the emitter's camera flash keyed on
+    // at 1.004 s spawns in that frame's update and the flash is white only in
+    // the next frame [ORACLE 2026-10-31, Wine oracle + gdb on 0x7f1bd0, Ep104
+    // cs_jesseKillsWitherStorm_1, fx_camFlashHitCube, frames 1106–1107]. What
+    // in the exe holds the burst back is not traced (INFERRED from these
+    // three cases; the spawn loop 0x7f23e0–0x7f3165 treats both alike).
     for (final q in particles) {
       q.fresh = false;
     }
@@ -267,7 +279,7 @@ class ParticleEmitter {
         frameStart: run.start,
         frameCount: run.count,
         frameRate: frameRate,
-      ),
+      )..drawNext = p.burst >= 0 && p.burst < 1e-6,
     );
     spawned++;
   }
@@ -480,7 +492,7 @@ class ParticleEmitter {
         z1 = double.negativeInfinity;
     var size = 0.0, speed = 0.0;
     for (final q in particles) {
-      if (q.fresh) continue;
+      if (q.fresh && q.drawNext) continue;
       final v = q.position;
       if (v.x < x0) x0 = v.x;
       if (v.y < y0) y0 = v.y;
@@ -600,7 +612,7 @@ class ParticleEmitter {
     final curveRows = curves?.animations ?? const <CurveAnimation>[];
     for (var i = 0; i < particles.length; i++) {
       final q = particles[i];
-      if (q.fresh) continue;
+      if (q.fresh && q.drawNext) continue;
       if (wp.length == order.length) wp.add(Vector3.zero());
       final pos = wp[order.length]..setFrom(q.position);
       if (curveRows.isNotEmpty) {
