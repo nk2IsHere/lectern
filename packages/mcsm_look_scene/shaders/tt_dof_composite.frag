@@ -25,7 +25,9 @@ out vec4 frag_color;
 
 void main() {
   vec4 src = texture(input_color, v_uv);
-  vec3 col = clamp(src.rgb, 0.0, 1.0);
+  // C unclamped: S1's PostColor reads the glow combine's RGBM colour (up
+  // to 16) as C; the blurs come from the clamped RGBA8 prepare.
+  vec3 col = max(src.rgb, vec3(0.0));
   float r = texture(dof_full, v_uv).a * 2.0 - 1.0;
   float x = clamp(2.0 * r * (r >= 0.0 ? 1.0 : dof.mixes.z), -1.0, 1.0);
   if (0.1 - x < 0.0) x = min(1.5 * x, 1.0);

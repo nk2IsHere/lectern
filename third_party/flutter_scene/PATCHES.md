@@ -320,3 +320,9 @@ Files: `components/mesh_component.dart`.
 Files: `scene.dart`.
 
 `Scene.patchTranslucentDepth` (default true): false skips the `TranslucentDepthPatchPass`, so depth-writing translucent surfaces never reach the linear depth custom passes and depth of field read. S1's depth of field and projected lights read the linear depth the exe makes from the depth buffer right after the opaque prepass, before the alpha pass; its alpha-mesh depth target (AlphaMeshLinearDepth) is never drawn into [ORACLE: apitrace, docs/formats/visual.md "Depth of field"]. mcsm_look_scene turns it off.
+
+## P43: a display-step format (fx3g)
+
+Files: `scene.dart`.
+
+`Scene.displayStepFormat` (default null): when set, the display chain's intermediate steps (all but the last, which writes the output) use that format instead of the output's. S1's glow combine hands FX_PostColor its unclamped colour (the exe's RGBM target holds up to 16) and only PostColor's output saturates, so a vignette or tone curve over a bloomed highlight starts from above 1 [EXE: research/2026-10-14/REPORT-post-effects.md; ORACLE: docs/formats/visual.md "Glow"]. mcsm_look_scene sets RGBA16F on frames where the glow and FX_PostColor both run. Null keeps every step in the output's format, as before.

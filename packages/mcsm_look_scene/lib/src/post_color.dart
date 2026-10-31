@@ -24,11 +24,17 @@ class TtPostColor extends PostEffect {
         enabled: false,
       );
 
+  /// Whether this frame's input sits in a float display step (the glow's
+  /// colour carried above 1, flutter_scene P43): the output then rounds to
+  /// 8 bits itself, as the exe's RGBA8 target does. Read by [set].
+  bool quantise = false;
+
   /// This frame's pass for the scene ([postColorFor]); null disables it.
   void set(PostColor? p) {
     enabled = p != null;
     if (p == null) return;
     final u = p.uniforms();
+    u[6] = quantise ? 1 : 0; // flags2.z
     if (_last != null && _same(_last!, u)) return;
     _last = u;
     setUniformBlock('PostColorInfo', ByteData.sublistView(u));

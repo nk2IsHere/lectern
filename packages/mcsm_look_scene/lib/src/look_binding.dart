@@ -8,6 +8,9 @@ import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/gpu.dart' as gpu;
+// The display-step format (flutter_scene P43) takes the engine's PixelFormat.
+// ignore: implementation_imports
+import 'package:flutter_scene/src/gpu/gpu.dart' as fgpu;
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_warm.dart';
@@ -1437,6 +1440,9 @@ class LookBinding {
     TtDepthOfField? dofPass;
     if (scene != null) {
       glow = await TtGlow.load(scene);
+      // A Gobo Color pass composites onto the display image before the
+      // glow; the glow then reads that image (clamped) to keep its light.
+      glow.hdrInput = !scene.renderPasses.any((p) => p is TtGoboColor);
       glow.blended.addAll([
         for (final o in objects.values)
           for (final d in o.draws)
@@ -2285,7 +2291,7 @@ class LookBinding {
     // FX Color's plane (scene keys or the camera's override) and the post
     // pass follow the frame's keys (chores fade them: duskToNight).
     final plane = colorPlaneNow = colorPlane(frame.scene, camera: cameraFx);
-    postColor?.set(postColorFor(frame.scene));
+    final post = postColorFor(frame.scene);
     // Depth of field: the render camera's keys when it has DOF on, else the
     // scene's FX DOF keys (0x659a28, 0x66e176).
     final d = dof;
@@ -2347,6 +2353,22 @@ class LookBinding {
       _recordInputs(o);
     }
     _updateGlow();
+    // The glow combine hands FX_PostColor its unclamped colour when both
+    // run (S1's RGBM target holds up to 16; PostColor saturates last), so a
+    // vignette over a bloomed highlight starts above 1: the display steps go
+    // float for the frame (flutter_scene P43). Only where this binding's
+    // glow and PostColor share a scene.
+    final g = glow;
+    final s = g?.scene;
+    final shared = s != null && identical(s, _postScene);
+    final carry = post != null && g != null && g.enabled && shared;
+    if (g != null) g.carryHdr = carry;
+    if (shared) {
+      s.displayStepFormat = carry ? fgpu.PixelFormat.r16g16b16a16Float : null;
+    }
+    postColor
+      ?..quantise = carry
+      ..set(post);
     _updateOutlines(camera);
     if (onLap case final f?) {
       for (var i = 0; i < 4; i++) {

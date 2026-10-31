@@ -14,7 +14,7 @@ uniform sampler2D input_color;
 
 uniform PostColorInfo {
   vec4 flags;         // x RGB tonemap, y tonemap, z intensity variant, w vignette
-  vec4 flags2;        // x levels, y filmic (Type 2)
+  vec4 flags2;        // x levels, y filmic (Type 2), z an 8-bit store
   vec4 tonemap;       // sTonemapParams
   vec4 toe0;          // RGB toe c0..c3 (xyz = r, g, b)
   vec4 toe1;
@@ -81,5 +81,9 @@ void main() {
     // ps 4073: sat(c·scalar + adder)^intensity.
     c = pow(clamp(c * post.levels.x + post.levels.y, 0.0, 1.0), vec3(post.levels.z));
   }
-  frag_color = vec4(clamp(c, 0.0, 1.0) * a, a);
+  vec3 o = clamp(c, 0.0, 1.0) * a;
+  // Into a float display step (the glow's colour carried above 1), the
+  // RGBA8 store the exe's target makes (round to nearest).
+  if (post.flags2.z > 0.5) o = floor(o * 255.0 + 0.5) / 255.0;
+  frag_color = vec4(o, a);
 }

@@ -96,6 +96,9 @@ class TtGlow extends CustomRenderPass {
   }
 
   final Scene _scene;
+
+  /// The scene whose render passes hold this glow.
+  Scene get scene => _scene;
   final gpu.Shader _rgbm, _prepare, _blur, _composite, _emissiveMask;
 
   /// Materials drawn through SceneGlow's emissive variants this frame (an
@@ -113,6 +116,19 @@ class TtGlow extends CustomRenderPass {
 
   /// The scene's `FX Bloom Threshold` / `FX Bloom Intensity` (§3.4).
   double bloomThreshold = 1, bloomIntensity = 0;
+
+  /// Whether CreateBufferRGBM reads the pre-tone-mapping scene colour
+  /// (unclamped, as the exe's RGBA16F back buffer) rather than the display
+  /// image. Off where a display-stage pass draws before the glow (a type-6
+  /// Gobo Color projector, `TtGoboColor`), whose light only the display
+  /// image holds.
+  bool hdrInput = true;
+
+  /// Whether the composite leaves its colour unclamped (up to 16) for
+  /// FX_PostColor, which saturates last, as S1 hands PostColor its RGBM
+  /// combine. Only with a float display step (flutter_scene P43
+  /// `Scene.displayStepFormat`); LookBinding sets both per frame.
+  bool carryHdr = false;
 
   static final _shared = SharedBySize<(int, int), _Targets>();
 
@@ -319,8 +335,19 @@ class TtGlow extends CustomRenderPass {
   }
 
   void _chain(RenderPassContext ctx, _Targets t) {
-    // S1: T2 = E(√C·0.25).
-    _draw(t.t2, _rgbm, textures: {'scene_color': ctx.currentColor});
+    // S1: T2 = E(√C·0.25) of the unclamped scene colour: the exe's back
+    // buffer is RGBA16F and CreateBufferRGBM reads it before any clamp, so
+    // colour above 1 (an additive flash over a lit wall, emissive × 2) keeps
+    // up to 16 through the chain and drives GlowPrepare's luminance bloom;
+    // only the combine clamps (REPORT-glow §2.2, §2.5). The display image is
+    // the same colour clamped, so it serves when [hdrInput] is off.
+    _draw(
+      t.t2,
+      _rgbm,
+      textures: {
+        'scene_color': hdrInput ? ctx.sceneColorHdr : ctx.currentColor,
+      },
+    );
     // S2: L1 at W/2.
     _draw(
       t.l1,
@@ -348,9 +375,11 @@ class TtGlow extends CustomRenderPass {
       source = level;
     }
     _run.submit();
-    // S6: the composite, in display space.
+    // S6: the composite, in display space; unclamped into a float display
+    // step when FX_PostColor follows ([carryHdr]).
     ctx.applyShader(
       _composite,
+      uniforms: {'CompositeInfo': _vec4(carryHdr ? 16 : 1, 0)},
       textures: {
         'rgbm_color': t.t2,
         'level1': t.l1,

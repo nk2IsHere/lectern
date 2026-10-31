@@ -1063,6 +1063,13 @@ base class Scene implements SceneGraph {
   /// Defaults to true.
   bool patchTranslucentDepth = true;
 
+  /// mcsm P43: the pixel format of the display chain's intermediate steps
+  /// (every display step but the last, which writes the output). Null keeps
+  /// the output's format. A float format lets colour above 1 pass from one
+  /// display step to the next: S1 carries its glow combine's unclamped
+  /// RGBM colour into FX_PostColor, which saturates last.
+  gpu.PixelFormat? displayStepFormat;
+
   /// Linear exposure multiplier applied to the HDR scene color before
   /// tone mapping. `1.0` (the default) is neutral; see
   /// [physicalCameraExposure] to derive a value from camera settings.
@@ -4211,7 +4218,7 @@ base class Scene implements SceneGraph {
               TransientTextureDescriptor.color(
                 width: width,
                 height: height,
-                format: outputColor.format,
+                format: displayStepFormat ?? outputColor.format,
                 // mcsm P19: two targets in turn. Each step reads only the
                 // display colour the step before it wrote, so a third is
                 // never needed (a full-size RGBA8 each).
