@@ -38,8 +38,9 @@ class Particle {
   double age, rotation;
   final double rotationSpeed;
 
-  /// Spawned by this frame's update: it skips this frame's simulation (it
-  /// was pre-advanced by its share of the frame, [ParticleEmitter.update]).
+  /// Spawned by this frame's update (cleared by the next one). It is
+  /// simulated in this frame too, after its pre-advance by its share of the
+  /// frame ([ParticleEmitter.simulate]).
   bool fresh = true;
 
   /// Spawned by an instant burst: drawn from the next frame, not this one
@@ -133,10 +134,10 @@ class ParticleEmitter {
     final p = params;
     final on = enabled ?? p.enabled;
     final dtS = dt * p.timeScale;
-    // Last frame's new particles join the bucket's simulation. A particle a
-    // spawn rate made (a stream, an automatic rate, a pre-roll) draws in the
-    // frame of the update that spawned it, at the age AddParticles
-    // pre-advanced it by: Ep105 SkylandTownDestroyed's fx_actorBurn_fire,
+    // Last frame's new particles lose their mark. A particle a spawn rate
+    // made (a stream, an automatic rate, a pre-roll) draws in the frame of
+    // the update that spawned it, one simulation step older than
+    // AddParticles pre-advanced it ([simulate]): Ep105 SkylandTownDestroyed's fx_actorBurn_fire,
     // keyed Enabled at 3.127 s, spawns its pre-rolled flame in the update of
     // the frame at 3.133 s (live 0 → 1 across it) and that frame's picture
     // has it; with Pre Roll off its first flame spawns 19 frames later and
@@ -418,12 +419,18 @@ class ParticleEmitter {
     // same vector for every particle.
     final step = _step, acc = _accStep..setFrom(p.acceleration);
     acc.scale(s);
+    // Every live particle, this frame's new ones too: the bucket simulation
+    // runs after the emitter update and before the fill, so a particle is
+    // drawn one step older than AddParticles left it. Ep105
+    // SkylandTownDestroyed's fx_actorBurn_fire (automatic rate, Pre Roll,
+    // Time Scale 1) is added at age 0 in the update of the frame at 3.133 s
+    // and that frame's streak fill (0x9a78a0) reads it at 0.0333; Ep104's
+    // camera flash (an instant burst, Time Scale 0.533) is added at age 0,
+    // skipped by its spawn frame's fill and first filled the next frame at
+    // 0.0356, two scaled steps [ORACLE 2026-10-31, Wine oracle + gdb on
+    // 0x9a9050, 0x9a78a0 and 0x9a3420, fx4].
     for (var i = 0; i < particles.length;) {
       final q = particles[i];
-      if (q.fresh && !_kill) {
-        i++;
-        continue;
-      }
       q.age += s * p.lifeUpdate;
       if (_kill) q.age = q.life;
       if (q.age >= q.life) {

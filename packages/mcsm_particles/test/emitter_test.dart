@@ -186,9 +186,11 @@ void main() {
     expect(e.particles.length, live);
   });
 
-  test('a particle draws from the frame after its spawn, simulated once', () {
-    // fx_camFlashHitCube: spawned by the update of its enable frame, first
-    // drawn in the next one [ORACLE 2026-10-31, gdb on 0x7f1bd0].
+  test('a burst particle draws from the frame after its spawn, simulated '
+      'twice', () {
+    // fx_camFlashHitCube: spawned by the update of its enable frame (age 0),
+    // simulated in it and in the next one, first drawn there at two steps
+    // [ORACLE 2026-10-31, gdb on 0x7f1bd0, 0x9a9050, 0x9a3420].
     final e = _emitter({
       ..._fire,
       'Emitter - Spawn Burst Duration': 0.0,
@@ -201,21 +203,22 @@ void main() {
       up: Vector3(0, 1, 0),
     );
     e.update(1 / 30, _torchWorld());
-    e.simulate(1 / 30);
     expect(e.particles, isNotEmpty);
-    expect(e.fill(cam).count, 0);
     final age0 = e.particles.first.age;
+    e.simulate(1 / 30);
+    expect(e.fill(cam).count, 0);
     e.update(1 / 30, _torchWorld(), enabled: false);
     e.simulate(1 / 30);
     expect(e.fill(cam).count, e.particles.length);
-    expect(e.particles.first.age, closeTo(age0 + 1 / 30, 1e-9));
+    expect(e.particles.first.age, closeTo(age0 + 2 / 30, 1e-9));
   });
 
-  test('a rate-spawned particle draws in its spawn frame at its pre-advanced '
-      'age', () {
-    // fx_actorBurn_fire (automatic rate, Pre Roll): spawned by the update of
-    // its enable frame and drawn in that frame [ORACLE 2026-10-31, Wine oracle
-    // + gdb on 0x7f1bd0, Ep105 SkylandTownDestroyed, frames 7989 and 8005].
+  test('a rate-spawned particle draws in its spawn frame one step older than '
+      'its pre-advanced age', () {
+    // fx_actorBurn_fire (automatic rate, Pre Roll): added at age 0 by the
+    // update of its enable frame and filled in that frame at 0.0333
+    // [ORACLE 2026-10-31, Wine oracle + gdb on 0x7f1bd0, 0x9a9050, 0x9a78a0,
+    // Ep105 SkylandTownDestroyed, frame 7983].
     final e = _emitter({
       ..._fire,
       'Emitter - Spawn Randomize Initial': false,
@@ -231,8 +234,10 @@ void main() {
     expect(e.particles, isNotEmpty);
     final ages = [for (final q in e.particles) q.age];
     e.simulate(1 / 30);
-    // Not simulated in its spawn frame: AddParticles pre-advanced it.
-    expect([for (final q in e.particles) q.age], ages);
+    // Simulated in its spawn frame too, after AddParticles' pre-advance.
+    expect([for (final q in e.particles) q.age], [
+      for (final a in ages) closeTo(a + 1 / 30, 1e-9),
+    ]);
     expect(e.fill(cam).count, e.particles.length);
   });
 
