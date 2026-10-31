@@ -26,6 +26,8 @@ Options: `--only=slice,boot,census,menu,newgame`, `--entry-limit` (400 game s), 
 - Since Ep108 (fix-ep108): the episode's **end** — a click on the end-of-episode splash popup (the offline stats notice), and the probe ends when the main menu opens (Game_EndEpisode after the credits; no driver Lua once the Menu project is in); **InventorySelection** stations (Down selects the next item, a click presents it); **free runs** (Chase_Move: A/D held to steer clear of the enabled `*fail*` triggers ahead). A dialog the scripts run that the slice lacks (`DlgRun: dialog … not in the slice`) is **broken**.
 - A file the exe can't load (manifest reason "exe cannot load", e.g. Ep107 portalNetwork_16: a class GameApp.exe has no description for) is no slicer gap; it is listed under To check.
 
+- Since 2026-10-31 (fix-seed1) every probe runs with a real `time()` seed (`episode_probe --seed`, default 1793318400); before, its `time()` was 0, which left the engine RNG stuck at 0, so the probes never took a random path (random idles, `math.random` picks).
+
 **Output:** `report.md` (Broken, To check, then per-section detail) and `report.json`; each probe's own files under `menu/<nn_text>/`, `newgame/A|B/` (+ `.out`).
 
 **How to apply:** for a new episode run it with `--reslice`, fix everything under Broken generally (slicer/runtime), rerun until Broken is empty, read To check (faithful absences are fine: say why), then hand the slice to the coordinator. Add a hint to `episode_check_hints.json` when a new game stops at a puzzle; don't write full routes. The tool doesn't do the real-time player run: do one short `--start=episode --choices=A --background=on` run yourself.
