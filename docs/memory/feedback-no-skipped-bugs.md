@@ -13,4 +13,6 @@ User, 2026-10-23, after the riders agent left the amulet render-to-texture, Sore
 - When an agent reports leftovers, queue them straight back to an agent (next slot) without asking the user whether to; tell the user it's queued.
 - Agent prompts say so explicitly.
 
+Scope (2026-10-31): this is for bugs the user reports or that are clearly visible in play. Small residuals an agent finds only by frame comparison go on `docs/known-differences.md` instead of to a new agent — [[feedback-stop-residual-chains]].
+
 Related: [[feedback-autonomy]], [[feedback-agent-workflow]].
