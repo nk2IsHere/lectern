@@ -268,7 +268,7 @@ class LightGrid {
     }
     final range = tileRange(cam, mn, mx);
     if (range == null) return;
-    final planes = _sweepPlanes(vc, lv, sweep, pv);
+    final planes = sweepPlanes(vc, lv, ext);
     for (var y = range.y0; y <= range.y1; y++) {
       for (var x = range.x0; x <= range.x1; x++) {
         final i = y * tileColumns + x;
@@ -281,22 +281,36 @@ class LightGrid {
   }
 
   /// The swept box's side planes (0x9f4af0): one per silhouette edge, the
-  /// edge and the light direction, keeping n·p + d ≥ 0 (no caps: the prism
-  /// is unbounded along the light).
-  static List<(Vector3, double)> _sweepPlanes(
+  /// edge and the light direction, inside where n·p + d ≥ 0 (no caps: the
+  /// prism is unbounded along the light).
+  ///
+  /// As the exe makes them, with no orientation fix-up: each face's normal
+  /// is (P[q1] − P[q0]) × (P[q3] − P[q0]) of its corners in view space, in
+  /// the table's winding (outward in a right-handed frame, so inward in the
+  /// mirrored view), and the face is in the set when n·L > −1e-6 (the lit
+  /// and edge-on faces). An edge joining a face in the set to one outside
+  /// gives a plane through it along L; it runs a → b, or b → a when the face
+  /// in the set is the edge's swap face, and that direction makes every
+  /// plane face the prism's inside. Normals with |n|² under 1e-20 aren't
+  /// scaled (0xc2d460). [ORACLE 2026-10-31, Wine gdb at 0x98a8c0, Ep106
+  /// swamp: a caster's 6 planes, these values to float precision.]
+  static List<(Vector3, double)> sweepPlanes(
     List<Vector3> vc,
     Vector3 lv,
-    Vector3 sweep,
-    Vector3 centre,
+    double ext,
   ) {
+    void unit(Vector3 n) {
+      final l2 = n.length2;
+      if (l2 - 1e-20 >= 0) n.scale(1 / math.sqrt(l2));
+    }
+
     var bits = 0;
     for (var f = 0; f < 6; f++) {
       final q = _boxFaces[f];
-      final fc = (vc[q[0]] + vc[q[1]] + vc[q[2]] + vc[q[3]]) / 4;
-      var n = (vc[q[1]] - vc[q[0]]).cross(vc[q[3]] - vc[q[0]]);
-      // Outward.
-      if (n.dot(fc - centre) < 0) n = -n;
-      if (n.dot(lv) > -1e-6) bits |= 1 << f;
+      final n = (vc[q[1]] - vc[q[0]]).cross(vc[q[3]] - vc[q[0]]);
+      unit(n);
+      // 0xc42c90: −9.99999997e-7.
+      if (n.dot(lv) > -9.99999997e-7) bits |= 1 << f;
     }
     final out = <(Vector3, double)>[];
     for (final (a0, b0, mask, swap) in _boxEdges) {
@@ -305,16 +319,11 @@ class LightGrid {
       var a = a0, b = b0;
       if (m == swap) (a, b) = (b, a);
       final pa = vc[a], pb = vc[b];
-      final n = (pb - pa).cross(sweep);
-      final l = n.length;
-      if (l == 0) continue;
-      n.scale(1 / l);
+      // The sweep as (Pa + L·ext) − Pa (0x9f4cbc–0x9f4cf1).
+      final u = (pa + lv * ext) - pa;
+      final n = (pb - pa).cross(u);
+      unit(n);
       out.add((n, -n.dot(pa)));
-    }
-    // The planes face the prism's inside (the box centre is inside each).
-    for (var k = 0; k < out.length; k++) {
-      final (n, d) = out[k];
-      if (n.dot(centre) + d < 0) out[k] = (-n, -d);
     }
     return out;
   }
