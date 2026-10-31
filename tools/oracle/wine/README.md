@@ -49,7 +49,7 @@ Overview, parity results and what not to trust it for:
 |---|---|
 | `prefix/` | instance 1's Wine prefix (win64, WoW64; instances 2-3: `prefix2/`, `prefix3/`). `drive_c/mcsm/oracle/s1` = a copy of `/mnt/storagelinux/mcsm/s1` with `GameApp.exe` patched like `vm/noaslr.ps1` (sha256 `d2eca099…5849`, the VM's hash; original kept as `drive_c/mcsm/oracle/GameApp.orig.exe`), and the harness as `s1/d3d9.dll`. The same `C:\mcsm\oracle\…` paths as the VM, so harness scripts work unchanged. |
 | `prefix/drive_c/mcsm/dxvk/dxvk_d3d9.dll` | DXVK 3.1.1's 32-bit d3d9 (release tarball, sha256 `40565b4a…e608`), renamed: see "Why DXVK has another name" |
-| `prefix/drive_c/users/nik/Documents/Telltale Games/s1` | the game's prefs and saves, copied from VM 1 (`vmdocs/`, 2026-10-29): Render Quality 0, 1024×768 window, the VM's save slot |
+| `prefix/drive_c/users/nik/Documents/Telltale Games/s1` | the game's prefs and saves, copied from VM 1 (`vmdocs/`, 2026-10-29): Render Quality 0, 1024×768 window, **Enable Subtitles false** (the port's prefs default to true), the VM's save slot |
 | `bin/` | `wine-oracle.sh`, the gdb scripts, `xkey.py`, `d3d9_frame.py` (copied by `deploy.sh`, by rename) |
 | `logs/` | `game.log` (Wine's stderr), `GameApp_d3d9.log` (DXVK), `gdb-*.log`, `hang-*.txt`, `rdc/` |
 | `tools/xvfb/` | Xvfb 21.1.22 unpacked from Ubuntu's `xvfb` .deb (`dpkg -x`, nothing installed system-wide) |
@@ -198,3 +198,19 @@ restart itself 1.3–2 s. `bt` takes the backtrace without restarting.
   bare `wine` uses `~/.wine` and the user's Wayland session.
 - `xkey.py` refuses `:0`/`:1`.
 - Nothing from the game or the prefix goes into git.
+
+## Subtitles are off in the oracle
+
+The prefs copied from VM 1 have "Enable Subtitles" false, so the oracle's
+frames show no subtitle and GameDialog.lua keeps the dialog choices and their
+timer bar 0.7 units (about 37 px of a 576 px screen) lower than with subtitles
+on, where the port's default prefs have them (docs/formats/engine-api.md "The
+dialog choice layout"). For a frame to compare with the port, turn them on
+through the game's own pref after the debug start:
+
+```
+lua 'GetPreferences()["Enable Subtitles"] = true return "on"'
+```
+
+Subtitle.lua's key callback enables them (the choice block moves on the next
+frame when a choice is up). Don't SavePrefs: the prefix keeps its prefs.
