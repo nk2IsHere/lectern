@@ -17,6 +17,7 @@ class SessionFixture {
     bool openA = true,
     bool preload = false,
     UserStore? store,
+    int Function()? time,
     void Function(SliceFixture)? prepare,
   }) {
     fx.json('manifest.json', {
@@ -325,6 +326,7 @@ class SessionFixture {
       log: log.add,
       preload: preload,
       store: store,
+      time: time,
       onNewLua: (lua) {
         lua.vm.globals
           ..set(

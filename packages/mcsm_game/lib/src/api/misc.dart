@@ -85,9 +85,17 @@ void bindMiscApi(LuaContext ctx) {
       return L.getTop();
     });
   }
-  // RandomSeed (0x74e880): truncated; 0 seeds from time(NULL).
+  // RandomSeed (0x74e880): the number truncated to 64 bits (x87 fistp
+  // with chop; out of range gives 0x8000000000000000), its low 32 bits
+  // kept; 0 there seeds from time(NULL) (_time32, 0xb53949), so 2^32 does
+  // too. Then Seed(n, 0, 0, 0) and srand(n). The time is never 0, so the
+  // exe can't seed the all-zero state that sticks the generator at 0.
+  // [ORACLE 2026-10-31, docs/formats/lua-runtime.md]
   b('RandomSeed', (L) {
-    final n = (L.toNumber(1) ?? 0).truncate();
+    final v = L.toNumber(1) ?? 0;
+    final n =
+        (v.isFinite && v.abs() < 9223372036854775807.0 ? v.truncate() : 0) &
+        0xFFFFFFFF;
     L.setTop(0);
     s.rng.seed(n == 0 ? s.time() : n);
     return 0;

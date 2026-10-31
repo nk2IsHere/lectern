@@ -287,6 +287,30 @@ void main() {
     },
   );
 
+  test('RandomSeed takes the low 32 bits; 0 there seeds from time() '
+      '[ORACLE 2026-10-31]', () {
+    f.close();
+    f = SessionFixture(time: () => 1793417331);
+    // Six `math.random(1, 65536) - 1` after each seed, as the exe gave them
+    // (Wine oracle, data/work/seed1/oracle/s1.txt; time() was 1793417331).
+    String draws(String seed) {
+      f.out.clear();
+      f.run(
+        'RandomSeed($seed) local t = {} for i = 1, 6 do '
+        't[i] = math.random(1, 65536) - 1 end rec(table.concat(t, " "))',
+      );
+      return f.out.single;
+    }
+
+    expect(draws('0'), '19279 57788 59266 41881 53675 5220');
+    expect(draws('4294967296 + 5'), '19279 57788 59266 41881 53675 5220');
+    expect(draws('1793318400'), '52702 18258 17220 18525 30631 12147');
+    expect(draws('1'), '2056 1 2056 1 2113 64');
+    expect(draws('65536'), '256 1 256 1 257 2305');
+    expect(draws('-1'), '2041 4080 2056 1 61495 79');
+    expect(draws('2.9'), '4098 12326 28782 61694 28924 61898');
+  });
+
   test('a Map<String,PropertySet> insert copies a set given by its handle', () {
     f.run('''
       PropertyCreate("set_y", "Sets", "Map<String,PropertySet,less<String>>")
