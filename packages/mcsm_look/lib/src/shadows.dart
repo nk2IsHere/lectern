@@ -308,9 +308,13 @@ class PaletteSphere {
 /// A mesh's caster bounds from its GLB extras (converter 3e2-r1): the stored
 /// mBoundingBox and its palette spheres.
 class MeshBounds {
-  MeshBounds(this.min, this.max, this.palettes);
+  MeshBounds(this.min, this.max, this.palettes, {this.sphere});
   final Vector3 min, max;
   final List<PaletteSphere> palettes;
+
+  /// The D3DMesh's mBoundingSphere (mesh space, Telltale frame), when the
+  /// slice carries it (sliced since fx4).
+  final (Vector3, double)? sphere;
 
   /// Every glTF mesh in [glbPath] by name (`<mesh>.d3dmesh`).
   static Map<String, MeshBounds> readGlb(String glbPath) =>
@@ -327,17 +331,29 @@ class MeshBounds {
     return {
       for (final m in ((j['meshes'] as List?) ?? const []).cast<Map>())
         if ((m['extras'] as Map?)?['boundingBox'] case final Map box)
-          m['name'] as String: MeshBounds(v(box['min']), v(box['max']), [
-            for (final e
-                in (((m['extras'] as Map)['bonePalettes'] as List?) ?? const [])
-                    .cast<Map>())
-              PaletteSphere(
-                e['bone'] as String? ?? '',
-                v(e['center']),
-                (e['radius'] as num).toDouble(),
-                (e['verts'] as num).toInt(),
+          m['name'] as String: MeshBounds(
+            v(box['min']),
+            v(box['max']),
+            [
+              for (final e
+                  in (((m['extras'] as Map)['bonePalettes'] as List?) ??
+                          const [])
+                      .cast<Map>())
+                PaletteSphere(
+                  e['bone'] as String? ?? '',
+                  v(e['center']),
+                  (e['radius'] as num).toDouble(),
+                  (e['verts'] as num).toInt(),
+                ),
+            ],
+            sphere: switch ((m['extras'] as Map)['boundingSphere']) {
+              {'center': final List c, 'radius': final num r} => (
+                v(c),
+                r.toDouble(),
               ),
-          ]),
+              _ => null,
+            },
+          ),
     };
   }
 }

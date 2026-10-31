@@ -49,6 +49,7 @@ void main() {
       'tt_shadow_info',
       'random_lookup',
       'tt_gobo_map',
+      'tt_shadow_tiles',
     },
     // The exe's layout (Metal), and its merged pass's variant (the same
     // body, plus the prepass's depth).
@@ -58,6 +59,7 @@ void main() {
       'tt_shadow_info',
       'random_lookup',
       'tt_gobo_map',
+      'tt_shadow_tiles',
     },
     'shaders/tt_shadow_occlusion8_depth.frag': {
       'diffuse_map',
@@ -65,6 +67,7 @@ void main() {
       'tt_shadow_info',
       'random_lookup',
       'tt_gobo_map',
+      'tt_shadow_tiles',
     },
   };
   for (final MapEntry(key: surface, value: own) in surfaces.entries) {

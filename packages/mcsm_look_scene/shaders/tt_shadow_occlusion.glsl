@@ -101,6 +101,11 @@ uniform sampler2D tt_shadow_info;
 #endif
 uniform sampler2D random_lookup;
 uniform sampler2D tt_gobo_map;
+// The apply passes' screen tiles (TtShadows._writeTiles, shadow_tiles.dart):
+// per map row, 20 × 10 cells of two texels: the cell's rectangle (u0, v0,
+// u1, v1; empty when the map has no quad there) and the quad's depth
+// max(cell min, a).
+uniform sampler2D tt_shadow_tiles;
 
 // Map i (i < kMaxCasters) in row i: texels 0..2 = the sample matrix rows
 // u, v, z; texel 3 = (tile x, tile y, the atlas's columns, its rows + 16 ×
@@ -188,6 +193,27 @@ float TtCasterOcc(int i, vec4 p1, float ndl, float intensity, vec4 rnd,
   return 0.25 * (4.0 - lit) * ndl * intensity;
 }
 
+// Whether map [i]'s apply pass reaches this pixel: one quad per marked cell
+// of the 20 × 10 frustum columns over the cell's rectangle, at the depth
+// max(cell min, a) under ZFUNC LESSEQUAL (0x6804e0, 0x6834e0). Off (every
+// pixel) when the camera row carries no tangents.
+bool TtTileCovers(int i, vec4 p1, float viewDepth) {
+  vec4 cam = Info(2, kCameraRow);
+  if (cam.z <= 0.0) {
+    return true;
+  }
+  float cx = (dot(Info(0, kCameraRow), p1) / (viewDepth * cam.z) + 1.0) * 10.0;
+  float cy = (dot(Info(3, kCameraRow), p1) / (viewDepth * cam.w) + 1.0) * 5.0;
+  float col = clamp(floor(cx), 0.0, 19.0);
+  float row = clamp(floor(cy), 0.0, 9.0);
+  float u = cx - col, v = cy - row;
+  vec2 at = vec2((2.0 * (row * 20.0 + col) + 0.5) / 400.0,
+                 (float(i) + 0.5) / 64.0);
+  vec4 r = texture(tt_shadow_tiles, at);
+  vec4 z = texture(tt_shadow_tiles, at + vec2(1.0 / 400.0, 0.0));
+  return u >= r.x && u <= r.z && v >= r.y && v <= r.w && viewDepth >= z.x;
+}
+
 // Bit [bit] of [mask] (both whole numbers in floats). The half keeps the
 // quotient off an integer: Metal's exp2 is not exact (exp2(1) a hair over 2
 // made bit 1 of 2 read 0).
@@ -249,6 +275,11 @@ void main() {
       // covers every such pixel (the depth bounds it sets go to the map
       // pass, not the apply: apitrace, Wine oracle).
       if (l1.x > 0.5 && viewDepth > l1.y) {
+        continue;
+      }
+      // Only where one of the map's tile quads lies (a pixel no quad of the
+      // light reaches keeps the buffer's clear values, as a non-receiver).
+      if (!TtTileCovers(i, p1, viewDepth)) {
         continue;
       }
       // The light's pass writes this pixel's rgb (ONE/ZERO).

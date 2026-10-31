@@ -74,12 +74,20 @@ List<List<Map<String, Object?>>> _localTransformPalettes(MeshS1 mesh) => [
 
 Map<String, Object?> _bounds(MeshS1 mesh, SymbolNames? names) {
   final box = mesh.raw['mBoundingBox'];
+  final sphere = mesh.raw['mBoundingSphere'];
   final palettes = (mesh.raw['mBonePalettes'] as List?) ?? const [];
   final local = _localTransformPalettes(mesh);
   return {
     if (local.isNotEmpty) 'localTransformPalettes': local,
     if (box is MetaObject)
       'boundingBox': {'min': _v3(box['mMin']), 'max': _v3(box['mMax'])},
+    // The receiver sphere of the shadow passes' screen-tile grid (render
+    // object +0x2f4/+0x300, merged from its meshes' spheres at 0x69c080).
+    if (sphere is MetaObject)
+      'boundingSphere': {
+        'center': _v3(sphere['mCenter']),
+        'radius': (sphere['mRadius'] as num).toDouble(),
+      },
     if (palettes.isNotEmpty)
       'bonePalettes': [
         for (final p in palettes.cast<List>())

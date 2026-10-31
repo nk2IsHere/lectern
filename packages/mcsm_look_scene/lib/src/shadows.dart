@@ -1,6 +1,7 @@
 // The occlusion pass swaps TtMesh's shadow depth surface through
 // flutter_scene's internals (0.24.3 is pinned), as materials.dart does.
 // ignore_for_file: invalid_use_of_internal_member
+import 'dart:io' as io;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -148,7 +149,8 @@ class TtShadows {
              infoRows,
              format: gpu.PixelFormat.r32g32b32a32Float,
            ),
-       ] {
+       ],
+       _tileRing = [for (var i = 0; i < 3; i++) _newTileTexture()] {
     List<AgentBody> bodies(Iterable<(String, Node, List<MeshBounds>)> cs) => [
       for (final (a, _, _) in cs)
         this.bounds.byAgent[a] ??
@@ -350,6 +352,35 @@ class TtShadows {
   gpu.Texture? _depth;
   final List<gpu.Texture> _ring;
   var _cursor = 0;
+
+  /// The apply passes' screen tiles (shadow_tiles.dart; 0x989bc0 …
+  /// 0x6804e0): per map row, 20 × 10 cells of two texels, the cell's
+  /// rectangle (u0, v0, u1, v1; empty when the map has no quad there) and
+  /// the quad's depth max(cell min, a). One per [_ring] slot.
+  final List<gpu.Texture> _tileRing;
+  static const tileTexels = 2 * tileColumns * tileRows;
+  final _tiles = Float32List(4 * tileTexels * maxCasters);
+
+  /// Whether the apply passes are limited to their screen tiles
+  /// (`MCSM_SHADOW_TILES=off` draws every map wherever it reaches, as
+  /// before fx4).
+  static bool tilesEnabled =
+      io.Platform.environment['MCSM_SHADOW_TILES'] != 'off';
+
+  static gpu.Texture _newTileTexture() => gpu.gpuContext.createTexture(
+    gpu.StorageMode.hostVisible,
+    tileTexels,
+    maxCasters,
+    format: gpu.PixelFormat.r32g32b32a32Float,
+  );
+
+  /// This frame's tiles ([_tileRing] at the info ring's cursor).
+  gpu.Texture get tilesTexture => _tileRing[_cursor];
+
+  // This frame's maps for the tiles: (row, light, the type-3 caster, the
+  // map's [a, b]); the type-9 lights' casters (centre, corners).
+  final _tileJobs = <(int, int, AgentBody?, double, double)>[];
+  final _cascadeCasters = <int, List<(Vector3, List<Vector3>)>>{};
 
   var _warnedOverflow = false;
   final _rows = Float32List(4 * infoRows * 4);
@@ -754,6 +785,15 @@ class TtShadows {
       receives ? _goboMap ?? whitePlaceholder : whitePlaceholder,
       _goboSampler,
     );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      5,
+      'tt_shadow_tiles',
+      receives ? tilesTexture : Material.getBlackPlaceholderTexture(),
+      receives ? _infoSampler : _defaultSampler,
+    );
     return true;
   }
 
@@ -781,6 +821,11 @@ class TtShadows {
       'tt_gobo_map',
       receives ? _goboMap ?? whitePlaceholder : whitePlaceholder,
       _goboSampler,
+    );
+    bind(
+      'tt_shadow_tiles',
+      receives ? tilesTexture : Material.getBlackPlaceholderTexture(),
+      receives ? _infoSampler : _defaultSampler,
     );
   }
 
@@ -830,8 +875,8 @@ class TtShadows {
   ShadowEncoder? _boundEncoder;
   int _boundEpoch = -1;
   bool _prepassBound = false;
-  final _boundTextures = List<gpu.Texture?>.filled(5, null);
-  final _boundSamplers = List<gpu.SamplerOptions?>.filled(5, null);
+  final _boundTextures = List<gpu.Texture?>.filled(6, null);
+  final _boundSamplers = List<gpu.SamplerOptions?>.filled(6, null);
 
   static gpu.Texture get whitePlaceholder => Material.whitePlaceholder(null);
 
@@ -996,6 +1041,7 @@ class TtShadows {
           format: gpu.PixelFormat.r32g32b32a32Float,
         ),
       );
+      _tileRing.add(_newTileTexture());
     }
     _retainedMerged?.grow(_ring.length);
     _retainedApart?.grow(_ring.length);
@@ -1105,7 +1151,10 @@ class TtShadows {
     final visibleLight = <int>[];
     // The type-9 cascades: light index, cascade index, fit and every
     // caster's items.
-    final cascades = <(int, int, ShadowFit, List<RenderItem>)>[];
+    final cascades =
+        <(int, int, ShadowFit, List<RenderItem>, double, double)>[];
+    _tileJobs.clear();
+    _cascadeCasters.clear();
     _opaqueBoxFrame = null;
     List<RenderItem> castingItems(AgentBody c) => [
       for (final it in c.items)
@@ -1272,12 +1321,15 @@ class TtShadows {
         _cols.toDouble(),
         _tileTag(visibleLight[v], -1),
       ]);
+      if (camera != null) {
+        _tileJobs.add((count, visibleLight[v], c, camera.near, camera.far));
+      }
       drawn.add(c.agent);
       count++;
     }
     // The type-9 cascades: every caster's sets in one map each (0x6818c7
     // appends the cascade's pass to every caster's render-list entry).
-    for (final (k, j, fit, items)
+    for (final (k, j, fit, items, a, b)
         in PipelineWarm.active ? const <Never>[] : cascades) {
       if (count == maxCasters) {
         if (!_warnedOverflow) {
@@ -1314,6 +1366,7 @@ class TtShadows {
         _cols.toDouble(),
         _tileTag(k, j),
       ]);
+      _tileJobs.add((count, k, null, a, b));
       drawn.add('${l.name}[cascade $j]');
       count++;
     }
@@ -1408,11 +1461,25 @@ class TtShadows {
       final d = camera.depthRow;
       final up = viewProjection!.getRow(1);
       final u = Vector3(up.x, up.y, up.z)..normalize();
+      final tiles = tilesEnabled && _tileJobs.isNotEmpty;
       _rows
-        ..setAll(r * 4, [camera.right.x, camera.right.y, camera.right.z, 0])
+        ..setAll(r * 4, [
+          camera.right.x,
+          camera.right.y,
+          camera.right.z,
+          -camera.right.dot(camera.eye),
+        ])
         ..setAll((r + 1) * 4, [d.x, d.y, d.z, d.w])
-        ..setAll((r + 2) * 4, [1 / camera.far, count.toDouble(), 0, 0])
-        ..setAll((r + 3) * 4, [u.x, u.y, u.z, 0]);
+        // z, w: the view's tan(fov/2)·aspect and tan(fov/2), 0 when the
+        // maps aren't limited to their tiles.
+        ..setAll((r + 2) * 4, [
+          1 / camera.far,
+          count.toDouble(),
+          tiles ? 1 / camera.p00 : 0,
+          tiles ? 1 / camera.p11 : 0,
+        ])
+        ..setAll((r + 3) * 4, [u.x, u.y, u.z, -u.dot(camera.eye)]);
+      if (tiles) _writeTiles(camera, u, count);
     }
     // The projectors' rows (0x682100 → 0x6800e0, 0x6834e0 → 0x67c620).
     for (var i = 0; i < _gobos.length; i++) {
@@ -1444,6 +1511,10 @@ class TtShadows {
       );
     } else {
       _ring[_cursor].overwrite(ByteData.sublistView(_rows));
+    }
+    if (_tilesStaged) {
+      _tilesStaged = false;
+      _tileRing[_cursor].overwrite(ByteData.sublistView(_tiles));
     }
     _push();
     _lap('push');
@@ -1640,7 +1711,8 @@ class TtShadows {
       ),
     );
     pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
-    if (o.centre != null) pass.setColorBlendEnable(false, colorAttachmentIndex: 2);
+    if (o.centre != null)
+      pass.setColorBlendEnable(false, colorAttachmentIndex: 2);
     // The opaque TtMesh materials draw the merged occlusion surface (an
     // encoder override, not a rewrite of every material's set and back).
     final surfaceFor = _surfaceFor = (Material m) =>
@@ -1783,7 +1855,8 @@ class TtShadows {
               depthStencilAttachment: depthStencil,
             ),
     );
-    if (o.centre != null) pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
+    if (o.centre != null)
+      pass.setColorBlendEnable(false, colorAttachmentIndex: 1);
     // The encoder draws each item's shadow depth surface with the camera in
     // place of the light, culled by the camera's frustum, with the
     // material's own culling (a depth-surface caster keeps it).
@@ -1991,6 +2064,68 @@ class TtShadows {
     }
   }
 
+  /// This frame's screen tiles of every map row into [_tiles] (staged for
+  /// [_tileRing]): the receivers of each light rasterised by their spheres,
+  /// each type-3 map's caster or each type-9 light's casters swept along
+  /// the light ([LightGrid]), each map's [a, b] (shadow_tiles.dart).
+  void _writeTiles(ScreenCamera camera, Vector3 up, int rows) {
+    final r = camera.right, d = camera.depthRow, e = camera.eye;
+    // Telltale world → the exe's view space (x right, y up, z depth):
+    // flutter_scene's rows with z mirrored.
+    final view = Matrix4.zero()
+      ..setRow(0, Vector4(r.x, r.y, -r.z, -r.dot(e)))
+      ..setRow(1, Vector4(up.x, up.y, -up.z, -up.dot(e)))
+      ..setRow(2, Vector4(d.x, d.y, -d.z, d.w))
+      ..setRow(3, Vector4(0, 0, 0, 1));
+    final cam = TileCamera(
+      view: view,
+      near: camera.near,
+      far: camera.far,
+      tanHalfFovY: 1 / camera.p11,
+      aspect: camera.p11 / camera.p00,
+    );
+    final receivers = <int, ReceiverGrid>{};
+    ReceiverGrid receiversOf(int k) => receivers[k] ??= () {
+      final g = ReceiverGrid(cam);
+      final seen = <String>{};
+      for (final rc in _receivers) {
+        if (rc.lightMask & (1 << k) == 0 || !seen.add(rc.agent)) continue;
+        final b = bounds.byAgent[rc.agent];
+        if (b == null || !_visible(b.node)) continue;
+        if (bounds.receiverSphere(b) case (final c, final rad)) {
+          g.addSphere(c, rad);
+        }
+      }
+      return g;
+    }();
+    final lightGrids = <int, LightGrid>{};
+    for (final (row, k, caster, a, b) in _tileJobs) {
+      if (row >= rows) continue;
+      final travel = _lights[k].light.direction;
+      LightGrid grid;
+      if (caster != null) {
+        grid = LightGrid(receiversOf(k), travel);
+        final corners = _corners(caster);
+        if (corners != null) {
+          grid.markCaster((corners[0] + corners[6]) * 0.5, corners);
+        }
+      } else {
+        grid = lightGrids[k] ??= () {
+          final g = LightGrid(receiversOf(k), travel);
+          for (final (c, corners)
+              in _cascadeCasters[k] ?? const <(Vector3, List<Vector3>)>[]) {
+            g.markCaster(c, corners);
+          }
+          return g;
+        }();
+      }
+      grid.writeRow(_tiles, row * tileTexels * 4, a, b);
+    }
+    _tilesStaged = true;
+  }
+
+  bool _tilesStaged = false;
+
   /// A map's tag in its row's tile texel w: the atlas's rows plus 16 × its
   /// light's index plus 256 × (its cascade + 1) (0 for a type-3 caster's
   /// map); tt_shadow_occlusion.glsl takes it apart.
@@ -2009,7 +2144,7 @@ class TtShadows {
     _ShadowLight s,
     ScreenCamera camera,
     List<RenderItem> Function(AgentBody c) castingItems,
-    List<(int, int, ShadowFit, List<RenderItem>)> out,
+    List<(int, int, ShadowFit, List<RenderItem>, double, double)> out,
   ) {
     final l = s.light;
     Vector3? mn, mx;
@@ -2021,6 +2156,10 @@ class TtShadows {
       final corners = _corners(c);
       if (corners == null) continue;
       items.addAll(its);
+      (_cascadeCasters[k] ??= []).add((
+        (corners[0] + corners[6]) * 0.5,
+        corners,
+      ));
       for (final p in corners) {
         if (mn == null || mx == null) {
           mn = p.clone();
@@ -2047,7 +2186,7 @@ class TtShadows {
         for (final p in camera.sliceCorners(a, b)) Vector3(p.x, p.y, -p.z),
       ];
       final fit = fitCascade(slice, mn, mx, l.direction, l.shadowBias);
-      if (fit != null) out.add((k, j, fit, items));
+      if (fit != null) out.add((k, j, fit, items, a, b));
     }
   }
 
@@ -2327,19 +2466,23 @@ class _OcclusionTargets {
     required bool exeLayout,
     required bool rgba8,
   }) : a = _target(width, height, rgba8 ? _rgba8 : _rgba32f),
-      b = _target(width, height, rgba8 ? _rgba8 : _rgba32f),
-      centre = !exeLayout
-          ? null
-          : _target(width, height, rgba8 ? gpu.PixelFormat.r32Float : _rgba32f),
-      c = _target(width, height, gpu.PixelFormat.r8g8b8a8UNormInt),
-      depth = gpu.gpuContext.createTexture(
-        gpu.StorageMode.deviceTransient,
-        width,
-        height,
-        format: gpu.gpuContext.defaultDepthStencilFormat,
-        enableRenderTargetUsage: true,
-        enableShaderReadUsage: false,
-      );
+       b = _target(width, height, rgba8 ? _rgba8 : _rgba32f),
+       centre = !exeLayout
+           ? null
+           : _target(
+               width,
+               height,
+               rgba8 ? gpu.PixelFormat.r32Float : _rgba32f,
+             ),
+       c = _target(width, height, gpu.PixelFormat.r8g8b8a8UNormInt),
+       depth = gpu.gpuContext.createTexture(
+         gpu.StorageMode.deviceTransient,
+         width,
+         height,
+         format: gpu.gpuContext.defaultDepthStencilFormat,
+         enableRenderTargetUsage: true,
+         enableShaderReadUsage: false,
+       );
   final int width, height;
   final gpu.Texture a, b, c, depth;
   final gpu.Texture? centre;

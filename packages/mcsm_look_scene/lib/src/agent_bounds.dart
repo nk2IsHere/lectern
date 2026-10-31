@@ -233,6 +233,63 @@ class AgentBounds {
     return exeCorners(box.$1, box.$2, f * agent * f);
   }
 
+  /// [b]'s receiver sphere this frame in the Telltale frame (centre,
+  /// radius), or null when it has no meshes: its meshes' spheres merged as
+  /// 0x69c080 merges them (0x999ff0), placed as 0x69dd00 places it (the
+  /// node's rotation and translation; neither the node's nor the render
+  /// scale). A mesh sliced before fx4 has no stored sphere: its box's centre
+  /// and half diagonal stand in.
+  (Vector3, double)? receiverSphere(AgentBody b) {
+    Vector3? c;
+    var r = 0.0;
+    for (final m in b.meshes) {
+      final (mc, mr) =
+          m.sphere ?? ((m.min + m.max) * 0.5, (m.max - m.min).length * 0.5);
+      if (c == null) {
+        c = mc.clone();
+        r = mr;
+        continue;
+      }
+      (c, r) = mergeSpheres(c, r, mc, mr);
+    }
+    if (c == null) return null;
+    final g = b.node.globalTransform;
+    final rot = g.getRotation()..scale(1.0);
+    // Strip the node's scale: rotation columns normalised.
+    for (var k = 0; k < 3; k++) {
+      final col = Vector3(rot.entry(0, k), rot.entry(1, k), rot.entry(2, k));
+      final l = col.length;
+      if (l > 0) {
+        rot
+          ..setEntry(0, k, col.x / l)
+          ..setEntry(1, k, col.y / l)
+          ..setEntry(2, k, col.z / l);
+      }
+    }
+    final t = g.getTranslation();
+    // Telltale → flutter (z mirrored), placed, back.
+    final p = rot.transformed(Vector3(c.x, c.y, -c.z))..add(t);
+    return (Vector3(p.x, p.y, -p.z), r);
+  }
+
+  /// 0x999ff0: sphere a merged with sphere b. A zero radius takes b; a
+  /// sphere holding the other (× 1.0001) wins; else the smallest sphere
+  /// holding both.
+  static (Vector3, double) mergeSpheres(
+    Vector3 ac,
+    double ar,
+    Vector3 bc,
+    double br,
+  ) {
+    if (ar == 0) return (bc.clone(), br);
+    final d = (bc - ac).length;
+    if (br * 1.0001 >= d + ar) return (bc.clone(), br);
+    if (br == 0 || ar * 1.0001 >= d + br) return (ac, ar);
+    final k = (br + d - ar) * 0.5 / d;
+    final c = ac + (bc - ac) * k;
+    return (c, (ar + d + br) * 0.5);
+  }
+
   /// [b]'s cull box this frame (flutter_scene's world frame), or null when
   /// it has no bounded items.
   Aabb3? cullBox(AgentBody b) {
