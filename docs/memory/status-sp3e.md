@@ -20,5 +20,7 @@ As of 2026-10-11 on branch `sp3-runtime`:
 - flutter_tester can't load flutter_scene's engine shader bundle: GPU tests run in the app.
 - `tools/toolchain/sync.sh` protects `flutter_scene_generated/**`; if a hook-built material is missing, `flutter clean` the image's app mirror.
 - Real-time audio underruns on UI hitches are open for 3f.
+- **All shadow lights (2026-10-31, fx3):** every type-3 and type-9 ("Directional scene shadows", cascades holding every caster) light draws into the one occlusion buffer, up to 12 (visual.md "Type 9"); before, only the first type-3 light drew (no endermite shadows in Ep106, none of the cascade lights in ~40 scenes).
+- **Shader includes:** the mcsm_look_scene hook doesn't track `#include`d `.glsl` files (the patched engine's impellerc writes no depfile), and `flutter build` can report success after a failed shader hook: after editing only a `.glsl`, delete the app mirror's `.dart_tool/hooks_runner/mcsm_look_scene`, `.dart_tool/hooks_runner/shared/mcsm_look_scene` and `.dart_tool/flutter_build/*/build_hooks.stamp`, and grep the build log for "Unhandled exception".
 
 Related: [[status-sp3d]], [[decision-sp3-runtime]].
