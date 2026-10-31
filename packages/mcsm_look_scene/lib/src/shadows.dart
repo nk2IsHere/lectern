@@ -2091,9 +2091,14 @@ class TtShadows {
       for (final rc in _receivers) {
         if (rc.lightMask & (1 << k) == 0 || !seen.add(rc.agent)) continue;
         final b = bounds.byAgent[rc.agent];
-        if (b == null || !_visible(b.node)) continue;
-        if (bounds.receiverSphere(b) case (final c, final rad)) {
+        if (b != null && !_visible(b.node)) continue;
+        // No body or no mesh bounds (not in the shared bounds, a mesh
+        // without its sliced box): it receives everywhere, uncull'd.
+        final sphere = b == null ? null : bounds.receiverSphere(b);
+        if (sphere case (final c, final rad)) {
           g.addSphere(c, rad);
+        } else {
+          g.addEverywhere();
         }
       }
       return g;

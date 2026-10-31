@@ -131,6 +131,15 @@ class ReceiverGrid {
     }
   }
 
+  /// A receiver with no known bounds: every cell over the whole view depth
+  /// (no cull for it).
+  void addEverywhere() {
+    for (var i = 0; i < tileColumns * tileRows; i++) {
+      if (camera.near < min[i]) min[i] = camera.near;
+      if (camera.far > max[i]) max[i] = camera.far;
+    }
+  }
+
   bool occupied(int i) => max[i] >= 0;
 
   /// Cell [i]'s slab: its frustum column between its min and max depth, 8
