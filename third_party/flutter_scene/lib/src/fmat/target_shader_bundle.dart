@@ -88,14 +88,28 @@ Future<void> buildTargetShaderBundleJson({
   final emitDataAssets =
       buildInput.config.buildDataAssets &&
       assetMode == TargetShaderBundleAssetMode.dataAssetsRequired;
+  // flutter_scene's own shaders/ goes last, so a raw shader can
+  // `#include <scene_inputs.glsl>` (or the noise library) without the caller
+  // resolving the package, and a same-named file of the caller's still wins.
+  final searchPath = [...includeDirectories, await frameworkShaderInclude()];
+  // mcsm P44: every file the manifest's shaders `#include` (transitively) is
+  // a build input. impellerc writes no depfile in --shader-bundle mode on our
+  // engines, so flutter_gpu_shaders tracked only the manifest and its
+  // top-level files: an edit to an included .glsl alone left the old bundle
+  // in place. Declared before the compile, so a failed compile still names
+  // them for the rerun.
+  buildOutput.dependencies.addAll(
+    shaderBundleIncludeDependencies(
+      packageRoot: buildInput.packageRoot,
+      manifestUri: buildInput.packageRoot.resolve(manifestFileName),
+      includeDirectories: searchPath,
+    ),
+  );
   final result = await buildShaderBundleJson(
     buildInput: buildInput,
     buildOutput: buildOutput,
     manifestFileName: manifestFileName,
-    // flutter_scene's own shaders/ goes last, so a raw shader can
-    // `#include <scene_inputs.glsl>` (or the noise library) without the caller
-    // resolving the package, and a same-named file of the caller's still wins.
-    includeDirectories: [...includeDirectories, await frameworkShaderInclude()],
+    includeDirectories: searchPath,
     assetMode: switch (assetMode) {
       TargetShaderBundleAssetMode.generatedTree =>
         ShaderBundleAssetMode.legacyOnly,
@@ -476,3 +490,54 @@ fb.ShaderUniformTextureObjectBuilder _copyUniformTexture(
   $set: texture.$set,
   binding: texture.binding,
 );
+
+/// mcsm P44: the files the shaders of the bundle manifest at [manifestUri]
+/// `#include`, transitively, resolved as impellerc resolves them: the
+/// manifest's directory first, then [includeDirectories] in order (impellerc's
+/// own shader_lib, between the two, holds nothing our shaders include). Entry
+/// `file` paths are relative to [packageRoot], as impellerc runs there. Files
+/// that don't resolve are left out (impellerc reports them).
+List<Uri> shaderBundleIncludeDependencies({
+  required Uri packageRoot,
+  required Uri manifestUri,
+  required List<Uri> includeDirectories,
+}) {
+  final manifest = jsonDecode(File.fromUri(manifestUri).readAsStringSync());
+  final roots = <Uri>[
+    if (manifest is Map)
+      for (final entry in manifest.values)
+        if (entry is Map && entry['file'] is String)
+          packageRoot.resolve(entry['file'] as String),
+  ];
+  final search = [manifestUri.resolve('./'), ...includeDirectories];
+  final include = RegExp(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', multiLine: true);
+  final seen = <String>{};
+  final found = <Uri>[];
+  void scan(Uri file) {
+    final source = File.fromUri(file);
+    if (!source.existsSync()) return;
+    for (final m in include.allMatches(source.readAsStringSync())) {
+      final name = m.group(1)!;
+      // A quoted include is looked up beside its includer first.
+      final dirs = [
+        if (m.group(0)!.contains('"')) file.resolve('./'),
+        ...search,
+      ];
+      for (final dir in dirs) {
+        final candidate = dir.resolve(name);
+        if (!File.fromUri(candidate).existsSync()) continue;
+        final key = File.fromUri(candidate).absolute.path;
+        if (seen.add(key)) {
+          found.add(candidate);
+          scan(candidate);
+        }
+        break;
+      }
+    }
+  }
+
+  for (final root in roots) {
+    scan(root);
+  }
+  return found;
+}

@@ -326,3 +326,9 @@ Files: `scene.dart`.
 Files: `scene.dart`.
 
 `Scene.displayStepFormat` (default null): when set, the display chain's intermediate steps (all but the last, which writes the output) use that format instead of the output's. S1's glow combine hands FX_PostColor its unclamped colour (the exe's RGBM target holds up to 16) and only PostColor's output saturates, so a vignette or tone curve over a bloomed highlight starts from above 1 [EXE: research/2026-10-14/REPORT-post-effects.md; ORACLE: docs/formats/visual.md "Glow"]. mcsm_look_scene sets RGBA16F on frames where the glow and FX_PostColor both run. Null keeps every step in the output's format, as before.
+
+## P44: shader-bundle includes declared by the hook (fx4)
+
+Files: `fmat/target_shader_bundle.dart`.
+
+`buildTargetShaderBundleJson` scans the manifest's shaders for `#include` (transitively, resolved as impellerc resolves them: the manifest's directory, then the include directories with flutter_scene's `shaders/` last) and declares every file found as a hook dependency before compiling (`shaderBundleIncludeDependencies`). flutter_gpu_shaders already adds the files impellerc lists in its `--depfile` (both the stock and the mcsm engines' impellerc write one in `--shader-bundle` mode, with transitive includes; checked 2026-10-31), so this is a second source that doesn't depend on the compiler writing a depfile: with one that doesn't, an edit to an included `.glsl` alone left the old bundle in place. A shader error throws from the hook and fails `flutter build` (`Target build_hooks failed`, `** BUILD FAILED **`, exit 1) on every rerun.
