@@ -54,5 +54,9 @@ void main() {
       expect(glowEnabled(true, [0]), isFalse);
       expect(glowEnabled(true, const []), isFalse);
     });
+    test('a bloom intensity without a glow material', () {
+      expect(glowEnabled(true, const [], bloomIntensity: .5), isTrue);
+      expect(glowEnabled(false, const [], bloomIntensity: .5), isFalse);
+    });
   });
 }

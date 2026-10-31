@@ -52,8 +52,16 @@ List<int> glowPrepare(
   return rgbmEncode(c..scale(m * 0.5));
 }
 
-/// Whether the glow chain runs (§3.1, §3.6): the scene's `After Effects
-/// Enabled` and at least one visible material with glow > 0 (the chain's
-/// RGBM round trip alone is skipped otherwise).
-bool glowEnabled(bool afterEffectsEnabled, Iterable<double> glow) =>
-    afterEffectsEnabled && glow.any((g) => g > 0);
+/// Whether the glow chain runs (§3.1, §3.4, §3.6): the scene's `After
+/// Effects Enabled` and something for GlowPrepare to pick out: a visible
+/// material with glow > 0, or a `FX Bloom Intensity` above 0 (the exe runs
+/// the chain every frame; the port skips it only when the mask is all 0 and
+/// the bloom term is 0, where the chain adds nothing but its RGBM round
+/// trip). Ep104's `cs_jesseKillsWitherStorm_1` keys the bloom to 0.5 over the
+/// command-block flash in a scene without glow materials.
+bool glowEnabled(
+  bool afterEffectsEnabled,
+  Iterable<double> glow, {
+  double bloomIntensity = 0,
+}) =>
+    afterEffectsEnabled && (bloomIntensity > 0 || glow.any((g) => g > 0));

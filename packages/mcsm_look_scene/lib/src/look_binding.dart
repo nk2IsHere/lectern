@@ -2848,7 +2848,11 @@ class LookBinding {
     g
       ..bloomThreshold = sc.bloomThreshold
       ..bloomIntensity = sc.bloomIntensity
-      ..enabled = glowEnabled(sc.afterEffectsEnabled, visible);
+      ..enabled = glowEnabled(
+        sc.afterEffectsEnabled,
+        visible,
+        bloomIntensity: sc.bloomIntensity,
+      );
   }
 
   /// The last update's frame-wide material inputs.
