@@ -18,6 +18,8 @@ As of 2026-10-13 (branch `sp4`). Research: `research/2026-10-13/REPORT-particles
   - the quad/rotation-3D geometry, sphere/cylinder spawn, affectors, smooth frames;
   - the other slice emitters (block break, flower run, water bubbles) are enabled only by Lua/chores and are unverified.
 
+- **VFX groups (2026-10-31, fix-vfx1):** `module_vfx_group.prop` traced (0x817c30–0x8185c0) and ported: each `VFX Properties` file becomes an emitter owned by the agent, Enabled/Effect Scale from the agent's `Emitters - …` keys, hidden with the agent; the enchanted weapons' sparkles (Ep105–108), the endermite sparkles and blaze smoke, the Ep101 town-hall dust and Ep104 command-block hits now draw. Emitters on bones use last frame's bone place (the exe's one-frame lag, gdb on 0x7f1bd0). Facts: visual.md "VFX groups".
+
 **Why:** the user reported no torch fire or smoke; the torches lacked their particles.
 
 **How to apply:** new emitters go through `mcsm_particles` with an exe-sourced test; captures without `--until` now end at their last `--at` frame, in a transparent window.
