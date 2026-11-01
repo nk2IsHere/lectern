@@ -1,6 +1,6 @@
 ---
 name: feedback-perf-focus
-description: Performance work now targets only the heavy scenes (crowds, mesh-heavy); no more chasing milliseconds in scenes that are already fast
+description: Performance work now targets only the heavy scenes (crowds, mesh-heavy); no more chasing milliseconds in scenes that are already fast; another perf run requested for later (2026-11-01)
 type: feedback
 ---
 
@@ -16,3 +16,5 @@ User, 2026-10-25, after perf2's sweep (most scenes 65–113 fps; p99 still over 
 User, 2026-10-26, on the final perf round: "remember not to chase microseconds". The final round makes the big structural changes (one G-buffer pass, instancing, mcsm7) and takes a closing measurement. It does not keep shaving µs per draw or ms per frame once those land; if a heavy scene is still over target after them, report why instead of grinding on small cuts.
 
 User, 2026-10-27, after perf3 showed the remaining slow frames are the sim isolate and the UI's per-item Dart work (not draws): "do the dart object work you proposed" — a Dart-side round (perf4: sim tick, UI per-item work, recap load spikes) toward [[goal-60fps]], same byte-identical rule, structural causes first.
+
+User, 2026-11-01, after the fx1–fx5 visual work (type-9 cascaded shadows for every type-3/9 light, shadow screen tiles at ~0.85 ms CPU, glow on unclamped HDR every frame FX Bloom Intensity > 0): "sidenote for future - another performance run would be good". Not scheduled yet: queue it at a sensible point in the plan (alongside or after the user's S1 play-test bugs, before S2). Start with a fresh per-scene measurement against [[goal-60fps]] on a quiet machine, since those landings added shadow passes and CPU work; same rules as above (heavy scenes, structural causes, no µs chasing, frames byte-identical).
