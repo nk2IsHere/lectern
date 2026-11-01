@@ -20,6 +20,7 @@ import 'package:flutter_scene/src/gpu/render_pass_compat.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show
+        GpuWriteHazards,
         TransientWriter,
         instanceTransients,
         rendererSubmissions,
@@ -352,6 +353,10 @@ class TtShadows {
   gpu.Texture? _depth;
   final List<gpu.Texture> _ring;
   var _cursor = 0;
+
+  // Per [_ring] slot, the newest submission when the ring moved past it (the
+  // last that may read the slot's rows, tiles and retained draws' buffer).
+  final List<int> _ringReadThrough = [];
 
   /// The apply passes' screen tiles (shadow_tiles.dart; 0x989bc0 …
   /// 0x6804e0): per map row, 20 × 10 cells of two texels, the cell's
@@ -1504,7 +1509,14 @@ class TtShadows {
         0,
       ]);
     }
+    while (_ringReadThrough.length < _ring.length) {
+      _ringReadThrough.add(0);
+    }
+    _ringReadThrough[_cursor] = rendererSubmissions.latestSubmission;
     _cursor = (_cursor + 1) % _ring.length;
+    if (GpuWriteHazards.unsafe(_ringReadThrough[_cursor])) {
+      GpuWriteHazards.note('shadow info ring');
+    }
     if (_infoBlock) {
       _infoView.buffer.overwrite(
         ByteData.sublistView(_rows, 0, 4 * _infoBlockRows * 4),

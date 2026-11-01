@@ -137,6 +137,10 @@ abstract class Geometry {
   // tight position stream plus an attribute stream (see
   // [UnskinnedGeometry._vertexStreamBytes]).
   List<gpu.BufferView> _vertexStreams = const [];
+
+  /// The vertex stream views the next draw binds (tests; mcsm P45).
+  @visibleForTesting
+  List<gpu.BufferView> get debugVertexStreams => _vertexStreams;
   int _vertexCount = 0;
 
   gpu.BufferView? _indices;

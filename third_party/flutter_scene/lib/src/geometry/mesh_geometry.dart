@@ -7,6 +7,8 @@ import 'package:vector_math/vector_math.dart';
 import 'package:flutter_scene/src/geometry/geometry.dart';
 import 'package:flutter_scene/src/geometry/interleaved_layout.dart';
 import 'package:flutter_scene/src/geometry/mesh_data.dart';
+import 'package:flutter_scene/src/render/frame_transients.dart'
+    show GpuWriteHazards, rendererSubmissions;
 
 /// How a [MeshGeometry] manages its GPU buffers over its lifetime.
 /// {@category Geometry}
@@ -907,7 +909,15 @@ class _RingBufferStream {
   // cycles transient buffers through.
   static const int _ringDepth = 4;
 
+  // mcsm P45: the most buffers a ring grows to while the GPU lags.
+  static const int _maxRingDepth = 64;
+
   final List<gpu.DeviceBuffer> _buffers = [];
+  // mcsm P45: per buffer, the newest submission when it was written and the
+  // newest when the ring moved past it: submissions after the first and up
+  // to the second may read what it holds.
+  final List<int> _writtenAt = [];
+  final List<int> _readThrough = [];
   // Per-buffer span (in vertices) that is stale relative to the current CPU
   // copy. Because the ring rotates, a buffer last written `_ringDepth`
   // writes ago is missing every change made since, so a partial write must
@@ -950,10 +960,47 @@ class _RingBufferStream {
       _stale
         ..clear()
         ..addAll(List.filled(_ringDepth, (start: 0, end: vertexCount)));
+      _writtenAt
+        ..clear()
+        ..addAll(List.filled(_ringDepth, 0));
+      _readThrough
+        ..clear()
+        ..addAll(List.filled(_ringDepth, 0));
       _cursor = 0;
     } else {
-      _cursor = (_cursor + 1) % _ringDepth;
+      _readThrough[_cursor] = rendererSubmissions.latestSubmission;
+      final next = (_cursor + 1) % _buffers.length;
+      // mcsm P45: the next buffer may still be read by a submitted command
+      // buffer (the ring turns once per write, and writes can outpace the
+      // GPU: a geometry updated every tick while frames are paced, 120 Hz
+      // ticks over a GPU two frames behind). Rewriting it would hand that
+      // draw half old, half new vertices (Ep106's white particle
+      // triangles), so the ring takes a new buffer in front of it instead.
+      // A ring that has grown keeps its size: a steady workload then finds
+      // a completed buffer each turn.
+      if (_readThrough[next] > _writtenAt[next] &&
+          GpuWriteHazards.unsafe(_readThrough[next])) {
+        if (GpuWriteHazards.gateRings && _buffers.length < _maxRingDepth) {
+          _cursor++;
+          _buffers.insert(
+            _cursor,
+            gpu.gpuContext.createDeviceBuffer(
+              gpu.StorageMode.hostVisible,
+              _capacityVertices * bytesPerVertex,
+            ),
+          );
+          _stale.insert(_cursor, (start: 0, end: vertexCount));
+          _writtenAt.insert(_cursor, 0);
+          _readThrough.insert(_cursor, 0);
+        } else {
+          GpuWriteHazards.note('updatable geometry');
+          _cursor = next;
+        }
+      } else {
+        _cursor = next;
+      }
     }
+    _writtenAt[_cursor] = rendererSubmissions.latestSubmission;
 
     // The caller's change makes every buffer stale over that span. A mesh that
     // shrank leaves spans reaching past the new snapshot, so clamp them back.

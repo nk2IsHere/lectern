@@ -140,6 +140,31 @@ class GpuSubmissionTracker {
 /// The tracker for every command buffer the renderer submits.
 final GpuSubmissionTracker rendererSubmissions = GpuSubmissionTracker();
 
+/// mcsm P45: CPU writes into GPU memory (a host-visible buffer or texture
+/// rewritten in place) that a submitted, not yet completed command buffer
+/// may still read: the GPU then reads half old, half new data (a mesh's
+/// vertices from two frames: stretched triangles for a frame). Each writer
+/// that reuses memory across frames reports such a write here, by name; the
+/// player prints the counts at the end of a run. Zero is the goal.
+abstract final class GpuWriteHazards {
+  static final Map<String, int> counts = {};
+
+  static void note(String writer) => counts[writer] = (counts[writer] ?? 0) + 1;
+
+  static int get total => counts.values.fold(0, (a, b) => a + b);
+
+  /// Whether rings that reuse memory across frames take a new entry instead
+  /// of rewriting one a submitted command buffer may still read (the
+  /// updatable geometries' vertex rings). Off only to show the race (the
+  /// player's `MCSM_GPU_RING_GATE=off`).
+  static bool gateRings = true;
+
+  /// Whether a write now would race a reader: [readThrough] is the newest
+  /// submission that may read the memory's current contents.
+  static bool unsafe(int readThrough) =>
+      readThrough > rendererSubmissions.completedThrough;
+}
+
 /// How many `beginFrame` calls a pooled transient buffer may sit unused
 /// before it is released. Pools reuse their most recently used buffer first,
 /// so a steady workload keeps cycling the same buffers and never allocates,
