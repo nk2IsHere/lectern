@@ -91,10 +91,26 @@ class FloatOps extends MixOps<double> {
   double applyAdditive(double base, double acc) => base + acc;
 }
 
-/// Strings, bools, symbols, handles: the highest-priority entry with weight
-/// wins (INFERRED §12).
+/// Strings, bools, symbols, handles: values that don't blend. [topGroup]
+/// picks the mixer: false is the String/bool one (the half rule,
+/// [_stepParts]); true the `Handle<T>` one, where the highest live priority
+/// group wins at any weight.
 class StepOps<T> extends MixOps<T> {
-  const StepOps();
+  const StepOps({this.topGroup = false});
+
+  /// `AnimationMixer<Handle<T>>::ComputeValue` (the template family at
+  /// 0x8f0cb0–0x90ca51, e.g. 0x8f16b0): per priority group the last live
+  /// entry (weight > 1e-5) at the group's largest weight, a group above
+  /// 0.99999 ends the walk, and the result is the highest group's value
+  /// (0x8f1c43–0x8f1d05 overwrites from the lowest group up), with no
+  /// weight test; the output weight is the largest group weight. [EXE;
+  /// ORACLE 2026-11-01, Wine oracle: Ep106 clues `cs_outroInvestigation_1`'s
+  /// master, the nested `cs_portraits_1_toEMBED` (priority 1000) brings
+  /// its "Lens - Current Lens" lens_100mm over the outer chore's lens_70mm
+  /// (priority 10, weight 1) at master 6.90127, weight 0.1, three
+  /// hundredths of a millisecond into its contribution ramp.]
+  final bool topGroup;
+
   @override
   bool get stepped => true;
   @override
@@ -558,7 +574,7 @@ MixParts<T> mixParts<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   // without its lists, sort and groups (perf, episode).
   if (entries.length == 1 && entries[0].weight >= 1e-5) {
     final e = entries[0];
-    if (ops.stepped) return _stepParts(entries);
+    if (ops.stepped) return _stepParts(entries, ops);
     final mask = math.min(1.0, 1 - (1 - e.additiveMix) * e.maskWeight);
     if (e.additive) {
       return MixParts._(
@@ -621,7 +637,7 @@ List<MixEntry<T>> _sortedLive<T>(List<MixEntry<T>> entries) {
 /// [mixParts] for any entries (the reference its fast path matches).
 MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
   final sorted = _sortedLive(entries);
-  if (ops.stepped) return _stepParts(sorted);
+  if (ops.stepped) return _stepParts(sorted, ops);
   // The priority groups as [start, end) runs of [sorted].
   final n = sorted.length;
   // The groups, highest first, until the running maximum weight is full
@@ -708,7 +724,8 @@ MixParts<T> mixPartsGeneral<T>(List<MixEntry<T>> entries, MixOps<T> ops) {
 /// kept entry's value at the group's largest weight; additive values never
 /// show; a group above 0.99999 stops the walk. The pick is the highest group
 /// whose weight is at least half the largest, else the lowest group walked.
-MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted) {
+MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted, MixOps<T> ops) {
+  final top = ops is StepOps<T> && ops.topGroup;
   // The groups (value, weight) in scratch arrays, and no closure or
   // iterator (perf4: this ran per stepped key per layer each frame).
   var gv = _stepValues, gw = _stepWeights;
@@ -764,7 +781,7 @@ MixParts<T> _stepParts<T>(List<MixEntry<T>> sorted) {
   }
   var pick = gv[n - 1] as T;
   for (var k = n - 2; k >= 0; k--) {
-    if (gw[k] / math.max(maxW, 1e-6) >= 0.5) pick = gv[k] as T;
+    if (top || gw[k] / math.max(maxW, 1e-6) >= 0.5) pick = gv[k] as T;
   }
   gv.fillRange(0, n, null);
   return MixParts._(true, pick, maxW, false, null);

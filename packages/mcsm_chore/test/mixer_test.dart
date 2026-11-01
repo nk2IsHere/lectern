@@ -355,6 +355,38 @@ void main() {
       expect(pick([MixEntry('x', weight: 0)]), 'base');
     });
   });
+
+  group('handles (AnimationMixer<Handle<T>>, 0x8f16b0)', () {
+    String pick(List<MixEntry<String>> es) =>
+        mixValues(es, 'base', const StepOps<String>(topGroup: true));
+
+    test('the highest live group wins at any weight', () {
+      expect(
+        pick([
+          MixEntry('lens_100mm', priority: 1000, weight: 0.1),
+          MixEntry('lens_70mm', priority: 10),
+        ]),
+        'lens_100mm',
+      );
+      expect(
+        pick([
+          MixEntry('dead', priority: 1000, weight: 0.000001),
+          MixEntry('lens_70mm', priority: 10),
+        ]),
+        'lens_70mm',
+      );
+    });
+
+    test('within a priority the last kept entry wins; coverage is the '
+        'largest group weight', () {
+      final p = mixParts([
+        MixEntry('a', priority: 5, weight: 0.2),
+        MixEntry('b', priority: 5, weight: 0.1),
+        MixEntry('low', priority: 1, weight: 0.6),
+      ], const StepOps<String>(topGroup: true));
+      expect((p.main, p.coverage), ('b', 0.6));
+    });
+  });
 }
 
 // perf (episode): one live entry takes a fast path; it must give exactly

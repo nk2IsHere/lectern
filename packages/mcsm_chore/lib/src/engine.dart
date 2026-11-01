@@ -2574,6 +2574,8 @@ class _Layer {
         ? const _FloatValues()
         : c.isColor
         ? const _ColorValues()
+        : c.type.startsWith('Handle<')
+        ? const StepOps<Object?>(topGroup: true)
         : const StepOps<Object?>();
     props
         .putIfAbsent(key, () => [])
