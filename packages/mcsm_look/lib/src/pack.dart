@@ -204,5 +204,6 @@ Map<String, Vector4> materialParams({
     'fog_color': fogColor,
     'fog_params': Vector4(near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
     'uv_xform': agent.textureTransform(diffuseTexture),
+    'uv_rot': agent.textureRotation(diffuseTexture),
   };
 }

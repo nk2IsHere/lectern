@@ -70,6 +70,9 @@ material {
     // has a detail map (in aux_map, read at UV1).
     { type: vec4, name: detail_xform, default: [1, 0, 0, 1] },
     { type: vec4, name: detail_move, default: [0, 0, 0, 0] },
+    // The diffuse texture matrix's 2×2 when its Rotate or Shear keys are set
+    // (0x67c620: u' = u·x + v·z, v' = u·y + v·w, before uv_xform; else identity).
+    { type: vec4, name: uv_rot, default: [1, 0, 0, 1] },
     // Shadow receiving (opaque only; research/2026-10-10/sp3e2/REPORT-shadows-specular.md §1c,
     // research/2026-10-10/sp3e3/REPORT-caster-bounds.md Q3/Q4).
     // x: casters drawn this frame, y: 1 = receives the shadow light, z: its Light Intensity,
@@ -285,7 +288,10 @@ fragment {
   }
 
   void Surface(inout MaterialInputs material) {
-    vec2 uv = GetUV0() * material_params.uv_xform.xy + material_params.uv_xform.zw;
+    vec2 uv0 = GetUV0();
+    vec4 ur = material_params.uv_rot;
+    vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
+                  material_params.uv_xform.xy + material_params.uv_xform.zw;
     vec4 d = texture(diffuse_map, uv);
     if (material_params.detail_move.w > 0.5) {
       // DETAIL_TEXTURE (ps 842): the diffuse texel's colour lerps toward the

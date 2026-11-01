@@ -467,13 +467,19 @@ class AgentLook {
   /// draw builder's texture matrix (0x6a2e1b → 0x67c620) is T(−origin) ·
   /// Scale · T(origin) · Shear · Rotate, then + Move: uv' = (uv − o)·s + o +
   /// m. Chores key them (fx_blockBreak's crack steps `fx_mcBlockBreak - Move
-  /// V` down its atlas; ui_peek_arrow's idle scales about the middle). Shear
-  /// and Rotate (two Wilderness chores, the account-linking menu) are not
-  /// applied.
+  /// V` down its atlas; ui_peek_arrow's idle scales about the middle). When
+  /// a Shear or Rotate key is set the whole [textureMatrix] applies: this is
+  /// then (1, 1, its translation) and [textureRotation] its 2×2 (Ep107/108
+  /// PAMA's `obj_screenBadlandsTown_transition` flips the screen with
+  /// `- Rotate` 0/180; Ep101's burning-tree fire shears).
   Vector4 textureTransform(String? texture) {
     if (texture == null) return Vector4(1, 1, 0, 0);
     final stem = _stem(texture);
     return _uv.putIfAbsent(stem, () {
+      if (_hasRotateOrShear(stem)) {
+        final m = textureMatrix(texture);
+        return Vector4(1, 1, m.t.x, m.t.y);
+      }
       final su = _num(_v(agent, _k(stem, ' - Scale U')), 1);
       final sv = _num(_v(agent, _k(stem, ' - Scale V')), 1);
       final ou = _num(_v(agent, _k(stem, ' - Scale Origin U')), 0);
@@ -486,6 +492,23 @@ class AgentLook {
       );
     }).clone();
   }
+
+  /// The diffuse 2×2 that goes with [textureTransform] (`uv_rot`: u' = u·x
+  /// + v·z, v' = u·y + v·w, before it): [textureMatrix]'s when a Shear or
+  /// Rotate key is set, else the identity (the draw builder hands the
+  /// diffuse instance's whole matrix to sTextureMatrix0, 0x6a2deb–0x6a2e9c →
+  /// 0x67c620).
+  Vector4 textureRotation(String? texture) {
+    if (texture == null) return Vector4(1, 0, 0, 1);
+    final stem = _stem(texture);
+    if (!_hasRotateOrShear(stem)) return Vector4(1, 0, 0, 1);
+    return textureMatrix(texture).m.clone();
+  }
+
+  bool _hasRotateOrShear(String stem) =>
+      _num(_v(agent, _k(stem, ' - Rotate')), 0) != 0 ||
+      _num(_v(agent, _k(stem, ' - Shear U')), 0) != 0 ||
+      _num(_v(agent, _k(stem, ' - Shear V')), 0) != 0;
 
   /// A texture instance's whole texture matrix on this agent, as the draw
   /// builder hands it to the shader (sTextureMatrix0/2: `uv' = (u·m.x +

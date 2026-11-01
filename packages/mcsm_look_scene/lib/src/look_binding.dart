@@ -153,6 +153,10 @@ class _Draw {
   /// (their epoch moved) since the update last looked.
   bool instanceRead = false;
   late Vector4 uvKeys;
+
+  /// The diffuse texture matrix's 2×2 with [uvKeys] (`uv_rot`; identity
+  /// without Rotate or Shear keys).
+  late Vector4 uvRot;
   late Vector3 tintKeys;
   late bool visibleKey;
   late TextureInstanceKeys instanceKeys;
@@ -181,6 +185,7 @@ class _Draw {
         uvEpoch = epoch;
         keysRead = true;
         uvKeys = look.textureTransform(tt.diffuseTexture);
+        uvRot = look.textureRotation(tt.diffuseTexture);
       }
       final ie = look.textureInstanceEpochOf(tt.diffuseTexture);
       if (instanceEpoch != ie) {
@@ -218,6 +223,7 @@ class _Draw {
     emissiveEpoch = look.textureInstanceEpochOf(emissiveFile);
     keysRead = true;
     uvKeys = look.textureTransform(tt.diffuseTexture);
+    uvRot = look.textureRotation(tt.diffuseTexture);
     tintKeys = look.textureDiffuse(tt.diffuseTexture);
     visibleKey = look.textureVisible(tt.diffuseTexture);
     instanceKeys = look.textureInstance(tt.diffuseTexture);
@@ -2664,6 +2670,11 @@ class LookBinding {
           if (uv != null && uv != d.uvKeys) {
             uv.setFrom(d.uvKeys);
             d.material.parameters.setVec4('uv_xform', uv);
+          }
+          final rot = d.statics['uv_rot'];
+          if (rot != null && rot != d.uvRot) {
+            rot.setFrom(d.uvRot);
+            d.material.parameters.setVec4('uv_rot', rot);
           }
           if (d.tt.detail != null) _writeDetail(d);
         }
