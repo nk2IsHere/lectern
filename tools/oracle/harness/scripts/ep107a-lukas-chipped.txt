@@ -1,0 +1,18 @@
+# ep107a: Lukas chipped as the PAMA intro's logic node sets him (skM1_lukas - Texture = skM1_lukasChipped) in
+# cs_pamaDownloads_6 1.95-2.75 s, consecutive frames (run 20261101-171725 dump 1).
+restart
+debug-start Minecraft107 "Badlands Town - PAMA Intro"
+wait "SceneIsActive('adv_badlandsTown.scene')" 300
+dt 0.033333335
+waitframes 30
+lua 'AgentSetProperty("Lukas", "skM1_lukas - Texture", "skM1_lukasChipped.d3dtx") AgentHide("obj_headsetChip_lukas", false) ChorePlay("skM1_idle_jesseStandHeadsetChip.chore", nil, "Jesse", "Lukas", "obj_headsetChip", "obj_headsetChip_lukas") return 1'
+waitframes 30
+thread 'Dialog_Run("env_badlandsTown_pamaIntro.dlog", "cs_pamaDownloads")'
+wait "H.controller_time('Jesse','cs_pamaDownloads_6') ~= nil" 600
+pause
+seek "H.controller_time('Jesse','cs_pamaDownloads_6')" 1.95 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-s18 1 - "return {t=H.controller_time('Jesse','cs_pamaDownloads_6')}"
+step 24 0.033333335
+capture-stop
+resume 0
+fetch C:\mcsm\oracle\harness\ep107a-s18 ${OUT}/a

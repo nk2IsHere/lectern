@@ -1,0 +1,49 @@
+# ep107a: Lab Interior use_frameGreeter3 seen through cam_cutscene's world transform times cam_cutsceneChore's
+# local rotation (the port's camera); amb_rollAway's Zombie04 and camera; cs_Exit_1's key gap captured.
+restart
+debug-start Minecraft107 "Lab Interior - Freewalk"
+wait "SceneIsActive('adv_labMesaInterior.scene')" 300
+dt 0.033333335
+waitframes 60
+lua 'H_qm=function(a,b) return Quaternion(a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y, a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x, a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w, a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z) end return 1'
+lua 'H_sync = function() local c = SceneGetCamera("adv_labMesaInterior.scene") local w=AgentGetWorldRotQuat("cam_cutscene") local l=AgentGetRotQuat and AgentGetRotQuat("cam_cutsceneChore") or AgentGetWorldRotQuat("cam_cutsceneChore") AgentSetWorldPos(c, AgentGetWorldPos("cam_cutscene")) AgentSetWorldRotFromQuat(c, H_qm(w,l)) CameraSetFOV(c, CameraGetFOV("cam_cutsceneChore")) end return 1'
+lua 'ChorePlay("env_labMesaInterior_use_frameGreeter3_1.chore") return 1'
+waitframes 1
+pause
+seek "H.controller_time('Jesse','use_frameGreeter3_1')" 1.30 0.033333335
+lua 'Callback_OnPostUpdate:Add(H_sync) return 1'
+seek "H.controller_time('Jesse','use_frameGreeter3_1')" 3.90 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-s6a 1 - "local q=AgentGetWorldRotQuat(SceneGetCamera('adv_labMesaInterior.scene')) local p=AgentGetWorldPos(SceneGetCamera('adv_labMesaInterior.scene')) return {t=H.controller_time('Jesse','use_frameGreeter3_1'), x=p.x,y=p.y,z=p.z, qx=q.x,qy=q.y,qz=q.z,qw=q.w}"
+step 3 0.033333335
+capture-stop
+resume 0
+fetch C:\mcsm\oracle\harness\ep107a-s6a ${OUT}/a
+restart
+debug-start Minecraft107 "BT - PAMA Intro Action"
+wait "SceneIsActive('adv_badlandsTown.scene')" 300
+dt 0.033333335
+waitframes 30
+thread 'Dialog_Run("env_badlandsTown_pamaIntro.dlog", "amb_rollAway")'
+wait "H.controller_time('Lukas','amb_rollAway_1') ~= nil" 600
+pause
+seek "H.controller_time('Lukas','amb_rollAway_1')" 2.30 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-s6b 1 - "local p=AgentGetWorldPos('Zombie04') local c=AgentGetWorldPos(SceneGetCamera('adv_badlandsTown.scene')) local d=AgentGetWorldPos('cam_cutsceneChore') return {t=H.controller_time('Lukas','amb_rollAway_1'), zx=p.x, zy=p.y, zz=p.z, hid=AgentIsHidden('Zombie04'), cam=AgentGetName(SceneGetCamera('adv_badlandsTown.scene')), cx=c.x, cy=c.y, cz=c.z, dx=d.x, dy=d.y, dz=d.z}"
+step 8 0.033333335
+capture-stop
+resume 0
+fetch C:\mcsm\oracle\harness\ep107a-s6b ${OUT}/b
+restart
+debug-start Minecraft107 "Badlands Town - PAMA Intro"
+wait "SceneIsActive('adv_badlandsTown.scene')" 300
+dt 0.033333335
+waitframes 30
+thread 'Dialog_Run("env_badlandsTown_pamaIntro.dlog", "cs_Exit")'
+wait "H.controller_time('Ivor','cs_Exit_1') ~= nil" 600
+pause
+seek "H.controller_time('Ivor','cs_Exit_1')" 23.3954 0.033333335
+seek "H.controller_time('Ivor','cs_Exit_1')" 23.39562 0.00002
+capture C:\mcsm\oracle\harness\ep107a-s6c 1 - "local p=AgentGetWorldPos('Ivor') return {t=H.controller_time('Ivor','cs_Exit_1'), x=p.x, z=p.z}"
+step 3 0.00002
+capture-stop
+resume 0
+fetch C:\mcsm\oracle\harness\ep107a-s6c ${OUT}/c
