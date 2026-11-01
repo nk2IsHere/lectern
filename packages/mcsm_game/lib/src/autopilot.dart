@@ -25,7 +25,7 @@ class Autopilot {
     this.session, {
     this.mashInterval = 0.1,
     this.qteInterval = 0.25,
-    this.reaction = 0.3,
+    this.reaction = 0.1,
     this.pad = false,
   });
 
@@ -42,11 +42,21 @@ class Autopilot {
 
   /// Seconds between distinct mash presses (auto-repeat doesn't count) and
   /// between QTE attempts; [reaction]: the delay after a prompt first shows
-  /// (its UI plays meanwhile, as for a player).
+  /// (its UI plays meanwhile, as for a player). S1's prompt windows can be
+  /// short: Ep108 arenaWalls `amb_finishMevia` shows its "a" prompt six
+  /// times for 0.08–0.27 s each, chore windows go down to 0.12 s (Ep102
+  /// `timer_catchGhast_1`); the 0.3 s of SP4f missed all six (run
+  /// 20261101-195923, 8710.7–8712.9 s).
   final double mashInterval, qteInterval, reaction;
 
-  /// When each QTE agent's current prompt was first seen showing.
+  /// When each QTE agent's current prompt was first seen showing. Kept
+  /// while the prompt hides again (until a press, another prompt, or a
+  /// second hidden): a prompt shown again (a repeated window) is answered
+  /// at once.
   final _seen = <String, (String, double)>{};
+
+  /// When each QTE agent last showed a prompt.
+  final _shown = <String, double>{};
 
   /// Presses posted so far (diagnostics, tests).
   int mashes = 0, qtePresses = 0, finishes = 0;
@@ -143,6 +153,14 @@ class Autopilot {
 
   void _beforeTick() {
     final s = session;
+    // The autopilot plays as a player at the keyboard: the input gate stays
+    // open while it runs. The frame step drops every queued event and merges
+    // no newly activated map while the window has no focus (0x5746a0), so
+    // with the window in the background its presses were lost: Ep108
+    // arenaSpleef `amb_dodgeMeatBomb` (run 20261101-195923 dump 4, the window
+    // unfocused 557.5–561.6 s) took its three A presses and failed the QTE,
+    // QuickTimeEvent.imap still pending. The route records the open gate.
+    s.focused = true;
     for (final e in _release) {
       s.keysDown.remove(e.code);
       s.post(e);
@@ -175,8 +193,7 @@ class Autopilot {
               ('X', PadState.buttonX),
               ('Y', PadState.buttonY),
             ])
-              if (s.scenes.findAgent('ui_struggle_buttonFinish$b')
-                  case final f?
+              if (s.scenes.findAgent('ui_struggle_buttonFinish$b') case final f?
                   when f.alive && !f.hidden && _value(f, _visible) != false)
                 n,
           ]
@@ -196,9 +213,10 @@ class Autopilot {
     if (t - _lastQte < qteInterval) return;
     for (final a in _agents) {
       if (_value(a, _showing) != true) {
-        _seen.remove(a.name);
+        if (t - (_shown[a.name] ?? -1e9) > 1) _seen.remove(a.name);
         continue;
       }
+      _shown[a.name] = t;
       final i = switch (_value(a, _index)) {
         final num n when n >= 1 => n.toInt(),
         _ => 1,
