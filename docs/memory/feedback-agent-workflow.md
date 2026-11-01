@@ -40,3 +40,5 @@ Lessons from the 2026-10-14/15 play-test sessions, where several agents worked i
 
 Related: [[feedback-no-pkill]], [[feedback-autonomy]], [[status-playtest]].
 - **How many agents:** up to 3 at a time since 2026-10-29 (user: "from now on i allow 3 agents in parallel"); earlier 1–2 to save session limit. Heavy steps run at nice 15 below the user's game (they play while agents work); a landing gate or agent load can halve the user's frame rate, so check the machine load before blaming the game for a slow stretch.
+
+User, 2026-11-01, after an agent's A/B ran two players (one a deliberate GPU hog) beside the user's game and made it laggy: "it can run, just not 50 players in parallel". Agents may run mcsm_player on the Mac while the user plays, but one at a time: sequential A/B, no parallel players, no deliberate load generator next to a player (load tests go on the workstation). Written into the coordinator's AGENT_BRIEF.
