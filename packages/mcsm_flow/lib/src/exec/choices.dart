@@ -9,6 +9,7 @@ import 'commands.dart';
 import 'conditions.dart';
 import 'instance.dart';
 import 'manager.dart';
+import 'node_instances.dart';
 import 'symbol.dart';
 
 /// A `DlgChoiceInstance`: the choice child and its condition set.
@@ -97,7 +98,12 @@ int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
   final reg = ChoiceRegistration(dlg, node, [
     for (final c in visible)
       if (reachesRegistrable(m, dlg, c))
-        ChoiceInstance(m, dlg, c, presentation: presentationProps(m, dlg, c)),
+        ChoiceInstance(
+          m,
+          dlg,
+          c,
+          presentation: presentationProps(m, dlg, c, inst: inst),
+        ),
   ]);
   ctx.choices[node.id] = reg;
   for (final f in m.onChoicesRegistered) {
@@ -247,16 +253,26 @@ final kChoiceIcon = symbolOf('Choice Icon');
 /// 0x642310 / 0x6421d0, criteria class Jump): from [choice], the
 /// presentation keys of the choice and of every object the mode-2 walk
 /// visits (nodes along the chain, a Conditional's first visible case and its
-/// chain, nested), up to a Jump with `mChoiceTransparency` 0; later objects
-/// win, parents' defaults aren't copied. `DlgGetChoices` reports this set
-/// [EXE 0x70c467]. Modelled as a walk: unlike the exe's evaluation it takes
-/// no context or input ids [INFERRED; the only S1 object it changes is
-/// env_wildernessMine b1dbcd3130cfacc1, whose text sits on its cases].
+/// chain, a Sequence's current element and its chain, nested), up to a Jump
+/// with `mChoiceTransparency` 0; later objects win, parents' defaults aren't
+/// copied. `DlgGetChoices` reports this set [EXE 0x70c467]. Modelled as a
+/// walk: unlike the exe's evaluation it takes no context or input ids
+/// [INFERRED]. The children visited (cases, elements) give their props as
+/// the visitor's child visit 0x642310 does. In S1 this changes
+/// env_wildernessMine b1dbcd3130cfacc1 (text on its cases) and three choices
+/// whose text sits on Sequence elements: Ep106 env_creepyMansionInterior_
+/// dinner's CassieSparklezChoices b724e83763af556d ("Cassie, you got upset
+/// before.") and ShadowDanChoices 073c70715b0cf392, env_ellieCourtyard
+/// f6d2ddc2ce849066 (one text per element) [ORACLE 2026-11-01, Wine:
+/// DlgGetChoices and DlgChoicesGetDisplayProps]. The Sequence's element
+/// comes from [sequencePeekTarget] on the Choices' own instance [inst]
+/// (null: Sequences are passed over).
 Map<int, FlowProp> presentationProps(
   DlgManager m,
   FlowDoc dlg,
-  FlowChild choice,
-) {
+  FlowChild choice, {
+  DlgInstance? inst,
+}) {
   final out = <int, FlowProp>{};
   void take(FlowObjectProps p) {
     if (p.flags & 1 == 0) return;
@@ -284,6 +300,13 @@ Map<int, FlowProp> presentationProps(
             take(c.props);
             if (walk(c.link.id)) return true;
             break;
+          }
+        }
+        if (n is SequenceNode && inst != null) {
+          final e = sequencePeekTarget(inst, dlg, n);
+          if (e != null && dlg.node(e.link.id) != null) {
+            take(e.props);
+            if (walk(e.link.id)) return true;
           }
         }
       }

@@ -402,6 +402,7 @@ class _Conditional extends NodeInstance {
           );
           m.noteExecuted(c.visibility, c.id);
         }
+        inst.ctx.finder?.onVisitChild?.call(dlg, c);
         _nested = Organizer(inst.ctx, 0, dlg, first);
         return _nested!.step() ? 3 : 2;
       }
@@ -513,6 +514,10 @@ class _Sequence extends NodeInstance {
   int? _finalShuffle;
   final _elems = <_Elem>[];
 
+  /// A look-ahead copy ([sequencePeekTarget]): nothing is saved, and a
+  /// shuffle that would draw leaves [_undecided] set instead.
+  bool _dry = false, _undecided = false;
+
   /// 0x9738b0 → 0x973520: a fresh state is rebuilt and saved, a saved one
   /// loaded; then a mode-2 `GetTarget` (no play) settles the current element,
   /// and the state is saved.
@@ -528,6 +533,7 @@ class _Sequence extends NodeInstance {
 
   /// vfunc 16 (0x973a90).
   void _save() {
+    if (_dry) return;
     final s = SequenceState()
       ..completeCycles = _cycles
       ..index = _index
@@ -619,6 +625,10 @@ class _Sequence extends NodeInstance {
       case 1:
         _elems.addAll(other);
       case 2:
+        if (_dry && other.length > 1) {
+          _undecided = true;
+          return;
+        }
         if (other.isNotEmpty) {
           var avoid = other.length > 1 && _finalShuffle != null;
           while (other.isNotEmpty) {
@@ -742,6 +752,7 @@ class _Sequence extends NodeInstance {
       final t = _getTarget(mode);
       final first = t == null ? null : dlg.node(t.link.id);
       if (first == null) return 3;
+      inst.ctx.finder?.onVisitChild?.call(dlg, t!);
       _nested = Organizer(inst.ctx, 0, dlg, first);
       return _nested!.step() ? 3 : 2;
     }
@@ -753,6 +764,27 @@ class _Sequence extends NodeInstance {
 
   @override
   NodeInstance get leaf => _nested?.inst.current?.leaf ?? this;
+}
+
+/// The element a Sequence's `GetTarget` would settle on now, as a mode-2
+/// evaluation's Init (0x9738b0: load or rebuild, then a mode-2 GetTarget)
+/// finds it, from the saved state (or a fresh build), without saving
+/// anything. Null when there is none, or when a fresh shuffle would have to
+/// draw (registration's Evaluation B walk, [presentationProps]; no S1
+/// shuffled sequence holds presentation keys).
+FlowChild? sequencePeekTarget(
+  DlgInstance inst,
+  FlowDoc dlg,
+  SequenceNode node,
+) {
+  final s = _Sequence._snap(inst, dlg, node).._dry = true;
+  if (s.m.state.sequences.containsKey(node.id)) {
+    s._load();
+  } else {
+    s._reset();
+  }
+  final t = s._undecided ? null : s._getTarget(2);
+  return s._undecided ? null : t;
 }
 
 /// Parallel (`DlgNodeInstanceParallel`, vtable 0xc623dc): every element

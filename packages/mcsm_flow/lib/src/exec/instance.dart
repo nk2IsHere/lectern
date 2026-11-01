@@ -58,13 +58,22 @@ class DlgContext {
 /// clears it (0x7cbe19) and every match is only recorded, in visit order.
 /// Children are never visited: its child slot is the base no-op (0x978010).
 class NodeFinder {
-  NodeFinder(this.classIds, {this.stopOnFirst = true, this.test, this.onVisit});
+  NodeFinder(
+    this.classIds, {
+    this.stopOnFirst = true,
+    this.test,
+    this.onVisit,
+    this.onVisitChild,
+  });
 
   /// Criteria other than a class set (DlgChoicesGetDisplayProps' class-flag
   /// bit 0 and its Jump-transparency test, REPORT-dlgnodes Q3).
-  NodeFinder.where(bool Function(FlowDoc dlg, int id) this.test, {this.onVisit})
-    : classIds = const {},
-      stopOnFirst = true;
+  NodeFinder.where(
+    bool Function(FlowDoc dlg, int id) this.test, {
+    this.onVisit,
+    this.onVisitChild,
+  }) : classIds = const {},
+       stopOnFirst = true;
 
   final Set<int> classIds;
   final bool stopOnFirst;
@@ -73,6 +82,11 @@ class NodeFinder {
   /// Every visited node, before the criteria (a DlgVisitorPropCollector's
   /// node visit, 0x6421d0).
   final void Function(FlowDoc dlg, int id)? onVisit;
+
+  /// Every child whose chain the evaluation enters: a Conditional's case, a
+  /// Sequence's element (a DlgVisitorPropCollector's child visit, 0x642310,
+  /// which reads the child's props at +0x2c as 0x6421d0 reads a node's).
+  final void Function(FlowDoc dlg, FlowChild child)? onVisitChild;
   (FlowDoc, int)? found;
 
   /// Every match, in visit order (no dedupe).

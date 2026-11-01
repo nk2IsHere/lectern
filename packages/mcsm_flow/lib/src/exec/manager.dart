@@ -329,6 +329,7 @@ class DlgManager {
         onVisit: (d, id) {
           if (d.node(id) case final n?) take(n.props);
         },
+        onVisitChild: (d, c) => take(c.props),
       );
       _find(dlg, DlgStartId(c.id), b, update: false);
       out[c.id] = props;
