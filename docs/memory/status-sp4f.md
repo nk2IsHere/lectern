@@ -15,7 +15,7 @@ As of 2026-10-13 (branch `sp4`). Research: `research/2026-10-13/REPORT-sp4f-mont
   - `ControllerSetTimePercent` in f32;
   - `AgentGetChildren` lists skeletal agents' own bone nodes (INFERRED), which fixed the QTE prompt UI;
   - the slice ends at the first `SceneOpen` of a missing scene (`sliceEnded`).
-- **Autopilot** (mcsm_game): reads S1's own struggle and QTE state. It mashes Q, presses E for the finishing move, and presses each prompt's key (W/A/S/D, or Q/E with alt keys) after a 0.3 s reaction; it clicks agent prompts.
+- **Autopilot** (mcsm_game): reads S1's own struggle and QTE state. It mashes Q, presses E for the finishing move, and presses each prompt's key (W/A/S/D, or Q/E with alt keys) after a 0.1 s reaction (0.3 s until fix-ep108b, 2026-11-02: Ep108 `amb_finishMevia` shows its prompt for 0.08–0.27 s), at once when the same prompt shows again within a second; it clicks agent prompts. It keeps the input gate open while it runs (the window may be in the background: run 20261101-195923 dump 4 lost its presses to a closed gate). QuickTimeEvent.lua's ThrottleInput ignores every key for 0.6 s after a success (`mInputTime = GetTotalTime() + 0.5`, then 0.1 s), so a prompt shown again inside that time can't be won by anyone: the autopilot wins `amb_finishMevia`'s windows 1, 4 and 6 and the game fails 2, 3 and 5, which the story ignores.
   - It runs in fast-forward, from the panel toggle, and with `--autopilot=on`.
 - **Overlay:** prompts are drawn as key caps; the mash fill comes from the `ui_struggle_mashProgressFill*` controller; the finishing move is shown in amber; an end-of-slice card at the end.
 - **Accepted** (headless, `montage_data_test`):
