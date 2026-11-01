@@ -1,6 +1,6 @@
 ---
 name: status-debug-tools
-description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F7 review (frame history ring, marks, issues), F6 frame recorder (PNGs + per-frame look inputs), exact per-run input recordings, --start-at/--route fast-forward; real-time clock is the exe's wall-clock dt (audio follows)
+description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F7 review (frame history ring, marks, issues), F6 frame recorder (PNGs + per-frame look inputs), --catch (the window's real frames, one-frame artefacts), exact per-run input recordings, --start-at/--route fast-forward; unattended windows under all others; real-time clock is the exe's wall-clock dt (audio follows)
 type: project
 ---
 
@@ -56,6 +56,23 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
     - Save (⌘S) writes an F12 dump plus `issue.json` (marks as 0–1 fractions of the 16:9 frame), `frame_<n>.png` / `frame_<n>.marked.png` per marked frame, and README lines that re-render each marked frame at full quality (`--capture --at`) and write its state (`--dump-at`) by exact replay.
     - While it's open, keys and clicks don't reach the game.
   - **Checks:** `--review-at=<t>[:save]` opens it by itself (`:save` marks the frame 10 back and saves). Checked on the treehouse and on Ep102 dump 2 (the prompt with its icon and the subtitle are in the ring image).
+- **Catching what the window really showed** (2026-11-01, tri1; `debug/glitch_catcher.dart`, `debug/window_surface.dart`):
+  - **Why:** F12 re-renders the frame from game state, and F7's ring is our own image copied on the GPU before Flutter composites it. A glitch in Flutter's compositing, or one that happens only on the window, shows in neither. The 2026-11-01 white triangles were like that (metal_frames.dart).
+  - **`--catch=on`:** reads back every frame the history ring keeps (640 × 360) and, through FFI to the Objective-C runtime and the IOSurface API, the window's own surface (FlutterSurfaceManager's IOSurface, wide-gamut BGRA10_XR, read 640 wide on a worker isolate once the GPU is done with it). A frame with a bright, near-white patch of at least 60 connected pixels is flagged. The patch must be 60 levels above every pixel of the frames before and after within 8 px, so motion doesn't count. Each catch goes to `<run>/caught/` as one PNG sheet: before | caught over after | flagged pixels in red. Window catches are named `window_…`. A line per catch goes to `caught.jsonl` (stream, frame, t, size, box).
+  - **What it catches:** lip-sync mouth shapes, sparkles and torch flicker mostly make small patches. A window catch with no ring catch at the same frame is a compositing or window-only event. The run log ends with `catch: …` and `catch: window surfaces taken …`.
+  - **Off by default:** two read-backs a frame.
+  - **`MCSM_CATCH_SAVE=<t0>:<t1>`:** keeps every window frame in that stretch of game time (`caught/window_all/`).
+  - **F12 dumps** also write `shown_<k>_f<frame>.png`: the ring's newest eight frames, as the window was given them.
+- **GPU load and frames-in-flight switches** (tri1, for A/B runs; the defaults are the fixes):
+  - `MCSM_GPU_FRAME_GATE=off`: turns off the macOS frame limiter (metal_frames.dart).
+  - `MCSM_STALE_HOLD=allow`: GPU pacing may re-present stale images again (flutter_scene P46). `MCSM_STALE_DUMP=<dir>` writes each such image as a PNG.
+  - `MCSM_GPU_RING_GATE=off`: updatable vertex rings rewrite buffers in flight (P45).
+  - `MCSM_GPU_STRESS=<n>`: n full-screen copies into a 4096² target after each frame. One player then loads the GPU as a second heavy process would. Never use it while the user plays.
+  - The run log prints `frames waited for the GPU`, `paced frames`, `held frames with a stale image` (by scene, with the oldest) and `gpu write hazards`.
+- **Unattended windows stay under everything** (2026-11-01, tri1; `MainFlutterWindow.swift`):
+  - The old mode was a floating window at 1 % opacity. At play size (`--window=1800x1037`) it covered the user's screen, and its corrupted composites showed over the user's game and over QuickTime (13:13–13:17 and 14:29–14:31 that day).
+  - Now `--background=on` windows sit at the desktop window level, under every app's windows, at alpha 0. They pass clicks through, never activate, and sit in the bottom-right corner of the visible frame.
+  - The OS then calls the app hidden and Flutter stops scheduling frames, so each frame forces the next (`realtime_mode.dart` `_tick`, keepTicking). Real-time rate is unchanged: treehouse/Ep106 unattended at 480 × 270 had a median frame gap of 8.5 ms.
 - **State snapshots** (2026-10-30, [[status-snapshots]]): a real-time run's shadow process writes `runs/<stamp>/snapshots/` (scene opens, every 180 s); `--start-at=t:` along a run's or dump's route, a restart and a debug-save load start at the latest one before the target; `route_check`/`route_bench`/`route_audio` too (`--snapshots=off` for the full replay). A fast-forward runs the audio bridge and resyncs at the target.
 - **Profiling** (perf spec R2): `--profile=<dir>` (per-frame sections, `load.*`, `gap`, `loop.lag`, summary.txt); `tool/run.sh` runs are unattended (`--background=on`: no focus or pointer, near-invisible floating window, no App Nap, forced frames); `packages/mcsm_game/tool/bench.dart` headless. See [[status-perf]].
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.
