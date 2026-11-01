@@ -65,3 +65,7 @@ Also noted for the mixer: a stereo music stem through `bus:/Music/Original` → 
 The sword swish renders non-silent: 48 kHz, 16-bit stereo PCM, peak 0.39.
 - The WAV starts with about 4.6 s of pre-roll. In NRT mode the writer mixes during bank and sample loading, before the event starts. Align by onset when comparing, or preload sample data before `Start` (still to do).
 - **Still to do:** programmer sounds (voice lines through `event:/Langs/Character 2D`) need a create-programmer-sound callback via ctypes `WINFUNCTYPE`.
+
+## No dialogs on the Mac (2026-11-01)
+
+The scripts end with `os._exit` after FMOD is released and turn Windows error boxes off: python.exe used to crash at exit ("R6025 - pure virtual function call" as FMOD's DLLs unloaded), and CrossOver showed the CRT's dialog on the user's screen while they played. Prefer the workstation's Wine for renders when the user is around: copy `py/`, the DLLs, the script and the banks to a folder under `/mnt/storagelinux/mcsm/agents/<you>/` and run `wine-oracle.sh wine 'Z:\mnt\storagelinux\…\py\python.exe' 'Z:\…\render_event.py' …` inside `winelock.sh` (its Xvfb, never a user display; fix-ep107b's `data/work/ep107b/oracle/fmod_ws.sh`).
