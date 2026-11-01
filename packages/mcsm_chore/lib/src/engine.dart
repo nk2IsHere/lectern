@@ -2791,26 +2791,34 @@ class _FloatValues extends MixOps<Object?> {
       _f.applyAdditive((base as num).toDouble(), (acc as num).toDouble());
 }
 
-/// Color properties ([r, g, b, a]): the float rules per channel.
+/// Vector properties (Color [r, g, b, a], Vector2/3/4): the float rules per
+/// channel.
 class _ColorValues extends MixOps<Object?> {
   const _ColorValues();
   static List<double> _c(Object? v) =>
-      v is List ? [for (final x in v) (x as num).toDouble()] : [0, 0, 0, 0];
+      v is List ? [for (final x in v) (x as num).toDouble()] : const [];
   static List<double> _map(
     Object? a,
     Object? b,
     double Function(double, double) f,
   ) {
     final x = _c(a), y = _c(b);
-    return [for (var i = 0; i < 4; i++) f(x[i], y[i])];
+    final n = x.length > y.length ? x.length : y.length;
+    return [
+      for (var i = 0; i < n; i++)
+        f(i < x.length ? x[i] : 0, i < y.length ? y[i] : 0),
+    ];
   }
 
   @override
   Object? weightedSum(List<(Object?, double)> items) {
-    final out = [0.0, 0.0, 0.0, 0.0];
+    var out = <double>[];
     for (final (v, w) in items) {
       final c = _c(v);
-      for (var i = 0; i < 4; i++) {
+      if (c.length > out.length) {
+        out = [...out, for (var i = out.length; i < c.length; i++) 0.0];
+      }
+      for (var i = 0; i < c.length; i++) {
         out[i] += c[i] * w;
       }
     }
@@ -2820,8 +2828,10 @@ class _ColorValues extends MixOps<Object?> {
   @override
   Object? lerp(Object? a, Object? b, double t) =>
       _map(a, b, (x, y) => x + (y - x) * t);
+  // A Color's identity keeps its four channels; other vectors take their
+  // length from the value they meet ([_map] pads with 0).
   @override
-  Object? get additiveIdentity => [0.0, 0.0, 0.0, 0.0];
+  Object? get additiveIdentity => const <double>[];
   @override
   Object? scaleAdditive(Object? delta, double w) => [
     for (final x in _c(delta)) x * w,

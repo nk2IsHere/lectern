@@ -113,21 +113,40 @@ class Control {
             ]),
         ];
 
-  late final List<Curve<double>>? _colors = type != 'Color'
+  /// The channel count of a vector-valued control (`KeyframedValue<Color>`,
+  /// `<Vector2>`, `<Vector3>`, `<Vector4>`), else 0.
+  static int _channels(String type) => switch (type) {
+    'Color' || 'Vector4' => 4,
+    'Vector3' => 3,
+    'Vector2' => 2,
+    _ => 0,
+  };
+
+  late final List<Curve<double>>? _colors = _channels(type) == 0
       ? null
       : [
-          for (var c = 0; c < 4; c++)
+          for (var c = 0; c < _channels(type); c++)
             Curve([
               for (final k in values.keys)
                 if (k.value case final List<double> v)
-                  Key(k.time, v[c], k.tangent),
+                  Key(k.time, c < v.length ? v[c] : 0.0, k.tangent),
             ]),
         ];
 
-  /// Whether this is a `KeyframedValue<Color>`: four float channels.
+  /// Whether this is a vector-valued control (Color, Vector2/3/4): float
+  /// channels, each sampled and mixed by the float rules. The exe
+  /// interpolates `KeyframedValue<Vector3>` between keys as it does floats
+  /// and a Transform's translation: Ep106 `obj_paintingRabbit`'s `Render
+  /// Axis Scale` (keys 2 → 1 over 2.679–5.672 s of
+  /// env_creepyMansionInterior_branches_working_cs_Enter_10) reads 1.99009,
+  /// 1.74335, 1.51306, 1.24987, 1.14130 at the moments where its
+  /// `absoluteNode` translation has gone the same fraction of its way
+  /// [ORACLE 2026-11-01, Wine oracle, ep106c]. Until then the port stepped
+  /// every non-float, non-Color value, so the painting stayed at scale 2.
   bool get isColor => _colors != null;
 
-  /// A Color control at [t]: [r, g, b, a], each channel by the float rules.
+  /// A vector control at [t] (Color: [r, g, b, a]; Vector3: [x, y, z]), each
+  /// channel by the float rules.
   List<double>? colorAt(double t) {
     final cs = _colors;
     if (cs == null || values.isEmpty) return null;
@@ -682,6 +701,11 @@ Object? _value(String type, Object? v) {
   if (type == 'float') return (v as num).toDouble();
   if (type == 'Color' && v is List && v.length >= 4) {
     return [for (final c in v.take(4)) (c as num).toDouble()];
+  }
+  if ((type == 'Vector2' || type == 'Vector3' || type == 'Vector4') &&
+      v is List &&
+      v.every((c) => c is num)) {
+    return [for (final c in v) (c as num).toDouble()];
   }
   if (type == 'Transform' && v is Map) {
     return Trs(_doubles(v['mRot']), _doubles(v['mTrans']));

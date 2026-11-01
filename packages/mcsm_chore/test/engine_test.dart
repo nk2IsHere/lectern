@@ -1123,6 +1123,40 @@ void main() {
     ]);
   });
 
+  test('Vector3 values interpolate per component (KeyframedValue<Vector3>: '
+      'Render Axis Scale, as the exe reads it)', () {
+    fx.chore(
+      'v.chore',
+      chore(
+        'v.chore',
+        1,
+        [
+          resource(
+            resName: '4444444444444444',
+            agentResource: true,
+            flags: 0x8,
+            priority: 100,
+            values: [
+              kv('Vector3', 'Render Axis Scale', [
+                sample(0, [2.0, 2.0, 2.0], 2),
+                sample(1, [1.0, 1.0, 1.0], 2),
+              ]),
+            ],
+          ),
+        ],
+        [
+          ('Reuben', [0]),
+        ],
+      ),
+    );
+    final e = engine()..play('v.chore');
+    e.advance(1 / 30); // the play frame
+    e.evaluate();
+    e.advance(0.25);
+    final s = e.evaluate()['Reuben']!.properties['Render Axis Scale'] as List;
+    expect(s, [for (var i = 0; i < 3; i++) closeTo(1.75, 1e-6)]);
+  });
+
   test('two colour layers at equal priority blend by their contributions', () {
     Map<String, Object?> layer(String res, List<double> v) => resource(
       resName: res,
