@@ -227,7 +227,8 @@ Future<void> main(List<String> args) async {
         }
         b.write(
           ' [${i.data.name} ${i.controller.time.toStringAsFixed(3)}'
-          ' x${i.controller.timeScale} s${i.controller.sceneScale}]',
+          ' x${i.controller.timeScale} s${i.controller.sceneScale}'
+          ' p${i.controller.priority} c${i.controller.contribution.toStringAsFixed(3)}]',
         );
       }
     }
