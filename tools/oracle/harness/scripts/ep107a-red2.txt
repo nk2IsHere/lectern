@@ -1,0 +1,21 @@
+# Ep107 adv_badlandsTown cs_townspeople_1 (ep107a): the redstone pile at the user's frames, dump 4 (chore 4.57 s)
+# and dump 5 (12.78 s, just before the 12.81 cut), consecutive frames at 1/30 s with the camera.
+restart
+debug-start Minecraft107 "Badlands Town"
+wait "SceneIsActive('adv_badlandsTown.scene')" 300
+dt 0.033333335
+waitframes 30
+thread 'Dialog_Run("env_badlandsTown.dlog", "cs_townspeople")'
+wait "H.controller_time('Jesse','cs_townspeople_1') ~= nil" 400
+pause
+seek "H.controller_time('Jesse','cs_townspeople_1')" 4.40 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-red2a 1 - "local c=SceneGetCamera('adv_badlandsTown.scene') local p=AgentGetWorldPos(c) return {t=H.controller_time('Jesse','cs_townspeople_1'), x=p.x, y=p.y, z=p.z}"
+step 12 0.033333335
+capture-stop
+seek "H.controller_time('Jesse','cs_townspeople_1')" 12.60 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-red2b 1 - "local c=SceneGetCamera('adv_badlandsTown.scene') local p=AgentGetWorldPos(c) return {t=H.controller_time('Jesse','cs_townspeople_1'), x=p.x, y=p.y, z=p.z}"
+step 6 0.033333335
+capture-stop
+resume 0
+fetch C:\mcsm\oracle\harness\ep107a-red2a ${OUT}/a
+fetch C:\mcsm\oracle\harness\ep107a-red2b ${OUT}/b

@@ -1,0 +1,35 @@
+# Ep107 adv_badlandsTown (ep107a, 2026-11-01): PAMA's screen through cs_pamaChip_6 (run 20261101-160803 dump 6:
+# chore time 9.68 s, faces sad -> irritated 10.21 -> frustrated 11.34 -> angry 12.51), and the redstone pile in
+# cs_townspeople_1 at 6.43 s (dump 4) and 12.82 s (dump 5), 30 consecutive frames each at 1/30 s.
+restart
+debug-start Minecraft107 "Badlands Town - PAMA Intro"
+wait "SceneIsActive('adv_badlandsTown.scene')" 300
+dt 0.033333335
+waitframes 30
+thread 'Dialog_Run("env_badlandsTown_pamaIntro.dlog", "cs_pamaChip")'
+wait "H.controller_time('PAMA','cs_pamaChip_6') ~= nil" 400
+pause
+seek "H.controller_time('PAMA','cs_pamaChip_6')" 9.0 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-pama 6 - "return H.controller_time('PAMA','cs_pamaChip_6')"
+step 120 0.033333335
+capture-stop
+restart
+debug-start Minecraft107 "Badlands Town"
+wait "SceneIsActive('adv_badlandsTown.scene')" 300
+dt 0.033333335
+waitframes 30
+thread 'Dialog_Run("env_badlandsTown.dlog", "cs_townspeople")'
+wait "H.controller_time('Jesse','cs_townspeople_1') ~= nil" 400
+pause
+seek "H.controller_time('Jesse','cs_townspeople_1')" 6.40 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-red4 1 - "return H.controller_time('Jesse','cs_townspeople_1')"
+step 30 0.033333335
+capture-stop
+seek "H.controller_time('Jesse','cs_townspeople_1')" 12.78 0.033333335
+capture C:\mcsm\oracle\harness\ep107a-red5 1 - "return H.controller_time('Jesse','cs_townspeople_1')"
+step 30 0.033333335
+capture-stop
+resume 0
+fetch C:\mcsm\oracle\harness\ep107a-pama ${OUT}/pama
+fetch C:\mcsm\oracle\harness\ep107a-red4 ${OUT}/red4
+fetch C:\mcsm\oracle\harness\ep107a-red5 ${OUT}/red5
