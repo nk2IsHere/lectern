@@ -115,6 +115,33 @@ void main() {
     }
   });
 
+  test('an additive zero rotation adds no rotation at any weight (0x83c310; '
+      'cam_camCutscene_driveSlow_add, ORACLE 2026-11-01)', () {
+    final q = Quaternion.axisAngle(Vector3(0, 1, 0), 0.47);
+    for (final w in [1.0, 0.6]) {
+      final r = mixValues(
+        [
+          MixEntry(JointValue(q, Vector3.zero())),
+          MixEntry(
+            JointValue(Quaternion(0, 0, 0, 0), Vector3(0.001, 0, 0)),
+            weight: w,
+            additive: true,
+          ),
+        ],
+        JointValue.identity(),
+        const JointOps(),
+      );
+      for (final (a, b) in [
+        (r.rotation.x, q.x),
+        (r.rotation.y, q.y),
+        (r.rotation.z, q.z),
+        (r.rotation.w, q.w),
+      ]) {
+        expect(a, closeTo(b, 1e-6));
+      }
+    }
+  });
+
   test('additive joints compose in stored space: T + Q·Ta, Q ⊗ Qa', () {
     final q = Quaternion.axisAngle(Vector3(0, 0, 1), math.pi / 2);
     final qa = Quaternion.axisAngle(Vector3(1, 0, 0), 0.4);

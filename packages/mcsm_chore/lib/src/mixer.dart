@@ -455,6 +455,16 @@ class JointOps extends MixOps<JointValue> {
     Quaternion q,
     double w,
   ) {
+    // A rotation of (near) zero length is the identity: 0x83c310 tests
+    // |q|² − 1e-20 ≥ 0 before its slerp (0x675830) and uses (0, 0, 0, 1)
+    // otherwise [EXE]. S1's cam_camCutscene_driveSlow_add.anm keys
+    // (0, 0, 0, 0) rotations; the exe's camera keeps its own rotation under
+    // it (Ep106 Basement cs_outroBasement_2 [ORACLE 2026-11-01, ep106c]),
+    // where a zero axis here gave (0, 0, 0, cos(πw/2)) and, at weight 1, a
+    // zero camera rotation. Unit inputs are left as they are.
+    if (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w < 1e-20) {
+      return out..setValues(0, 0, 0, 1);
+    }
     final neg = q.w < 0;
     final rx = neg ? -q.x : q.x, ry = neg ? -q.y : q.y;
     final rz = neg ? -q.z : q.z, rw = neg ? -q.w : q.w;
