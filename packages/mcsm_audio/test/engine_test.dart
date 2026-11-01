@@ -338,4 +338,64 @@ void main() {
       expect(e.instance(1), isNull);
     });
   });
+
+  test('a line whose speaker has no Dialog Event plays as the low-level '
+      'channel the exe makes: into bus:/Voice, not Character 2D\'s '
+      'bus:/Voice/Langs, mono at sqrt(1/2) a side (ORACLE 2026-11-01: '
+      'Ep107 greeters)', () {
+    Map<String, Object?> bus(String guid, String? out, double db) => {
+      'guid': guid,
+      'kind': out == null ? 'MBUS' : 'GBUS',
+      'output': out,
+      'volume': db,
+      'pitch': 0.0,
+      'inputChannelLayout': 3,
+      'effects': <Object?>[],
+      'sends': <Object?>[],
+      'properties': <Object?>[],
+    };
+    final banks = [
+      EventBank.fromJson({
+        'events': [
+          event(
+            'event:/Langs/Character 2D',
+            outputPath: 'bus:/Voice/Langs',
+            parameters: [
+              parameter(
+                'LangRes Trigger',
+                instruments: [
+                  {'start': 0.0, 'length': 1.00001, 'instrument': programmer()},
+                ],
+              ),
+              parameter('Langs Reverb'),
+            ],
+          ),
+        ],
+      }, name: 'Test'),
+    ];
+    addLowLevelVoice(banks, 'voice');
+    final d = banks.first.byPath[lowLevelVoicePath]!;
+    expect(d.inputBus!.outputPath, 'bus:/Voice');
+    expect(d.parameters.map((p) => p.name), ['LangRes Trigger']);
+    final e = AudioEngine(
+      banks,
+      MixerGraph.fromJson(
+        {
+          'buses': [
+            bus('m', null, 0),
+            bus('voice', 'm', 0),
+            // Langs at -6 dB: the low-level line skips it.
+            bus('langs', 'voice', -6),
+          ],
+        },
+        paths: {'m': 'bus:/', 'voice': 'bus:/Voice', 'langs': 'bus:/Voice/Langs'},
+      ),
+      (bank, w) => null,
+      voices: (f) => constant(0.5, 48000, mono: true),
+    )..apply(const StartEvent(1, lowLevelVoicePath, voice: 'v.mp3'));
+    final out = e.render(4800);
+    expect(out[2000], closeTo(0.5 * 0.70710678, 1e-5));
+    expect(out[2001], closeTo(0.5 * 0.70710678, 1e-5));
+    expect(e.problems, isEmpty);
+  });
 }

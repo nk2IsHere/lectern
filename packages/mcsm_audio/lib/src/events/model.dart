@@ -49,6 +49,94 @@ class EventBank {
   final byGuid = <String, EventDef>{};
 }
 
+/// The event a LanguageRes plays when its speaker has no `Voice Speaker -
+/// Dialog Event` (nor a 3D one in use). GameApp.exe then takes the
+/// LanguageRes meta-op's fallback (0x627988, after 0x7afe90 returns an
+/// empty name): the line's sound plays as a low-level FMOD channel
+/// (`System::playSound` 0x9e0730 with no group and paused, 2D: `setMode`
+/// 8), which the sound system then moves into the channel group of the
+/// Studio bus its group record names (0x9e06de → `Channel::setChannelGroup`
+/// 0x9e06f0); for a voice that record is `bus:/Voice` (Symbol
+/// 3f1ba5aa5f3c9eef = crc64 of its GUID) [EXE; ORACLE 2026-11-01, Wine
+/// harness + gdb: Ep107 `use_buttonGreeter2`, Greeter2's three lines, one
+/// `playSound` at each line's start, no Studio event]. The port plays it as
+/// this synthetic event: `event:/Langs/Character 2D`'s programmer
+/// instrument on its LangRes Trigger sheet, with no effects, sends or
+/// parameters of its own, its input bus feeding `bus:/Voice` (not
+/// `bus:/Voice/Langs`), so the line is mixed as the low-level channel is:
+/// mono upmixed at √½ a side, the channel volume as the fader, then bus:/Voice
+/// and on.
+const lowLevelVoicePath = 'event:/~low-level/Voice';
+
+/// Adds the [lowLevelVoicePath] event to the bank holding `event:/Langs/
+/// Character 2D`, its input bus feeding the bus [voiceBus] (`bus:/Voice`'s
+/// GUID). Does nothing when either is missing.
+void addLowLevelVoice(List<EventBank> banks, String? voiceBus) {
+  if (voiceBus == null) return;
+  for (final b in banks) {
+    final c2d = b.byPath['event:/Langs/Character 2D'];
+    if (c2d == null || b.byPath.containsKey(lowLevelVoicePath)) continue;
+    final c = jsonDecode(jsonEncode(c2d.json)) as Json;
+    const ibus = 'f1000000-0000-4000-8000-00000000107b';
+    const master = 'f2000000-0000-4000-8000-00000000107b';
+    final tracks = _list(c['tracks']);
+    // The instrument's track (Character 2D's carries its 2D panner) without
+    // effects; with no track, the master.
+    final track = tracks.isEmpty
+        ? master
+        : 'f3000000-0000-4000-8000-00000000107b';
+    final lang = [
+      for (final p in _list(c['parameters']))
+        if (p['name'] == 'LangRes Trigger')
+          {
+            ...p,
+            'instruments': [
+              for (final i in _list(p['instruments']))
+                {
+                  ...i,
+                  'instrument': {
+                    ...(i['instrument']! as Map).cast<String, Object?>(),
+                    'output': {
+                      ...((i['instrument']! as Map)['output'] as Map)
+                          .cast<String, Object?>(),
+                      'bus': track,
+                    },
+                  },
+                },
+            ],
+          },
+    ];
+    Json bus(Object? from, String guid, Json more) => {
+      ...(from! as Map).cast<String, Object?>(),
+      'guid': guid,
+      'effects': const <Object?>[],
+      'sends': const <Object?>[],
+      'properties': const <Object?>[],
+      ...more,
+    };
+    final d = EventDef.fromJson({
+      ...c,
+      'guid': 'f0000000-0000-4000-8000-00000000107b',
+      'path': lowLevelVoicePath,
+      'userProperties': const <Object?>[],
+      'inputBus': bus(c['inputBus'], ibus, {
+        'output': voiceBus,
+        'outputPath': 'bus:/Voice',
+      }),
+      'masterTrack': bus(c['masterTrack'], master, {}),
+      'tracks': [
+        if (tracks.isNotEmpty) bus(tracks.first, track, {'output': master}),
+      ],
+      'returns': const <Object?>[],
+      'properties': const <Object?>[],
+      'parameters': lang,
+    });
+    b.byPath[lowLevelVoicePath] = d;
+    b.byGuid[d.guid] = d;
+    return;
+  }
+}
+
 class EventDef {
   EventDef.fromJson(Json j)
     : guid = j['guid'] as String,

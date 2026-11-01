@@ -664,6 +664,12 @@ class AudioBridge {
             ? _eventPath(_value(agent, 'Voice Speaker - 3D Dialog Event'))
             : null;
         path = v3d ?? _eventPath(_value(agent, 'Voice Speaker - Dialog Event'));
+        // No Dialog Event: the meta-op's fallback (0x627988) plays the line
+        // as a low-level channel in bus:/Voice's group ([lowLevelVoicePath];
+        // ORACLE 2026-11-01: Ep107's greeters, `speaker.prop` only).
+        if (path == null && _events.containsKey(lowLevelVoicePath)) {
+          path = lowLevelVoicePath;
+        }
         final line = rt.slice.line(r.nameCrc);
         if (line == null) {
           problem('no voice line ${r.nameCrc}');

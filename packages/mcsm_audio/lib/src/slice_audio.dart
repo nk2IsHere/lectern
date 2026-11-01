@@ -22,6 +22,10 @@ class SliceAudio {
         if (d is Directory && File('${d.path}/events.json').existsSync())
           EventBank.load(d.path),
     ];
+    addLowLevelVoice(banks, [
+      for (final MapEntry(:key, :value) in names.entries)
+        if (value == 'bus:/Voice') key,
+    ].firstOrNull);
   }
 
   final String dir;
