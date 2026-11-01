@@ -13,3 +13,5 @@ As of 2026-10-14 (user: "copy everything we need to mcsm project folder itself",
 **Why:** the internal disk has room again, the exFAT drive slowed loads, and hard-coded drive paths broke whenever data moved.
 
 **How to apply:** never hard-code a data path; use `mcsmPath(...)` / `$MCSM_DATA`. Write new outputs (slices, captures, runs, profiles) under `MCSM_DATA`. Never commit anything under `data/` (game-derived). The slicer's default `--out` is `MCSM_DATA/converted/<season>`. Related: [[game-files-and-archives]], [[feedback-no-pkill]].
+
+**Layout of data/work vs data/evidence (2026-11-01, the user: "seems in work there are too many 'not an agent dirs'").** `data/work/` holds only live worktrees (`src-<name>`), build mirrors (`mcsm-<name>`), the coordinator's folder, the landing worktree and the shared clones; `tools/toolchain/clean-work.sh` cleans those. Agents' evidence (side-by-sides, oracle frames, scripts, logs) lives in `data/evidence/<name>/`, which docs cite as `data/evidence/<name>/...`; the 44 older evidence folders were moved there and every doc link rewritten. Agents delete raw intermediates before handing back and keep what the docs cite.

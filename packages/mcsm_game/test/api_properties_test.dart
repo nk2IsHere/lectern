@@ -292,7 +292,7 @@ void main() {
     f.close();
     f = SessionFixture(time: () => 1793417331);
     // Six `math.random(1, 65536) - 1` after each seed, as the exe gave them
-    // (Wine oracle, data/work/seed1/oracle/s1.txt; time() was 1793417331).
+    // (Wine oracle, data/evidence/seed1/oracle/s1.txt; time() was 1793417331).
     String draws(String seed) {
       f.out.clear();
       f.run(
