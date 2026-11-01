@@ -309,6 +309,16 @@ void main() {
       y.apply(const SetVolume(1, 0));
       y.render(1024);
       expect(y.render(1024).every((v) => v == 0), isTrue, reason: '3 s left');
+      // A volume sent before the instance has played is its start volume
+      // (0x9dab80 calls setVolume before start()), never dropped: a short
+      // one-shot that a muted chore starts stays silent [ORACLE: a
+      // Dialog_TransitionToTime clone's NV_Lukas_Pain_2, setVolume(0) then
+      // start].
+      final s = teng([oneShot('event:/a', 12000)])
+        ..apply(const StartEvent(1, 'event:/a'))
+        ..apply(const SetVolume(1, 0));
+      s.render(1024);
+      expect(s.render(1024).every((v) => v == 0), isTrue, reason: 'muted');
 
       // The start check also takes the sound's length (0x9dbcc3 → slot
       // +0xc = 0x9da200): a desired position past the 4 s line doesn't

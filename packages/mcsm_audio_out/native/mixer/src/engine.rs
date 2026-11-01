@@ -3990,8 +3990,10 @@ impl Core {
             OP_SET_VOLUME => {
                 if let Some(e) = self.event(cx, c.id, true) {
                     // 0x9e234b: a zero volume for a one-shot with less than
-                    // the tolerance left is dropped (engine.dart SetVolume).
-                    if c.value.abs() <= 1e-6 && e.def.oneshot && e.left() < 0.5 {
+                    // the tolerance left is dropped (engine.dart SetVolume);
+                    // before its first render a volume is the start volume
+                    // (0x9dab80 sets it before start()), never dropped.
+                    if c.value.abs() <= 1e-6 && e.def.oneshot && e.vol_prev.is_some() && e.left() < 0.5 {
                         return;
                     }
                     e.volume = c.value;

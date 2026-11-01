@@ -220,7 +220,17 @@ class AudioEngine implements AudioRenderer {
         // ends (a block end, a master cut's next clip) under 0.5 s before
         // its sound does rings out [EXE; ORACLE 2026-10-23: Ep104
         // cs_rideOn_1 "Oh, no!" plays on under Lukas's line].
-        if (volume.abs() <= 1e-6 && i.def.isOneshot && _left(i) < 0.5) {
+        // A volume sent before the instance has played is the one it
+        // starts with: the exe's audio thread calls setVolume with the
+        // channel's volume and then start() (0x9dab80), so a channel that
+        // starts muted (a Dialog_TransitionToTime clone, sound volume 0)
+        // never sounds. Ep108 lava race `amb_takeOutYellowMember_1`: the
+        // clone entered NV_Lukas_Pain_2 (0.249 s) and its zero volume was
+        // dropped, so the pain played twice (run 20261101-195923 dump 11).
+        if (volume.abs() <= 1e-6 &&
+            i.def.isOneshot &&
+            i.hasPlayed &&
+            _left(i) < 0.5) {
           return;
         }
         i.volume = volume;

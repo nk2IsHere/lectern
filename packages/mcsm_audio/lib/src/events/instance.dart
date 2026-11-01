@@ -204,6 +204,11 @@ class EventInstance implements StripSink {
   /// EventInstance volume (linear), ramped over a block.
   double volume = 1;
   double? _volume;
+
+  /// Whether it has rendered: until then a volume is the one it starts
+  /// with (the audio thread's start sets the channel's volume before
+  /// `start()`, REPORT-bridge "Audio-thread start").
+  bool get hasPlayed => _volume != null;
   bool get isDone => _done;
 
   /// The low-level channels it plays now (FMOD 1.06 has 64 real ones, the
