@@ -223,6 +223,10 @@ class ChoreEngine {
   /// the last [evaluateValues]: the render objects' mixers' output, which
   /// the game applies to the agents' texture instances (0x6a7c00).
   final textureValues = <String, List<TextureValue>>{};
+
+  /// The agents this frame's values pass ([_evaluate]) found undriven: only
+  /// their pose pass may keep its state as the agent's idle state.
+  final _valuesUndriven = <String>{};
   final _active = <ResourceBinding, (ChoreInst, double)>{};
 
   /// Data problems, each reported once (missing clips, unsupported features).
@@ -640,6 +644,7 @@ class ChoreEngine {
       }
     }
     _driven.addAll(perAgent.keys);
+    _valuesUndriven.clear();
     final states = {for (final a in _driven) a: _finish(a, perAgent[a])};
     if (_gateRead.isNotEmpty) _regate(states);
     return states;
@@ -667,12 +672,15 @@ class ChoreEngine {
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
       }
     }
-    return {
+    final out = {
       for (final MapEntry(key: a, value: v) in values.entries)
         a: _skeleton(a) == null
             ? _withPose(v, const {}, const {})
             : _finishPose(a, perAgent[a], v),
     };
+    // Frame scratch: empty between frames (snapshots hold no copy).
+    _valuesUndriven.clear();
+    return out;
   }
 
   /// A clip layer's parts and priority this frame, or null when it adds
@@ -1337,6 +1345,7 @@ class ChoreEngine {
   AgentState _finish(String agent, _Layer? layer) {
     final parts = layer?.parts();
     if (layer == null) {
+      _valuesUndriven.add(agent);
       _heldByAgent.remove(agent);
       // Undriven again: every joint holds its current value, so the state
       // is the one the last undriven frame made (nothing wrote since).
@@ -1520,7 +1529,16 @@ class ChoreEngine {
       absolute = a0;
     }
     final state = _withPose(v, pose, absolute);
-    unique?.idle = layer == null ? state : null;
+    // An undriven pose over values a chore still drove is no idle state: a
+    // chore killed between the two passes (Lua at the frame's script step,
+    // after the values mixed) left its values in [v], transient keys
+    // included, and the next undriven frame would apply them again (Ep107
+    // BadlandsTownExcavated: Spider01's `Runtime: Visible` from
+    // MobGroupTownCenterSpeedPotion showed it again the frame after the
+    // kill hid it, run 20261101-181456 dump 5).
+    unique?.idle = layer == null && _valuesUndriven.contains(agent)
+        ? state
+        : null;
     _last[agent] = state;
     return state;
   }
@@ -2019,9 +2037,20 @@ class ChoreEngine {
         case ResourceKind.chore:
           final n = b.nested;
           if (n != null) {
+            final masks = _wantJoints &&
+                sk != null &&
+                !gm.drop &&
+                b.additiveMix < 1 - 1e-6;
+            final covered = masks ? <JointLayer>[] : null;
             for (final nai in n.agents) {
+              final parts = _gather(
+                nai,
+                sk,
+                frame: _composeOrNull(frame, target),
+              ).parts();
+              covered?.add(parts.joints);
               layer.addParts(
-                _gather(nai, sk, frame: _composeOrNull(frame, target)).parts(),
+                parts,
                 priority: rc.priority,
                 mask: gm,
                 // The nested mixer's entry masks lower additive layers at its
@@ -2039,6 +2068,39 @@ class ChoreEngine {
                 dropLocation: r.flags & 1 != 0 || agentDrops,
                 additiveMix: b.additiveMix,
               );
+            }
+            // A nested chore whose `additive` curve is above 0 masks the
+            // lower groups' additive layers on every bone its group mask
+            // reaches, as a clip resource does, not only on the bones its
+            // own values animate: the bones they don't cover get an
+            // additive identity entry carrying the mask (mask · ctrl
+            // contribution, 0x9ed610). [ORACLE 2026-11-01, Wine oracle,
+            // Ep107 BadlandsTownConstruct: under struggle_yankHeartSecond
+            // Time_3's `jesse_eyes_lookAtsOff.chore` (additive 1, a face
+            // clip only) killing jesse_eyes_default changes no bone of
+            // Jesse (head, heel, wrist equal to 1e-6); the port let the
+            // head look-at's whole-body noMask axis clips through on every
+            // other bone and his feet jumped as the look-at swung (run
+            // 20261101-181456 dump 12).]
+            if (covered != null) {
+              final weights = gm.weights;
+              final am = b.additiveMix;
+              for (var j = 0; j < sk!.joints.length; j++) {
+                if (covered.any((c) => c.has(j))) continue;
+                final mw = weights?[j] ?? 1;
+                if (mw < 1e-5) continue;
+                final f = _frame;
+                f.add(
+                  layer.joints,
+                  j,
+                  f.load(_maskIdentity),
+                  rc.priority,
+                  mw,
+                  am,
+                  true,
+                  mw * w,
+                );
+              }
             }
           }
         default:
