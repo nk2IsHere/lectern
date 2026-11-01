@@ -108,11 +108,19 @@ class MainFlutterWindow: NSWindow {
     {
       // Unattended real-time runs (tool/run.sh: profiles, checks; any start
       // from a shell with tools/toolchain/env.sh's MCSM_BACKGROUND=1, e.g.
-      // integration tests) must not
-      // need or disturb the user: the app never activates or takes keyboard
-      // focus (so the game's pointer warps never fire), the window is
-      // practically transparent and passes clicks through, and it floats (an
-      // occluded window goes "hidden" and Flutter stops scheduling frames).
+      // integration tests) must not need or disturb the user: the app never
+      // activates or takes keyboard focus (so the game's pointer warps never
+      // fire), and the window can't show anything over what the user looks
+      // at. It sits at the desktop's window level, under every app's
+      // windows, fully transparent, and passes clicks through. Until
+      // 2026-11-01 it floated over everything at 1 % opacity (an occluded
+      // window goes "hidden" and Flutter stops scheduling frames); at play
+      // size (--window) that overlay covered the user's screen, and its
+      // composites, corrupted under GPU load (metal_frames.dart), showed
+      // there as white streaked triangles and garbled text over the user's
+      // game and other apps. Now an occluded window still renders: the
+      // player forces its frames while it is hidden (realtime_mode.dart,
+      // keepTicking).
       NSApp.setActivationPolicy(.accessory)
       background = true
       // No App Nap or timer throttling for a window nobody looks at (fully
@@ -120,13 +128,11 @@ class MainFlutterWindow: NSWindow {
       activity = ProcessInfo.processInfo.beginActivity(
         options: [.userInitiated, .latencyCritical], reason: "unattended mcsm run")
       self.isRestorable = false
-      // Nearly, not fully, transparent: a 0-alpha window can count as
-      // not visible, and an invisible window's frames get throttled.
-      self.alphaValue = 0.01
+      self.alphaValue = 0
       self.hasShadow = false
       self.ignoresMouseEvents = true
-      self.level = .floating
-      self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+      self.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
+      self.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     }
 
     let center = NotificationCenter.default
@@ -142,8 +148,8 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
     if background {
-      // Small, in a corner, after setup (restoration and the nib's own
-      // frame would otherwise win).
+      // Small, in a corner, under every app's windows, after setup
+      // (restoration and the nib's own frame would otherwise win).
       // --window=WxH (points): an unattended run at a play size, to profile
       // what the GPU does at the user's resolution (default 480×270).
       var size = NSSize(width: 480, height: 270)
