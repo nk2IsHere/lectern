@@ -51,8 +51,20 @@ Vec _segSegClosestOnFirst(Vec a0, Vec a1, Vec b0, Vec b1) {
 }
 
 class _Tri {
-  _Tri(this.v, this.n, this.flags, this.off, this.scale, this.dest);
+  _Tri(
+    this.v,
+    this.n,
+    this.flags,
+    this.off,
+    this.scale,
+    this.dest, {
+    this.material = 1,
+  });
   final List<int> v;
+
+  /// The tri's `mFootstepMaterial` (SoundFootsteps::EnumMaterial, the first
+  /// field of the 0x8c-byte tri; 1 = default).
+  final int material;
   final Vec n;
   int flags;
   final List<Vec> off;
@@ -119,6 +131,9 @@ class WalkBoxes {
     }
   }
   int get vertCount => _v.length;
+
+  /// Tri [i]'s footstep material (Footsteps2 reads it, 0x804ab1).
+  int triMaterial(int i) => _t[i].material;
   Vec vert(int i) => _v[i];
 
   /// Loads the typed record (`root` of `json/wbox/<name>.json`): the stored
@@ -156,6 +171,10 @@ class WalkBoxes {
               s.toDouble(),
           ],
           [for (final e in edges) (e['mEdgeDest'] as num).toInt()],
+          material: switch (t['mFootstepMaterial']) {
+            {'mVal': final num m} => m.toInt(),
+            _ => 1,
+          },
         );
         final a = _sub(verts[vs[1]], verts[vs[0]]),
             b = _sub(verts[vs[2]], verts[vs[0]]);

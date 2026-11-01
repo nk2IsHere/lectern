@@ -117,10 +117,30 @@ class Footsteps2 {
     }
   }
 
+  /// The footstep material under the agent (0x804940): the scene's
+  /// `Footstep Walk Boxes` (scene +0x138, 0x805bd0); when the nearest-point
+  /// query from the agent's world position (0x4eba70; 0x6c50b0 with radius
+  /// 0.1 and height −1) lands exactly on a tri, the material of the tri
+  /// FindTri (0x6c56a0) gives there; else 1 (the default).
+  int _material() {
+    final name = GameSession.handleFile(
+      session.agentProps(agent.scene.name).get(_footstepBoxes)?.value,
+    );
+    final wb = name == null ? null : session.walkBoxesNamed(name);
+    if (wb == null) return 1;
+    final (exact, q) = wb.nearest(agent.world.$1, 0.1);
+    if (!exact) return 1;
+    final i = wb.findTri(q);
+    return i < 0 ? 1 : wb.triMaterial(i);
+  }
+
+  static final _footstepBoxes = symbolOfLua('Footstep Walk Boxes');
+
   /// 0x804940 → 0x8046a0: the selected bank when the bank map has it, else
-  /// the default bank; its material event for the walk-box material under
-  /// the agent, else its event. S1's banks have no material entries, so the
-  /// bank's own event plays.
+  /// the default bank; with a material other than 1 the bank's `mMaterialMap`
+  /// entry for it, else (material 1, or none in the map) the bank's own
+  /// event. Ep105–108 scenes carry footstep walk boxes and banks with
+  /// material entries (Ep107's lab: glass, material 17 → `fs_glass_Jesse`).
   void _play(_Foot f) {
     final selected = _sym(_get(_selected));
     Object? bank;
@@ -135,15 +155,27 @@ class Footsteps2 {
       }
     }
     bank ??= _get(_defaultBank);
-    final event = switch (bank) {
-      {
-        'mEventName': {
-          'Baseclass_SoundEventNameBase': {'mEventGuid': final Object g},
-        },
-      } =>
+    String eventOf(Object? name) => switch (name) {
+      {'Baseclass_SoundEventNameBase': {'mEventGuid': final Object g}} =>
         _sym(g),
       _ => '',
     };
+    var event = '';
+    final material = _material();
+    if (material != 1 && bank is Map) {
+      final map = bank['mMaterialMap'];
+      final entries = map is Map ? map[r'$map'] : null;
+      for (final e in (entries is List ? entries : const [])) {
+        if (e is List &&
+            e.length == 2 &&
+            e[0] is Map &&
+            (e[0] as Map)['mVal'] == material) {
+          event = eventOf(e[1]);
+          break;
+        }
+      }
+    }
+    if (event.isEmpty && bank is Map) event = eventOf(bank['mEventName']);
     if (event.isEmpty || event == '0000000000000000') return;
     final m = session.runtime.world.jointLocal(agent.name, f.node);
     if (m == null) return;

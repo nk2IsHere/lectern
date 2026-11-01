@@ -1080,6 +1080,9 @@ class GameSession implements SceneHooks {
         }
       });
 
+  /// A Handle value's file name (null for none).
+  static String? handleFile(Object? v) => _handleFile(v);
+
   static String? _handleFile(Object? v) => switch (v) {
     {'file': final String f} when f.isNotEmpty => f,
     final String f when f.isNotEmpty => f,
