@@ -782,7 +782,10 @@ ResourceData _resource(Map<String, Object?> r) {
       targeted = c;
       continue;
     }
-    controls[c.name] = c;
+    // A T3Texture resource's values all carry the texture's name, one per
+    // kind (0x10–0x1f: Move U/V, Scale, Texture, Visible, …).
+    final k = c.kind;
+    controls[k >= 0x10 && k <= 0x1f ? '${c.name}#$k' : c.name] = c;
   }
   final props = <String, Object?>{};
   final ps = r['mResourceProperties'] as Map?;

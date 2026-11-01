@@ -2104,6 +2104,7 @@ class GameSession implements SceneHooks {
     runtime.updateChoreValues();
     _step('apply');
     runtime.applyChoreProperties(order: _creationRank);
+    _applyChoreTextures();
     _step('flush5');
     flush();
     _checkCameras();
@@ -2175,6 +2176,49 @@ class GameSession implements SceneHooks {
       renderDelayTime = renderDelayTime > dt ? renderDelayTime - dt : 0;
     }
     phase = '';
+  }
+
+  /// The chores' texture-instance values onto the agents' texture
+  /// instances, as the render object's update 0x6a7c00 does in the same
+  /// AnimationManager pass (0x95f49c, 0x96066b): a texture value (kind
+  /// 0x16, slot +0x34) mixed at weight ≥ 0.5 (0x6af7c0) that names a
+  /// texture other than the instance's current one loads it by name and
+  /// swaps it in (0x6a8298–0x6a8387: 0x536150, 0x6a0870, the swap
+  /// ShaderOverrideTexture and `<stem> - Texture` end in); a visibility
+  /// value (0x17, +0x38) at weight ≥ 0.5 sets the hidden byte +0x24 to its
+  /// negation (0x6a83e7–0x6a8441). Nothing restores them when the chore
+  /// ends (a mix of weight 0 leaves the instance as it is): PAMA's screen
+  /// keeps its last face. Ep107/108 PAMA's faces, the account-linking
+  /// pointer.
+  void _applyChoreTextures() {
+    final values = runtime.engine.textureValues;
+    if (values.isEmpty) return;
+    values.forEach((agent, list) {
+      final a = scenes.findAgent(agent);
+      if (a == null || !a.alive) return;
+      for (final v in list) {
+        if (!(v.coverage >= 0.5)) continue;
+        switch (v.kind) {
+          case textureKindTexture:
+            final to = v.value;
+            if (to is! String || to.isEmpty) continue;
+            final t = textureOverrides(a);
+            final want = TextureOverrides.stemOf(to);
+            if (t.textureFor(v.texture).toLowerCase() == want.toLowerCase()) {
+              continue;
+            }
+            t.override(v.texture, to);
+            textureOverrideVersion++;
+          case textureKindVisible:
+            final show = v.value;
+            if (show is! bool) continue;
+            final t = textureOverrides(a);
+            if (t.hidden(v.texture) != show) continue;
+            t.hide(v.texture, !show);
+            textureOverrideVersion++;
+        }
+      }
+    });
   }
 
   /// An agent's creation rank for the chore-value apply (agents that

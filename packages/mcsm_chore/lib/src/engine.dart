@@ -152,6 +152,35 @@ class ResourceEnded extends ChoreEvent {
 
 const _kindMover = 4, _kindProperty = 5;
 
+/// The texture-instance value kinds (0x10–0x1f): a T3Texture chore
+/// resource's control values, named by the texture they drive. AddAnimation
+/// (0x95fae0, 0x95fe9e) hands them to the agent's render object (0x6a71a0),
+/// which finds the texture instance whose own texture is the value's name
+/// (0x6a6e30, instance +0x8) and mixes each kind in its own mixer
+/// (instance +0xe8, slots by the jump table at 0x6a73cc).
+const _kindTextureFirst = 0x10, _kindTextureLast = 0x1f;
+
+/// The texture kinds S1's chores key [LOCAL: every Ep101–108 slice]:
+/// 0x16 the instance's texture by name (slot +0x34) and 0x17 its
+/// visibility (slot +0x38). The floats (0x11/0x12 Move U/V, 0x13/0x14
+/// Scale U/V, 0x1e/0x1f Scale Origin U/V, 0x18/0x19 Shear U/V, 0x1a/0x1b
+/// Shear Origin U/V, 0x15 Rotate, 0x1c/0x1d Rotate Origin U/V) have no keys
+/// in S1.
+const textureKindTexture = 0x16, textureKindVisible = 0x17;
+
+/// One texture-instance value of a frame: the [texture] the instance is
+/// known by (its own texture's name, e.g. `obj_screenBadlandsTown_default
+/// .d3dtx`), its [kind] (0x10–0x1f), the mixed [value] and the mix's
+/// [coverage] (the weight the render object's update 0x6a7c00 compares with
+/// 0.5 for the texture and visibility kinds).
+class TextureValue {
+  const TextureValue(this.texture, this.kind, this.value, this.coverage);
+  final String texture;
+  final int kind;
+  final Object? value;
+  final double coverage;
+}
+
 /// A chore agent's attachment written as its `Scene: Location Info` when its
 /// root chore plays, or the detach when it stops (0x7deb10).
 class AttachmentEvent {
@@ -189,6 +218,11 @@ class ChoreEngine {
   final _events = StreamController<ChoreEvent>.broadcast(sync: true);
   final _names = <String, String>{};
   final _driven = <String>{};
+
+  /// The frame's texture-instance values ([TextureValue]) by agent, from
+  /// the last [evaluateValues]: the render objects' mixers' output, which
+  /// the game applies to the agents' texture instances (0x6a7c00).
+  final textureValues = <String, List<TextureValue>>{};
   final _active = <ResourceBinding, (ChoreInst, double)>{};
 
   /// Data problems, each reported once (missing clips, unsupported features).
@@ -574,6 +608,7 @@ class ChoreEngine {
       _Layer(_frame, _frame.layer(sk?.joints.length ?? 0));
 
   Map<String, AgentState> _evaluate() {
+    textureValues.clear();
     for (final r in _roots) {
       r.update();
     }
@@ -1319,6 +1354,19 @@ class ChoreEngine {
       // forEach: no MapEntry per key (perf4).
       mixed.forEach((key, value) {
         if (!value.hasMain) return;
+        if (key.startsWith(_textureMark)) {
+          final colon = key.indexOf(':', _textureMark.length);
+          final crc = key.substring(colon + 1);
+          (textureValues[agent] ??= []).add(
+            TextureValue(
+              _Layer._textureNames[crc] ?? crc,
+              int.parse(key.substring(_textureMark.length, colon)),
+              value.main,
+              value.coverage,
+            ),
+          );
+          return;
+        }
         if (key.endsWith(_transientMark)) {
           final crc = key.substring(0, key.length - _transientMark.length);
           transient[_names[crc] ?? crc] = value.main;
@@ -2183,6 +2231,10 @@ class ChoreEngine {
                 ),
               );
             }
+          case >= _kindTextureFirst && <= _kindTextureLast:
+            // AddAnimation passes them on when the agent has a render
+            // object (0x95fe95–0x95fec0), whatever the resource's flags.
+            layer.texture(c, b.time, rc.priority, w, b.additiveMix);
           case _kindProperty when !dropProps:
             // mFlags & 1 drops 0x400000 values too (0x569bcd, 0x7df9b1).
             if (c.flags & 0x400000 != 0 && (agentDrops || r.flags & 1 != 0)) {
@@ -2490,6 +2542,11 @@ class ChoreEngine {
 /// The mixing-key suffix of a transient (0x100000) property value.
 const _transientMark = '#transient';
 
+/// The mixing-key prefix of a texture-instance value (kinds 0x10–0x1f):
+/// `<prefix><kind>:<texture name crc>`. They mix in the render object's own
+/// mixers, never in the property sets.
+const _textureMark = '#texture:';
+
 /// `Scene: Location Info`'s Symbol: the only property S1's 0x400000 values
 /// key (REPORT-attachments §3.4 census), dropped with the movers.
 final _locationKey = symbolOf('Scene: Location Info');
@@ -2600,6 +2657,36 @@ class _Layer {
           ),
         );
   }
+
+  /// A texture-instance value ([_textureMark]): mixed like a property of
+  /// its type, kept apart from the property sets (and from the transient
+  /// split: the render object's mixers have no transient side).
+  void texture(
+    Control c,
+    double t,
+    int priority,
+    double weight,
+    double additiveMix,
+  ) {
+    final key = '$_textureMark${c.kind}:${c.crc}';
+    final f = c.floats;
+    propOps[key] ??= f != null ? const _FloatValues() : const StepOps<Object?>();
+    props
+        .putIfAbsent(key, () => [])
+        .add(
+          MixEntry<Object?>(
+            f != null ? f.evalFloat(t) : c.values.step(t),
+            priority: priority,
+            weight: weight,
+            additiveMix: additiveMix,
+            additive: c.additive,
+          ),
+        );
+    _textureNames[c.crc] = c.name;
+  }
+
+  /// The texture values' names by crc (the value's own name when resolved).
+  static final _textureNames = <String, String>{};
 
   /// [props] mixed by key, in their order (forEach: no MapEntry per key;
   /// perf4).

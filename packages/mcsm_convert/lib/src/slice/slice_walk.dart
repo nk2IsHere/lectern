@@ -395,6 +395,54 @@ Set<String> textureOverrideNames(Object? root) {
   return out;
 }
 
+/// The textures [root]'s T3Texture chore values swap in by name: every
+/// sample of a `KeyframedValue<String>` of value kind 0x16 (mFlags' top
+/// byte; the render object's texture slot +0x34, which loads the sample's
+/// name and swaps it into the instance, 0x6a8298–0x6a8387). Ep107/108
+/// PAMA's faces (`obj_screenBadlandsTown_<mood>.d3dtx`) are named only so.
+Set<String> choreTextureNames(Object? root) {
+  final out = <String>{};
+  void walk(Object? v) {
+    switch (v) {
+      case MetaObject o:
+        if (o.type == 'KeyframedValue<String>') {
+          final base =
+              (o['Baseclass_AnimatedValueInterface<T>'] as MetaObject?)?[
+                      'Baseclass_AnimationValueInterfaceBase']
+                  as MetaObject?;
+          final flags = base?['mFlags'];
+          if (flags is int && (flags >>> 24) & 0xff == 0x16) {
+            for (final smp in (o['mSamples'] as List?) ?? const []) {
+              if (smp case MetaObject(fields: {'mValue': final String n})
+                  when n.isNotEmpty) {
+                out.add(n);
+              }
+            }
+          }
+        }
+        o.fields.values.forEach(walk);
+        o.extra.values.forEach(walk);
+      case MetaPropertySet p:
+        for (final g in p.groups) {
+          for (final (_, val) in g.entries) {
+            walk(val);
+          }
+        }
+        walk(p.embedded);
+      case List l:
+        l.forEach(walk);
+      case MetaMap m:
+        for (final (a, b) in m.entries) {
+          walk(a);
+          walk(b);
+        }
+    }
+  }
+
+  walk(root);
+  return out;
+}
+
 String _ext(String n) =>
     n.contains('.') ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : '';
 String _stem(String n) =>
@@ -534,6 +582,15 @@ class SliceWalk {
             input.nameOf(crc64OfName(t)) ??
             input.nameOf(crc64OfName('${_stem(t)}.d3dtx'));
         if (n != null) add(n, name);
+      }
+      // Textures a chore's T3Texture values swap in by name (kind 0x16).
+      if (ext == 'chore') {
+        for (final t in choreTextureNames(r)) {
+          final n =
+              input.nameOf(crc64OfName(t)) ??
+              input.nameOf(crc64OfName('${_stem(t)}.d3dtx'));
+          if (n != null) add(n, name);
+        }
       }
       for (final MapEntry(key: crc, value: type) in handleRefs(r).entries) {
         final n = input.nameOf(crc);

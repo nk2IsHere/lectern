@@ -1299,4 +1299,42 @@ void styleGuideTests() {
     );
     expect(styleGuideNames(root), {'REUBEN', 'REUBEN-BODY', 'JESSE'});
   });
+
+  test('chore texture swaps name their textures (kind 0x16 strings)', () {
+    MetaObject value(int kind, String type, List<Object?> samples) =>
+        MetaObject(
+          'KeyframedValue<$type>',
+          fields: {
+            'Baseclass_AnimatedValueInterface<T>': MetaObject(
+              'AnimatedValueInterface<$type>',
+              fields: {
+                'Baseclass_AnimationValueInterfaceBase': MetaObject(
+                  'AnimationValueInterfaceBase',
+                  fields: {'mFlags': kind << 24 | 0x100000},
+                ),
+              },
+            ),
+            'mSamples': samples,
+          },
+        );
+    MetaObject smp(Object? v) =>
+        MetaObject('KeyframedValue<String>::Sample', fields: {'mValue': v});
+    final root = MetaObject(
+      'Chore',
+      extra: {
+        'values': [
+          value(0x16, 'String', [
+            smp('obj_screenBadlandsTown_blank.d3dtx'),
+            smp('obj_screenBadlandsTown_transition.d3dtx'),
+          ]),
+          // Another String kind is not a texture name.
+          value(0x05, 'String', [smp('not_a_texture')]),
+        ],
+      },
+    );
+    expect(choreTextureNames(root), {
+      'obj_screenBadlandsTown_blank.d3dtx',
+      'obj_screenBadlandsTown_transition.d3dtx',
+    });
+  });
 }
