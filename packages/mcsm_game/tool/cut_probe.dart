@@ -6,7 +6,7 @@
 //
 //   dart run tool/cut_probe.dart <route.jsonl> <from>:<until>... [--slice=<dir>]
 //       [--agents=<a,b>] [--joints=<agent:joint,...>] [--chore=<name part>]
-//       [--chores-of=<agent>] [--pre=<lua>] [--lua=<lua>]
+//       [--chores-of=<agent>] [--pre=<lua>] [--lua=<lua>] [--dt=<s>]
 //       [--cuts] [--snapshots=<dir>|off]
 import 'dart:io';
 
@@ -59,8 +59,12 @@ Future<void> main(List<String> args) async {
     g = GameSession(
       slice,
       time: () => replay.seed + g.clock.floor(),
-      store: UserStore(replay.start!['store']! as String, writable: false),
-      dt: 1 / 60,
+      store: switch (replay.start!['store']) {
+        final String s => UserStore(s, writable: false),
+        _ => null,
+      },
+      // --dt: the session's nominal step (1/30 for the corpus's routes).
+      dt: double.tryParse(_opt(args, 'dt') ?? '') ?? 1 / 60,
       log: (_) {},
     );
     return g;
