@@ -2865,6 +2865,7 @@ base class Scene implements SceneGraph {
       final previous = surface.lastSwapchainColorTexture(i);
       final viewArea = _viewDrawArea(drawArea, view.viewport);
       if (previous == null || viewArea.isEmpty) continue;
+      surface.markShown(); // mcsm P46
       canvas.drawImageRect(
         previous.asImage(),
         ui.Rect.fromLTWH(
@@ -2932,6 +2933,7 @@ base class Scene implements SceneGraph {
         rendererSubmissions.priorFramesInFlight >= maxGpuFramesInFlight) {
       _pacedFrameCount++;
       _holdPace();
+      surface.markShown(); // mcsm P46
       final srcRect = ui.Rect.fromLTWH(0, 0, pixelSize.width, pixelSize.height);
       final paint = ui.Paint()
         ..filterQuality = view.filterQuality ?? filterQuality;

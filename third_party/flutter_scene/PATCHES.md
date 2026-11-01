@@ -332,3 +332,15 @@ Files: `scene.dart`.
 Files: `fmat/target_shader_bundle.dart`.
 
 `buildTargetShaderBundleJson` scans the manifest's shaders for `#include` (transitively, resolved as impellerc resolves them: the manifest's directory, then the include directories with flutter_scene's `shaders/` last) and declares every file found as a hook dependency before compiling (`shaderBundleIncludeDependencies`). flutter_gpu_shaders already adds the files impellerc lists in its `--depfile` (both the stock and the mcsm engines' impellerc write one in `--shader-bundle` mode, with transitive includes; checked 2026-10-31), so this is a second source that doesn't depend on the compiler writing a depfile: with one that doesn't, an edit to an included `.glsl` alone left the old bundle in place. A shader error throws from the hook and fails `flutter build` (`Target build_hooks failed`, `** BUILD FAILED **`, exit 1) on every rerun.
+
+## P45: updatable geometry rings that wait for the GPU (tri1)
+
+Files: `geometry/mesh_geometry.dart`, `geometry/geometry.dart`, `render/frame_transients.dart`.
+
+An updatable `MeshGeometry` writes each stream into the next buffer of a ring of four, on the CPU, straight into host-visible memory. The ring turned once per write, not per frame, so a geometry updated every tick while frames were paced (the particles: 120 Hz ticks over a GPU two frames behind) came back to a buffer a submitted command buffer still read, and that draw could take half old, half new vertices. Each ring buffer now keeps the newest submission when it was written and when the ring moved past it; when the next buffer may still be read (`GpuWriteHazards.unsafe`), the ring takes a new buffer in front of it instead (up to 64; a grown ring keeps its size). `GpuWriteHazards` counts writes that would have raced, by writer (the player's run log prints them; `gateRings = false`, the player's `MCSM_GPU_RING_GATE=off`, writes in place as before and counts each race). Measured on Ep106 Creepy Mansion (user route, t 140–320): 25,000–157,000 such writes in 3 minutes before, 0 after. Not the cause of the 2026-11-01 white triangles (no visible tear found in the frames), but a real race. `Geometry.debugVertexStreams` for tests.
+
+## P46: GPU pacing re-presents only the image shown last frame (tri1)
+
+Files: `surface.dart`, `scene.dart`.
+
+`Surface.lastSwapchainColorTexture` is null when the surface showed nothing in the previous display frame (`Surface.endDisplayFrame` counts them; held frames call `markShown`). GPU pacing re-presents that image when the GPU is behind; a UI scene that had been closed or hidden for a while and opened again used to flash the picture it showed back then (Ep106: the peek prompt's white arrows from 80 frames earlier, the reticle from 140) whenever its first frame was paced, and under steady GPU load every paced frame could repeat it. Such a frame now renders. `allowStaleImages` (the player's `MCSM_STALE_HOLD=allow`) restores the old behaviour; `staleImages`/`staleBySurface` count the cases; `debugOnStaleImage` is a debug hook (the player's `MCSM_STALE_DUMP`). Without `endDisplayFrame` (captures, tests) nothing changes.

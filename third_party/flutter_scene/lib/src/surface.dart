@@ -93,6 +93,34 @@ class Surface {
   static int _displayFrame = 0;
   int _lastRendered = 0;
 
+  /// mcsm P46: the display frame this surface last put an image on screen
+  /// (rendered one, or re-presented its last one while GPU pacing held).
+  int _lastShown = 0;
+
+  /// mcsm P46: whether GPU pacing may re-present an image the surface didn't
+  /// show in the previous display frame (off: such an image is stale, see
+  /// [lastSwapchainColorTexture]). On only to show the old behaviour (the
+  /// player's `MCSM_STALE_HOLD=allow`).
+  static bool allowStaleImages = false;
+
+  /// mcsm P46: held frames that would have re-presented a stale image
+  /// (counted once per surface and display frame), since start.
+  static int staleImages = 0;
+  int _staleCounted = -1;
+
+  /// mcsm P46: [staleImages] by surface ([debugLabel]): how many, and the
+  /// most display frames an image had missed.
+  static final Map<String, (int, int)> staleBySurface = {};
+
+  /// mcsm P46 (debug): called when a stale image is handed out while
+  /// [allowStaleImages] holds, with the frames it had missed.
+  static void Function(Surface surface, gpu.Texture image, int missed)?
+  debugOnStaleImage;
+
+  /// mcsm P46: the surface showed its last image again this display frame
+  /// (a held frame re-presented it).
+  void markShown() => _lastShown = _displayFrame;
+
   /// mcsm P11: call once per display frame. Shared attachments no scene
   /// used for [idleFrames] frames go, and so do the targets (swapchain ring
   /// and pools) of every surface that rendered nothing for that long (a
@@ -119,6 +147,7 @@ class Surface {
     gpu.PixelFormat? format,
   ]) {
     _lastRendered = _displayFrame;
+    _lastShown = _displayFrame;
     return _view(viewIndex).nextSwapchainColor(size, format);
   }
 
@@ -130,8 +159,29 @@ class Surface {
   /// scene's own output appearing inside the scene. The ring guarantees the
   /// returned texture is not the one being rendered this frame, so reading
   /// it while the current frame draws is safe.
-  gpu.Texture? lastSwapchainColorTexture([int viewIndex = 0]) =>
-      _view(viewIndex)._lastIssued;
+  ///
+  /// mcsm P46: null as well when the surface showed nothing in the previous
+  /// display frame (with [endDisplayFrame] counting the frames): its last
+  /// image is then older than what the window showed, and GPU pacing must
+  /// not put it back on screen. A UI scene that was closed or hidden for a
+  /// few frames and opens again would otherwise flash what it showed back
+  /// then for a frame whenever the GPU is behind (Ep106's white arrows of
+  /// the peek prompt, a "Paused" label), and every paced frame of a stretch
+  /// under GPU load would repeat it.
+  gpu.Texture? lastSwapchainColorTexture([int viewIndex = 0]) {
+    final last = _view(viewIndex)._lastIssued;
+    if (last == null || _lastShown >= _displayFrame - 1) return last;
+    if (_staleCounted != _displayFrame) {
+      _staleCounted = _displayFrame;
+      staleImages++;
+      final key = debugLabel ?? '?';
+      final (n, age) = staleBySurface[key] ?? (0, 0);
+      final missed = _displayFrame - 1 - _lastShown;
+      staleBySurface[key] = (n + 1, missed > age ? missed : age);
+      if (allowStaleImages) debugOnStaleImage?.call(this, last, missed);
+    }
+    return allowStaleImages ? last : null;
+  }
 
   /// Resident bytes of the transient attachments this surface's views hold.
   @internal
