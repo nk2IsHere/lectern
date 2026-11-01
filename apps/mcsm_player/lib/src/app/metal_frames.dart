@@ -25,7 +25,8 @@
 // each frame it commits an empty command buffer (a marker) on the engine's
 // own Metal queue (FlutterViewController.engine.renderer.commandQueue, the
 // queue Impeller and flutter_gpu use) and waits until the marker committed
-// two frames before has completed. Flutter's layer-tree pipeline holds two
+// two frames before has completed (at most 250 ms: it polls, so a queue
+// that stops draining can't hang the main thread). Flutter's layer-tree pipeline holds two
 // frames, so when UI frame k starts, frame k − 2 has been rasterized and its
 // composite committed: marker k − 2 completes only after composite k − 4,
 // whose arena raster frame k reuses. The wait is the GPU backlog beyond that
@@ -50,6 +51,8 @@ final _msgStatus = objcLib
       IntPtr Function(ObjcId, ObjcId),
       int Function(ObjcId, ObjcId)
     >('objc_msgSend');
+final _usleep = DynamicLibrary.process()
+    .lookupFunction<Int32 Function(Uint32), int Function(int)>('usleep');
 final _msgResponds = objcLib
     .lookupFunction<
       Uint8 Function(ObjcId, ObjcId, ObjcId),
@@ -74,9 +77,14 @@ class MetalFrameLimiter {
   final ObjcId _queue;
   final List<ObjcId> _markers = [];
 
-  /// Frames that waited, and the time they waited (the run log).
+  /// Frames that waited, the time they waited, and waits cut off at
+  /// [maxWaitUs] (the run log).
   int waits = 0;
   int waitedUs = 0;
+  int timeouts = 0;
+
+  /// The longest a frame waits for the GPU.
+  static const maxWaitUs = 250000;
 
   /// Call at the start of every frame, before it builds anything.
   void beginFrame() {
@@ -87,12 +95,19 @@ class MetalFrameLimiter {
     _markers.add(marker);
     if (_markers.length <= 2) return;
     final oldest = _markers.removeAt(0);
-    // MTLCommandBufferStatusCompleted = 4, Error = 5.
+    // MTLCommandBufferStatusCompleted = 4, Error = 5. A bounded wait, never
+    // waitUntilCompleted: should the queue not drain (a window the OS
+    // stopped presenting, a stuck command buffer), the frame goes on after
+    // [maxWaitUs] rather than hang the main thread.
     if (_msgStatus(oldest, sel('status')) < 4) {
       final sw = Stopwatch()..start();
-      _msgWait(oldest, sel('waitUntilCompleted'));
+      while (_msgStatus(oldest, sel('status')) < 4 &&
+          sw.elapsedMicroseconds < maxWaitUs) {
+        _usleep(200);
+      }
       waits++;
       waitedUs += sw.elapsedMicroseconds;
+      if (_msgStatus(oldest, sel('status')) < 4) timeouts++;
     }
     cfRelease(oldest);
   }
@@ -100,7 +115,8 @@ class MetalFrameLimiter {
   /// The run's summary line.
   String get summary =>
       'frames waited for the GPU (macOS frame limiter): $waits, '
-      '${(waitedUs / 1000).toStringAsFixed(0)} ms';
+      '${(waitedUs / 1000).toStringAsFixed(0)} ms, $timeouts cut off at '
+      '${maxWaitUs ~/ 1000} ms';
 
   static ObjcId? _engineQueue() {
     final app = msgSend(

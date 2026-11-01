@@ -1,6 +1,6 @@
 ---
 name: status-debug-tools
-description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F7 review (frame history ring, marks, issues), F6 frame recorder (PNGs + per-frame look inputs), --catch (the window's real frames, one-frame artefacts), exact per-run input recordings, --start-at/--route fast-forward; unattended windows under all others; real-time clock is the exe's wall-clock dt (audio follows)
+description: Player debug tools — F1 panel (pause/step/speed, dump+screenshot, skip/restart-at, frame graph, tracer), F7 review (frame history ring, marks, issues), F6 frame recorder (PNGs + per-frame look inputs), --catch (the window's real frames, one-frame artefacts), exact per-run input recordings, --start-at/--route fast-forward; unattended windows off screen but one point; real-time clock is the exe's wall-clock dt (audio follows)
 type: project
 ---
 
@@ -69,10 +69,11 @@ As of 2026-10-13 (branch `sp4`). Spec: `docs/superpowers/specs/2026-10-13-player
   - `MCSM_GPU_RING_GATE=off`: updatable vertex rings rewrite buffers in flight (P45).
   - `MCSM_GPU_STRESS=<n>`: n full-screen copies into a 4096² target after each frame. One player then loads the GPU as a second heavy process would. Never use it while the user plays.
   - The run log prints `frames waited for the GPU`, `paced frames`, `held frames with a stale image` (by scene, with the oldest) and `gpu write hazards`.
-- **Unattended windows stay under everything** (2026-11-01, tri1; `MainFlutterWindow.swift`):
-  - The old mode was a floating window at 1 % opacity. At play size (`--window=1800x1037`) it covered the user's screen, and its corrupted composites showed over the user's game and over QuickTime (13:13–13:17 and 14:29–14:31 that day).
-  - Now `--background=on` windows sit at the desktop window level, under every app's windows, at alpha 0. They pass clicks through, never activate, and sit in the bottom-right corner of the visible frame.
-  - The OS then calls the app hidden and Flutter stops scheduling frames, so each frame forces the next (`realtime_mode.dart` `_tick`, keepTicking). Real-time rate is unchanged: treehouse/Ep106 unattended at 480 × 270 had a median frame gap of 8.5 ms.
+- **Unattended windows show the user at most one point** (2026-11-01, tri1; `MainFlutterWindow.swift`):
+  - The old mode was a floating window at 1 % opacity, in the bottom-right corner at its full size. At play size (`--window=1800x1037`) it covered the user's screen, and its corrupted composites showed over the user's game and over QuickTime (13:13–13:17 and 14:29–14:31 that day).
+  - Now `--background=on` windows still float at 1 % opacity, but sit off the screen except for their top-left point, at the middle of the right edge (`constrainFrameRect` lets AppKit keep them there).
+  - The OS still counts the window visible, so it renders at the display's rate. Should the app be called hidden anyway, each frame forces the next (`_tick`, keepTicking).
+  - A first try put the window under every app's windows. Behind the user's full-screen game it went "hidden" and drew no frames, and the gate's `realtime_isolate_test` hung ("Failed to foreground app", then a 5-minute timeout). With the off-screen window that test passes with another app in front.
 - **State snapshots** (2026-10-30, [[status-snapshots]]): a real-time run's shadow process writes `runs/<stamp>/snapshots/` (scene opens, every 180 s); `--start-at=t:` along a run's or dump's route, a restart and a debug-save load start at the latest one before the target; `route_check`/`route_bench`/`route_audio` too (`--snapshots=off` for the full replay). A fast-forward runs the audio bridge and resyncs at the target.
 - **Profiling** (perf spec R2): `--profile=<dir>` (per-frame sections, `load.*`, `gap`, `loop.lag`, summary.txt); `tool/run.sh` runs are unattended (`--background=on`: no focus or pointer, near-invisible floating window, no App Nap, forced frames); `packages/mcsm_game/tool/bench.dart` headless. See [[status-perf]].
 - **Build:** `sync.sh` no longer bumps pubspec mtimes. A no-change build takes 22 s, a Dart edit about 38 s.

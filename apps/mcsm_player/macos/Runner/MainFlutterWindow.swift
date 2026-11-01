@@ -110,17 +110,19 @@ class MainFlutterWindow: NSWindow {
       // from a shell with tools/toolchain/env.sh's MCSM_BACKGROUND=1, e.g.
       // integration tests) must not need or disturb the user: the app never
       // activates or takes keyboard focus (so the game's pointer warps never
-      // fire), and the window can't show anything over what the user looks
-      // at. It sits at the desktop's window level, under every app's
-      // windows, fully transparent, and passes clicks through. Until
-      // 2026-11-01 it floated over everything at 1 % opacity (an occluded
-      // window goes "hidden" and Flutter stops scheduling frames); at play
-      // size (--window) that overlay covered the user's screen, and its
+      // fire), the window passes clicks through, and it can't show anything
+      // over what the user looks at. It floats (a covered window goes
+      // "hidden" and Flutter stops scheduling frames) at 1 % opacity (a
+      // 0-alpha window counts as not visible), and sits off the screen but
+      // for one point at the right edge (placed below), so whatever its
+      // frames hold, the user sees at most one dim point. Until 2026-11-01
+      // it sat in the bottom-right corner at its full size; at play size
+      // (--window) that overlay covered the user's screen, and its
       // composites, corrupted under GPU load (metal_frames.dart), showed
       // there as white streaked triangles and garbled text over the user's
-      // game and other apps. Now an occluded window still renders: the
-      // player forces its frames while it is hidden (realtime_mode.dart,
-      // keepTicking).
+      // game and other apps. (A window under every app's windows instead
+      // went "hidden" behind the user's full-screen game and drew no frames:
+      // the gate's realtime_isolate_test hung.)
       NSApp.setActivationPolicy(.accessory)
       background = true
       // No App Nap or timer throttling for a window nobody looks at (fully
@@ -128,11 +130,11 @@ class MainFlutterWindow: NSWindow {
       activity = ProcessInfo.processInfo.beginActivity(
         options: [.userInitiated, .latencyCritical], reason: "unattended mcsm run")
       self.isRestorable = false
-      self.alphaValue = 0
+      self.alphaValue = 0.01
       self.hasShadow = false
       self.ignoresMouseEvents = true
-      self.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
-      self.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+      self.level = .floating
+      self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
     let center = NotificationCenter.default
@@ -148,8 +150,8 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
     if background {
-      // Small, in a corner, under every app's windows, after setup
-      // (restoration and the nib's own frame would otherwise win).
+      // After setup (restoration and the nib's own frame would otherwise
+      // win).
       // --window=WxH (points): an unattended run at a play size, to profile
       // what the GPU does at the user's resolution (default 480×270).
       var size = NSSize(width: 480, height: 270)
@@ -159,11 +161,17 @@ class MainFlutterWindow: NSWindow {
           size = NSSize(width: w, height: h)
         }
       }
+      // Off the screen but for its top-left point, at the middle of the
+      // right edge (clear of the menu bar and a bottom Dock): the window
+      // keeps a screen and stays visible to the OS, so it renders at the
+      // display's rate, and shows the user one point at 1 % opacity.
       let place = { [weak self] in
         guard let self = self, let screen = NSScreen.main else { return }
-        let v = screen.visibleFrame
+        let f = screen.frame
         self.setFrame(
-          NSRect(x: v.maxX - size.width - 12, y: v.minY + 12, width: size.width, height: size.height),
+          NSRect(
+            x: f.maxX - 1, y: f.midY - size.height + 1, width: size.width,
+            height: size.height),
           display: true)
       }
       place()
@@ -187,6 +195,10 @@ class MainFlutterWindow: NSWindow {
         && !args.contains("--background=off"))
   }
   private var activity: NSObjectProtocol?
+  // An unattended window may sit off the screen (AppKit would pull it back).
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+    background ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+  }
   override var canBecomeKey: Bool { background ? false : super.canBecomeKey }
   override var canBecomeMain: Bool { background ? false : super.canBecomeMain }
 }

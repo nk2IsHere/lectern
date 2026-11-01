@@ -938,10 +938,9 @@ class _PlayerAppState extends State<PlayerApp>
   final _gaps = <double>[];
 
   Future<void> _tick(Duration now) async {
-    // An unattended window sits under every other window, so the OS calls
-    // the app hidden and Flutter stops scheduling frames: each frame asks
-    // for the next one itself (a forced frame is drawn whatever the
-    // lifecycle; the engine's display link keeps ticking).
+    // Should the OS call an unattended app hidden (its window covered, off
+    // its Space), Flutter stops scheduling frames: each frame then asks for
+    // the next one itself (a forced frame is drawn whatever the lifecycle).
     if (widget.keepTicking && !SchedulerBinding.instance.framesEnabled) {
       SchedulerBinding.instance.scheduleForcedFrame();
     }
