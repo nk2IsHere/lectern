@@ -149,4 +149,19 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    # No crash dialogs on the user's Mac: python.exe crashed at exit with
+    # "R6025 - pure virtual function call" while FMOD's DLLs unloaded, and
+    # the CRT put up a dialog (2026-11-01). Windows error boxes are off, and
+    # once main has released FMOD (the WAV is complete then) the process
+    # leaves without the interpreter's teardown.
+    ctypes.windll.kernel32.SetErrorMode(0x8003)
+    _code = 0
+    try:
+        main(sys.argv[1:])
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        _code = 1
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(_code)

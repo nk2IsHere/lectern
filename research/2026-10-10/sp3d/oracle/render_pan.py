@@ -42,3 +42,9 @@ for line in open(segf):
         check(low.FMOD_System_Update(s_), "update")
 check(low.FMOD_System_Release(s_), "release")
 print("ok")
+
+# No crash dialog at exit (R6025 while FMOD's DLLs unload, 2026-11-01):
+# leave without the interpreter's teardown once FMOD is released.
+sys.stdout.flush()
+sys.stderr.flush()
+os._exit(0)
