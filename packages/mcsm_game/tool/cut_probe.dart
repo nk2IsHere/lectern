@@ -6,7 +6,8 @@
 //
 //   dart run tool/cut_probe.dart <route.jsonl> <from>:<until>... [--slice=<dir>]
 //       [--agents=<a,b>] [--joints=<agent:joint,...>] [--chore=<name part>]
-//       [--cuts]
+//       [--chores-of=<agent>] [--pre=<lua>] [--lua=<lua>]
+//       [--cuts] [--snapshots=<dir>|off]
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -53,16 +54,39 @@ Future<void> main(List<String> args) async {
   ];
   final until = windows.map((w) => w.$2).reduce((a, b) => a > b ? a : b);
   final slice = _opt(args, 'slice') ?? mcsmPath('converted/s1/slices/ep102');
-  late final GameSession g;
-  g = GameSession(
-    slice,
-    time: () => replay.seed + g.clock.floor(),
-    store: UserStore(replay.start!['store']! as String, writable: false),
-    dt: 1 / 60,
-    log: (_) {},
-  );
-  replay.bootWindow(g);
-  _boot(g, replay.start!);
+  GameSession open() {
+    late final GameSession g;
+    g = GameSession(
+      slice,
+      time: () => replay.seed + g.clock.floor(),
+      store: UserStore(replay.start!['store']! as String, writable: false),
+      dt: 1 / 60,
+      log: (_) {},
+    );
+    return g;
+  }
+
+  // --snapshots=<dir>|off: start at the latest snapshot of the route before
+  // the first window (the route's run's `snapshots` by default).
+  final snapDir = _opt(args, 'snapshots');
+  final from = windows.map((w) => w.$1).reduce((a, b) => a < b ? a : b);
+  final g = openReplay(
+    replay,
+    open: open,
+    boot: (g) => _boot(g, replay.start!),
+    time: from,
+    snapshots: snapDir != 'off',
+    dirs: snapDir == null || snapDir == 'off' ? null : [snapDir],
+    log: (m) => stderr.writeln(m),
+  ).game;
+  // --pre=<chunk>: Lua run once on the main state before the first frame;
+  // --lua=<chunk>: run after every frame in a window, its results printed.
+  if (_opt(args, 'pre') case final pre?) {
+    for (final x in g.lua.sm.doString(pre)) {
+      stdout.writeln('pre: $x');
+    }
+  }
+  final luaEach = _opt(args, 'lua');
   bool inWindow(double t) => windows.any((w) => t >= w.$1 && t <= w.$2);
   Vec? postCam;
   g.onPhase = (p) {
@@ -188,14 +212,23 @@ Future<void> main(List<String> args) async {
         if (d > 0.25) moved.add('${a.name}:${d.toStringAsFixed(2)}');
       }
     }
-    if (choreFilter != null) {
+    // --chores-of=<agent>: the playing chores that hold the agent.
+    final choresOf = _opt(args, 'chores-of');
+    if (choreFilter != null || choresOf != null) {
       for (final i in g.runtime.engine.playing) {
-        if (!i.data.name.contains(choreFilter)) continue;
+        if (choreFilter != null && !i.data.name.contains(choreFilter)) continue;
+        if (choresOf != null &&
+            !i.agents.any((a) => a.sceneAgent == choresOf)) {
+          continue;
+        }
         b.write(
           ' [${i.data.name} ${i.controller.time.toStringAsFixed(3)}'
           ' x${i.controller.timeScale} s${i.controller.sceneScale}]',
         );
       }
+    }
+    if (luaEach != null) {
+      b.write(' lua=${g.lua.sm.doString(luaEach).join(',')}');
     }
     if (moved.isNotEmpty) {
       b.write(' moved[${moved.length}] ${moved.take(8).join(' ')}');
