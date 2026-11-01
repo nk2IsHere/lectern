@@ -52,8 +52,12 @@ class AudioBridge {
     this.spatial = true,
   }) : _symbols = symbols,
        _rng = _XorShift128(seed) {
+    // The first bank in load order holds an event (FMOD keeps the first
+    // loaded description; SliceAudio orders the banks so).
     for (final b in banks) {
-      _events.addAll(b.byPath);
+      for (final MapEntry(:key, :value) in b.byPath.entries) {
+        _events.putIfAbsent(key, () => value);
+      }
     }
     // A module is a manifest entry: an episode slice's scenes share names
     // (each scene's music agent), so a repeated name is `<name>@<scene>`.

@@ -89,7 +89,10 @@ class MixerGraph implements StripSink {
   /// Snapshots in [defs] become startable by path.
   void addSnapshots(Iterable<EventDef> defs) {
     for (final d in defs) {
-      if (d.kind == 'snapshot' && d.path != null) _snapshotDefs[d.path!] = d;
+      // The first loaded bank's (FMOD keeps the first description).
+      if (d.kind == 'snapshot' && d.path != null) {
+        _snapshotDefs.putIfAbsent(d.path!, () => d);
+      }
     }
   }
 

@@ -69,7 +69,9 @@ class _Writer {
     final snaps = <String, (EventBank, EventDef)>{};
     for (final b in audio.banks) {
       for (final d in b.byPath.values) {
-        if (d.kind == 'snapshot' && d.path != null) snaps[d.path!] = (b, d);
+        if (d.kind == 'snapshot' && d.path != null) {
+          snaps.putIfAbsent(d.path!, () => (b, d));
+        }
       }
     }
     // Body: taps, events, snapshots, buses (waveforms are collected on the
