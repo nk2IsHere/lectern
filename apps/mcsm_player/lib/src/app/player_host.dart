@@ -293,6 +293,7 @@ class _PlayerHostState extends State<PlayerHost> {
               until: widget.args.until,
               recordFrames: widget.args.recordFrames,
               historySeconds: widget.args.historySeconds,
+              catchGlitches: widget.args.catchGlitches,
               reviewAt: widget.args.reviewAt,
               panel: widget.args.panel,
               keepTicking: widget.args.background,

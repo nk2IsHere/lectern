@@ -52,9 +52,21 @@ class FrameHistory {
   /// the caller disposes it).
   ui.Image imageAt(int back) => _textures[_ring.slotAt(back)]!.asImage();
 
+  /// Called once a kept frame is whole (its UI layers blended): when the
+  /// next paint starts. [seq] counts the kept frames, so two consecutive
+  /// [seq]s were shown one after the other (the glitch catcher's input).
+  void Function(int seq, gpu.Texture frame, HistoryMeta meta)? onFrameDone;
+  int _seq = 0;
+
   /// After the 3D scene rendered: a new frame from its image, described by
   /// [meta]; null when the frame repeats the last one (paced, held, paused).
   void painted(Scene scene, HistoryMeta? meta) {
+    if (_open case final open? when onFrameDone != null) {
+      onFrameDone!(_seq++, _textures[open]!, _meta[open]!);
+    }
+    // While the review is open the shown frames aren't kept: the next kept
+    // one doesn't follow the last.
+    if (frozen) _seq++;
     _open = null;
     if (!enabled || frozen || meta == null) return;
     final src = scene.surface.lastSwapchainColorTexture(0);

@@ -4,6 +4,11 @@
 // ignore_for_file: invalid_use_of_internal_member, implementation_imports
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'package:flutter_scene/scene.dart';
+import 'dart:typed_data';
+import 'dart:ui' show Size;
+
+import 'package:flutter_scene/src/render/frame_transients.dart'
+    show GpuWriteHazards, rendererSubmissions;
 import 'package:flutter_scene/src/render/render_scene.dart' show RenderItem;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -165,5 +170,46 @@ void main() {
       expect(pool.edge, 256);
       expect(skin.claimPoolBase(), 0);
     });
+  });
+
+  test('P45: an updatable geometry never rewrites a vertex buffer a pending '
+      'submission may read; its ring grows instead', () {
+    GpuWriteHazards.counts.clear();
+    final g = MeshGeometry.fromArrays(
+      positions: Float32List(9),
+      storage: GeometryStorage.updatable,
+    );
+    final seen = <Object>[];
+    final pending = <int>[];
+    // Each write is followed by a submission that never completes (a frame
+    // still on the GPU), so every buffer written stays in use.
+    for (var i = 0; i < 8; i++) {
+      g.updatePositions(Float32List(9)..[0] = i.toDouble());
+      final buffer = g.debugVertexStreams.first.buffer;
+      expect(seen.any((b) => identical(b, buffer)), isFalse, reason: 'write $i');
+      seen.add(buffer);
+      pending.add(rendererSubmissions.record());
+    }
+    expect(GpuWriteHazards.total, 0);
+    pending.forEach(rendererSubmissions.complete);
+  });
+
+  test('P46: a surface that showed nothing in the previous display frame '
+      'hands out no image for pacing to re-present', () {
+    final surface = Surface();
+    surface.getNextSwapchainColorTexture(const Size(8, 8));
+    expect(surface.lastSwapchainColorTexture(), isNotNull);
+    Surface.endDisplayFrame();
+    // Shown in the previous display frame: still current.
+    expect(surface.lastSwapchainColorTexture(), isNotNull);
+    surface.markShown(); // a held frame re-presents it
+    Surface.endDisplayFrame();
+    expect(surface.lastSwapchainColorTexture(), isNotNull);
+    Surface.endDisplayFrame();
+    Surface.endDisplayFrame();
+    // Two display frames without it: stale.
+    expect(surface.lastSwapchainColorTexture(), isNull);
+    surface.getNextSwapchainColorTexture(const Size(8, 8));
+    expect(surface.lastSwapchainColorTexture(), isNotNull);
   });
 }

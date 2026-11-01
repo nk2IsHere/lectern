@@ -12,6 +12,9 @@ import 'package:flutter_gpu/gpu.dart' show GpuMemory;
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/frame_transients.dart'
+    show GpuWriteHazards;
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart'
@@ -24,6 +27,9 @@ import 'debug/debug_panel.dart';
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/frame_history.dart';
+import 'debug/glitch_catcher.dart';
+import 'debug/gpu_stress.dart';
+import 'debug/window_surface.dart';
 import 'debug/frame_recorder.dart';
 import 'debug/game_info.dart';
 import 'debug/issue.dart';
@@ -35,6 +41,7 @@ import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
 
 import 'args.dart' show InputDevice;
 import 'gc_pacing.dart';
+import 'metal_frames.dart';
 
 import 'os_cursor.dart';
 import 'run_trace.dart';
@@ -57,6 +64,7 @@ class PlayerApp extends StatefulWidget {
     this.recordFrames = const [],
     this.panel = false,
     this.historySeconds = 3,
+    this.catchGlitches = false,
     this.reviewAt,
     this.pads,
     this.inputDevice = InputDevice.auto,
@@ -82,6 +90,10 @@ class PlayerApp extends StatefulWidget {
   /// `--history=<s>`: how many seconds of shown frames the review (F7) can
   /// go back over (0: none kept).
   final double historySeconds;
+
+  /// `--catch=on`: every history frame is read back and checked for a
+  /// one-frame bright artefact ([GlitchCatcher]).
+  final bool catchGlitches;
 
   /// `--review-at=<t>[:save]`: the review opens by itself at this runtime
   /// (with save: a test mark, then saved; an unattended check).
@@ -322,6 +334,15 @@ class _PlayerAppState extends State<PlayerApp>
       widget.log?.call('dump failed: $e');
       return;
     }
+    // The frames the window was given (the history ring), beside the
+    // re-rendered screenshot: a GPU-side glitch shows only in these.
+    if (_history.enabled && _history.length > 0) {
+      try {
+        await writeShownFrames(_history, out);
+      } catch (e) {
+        widget.log?.call('dump: shown frames not written: $e');
+      }
+    }
     widget.log?.call('dump: $out');
     if (mounted) _panelSet(() => _lastDump = out);
   }
@@ -512,7 +533,42 @@ class _PlayerAppState extends State<PlayerApp>
   int _autoRecorded = 0;
 
   // --- The frame history and the review (F7) --------------------------------
-  late final _history = FrameHistory(seconds: widget.historySeconds);
+  /// macOS: each frame waits until the GPU is at most two frames behind
+  /// (metal_frames.dart); null elsewhere or with MCSM_GPU_FRAME_GATE=off.
+  MetalFrameLimiter? _limiter;
+
+  // MCSM_GPU_RING_GATE=off: the vertex rings rewrite buffers in flight, as
+  // before flutter_scene P45 (to show the race; glitch_catcher.dart).
+  static final _ringGate = () {
+    if (Platform.environment['MCSM_GPU_RING_GATE'] == 'off') {
+      GpuWriteHazards.gateRings = false;
+    }
+    // MCSM_STALE_HOLD=allow: GPU pacing may re-present a scene's image from
+    // before its last display frame, as before flutter_scene P46.
+    if (Platform.environment['MCSM_STALE_HOLD'] == 'allow') {
+      Surface.allowStaleImages = true;
+    }
+    return GpuWriteHazards.gateRings;
+  }();
+
+  late final _history = FrameHistory(
+    // The catcher reads the ring: it needs one even with --history=0.
+    seconds: widget.catchGlitches && widget.historySeconds <= 0
+        ? 1
+        : widget.historySeconds,
+  )..onFrameDone = _catcher?.frameDone;
+
+  /// `--catch=on`: what the macOS window shows, read each frame.
+  WindowSurfaceReader? _windowReader;
+
+  /// `--catch=on`: checks every shown frame for a one-frame bright artefact.
+  late final GlitchCatcher? _catcher = switch ((
+    widget.catchGlitches,
+    _trace?.dir,
+  )) {
+    (true, final d?) => GlitchCatcher('${d.path}/caught', log: widget.log),
+    _ => null,
+  };
   bool _reviewing = false;
   bool _reviewSaves = false;
   bool _reviewWasPaused = false;
@@ -588,6 +644,50 @@ class _PlayerAppState extends State<PlayerApp>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick)..start();
+    if (_catcher case final c?) {
+      WindowSurfaceReader.start(c.windowFrame).then((r) {
+        if (!mounted) {
+          r?.close();
+          return;
+        }
+        _windowReader = r;
+        widget.log?.call(
+          r == null
+              ? 'catch: the window\'s surface can\'t be read here'
+              : 'catch: reading the window\'s surface',
+        );
+      });
+    }
+    if (!_ringGate) {
+      widget.log?.call('gpu ring gate off (MCSM_GPU_RING_GATE=off)');
+    }
+    if (Surface.allowStaleImages) {
+      widget.log?.call('stale held images allowed (MCSM_STALE_HOLD=allow)');
+      // MCSM_STALE_DUMP=<dir>: each stale image a held frame re-presents
+      // (at least 3 frames old; up to 60) as a PNG named by its scene.
+      if (Platform.environment['MCSM_STALE_DUMP'] case final dir?) {
+        Directory(dir).createSync(recursive: true);
+        var n = 0;
+        Surface.debugOnStaleImage = (surface, image, missed) {
+          if (missed < 3 || n >= 60) return;
+          final k = n++;
+          final t = widget.session.runtime.time;
+          final path =
+              '$dir/${k.toString().padLeft(3, '0')}_t${t.toStringAsFixed(2)}_'
+              '${surface.debugLabel ?? 'scene'}_${missed}frames.png';
+          final img = image.asImage();
+          // Premultiplied RGBA written as RGB: the layer over black.
+          img.toByteData(format: ui.ImageByteFormat.rawRgba).then((b) {
+            final (w, h) = (img.width, img.height);
+            img.dispose();
+            if (b == null) return;
+            File(
+              path,
+            ).writeAsBytesSync(encodePng(b.buffer.asUint8List(), w, h));
+          });
+        };
+      }
+    }
     widget.session.onUiRendered = (scene, i) {
       _frames.paintedLayer(scene, 'ui$i');
       _history.paintedLayer(scene);
@@ -604,6 +704,7 @@ class _PlayerAppState extends State<PlayerApp>
       }
       p.add('draws.ui', draws.toDouble());
     };
+    _limiter = MetalFrameLimiter.create();
     if (widget.keepTicking) {
       _watchdog = Timer.periodic(const Duration(milliseconds: 16), (_) {
         final last = _lastUs;
@@ -704,6 +805,7 @@ class _PlayerAppState extends State<PlayerApp>
     _device = d;
     widget.session.sim.post(WindowOp(d.$1, d.$2));
   }
+
   final _buttons = ButtonTracker();
 
   /// The pointer in the render area, and the virtual cursor's offset from it.
@@ -836,6 +938,11 @@ class _PlayerAppState extends State<PlayerApp>
   final _gaps = <double>[];
 
   Future<void> _tick(Duration now) async {
+    // Before the frame builds anything: the GPU at most two frames behind.
+    _limiter?.beginFrame();
+    // --catch: the picture the window shows now (before _busy: it counts
+    // the window's frames, not the game's).
+    _windowReader?.take();
     if (_busy) return;
     final s = widget.session;
     final us = _clock.elapsedMicroseconds;
@@ -925,6 +1032,32 @@ class _PlayerAppState extends State<PlayerApp>
         if (_gc.enabled) {
           widget.log?.call('gc pacing: ${_gc.reliefs} reliefs');
         }
+        if (_catcher case final c?) widget.log?.call(c.summary);
+        widget.log?.call(
+          _limiter?.summary ??
+              'frames waited for the GPU: no limiter (not macOS, or '
+                  'MCSM_GPU_FRAME_GATE=off)',
+        );
+        widget.log?.call(
+          'paced frames (the last image re-presented): '
+          '${s.shownScene.pacedFrameCount} of the shown scene',
+        );
+        if (_windowReader case final r?) {
+          widget.log?.call(
+            'catch: window surfaces taken ${r.taken}, missed ${r.missed}'
+            '${r.note == null ? '' : ' (${r.note})'}',
+          );
+        }
+        widget.log?.call(
+          'held frames with a stale image: ${Surface.staleImages} '
+          '(${Surface.allowStaleImages ? 'shown' : 'not shown'}): '
+          '${[for (final MapEntry(:key, :value) in Surface.staleBySurface.entries) '$key ${value.$1}× (up to ${value.$2} frames old)'].join('; ')}',
+        );
+        widget.log?.call(
+          'gpu write hazards (ring gate ${_ringGate ? 'on' : 'off'}): '
+          '${GpuWriteHazards.total}'
+          '${GpuWriteHazards.counts.isEmpty ? '' : ' ${GpuWriteHazards.counts}'}',
+        );
         if (s.look case final l? when l.timedFrames > 0) {
           widget.log?.call(
             'look update per frame (refresh, lights, solve, apply): '
@@ -1090,6 +1223,8 @@ class _PlayerAppState extends State<PlayerApp>
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _gc.stop();
+    _windowReader?.close();
+    _catcher?.close();
     super.dispose();
   }
 
@@ -1483,6 +1618,9 @@ class _ScenePainter extends CustomPainter {
       onTiming?.call('paced.mispredicted', 1);
     }
     onRendered?.call(scene, scene.pacedFrameCount != paced);
+    if (GpuStress.instance case final g? when scene.pacedFrameCount == paced) {
+      if (scene.surface.lastSwapchainColorTexture(0) case final t?) g.after(t);
+    }
     afterRender?.call(canvas, vp);
     lap('paint.overlay');
   }

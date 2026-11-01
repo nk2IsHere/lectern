@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--snapshots=on|off|read|write] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--look=telltale|pbr] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--glow=on|off] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--ui=assets|overlay] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--cull=on|off|ab|aa] [--sim=inline|isolate] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--ui-preload=on|off] [--shared-targets=on|off] [--window=WxH] [--render-quality=<1-9>] [--aa=game|smaa|fxaa|off] [--glow-mask=prepass|own] [--retained=on|off] [--gc=paced|vm] [--snapshots=on|off|read|write] [--instancing=on|all|off|<maps,gbuffer,colour>] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -41,6 +41,7 @@ class PlayerArgs {
     this.load,
     this.recordFrames = const [],
     this.historySeconds = 3,
+    this.catchGlitches = false,
     this.reviewAt,
     this.dumpAt,
     this.panel = false,
@@ -210,6 +211,12 @@ class PlayerArgs {
   /// 3 s; 0 keeps none).
   final double historySeconds;
 
+  /// `--catch=on`: the glitch catcher (debug/glitch_catcher.dart) reads every
+  /// frame of the history ring back and saves the ones with a one-frame
+  /// bright artefact to `<run>/caught/` (off by default: a read-back a
+  /// frame).
+  final bool catchGlitches;
+
   /// `--review-at=<t>[:save]`: the review opens by itself at runtime t;
   /// with `:save` it marks the frame 10 back and saves (unattended check).
   final ({double at, bool save})? reviewAt;
@@ -367,6 +374,7 @@ class PlayerArgs {
         'load',
         'record-frames',
         'history',
+        'catch',
         'review-at',
         'dump-at',
         'panel',
@@ -554,6 +562,11 @@ class PlayerArgs {
       historySeconds: switch (opts['history']) {
         null => 3.0,
         final v => num(v, '--history'),
+      },
+      catchGlitches: switch (opts['catch'] ?? 'off') {
+        'on' => true,
+        'off' => false,
+        final v => throw UsageError('--catch wants on or off, got "$v"'),
       },
       reviewAt: switch (opts['review-at']?.split(':')) {
         null => null,
