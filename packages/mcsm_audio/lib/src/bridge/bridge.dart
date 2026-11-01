@@ -576,6 +576,17 @@ class AudioBridge {
           // fightOutro_4, whose line "Watch out for her potions!" starts its
           // channel with the line 3.4 s in, not at fightOutro_1's start].
           if (b.nested case final n? when b.updated) walk(n);
+          // The same holds for a top-level chore's own resources: a chore
+          // the frame's Lua started after the chore update has its
+          // controllers at their defaults (time 0, contribution 1) until
+          // its first update, so its sounds start on the next frame, from
+          // the resource's real time [ORACLE 2026-11-01, Wine harness: Ep107
+          // `cs_secondJump_1` played by ChorePlay at frame 277 starts
+          // VR_Migrate (block −0.97–1.05 s) at frame 278 and sends no zero
+          // volume at the block end, so it played from 0.97 s; the port
+          // started it at 0 the same frame and muted it at 1.05 s, 0.94 s
+          // early (run 20261101-181456 dump 4)].
+          if (!b.updated) continue;
           if (!b.resource.enabled) continue;
           if (b.resource.kind
               case ResourceKind.soundEvent ||
