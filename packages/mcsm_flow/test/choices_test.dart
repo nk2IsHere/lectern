@@ -315,6 +315,112 @@ void main() {
     expect(c.map((e) => e.choiceId), [3, 4]);
   });
 
+  // The collector's child visit (0x642310) takes a Sequence element's keys
+  // too: Ep106 env_creepyMansionInterior_dinner's CassieSparklezChoices
+  // b724e83763af556d has no text of its own; its Sequence's first element
+  // carries "Cassie, you got upset before." [ORACLE 2026-11-01].
+  test('a choice\'s display text can come from its Sequence\'s element', () {
+    FlowObjectProps text(int id) => FlowObjectProps(
+      flags: 1,
+      user: ps([
+        FlowProp(kDisplayText, 'LanguageResProxy', {
+          r'$type': 'LanguageResProxy',
+          'mID': id,
+        }),
+      ]),
+    );
+    host.visibility['return hidden\n'] = ['false'];
+    FlowDoc d0(FlowVisibility first) => round(
+      choices: [choiceC(0x40, 40, 4, text: 367345863), choiceC(0x41, 50, 4)],
+      extra: [
+        sequenceN(
+          50,
+          0,
+          lifetime: 3,
+          elements: [
+            child(
+              ChildKind.sequenceElement,
+              0x51,
+              41,
+              50,
+              visibility: first,
+              props: text(111),
+              repeat: 2,
+              playPosition: 1,
+            ),
+            child(
+              ChildKind.sequenceElement,
+              0x52,
+              42,
+              50,
+              props: text(222),
+              repeat: 2,
+              playPosition: 1,
+            ),
+          ],
+        ),
+      ],
+    );
+    final d = d0(FlowVisibility.always);
+    final id = toChoices(d);
+    // Registration's walk saves no Sequence state (DlgGetChoices' "First
+    // Line" evaluation, below, runs the Sequence's Init as the exe's does).
+    expect(m.state.sequences.containsKey(50), isFalse);
+    final c = m.choices(id);
+    expect(c.last.props[kDisplayText.crc]!.value, containsPair('mID', 111));
+    // The walk takes no ids.
+    expect(c.map((e) => e.choiceId), [3, 4]);
+    // DlgChoicesGetDisplayProps' evaluation enters the same element.
+    final p = m.choiceDisplayProps(d, DlgStartId(4), {kDisplayText.crc})!;
+    expect(p[0x41]![kDisplayText.crc]!.value, containsPair('mID', 111));
+  });
+
+  test('a hidden first element gives the next element\'s text', () {
+    FlowObjectProps text(int id) => FlowObjectProps(
+      flags: 1,
+      user: ps([
+        FlowProp(kDisplayText, 'LanguageResProxy', {
+          r'$type': 'LanguageResProxy',
+          'mID': id,
+        }),
+      ]),
+    );
+    host.visibility['return hidden\n'] = ['false'];
+    final d = round(
+      choices: [choiceC(0x40, 40, 4, text: 367345863), choiceC(0x41, 50, 4)],
+      extra: [
+        sequenceN(
+          50,
+          0,
+          lifetime: 3,
+          elements: [
+            child(
+              ChildKind.sequenceElement,
+              0x51,
+              41,
+              50,
+              visibility: visScript('hidden'),
+              props: text(111),
+              repeat: 2,
+              playPosition: 1,
+            ),
+            child(
+              ChildKind.sequenceElement,
+              0x52,
+              42,
+              50,
+              props: text(222),
+              repeat: 2,
+              playPosition: 1,
+            ),
+          ],
+        ),
+      ],
+    );
+    final c = m.choices(toChoices(d));
+    expect(c.last.props[kDisplayText.crc]!.value, containsPair('mID', 222));
+  });
+
   // Registration's Evaluation A (0x7c0990 → 0x7cc950, [EXE 0x7c0e05]): a
   // choice whose link reaches no visible node with class-flag bit 0 is not
   // registered — once its Conditional's cases are all hidden (or died), the
