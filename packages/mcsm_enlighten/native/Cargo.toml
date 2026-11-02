@@ -1,0 +1,33 @@
+[package]
+name = "mcsm_enlighten"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+resolver = "3"
+publish = false
+description = "mcsm_enlighten's native library: Season 2's Enlighten real-time GI as Minecraft2.exe runs it — the .enl loader, input lighting, the irradiance solver and the bounce (docs/superpowers/specs/2026-11-02-s2h-enlighten-design.md)"
+
+[lib]
+name = "mcsm_enlighten"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+
+[profile.release]
+# As mcsm_mixer: no strip pass (Xcode 27's strip leaves dylibs dyld refuses).
+strip = "none"
+opt-level = 3
+codegen-units = 1
+debug = false
+
+[profile.release.build-override]
+strip = "none"
+
+# The oracle-dump tests run the solver over whole systems: optimise them too.
+[profile.test]
+opt-level = 3
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+# clippy.toml: no platform maths and no mul_add (decision-portable-float).
+disallowed_methods = "deny"

@@ -1,0 +1,13 @@
+# The exe's arithmetic is plain SSE single precision: no fused multiply-adds
+# (they round once where the exe rounds twice) and no platform maths, whose
+# bits differ between targets (docs/memory/decision-portable-float.md).
+disallowed-methods = [
+  { path = "f32::mul_add", reason = "a fused multiply-add: the exe rounds the product and the sum separately" },
+  { path = "f64::mul_add", reason = "a fused multiply-add" },
+  { path = "f32::sin", reason = "platform libm" },
+  { path = "f32::cos", reason = "platform libm" },
+  { path = "f32::exp", reason = "platform libm" },
+  { path = "f32::ln", reason = "platform libm" },
+  { path = "f32::powf", reason = "platform libm" },
+  { path = "f64::powf", reason = "platform libm" },
+]
