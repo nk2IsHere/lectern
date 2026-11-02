@@ -10,7 +10,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 ## Code
 
 - `packages/fmod_bank` — bank parser and rebuilder, FSB5, the event model and `resolveEvents` ([pipeline](pipeline.md)).
-- `packages/mcsm_audio` (pure Dart) — `EventPlayer` and `EventInstance` over `events.json`, the master-bank mixer (`MixerGraph`, buses, DSPs, snapshots), `AudioEngine` (commands at exact frames), `AudioBridge` (the exe's sound rules over the runtime: `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`), `WavWriter`.
+- `packages/mcsm_audio` (pure Dart) — `EventPlayer` and `EventInstance` over `events.json` (`lib/src/events/`), the master-bank mixer (`MixerGraph`, buses, DSPs, snapshots; `lib/src/mixer/`), `AudioEngine` (commands at exact frames), the session, lockstep render, sources, prefetch and bank order (`lib/src/engine/`), `AudioBridge` (the exe's sound rules over the runtime: `lib/src/bridge/` with `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`, tested per part in `test/bridge_*_test.dart`), `WavWriter`.
 - `packages/mcsm_audio_out` (Flutter) — the native mixer crate `native/mixer` (the render in `engine/`, one module per mcsm_audio file it mirrors, and the DSPs in `dsp/`; decoders for the vendored minimp3 and stb_vorbis, the decoded-audio cache, streams, the `cpal` device, the push ring for `--mixer=dart`), `NativeAudioEngine`, `PcmPushStream`.
 - `packages/mcsm_cargo` — builds the Rust crates from package hooks.
 - `packages/mcsm_math` — `libm.dart`, the Dart port of the Rust `libm` crate (its parts in `lib/src/libm/`).

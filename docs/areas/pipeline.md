@@ -8,7 +8,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ## Code
 
-- `packages/telltale` — pure-Dart reader: `.ttarch2` archives, Telltale Blowfish, Lua decode and 5.2 loader, resource descriptors, `GameVfs`, meta files (MSV5/MSV6) with the generated type registries, a lossless value tree and byte-exact writer.
+- `packages/telltale` — pure-Dart reader: `.ttarch2` archives, Telltale Blowfish, Lua decode and 5.2 loader, resource descriptors, `GameVfs`, meta files (MSV5/MSV6) with the generated type registries (`lib/src/meta/types/generated/`) and the custom codecs per family (`lib/src/meta/codecs_*.dart`), a lossless value tree and byte-exact writer.
 - `packages/fmod_bank` — pure-Dart FMOD Studio bank model (FSB5, the event model, strings bank), rebuilt byte-exact.
 - `packages/mcsm_convert` — converters (textures to PNG, meshes and rigs to glTF, animations to glTF clips, fonts, particles, dialogs to flow) and the slice walk (`lib/src/slice/slice_walk.dart`, `slice_graph.dart`, `slice_names.dart`).
 - `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`; the slice job is `lib/src/slice_job.dart` with `slice_input.dart`, `slice_lua_files.dart`, `slice_episode.dart`, `lua_names.dart`.
