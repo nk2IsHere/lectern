@@ -14,7 +14,8 @@
 #   start            (re)start the game (Xvfb first if needed); waits until the
 #                    harness answers with an advancing frame; prints the time
 #   stop             stop the game (its PID; SIGKILL after 10 s), then this
-#                    prefix's wineserver (`wineserver -k` on this prefix only)
+#                    prefix's wineserver and its services (`wineserver -k` with
+#                    this WINEPREFIX only); `start` restarts without the latter
 #   status           Xvfb, game PID, harness status line
 #   pid              the game's Linux PID (empty when not running)
 #   recover          stop and start again (after a hang)
@@ -169,7 +170,7 @@ start_game() {
 case ${1:-status} in
   setup) setup_prefix ;;
   start) start_game ;;
-  stop) stop_game ;;
+  stop) stop_game; wineserver -k 2>/dev/null; echo "stop: wineserver of $WINEPREFIX ended" ;;
   pid) game_pid ;;
   status)
     xvfb_up && echo "xvfb: $(cat "$RUNDIR/xvfb.pid") on $DISPLAY" || echo "xvfb: down"
