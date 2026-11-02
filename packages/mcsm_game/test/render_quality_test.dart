@@ -13,8 +13,8 @@ import 'package:test/test.dart';
 import 'support/session_fixture.dart';
 
 void main() {
-  test('RenderSetCurQualityLevel / RenderGetCurQualityLevel as 0x72d080 / '
-      '0x72d010', () {
+  test('RenderSetCurQualityLevel / RenderGetCurQualityLevel as the exe has '
+      'them', () {
     final f = SessionFixture();
     addTearDown(f.close);
     expect(f.session.display.renderQuality, 0);

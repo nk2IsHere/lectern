@@ -134,7 +134,7 @@ void main() {
   });
 
   test('ControllerSetSoundVolume sets the controller\'s own volume '
-      '(+0x50); its tree takes own × parent (0x5fc8e0)', () {
+      '(+0x50); its tree takes own × parent', () {
     f.run('local c = ChorePlay("long"); ControllerSetSoundVolume(c, 0.25)');
     final root = f.session.runtime.engine.playing.last.controller;
     expect(root.ownSoundVolume, 0.25);

@@ -60,7 +60,7 @@ void main() {
   });
 
   test(
-    'destroying a pathing agent kills its path controller: the waiter resumes (0x95f260)',
+    'destroying a pathing agent kills its path controller: the waiter resumes',
     () {
       f.run('''
       ThreadStart(function() PathAgentToAndWait("Hero", Vector(1.8, 0, 0.2)); rec("released") end)
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('facing turns toward the path by slerp(min(dt · Turn Dampen, 1)) '
-      '(0x9c7410: the 0.01 guard is on the normalised direction)', () {
+      '(the 0.01 guard is on the normalised direction)', () {
     // Hero faces −x; the path runs +x.
     f.run('''
       AgentSetRot("Hero", Vector(0, -90, 0))

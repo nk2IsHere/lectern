@@ -78,7 +78,7 @@ void main() {
   );
 
   test('a chore dies with an agent it plays on, a paused one included '
-      '(the AnimationManager kills its controllers, 0x95f260)', () {
+      '(the AnimationManager kills its controllers)', () {
     f.run('''
       c = ChorePlay("long")
       ControllerPause(c)

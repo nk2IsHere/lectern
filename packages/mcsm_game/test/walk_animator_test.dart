@@ -106,7 +106,7 @@ void main() {
   });
 
   test('a chore\'s blocking moving the agent drives the walk clip: '
-      'chore-moved only masks the play frame (0x7deb10 → 0x6db490)', () {
+      'chore-moved only masks the play frame', () {
     f.run('''
       fwd = AgentGetWalkAnimatorForwardController("Runner")
       ChorePlay("block.chore")

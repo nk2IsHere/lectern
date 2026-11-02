@@ -37,7 +37,7 @@ void main() {
   });
   tearDown(() => f.close());
 
-  test('ChoreGetPropertyKeysAsStrings (0x76ced0): time, tangent, value '
+  test('ChoreGetPropertyKeysAsStrings: time, tangent, value '
       'string per key from the agent-named resource; nil when none', () {
     f.run('''
       local k = ChoreGetPropertyKeysAsStrings("qte.chore", "Hero", "QTE - Showing Next Prompt")

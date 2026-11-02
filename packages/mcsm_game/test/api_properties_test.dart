@@ -488,7 +488,7 @@ void main() {
     },
   );
 
-  group('ResourceGetName of a handle to any slice file (0x744440)', () {
+  group('ResourceGetName of a handle to any slice file', () {
     test(
       'a skeleton, mesh or texture handle names its file; a missing one is nil',
       () {

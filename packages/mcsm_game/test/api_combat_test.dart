@@ -181,7 +181,7 @@ void main() {
     });
 
     test('done-moving callbacks run every update once done, and on a '
-        'firing stop (0x6431e4, 0x642d5c)', () {
+        'firing stop', () {
       run('''
         function Done(name) rec("done " .. name); Yield(); rec("after") end
         PhysicsSetDoneMovingCallback("Done")

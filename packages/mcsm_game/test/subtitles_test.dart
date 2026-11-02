@@ -131,7 +131,7 @@ void main() {
   );
 
   test("an Exchange's lines carry its dialog's id (DlgManager+0x40 around the "
-      'play, 0x626ef0), so GameDialog waits for them before a choice; a Lua '
+      'play), so GameDialog waits for them before a choice; a Lua '
       "play's carry none", () {
     f.run('id = DlgRun("s", "say")');
     f.tick(25);

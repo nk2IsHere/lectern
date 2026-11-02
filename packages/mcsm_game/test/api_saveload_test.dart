@@ -310,7 +310,7 @@ void main() {
     expect(f.out.last, 'level.lua');
   });
 
-  test('a revisited agent keeps its runtime visibility (0x4ec54c)', () {
+  test('a revisited agent keeps its runtime visibility', () {
     final s = f.session;
     f.run('AgentSetProperty("Hero", "Runtime: Visible", false)');
     f.tick();

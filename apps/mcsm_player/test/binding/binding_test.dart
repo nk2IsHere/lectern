@@ -104,7 +104,7 @@ void main() {
 
     test('Render Share Skeleton With Agent with another rest: the sharer is '
         'skinned by the source skeleton (joint times the source rest\'s '
-        'inverse), as 0x6a8910 does', () {
+        'inverse), as the exe does', () {
       // The exe skins the sharer's meshes with the source's skeleton
       // instance; the bone palettes carry no bind matrix, so the bind is the
       // source skeleton's rest. Our rigs skin with the sharer's own inverse
@@ -219,7 +219,7 @@ void main() {
     );
 
     test('Render Axis × Global Scale scale the agent\'s own nodes about its '
-        'origin (0x674320), not attached agents; re-applying never '
+        'origin, not attached agents; re-applying never '
         'compounds', () {
       final s = binding([]);
       Object? props(String agent, String key) => switch ((agent, key)) {
@@ -257,8 +257,7 @@ void main() {
     });
 
     test('Camera Facing: the agent\'s own meshes take the camera\'s rotation '
-        'times 180° about Y at the node\'s world position (0x6ac6ca, '
-        '0x674b00), scale kept; attached agents and the node are untouched; '
+        'times 180° about Y at the node\'s world position, scale kept; attached agents and the node are untouched; '
         'off restores', () {
       final s = binding([]);
       var facing = true;
@@ -309,7 +308,7 @@ void main() {
     });
 
     test('Scene: Location Info re-parents the agent node under the target '
-        'joint (0x4ebfa0) with the mirrored local transform; the mover '
+        'joint with the mirrored local transform; the mover '
         'anchor restarts there', () {
       final sword = Node(name: 'sword');
       root.add(sword);
@@ -391,36 +390,33 @@ void main() {
       expect(c, closeTo(q.length2, 1e-4));
     });
 
-    test(
-      'a bone the skeleton lacks attaches to the agent\'s root (0x6d8de0)',
-      () {
-        final sword = Node(name: 'sword');
-        root.add(sword);
-        final logs = <String>[];
-        final s = SceneBinding(
-          root,
-          localOf: world.local,
-          agents: {'Jesse', 'sword'},
-          log: logs.add,
+    test('a bone the skeleton lacks attaches to the agent\'s root', () {
+      final sword = Node(name: 'sword');
+      root.add(sword);
+      final logs = <String>[];
+      final s = SceneBinding(
+        root,
+        localOf: world.local,
+        agents: {'Jesse', 'sword'},
+        log: logs.add,
+      );
+      final info = LocationInfo(
+        'Jesse',
+        'ffffffffffffffff',
+        const [0, 0, 0, 1],
+        const [0, 0, 0],
+      ).toJson();
+      for (var i = 0; i < 2; i++) {
+        step(
+          s,
+          {},
+          (agent, key) =>
+              key == 'Scene: Location Info' && agent == 'sword' ? info : null,
+          propertyAgents: ['sword'],
         );
-        final info = LocationInfo(
-          'Jesse',
-          'ffffffffffffffff',
-          const [0, 0, 0, 1],
-          const [0, 0, 0],
-        ).toJson();
-        for (var i = 0; i < 2; i++) {
-          step(
-            s,
-            {},
-            (agent, key) =>
-                key == 'Scene: Location Info' && agent == 'sword' ? info : null,
-            propertyAgents: ['sword'],
-          );
-        }
-        expect(sword.parent, same(jesse));
-      },
-    );
+      }
+      expect(sword.parent, same(jesse));
+    });
 
     test('the scene\'s own Location Info (grafted by the fscene) is not '
         're-applied', () {
@@ -745,7 +741,7 @@ void main() {
       expect(mesh.localTransform.getMaxScaleOnAxis(), closeTo(0.25, 1e-9));
     });
 
-    test('a partial mover moves a persistent anchor toward it (0x7daf10)', () {
+    test('a partial mover moves a persistent anchor toward it', () {
       final s = binding([]);
       for (final want in [2.0, 3.0]) {
         step(s, {
@@ -762,7 +758,7 @@ void main() {
     });
 
     test('the mover additive composes onto the anchor after the lerp and stays '
-        'there (0x7daf10 step 3: anchor ∘ additive, persisted)', () {
+        'there (anchor ∘ additive, persisted)', () {
       final s = binding([]);
       final yaw90 = Quaternion.axisAngle(Vector3(0, 1, 0), math.pi / 2);
       final lunge = JointValue(Quaternion.identity(), Vector3(0, 0, 0.5));

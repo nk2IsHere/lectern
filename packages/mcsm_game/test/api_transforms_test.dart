@@ -118,7 +118,7 @@ void main() {
   );
 
   test(
-    'a Location Info written into the runtime props re-parents the agent at the flush (0x4ebfa0)',
+    'a Location Info written into the runtime props re-parents the agent at the flush',
     () {
       // As a clip's persistent Location Info track writes it (the dragon
       // costume's attach to Reuben).

@@ -133,7 +133,7 @@ void main() {
     );
   });
 
-  test('the screen inside the device (0x489720): episodes keep 16:9, the '
+  test('the screen inside the device: episodes keep 16:9, the '
       'menus take the window\'s aspect from the prefs [ORACLE VM 1]', () {
     // The window sizes in the prefs follow the device.
     f.session.prefs.setLocal(symbolOfLua('Window Size'), 'Vector2', [

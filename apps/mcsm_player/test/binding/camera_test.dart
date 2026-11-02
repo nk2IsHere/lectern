@@ -38,7 +38,7 @@ void main() {
     expect((c.fovNear, c.fovFar), (0.5, 750.0));
   });
 
-  test('vertical FoV = Field of View × π/240 (0x5f4320): the 70 mm lens '
+  test('vertical FoV = Field of View × π/240: the 70 mm lens '
       '(34.3472°) renders 25.7604° vertical, 85 mm 21.4187°', () {
     final cam = Node(name: 'cam_A');
     final b = SceneBinding(

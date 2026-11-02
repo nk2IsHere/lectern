@@ -5,7 +5,7 @@ import 'package:mcsm_player/src/app/platform/viewport.dart';
 void main() {
   const a169 = 16 / 9;
 
-  test('16:9 within 0.01 fills the window (0x489720)', () {
+  test('16:9 within 0.01 fills the window', () {
     expect(
       screenRect(const Size(1280, 720), 1, aspect: a169, force: true),
       const Rect.fromLTWH(0, 0, 1280, 720),

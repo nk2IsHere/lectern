@@ -166,8 +166,8 @@ void main() {
   });
 
   test('style values inside a nested chore register with the playing chore '
-      '(the nested mixers enter the agent instance\'s mixers, 0x7e09a5–0x7e09b6, '
-      'whose 0x1000 AddAnimation reads, 0x95fef1–0x95ff81): the mine '
+      '(the nested mixers enter the agent instance\'s mixers, '
+      'whose 0x1000 AddAnimation reads): the mine '
       'cutscenes\' moods', () {
     f.run('ChorePlay("outer.chore")');
     f.tick(2);
