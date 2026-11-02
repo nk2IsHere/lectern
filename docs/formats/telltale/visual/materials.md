@@ -114,6 +114,7 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
 - S1 keys only kinds 0x16 and 0x17. [LOCAL every Ep101–108 slice]
   The users are Ep107/108 PAMA's 24 `obj_screenBadlandsTown_<mood>.chore` faces (style idles of PAMA; `- Rotate` 0/180 flips in `_transition`), `bg_badlandsTown_pamaIntro_warningFlashing` and the account-linking menu's pointer (0x17). [LOCAL]
   The replacement textures are named only by those strings. [LOCAL]
+- AddAnimation's branch for the texture kinds is at 0x95fe9e. [EXE 0x95fe9e]
 
 ### Shader texture overrides
 

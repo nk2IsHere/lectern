@@ -79,6 +79,7 @@ Files containing each type, out of 600 sampled per season:
 - Non-homogeneous values (0x200 clear) are only 18 kind-3 values in S1. [LOCAL]
 - For them T = A ⊙ Ts and R is the identity.
 - A bone keeps the mode of its first value, and a conflicting value is refused.
+- A non-homogeneous chore bone value is T = A ⊙ Ts (the homogeneous flag false); no S1 chore bone uses it (337 of 337 carry 0x200). [EXE 0x68c790] [LOCAL]
 
 ### Additive values
 

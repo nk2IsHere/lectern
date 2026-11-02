@@ -57,6 +57,7 @@ Commands go into one priority queue per top-level instance, shared by its nested
 - **Status 3:** it fires the node-end callback, then `advance`s and continues. [EXE 0x7ced84]
 - **Status 4:** stopped.
 - **No current node:** the instance is finished.
+- At a node's completion, a set stop-after flag posts a stop-after command and releases the node with no advance. [EXE 0x7cee64, 0x7cedfb]
 
 ### `advance` [EXE 0x7ce490]
 
@@ -191,6 +192,14 @@ Every kind counts an execution at status 1, after the begin callback. [EXE 0x7d1
 - **Pick next:** with no current element it rebuilds and takes it if playable. [EXE 0x9735a0]
   Otherwise it takes index + 1 and scans for a playable element.
   Off the end, complete cycles + 1 if uses > 0; a single sequence sets finished (index 0, no target from then on); the others rebuild and rescan, at most twice per call.
+- Save is vfunc 16. [EXE 0x973a90]
+- Reset takes a write-only snapshot, clears the element list, rebuilds, sets the uses to 0 and saves. [EXE 0x970f10, 0x972090, 0x9723e0]
+- The ElemInstance constructor's repeat mapping (eIndefinitely → −1, eOne..eSix → value − 1) is at 0x9712c8–0x9712e3; other values leave `remaining` at 0. [EXE 0x9712c8, 0x9712e3] [INF]
+- An element's child is a cast of the instance's child. [EXE 0x971060]
+- The current element is none once the sequence is finished or the index is off the list. [EXE 0x971af0]
+- "Current playable" tests the current element with the playable rule. [EXE 0x971c20]
+- Pick next evaluates the current element's playability and ignores the result. [EXE 0x973739]
+- A visit plays while the element's `remaining` is above 0. [EXE 0x971d1e]
 
 ### Consequences [EXE]
 
@@ -226,6 +235,7 @@ S1 uses it once outside Template.dlog: Ep106 `env_creepyMansionInterior` node `d
 - With flags 0 an element run takes no jump, return or stop-after.
   A Jump or a choice in an element posts a command that the top level takes after the Parallel's update, retiring the Parallel.
   An Exit in an element ends the whole instance.
+- An element whose chain start is missing gets no instance: `RunDlg` makes none. [EXE 0x7ca324]
 
 ### Elements, retire, leaf [EXE]
 
@@ -266,6 +276,8 @@ S1 uses it once outside Template.dlog: Ep106 `env_creepyMansionInterior` node `d
 - `DlgGetCurPlaybackController` takes the leaf Chore's controller before an Exchange's. [EXE 0x70b824, 0x70b883]
 - The node takes a handle lock on its chore (vfunc 19). [EXE 0x7be2c0]
 - The five Ep101 Chore nodes (townFair `bg_townFair_choreplay_freeWalk01–05`, chore `mFlags` 4) play at once at priority 100. [LOCAL]
+- A Chore node whose chore doesn't load is done: status 3 is set before the play is tried. [EXE 0x96985e]
+- Its ChorePlayer pause and resume slots are 0x7d3f90 and 0x7d3fa0. [EXE 0x7d3f90, 0x7d3fa0]
 
 ## Jumps [EXE 0x96f880, 0x635440]
 
@@ -292,6 +304,8 @@ S1 uses it once outside Template.dlog: Ep106 `env_creepyMansionInterior` node `d
 - **3, return:** it posts a return.
   Nested executors with flag 4 end the nested instance.
   At top level no executor can run it, so the Jump consumes its own command on its next update and is done: a one-frame no-op. [EXE 0x96fc80]
+- A Jump counts its execution in every mode for behaviours 1 and 3, and in modes 1 and 3 for behaviour 2. [EXE 0x96fa8f]
+- With visibility behaviour 2 the Jump makes a throw-away instance of the target, then tests the target's visibility; an invisible target ends the Jump. [EXE 0x96f290]
 
 ## Visibility [EXE 0x9e2ea0]
 
@@ -359,6 +373,7 @@ Type ids [EXE 0x437c10]:
 | | | cancel choices | 15 | conditional child | 23 |
 
 Any other name is 20 and ignored.
+- The node callbacks fire the type's function, then the `all` function unless the type is a child type (22 or 23), each as a `DoString` of the callback text. [EXE 0x7d3100, 0x7d31a0]
 
 ### Dialog begin, dialog end, choices available [EXE]
 
@@ -382,6 +397,10 @@ A slot's own settings default to "use defaults" and resolve through `IdleSlotDef
   A slot with no entry has base 100.
 - **Project.lua `SetIdleSlotPrefs`** sets every style to 2 (immediate) and the Background slot's base to −500. [LOCAL Project.lua]
   So the treehouse blocker plays at priority −500.
+- `IdleSlotDefaults` (0x847d10) holds a slot's in, transition and out styles and times; its constructor (0x847b70) sets the engine defaults, and the base priority −998 is the constant at [0xc2d444]. [EXE 0x847d10, 0x847b70, 0xc2d444]
+- The style names of `IdleSlotDefaults` are matched by string compares (0x709303–0x7094d4); style 1 means "use the slot defaults". [EXE 0x709303–0x7094d4]
+- `Clear` (0x9e3ed0) ends the slot's current idle and every idle still fading in with the out style and time. [EXE 0x9e3ed0]
+- A dialog instance's removal clears every slot of its idle group with the out defaults (0x55afcc). [EXE 0x55afcc]
 
 ### Set [EXE 0x9e43e0]
 
@@ -426,6 +445,7 @@ A null idle runs `Clear` with the out style and time.
   Other codes are false.
   Codes 1–4 exist only for int8–uint32, float and double; other types are false.
   The agent's type reads the item's value.
+- An item's keys are taken in the `Set<Symbol>` comparator's order, unsigned 64-bit. [EXE 0x4304c0]
 
 ### Perform [EXE 0x852b70]
 
@@ -434,6 +454,7 @@ A null idle runs `Clear` with the out style and time.
 - The value: action 0 is the item's value, 1 agent + item, 2 agent − item, in the item's type; ≥ 3 has no source.
 - An equal value is not written.
   Otherwise it goes to the agent's own set (overriding a parent's key), through the same setter as a Lua write, so key callbacks fire.
+- A perform item computes per own key the new value (0 set, 1 add, 2 subtract) in the item's type and writes it to the agent's own set unless equal. [EXE 0x852330]
 
 ### Flags [EXE]
 
@@ -456,3 +477,18 @@ A Logic node, at status 1, counts, is done, then runs `test ? perform : else`, a
   `DlgPause` and `DlgResume` pause or resume that instance's current node (0x7cdd60 → vfunc 10/11), so a nested Exchange (in a Conditional case, a Sequence element or a Parallel's first element) pauses too. [EXE 0x7cdd60]
   `DlgStopAfterNodeCompletes` sets that instance's flags (+0x70, +0x71). [EXE 0x7cace1, 0x7cae8b, 0x7cdf6b]
 - CancelChoices has RTTI in the exe but no S1 meta class. [EXE] [LOCAL]
+- A child start makes the parent's and the child's instances (a choice's input conditions take ids), executes the child in mode 1 (finders never see children), then runs its chain; an empty link starts nothing. [EXE 0x7ca740]
+- `DlgIsObjVisible` makes the object's instance (a context id and its input ids are taken), then tests its visibility; an object not found is not visible. [EXE 0x710430]
+- `DlgStop` is deferred while the manager updates; otherwise the current node is retired, the finished callbacks fire, and the instance is removed. [EXE 0x7cab40]
+- `DlgPause` and `DlgResume` set the instance's paused flag, which the executor skips; the running node (an Exchange's controller, a Wait's Time conditions) and the registered choices' Time conditions pause with it. [EXE 0x7cac70, 0x7cae40]
+- `DlgStopAfterNodeCompletes(id, b)` sets the instance's stop-after flag. [EXE 0x7cdf60]
+- The current node a query sees is the leaf through nested runs (vfunc 7). [EXE 0x70a240]
+- `DlgGetCurPlaybackController` answers the leaf Chore node's controller, else the leaf Exchange's, once played. [EXE 0x70b740]
+
+## Condition sets
+
+- A condition set is instanced as a `DlgConditionSetInstance`. [EXE 0x9c6710]
+- Its test is true when every condition is satisfied (an empty set is); every condition is tested, none short-circuits. [EXE 0x9c6890]
+- A Time condition counts real-time deltas times the active scene's time scale; duration class 2 never completes. [EXE 0x9c6a90]
+- `DlgPause` of a condition set counts the time so far, then counts nothing until resumed. [EXE 0x9c62d0]
+- An input condition's instance (`DlgConditionInstanceInput`) takes a fresh input id, unselected; its destructor removes the id from the input map. [EXE 0x9c6e20, 0x9c6f10]

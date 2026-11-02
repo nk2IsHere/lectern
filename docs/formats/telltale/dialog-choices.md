@@ -20,6 +20,7 @@ The executor these build on is in [dialog-runtime](dialog-runtime.md).
 - A Choices node's update removes its earlier registrations, registers its visible choices with their condition sets in child order, and fires choices-available if one has an input condition. [EXE 0x7c11d0, 0x7c0990]
 - Registration builds one entry (0xd8 bytes) per visible choice and runs two mode-2 evaluations on the Choices instance's own context (+0x5c).
 - Entry fields: +0x70 the Choices node id, +0x78 the child id ("Choice Object ID"). [EXE 0x7c0fc7–0x7c0fdb]
+- A Choices node at status 1 makes a throw-away instance per child for the visibility pass, keeping the visible children. [EXE 0x7beb80]
 
 #### Evaluation A [EXE 0x7cc950, 0x7cb940, 0x7c0e05]
 
@@ -29,6 +30,7 @@ The executor these build on is in [dialog-runtime](dialog-runtime.md).
   So a Conditional link target is passed over, and its case chain is searched.
 - Every S1 choice's link reaches a bit-0 node statically, but a Conditional whose diesOff cases have all died reaches none. [LOCAL]
   So Ep108 env_snowyVillage's Clutch talk (choice `94fe2aa6ccd806c2`, its two topic texts on the cases) drops out of the round once both topics are used. [EXE 0x7c0e05] [LOCAL]
+- Start, Jump and Text have bit 0 of the class-flag word clear. [EXE 0x6339c0, 0x635810, 0x53b160]
 
 #### Evaluation B [EXE 0x70c467, 0x6421d0, 0x642310]
 
@@ -68,6 +70,9 @@ The executor these build on is in [dialog-runtime](dialog-runtime.md).
 - The result is the found node's table (`Dlog`, `Type` as a Symbol, …) or nil.
 - On the treehouse every "exit" check returns nil, and a 4-choice round consumes 8 instance ids and 8 input ids after registration.
 - How CancelChoices behaves in evaluation runs is untraced. [INF]
+- The evaluation runner makes one context (one instance id) in mode 2, or 3 with update, and runs up to three update rounds; a start that isn't found takes no id. [EXE 0x7cb010]
+- `DlgCollectNodesOfType` runs the same throw-away evaluation without stop-on-first, so it returns every visible object of the type it passes, in visit order. [EXE 0x70fa90, 0x7cbc60]
+- `DlgGetChoices`' "First Line" is a mode-2 evaluation from the choice to the first visible Exchange, whose first line it answers. [EXE 0x7bf3f0]
 
 ## Child nodes and choice display props [EXE 0x70df80, 0x7119a0]
 
@@ -94,6 +99,8 @@ The executor these build on is in [dialog-runtime](dialog-runtime.md).
   Without them the reticle falls back to the agent's "Look At", whose missing Node ID makes `Reticle_OnChoicesAvailable` stop the dialog.
 
 ## Ids and state [EXE]
+- `NoteExecuted` of a diesOff visibility owner marks it died in the dialog state. [EXE 0x9e2c60]
+- `DlgClearRuntimeState` clears the execution counts, the died flags and the Sequence states. [EXE 0x709cc0]
 
 ### Instance ids
 
@@ -131,3 +138,11 @@ The executor these build on is in [dialog-runtime](dialog-runtime.md).
 - It is a runtime set like the agents' (0x55a720 → 0x55d910 creates it in the runtime location with PropertySet +0x4 bit 4), so SaveGame's per-set job saves it with the game and LoadGame restores it; ResetGame clears it first. [EXE 0x55a720, 0x55d910, 0x55bd20]
 - Sequence states, counts and died flags therefore come back with a checkpoint.
   Ep104's maze vines (`use_vinesEntrance`, a repeat-final sequence: look at, then climb) climb on the first use after a Continue from the checkpoint the look-at reached.
+
+## Node finders
+
+- An evaluation's node finder (`DlgVisitorNodeFinderCrit`) records a visited object whose class id is in its set (21 matches any). [EXE 0x641330]
+- With stop-on-first (+0x44, the factory default) it records the first match and posts a type-4 command; `DlgCollectNodesOfType` clears the flag, so every match is only recorded, in visit order. [EXE 0x641330, 0x7cbe19]
+- Its child-visit slot is the base no-op, so children are never matched. [EXE 0x978010]
+- A match stops these kinds before they update: Choices, Conditional, Chore, Exchange, Idle, Jump, Logic, Script, Sequence, Parallel, Wait. [EXE 0x7bdb60]
+- `advance` returns without walking on when a finder's match (type 4) is at the queue head. [EXE 0x7d0420]

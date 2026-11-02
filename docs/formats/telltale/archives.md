@@ -43,6 +43,7 @@ The decoded stream starts with `'4ATT', u32 nameTableSize, u32 count`, then `cou
   It is not CRC-64/XZ.
 - `X` is always 0 in S2. [LOCAL]
   In S1 it is either 0 (non-meta files, some archives) or the meta file's size without its async section, which looks like a preload size. [LOCAL] [INF]
+- The exe computes Symbols with the same CRC-64 over the ASCII-lowercased bytes. [EXE 0x64a620]
 
 ## Telltale Blowfish
 

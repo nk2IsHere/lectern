@@ -26,6 +26,9 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - S2: `mAAStatus` becomes `AutoActStatus`, and KeyframedValue gains Quaternion, Vector2, ScriptEnum and Handle<SoundData>; the reader is the same otherwise.
 
 ## Resource kinds [LOCAL]
+- A `<agent> path blocking` agent resource (`mbIsAgentResource`, `mFlags` 0x800) is built at 0x6f5160. [EXE 0x6f5160]
+- A `ChoreAgent` names its agent-properties resource after the agent (`ChoreAgent` 0x6f4b60); `Chore` finds a resource by its `mResName` Symbol at 0x6eb8b0. [EXE 0x6f4b60, 0x6eb8b0]
+- `Chore::FindAgent` (0x6eb6c0) returns the index of the agent whose name Symbol matches, case-insensitively, or −1. [EXE 0x6eb6c0]
 
 ### Animation
 
@@ -46,6 +49,7 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   For example, `cs_punchIt_2`'s 122 agents have empty `mResources`, and all of its content sits in 3 embedded chores. [LOCAL]
 - A resource no agent lists is never instantiated when its chore plays. [EXE]
   Embedded chores load inline and are registered under their `mResName` when resource `mFlags & 0x1000` (all 40 treehouse ones are), so they are reached only by name, e.g. through `Chore Scrubber - Chore` or `Struggle - Scrubbable Chore` handles. [EXE]
+- A nested instance's remap maps nested names to the parent level's names, one level only (0x6ee1b6). [EXE 0x6ee1b6]
 
 ### Master cuts [EXE 0x6eda60, 0x6ec000, 0x6ede50]
 
@@ -58,6 +62,7 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - Nested instancing (0x6ede50) does not substitute master cuts.
 - 428 of S1's chores have a master cut. [LOCAL]
 - Master cuts that name a sibling cut by CRC resolve to that sibling. [LOCAL]
+- The exe registers named embedded chores in the object cache by `mResName` at load. [EXE 0x854f57–0x854fea]
 
 ### Animations owned by props
 
@@ -86,6 +91,8 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 - **The random draws before the branch** [EXE 0x640aa0, 0xda3f94, 0x6dd991–0x6dd9f5, 0x6de341–0x6de3a5]: they use 0x640aa0 on the engine generator 0xda3f94.
   The Idle's draws (a scale in `Idle Scale Range`, a random start) happen when `Idle Force Start` < 0.
   The Idle Face's and the Eyes' draws are unconditional: time scale 0.85 + 0.3·u ([0xc4ce4c], [0xc4ce50]) and a start at u·length.
+- Every WalkAnimator chore plays with the WalkAnimator's remap: Idle at 0x6dd737, Idle Face at 0x6ddb70, Eyes at 0x6de507. [EXE 0x6dd737, 0x6ddb70, 0x6de507]
+- The animation-valued base layers' priorities are read from constants: Idle −1000 at [0xc2d424], Idle Face −1001 at [0xc2d428]; Eyes is −1000 unless bit 1 of [0xdd5a84] is set (by `WalkAnimatorUsePrioritiesVer2`). [EXE 0xc2d424, 0xc2d428, 0xdd5a84]
 
 ### Voice lines and sound events
 
@@ -135,6 +142,17 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
   `SetTime` clamps above the length (unless looping), fmod-wraps below 0, adopts the time as the length when the length is 0, and gives 0 for a negative length (the −100000 sentinel).
   A resource without a `Time` curve is time-synced: it takes the chore's time with no clamp.
 - **Empty curves:** a `KeyframedValue<float>` with no samples evaluates to 0 and is still bound by name, so an empty `Time` holds at 0 and an empty `contribution` mutes the resource. [EXE]
+- `ChoreAgentInst::Update` (0x7de590) sets every resource controller from its `Time`, `contribution` and `additive` curves at the chore's eval time, then the nested chores. [EXE 0x7de590]
+- A resource without a `Time` curve is time-synced (0x5fc4a0): its time is the chore's eval time with no clamp or wrap of its own (0x5fc440). [EXE 0x5fc4a0, 0x5fc440]
+- `CreateAgentInst` (0x7dd140) applies the remap {chore agent: outer name} case-sensitively, after {agent: scene agent}. [EXE 0x7dd140]
+- The bottom-scene fallback tests a `.scene` suffix case-sensitively (0x4341c0) and the audio-interface prefixes with a starts-with test (0x4340e0); the scene name's extension is cut at its last `.` (0x50c8c0, 0x434850). [EXE 0x4341c0, 0x4340e0, 0x50c8c0, 0x434850]
+- The five audio-interface prefix strings of the table at 0xe0ed60 are built once, at 0x7ddb8f–0x7ddf44. [EXE 0x7ddb8f–0x7ddf44]
+- A `ChoreAgent::Attachment` whose target has no scene agent writes the `Scene: Location Info` value back unchanged (0x7dedba). [EXE 0x7dedba]
+- A `ChoreAgent`'s `mFlags` 2 exempts its non-skeletal values from resource-group includes. [EXE 0x7e04fe]
+- Each resource's controller takes its time, contribution and additive weight from the resource's `Time`, `contribution` and `additive` curves every update. [EXE 0x7de590]
+- A resource without a `Time` curve is time-synced to the chore, with no clamp. [EXE 0x5fc440]
+- An empty `KeyframedValue<float>` evaluates to 0 with contribution 0. [EXE 0x5bd1d0]
+- A `ChoreAgent::Attachment` whose target resolves to no scene agent writes nothing. [EXE 0x7dedba]
 
 ## More resolved key names [LOCAL]
 
@@ -145,3 +163,26 @@ Animation (control curves): i32 ver(4); Flags; Symbol; f32 length; f32 additiveM
 | 7ed5ab1e… | `Struggle - Scrubbable Chore` |
 | 72502b1e… | `Chore Scrubber - Chore` |
 | 6e40013e… | `Sound3d: Draw Min/Max Spheres` |
+
+## Chore length
+
+- `Chore::GetComputedLength` (0x6eba10) is the latest of every enabled resource's last block end (`mBlocks` +0x94, only the last block) and its control values' `GetMaxTime`, starting from 0. [EXE 0x6eba10]
+- `GetMaxTime` (vtable slot 3) of a keyframed value is its last sample time, 0 without samples (0x5bcf30, 0x5bee80; a CompressedPathBlockingValue's base samples too); a SkeletonPoseValue answers 0 (0xa05cd0). [EXE 0x5bcf30, 0x5bee80, 0xa05cd0]
+- `Chore::SetLength` (0x6ebb00, Lua `ChoreSetLength`): a length > 0 is taken as is; −2 gives the computed length; any other value (≤ 0, NaN) gives the larger of the old and the computed length. [EXE 0x6ebb00]
+- A dialog Exchange's generated chore is a `Chore` built by its ctor (0x6ecb10), then `SetLength(100)` and `SetLength(-1)` (the computed length, 0 with no resources). [EXE 0x96ddc0, 0x6ecb10]
+
+## Lua-side chore edits
+
+- `Chore::GetComputedLength` takes the latest end over the enabled resources: the last block's end and the latest key time of their values. [EXE 0x6eba10]
+- `Chore::SetLength` with a length above 0 sets it, −2 sets the computed length, and anything else keeps the larger of the old and the computed length. [EXE 0x6ebb00]
+- `Chore::FindAgent` finds a chore agent by the Symbol of its name, so case-insensitively; −1 when there is none. [EXE 0x6eb6c0]
+- A chore's agent-named resource is the resource whose name is the agent's, matched by Symbol. [EXE 0x6eb8b0]
+- `KeyframedValue::AddSample` creates the value when the resource lacks it (its flags are set only then), inserts the sample in time order, and turns tangent mode 0 into 2. [EXE 0x769fb0]
+
+## Controllers
+
+- A fade whose start equals its target completes at once. [EXE 0x5fcfe0]
+- `FadeIn` restarts the weight at 0 and fades it to 1. [EXE 0x5fd0b0]
+- A paused or manual-time controller does not fade: the pause and manual tests come before the fade step. [EXE 0x5fd7aa, 0x5fd878]
+- An end-paused controller fires its end callbacks on the update after it reaches the end, and keeps playing. [EXE 0x5fdc74]
+- A controller's scene time scale comes from its root's bound scene (+0x7c), so a nested chore's resource controllers freeze with their chore. [EXE 0x5fcf30]

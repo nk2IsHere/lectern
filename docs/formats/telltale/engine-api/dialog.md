@@ -20,6 +20,7 @@ The executor behind these bindings is in [dialog-runtime](../dialog-runtime.md).
 - `DlgGetCurrentNode`, `DlgGetCurrentDialog` and `DlgGetCurPlaybackController` read the leaf node through nested runs; the controller exists only for an Exchange, once played.
 - `DlgPause` skips the instance and pauses its Exchange's controller and its Time conditions.
 - The director's-comments stripper removes `[…]` pairs, then `{…}` pairs, taking the spaces around each beyond one (none kept after a full stop), then trims. [EXE 0x64a840]
+- "First Line" and `SubtitleGetText` strip directions through 0x4375e0, which calls the stripper 0x64a840; each pair removal is `StripPairs` (0x434c70) with collapse. [EXE 0x4375e0, 0x64a840, 0x434c70]
 
 ### User props of an object [EXE 0x710960, 0x7bb880, 0xa0c6a0]
 

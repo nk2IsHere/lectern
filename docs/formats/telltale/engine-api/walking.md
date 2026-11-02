@@ -100,6 +100,8 @@ The walk box file format is in [scene](../scene.md) "WalkBoxes (`.wbox`)".
 - `ChorePlay` of the same chore pushes her at relativeNode × contribution (0.5 → half) whatever its time scale (2, 0.5 and 0 alike); `ControllerPause` stops the push, also while `ControllerSetTime` advances it by hand.
   [ORACLE ep103 SorenInterior ChorePlay]
 - Example: Petra's `skM1_move_petraWalkHoldPickAxe.chore` (agents `Petra`, `obj_pickaxeStoneA`) is set by `env_forestStage_cs_competition_21` (resource 18). [LOCAL]
+- `AgentGetForwardAnimVelocity` forces the root controller's contribution to 1.0 at 0x6db7f8 and restores it after reading the velocity. [EXE 0x6db7f8]
+- The WalkAnimator plays its forward chore with `Chore::Play` alone at 0x6ddfa5, so its controller stays inactive until its first activation runs the attachments. [EXE 0x6ddfa5]
 
 ### Base layers [EXE 0x6dfca0, 0x6dd2d0, 0x6dd780, 0x6de120]
 

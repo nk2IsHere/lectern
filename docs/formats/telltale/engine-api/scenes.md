@@ -86,6 +86,15 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - `ControllerIsPlaying` is active or fresh.
 - `ChorePlay(c)` plays at priority 100 and `ChorePlay(c, nil)` at 0; remap pairs follow at 3, 5, ….
   It never loops and isn't bound to a scene until `ControllerSetScene`, which scales its dt by the scene's time scale.
+- A controller's `additive` mix is 1 − `additive(t)` (0x5fc500). [EXE 0x5fc500]
+- The controller's time-scale factor S is its root's bound scene's time scale, 1 when unbound (0x5fcf30; the root holds the scene at +0x7c). [EXE 0x5fcf30]
+- A controller's contribution is its own times its parent's (0x5fdb4e), 0 once stopped. [EXE 0x5fdb4e]
+- Callback lists: end callbacks at +0x8c, activation and deactivation at +0x94, kill/finish (the removal, where AddAnimation hooks 0x95f5f0) at +0x90, fade completion at +0x98; children are listed at +0x84. [EXE]
+- `ControllerPause` (0x74b630) leaves the controller active, paused and fresh (flags 0x24). [EXE 0x74b630]
+- `FadeIn(t)` with t > 0 restarts the weight at 0 and fades it to 1 at 0x5fd0b0. [EXE 0x5fd0b0]
+- Stopping a controller (0x5fd2d0) deactivates it, zeroes its contribution and stops its children; the exe runs the +0x94 deactivation list before the removal. [EXE 0x5fd2d0]
+- `Update` (0x5fd790) runs only for an active, unpaused, self-timed controller; a paused controller that reaches its end takes flags 0x28 (0x5fd92f). [EXE 0x5fd790, 0x5fd92f]
+- At the end UpdateAll fires the end callbacks, then deactivates and finishes unless paused, finished either way (0x5fdc74–0x5fdca0); the play-frame flag is cleared at 0x5fdc61. [EXE 0x5fdc74–0x5fdca0, 0x5fdc61]
 
 ### Scene time scale [EXE 0x494be0]
 

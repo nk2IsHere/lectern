@@ -20,6 +20,12 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - Resource or chore-agent `mFlags & 1` drops every kind-4 value, the control animation's included, and every value flagged 0x400000 (the clip `Scene: Location Info` keys). [EXE 0x569bcd, 0x7df9b1]
   The test at 0x569bcd is `flags & 0xff000000 == 0x4000000` or `flags >> 22 & 1`; the same test sits at 0x7df9b1.
   The riders' idle clips in Ep104 adv_biomeMontage key an attach to "skM5_horse"/"Horse" on resources with `mFlags` 1, and in the exe the riders stay on their horses and the Location Info callback 0x4ebfa0 never fires for them. [ORACLE ep104 adv_biomeMontage]
+- A control animation's own values (meta-op 3 on the control animation) are routed by value kind like a clip's: kind 4 to the Mover, kind 5 to a property; Time, contribution, additive, the kind-7 targeted `absoluteNode` and audio parameters (33 and up) never reach the agent. [EXE 0x6ed706, 0x7df970]
+- A walk path reads the agent its `mAgentName` names in the scene: the chore agent's own name, not the remapped one. [EXE 0x84fa02, 0x498990]
+- A path blocking resource (`mFlags` 0x800) evaluates its path at its own controller's time; a path on any other resource (a `_Loco` resource) at its parent controller's, the owning chore's. [EXE 0x7e089b, 0x84edd0]
+- A `_Loco` resource's path (`CompressedPathBlockingValue`) is keyed in its chore's time, not the resource's: the value reads its parent controller's time. [EXE 0x84edd0]
+- A path's focus agent turns the walker toward it, under the key's damping. [EXE 0x84ee80]
+- A path's per-name mixer and `absoluteNode`'s meet in the Mover at the chore's priority as a weighted mean, whatever their resource priorities. [EXE 0x7da8a6]
 
 ## Property values [EXE 0x95ed30, 0x96026a]
 
@@ -28,6 +34,8 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - `0x96026a` is the point in AddAnimation where the Location Info capture into R is written. [EXE 0x96026a]
 
 ## Keyframed values
+- A `KeyframedValue<T>` curve is evaluated by 0x5bd1c0 and 0x5bd090; an empty float curve evaluates to 0 (0x5bd1d0). [EXE 0x5bd1c0, 0x5bd090, 0x5bd1d0]
+- `Quaternion::Slerp` (0x675b10) takes the shortest arc, falls back to lerp when near-parallel, does not renormalise, and extrapolates for t outside [0, 1]. [EXE 0x675b10]
 
 ### Key gaps of at most 1e-4 s hold [EXE 0x5bce40, 0x7d4ba8]
 
@@ -78,6 +86,13 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
   Axel faces the wall map, so he stands hands on hips leaning back to look up at it and scan it (chest ≈ 45°, head ≈ 67° from vertical).
   It plays whenever that idle shows: before and after `use_axel_1`, whose own 9900 pose covers it meanwhile.
   No other map-room idle has a body pose.
+- A bone entry whose bone the skeleton lacks (index −1) is skipped. [EXE 0x83c37c]
+- Its vtable is 0xc43e5c. [EXE 0xc43e5c]
+- Before the first sample, or with one sample, it is the first; at or after the last, the last (0x83c703–0x83c734); else bisection finds lo (the last sample with time ≤ t) and u = (t − lo.time) · lo.`mRecipTimeToNextSample` (0x83c739–0x83c7b7). [EXE 0x83c703–0x83c734, 0x83c739–0x83c7b7]
+- Per bone, by lo's and hi's tangents for that bone: both 2 lerp T and slerp Q (0x675b10); else a lo 1 holds lo; else uniform Catmull-Rom (0x56b470, 0x56b500: T by the cubic 0x56ad80 with u clamped to [0, 1], Q by the 0x677420 nlerp pyramid) with p0 = hi (lo mode 4), sample lo−1 (lo mode 3; lo at the start) or reflect(lo about hi), and p3 = lo (hi mode 4), sample hi+1 (hi mode 3; hi at the end) or reflect(hi about lo), where reflect(a about b) = (slerp(b.q, a.q, 2), b.t + 2(a.t − b.t)) (0x83c931–0x83cbbd). [EXE 0x675b10, 0x56b470, 0x56b500, 0x56ad80, 0x677420, 0x83c931–0x83cbbd]
+- A `BoneEntry` whose flags lack 0x200 uses the per-axis `mAnimTranslationScale` instead of the bone-length S and rotation adjust R (0x83cea0 → 0x68c790). [EXE 0x83cea0, 0x68c790]
+- A sample is 40 bytes in memory (time +0, recip +4, `DCArray<Transform>` +8, `DCArray<int>` tangents +0x18); `mRecipTimeToNextSample` is 1/(next.time − time) when that is > 1e-4, 0 otherwise, and 1 on the last sample (0x83c280). [EXE 0x83c280] [LOCAL every S1 chore SkeletonPoseValue agrees]
+- Bones the agent's skeleton lacks are skipped. [EXE 0x83c37c]
 
 ### Zero rotations in additive clips [EXE 0x83c310, 0x675830]
 
@@ -96,6 +111,7 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - At weight < 1, a persistent anchor (last frame's result) moves that far toward it each frame.
 - The additive part of the mix is then composed onto the anchor and kept there: `anchor ∘ additive`.
 - When every weight is 0 the Mover keeps its anchor.
+- The Mover blends its anchor toward the absolute mix by its weight with a translation lerp and a shortest-arc rotation slerp, `Quaternion::Slerp` (0x675b10). [EXE 0x675b10]
 
 ### Transient movers [EXE 0x7da840, 0x7da99a–0x7da9b4, 0x7daf10, 0x7daad0]
 
@@ -149,6 +165,9 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
   Ep101 has 7 such keys and Ep102 17. [LOCAL]
 - The gate runs when the Mover pulls the BlockingValue, after the frame's property flush has re-parented the node. [INF]
   So a chore that changes the agent's `Scene: Location Info` in the frame a gated clip starts is gated against the new attachment: in netherAxel_1 at 8.479 s the riders leave the carts as their walk clips, gated to no parent, start. [INF]
+- A walk path's per-name mixer meets the `absoluteNode` mixer in the Mover at the chore's priority. [EXE 0x7da8a6]
+- Targeted blocking wraps `absoluteNode` only, never a `pathDistanceNode` value. [EXE 0x7e07b2]
+- The gate agent is FindAgent of the receiving chore agent's own name, not the remapped scene agent; when no agent has that name (e.g. `default`), there is no gate and T applies. [EXE 0x9e4e90]
 
 ### T touches only the absolute slot [EXE 0x9e5110, 0x9ed610, 0x9ed86d, 0x9ed8f0, 0x9ed957]
 
@@ -192,6 +211,7 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - Under a non-empty group include the value is kept, unmasked (0x7e04f6, pref 0xdd13f8 on). [EXE 0x7e04f6, 0xdd13f8]
 - An in-place walk or run cycle (`skM1_minecraftGM_walk.anm`, 0 → (0, 0, 1.31) per 0.8 s) therefore puts the agent at its parent's origin whenever it decides the Mover. [LOCAL]
 - Authors key the blocking off only behind a camera cut: in ForestStage `cs_competition_21`, Petra stands at the origin from cut 6.3829 to cut 8.9923, behind that shot's camera. [LOCAL]
+- A clip mover gets no BlockingValue unless the resource's info holds a T (+0x14). [EXE 0x7e07d5–0x7e07e6]
 
 ## Ep102 Axel-branch cases [LOCAL]
 
@@ -203,3 +223,19 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - `fx_fireBlockFlames25` stands at (−57.5, 17.4, 1.5) on `obj_buildingTopFloatingMagnusCourtyard`; `env_magnusCourtyard_cs_nohrAxel_7` hides the building (transient Runtime: Visible false, 7.317–9.37 s, the high-angle shot between two RenderDelay cuts) but nothing hides the fire, so it floats for that shot.
 - `obj_switchRedstoneCannonMagnus_world` is made visible persistently (flags 0x5080000) by `cs_theBattleBegins_1` and `timer_dodgeMagnusFirstAttack_1` at (−36.34, 20, −86.40), the top of Magnus's tower; only `fail_launchTNTAtMagnus_1` hides it, so after `cs_magnusDefeated_1` hides the tower's own lever it stays in the air.
 - `env_magnusInterior_cs_magnusDefeated_38` keys Magnus's Game Selectable false at 0.522 s and true at 6.05 s (transient); ReticleSelection.lua only validates a selectable candidate, so a reticle already on Magnus registers at 6.05 s.
+
+## Adding samples
+
+- `KeyframedValue<T>::AddSample` (0x769fb0) inserts the key in time order; tangent 0 becomes 2; equal times keep insertion order (an insertion sort below 33 samples, `std::sort` above). [EXE 0x769fb0]
+- `ChoreAddAttachmentKey` finds the control value by name Symbol, of any type (0x568c80), and creates it when missing. [EXE 0x568c80]
+
+## `CompressedPathBlockingValue`
+
+- The chore editor's walk paths are `CompressedPathBlockingValue`s (`pathDistanceNode`, kind 4, flags 0x4080100): a `KeyframedValue<Transform>` path baked at 30 fps that faces the agent along the path, or toward a focus agent, with a damped turn; `ComputeValue` is 0x84f9b0 (vtable 0xc43cbc slot 8). [EXE 0x84f9b0, 0xc43cbc]
+- Each `CompressedPathInfoKey` holds a focus agent and bone name, a focus offset in the focus node's frame (0x84f0fd), a tangent mode (0 taken as 2 when the two-key interpolator is built, 0x850258) and `mfDampingFactor` (per second; 12.5 on every S1 key and the default without keys, 0xc42ee4). [EXE 0x84f0fd, 0x850258, 0xc42ee4] [LOCAL 168/168 S1 keys have no focus]
+- No path samples: the value writes nothing (0x84f9df); nor does it when the agent has no node (0x84fa0f). [EXE 0x84f9df, 0x84fa0f]
+- The value: (Q, T) is the path at t (0x5bdde0); Q' the facing at t from Q's forward (+Z) and the info keys, with their damping D; T += Q'·(conj(Qw)·(Tl − Tw)) for the agent node's local and world transforms (the parent correction 0x84fd77–0x84ff5f keeps only its translation); Q = normalise(slerp(previous, Q', f)) with f = dt·D, clamped to 1 (0x8500eb–0x8501c9), where previous is the Mover's rotation after its last absolute mix (Mover+0x30, 0x8500af) and dt the frame's [0xdd3cec]. [EXE 0x84fd77–0x84ff5f, 0x8500eb–0x8501c9, 0x8500af]
+- The facing (0x84f6b0): with no info keys, lookRotation(forward) (not normalised first) at damping 12.5; otherwise the key at or before t (the first before them all, 0x84af80) gives the damping, and the facing is that key's alone before the first key, at or after the last, or when the next key is within 1e-6 s or within 0.001 per component; else the two keys' facings interpolate as a fresh two-sample `KeyframedValue<Quaternion>` (0x84c0d0, samples by 0x850240, evaluated at weight 1 by 0x84b750; never reached by S1 data). [EXE 0x84f6b0, 0x84af80, 0x84c0d0, 0x850240, 0x84b750]
+- 0x84b750 has the structure of the `KeyframedValue<Transform>` rotation rules (0x675b10 for linear, 0x677420 with reflected or mode-4/3 ends). [EXE 0x84b750, 0x675b10, 0x677420] [INF the same rules]
+- One key's facing (0x84ee80) is toward the focus agent's node, or its bone (0x84ef57, 0x84f1aa), composed with the offset, when it resolves; else along the forward direction, normalised. [EXE 0x84ee80, 0x84ef57, 0x84f1aa]
+- lookRotation (0x677d10) faces +Z along a direction: yaw = atan2(x, z), pitch = −asin(y), no roll, as qY(yaw)·qX(pitch) normalised (0x675c90); a direction with |d| outside [0.999999, 1.00000095] leaves the output unwritten. [EXE 0x677d10, 0x675c90]

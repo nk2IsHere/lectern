@@ -19,11 +19,20 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - `PropertyImport*` **create** missing keys, unlike `PropertySet`.
 - `PropertyHasGlobal(set, parent[, recursive])` searches the parents **recursively** unless a third argument is given and false (nil counts as false), and is true when the set is the parent itself. [EXE 0x748ac0, 0x428c30]
   It calls IsMyParent (0x428c30); Button.lua's agent setup (dialog buttons inheriting `ui_button.prop` two levels up) depends on it.
+- `PropertyMakeLocal` is `KeyInfo_SetValue` on a fresh key in the write target (0x42d6b0): there is no equality guard, so the key callbacks are queued even for an unchanged value. [EXE 0x42d6b0]
+- `PropertyClearKeys` (0x42fbc0) drops every key-callback record of the set. [EXE 0x42fbc0]
+- `PropSet_GetKeys` (0x429a30) lists the own keys and, with parents, the parents' too, unique, in unsigned CRC order. [EXE 0x429a30]
+- `FindKeyOwner` (0x42ab50) answers the set that holds a key's effective value: the set itself, else its parents depth first. [EXE 0x42ab50]
+- `PropertySet::RemoveKey` (0x42c200) first marks the record and notifies the children that inherit the key (0x42ca00: the set's record goes dirty and the set is queued; inheriting children that don't override the key are marked too), then removes the local key. [EXE 0x42c200, 0x42ca00]
+- `ResetGame` resets a runtime set by dropping its local keys (0x42e8e0). [EXE 0x42e8e0]
+- A released runtime set has every key callback cleared (0x497100). [EXE 0x497100]
+- The key-callback test (0x428910) asks for one callback, or with none given, for any callback on the key. [EXE 0x428910]
 
 ### Embedded sets
 
 - An embedded PropertySet (a container's element, such as the prefs' DLC map entries) is one object: writes through its handle in one Lua state are there in the next. [LOCAL]
 - An embedded PropertySet whose parent handle has no resource name (such as the camera lens sets' `edc3860abf5c8615`) inherits the parent prop's embedded set for the same key. [INF]
+- An embedded set's parent handle without a name is an anonymous handle (`PropertySet::GetHandle` 0x428f20): it stands for the inheriting copy of the parent prop's embedded set for the same key, MakeKeyLocal's pattern. [EXE 0x428f20] [INF]
 
 ## Key callbacks and flushes [EXE 0x42d460]
 
@@ -32,6 +41,8 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - A **flush** runs each dirty record's callbacks as new threads with `(key Symbol, value re-read now)`.
 - Two writes before a flush give one call.
 - The flush runs its queue first in, first out (0x42d460), and a Lua key callback runs as a new thread at once.
+- The flush counter that every flush (`WaitForCallbacks`) advances is the global [0xdd97bc]. [EXE 0xdd97bc]
+- `PropProcessCallbacks(set, 1)` runs the dirty callbacks of the set and of every set that inherits from it within the call: `Scene::RestoreAgent`'s Location Info write (0x49cc0a) reaches the agent props' handler 0x4ebfa0 inside the call. [EXE 0x49cc0a, 0x4ebfa0] [INF reading of flag 1]
 
 ## The agent chain [EXE 0x49cd40, 0x4ec410]
 
@@ -67,6 +78,7 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - A Lua write during a transient animation lands in R and shows after the removal.
 - 2,515 of the slice's 3,811 "Runtime: Visible" tracks are transient, such as Axel's in cs_treeHouse_1's master cut. [LOCAL slice census]
 - Clips' own property tracks count too: the dragon costume's persistent "Scene: Location Info" attaches it to Reuben's head.
+- The apply compares the chore's mixed value with the destination set's own value, not the resolved one, so a persistent value equal to a transient E key still lands in R. [EXE 0x95ed30, 0x95eee0–0x95ef3c]
 
 ### Every transient value of a playing chore holds its E key [EXE 0x95fae0, 0x95ffa5–0x960147, 0x95ed30, 0x95ee97–0x95eede, 0x42c200]
 
@@ -77,6 +89,7 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - Ep105 New World Return: `env_newWorld_return_cs_chickenCrossing_10` has an empty transient "Scene: Location Info" on `obj_crownBenedict`, while its nested clip's persistent keys attach the crown to Isa (8.0 s) and detach it with an identity local transform (18.0 s).
   When the chore ends, the Location Info callback re-applies R's detached identity value and the crown goes to the scene origin, out of the shot, though "Runtime: Visible" is back to R's true.
   [ORACLE ep105 env_newWorld_return_cs_chickenCrossing_10]
+- AddAnimation skips the transient keys the agent's props don't define (0x95ffc0): they get no E key, no base write and no removal callback. [EXE 0x95ffc0]
 
 ### A transient Location Info value first captures the agent's placement into R [EXE 0x960164–0x96026f, 0x4d6b80, 0x6d8ce0, 0x4d6b00]
 

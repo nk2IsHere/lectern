@@ -9,6 +9,11 @@ The chore layout is in [chore.md](chore.md); value kinds, keyframed evaluation a
 - Bone-group masks come from the skeleton's `mResourceGroupMembership`, applied at each nesting level. [EXE]
 - Under a non-empty include, non-skeletal values (properties) are dropped unless the pref "Chore Agent Group Filter Includes Nonskeleton" is on or the receiving chore agent has `mFlags & 2`. [EXE]
   S1's `project_general.prop` turns the pref on, so they are kept. [LOCAL project_general.prop]
+- A value's mixer (traced for floats at 0x926aa0, inferred for other types): entries under 1e-5 weight are dropped; the rest group by priority, highest first, ties in insertion order (0x6b3680). [EXE 0x926aa0, 0x6b3680] [INF other value types]
+- A group is Σ(wᵢ/Σw)·vᵢ at weight W = min(1, max wᵢ) (blendGroup 0x9ecb30); groups are taken highest first until the running maximum weight exceeds 0.99999 (the stop test of 0x9ed610). [EXE 0x9ecb30, 0x9ed610]
+- The groups then combine bottom-up (0x9ed2d0): the lowest group is the base and each higher group lerps in by W / maxW; the output weight (coverage) is maxW, so a chore faded to w scales its output, not its groups' relative weights. [EXE 0x9ed2d0]
+- Additive entries add aᵢ·wᵢ·remA, where each group scales remA for the groups below it by min(1 − (1 − additiveMixᵢ)·wᵢ); a mixer's out.additiveMix is the product of its groups' masks. [EXE 0x9ed610]
+- Groups combine bottom-up: the lowest group is the base, each higher group lerps in by its weight over the largest group weight, and the output weight is that largest weight; the float mixer combines the same way. [EXE 0x9ed2d0, 0x926aa0]
 
 ## Several controllers on one property at one priority average
 
@@ -102,18 +107,21 @@ The chore layout is in [chore.md](chore.md); value kinds, keyframed evaluation a
   The remaining additive is multiplied by each group's mask, and once a full group (weight > 0.99999) has left less than 1e-5 the walk stops at that group.
   The result is the last full group walked (the last group walked when none is full), so a higher chore fading in takes the attachment only at full weight.
   The groups walked after it only blend their world placement into it (0x92dec0–0x92e136). [EXE 0x92dec0, 0x92e136]
-- So a nested chore resource whose `additive` curve is 0 (mask 0) at full weight holds the attach against every higher-priority Location Info key. [ORACLE ep108 adv_snowyVillage use_Slab]
+- So a nested chore resource whose `additive` curve is 1 (additive mix 0, so mask 0) at full weight holds the attach against every higher-priority Location Info key. [ORACLE ep108 adv_snowyVillage use_Slab]
   Ep108 adv_snowyVillage's `use_Slab` blocker plays `skM1_idle_gladiatorHoldsLukasJournal`, whose clip attaches `obj_bookOpenable` to "GladiatorMaleA" (no such agent: the handler 0x4ebfa0 would detach it to the origin), over the free walk's nested book idle that attaches it to Slab. [EXE 0x4ebfa0]
   The callback sees only Slab values; the idle at −999, −500 or 0 over the free walk, the free walk at contribution 0.3, or a live GladiatorMaleA agent all leave the book on Slab.
   The idle at −1000, or alone, detaches it; over a top-level book idle without an additive curve the higher chore wins at 0.
 - The weight test: the Slab book idle at priority 0 under the gladiator idle at 5 keeps the book on Slab at the gladiator's contributions 0.1, 0.3, 0.49, 0.51 and 0.9 (its world placement moving by under 6 cm) and detaches it at 1. [ORACLE ep108 adv_snowyVillage book weights]
 - A dialog's crossfade into a clone of its chore therefore keeps the old instance's attachments until the clone is full. [EXE]
   Ep106 swamp `amb_skeletonArrowDodge_1` (the clone at priority 9900 fading in over the old instance at 9899) leaves `obj_arrowHero01` in the scene, and Ep105 jungle `amb_stopClosingDoors_1` leaves the diamond sword on Jesse.
+- Per entry the value is read through 0x402770; each entry's mask 1 − (1 − additiveMix)·weight is computed at 0x92db24; closing a group multiplies the remaining additive by its mask (0x92d5d8); the walk's end test is at 0x92d894; the chosen group is copied whole, attachment included, at 0x92de1e–0x92de4e. [EXE 0x402770, 0x92db24, 0x92d5d8, 0x92d894, 0x92de1e–0x92de4e]
+- That the walk goes from the lowest priority up, ties in insertion order, is inferred from the oracle's results; the code reading of the list order is open. [INF]
 
 ## Voice lines [EXE 0x626edf]
 
 - A LanguageRes resource's controller runs at priority 10000 (0x626edf), whatever its `mPriority`. [EXE 0x626edf]
 - Its lip-sync clip's values (`Speaker - Mouth Shape`) enter the speaker's mixers there, so lip sync beats mood mouths (95/98) for the whole line.
+- A voice resource with `mFlags` & 0x2 or 0x400 plays no lip-sync clip. [EXE 0x627054]
 
 ## A chore adds no pose before its first resource update
 
@@ -132,6 +140,8 @@ The chore layout is in [chore.md](chore.md); value kinds, keyframed evaluation a
 ## Procedural_LookAt [EXE] [LOCAL] [FOOTAGE D1]
 
 The resource type CRC is `bc6b9f28cc33a947` = CRC64("Procedural_LookAt").
+- A look-at's value is a SkeletonPose value: only its axis chores' joints reach the agent, as additive entries at the resource's priority and bone mask. [EXE 0x8247d0]
+- A Procedural_LookAt's X and Y axis chores are instanced at 0x825a33 → 0x8247d0, each as a nested instance on its own manual controller under the resource's, with its `default` agent the owner. [EXE 0x825a33, 0x8247d0]
 
 ### Settings [EXE 0x826e4c, 0x4949e0, 0x499cf0]
 
@@ -162,6 +172,7 @@ The resource type CRC is `bc6b9f28cc33a947` = CRC64("Procedural_LookAt").
 - Each axis chore (on a manual controller) is set to (x + 1)/2 of its length, and an animation axis to that fraction.
 - The axis chores' additive clip values enter the agent's mix as additive entries at the resource's priority and group mask.
 - A missing target keeps the last times.
+- When the solver has no input (no target position), the look-at keeps its last axis times. [EXE 0x8299b0]
 
 ### Rotate Host Node [EXE 0x825a94–0x825b4c, 0x829650, 0x829410, 0x8287fa–0x828b96, 0x825450]
 
@@ -174,6 +185,9 @@ The resource type CRC is `bc6b9f28cc33a947` = CRC64("Procedural_LookAt").
   So with the private node d is P in the host's parent frame.
 - The private node's value holds when nothing drives it, and a partly covered value blends from it, as other skeleton nodes do. [INF]
 - Users in the data: Ep101 `jesse_lookAt` (head, spine0/2/3) and the zombies' and endermen's `*_lookAt_combat` (spine0); Ep102 Calvin and IntellectualMaleB in EllieCourtyard (head, ±30/−20..35, 300°/s), and Magnus at the temple. [LOCAL]
+- Inside Solve's Rotate Host branch, the host node's measuring frame (its world from the final pose with the local rotation set to identity) is built at 0x82881f–0x828b3e. [EXE 0x82881f–0x828b3e]
+- A private look-at node sits between the host joint and its parent with a zero translation, so the host's local becomes (P·Q, P·T); the absolute pose, stage 0's source, reads bones only and does not see the private node. [EXE 0x824e00]
+- Rotate Host Node without Use Private Node writes the host joint's own value. [EXE 0x829775]
 
 ### Targets [EXE 0x6df620–0x6df8a7, 0x6dfca0, 0x6dfeeb, 0x42c6a0, 0x402620, 0x512500, 0x512b40]
 
