@@ -3,12 +3,11 @@
   "packages": {
     "apps/mcsm_player": {
       "flutter:close_sinks": 1,
-      "flutter:curly_braces_in_flow_control_structures": 1,
       "flutter:deprecated_member_use": 1,
-      "flutter:directives_ordering": 22,
+      "flutter:directives_ordering": 13,
       "flutter:implementation_imports": 1,
       "flutter:prefer_final_locals": 1,
-      "flutter:unawaited_futures": 9,
+      "flutter:unawaited_futures": 7,
       "flutter:unintended_html_in_doc_comment": 3
     },
     "apps/mcsm_shadow": {
@@ -54,12 +53,11 @@
       "dart:directives_ordering": 4
     },
     "packages/mcsm_game": {
-      "dart:directives_ordering": 56,
+      "dart:directives_ordering": 12,
       "dart:library_private_types_in_public_api": 1,
       "dart:prefer_final_locals": 12,
       "dart:prefer_single_quotes": 3,
-      "dart:unintended_html_in_doc_comment": 2,
-      "dart:unused_import": 1
+      "dart:unintended_html_in_doc_comment": 1
     },
     "packages/mcsm_look": {
       "dart:directives_ordering": 4,
