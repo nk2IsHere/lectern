@@ -1,0 +1,133 @@
+// Stepping the sim: the isolate's pipelined frames, the drain before a
+// request that reads the game, and the sim's timings.
+part of 'session.dart';
+
+extension _SessionStep on Session {
+  /// Applies the frame requested ahead, if any (before a fast-forward or a
+  /// request that reads the game: every snapshot is applied in order).
+  Future<void> _drain() async {
+    // A step in flight applies its frame and may ask for the next one:
+    // wait for it, so no snapshot is applied out of order.
+    for (var s = _stepping; s != null; s = _stepping) {
+      await s;
+    }
+    // A switch whose sounds were due with the next step: skipped like a
+    // held frame's (a fast-forward or close follows).
+    _presentDue = false;
+    final next = _next;
+    if (next == null) return;
+    _next = null;
+    final f = await next;
+    view.apply(f.core);
+    // A held frame's bridge is skipped (a fast-forward or close follows;
+    // the next update starts what plays then).
+    if (f.draw case final d?) view.applyDraw(d);
+  }
+
+  /// One frame across isolates: the frame asked for last (pipelined) or now,
+  /// applied as [step] applies one; pipelined, the next is asked for once the
+  /// hosts synced, so its tick runs while this frame is drawn.
+  Future<void> _stepIsolate(double dt) async {
+    final sim = this.sim as IsolateSim;
+    if (_presentDue) {
+      // The step after a switch: the new host's first picture was painted
+      // (its first draw can block for most of a second: textures, shadow
+      // maps), so the game's sounds start now, with it on screen, as the
+      // exe's blocking scene load starts them after the load. The game
+      // doesn't tick in this step.
+      _presentDue = false;
+      final (after, draw) = await sim.present(drawRequest, trace: traceDraw);
+      _log(
+        'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
+        '${hosts.current?.sceneFile ?? 'no 3D scene'} on screen; the '
+        "game's sounds start now",
+      );
+      if (pipelined) {
+        (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+      }
+      view.applyDraw(draw);
+      _timings(after.timings);
+      _timings(draw.timings);
+      trace = after.trace;
+      return;
+    }
+    final wait = Stopwatch()..start();
+    final painted = UiWork.paintMicros;
+    final f = await (_next ?? sim.frame(dt, drawRequest, trace: traceDraw));
+    // The UI isolate waited this long for the sim (idle, not its work); a
+    // Flutter frame painted meanwhile is its own sections, not the wait.
+    awaitedMs = wait.elapsedMicroseconds / 1000;
+    onTiming?.call(
+      'sim.wait',
+      awaitedMs - (UiWork.paintMicros - painted) / 1000,
+    );
+    _next = null;
+    _dt = f.dt;
+    final applySw = Stopwatch()..start();
+    view.apply(f.core);
+    onTiming?.call('view.apply', applySw.elapsedMicroseconds / 1000);
+    onPhases?.call(f.core.phases);
+    _timings(f.core.timings);
+    final held = Stopwatch()..start();
+    if (episode) await syncHosts();
+    onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);
+    if (f.after == null) {
+      _log(
+        'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
+        '${hosts.current?.sceneFile ?? 'no 3D scene'} shown after '
+        "${held.elapsedMilliseconds} ms; the game's sounds start with the "
+        'next step',
+      );
+      // Drawn now without the bridge (the game's sounds); `present` runs
+      // them at the next step, once this picture was painted.
+      final sw = Stopwatch()..start();
+      particles?.step(f.dt);
+      for (final h in _over3d) {
+        h.particles.step(f.dt);
+      }
+      onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+      final draw = await sim.draw(drawRequest);
+      view.applyDraw(draw);
+      _timings(draw.timings);
+      _presentDue = true;
+      return;
+    }
+    if (pipelined) {
+      // Awaited by the next step; a sim crash before then must not be an
+      // uncaught error (the zone would end the app): the step shows it.
+      // Asked before this frame's particles step (they post nothing to the
+      // game), so the sim's tick starts as soon as the hosts synced (perf4).
+      (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
+    }
+    final sw = Stopwatch()..start();
+    particles?.step(f.dt);
+    for (final h in _over3d) {
+      h.particles.step(f.dt);
+    }
+    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
+    final (after, draw) = (f.after!, f.draw!);
+    final drawSw = Stopwatch()..start();
+    view.applyDraw(draw);
+    onTiming?.call('view.applyDraw', drawSw.elapsedMicroseconds / 1000);
+    _timings(after.timings);
+    _timings(draw.timings);
+    trace = after.trace;
+  }
+
+  /// The game's draw answers now (inline; the isolate's come with its
+  /// frames).
+  void _draw() {
+    if (!sim.inline) return;
+    final d = sim.draw(drawRequest) as DrawFrame;
+    view.applyDraw(d);
+    _timings(d.timings);
+  }
+
+  void _timings(List<(String, double)> ts) {
+    final f = onTiming;
+    if (f == null) return;
+    for (final (k, ms) in ts) {
+      f(k, ms);
+    }
+  }
+}

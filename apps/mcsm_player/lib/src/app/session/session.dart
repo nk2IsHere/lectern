@@ -30,6 +30,10 @@ import '../launch/args.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
 
+part 'session_apply.dart';
+part 'session_hosts.dart';
+part 'session_step.dart';
+
 /// A loaded slice, the game simulation running S1's Lua on it ([sim]), the
 /// player's view of the game ([view], perf plan C2) and the binding between
 /// them. Both modes step it.
@@ -50,22 +54,6 @@ class Session {
     load: _loadHost,
     dispose: (h) => h.dispose(),
   );
-
-  Future<SceneHost> _loadHost(String sceneFile) async {
-    final h = await SceneHost.load(
-      view,
-      _args,
-      sceneFile,
-      episode: episode,
-      log: _log,
-    );
-    h.look?.onLap = (name, ms) => onTiming?.call(name, ms);
-    h.look?.shadows?.onLap = (name, ms) => onTiming?.call(name, ms);
-    if (_screen case (final w, final hh)) {
-      h.look?.setScreen(w * h.renderScale, hh * h.renderScale);
-    }
-    return h;
-  }
 
   /// Whether [sceneFile] is a 3D scene the player hosts.
   bool _is3d(String sceneFile) => isHosted3d(view.slice, sceneFile);
@@ -134,17 +122,6 @@ class Session {
     if (uiAssets) await _syncUi();
   }
 
-  /// [h]'s warm-up frame (SceneHost.prewarm), once, timed as `load.prewarm`.
-  Future<void> _prewarm(SceneHost h) async {
-    if (h.warmed) return;
-    final sw = Stopwatch()..start();
-    final (w, hh) = _screen ?? (0.0, 0.0);
-    await h.prewarm(width: w, height: hh);
-    final ms = sw.elapsedMicroseconds / 1000;
-    onTiming?.call('load.prewarm', ms);
-    _log('prewarm ${h.sceneFile}: ${ms.toStringAsFixed(1)} ms');
-  }
-
   /// Whether the UI scenes draw from their own assets (REPORT-ui-from-assets
   /// P1): `--ui=assets`, by default when the slice has UI .fscene files.
   late final bool uiAssets =
@@ -156,25 +133,6 @@ class Session {
   /// scene order (layer, render priority, activation).
   final _ui = <String, SceneHost>{};
   final _uiLoading = <String, Future<SceneHost>>{};
-
-  Future<void> _syncUi() async {
-    final want = <String, String>{};
-    for (final sc in view.active) {
-      final info = view.slice.sceneList
-          .where((x) => x.name.toLowerCase() == sc.name.toLowerCase())
-          .firstOrNull;
-      if (info == null || info.kind != 'ui' || info.fscene == null) continue;
-      want[sc.name.toLowerCase()] = sc.name;
-    }
-    for (final MapEntry(:key, value: name) in want.entries) {
-      if (_ui.containsKey(key)) continue;
-      final h = _ui[key] = await (_uiLoading[key] ??= _loadHost(name));
-      _uiLoading.remove(key);
-      if (_args.prewarm) await _prewarm(h);
-    }
-    // UI hosts stay loaded: UI scenes come and go every struggle or popup
-    // and are small; only active ones draw.
-  }
 
   /// Loads and warms up the host of every UI scene the slice has, before
   /// play (real time, the user's decision of 2026-10-16): a UI scene the
@@ -219,9 +177,6 @@ class Session {
   }
 
   final _uiNoted = <String>{};
-  void _uiNote(String m) {
-    if (_uiNoted.add(m)) _log('ui: $m');
-  }
 
   /// Realizes every pending runtime-created agent of the shown hosts
   /// (capture frames).
@@ -544,120 +499,9 @@ class Session {
   /// The sim isolate's crash, if it died (the panel stays live).
   String? get simError => _crashed();
 
-  /// Applies the frame requested ahead, if any (before a fast-forward or a
-  /// request that reads the game: every snapshot is applied in order).
-  Future<void> _drain() async {
-    // A step in flight applies its frame and may ask for the next one:
-    // wait for it, so no snapshot is applied out of order.
-    for (var s = _stepping; s != null; s = _stepping) {
-      await s;
-    }
-    // A switch whose sounds were due with the next step: skipped like a
-    // held frame's (a fast-forward or close follows).
-    _presentDue = false;
-    final next = _next;
-    if (next == null) return;
-    _next = null;
-    final f = await next;
-    view.apply(f.core);
-    // A held frame's bridge is skipped (a fast-forward or close follows;
-    // the next update starts what plays then).
-    if (f.draw case final d?) view.applyDraw(d);
-  }
-
   /// A frame that switched the shown scene was drawn with its new host but
   /// without the game's sounds: they start (`present`) at the next step.
   bool _presentDue = false;
-
-  /// One frame across isolates: the frame asked for last (pipelined) or now,
-  /// applied as [step] applies one; pipelined, the next is asked for once the
-  /// hosts synced, so its tick runs while this frame is drawn.
-  Future<void> _stepIsolate(double dt) async {
-    final sim = this.sim as IsolateSim;
-    if (_presentDue) {
-      // The step after a switch: the new host's first picture was painted
-      // (its first draw can block for most of a second: textures, shadow
-      // maps), so the game's sounds start now, with it on screen, as the
-      // exe's blocking scene load starts them after the load. The game
-      // doesn't tick in this step.
-      _presentDue = false;
-      final (after, draw) = await sim.present(drawRequest, trace: traceDraw);
-      _log(
-        'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
-        '${hosts.current?.sceneFile ?? 'no 3D scene'} on screen; the '
-        "game's sounds start now",
-      );
-      if (pipelined) {
-        (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
-      }
-      view.applyDraw(draw);
-      _timings(after.timings);
-      _timings(draw.timings);
-      trace = after.trace;
-      return;
-    }
-    final wait = Stopwatch()..start();
-    final painted = UiWork.paintMicros;
-    final f = await (_next ?? sim.frame(dt, drawRequest, trace: traceDraw));
-    // The UI isolate waited this long for the sim (idle, not its work); a
-    // Flutter frame painted meanwhile is its own sections, not the wait.
-    awaitedMs = wait.elapsedMicroseconds / 1000;
-    onTiming?.call(
-      'sim.wait',
-      awaitedMs - (UiWork.paintMicros - painted) / 1000,
-    );
-    _next = null;
-    _dt = f.dt;
-    final applySw = Stopwatch()..start();
-    view.apply(f.core);
-    onTiming?.call('view.apply', applySw.elapsedMicroseconds / 1000);
-    onPhases?.call(f.core.phases);
-    _timings(f.core.timings);
-    final held = Stopwatch()..start();
-    if (episode) await syncHosts();
-    onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);
-    if (f.after == null) {
-      _log(
-        'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
-        '${hosts.current?.sceneFile ?? 'no 3D scene'} shown after '
-        "${held.elapsedMilliseconds} ms; the game's sounds start with the "
-        'next step',
-      );
-      // Drawn now without the bridge (the game's sounds); `present` runs
-      // them at the next step, once this picture was painted.
-      final sw = Stopwatch()..start();
-      particles?.step(f.dt);
-      for (final h in _over3d) {
-        h.particles.step(f.dt);
-      }
-      onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-      final draw = await sim.draw(drawRequest);
-      view.applyDraw(draw);
-      _timings(draw.timings);
-      _presentDue = true;
-      return;
-    }
-    if (pipelined) {
-      // Awaited by the next step; a sim crash before then must not be an
-      // uncaught error (the zone would end the app): the step shows it.
-      // Asked before this frame's particles step (they post nothing to the
-      // game), so the sim's tick starts as soon as the hosts synced (perf4).
-      (_next = sim.frame(dt, drawRequest, trace: traceDraw)).ignore();
-    }
-    final sw = Stopwatch()..start();
-    particles?.step(f.dt);
-    for (final h in _over3d) {
-      h.particles.step(f.dt);
-    }
-    onTiming?.call('particles', sw.elapsedMicroseconds / 1000);
-    final (after, draw) = (f.after!, f.draw!);
-    final drawSw = Stopwatch()..start();
-    view.applyDraw(draw);
-    onTiming?.call('view.applyDraw', drawSw.elapsedMicroseconds / 1000);
-    _timings(after.timings);
-    _timings(draw.timings);
-    trace = after.trace;
-  }
 
   /// The last step's wall time awaiting the sim's frame (ms; 0 inline).
   double awaitedMs = 0;
@@ -716,23 +560,6 @@ class Session {
     // A frame asked for ahead shows the host its own scene list picks.
     predictShown: pipelined && episode,
   );
-
-  /// The game's draw answers now (inline; the isolate's come with its
-  /// frames).
-  void _draw() {
-    if (!sim.inline) return;
-    final d = sim.draw(drawRequest) as DrawFrame;
-    view.applyDraw(d);
-    _timings(d.timings);
-  }
-
-  void _timings(List<(String, double)> ts) {
-    final f = onTiming;
-    if (f == null) return;
-    for (final (k, ms) in ts) {
-      f(k, ms);
-    }
-  }
 
   /// Whether each step reads the run trace's game fields (real time).
   bool traceDraw = false;
@@ -832,119 +659,8 @@ class Session {
   final _cursorImages = <String, ui.Image?>{};
   final _cursorLoading = <String>{};
 
-  ui.Image? _cursorImage(String stem) {
-    if (_cursorImages.containsKey(stem)) return _cursorImages[stem];
-    if (_cursorLoading.add(stem)) {
-      () async {
-        ui.Image? image;
-        final f = File('${_args.slice}/textures/$stem.png');
-        if (f.existsSync()) {
-          final codec = await ui.instantiateImageCodec(await f.readAsBytes());
-          image = (await codec.getNextFrame()).image;
-        } else {
-          _uiNote('cursor texture $stem: not in the slice');
-        }
-        _cursorImages[stem] = image;
-      }();
-    }
-    return null;
-  }
-
   /// Draw the session cursor (real time; the OS pointer is hidden).
   bool showCursor = false;
-
-  /// Applies each active UI host and each other drawn 3D host (its binding
-  /// and look, its own camera) and orders the draws as the exe's frame loop
-  /// does (0x482ba0: by Scene Render Layer, then render priority, then
-  /// activation; hidden scenes are skipped).
-  void _applyUi() {
-    final rt = runtime;
-    final draws = <(int, int, int, Scene, Camera, LookBinding?)>[];
-    final over = {for (final h in _over3d) h.sceneFile.toLowerCase(): h};
-    for (final (i, sc) in view.active.indexed) {
-      final o = over[sc.name.toLowerCase()];
-      final h = o ?? _ui[sc.name.toLowerCase()];
-      if (h == null || sc.hidden) continue;
-      h.binding.apply(
-        rt.states,
-        (agent, key) => rt.properties(agent)[key],
-        viewAgents: view.propertyAgents,
-        propertyAgents: [
-          ...view.visibilityChanged,
-          if (!h.applied) ...h.binding.agentNames,
-        ],
-        versionOf: (agent) => propertyVersion(rt, agent),
-      );
-      h.applied = true;
-      h.syncRuntimeAgents(view, _args.slice);
-      h.applyTextures(view);
-      final view0 = view.cameras[sc.name.toLowerCase()];
-      if (view0 == null) {
-        _uiNote('${sc.name}: no camera');
-        continue;
-      }
-      final camera = sceneCamera(h.binding, view0);
-      if (camera == null) {
-        _uiNote('${sc.name}: camera ${view0.agent} has no node');
-        continue;
-      }
-      h.binding.faceCamera(camera);
-      h.look
-        ?..renderQuality = view.renderQuality
-        ..update(activeCamera: view0.agent, dt: _dt, camera: camera);
-      if (o != null) o.particles.apply(camera);
-      h.worldText.apply(camera: camera);
-      final layer = sceneRenderLayer(view.slice, sc.name);
-      draws.add((layer, sc.renderPriority, i, h.scene, camera, o?.look));
-    }
-    draws.sort((a, b) {
-      final l = a.$1.compareTo(b.$1);
-      if (l != 0) return l;
-      final p = a.$2.compareTo(b.$2);
-      return p != 0 ? p : a.$3.compareTo(b.$3);
-    });
-    _uiDraws = [for (final d in draws) (d.$4, d.$5, d.$6)];
-  }
-
-  /// The frame's final anti-aliasing (docs/formats/visual.md
-  /// "Anti-aliasing"): the game's choice (0x66c8f0: SMAA at the top render
-  /// quality level with the prefs' "FX anti-aliasing" on, FXAA below it,
-  /// none with it off) or `--aa`. The exe runs it once, on the back buffer,
-  /// after the last scene of the first unbroken run (in draw order) of
-  /// scenes that take it (0x482dd3, 0x4854ac: a scene runs it when the next
-  /// one does not take it), so the scenes drawn after it (the UI) are not
-  /// anti-aliased. Our scenes draw as separate layers, so each scene of
-  /// that run gets the pass on its own layer.
-  void _assignAntiAliasing(bool shownHasCamera) {
-    final mode = switch (_args.aa) {
-      'smaa' => FinalAntiAliasing.smaa,
-      'fxaa' => FinalAntiAliasing.fxaa,
-      'off' => FinalAntiAliasing.none,
-      _ => view.antiAliasing,
-    };
-    final cur = hosts.current;
-    final byScene = {
-      for (final h in [..._over3d, ..._ui.values]) h.scene: h,
-    };
-    // Draw order: the shown 3D scene, then the UI and other 3D scenes in
-    // the exe's order.
-    final drawn = <(SceneHost, bool)>[
-      if (cur != null && drawScene) (cur, shownHasCamera),
-      for (final (scene, _, _) in _uiDraws)
-        if (byScene[scene] case final h?) (h, true),
-    ];
-    final takers = <SceneHost>{};
-    for (final (h, hasCamera) in drawn) {
-      if (h.takesAntiAliasing(hasCamera: hasCamera)) {
-        takers.add(h);
-      } else if (takers.isNotEmpty) {
-        break;
-      }
-    }
-    for (final h in [?cur, ..._over3d, ..._ui.values]) {
-      h.setAntiAliasing(takers.contains(h) ? mode : FinalAntiAliasing.none);
-    }
-  }
 
   /// Writes the latest chore output into the scene and returns the camera to
   /// render with (null before any camera is active).
@@ -1021,19 +737,6 @@ class Session {
     onTiming?.call('look.preApply', sw.elapsedMicroseconds / 1000);
     presenting = shown;
     return camera;
-  }
-
-  /// A preloaded 3D host not shown yet does part of its look's first update
-  /// each frame ([LookBinding.preApply], within [_preApplyBudget]), so the
-  /// frame that shows it applies only what changed since.
-  void _preApplyHosts() {
-    for (final h in hosts.all) {
-      if (h.applied || identical(h, hosts.current)) continue;
-      final l = h.look;
-      if (l == null || l.preApplied) continue;
-      l.preApply(_preApplyBudget);
-      return;
-    }
   }
 
   static const _preApplyBudget = Duration(microseconds: 800);
