@@ -1,0 +1,224 @@
+part of 'session.dart';
+
+extension GameSessionFrame on GameSession {
+  /// The trigger update (0x6d83a0, frame step 18, after the NavCams).
+  void updateTriggers() {
+    placeStamp++;
+    for (final t in [...triggers]) {
+      if (t.agent.alive) t.update();
+    }
+  }
+
+  /// NavCam::UpdateAll (0x815a70, frame step 18): an active NavCam (the
+  /// scene camera, or "Always Active") updates; an inactive one pauses and,
+  /// with "Reset on Activate", snaps when it next updates.
+  void updateNavCams() {
+    for (final nc in [...navCams.values]) {
+      final a = nc.agent;
+      if (!a.alive) {
+        navCams.remove(a);
+        continue;
+      }
+      if (!a.isCamera) continue;
+      if (!nc.alwaysActive && a.scene.camera != a) {
+        nc.controller?.pause();
+        if (nc.resetOnActivate) nc.reset = true;
+        continue;
+      }
+      nc.update(dt);
+      nc.reset = false;
+    }
+  }
+
+  /// The preloader's dialog lookahead: every instance whose leaf node
+  /// changed since the last frame walks the branches ahead of it.
+  void _lookAhead(Preloader p) {
+    if (_lookedAt.isNotEmpty) {
+      final live = dlg.instanceIds.toSet();
+      for (final id in [..._lookedAt.keys]) {
+        if (live.contains(id)) continue;
+        _lookedAt.remove(id);
+        p.endLookAhead(id);
+      }
+    }
+    for (final id in dlg.instanceIds) {
+      final node = dlg.currentNode(id);
+      final doc = dlg.currentDialog(id);
+      if (node == null || doc == null) continue;
+      if (identical(_lookedAt[id], node)) continue;
+      _lookedAt[id] = node;
+      p.lookAhead(id, doc, node);
+    }
+  }
+
+  /// The session is going: the pool closes (queued jobs fail, running ones
+  /// are dropped when they finish) and the slice stops preloading.
+  void stopPreloading() {
+    slice.jobs?.close();
+    slice
+      ..jobs = null
+      ..onPrefetched = null;
+    preloader = null;
+  }
+
+  LuaContext _newLua() {
+    final ctx = LuaContext(this);
+    onNewLua?.call(ctx);
+    return ctx;
+  }
+
+  void _step(String p) {
+    phase = p;
+    onPhase?.call(p);
+  }
+
+  /// One frame (0x655f90; REPORT-engine Q1). [step] replaces the frame's
+  /// dt.
+  void tick([double? step]) {
+    if (step != null) dt = step;
+    onTick?.call(dt);
+    // Last frame's footsteps went to the sound system after that frame.
+    runtime.footsteps.clear();
+    runtime.luaSounds.clear();
+    frame++;
+    // Past the boot frames, a synchronous load is a hitch (a frame waited).
+    if (frame == 3) slice.warm = true;
+    clock = f32(clock + dt);
+    if (dt > 0) {
+      _frameTimes.add(dt);
+      if (_frameTimes.length > 64) _frameTimes.removeAt(0);
+    }
+    _step('controllers');
+    runtime.advanceControllers(dt);
+    if (dt > 0) {
+      for (final c in [...animations]) {
+        c.advance(dt);
+        if (c.finished) animations.remove(c);
+      }
+      lua.reapControllers();
+    }
+    if (dt <= 0) {
+      phase = '';
+      return;
+    }
+    _step('flush1');
+    flush();
+    if (godMode || _godWasOn) _applyGodMode();
+    _step('input');
+    dispatchInput(this);
+    _step('flush2');
+    flush();
+    _step('scenes');
+    scenes.process(dt);
+    _step('agentSetup');
+    // Step 9's 0x4ee940 (0x6561d0): agents still queued, i.e. made while
+    // the last queued agent of an activation's pass was set up; returns at
+    // once on an empty queue (agents made outside a pass are set up inside
+    // AgentCreate).
+    scenes.runSetup();
+    _step('saveLoad');
+    _processResetGame();
+    _step('scripts');
+    scriptManagerStep();
+    _step('flush3');
+    flush();
+    _step('flush4');
+    flush();
+    _step('chores');
+    runtime.updateChoreValues();
+    _step('apply');
+    runtime.applyChoreProperties(order: _creationRank);
+    _applyChoreTextures();
+    _step('flush5');
+    flush();
+    _checkCameras();
+    _step('navcams');
+    updateNavCams();
+    // Mover::UpdateAll (0x7dba80) between the NavCams and the triggers:
+    // the nodes hold this frame's chore placement for everything after
+    // (triggers, dialogs, WalkAnimators, EnginePostUpdate's cut detector).
+    _step('movers');
+    runtime.updateMovers(dt: dt);
+    // The skeleton poses (and the look-ats in them) as the exe's lazy
+    // SkeletonInstance update mixes them at their first use in the frame,
+    // which comes after the Movers: the Footsteps2 periodic's foot nodes
+    // (step 19) for walking characters, else the render.
+    runtime.updatePoses();
+    _step('triggers');
+    updateTriggers();
+    _step('periodics');
+    for (final p in [...periodics]) {
+      if (!p()) periodics.remove(p);
+    }
+    subtitles.update();
+    // PathMovers (Periodics, step 19), ahead of the DlgManager.
+    for (final pm in [...pathMovers.values]) {
+      if (!pm.agent.alive) {
+        pathMovers.remove(pm.agent)?.stop();
+        continue;
+      }
+      pm.update(dt);
+    }
+    dlg.update();
+    if (preloader case final p?) _lookAhead(p);
+    runtime.idle.step(dt);
+    // WalkAnimator::UpdateAll (step 20, 0x6dc1c0).
+    for (final wa in [...walkAnimators.values]) {
+      if (!wa.agent.alive) {
+        walkAnimators.remove(wa.agent)?.dispose();
+        continue;
+      }
+      wa.update(dt);
+    }
+    _step('postUpdate');
+    if (postUpdate) {
+      final fn = lua.vm.globals.get('EnginePostUpdate');
+      if (fn is LuaFunction) lua.sm.pcallMain(fn, const []);
+    }
+    _step('flush6');
+    flush();
+    _step('render');
+    runtime.finishWorld();
+    // The layout of drawn texts resolves pending dialog text (0x9bc0e0;
+    // the per-frame caller is INFERRED): shown agents of shown UI scenes.
+    for (final t in [...texts.values]) {
+      final a = t.agent;
+      if (t.dirty &&
+          a.alive &&
+          !a.hidden &&
+          !a.scene.hidden &&
+          a.scene.active) {
+        t.resolve();
+      }
+    }
+    // Chores the late steps ended (DlgManager, Periodics) pop their layer
+    // before this frame's draw.
+    _checkLayerPops();
+    rendered = !renderHeld;
+    if (renderDelay > 0) renderDelay--;
+    if (renderDelayTime > 0) {
+      renderDelayTime = renderDelayTime > dt ? renderDelayTime - dt : 0;
+    }
+    phase = '';
+  }
+
+  /// An agent's creation rank for the chore-value apply (agents that
+  /// aren't live go last, in the chores' order: the sort is stable).
+  int _creationRank(String agent) =>
+      scenes.findAgent(agent)?.serial ?? 0x7fffffff;
+
+  /// A property-callback flush (0x42d460): Lua callbacks run as new threads
+  /// with the key Symbol and the value re-read now.
+  void flush() => runtime.props.flush(runKeyCallback);
+
+  /// One key callback: an engine one is called; a Lua one runs as a new
+  /// thread with the key Symbol and the value re-read from [set] now.
+  void runKeyCallback(PropSet set, int key, Object fn) {
+    if (fn is EngineKeyCallback) return fn(set, key);
+    final v = set.get(key);
+    lua.sm.start(fn, [
+      lua.objects.symbols.push(key),
+      v == null ? null : lua.objects.pushTyped(v.type, v.value),
+    ]);
+  }
+}

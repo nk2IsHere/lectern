@@ -1,0 +1,195 @@
+part of 'session.dart';
+
+extension GameSessionResources on GameSession {
+  /// The slice's walk boxes named [name] (`json/wbox/<name>.json`), loaded
+  /// once; null when missing or unreadable.
+  WalkBoxes? walkBoxesNamed(String name) =>
+      _walkBoxes.putIfAbsent(name.toLowerCase(), () {
+        final files = _wboxFiles ??= {
+          for (final f
+              in Directory('${slice.root}/json/wbox').existsSync()
+                  ? Directory(
+                      '${slice.root}/json/wbox',
+                    ).listSync().whereType<File>()
+                  : const <File>[])
+            f.uri.pathSegments.last.toLowerCase(): f,
+        };
+        final f = files['${name.toLowerCase()}.json'];
+        if (f == null) {
+          // The Lua or a prop names boxes the slice lacks: pathing and
+          // direct control get none (PosOnWalkBoxes → (0,0,0)).
+          runtime.log.add(runtime.time, 'warning', {
+            'what': 'walk boxes $name not in the slice',
+          });
+          return null;
+        }
+        try {
+          return WalkBoxes.load(
+            (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+          );
+        } on Object catch (e) {
+          log('ScriptError: $name: unreadable walk boxes: $e');
+          return null;
+        }
+      });
+
+  /// The scene's walk boxes: its scene agent's "Walk Boxes" handle
+  /// (scene+0x134, set by that key's callback).
+  WalkBoxes? sceneWalkBoxes(GameScene sc) {
+    final name = GameSession._handleFile(
+      agentProps(sc.name).get(symbolOfLua('Walk Boxes'))?.value,
+    );
+    return name == null ? null : walkBoxesNamed(name);
+  }
+
+  /// The walk boxes [a] paths on (0x724ae0): its "Walk Animator - Walk
+  /// Boxes" if that loads, else its scene's.
+  String? walkBoxesNameOf(GameAgent a) {
+    final own = GameSession._handleFile(
+      propsOf(a).get(symbolOfLua('Walk Animator - Walk Boxes'))?.value,
+    );
+    if (own != null && walkBoxesNamed(own) != null) return own;
+    final scene = GameSession._handleFile(
+      agentProps(a.scene.name).get(symbolOfLua('Walk Boxes'))?.value,
+    );
+    return scene != null && walkBoxesNamed(scene) != null ? scene : null;
+  }
+
+  /// The slice's fonts by file (`fonts/<stem>.json`), null when missing.
+  TextFont? fontOf(String file) => _fonts.putIfAbsent(file.toLowerCase(), () {
+    final dot = file.lastIndexOf('.');
+    final stem = dot < 0 ? file : file.substring(0, dot);
+    final f = File('${slice.root}/fonts/$stem.json');
+    if (!f.existsSync()) return null;
+    return TextFont.fromJson(
+      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    );
+  });
+
+  /// A slice texture's size in texels (`textures/<stem>.json`), null when
+  /// missing: Text2's inline images take it.
+  (double, double)? textureSize(String file) =>
+      _textureSizes.putIfAbsent(file.toLowerCase(), () {
+        final dot = file.lastIndexOf('.');
+        final stem = dot < 0 ? file : file.substring(0, dot);
+        final f = File('${slice.root}/textures/$stem.json');
+        if (!f.existsSync()) return null;
+        final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+        return (
+          (j['width'] as num? ?? 0).toDouble(),
+          (j['height'] as num? ?? 0).toDouble(),
+        );
+      });
+
+  WalkBoxes? walkBoxesOf(GameAgent a) {
+    final n = walkBoxesNameOf(a);
+    return n == null ? null : walkBoxesNamed(n);
+  }
+
+  /// The store's own resources (bundles, created files) in [location]
+  /// (lower-case, e.g. `<user>`), else all; a bundle with no location is a
+  /// `<User>` file, a sub-bundle lives in its parent.
+  Iterable<String> storeNames([String? location]) sync* {
+    final nested = {for (final k in bundleChildren.values) ...k};
+    for (final n in {...bundles.keys, ...createdResources}) {
+      if (nested.contains(n)) continue;
+      final loc =
+          resourceLocations[n] ?? (n.endsWith('.bundle') ? '<user>' : null);
+      if (location != null && loc != location) continue;
+      yield fileOfCrc(symbolOfLua(n)) ?? n;
+    }
+  }
+
+  /// Makes [file], put at [address], findable by Symbol, with its location.
+  void registerResource(String file, String address) {
+    _files[symbolOfLua(file)] = file;
+    registeredFiles.add(file);
+    final loc = RegExp(r'^logical:(<[^>]*>)').firstMatch(address)?[1];
+    if (loc != null) resourceLocations[file.toLowerCase()] = loc.toLowerCase();
+  }
+
+  /// Resource files the slice has, by Symbol (props, scenes, dialogs, chores
+  /// and scripts), plus those `Create` made.
+  Map<int, String> get _files => _filesMade ??= () {
+    final m = <int, String>{};
+    void dir(String d, String suffix, [String ext = '']) {
+      final f = Directory('${slice.root}/$d');
+      if (!f.existsSync()) return;
+      for (final e in f.listSync().whereType<File>()) {
+        final n = e.uri.pathSegments.last;
+        if (!n.endsWith(suffix)) continue;
+        final name = n.substring(0, n.length - suffix.length) + ext;
+        m[symbolOfLua(name)] = name;
+      }
+    }
+
+    dir('json/prop', '.json');
+    dir('json/chore', '.json');
+    dir('json/wbox', '.json');
+    dir('flows', '.flow.json', '.dlog');
+    dir('scripts', '.luac', '.lua');
+    dir('scripts', '.lua', '.lua');
+    for (final sc in scenes.scenes) {
+      m[symbolOfLua(sc.name)] = sc.name;
+    }
+    return m;
+  }();
+
+  /// The file a resource Symbol names, or null.
+  String? fileOfCrc(int crc) => _files[crc];
+
+  /// `Create(path)`: a new empty resource at the path's file name; false
+  /// when it exists.
+  bool createResource(String path) {
+    final file = resourceFileOf(path);
+    if (resourceName(file) != null) return false;
+    final lower = file.toLowerCase();
+    if (lower.endsWith('.prop')) {
+      runtime.props.create(file);
+    } else if (lower.endsWith('.bundle')) {
+      bundles.putIfAbsent(lower, () => {});
+    } else {
+      createdResources.add(lower);
+    }
+    registerResource(file, path);
+    return true;
+  }
+
+  /// A loadable resource's stored file name (with extension), or null:
+  /// scenes, `.prop` sets, chores and scripts the slice has.
+  String? resourceName(String address) {
+    // An address names its file last (`logical:<User>/x.bundle`,
+    // `ttcache://x.prop`).
+    final name = resourceFileOf(address);
+    final lower = name.toLowerCase();
+    if (createdResources.contains(lower) || bundles.containsKey(lower)) {
+      return name;
+    }
+    if (lower.endsWith('.scene')) return scenes.sceneExact(name)?.name;
+    if (lower.endsWith('.prop')) {
+      return runtime.props.resource(name) == null ? null : name;
+    }
+    if (lower.endsWith('.chore')) {
+      // A master cut is embedded: no name of its own [ORACLE 2026-10-31].
+      if (slice.masterCutOwner(name) != null) return null;
+      return slice.chore(name) == null ? null : name;
+    }
+    if (lower.endsWith('.dlog')) return dialogs.byName(name)?.dlog;
+    // The shipped choice logs (estores/); user stores are created ones.
+    if (lower.endsWith('.estore')) {
+      return events.store(name) == null ? null : name;
+    }
+    if (lower.endsWith('.wbox')) {
+      return walkBoxesNamed(name) == null ? null : name;
+    }
+    if (lower.endsWith('.lua')) {
+      return luaHost.readResource(name) == null ? null : name;
+    }
+    // Any other file the slice holds: a skeleton, mesh, texture or clip
+    // named by a property handle. ResourceGetName (0x744440) loads the
+    // handle's object and returns its name; Mouth.lua builds its mouth keys
+    // from the "Skeleton File" handle's name, MeshRandomizer.lua and
+    // BlockBuilding.lua read "D3D Mesh List" names, Crafting.lua a texture's.
+    return slice.fileNamed(name);
+  }
+}
