@@ -1,6 +1,6 @@
-# S2 roadmap — proposal (unapproved)
+# S2 roadmap — approved 2026-11-02
 
-Status: **draft for the user's review**, written by the coordinator from the S2 survey (`research/2026-11-02/s2survey/REPORT.md`, [status-s2-survey](../../memory/status-s2-survey.md)). Nothing here is decided until the user approves it ([decision-s2-start](../../memory/decision-s2-start.md): survey + spec first, then plan, then build).
+Status: **approved by the user on 2026-11-02** ("Approve, go ahead"; decisions below), written by the coordinator from the S2 survey (`research/2026-11-02/s2survey/REPORT.md`, [status-s2-survey](../../memory/status-s2-survey.md)). Decisions are recorded in [decision-s2-roadmap](../../memory/decision-s2-roadmap.md).
 
 ## Goal
 
@@ -21,9 +21,10 @@ The S1 stack already opens every S2 archive, its encrypted Lua (322/322 byte-exa
 | S2d | **The look** | Re-trace S2's SM5 material/shader system; lightmap atlases (decode MeshSceneLightmapData), SH volumes, probes; HBAO, Bokeh DOF; S2's composer/post | The treasure room's frames match the oracle's to the D1 standard (s = 1.000 ± 0.005 on most frames) | L–XL |
 | S2e | **Audio** | FMOD 1.09 additions: channelmix, objectpan, multiband EQ DSPs, timelocked multi instruments, in both mixers; a 64-bit FMOD 1.09.04 render oracle | The treasure room's mix matches the 1.09 oracle | M |
 | S2f | **Menus** | S2's widget menu framework and screens (Main, Episodes, Saves, Options/Graphics/Audio/Controls, Pause, EndEpisode); offline variants of online entries | A new game starts from S2's main menu (Jesse picker, S1 import screen) | M |
+| S2h | **Enlighten** (Q1: reimplement) | Trace and reimplement Enlighten's runtime GI solver from Minecraft2.exe (the SDK is compiled in; .enl is Geomerics' format): precomputed data, the runtime update, its outputs into the look | beaconTownOutskirts lit as the oracle, including lights changing in play | XL |
 | S2g | **Widen** | The recap (`adv_previouslyOnMC201`), all of Ep201, then Ep202–205 with the episode check | New games play each episode to its end headless and in the player | L per episode |
 
-Order: S2-0 → S2a → (S2b ∥ S2c) → S2d ∥ S2e → S2f → S2g. S2b and S2c can run in parallel: playback can start against shipped data and the event-log oracle while the frame harness is built.
+Order: S2-0 → S2a → (S2b ∥ S2c) → S2d ∥ S2e → S2f → S2g, with S2h starting once S2b can trace the exe (Ep201's second scene, beaconTownOutskirts, needs it). S2b and S2c can run in parallel: playback can start against shipped data and the event-log oracle while the frame harness is built.
 
 ## Acceptance for the first slice (like S1's D1)
 
@@ -33,7 +34,11 @@ The treasure room from cs_Enter to the first timed choice ("Anything for a good 
 - the mix within the oracle's tolerance;
 - a D1-style reference (`d1_check.sh` equivalent) so later changes are checked for no change.
 
-## Decisions needed from the user
+## Decisions (user, 2026-11-02)
+
+Q1 **reimplement the Enlighten solver** (not the coordinator's recommendation); Q2 leave online features out, hide their entries; Q3 both import paths as the exe; Q4 the full 12-look picker, default look first; Q5 the treasure room first; Q6 exact trace as S1 (SMAA stays standard). The table below is the original question list.
+
+### Original questions
 
 | # | Question | Options | Coordinator's recommendation |
 |---|---|---|---|
