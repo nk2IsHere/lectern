@@ -35,7 +35,9 @@ Options:
   --summary             counts per package
   --update-baseline     rewrite the baseline when nothing grew; with
                         --allow-moves, counts may move between packages
-                        as long as no check's tree-wide total grows
+                        as long as no check's tree-wide total grows; with
+                        --force, whatever the counts (only for a commit
+                        same_code proves layout-only: formatting adds lines)
   --json=<file>         write every hit as JSON
 With paths, only the hits in those files are listed (no ratchet).
 
@@ -72,6 +74,7 @@ void main(List<String> args) {
     'summary',
     'update-baseline',
     'allow-moves',
+    'force',
     'json',
   ];
   for (final o in opts) {
@@ -156,7 +159,7 @@ void main(List<String> args) {
       ? Counts.fromJson(jsonDecode(baseFile.readAsStringSync()) as Map)
       : null;
   if (opt('update-baseline') != null) {
-    final problems = base == null
+    final problems = base == null || opt('force') != null
         ? <String>[]
         : _grown(base, now, allowMoves: opt('allow-moves') != null);
     if (problems.isNotEmpty) {
