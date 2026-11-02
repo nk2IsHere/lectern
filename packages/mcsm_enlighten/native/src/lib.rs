@@ -8,3 +8,5 @@
 
 pub mod enl;
 pub mod sse;
+pub mod solve;
+pub mod testdata;
