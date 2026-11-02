@@ -1,0 +1,203 @@
+part of 'shadows.dart';
+
+extension _ShadowBinding on TtShadows {
+  /// The depth surfaces' TtDepthParams (gathered from [m]'s block) and
+  /// diffuse map, as the material would bind them.
+  /// [m]'s TtDepthParams block, gathered from its MaterialParams (the same
+  /// bytes every call until the next gather).
+  Uint8List _gatherDepthParams(PreprocessedMaterial m) {
+    final p = m.parameters;
+    final offsets = _depthOffsets[m] ??= [
+      for (final n in TtShadows.depthParams) p.offsetOf(n),
+    ];
+    final raw = p.rawBlock;
+    final src = raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes);
+    for (var i = 0; i < offsets.length; i++) {
+      _depthBytes.setRange(i * 16, i * 16 + 16, src, offsets[i]);
+    }
+    return _depthBytes;
+  }
+
+  void _bindDepthCommon(
+    PreprocessedMaterial m,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    _gatherDepthParams(m);
+    final p = m.parameters;
+    pass.bindUniform(
+      fragment.cachedUniformSlot('TtDepthParams'),
+      transients.emplace(_depthBlock),
+    );
+    final (texture, sampler) = p.resolvedSampler('diffuse_map');
+    // Consecutive sets often share their diffuse map (the block atlas).
+    _bindShared(
+      pass,
+      fragment,
+      _syncBindCache(),
+      4,
+      'diffuse_map',
+      texture,
+      sampler,
+    );
+  }
+
+  /// tt_shadow_caster.frag's inputs (the maps); other surfaces (not TtMesh)
+  /// bind as their material does.
+  bool _bindCasterSurface(
+    RenderItem item,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    if (!identical(fragment, _casterShader)) return false;
+    _bindDepthCommon(
+      item.material as PreprocessedMaterial,
+      pass,
+      fragment,
+      transients,
+    );
+    return true;
+  }
+
+  /// tt_shadow_occlusion.frag's inputs: a receiver's atlas, this frame's info
+  /// and sRandomLookup; other materials get the placeholders their (former)
+  /// default_white / default_black samplers bound.
+  bool _bindOcclusionSurface(
+    RenderItem item,
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    TransientWriter transients,
+  ) {
+    final merged = identical(fragment, _occlusionDepthShader);
+    if (!merged && !identical(fragment, _occlusionShader)) return false;
+    final m = item.material as PreprocessedMaterial;
+    _bindDepthCommon(m, pass, fragment, transients);
+    // What the pass's slots hold since the encoder last cleared them (a new
+    // pipeline, flutter_scene P20): the frame's shared inputs are bound once
+    // per pipeline run, not per draw (perf).
+    final epoch = _syncBindCache();
+    if (merged && !_prepassBound) {
+      pass.bindUniform(
+        fragment.cachedUniformSlot('TtPrepassInfo'),
+        transients.emplace(ByteData.sublistView(_prepassForward)),
+      );
+      _prepassBound = epoch >= 0;
+    }
+    final receives = _receiving.contains(m);
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      0,
+      'tt_shadow_atlas',
+      receives ? atlas : Material.whitePlaceholder(null),
+      receives ? TtShadows._atlasSampler : TtShadows._defaultSampler,
+    );
+    _bindInfo(pass, fragment, receives, epoch);
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      2,
+      'random_lookup',
+      receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
+      receives ? TtShadows._randomSampler : TtShadows._defaultSampler,
+    );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      3,
+      'tt_gobo_map',
+      receives
+          ? _goboMap ?? TtShadows.whitePlaceholder
+          : TtShadows.whitePlaceholder,
+      TtShadows._goboSampler,
+    );
+    _bindShared(
+      pass,
+      fragment,
+      epoch,
+      5,
+      'tt_shadow_tiles',
+      receives ? tilesTexture : Material.getBlackPlaceholderTexture(),
+      receives ? TtShadows._infoSampler : TtShadows._defaultSampler,
+    );
+    return true;
+  }
+
+  /// The occlusion surface's shared textures, as [_bindOcclusionSurface]
+  /// binds them, each bound (retained draws record every binding).
+  void _bindOcclusionTextures(
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    bool receives,
+  ) {
+    void bind(String name, gpu.Texture t, gpu.SamplerOptions s) =>
+        pass.bindTexture(fragment.cachedUniformSlot(name), t, sampler: s);
+    bind(
+      'tt_shadow_atlas',
+      receives ? atlas : Material.whitePlaceholder(null),
+      receives ? TtShadows._atlasSampler : TtShadows._defaultSampler,
+    );
+    _bindInfo(pass, fragment, receives, -2);
+    bind(
+      'random_lookup',
+      receives ? _randomLookup! : Material.getBlackPlaceholderTexture(),
+      receives ? TtShadows._randomSampler : TtShadows._defaultSampler,
+    );
+    bind(
+      'tt_gobo_map',
+      receives
+          ? _goboMap ?? TtShadows.whitePlaceholder
+          : TtShadows.whitePlaceholder,
+      TtShadows._goboSampler,
+    );
+    bind(
+      'tt_shadow_tiles',
+      receives ? tilesTexture : Material.getBlackPlaceholderTexture(),
+      receives ? TtShadows._infoSampler : TtShadows._defaultSampler,
+    );
+  }
+
+  void _bindShared(
+    gpu.RenderPass pass,
+    gpu.Shader fragment,
+    int epoch,
+    int i,
+    String name,
+    gpu.Texture texture,
+    gpu.SamplerOptions sampler,
+  ) {
+    if (identical(_boundTextures[i], texture) &&
+        identical(_boundSamplers[i], sampler)) {
+      return;
+    }
+    pass.bindTexture(
+      fragment.cachedUniformSlot(name),
+      texture,
+      sampler: sampler,
+    );
+    if (epoch < 0) return;
+    _boundTextures[i] = texture;
+    _boundSamplers[i] = sampler;
+  }
+
+  /// The current encoder's bindings epoch (-1 without one: nothing is
+  /// cached), the cache cleared when it moved.
+  int _syncBindCache() {
+    final enc = _encoder;
+    final epoch = enc?.bindingsEpoch ?? -1;
+    if (!identical(enc, _boundEncoder) || epoch != _boundEpoch || epoch < 0) {
+      _boundEncoder = enc;
+      _boundEpoch = epoch;
+      _boundTextures.fillRange(0, _boundTextures.length, null);
+      _boundSamplers.fillRange(0, _boundSamplers.length, null);
+      _boundInfo = null;
+      _prepassBound = false;
+    }
+    return epoch;
+  }
+}
