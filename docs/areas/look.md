@@ -8,8 +8,20 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 
 ## Code
 
-- `packages/mcsm_look` (pure Dart) — per-object constants: light agents, the 4-slot light selection with fade and hysteresis, SH folding, light groups, LightEnv probes (`ProbeSet`), material classification, `packLighting`/`materialParams`, `LookFrame`, Text2 layout (`layoutText`).
-- `packages/mcsm_look_scene` (Flutter) — `LookBinding` (with `look_attach`, `look_textures`, `look_variants`, `look_update`), `TtShadows` (with `shadow_binding`, `shadow_render`, `shadow_occlusion`, `shadow_casters`), `TtGlow`, outlines, `ParticleDraw`, `WorldTextDraw`, and the shaders (`tt_mesh*.fmat`, `tt_shadow_*.frag`, `tt_glow`, `tt_particle*`, `tt_text.fmat`).
+- `packages/mcsm_look` (pure Dart) — per-object constants, by folder:
+  - `frame/`: `LookFrame`, `SceneLook` and the key readers, frames, GLB reading, skinned bounds;
+  - `lighting/`: light agents and their keys, the 4-slot light selection with fade and hysteresis, SH folding, light groups, LightEnv probes (`ProbeSet`), specular;
+  - `materials/`: material classification, `AgentLook` and its per-texture keys, `packLighting`/`materialParams`, surface maps, outline maths;
+  - `shadows/`: shadow fits, cascades, screen tiles, projectors, the occlusion filter;
+  - `post/`: glow, FX_PostColor and its keys, depth of field, anti-aliasing;
+  - `text/`: Text2 layout (`layoutText`) and its keys.
+- `packages/mcsm_look_scene` (Flutter), by folder:
+  - `binding/`: `LookBinding` (with `look_attach`, `look_textures`, `look_variants`, `look_update`, `look_prewarm`, `look_layers`, `look_constants`, `look_debug`, `render_textures`) and `AgentBounds`;
+  - `shadows/`: `TtShadows` (with `shadow_atlas`, `shadow_info`, `shadow_binding`, `shadow_render`, `shadow_occlusion`, `shadow_prepass`, `shadow_casters`, `shadow_instancing`, `retained_occlusion`) and Gobo Color;
+  - `post/`: `TtGlow` and its mask, depth of field, FX_PostColor, SMAA, the display-space decode;
+  - `draw/`: the TtMesh materials, outlines, `ParticleDraw`, `WorldTextDraw`, shared targets;
+  - `instancing/`: the instanced TtMesh draws and their generated shaders' source;
+  - the shaders: `tt_mesh*.fmat`, `tt_shadow_*.frag`, `tt_glow`, `tt_particle*`, `tt_text.fmat`.
 - `packages/mcsm_particles` (pure Dart) — emitter parameters, the emitter update, bucket simulation and streak/sprite fill.
 - `apps/mcsm_player/lib/src/binding/` — `scene_binding.dart` (agents to nodes, Location Info re-parenting, render scales, alternate meshes), `particles.dart`, `world_text.dart`, `camera.dart`, `overlay_view.dart`.
 - `third_party/flutter_scene` — the vendored engine with our patches (`PATCHES.md`).
