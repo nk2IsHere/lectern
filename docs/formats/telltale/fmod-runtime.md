@@ -196,7 +196,7 @@ The defaults are mix 100, rate 0.8, depth 3. [ORACLE fmod]
 - **Reset** runs at create and when the effect starts, after its stored parameters are set, so the first impulse already sits at the full delay. [ORACLE fmod]
   It sets phase 0, write position 0 and a zeroed line, then dry = 200/(mix + 200) and the tap weights w0 = clamp(2·mix, 0, 100)·0.01·dry, w1 = clamp(4·mix − 200, 0, 100)·0.01·dry, w2 = clamp(4·mix − 300, 0, 100)·0.01·dry. [EXE fmod.dll 0x1005a6f0]
   D = rate_hz·depth·depth·1e-4·1e-3·100, i.e. 48,000·depth²·1e-5 samples (300 at depth 25, 1,200 at 50, 4,800 at 100); the live D starts at D and the phase step is rate/48000, all float32 (SSE). [EXE fmod.dll 0x1005a6f0]
-- **Read** (per block): a changed mix, rate or depth recomputes the weights and step, and a changed depth only the target D. [EXE fmod.dll 0x1005a860]
+- **Read** (per block): a changed mix, rate or depth (the parameter check at 0x1005a88c) recomputes the weights and step, and a changed depth only the target D. [EXE fmod.dll 0x1005a860, 0x1005a88c]
   The whole block is written to the line first as trunc(x·16384), wrapping 16 bits. [EXE fmod.dll 0x1005a860]
   Per frame the live D moves 1/32 sample toward the target (or takes it within 1/32). [EXE fmod.dll 0x1005a860]
   Channel c (of the input's 1 or 2; taps cycle per channel) reads the LFO v = ±T[…] at quadrant (trunc(32768·(offset_c + phase)) & 0x7fff) >> 13, a full cosine over phase 0..1. [EXE fmod.dll 0x1005a860]
@@ -254,6 +254,7 @@ How Telltale feeds the positions is in [sound-runtime.md](sound-runtime.md) "3D"
   So a source inside its min distance spreads around the listener and narrows to a point far off (smolder: 324° at 1 m, 180° at 3, 72° at 6, 21° at 12).
 - **Mono source on stereo speakers:** s = sin(direction)·sinc(extent/2) (the mean lateral position over the arc), L = (√(2 − s²) − s)/2, R = (√(2 − s²) + s)/2, times the attenuation. [ORACLE fmod]
   This is constant power; a point source ahead or behind is centred at 0.7071, as the 2D pan.
+  The 180° speaker pair's law is fmod.dll's 0x100fb540. [EXE fmod.dll 0x100fb540]
   It is exact to 0.001° over 42 low-level cases (extent 0–270°, direction 0–150°) and to 0.0004 in gain over 165 Studio positions (0.25–15 m × 0–180°).
 - **Stereo source** (distributed): each input channel fills half the extent. [EXE fmod.dll 0x100fcea0]
   With rel = wrap(rotation − direction), the left channel is one arc at direction + (rel − 90)·k (k = extent/360) when rel ≥ 0, else two arcs (weights (rel+180)/180 and −rel/180) joined at unit power; the right channel mirrors it.

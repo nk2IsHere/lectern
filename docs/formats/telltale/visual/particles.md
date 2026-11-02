@@ -22,7 +22,7 @@ This file covers S1's particle files (`.particle`, `.sprite`), the particle emit
 
 - A sprite is an atlas of `mTextureX × mTextureY` cells.
 - `mSpriteSize` multiplies the quad size.
-- `mBlendMode` is the blend that an Alpha Mode of −1 uses.
+- `mBlendMode` is the blend that an Alpha Mode of −1 uses. [EXE 0x99f332–0x99f344]
 - `mAnimations` lists (start, count) frame ranges.
 
 ## Emitter [EXE 0x7f1bd0]
@@ -33,8 +33,9 @@ The emitter's keys are the 79 of `module_particleemitter.prop`; its update is 0x
 
 - With Max > 0 and Rate < 0 the rate is Max / LifeMax × Life Update per second, and the pool is Max. [EXE]
 - With Rate > 0 the rate is Rate × Life Update and the pool is trunc(LifeMax × rate); Max is ignored. [EXE]
+- Both rules are at 0x7f2156–0x7f21e9. [EXE 0x7f2156–0x7f21e9]
 - An accumulator gets rate × dt each frame. [EXE]
-- Enabling the emitter adds rand × 0.99 to the accumulator (Spawn Randomize Initial). [EXE]
+- Enabling the emitter restarts the burst and the spawn counter and adds rand × 0.99 to the accumulator (Spawn Randomize Initial). [EXE 0x7f12d0, 0xc57990]
 - Particle i of a frame starts aged `t − (i+1)·t/acc`. [EXE]
 - AddParticles pre-advances a new particle by `pos += vel·age0 + ½·G·age0²·SpeedWeight`; the `vel·age0` term ignores Speed Weight. [EXE 0x9a9050, 0x9a9461]
 
@@ -45,6 +46,8 @@ The emitter's keys are the 79 of `module_particleemitter.prop`; its update is 0x
 - The simulation runs on the raw frame dt, not scaled by scene time, and runs through a pause. [EXE]
 - `Runtime: Visible` false hides the particles but keeps simulating them. [EXE]
 - `Emitter - Enabled` false stops spawning. [EXE]
+- An agent move faster than Teleport Threshold (as a velocity) carries the live particles along by the jump. [EXE 0x7f1ebd]
+- `Emitter - Geometry Rotation`'s setter stores radians (× π/180). [EXE 0x7f147b]
 - The bucket simulation and fill run as jobs on worker threads: breakpoints on 0x9a85b0 hit threads other than the main one. [ORACLE ep105 SkylandTownDestroyed amb_timerSurviveFirstBlaze_1]
 
 ### Enums [EXE]
@@ -54,6 +57,9 @@ The emitter's keys are the 79 of `module_particleemitter.prop`; its update is 0x
 | geometry | 1 Sprite, 2 Quad, 3 Streak |
 | sort | 1 None, 2 ByDistance, 3 YoungestFirst, 4 OldestFirst (sorted descending) |
 | colour | 1 Constant, 2 Random_Lerp, 3 Random_Discrete, 4 BurstLife_Lerp |
+
+- The geometry enum is `EnumParticleGeometryType` (0x5cc540) and the sort enum `EnumParticleSortMode` (0x5cc370). [EXE 0x5cc540, 0x5cc370]
+- The sort (0x9a9730) orders by its key descending. [EXE 0x9a9730]
 
 ### No live-count cap [EXE]
 
@@ -71,6 +77,8 @@ The emitter's keys are the 79 of `module_particleemitter.prop`; its update is 0x
 - Sphere: the same angle, polar angle p = acos(s_z(2) − 1), the unit direction (sin a·sin p, cos a·sin p, cos p) rescaled to r. [EXE 0x7f0ac5]
 - The random draws go in the order angle, height, radius.
 - `fx_rainEmitter`'s 20 × 20 × 2 cylinder spawns over a 40 m disc, ±2 m high.
+- The spawn direction is a cone around local +Z (0x7f0010); the setter that makes its ellipse factors (0x7f0520) is not traced. [EXE 0x7f0010]
+- The spawn colour (0x7f01f0) is the colour times the intensity and alpha draws. [EXE 0x7f01f0]
 
 ### Spawn randoms come from the engine's shared generator [EXE 0x7f003b, 0x7f0341–0x7f0ebe, 0x7f1303, 0x7f2414–0x7f2ce9, 0x640aa0, 0xda3f94]
 

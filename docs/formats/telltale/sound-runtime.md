@@ -1,6 +1,6 @@
 # Telltale's sound runtime
 
-This file covers how S1's exe turns chores, agent modules and scenes into FMOD calls: chore sounds, volume, parameters, voice, the sound modules, latency, the 3D listener and emitters, footsteps, pause, streamed sounds and the montage dig sounds.
+This file covers how S1's exe turns chores, agent modules and scenes into FMOD calls: chore sounds, volume, parameters, voice, the sound modules, latency, the 3D listener and emitters, footsteps, pause, preloading, streamed sounds and the montage dig sounds.
 The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is in [fmod-runtime.md](fmod-runtime.md).
 
 ## Sound system calls [EXE]
@@ -71,7 +71,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 ### A zero volume near the end is dropped [EXE 0x9e234b, 0xc42c90, 0xc33cb0]
 
 - The audio thread ignores a volume message with |v| ≤ 1e-6 (the constants at 0xc42c90/0xc33cb0) for a channel that is not looping and has less than its tolerance (+0x40, 0.5 s) left.
-  Time left is length − position, a voice's measured on its sound, as StopChannel measures.
+  Time left is length − position, a voice's measured on its sound, as StopChannel measures (StopChannel 0x9e20f4, the volume message 0x9e2373). [EXE 0x9e20f4, 0x9e2373]
 - FMOD's position trails the game: at the wall clock the harness read 4–43 ms (mean 22 ms, over 11 kills of a playing line) less than the time since the instance started, about one 1024-frame mix block. [ORACLE harness]
 - Lines that end within a frame or two of the threshold go either way from run to run in the exe: Ep103 `cs_calmBeforeTheWitherstorm_5`'s "This is gonna suck.", 0.49 s longer than its block, is muted in 3 of 5 plays. [ORACLE ep103 cs_calmBeforeTheWitherstorm_5]
 - At Ep104 `cs_rideOn_1`'s master cut the next clip jumps the nested chore 0.6 s into Jesse's 0.94 s "Oh, no!" block and starts Lukas's line, and the game sends no volume change for Jesse's voice. [ORACLE ep104 cs_rideOn_1]
@@ -130,7 +130,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 
 - Every resource curve except Time, contribution, LangRes Volume, Stop Trigger and LangRes Trigger is a parameter of the same Symbol, at chore time.
 - An empty curve sends 1.0.
-- `Audio Logic Properties` read `logic_game` floats; `Audio Agent Properties` read the chore agent's floats.
+- `Audio Logic Properties` read `logic_game` floats (the agent found by name, 0x4ec9d0); `Audio Agent Properties` read the chore agent's floats. [EXE 0x4ec9d0]
 - `logic_genderSFX` is 1 for male Jesse: PlayerChoice.lua `OnLogicReady` sets 1 when `Player Choice` > 3 and 0 for female. [LOCAL PlayerChoice.lua]
   The NV_Jesse events play their NV_Jesse_* group at 1 and NV_JesseF_* at 0. [LOCAL]
 
@@ -153,7 +153,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 ## Modules (agent properties) [EXE]
 
 - `Sound Event Emitter -` and `Sound Snapshot -` are edge-triggered; Volume or Intensity is the gain, and other floats become parameters.
-- `Sound Ambience -`: Definition and Play run the `.ambience` EventContexts on xorshift timers.
+- `Sound Ambience -`: Definition and Play run the `.ambience` EventContexts on xorshift timers (the exe's xorshift128 at 0x9f1650). [EXE 0x9f1650]
 - Property tracks hold their first key before its time, so module state is set from the chore's first frame.
 - A snapshot emitter's `Sound Snapshot - Snapshot Event` may be set only in the scene's agent props (the treehouse's `SFX Mix EQ High`). [LOCAL]
 
@@ -161,6 +161,8 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 
 - `Sound Music -` plays its Event Name while Play is set; a change lets the old track go and starts the new one from 0; Volume is linear.
 - A track let go (a new desired event, its scene gone with Don't Drift, an orphan or adopted track when a new channel starts) gets `PlaybackController::FadeOut(Fade Time, 0)` (0x5fd110; call sites 0x798e41, 0x7990b5, 0x79990a) when its Fade Time (track +0x40, refreshed just before) is > 0, else a Telltale stop.
+  The > 0 test reads its constant at 0xc2c7f8. [EXE 0xc2c7f8]
+  The scene-gone path is 0x7998cb–0x799955 (its fade at 0x7998fb), and the orphan and adopted tracks are let go at 0x799085–0x7990d8. [EXE 0x7998cb–0x799955, 0x7998fb, 0x799085–0x7990d8]
 - The fade is linear (mode 0 of the fade step 0x5fd520 in the controller update, on the unscaled frame dt): contribution falls from 1 by dt / Fade Time.
 - At 0 the controller ends (flag 8) and the channel stops.
 - The channel volume follows the music controller's contribution (0 below 0.01), read from the chore channel's 0x9d69d0. [INF] [EXE 0x9d69d0]
@@ -259,7 +261,7 @@ FMOD's side of 3D events is in [fmod-runtime.md](fmod-runtime.md) "3D events".
   Ep107's Jesse/Ivor/Petra map material 17 (glass) to `fs_glass_*` and 3 to another event, so in Harper's lab and the headset scenes their steps are glass.
   `Town Excavated - Freewalk` plays `fs_glass_Jesse`/`fs_glass_Ivor` in the lab shots and `FS_Zombie-Grass` for ZombieJesse in the town. [ORACLE ep107 BadlandsTownExcavated]
 - **Play** (0x804811–0x8048e8): a one-shot through the sound system with the module volume (play params +0x24), the agent's scene and the foot position (3D only when the event is; S1's FS events carry `IgnorePlayerOrigin`). [EXE 0x804811–0x8048e8]
-  The handle is dropped at once, so nothing stops it.
+  The handle is dropped at once (0x8048e1), so nothing stops it. [EXE 0x8048e1]
 - **Checked** with breakpoints at 0x804f74 and 0x8047ac in the Magnus courtyard opening (debug entry) and the treehouse opening. [EXE 0x804f74, 0x8047ac]
   Magnus courtyard: Griefer5 plays `FS_Stone_Walk_multi_03` (its scene default bank) at 0.5 every 0.2 s, heels alternating, and Jesse's free-walk steps play `FS_Stone_Walk_multi_01`, material 1. [ORACLE ep102 adv_magnusCourtyard]
   Treehouse: Jesse, Olivia and Reuben step with volumes Jesse 0.2, Olivia 0.0 then 0.2, Reuben 0.5. [ORACLE ep101 treehouse]
@@ -272,12 +274,13 @@ FMOD's side of 3D events is in [fmod-runtime.md](fmod-runtime.md) "3D events".
 - **Music and ambience** (managers 0x799610 / 0x799180, each sound frame): [EXE 0x799610, 0x799180, 0x4949e0]
   - a track pauses while its scene's time scale is exactly 0, or while its scene is not the bottom scene (`SceneGetBottomScene` 0x4949e0, the first visible active scene);
   - otherwise it resumes in place: nothing is stopped, restarted or faded;
-  - volume and parameters keep updating while paused;
-  - ambience timers freeze while paused.
+  - volume and parameters keep updating while paused (0x78f820); [EXE 0x78f820]
+  - ambience timers freeze while paused: the scheduler (0x9dea00) holds them. [EXE 0x9dea00]
 - **Pause-menu music:** under the menu, `ui_bgMusic_menuPause` (render priority −1) is the bottom scene, so its music plays.
 - **When a music track's scene goes:**
   - with `Sound Music - Don't Drift Across Scene Loads` set, the channel fades or stops;
   - without it, the channel becomes an orphan that a later track with the same event adopts, and the next new music channel stops all orphans.
+  - Adoption (0x7936e0) takes the orphan's channel and pause state, and its orphan flag comes along, so the next new channel stops the adopted track too. [EXE 0x7936e0]
 - Ep105's throne room night music (`Don't Drift` false, Play true, volume 0.167) gets no stop and no volume change when `LoadScript("NewWorld.lua")` opens adv_newWorld, and its channels go on unpaused. [ORACLE ep105 throne room night to adv_newWorld]
   So a fight's music plays on into the next scene until that scene starts music of its own, which then fades it out over its Fade Time.
 - `SoundStartMusicDriftForSceneChange(scene)` takes the scene handle Game.lua's EndScene passes (`mScene`, from SceneFind), not a name. [LOCAL Game.lua]
@@ -285,6 +288,12 @@ FMOD's side of 3D events is in [fmod-runtime.md](fmod-runtime.md) "3D events".
 - **Event emitters, chore sounds and voices** pause when their bound scene's time scale is below 0.01.
 - **Snapshots** never pause (`EventSnapshotChannel` pause slot 0x43e100 is a no-op), the reverb snapshot included. [EXE 0x43e100]
 - `SoundStartMusicDriftForSceneChange` (0x773a80 → 0x7935f0) sets the scene's music track to drift (+0x3c) until the scene is gone. [EXE 0x773a80, 0x7935f0]
+
+## Preloading [EXE 0x523060, 0x79ad30, 0x79f150]
+
+- The game's preload package loads the sample data of the sound events in its window: `QueueSoundEventDataForPreload` (0x523060) → the pump (0x79ad30) → `EventDescription::loadSampleData`.
+- It pre-opens the voice lines' SoundData (0x79f150).
+- FMOD streams are never preloaded.
 
 ## Streamed sounds [ORACLE fmod]
 
