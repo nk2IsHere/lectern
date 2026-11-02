@@ -1,0 +1,106 @@
+// Typed property values, their equivalence, and a tracked store's deltas.
+part of 'property_store.dart';
+
+/// A typed value: the type name and its typed-mirror JSON value.
+final class PropValue {
+  const PropValue(this.type, this.value);
+  final String type;
+  final Object? value;
+
+  @override
+  String toString() => '$type $value';
+}
+
+class _Record {
+  final fns = <Object>[];
+  bool dirty = false;
+}
+
+double _f32(double v) => (Float32List(1)..[0] = v)[0];
+
+/// Equivalence (MetaOp 9) on typed-mirror JSON: floats as float32, maps and
+/// lists deeply, Symbol names and handle files ignored.
+bool propEquals(String type, Object? a, Object? b) {
+  if (type == 'float' && a is num && b is num) {
+    return _f32(a.toDouble()) == _f32(b.toDouble());
+  }
+  return _jsonEquals(a, b);
+}
+
+bool _jsonEquals(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    bool decorative(Map m, Object? k) =>
+        (k == 'name' && m.containsKey(r'$sym')) ||
+        (k == 'file' && m.containsKey(r'$handle'));
+    final ka = a.keys.where((k) => !decorative(a, k)).toSet();
+    final kb = b.keys.where((k) => !decorative(b, k)).toSet();
+    if (ka.length != kb.length || !ka.containsAll(kb)) return false;
+    return ka.every((k) => _jsonEquals(a[k], b[k]));
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_jsonEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is num && b is num) return a == b;
+  return a == b;
+}
+
+/// The type a JSON value most likely has (keys whose type the data doesn't
+/// carry).
+String inferPropType(Object? v) => switch (v) {
+  bool() => 'bool',
+  int() => 'int32',
+  double() => 'float',
+  String() => 'String',
+  {r'$sym': _} => 'Symbol',
+  {r'$handle': _} => 'Handle<>',
+  {r'$type': final String t} => t,
+  List(length: 3) => 'Vector3',
+  List(length: 4) => 'Color',
+  List(length: 2) => 'Vector2',
+  _ => 'unknown',
+};
+
+/// One set's changes in a [PropDelta]: whole ([full]: every own key in
+/// order) or its changed [keys] ([values] null: removed); [parents],
+/// [writeTarget] (0: none) and [flags] when they changed (null: unchanged).
+final class PropSetChange {
+  const PropSetChange(
+    this.id,
+    this.storeKey,
+    this.name, {
+    required this.full,
+    required this.keys,
+    required this.values,
+    this.parents,
+    this.writeTarget,
+    this.flags,
+  });
+  final int id;
+  final String? storeKey;
+  final String name;
+  final bool full;
+  final List<int> keys;
+  final List<PropValue?> values;
+  final List<int>? parents;
+  final int? writeTarget;
+  final int? flags;
+}
+
+/// A tracked [PropertyStore]'s changes between two [PropertyStore.takeDelta]
+/// calls.
+final class PropDelta {
+  const PropDelta(this.sets);
+  final List<PropSetChange> sets;
+}
+
+/// One watched key's write counter ([PropertyStore.keyClockOf]).
+final class KeyClock {
+  KeyClock._();
+
+  /// The writes and removals of the key in any set so far.
+  int count = 0;
+}
