@@ -4,7 +4,7 @@ import 'dart:io';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/fmat/fmat.dart' show compileFmat;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_look_scene/src/materials.dart';
+import 'package:mcsm_look_scene/src/draw/materials.dart';
 
 const files = [
   'assets/materials/tt_mesh.fmat',

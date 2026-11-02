@@ -1,17 +1,17 @@
 /// S1's look in flutter_scene: the TtMesh materials and their parameters.
 library;
 
-export 'src/materials.dart';
-export 'src/look_binding.dart';
-export 'src/agent_bounds.dart';
-export 'src/shadows.dart';
-export 'src/glow.dart';
-export 'src/gobo_color.dart';
-export 'src/outline.dart';
-export 'src/particles.dart';
-export 'src/world_text.dart';
-export 'src/display_space.dart';
-export 'src/post_color.dart';
-export 'src/depth_of_field.dart';
-export 'src/smaa.dart';
-export 'src/tt_mesh_instancing.dart' show TtMeshInstancer;
+export 'src/binding/agent_bounds.dart';
+export 'src/binding/look_binding.dart';
+export 'src/draw/materials.dart';
+export 'src/draw/outline.dart';
+export 'src/draw/particles.dart';
+export 'src/draw/world_text.dart';
+export 'src/instancing/tt_mesh_instancing.dart' show TtMeshInstancer;
+export 'src/post/depth_of_field.dart';
+export 'src/post/display_space.dart';
+export 'src/post/glow.dart';
+export 'src/post/post_color.dart';
+export 'src/post/smaa.dart';
+export 'src/shadows/gobo_color.dart';
+export 'src/shadows/shadows.dart';

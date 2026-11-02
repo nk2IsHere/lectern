@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_look_scene/src/instanced_tt_mesh_source.dart';
+import 'package:mcsm_look_scene/src/instancing/instanced_tt_mesh_source.dart';
 
 void main() {
   final fmat = File('assets/materials/tt_mesh.fmat').readAsStringSync();

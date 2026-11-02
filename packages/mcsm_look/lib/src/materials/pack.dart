@@ -1,0 +1,209 @@
+import 'package:vector_math/vector_math.dart';
+
+import '../lighting/lighting.dart';
+import 'agent_look.dart';
+import 'materials.dart';
+
+/// [o] as the TtMesh material's light and SH parameters, BufferLights-style
+/// (research/2026-10-10/sp3e/REPORT-look-re.md §2.5): slot i in SoA lane
+/// 3 − i; colour = final × fade × Light Intensity Diffuse (black when the slot
+/// isn't lit); unused lanes contribute nothing (falloff 0). `sh_min.w` = 1
+/// when VAR_SH (something was folded), else the shader takes the DC term.
+/// The light term's alpha (FX Color's exemption): `light_cc` per lane =
+/// final.a × fade × Light Intensity Diffuse, zero with the colour
+/// (sLightColorCorrection, the 4th component of the slot's colour vector,
+/// 0x98125f–0x9812ba → 0x981572); `sh<k>.w` = the SH's alpha; `cc_params.x`
+/// = sSHMin.w.
+Map<String, Vector4> packLighting(ObjectLighting o) =>
+    packLightingInto({for (final k in lightingKeys) k: Vector4.zero()}, o);
+
+/// The keys [packLighting] fills, in its order.
+const lightingKeys = [
+  'light_px',
+  'light_py',
+  'light_pz',
+  'light_r',
+  'light_g',
+  'light_b',
+  'light_cc',
+  'light_sr',
+  'light_sg',
+  'light_sb',
+  'light_min',
+  'light_inv',
+  'light_wa',
+  'light_wb',
+  'sh0',
+  'sh1',
+  'sh2',
+  'sh3',
+  'sh4',
+  'sh5',
+  'sh6',
+  'sh7',
+  'sh8',
+  'sh_min',
+  'cc_params',
+];
+
+/// [packLighting] into [out]'s vectors (every key of [lightingKeys]),
+/// rewritten in place: a caller that keeps one map per object allocates
+/// nothing per frame. Returns [out].
+Map<String, Vector4> packLightingInto(
+  Map<String, Vector4> out,
+  ObjectLighting o,
+) {
+  final px = out['light_px']!..setZero(), py = out['light_py']!..setZero();
+  final pz = out['light_pz']!..setZero();
+  final r = out['light_r']!..setZero(), g = out['light_g']!..setZero();
+  final b = out['light_b']!..setZero();
+  final cc = out['light_cc']!..setZero();
+  final sr = out['light_sr']!..setZero(), sg = out['light_sg']!..setZero();
+  final sb = out['light_sb']!..setZero();
+  final mn = out['light_min']!..setZero(), inv = out['light_inv']!..setZero();
+  final wa = out['light_wa']!..setValues(1, 1, 1, 1);
+  final wb = out['light_wb']!..setZero();
+  for (var i = 0; i < o.slots.length && i < 4; i++) {
+    final s = o.slots[i];
+    final lane = 3 - i;
+    final l = s.light;
+    final p = l.bufferPosition;
+    px[lane] = p.x;
+    py[lane] = p.y;
+    pz[lane] = p.z;
+    final fc = l.finalColor;
+    if (s.lit) {
+      // final.xyz × (fade × Light Intensity Diffuse), each component
+      // rounded to float32 once, as Vector3 * double stores it.
+      final k = s.fade * l.diffuseIntensity;
+      r[lane] = fc.x * k;
+      g[lane] = fc.y * k;
+      b[lane] = fc.z * k;
+      cc[lane] = fc.w * (s.fade * l.diffuseIntensity);
+    }
+    // Specular: final × fade × Light Intensity Specular (not zeroed with
+    // the diffuse colour, LRE §2.5).
+    final k = s.fade * l.specularIntensity;
+    sr[lane] = fc.x * k;
+    sg[lane] = fc.y * k;
+    sb[lane] = fc.z * k;
+    final f = l.falloff;
+    mn[lane] = f.minDistance;
+    inv[lane] = f.invDelta;
+    final w = l.wrapAround;
+    wa[lane] = w.a;
+    wb[lane] = w.b;
+  }
+  for (var k = 0; k < 9; k++) {
+    out[_sh[k]]!.setValues(o.sh[k].x, o.sh[k].y, o.sh[k].z, o.shCc[k]);
+  }
+  out['sh_min']!.setValues(
+    o.shMin.x,
+    o.shMin.y,
+    o.shMin.z,
+    o.features & 4 != 0 ? 1 : 0,
+  );
+  out['cc_params']!.setValues(o.shMinCc, 0, 0, 0);
+  return out;
+}
+
+const _sh = ['sh0', 'sh1', 'sh2', 'sh3', 'sh4', 'sh5', 'sh6', 'sh7', 'sh8'];
+
+/// The TtMesh material constants that change only with the agent's or the
+/// scene's keys (BufferMaterial/BufferScene, REPORT-look-re §2.2–2.3):
+/// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
+/// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (UV1
+/// lightmap, exposure, fog on, [varAlpha]: the program has VAR_ALPHA, read by
+/// TtMeshAdd), the diffuse and ambient colours, the fog and
+/// `uv_xform` (the [diffuseTexture]'s animated Scale/Move keys on the agent)
+/// and `color_plane` (the scene's FX Color plane, [colorPlane], unless the
+/// agent opts out).
+Map<String, Vector4> materialParams({
+  required Family family,
+  required bool alphaTest,
+  required bool vertexColor,
+  required double lightmapScale,
+  required bool lightmapOnUv1,
+  required Vector4 materialDiffuse,
+  required Vector4 materialAmbient,
+  required AgentLook agent,
+  String? diffuseTexture,
+  required ({bool enabled, double near, double far, Vector4 color}) sceneFog,
+  required double emissiveIntensity,
+  required double exposure,
+  Vector4? colorPlane,
+  bool varAlpha = false,
+  TextureInstanceKeys instance = TextureInstanceKeys.none,
+}) {
+  // Fog Override settings swaps in the mesh's own enabled/near/far when any
+  // of them differs from the scene's (0x6abee7–0x6abf38). The draw then
+  // rebuilds the view's fog block (bit 0x2, 0x6ac5e6–0x6ac6b6): the colour
+  // becomes the mesh's Fog Mesh Color (RO +0x418) when its fog is on, else 0
+  // (no fog: f has FogColor.a in it); without that difference the view's
+  // block stands, the scene's colour (0 with scene fog off, 0x65ac08).
+  final override =
+      agent.fogOverride &&
+      (agent.fogMeshEnabled != sceneFog.enabled ||
+          agent.fogMeshNear != sceneFog.near ||
+          agent.fogMeshFar != sceneFog.far);
+  final on = override ? agent.fogMeshEnabled : sceneFog.enabled;
+  final near = override ? agent.fogMeshNear : sceneFog.near;
+  final far = override ? agent.fogMeshFar : sceneFog.far;
+  final fogColor = !on
+      ? Vector4.zero()
+      : override
+      ? agent.fogMeshColor.clone()
+      : sceneFog.color.clone();
+  final range = far - near;
+  final d = agent.diffuseColor;
+  // The texture instance's Light Color Diffuse (rgb, 0x6a24a2).
+  final tint = agent.textureDiffuse(diffuseTexture);
+  // The instance's Light Intensity scales all four (0x6a2211, 0x6a24d6..).
+  final li = instance.lightIntensity;
+  return {
+    'mode': Vector4(
+      family == Family.lightmapped ? 1 : 0,
+      family == Family.skinned ? 1 : 0,
+      alphaTest ? 1 : 0,
+      vertexColor ? 1 : 0,
+    ),
+    // sAlphaRef: the instance's Alpha Ref when ≥ 0 (0x6a1fb3); sVertexAlpha:
+    // the agent's × the instance's Alpha (0x6a2470–0x6a248a).
+    'lm': Vector4(
+      lightmapScale,
+      instance.alphaRef >= 0 ? instance.alphaRef : agent.alphaRef,
+      agent.vertexAlpha * instance.alpha,
+      emissiveIntensity,
+    ),
+    'misc': Vector4(
+      lightmapOnUv1 ? 1 : 0,
+      exposure,
+      on ? 1 : 0,
+      varAlpha ? 1 : 0,
+    ),
+    'diffuse_color': Vector4(
+      d.x * materialDiffuse.x * tint.x * li,
+      d.y * materialDiffuse.y * tint.y * li,
+      d.z * materialDiffuse.z * tint.z * li,
+      d.w * materialDiffuse.w * li,
+    ),
+    // w: Render Color Correction (+0x388) + the material ambient's 0
+    // (0x6a2281–0x6a2300, 0x6a25fd).
+    'ambient_color': Vector4(
+      agent.emissionColor.x + materialAmbient.x,
+      agent.emissionColor.y + materialAmbient.y,
+      agent.emissionColor.z + materialAmbient.z,
+      agent.renderColorCorrection,
+    ),
+    // sColorPlaneColor (scene_look.dart colorPlane) while the draw has
+    // VAR_COLOR_CORRECTION: the agent's Render FX Color Enabled masks it
+    // (0x6abf40); zero is the variant's absence.
+    'color_plane': agent.renderFxColorEnabled && colorPlane != null
+        ? colorPlane.clone()
+        : Vector4.zero(),
+    'fog_color': fogColor,
+    'fog_params': Vector4(near, 1 / (range > 1e-6 ? range : 1e-6), 0, 0),
+    'uv_xform': agent.textureTransform(diffuseTexture),
+    'uv_rot': agent.textureRotation(diffuseTexture),
+  };
+}

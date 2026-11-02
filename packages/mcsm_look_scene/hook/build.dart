@@ -17,7 +17,7 @@ void main(List<String> args) async {
     // loadFmatMaterial (and hot-reloadable). A no-op when there are none.
     await buildMaterials(buildInput: input, buildOutput: output);
     // flutter_scene:init:end
-    // S1's glow chain (lib/src/glow.dart).
+    // S1's glow chain (lib/src/post/glow.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
@@ -25,14 +25,14 @@ void main(List<String> args) async {
       glesLanguageVersion: _gles,
       includeDirectories: [input.packageRoot.resolve('shaders/')],
     );
-    // The display-space decode (lib/src/display_space.dart).
+    // The display-space decode (lib/src/post/display_space.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_display.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
-    // S1's depth of field (lib/src/depth_of_field.dart).
+    // S1's depth of field (lib/src/post/depth_of_field.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
@@ -40,21 +40,21 @@ void main(List<String> args) async {
       glesLanguageVersion: _gles,
       includeDirectories: [input.packageRoot.resolve('shaders/')],
     );
-    // S1's FX_PostColor (lib/src/post_color.dart).
+    // S1's FX_PostColor (lib/src/post/post_color.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_post.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
-    // S1's SMAA (lib/src/smaa.dart).
+    // S1's SMAA (lib/src/post/smaa.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
       manifestFileName: 'tt_smaa.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
-    // The instanced TtMesh colour stages (perf3, lib/src/tt_mesh_instancing.dart;
+    // The instanced TtMesh colour stages (perf3, lib/src/instancing/tt_mesh_instancing.dart;
     // shaders/generated/ from tool/gen_instanced_tt_mesh.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
@@ -62,7 +62,7 @@ void main(List<String> args) async {
       manifestFileName: 'tt_mesh_instanced.shaderbundle.json',
       glesLanguageVersion: _gles,
     );
-    // S1's caster pass with its slope-scaled bias (lib/src/materials.dart).
+    // S1's caster pass with its slope-scaled bias (lib/src/draw/materials.dart).
     await buildTargetShaderBundleJson(
       buildInput: input,
       buildOutput: output,
