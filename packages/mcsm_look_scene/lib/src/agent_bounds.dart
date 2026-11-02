@@ -338,12 +338,71 @@ class AgentBounds {
       .._outFrame = _frame
       .._outFrustum = frustum
       .._out =
-          box != null &&
-          box.min.x.isFinite &&
-          box.max.x.isFinite &&
-          !frustum.intersectsWithAabb3(box);
+          (box != null &&
+              box.min.x.isFinite &&
+              box.max.x.isFinite &&
+              !frustum.intersectsWithAabb3(box)) ||
+          exeBoxOutside(b, frustum);
     return b._out;
   }
+
+  /// The exe's view test of a render object's box (0x6aa970 at
+  /// 0x6ac309–0x6ac437): the stored, unposed mesh box (+0x2f4..+0x308) in
+  /// the agent's own frame, without its render scale, culls the object when
+  /// all eight corners lie outside one frustum plane. So an agent drawn
+  /// bigger than its meshes (Render Global Scale) or posed away from them
+  /// can vanish at the frame's edge while some of it would show: World
+  /// Chicken Zombie's chickens (scale 2.2) are culled when their unscaled
+  /// boxes sink below the frame [ORACLE 2026-11-02, Wine, ep108a: Chicken38
+  /// placed under the camera at y −0.3 with scale 2.2 or 6 draws nothing,
+  /// at y 0.13 it fills the frame], so Chicken38 running past the camera in
+  /// `auto_acted_4` at 13.33 s is never drawn (run 20261101-195923
+  /// dump 25). The port's own exact box only ever skipped what wouldn't
+  /// show. [EXE; ORACLE]
+  bool exeBoxOutside(AgentBody b, Frustum frustum) {
+    if (b.meshes.isEmpty) return false;
+    final mn = _ebMin..setFrom(b.meshes.first.min);
+    final mx = _ebMax..setFrom(b.meshes.first.max);
+    for (final m in b.meshes.skip(1)) {
+      Vector3.min(mn, m.min, mn);
+      Vector3.max(mx, m.max, mx);
+    }
+    if (!mn.x.isFinite || !mx.x.isFinite) return false;
+    // Telltale mesh space → flutter (F) → the agent node's world transform
+    // (no render scale).
+    final m = b.node.globalTransform;
+    final corners = _ebCorners;
+    for (var i = 0; i < 8; i++) {
+      corners[i]
+        ..setValues(
+          i & 1 == 0 ? mn.x : mx.x,
+          i & 2 == 0 ? mn.y : mx.y,
+          -(i & 4 == 0 ? mn.z : mx.z),
+        )
+        ..applyMatrix4(m);
+    }
+    for (final plane in [
+      frustum.plane0,
+      frustum.plane1,
+      frustum.plane2,
+      frustum.plane3,
+      frustum.plane4,
+      frustum.plane5,
+    ]) {
+      var all = true;
+      for (final c in corners) {
+        if (plane.distanceToVector3(c) >= 0) {
+          all = false;
+          break;
+        }
+      }
+      if (all) return true;
+    }
+    return false;
+  }
+
+  static final _ebMin = Vector3.zero(), _ebMax = Vector3.zero();
+  static final _ebCorners = List.generate(8, (_) => Vector3.zero());
 
   final _owner = <RenderItem, AgentBody>{};
 
