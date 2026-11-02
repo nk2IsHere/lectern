@@ -45,6 +45,16 @@ Under Wine only (ntdll exports `wine_get_version`) it also holds back
 `D3DPERF_*` forwarding until the game's own Direct3DCreate9(Ex) and ends
 winedbg's broken WoW64 break-in thread. In the VM nothing changes.
 
+## S2: Minecraft2.exe (`season2/`)
+
+The same harness for S2's 64-bit D3D11 exe, under Wine only (design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`; addresses: docs/formats/engine-api.md "S2 exe").
+
+- `season2/native/` — a Rust `cdylib` built as **`d3d11.dll`** (x86_64-pc-windows-gnu), in the S2 prefix's game folder `C:\mcsm\s2`. It forwards `D3D11CreateDevice` to DXVK's d3d11 loaded by full path (`MCSM_HARNESS_REAL_D3D11`), hooks from DllMain the pump 0x140253400 and the frame 0x1401271f0, Chore::Play 0x14048e2e0, PlaybackController Stop/Kill, the RNG Seed/Step, and at device creation the DXGI factory → swap chain Present and the immediate context's first calls; the FMOD Studio import slots on `fmod {on: true}`. It shares `native/src/server.rs`, `log.rs`, `trace.rs` and `harness.lua` with S1 (`#[path]`, `include_str!`); `season2/native/src/harness_s2.lua` is the overlay for what S2's Lua changed (debug menu, DialogChoices.lua, click codes). Port 7890.
+- `season2/build.sh` builds it (`rustup target add x86_64-pc-windows-gnu`; Homebrew mingw-w64's `x86_64-w64-mingw32-gcc`); `tools/oracle/wine/season2/deploy.sh` builds and copies it in.
+- Client: `MCSM_SEASON=2 dart tools/oracle/harness.dart …` (or `--season=2`; implies the Wine oracle). Agents take the slot with `data/work/coordinator/winelock.sh --s2 <name> <cmd…>`, which exports it.
+- Differences from S1: `debug-start` applies the S1 choices before pressing (`PersistentLogic_SetGameLogic`); `capture {renders=2}` saves the second render begun after each frame (the first can still be the previous one); `seed`, `rng`, `every` and `fmod` are S2-only commands (pinned clock seeds, draw counts, Lua after every frame, the FMOD import hooks for `sound` events — off by default, as they shift a load-timing race); no `pad` yet; events: `chore_start`/`chore_end`, `sound` (with `fmod`), `line_*`, `scene_*`, `seed`; no `visible` event yet.
+- Example sessions: `season2/scripts/` (`treasure-frames.txt`, `treasure-state.txt`, `treasure-choice.txt`, `sync-test.txt`).
+
 ## Using it
 
 ```

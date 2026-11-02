@@ -214,3 +214,27 @@ lua 'GetPreferences()["Enable Subtitles"] = true return "on"'
 
 Subtitle.lua's key callback enables them (the choice block moves on the next
 frame when a choice is up). Don't SavePrefs: the prefix keeps its prefs.
+
+## S2: the fourth slot (`season2/`)
+
+S2's Minecraft2.exe (x64, D3D11) runs the same way with the S2 harness (`../harness/season2/`, built as `d3d11.dll`), in its own place: `/mnt/storagelinux/mcsm/agents/winecle-s2/` (the S2 survey's prefix, moved there 2026-11-02; `prefix/`, `logs/`, `run/`, `bin/wine-oracle-s2.sh`), Xvfb `:90`, harness port 7890. It never touches S1's prefixes, displays or ports. Design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`.
+
+| path (in the prefix) | what |
+|---|---|
+| `drive_c/mcsm/s2/` | `Minecraft2.exe`, its DLLs (copied from `/mnt/storagelinux/mcsm/s2`), `Archives` → a link to `/mnt/storagelinux/mcsm/s2/Archives` (read-only use), and the harness as `d3d11.dll` |
+| `drive_c/mcsm/dxvk/dxvk_d3d11.dll` | DXVK 3.1.1's x64 d3d11, renamed for the same reason as S1's d3d9 (`MCSM_HARNESS_REAL_D3D11`); DXVK's x64/x32 d3d11, dxgi, d3d10core also sit in system32/syswow64 with `native` overrides |
+| `drive_c/users/nik/Documents/Telltale Games/s2/` | the survey's prefs and save slot (it went through the S1-import prompt and the Jesse picker; this save's S1 choices: "Episode 103 - Chose Magnus" true, "Episode 101 - Build Choice" Enderman) |
+| `drive_c/mcsm/oracle/harness/` | harness.log; captures and event logs go here (`C:\mcsm\oracle\harness\…`) |
+
+```
+tools/oracle/wine/season2/setup.sh      # only for a new prefix (the moved one exists): wineboot, DXVK, game copy
+tools/oracle/wine/season2/deploy.sh     # build the S2 DLL, copy it and wine-oracle-s2.sh up
+tools/oracle/wine/season2/start.sh      # (re)start the game: ~4 s to an advancing frame
+export MCSM_SEASON=2               # harness.dart then talks to port 7890
+dart tools/oracle/harness.dart debug-start Minecraft201 "Treasure Room Intro"
+tools/oracle/wine/season2/status.sh | stop.sh | recover.sh
+```
+
+Agents take it with `data/work/coordinator/winelock.sh --s2 <name> <cmd…>` (lock `wine-s2.lock`; exports `MCSM_ORACLE=wine MCSM_SEASON=2`). `wine-oracle-s2.sh` exports `MCSM_HARNESS_SEED=1793318400` unless set: the harness pins `RandomSeed(0)`'s clock seed (and the clock-seeded particle and audio generators) so launches repeat; `MCSM_HARNESS_SEED=0` gives the real clock. The game's process shows as `Minecraft2.exe` in `ps` (x64 Wine rewrites argv[0]); the script matches it by that and by the prefix in its environment, never by name alone.
+
+Not there yet for S2: gdb scripts (64-bit `winedbg --gdb` works: `set architecture i386:x86-64`, `target remote`, `thread apply all bt`, and the game survives the detach), apitrace, `pad`.
