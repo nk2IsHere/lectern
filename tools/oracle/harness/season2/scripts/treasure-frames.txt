@@ -1,0 +1,24 @@
+# S2b acceptance, frames: from a cold start, debug-start the treasure room at
+# a fixed dt (RandomSeed(0)'s clock seed pinned by wine-oracle-s2.sh), align
+# on cs_Enter_1's time 1 s and capture ${N} frames at ${DT}.
+#   OUT=<prefix dir> DT=0.0333333 N=150 MCSM_SEASON=2 dart tools/oracle/harness.dart run tools/oracle/harness/season2/scripts/treasure-frames.txt
+restart
+# The debug start shows two coplanar banner agents at (-13, 2, -15), Ellie's
+# and Magnus', both visible; which one draws on top (and casts the shadow
+# edge) changes per launch with the draw order. This save's S1 choice is
+# "Episode 103 - Chose Magnus" = true, so Ellie's is taken out of the room
+# (hidden and moved away) in the first frame it exists.
+every 'code=if AgentExists("obj_bannersEllie201") and not AgentIsHidden("obj_bannersEllie201") then AgentHide("obj_bannersEllie201", true) AgentSetWorldPos("obj_bannersEllie201", Vector(0, -1000, 0)) end'
+dt ${DT}
+debug-start Minecraft201 "Treasure Room Intro"
+wait "(H.controller_time('Lukas', 'cs_Enter_1') or 0) > 0" 120
+pause
+seek "H.controller_time('Lukas', 'cs_Enter_1')" 1.0 ${DT}
+lua 'return GetFrameNumber(), GetTotalTime(), H.controller_time("Lukas", "cs_Enter_1")'
+# The engine draws its save indicator (a chest with an arrow) for a while
+# after the scene start's autosave, on the wall clock: hold until it is gone.
+sleep 4
+capture ${OUT} 1 - "return H.controller_time('Lukas', 'env_orderHallTreasureRoom_intro_cs_Enter_1.chore')"
+step ${N} ${DT}
+capture-stop
+capture-flush

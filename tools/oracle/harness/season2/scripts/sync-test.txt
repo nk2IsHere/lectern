@@ -1,0 +1,22 @@
+# Frame-exactness check: a state change made between frames must show in the
+# very next captured frame, and each capture must equal the held frame's
+# shot. Hides the treasure room before frame A+2 and shows it again before
+# A+3: cap/f<A+2>.png must be black and equal held_b.png.
+#   MCSM_SEASON=2 dart tools/oracle/harness.dart run tools/oracle/harness/season2/scripts/sync-test.txt
+restart
+dt 0.0333333
+debug-start Minecraft201 "Treasure Room Intro"
+wait "(H.controller_time('Lukas', 'cs_Enter_1') or 0) > 3" 120
+pause
+sleep 2
+capture C:\mcsm\oracle\harness\sync\cap 1
+step 1
+shot C:\mcsm\oracle\harness\sync\held_a.png
+lua 'SceneHide("adv_orderHallTreasureRoom201", true) return GetFrameNumber()'
+step 1
+shot C:\mcsm\oracle\harness\sync\held_b.png
+lua 'SceneHide("adv_orderHallTreasureRoom201", false) return GetFrameNumber()'
+step 1
+shot C:\mcsm\oracle\harness\sync\held_c.png
+capture-stop
+capture-flush
