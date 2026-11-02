@@ -1,0 +1,156 @@
+{
+  "about": "analyze ratchet: per package, diagnostics per code may not grow. Lower it with `dart tools/lint/analyze.dart --update-baseline`.",
+  "packages": {
+    "apps/mcsm_player": {
+      "flutter:close_sinks": 1,
+      "flutter:curly_braces_in_flow_control_structures": 1,
+      "flutter:deprecated_member_use": 1,
+      "flutter:directives_ordering": 22,
+      "flutter:implementation_imports": 1,
+      "flutter:prefer_final_locals": 1,
+      "flutter:unawaited_futures": 9,
+      "flutter:unintended_html_in_doc_comment": 3,
+      "format:dart": 15
+    },
+    "apps/mcsm_shadow": {
+      "dart:unawaited_futures": 1
+    },
+    "apps/render_proof": {
+      "flutter:directives_ordering": 1,
+      "flutter:unawaited_futures": 1
+    },
+    "packages/fmod_bank": {
+      "dart:directives_ordering": 2,
+      "dart:prefer_final_locals": 1,
+      "dart:unintended_html_in_doc_comment": 17
+    },
+    "packages/mcsm_audio": {
+      "dart:curly_braces_in_flow_control_structures": 2,
+      "dart:directives_ordering": 12,
+      "dart:prefer_single_quotes": 1,
+      "format:dart": 7
+    },
+    "packages/mcsm_audio_out": {
+      "flutter:close_sinks": 2,
+      "flutter:directives_ordering": 3,
+      "format:dart": 9
+    },
+    "packages/mcsm_audio_out/native/mixer": {
+      "clippy:large_enum_variant": 2,
+      "clippy:manual_range_contains": 1,
+      "clippy:needless_range_loop": 6,
+      "clippy:nonminimal_bool": 1,
+      "clippy:type_complexity": 1,
+      "format:rust": 21
+    },
+    "packages/mcsm_cargo": {
+      "dart:use_null_aware_elements": 1
+    },
+    "packages/mcsm_chore": {
+      "dart:close_sinks": 1,
+      "dart:directives_ordering": 13,
+      "format:dart": 10
+    },
+    "packages/mcsm_convert": {
+      "dart:directives_ordering": 7,
+      "dart:prefer_final_locals": 42,
+      "format:dart": 2
+    },
+    "packages/mcsm_flow": {
+      "dart:directives_ordering": 4,
+      "format:dart": 2
+    },
+    "packages/mcsm_game": {
+      "dart:directives_ordering": 56,
+      "dart:library_private_types_in_public_api": 1,
+      "dart:prefer_final_locals": 12,
+      "dart:prefer_single_quotes": 3,
+      "dart:unintended_html_in_doc_comment": 2,
+      "dart:unused_import": 1,
+      "format:dart": 29
+    },
+    "packages/mcsm_look": {
+      "dart:directives_ordering": 16,
+      "dart:prefer_final_locals": 1,
+      "dart:unintended_html_in_doc_comment": 1,
+      "format:dart": 11
+    },
+    "packages/mcsm_look_scene": {
+      "flutter:curly_braces_in_flow_control_structures": 2,
+      "flutter:directives_ordering": 18,
+      "flutter:implementation_imports": 2,
+      "flutter:invalid_use_of_internal_member": 13,
+      "flutter:prefer_final_locals": 2,
+      "flutter:unawaited_futures": 1,
+      "flutter:unnecessary_import": 1,
+      "flutter:unnecessary_non_null_assertion": 1,
+      "flutter:unused_import": 1,
+      "format:dart": 14
+    },
+    "packages/mcsm_lua": {
+      "dart:curly_braces_in_flow_control_structures": 1,
+      "dart:directives_ordering": 5,
+      "dart:prefer_final_locals": 14,
+      "dart:prefer_single_quotes": 2,
+      "format:dart": 33
+    },
+    "packages/mcsm_lua_native": {
+      "dart:curly_braces_in_flow_control_structures": 1,
+      "dart:directives_ordering": 1,
+      "format:dart": 6
+    },
+    "packages/mcsm_lua_native/native": {
+      "clippy:items_after_test_module": 1,
+      "format:rust": 2
+    },
+    "packages/mcsm_particles": {
+      "dart:directives_ordering": 1,
+      "format:dart": 1
+    },
+    "packages/mcsm_runtime": {
+      "dart:directives_ordering": 5,
+      "dart:prefer_final_locals": 1,
+      "dart:unawaited_futures": 3,
+      "dart:use_null_aware_elements": 1,
+      "format:dart": 5
+    },
+    "packages/mcsm_slice_scene": {
+      "flutter:directives_ordering": 3,
+      "format:dart": 1
+    },
+    "packages/mcsm_snap": {
+      "format:dart": 2
+    },
+    "packages/telltale": {
+      "dart:directives_ordering": 20,
+      "dart:prefer_final_locals": 31
+    },
+    "tools/gpu_smoke": {
+      "flutter:argument_type_not_assignable": 49,
+      "flutter:include_file_not_found": 1,
+      "flutter:prefer_final_locals": 1,
+      "flutter:unnecessary_non_null_assertion": 8,
+      "format:dart": 2
+    },
+    "tools/mcsm": {
+      "dart:directives_ordering": 6,
+      "dart:prefer_final_locals": 7,
+      "dart:unused_import": 1,
+      "format:dart": 1
+    },
+    "tools/oracle": {
+      "dart:depend_on_referenced_packages": 1,
+      "format:dart": 1
+    },
+    "tools/oracle/harness/native": {
+      "format:rust": 15
+    },
+    "tools/oracle/harness/season2/native": {
+      "format:rust": 14
+    },
+    "tools/profiler": {
+      "dart:unnecessary_brace_in_string_interps": 1,
+      "format:dart": 2
+    }
+  }
+}

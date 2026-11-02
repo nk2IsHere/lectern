@@ -1,1 +1,1 @@
-include: package:lints/recommended.yaml
+include: ../../tools/lint/analysis/dart.yaml
