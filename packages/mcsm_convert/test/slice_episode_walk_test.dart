@@ -2,7 +2,7 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 
-import 'slice_walk_test.dart'
+import 'support/walk_fixtures.dart'
     show MemSource, agent, character, chore, dlog, h, ps;
 
 /// A 3D scene file named [name] holding [agents] (its own agent first).
