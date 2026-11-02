@@ -19,7 +19,7 @@ class LsCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final v = GameVfs.mount(GameInstall.open(installArg(this)), tolerant: true);
+    final v = GameVfs.mount(openInstall(this), tolerant: true);
     warnFailed(v);
     final glob = argResults!['glob'] as String?;
     final re = glob == null ? null : globToRegExp(glob);

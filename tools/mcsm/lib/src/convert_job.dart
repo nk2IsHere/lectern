@@ -21,6 +21,7 @@ String _stem(String name) =>
 /// winning copy, so meshes can read each texture's sampler state.
 ConvertJobResult runConvertJob({
   required String installDir,
+  GameProfile? season,
   required String archivePath,
   required List<String> names,
   required Map<String, String> textureArchives,
@@ -29,8 +30,8 @@ ConvertJobResult runConvertJob({
   String? skeletonName,
   String? skeletonArchive,
 }) {
-  final inst = GameInstall.open(installDir);
-  final reg = MetaTypeRegistry.s1;
+  final inst = GameInstall.open(installDir, season: season);
+  final reg = MetaTypeRegistry.of(inst.profile);
   final syms = MapSymbolNames(symbolNames);
   final opened = <String, Tta4Archive>{};
   Tta4Archive archive(String path) =>

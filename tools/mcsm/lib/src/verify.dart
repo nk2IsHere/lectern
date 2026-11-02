@@ -17,8 +17,12 @@ class ArchiveReport {
 }
 
 /// Full self-check of one archive (runs inside an isolate; returns plain data).
-ArchiveReport verifyArchiveAt(String installDir, String archivePath) {
-  final inst = GameInstall.open(installDir);
+ArchiveReport verifyArchiveAt(
+  String installDir,
+  String archivePath, {
+  GameProfile? season,
+}) {
+  final inst = GameInstall.open(installDir, season: season);
   final problems = <String>[];
   final kinds = <String, int>{};
   var kind = '?', chunks = 0, entries = 0;
@@ -73,8 +77,8 @@ ArchiveReport verifyArchiveAt(String installDir, String archivePath) {
 }
 
 /// Loose `Archives/*.lua`: every file decodes, every resource descriptor parses.
-List<String> verifyLooseLua(String installDir) {
-  final inst = GameInstall.open(installDir);
+List<String> verifyLooseLua(String installDir, {GameProfile? season}) {
+  final inst = GameInstall.open(installDir, season: season);
   final problems = <String>[];
   for (final p in inst.luaPaths()) {
     try {

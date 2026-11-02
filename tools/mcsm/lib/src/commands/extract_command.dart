@@ -28,7 +28,7 @@ class ExtractCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final inst = GameInstall.open(installArg(this));
+    final inst = openInstall(this);
     final base =
         argResults!['out'] as String? ??
         (defaultOutDir() == null

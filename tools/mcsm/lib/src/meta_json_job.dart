@@ -14,14 +14,15 @@ class JsonJobResult {
 /// Parses (and optionally exports or round-trip checks) the named winners of one archive.
 JsonJobResult runJsonJob({
   required String installDir,
+  GameProfile? season,
   required String archivePath,
   required List<String> names,
   required List<String> symbolNames,
   String? outDir,
   required bool check,
 }) {
-  final inst = GameInstall.open(installDir);
-  final reg = MetaTypeRegistry.s1;
+  final inst = GameInstall.open(installDir, season: season);
+  final reg = MetaTypeRegistry.of(inst.profile);
   final syms = MapSymbolNames(symbolNames);
   final failures = <String>[];
   var files = 0;

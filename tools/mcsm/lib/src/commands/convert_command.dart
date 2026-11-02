@@ -41,7 +41,8 @@ class ConvertCommand extends Command<int> {
   @override
   Future<int> run() async {
     final dir = installArg(this);
-    final inst = GameInstall.open(dir);
+    final inst = openInstall(this);
+    final season = inst.profile;
     final root =
         argResults!['out'] as String? ??
         (defaultOutDir() == null
@@ -85,6 +86,7 @@ class ConvertCommand extends Command<int> {
       return Isolate.run(
         () => runConvertJob(
           installDir: dir,
+          season: season,
           archivePath: p,
           names: names,
           textureArchives: textureArchives,

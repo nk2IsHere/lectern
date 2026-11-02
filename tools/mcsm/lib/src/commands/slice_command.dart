@@ -1,5 +1,4 @@
 import 'package:args/command_runner.dart';
-import 'package:telltale/telltale.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../episode_profile.dart';
@@ -57,7 +56,7 @@ class SliceCommand extends Command<int> {
     if (rest.length < 2 && episode == null) {
       throw UsageException('missing <scene> (or --episode=<set>)', usage);
     }
-    final inst = GameInstall.open(dir);
+    final inst = openInstall(this);
     final root =
         argResults!['out'] as String? ??
         (defaultOutDir() == null
@@ -71,6 +70,7 @@ class SliceCommand extends Command<int> {
     }
     final r = runSlice(
       installDir: dir,
+      season: inst.profile,
       scene: rest.length < 2 ? null : rest[1],
       outRoot: root,
       language: argResults!['language'] as String,

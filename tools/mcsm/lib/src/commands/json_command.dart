@@ -37,7 +37,8 @@ class JsonCommand extends Command<int> {
   @override
   Future<int> run() async {
     final dir = installArg(this);
-    final inst = GameInstall.open(dir);
+    final inst = openInstall(this);
+    final season = inst.profile;
     final re = globToRegExp(argResults!['glob'] as String);
     final outDir = argResults!['out'] as String?;
     final check = argResults!['check'] as bool;
@@ -64,6 +65,7 @@ class JsonCommand extends Command<int> {
       return Isolate.run(
         () => runJsonJob(
           installDir: dir,
+          season: season,
           archivePath: p,
           names: names,
           symbolNames: symbolNames,

@@ -7,14 +7,19 @@
 // generatedLog10<1..n-1><A|B>.estore and the pages each store names.
 import 'package:telltale/telltale.dart';
 
+import 'slice_season.dart' show SliceSeason;
+
 /// The `.estore` names of the logs episode [number] (101, 102, …) can read,
 /// resolved in the boot by [resolve] (a name in any case → its file name).
+/// [prefix] is the season's log name before the episode digit
+/// ([SliceSeason.choiceLogPrefix]).
 List<String> generatedChoiceLogs(
   int number,
-  String? Function(String name) resolve,
-) => [
+  String? Function(String name) resolve, {
+  String prefix = 'generatedLog10',
+}) => [
   for (var i = 1; i < number % 100; i++)
-    for (final s in const ['A', 'B']) ?resolve('generatedLog10$i$s.estore'),
+    for (final s in const ['A', 'B']) ?resolve('$prefix$i$s.estore'),
 ];
 
 /// The page files (`.epage`) an `EventStorage` root names, by [nameOf].

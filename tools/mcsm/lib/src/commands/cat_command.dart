@@ -24,7 +24,7 @@ class CatCommand extends Command<int> {
     if (rest.length < 2) {
       throw UsageException('usage: mcsm cat <install-dir> <name>', usage);
     }
-    final inst = GameInstall.open(installArg(this));
+    final inst = openInstall(this);
     final v = GameVfs.mount(inst, tolerant: true);
     warnFailed(v);
     try {

@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:args/command_runner.dart';
-import 'package:telltale/telltale.dart';
 
 import '../util.dart';
 import '../verify.dart';
@@ -27,17 +26,20 @@ class VerifyCommand extends Command<int> {
   @override
   Future<int> run() async {
     final dir = installArg(this);
-    final inst = GameInstall.open(dir);
+    final inst = openInstall(this);
+    final season = inst.profile;
     final jobs = int.parse(argResults!['jobs'] as String);
     final archives = inst.archivePaths();
     var done = 0;
     final reports = await runPool(archives, jobs, (String p) async {
-      final r = await Isolate.run(() => verifyArchiveAt(dir, p));
+      final r = await Isolate.run(
+        () => verifyArchiveAt(dir, p, season: season),
+      );
       stderr.write('\r${++done}/${archives.length} ${r.archive}'.padRight(80));
       return r;
     });
     stderr.writeln();
-    final loose = await Isolate.run(() => verifyLooseLua(dir));
+    final loose = await Isolate.run(() => verifyLooseLua(dir, season: season));
     var failed = 0;
     for (final r in reports) {
       out.writeln(

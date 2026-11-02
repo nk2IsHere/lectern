@@ -30,8 +30,12 @@ class ArchiveScan {
 
 /// Sniffs every entry of one archive (isolate-friendly; returns plain data).
 /// An archive that cannot be opened yields an [ArchiveScan] with [error] set.
-ArchiveScan scanArchiveAt(String installDir, String archivePath) {
-  final inst = GameInstall.open(installDir);
+ArchiveScan scanArchiveAt(
+  String installDir,
+  String archivePath, {
+  GameProfile? season,
+}) {
+  final inst = GameInstall.open(installDir, season: season);
   final Tta4Archive a;
   try {
     a = inst.openArchive(archivePath);
@@ -93,8 +97,12 @@ String _ext(String name) {
   return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
 }
 
-Future<CatalogResult> buildCatalog(String installDir, {int jobs = 4}) async {
-  final inst = GameInstall.open(installDir);
+Future<CatalogResult> buildCatalog(
+  String installDir, {
+  int jobs = 4,
+  GameProfile? season,
+}) async {
+  final inst = GameInstall.open(installDir, season: season);
   final symbols = SymbolTable.fromExecutable(inst.readExecutable());
   final vfs = GameVfs.mount(inst, tolerant: true);
   final mountByFile = {for (final m in vfs.mounts) m.fileName.toLowerCase(): m};
@@ -102,7 +110,8 @@ Future<CatalogResult> buildCatalog(String installDir, {int jobs = 4}) async {
   final scanned = await runPool(
     archives,
     jobs,
-    (String p) => Isolate.run(() => scanArchiveAt(installDir, p)),
+    (String p) =>
+        Isolate.run(() => scanArchiveAt(installDir, p, season: inst.profile)),
   );
 
   final records = <Map<String, Object?>>[];

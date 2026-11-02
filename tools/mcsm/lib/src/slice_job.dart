@@ -17,16 +17,20 @@ import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
 import 'slice_particles.dart';
 import 'slice_scripts.dart';
+import 'slice_season.dart';
 import 'slice_audio.dart';
 import 'util.dart';
 
 /// [SliceInput] over a mounted VFS: parses files on demand, caching props (re-read often).
 class VfsSliceInput implements SliceInput {
-  VfsSliceInput(this.vfs, this.names, {this.gated});
+  VfsSliceInput(this.vfs, this.names, {this.gated, MetaTypeRegistry? registry})
+    : reg = registry ?? MetaTypeRegistry.s1;
   final GameVfs vfs;
   final SymbolNames names;
   final _props = <String, Object?>{};
-  final reg = MetaTypeRegistry.s1;
+
+  /// The season's descriptors (S1 unless given).
+  final MetaTypeRegistry reg;
 
   /// Files outside this boot that another project's boot holds (the main
   /// menu's, [MenuFiles]): resolved from that boot's mount. The slice keeps
@@ -196,10 +200,7 @@ Map<String, Set<String>> luaFamilies(
 /// buttons…). For each constant that is a tag's start (`<` and a name
 /// prefix, no dot or space), the textures named the prefix plus an
 /// alphanumeric suffix (at most 24 characters), at most 64 per constant.
-Set<String> luaTagTextures(
-  Iterable<String> constants,
-  Iterable<String> files,
-) {
+Set<String> luaTagTextures(Iterable<String> constants, Iterable<String> files) {
   final tag = RegExp(r'^<([A-Za-z][A-Za-z0-9_]{3,})$');
   final suffix = RegExp(r'^[A-Za-z0-9]{1,24}\.d3dtx$', caseSensitive: false);
   final out = <String>{};
@@ -429,7 +430,7 @@ MenuFiles? menuFiles(
       inst,
       'Menu',
       jesse: jesse,
-      registry: MetaTypeRegistry.s1,
+      registry: MetaTypeRegistry.of(inst.profile),
     );
   } on UsageException {
     return null;
@@ -469,7 +470,7 @@ MenuFiles? menuFiles(
     return null;
   }
   final g = SliceWalk(
-    VfsSliceInput(vfs, names),
+    VfsSliceInput(vfs, names, registry: MetaTypeRegistry.of(inst.profile)),
     language: language,
   ).walk(scenes.first, addedScenes: scenes.skip(1).toList());
   final sets = <String, String>{};
@@ -511,8 +512,10 @@ SliceResult runSlice({
   JesseVoice jesse = JesseVoice.male,
   List<String> addedScenes = const [],
   String? unluacJar,
+  GameProfile? season,
 }) {
-  final inst = GameInstall.open(installDir);
+  final inst = GameInstall.open(installDir, season: season);
+  final reg = MetaTypeRegistry.of(inst.profile);
   if (scene == null && episodeSet == null) {
     throw UsageException('a whole-episode slice needs --episode', '');
   }
@@ -521,19 +524,14 @@ SliceResult runSlice({
   final episode = episodeSet ?? inferEpisodeSet(inst, scene!);
   final profile = episode == null
       ? null
-      : episodeProfile(
-          inst,
-          episode,
-          jesse: jesse,
-          registry: MetaTypeRegistry.s1,
-        );
+      : episodeProfile(inst, episode, jesse: jesse, registry: reg);
   final vfs = profile?.mount(inst) ?? GameVfs.mount(inst, tolerant: true);
   final fileNames = [for (final c in vfs.allCopies()) c.first.name];
   final syms = MapSymbolNames(fileNames);
   EpisodeScenes? ep;
   if (scene == null) {
     ep = episodeScenes(
-      (n) => VfsSliceInput(vfs, syms).root(n),
+      (n) => VfsSliceInput(vfs, syms, registry: reg).root(n),
       syms.nameOf,
       episode!,
     );
@@ -598,7 +596,7 @@ SliceResult runSlice({
   final menu = profile == null || scene != null
       ? null
       : menuFiles(inst, profile, jesse, syms, language);
-  final input = VfsSliceInput(vfs, syms, gated: menu);
+  final input = VfsSliceInput(vfs, syms, gated: menu, registry: reg);
   // Scenes the Lua names by string that the boot holds, walked as the
   // episode's 3D scenes: Menu_Main.lua's key art (adv_keyArt101.scene),
   // which MenuUtils_AddScene waits for — without it the main menu after an
@@ -1188,11 +1186,16 @@ SliceResult runSlice({
     for (final n
         in epNumber == null
             ? const <String>[]
-            : generatedChoiceLogs(
-                epNumber,
-                (n) =>
-                    vfs.resolve(n) == null ? null : syms.nameOf(crc64OfName(n)),
-              )) {
+            : switch (SliceSeason.of(inst.profile).choiceLogPrefix) {
+                null => const <String>[],
+                final prefix => generatedChoiceLogs(
+                  epNumber,
+                  (n) => vfs.resolve(n) == null
+                      ? null
+                      : syms.nameOf(crc64OfName(n)),
+                  prefix: prefix,
+                ),
+              }) {
       record(n, 'estore');
       asset(n, 'estore', () {
         final f = need(n);

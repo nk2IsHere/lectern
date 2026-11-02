@@ -1,6 +1,8 @@
 import 'package:args/command_runner.dart';
 import 'package:telltale/telltale.dart';
 
+import 'slice_season.dart';
+
 /// Jesse's voice, chosen at character select (PlayerChoice.lua): choices 1–3 are
 /// female (the base data), 4–6 male (sticky localization sets over the episode).
 enum JesseVoice { male, female }
@@ -102,8 +104,9 @@ int? _number(PropChain chain, MetaPropertySet config, String episodeSet) {
 /// What SubProject.lua and PlayerChoice.lua enable for [episodeSet]:
 /// - the episode set;
 /// - its config prop's `SubProject - Resource Sets`, through the prop chain;
-/// - for male Jesse, `JesseMale`, `JesseMale<n>` and `JesseMaleChores<n>`, where
-///   `<n>` is the config prop's `Episode - Number`.
+/// - for male Jesse, the season's voice sets ([SliceSeason.jesseMaleSets];
+///   S1: `JesseMale`, `JesseMale<n>` and `JesseMaleChores<n>`, where `<n>` is
+///   the config prop's `Episode - Number`).
 ///
 /// Sets are named by `setName`: enabling one also applies the patch descriptions
 /// that join it (docs/formats/lua-and-resdesc.md "Episode boot"). Every name must
@@ -144,10 +147,7 @@ EpisodeProfile episodeProfile(
   }
   if (jesse == JesseVoice.male) {
     final n = _number(c.chain, c.config, episodeSet);
-    for (final s in [
-      'JesseMale',
-      if (n != null) ...['JesseMale$n', 'JesseMaleChores$n'],
-    ]) {
+    for (final s in SliceSeason.of(install.profile).jesseMaleSets(n)) {
       known(s, 'Jesse voice set');
       out.add(s);
     }

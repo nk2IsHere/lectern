@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
-import 'package:telltale/telltale.dart';
 
 import '../catalog.dart';
 import '../util.dart';
@@ -34,10 +33,12 @@ class CatalogCommand extends Command<int> {
         usage,
       );
     }
-    final season = GameInstall.open(dir).profile.season;
+    final game = openInstall(this).profile;
+    final season = game.season;
     final r = await buildCatalog(
       dir,
       jobs: int.parse(argResults!['jobs'] as String),
+      season: game,
     );
     final target = Directory('$root/catalog/$season')
       ..createSync(recursive: true);

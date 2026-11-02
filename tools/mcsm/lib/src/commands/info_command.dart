@@ -8,6 +8,18 @@ String installArg(Command<int> c) {
   return rest.first;
 }
 
+/// Shared helper: the season the global `--season` option names, or null to
+/// detect it from the install's exe.
+GameProfile? seasonArg(Command<int> c) {
+  final s = c.globalResults?['season'] as String?;
+  return s == null ? null : GameProfile.bySeason(s);
+}
+
+/// Shared helper: the install the positional argument names, in the season
+/// `--season` gives or its exe says.
+GameInstall openInstall(Command<int> c) =>
+    GameInstall.open(installArg(c), season: seasonArg(c));
+
 class InfoCommand extends Command<int> {
   InfoCommand(this.out);
   final StringSink out;
@@ -18,7 +30,7 @@ class InfoCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final inst = GameInstall.open(installArg(this));
+    final inst = openInstall(this);
     final kinds = <ContainerKind, int>{};
     for (final p in inst.archivePaths()) {
       final f = FileByteSource.open(p);

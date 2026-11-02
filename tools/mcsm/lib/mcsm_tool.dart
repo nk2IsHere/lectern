@@ -1,4 +1,5 @@
 import 'package:args/command_runner.dart';
+import 'package:telltale/telltale.dart';
 
 import 'src/commands/cat_command.dart';
 import 'src/commands/catalog_command.dart';
@@ -17,6 +18,13 @@ CommandRunner<int> buildRunner({
     CommandRunner<int>(
         'mcsm',
         'Inspect, verify and catalog Minecraft: Story Mode (Telltale) data.',
+      )
+      ..argParser.addOption(
+        'season',
+        allowed: [for (final p in GameProfile.all) p.season],
+        help:
+            'The install\'s season (default: detected from its exe, '
+            'GameApp.exe or Minecraft2.exe). Picks the type registry.',
       )
       ..addCommand(InfoCommand(out))
       ..addCommand(LsCommand(out))
