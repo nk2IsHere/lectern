@@ -10,7 +10,7 @@ The user approved the recommendations in `docs/superpowers/specs/2026-10-10-slic
 - **D3:** logic and narrative data (scene props, chores, dlog, landb, wbox) becomes a lossless typed JSON mirror. The scene/choice flow format is designed later, in sub-project 4, from this JSON.
 - **D4:** skeletal animation (all three codecs) becomes glTF animations, in separate clip files. Non-skeletal tracks go into the JSON.
 - **D5 = A:** our own FMOD bank tooling: a Dart bank parser (FModBankParser/Salt as reference only), event JSON + Ogg samples, and our own event player later. Voice becomes mp3 (S1) / ogg (S2).
-- **D6:** output goes to `/Volumes/external/mcsm-data/converted/<season>/` (the drive is fast again).
+- **D6:** output goes to `$MCSM_DATA/converted/<season>/` (the drive is fast again).
 - **D7:** a pure-Dart `packages/mcsm_convert` package plus an `mcsm convert` command, with per-class converters and validation. The first visual proof is the treehouse plus a posed Jesse rendered in flutter_scene.
 
 **Why:** a faithful, editable, self-owned pipeline ([[decision-faithful-re-custom-flow-format]], [[feedback-own-the-tooling]]).

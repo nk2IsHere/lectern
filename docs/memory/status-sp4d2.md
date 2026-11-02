@@ -13,7 +13,7 @@ As of 2026-10-12 (branch `sp4`; plan `docs/superpowers/plans/2026-10-12-sp4d2-pl
   - the scene camera: a chore's runtime "Active Camera", else the Lua layer; cameras apply "Camera Push"; chore camera cuts run the change callbacks;
   - `overlay()`: the shown UI scenes' text agents (decoded UTF-8), the dialog timer, the fade; `InputScript`/`InputScriptRunner` for capture runs.
 - **Player:** always the game session (the D1 driver stays in mcsm_runtime only as a test harness): keys as VKs, mouse as platform codes with the pick, wheel, focus → gate, a drawn virtual cursor, the exe's dt rule, the overlay; `--input`, `--seed`; capture writes events + coverage.
-- **Regression:** headless `d1_test` (picked run: click "Chicken-sized zombies." two frames before D1's selection time → choice and every line through cs_treeHouse_7 within a frame); footage registration in `/Volumes/external/mcsm-data/reports/4d2/accept`.
+- **Regression:** headless `d1_test` (picked run: click "Chicken-sized zombies." two frames before D1's selection time → choice and every line through cs_treeHouse_7 within a frame); footage registration in `$MCSM_DATA/reports/4d2/accept`.
 - **Open for 4e:** walk boxes and pathing; the reticle's verbs (needs the LookHere node the slice's Jesse lacks: AgentGetWorldPos errors every frame at free walk); pause-menu presentation beyond texts; frame cost (median 25 ms, p95 42 ms with the Lua); double clicks; pad input.
 
 **Why:** the player now plays the game's own logic; D1 is a regression case, not a driver.

@@ -1,6 +1,6 @@
 # The Lua runtime inside GameApp.exe (S1)
 
-Tags as in [ttarch2.md](ttarch2.md). `[EXE 0x…]` is an address in S1's GameApp.exe (32-bit), read from the disassembly at `/Volumes/external/mcsm-data/research/2026-10-10/anim-translation/full_text.asm` with `research/2026-10-12/sp4/funcat.py`.
+Tags as in [ttarch2.md](ttarch2.md). `[EXE 0x…]` is an address in S1's GameApp.exe (32-bit), read from the disassembly at `$MCSM_DATA/research/2026-10-10/anim-translation/full_text.asm` with `research/2026-10-12/sp4/funcat.py`.
 
 This page is the reference for `packages/mcsm_lua`'s `gameApp` profile. The bytecode format is in [lua-and-resdesc.md](lua-and-resdesc.md), and the engine API that scripts call is in [lua-api.md](lua-api.md).
 
@@ -113,7 +113,7 @@ From the default state the first steps return 3701687786, 458299110, 2500872618,
 
 ## The reference oracle
 
-`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `/Volumes/external/mcsm-data/tools/lua52f/`. It is configured like the exe:
+`research/2026-10-12/sp4/build_ref_lua.sh` builds stock 5.2.3, from `fetch_lua_src.sh`'s checked copy on the drive (`reference/lua-5.2.3/`), into `$MCSM_DATA/tools/lua52f/`. It is configured like the exe:
 - float numbers, `%.14g`, 32-bit chunk layout, no compat;
 - `LUA_NUMBER_FLOAT` in place of `LUA_NUMBER_DOUBLE`;
 - `lua_number2int` and `lua_number2integer` defined as the exe's `_ftol2` (out of range → 0x80000000), with a 32-bit `lua_Integer`;
@@ -142,7 +142,7 @@ It differs from the exe as follows (`mcsm_lua`'s `stock` profile mirrors the ora
 
 ## Readable views (dev tool)
 
-unluac (MIT; github.com/HansWessels/unluac at `1b2bfed`, built with the local JDK into `/Volumes/external/mcsm-data/tools/unluac.jar`) reads the exe's float32 chunks as they are.
+unluac (MIT; github.com/HansWessels/unluac at `1b2bfed`, built with the local JDK into `$MCSM_DATA/tools/unluac.jar`) reads the exe's float32 chunks as they are.
 
 On the 227 Ep101-mount scripts (2026-10-12):
 - all 227 decompile;

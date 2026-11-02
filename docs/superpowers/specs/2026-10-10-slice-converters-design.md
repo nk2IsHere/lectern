@@ -188,4 +188,4 @@ converted/s1/manifest.json
 - **R2. Textures keep only the top mip in PNG**; the engine regenerates mips. *Cost:* if hand-authored mips differ, re-export with mips into KTX2 later.
 - **R3. Toon outline data travels as a custom glTF attribute plus extras** until sub-project 3 designs the material.
 - **R4. Unresolved symbols are kept as hex** throughout, and never dropped.
-- **R5. Render-proof screenshots stay on the external drive** (`/Volumes/external/mcsm-data/reports/2f/`), not in `docs/reports/`. A render of game assets is derived from game files, which CLAUDE.md forbids committing. The report names the paths. *Cost:* the report can't embed the image.
+- **R5. Render-proof screenshots stay on the external drive** (`$MCSM_DATA/reports/2f/`), not in `docs/reports/`. A render of game assets is derived from game files, which CLAUDE.md forbids committing. The report names the paths. *Cost:* the report can't embed the image.

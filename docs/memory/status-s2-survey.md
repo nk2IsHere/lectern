@@ -23,7 +23,7 @@ Survey by agent s2survey, 2026-11-02 (research only; [[decision-s2-start]]). Evi
 - **Lua exe profile (M):** the x64 MSVC 2015/UCRT runtime, so S1's x87/CRT quirks need re-checking.
 
 **Oracle**
-- Minecraft2.exe (x64, D3D11 FL 11_1, no shipped debug menu) runs under Wine 11 + DXVK 3.1.1 on the workstation. It ran in its own prefix, `/mnt/storagelinux/mcsm/agents/s2survey/prefix`, on Xvfb `:91`, launched with `data/evidence/s2survey/oracle/s2wine.sh`. It went from the title screen through the menus and the S1 import prompt into Ep201's first timed choice.
+- Minecraft2.exe (x64, D3D11 FL 11_1, no shipped debug menu) runs under Wine 11 + DXVK 3.1.1 on the workstation. It ran in its own prefix, `$MCSM_WS_ROOT/agents/s2survey/prefix`, on Xvfb `:91`, launched with `data/evidence/s2survey/oracle/s2wine.sh`. It went from the title screen through the menus and the S1 import prompt into Ep201's first timed choice.
 - It loads at 0x140000000 under Wine.
 - 1,425 Lua bindings were located (`oracle/s2_lua_bindings.tsv`).
 - An S2 harness needs a 64-bit dxgi/d3d11 proxy (S1's is d3d9), a game-loop hook, Lua access through those bindings, and the shipped DebugMenu Lua in place of the missing DebugLoader. RenderDoc captures it.

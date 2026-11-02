@@ -19,7 +19,7 @@ Make play-testing fast and debuggable:
 - **R1. Clock.** Real time steps the exe's frame dt from a real-time clock (0x5ab110). Audio follows the game; this replaced the audio-paced clock in commit 665dfb5. Fast-forward and replay depend on it, because game logic no longer reads audio time.
 - **R2. Debug time scale.** It multiplies the frame dt after the 0.1 clamp, as the exe's global time scale `[0xd892e4]` does (SetTimeScale clamps it to 0–10). The range is 0.1–8×. Audio keeps playing at 1×; a dump notes when sound and picture may disagree because the speed isn't 1×.
 - **R3. Pause.** The debug pause gives dt = 0 and pauses the audio stream. The picture still renders, and the panel stays live. **Step** advances exactly one frame of 1/30 s.
-- **R4. Recordings.** Every real-time run writes `route.jsonl` next to its `trace.jsonl` in `/Volumes/external/mcsm-data/runs/<stamp>/`:
+- **R4. Recordings.** Every real-time run writes `route.jsonl` next to its `trace.jsonl` in `$MCSM_DATA/runs/<stamp>/`:
   - **Header:** the slice path, the time seed, and the time and frame where the run started.
   - **One line per frame:** dt, focus, the host cursor, the held keys, and the input events posted that frame (code, type, x, y, the picked agent by name).
   - **Seed:** the real-time player seeds `os.time` with a fixed value per run (the run's start epoch, recorded in the header), so replays draw the same random numbers.

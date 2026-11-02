@@ -55,7 +55,7 @@ GameApp.exe imports only `Direct3DCreate9` from d3d9.dll (`objdump -p`), and d3d
 ### R5. Command channel: JSON lines over TCP, reached through SSH
 
 - The DLL listens on `127.0.0.1:7878` inside the VM (port from `MCSM_HARNESS_PORT`). No port is published outside the VM.
-- The Mac reaches it through the existing hops with no tool installed in the VM: `ssh home-workstation ssh -p 2222 -W 127.0.0.1:7878 mcsm@127.0.0.1` gives a byte pipe to the socket (OpenSSH's direct-tcpip channel).
+- The Mac reaches it through the existing hops with no tool installed in the VM: `ssh $MCSM_WS_HOST ssh -p 2222 -W 127.0.0.1:7878 $MCSM_VM_USER@127.0.0.1` gives a byte pipe to the socket (OpenSSH's direct-tcpip channel).
 - **Protocol 1** (one JSON object per line, UTF-8):
   - on connect the server sends `{"harness":"mcsm","protocol":1,"build":…,"commands":[…]}`;
   - a request is `{"id":…, "cmd":"<name>", …arguments}`; the reply is `{"id":…, "ok":true, "result":…}` or `{"id":…, "ok":false, "error":"…"}`;

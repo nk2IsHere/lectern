@@ -4,9 +4,9 @@ description: GitHub Actions is paused (both workflows disabled) since 2026-10-21
 type: project
 ---
 
-User, 2026-10-21: "You have used 100% of the Actions minutes included for the nk2IsHere account - please pause using actions."
+User, 2026-10-21: "You have used 100% of the Actions minutes included for the account - please pause using actions."
 
-The `native` and `player` workflows in nk2IsHere/mcsm were disabled with `gh workflow disable`. No run was queued or running at that point; every recent run on main had passed. Pushes to main no longer start CI.
+The `native` and `player` workflows in the GitHub repo were disabled with `gh workflow disable`. No run was queued or running at that point; every recent run on main had passed. Pushes to main no longer start CI.
 
 **Why:** each landing pushed main and started the player workflow (the Linux/Windows builds and the arm64 build-only job), and sometimes the native one too. About 15 runs in two days used up the included minutes.
 

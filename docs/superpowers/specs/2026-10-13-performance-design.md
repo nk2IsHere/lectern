@@ -19,7 +19,7 @@ Fidelity does not change: the game's logic, frame order and outputs stay as they
 
 ## Baseline (measured 2026-10-13)
 
-**Setup:** M2 Pro (8P + 4E cores, 16 GB), Dart 3.13.5, release build, treehouse slice, golden route with the autopilot. Data: `/Volumes/external/mcsm-data/research/2026-10-13/perf/runs/{release-full,profile-full}`.
+**Setup:** M2 Pro (8P + 4E cores, 16 GB), Dart 3.13.5, release build, treehouse slice, golden route with the autopilot. Data: `$MCSM_DATA/research/2026-10-13/perf/runs/{release-full,profile-full}`.
 
 - **Frame rate:** about **25 fps**. Every phase runs in sequence on the UI isolate, and the UI isolate takes **35 ms per frame** (p50; p95 41). GPU raster is < 1 ms, so the problem is entirely CPU.
 

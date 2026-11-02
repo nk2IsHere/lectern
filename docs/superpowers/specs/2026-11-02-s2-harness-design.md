@@ -67,7 +67,7 @@ S2 picks visible things at random and seeds from the clock:
 ### R9. Infrastructure
 
 - `tools/oracle/wine/season2/`: `wine-oracle-s2.sh` (setup/start/stop/status/recover/pid/xvfb, run on the workstation) and Mac wrappers `setup.sh`, `start.sh`, `stop.sh`, `status.sh`, `recover.sh`, `deploy.sh` (build + copy the DLL by rename).
-- Workstation `/mnt/storagelinux/mcsm/agents/winecle-s2/` (the survey's prefix, moved): game `C:\mcsm\s2` (exe and DLLs copied, Archives linked to `/mnt/storagelinux/mcsm/s2/Archives`), Xvfb `:90`, harness port 7890, logs; never S1's `:77–:79` or prefixes.
+- Workstation `$MCSM_WS_ROOT/agents/winecle-s2/` (the survey's prefix, moved): game `C:\mcsm\s2` (exe and DLLs copied, Archives linked to `$MCSM_WS_ROOT/s2/Archives`), Xvfb `:90`, harness port 7890, logs; never S1's `:77–:79` or prefixes.
 - `data/work/coordinator/winelock.sh --s2 <name> <cmd…>`: the fourth slot (lock `wine-s2.lock`), exports `MCSM_ORACLE=wine MCSM_SEASON=2`.
 - `harness.dart --season=2` / `MCSM_SEASON=2`: port 7890, the S2 directory and script; everything else unchanged.
 - `every {code}`: Lua run after every frame across state resets (S1 has no equivalent yet).

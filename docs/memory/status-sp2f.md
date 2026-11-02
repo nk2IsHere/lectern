@@ -10,7 +10,7 @@ As of 2026-10-10 on branch `sp2-converters`, `apps/render_proof` (Flutter 3.47.7
 - **Poses:** characters are posed with converted clips (`--pose=Agent:clip.glb:seconds`).
 - **Runs:** about 2 s end to end, with the window hidden.
 
-The renders confirm meshes, textures, skins, clips, prefab overrides and the handedness mirror. The screenshots are on the drive at `/Volumes/external/mcsm-data/reports/2f/` and are never committed, because they're game-derived. Report: `docs/reports/2026-10-10-sp2f-render-proof.md`.
+The renders confirm meshes, textures, skins, clips, prefab overrides and the handedness mirror. The screenshots are on the drive at `$MCSM_DATA/reports/2f/` and are never committed, because they're game-derived. Report: `docs/reports/2026-10-10-sp2f-render-proof.md`.
 
 **Why:** this is the D7 render proof that closes sub-project 2: the converted formats render in the target engine.
 

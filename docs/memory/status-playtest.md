@@ -77,7 +77,7 @@ The user played Ep101 to its end on sp4 (run `data/runs/20261016-105005`): TheEn
 ## User decisions (2026-10-17, afternoon)
 
 - **The patched engine becomes the default** for play.sh (arm64, fast); universal apps only through `apps/mcsm_player/tool/universal_app.sh` when sharing; `.env` can turn it off.
-- **Built engines are published as GitHub release assets** on the private repo (nk2IsHere/mcsm), with a fetch script so other machines download instead of building.
+- **Built engines are published as GitHub release assets** on the private repo (`$MCSM_ENGINE_REPO`), with a fetch script so other machines download instead of building.
 
 ## User decision (2026-10-18): Render Quality as a setting
 

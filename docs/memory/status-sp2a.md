@@ -10,7 +10,7 @@ As of 2026-10-10 on branch `sp2-converters`, `packages/telltale` reads any S1 sc
 - custom codecs in `codecs.dart`;
 - `metaToJson`.
 
-`mcsm json <install> --glob … [--out DIR] [--check]` exports or verifies. The slice JSON is in `/Volumes/external/mcsm-data/converted/s1/json/`.
+`mcsm json <install> --glob … [--out DIR] [--check]` exports or verifies. The slice JSON is in `$MCSM_DATA/converted/s1/json/`.
 
 **Why:** it is the foundation for every later converter (D3: the typed JSON mirror).
 

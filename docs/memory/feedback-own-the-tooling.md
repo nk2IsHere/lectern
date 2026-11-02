@@ -4,7 +4,7 @@ description: Keep all research, patches and derived tools in this repo; no PRs o
 type: feedback
 ---
 
-As of 2026-10-10: keep every relevant patch, research artifact and tool inside this repository. Work is merged locally, with no PRs. Since 2026-10-14 the repo has a remote, `origin` = git@github.com:nk2IsHere/mcsm.git, and pushing to it is allowed (user: "i added remote, you can now push things"); `main` and `sp4` track it. "We bring our own derived tools": rather than depending on outside tools at run time, we write our own, derived from public knowledge and our own reverse engineering.
+As of 2026-10-10: keep every relevant patch, research artifact and tool inside this repository. Work is merged locally, with no PRs. Since 2026-10-14 the repo has a remote, `origin` on GitHub (a private repo; its URL is in the checkout's git config), and pushing to it is allowed (user: "i added remote, you can now push things"); `main` and `sp4` track it. "We bring our own derived tools": rather than depending on outside tools at run time, we write our own, derived from public knowledge and our own reverse engineering.
 
 **Why:** the user wants the project to be self-contained and fully owned.
 

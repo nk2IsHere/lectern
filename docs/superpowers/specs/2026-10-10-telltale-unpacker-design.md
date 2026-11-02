@@ -153,7 +153,7 @@ As a fallback, if no descriptor mentions an archive, it's mounted at the lowest 
   - shadowed-file report
   - errors
 
-Output is deterministic: the same input gives byte-identical files, so catalogs can be diffed across code changes. The default output root is `$MCSM_DATA`, falling back to `--out`. Everything in practice lives under `/Volumes/external/mcsm-data/`.
+Output is deterministic: the same input gives byte-identical files, so catalogs can be diffed across code changes. The default output root is `$MCSM_DATA`, falling back to `--out`. Everything in practice lives under `$MCSM_DATA/`.
 
 `mcsm extract` is selective, using `--glob` and `--winners-only` (the default), and offers `--decrypt-lua`. It writes `<out>/extracted/<season>/<name>` and avoids anything exFAT can't handle (see [storage](../../memory/storage-external-drive.md)).
 

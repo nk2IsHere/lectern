@@ -253,7 +253,7 @@ The other kinds parse but raise a named "unsupported node kind" error when reach
 - **`symbols.json`:** the names known for the slice's CRCs, from Lua string constants, dlog and prop names, and exe strings. These are for `CRCToSymbol`, logs and readability; runtime lookups go by CRC.
 - **Font metrics,** only if 4d finds `TextGetExtents` results steer the Lua.
 - **ForestStage:** `mcsm slice adv_forestStage` with the same additions.
-- Everything lives under `/Volumes/external/mcsm-data/converted/`; none of it is committed.
+- Everything lives under `$MCSM_DATA/converted/`; none of it is committed.
 
 ### `apps/mcsm_player`
 

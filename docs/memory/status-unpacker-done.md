@@ -10,7 +10,7 @@ As of 2026-10-10, sub-project 1 is implemented on branch `telltale-unpacker`:
 
 Results on real data:
 - `verify` passes 175/175 S1 and 221/221 S2 archives (0 failures).
-- Catalogs are in `/Volumes/external/mcsm-data/catalog/{s1,s2}/`.
+- Catalogs are in `$MCSM_DATA/catalog/{s1,s2}/`.
 - Numbers are in `docs/reports/2026-10-10-unpacker-run.md`.
 
 **Why:** later sub-projects read original data only through this layer.

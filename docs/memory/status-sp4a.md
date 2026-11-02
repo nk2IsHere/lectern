@@ -19,7 +19,7 @@ As of 2026-10-12 (branch `sp4`; plan `docs/superpowers/plans/2026-10-12-sp4a-lua
   - gameApp number text follows the exe's static MSVC CRT: 3-digit exponents (`1e-006`), `1.#INF`/`-1.#IND`/`1.#QNAN` (with a precision they act as digits: `%.2f` of inf is `1.#J`).
   - Both profiles do `%` and `tonumber(s, base)` as the exe's x87 code at 53-bit precision (D3D9 `FPU_PRESERVE`): `a - floor(a/b)*b` in double with the floor stored as float; `tonumber` rounds to float once per digit.
   - Facts with exe addresses are in `docs/formats/lua-runtime.md`.
-- **Reference oracle:** PUC-Rio 5.2.3 from lua.org (checksummed), built by `research/2026-10-12/sp4/build_ref_lua.sh` into `/Volumes/external/mcsm-data/tools/lua52f/` with float numbers, `LUA_NUMBER_FLOAT` (no IEEE754 trick), 32-bit `lua_Integer`, the exe's `%` and `tonumber` arithmetic, `-ffp-contract=off`, no compat, and hash seed 0.
+- **Reference oracle:** PUC-Rio 5.2.3 from lua.org (checksummed), built by `research/2026-10-12/sp4/build_ref_lua.sh` into `$MCSM_DATA/tools/lua52f/` with float numbers, `LUA_NUMBER_FLOAT` (no IEEE754 trick), 32-bit `lua_Integer`, the exe's `%` and `tonumber` arithmetic, `-ffp-contract=off`, no compat, and hash seed 0.
 - **Exception safety:** a Dart exception thrown inside a native unwinds `protectedCall`/`pcall`/`resume` with the thread state restored (a resumed coroutine is marked dead) and rethrows.
 - **Tests:** 76 in all.
   - The 24 corpus programs' output equals the oracle's, byte-exact (`tool/goldens.sh` regenerates).

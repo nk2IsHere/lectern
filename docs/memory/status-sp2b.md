@@ -9,7 +9,7 @@ As of 2026-10-10 on branch `sp2-converters`, `packages/mcsm_convert` converts al
 - `convertTexture`;
 - `convertMeshS1` (skinned when given a `SkeletonInfo`).
 
-`mcsm convert <install> --glob …` writes to `/Volumes/external/mcsm-data/converted/s1/{textures,meshes,skeletons}`, and validates every GLB before writing it. Validation:
+`mcsm convert <install> --glob …` writes to `$MCSM_DATA/converted/s1/{textures,meshes,skeletons}`, and validates every GLB before writing it. Validation:
 - our validator passes all GLBs;
 - the uncapped Khronos validator gives 0 errors and 0 warnings on **all 20,131** GLBs.
 

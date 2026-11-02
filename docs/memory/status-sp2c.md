@@ -8,7 +8,7 @@ As of 2026-10-10 on branch `sp2-converters`, every S1 `.anm` round-trips byte-ex
 - `telltale`: `AnimationS1`, `decodeCspkS1`;
 - `mcsm_convert`: `convertAnimationS1`, `BoneAdjust`.
 
-Jesse's 2,653 clips are in `/Volumes/external/mcsm-data/converted/s1/animations`. The uncapped Khronos validator gives 0 errors and 0 warnings across all 26,083 clips. Report: `docs/reports/2026-10-10-sp2c-anim-sweep.md`.
+Jesse's 2,653 clips are in `$MCSM_DATA/converted/s1/animations`. The uncapped Khronos validator gives 0 errors and 0 warnings across all 26,083 clips. Report: `docs/reports/2026-10-10-sp2c-anim-sweep.md`.
 
 **Why:** these are the D4 clips (glTF animations) that the 2d slice driver binds to characters and the harness plays.
 
